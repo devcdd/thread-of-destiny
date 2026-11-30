@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addComment, saveEntry, type IEntry, type IUser } from "../api";
 import { formatTime } from "../dates";
+import { CountedTextarea } from "./CountedTextarea";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx } from "./ui";
 
@@ -45,10 +46,9 @@ const Composer = ({
   };
   return (
     <div className="flex flex-col gap-2">
-      <textarea
+      <CountedTextarea
         value={body}
         rows={6}
-        maxLength={2000}
         placeholder={placeholder}
         onChange={event => setBody(event.target.value)}
         className={TEXTAREA}

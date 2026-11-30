@@ -9,6 +9,7 @@ import {
 } from "../../api";
 import { josa } from "../../josa";
 import { navigate } from "../../router";
+import { CountedTextarea } from "../CountedTextarea";
 import { useToast } from "../Toast";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, PageHeader } from "../ui";
 import { QuestionTags } from "./QuestionTags";
@@ -216,10 +217,9 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
                       .catch(() => undefined);
                   }}
                 >
-                  <textarea
+                  <CountedTextarea
                     value={draft}
                     rows={4}
-                    maxLength={2000}
                     placeholder="내 생각을 적어 봐"
                     onChange={event => setDraft(event.target.value)}
                     className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"

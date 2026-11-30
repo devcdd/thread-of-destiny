@@ -1,0 +1,29 @@
+import type { TextareaHTMLAttributes } from "react";
+import { cx } from "./ui";
+
+/** 일상 기록 글과 직접 쓰기 답의 길이. 서버의 entryMaxRunes와 맞춘다 */
+export const ENTRY_MAX_LENGTH = 2000;
+
+// 끝에 다다르기 전에 미리 알 수 있게 이만큼 남으면 숫자를 붉게 바꾼다.
+const WARN_REMAINING = 50;
+
+/** 입력칸 오른쪽 아래에 지금 글자 수와 최대 글자 수를 보여 준다. 칸 안에 겹치면 마지막 줄 글과 부딪혀서 칸 밖에 둔다 */
+export const CountedTextarea = ({
+  value,
+  maxLength = ENTRY_MAX_LENGTH,
+  className,
+  ...props
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value"> & { value: string; maxLength?: number }) => (
+  <div className="flex flex-col">
+    <textarea value={value} maxLength={maxLength} className={className} {...props} />
+    <span
+      aria-live="polite"
+      className={cx(
+        "mt-1 self-end pr-2 font-sans text-[11px] tabular-nums",
+        maxLength - value.length <= WARN_REMAINING ? "font-semibold text-thread" : "text-muted",
+      )}
+    >
+      {value.length} / {maxLength}
+    </span>
+  </div>
+);
