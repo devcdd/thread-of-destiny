@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, devSignIn, getMe, getProviders, loadSession, signOut, type IMe, type IProviders, type TDevKey } from "./api";
-import { DevModeFab } from "./components/DevModeFab";
+import { ApiError, devSignIn, getMe, getProviders, loadSession, signOut, type IMe, type IProviders } from "./api";
+import { DevModeFab, type TDevMode } from "./components/DevModeFab";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
-import { useFont } from "./settings";
+import { useFont, useHandFont } from "./settings";
 
 export const App = () => {
   const [font, setFont] = useFont();
+  const [handFont, setHandFont] = useHandFont();
   const [providers, setProviders] = useState<IProviders>();
   // undefined는 확인하는 중, null은 로그인하지 않은 상태다.
   const [me, setMe] = useState<IMe | null>();
@@ -36,10 +37,16 @@ export const App = () => {
     void reloadMe();
   }, [reloadMe]);
 
-  const switchMode = async (key: TDevKey) => {
+  const switchMode = async (mode: TDevMode) => {
+    if (mode === "guest") {
+      await signOut();
+      setDevKey(undefined);
+      setMe(null);
+      return;
+    }
     try {
-      await devSignIn(key);
-      setDevKey(key);
+      await devSignIn(mode);
+      setDevKey(mode);
       // 모드를 바꾸면 보던 날짜와 입력 중이던 글을 버리고 그 사람의 오늘부터 다시 본다.
       setMe(undefined);
       await reloadMe();
@@ -70,7 +77,17 @@ export const App = () => {
           }}
         />
       )}
-      {providers?.dev && <DevModeFab current={me ? devKey : undefined} onSelect={switchMode} />}
+      {providers?.dev && (
+        <DevModeFab
+          current={me ? devKey : me === null ? "guest" : undefined}
+          onSelect={switchMode}
+          handFontId={font === "hand" ? handFont.id : undefined}
+          onHandFontSelect={id => {
+            setHandFont(id);
+            setFont("hand");
+          }}
+        />
+      )}
     </>
   );
 };

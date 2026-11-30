@@ -1,22 +1,38 @@
 import { useState } from "react";
 import type { TDevKey } from "../api";
+import { HAND_FONTS } from "../fonts";
 import { cx } from "./ui";
 
-const MODES: { id: TDevKey; label: string; color: string }[] = [
+/** 비로그인은 로그아웃해서 로그인 화면을 본다 */
+export type TDevMode = TDevKey | "guest";
+
+const MODES: { id: TDevMode; label: string; color: string }[] = [
   { id: "male", label: "남자 모드", color: "var(--color-male)" },
   { id: "female", label: "여자 모드", color: "var(--color-female)" },
+  { id: "guest", label: "비로그인", color: "var(--color-muted)" },
 ];
 
-/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보이고, 남자와 여자 더미 사용자를 오간다 */
-export const DevModeFab = ({ current, onSelect }: { current?: TDevKey; onSelect: (key: TDevKey) => Promise<void> }) => {
+interface IDevModeFabProps {
+  current?: TDevMode;
+  onSelect: (mode: TDevMode) => Promise<void>;
+  /** 프리텐다드를 쓰는 중이면 비어 있다 */
+  handFontId?: string;
+  onHandFontSelect: (id: string) => void;
+}
+
+const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
+
+/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고 손글씨 글꼴 후보를 바꿔 본다 */
+export const DevModeFab = ({ current, onSelect, handFontId, onHandFontSelect }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const active = MODES.find(({ id }) => id === current);
 
   return (
-    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 font-sans">
+    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 font-sans text-[14px]">
       {isOpen && (
-        <div className="flex flex-col gap-1 rounded-2xl border border-line bg-card p-1.5 shadow-lg shadow-ink/10">
+        <div className="flex max-h-[70dvh] w-60 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-card p-1.5 shadow-lg shadow-ink/10">
+          <p className={SECTION_TITLE}>보는 사람</p>
           {MODES.map(({ id, label, color }) => (
             <button
               key={id}
@@ -29,13 +45,26 @@ export const DevModeFab = ({ current, onSelect }: { current?: TDevKey; onSelect:
                   setIsOpen(false);
                 });
               }}
-              className={cx(
-                "flex h-9 items-center gap-2 rounded-xl px-3 text-[14px]",
-                id === current ? "bg-paper font-semibold" : "hover:bg-paper",
-              )}
+              className={cx("flex h-9 shrink-0 items-center gap-2 rounded-xl px-3", id === current ? "bg-paper font-semibold" : "hover:bg-paper")}
             >
               <span className="size-2.5 rounded-full" style={{ background: color }} />
               {label}
+            </button>
+          ))}
+          <p className={cx(SECTION_TITLE, "mt-1 border-t border-line pt-2")}>손글씨 글꼴</p>
+          {HAND_FONTS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === handFontId}
+              onClick={() => onHandFontSelect(id)}
+              className={cx(
+                "flex h-8 shrink-0 items-center justify-between rounded-xl px-3 text-left",
+                id === handFontId ? "bg-paper font-semibold" : "hover:bg-paper",
+              )}
+            >
+              {label}
+              {id === handFontId && <span className="text-thread">✓</span>}
             </button>
           ))}
         </div>
