@@ -1,4 +1,6 @@
 #include "Shared.xcconfig"
 
-// 시뮬레이터에서 맥의 pnpm dev(Vite)를 연다. xcconfig에서 //는 주석이라 $()로 끊어 쓴다.
-TOD_BASE_URL = http:/$()/localhost:5173
+// 지금은 Debug도 운영 웹을 연다. 맥의 pnpm dev를 보려면 아래 줄로 바꾼다.
+// 실제 기기에서는 localhost가 휴대폰 자신이라 맥의 내부 IP(http:/$()/192.168.x.x:5173)를 적는다.
+// TOD_BASE_URL = http:/$()/localhost:5173
+TOD_BASE_URL = https:/$()/thread-of-destiny.cdd.co.kr
