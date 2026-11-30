@@ -18,8 +18,8 @@ interface IDevModeFabProps {
   /** 손글씨 후보 id, 또는 프리텐다드를 쓰는 중이면 "sans" */
   fontId: string;
   onFontSelect: (id: string) => void;
-  /** 웹 하단 앱바가 있으면 그 위로 올린다 */
-  isRaised: boolean;
+  /** 아래에 깔린 막대 수. 웹 하단 앱바와 채팅 입력칸이 있으면 그만큼 위로 올린다 */
+  raise: number;
 }
 
 // 프리텐다드는 손글씨 후보가 아니라 설정의 글꼴 종류라서 id를 "sans"로 따로 둔다.
@@ -28,7 +28,7 @@ const FONT_CHOICES = [...HAND_FONTS.map(({ id, label }) => ({ id, label })), { i
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
 
 /** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고 글꼴 후보를 바꿔 본다 */
-export const DevModeFab = ({ current, onSelect, fontId, onFontSelect, isRaised }: IDevModeFabProps) => {
+export const DevModeFab = ({ current, onSelect, fontId, onFontSelect, raise }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const active = MODES.find(({ id }) => id === current);
@@ -37,7 +37,9 @@ export const DevModeFab = ({ current, onSelect, fontId, onFontSelect, isRaised }
     <div
       className={cx(
         "fixed right-4 z-40 flex flex-col items-end gap-2 font-sans text-[14px]",
-        isRaised ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
+        raise === 0 && "bottom-[max(1rem,env(safe-area-inset-bottom))]",
+        raise === 1 && "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
+        raise >= 2 && "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]",
       )}
     >
       {isOpen && (

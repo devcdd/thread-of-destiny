@@ -4,6 +4,7 @@ import { colorsOf } from "./colors";
 import { BottomBar } from "./components/BottomBar";
 import { DecideList } from "./components/decide/DecideList";
 import { NewQuestion } from "./components/decide/NewQuestion";
+import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
 import { Diary } from "./components/Diary";
@@ -103,6 +104,10 @@ export const App = () => {
             onChanged={refreshMe}
           />
         );
+      case "question-chat":
+        return (
+          <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} onOpenSettings={openSettings} />
+        );
       default:
         return <Diary me={current} colors={colors} onMeChange={refreshMe} onOpenSettings={openSettings} />;
     }
@@ -147,7 +152,7 @@ export const App = () => {
             setHandFont(id);
             setFont("hand");
           }}
-          isRaised={Boolean(me) && !IS_NATIVE_SHELL}
+          raise={!me ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}
     </ToastProvider>

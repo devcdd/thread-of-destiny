@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  addQuestionMessage,
   addQuestionOption,
   answerQuestion,
   getQuestion,
@@ -11,7 +10,7 @@ import {
 import { josa } from "../../josa";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
-import { Avatar, BackIcon, Button, cx, PageHeader } from "../ui";
+import { Avatar, BackIcon, Button, ChevronIcon, cx, PageHeader } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
@@ -107,6 +106,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
   const q = question;
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
+  const lastMessage = q.messages.at(-1);
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
   const waitingText = (() => {
@@ -267,27 +267,21 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
       </section>
 
       {q.mode === "together" && (
-        <section className="mt-4 rounded-3xl border border-line bg-card p-4">
-          <h2 className="mb-3 text-[0.9rem] text-muted">같이 이야기하기</h2>
-          {q.messages.length === 0 && <p className="mb-3 text-[0.9rem] text-muted">아직 나눈 이야기가 없어요.</p>}
-          <ul className="mb-3 flex flex-col gap-2">
-            {q.messages.map(message => {
-              const author = nameOf(message.authorId);
-              const isMine = message.authorId === user.id;
-              return (
-                <li key={message.id} className={cx("flex", isMine ? "justify-end" : "justify-start")}>
-                  <p
-                    className="max-w-[80%] rounded-2xl px-3 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap text-white"
-                    style={{ background: author.color }}
-                  >
-                    {message.body}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-          <InlineForm placeholder="이야기 남기기" submitLabel="보내기" maxLength={500} onSubmit={text => act(() => addQuestionMessage(q.id, text))} />
-        </section>
+        <button
+          type="button"
+          onClick={() => navigate(`/decide/${q.id}/chat`)}
+          className="mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">대화 더 나누기{q.messages.length > 0 && ` (${q.messages.length})`}</span>
+            <span className="mt-0.5 block truncate text-[0.9rem] text-muted">
+              {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 이야기가 없어요"}
+            </span>
+          </span>
+          <span className="shrink-0 text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
       )}
     </main>
   );
