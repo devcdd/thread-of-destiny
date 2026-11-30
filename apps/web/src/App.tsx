@@ -66,6 +66,8 @@ const AppBody = () => {
 
   const handleSignOut = () => {
     setIsSettingsOpen(false);
+    // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
+    pendingInvite.set(null);
     haptic("medium");
     void signOut().then(() => {
       setDevKey(undefined);
@@ -147,13 +149,13 @@ const AppBody = () => {
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
-    if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} />;
+    if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} onSignOut={handleSignOut} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
       return (
         <>
           {joinError && <p className="mx-auto max-w-sm px-6 pt-6 text-center text-[0.9rem] text-thread">{joinError}</p>}
-          <InviteCreate user={user} onPartnerJoined={watchPartner} />
+          <InviteCreate user={user} onPartnerJoined={watchPartner} onSignOut={handleSignOut} />
         </>
       );
     }

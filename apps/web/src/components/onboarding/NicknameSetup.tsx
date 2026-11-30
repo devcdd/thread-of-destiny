@@ -4,7 +4,7 @@ import { Button } from "../ui";
 import { Centered } from "./Centered";
 
 /** 첫 로그인 뒤 한 번. 상대 화면과 초대 카드에 이 이름이 나온다 */
-export const NicknameSetup = ({ onDone }: { onDone: () => Promise<void> }) => {
+export const NicknameSetup = ({ onDone, onSignOut }: { onDone: () => Promise<void>; onSignOut: () => void }) => {
   const [nickname, setNickname] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -17,7 +17,7 @@ export const NicknameSetup = ({ onDone }: { onDone: () => Promise<void> }) => {
       .finally(() => setIsSaving(false));
   };
   return (
-    <Centered>
+    <Centered onSignOut={onSignOut}>
       <h1 className="text-[1.3rem] font-bold">뭐라고 불러 드릴까요?</h1>
       <p className="mt-2 text-center text-[0.9rem] text-muted">상대 화면과 초대 카드에 이 이름이 보여요.</p>
       <form

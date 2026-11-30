@@ -18,7 +18,15 @@ const remainingText = (expiresAt: string, now: number) => {
 };
 
 /** 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 복사로 보낸다 */
-export const InviteCreate = ({ user, onPartnerJoined }: { user: IUser; onPartnerJoined: () => Promise<void> }) => {
+export const InviteCreate = ({
+  user,
+  onPartnerJoined,
+  onSignOut,
+}: {
+  user: IUser;
+  onPartnerJoined: () => Promise<void>;
+  onSignOut: () => void;
+}) => {
   const [invite, setInvite] = useState<IInvite>();
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string>();
@@ -56,7 +64,7 @@ export const InviteCreate = ({ user, onPartnerJoined }: { user: IUser; onPartner
   };
 
   return (
-    <Centered>
+    <Centered onSignOut={onSignOut}>
       <div className="flex items-center gap-2">
         <Avatar user={user} color="var(--color-thread)" size={32} />
         <span className="font-bold">{user.nickname}</span>
