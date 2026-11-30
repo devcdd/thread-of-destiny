@@ -1,7 +1,22 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
+
+/**
+ * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
+ * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(48px에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.
+ */
+export const DateInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
+  <input
+    type="date"
+    className={cx(
+      "block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left leading-[46px] text-ink [&::-webkit-date-and-time-value]:text-left",
+      className,
+    )}
+    {...props}
+  />
+);
 
 type TButtonVariant = "primary" | "ghost" | "line";
 
