@@ -1,0 +1,189 @@
+import Observation
+import UIKit
+import WebKit
+
+/// 웹 화면 하나를 띄우고, 웹과 주고받는 메시지(apps/web/src/shell.ts의 callNative, notifyNative)를 처리한다.
+@MainActor
+@Observable
+final class WebShell: NSObject {
+    enum Tab: String, CaseIterable, Identifiable {
+        case diary
+        case decide
+
+        var id: String { rawValue }
+        var path: String { self == .diary ? "/" : "/decide" }
+        var title: String { self == .diary ? "일상 기록" : "우리 이거 정하자" }
+        var symbol: String { self == .diary ? "book" : "checklist" }
+        var activeSymbol: String { self == .diary ? "book.fill" : "checklist.checked" }
+    }
+
+    private(set) var tab: Tab = .diary
+    private(set) var showsTabBar = false
+    private(set) var waiting = 0
+    private(set) var loadError: String?
+
+    @ObservationIgnored let webView: WKWebView
+    @ObservationIgnored private let appleSignIn = AppleSignIn()
+
+    override init() {
+        let configuration = WKWebViewConfiguration()
+        // 웹(shell.ts)은 이 이름을 보고 자기 하단 앱바를 숨긴다.
+        configuration.applicationNameForUserAgent = "Mobile/15E148 ThreadOfDestinyApp/1.0"
+        configuration.allowsInlineMediaPlayback = true
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+
+        webView.configuration.userContentController.addScriptMessageHandler(
+            ScriptBridge(shell: self), contentWorld: .page, name: "tod")
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+        webView.load(URLRequest(url: AppConfig.baseURL))
+    }
+
+    func reload() {
+        loadError = nil
+        if webView.url == nil {
+            webView.load(URLRequest(url: AppConfig.baseURL))
+        } else {
+            webView.reload()
+        }
+    }
+
+    func select(_ next: Tab) {
+        if next != tab { Haptics.play("selection") }
+        tab = next
+        // 웹의 history 라우터로 화면만 바꾼다. 이미 그 주소면 웹이 무시한다.
+        webView.evaluateJavaScript("window.todNavigate?.(\(jsString(next.path)))")
+    }
+
+    fileprivate func handle(_ body: Any) async throws -> Any? {
+        guard let message = body as? [String: Any], let type = message["type"] as? String else {
+            throw BridgeError("메시지 형식이 맞지 않습니다")
+        }
+        switch type {
+        case "appleSignIn":
+            guard let nonce = message["nonce"] as? String, !nonce.isEmpty else { throw BridgeError("nonce가 필요합니다") }
+            return try await appleSignIn.idToken(hashedNonce: nonce)
+        case "haptic":
+            Haptics.play(message["kind"] as? String ?? "")
+            return nil
+        case "state":
+            if let path = message["path"] as? String { tab = path.hasPrefix("/decide") ? .decide : .diary }
+            if let showTabs = message["showTabs"] as? Bool { showsTabBar = showTabs }
+            if let count = message["waiting"] as? Int { waiting = count }
+            return nil
+        default:
+            throw BridgeError("모르는 메시지입니다: \(type)")
+        }
+    }
+
+    private func isOwnPage(_ url: URL) -> Bool {
+        url.host == AppConfig.baseURL.host && url.port == AppConfig.baseURL.port
+    }
+
+    // 카카오 웹 로그인은 카카오 페이지에 다녀와서 우리 주소로 돌아와야 해서 앱 안에서 연다.
+    private static let inAppHostSuffixes = ["kakao.com", "kakao.co.kr", "daum.net"]
+
+    private func opensInApp(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host else { return false }
+        return Self.inAppHostSuffixes.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    private func jsString(_ value: String) -> String {
+        let data = try? JSONSerialization.data(withJSONObject: [value])
+        let array = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"/\"]"
+        return String(array.dropFirst().dropLast())
+    }
+}
+
+extension WebShell: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = navigationAction.request.url else { return .cancel }
+        // iframe 안의 이동이나 about:blank, blob: 같은 내부 주소는 그대로 둔다.
+        if navigationAction.targetFrame?.isMainFrame == false { return .allow }
+        if ["about", "blob", "data"].contains(url.scheme) || isOwnPage(url) || opensInApp(url) { return .allow }
+        // 우리 웹 밖으로 나가는 링크(전화, 메일, 다른 사이트)는 앱 안에 가두지 않고 시스템에 맡긴다.
+        await UIApplication.shared.open(url)
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loadError = nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        showLoadError(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        showLoadError(error)
+    }
+
+    // 메모리가 부족해 웹 프로세스가 죽으면 빈 화면이 남아서 다시 띄운다.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+
+    private func showLoadError(_ error: Error) {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+        loadError = nsError.localizedDescription
+    }
+}
+
+extension WebShell: WKUIDelegate {
+    // target="_blank"나 window.open은 새 웹뷰 대신 시스템 브라우저로 연다.
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url { UIApplication.shared.open(url) }
+        return nil
+    }
+}
+
+/// WKUserContentController가 핸들러를 강하게 잡아서, WebShell과 서로 잡는 순환을 끊으려고 약하게 둔다.
+private final class ScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
+    weak var shell: WebShell?
+
+    init(shell: WebShell) {
+        self.shell = shell
+    }
+
+    // 여기서 돌려준 두 번째 값(오류 문자열)은 웹의 postMessage Promise를 그 메시지로 reject한다.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let shell else { return (nil, "앱이 준비되지 않았습니다") }
+        do {
+            return (try await shell.handle(message.body), nil)
+        } catch let error as BridgeError {
+            return (nil, error.message)
+        } catch {
+            return (nil, error.localizedDescription)
+        }
+    }
+}
+
+struct BridgeError: Error {
+    let message: String
+
+    init(_ message: String) {
+        self.message = message
+    }
+}
+
+enum AppConfig {
+    /// Config/Debug.xcconfig, Release.xcconfig의 TOD_BASE_URL이 Info.plist를 거쳐 들어온다.
+    static let baseURL: URL = {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "TODBaseURL") as? String, let url = URL(string: raw) else {
+            fatalError("Info.plist에 TODBaseURL이 없습니다")
+        }
+        return url
+    }()
+}

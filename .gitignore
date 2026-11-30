@@ -8,3 +8,8 @@ server/bin/
 *.log
 .claude/worktrees/
 server/data/
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+apps/ios/build/

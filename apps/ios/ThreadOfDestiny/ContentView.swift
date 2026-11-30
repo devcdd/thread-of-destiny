@@ -1,0 +1,114 @@
+import SwiftUI
+import WebKit
+
+struct ContentView: View {
+    @State private var shell = WebShell()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                WebView(webView: shell.webView)
+                    // 웹이 env(safe-area-inset-*)로 상단 여백을 직접 잡는다. 탭바가 없을 때는 아래까지 웹이 채운다.
+                    .ignoresSafeArea(edges: shell.showsTabBar ? .top : .vertical)
+                if let message = shell.loadError {
+                    LoadErrorView(message: message, onRetry: shell.reload)
+                }
+            }
+            if shell.showsTabBar {
+                TabBar(selected: shell.tab, waiting: shell.waiting, onSelect: shell.select)
+            }
+        }
+        // 키보드는 WKWebView가 알아서 피한다. SwiftUI가 화면을 줄이면 탭바가 키보드 위로 따라 올라온다.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+}
+
+private struct WebView: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+private struct TabBar: View {
+    let selected: WebShell.Tab
+    let waiting: Int
+    let onSelect: (WebShell.Tab) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(WebShell.Tab.allCases) { tab in
+                let isActive = tab == selected
+                Button {
+                    onSelect(tab)
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: isActive ? tab.activeSymbol : tab.symbol)
+                            .font(.system(size: 20))
+                            .frame(height: 24)
+                            .overlay(alignment: .topTrailing) {
+                                if tab == .decide && waiting > 0 {
+                                    Badge(count: waiting).offset(x: 14, y: -6)
+                                }
+                            }
+                        Text(tab.title)
+                            .font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isActive ? .isSelected : [])
+            }
+        }
+        .padding(.top, 4)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+}
+
+private struct Badge: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.system(size: 11, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Capsule().fill(Color.thread))
+    }
+}
+
+private struct LoadErrorView: View {
+    let message: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("연결하지 못했어요")
+                .font(.headline)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("다시 시도", action: onRetry)
+                .buttonStyle(.borderedProminent)
+                .tint(Color.thread)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground))
+    }
+}
+
+extension Color {
+    /// 웹 index.css의 --color-thread와 맞춘다.
+    static let thread = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0xe0 / 255, green: 0x67 / 255, blue: 0x5c / 255, alpha: 1)
+            : UIColor(red: 0xc4 / 255, green: 0x46 / 255, blue: 0x3c / 255, alpha: 1)
+    })
+}

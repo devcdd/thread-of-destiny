@@ -33,7 +33,7 @@
 
 - 내 색을 골라 두면 상대 화면에서도 내 글과 댓글이 그 색으로 보인다.
 - 손글씨와 프리텐다드 글꼴, 라이트와 다크 모드를 고른다.
-- 웹으로 만들고 앱은 웹뷰로 감싼다. 앱에서는 앱의 탭바를 쓴다.
+- 웹으로 만들고 iOS 앱은 웹뷰로 감싼다. 앱에서는 앱의 탭바와 네이티브 애플 로그인을 쓰고, 글을 남기거나 콕 찌를 때 햅틱이 울린다.
 
 ## 시작하기
 
@@ -50,6 +50,7 @@ pnpm dev        # PostgreSQL을 띄우고 서버(:8080)와 웹(:5173)을 같이 
 | 경로 | 내용 |
 | --- | --- |
 | `apps/web` | React, TypeScript, Tailwind CSS, Vite |
+| `apps/ios` | SwiftUI와 WKWebView로 감싼 iOS 앱. 자세한 내용은 [apps/ios/README.md](apps/ios/README.md) |
 | `server` | Go, PostgreSQL. 사진은 서버가 줄여서 파일로 둔다 |
 | `deploy/nginx` | 운영 서버의 nginx 설정 |
 | `.github/workflows/deploy.yml` | main에 올리면 테스트, 이미지 빌드, 서버 배포까지 한다 |
@@ -57,6 +58,10 @@ pnpm dev        # PostgreSQL을 띄우고 서버(:8080)와 웹(:5173)을 같이 
 ## 배포
 
 main에 올리면 GitHub Actions가 테스트를 돌리고 arm64 이미지를 ghcr.io에 올린 뒤, 서버에 들어가 `docker compose`로 새 이미지를 띄운다. 서버 배포 폴더에는 `.env`가 미리 있어야 한다. 운영 주소는 https://thread-of-destiny.cdd.co.kr 이다.
+
+웹의 애플 로그인 값(`VITE_APPLE_SERVICE_ID`, `VITE_APPLE_REDIRECT_URI`)은 빌드할 때 번들에 들어가서, 서버 `.env`가 아니라 GitHub 저장소의 Actions variables에 넣는다.
+
+iOS 앱은 운영 웹을 열기만 해서, 웹을 고칠 때마다 앱을 다시 낼 필요는 없다. 앱 쪽 코드를 바꿨을 때만 Xcode에서 Archive해서 올린다.
 
 ## 출처
 

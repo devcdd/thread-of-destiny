@@ -1,0 +1,4 @@
+#include "Shared.xcconfig"
+
+// 시뮬레이터에서 맥의 pnpm dev(Vite)를 연다. xcconfig에서 //는 주석이라 $()로 끊어 쓴다.
+TOD_BASE_URL = http:/$()/localhost:5173

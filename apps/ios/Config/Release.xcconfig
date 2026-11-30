@@ -1,0 +1,3 @@
+#include "Shared.xcconfig"
+
+TOD_BASE_URL = https:/$()/thread-of-destiny.cdd.co.kr
