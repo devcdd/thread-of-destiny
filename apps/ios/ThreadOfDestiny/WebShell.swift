@@ -43,6 +43,9 @@ final class WebShell: NSObject {
     private(set) var loadError: String?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
+    // 탭을 누른 직후 웹이 화면을 바꾸기 전에 보낸 옛 주소가 오면, 선택이 잠깐 앞 탭으로 돌아가 글자 굵기가 깜빡인다.
+    // 누른 탭의 주소가 돌아오거나 잠시 지날 때까지 다른 주소는 무시한다.
+    @ObservationIgnored private var pendingSelection: (path: String, until: Date)?
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
@@ -86,15 +89,18 @@ final class WebShell: NSObject {
         }
     }
 
-    /// 지금 주소와 가장 길게 겹치는 탭. "/"는 모든 주소와 겹친다
-    var selectedTab: TabItem? {
-        tabs.filter { $0.path == "/" || currentPath == $0.path || currentPath.hasPrefix($0.path + "/") }
+    var selectedTab: TabItem? { tab(for: currentPath) }
+
+    /// 주소와 가장 길게 겹치는 탭. "/"는 모든 주소와 겹친다
+    private func tab(for path: String) -> TabItem? {
+        tabs.filter { $0.path == "/" || path == $0.path || path.hasPrefix($0.path + "/") }
             .max { $0.path.count < $1.path.count }
     }
 
     func select(_ next: TabItem) {
         if next != selectedTab { Haptics.play("selection") }
         currentPath = next.path
+        pendingSelection = (next.path, Date().addingTimeInterval(1))
         // 웹의 history 라우터로 화면만 바꾼다. 이미 그 주소면 웹이 무시한다.
         webView.evaluateJavaScript("window.todNavigate?.(\(jsString(next.path)))")
     }
@@ -143,21 +149,32 @@ final class WebShell: NSObject {
             return try await PushNotifications.shared.register()
         case "state":
             isWebReady = true
-            if let path = message["path"] as? String { currentPath = path }
-            if let showTabs = message["showTabs"] as? Bool { showsTabBar = showTabs }
+            // 값이 같아도 대입하면 SwiftUI가 탭바를 다시 그려서 바뀐 것만 넣는다.
+            if let path = message["path"] as? String, acceptsPath(path), path != currentPath { currentPath = path }
+            if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar { showsTabBar = showTabs }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)
-                tabs = parsed.isEmpty ? TabItem.defaults : parsed
+                let next = parsed.isEmpty ? TabItem.defaults : parsed
+                if next != tabs { tabs = next }
             }
             // 예전 웹은 tabs 없이 waiting만 보낸다.
             if let count = message["waiting"] as? Int, message["tabs"] == nil,
-               let index = tabs.firstIndex(where: { $0.path == "/decide" }) {
+               let index = tabs.firstIndex(where: { $0.path == "/decide" }), tabs[index].badge != count {
                 tabs[index].badge = count
             }
             return nil
         default:
             return try await NativeFeatures.handle(type, message)
         }
+    }
+
+    private func acceptsPath(_ path: String) -> Bool {
+        guard let pending = pendingSelection else { return true }
+        if tab(for: path)?.path == pending.path || Date() > pending.until {
+            pendingSelection = nil
+            return true
+        }
+        return false
     }
 
     private func isOwnPage(_ url: URL) -> Bool {

@@ -57,8 +57,14 @@ private struct TabBar: View {
                                     Badge(count: tab.badge).offset(x: 14, y: -6)
                                 }
                             }
+                        // 굵기가 바뀌어도 글자 폭이 흔들리지 않게 굵은 글자 폭을 미리 잡아 둔다.
                         Text(tab.title)
-                            .font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                            .font(.system(size: 11, weight: .semibold))
+                            .hidden()
+                            .overlay {
+                                Text(tab.title)
+                                    .font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                            }
                     }
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .foregroundStyle(isActive ? Color.primary : Color.secondary)
@@ -69,6 +75,8 @@ private struct TabBar: View {
             }
         }
         .padding(.top, 4)
+        // 선택이 바뀔 때 글자가 서서히 바뀌며 번지지 않게 애니메이션을 끈다.
+        .transaction { $0.animation = nil }
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
