@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.33.0",
   "scripts": {
-    "dev": "pnpm db:up && pnpm run --parallel \"/^dev:/\"",
+    "dev": "pnpm db:up && pnpm run \"/^dev:/\"",
     "dev:web": "pnpm --filter web dev",
     "dev:server": "cd server && DEV_LOGIN=true go run .",
     "db:up": "docker compose up -d --wait db",
