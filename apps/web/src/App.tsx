@@ -147,9 +147,15 @@ const AppBody = () => {
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보이고, 팝업이 열린 동안에는 숨는다.
   const showTabs = me === undefined ? undefined : !isOnboarding && !isOverlayOpen;
   const waiting = me?.waitingQuestions ?? 0;
+  // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
+  const lastStateRef = useRef("");
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
-    notifyNative({ type: "state", path: location.pathname, showTabs, waiting });
+    const message = { type: "state", path: location.pathname, showTabs, waiting };
+    const key = JSON.stringify(message);
+    if (key === lastStateRef.current) return;
+    lastStateRef.current = key;
+    notifyNative(message);
   }, [route, showTabs, waiting]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
