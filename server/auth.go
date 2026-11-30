@@ -1,0 +1,536 @@
+package main
+
+// 로그인 흐름은 payboard-server의 auth.go를 그대로 옮겼다.
+// 애플은 앱이 받은 id_token을 검증하고, 카카오는 브라우저 로그인 뒤 PKCE로 code를 세션과 바꾼다.
+// 키가 비어 있으면 그 로그인은 503으로 막아 두고, 화면에는 버튼만 있다.
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+)
+
+const (
+	accessTokenTTL  = time.Hour
+	refreshTokenTTL = 60 * 24 * time.Hour
+	kakaoStateTTL   = 10 * time.Minute
+	authCodeTTL     = 2 * time.Minute
+
+	appleIssuer  = "https://appleid.apple.com"
+	appleKeysURL = "https://appleid.apple.com/auth/keys"
+)
+
+// 서버가 발급하는 모든 JWT의 claims. typ으로 용도를 나눠 state를 access token으로 쓰는 식의 혼용을 막는다.
+type serverClaims struct {
+	Type          string `json:"typ"`
+	RedirectTo    string `json:"redirect_to,omitempty"`
+	CodeChallenge string `json:"cc,omitempty"`
+	jwt.RegisteredClaims
+}
+
+type sessionResponse struct {
+	AccessToken  string `json:"accessToken"`
+	TokenType    string `json:"tokenType"`
+	ExpiresIn    int    `json:"expiresIn"`
+	RefreshToken string `json:"refreshToken"`
+	User         user   `json:"user"`
+}
+
+func (a *app) signServerToken(typ, subject string, ttl time.Duration, extra serverClaims) (string, error) {
+	now := a.now()
+	extra.Type = typ
+	extra.RegisteredClaims = jwt.RegisteredClaims{
+		Subject:   subject,
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, extra).SignedString(a.cfg.JWTSecret)
+}
+
+func (a *app) parseServerToken(raw, typ string) (*serverClaims, error) {
+	var claims serverClaims
+	_, err := jwt.ParseWithClaims(raw, &claims, func(*jwt.Token) (any, error) { return a.cfg.JWTSecret, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
+	if err != nil {
+		return nil, err
+	}
+	if claims.Type != typ {
+		return nil, errors.New("unexpected token type")
+	}
+	return &claims, nil
+}
+
+func (a *app) issueSession(ctx context.Context, u user) (sessionResponse, error) {
+	access, err := a.signServerToken("access", u.ID, accessTokenTTL, serverClaims{})
+	if err != nil {
+		return sessionResponse{}, err
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return sessionResponse{}, err
+	}
+	refresh := base64.RawURLEncoding.EncodeToString(raw)
+	if _, err := a.db.Exec(ctx, `insert into refresh_tokens (token_hash, user_id, expires_at) values ($1, $2, $3)`,
+		hashToken(refresh), u.ID, a.now().Add(refreshTokenTTL)); err != nil {
+		return sessionResponse{}, err
+	}
+	return sessionResponse{
+		AccessToken:  access,
+		TokenType:    "bearer",
+		ExpiresIn:    int(accessTokenTTL.Seconds()),
+		RefreshToken: refresh,
+		User:         u,
+	}, nil
+}
+
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+func bearerToken(header string) (string, error) {
+	scheme, token, ok := strings.Cut(header, " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(token) == "" {
+		return "", errors.New("Authorization 헤더는 Bearer <token> 꼴이어야 합니다")
+	}
+	return strings.TrimSpace(token), nil
+}
+
+type ctxKey struct{}
+
+func currentUser(r *http.Request) user { return r.Context().Value(ctxKey{}).(user) }
+
+func (a *app) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token, err := bearerToken(r.Header.Get("Authorization"))
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		claims, err := a.parseServerToken(token, "access")
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "로그인이 만료되었습니다")
+			return
+		}
+		u, err := a.getUser(r.Context(), claims.Subject)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+			return
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+	}
+}
+
+// requireCouple은 상대와 연결된 사용자만 들인다. 연결 화면은 아직 없어서 더미 사용자만 지나간다.
+func (a *app) requireCouple(next http.HandlerFunc) http.HandlerFunc {
+	return a.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if currentUser(r).CoupleID == nil {
+			writeError(w, http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
+			return
+		}
+		next(w, r)
+	})
+}
+
+// GET /api/auth/providers. 화면이 어떤 로그인 버튼을 눌러 볼 수 있는지 안다.
+func (a *app) handleProviders(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"apple": len(a.cfg.AppleClientIDs) > 0,
+		"kakao": a.cfg.KakaoRESTAPIKey != "" && a.cfg.KakaoRedirectURI != "",
+		"dev":   a.cfg.DevLogin,
+	})
+}
+
+// POST /api/auth/dev — 테스트용 남자, 여자 더미 사용자로 들어간다. DEV_LOGIN이 꺼져 있으면 없는 경로처럼 군다.
+func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.DevLogin {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Key string `json:"key"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || (body.Key != "male" && body.Key != "female") {
+		writeError(w, http.StatusBadRequest, "key는 male이나 female이어야 합니다")
+		return
+	}
+	var id string
+	if err := a.db.QueryRow(r.Context(), `update users set last_sign_in_at = now() where dev_key = $1 returning id::text`, body.Key).
+		Scan(&id); err != nil {
+		writeError(w, http.StatusNotFound, "더미 사용자가 없습니다. 서버를 -reset-seed로 다시 켜 주세요")
+		return
+	}
+	u, err := a.getUser(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	a.respondSession(w, r, u)
+}
+
+func (a *app) respondSession(w http.ResponseWriter, r *http.Request, u user) {
+	session, err := a.issueSession(r.Context(), u)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "세션을 만들지 못했습니다")
+		return
+	}
+	writeJSON(w, http.StatusOK, session)
+}
+
+func (a *app) handleAppleSignIn(w http.ResponseWriter, r *http.Request) {
+	if len(a.cfg.AppleClientIDs) == 0 {
+		writeError(w, http.StatusServiceUnavailable, "애플 로그인은 아직 준비 중입니다")
+		return
+	}
+	var body struct {
+		IDToken string `json:"idToken"`
+		Nonce   string `json:"nonce"`
+	}
+	if err := readJSON(r, &body, 1<<20); err != nil || body.IDToken == "" || body.Nonce == "" {
+		writeError(w, http.StatusBadRequest, "idToken과 nonce가 필요합니다")
+		return
+	}
+	sub, email, err := a.verifyAppleIDToken(r.Context(), body.IDToken, body.Nonce)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, fmt.Sprintf("애플 로그인을 확인하지 못했습니다: %v", err))
+		return
+	}
+	u, err := a.signIn(r.Context(), "apple", sub, email)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "로그인하지 못했습니다")
+		return
+	}
+	a.respondSession(w, r, u)
+}
+
+// signIn은 처음 들어온 계정이면 사용자를 만들고, 아니면 마지막 로그인 시각만 바꾼다.
+func (a *app) signIn(ctx context.Context, provider, providerUserID, email string) (user, error) {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return user{}, err
+	}
+	defer tx.Rollback(ctx)
+	var id string
+	err = tx.QueryRow(ctx, `
+		update users u set last_sign_in_at = now(), email = coalesce(nullif($3, ''), u.email)
+		from identities i
+		where i.user_id = u.id and i.provider = $1 and i.provider_user_id = $2
+		returning u.id::text`, provider, providerUserID, email).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `insert into users (email, last_sign_in_at) values (nullif($1, ''), now()) returning id::text`, email).Scan(&id)
+		if err == nil {
+			_, err = tx.Exec(ctx, `insert into identities (provider, provider_user_id, user_id) values ($1, $2, $3)`,
+				provider, providerUserID, id)
+		}
+	}
+	if err != nil {
+		return user{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return user{}, err
+	}
+	return a.getUser(ctx, id)
+}
+
+type appleKeySet struct {
+	mu        sync.Mutex
+	keys      map[string]*rsa.PublicKey
+	fetchedAt time.Time
+}
+
+// 키 회전에 대비해 모르는 kid가 오면 다시 받되, 위조 토큰으로 애플을 두드리지 않게 1분에 한 번만 받는다.
+func (a *app) appleKey(ctx context.Context, kid string) (*rsa.PublicKey, error) {
+	a.appleKeys.mu.Lock()
+	defer a.appleKeys.mu.Unlock()
+	if key, ok := a.appleKeys.keys[kid]; ok {
+		return key, nil
+	}
+	if time.Since(a.appleKeys.fetchedAt) < time.Minute {
+		return nil, errors.New("unknown apple key id")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, appleKeysURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := a.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	var set struct {
+		Keys []struct {
+			Kid string `json:"kid"`
+			N   string `json:"n"`
+			E   string `json:"e"`
+		} `json:"keys"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&set); err != nil {
+		return nil, err
+	}
+	keys := make(map[string]*rsa.PublicKey, len(set.Keys))
+	for _, k := range set.Keys {
+		n, errN := base64.RawURLEncoding.DecodeString(k.N)
+		e, errE := base64.RawURLEncoding.DecodeString(k.E)
+		if errN != nil || errE != nil {
+			continue
+		}
+		keys[k.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
+	}
+	a.appleKeys.keys = keys
+	a.appleKeys.fetchedAt = time.Now()
+	if key, ok := keys[kid]; ok {
+		return key, nil
+	}
+	return nil, errors.New("unknown apple key id")
+}
+
+func (a *app) verifyAppleIDToken(ctx context.Context, idToken, rawNonce string) (sub, email string, err error) {
+	var claims struct {
+		Nonce string `json:"nonce"`
+		Email string `json:"email"`
+		jwt.RegisteredClaims
+	}
+	_, err = jwt.ParseWithClaims(idToken, &claims, func(t *jwt.Token) (any, error) {
+		kid, _ := t.Header["kid"].(string)
+		return a.appleKey(ctx, kid)
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
+		jwt.WithIssuer(appleIssuer),
+		jwt.WithExpirationRequired())
+	if err != nil {
+		return "", "", err
+	}
+	if !slices.ContainsFunc(claims.Audience, func(aud string) bool { return slices.Contains(a.cfg.AppleClientIDs, aud) }) {
+		return "", "", errors.New("audience not allowed")
+	}
+	// 앱은 원문 nonce의 sha256(hex)를 애플에 넘기므로 같은 방식으로 해시해서 비교한다.
+	sum := sha256.Sum256([]byte(rawNonce))
+	if claims.Nonce != hex.EncodeToString(sum[:]) {
+		return "", "", errors.New("nonce mismatch")
+	}
+	if claims.Subject == "" {
+		return "", "", errors.New("missing subject")
+	}
+	return claims.Subject, claims.Email, nil
+}
+
+func (a *app) kakaoReady(w http.ResponseWriter) bool {
+	if a.cfg.KakaoRESTAPIKey == "" || a.cfg.KakaoRedirectURI == "" {
+		writeError(w, http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중입니다")
+		return false
+	}
+	return true
+}
+
+// 앱이 브라우저로 여는 진입점. redirect_to와 PKCE challenge를 서명한 state에 담아 콜백까지 들고 간다.
+func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) {
+	if !a.kakaoReady(w) {
+		return
+	}
+	redirectTo := r.URL.Query().Get("redirect_to")
+	challenge := r.URL.Query().Get("code_challenge")
+	if !slices.Contains(a.cfg.AppRedirectURLs, redirectTo) {
+		writeError(w, http.StatusBadRequest, "허용하지 않은 redirect_to입니다")
+		return
+	}
+	if len(challenge) < 43 {
+		writeError(w, http.StatusBadRequest, "code_challenge(S256)가 필요합니다")
+		return
+	}
+	state, err := a.signServerToken("kakao_state", "", kakaoStateTTL, serverClaims{RedirectTo: redirectTo, CodeChallenge: challenge})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "로그인을 시작하지 못했습니다")
+		return
+	}
+	q := url.Values{
+		"client_id":     {a.cfg.KakaoRESTAPIKey},
+		"redirect_uri":  {a.cfg.KakaoRedirectURI},
+		"response_type": {"code"},
+		"state":         {state},
+	}
+	http.Redirect(w, r, "https://kauth.kakao.com/oauth/authorize?"+q.Encode(), http.StatusFound)
+}
+
+func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) {
+	if !a.kakaoReady(w) {
+		return
+	}
+	state, err := a.parseServerToken(r.URL.Query().Get("state"), "kakao_state")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid state")
+		return
+	}
+	back := func(params url.Values) {
+		http.Redirect(w, r, appendQuery(state.RedirectTo, params), http.StatusFound)
+	}
+	if e := r.URL.Query().Get("error"); e != "" {
+		back(url.Values{"error": {e}})
+		return
+	}
+	kakaoID, email, err := a.fetchKakaoUser(r.Context(), r.URL.Query().Get("code"))
+	if err != nil {
+		back(url.Values{"error": {"kakao_failed"}})
+		return
+	}
+	u, err := a.signIn(r.Context(), "kakao", kakaoID, email)
+	if err != nil {
+		back(url.Values{"error": {"server_error"}})
+		return
+	}
+	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge})
+	if err != nil {
+		back(url.Values{"error": {"server_error"}})
+		return
+	}
+	back(url.Values{"code": {code}})
+}
+
+// 딥링크로 받은 code는 다른 앱이 가로챌 수 있어서, 처음 요청한 앱만 아는 code_verifier가 있어야 세션을 준다.
+func (a *app) handleKakaoExchange(w http.ResponseWriter, r *http.Request) {
+	if !a.kakaoReady(w) {
+		return
+	}
+	var body struct {
+		Code         string `json:"code"`
+		CodeVerifier string `json:"codeVerifier"`
+	}
+	if err := readJSON(r, &body, 1<<20); err != nil || body.Code == "" || body.CodeVerifier == "" {
+		writeError(w, http.StatusBadRequest, "code와 codeVerifier가 필요합니다")
+		return
+	}
+	claims, err := a.parseServerToken(body.Code, "auth_code")
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid code")
+		return
+	}
+	sum := sha256.Sum256([]byte(body.CodeVerifier))
+	if base64.RawURLEncoding.EncodeToString(sum[:]) != claims.CodeChallenge {
+		writeError(w, http.StatusUnauthorized, "code_verifier mismatch")
+		return
+	}
+	u, err := a.getUser(r.Context(), claims.Subject)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+		return
+	}
+	a.respondSession(w, r, u)
+}
+
+func (a *app) fetchKakaoUser(ctx context.Context, code string) (id, email string, err error) {
+	form := url.Values{
+		"grant_type":   {"authorization_code"},
+		"client_id":    {a.cfg.KakaoRESTAPIKey},
+		"redirect_uri": {a.cfg.KakaoRedirectURI},
+		"code":         {code},
+	}
+	if a.cfg.KakaoClientSecret != "" {
+		form.Set("client_secret", a.cfg.KakaoClientSecret)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://kauth.kakao.com/oauth/token", strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var token struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := a.doJSON(req, &token); err != nil {
+		return "", "", fmt.Errorf("token: %w", err)
+	}
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, "https://kapi.kakao.com/v2/user/me", nil)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+	var me struct {
+		ID           int64 `json:"id"`
+		KakaoAccount struct {
+			Email string `json:"email"`
+		} `json:"kakao_account"`
+	}
+	if err := a.doJSON(req, &me); err != nil {
+		return "", "", fmt.Errorf("user: %w", err)
+	}
+	if me.ID == 0 {
+		return "", "", errors.New("missing kakao user id")
+	}
+	return strconv.FormatInt(me.ID, 10), me.KakaoAccount.Email, nil
+}
+
+func (a *app) doJSON(req *http.Request, out any) error {
+	res, err := a.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+		return fmt.Errorf("status=%d body=%s", res.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return json.NewDecoder(res.Body).Decode(out)
+}
+
+// 한 번 쓴 refresh token은 지워서, 훔친 토큰을 다시 쓰면 실패하게 한다.
+func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+	if err := readJSON(r, &body, 1<<20); err != nil || body.RefreshToken == "" {
+		writeError(w, http.StatusBadRequest, "refreshToken이 필요합니다")
+		return
+	}
+	var userID string
+	err := a.db.QueryRow(r.Context(), `delete from refresh_tokens where token_hash = $1 and expires_at > now() returning user_id::text`,
+		hashToken(body.RefreshToken)).Scan(&userID)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "다시 로그인해 주세요")
+		return
+	}
+	u, err := a.getUser(r.Context(), userID)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+		return
+	}
+	a.respondSession(w, r, u)
+}
+
+func (a *app) handleSignOut(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+	if err := readJSON(r, &body, 1<<20); err != nil || body.RefreshToken == "" {
+		writeError(w, http.StatusBadRequest, "refreshToken이 필요합니다")
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `delete from refresh_tokens where token_hash = $1`, hashToken(body.RefreshToken)); err != nil {
+		writeError(w, http.StatusInternalServerError, "로그아웃하지 못했습니다")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func appendQuery(rawURL string, params url.Values) string {
+	sep := "?"
+	if strings.Contains(rawURL, "?") {
+		sep = "&"
+	}
+	return rawURL + sep + params.Encode()
+}

@@ -1,0 +1,263 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type comment struct {
+	ID        string    `json:"id"`
+	AuthorID  string    `json:"authorId"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type entry struct {
+	ID        string    `json:"id"`
+	AuthorID  string    `json:"authorId"`
+	Day       string    `json:"day"`
+	Body      string    `json:"body"`
+	Late      bool      `json:"late"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	// 글쓴이 본인이고 쓴 날(한국 시간) 안일 때만 true다.
+	Editable bool      `json:"editable"`
+	Comments []comment `json:"comments"`
+}
+
+const entryCols = `id::text, user_id::text, day, body, late, created_at, updated_at`
+
+func (a *app) scanEntry(row pgx.Row, viewerID string) (entry, error) {
+	var (
+		e entry
+		d time.Time
+	)
+	if err := row.Scan(&e.ID, &e.AuthorID, &d, &e.Body, &e.Late, &e.CreatedAt, &e.UpdatedAt); err != nil {
+		return entry{}, err
+	}
+	e.Day = formatDay(d)
+	e.Editable = e.AuthorID == viewerID && canEdit(e.CreatedAt, a.now())
+	e.Comments = []comment{}
+	return e, nil
+}
+
+func (a *app) loadComments(ctx context.Context, e *entry) error {
+	rows, err := a.db.Query(ctx, `select id::text, user_id::text, body, created_at from comments where entry_id = $1 order by created_at`, e.ID)
+	if err != nil {
+		return err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (comment, error) {
+		var c comment
+		return c, row.Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt)
+	})
+	if err != nil {
+		return err
+	}
+	e.Comments = list
+	return nil
+}
+
+// GET /api/calendar?month=YYYY-MM — 캘린더가 날짜마다 누가 썼는지 표시하는 데 쓴다.
+func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseMonth(r.URL.Query().Get("month"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	u := currentUser(r)
+	rows, err := a.db.Query(r.Context(), `
+		select e.day, bool_or(e.user_id = $2), bool_or(e.user_id <> $2)
+		from entries e join users u on u.id = e.user_id
+		where u.couple_id = $1 and e.day >= $3 and e.day < $4
+		group by e.day order by e.day`, u.CoupleID, u.ID, from, to)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	type calendarDay struct {
+		Day     string `json:"day"`
+		Mine    bool   `json:"mine"`
+		Partner bool   `json:"partner"`
+	}
+	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (calendarDay, error) {
+		var (
+			c calendarDay
+			d time.Time
+		)
+		err := row.Scan(&d, &c.Mine, &c.Partner)
+		c.Day = formatDay(d)
+		return c, err
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"days": days})
+}
+
+// GET /api/days/{day} — 그날 내 글과 상대 글을 댓글과 함께 돌려준다. 안 쓴 쪽은 null이다.
+func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
+	d, err := parseDay(r.PathValue("day"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(r)
+	rows, err := a.db.Query(ctx, `
+		select `+prefixed("e.", entryCols)+` from entries e join users u on u.id = e.user_id
+		where u.couple_id = $1 and e.day = $2`, u.CoupleID, d)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (entry, error) { return a.scanEntry(row, u.ID) })
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	res := struct {
+		Day     string `json:"day"`
+		Mine    *entry `json:"mine"`
+		Partner *entry `json:"partner"`
+	}{Day: formatDay(d)}
+	for i := range list {
+		if err := a.loadComments(ctx, &list[i]); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if list[i].AuthorID == u.ID {
+			res.Mine = &list[i]
+		} else {
+			res.Partner = &list[i]
+		}
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// PUT /api/days/{day} — 그날 내 글을 쓰거나 고친다. 지난 날짜에 새로 쓰면 이용권을 하나 쓴다.
+func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
+	target, err := parseDay(r.PathValue("day"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := readJSON(r, &body, 64<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	text, err := cleanBody(body.Body, entryMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	ctx := r.Context()
+	u := currentUser(r)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback(ctx)
+	// 같은 사람이 동시에 두 번 올려서 이용권을 겹쳐 쓰지 않게 사용자 행을 잠근다.
+	var startedOn time.Time
+	if err := tx.QueryRow(ctx, `select c.started_on from users u join couples c on c.id = u.couple_id where u.id = $1 for update of u`, u.ID).
+		Scan(&startedOn); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2`, u.ID, target), u.ID)
+	switch {
+	case err == nil:
+		if !existing.Editable {
+			writeError(w, http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")
+			return
+		}
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, updated_at = now() where id = $1 returning `+entryCols, existing.ID, text), u.ID)
+	case errors.Is(err, pgx.ErrNoRows):
+		late, checkErr := checkWritableDay(target, dayOf(a.now()), startedOn)
+		if checkErr != nil {
+			writeError(w, http.StatusBadRequest, checkErr.Error())
+			return
+		}
+		if late {
+			passes, passErr := a.passesOf(ctx, tx, u.ID, startedOn)
+			if passErr != nil {
+				writeError(w, http.StatusInternalServerError, passErr.Error())
+				return
+			}
+			if passes.Left == 0 {
+				writeError(w, http.StatusForbidden, "지난 날짜 쓰기 이용권이 없습니다")
+				return
+			}
+		}
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, late) values ($1, $2, $3, $4) returning `+entryCols,
+			u.ID, target, text, late), u.ID)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := a.loadComments(ctx, &existing); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, existing)
+}
+
+// POST /api/entries/{id}/comments — 두 사람 다 어느 글에든 댓글을 달 수 있다.
+func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := readJSON(r, &body, 16<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	text, err := cleanBody(body.Body, commentMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	u := currentUser(r)
+	var c comment
+	err = a.db.QueryRow(r.Context(), `
+		insert into comments (entry_id, user_id, body)
+		select e.id, $3, $4 from entries e join users w on w.id = e.user_id
+		where e.id::text = $1 and w.couple_id = $2
+		returning id::text, user_id::text, body, created_at`, r.PathValue("id"), u.CoupleID, u.ID, text).
+		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, c)
+}
+
+func prefixed(prefix, cols string) string {
+	out := ""
+	for i, col := range splitList(cols) {
+		if i > 0 {
+			out += ", "
+		}
+		out += prefix + col
+	}
+	return out
+}

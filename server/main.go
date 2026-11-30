@@ -1,0 +1,172 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"flag"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+//go:embed schema.sql
+var schemaSQL string
+
+type config struct {
+	Addr        string
+	DatabaseURL string
+	JWTSecret   []byte
+	// DevLogin을 켜면 POST /api/auth/dev로 더미 사용자에 바로 들어간다. 운영에서는 끈다.
+	DevLogin bool
+
+	AppleClientIDs    []string
+	KakaoRESTAPIKey   string
+	KakaoClientSecret string
+	KakaoRedirectURI  string
+	// 카카오 로그인을 마친 뒤 돌려보낼 수 있는 앱 주소. 목록에 없는 주소로는 code를 넘기지 않는다.
+	AppRedirectURLs []string
+}
+
+func loadConfig() (config, error) {
+	cfg := config{
+		Addr:              envOr("ADDR", ":8080"),
+		DatabaseURL:       envOr("DATABASE_URL", "postgres://tod:tod@localhost:5440/tod?sslmode=disable"),
+		JWTSecret:         []byte(os.Getenv("JWT_SECRET")),
+		DevLogin:          os.Getenv("DEV_LOGIN") == "true",
+		AppleClientIDs:    splitList(os.Getenv("APPLE_CLIENT_IDS")),
+		KakaoRESTAPIKey:   os.Getenv("KAKAO_REST_API_KEY"),
+		KakaoClientSecret: os.Getenv("KAKAO_CLIENT_SECRET"),
+		KakaoRedirectURI:  os.Getenv("KAKAO_REDIRECT_URI"),
+		AppRedirectURLs:   splitList(os.Getenv("APP_REDIRECT_URLS")),
+	}
+	if len(cfg.JWTSecret) == 0 {
+		if !cfg.DevLogin {
+			return cfg, errors.New("JWT_SECRET이 비어 있습니다")
+		}
+		log.Print("JWT_SECRET이 비어 있어서 개발용 값을 씁니다. 운영에서는 꼭 채우세요.")
+		cfg.JWTSecret = []byte("dev-only-secret")
+	}
+	return cfg, nil
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+type app struct {
+	cfg        config
+	db         *pgxpool.Pool
+	httpClient *http.Client
+	appleKeys  appleKeySet
+	now        func() time.Time
+}
+
+func main() {
+	resetSeed := flag.Bool("reset-seed", false, "모든 데이터를 지우고 더미 데이터를 다시 넣는다")
+	flag.Parse()
+
+	cfg, err := loadConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx := context.Background()
+	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(ctx, schemaSQL); err != nil {
+		log.Fatalf("schema: %v", err)
+	}
+
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now}
+	if cfg.DevLogin {
+		if err := a.seed(ctx, *resetSeed); err != nil {
+			log.Fatalf("seed: %v", err)
+		}
+	}
+	if *resetSeed {
+		log.Print("더미 데이터를 다시 넣었습니다")
+	}
+
+	log.Printf("listening on %s (dev login: %v)", cfg.Addr, cfg.DevLogin)
+	srv := &http.Server{Addr: cfg.Addr, Handler: logMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(srv.ListenAndServe())
+}
+
+func (a *app) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	mux.HandleFunc("POST /api/auth/apple", a.handleAppleSignIn)
+	mux.HandleFunc("GET /api/auth/kakao/start", a.handleKakaoStart)
+	mux.HandleFunc("GET /api/auth/kakao/callback", a.handleKakaoCallback)
+	mux.HandleFunc("POST /api/auth/kakao/exchange", a.handleKakaoExchange)
+	mux.HandleFunc("POST /api/auth/refresh", a.handleRefresh)
+	mux.HandleFunc("POST /api/auth/signout", a.handleSignOut)
+	mux.HandleFunc("GET /api/auth/providers", a.handleProviders)
+	mux.HandleFunc("POST /api/auth/dev", a.handleDevSignIn)
+
+	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
+	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
+	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
+	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))
+	mux.HandleFunc("GET /api/users/{id}/avatar", a.handleGetAvatar)
+
+	mux.HandleFunc("GET /api/calendar", a.requireCouple(a.handleCalendar))
+	mux.HandleFunc("GET /api/days/{day}", a.requireCouple(a.handleGetDay))
+	mux.HandleFunc("PUT /api/days/{day}", a.requireCouple(a.handlePutEntry))
+	mux.HandleFunc("POST /api/entries/{id}/comments", a.requireCouple(a.handleAddComment))
+	return mux
+}
+
+func readJSON(r *http.Request, out any, limit int64) error {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(raw)) > limit {
+		return errors.New("요청 본문이 너무 큽니다")
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func logMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		next.ServeHTTP(w, r)
+		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(started).Round(time.Millisecond))
+	})
+}
