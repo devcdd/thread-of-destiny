@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getDay, type IDay, type IMe } from "../api";
 import { addDays, formatDayLabel } from "../dates";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
-import { CalendarIcon, ChevronIcon, PageHeader } from "./ui";
+import { Avatar, CalendarIcon, ChevronIcon, cx, PageHeader } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
@@ -18,6 +18,9 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
   const [day, setDay] = useState<IDay>();
   const [error, setError] = useState<string>();
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
+  const [side, setSide] = useState<"mine" | "partner">("mine");
+  const touchRef = useRef<{ x: number; y: number }>(undefined);
   const { user, partner, couple, passes, today } = me;
 
   const reload = useCallback(() => {
@@ -89,36 +92,83 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
       <ThreadMark className="mx-auto mt-1 mb-3 w-full max-w-60 opacity-80" leftColor={colors.mine} rightColor={colors.partner} />
 
       {error && <p className="mb-3 text-center text-[0.9rem] text-thread">{error}</p>}
-      <div className="grid grid-cols-2 gap-3 sm:gap-5">
+      <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 sm:hidden">
+        {(["mine", "partner"] as const).map(each => {
+          const owner = each === "mine" ? user : partner;
+          const color = colors[each];
+          const hasEntry = Boolean(day?.[each]);
+          return (
+            <button
+              key={each}
+              type="button"
+              role="tab"
+              aria-selected={side === each}
+              onClick={() => setSide(each)}
+              className={cx(
+                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 transition-colors",
+                side === each ? "bg-paper font-bold" : "text-muted",
+              )}
+            >
+              <Avatar user={owner} color={color} size={24} />
+              <span className="truncate" style={side === each ? { color } : undefined}>
+                {owner.nickname}
+              </span>
+              {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
+              {hasEntry && <span aria-label="썼어요" className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5"
+        onTouchStart={event => {
+          const touch = event.touches[0];
+          touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+        }}
+        onTouchEnd={event => {
+          const start = touchRef.current;
+          const touch = event.changedTouches[0];
+          touchRef.current = undefined;
+          if (!start || !touch) return;
+          const dx = touch.clientX - start.x;
+          // 세로 스크롤하다 살짝 옆으로 밀린 것은 넘기지 않는다.
+          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
+          setSide(dx < 0 ? "partner" : "mine");
+        }}
+      >
         {day ? (
           <>
-            <EntryColumn
-              key={`${selected}-mine`}
-              owner={user}
-              color={colors.mine}
-              isMine
-              entry={day.mine}
-              day={selected}
-              today={today}
-              passesLeft={passes?.left ?? 0}
-              nameOf={nameOf}
-              onChanged={handleChanged}
-            />
-            <EntryColumn
-              key={`${selected}-partner`}
-              owner={partner}
-              color={colors.partner}
-              isMine={false}
-              entry={day.partner}
-              day={selected}
-              today={today}
-              passesLeft={0}
-              nameOf={nameOf}
-              onChanged={handleChanged}
-            />
+            <div className={side === "mine" ? "min-w-0" : "hidden min-w-0 sm:block"}>
+              <EntryColumn
+                key={`${selected}-mine`}
+                owner={user}
+                color={colors.mine}
+                isMine
+                entry={day.mine}
+                day={selected}
+                today={today}
+                passesLeft={passes?.left ?? 0}
+                nameOf={nameOf}
+                onChanged={handleChanged}
+              />
+            </div>
+            <div className={side === "partner" ? "min-w-0" : "hidden min-w-0 sm:block"}>
+              <EntryColumn
+                key={`${selected}-partner`}
+                owner={partner}
+                color={colors.partner}
+                isMine={false}
+                entry={day.partner}
+                day={selected}
+                today={today}
+                passesLeft={0}
+                nameOf={nameOf}
+                onChanged={handleChanged}
+              />
+            </div>
           </>
         ) : (
-          !error && <p className="col-span-2 py-16 text-center text-muted">불러오는 중</p>
+          !error && <p className="py-16 text-center text-muted sm:col-span-2">불러오는 중</p>
         )}
       </div>
 

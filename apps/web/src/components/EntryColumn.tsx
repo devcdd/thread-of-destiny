@@ -210,7 +210,8 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
 
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <header className="flex items-center gap-2 px-1">
+      {/* 좁은 화면에서는 Diary의 나, 상대 탭이 이 머리를 대신한다. */}
+      <header className="hidden items-center gap-2 px-1 sm:flex">
         <Avatar user={owner} color={color} size={30} />
         <span className="truncate font-bold" style={{ color }}>
           {owner.nickname}
