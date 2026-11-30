@@ -15,6 +15,8 @@ interface ISettingsDialogProps {
   onThemeChange: (theme: TTheme) => void;
   onUserChange: (user: IUser) => void;
   onSignOut: () => void;
+  /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
+  onDeleteAccount: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -36,11 +38,23 @@ export const SettingsDialog = ({
   onThemeChange,
   onUserChange,
   onSignOut,
+  onDeleteAccount,
   onClose,
 }: ISettingsDialogProps) => {
   const [nickname, setNickname] = useState(user.nickname);
   const [busy, setBusy] = useState<TBusy>();
   const [error, setError] = useState<string>();
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteAccount = () => {
+    setIsDeleting(true);
+    setError(undefined);
+    onDeleteAccount().catch(reason => {
+      haptic("error");
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setIsDeleting(false);
+    });
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   const run = (kind: TBusy, task: () => Promise<IUser>) => {
@@ -135,6 +149,34 @@ export const SettingsDialog = ({
       </Row>
       <Row label="글꼴">
         <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
+      </Row>
+      <Row label="연결 끊기">
+        {isConfirmingDelete ? (
+          <>
+            <p className="text-[0.9rem] text-thread">
+              내 계정과 우리 둘의 글, 댓글, 사진, 질문이 모두 지워지고 상대와의 연결도 끊겨요. 되돌릴 수 없어요.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
+                그만두기
+              </Button>
+              <Button className="border-thread text-thread" disabled={isDeleting} onClick={deleteAccount}>
+                {isDeleting ? "지우는 중" : "연결 끊고 탈퇴하기"}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Button
+            variant="ghost"
+            className="px-0 text-muted hover:text-thread"
+            onClick={() => {
+              haptic("warning");
+              setIsConfirmingDelete(true);
+            }}
+          >
+            연결 끊기(회원 탈퇴)
+          </Button>
+        )}
       </Row>
       <div className="flex justify-between pt-4">
         <Button variant="ghost" onClick={onSignOut}>

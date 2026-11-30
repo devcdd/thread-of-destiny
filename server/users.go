@@ -150,3 +150,64 @@ func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, u)
 }
+
+// DELETE /api/me — 연결 끊기(회원 탈퇴). 나를 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문도 지운다.
+// 상대 계정은 남기고 연결만 풀어서(couples를 지우면 users.couple_id가 비워진다) 새 사람을 초대할 수 있게 한다.
+func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := currentUser(r)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	owners := []string{u.ID}
+	if u.CoupleID != nil {
+		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id <> $2 for update`, *u.CoupleID, u.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		partners, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		owners = append(owners, partners...)
+	}
+	// 사진 파일은 DB 밖에 있어서, 지울 사진 id를 먼저 모아 두고 커밋한 뒤에 파일을 지운다.
+	rows, err := tx.Query(ctx, `select p.id::text from entry_photos p join entries e on e.id = p.entry_id where e.user_id = any($1::uuid[])`, owners)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	steps := []struct {
+		sql  string
+		args []any
+	}{
+		{`delete from entries where user_id = any($1::uuid[])`, []any{owners}},
+		{`delete from couples where id = $1`, []any{u.CoupleID}},
+		{`delete from users where id = $1`, []any{u.ID}},
+	}
+	for _, step := range steps {
+		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for _, id := range photoIDs {
+		a.removePhotoFiles(id)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

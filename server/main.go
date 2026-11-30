@@ -154,6 +154,7 @@ func (a *app) routes() http.Handler {
 
 	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
+	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.handleDeleteMe))
 	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))
 	mux.HandleFunc("GET /api/users/{id}/avatar", a.handleGetAvatar)

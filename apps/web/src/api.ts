@@ -193,6 +193,12 @@ export const signOut = async () => {
   if (session) await post("/api/auth/signout", { refreshToken: session.refreshToken }).catch(() => undefined);
 };
 
+/** 연결 끊기(회원 탈퇴). 성공하면 이 기기의 로그인도 지운다 */
+export const deleteAccount = async () => {
+  await request<void>("/api/me", { method: "DELETE" });
+  saveSession(undefined);
+};
+
 export const getMe = () => request<IMe>("/api/me");
 
 /** 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다 */

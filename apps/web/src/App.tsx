@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptInvite, devSignIn, loadSession, signOut, type IMe } from "./api";
+import { acceptInvite, deleteAccount, devSignIn, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
 import { BottomBar } from "./components/BottomBar";
 import { DecideList } from "./components/decide/DecideList";
@@ -64,6 +64,16 @@ const AppBody = () => {
       setDevKey(undefined);
       void resetAll();
     });
+  };
+
+  const handleDeleteAccount = async () => {
+    await deleteAccount();
+    setIsSettingsOpen(false);
+    pendingInvite.set(null);
+    haptic("heavy");
+    setDevKey(undefined);
+    await resetAll();
+    navigate("/", { replace: true });
   };
 
   const switchMode = async (mode: TDevMode) => {
@@ -212,6 +222,7 @@ const AppBody = () => {
               onThemeChange={setTheme}
               onUserChange={refreshMe}
               onSignOut={handleSignOut}
+              onDeleteAccount={handleDeleteAccount}
               onClose={() => setIsSettingsOpen(false)}
             />
           )}
