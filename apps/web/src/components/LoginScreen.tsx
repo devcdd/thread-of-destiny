@@ -119,13 +119,14 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
   return (
     <div className="flex w-full flex-col gap-3">
       <AppleButton disabled={isSigningIn} onClick={() => void apple()} />
+      {/* 글자 크기는 애플 공식 버튼(버튼 높이의 43%)에 맞춘다. */}
       <button
         type="button"
         disabled={isMoving || isSigningIn}
         onClick={kakao}
-        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[15px] font-semibold text-black/85"
+        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[20px] font-medium text-black/85"
       >
-        <svg viewBox="0 0 24 24" className="size-5 fill-current" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden>
           <path d="M12 3.5c-5.25 0-9.5 3.33-9.5 7.44 0 2.66 1.78 5 4.46 6.31-.2.73-.71 2.63-.81 3.04-.13.5.18.5.39.36.16-.1 2.55-1.73 3.58-2.43.61.09 1.24.14 1.88.14 5.25 0 9.5-3.33 9.5-7.42S17.25 3.5 12 3.5z" />
         </svg>
         {isMoving ? "카카오로 이동하는 중" : "카카오로 계속하기"}
