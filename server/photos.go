@@ -185,6 +185,10 @@ func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if err := a.loadLikes(r.Context(), &e, currentUser(r).ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, e)
 }
 

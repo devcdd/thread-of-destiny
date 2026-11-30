@@ -5,6 +5,7 @@ import { haptic, type THaptic } from "../haptics";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CountedTextarea } from "./CountedTextarea";
+import { LikeButton } from "./LikeButton";
 import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx } from "./ui";
@@ -199,11 +200,14 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
             {formatTime(entry.createdAt)}
             {entry.updatedAt !== entry.createdAt && " · 고침"}
           </span>
-          {entry.editable && (
-            <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
-              고치기
-            </button>
-          )}
+          <span className="flex items-center gap-3">
+            {entry.editable && (
+              <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
+                고치기
+              </button>
+            )}
+            <LikeButton entry={entry} canLike={!isMine} />
+          </span>
         </div>
         <Comments entry={entry} nameOf={nameOf} onChanged={onChanged} />
       </>

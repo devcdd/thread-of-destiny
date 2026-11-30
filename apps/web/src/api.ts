@@ -46,6 +46,10 @@ export interface IEntry {
   editable: boolean;
   comments: IComment[];
   photos: IPhoto[];
+  /** 두 사람이 누른 좋아요를 더한 수 */
+  likes: number;
+  /** 그중 내가 누른 수 */
+  myLikes: number;
 }
 
 export interface IDay {
@@ -244,6 +248,10 @@ export const uploadPhoto = (entryId: string, file: File) =>
 
 export const deletePhoto = (entryId: string, photoId: string) =>
   request<IEntry>(`/api/entries/${entryId}/photos/${photoId}`, { method: "DELETE" });
+
+/** 연타를 모아 보낸다. 화면을 떠나는 중에도 요청이 끝나게 keepalive를 켤 수 있다 */
+export const addLikes = (entryId: string, count: number, keepalive = false) =>
+  request<{ likes: number; myLikes: number }>(`/api/entries/${entryId}/likes`, { method: "POST", body: JSON.stringify({ count }), keepalive });
 
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });

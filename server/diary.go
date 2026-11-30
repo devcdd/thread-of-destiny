@@ -29,6 +29,9 @@ type entry struct {
 	Editable bool      `json:"editable"`
 	Comments []comment `json:"comments"`
 	Photos   []photo   `json:"photos"`
+	// 두 사람이 누른 좋아요를 더한 수와, 그중 보는 사람이 누른 수
+	Likes   int `json:"likes"`
+	MyLikes int `json:"myLikes"`
 }
 
 const entryCols = `id::text, user_id::text, day, body, late, created_at, updated_at`
@@ -134,6 +137,10 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := a.loadPhotos(ctx, &list[i]); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err := a.loadLikes(ctx, &list[i], u.ID); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

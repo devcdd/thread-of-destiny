@@ -157,3 +157,12 @@ create table if not exists pokes (
     from_user_id uuid primary key references users(id) on delete cascade,
     created_at timestamptz not null default now()
 );
+
+-- 일기 좋아요. 한 사람이 같은 글에 여러 번 누를 수 있어서 사람마다 누른 수를 쌓는다.
+create table if not exists entry_likes (
+    entry_id uuid not null references entries(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    count int not null check (count > 0),
+    updated_at timestamptz not null default now(),
+    primary key (entry_id, user_id)
+);

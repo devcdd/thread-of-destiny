@@ -76,3 +76,16 @@ body {
   min-height: 100dvh;
   background: var(--color-paper);
 }
+
+/* 좋아요를 누를 때마다 하트가 살짝 튀어 오른다 */
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

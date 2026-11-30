@@ -182,6 +182,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/calendar", a.requireCouple(a.handleCalendar))
 	mux.HandleFunc("GET /api/days/{day}", a.requireCouple(a.handleGetDay))
 	mux.HandleFunc("PUT /api/days/{day}", a.requireCouple(a.handlePutEntry))
+	mux.HandleFunc("POST /api/entries/{id}/likes", a.requireCouple(a.handleAddLikes))
 	mux.HandleFunc("POST /api/entries/{id}/comments", a.requireCouple(a.handleAddComment))
 	mux.HandleFunc("POST /api/entries/{id}/photos", a.requireCouple(a.handleAddPhoto))
 	mux.HandleFunc("DELETE /api/entries/{id}/photos/{photoId}", a.requireCouple(a.handleDeletePhoto))
