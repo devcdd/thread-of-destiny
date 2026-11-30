@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { reloadIfUpdated } from "./appVersion";
 
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
@@ -30,6 +31,7 @@ const listeners = new Set<() => void>();
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {
   if (path === location.pathname + location.search) return;
+  if (reloadIfUpdated(path)) return;
   if (replace) history.replaceState(null, "", path);
   else history.pushState(null, "", path);
   listeners.forEach(listener => listener());
