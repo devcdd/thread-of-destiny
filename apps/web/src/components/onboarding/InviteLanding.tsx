@@ -16,10 +16,13 @@ export const InviteLanding = ({
   me,
   providers,
   onConfirm,
+  onSignedIn,
 }: {
   me: IMe | null;
   providers?: IProviders;
   onConfirm: () => void;
+  /** 애플처럼 이 화면을 떠나지 않고 끝나는 로그인을 마쳤을 때 */
+  onSignedIn: () => void;
 }) => {
   const code = new URLSearchParams(location.search).get("code") ?? "";
   const [invite, setInvite] = useState<IInvite>();
@@ -106,7 +109,7 @@ export const InviteLanding = ({
       <p className="mt-2 text-center text-[0.9rem] text-muted">맞으면 로그인하고 {name}님과 이어져요.</p>
       {answer === "yes" && !me ? (
         <div className="mt-8 w-full">
-          <LoginButtons providers={providers} />
+          <LoginButtons providers={providers} onSignedIn={onSignedIn} />
         </div>
       ) : (
         <div className="mt-8 flex w-full flex-col gap-2">

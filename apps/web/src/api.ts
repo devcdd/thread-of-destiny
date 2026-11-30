@@ -176,6 +176,11 @@ export const devSignIn = async (key: TDevKey) => {
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken, devKey: key });
 };
 
+export const appleSignIn = async (idToken: string, nonce: string) => {
+  const session = await post<ISession>("/api/auth/apple", { idToken, nonce });
+  saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+};
+
 export const signOut = async () => {
   const session = loadSession();
   saveSession(undefined);

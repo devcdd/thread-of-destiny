@@ -18,7 +18,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { pendingInvite } from "./kakaoLogin";
 import { navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
-import { IS_NATIVE_SHELL } from "./shell";
+import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
 
 export const App = () => (
   <ToastProvider>
@@ -116,10 +116,34 @@ const AppBody = () => {
     }
   }, [toast]);
 
+  const handleSignedIn = () => {
+    setDevKey(undefined);
+    void reloadMe();
+  };
+
+  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
+
+  // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
+  // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
+  const showTabs = me === undefined ? undefined : !isOnboarding;
+  const waiting = me?.waitingQuestions ?? 0;
+  useEffect(() => {
+    if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
+    notifyNative({ type: "state", path: location.pathname, showTabs, waiting });
+  }, [route, showTabs, waiting]);
+  useEffect(() => {
+    if (!HAS_NATIVE_BRIDGE) return;
+    const target = window as { todNavigate?: (path: string) => void };
+    target.todNavigate = path => navigate(path);
+    return () => {
+      delete target.todNavigate;
+    };
+  }, []);
+
   const renderPage = (current: IMe) => {
     const { user, partner, couple } = current;
     if (route.name === "invite") {
-      return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} />;
+      return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
     if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} />;
     if (!partner || !couple) {
@@ -159,7 +183,6 @@ const AppBody = () => {
   };
 
   if (route.name === "kakao-callback") return <KakaoCallback onSignedIn={reloadMe} />;
-  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
 
   return (
     <>
@@ -168,9 +191,9 @@ const AppBody = () => {
       )}
       {me === null &&
         (route.name === "invite" ? (
-          <InviteLanding me={null} providers={providers} onConfirm={continueJoin} />
+          <InviteLanding me={null} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />
         ) : (
-          <LoginScreen providers={providers} />
+          <LoginScreen providers={providers} onSignedIn={handleSignedIn} />
         ))}
       {me && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.

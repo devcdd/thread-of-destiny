@@ -18,3 +18,25 @@ export const IS_NATIVE_SHELL = detect();
 
 /** 마우스처럼 정밀한 포인터가 있는 기기. PC에서만 Enter로 댓글을 보내는 데 쓴다 */
 export const IS_FINE_POINTER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+// iOS 앱이 WKScriptMessageHandlerWithReply로 등록한 핸들러. postMessage가 앱의 답을 Promise로 돌려준다.
+interface INativeHandler {
+  postMessage(message: unknown): Promise<unknown>;
+}
+
+const nativeHandler = () =>
+  (window as { webkit?: { messageHandlers?: { tod?: INativeHandler } } }).webkit?.messageHandlers?.tod;
+
+export const HAS_NATIVE_BRIDGE = nativeHandler() !== undefined;
+
+/** 앱에 일을 맡기고 답을 기다린다. 앱이 실패를 돌려주면 그 메시지로 reject된다 */
+export const callNative = <T>(message: { type: string; [key: string]: unknown }) => {
+  const handler = nativeHandler();
+  if (!handler) return Promise.reject(new Error("앱 안이 아닙니다"));
+  return handler.postMessage(message) as Promise<T>;
+};
+
+/** 답이 필요 없는 알림. 앱 밖이면 아무것도 하지 않는다 */
+export const notifyNative = (message: { type: string; [key: string]: unknown }) => {
+  void nativeHandler()?.postMessage(message).catch(() => undefined);
+};
