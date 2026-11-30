@@ -8,6 +8,7 @@ import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
+import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
 import { InviteCreate } from "./components/onboarding/InviteCreate";
@@ -229,6 +230,7 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id}>
           {renderPage(me)}
+          {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} />}
           {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} />}
           {isSettingsOpen && (
             <SettingsDialog

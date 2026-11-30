@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { pokePartner } from "../api";
 import { josa } from "../josa";
 import { useMe } from "../queries";
@@ -18,10 +18,19 @@ export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; 
   </header>
 );
 
+// 연달아 눌러 상대 휴대폰이 계속 울리지 않게 한다. 서버도 같은 간격으로 막는다.
+const POKE_COOLDOWN_MS = 5000;
+
 const PokeButton = () => {
   const partner = useMe().data?.partner;
   const toast = useToast();
   const [isBusy, setIsBusy] = useState(false);
+  const [isCooling, setIsCooling] = useState(false);
+  useEffect(() => {
+    if (!isCooling) return;
+    const timer = setTimeout(() => setIsCooling(false), POKE_COOLDOWN_MS);
+    return () => clearTimeout(timer);
+  }, [isCooling]);
   if (!partner) return null;
 
   const poke = async () => {
@@ -31,9 +40,10 @@ const PokeButton = () => {
       toast(
         delivered
           ? `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`
-          : `콕 찔렀지만 ${josa(partner.nickname, "이", "가")} 앱 알림을 켜지 않아서 전하지 못했어요`,
+          : `콕 찔렀어요. ${josa(partner.nickname, "이", "가")} 앱 알림을 켜지 않아서 화면을 보고 있을 때만 알 수 있어요`,
         "heavy",
       );
+      setIsCooling(true);
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : String(reason), "error");
     } finally {
@@ -45,7 +55,7 @@ const PokeButton = () => {
     <button
       type="button"
       aria-label={`${partner.nickname} 콕 찌르기`}
-      disabled={isBusy}
+      disabled={isBusy || isCooling}
       onClick={() => void poke()}
       className="rounded-full p-2 text-muted hover:bg-card hover:text-ink disabled:opacity-40"
     >

@@ -4,6 +4,7 @@ import { PALETTE } from "../colors";
 import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
 import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
+import { NotificationRow } from "./NotificationRow";
 import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 
 interface ISettingsDialogProps {
@@ -170,6 +171,7 @@ export const SettingsDialog = ({
         </div>
         <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
       </Row>
+      <NotificationRow Row={Row} />
       <Row label="화면 모드">
         <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
       </Row>

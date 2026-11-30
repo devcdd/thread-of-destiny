@@ -208,6 +208,9 @@ export const getMe = () => request<IMe>("/api/me");
 /** 상대를 콕 찌른다. delivered가 false면 상대 기기에 알림이 가지 않았다 */
 export const pokePartner = () => request<{ delivered: boolean }>("/api/couple/poke", { method: "POST" });
 
+/** 상대가 마지막으로 나를 찌른 때. 찌른 적이 없으면 null */
+export const getReceivedPoke = () => request<{ receivedAt: string | null }>("/api/couple/poke");
+
 export const registerDeviceToken = (token: string, environment: string) =>
   request<void>("/api/me/device-token", { method: "PUT", body: JSON.stringify({ token, environment }) });
 
