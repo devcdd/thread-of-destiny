@@ -55,12 +55,29 @@ type inviteResponse struct {
 	Inviter   user         `json:"inviter"`
 	ExpiresAt time.Time    `json:"expiresAt"`
 	Status    inviteStatus `json:"status"`
+	StartedOn string       `json:"startedOn,omitempty"`
 }
 
-// POST /api/invites — 상대가 없는 사람이 초대 코드를 만든다. 전에 만든 쓰지 않은 코드는 지운다.
+// POST /api/invites — 상대가 없는 사람이 사귄 날을 골라 초대 코드를 만든다. 전에 만든 쓰지 않은 코드는 지운다.
 func (a *app) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
+	var body struct {
+		StartedOn string `json:"startedOn"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || body.StartedOn == "" {
+		writeError(w, http.StatusBadRequest, "사귄 날을 골라 주세요")
+		return
+	}
+	startedOn, err := parseDay(body.StartedOn)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := checkStartedOn(startedOn, dayOf(a.now())); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if u.CoupleID != nil {
 		writeError(w, http.StatusConflict, "이미 상대와 연결되어 있어요")
 		return
@@ -79,23 +96,30 @@ func (a *app) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if _, err := a.db.Exec(ctx, `insert into invites (code, inviter_id, expires_at) values ($1, $2, $3)`, code, u.ID, expires); err != nil {
+	if _, err := a.db.Exec(ctx, `insert into invites (code, inviter_id, expires_at, started_on) values ($1, $2, $3, $4)`,
+		code, u.ID, expires, startedOn); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, inviteResponse{Code: code, Inviter: u, ExpiresAt: expires, Status: inviteValid})
+	writeJSON(w, http.StatusCreated, inviteResponse{
+		Code: code, Inviter: u, ExpiresAt: expires, Status: inviteValid, StartedOn: formatDay(startedOn),
+	})
 }
 
 func (a *app) loadInvite(ctx context.Context, code string) (inviteResponse, error) {
 	var (
-		res    inviteResponse
-		usedAt *time.Time
-		id     string
+		res       inviteResponse
+		usedAt    *time.Time
+		id        string
+		startedOn *time.Time
 	)
-	err := a.db.QueryRow(ctx, `select code, inviter_id::text, expires_at, used_at from invites where code = $1`, normalizeInviteCode(code)).
-		Scan(&res.Code, &id, &res.ExpiresAt, &usedAt)
+	err := a.db.QueryRow(ctx, `select code, inviter_id::text, expires_at, used_at, started_on from invites where code = $1`, normalizeInviteCode(code)).
+		Scan(&res.Code, &id, &res.ExpiresAt, &usedAt, &startedOn)
 	if err != nil {
 		return res, err
+	}
+	if startedOn != nil {
+		res.StartedOn = formatDay(*startedOn)
 	}
 	if res.Inviter, err = a.getUser(ctx, id); err != nil {
 		return res, err
@@ -137,10 +161,11 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		inviterID string
 		expiresAt time.Time
 		usedAt    *time.Time
+		startedOn *time.Time
 	)
 	// 같은 초대를 두 사람이 동시에 받아도 한 번만 쓰이게 잠근다.
-	err = tx.QueryRow(ctx, `select inviter_id::text, expires_at, used_at from invites where code = $1 for update`, normalizeInviteCode(r.PathValue("code"))).
-		Scan(&inviterID, &expiresAt, &usedAt)
+	err = tx.QueryRow(ctx, `select inviter_id::text, expires_at, used_at, started_on from invites where code = $1 for update`, normalizeInviteCode(r.PathValue("code"))).
+		Scan(&inviterID, &expiresAt, &usedAt, &startedOn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "초대를 찾지 못했어요")
 		return
@@ -191,8 +216,12 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var coupleID string
-	// 사귄 날은 우선 연결한 날로 둔다. 지난 날짜 이용권이 이 달부터 쌓인다.
-	if err := tx.QueryRow(ctx, `insert into couples (started_on) values ($1) returning id::text`, dayOf(a.now())).Scan(&coupleID); err != nil {
+	// 지난 날짜 이용권이 사귄 날이 든 달부터 쌓인다. 사귄 날 없이 만든 예전 초대는 연결한 날로 둔다.
+	started := dayOf(a.now())
+	if startedOn != nil {
+		started = *startedOn
+	}
+	if err := tx.QueryRow(ctx, `insert into couples (started_on) values ($1) returning id::text`, started).Scan(&coupleID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

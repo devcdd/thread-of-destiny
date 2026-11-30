@@ -286,10 +286,13 @@ export interface IInvite {
   inviter: IUser;
   expiresAt: string;
   status: TInviteStatus;
+  /** 초대한 사람이 고른 사귄 날. 예전 초대는 없다 */
+  startedOn?: string;
 }
 
 /** 전에 만든 쓰지 않은 초대는 서버가 지운다 */
-export const createInvite = () => request<IInvite>("/api/invites", { method: "POST" });
+export const createInvite = (startedOn: string) =>
+  request<IInvite>("/api/invites", { method: "POST", body: JSON.stringify({ startedOn }) });
 
 /** 로그인 없이 부른다 */
 export const getInvite = (code: string) =>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createInvite, type IInvite, type IUser } from "../../api";
+import { koreanToday } from "../../dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "../../kakaoShare";
 import { useToast } from "../Toast";
 import { Avatar, Button } from "../ui";
@@ -21,16 +22,22 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
+  const [startedOn, setStartedOn] = useState("");
   const toast = useToast();
+  const today = koreanToday();
 
   const make = useCallback(() => {
+    if (!startedOn) {
+      setError("사귄 날을 먼저 골라 주세요.");
+      return;
+    }
     setIsCreating(true);
     setError(undefined);
-    createInvite()
+    createInvite(startedOn)
       .then(setInvite)
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setIsCreating(false));
-  }, []);
+  }, [startedOn]);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -58,12 +65,27 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
         링크는 1시간 동안 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
       </p>
 
+      <label className="mt-8 flex w-full flex-col gap-1.5">
+        <span className="font-bold">우리가 사귄 날</span>
+        <input
+          type="date"
+          value={startedOn}
+          max={today}
+          onChange={event => setStartedOn(event.target.value)}
+          className="h-12 w-full rounded-xl border border-line bg-card px-4 text-ink"
+        />
+        <span className="text-[0.8rem] text-muted">이 날부터 며칠째인지 세고, 지난 날짜 이용권도 이 달부터 한 달에 한 장씩 쌓여요.</span>
+      </label>
+
       {!invite || isExpired ? (
-        <Button variant="primary" className="mt-8 h-12 w-full" disabled={isCreating} onClick={make}>
+        <Button variant="primary" className="mt-6 h-12 w-full" disabled={isCreating || !startedOn} onClick={make}>
           {isCreating ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
         </Button>
       ) : (
-        <div className="mt-8 flex w-full flex-col gap-3">
+        <div className="mt-6 flex w-full flex-col gap-3">
+          {invite.startedOn !== startedOn && (
+            <p className="text-center text-[0.85rem] text-thread">사귄 날을 바꿨어요. 새 링크로 바꿔야 반영돼요.</p>
+          )}
           <div className="rounded-2xl border border-line bg-card px-4 py-3">
             <p className="font-sans text-[13px] break-all select-all">{url}</p>
             <p className="mt-1 text-[0.8rem] text-muted">{remainingText(invite.expiresAt, now)} 남음</p>

@@ -12,6 +12,13 @@ const fromUtc = (date: Date) => date.toISOString().slice(0, 10);
 
 export const monthOf = (day: string) => day.slice(0, 7);
 
+/** 사귄 날을 1일째로 센다 */
+export const daysTogether = (startedOn: string, today: string) =>
+  Math.round((toUtc(today).getTime() - toUtc(startedOn).getTime()) / 86_400_000) + 1;
+
+/** 기기 시간대와 상관없이 한국 시간의 오늘. 서버가 오늘을 알려 주지 않는 화면에서 쓴다 */
+export const koreanToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+
 /** 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 서버의 graceDays와 맞춘다 */
 export const GRACE_DAYS = 2;
 

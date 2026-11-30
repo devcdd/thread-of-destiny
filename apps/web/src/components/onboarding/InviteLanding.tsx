@@ -7,6 +7,11 @@ import { LoginButtons } from "../LoginScreen";
 import { Avatar, Button } from "../ui";
 import { Centered } from "./Centered";
 
+const formatFullDate = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return `${y}년 ${m}월 ${d}일`;
+};
+
 /**
  * /invite?code=… — 받은 사람이 링크를 연 화면. 누가 보냈는지 보여 주고 맞는지 묻는다.
  * "맞아요"를 누르면 코드를 들고 있다가 로그인, 닉네임 설정 뒤 App이 연결한다
@@ -97,6 +102,9 @@ export const InviteLanding = ({
       <Avatar user={invite.inviter} color="var(--color-thread)" size={64} />
       <h1 className="mt-4 text-center text-[1.3rem] leading-snug font-bold break-keep">{name}님이 보낸 초대가 맞나요?</h1>
       <p className="mt-2 text-center text-[0.9rem] text-muted">맞으면 로그인하고 {name}님과 이어져요.</p>
+      {invite.startedOn && (
+        <p className="mt-1 text-center text-[0.9rem] text-muted">사귄 날은 {formatFullDate(invite.startedOn)}로 시작해요.</p>
+      )}
       {answer === "yes" && !me ? (
         <div className="mt-8 w-full">
           <LoginButtons providers={providers} onSignedIn={onSignedIn} />

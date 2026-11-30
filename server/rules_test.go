@@ -97,3 +97,22 @@ func TestCleanColor(t *testing.T) {
 		t.Fatal("#rrggbb가 아니면 막아야 한다")
 	}
 }
+
+func TestCheckStartedOn(t *testing.T) {
+	today := mustDay(t, "2026-11-30")
+	cases := []struct {
+		startedOn string
+		ok        bool
+	}{
+		{"2026-11-30", true},
+		{"2024-02-29", true},
+		{"1976-11-30", true},
+		{"1976-11-29", false},
+		{"2026-12-01", false},
+	}
+	for _, c := range cases {
+		if err := checkStartedOn(mustDay(t, c.startedOn), today); (err == nil) != c.ok {
+			t.Errorf("%s: err=%v, want ok=%v", c.startedOn, err, c.ok)
+		}
+	}
+}

@@ -139,3 +139,5 @@ create table if not exists invites (
     used_by uuid references users(id) on delete set null
 );
 create index if not exists idx_invites_inviter_id on invites (inviter_id, created_at desc);
+-- 초대한 사람이 고른 사귄 날. 받은 사람이 연결하면 couples.started_on이 된다. 예전 초대는 비어 있어서 연결한 날로 둔다.
+alter table invites add column if not exists started_on date;

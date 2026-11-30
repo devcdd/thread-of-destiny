@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, formatDayLabel, isFreeToWrite, monthGrid } from "./dates";
+import { addDays, addMonths, daysTogether, formatDayLabel, isFreeToWrite, monthGrid } from "./dates";
 
 describe("dates", () => {
   it("달과 날짜를 넘긴다", () => {
@@ -13,6 +13,12 @@ describe("dates", () => {
     expect(isFreeToWrite("2026-11-28", "2026-11-30")).toBe(true);
     expect(isFreeToWrite("2026-11-27", "2026-11-30")).toBe(false);
     expect(isFreeToWrite("2026-12-01", "2026-11-30")).toBe(false);
+  });
+
+  it("사귄 날을 1일째로 센다", () => {
+    expect(daysTogether("2026-11-30", "2026-11-30")).toBe(1);
+    expect(daysTogether("2026-11-01", "2026-11-30")).toBe(30);
+    expect(daysTogether("2025-11-30", "2026-11-30")).toBe(366);
   });
 
   it("요일을 붙여 보여 준다", () => {

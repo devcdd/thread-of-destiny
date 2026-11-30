@@ -48,6 +48,20 @@ func parseDay(s string) (day, error) {
 
 func formatDay(d day) string { return d.Format(dayLayout) }
 
+// 사귄 날로 고를 수 있는 가장 먼 과거. 잘못 눌러 수백 달치 이용권이 쌓이는 것을 막는다.
+const startedOnMaxYears = 50
+
+// checkStartedOn은 초대한 사람이 고른 사귄 날이 오늘이나 그 전인지 본다.
+func checkStartedOn(startedOn, today day) error {
+	switch {
+	case startedOn.After(today):
+		return errors.New("사귄 날은 오늘이나 그 전이어야 해요")
+	case startedOn.Before(today.AddDate(-startedOnMaxYears, 0, 0)):
+		return fmt.Errorf("사귄 날은 %d년 안으로 골라 주세요", startedOnMaxYears)
+	}
+	return nil
+}
+
 // passesGranted는 사귀기 시작한 달부터 오늘이 든 달까지 받은 이용권 수다. 쓰지 않은 이용권은 쌓인다.
 func passesGranted(startedOn, today day) int {
 	months := (today.Year()-startedOn.Year())*12 + int(today.Month()) - int(startedOn.Month()) + 1

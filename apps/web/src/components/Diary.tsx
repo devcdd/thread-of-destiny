@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { IMe } from "../api";
 import { useDay, useInvalidate } from "../queries";
-import { addDays, formatDayLabel } from "../dates";
+import { addDays, daysTogether, formatDayLabel } from "../dates";
+import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
@@ -52,6 +53,10 @@ export const Diary = ({ me, colors, onOpenSettings }: IDiaryProps) => {
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <p className="text-center text-[0.85rem] text-muted select-none">
+        {josa(partner.nickname, "과", "와")} 함께한 지{" "}
+        <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
+      </p>
       <PageHeader onOpenSettings={onOpenSettings}>
         <button
           type="button"
