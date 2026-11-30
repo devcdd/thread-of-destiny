@@ -89,7 +89,12 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
         )}
       </PageHeader>
 
-      <ThreadMark className="mx-auto mt-1 mb-3 w-full max-w-60 opacity-80" leftColor={colors.mine} rightColor={colors.partner} />
+      <ThreadMark
+        className="mx-auto mt-1 mb-3 w-full max-w-60"
+        leftColor={colors.mine}
+        rightColor={colors.partner}
+        written={{ left: Boolean(day?.mine), right: Boolean(day?.partner) }}
+      />
 
       {error && <p className="mb-3 text-center text-[0.9rem] text-thread">{error}</p>}
       <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 sm:hidden">
