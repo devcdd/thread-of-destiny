@@ -100,135 +100,137 @@ export const SettingsDialog = ({
   };
 
   return (
-    <Modal label="설정" onClose={onClose} className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain">
-      {/* 창 안에서 스크롤해도 제목은 위에 남는다. 창의 위쪽 여백까지 덮어야 글이 제목 뒤로 비치지 않는다. */}
-      <h2 className="sticky top-0 z-10 -mx-5 -mt-5 rounded-t-3xl border-b border-line bg-card px-5 pt-5 pb-3 text-[1.2rem] font-bold">설정</h2>
-      <Row label="내 프로필">
-        <div className="flex items-center gap-3">
-          <Avatar user={user} color={color} size={56} />
-          <div className="flex flex-wrap gap-1.5">
-            <Button disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
-              {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
-            </Button>
-            {user.avatarUrl && (
-              <Button variant="ghost" disabled={busy !== undefined} onClick={() => run("avatar", deleteAvatar)}>
-                지우기
+    // 제목은 스크롤 영역 밖에 두어 늘 창 맨 위에 붙어 있고, 아래 내용만 스크롤된다.
+    <Modal label="설정" onClose={onClose} className="flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden p-0!">
+      <h2 className="shrink-0 border-b border-line px-5 pt-5 pb-3 text-[1.2rem] font-bold">설정</h2>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+        <Row label="내 프로필">
+          <div className="flex items-center gap-3">
+            <Avatar user={user} color={color} size={56} />
+            <div className="flex flex-wrap gap-1.5">
+              <Button disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
+                {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
               </Button>
-            )}
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={event => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) run("avatar", async () => uploadAvatar(await resizeAvatar(file)));
-            }}
-          />
-        </div>
-        <form
-          className="mt-3 flex gap-1.5"
-          onSubmit={event => {
-            event.preventDefault();
-            run("nickname", () => updateMe({ nickname }));
-          }}
-        >
-          <input
-            value={nickname}
-            maxLength={20}
-            onChange={event => setNickname(event.target.value)}
-            className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 outline-none focus:border-ink/40"
-          />
-          <Button type="submit" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
-            {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
-          </Button>
-        </form>
-        {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-      </Row>
-      <Row label="내 색">
-        <div className="flex flex-wrap items-center gap-2">
-          {PALETTE.map(swatch => (
-            <button
-              key={swatch}
-              type="button"
-              aria-label={`색 ${swatch}`}
-              aria-pressed={swatch === user.color}
-              disabled={busy !== undefined}
-              onClick={() => run("color", () => updateMe({ color: swatch }))}
-              className={cx(
-                "size-8 rounded-full border-2 transition-transform",
-                swatch === color ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+              {user.avatarUrl && (
+                <Button variant="ghost" disabled={busy !== undefined} onClick={() => run("avatar", deleteAvatar)}>
+                  지우기
+                </Button>
               )}
-              style={{ background: swatch }}
-            />
-          ))}
-          {user.color && (
-            <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }))}>
-              기본 색
-            </Button>
-          )}
-        </div>
-        <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
-      </Row>
-      <NotificationRow Row={Row} />
-      <Row label="화면 모드">
-        <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
-      </Row>
-      <Row label="글꼴">
-        <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
-      </Row>
-      {startedOn && (
-        <Row label="사귄 날">
-          <div className="flex items-center gap-2">
-            <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
-            {startedOnDraft && startedOnDraft !== startedOn && (
-              <Button variant="primary" className="h-12 shrink-0 px-5" disabled={isSavingStartedOn} onClick={saveStartedOn}>
-                {isSavingStartedOn ? "저장 중" : "저장"}
-              </Button>
-            )}
-          </div>
-          <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
-          {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
-        </Row>
-      )}
-      <div className="border-b border-line py-4">
-        {isConfirmingDelete ? (
-          <>
-            <p className="text-[0.9rem] text-thread">
-              내 계정과 우리 둘의 글, 댓글, 사진, 질문이 모두 지워지고 상대와의 연결도 끊겨요. 되돌릴 수 없어요.
-            </p>
-            <div className="mt-3 flex gap-2">
-              <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
-                그만두기
-              </Button>
-              <Button className="border-thread text-thread" disabled={isDeleting} onClick={deleteAccount}>
-                {isDeleting ? "지우는 중" : "연결 끊고 탈퇴하기"}
-              </Button>
             </div>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="text-[0.9rem] font-bold text-thread"
-            onClick={() => {
-              haptic("warning");
-              setIsConfirmingDelete(true);
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) run("avatar", async () => uploadAvatar(await resizeAvatar(file)));
+              }}
+            />
+          </div>
+          <form
+            className="mt-3 flex gap-1.5"
+            onSubmit={event => {
+              event.preventDefault();
+              run("nickname", () => updateMe({ nickname }));
             }}
           >
-            연결 끊기
-          </button>
+            <input
+              value={nickname}
+              maxLength={20}
+              onChange={event => setNickname(event.target.value)}
+              className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 outline-none focus:border-ink/40"
+            />
+            <Button type="submit" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
+              {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
+            </Button>
+          </form>
+          {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+        </Row>
+        <Row label="내 색">
+          <div className="flex flex-wrap items-center gap-2">
+            {PALETTE.map(swatch => (
+              <button
+                key={swatch}
+                type="button"
+                aria-label={`색 ${swatch}`}
+                aria-pressed={swatch === user.color}
+                disabled={busy !== undefined}
+                onClick={() => run("color", () => updateMe({ color: swatch }))}
+                className={cx(
+                  "size-8 rounded-full border-2 transition-transform",
+                  swatch === color ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+                )}
+                style={{ background: swatch }}
+              />
+            ))}
+            {user.color && (
+              <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }))}>
+                기본 색
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
+        </Row>
+        <NotificationRow Row={Row} />
+        <Row label="화면 모드">
+          <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
+        </Row>
+        <Row label="글꼴">
+          <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
+        </Row>
+        {startedOn && (
+          <Row label="사귄 날">
+            <div className="flex items-center gap-2">
+              <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
+              {startedOnDraft && startedOnDraft !== startedOn && (
+                <Button variant="primary" className="h-12 shrink-0 px-5" disabled={isSavingStartedOn} onClick={saveStartedOn}>
+                  {isSavingStartedOn ? "저장 중" : "저장"}
+                </Button>
+              )}
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
+            {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
+          </Row>
         )}
-        {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
-      </div>
-      <div className="flex items-center justify-between pt-4">
-        <button type="button" onClick={onSignOut} className="text-[0.9rem] text-muted hover:text-ink">
-          로그아웃
-        </button>
-        <Button variant="primary" onClick={onClose}>
-          닫기
-        </Button>
+        <div className="border-b border-line py-4">
+          {isConfirmingDelete ? (
+            <>
+              <p className="text-[0.9rem] text-thread">
+                내 계정과 우리 둘의 글, 댓글, 사진, 질문이 모두 지워지고 상대와의 연결도 끊겨요. 되돌릴 수 없어요.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
+                  그만두기
+                </Button>
+                <Button className="border-thread text-thread" disabled={isDeleting} onClick={deleteAccount}>
+                  {isDeleting ? "지우는 중" : "연결 끊고 탈퇴하기"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="text-[0.9rem] font-bold text-thread"
+              onClick={() => {
+                haptic("warning");
+                setIsConfirmingDelete(true);
+              }}
+            >
+              연결 끊기
+            </button>
+          )}
+          {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
+        </div>
+        <div className="flex items-center justify-between pt-4">
+          <button type="button" onClick={onSignOut} className="text-[0.9rem] text-muted hover:text-ink">
+            로그아웃
+          </button>
+          <Button variant="primary" onClick={onClose}>
+            닫기
+          </Button>
+        </div>
       </div>
     </Modal>
   );
