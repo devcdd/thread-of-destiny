@@ -72,6 +72,7 @@ jobs:
           build-args: |
             VITE_APPLE_SERVICE_ID=${{ vars.VITE_APPLE_SERVICE_ID }}
             VITE_APPLE_REDIRECT_URI=${{ vars.VITE_APPLE_REDIRECT_URI }}
+            VITE_KAKAO_JAVASCRIPT_KEY=${{ vars.VITE_KAKAO_JAVASCRIPT_KEY }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 

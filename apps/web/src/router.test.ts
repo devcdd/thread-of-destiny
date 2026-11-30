@@ -9,6 +9,8 @@ describe("parseRoute", () => {
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });
+    expect(parseRoute("/auth/kakao")).toEqual({ name: "kakao-callback" });
+    expect(parseRoute("/invite")).toEqual({ name: "invite" });
   });
 
   it("모르는 주소는 일상 기록으로 보낸다", () => {

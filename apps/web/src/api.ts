@@ -69,7 +69,8 @@ export interface IProviders {
   dev: boolean;
 }
 
-export type TDevKey = "male" | "female";
+/** 개발 모드 테스트 계정. solo1, solo2는 상대가 없는 새 사람이라 닉네임 설정과 초대를 시험한다 */
+export type TDevKey = "male" | "female" | "solo1" | "solo2";
 
 interface ISession {
   accessToken: string;
@@ -163,6 +164,12 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
 };
 
 export const getProviders = () => request<IProviders>("/api/auth/providers");
+
+/** 카카오 로그인을 마친 뒤 code와 PKCE verifier를 세션으로 바꾼다 */
+export const exchangeKakaoCode = async (code: string, codeVerifier: string) => {
+  const session = await post<ISession>("/api/auth/kakao/exchange", { code, codeVerifier });
+  saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+};
 
 export const devSignIn = async (key: TDevKey) => {
   const session = await post<ISession>("/api/auth/dev", { key });
@@ -260,3 +267,22 @@ export const addQuestionMessage = (id: string, body: string) =>
   request<IQuestion>(`/api/questions/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) });
 
 export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });
+
+export type TInviteStatus = "valid" | "expired" | "used";
+
+export interface IInvite {
+  code: string;
+  inviter: IUser;
+  expiresAt: string;
+  status: TInviteStatus;
+}
+
+/** 전에 만든 쓰지 않은 초대는 서버가 지운다 */
+export const createInvite = () => request<IInvite>("/api/invites", { method: "POST" });
+
+/** 로그인 없이 부른다 */
+export const getInvite = (code: string) =>
+  fetch(`/api/invites/${encodeURIComponent(code)}`).then(res => parse<IInvite>(res));
+
+export const acceptInvite = (code: string) =>
+  request<void>(`/api/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });

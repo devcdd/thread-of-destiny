@@ -12,11 +12,12 @@ const FEMALE = "#c4697c";
  * 모드를 바꿔도 사람마다 색이 같게 한다
  */
 export const colorsOf = (user: IUser, partner: IUser | null, devKey?: TDevKey) => {
-  const [mineDefault, partnerDefault] = devKey
-    ? devKey === "male"
+  const [mineDefault, partnerDefault] =
+    devKey === "male"
       ? [MALE, FEMALE]
-      : [FEMALE, MALE]
-    : !partner || user.id < partner.id
+      : devKey === "female"
+        ? [FEMALE, MALE]
+        : !partner || user.id < partner.id
       ? [MALE, FEMALE]
       : [FEMALE, MALE];
   return { mine: user.color ?? mineDefault, partner: partner?.color ?? partnerDefault };

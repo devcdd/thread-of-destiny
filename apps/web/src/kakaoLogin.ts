@@ -1,0 +1,71 @@
+import { exchangeKakaoCode } from "./api";
+
+// 카카오 웹 로그인. 서버가 PKCE challenge를 서명한 state에 담아 카카오에 다녀온 뒤 /auth/kakao?code=…로 돌려보낸다.
+// code만으로는 세션을 못 받고, 처음 요청한 이 브라우저만 아는 verifier가 있어야 바꿀 수 있다.
+
+const VERIFIER_KEY = "tod.kakao.verifier";
+const RETURN_KEY = "tod.kakao.returnTo";
+const PENDING_INVITE_KEY = "tod.pendingInvite";
+
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+export const makePkce = async () => {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64url(new Uint8Array(digest)) };
+};
+
+const storage = {
+  get: (key: string) => {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: string | null) => {
+    try {
+      if (value === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, value);
+    } catch {
+      // 저장소를 못 쓰면 로그인 뒤 처음 화면으로 돌아간다.
+    }
+  },
+};
+
+/** 카카오 로그인 페이지로 보낸다. 끝나면 지금 보던 주소로 돌아온다 */
+export const startKakaoLogin = async () => {
+  const { verifier, challenge } = await makePkce();
+  storage.set(VERIFIER_KEY, verifier);
+  storage.set(RETURN_KEY, location.pathname + location.search);
+  const query = new URLSearchParams({ redirect_to: `${location.origin}/auth/kakao`, code_challenge: challenge });
+  location.href = `/api/auth/kakao/start?${query}`;
+};
+
+/** /auth/kakao 화면에서 부른다. 성공하면 돌아갈 주소를 준다 */
+export const completeKakaoLogin = async (params: URLSearchParams) => {
+  const error = params.get("error");
+  if (error)
+    throw new Error(
+      error === "access_denied" ? "카카오 로그인을 취소했어요." : "카카오 로그인에 실패했어요. 다시 시도해 주세요.",
+    );
+  const code = params.get("code");
+  const verifier = storage.get(VERIFIER_KEY);
+  if (!code || !verifier) throw new Error("로그인 정보가 없어요. 처음부터 다시 시도해 주세요.");
+  await exchangeKakaoCode(code, verifier);
+  storage.set(VERIFIER_KEY, null);
+  const returnTo = storage.get(RETURN_KEY);
+  storage.set(RETURN_KEY, null);
+  // 로그인 화면 주소로 돌아가면 다시 로그인 화면이 떠서 처음 화면으로 보낸다.
+  return returnTo && !returnTo.startsWith("/auth/") ? returnTo : "/";
+};
+
+/** 초대 링크에서 "맞아요"를 누른 뒤 로그인, 닉네임 설정을 거치는 동안 초대 코드를 들고 있는다 */
+export const pendingInvite = {
+  get: () => storage.get(PENDING_INVITE_KEY),
+  set: (code: string | null) => storage.set(PENDING_INVITE_KEY, code),
+};

@@ -1,0 +1,37 @@
+import { useEffect, useRef, useState } from "react";
+import { completeKakaoLogin } from "../../kakaoLogin";
+import { navigate } from "../../router";
+import { Button } from "../ui";
+import { Centered } from "./Centered";
+
+/** /auth/kakao — 카카오 로그인을 마치고 돌아온 화면. code를 세션으로 바꾸고 보던 곳으로 돌아간다 */
+export const KakaoCallback = ({ onSignedIn }: { onSignedIn: () => Promise<void> }) => {
+  const [error, setError] = useState<string>();
+  // StrictMode에서 두 번 불려도 code는 한 번만 쓸 수 있어서 한 번만 바꾼다.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    completeKakaoLogin(new URLSearchParams(location.search))
+      .then(async returnTo => {
+        await onSignedIn();
+        navigate(returnTo, { replace: true });
+      })
+      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, [onSignedIn]);
+
+  return (
+    <Centered>
+      {error ? (
+        <>
+          <p className="text-center text-thread">{error}</p>
+          <Button className="mt-6" onClick={() => navigate("/", { replace: true })}>
+            처음으로
+          </Button>
+        </>
+      ) : (
+        <p className="text-muted">로그인하는 중</p>
+      )}
+    </Centered>
+  );
+};

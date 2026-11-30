@@ -8,11 +8,15 @@ export type TRoute =
   | { name: "decide" }
   | { name: "decide-new" }
   | { name: "question"; id: string }
-  | { name: "question-chat"; id: string };
+  | { name: "question-chat"; id: string }
+  | { name: "kakao-callback" }
+  | { name: "invite" };
 
 export const parseRoute = (path: string): TRoute => {
   if (path === "/decide" || path === "/decide/") return { name: "decide" };
   if (path === "/decide/new") return { name: "decide-new" };
+  if (path === "/auth/kakao") return { name: "kakao-callback" };
+  if (path === "/invite") return { name: "invite" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   return { name: "diary" };
@@ -20,8 +24,9 @@ export const parseRoute = (path: string): TRoute => {
 
 const listeners = new Set<() => void>();
 
+/** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {
-  if (path === location.pathname) return;
+  if (path === location.pathname + location.search) return;
   if (replace) history.replaceState(null, "", path);
   else history.pushState(null, "", path);
   listeners.forEach(listener => listener());

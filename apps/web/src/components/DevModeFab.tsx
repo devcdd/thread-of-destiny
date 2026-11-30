@@ -9,6 +9,8 @@ export type TDevMode = TDevKey | "guest";
 const MODES: { id: TDevMode; label: string; color: string }[] = [
   { id: "male", label: "남자 모드", color: "var(--color-male)" },
   { id: "female", label: "여자 모드", color: "var(--color-female)" },
+  { id: "solo1", label: "새 사람 1 (상대 없음)", color: "#6f9a74" },
+  { id: "solo2", label: "새 사람 2 (상대 없음)", color: "#c58b4b" },
   { id: "guest", label: "비로그인", color: "var(--color-muted)" },
 ];
 

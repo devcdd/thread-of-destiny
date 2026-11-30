@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, devSignIn, getMe, getProviders, loadSession, signOut, type IMe, type IProviders } from "./api";
+import { acceptInvite, ApiError, devSignIn, getMe, getProviders, loadSession, signOut, type IMe, type IProviders } from "./api";
 import { colorsOf } from "./colors";
 import { BottomBar } from "./components/BottomBar";
 import { DecideList } from "./components/decide/DecideList";
@@ -9,13 +9,24 @@ import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
+import { InviteCreate } from "./components/onboarding/InviteCreate";
+import { InviteLanding } from "./components/onboarding/InviteLanding";
+import { KakaoCallback } from "./components/onboarding/KakaoCallback";
+import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { ToastProvider } from "./components/Toast";
-import { useRoute } from "./router";
+import { ToastProvider, useToast } from "./components/Toast";
+import { pendingInvite } from "./kakaoLogin";
+import { navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { IS_NATIVE_SHELL } from "./shell";
 
-export const App = () => {
+export const App = () => (
+  <ToastProvider>
+    <AppBody />
+  </ToastProvider>
+);
+
+const AppBody = () => {
   const [font, setFont] = useFont();
   const [handFont, setHandFont] = useHandFont();
   const [theme, setTheme] = useTheme();
@@ -26,6 +37,8 @@ export const App = () => {
   const [devKey, setDevKey] = useState(() => loadSession()?.devKey);
   const [error, setError] = useState<string>();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [joinError, setJoinError] = useState<string>();
+  const toast = useToast();
 
   const reloadMe = useCallback(() => {
     if (!loadSession()) {
@@ -77,13 +90,45 @@ export const App = () => {
   const openSettings = () => setIsSettingsOpen(true);
   const refreshMe = () => void reloadMe();
 
+  // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
+  const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
+  useEffect(() => {
+    if (!pendingCode) return;
+    pendingInvite.set(null);
+    acceptInvite(pendingCode)
+      .then(async () => {
+        await reloadMe();
+        toast("연결됐어요. 이제 우리 둘의 실이 이어졌어요");
+        navigate("/", { replace: true });
+      })
+      .catch(reason => setJoinError(reason instanceof Error ? reason.message : String(reason)));
+  }, [pendingCode]);
+
+  // 초대를 받기로 했으면 초대 화면을 떠나 닉네임 설정과 연결 순서로 넘어간다.
+  const continueJoin = useCallback(() => navigate("/", { replace: true }), []);
+
+  // 상대가 내 초대를 받으면 couple이 생긴다. 그때 알려 준다.
+  const watchPartner = useCallback(async () => {
+    const next = await getMe().catch(() => undefined);
+    if (next?.couple) {
+      setMe(next);
+      toast(`${next.partner?.nickname ?? "상대"}님과 연결됐어요`);
+    }
+  }, [toast]);
+
   const renderPage = (current: IMe) => {
     const { user, partner, couple } = current;
+    if (route.name === "invite") {
+      return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} />;
+    }
+    if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} />;
     if (!partner || !couple) {
+      if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
       return (
-        <main className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-6 text-center text-muted">
-          아직 상대와 연결되지 않았어요. 연결 화면은 곧 만들 예정이에요.
-        </main>
+        <>
+          {joinError && <p className="mx-auto max-w-sm px-6 pt-6 text-center text-[0.9rem] text-thread">{joinError}</p>}
+          <InviteCreate user={user} onPartnerJoined={watchPartner} />
+        </>
       );
     }
     const colors = colorsOf(user, partner, devKey);
@@ -113,17 +158,25 @@ export const App = () => {
     }
   };
 
+  if (route.name === "kakao-callback") return <KakaoCallback onSignedIn={reloadMe} />;
+  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
+
   return (
-    <ToastProvider>
+    <>
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 py-2 text-center font-sans text-[13px] text-white">{error}</p>
       )}
-      {me === null && <LoginScreen providers={providers} />}
+      {me === null &&
+        (route.name === "invite" ? (
+          <InviteLanding me={null} providers={providers} onConfirm={continueJoin} />
+        ) : (
+          <LoginScreen providers={providers} />
+        ))}
       {me && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id}>
           {renderPage(me)}
-          {!IS_NATIVE_SHELL && <BottomBar route={route} waiting={me.waitingQuestions} />}
+          {!IS_NATIVE_SHELL && !isOnboarding && <BottomBar route={route} waiting={me.waitingQuestions} />}
           {isSettingsOpen && (
             <SettingsDialog
               user={me.user}
@@ -152,9 +205,9 @@ export const App = () => {
             setHandFont(id);
             setFont("hand");
           }}
-          raise={!me ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
+          raise={isOnboarding ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}
-    </ToastProvider>
+    </>
   );
 };
