@@ -85,9 +85,13 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
           {info.pushPermission === "notDetermined" ? (
             <Button onClick={() => void registerPush().then(() => getAppInfo({ fresh: true }).then(setInfo))}>알림 켜기</Button>
           ) : (
-            <Button variant="ghost" onClick={() => void nativeApp.openSettings("notifications")}>
+            <button
+              type="button"
+              onClick={() => void nativeApp.openSettings("notifications")}
+              className="text-[0.9rem] text-[#007aff] active:opacity-50 dark:text-[#0a84ff]"
+            >
               기기 알림 설정 열기
-            </Button>
+            </button>
           )}
         </div>
       )}
