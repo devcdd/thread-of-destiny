@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IPhoto } from "../api";
-import { cx } from "./ui";
+import { ChevronIcon, cx } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
 export const PHOTOS_PER_ENTRY = 2;
@@ -11,17 +11,17 @@ export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 /** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로 보여 준다. 누르면 크게 연다 */
 export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
-  const [opened, setOpened] = useState<IPhoto>();
+  const [openedIndex, setOpenedIndex] = useState<number>();
   if (photos.length === 0) return null;
   return (
     <>
       <div className={cx("mt-3 grid gap-1.5", photos.length > 1 && "grid-cols-2")}>
-        {photos.map(photo => (
+        {photos.map((photo, index) => (
           <button
             key={photo.id}
             type="button"
             aria-label="사진 크게 보기"
-            onClick={() => setOpened(photo)}
+            onClick={() => setOpenedIndex(index)}
             className="overflow-hidden rounded-2xl bg-line"
           >
             <img
@@ -34,18 +34,86 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
           </button>
         ))}
       </div>
-      {opened && (
-        <div
-          role="dialog"
-          aria-modal
-          aria-label="사진"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-3"
-          onClick={() => setOpened(undefined)}
-        >
-          <img src={opened.url} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
-        </div>
+      {openedIndex !== undefined && (
+        <PhotoViewer photos={photos} index={openedIndex} onIndexChange={setOpenedIndex} onClose={() => setOpenedIndex(undefined)} />
       )}
     </>
+  );
+};
+
+const ARROW =
+  "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65";
+
+/** 큰 사진 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다 */
+const PhotoViewer = ({
+  photos,
+  index,
+  onIndexChange,
+  onClose,
+}: {
+  photos: IPhoto[];
+  index: number;
+  onIndexChange: (index: number) => void;
+  onClose: () => void;
+}) => {
+  const hasMany = photos.length > 1;
+  const touchRef = useRef<{ x: number; y: number }>(undefined);
+  const go = (step: number) => onIndexChange((index + step + photos.length) % photos.length);
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowRight") goRef.current(1);
+      if (event.key === "ArrowLeft") goRef.current(-1);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const photo = photos[index]!;
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      aria-label={`사진 ${index + 1} / ${photos.length}`}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-3 select-none"
+      onClick={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onTouchStart={event => {
+        const touch = event.touches[0];
+        touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+      }}
+      onTouchEnd={event => {
+        const start = touchRef.current;
+        const touch = event.changedTouches[0];
+        touchRef.current = undefined;
+        if (!hasMany || !start || !touch) return;
+        const dx = touch.clientX - start.x;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
+        go(dx < 0 ? 1 : -1);
+      }}
+    >
+      <img key={photo.id} src={photo.url} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] font-sans text-white">
+        <span className="text-[13px] tabular-nums opacity-80">{hasMany ? `${index + 1} / ${photos.length}` : ""}</span>
+        <button type="button" aria-label="닫기" onClick={onClose} className="flex size-10 items-center justify-center rounded-full text-[22px] hover:bg-white/15">
+          ×
+        </button>
+      </div>
+      {hasMany && (
+        <>
+          <button type="button" aria-label="이전 사진" onClick={() => go(-1)} className={cx(ARROW, "left-3")}>
+            <ChevronIcon direction="left" />
+          </button>
+          <button type="button" aria-label="다음 사진" onClick={() => go(1)} className={cx(ARROW, "right-3")}>
+            <ChevronIcon direction="right" />
+          </button>
+        </>
+      )}
+    </div>
   );
 };
 
