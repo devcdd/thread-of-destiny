@@ -81,8 +81,12 @@ export const App = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          handFontId={font === "hand" ? handFont.id : undefined}
-          onHandFontSelect={id => {
+          fontId={font === "hand" ? handFont.id : "sans"}
+          onFontSelect={id => {
+            if (id === "sans") {
+              setFont("sans");
+              return;
+            }
             setHandFont(id);
             setFont("hand");
           }}

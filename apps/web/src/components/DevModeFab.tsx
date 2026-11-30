@@ -15,15 +15,18 @@ const MODES: { id: TDevMode; label: string; color: string }[] = [
 interface IDevModeFabProps {
   current?: TDevMode;
   onSelect: (mode: TDevMode) => Promise<void>;
-  /** 프리텐다드를 쓰는 중이면 비어 있다 */
-  handFontId?: string;
-  onHandFontSelect: (id: string) => void;
+  /** 손글씨 후보 id, 또는 프리텐다드를 쓰는 중이면 "sans" */
+  fontId: string;
+  onFontSelect: (id: string) => void;
 }
+
+// 프리텐다드는 손글씨 후보가 아니라 설정의 글꼴 종류라서 id를 "sans"로 따로 둔다.
+const FONT_CHOICES = [...HAND_FONTS.map(({ id, label }) => ({ id, label })), { id: "sans", label: "프리텐다드" }];
 
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
 
-/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고 손글씨 글꼴 후보를 바꿔 본다 */
-export const DevModeFab = ({ current, onSelect, handFontId, onHandFontSelect }: IDevModeFabProps) => {
+/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고 글꼴 후보를 바꿔 본다 */
+export const DevModeFab = ({ current, onSelect, fontId, onFontSelect }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const active = MODES.find(({ id }) => id === current);
@@ -51,20 +54,20 @@ export const DevModeFab = ({ current, onSelect, handFontId, onHandFontSelect }: 
               {label}
             </button>
           ))}
-          <p className={cx(SECTION_TITLE, "mt-1 border-t border-line pt-2")}>손글씨 글꼴</p>
-          {HAND_FONTS.map(({ id, label }) => (
+          <p className={cx(SECTION_TITLE, "mt-1 border-t border-line pt-2")}>글꼴</p>
+          {FONT_CHOICES.map(({ id, label }) => (
             <button
               key={id}
               type="button"
-              aria-pressed={id === handFontId}
-              onClick={() => onHandFontSelect(id)}
+              aria-pressed={id === fontId}
+              onClick={() => onFontSelect(id)}
               className={cx(
                 "flex h-8 shrink-0 items-center justify-between rounded-xl px-3 text-left",
-                id === handFontId ? "bg-paper font-semibold" : "hover:bg-paper",
+                id === fontId ? "bg-paper font-semibold" : "hover:bg-paper",
               )}
             >
               {label}
-              {id === handFontId && <span className="text-thread">✓</span>}
+              {id === fontId && <span className="text-thread">✓</span>}
             </button>
           ))}
         </div>

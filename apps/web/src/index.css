@@ -21,8 +21,8 @@ html {
 
 /* 손글씨 글꼴과 기준 크기는 src/fonts.ts의 applyHandFont가 고른 후보로 채운다. */
 html[data-font="hand"] {
-  font-family: var(--hand-family, "Gaegu"), var(--font-sans);
-  font-size: var(--hand-size, 19px);
+  font-family: var(--hand-family), var(--font-sans);
+  font-size: var(--hand-size, 17px);
 }
 
 html[data-font="sans"] {
