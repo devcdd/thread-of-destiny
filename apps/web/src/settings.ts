@@ -8,6 +8,15 @@ export const FONT_OPTIONS: { id: TFont; label: string }[] = [
   { id: "sans", label: "프리텐다드" },
 ];
 
+export type TTheme = "system" | "light" | "dark";
+
+export const THEME_OPTIONS: { id: TTheme; label: string }[] = [
+  { id: "system", label: "시스템" },
+  { id: "light", label: "라이트" },
+  { id: "dark", label: "다크" },
+];
+
+const THEME_KEY = "tod.theme";
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 
@@ -35,6 +44,19 @@ export const useFont = () => {
     write(FONT_KEY, font);
   }, [font]);
   return [font, setFont] as const;
+};
+
+/** 시스템을 고르면 기기 설정을 따른다. 색은 index.css가 data-theme을 보고 바꾼다 */
+export const useTheme = () => {
+  const [theme, setTheme] = useState<TTheme>(() => {
+    const saved = read(THEME_KEY);
+    return saved === "light" || saved === "dark" ? saved : "system";
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    write(THEME_KEY, theme);
+  }, [theme]);
+  return [theme, setTheme] as const;
 };
 
 /** 손글씨 모드에서 쓸 글꼴 후보 */

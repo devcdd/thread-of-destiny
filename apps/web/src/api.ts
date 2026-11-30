@@ -3,6 +3,8 @@ export interface IUser {
   nickname: string;
   /** 서버 기준 경로다. 이미지가 없으면 null */
   avatarUrl: string | null;
+  /** #rrggbb. 고르지 않았으면 null */
+  color: string | null;
 }
 
 export interface IMe {
@@ -12,6 +14,8 @@ export interface IMe {
   passes: { granted: number; used: number; left: number } | null;
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
+  /** 내가 아직 답하지 않은 우리 이거 정하자 질문 수 */
+  waitingQuestions: number;
 }
 
 export interface IComment {
@@ -159,8 +163,9 @@ export const signOut = async () => {
 
 export const getMe = () => request<IMe>("/api/me");
 
-export const updateNickname = (nickname: string) =>
-  request<IUser>("/api/me", { method: "PATCH", body: JSON.stringify({ nickname }) });
+/** 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다 */
+export const updateMe = (patch: { nickname?: string; color?: string }) =>
+  request<IUser>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });
 
 export const uploadAvatar = (image: Blob) =>
   request<IUser>("/api/me/avatar", { method: "PUT", body: image, headers: { "Content-Type": image.type } });
@@ -177,3 +182,56 @@ export const saveEntry = (day: string, body: string) =>
 
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export type TQuestionKind = "choice" | "text";
+export type TQuestionMode = "each" | "together";
+
+export interface IQuestionSummary {
+  id: string;
+  title: string;
+  kind: TQuestionKind;
+  mode: TQuestionMode;
+  authorId: string;
+  createdAt: string;
+  mineAnswered: boolean;
+  partnerAnswered: boolean;
+  /** 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다 */
+  pokedAt: string | null;
+  messageCount: number;
+}
+
+export interface IQuestionAnswer {
+  optionId: string | null;
+  body: string | null;
+  updatedAt: string;
+}
+
+export interface IQuestion extends IQuestionSummary {
+  options: { id: string; label: string; authorId: string }[];
+  mine: IQuestionAnswer | null;
+  /** 각자 답하기에서 공개 전이면 null */
+  partner: IQuestionAnswer | null;
+  revealed: boolean;
+  canChange: boolean;
+  myPokeAt: string | null;
+  messages: { id: string; authorId: string; body: string; createdAt: string }[];
+}
+
+export const listQuestions = (q: string) =>
+  request<{ questions: IQuestionSummary[] }>(`/api/questions?q=${encodeURIComponent(q)}`).then(({ questions }) => questions);
+
+export const createQuestion = (input: { title: string; kind: TQuestionKind; mode: TQuestionMode; options: string[] }) =>
+  request<IQuestion>("/api/questions", { method: "POST", body: JSON.stringify(input) });
+
+export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}`);
+
+export const answerQuestion = (id: string, answer: { optionId?: string; body?: string }) =>
+  request<IQuestion>(`/api/questions/${id}/answer`, { method: "PUT", body: JSON.stringify(answer) });
+
+export const addQuestionOption = (id: string, label: string) =>
+  request<IQuestion>(`/api/questions/${id}/options`, { method: "POST", body: JSON.stringify({ label }) });
+
+export const addQuestionMessage = (id: string, body: string) =>
+  request<IQuestion>(`/api/questions/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });

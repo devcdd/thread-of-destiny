@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { parseRoute } from "./router";
+
+describe("parseRoute", () => {
+  it("주소를 화면으로 바꾼다", () => {
+    expect(parseRoute("/")).toEqual({ name: "diary" });
+    expect(parseRoute("/decide")).toEqual({ name: "decide" });
+    expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
+    const id = "24450450-378a-47c6-b306-acc8e5479e03";
+    expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
+  });
+
+  it("모르는 주소는 일상 기록으로 보낸다", () => {
+    expect(parseRoute("/nothing")).toEqual({ name: "diary" });
+    expect(parseRoute("/decide/abc")).toEqual({ name: "diary" });
+  });
+});

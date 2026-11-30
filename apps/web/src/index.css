@@ -13,6 +13,30 @@
   --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
 }
 
+/* 어두운 화면. Tailwind 유틸리티가 --color-* 변수를 읽어서 변수만 바꾸면 화면 전체가 따라온다. */
+@layer base {
+  html[data-theme="dark"] {
+    --color-paper: #1b1a18;
+    --color-card: #252421;
+    --color-line: #3a3834;
+    --color-ink: #ecebe7;
+    --color-muted: #9c988f;
+    --color-thread: #e0675c;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="system"] {
+      --color-paper: #1b1a18;
+      --color-card: #252421;
+      --color-line: #3a3834;
+      --color-ink: #ecebe7;
+      --color-muted: #9c988f;
+      --color-thread: #e0675c;
+      color-scheme: dark;
+    }
+  }
+}
+
 html {
   background: var(--color-paper);
   color: var(--color-ink);

@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import { listQuestions, type IQuestionSummary } from "../../api";
+import { navigate } from "../../router";
+import { Button, PageHeader } from "../ui";
+import { QuestionTags } from "./QuestionTags";
+
+const statusOf = (q: IQuestionSummary, partnerName: string) => {
+  if (q.mineAnswered && q.partnerAnswered) return { text: "둘 다 답했어요", tone: "text-muted" };
+  if (q.mineAnswered) return { text: `${partnerName}의 답을 기다려요`, tone: "text-muted" };
+  return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
+};
+
+/** 질문별로 모아 두고 제목이나 선택지로 찾는다 */
+export const DecideList = ({ partnerName, onOpenSettings }: { partnerName: string; onOpenSettings: () => void }) => {
+  const [query, setQuery] = useState("");
+  const [questions, setQuestions] = useState<IQuestionSummary[]>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let isActive = true;
+    // 글자를 칠 때마다 부르지 않게 잠깐 기다렸다가 찾는다.
+    const timer = setTimeout(() => {
+      listQuestions(query.trim())
+        .then(list => isActive && setQuestions(list))
+        .catch(reason => isActive && setError(reason instanceof Error ? reason.message : String(reason)));
+    }, 200);
+    return () => {
+      isActive = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader onOpenSettings={onOpenSettings}>
+        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">우리 이거 정하자</h1>
+      </PageHeader>
+      <div className="mt-1 flex gap-2">
+        <input
+          data-search
+          value={query}
+          placeholder="질문이나 선택지로 찾기"
+          onChange={event => setQuery(event.target.value)}
+          className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
+        />
+        <Button variant="primary" className="h-10 shrink-0" onClick={() => navigate("/decide/new")}>
+          새 질문
+        </Button>
+      </div>
+      {error && <p className="mt-4 text-center text-thread">{error}</p>}
+      {questions === undefined && !error && <p className="py-16 text-center text-muted">불러오는 중</p>}
+      {questions?.length === 0 && (
+        <p className="py-16 text-center text-muted">{query ? "찾는 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}</p>
+      )}
+      <ul className="mt-4 flex flex-col gap-2.5">
+        {questions?.map(q => {
+          const status = statusOf(q, partnerName);
+          return (
+            <li key={q.id}>
+              <button
+                type="button"
+                onClick={() => navigate(`/decide/${q.id}`)}
+                className="w-full rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
+              >
+                <div className="flex items-start gap-2">
+                  <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>
+                  {q.pokedAt && (
+                    <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
+                  <QuestionTags kind={q.kind} mode={q.mode} />
+                  <span className={status.tone}>{status.text}</span>
+                  {q.messageCount > 0 && <span className="text-muted">이야기 {q.messageCount}</span>}
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+};

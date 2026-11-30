@@ -1,0 +1,23 @@
+import type { IUser } from "./api";
+import type { TDevKey } from "./api";
+
+/** 설정에서 고를 수 있는 내 색. 밝은 화면과 어두운 화면 모두에서 글자로 읽히는 채도로 골랐다 */
+export const PALETTE = ["#5b7fa6", "#c4697c", "#6f9a74", "#c58b4b", "#8a6fb0", "#4f9c9c", "#d0735a", "#7d7a74"];
+
+const MALE = "#5b7fa6";
+const FEMALE = "#c4697c";
+
+/**
+ * 고른 색이 있으면 그 색을 쓴다. 없으면 테스트 모드는 성별 색을, 아니면 id 순서로 두 기본 색을 나눠서
+ * 모드를 바꿔도 사람마다 색이 같게 한다
+ */
+export const colorsOf = (user: IUser, partner: IUser | null, devKey?: TDevKey) => {
+  const [mineDefault, partnerDefault] = devKey
+    ? devKey === "male"
+      ? [MALE, FEMALE]
+      : [FEMALE, MALE]
+    : !partner || user.id < partner.id
+      ? [MALE, FEMALE]
+      : [FEMALE, MALE];
+  return { mine: user.color ?? mineDefault, partner: partner?.color ?? partnerDefault };
+};

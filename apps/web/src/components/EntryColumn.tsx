@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addComment, saveEntry, type IEntry, type IUser } from "../api";
 import { formatTime } from "../dates";
+import { useToast } from "./Toast";
 import { Avatar, Button, cx } from "./ui";
 
 interface IEntryColumnProps {
@@ -79,6 +80,7 @@ const Comments = ({
   const [body, setBody] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
+  const toast = useToast();
   const send = () => {
     if (!body.trim()) return;
     setIsSending(true);
@@ -86,6 +88,7 @@ const Comments = ({
     addComment(entry.id, body)
       .then(() => {
         setBody("");
+        toast("댓글을 남겼어요");
         onChanged();
       })
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
@@ -142,10 +145,12 @@ const Comments = ({
 export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isUsingPass, setIsUsingPass] = useState(false);
+  const toast = useToast();
   const isToday = day === today;
 
   const save = async (body: string) => {
     await saveEntry(day, body);
+    toast(entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : "오늘 이야기를 남겼어요");
     setIsEditing(false);
     setIsUsingPass(false);
     onChanged();

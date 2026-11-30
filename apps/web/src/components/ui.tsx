@@ -75,7 +75,7 @@ export const Modal = ({
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 px-4 pt-16 pb-6"
+      className="fixed inset-0 z-[45] flex items-start justify-center bg-ink/25 px-4 pt-16 pb-6"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -120,9 +120,40 @@ export const CalendarIcon = () => (
 
 export const GearIcon = () => (
   <Icon>
+    <path d="M10.3 4.3a1.7 1.7 0 0 1 3.4 0l.2.9a1.7 1.7 0 0 0 2.5 1l.8-.5a1.7 1.7 0 0 1 2.4 2.4l-.5.8a1.7 1.7 0 0 0 1 2.5l.9.2a1.7 1.7 0 0 1 0 3.4l-.9.2a1.7 1.7 0 0 0-1 2.5l.5.8a1.7 1.7 0 0 1-2.4 2.4l-.8-.5a1.7 1.7 0 0 0-2.5 1l-.2.9a1.7 1.7 0 0 1-3.4 0l-.2-.9a1.7 1.7 0 0 0-2.5-1l-.8.5a1.7 1.7 0 0 1-2.4-2.4l.5-.8a1.7 1.7 0 0 0-1-2.5l-.9-.2a1.7 1.7 0 0 1 0-3.4l.9-.2a1.7 1.7 0 0 0 1-2.5l-.5-.8a1.7 1.7 0 0 1 2.4-2.4l.8.5a1.7 1.7 0 0 0 2.5-1z" />
     <circle cx="12" cy="12" r="3" />
-    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
   </Icon>
+);
+
+export const DiaryIcon = () => (
+  <Icon>
+    <path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v15.5H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 1-2z" />
+    <path d="M5 18.5a2 2 0 0 1 2-2h11M9 8h5" />
+  </Icon>
+);
+
+export const DecideIcon = () => (
+  <Icon>
+    <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4 3.5v-3.5h-.5a2 2 0 0 1-2-2z" />
+    <path d="M10 9.2a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.3M12 14.2v.1" />
+  </Icon>
+);
+
+export const BackIcon = () => <ChevronIcon direction="left" />;
+
+/** 페이지 머리. 오른쪽 위는 늘 설정 버튼이다 */
+export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings: () => void }) => (
+  <header className="flex min-h-12 items-center gap-1 py-2">
+    {children}
+    <button
+      type="button"
+      aria-label="설정"
+      onClick={onOpenSettings}
+      className="ml-auto shrink-0 rounded-full p-2 text-muted hover:bg-card hover:text-ink"
+    >
+      <GearIcon />
+    </button>
+  </header>
 );
 
 export const ChevronIcon = ({ direction }: { direction: "left" | "right" }) => (

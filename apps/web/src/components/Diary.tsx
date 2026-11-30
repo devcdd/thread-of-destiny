@@ -1,38 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import { getDay, type IDay, type IMe, type IUser, type TDevKey } from "../api";
+import { getDay, type IDay, type IMe } from "../api";
 import { addDays, formatDayLabel } from "../dates";
-import type { TFont } from "../settings";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
-import { SettingsDialog } from "./SettingsDialog";
 import { ThreadMark } from "./ThreadMark";
-import { CalendarIcon, ChevronIcon, GearIcon } from "./ui";
+import { CalendarIcon, ChevronIcon, PageHeader } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
-  devKey?: TDevKey;
-  font: TFont;
-  onFontChange: (font: TFont) => void;
+  colors: { mine: string; partner: string };
   onMeChange: () => void;
-  onSignOut: () => void;
+  onOpenSettings: () => void;
 }
 
-const MALE = "var(--color-male)";
-const FEMALE = "var(--color-female)";
-
-/** 테스트 모드면 성별 색을 쓰고, 아니면 id 순서로 두 색을 나눠서 모드를 바꿔도 사람마다 색이 같게 한다 */
-const colorsOf = (user: IUser, partner: IUser | null, devKey?: TDevKey) => {
-  if (devKey) return devKey === "male" ? { mine: MALE, partner: FEMALE } : { mine: FEMALE, partner: MALE };
-  return !partner || user.id < partner.id ? { mine: MALE, partner: FEMALE } : { mine: FEMALE, partner: MALE };
-};
-
-export const Diary = ({ me, devKey, font, onFontChange, onMeChange, onSignOut }: IDiaryProps) => {
+export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) => {
   const [selected, setSelected] = useState(me.today);
   const [day, setDay] = useState<IDay>();
   const [error, setError] = useState<string>();
-  const [dialog, setDialog] = useState<"calendar" | "settings">();
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const { user, partner, couple, passes, today } = me;
-  const colors = colorsOf(user, partner, devKey);
 
   const reload = useCallback(() => {
     setError(undefined);
@@ -65,11 +51,11 @@ export const Diary = ({ me, devKey, font, onFontChange, onMeChange, onSignOut }:
   const isLastDay = selected >= today;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-28 sm:px-6">
-      <header className="flex items-center gap-1 py-2">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader onOpenSettings={onOpenSettings}>
         <button
           type="button"
-          onClick={() => setDialog("calendar")}
+          onClick={() => setIsCalendarOpen(true)}
           className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40"
         >
           <CalendarIcon />
@@ -98,15 +84,7 @@ export const Diary = ({ me, devKey, font, onFontChange, onMeChange, onSignOut }:
             오늘로
           </button>
         )}
-        <button
-          type="button"
-          aria-label="설정"
-          onClick={() => setDialog("settings")}
-          className="ml-auto rounded-full p-2 text-muted hover:bg-card hover:text-ink"
-        >
-          <GearIcon />
-        </button>
-      </header>
+      </PageHeader>
 
       <ThreadMark className="mx-auto mt-1 mb-3 w-full max-w-60 opacity-80" leftColor={colors.mine} rightColor={colors.partner} />
 
@@ -144,7 +122,7 @@ export const Diary = ({ me, devKey, font, onFontChange, onMeChange, onSignOut }:
         )}
       </div>
 
-      {dialog === "calendar" && (
+      {isCalendarOpen && (
         <CalendarPopup
           selected={selected}
           today={today}
@@ -152,18 +130,7 @@ export const Diary = ({ me, devKey, font, onFontChange, onMeChange, onSignOut }:
           myColor={colors.mine}
           partnerColor={colors.partner}
           onSelect={setSelected}
-          onClose={() => setDialog(undefined)}
-        />
-      )}
-      {dialog === "settings" && (
-        <SettingsDialog
-          user={user}
-          color={colors.mine}
-          font={font}
-          onFontChange={onFontChange}
-          onUserChange={onMeChange}
-          onSignOut={onSignOut}
-          onClose={() => setDialog(undefined)}
+          onClose={() => setIsCalendarOpen(false)}
         />
       )}
     </main>

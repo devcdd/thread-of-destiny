@@ -1,14 +1,17 @@
 import { useRef, useState, type ReactNode } from "react";
-import { deleteAvatar, updateNickname, uploadAvatar, type IUser } from "../api";
+import { deleteAvatar, updateMe, uploadAvatar, type IUser } from "../api";
+import { PALETTE } from "../colors";
 import { resizeAvatar } from "../resizeAvatar";
-import { FONT_OPTIONS, type TFont } from "../settings";
-import { Avatar, Button, Modal, Segmented } from "./ui";
+import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
+import { Avatar, Button, cx, Modal, Segmented } from "./ui";
 
 interface ISettingsDialogProps {
   user: IUser;
   color: string;
   font: TFont;
   onFontChange: (font: TFont) => void;
+  theme: TTheme;
+  onThemeChange: (theme: TTheme) => void;
   onUserChange: (user: IUser) => void;
   onSignOut: () => void;
   onClose: () => void;
@@ -21,13 +24,25 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-export const SettingsDialog = ({ user, color, font, onFontChange, onUserChange, onSignOut, onClose }: ISettingsDialogProps) => {
+type TBusy = "avatar" | "nickname" | "color";
+
+export const SettingsDialog = ({
+  user,
+  color,
+  font,
+  onFontChange,
+  theme,
+  onThemeChange,
+  onUserChange,
+  onSignOut,
+  onClose,
+}: ISettingsDialogProps) => {
   const [nickname, setNickname] = useState(user.nickname);
-  const [busy, setBusy] = useState<"avatar" | "nickname">();
+  const [busy, setBusy] = useState<TBusy>();
   const [error, setError] = useState<string>();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const run = (kind: "avatar" | "nickname", task: () => Promise<IUser>) => {
+  const run = (kind: TBusy, task: () => Promise<IUser>) => {
     setBusy(kind);
     setError(undefined);
     task()
@@ -37,7 +52,7 @@ export const SettingsDialog = ({ user, color, font, onFontChange, onUserChange, 
   };
 
   return (
-    <Modal label="설정" onClose={onClose}>
+    <Modal label="설정" onClose={onClose} className="max-h-[calc(100dvh-5rem)] overflow-y-auto">
       <h2 className="text-[1.2rem] font-bold">설정</h2>
       <Row label="내 프로필">
         <div className="flex items-center gap-3">
@@ -68,7 +83,7 @@ export const SettingsDialog = ({ user, color, font, onFontChange, onUserChange, 
           className="mt-3 flex gap-1.5"
           onSubmit={event => {
             event.preventDefault();
-            run("nickname", () => updateNickname(nickname));
+            run("nickname", () => updateMe({ nickname }));
           }}
         >
           <input
@@ -82,6 +97,34 @@ export const SettingsDialog = ({ user, color, font, onFontChange, onUserChange, 
           </Button>
         </form>
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+      </Row>
+      <Row label="내 색">
+        <div className="flex flex-wrap items-center gap-2">
+          {PALETTE.map(swatch => (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={`색 ${swatch}`}
+              aria-pressed={swatch === user.color}
+              disabled={busy !== undefined}
+              onClick={() => run("color", () => updateMe({ color: swatch }))}
+              className={cx(
+                "size-8 rounded-full border-2 transition-transform",
+                swatch === color ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+              )}
+              style={{ background: swatch }}
+            />
+          ))}
+          {user.color && (
+            <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }))}>
+              기본 색
+            </Button>
+          )}
+        </div>
+        <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
+      </Row>
+      <Row label="화면 모드">
+        <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
       </Row>
       <Row label="글꼴">
         <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
