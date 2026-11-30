@@ -36,7 +36,7 @@ export const DevModeFab = ({ current, onSelect, fontId, onFontSelect, raise }: I
   return (
     <div
       className={cx(
-        "fixed right-4 z-40 flex flex-col items-end gap-2 font-sans text-[14px]",
+        "fixed right-4 z-40 flex flex-col items-end gap-2 font-sans text-[14px] select-none",
         raise === 0 && "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         raise === 1 && "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
         raise >= 2 && "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]",

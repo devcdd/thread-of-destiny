@@ -54,6 +54,12 @@ html[data-font="sans"] {
   font-size: 15px;
 }
 
+/* 버튼을 끌거나 길게 눌러도 글자 선택 표시가 생기지 않게 한다. 글과 댓글은 복사할 수 있게 그대로 둔다. */
+button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 body {
   min-height: 100dvh;
   background: var(--color-paper);

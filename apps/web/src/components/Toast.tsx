@@ -29,7 +29,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
         role="status"
         aria-live="polite"
         className={cx(
-          "pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 transition-all duration-200",
+          "pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 transition-all duration-200 select-none",
           // 웹은 하단 앱바 위에 띄운다.
           IS_NATIVE_SHELL ? "bottom-[max(1.5rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
           isVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",

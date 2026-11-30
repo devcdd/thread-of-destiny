@@ -8,7 +8,7 @@ export const BottomBar = ({ route, waiting }: { route: TRoute; waiting: number }
     { path: "/decide", label: "우리 이거 정하자", icon: <DecideIcon />, isActive: route.name !== "diary", badge: waiting },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t select-none [-webkit-touch-callout:none] border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <div className="mx-auto flex max-w-3xl">
         {tabs.map(({ path, label, icon, isActive, badge }) => (
           <button

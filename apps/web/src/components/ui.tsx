@@ -143,7 +143,7 @@ export const BackIcon = () => <ChevronIcon direction="left" />;
 
 /** 페이지 머리. 오른쪽 위는 늘 설정 버튼이다 */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings: () => void }) => (
-  <header className="flex min-h-12 items-center gap-1 py-2">
+  <header className="flex min-h-12 items-center gap-1 py-2 select-none">
     {children}
     <button
       type="button"

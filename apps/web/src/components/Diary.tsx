@@ -97,7 +97,7 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
       />
 
       {error && <p className="mb-3 text-center text-[0.9rem] text-thread">{error}</p>}
-      <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 sm:hidden">
+      <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">
         {(["mine", "partner"] as const).map(each => {
           const owner = each === "mine" ? user : partner;
           const color = colors[each];
