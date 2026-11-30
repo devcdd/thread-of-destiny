@@ -86,7 +86,13 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
           className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40"
         >
           <CalendarIcon />
-          <span className="font-bold">{formatDayLabel(selected)}</span>
+          {/* 날짜마다 글자 폭이 달라 옆 화살표가 움직이지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
+          <span className="grid font-bold tabular-nums">
+            <span aria-hidden className="invisible col-start-1 row-start-1">
+              12월 28일 (월)
+            </span>
+            <span className="col-start-1 row-start-1 text-center">{formatDayLabel(selected)}</span>
+          </span>
         </button>
         <button
           type="button"
