@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { appleSignIn, type IProviders } from "../api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
+import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
 
 /**
@@ -23,9 +24,12 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     try {
       const { idToken, nonce } = await requestAppleIdToken();
       await appleSignIn(idToken, nonce);
+      haptic("success");
       onSignedIn();
     } catch (reason) {
-      if (!(reason instanceof AppleSignInCancelled)) setNotice(reason instanceof Error ? reason.message : String(reason));
+      if (reason instanceof AppleSignInCancelled) return;
+      haptic("error");
+      setNotice(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setIsSigningIn(false);
     }
@@ -38,6 +42,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     setIsMoving(true);
     startKakaoLogin().catch(() => {
       setIsMoving(false);
+      haptic("error");
       setNotice("카카오 로그인을 시작하지 못했어요.");
     });
   };

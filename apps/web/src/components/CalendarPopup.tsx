@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCalendar, type ICalendarDay } from "../api";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS } from "../dates";
+import { haptic } from "../haptics";
 import { ChevronIcon, cx, Modal } from "./ui";
 
 interface ICalendarPopupProps {
@@ -40,7 +41,10 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
           type="button"
           aria-label="이전 달"
           disabled={!canGoBack}
-          onClick={() => setMonth(addMonths(month, -1))}
+          onClick={() => {
+            haptic("selection");
+            setMonth(addMonths(month, -1));
+          }}
           className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink disabled:opacity-30"
         >
           <ChevronIcon direction="left" />
@@ -50,7 +54,10 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
           type="button"
           aria-label="다음 달"
           disabled={!canGoForward}
-          onClick={() => setMonth(addMonths(month, 1))}
+          onClick={() => {
+            haptic("selection");
+            setMonth(addMonths(month, 1));
+          }}
           className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink disabled:opacity-30"
         >
           <ChevronIcon direction="right" />
@@ -76,6 +83,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
                 type="button"
                 disabled={isOut}
                 onClick={() => {
+                  haptic("selection");
                   onSelect(day);
                   onClose();
                 }}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createQuestion, type TQuestionKind, type TQuestionMode } from "../../api";
+import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
 import { BackIcon, Button, PageHeader, Segmented } from "../ui";
@@ -37,7 +38,10 @@ export const NewQuestion = ({ onOpenSettings, onCreated }: { onOpenSettings: () 
         onCreated();
         navigate(`/decide/${question.id}`, { replace: true });
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
       .finally(() => setIsSaving(false));
   };
 

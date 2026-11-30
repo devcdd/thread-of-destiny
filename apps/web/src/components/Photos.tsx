@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IPhoto } from "../api";
+import { haptic } from "../haptics";
 import { ChevronIcon, cx } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
@@ -58,7 +59,10 @@ const PhotoViewer = ({
 }) => {
   const hasMany = photos.length > 1;
   const touchRef = useRef<{ x: number; y: number }>(undefined);
-  const go = (step: number) => onIndexChange((index + step + photos.length) % photos.length);
+  const go = (step: number) => {
+    haptic("selection");
+    onIndexChange((index + step + photos.length) % photos.length);
+  };
   const goRef = useRef(go);
   goRef.current = go;
 
@@ -196,10 +200,13 @@ export const PhotoPicker = ({
           event.target.value = "";
           const tooBig = picked.find(file => file.size > PHOTO_MAX_BYTES);
           if (tooBig) {
+            haptic("warning");
             onError("사진은 한 장에 20MB까지 올릴 수 있어요.");
             return;
           }
           const room = PHOTOS_PER_ENTRY - count;
+          if (picked.length > room) haptic("warning");
+          else if (picked.length > 0) haptic("soft");
           if (picked.length > room) onError(`사진은 하루에 ${PHOTOS_PER_ENTRY}장까지라서 ${room}장만 담았어요.`);
           onChange({ ...draft, add: [...draft.add, ...picked.slice(0, room)] });
         }}

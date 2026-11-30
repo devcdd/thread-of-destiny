@@ -1,10 +1,11 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { haptic, type THaptic } from "../haptics";
 import { IS_NATIVE_SHELL } from "../shell";
 import { cx } from "./ui";
 
 const SHOW_MS = 2200;
 
-const ToastContext = createContext<(message: string) => void>(() => undefined);
+const ToastContext = createContext<(message: string, feel?: THaptic) => void>(() => undefined);
 
 /** 글을 남기거나 댓글을 달았을 때처럼 잘 됐다는 것만 알리는 짧은 안내. 실패는 그 자리에 빨간 글로 보여 준다 */
 export const useToast = () => use(ToastContext);
@@ -14,7 +15,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const show = useCallback((message: string) => {
+  const show = useCallback((message: string, feel: THaptic = "success") => {
+    haptic(feel);
     clearTimeout(timerRef.current);
     setToast({ message, key: Date.now() });
     setIsVisible(true);

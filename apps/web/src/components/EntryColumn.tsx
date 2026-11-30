@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addComment, deletePhoto, saveEntry, uploadPhoto, type IEntry, type IPhoto, type IUser } from "../api";
 import { formatTime, isFreeToWrite } from "../dates";
+import { haptic, type THaptic } from "../haptics";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CountedTextarea } from "./CountedTextarea";
@@ -101,7 +102,10 @@ const Comments = ({
         toast("댓글을 남겼어요");
         onChanged();
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
       .finally(() => setIsSending(false));
   };
   return (
@@ -168,15 +172,17 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
 
   const save = async (body: string, draft: IPhotoDraft) => {
     const saved = await saveEntry(day, body);
+    let feel: THaptic = "success";
     let message = entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
     // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
     try {
       for (const photoId of draft.remove) await deletePhoto(saved.id, photoId);
       for (const file of draft.add) await uploadPhoto(saved.id, file);
     } catch (reason) {
+      feel = "warning";
       message = `글은 남겼지만 사진을 올리지 못했어요. ${reason instanceof Error ? reason.message : String(reason)}`;
     }
-    toast(message);
+    toast(message, feel);
     setIsEditing(false);
     setIsUsingPass(false);
     onChanged();

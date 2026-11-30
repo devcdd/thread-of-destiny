@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addQuestionMessage, getQuestion, type IQuestion, type IUser } from "../../api";
 import { formatTime } from "../../dates";
+import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { BackIcon, Button, cx, PageHeader } from "../ui";
@@ -56,10 +57,14 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
     setIsSending(true);
     addQuestionMessage(id, text)
       .then(next => {
+        haptic("light");
         setQuestion(next);
         setText("");
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
       .finally(() => setIsSending(false));
   };
 

@@ -15,6 +15,7 @@ import { KakaoCallback } from "./components/onboarding/KakaoCallback";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastProvider, useToast } from "./components/Toast";
+import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
 import { navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
@@ -65,6 +66,7 @@ const AppBody = () => {
 
   const handleSignOut = () => {
     setIsSettingsOpen(false);
+    haptic("medium");
     void signOut().then(() => {
       setDevKey(undefined);
       setMe(null);

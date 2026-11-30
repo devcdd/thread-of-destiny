@@ -1,3 +1,4 @@
+import { haptic } from "../haptics";
 import { navigate, type TRoute } from "../router";
 import { cx, DecideIcon, DiaryIcon } from "./ui";
 
@@ -15,7 +16,10 @@ export const BottomBar = ({ route, waiting }: { route: TRoute; waiting: number }
             key={path}
             type="button"
             aria-current={isActive ? "page" : undefined}
-            onClick={() => navigate(path)}
+            onClick={() => {
+              if (!isActive) haptic("selection");
+              navigate(path);
+            }}
             className={cx("relative flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8rem]", isActive ? "text-ink" : "text-muted")}
           >
             {icon}

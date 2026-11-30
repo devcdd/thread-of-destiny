@@ -7,6 +7,7 @@ import {
   type IQuestion,
   type IUser,
 } from "../../api";
+import { haptic, type THaptic } from "../../haptics";
 import { josa } from "../../josa";
 import { navigate } from "../../router";
 import { CountedTextarea } from "../CountedTextarea";
@@ -77,20 +78,25 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
 
   const load = useCallback(() => {
     getQuestion(id)
-      .then(setQuestion)
+      .then(next => {
+        // 상대가 콕 찔러서 들어온 질문이면 찌른 느낌을 그대로 전한다.
+        if (next.pokedAt) haptic("heavy");
+        setQuestion(next);
+      })
       .catch(reason => setError(errorText(reason)));
   }, [id]);
   useEffect(load, [load]);
 
   /** 서버가 바뀐 질문을 돌려주면 그대로 그린다 */
-  const act = async (task: () => Promise<IQuestion>, done?: string) => {
+  const act = async (task: () => Promise<IQuestion>, done?: string, feel?: THaptic) => {
     setIsBusy(true);
     setError(undefined);
     try {
       setQuestion(await task());
-      if (done) toast(done);
+      if (done) toast(done, feel);
       onChanged();
     } catch (reason) {
+      haptic("error");
       setError(errorText(reason));
       throw reason;
     } finally {
@@ -151,7 +157,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
                   <button
                     type="button"
                     disabled={!q.canChange || isBusy}
-                    onClick={() => void act(() => answerQuestion(q.id, { optionId: option.id }), "답을 골랐어요").catch(() => undefined)}
+                    onClick={() => void act(() => answerQuestion(q.id, { optionId: option.id }), "답을 골랐어요", "medium").catch(() => undefined)}
                     className={cx(
                       "flex min-h-11 w-full items-center gap-2 rounded-2xl border px-3.5 py-2 text-left transition-colors",
                       isMine ? "border-2" : "border-line",
@@ -256,7 +262,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onCh
             {!q.partnerAnswered && (
               <Button
                 disabled={isPokeCooling || isBusy}
-                onClick={() => void act(() => pokeQuestion(q.id), `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`).catch(() => undefined)}
+                onClick={() => void act(() => pokeQuestion(q.id), `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
               >
                 {isPokeCooling ? "콕 찔렀어요" : "콕 찌르기"}
               </Button>

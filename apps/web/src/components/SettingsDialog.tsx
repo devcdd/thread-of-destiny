@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { deleteAvatar, updateMe, uploadAvatar, type IUser } from "../api";
 import { PALETTE } from "../colors";
+import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
 import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { Avatar, Button, cx, Modal, Segmented } from "./ui";
@@ -46,8 +47,14 @@ export const SettingsDialog = ({
     setBusy(kind);
     setError(undefined);
     task()
-      .then(onUserChange)
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .then(user => {
+        haptic("success");
+        onUserChange(user);
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
       .finally(() => setBusy(undefined));
   };
 
