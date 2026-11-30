@@ -15,3 +15,6 @@ const detect = () => {
 };
 
 export const IS_NATIVE_SHELL = detect();
+
+/** 마우스처럼 정밀한 포인터가 있는 기기. PC에서만 Enter로 댓글을 보내는 데 쓴다 */
+export const IS_FINE_POINTER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
