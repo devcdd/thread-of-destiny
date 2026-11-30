@@ -30,6 +30,15 @@ final class WebShell: NSObject {
         // 웹(shell.ts)은 이 이름을 보고 자기 하단 앱바를 숨긴다.
         configuration.applicationNameForUserAgent = "Mobile/15E148 ThreadOfDestinyApp/1.0"
         configuration.allowsInlineMediaPlayback = true
+        // 앱처럼 쓰이게 핀치와 두 번 탭 확대를 막는다. 입력창을 누를 때 화면이 커지는 것도 같이 막힌다.
+        // 웹 브라우저에서는 확대를 막지 않으려고 index.html이 아니라 앱에서만 viewport를 고친다.
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: """
+            document.querySelector('meta[name=viewport]')?.setAttribute('content',
+              'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+            """,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 
