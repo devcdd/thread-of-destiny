@@ -171,6 +171,12 @@ export const exchangeKakaoCode = async (code: string, codeVerifier: string) => {
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
 };
 
+/** 앱이 카카오 SDK로 받은 액세스 토큰을 세션으로 바꾼다 */
+export const kakaoNativeSignIn = async (accessToken: string) => {
+  const session = await post<ISession>("/api/auth/kakao/native", { accessToken });
+  saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+};
+
 export const devSignIn = async (key: TDevKey) => {
   const session = await post<ISession>("/api/auth/dev", { key });
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken, devKey: key });

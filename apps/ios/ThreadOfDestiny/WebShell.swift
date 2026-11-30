@@ -69,6 +69,8 @@ final class WebShell: NSObject {
         case "appleSignIn":
             guard let nonce = message["nonce"] as? String, !nonce.isEmpty else { throw BridgeError("nonce가 필요합니다") }
             return try await appleSignIn.idToken(hashedNonce: nonce)
+        case "kakaoSignIn":
+            return try await KakaoSignIn.accessToken()
         case "haptic":
             Haptics.play(message["kind"] as? String ?? "")
             return nil

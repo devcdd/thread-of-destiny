@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { appleSignIn, type IProviders } from "../api";
+import { appleSignIn, kakaoNativeSignIn, type IProviders } from "../api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
 import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
+import { callNative, HAS_NATIVE_BRIDGE } from "../shell";
 
 /**
  * 애플, 카카오 로그인 버튼. 초대 받기 화면에서도 쓴다.
- * 카카오는 로그인 페이지로 이동했다가 돌아오고, 애플은 이 화면에서 팝업(앱은 네이티브 창)으로 끝난 뒤 onSignedIn을 부른다
+ * 웹의 카카오는 로그인 페이지로 이동했다가 돌아온다. 애플과 앱의 카카오(카카오톡 앱 또는 SDK 창)는
+ * 이 화면을 떠나지 않고 끝난 뒤 onSignedIn을 부른다
  */
 export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders; onSignedIn: () => void }) => {
   const [notice, setNotice] = useState<string>();
@@ -34,7 +36,27 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
       setIsSigningIn(false);
     }
   };
+  const kakaoInApp = async () => {
+    setNotice(undefined);
+    setIsSigningIn(true);
+    try {
+      const accessToken = await callNative<string>({ type: "kakaoSignIn" });
+      await kakaoNativeSignIn(accessToken);
+      haptic("success");
+      onSignedIn();
+    } catch (reason) {
+      if (reason instanceof Error && reason.message === "canceled") return;
+      haptic("error");
+      setNotice(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
   const kakao = () => {
+    if (HAS_NATIVE_BRIDGE && providers?.kakaoNative) {
+      void kakaoInApp();
+      return;
+    }
     if (!providers?.kakao) {
       setNotice("카카오 로그인은 아직 준비 중이에요.");
       return;
@@ -61,7 +83,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
       </button>
       <button
         type="button"
-        disabled={isMoving}
+        disabled={isMoving || isSigningIn}
         onClick={kakao}
         className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[15px] font-semibold text-black/85"
       >
