@@ -5,7 +5,8 @@ import { queryKeys, useInvalidate } from "../../queries";
 import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
-import { BackIcon, Button, PageHeader, Segmented } from "../ui";
+import { PageHeader } from "../PageHeader";
+import { BackIcon, Button, Segmented } from "../ui";
 import { KIND_LABELS, MODE_LABELS } from "./QuestionTags";
 
 const KIND_OPTIONS = (Object.keys(KIND_LABELS) as TQuestionKind[]).map(id => ({ id, label: KIND_LABELS[id] }));

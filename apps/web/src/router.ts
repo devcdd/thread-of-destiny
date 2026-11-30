@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
 
 export type TRoute =
-  | { name: "diary" }
+  | { name: "diary"; day?: string }
   | { name: "decide" }
   | { name: "decide-new" }
   | { name: "question"; id: string }
@@ -12,14 +12,17 @@ export type TRoute =
   | { name: "kakao-callback" }
   | { name: "invite" };
 
-export const parseRoute = (path: string): TRoute => {
+/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록은 ?day=YYYY-MM-DD로 날짜를 받는다 */
+export const parseRoute = (url: string): TRoute => {
+  const [path = "", search = ""] = url.split("?");
   if (path === "/decide" || path === "/decide/") return { name: "decide" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
-  return { name: "diary" };
+  const day = new URLSearchParams(search).get("day");
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { name: "diary", day } : { name: "diary" };
 };
 
 const listeners = new Set<() => void>();
@@ -33,9 +36,9 @@ export const navigate = (path: string, { replace = false } = {}) => {
 };
 
 export const useRoute = () => {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(location.pathname + location.search);
   useEffect(() => {
-    const update = () => setPath(location.pathname);
+    const update = () => setPath(location.pathname + location.search);
     listeners.add(update);
     window.addEventListener("popstate", update);
     return () => {

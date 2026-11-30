@@ -7,7 +7,8 @@ import { josa } from "../../josa";
 import { navigate } from "../../router";
 import { CountedTextarea } from "../CountedTextarea";
 import { useToast } from "../Toast";
-import { Avatar, BackIcon, Button, ChevronIcon, cx, PageHeader } from "../ui";
+import { PageHeader } from "../PageHeader";
+import { Avatar, BackIcon, Button, ChevronIcon, cx } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;

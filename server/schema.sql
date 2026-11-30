@@ -109,7 +109,7 @@ create table if not exists question_messages (
 );
 create index if not exists idx_question_messages_question_id on question_messages (question_id, created_at);
 
--- 콕 찌르기. 아직 푸시가 없어서 받은 사람의 질문 목록과 앱바에 표시만 한다.
+-- 질문 콕 찌르기. 받은 사람의 질문 목록에 표시하고 앱에는 알림도 보낸다.
 create table if not exists question_pokes (
     question_id uuid not null references questions(id) on delete cascade,
     from_user_id uuid not null references users(id) on delete cascade,
@@ -141,3 +141,19 @@ create table if not exists invites (
 create index if not exists idx_invites_inviter_id on invites (inviter_id, created_at desc);
 -- 초대한 사람이 고른 사귄 날. 받은 사람이 연결하면 couples.started_on이 된다. 예전 초대는 비어 있어서 연결한 날로 둔다.
 alter table invites add column if not exists started_on date;
+
+-- 알림을 받을 iOS 기기. 앱이 로그인한 뒤 APNs 토큰을 올리고, 로그아웃하거나 APNs가 버린 토큰은 지운다.
+create table if not exists device_tokens (
+    token text primary key,
+    user_id uuid not null references users(id) on delete cascade,
+    -- Xcode로 바로 설치한 빌드는 sandbox, TestFlight와 App Store 빌드는 production APNs로 보낸다.
+    environment text not null check (environment in ('production', 'sandbox')),
+    updated_at timestamptz not null default now()
+);
+create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
+
+-- 질문과 상관없는 콕 찌르기. 너무 자주 찌르지 않게 사람마다 마지막으로 찌른 때만 둔다.
+create table if not exists pokes (
+    from_user_id uuid primary key references users(id) on delete cascade,
+    created_at timestamptz not null default now()
+);

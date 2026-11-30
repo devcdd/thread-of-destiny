@@ -19,6 +19,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
+import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders } from "./queries";
 import { navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
@@ -61,10 +62,12 @@ const AppBody = () => {
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     haptic("medium");
-    void signOut().then(() => {
-      setDevKey(undefined);
-      void resetAll();
-    });
+    void unregisterPush()
+      .then(signOut)
+      .then(() => {
+        setDevKey(undefined);
+        void resetAll();
+      });
   };
 
   const handleDeleteAccount = async () => {
@@ -146,6 +149,11 @@ const AppBody = () => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
     notifyNative({ type: "state", path: location.pathname, showTabs, waiting });
   }, [route, showTabs, waiting]);
+  // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
+  const pushUserId = me && !isOnboarding ? me.user.id : undefined;
+  useEffect(() => {
+    if (pushUserId) void registerPush();
+  }, [pushUserId]);
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
@@ -191,8 +199,10 @@ const AppBody = () => {
         return (
           <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} onOpenSettings={openSettings} />
         );
-      default:
-        return <Diary me={current} colors={colors} onOpenSettings={openSettings} />;
+      default: {
+        const day = route.name === "diary" ? route.day : undefined;
+        return <Diary key={day} me={current} initialDay={day} colors={colors} onOpenSettings={openSettings} />;
+      }
     }
   };
 

@@ -38,6 +38,12 @@ type config struct {
 	PhotoDir string
 	// 링크 카드에 넣을 공개 주소(예: https://thread-of-destiny.cdd.co.kr). 비우면 nginx가 넘긴 헤더로 만든다.
 	PublicOrigin string
+
+	// APNs 인증 키(.p8)와 그 키 ID, 팀 ID, 앱 번들 ID. 하나라도 비면 알림을 보내지 않는다.
+	APNSKeyID  string
+	APNSTeamID string
+	APNSTopic  string
+	APNSKey    string
 }
 
 func loadConfig() (config, error) {
@@ -54,6 +60,10 @@ func loadConfig() (config, error) {
 		AppRedirectURLs:   splitList(os.Getenv("APP_REDIRECT_URLS")),
 		PhotoDir:          envOr("PHOTO_DIR", "data/photos"),
 		PublicOrigin:      os.Getenv("PUBLIC_ORIGIN"),
+		APNSKeyID:         os.Getenv("APNS_KEY_ID"),
+		APNSTeamID:        os.Getenv("APNS_TEAM_ID"),
+		APNSTopic:         os.Getenv("APNS_TOPIC"),
+		APNSKey:           os.Getenv("APNS_KEY"),
 	}
 	if len(cfg.JWTSecret) == 0 {
 		if !cfg.DevLogin {
@@ -92,6 +102,8 @@ type app struct {
 	kakaoAPIBase string
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
+	// nil이면 알림을 보내지 않는다.
+	apns *apnsClient
 }
 
 func main() {
@@ -117,6 +129,9 @@ func main() {
 		log.Fatalf("photo dir: %v", err)
 	}
 	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), kakaoAPIBase: "https://kapi.kakao.com"}
+	if a.apns, err = newAPNSClient(cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, cfg.APNSKey); err != nil {
+		log.Fatal(err)
+	}
 	if cfg.DevLogin {
 		if err := a.seed(ctx, *resetSeed); err != nil {
 			log.Fatalf("seed: %v", err)
@@ -126,7 +141,7 @@ func main() {
 		log.Print("더미 데이터를 다시 넣었습니다")
 	}
 
-	log.Printf("listening on %s (dev login: %v)", cfg.Addr, cfg.DevLogin)
+	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.apns != nil)
 	srv := &http.Server{Addr: cfg.Addr, Handler: logMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -155,10 +170,13 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
 	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.handleDeleteMe))
+	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
+	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuth(a.handleDeleteDeviceToken))
 	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))
 	mux.HandleFunc("GET /api/users/{id}/avatar", a.handleGetAvatar)
 
+	mux.HandleFunc("POST /api/couple/poke", a.requireCouple(a.handleCouplePoke))
 	mux.HandleFunc("PUT /api/couple/started-on", a.requireCouple(a.handleUpdateStartedOn))
 	mux.HandleFunc("GET /api/calendar", a.requireCouple(a.handleCalendar))
 	mux.HandleFunc("GET /api/days/{day}", a.requireCouple(a.handleGetDay))

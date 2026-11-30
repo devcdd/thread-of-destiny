@@ -194,19 +194,12 @@ export const DecideIcon = () => (
 
 export const BackIcon = () => <ChevronIcon direction="left" />;
 
-/** 페이지 머리. 오른쪽 위는 늘 설정 버튼이다 */
-export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings: () => void }) => (
-  <header className="flex min-h-12 items-center gap-1 py-2 select-none">
-    {children}
-    <button
-      type="button"
-      aria-label="설정"
-      onClick={onOpenSettings}
-      className="ml-auto shrink-0 rounded-full p-2 text-muted hover:bg-card hover:text-ink"
-    >
-      <GearIcon />
-    </button>
-  </header>
+export const PokeIcon = () => (
+  <Icon>
+    <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />
+    <path d="M10 10V9a2 2 0 0 1 4 0v1M14 10a2 2 0 0 1 4 0v1" />
+    <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15" />
+  </Icon>
 );
 
 export const ChevronIcon = ({ direction }: { direction: "left" | "right" }) => (

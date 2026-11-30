@@ -6,7 +6,8 @@ import { haptic } from "../../haptics";
 import { queryKeys, useQuestion } from "../../queries";
 import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
-import { BackIcon, Button, cx, PageHeader } from "../ui";
+import { PageHeader } from "../PageHeader";
+import { BackIcon, Button, cx } from "../ui";
 
 // 푸시가 없어서 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const POLL_MS = 5000;

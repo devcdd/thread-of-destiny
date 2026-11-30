@@ -205,6 +205,15 @@ export const deleteAccount = async () => {
 
 export const getMe = () => request<IMe>("/api/me");
 
+/** 상대를 콕 찌른다. delivered가 false면 상대 기기에 알림이 가지 않았다 */
+export const pokePartner = () => request<{ delivered: boolean }>("/api/couple/poke", { method: "POST" });
+
+export const registerDeviceToken = (token: string, environment: string) =>
+  request<void>("/api/me/device-token", { method: "PUT", body: JSON.stringify({ token, environment }) });
+
+export const unregisterDeviceToken = (token: string) =>
+  request<void>("/api/me/device-token", { method: "DELETE", body: JSON.stringify({ token }) });
+
 /** 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다 */
 export const updateMe = (patch: { nickname?: string; color?: string }) =>
   request<IUser>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });

@@ -13,6 +13,12 @@ describe("parseRoute", () => {
     expect(parseRoute("/invite")).toEqual({ name: "invite" });
   });
 
+  it("일상 기록은 쿼리스트링의 날짜를 받는다", () => {
+    expect(parseRoute("/?day=2026-11-27")).toEqual({ name: "diary", day: "2026-11-27" });
+    expect(parseRoute("/?day=nope")).toEqual({ name: "diary" });
+    expect(parseRoute("/invite?code=ABC")).toEqual({ name: "invite" });
+  });
+
   it("모르는 주소는 일상 기록으로 보낸다", () => {
     expect(parseRoute("/nothing")).toEqual({ name: "diary" });
     expect(parseRoute("/decide/abc")).toEqual({ name: "diary" });

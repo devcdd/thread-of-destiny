@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { IQuestionSummary } from "../../api";
 import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
-import { Button, PageHeader } from "../ui";
+import { PageHeader } from "../PageHeader";
+import { Button } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const statusOf = (q: IQuestionSummary, partnerName: string) => {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -182,6 +183,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2`, u.ID, target), u.ID)
+	created := false
 	switch {
 	case err == nil:
 		if !existing.Editable {
@@ -208,6 +210,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, late) values ($1, $2, $3, $4) returning `+entryCols,
 			u.ID, target, text, late), u.ID)
+		created = true
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -217,7 +220,18 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if created {
+		a.notifyPartner(u, pushNote{Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: "/?day=" + target.Format(dayLayout), Thread: "diary"})
+	}
 	a.respondEntry(w, r, existing)
+}
+
+// 고친 글은 알리지 않는다. 처음 남겼을 때만 알린다.
+func entryNoteBody(target, today day) string {
+	if target.Equal(today) {
+		return "오늘의 일상 기록을 남겼어요"
+	}
+	return fmt.Sprintf("%d월 %d일 일상 기록을 남겼어요", int(target.Month()), target.Day())
 }
 
 // POST /api/entries/{id}/comments — 두 사람 다 어느 글에든 댓글을 달 수 있다.
@@ -236,12 +250,14 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	}
 	u := currentUser(r)
 	var c comment
+	var entryDay day
 	err = a.db.QueryRow(r.Context(), `
 		insert into comments (entry_id, user_id, body)
 		select e.id, $3, $4 from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2
-		returning id::text, user_id::text, body, created_at`, r.PathValue("id"), u.CoupleID, u.ID, text).
-		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt)
+		returning id::text, user_id::text, body, created_at, (select e.day from entries e where e.id = comments.entry_id)`,
+		r.PathValue("id"), u.CoupleID, u.ID, text).
+		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &entryDay)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
 		return
@@ -250,6 +266,7 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	a.notifyPartner(u, pushNote{Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
 }
 

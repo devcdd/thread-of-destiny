@@ -152,6 +152,7 @@ func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	a.notifyPartner(u, pushNote{Title: u.Nickname + "님의 새 질문", Body: clip(title), Path: "/decide/" + id, Thread: "decide"})
 	a.respondQuestion(w, r, id, http.StatusCreated)
 }
 
@@ -354,8 +355,11 @@ func (a *app) handleAddQuestionMessage(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return http.StatusBadRequest, err
 		}
-		_, err = a.db.Exec(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, d.ID, u.ID, text)
-		return http.StatusInternalServerError, err
+		if _, err = a.db.Exec(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, d.ID, u.ID, text); err != nil {
+			return http.StatusInternalServerError, err
+		}
+		a.notifyPartner(u, pushNote{Title: u.Nickname + " · " + clip(d.Title), Body: clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
+		return 0, nil
 	})
 }
 
@@ -369,7 +373,11 @@ func (a *app) handlePoke(w http.ResponseWriter, r *http.Request) {
 		_, err := a.db.Exec(r.Context(), `
 			insert into question_pokes (question_id, from_user_id) values ($1, $2)
 			on conflict (question_id, from_user_id) do update set created_at = now()`, d.ID, u.ID)
-		return http.StatusInternalServerError, err
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+		a.notifyPartner(u, pushNote{Title: u.Nickname, Body: "콕 찔렀어요. 답을 기다리고 있어요: " + clip(d.Title), Path: "/decide/" + d.ID, Thread: "decide"})
+		return 0, nil
 	})
 }
 

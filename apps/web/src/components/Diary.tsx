@@ -6,16 +6,19 @@ import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
-import { Avatar, CalendarIcon, ChevronIcon, cx, PageHeader } from "./ui";
+import { PageHeader } from "./PageHeader";
+import { Avatar, CalendarIcon, ChevronIcon, cx } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
   colors: { mine: string; partner: string };
+  /** 알림을 눌러 들어오면 그 날짜부터 연다 */
+  initialDay?: string;
   onOpenSettings: () => void;
 }
 
-export const Diary = ({ me, colors, onOpenSettings }: IDiaryProps) => {
-  const [selected, setSelected] = useState(me.today);
+export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) => {
+  const [selected, setSelected] = useState(initialDay && initialDay <= me.today ? initialDay : me.today);
   const dayQuery = useDay(selected);
   const day = dayQuery.data;
   const error = dayQuery.error?.message;
