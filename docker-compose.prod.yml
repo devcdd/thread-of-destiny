@@ -1,0 +1,43 @@
+# 운영 묶음. 이미지는 ghcr.io에서 받는다. 비밀 값은 서버 배포 폴더의 .env에 둔다(.env.example의 운영 항목 참고).
+services:
+  db:
+    image: postgres:19-alpine
+    container_name: tod-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD를 .env에 넣어 주세요}
+      POSTGRES_DB: ${POSTGRES_DB:-tod}
+    volumes:
+      - tod-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-tod}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  api:
+    image: ghcr.io/${GH_OWNER:-devcdd}/thread-of-destiny-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-tod}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tod}?sslmode=disable
+      PHOTO_DIR: /data/photos
+    volumes:
+      - tod-photos:/data/photos
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/${GH_OWNER:-devcdd}/thread-of-destiny-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    # 호스트 nginx(deploy/nginx)가 80, 443을 받아 여기로 넘긴다. 바깥에서 바로 못 닿게 루프백에만 연다.
+    ports:
+      - "127.0.0.1:8083:80"
+    depends_on:
+      - api
+
+volumes:
+  tod-pg:
+  tod-photos:
