@@ -101,7 +101,8 @@ export const SettingsDialog = ({
 
   return (
     <Modal label="설정" onClose={onClose} className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain">
-      <h2 className="text-[1.2rem] font-bold">설정</h2>
+      {/* 창 안에서 스크롤해도 제목은 위에 남는다. 창의 위쪽 여백까지 덮어야 글이 제목 뒤로 비치지 않는다. */}
+      <h2 className="sticky top-0 z-10 -mx-5 -mt-5 rounded-t-3xl border-b border-line bg-card px-5 pt-5 pb-3 text-[1.2rem] font-bold">설정</h2>
       <Row label="내 프로필">
         <div className="flex items-center gap-3">
           <Avatar user={user} color={color} size={56} />
@@ -221,10 +222,10 @@ export const SettingsDialog = ({
         )}
         {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
       </div>
-      <div className="flex justify-between pt-4">
-        <Button variant="ghost" onClick={onSignOut}>
+      <div className="flex items-center justify-between pt-4">
+        <button type="button" onClick={onSignOut} className="text-[0.9rem] text-muted hover:text-ink">
           로그아웃
-        </Button>
+        </button>
         <Button variant="primary" onClick={onClose}>
           닫기
         </Button>
