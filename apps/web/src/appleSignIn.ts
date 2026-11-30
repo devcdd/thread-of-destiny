@@ -36,23 +36,52 @@ const loadAppleJS = () => {
   return scriptLoading;
 };
 
-/** 팝업은 클릭 직후에 열려야 Safari가 막지 않아서, 로그인 화면이 뜰 때 스크립트를 미리 받아 둔다 */
-export const preloadAppleSignIn = () => {
-  if (!HAS_NATIVE_BRIDGE && SERVICE_ID && REDIRECT_URI) void loadAppleJS().catch(() => undefined);
+// Safari는 클릭 처리 중에 바로 연 팝업만 허용한다. 클릭 뒤에 nonce 해시나 스크립트 로딩을 await하면
+// 팝업이 막혀 signIn이 실패한다. 그래서 로그인 화면이 뜰 때 nonce를 만들고 init까지 마쳐 두고,
+// 클릭하면 다른 await 없이 곧바로 signIn을 부른다.
+let prepared: { auth: IAppleIDAuth; nonce: string } | undefined;
+let preparing: Promise<void> | undefined;
+
+const prepareWeb = () => {
+  preparing ??= (async () => {
+    if (!SERVICE_ID || !REDIRECT_URI) return;
+    const auth = await loadAppleJS();
+    const nonce = randomNonce();
+    auth.init({ clientId: SERVICE_ID, scope: "email", redirectURI: REDIRECT_URI, nonce: await sha256Hex(nonce), usePopup: true });
+    prepared = { auth, nonce };
+  })().finally(() => {
+    preparing = undefined;
+  });
+  return preparing;
 };
 
-const webIdToken = async (hashedNonce: string) => {
-  if (!SERVICE_ID || !REDIRECT_URI) throw new Error("애플 로그인은 아직 준비 중이에요");
-  const auth = await loadAppleJS();
-  auth.init({ clientId: SERVICE_ID, scope: "email", redirectURI: REDIRECT_URI, nonce: hashedNonce, usePopup: true });
+export const preloadAppleSignIn = () => {
+  if (!HAS_NATIVE_BRIDGE) void prepareWeb().catch(() => undefined);
+};
+
+const WEB_ERRORS: Record<string, string> = {
+  popup_blocked_by_browser: "브라우저가 애플 로그인 창을 막았어요. 팝업 차단을 풀고 다시 눌러 주세요.",
+};
+
+const webSignIn = async () => {
+  const ready = prepared;
+  // 준비가 안 끝났으면 이번 클릭에서는 팝업을 열 수 없다. 준비를 마치고 한 번 더 누르게 한다.
+  if (!ready) {
+    await prepareWeb();
+    throw new Error("애플 로그인을 준비했어요. 한 번 더 눌러 주세요.");
+  }
+  // 같은 nonce를 두 번 쓰지 않게 바로 비우고, 다음 시도를 위해 새로 준비한다.
+  prepared = undefined;
+  const signingIn = ready.auth.signIn();
+  void prepareWeb().catch(() => undefined);
   try {
-    const { authorization } = await auth.signIn();
-    return authorization.id_token;
+    const { authorization } = await signingIn;
+    return { idToken: authorization.id_token, nonce: ready.nonce };
   } catch (reason) {
     // 애플 JS는 Error가 아니라 { error: "popup_closed_by_user" } 같은 객체로 reject한다.
-    const code = (reason as { error?: string } | undefined)?.error;
+    const code = (reason as { error?: string } | undefined)?.error ?? "unknown";
     if (code === "popup_closed_by_user" || code === "user_cancelled_authorize") throw new AppleSignInCancelled();
-    throw new Error("애플 로그인을 마치지 못했어요");
+    throw new Error(WEB_ERRORS[code] ?? `애플 로그인을 마치지 못했어요 (${code})`);
   }
 };
 
@@ -68,10 +97,10 @@ const nativeIdToken = async (hashedNonce: string) => {
 /**
  * 애플에서 id_token을 받는다. 애플에는 nonce의 sha256(hex)만 넘기고, 원문은 서버에 보내서
  * 서버가 다시 해시해 토큰 안의 값과 맞춰 본다(server/auth.go verifyAppleIDToken).
+ * 웹은 팝업 차단을 피하려고 클릭 핸들러 안에서 await 없이 바로 불러야 한다.
  */
-export const requestAppleIdToken = async () => {
+export const requestAppleIdToken = async (): Promise<{ idToken: string; nonce: string }> => {
+  if (!HAS_NATIVE_BRIDGE) return webSignIn();
   const nonce = randomNonce();
-  const hashedNonce = await sha256Hex(nonce);
-  const idToken = HAS_NATIVE_BRIDGE ? await nativeIdToken(hashedNonce) : await webIdToken(hashedNonce);
-  return { idToken, nonce };
+  return { idToken: await nativeIdToken(await sha256Hex(nonce)), nonce };
 };
