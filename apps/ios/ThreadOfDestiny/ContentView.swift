@@ -15,7 +15,7 @@ struct ContentView: View {
                 }
             }
             if shell.showsTabBar {
-                TabBar(selected: shell.tab, waiting: shell.waiting, onSelect: shell.select)
+                TabBar(tabs: shell.tabs, selected: shell.selectedTab, onSelect: shell.select)
             }
         }
         // 키보드는 WKWebView가 알아서 피한다. SwiftUI가 화면을 줄이면 탭바가 키보드 위로 따라 올라온다.
@@ -37,14 +37,14 @@ private struct WebView: UIViewRepresentable {
 }
 
 private struct TabBar: View {
-    let selected: WebShell.Tab
-    let waiting: Int
-    let onSelect: (WebShell.Tab) -> Void
+    let tabs: [WebShell.TabItem]
+    let selected: WebShell.TabItem?
+    let onSelect: (WebShell.TabItem) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(WebShell.Tab.allCases) { tab in
-                let isActive = tab == selected
+            ForEach(tabs) { tab in
+                let isActive = tab.path == selected?.path
                 Button {
                     onSelect(tab)
                 } label: {
@@ -53,8 +53,8 @@ private struct TabBar: View {
                             .font(.system(size: 20))
                             .frame(height: 24)
                             .overlay(alignment: .topTrailing) {
-                                if tab == .decide && waiting > 0 {
-                                    Badge(count: waiting).offset(x: 14, y: -6)
+                                if tab.badge > 0 {
+                                    Badge(count: tab.badge).offset(x: 14, y: -6)
                                 }
                             }
                         Text(tab.title)

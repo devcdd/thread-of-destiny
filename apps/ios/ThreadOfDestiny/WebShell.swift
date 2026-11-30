@@ -6,20 +6,40 @@ import WebKit
 @MainActor
 @Observable
 final class WebShell: NSObject {
-    enum Tab: String, CaseIterable, Identifiable {
-        case diary
-        case decide
+    /// 웹이 state 메시지의 tabs로 바꿀 수 있다. 보내지 않으면 기본 두 탭을 쓴다.
+    struct TabItem: Identifiable, Equatable {
+        let path: String
+        let title: String
+        let symbol: String
+        let activeSymbol: String
+        var badge = 0
 
-        var id: String { rawValue }
-        var path: String { self == .diary ? "/" : "/decide" }
-        var title: String { self == .diary ? "일상 기록" : "우리 이거 정하자" }
-        var symbol: String { self == .diary ? "book" : "checklist" }
-        var activeSymbol: String { self == .diary ? "book.fill" : "checklist.checked" }
+        var id: String { path }
+
+        init(path: String, title: String, symbol: String, activeSymbol: String, badge: Int = 0) {
+            self.path = path
+            self.title = title
+            self.symbol = symbol
+            self.activeSymbol = activeSymbol
+            self.badge = badge
+        }
+
+        init?(_ raw: Any) {
+            guard let raw = raw as? [String: Any], let path = raw["path"] as? String, path.hasPrefix("/"),
+                  let title = raw["title"] as? String, let symbol = raw["symbol"] as? String else { return nil }
+            self.init(path: path, title: title, symbol: symbol, activeSymbol: raw["activeSymbol"] as? String ?? symbol,
+                      badge: raw["badge"] as? Int ?? 0)
+        }
+
+        static let defaults = [
+            TabItem(path: "/", title: "일상 기록", symbol: "book", activeSymbol: "book.fill"),
+            TabItem(path: "/decide", title: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist.checked"),
+        ]
     }
 
-    private(set) var tab: Tab = .diary
+    private(set) var tabs = TabItem.defaults
+    private(set) var currentPath = "/"
     private(set) var showsTabBar = false
-    private(set) var waiting = 0
     private(set) var loadError: String?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
@@ -66,9 +86,15 @@ final class WebShell: NSObject {
         }
     }
 
-    func select(_ next: Tab) {
-        if next != tab { Haptics.play("selection") }
-        tab = next
+    /// 지금 주소와 가장 길게 겹치는 탭. "/"는 모든 주소와 겹친다
+    var selectedTab: TabItem? {
+        tabs.filter { $0.path == "/" || currentPath == $0.path || currentPath.hasPrefix($0.path + "/") }
+            .max { $0.path.count < $1.path.count }
+    }
+
+    func select(_ next: TabItem) {
+        if next != selectedTab { Haptics.play("selection") }
+        currentPath = next.path
         // 웹의 history 라우터로 화면만 바꾼다. 이미 그 주소면 웹이 무시한다.
         webView.evaluateJavaScript("window.todNavigate?.(\(jsString(next.path)))")
     }
@@ -117,12 +143,20 @@ final class WebShell: NSObject {
             return try await PushNotifications.shared.register()
         case "state":
             isWebReady = true
-            if let path = message["path"] as? String { tab = path.hasPrefix("/decide") ? .decide : .diary }
+            if let path = message["path"] as? String { currentPath = path }
             if let showTabs = message["showTabs"] as? Bool { showsTabBar = showTabs }
-            if let count = message["waiting"] as? Int { waiting = count }
+            if let raw = message["tabs"] as? [Any] {
+                let parsed = raw.compactMap(TabItem.init)
+                tabs = parsed.isEmpty ? TabItem.defaults : parsed
+            }
+            // 예전 웹은 tabs 없이 waiting만 보낸다.
+            if let count = message["waiting"] as? Int, message["tabs"] == nil,
+               let index = tabs.firstIndex(where: { $0.path == "/decide" }) {
+                tabs[index].badge = count
+            }
             return nil
         default:
-            throw BridgeError("모르는 메시지입니다: \(type)")
+            return try await NativeFeatures.handle(type, message)
         }
     }
 

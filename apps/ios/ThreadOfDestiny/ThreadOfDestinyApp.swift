@@ -11,6 +11,7 @@ struct ThreadOfDestinyApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear(perform: Theme.restore)
         }
     }
 }
