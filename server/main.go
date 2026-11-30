@@ -159,6 +159,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))
 	mux.HandleFunc("GET /api/users/{id}/avatar", a.handleGetAvatar)
 
+	mux.HandleFunc("PUT /api/couple/started-on", a.requireCouple(a.handleUpdateStartedOn))
 	mux.HandleFunc("GET /api/calendar", a.requireCouple(a.handleCalendar))
 	mux.HandleFunc("GET /api/days/{day}", a.requireCouple(a.handleGetDay))
 	mux.HandleFunc("PUT /api/days/{day}", a.requireCouple(a.handlePutEntry))

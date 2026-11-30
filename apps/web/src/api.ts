@@ -193,6 +193,10 @@ export const signOut = async () => {
   if (session) await post("/api/auth/signout", { refreshToken: session.refreshToken }).catch(() => undefined);
 };
 
+/** 두 사람 중 누구나 사귄 날을 고친다 */
+export const updateStartedOn = (startedOn: string) =>
+  request<void>("/api/couple/started-on", { method: "PUT", body: JSON.stringify({ startedOn }) });
+
 /** 연결 끊기(회원 탈퇴). 성공하면 이 기기의 로그인도 지운다 */
 export const deleteAccount = async () => {
   await request<void>("/api/me", { method: "DELETE" });

@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from "react";
-import { deleteAvatar, updateMe, uploadAvatar, type IUser } from "../api";
+import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
 import { PALETTE } from "../colors";
 import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
 import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
-import { Avatar, Button, cx, Modal, Segmented } from "./ui";
+import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 
 interface ISettingsDialogProps {
   user: IUser;
@@ -14,6 +14,11 @@ interface ISettingsDialogProps {
   theme: TTheme;
   onThemeChange: (theme: TTheme) => void;
   onUserChange: (user: IUser) => void;
+  /** 상대와 연결됐을 때만 있다. 있으면 사귄 날을 고칠 수 있다 */
+  startedOn?: string;
+  /** 한국 시간 기준 오늘(YYYY-MM-DD) */
+  today: string;
+  onStartedOnChange: () => void;
   onSignOut: () => void;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
@@ -37,6 +42,9 @@ export const SettingsDialog = ({
   theme,
   onThemeChange,
   onUserChange,
+  startedOn,
+  today,
+  onStartedOnChange,
   onSignOut,
   onDeleteAccount,
   onClose,
@@ -44,14 +52,32 @@ export const SettingsDialog = ({
   const [nickname, setNickname] = useState(user.nickname);
   const [busy, setBusy] = useState<TBusy>();
   const [error, setError] = useState<string>();
+  const [startedOnDraft, setStartedOnDraft] = useState(startedOn ?? "");
+  const [isSavingStartedOn, setIsSavingStartedOn] = useState(false);
+  const [startedOnError, setStartedOnError] = useState<string>();
+  const saveStartedOn = () => {
+    setIsSavingStartedOn(true);
+    setStartedOnError(undefined);
+    updateStartedOn(startedOnDraft)
+      .then(() => {
+        haptic("success");
+        onStartedOnChange();
+      })
+      .catch(reason => {
+        haptic("error");
+        setStartedOnError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => setIsSavingStartedOn(false));
+  };
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
   const deleteAccount = () => {
     setIsDeleting(true);
-    setError(undefined);
+    setDeleteError(undefined);
     onDeleteAccount().catch(reason => {
       haptic("error");
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setDeleteError(reason instanceof Error ? reason.message : String(reason));
       setIsDeleting(false);
     });
   };
@@ -150,7 +176,21 @@ export const SettingsDialog = ({
       <Row label="글꼴">
         <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
       </Row>
-      <Row label="연결 끊기">
+      {startedOn && (
+        <Row label="사귄 날">
+          <div className="flex items-center gap-2">
+            <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
+            {startedOnDraft && startedOnDraft !== startedOn && (
+              <Button variant="primary" className="h-12 shrink-0 px-5" disabled={isSavingStartedOn} onClick={saveStartedOn}>
+                {isSavingStartedOn ? "저장 중" : "저장"}
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
+          {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
+        </Row>
+      )}
+      <div className="border-b border-line py-4">
         {isConfirmingDelete ? (
           <>
             <p className="text-[0.9rem] text-thread">
@@ -166,18 +206,19 @@ export const SettingsDialog = ({
             </div>
           </>
         ) : (
-          <Button
-            variant="ghost"
-            className="px-0 text-muted hover:text-thread"
+          <button
+            type="button"
+            className="text-[0.9rem] font-bold text-thread"
             onClick={() => {
               haptic("warning");
               setIsConfirmingDelete(true);
             }}
           >
-            연결 끊기(회원 탈퇴)
-          </Button>
+            연결 끊기
+          </button>
         )}
-      </Row>
+        {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
+      </div>
       <div className="flex justify-between pt-4">
         <Button variant="ghost" onClick={onSignOut}>
           로그아웃

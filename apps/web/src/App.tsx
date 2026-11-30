@@ -221,6 +221,9 @@ const AppBody = () => {
               theme={theme}
               onThemeChange={setTheme}
               onUserChange={refreshMe}
+              startedOn={me.couple?.startedOn}
+              today={me.today}
+              onStartedOnChange={refreshMe}
               onSignOut={handleSignOut}
               onDeleteAccount={handleDeleteAccount}
               onClose={() => setIsSettingsOpen(false)}

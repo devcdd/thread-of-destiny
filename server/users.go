@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -208,6 +209,72 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, id := range photoIDs {
 		a.removePhotoFiles(id)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/couple/started-on — 두 사람 중 누구나 사귄 날을 고친다.
+// 이미 쓴 기록보다 늦은 날이나, 이미 쓴 이용권보다 받을 이용권이 적어지는 날로는 바꾸지 않는다.
+func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := currentUser(r)
+	var body struct {
+		StartedOn string `json:"startedOn"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || body.StartedOn == "" {
+		writeError(w, http.StatusBadRequest, "사귄 날을 골라 주세요")
+		return
+	}
+	startedOn, err := parseDay(body.StartedOn)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	today := dayOf(a.now())
+	if err := checkStartedOn(startedOn, today); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback(ctx)
+	// 글쓰기와 겹치지 않게 커플 행을 잠근다.
+	if _, err := tx.Exec(ctx, `select 1 from couples where id = $1 for update`, *u.CoupleID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var (
+		earliest *time.Time
+		maxUsed  int
+	)
+	if err := tx.QueryRow(ctx, `
+		select min(e.day), coalesce(max(used.n), 0)
+		from users m
+		left join entries e on e.user_id = m.id
+		left join (select user_id, count(*) n from entries where late group by user_id) used on used.user_id = m.id
+		where m.couple_id = $1`, *u.CoupleID).Scan(&earliest, &maxUsed); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if earliest != nil && startedOn.After(*earliest) {
+		writeError(w, http.StatusConflict, fmt.Sprintf("%d년 %d월 %d일에 쓴 기록이 있어서 그보다 늦은 날로는 바꿀 수 없어요",
+			earliest.Year(), earliest.Month(), earliest.Day()))
+		return
+	}
+	if granted := passesGranted(startedOn, today); maxUsed > granted {
+		writeError(w, http.StatusConflict, fmt.Sprintf("이미 이용권을 %d장 써서, 이 날로 바꾸면 받을 이용권(%d장)보다 많아져요", maxUsed, granted))
+		return
+	}
+	if _, err := tx.Exec(ctx, `update couples set started_on = $1 where id = $2`, startedOn, *u.CoupleID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
