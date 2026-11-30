@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addComment, deletePhoto, saveEntry, uploadPhoto, type IEntry, type IPhoto, type IUser } from "../api";
 import { formatTime, isFreeToWrite } from "../dates";
+import { clearDraft, peekDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
@@ -29,6 +30,7 @@ const TEXTAREA =
 const EMPTY_DRAFT: IPhotoDraft = { add: [], remove: [] };
 
 const Composer = ({
+  draftKey,
   initial,
   photos = [],
   submitLabel,
@@ -36,6 +38,8 @@ const Composer = ({
   onSubmit,
   onCancel,
 }: {
+  /** 쓰던 글을 브라우저에 남겨 둘 이름 */
+  draftKey: string;
   initial: string;
   /** 고치는 글에 이미 붙은 사진 */
   photos?: IPhoto[];
@@ -44,7 +48,7 @@ const Composer = ({
   onSubmit: (body: string, draft: IPhotoDraft) => Promise<void>;
   onCancel?: () => void;
 }) => {
-  const [body, setBody] = useState(initial);
+  const [body, setBody, clearBody] = useDraft(draftKey, initial);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -52,6 +56,7 @@ const Composer = ({
     setIsSaving(true);
     setError(undefined);
     onSubmit(body, draft)
+      .then(clearBody)
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setIsSaving(false));
   };
@@ -89,7 +94,7 @@ const Comments = ({
   nameOf: IEntryColumnProps["nameOf"];
   onChanged: () => void;
 }) => {
-  const [body, setBody] = useState("");
+  const [body, setBody, clearBody] = useDraft(`comment.${entry.id}`);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -100,6 +105,7 @@ const Comments = ({
     addComment(entry.id, body)
       .then(() => {
         setBody("");
+        clearBody();
         toast("댓글을 남겼어요");
         onChanged();
       })
@@ -166,7 +172,8 @@ const Comments = ({
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
 export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
-  const [isEditing, setIsEditing] = useState(false);
+  // 고치던 글이 남아 있으면 고치기 화면을 다시 연다.
+  const [isEditing, setIsEditing] = useState(() => Boolean(entry && peekDraft(`entry-edit.${entry.id}`, entry.body)));
   const [isUsingPass, setIsUsingPass] = useState(false);
   const toast = useToast();
   const isToday = day === today;
@@ -214,20 +221,32 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
     );
   } else if (entry && isEditing) {
     content = (
-      <Composer initial={entry.body} photos={entry.photos} submitLabel="고치기" placeholder="" onSubmit={save} onCancel={() => setIsEditing(false)} />
+      <Composer
+        draftKey={`entry-edit.${entry.id}`}
+        initial={entry.body}
+        photos={entry.photos}
+        submitLabel="고치기"
+        placeholder=""
+        onSubmit={save}
+        onCancel={() => {
+          clearDraft(`entry-edit.${entry.id}`);
+          setIsEditing(false);
+        }}
+      />
     );
   } else if (isMine && isToday) {
-    content = <Composer initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;
+    content = <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;
   } else if (isMine && isFreeToWrite(day, today)) {
     content = (
       <>
         <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>
-        <Composer initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} />
+        <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} />
       </>
     );
   } else if (isMine && isUsingPass) {
     content = (
       <Composer
+        draftKey={`entry.${day}`}
         initial=""
         submitLabel="이용권 쓰고 남기기"
         placeholder="이 날 있었던 일을 적어 봐"

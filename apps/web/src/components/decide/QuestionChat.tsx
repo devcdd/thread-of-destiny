@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { addQuestionMessage, type IUser } from "../../api";
 import { formatTime } from "../../dates";
+import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
 import { queryKeys, useQuestion } from "../../queries";
 import { navigate } from "../../router";
@@ -27,7 +28,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
   const queryClient = useQueryClient();
   const [sendError, setError] = useState<string>();
   const error = sendError ?? questionQuery.error?.message;
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`chat.${id}`);
   const [isSending, setIsSending] = useState(false);
   const lastCountRef = useRef(0);
 
