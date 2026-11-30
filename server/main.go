@@ -36,6 +36,8 @@ type config struct {
 	AppRedirectURLs []string
 	// 줄인 사진을 두는 폴더. 배포할 때는 컨테이너 밖 볼륨으로 잇는다.
 	PhotoDir string
+	// 링크 카드에 넣을 공개 주소(예: https://thread-of-destiny.cdd.co.kr). 비우면 nginx가 넘긴 헤더로 만든다.
+	PublicOrigin string
 }
 
 func loadConfig() (config, error) {
@@ -51,6 +53,7 @@ func loadConfig() (config, error) {
 		KakaoAppID:        os.Getenv("KAKAO_APP_ID"),
 		AppRedirectURLs:   splitList(os.Getenv("APP_REDIRECT_URLS")),
 		PhotoDir:          envOr("PHOTO_DIR", "data/photos"),
+		PublicOrigin:      os.Getenv("PUBLIC_ORIGIN"),
 	}
 	if len(cfg.JWTSecret) == 0 {
 		if !cfg.DevLogin {
@@ -143,6 +146,11 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/signout", a.handleSignOut)
 	mux.HandleFunc("GET /api/auth/providers", a.handleProviders)
 	mux.HandleFunc("POST /api/auth/dev", a.handleDevSignIn)
+
+	mux.HandleFunc("POST /api/invites", a.requireAuth(a.handleCreateInvite))
+	mux.HandleFunc("GET /api/invites/{code}", a.handleGetInvite)
+	mux.HandleFunc("POST /api/invites/{code}/accept", a.requireAuth(a.handleAcceptInvite))
+	mux.HandleFunc("GET /api/og/invite", a.handleInviteCard)
 
 	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))

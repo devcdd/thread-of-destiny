@@ -161,7 +161,10 @@ func (a *app) handleProviders(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-// POST /api/auth/dev — 테스트용 남자, 여자 더미 사용자로 들어간다. DEV_LOGIN이 꺼져 있으면 없는 경로처럼 군다.
+// devSoloKeys는 상대가 없는 새 사람이다. 닉네임 설정과 초대 흐름을 카카오 로그인 없이 시험하는 데 쓴다.
+var devSoloKeys = map[string]bool{"solo1": true, "solo2": true}
+
+// POST /api/auth/dev — 테스트용 남자, 여자 더미 사용자나 상대 없는 새 사람으로 들어간다. DEV_LOGIN이 꺼져 있으면 없는 경로처럼 군다.
 func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 	if !a.cfg.DevLogin {
 		http.NotFound(w, r)
@@ -170,9 +173,16 @@ func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Key string `json:"key"`
 	}
-	if err := readJSON(r, &body, 1<<10); err != nil || (body.Key != "male" && body.Key != "female") {
-		writeError(w, http.StatusBadRequest, "key는 male이나 female이어야 합니다")
+	if err := readJSON(r, &body, 1<<10); err != nil || (body.Key != "male" && body.Key != "female" && !devSoloKeys[body.Key]) {
+		writeError(w, http.StatusBadRequest, "key는 male, female, solo1, solo2 가운데 하나여야 합니다")
 		return
+	}
+	if devSoloKeys[body.Key] {
+		// 처음 들어오면 닉네임 없이 만든다. 진짜 첫 로그인과 같은 상태다.
+		if _, err := a.db.Exec(r.Context(), `insert into users (dev_key) values ($1) on conflict (dev_key) do nothing`, body.Key); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 	var id string
 	if err := a.db.QueryRow(r.Context(), `update users set last_sign_in_at = now() where dev_key = $1 returning id::text`, body.Key).

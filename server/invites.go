@@ -1,0 +1,274 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"html/template"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+const inviteTTL = time.Hour
+
+// 헷갈리기 쉬운 0, O, 1, I, L을 뺀 글자. 소리 내어 불러 줘도 틀리지 않게 한다.
+const inviteAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+func newInviteCode() (string, error) {
+	raw := make([]byte, 10)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, v := range raw {
+		b.WriteByte(inviteAlphabet[int(v)%len(inviteAlphabet)])
+	}
+	return b.String(), nil
+}
+
+func normalizeInviteCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
+
+type inviteStatus string
+
+const (
+	inviteValid   inviteStatus = "valid"
+	inviteExpired inviteStatus = "expired"
+	inviteUsed    inviteStatus = "used"
+)
+
+func inviteStatusOf(expiresAt time.Time, usedAt *time.Time, now time.Time) inviteStatus {
+	switch {
+	case usedAt != nil:
+		return inviteUsed
+	case !now.Before(expiresAt):
+		return inviteExpired
+	}
+	return inviteValid
+}
+
+type inviteResponse struct {
+	Code      string       `json:"code"`
+	Inviter   user         `json:"inviter"`
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Status    inviteStatus `json:"status"`
+}
+
+// POST /api/invites — 상대가 없는 사람이 초대 코드를 만든다. 전에 만든 쓰지 않은 코드는 지운다.
+func (a *app) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := currentUser(r)
+	if u.CoupleID != nil {
+		writeError(w, http.StatusConflict, "이미 상대와 연결되어 있어요")
+		return
+	}
+	if strings.TrimSpace(u.Nickname) == "" {
+		writeError(w, http.StatusBadRequest, "닉네임을 먼저 정해 주세요")
+		return
+	}
+	code, err := newInviteCode()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	expires := a.now().Add(inviteTTL)
+	if _, err := a.db.Exec(ctx, `delete from invites where inviter_id = $1 and used_at is null`, u.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := a.db.Exec(ctx, `insert into invites (code, inviter_id, expires_at) values ($1, $2, $3)`, code, u.ID, expires); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, inviteResponse{Code: code, Inviter: u, ExpiresAt: expires, Status: inviteValid})
+}
+
+func (a *app) loadInvite(ctx context.Context, code string) (inviteResponse, error) {
+	var (
+		res    inviteResponse
+		usedAt *time.Time
+		id     string
+	)
+	err := a.db.QueryRow(ctx, `select code, inviter_id::text, expires_at, used_at from invites where code = $1`, normalizeInviteCode(code)).
+		Scan(&res.Code, &id, &res.ExpiresAt, &usedAt)
+	if err != nil {
+		return res, err
+	}
+	if res.Inviter, err = a.getUser(ctx, id); err != nil {
+		return res, err
+	}
+	res.Status = inviteStatusOf(res.ExpiresAt, usedAt, a.now())
+	return res, nil
+}
+
+// GET /api/invites/{code} — 로그인 없이 연다. 받은 사람이 누가 보냈는지 보고 맞는지 고른다.
+func (a *app) handleGetInvite(w http.ResponseWriter, r *http.Request) {
+	res, err := a.loadInvite(r.Context(), r.PathValue("code"))
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "초대를 찾지 못했어요. 주소를 다시 확인해 주세요")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// POST /api/invites/{code}/accept — 받은 사람이 로그인하고 닉네임을 정한 뒤 두 사람을 커플로 잇는다.
+func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := currentUser(r)
+	if strings.TrimSpace(u.Nickname) == "" {
+		writeError(w, http.StatusBadRequest, "닉네임을 먼저 정해 주세요")
+		return
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var (
+		inviterID string
+		expiresAt time.Time
+		usedAt    *time.Time
+	)
+	// 같은 초대를 두 사람이 동시에 받아도 한 번만 쓰이게 잠근다.
+	err = tx.QueryRow(ctx, `select inviter_id::text, expires_at, used_at from invites where code = $1 for update`, normalizeInviteCode(r.PathValue("code"))).
+		Scan(&inviterID, &expiresAt, &usedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "초대를 찾지 못했어요")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	switch inviteStatusOf(expiresAt, usedAt, a.now()) {
+	case inviteUsed:
+		writeError(w, http.StatusConflict, "이미 쓰인 초대예요. 새 초대를 받아 주세요")
+		return
+	case inviteExpired:
+		writeError(w, http.StatusGone, "초대가 만료됐어요. 1시간 안에 열어야 해요. 새 초대를 받아 주세요")
+		return
+	}
+	if inviterID == u.ID {
+		writeError(w, http.StatusBadRequest, "내가 보낸 초대는 받을 수 없어요. 상대에게 보내 주세요")
+		return
+	}
+	// 두 사람 모두 아직 상대가 없는지 행을 잠그고 확인한다.
+	rows, err := tx.Query(ctx, `select id::text, couple_id is not null from users where id::text in ($1, $2) for update`, inviterID, u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	taken := map[string]bool{}
+	for rows.Next() {
+		var (
+			id      string
+			coupled bool
+		)
+		if err := rows.Scan(&id, &coupled); err != nil {
+			rows.Close()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		taken[id] = coupled
+	}
+	rows.Close()
+	if taken[u.ID] {
+		writeError(w, http.StatusConflict, "이미 다른 사람과 연결되어 있어요")
+		return
+	}
+	if taken[inviterID] {
+		writeError(w, http.StatusConflict, "초대한 사람이 이미 다른 사람과 연결되었어요")
+		return
+	}
+
+	var coupleID string
+	// 사귄 날은 우선 연결한 날로 둔다. 지난 날짜 이용권이 이 달부터 쌓인다.
+	if err := tx.QueryRow(ctx, `insert into couples (started_on) values ($1) returning id::text`, dayOf(a.now())).Scan(&coupleID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := tx.Exec(ctx, `update users set couple_id = $1 where id::text in ($2, $3)`, coupleID, inviterID, u.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := tx.Exec(ctx, `update invites set used_at = now(), used_by = $2 where code = $1`, normalizeInviteCode(r.PathValue("code")), u.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// 링크 미리보기를 가져가는 봇은 자바스크립트를 실행하지 않는다. 초대 주소만 서버가 메타 태그를 채운 HTML을 준다.
+var inviteCardTemplate = template.Must(template.New("card").Parse(`<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Description}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="운명의 실">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:image" content="{{.Image}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="{{.URL}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{.Title}}">
+<meta name="twitter:description" content="{{.Description}}">
+<meta name="twitter:image" content="{{.Image}}">
+<meta name="twitter:image:alt" content="편지지 위 붉은 실 하트와 운명의 실 손글씨">
+</head>
+<body><a href="{{.URL}}">{{.Title}}</a></body>
+</html>
+`))
+
+// publicOrigin은 링크 카드에 넣을 절대 주소다. PUBLIC_ORIGIN이 없으면 앞단 nginx가 넘겨준 헤더로 만든다.
+func (a *app) publicOrigin(r *http.Request) string {
+	if a.cfg.PublicOrigin != "" {
+		return strings.TrimRight(a.cfg.PublicOrigin, "/")
+	}
+	scheme := r.Header.Get("X-Forwarded-Proto")
+	if scheme == "" {
+		scheme = "http"
+	}
+	host := r.Header.Get("X-Forwarded-Host")
+	if host == "" {
+		host = r.Host
+	}
+	return scheme + "://" + host
+}
+
+// GET /api/og/invite?code= — 웹 nginx가 링크 미리보기 봇이 /invite를 열 때만 이리로 넘긴다.
+func (a *app) handleInviteCard(w http.ResponseWriter, r *http.Request) {
+	origin := a.publicOrigin(r)
+	code := normalizeInviteCode(r.URL.Query().Get("code"))
+	card := struct{ Title, Description, Image, URL string }{
+		Title:       "운명의 실에 초대받았어요",
+		Description: "같이 있지 않아도 우리는 연결되어 있어. 초대는 1시간 동안 열려 있어요.",
+		Image:       origin + "/og-image.png",
+		URL:         origin + "/invite?code=" + code,
+	}
+	if res, err := a.loadInvite(r.Context(), code); err == nil {
+		card.Title = fmt.Sprintf("%s님이 운명의 실로 초대했어요", res.Inviter.Nickname)
+		if res.Status != inviteValid {
+			card.Description = "이 초대는 이미 쓰였거나 만료됐어요. 새 초대를 받아 주세요."
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = inviteCardTemplate.Execute(w, card)
+}

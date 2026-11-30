@@ -128,3 +128,14 @@ create table if not exists entry_photos (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_entry_photos_entry_id on entry_photos (entry_id, created_at);
+
+-- 커플 초대. 상대가 없는 사람이 만들고, 1시간 안에 한 번만 쓸 수 있다.
+create table if not exists invites (
+    code text primary key,
+    inviter_id uuid not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null,
+    used_at timestamptz,
+    used_by uuid references users(id) on delete set null
+);
+create index if not exists idx_invites_inviter_id on invites (inviter_id, created_at desc);
