@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createQuestion, type TQuestionKind, type TQuestionMode } from "../../api";
+import { queryKeys, useInvalidate } from "../../queries";
 import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
@@ -17,7 +19,9 @@ const MODE_HINTS: Record<TQuestionMode, string> = {
 const INPUT =
   "h-10 w-full rounded-2xl border border-line bg-card px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-export const NewQuestion = ({ onOpenSettings, onCreated }: { onOpenSettings: () => void; onCreated: () => void }) => {
+export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<TQuestionKind>("choice");
   const [mode, setMode] = useState<TQuestionMode>("each");
@@ -35,7 +39,9 @@ export const NewQuestion = ({ onOpenSettings, onCreated }: { onOpenSettings: () 
     createQuestion({ title, kind, mode, options: kind === "choice" ? filled : [] })
       .then(question => {
         toast("질문을 보냈어요");
-        onCreated();
+        // 방금 만든 질문은 캐시에 넣어 두고 바로 그 화면으로 간다. 목록과 앱바 배지는 다시 받는다.
+        queryClient.setQueryData(queryKeys.question(question.id), question);
+        void invalidate.questions();
         navigate(`/decide/${question.id}`, { replace: true });
       })
       .catch(reason => {

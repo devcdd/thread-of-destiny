@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { getInvite, type IInvite, type IMe, type IProviders } from "../../api";
+import type { IMe, IProviders } from "../../api";
 import { pendingInvite } from "../../kakaoLogin";
+import { useInvite } from "../../queries";
 import { navigate } from "../../router";
 import { LoginButtons } from "../LoginScreen";
 import { Avatar, Button } from "../ui";
 import { Centered } from "./Centered";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /**
  * /invite?code=… — 받은 사람이 링크를 연 화면. 누가 보냈는지 보여 주고 맞는지 묻는다.
@@ -25,24 +24,15 @@ export const InviteLanding = ({
   onSignedIn: () => void;
 }) => {
   const code = new URLSearchParams(location.search).get("code") ?? "";
-  const [invite, setInvite] = useState<IInvite>();
-  const [error, setError] = useState<string>();
+  const inviteQuery = useInvite(code);
+  const invite = inviteQuery.data;
+  const error = code ? inviteQuery.error?.message : "초대 코드가 없는 주소예요.";
   const [answer, setAnswer] = useState<"yes" | "no">();
 
   // "맞아요"를 누르고 로그인하고 돌아왔으면 다시 묻지 않고 닉네임 설정과 연결로 넘긴다.
   useEffect(() => {
     if (me && !me.couple && code && pendingInvite.get() === code.toUpperCase()) onConfirm();
   }, [me, code, onConfirm]);
-
-  useEffect(() => {
-    if (!code) {
-      setError("초대 코드가 없는 주소예요.");
-      return;
-    }
-    getInvite(code)
-      .then(setInvite)
-      .catch(reason => setError(errorText(reason)));
-  }, [code]);
 
   const home = (
     <Button className="mt-6" onClick={() => navigate("/", { replace: true })}>

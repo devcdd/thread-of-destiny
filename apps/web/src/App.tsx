@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { acceptInvite, ApiError, devSignIn, getMe, getProviders, loadSession, signOut, type IMe, type IProviders } from "./api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { acceptInvite, devSignIn, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
 import { BottomBar } from "./components/BottomBar";
 import { DecideList } from "./components/decide/DecideList";
@@ -17,6 +18,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastProvider, useToast } from "./components/Toast";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
+import { queryKeys, useMe, useProviders } from "./queries";
 import { navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
@@ -32,37 +34,26 @@ const AppBody = () => {
   const [handFont, setHandFont] = useHandFont();
   const [theme, setTheme] = useTheme();
   const route = useRoute();
-  const [providers, setProviders] = useState<IProviders>();
+  const queryClient = useQueryClient();
+  const providersQuery = useProviders();
+  const providers = providersQuery.data;
+  const meQuery = useMe();
   // undefined는 확인하는 중, null은 로그인하지 않은 상태다.
-  const [me, setMe] = useState<IMe | null>();
+  const me = meQuery.data;
   const [devKey, setDevKey] = useState(() => loadSession()?.devKey);
-  const [error, setError] = useState<string>();
+  const [actionError, setActionError] = useState<string>();
+  const error = providersQuery.isError
+    ? "서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요."
+    : meQuery.error
+      ? meQuery.error.message
+      : actionError;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [joinError, setJoinError] = useState<string>();
   const toast = useToast();
 
-  const reloadMe = useCallback(() => {
-    if (!loadSession()) {
-      setMe(null);
-      return Promise.resolve();
-    }
-    return getMe()
-      .then(next => {
-        setMe(next);
-        setError(undefined);
-      })
-      .catch(reason => {
-        if (reason instanceof ApiError && reason.status === 401) setMe(null);
-        else setError(reason instanceof Error ? reason.message : String(reason));
-      });
-  }, []);
-
-  useEffect(() => {
-    getProviders()
-      .then(setProviders)
-      .catch(() => setError("서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요."));
-    void reloadMe();
-  }, [reloadMe]);
+  const reloadMe = useCallback(() => queryClient.invalidateQueries({ queryKey: queryKeys.me }), [queryClient]);
+  // 사람이 바뀌면(로그인, 로그아웃, 테스트 모드 전환) 앞사람의 캐시가 남지 않게 모든 쿼리를 처음부터 다시 받는다.
+  const resetAll = useCallback(() => queryClient.resetQueries(), [queryClient]);
 
   const handleSignOut = () => {
     setIsSettingsOpen(false);
@@ -71,7 +62,7 @@ const AppBody = () => {
     haptic("medium");
     void signOut().then(() => {
       setDevKey(undefined);
-      setMe(null);
+      void resetAll();
     });
   };
 
@@ -84,10 +75,9 @@ const AppBody = () => {
       await devSignIn(mode);
       setDevKey(mode);
       // 모드를 바꾸면 보던 날짜와 입력 중이던 글을 버리고 그 사람의 화면을 처음부터 다시 그린다.
-      setMe(undefined);
-      await reloadMe();
+      await resetAll();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setActionError(reason instanceof Error ? reason.message : String(reason));
     }
   };
 
@@ -96,33 +86,42 @@ const AppBody = () => {
 
   // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
   const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
+  // 내가 초대를 받아서 이어진 것인지 표시한다. 상대가 내 초대를 받은 경우와 알림 문구를 나눈다.
+  const joinedByMeRef = useRef(false);
   useEffect(() => {
     if (!pendingCode) return;
     pendingInvite.set(null);
+    joinedByMeRef.current = true;
     acceptInvite(pendingCode)
       .then(async () => {
         await reloadMe();
         toast("연결됐어요. 이제 우리 둘의 실이 이어졌어요");
         navigate("/", { replace: true });
       })
-      .catch(reason => setJoinError(reason instanceof Error ? reason.message : String(reason)));
+      .catch(reason => {
+        joinedByMeRef.current = false;
+        setJoinError(reason instanceof Error ? reason.message : String(reason));
+      });
   }, [pendingCode]);
 
   // 초대를 받기로 했으면 초대 화면을 떠나 닉네임 설정과 연결 순서로 넘어간다.
   const continueJoin = useCallback(() => navigate("/", { replace: true }), []);
 
-  // 상대가 내 초대를 받으면 couple이 생긴다. 그때 알려 준다.
-  const watchPartner = useCallback(async () => {
-    const next = await getMe().catch(() => undefined);
-    if (next?.couple) {
-      setMe(next);
-      toast(`${next.partner?.nickname ?? "상대"}님과 연결됐어요`);
+  // 상대가 내 초대를 받으면 폴링하던 내 정보에 couple이 생긴다. 같은 사람인 채로 생겼을 때만 알린다.
+  const coupledRef = useRef<{ userId: string; coupled: boolean }>(undefined);
+  useEffect(() => {
+    if (!me) return;
+    const prev = coupledRef.current;
+    const coupled = Boolean(me.couple);
+    if (prev?.userId === me.user.id && !prev.coupled && coupled && !joinedByMeRef.current) {
+      toast(`${me.partner?.nickname ?? "상대"}님과 연결됐어요`);
     }
-  }, [toast]);
+    coupledRef.current = { userId: me.user.id, coupled };
+  }, [me, toast]);
 
   const handleSignedIn = () => {
     setDevKey(undefined);
-    void reloadMe();
+    void resetAll();
   };
 
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
@@ -155,7 +154,7 @@ const AppBody = () => {
       return (
         <>
           {joinError && <p className="mx-auto max-w-sm px-6 pt-6 text-center text-[0.9rem] text-thread">{joinError}</p>}
-          <InviteCreate user={user} onPartnerJoined={watchPartner} onSignOut={handleSignOut} />
+          <InviteCreate user={user} onSignOut={handleSignOut} />
         </>
       );
     }
@@ -164,7 +163,7 @@ const AppBody = () => {
       case "decide":
         return <DecideList partnerName={partner.nickname} onOpenSettings={openSettings} />;
       case "decide-new":
-        return <NewQuestion onOpenSettings={openSettings} onCreated={refreshMe} />;
+        return <NewQuestion onOpenSettings={openSettings} />;
       case "question":
         return (
           <QuestionDetail
@@ -174,7 +173,6 @@ const AppBody = () => {
             partner={partner}
             colors={colors}
             onOpenSettings={openSettings}
-            onChanged={refreshMe}
           />
         );
       case "question-chat":
@@ -182,11 +180,11 @@ const AppBody = () => {
           <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} onOpenSettings={openSettings} />
         );
       default:
-        return <Diary me={current} colors={colors} onMeChange={refreshMe} onOpenSettings={openSettings} />;
+        return <Diary me={current} colors={colors} onOpenSettings={openSettings} />;
     }
   };
 
-  if (route.name === "kakao-callback") return <KakaoCallback onSignedIn={reloadMe} />;
+  if (route.name === "kakao-callback") return <KakaoCallback onSignedIn={async () => void (await resetAll())} />;
 
   return (
     <>

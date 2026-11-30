@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { listQuestions, type IQuestionSummary } from "../../api";
+import type { IQuestionSummary } from "../../api";
+import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
 import { Button, PageHeader } from "../ui";
 import { QuestionTags } from "./QuestionTags";
@@ -13,22 +14,15 @@ const statusOf = (q: IQuestionSummary, partnerName: string) => {
 /** 질문별로 모아 두고 제목이나 선택지로 찾는다 */
 export const DecideList = ({ partnerName, onOpenSettings }: { partnerName: string; onOpenSettings: () => void }) => {
   const [query, setQuery] = useState("");
-  const [questions, setQuestions] = useState<IQuestionSummary[]>();
-  const [error, setError] = useState<string>();
-
+  const [searched, setSearched] = useState("");
+  // 글자를 칠 때마다 부르지 않게 잠깐 기다렸다가 찾는다. 찾는 동안은 앞 결과를 그대로 보여 준다.
   useEffect(() => {
-    let isActive = true;
-    // 글자를 칠 때마다 부르지 않게 잠깐 기다렸다가 찾는다.
-    const timer = setTimeout(() => {
-      listQuestions(query.trim())
-        .then(list => isActive && setQuestions(list))
-        .catch(reason => isActive && setError(reason instanceof Error ? reason.message : String(reason)));
-    }, 200);
-    return () => {
-      isActive = false;
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => setSearched(query.trim()), 200);
+    return () => clearTimeout(timer);
   }, [query]);
+  const questionsQuery = useQuestions(searched);
+  const questions = questionsQuery.data;
+  const error = questionsQuery.error?.message;
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">

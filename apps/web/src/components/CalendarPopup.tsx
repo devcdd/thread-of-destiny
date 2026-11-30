@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { getCalendar, type ICalendarDay } from "../api";
+import { useState } from "react";
+import { useCalendar } from "../queries";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS } from "../dates";
 import { haptic } from "../haptics";
 import { ChevronIcon, cx, Modal } from "./ui";
@@ -17,19 +17,9 @@ interface ICalendarPopupProps {
 /** 날짜마다 내가 썼으면 내 색 점, 상대가 썼으면 상대 색 점을 찍는다 */
 export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColor, onSelect, onClose }: ICalendarPopupProps) => {
   const [month, setMonth] = useState(monthOf(selected));
-  const [days, setDays] = useState<Record<string, ICalendarDay>>({});
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let isActive = true;
-    setError(undefined);
-    getCalendar(month)
-      .then(list => isActive && setDays(Object.fromEntries(list.map(each => [each.day, each]))))
-      .catch(reason => isActive && setError(String(reason.message ?? reason)));
-    return () => {
-      isActive = false;
-    };
-  }, [month]);
+  const calendar = useCalendar(month);
+  const days = calendar.data ?? {};
+  const error = calendar.error?.message;
 
   const canGoBack = month > monthOf(startedOn);
   const canGoForward = month < monthOf(today);

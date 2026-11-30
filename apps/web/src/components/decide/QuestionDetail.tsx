@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  addQuestionOption,
-  answerQuestion,
-  getQuestion,
-  pokeQuestion,
-  type IQuestion,
-  type IUser,
-} from "../../api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { addQuestionOption, answerQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
+import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { haptic, type THaptic } from "../../haptics";
 import { josa } from "../../josa";
 import { navigate } from "../../router";
@@ -23,8 +18,6 @@ interface IQuestionDetailProps {
   partner: IUser;
   colors: { mine: string; partner: string };
   onOpenSettings: () => void;
-  /** 답하면 앱바의 기다리는 질문 수가 바뀐다 */
-  onChanged: () => void;
 }
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -68,33 +61,34 @@ const InlineForm = ({
   );
 };
 
-export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings, onChanged }: IQuestionDetailProps) => {
-  const [question, setQuestion] = useState<IQuestion>();
-  const [error, setError] = useState<string>();
+export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQuestionDetailProps) => {
+  const questionQuery = useQuestion(id);
+  const question = questionQuery.data;
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
+  const [actionError, setError] = useState<string>();
+  const error = actionError ?? questionQuery.error?.message;
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const toast = useToast();
 
-  const load = useCallback(() => {
-    getQuestion(id)
-      .then(next => {
-        // 상대가 콕 찔러서 들어온 질문이면 찌른 느낌을 그대로 전한다.
-        if (next.pokedAt) haptic("heavy");
-        setQuestion(next);
-      })
-      .catch(reason => setError(errorText(reason)));
-  }, [id]);
-  useEffect(load, [load]);
+  // 상대가 콕 찔러서 들어온 질문이면 처음 열 때 한 번 찌른 느낌을 그대로 전한다.
+  const feltPokeRef = useRef(false);
+  useEffect(() => {
+    if (!question?.pokedAt || feltPokeRef.current) return;
+    feltPokeRef.current = true;
+    haptic("heavy");
+  }, [question?.pokedAt]);
 
-  /** 서버가 바뀐 질문을 돌려주면 그대로 그린다 */
+  /** 서버가 바뀐 질문을 돌려주면 캐시에 그대로 넣고, 목록과 앱바 배지를 다시 받는다 */
   const act = async (task: () => Promise<IQuestion>, done?: string, feel?: THaptic) => {
     setIsBusy(true);
     setError(undefined);
     try {
-      setQuestion(await task());
+      queryClient.setQueryData(queryKeys.question(id), await task());
       if (done) toast(done, feel);
-      onChanged();
+      void invalidate.questions();
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getDay, type IDay, type IMe } from "../api";
+import { useEffect, useRef, useState } from "react";
+import type { IMe } from "../api";
+import { useDay, useInvalidate } from "../queries";
 import { addDays, formatDayLabel } from "../dates";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
@@ -9,40 +10,28 @@ import { Avatar, CalendarIcon, ChevronIcon, cx, PageHeader } from "./ui";
 interface IDiaryProps {
   me: IMe;
   colors: { mine: string; partner: string };
-  onMeChange: () => void;
   onOpenSettings: () => void;
 }
 
-export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) => {
+export const Diary = ({ me, colors, onOpenSettings }: IDiaryProps) => {
   const [selected, setSelected] = useState(me.today);
-  const [day, setDay] = useState<IDay>();
-  const [error, setError] = useState<string>();
+  const dayQuery = useDay(selected);
+  const day = dayQuery.data;
+  const error = dayQuery.error?.message;
+  const invalidate = useInvalidate();
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
   const [side, setSide] = useState<"mine" | "partner">("mine");
   const touchRef = useRef<{ x: number; y: number }>(undefined);
   const { user, partner, couple, passes, today } = me;
 
-  const reload = useCallback(() => {
-    setError(undefined);
-    return getDay(selected)
-      .then(next => {
-        setDay(next);
-        return next;
-      })
-      .catch(reason => {
-        setError(reason instanceof Error ? reason.message : String(reason));
-        return undefined;
-      });
-  }, [selected]);
-
+  // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
+  const sideSetForRef = useRef<string>(undefined);
   useEffect(() => {
-    setDay(undefined);
-    void reload().then(next => {
-      // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
-      if (next && Boolean(next.mine) !== Boolean(next.partner)) setSide(next.mine ? "mine" : "partner");
-    });
-  }, [reload]);
+    if (!day || sideSetForRef.current === selected) return;
+    sideSetForRef.current = selected;
+    if (Boolean(day.mine) !== Boolean(day.partner)) setSide(day.mine ? "mine" : "partner");
+  }, [day, selected]);
 
   if (!partner || !couple) {
     return (
@@ -55,9 +44,8 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
   const nameOf = (userId: string) =>
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const handleChanged = () => {
-    void reload();
-    // 이용권 수가 바뀌었을 수 있다.
-    onMeChange();
+    // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
+    void invalidate.day(selected);
   };
   const isFirstDay = selected <= couple.startedOn;
   const isLastDay = selected >= today;

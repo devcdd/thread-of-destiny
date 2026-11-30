@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { addQuestionMessage, getQuestion, type IQuestion, type IUser } from "../../api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { addQuestionMessage, type IUser } from "../../api";
 import { formatTime } from "../../dates";
 import { haptic } from "../../haptics";
+import { queryKeys, useQuestion } from "../../queries";
 import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { BackIcon, Button, cx, PageHeader } from "../ui";
 
-// 푸시가 없어서 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다.
+// 푸시가 없어서 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const POLL_MS = 5000;
 
 interface IQuestionChatProps {
@@ -19,30 +21,14 @@ interface IQuestionChatProps {
 
 /** 같이 정하기 질문의 대화. 질문 화면의 "대화 더 나누기"로 들어온다 */
 export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQuestionChatProps) => {
-  const [question, setQuestion] = useState<IQuestion>();
-  const [error, setError] = useState<string>();
+  const questionQuery = useQuestion(id, { refetchInterval: POLL_MS });
+  const question = questionQuery.data;
+  const queryClient = useQueryClient();
+  const [sendError, setError] = useState<string>();
+  const error = sendError ?? questionQuery.error?.message;
   const [text, setText] = useState("");
   const [isSending, setIsSending] = useState(false);
   const lastCountRef = useRef(0);
-
-  const load = useCallback(
-    () =>
-      getQuestion(id)
-        .then(next => {
-          setQuestion(next);
-          setError(undefined);
-        })
-        .catch(reason => setError(reason instanceof Error ? reason.message : String(reason))),
-    [id],
-  );
-
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [load]);
 
   // 새 메시지가 오면 맨 아래로 내린다. 처음 열 때는 바로, 그 뒤에는 부드럽게 내린다.
   const count = question?.messages.length ?? 0;
@@ -58,7 +44,8 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
     addQuestionMessage(id, text)
       .then(next => {
         haptic("light");
-        setQuestion(next);
+        queryClient.setQueryData(queryKeys.question(id), next);
+        setError(undefined);
         setText("");
       })
       .catch(reason => {

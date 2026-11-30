@@ -5,9 +5,6 @@ import { useToast } from "../Toast";
 import { Avatar, Button } from "../ui";
 import { Centered } from "./Centered";
 
-// 상대가 초대를 받았는지 알려고 화면을 열어 둔 동안 이 간격으로 내 상태를 다시 본다.
-const POLL_MS = 5000;
-
 const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
 
 const remainingText = (expiresAt: string, now: number) => {
@@ -18,15 +15,8 @@ const remainingText = (expiresAt: string, now: number) => {
 };
 
 /** 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 복사로 보낸다 */
-export const InviteCreate = ({
-  user,
-  onPartnerJoined,
-  onSignOut,
-}: {
-  user: IUser;
-  onPartnerJoined: () => Promise<void>;
-  onSignOut: () => void;
-}) => {
+/** 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다 */
+export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () => void }) => {
   const [invite, setInvite] = useState<IInvite>();
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string>();
@@ -44,14 +34,8 @@ export const InviteCreate = ({
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    const poll = setInterval(() => {
-      if (document.visibilityState === "visible") void onPartnerJoined();
-    }, POLL_MS);
-    return () => {
-      clearInterval(tick);
-      clearInterval(poll);
-    };
-  }, [onPartnerJoined]);
+    return () => clearInterval(tick);
+  }, []);
 
   const isExpired = invite ? Date.parse(invite.expiresAt) <= now : false;
   const url = invite ? inviteUrl(invite.code) : "";

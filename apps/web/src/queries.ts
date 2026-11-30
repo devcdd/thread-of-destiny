@@ -1,0 +1,88 @@
+import { keepPreviousData, QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, getCalendar, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, loadSession } from "./api";
+
+// 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // 두 사람이 함께 쓰는 앱이라 창으로 돌아오면 상대가 바꾼 것을 다시 받는다.
+      staleTime: 15_000,
+      refetchOnWindowFocus: true,
+      // 401은 다시 해 봐야 같아서 바로 실패로 본다. 그 밖의 오류는 한 번만 다시 해 본다.
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
+    },
+  },
+});
+
+export const queryKeys = {
+  me: ["me"] as const,
+  providers: ["providers"] as const,
+  day: (day: string) => ["day", day] as const,
+  calendar: (month: string) => ["calendar", month] as const,
+  questions: (q: string) => ["questions", q] as const,
+  question: (id: string) => ["question", id] as const,
+  invite: (code: string) => ["invite", code] as const,
+};
+
+/** null은 로그인하지 않은 상태다. 세션이 만료돼 401이 나도 null로 본다 */
+export const useMe = () =>
+  useQuery({
+    queryKey: queryKeys.me,
+    queryFn: async () => {
+      if (!loadSession()) return null;
+      try {
+        return await getMe();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return null;
+        throw error;
+      }
+    },
+    // 초대를 보내고 상대를 기다리는 동안은 상대가 받았는지 5초마다 본다. 그 밖에는 폴링하지 않는다.
+    refetchInterval: query => {
+      const me = query.state.data;
+      return me && !me.couple && me.user.nickname.trim() ? 5000 : false;
+    },
+  });
+
+export const useProviders = () => useQuery({ queryKey: queryKeys.providers, queryFn: getProviders, staleTime: Infinity });
+
+export const useDay = (day: string) => useQuery({ queryKey: queryKeys.day(day), queryFn: () => getDay(day) });
+
+export const useCalendar = (month: string) =>
+  useQuery({
+    queryKey: queryKeys.calendar(month),
+    queryFn: async () => Object.fromEntries((await getCalendar(month)).map(each => [each.day, each])),
+    placeholderData: keepPreviousData,
+  });
+
+export const useQuestions = (q: string) =>
+  useQuery({ queryKey: queryKeys.questions(q), queryFn: () => listQuestions(q), placeholderData: keepPreviousData });
+
+/** 질문 화면과 대화 화면이 같은 캐시를 쓴다. 대화 화면은 refetchInterval로 새 메시지를 받는다 */
+export const useQuestion = (id: string, options: { refetchInterval?: number } = {}) =>
+  useQuery({ queryKey: queryKeys.question(id), queryFn: () => getQuestion(id), refetchInterval: options.refetchInterval });
+
+export const useInvite = (code: string) =>
+  useQuery({ queryKey: queryKeys.invite(code), queryFn: () => getInvite(code), enabled: Boolean(code), staleTime: 0 });
+
+/** 쓰기를 마친 뒤 부른다. 어떤 쿼리를 다시 받을지 이름으로 고른다 */
+export const useInvalidate = () => {
+  const client = useQueryClient();
+  return {
+    me: () => client.invalidateQueries({ queryKey: queryKeys.me }),
+    /** 그날 글과 캘린더 점, 이용권 수가 같이 바뀐다 */
+    day: (day: string) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.day(day) }),
+        client.invalidateQueries({ queryKey: queryKeys.calendar(day.slice(0, 7)) }),
+        client.invalidateQueries({ queryKey: queryKeys.me }),
+      ]),
+    /** 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다 */
+    questions: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["questions"] }),
+        client.invalidateQueries({ queryKey: queryKeys.me }),
+      ]),
+  };
+};
