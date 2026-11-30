@@ -36,7 +36,8 @@ export const Segmented = <T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) => (
-  <div className="inline-flex rounded-full border border-line bg-paper p-0.5">
+  // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
+  <div className="inline-flex self-start rounded-full border border-line bg-paper p-0.5">
     {options.map(({ id, label }) => (
       <button
         key={id}
