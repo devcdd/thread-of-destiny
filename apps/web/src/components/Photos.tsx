@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from "react";
+import type { IPhoto } from "../api";
+import { cx } from "./ui";
+
+/** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
+export const PHOTOS_PER_ENTRY = 2;
+/** 원본 한 장의 최대 크기. 서버의 photoMaxBytes와 맞춘다 */
+export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
+// 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다.
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+
+/** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로 보여 준다. 누르면 크게 연다 */
+export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
+  const [opened, setOpened] = useState<IPhoto>();
+  if (photos.length === 0) return null;
+  return (
+    <>
+      <div className={cx("mt-3 grid gap-1.5", photos.length > 1 && "grid-cols-2")}>
+        {photos.map(photo => (
+          <button
+            key={photo.id}
+            type="button"
+            aria-label="사진 크게 보기"
+            onClick={() => setOpened(photo)}
+            className="overflow-hidden rounded-2xl bg-line"
+          >
+            <img
+              src={photo.thumbUrl}
+              alt=""
+              loading="lazy"
+              className={cx("w-full object-cover", photos.length > 1 ? "aspect-square" : "max-h-80")}
+              style={photos.length > 1 ? undefined : { aspectRatio: `${photo.width} / ${photo.height}` }}
+            />
+          </button>
+        ))}
+      </div>
+      {opened && (
+        <div
+          role="dialog"
+          aria-modal
+          aria-label="사진"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-3"
+          onClick={() => setOpened(undefined)}
+        >
+          <img src={opened.url} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
+        </div>
+      )}
+    </>
+  );
+};
+
+export interface IPhotoDraft {
+  /** 새로 고른 사진 */
+  add: File[];
+  /** 지우기로 한 기존 사진 id */
+  remove: string[];
+}
+
+/** 글쓰기 칸 아래에서 사진을 고르고 빼는 줄. 저장은 부모가 한다 */
+export const PhotoPicker = ({
+  existing,
+  draft,
+  onChange,
+  onError,
+}: {
+  existing: IPhoto[];
+  draft: IPhotoDraft;
+  onChange: (draft: IPhotoDraft) => void;
+  onError: (message: string) => void;
+}) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const kept = existing.filter(photo => !draft.remove.includes(photo.id));
+  const count = kept.length + draft.add.length;
+  const [previews, setPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = draft.add.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [draft.add]);
+
+  const tile = "relative size-16 shrink-0 overflow-hidden rounded-xl bg-line";
+  const removeButton =
+    "absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white";
+  return (
+    <div className="flex items-center gap-2">
+      {kept.map(photo => (
+        <div key={photo.id} className={tile}>
+          <img src={photo.thumbUrl} alt="" className="size-full object-cover" />
+          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => onChange({ ...draft, remove: [...draft.remove, photo.id] })}>
+            ×
+          </button>
+        </div>
+      ))}
+      {previews.map((url, index) => (
+        <div key={url} className={tile}>
+          <img src={url} alt="" className="size-full object-cover" />
+          <button
+            type="button"
+            aria-label="사진 빼기"
+            className={removeButton}
+            onClick={() => onChange({ ...draft, add: draft.add.filter((_, i) => i !== index) })}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {count < PHOTOS_PER_ENTRY && (
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink"
+        >
+          <span className="text-[1.2rem] leading-none">+</span>
+          사진
+        </button>
+      )}
+      <span className="ml-auto self-end font-sans text-[11px] text-muted tabular-nums">
+        사진 {count} / {PHOTOS_PER_ENTRY}
+      </span>
+      <input
+        ref={fileRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        multiple
+        hidden
+        onChange={event => {
+          const picked = [...(event.target.files ?? [])];
+          event.target.value = "";
+          const tooBig = picked.find(file => file.size > PHOTO_MAX_BYTES);
+          if (tooBig) {
+            onError("사진은 한 장에 20MB까지 올릴 수 있어요.");
+            return;
+          }
+          const room = PHOTOS_PER_ENTRY - count;
+          if (picked.length > room) onError(`사진은 하루에 ${PHOTOS_PER_ENTRY}장까지라서 ${room}장만 담았어요.`);
+          onChange({ ...draft, add: [...draft.add, ...picked.slice(0, room)] });
+        }}
+      />
+    </div>
+  );
+};

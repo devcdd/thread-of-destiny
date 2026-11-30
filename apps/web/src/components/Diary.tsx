@@ -26,13 +26,22 @@ export const Diary = ({ me, colors, onMeChange, onOpenSettings }: IDiaryProps) =
   const reload = useCallback(() => {
     setError(undefined);
     return getDay(selected)
-      .then(setDay)
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+      .then(next => {
+        setDay(next);
+        return next;
+      })
+      .catch(reason => {
+        setError(reason instanceof Error ? reason.message : String(reason));
+        return undefined;
+      });
   }, [selected]);
 
   useEffect(() => {
     setDay(undefined);
-    void reload();
+    void reload().then(next => {
+      // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
+      if (next && Boolean(next.mine) !== Boolean(next.partner)) setSide(next.mine ? "mine" : "partner");
+    });
   }, [reload]);
 
   if (!partner || !couple) {

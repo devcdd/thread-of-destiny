@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { addComment, saveEntry, type IEntry, type IUser } from "../api";
+import { addComment, deletePhoto, saveEntry, uploadPhoto, type IEntry, type IPhoto, type IUser } from "../api";
 import { formatTime, isFreeToWrite } from "../dates";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CountedTextarea } from "./CountedTextarea";
+import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx } from "./ui";
 
@@ -23,26 +24,32 @@ interface IEntryColumnProps {
 const TEXTAREA =
   "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
 
+const EMPTY_DRAFT: IPhotoDraft = { add: [], remove: [] };
+
 const Composer = ({
   initial,
+  photos = [],
   submitLabel,
   placeholder,
   onSubmit,
   onCancel,
 }: {
   initial: string;
+  /** 고치는 글에 이미 붙은 사진 */
+  photos?: IPhoto[];
   submitLabel: string;
   placeholder: string;
-  onSubmit: (body: string) => Promise<void>;
+  onSubmit: (body: string, draft: IPhotoDraft) => Promise<void>;
   onCancel?: () => void;
 }) => {
   const [body, setBody] = useState(initial);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
   const submit = () => {
     setIsSaving(true);
     setError(undefined);
-    onSubmit(body)
+    onSubmit(body, draft)
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setIsSaving(false));
   };
@@ -55,6 +62,7 @@ const Composer = ({
         onChange={event => setBody(event.target.value)}
         className={TEXTAREA}
       />
+      <PhotoPicker existing={photos} draft={draft} onChange={setDraft} onError={setError} />
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       <div className="flex justify-end gap-1">
         {onCancel && (
@@ -63,7 +71,7 @@ const Composer = ({
           </Button>
         )}
         <Button variant="primary" disabled={isSaving || !body.trim()} onClick={submit}>
-          {isSaving ? "저장하는 중" : submitLabel}
+          {isSaving ? (draft.add.length > 0 ? "사진 올리는 중" : "저장하는 중") : submitLabel}
         </Button>
       </div>
     </div>
@@ -158,9 +166,17 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
   const toast = useToast();
   const isToday = day === today;
 
-  const save = async (body: string) => {
-    await saveEntry(day, body);
-    toast(entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요");
+  const save = async (body: string, draft: IPhotoDraft) => {
+    const saved = await saveEntry(day, body);
+    let message = entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
+    // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
+    try {
+      for (const photoId of draft.remove) await deletePhoto(saved.id, photoId);
+      for (const file of draft.add) await uploadPhoto(saved.id, file);
+    } catch (reason) {
+      message = `글은 남겼지만 사진을 올리지 못했어요. ${reason instanceof Error ? reason.message : String(reason)}`;
+    }
+    toast(message);
     setIsEditing(false);
     setIsUsingPass(false);
     onChanged();
@@ -171,6 +187,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
     content = (
       <>
         <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{entry.body}</p>
+        <PhotoGrid photos={entry.photos} />
         <div className="mt-2 flex items-center justify-between text-[0.8rem] text-muted">
           <span>
             {formatTime(entry.createdAt)}
@@ -187,7 +204,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
     );
   } else if (entry && isEditing) {
     content = (
-      <Composer initial={entry.body} submitLabel="고치기" placeholder="" onSubmit={save} onCancel={() => setIsEditing(false)} />
+      <Composer initial={entry.body} photos={entry.photos} submitLabel="고치기" placeholder="" onSubmit={save} onCancel={() => setIsEditing(false)} />
     );
   } else if (isMine && isToday) {
     content = <Composer initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;

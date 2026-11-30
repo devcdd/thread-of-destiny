@@ -25,6 +25,16 @@ export interface IComment {
   createdAt: string;
 }
 
+export interface IPhoto {
+  id: string;
+  /** 긴 변 1600px */
+  url: string;
+  /** 긴 변 480px */
+  thumbUrl: string;
+  width: number;
+  height: number;
+}
+
 export interface IEntry {
   id: string;
   authorId: string;
@@ -35,6 +45,7 @@ export interface IEntry {
   updatedAt: string;
   editable: boolean;
   comments: IComment[];
+  photos: IPhoto[];
 }
 
 export interface IDay {
@@ -179,6 +190,17 @@ export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 
 export const saveEntry = (day: string, body: string) =>
   request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 원본을 그대로 보낸다. 서버가 줄여서 저장하고 바뀐 글을 돌려준다 */
+export const uploadPhoto = (entryId: string, file: File) =>
+  request<IEntry>(`/api/entries/${entryId}/photos`, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+  });
+
+export const deletePhoto = (entryId: string, photoId: string) =>
+  request<IEntry>(`/api/entries/${entryId}/photos/${photoId}`, { method: "DELETE" });
 
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
