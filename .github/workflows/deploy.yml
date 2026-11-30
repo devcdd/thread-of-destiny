@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - run: go vet ./... && go test ./...
         working-directory: server
       - uses: pnpm/action-setup@v4
