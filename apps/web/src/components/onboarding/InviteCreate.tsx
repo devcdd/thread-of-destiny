@@ -65,14 +65,15 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
         링크는 1시간 동안 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
       </p>
 
-      <label className="mt-8 flex w-full flex-col gap-1.5">
+      <label className="mt-8 flex w-full min-w-0 flex-col gap-1.5">
         <span className="font-bold">우리가 사귄 날</span>
+        {/* iOS Safari의 날짜 칸은 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘친다. 모양을 끄고 최소 폭을 푼다. */}
         <input
           type="date"
           value={startedOn}
           max={today}
           onChange={event => setStartedOn(event.target.value)}
-          className="h-12 w-full rounded-xl border border-line bg-card px-4 text-ink"
+          className="block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left text-ink [&::-webkit-date-and-time-value]:text-left"
         />
         <span className="text-[0.8rem] text-muted">이 날부터 며칠째인지 세고, 지난 날짜 이용권도 이 달부터 한 달에 한 장씩 쌓여요.</span>
       </label>
