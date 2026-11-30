@@ -55,6 +55,28 @@ export const Segmented = <T extends string>({
   </div>
 );
 
+let scrollLocks = 0;
+let savedScrollY = 0;
+
+/**
+ * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다. 팝업이 겹쳐 열려도 마지막 것이 닫힐 때 푼다.
+ * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 body를 fixed로 고정하고 닫을 때 위치를 되돌린다.
+ */
+export const useScrollLock = () => {
+  useEffect(() => {
+    const { body } = document;
+    if (scrollLocks++ === 0) {
+      savedScrollY = window.scrollY;
+      Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
+    }
+    return () => {
+      if (--scrollLocks > 0) return;
+      Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
+      window.scrollTo(0, savedScrollY);
+    };
+  }, []);
+};
+
 /** 바깥을 누르거나 Esc를 누르면 닫힌다 */
 export const Modal = ({
   label,
@@ -67,6 +89,7 @@ export const Modal = ({
   children: ReactNode;
   className?: string;
 }) => {
+  useScrollLock();
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -76,7 +99,7 @@ export const Modal = ({
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-[45] flex items-start justify-center bg-ink/25 px-4 pt-16 pb-6"
+      className="fixed inset-0 z-[45] flex items-start justify-center overscroll-contain bg-ink/25 px-4 pt-16 pb-6"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}

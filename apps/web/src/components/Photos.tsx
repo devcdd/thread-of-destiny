@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { IPhoto } from "../api";
 import { haptic } from "../haptics";
-import { ChevronIcon, cx } from "./ui";
+import { ChevronIcon, cx, useScrollLock } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
 export const PHOTOS_PER_ENTRY = 2;
@@ -65,6 +65,7 @@ const PhotoViewer = ({
   };
   const goRef = useRef(go);
   goRef.current = go;
+  useScrollLock();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

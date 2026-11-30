@@ -73,7 +73,7 @@ export const SettingsDialog = ({
   };
 
   return (
-    <Modal label="설정" onClose={onClose} className="max-h-[calc(100dvh-5rem)] overflow-y-auto">
+    <Modal label="설정" onClose={onClose} className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain">
       <h2 className="text-[1.2rem] font-bold">설정</h2>
       <Row label="내 프로필">
         <div className="flex items-center gap-3">
