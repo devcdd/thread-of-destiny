@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { applyHandFont, findHandFont } from "./fonts";
+import { nativeApp } from "./nativeApp";
 
 export type TFont = "hand" | "sans";
 
@@ -55,6 +56,8 @@ export const useTheme = () => {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     write(THEME_KEY, theme);
+    // 상태 표시줄과 앱 탭바 색도 같이 바꾼다.
+    void nativeApp.setTheme(theme).catch(() => undefined);
   }, [theme]);
   return [theme, setTheme] as const;
 };

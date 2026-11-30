@@ -1,0 +1,52 @@
+import { callNative, HAS_NATIVE_BRIDGE } from "./shell";
+
+// iOS 앱(apps/ios/ThreadOfDestiny/NativeFeatures.swift)이 열어 둔 기능. 앱 버전마다 되는 기능이 달라서
+// appInfo의 capabilities에 있는 것만 보낸다. 브라우저나 예전 앱에서는 아무것도 하지 않고 undefined를 돌려준다.
+
+export interface IAppInfo {
+  platform: "ios";
+  version: string;
+  build: string;
+  systemVersion: string;
+  capabilities: string[];
+  pushPermission: "notDetermined" | "denied" | "authorized" | "provisional" | "ephemeral";
+}
+
+let infoPromise: Promise<IAppInfo | undefined> | undefined;
+
+/** 알림 권한은 바뀔 수 있어서 fresh로 다시 물을 수 있다 */
+export const getAppInfo = ({ fresh = false } = {}) => {
+  if (!HAS_NATIVE_BRIDGE) return Promise.resolve(undefined);
+  if (fresh || !infoPromise) infoPromise = callNative<IAppInfo>({ type: "appInfo" }).catch(() => undefined);
+  return infoPromise;
+};
+
+export const supports = async (capability: string) => (await getAppInfo())?.capabilities.includes(capability) ?? false;
+
+const send = async <T = void>(message: { type: string; [key: string]: unknown }) =>
+  (await supports(message.type)) ? callNative<T>(message) : undefined;
+
+export type TRepeat = "daily" | "weekly" | "monthly" | "yearly";
+
+export const nativeApp = {
+  /** 앱 아이콘의 숫자. 0이면 지운다 */
+  setBadge: (count: number) => send({ type: "setBadge", count }),
+  /** 기기 안에서 예약하는 알림. 같은 id로 다시 부르면 바꾼다. repeats를 주면 at의 시각에 맞춰 되풀이한다 */
+  scheduleLocal: (options: { id: string; at: Date; title: string; body?: string; path?: string; repeats?: TRepeat; thread?: string }) =>
+    send({ type: "scheduleLocal", ...options, at: options.at.getTime() }),
+  cancelLocal: (ids: string[] | "all") => send(ids === "all" ? { type: "cancelLocal", all: true } : { type: "cancelLocal", ids }),
+  listLocal: () => send<string[]>({ type: "listLocal" }),
+  /** 알림을 거절한 사람을 설정 화면으로 보낸다 */
+  openSettings: (target: "app" | "notifications" = "notifications") => send({ type: "openSettings", target }),
+  /** 사용자가 실제로 보냈으면 true */
+  share: (content: { text?: string; url?: string; imageUrl?: string }) => send<boolean>({ type: "share", ...content }),
+  /** 사진 보관함에 저장한다. 권한을 거절하면 "denied"로 reject된다 */
+  saveImage: (url: string) => send({ type: "saveImage", url }),
+  copy: (text: string) => send({ type: "copy", text }),
+  /** 앱을 떠나지 않고 Safari 화면으로 연다 */
+  openInApp: (url: string) => send({ type: "openInApp", url }),
+  openExternal: (url: string) => send({ type: "openExternal", url }),
+  /** iOS가 횟수를 제한해서 불러도 창이 안 뜰 수 있다 */
+  requestReview: () => send({ type: "requestReview" }),
+  setTheme: (theme: "system" | "light" | "dark") => send({ type: "setTheme", theme }),
+};

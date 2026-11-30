@@ -19,6 +19,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
+import { nativeApp } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders } from "./queries";
 import { navigate, useRoute } from "./router";
@@ -154,6 +155,11 @@ const AppBody = () => {
   useEffect(() => {
     if (pushUserId) void registerPush();
   }, [pushUserId]);
+  // 앱 아이콘에 답을 기다리는 질문 수를 띄운다. 로그아웃하면 지운다.
+  const badge = me ? me.waitingQuestions : me === null ? 0 : undefined;
+  useEffect(() => {
+    if (badge !== undefined) void nativeApp.setBadge(badge).catch(() => undefined);
+  }, [badge]);
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
