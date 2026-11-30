@@ -30,6 +30,8 @@ type config struct {
 	KakaoRESTAPIKey   string
 	KakaoClientSecret string
 	KakaoRedirectURI  string
+	// 카카오 앱 ID(숫자). 앱이 네이티브 SDK로 받은 토큰이 우리 앱 것인지 확인하는 데 쓴다.
+	KakaoAppID string
 	// 카카오 로그인을 마친 뒤 돌려보낼 수 있는 앱 주소. 목록에 없는 주소로는 code를 넘기지 않는다.
 	AppRedirectURLs []string
 	// 줄인 사진을 두는 폴더. 배포할 때는 컨테이너 밖 볼륨으로 잇는다.
@@ -46,6 +48,7 @@ func loadConfig() (config, error) {
 		KakaoRESTAPIKey:   os.Getenv("KAKAO_REST_API_KEY"),
 		KakaoClientSecret: os.Getenv("KAKAO_CLIENT_SECRET"),
 		KakaoRedirectURI:  os.Getenv("KAKAO_REDIRECT_URI"),
+		KakaoAppID:        os.Getenv("KAKAO_APP_ID"),
 		AppRedirectURLs:   splitList(os.Getenv("APP_REDIRECT_URLS")),
 		PhotoDir:          envOr("PHOTO_DIR", "data/photos"),
 	}
@@ -82,6 +85,8 @@ type app struct {
 	httpClient *http.Client
 	appleKeys  appleKeySet
 	now        func() time.Time
+	// 테스트가 가짜 카카오 API로 바꿔 끼운다.
+	kakaoAPIBase string
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
 }
@@ -108,7 +113,7 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2)}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), kakaoAPIBase: "https://kapi.kakao.com"}
 	if cfg.DevLogin {
 		if err := a.seed(ctx, *resetSeed); err != nil {
 			log.Fatalf("seed: %v", err)
@@ -133,6 +138,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/auth/kakao/start", a.handleKakaoStart)
 	mux.HandleFunc("GET /api/auth/kakao/callback", a.handleKakaoCallback)
 	mux.HandleFunc("POST /api/auth/kakao/exchange", a.handleKakaoExchange)
+	mux.HandleFunc("POST /api/auth/kakao/native", a.handleKakaoNative)
 	mux.HandleFunc("POST /api/auth/refresh", a.handleRefresh)
 	mux.HandleFunc("POST /api/auth/signout", a.handleSignOut)
 	mux.HandleFunc("GET /api/auth/providers", a.handleProviders)

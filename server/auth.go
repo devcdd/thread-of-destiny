@@ -155,7 +155,9 @@ func (a *app) handleProviders(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{
 		"apple": len(a.cfg.AppleClientIDs) > 0,
 		"kakao": a.cfg.KakaoRESTAPIKey != "" && a.cfg.KakaoRedirectURI != "",
-		"dev":   a.cfg.DevLogin,
+		// 앱의 네이티브 카카오 로그인은 앱 ID만 있으면 된다.
+		"kakaoNative": a.cfg.KakaoAppID != "",
+		"dev":         a.cfg.DevLogin,
 	})
 }
 
@@ -455,11 +457,16 @@ func (a *app) fetchKakaoUser(ctx context.Context, code string) (id, email string
 	if err := a.doJSON(req, &token); err != nil {
 		return "", "", fmt.Errorf("token: %w", err)
 	}
-	req, err = http.NewRequestWithContext(ctx, http.MethodGet, "https://kapi.kakao.com/v2/user/me", nil)
+	return a.kakaoMe(ctx, token.AccessToken)
+}
+
+// kakaoMe는 카카오 액세스 토큰으로 회원번호와 이메일을 읽는다. 웹(REST)과 앱(네이티브 SDK)이 같이 쓴다.
+func (a *app) kakaoMe(ctx context.Context, accessToken string) (id, email string, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.kakaoAPIBase+"/v2/user/me", nil)
 	if err != nil {
 		return "", "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+	req.Header.Set("Authorization", "Bearer "+accessToken)
 	var me struct {
 		ID           int64 `json:"id"`
 		KakaoAccount struct {
@@ -533,4 +540,49 @@ func appendQuery(rawURL string, params url.Values) string {
 		sep = "&"
 	}
 	return rawURL + sep + params.Encode()
+}
+
+// POST /api/auth/kakao/native — 앱이 카카오 SDK로 로그인해서 받은 액세스 토큰을 세션과 바꾼다.
+// 토큰만 믿으면 다른 앱에서 받은 카카오 토큰으로도 들어올 수 있어서, 토큰을 발급한 앱 ID가 우리 앱인지 먼저 확인한다.
+func (a *app) handleKakaoNative(w http.ResponseWriter, r *http.Request) {
+	if a.cfg.KakaoAppID == "" {
+		writeError(w, http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중입니다")
+		return
+	}
+	var body struct {
+		AccessToken string `json:"accessToken"`
+	}
+	if err := readJSON(r, &body, 1<<14); err != nil || body.AccessToken == "" {
+		writeError(w, http.StatusBadRequest, "accessToken이 필요합니다")
+		return
+	}
+	ctx := r.Context()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.kakaoAPIBase+"/v1/user/access_token_info", nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+body.AccessToken)
+	var info struct {
+		AppID int64 `json:"app_id"`
+	}
+	if err := a.doJSON(req, &info); err != nil {
+		writeError(w, http.StatusUnauthorized, "카카오 로그인을 확인하지 못했습니다")
+		return
+	}
+	if strconv.FormatInt(info.AppID, 10) != a.cfg.KakaoAppID {
+		writeError(w, http.StatusUnauthorized, "다른 앱에서 받은 카카오 토큰입니다")
+		return
+	}
+	kakaoID, email, err := a.kakaoMe(ctx, body.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "카카오 사용자 정보를 읽지 못했습니다")
+		return
+	}
+	u, err := a.signIn(ctx, "kakao", kakaoID, email)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "로그인하지 못했습니다")
+		return
+	}
+	a.respondSession(w, r, u)
 }

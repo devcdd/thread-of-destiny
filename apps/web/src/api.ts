@@ -62,7 +62,10 @@ export interface ICalendarDay {
 
 export interface IProviders {
   apple: boolean;
+  /** 웹의 카카오 로그인(REST) */
   kakao: boolean;
+  /** 앱의 네이티브 카카오 로그인 */
+  kakaoNative: boolean;
   dev: boolean;
 }
 
