@@ -16,6 +16,7 @@ import { KakaoCallback } from "./components/onboarding/KakaoCallback";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastProvider, useToast } from "./components/Toast";
+import { useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
 import { queryKeys, useMe, useProviders } from "./queries";
@@ -136,9 +137,10 @@ const AppBody = () => {
 
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
 
+  const isOverlayOpen = useIsOverlayOpen();
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
-  // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
-  const showTabs = me === undefined ? undefined : !isOnboarding;
+  // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보이고, 팝업이 열린 동안에는 숨는다.
+  const showTabs = me === undefined ? undefined : !isOnboarding && !isOverlayOpen;
   const waiting = me?.waitingQuestions ?? 0;
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
@@ -211,7 +213,7 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id}>
           {renderPage(me)}
-          {!IS_NATIVE_SHELL && !isOnboarding && <BottomBar route={route} waiting={me.waitingQuestions} />}
+          {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} />}
           {isSettingsOpen && (
             <SettingsDialog
               user={me.user}

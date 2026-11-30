@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
@@ -72,6 +72,8 @@ export const Segmented = <T extends string>({
 
 let scrollLocks = 0;
 let savedScrollY = 0;
+const overlayListeners = new Set<() => void>();
+const notifyOverlay = () => overlayListeners.forEach(listener => listener());
 
 /**
  * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다. 팝업이 겹쳐 열려도 마지막 것이 닫힐 때 푼다.
@@ -83,14 +85,26 @@ export const useScrollLock = () => {
     if (scrollLocks++ === 0) {
       savedScrollY = window.scrollY;
       Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
+      notifyOverlay();
     }
     return () => {
       if (--scrollLocks > 0) return;
       Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
       window.scrollTo(0, savedScrollY);
+      notifyOverlay();
     };
   }, []);
 };
+
+/** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바와 앱 탭바를 숨기는 데 쓴다 */
+export const useIsOverlayOpen = () =>
+  useSyncExternalStore(
+    listener => {
+      overlayListeners.add(listener);
+      return () => overlayListeners.delete(listener);
+    },
+    () => scrollLocks > 0,
+  );
 
 /** 바깥을 누르거나 Esc를 누르면 닫힌다 */
 export const Modal = ({
