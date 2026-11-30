@@ -48,6 +48,7 @@ pnpm check      # 웹 타입 검사와 테스트, 서버 vet과 테스트
 ## 로고와 파비콘
 
 - `apps/web/public/logo.svg`(`logo.png`)는 편지지 위에 붉은 실 하트와 손글씨 "운명의 실"을 그린 로고다. 글씨는 교보손글씨 2020 박도연을 벡터 경로로 바꿔 넣어서 글꼴 없이도 똑같이 보인다.
+- `logo-square.svg`(`logo-square.png`, 1024×1024)는 정사각형 판이다. 실이 하트를 그린 뒤 글씨를 감싸 돌아 밑줄로 끝난다. 앱 아이콘이나 프로필 사진으로 쓴다.
 - `favicon.svg`는 글씨 없이 붉은 실 하트만 둔다. `favicon-32.png`, `apple-touch-icon.png`는 같은 그림을 PNG로 뽑은 것이다.
 
 ## 출처
