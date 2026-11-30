@@ -1,0 +1,223 @@
+import { useState } from "react";
+import { addComment, saveEntry, type IEntry, type IUser } from "../api";
+import { formatTime } from "../dates";
+import { Avatar, Button, cx } from "./ui";
+
+interface IEntryColumnProps {
+  owner: IUser;
+  color: string;
+  isMine: boolean;
+  entry: IEntry | null;
+  day: string;
+  today: string;
+  /** 지난 날짜 쓰기 이용권 */
+  passesLeft: number;
+  nameOf: (userId: string) => { name: string; color: string };
+  onChanged: () => void;
+}
+
+const TEXTAREA =
+  "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
+
+const Composer = ({
+  initial,
+  submitLabel,
+  placeholder,
+  onSubmit,
+  onCancel,
+}: {
+  initial: string;
+  submitLabel: string;
+  placeholder: string;
+  onSubmit: (body: string) => Promise<void>;
+  onCancel?: () => void;
+}) => {
+  const [body, setBody] = useState(initial);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const submit = () => {
+    setIsSaving(true);
+    setError(undefined);
+    onSubmit(body)
+      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .finally(() => setIsSaving(false));
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <textarea
+        value={body}
+        rows={6}
+        maxLength={2000}
+        placeholder={placeholder}
+        onChange={event => setBody(event.target.value)}
+        className={TEXTAREA}
+      />
+      {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+      <div className="flex justify-end gap-1">
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            취소
+          </Button>
+        )}
+        <Button variant="primary" disabled={isSaving || !body.trim()} onClick={submit}>
+          {isSaving ? "저장하는 중" : submitLabel}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const Comments = ({
+  entry,
+  nameOf,
+  onChanged,
+}: {
+  entry: IEntry;
+  nameOf: IEntryColumnProps["nameOf"];
+  onChanged: () => void;
+}) => {
+  const [body, setBody] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string>();
+  const send = () => {
+    if (!body.trim()) return;
+    setIsSending(true);
+    setError(undefined);
+    addComment(entry.id, body)
+      .then(() => {
+        setBody("");
+        onChanged();
+      })
+      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .finally(() => setIsSending(false));
+  };
+  return (
+    <div className="mt-3 border-t border-dashed border-line pt-3">
+      {entry.comments.length > 0 && (
+        <ul className="mb-2 flex flex-col gap-1.5">
+          {entry.comments.map(comment => {
+            const author = nameOf(comment.authorId);
+            return (
+              <li key={comment.id} className="text-[0.9rem] leading-snug">
+                <span className="mr-1.5 font-bold" style={{ color: author.color }}>
+                  {author.name}
+                </span>
+                <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <form
+        className="flex gap-1.5"
+        onSubmit={event => {
+          event.preventDefault();
+          send();
+        }}
+      >
+        <input
+          value={body}
+          maxLength={500}
+          placeholder="댓글"
+          onChange={event => setBody(event.target.value)}
+          className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 text-[0.9rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
+        />
+        <button
+          type="submit"
+          aria-label="댓글 등록"
+          disabled={isSending || !body.trim()}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper disabled:bg-ink/20"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+        </button>
+      </form>
+      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+    </div>
+  );
+};
+
+/** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
+export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isUsingPass, setIsUsingPass] = useState(false);
+  const isToday = day === today;
+
+  const save = async (body: string) => {
+    await saveEntry(day, body);
+    setIsEditing(false);
+    setIsUsingPass(false);
+    onChanged();
+  };
+
+  let content;
+  if (entry && !isEditing) {
+    content = (
+      <>
+        <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{entry.body}</p>
+        <div className="mt-2 flex items-center justify-between text-[0.8rem] text-muted">
+          <span>
+            {formatTime(entry.createdAt)}
+            {entry.updatedAt !== entry.createdAt && " · 고침"}
+          </span>
+          {entry.editable && (
+            <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
+              고치기
+            </button>
+          )}
+        </div>
+        <Comments entry={entry} nameOf={nameOf} onChanged={onChanged} />
+      </>
+    );
+  } else if (entry && isEditing) {
+    content = (
+      <Composer initial={entry.body} submitLabel="고치기" placeholder="" onSubmit={save} onCancel={() => setIsEditing(false)} />
+    );
+  } else if (isMine && isToday) {
+    content = <Composer initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;
+  } else if (isMine && isUsingPass) {
+    content = (
+      <Composer
+        initial=""
+        submitLabel="이용권 쓰고 남기기"
+        placeholder="이 날 있었던 일을 적어 봐"
+        onSubmit={save}
+        onCancel={() => setIsUsingPass(false)}
+      />
+    );
+  } else if (isMine) {
+    content = (
+      <div className="flex flex-col items-center gap-3 py-6 text-center text-[0.9rem] text-muted">
+        <p>이 날은 비어 있어요</p>
+        {passesLeft > 0 ? (
+          <Button onClick={() => setIsUsingPass(true)}>이용권으로 쓰기 ({passesLeft}장 남음)</Button>
+        ) : (
+          <p className="text-[0.8rem]">지난 날짜 쓰기 이용권이 없어요. 다음 달에 한 장 더 생겨요.</p>
+        )}
+      </div>
+    );
+  } else {
+    content = (
+      <p className="py-6 text-center text-[0.9rem] break-keep text-muted">{isToday ? "아직 오늘 이야기를 안 남겼어요" : "이 날은 비어 있어요"}</p>
+    );
+  }
+
+  return (
+    <section className="flex min-w-0 flex-col gap-2">
+      <header className="flex items-center gap-2 px-1">
+        <Avatar user={owner} color={color} size={30} />
+        <span className="truncate font-bold" style={{ color }}>
+          {owner.nickname}
+        </span>
+        {isMine && <span className="text-[0.8rem] text-muted">나</span>}
+      </header>
+      <div
+        className={cx("rounded-3xl border bg-card p-3.5 shadow-sm shadow-ink/[0.03]", entry ? "border-line" : "border-dashed border-line")}
+        style={entry ? { borderTopColor: color, borderTopWidth: 3 } : undefined}
+      >
+        {content}
+      </div>
+    </section>
+  );
+};

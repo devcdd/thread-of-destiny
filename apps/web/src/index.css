@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f7f5;
+  --color-card: #fdfdfc;
+  --color-line: #e8e6e1;
+  --color-ink: #2d2b28;
+  --color-muted: #8b877f;
+  --color-thread: #c4463c;
+  --color-male: #5b7fa6;
+  --color-female: #c4697c;
+
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --font-hand: "Gaegu", "Pretendard Variable", Pretendard, sans-serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 손글씨 글꼴은 같은 크기에서 글자가 작게 보여서 기준 크기를 키운다. */
+html[data-font="hand"] {
+  font-family: var(--font-hand);
+  font-size: 19px;
+}
+
+html[data-font="sans"] {
+  font-family: var(--font-sans);
+  font-size: 15px;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--color-paper);
+}

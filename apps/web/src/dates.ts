@@ -1,0 +1,60 @@
+// 날짜는 서버와 같은 YYYY-MM-DD 문자열로 다룬다. Date로 바꾸면 기기 시간대에 따라 하루가 밀릴 수 있어서
+// 계산할 때만 UTC 자정으로 만들어 쓴다.
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+const toUtc = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!));
+};
+
+const fromUtc = (date: Date) => date.toISOString().slice(0, 10);
+
+export const monthOf = (day: string) => day.slice(0, 7);
+
+export const addMonths = (month: string, delta: number) => {
+  const date = toUtc(`${month}-01`);
+  date.setUTCMonth(date.getUTCMonth() + delta);
+  return fromUtc(date).slice(0, 7);
+};
+
+export const addDays = (day: string, delta: number) => {
+  const date = toUtc(day);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return fromUtc(date);
+};
+
+/** 11월 30일 (월) */
+export const formatDayLabel = (day: string) => {
+  const date = toUtc(day);
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
+};
+
+/** 2026년 11월 */
+export const formatMonthLabel = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return `${y}년 ${m}월`;
+};
+
+export const WEEKDAY_LABELS = WEEKDAYS;
+
+/** 달력 칸. 일요일부터 시작하고, 앞뒤 빈칸은 null이다 */
+export const monthGrid = (month: string): (string | null)[][] => {
+  const first = toUtc(`${month}-01`);
+  const daysInMonth = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const cells: (string | null)[] = Array.from({ length: first.getUTCDay() }, () => null);
+  for (let d = 1; d <= daysInMonth; d += 1) cells.push(`${month}-${String(d).padStart(2, "0")}`);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+};
+
+const timeFormat = new Intl.DateTimeFormat("ko-KR", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Seoul",
+});
+
+/** 서버 시각을 한국 시간 "오후 9:30"으로 보여 준다 */
+export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
