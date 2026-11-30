@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { IProviders } from "../api";
-import { ThreadMark } from "./ThreadMark";
 
 /** 애플과 카카오 로그인은 버튼만 있다. 서버에 키를 채우면 providers가 true로 바뀐다 */
 export const LoginScreen = ({ providers }: { providers?: IProviders }) => {
@@ -10,9 +9,10 @@ export const LoginScreen = ({ providers }: { providers?: IProviders }) => {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 pb-24">
-      <ThreadMark className="mb-6 w-40" />
-      <h1 className="text-[2rem] font-bold">운명의 실</h1>
-      <p className="mt-2 text-center text-muted">같이 있지 않아도 우리는 연결되어 있어</p>
+      <h1 className="w-full max-w-80">
+        <img src="/logo.svg" alt="운명의 실" className="w-full" />
+      </h1>
+      <p className="mt-3 text-center text-muted">같이 있지 않아도 우리는 연결되어 있어</p>
       <div className="mt-12 flex w-full flex-col gap-3">
         <button
           type="button"
