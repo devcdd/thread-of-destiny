@@ -18,8 +18,15 @@ interface IDiaryProps {
   onOpenSettings: () => void;
 }
 
+// 탭을 옮기면 이 화면이 사라졌다가 다시 생겨서, 마지막으로 보던 날짜를 화면 밖에 둔다.
+// 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
+let lastViewed: { userId: string; day: string } | undefined;
+
 export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) => {
-  const pickDay = (wanted: string | undefined) => (wanted && wanted <= me.today ? wanted : me.today);
+  const pickDay = (wanted: string | undefined) => {
+    const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
+    return day && day <= me.today ? day : me.today;
+  };
   const [selected, setSelected] = useState(() => pickDay(initialDay));
   // 알림처럼 밖에서 주소의 날짜를 바꾸면 따라간다.
   useEffect(() => {
@@ -27,9 +34,10 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
   }, [initialDay]);
   // 보는 날짜를 주소에 남겨서 새로고침해도 그 날짜에 머문다. 오늘이면 주소를 비워서 다음 날 열면 그날이 나온다.
   useEffect(() => {
+    lastViewed = selected === me.today ? undefined : { userId: me.user.id, day: selected };
     if (location.pathname !== "/") return;
     navigate(selected === me.today ? "/" : `/?day=${selected}`, { replace: true });
-  }, [selected, me.today]);
+  }, [selected, me.today, me.user.id]);
   const dayQuery = useDay(selected);
   const day = dayQuery.data;
   const error = dayQuery.error?.message;
