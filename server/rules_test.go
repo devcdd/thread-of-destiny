@@ -80,3 +80,15 @@ func TestCleanBody(t *testing.T) {
 		t.Fatal("글자 수를 넘으면 막아야 한다")
 	}
 }
+
+func TestCleanColor(t *testing.T) {
+	if got, err := cleanColor(" #A1B2C3 "); err != nil || *got != "#a1b2c3" {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if got, err := cleanColor(""); err != nil || got != nil {
+		t.Fatalf("빈 문자열은 기본 색이어야 한다: %v, %v", got, err)
+	}
+	if _, err := cleanColor("red"); err == nil {
+		t.Fatal("#rrggbb가 아니면 막아야 한다")
+	}
+}

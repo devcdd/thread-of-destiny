@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // 더미 데이터는 오늘을 기준으로 날짜를 잡아서, 언제 켜도 최근 두 주의 기록이 보인다.
@@ -48,7 +50,8 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	}
 	defer tx.Rollback(ctx)
 	if reset {
-		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments`); err != nil {
+		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments,
+			questions, question_options, question_answers, question_messages, question_pokes`); err != nil {
 			return err
 		}
 	} else {
@@ -103,5 +106,91 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 			}
 		}
 	}
+	if err := seedQuestions(ctx, tx, coupleID, ids, a.now()); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
+}
+
+type seedAnswer struct {
+	option string // 선택형이면 선택지 이름
+	body   string // 서술형이면 답
+}
+
+type seedQuestion struct {
+	hoursAgo int
+	author   string
+	title    string
+	kind     string
+	mode     string
+	options  []string
+	answers  map[string]seedAnswer
+	messages []seedComment
+	// 질문을 만든 사람이 상대를 찔렀는지
+	poked bool
+}
+
+// 네 가지 경우를 하나씩 깐다: 공개된 각자 답하기, 도윤만 답한 각자 답하기, 서술형, 같이 정하기.
+var seedQuestionList = []seedQuestion{
+	{hoursAgo: 72, author: "female", title: "우리 커플템 뭐 맞출까?", kind: "choice", mode: "each",
+		options: []string{"반지", "팔찌", "키링", "잠옷"},
+		answers: map[string]seedAnswer{"male": {option: "키링"}, "female": {option: "키링"}}},
+	{hoursAgo: 30, author: "female", title: "싸웠을 때 너는 어떻게 풀고 싶어?", kind: "text", mode: "each",
+		answers: map[string]seedAnswer{
+			"male":   {body: "그날 안에 전화로 이야기하고 싶어. 문자로 하면 더 꼬이더라."},
+			"female": {body: "조금 혼자 생각할 시간을 주면 좋겠어. 대신 하루를 넘기지는 말자."},
+		}},
+	{hoursAgo: 20, author: "male", title: "다음 만남 때 먹고 싶은 거?", kind: "choice", mode: "each",
+		options: []string{"초밥", "곱창", "파스타"},
+		answers: map[string]seedAnswer{"male": {option: "곱창"}}, poked: true},
+	{hoursAgo: 6, author: "female", title: "12월 여행 어디로 갈까?", kind: "choice", mode: "together",
+		options:  []string{"강릉", "부산", "제주"},
+		answers:  map[string]seedAnswer{"female": {option: "강릉"}},
+		messages: []seedComment{{"female", "바다 보고 싶어서 강릉 골랐어"}, {"male", "부산도 바다 있는데? 맛집은 부산이 더 많을걸"}}},
+}
+
+func seedQuestions(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
+	for _, q := range seedQuestionList {
+		created := now.Add(-time.Duration(q.hoursAgo) * time.Hour)
+		var qid string
+		if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode, created_at) values ($1, $2, $3, $4, $5, $6) returning id::text`,
+			coupleID, ids[q.author], q.title, q.kind, q.mode, created).Scan(&qid); err != nil {
+			return err
+		}
+		optionIDs := map[string]string{}
+		for i, label := range q.options {
+			var oid string
+			if err := tx.QueryRow(ctx, `insert into question_options (question_id, author_id, label, created_at) values ($1, $2, $3, $4) returning id::text`,
+				qid, ids[q.author], label, created.Add(time.Duration(i)*time.Second)).Scan(&oid); err != nil {
+				return err
+			}
+			optionIDs[label] = oid
+		}
+		for who, ans := range q.answers {
+			var optionID, body *string
+			if ans.option != "" {
+				id := optionIDs[ans.option]
+				optionID = &id
+			} else {
+				body = &ans.body
+			}
+			if _, err := tx.Exec(ctx, `insert into question_answers (question_id, user_id, option_id, body, updated_at) values ($1, $2, $3, $4, $5)`,
+				qid, ids[who], optionID, body, created.Add(time.Hour)); err != nil {
+				return err
+			}
+		}
+		for i, m := range q.messages {
+			if _, err := tx.Exec(ctx, `insert into question_messages (question_id, user_id, body, created_at) values ($1, $2, $3, $4)`,
+				qid, ids[m.author], m.body, created.Add(time.Duration(i+1)*10*time.Minute)); err != nil {
+				return err
+			}
+		}
+		if q.poked {
+			if _, err := tx.Exec(ctx, `insert into question_pokes (question_id, from_user_id, created_at) values ($1, $2, $3)`,
+				qid, ids[q.author], now.Add(-2*time.Hour)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

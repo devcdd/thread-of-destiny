@@ -1,0 +1,63 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestAnswersRevealed(t *testing.T) {
+	if answersRevealed("each", true, false) {
+		t.Fatal("각자 답하기는 상대가 답하기 전에 열리면 안 된다")
+	}
+	if !answersRevealed("each", true, true) {
+		t.Fatal("둘 다 답하면 열려야 한다")
+	}
+	if !answersRevealed("together", false, false) {
+		t.Fatal("같이 정하기는 늘 열려 있다")
+	}
+}
+
+func TestCanChangeAnswer(t *testing.T) {
+	if !canChangeAnswer("each", true, false) {
+		t.Fatal("공개 전에는 바꿀 수 있다")
+	}
+	if canChangeAnswer("each", true, true) {
+		t.Fatal("공개 뒤에는 바꿀 수 없다")
+	}
+	if !canChangeAnswer("together", true, true) {
+		t.Fatal("같이 정하기는 늘 바꿀 수 있다")
+	}
+}
+
+func TestCheckPoke(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, kst)
+	recent := now.Add(-30 * time.Minute)
+	old := now.Add(-2 * time.Hour)
+	if checkPoke(true, nil, now) == nil {
+		t.Fatal("상대가 답했으면 찌를 수 없다")
+	}
+	if checkPoke(false, &recent, now) == nil {
+		t.Fatal("한 시간 안에 다시 찌를 수 없다")
+	}
+	if err := checkPoke(false, &old, now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCleanOptions(t *testing.T) {
+	got, err := cleanOptions([]string{" 반지 ", "", "반지", "목걸이"})
+	if err != nil || strings.Join(got, ",") != "반지,목걸이" {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if _, err := cleanOptions([]string{strings.Repeat("가", optionMaxRunes+1)}); err == nil {
+		t.Fatal("너무 긴 선택지는 막아야 한다")
+	}
+	many := make([]string, optionMaxCount+1)
+	for i := range many {
+		many[i] = strings.Repeat("가", i+1)
+	}
+	if _, err := cleanOptions(many); err == nil {
+		t.Fatal("선택지 개수를 넘으면 막아야 한다")
+	}
+}

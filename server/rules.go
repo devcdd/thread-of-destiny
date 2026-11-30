@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	_ "time/tzdata" // 서버 이미지에 시간대 정보가 없어도 Asia/Seoul을 읽게 한다.
@@ -84,4 +85,18 @@ func parseMonth(s string) (from, to day, err error) {
 		return day{}, day{}, errors.New("달은 YYYY-MM 꼴이어야 합니다")
 	}
 	return t, t.AddDate(0, 1, 0), nil
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// cleanColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 기본 색으로 돌아간다는 뜻이라 nil이다.
+func cleanColor(s string) (*string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return nil, nil
+	}
+	if !hexColor.MatchString(s) {
+		return nil, errors.New("색은 #rrggbb 꼴이어야 합니다")
+	}
+	return &s, nil
 }

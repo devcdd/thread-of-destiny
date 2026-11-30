@@ -19,6 +19,8 @@ create table if not exists users (
     last_sign_in_at timestamptz
 );
 create index if not exists idx_users_couple_id on users (couple_id);
+-- 내 색. 화면이 내 글과 댓글, 캘린더 점을 이 색으로 그린다. 비어 있으면 화면이 기본 색을 고른다.
+alter table users add column if not exists color text check (color ~ '^#[0-9a-f]{6}$');
 
 create table if not exists identities (
     provider text not null check (provider in ('apple', 'kakao')),
@@ -65,3 +67,52 @@ create table if not exists comments (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_comments_entry_id on comments (entry_id, created_at);
+
+-- 우리 이거 정하자. 둘 중 한 사람이 질문을 만들고 두 사람이 답한다.
+create table if not exists questions (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    title text not null,
+    -- choice는 선택지에서 고르고, text는 각자 직접 적는다.
+    kind text not null check (kind in ('choice', 'text')),
+    -- each는 둘 다 답할 때까지 상대 답을 숨기고, together는 질문 안에서 채팅하며 정한다.
+    mode text not null check (mode in ('each', 'together')),
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_questions_couple_id on questions (couple_id, created_at desc);
+
+create table if not exists question_options (
+    id uuid primary key default gen_random_uuid(),
+    question_id uuid not null references questions(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    label text not null,
+    created_at timestamptz not null default now(),
+    unique (question_id, label)
+);
+
+create table if not exists question_answers (
+    question_id uuid not null references questions(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    option_id uuid references question_options(id) on delete cascade,
+    body text,
+    updated_at timestamptz not null default now(),
+    primary key (question_id, user_id)
+);
+
+create table if not exists question_messages (
+    id uuid primary key default gen_random_uuid(),
+    question_id uuid not null references questions(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    body text not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_question_messages_question_id on question_messages (question_id, created_at);
+
+-- 콕 찌르기. 아직 푸시가 없어서 받은 사람의 질문 목록과 앱바에 표시만 한다.
+create table if not exists question_pokes (
+    question_id uuid not null references questions(id) on delete cascade,
+    from_user_id uuid not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (question_id, from_user_id)
+);
