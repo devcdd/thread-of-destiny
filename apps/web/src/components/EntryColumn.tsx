@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addComment, saveEntry, type IEntry, type IUser } from "../api";
 import { formatTime } from "../dates";
+import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { CountedTextarea } from "./CountedTextarea";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx } from "./ui";
@@ -112,18 +113,20 @@ const Comments = ({
         </ul>
       )}
       <form
-        className="flex gap-1.5"
+        className="flex items-end gap-1.5"
         onSubmit={event => {
           event.preventDefault();
           send();
         }}
       >
-        <input
+        {/* Enter는 줄바꿈이다. 한글 조합 중에 Enter로 보내면 마지막 글자가 두 번 들어가는 일이 있어서 보내기는 버튼으로만 한다. */}
+        <AutoGrowTextarea
           value={body}
           maxLength={500}
+          maxRows={3}
           placeholder="댓글"
           onChange={event => setBody(event.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 text-[0.9rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
+          className="min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[0.9rem] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
         <button
           type="submit"
