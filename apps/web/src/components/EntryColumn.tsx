@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { addComment, saveEntry, type IEntry, type IUser } from "../api";
-import { formatTime } from "../dates";
+import { formatTime, isFreeToWrite } from "../dates";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { CountedTextarea } from "./CountedTextarea";
 import { useToast } from "./Toast";
@@ -153,7 +153,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
 
   const save = async (body: string) => {
     await saveEntry(day, body);
-    toast(entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : "오늘 이야기를 남겼어요");
+    toast(entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요");
     setIsEditing(false);
     setIsUsingPass(false);
     onChanged();
@@ -184,6 +184,13 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
     );
   } else if (isMine && isToday) {
     content = <Composer initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;
+  } else if (isMine && isFreeToWrite(day, today)) {
+    content = (
+      <>
+        <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>
+        <Composer initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} />
+      </>
+    );
   } else if (isMine && isUsingPass) {
     content = (
       <Composer
@@ -207,7 +214,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
     );
   } else {
     content = (
-      <p className="py-6 text-center text-[0.9rem] break-keep text-muted">{isToday ? "아직 오늘 이야기를 안 남겼어요" : "이 날은 비어 있어요"}</p>
+      <p className="py-6 text-center text-[0.9rem] break-keep text-muted">{isToday ? "아직 오늘 이야기를 안 남겼어요" : isFreeToWrite(day, today) ? "아직 이 날 이야기를 안 남겼어요" : "이 날은 비어 있어요"}</p>
     );
   }
 

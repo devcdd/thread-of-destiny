@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, formatDayLabel, monthGrid } from "./dates";
+import { addDays, addMonths, formatDayLabel, isFreeToWrite, monthGrid } from "./dates";
 
 describe("dates", () => {
   it("달과 날짜를 넘긴다", () => {
     expect(addMonths("2026-11", 1)).toBe("2026-12");
     expect(addMonths("2026-01", -1)).toBe("2025-12");
     expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
+  });
+
+  it("오늘과 지난 이틀은 이용권 없이 쓴다", () => {
+    expect(isFreeToWrite("2026-11-30", "2026-11-30")).toBe(true);
+    expect(isFreeToWrite("2026-11-28", "2026-11-30")).toBe(true);
+    expect(isFreeToWrite("2026-11-27", "2026-11-30")).toBe(false);
+    expect(isFreeToWrite("2026-12-01", "2026-11-30")).toBe(false);
   });
 
   it("요일을 붙여 보여 준다", () => {

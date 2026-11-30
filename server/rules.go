@@ -15,6 +15,8 @@ const (
 	entryMaxRunes   = 2000
 	commentMaxRunes = 500
 	dayLayout       = "2006-01-02"
+	// 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 화면의 GRACE_DAYS와 맞춘다.
+	graceDays = 2
 )
 
 // 하루는 한국 시간으로 나눈다. 다른 시간대는 요구가 생기면 다시 본다.
@@ -52,7 +54,7 @@ func passesGranted(startedOn, today day) int {
 	return max(months, 0)
 }
 
-// checkWritableDay는 그 날짜에 새 글을 쓸 수 있는지 본다. 지난 날짜면 이용권이 필요하다는 뜻으로 late를 돌려준다.
+// checkWritableDay는 그 날짜에 새 글을 쓸 수 있는지 본다. 유예 기간보다 지난 날짜면 이용권이 필요하다는 뜻으로 late를 돌려준다.
 func checkWritableDay(target, today, startedOn day) (late bool, err error) {
 	switch {
 	case target.After(today):
@@ -60,7 +62,7 @@ func checkWritableDay(target, today, startedOn day) (late bool, err error) {
 	case target.Before(startedOn):
 		return false, errors.New("사귀기 전 날짜에는 쓸 수 없습니다")
 	}
-	return target.Before(today), nil
+	return target.Before(today.AddDate(0, 0, -graceDays)), nil
 }
 
 // canEdit은 글을 쓴 날(한국 시간) 안에서만 고칠 수 있게 한다. 이용권으로 지난 날짜에 쓴 글도 쓴 날까지만 고친다.

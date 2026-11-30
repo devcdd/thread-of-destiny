@@ -48,8 +48,13 @@ func TestCheckWritableDay(t *testing.T) {
 	if late, err := checkWritableDay(today, today, start); err != nil || late {
 		t.Fatalf("오늘: late=%v err=%v", late, err)
 	}
-	if late, err := checkWritableDay(mustDay(t, "2026-11-20"), today, start); err != nil || !late {
-		t.Fatalf("지난 날: late=%v err=%v", late, err)
+	for _, graced := range []string{"2026-11-29", "2026-11-28"} {
+		if late, err := checkWritableDay(mustDay(t, graced), today, start); err != nil || late {
+			t.Fatalf("유예 기간 %s: late=%v err=%v", graced, late, err)
+		}
+	}
+	if late, err := checkWritableDay(mustDay(t, "2026-11-27"), today, start); err != nil || !late {
+		t.Fatalf("유예 기간이 지난 날: late=%v err=%v", late, err)
 	}
 	if _, err := checkWritableDay(mustDay(t, "2026-12-01"), today, start); err == nil {
 		t.Fatal("내일은 막아야 한다")

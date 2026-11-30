@@ -12,6 +12,9 @@ const fromUtc = (date: Date) => date.toISOString().slice(0, 10);
 
 export const monthOf = (day: string) => day.slice(0, 7);
 
+/** 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 서버의 graceDays와 맞춘다 */
+export const GRACE_DAYS = 2;
+
 export const addMonths = (month: string, delta: number) => {
   const date = toUtc(`${month}-01`);
   date.setUTCMonth(date.getUTCMonth() + delta);
@@ -58,3 +61,6 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", {
 
 /** 서버 시각을 한국 시간 "오후 9:30"으로 보여 준다 */
 export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+
+/** 이용권 없이 새 글을 쓸 수 있는 날인지. 오늘과 유예 기간 안의 지난 날이다 */
+export const isFreeToWrite = (day: string, today: string) => day <= today && day >= addDays(today, -GRACE_DAYS);
