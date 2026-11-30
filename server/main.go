@@ -90,6 +90,7 @@ func main() {
 	resetSeed := flag.Bool("reset-seed", false, "모든 데이터를 지우고 더미 데이터를 다시 넣는다")
 	flag.Parse()
 
+	loadDotEnv(".env", "../.env")
 	cfg, err := loadConfig()
 	if err != nil {
 		log.Fatal(err)
