@@ -1,0 +1,16 @@
+{
+  "name": "thread-of-destiny",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm db:up && pnpm run --parallel \"/^dev:/\"",
+    "dev:web": "pnpm --filter web dev",
+    "dev:server": "cd server && DEV_LOGIN=true go run .",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:reset": "pnpm db:up && cd server && DEV_LOGIN=true go run . -reset-seed",
+    "test": "pnpm --filter web test && cd server && go test ./...",
+    "check": "pnpm --filter web check && cd server && go vet ./... && go test ./...",
+    "build": "pnpm --filter web build && cd server && go build -o bin/server ."
+  }
+}
