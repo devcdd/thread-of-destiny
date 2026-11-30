@@ -1,0 +1,99 @@
+import UIKit
+import UserNotifications
+
+/// APNs 기기 토큰을 받고, 알림을 누르면 알림에 실린 웹 주소(path)를 연다.
+@MainActor
+final class PushNotifications: NSObject {
+    static let shared = PushNotifications()
+
+    /// 웹뷰가 준비되면 WebShell이 채운다. 그 전에 누른 알림은 pendingPath에 두었다가 넘긴다.
+    var openPath: ((String) -> Void)? {
+        didSet {
+            if let path = pendingPath, let openPath {
+                pendingPath = nil
+                openPath(path)
+            }
+        }
+    }
+
+    private var pendingPath: String?
+    private var tokenWaiters: [CheckedContinuation<String, Error>] = []
+
+    // Xcode로 바로 설치한 빌드는 개발용 APNs 토큰을 받는다. 서버가 이 값으로 보낼 곳을 고른다.
+    #if DEBUG
+    private static let environment = "sandbox"
+    #else
+    private static let environment = "production"
+    #endif
+
+    /// 권한을 묻고 기기 토큰을 받는다. 사용자가 거절하면 nil이다
+    func register() async throws -> [String: String]? {
+        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        guard granted else { return nil }
+        let token = try await withCheckedThrowingContinuation { continuation in
+            tokenWaiters.append(continuation)
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        return ["token": token, "environment": Self.environment]
+    }
+
+    func didRegister(deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        resumeWaiters(with: .success(token))
+    }
+
+    func didFailToRegister(_ error: Error) {
+        resumeWaiters(with: .failure(BridgeError("알림을 켜지 못했어요")))
+    }
+
+    func open(path: String) {
+        guard path.hasPrefix("/") else { return }
+        if let openPath {
+            openPath(path)
+        } else {
+            pendingPath = path
+        }
+    }
+
+    private func resumeWaiters(with result: Result<String, Error>) {
+        let waiters = tokenWaiters
+        tokenWaiters = []
+        waiters.forEach { $0.resume(with: result) }
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        MainActor.assumeIsolated { PushNotifications.shared.didRegister(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        MainActor.assumeIsolated { PushNotifications.shared.didFailToRegister(error) }
+    }
+
+    // 앱을 보고 있을 때도 배너를 띄운다. 다른 탭에 있으면 놓치기 쉽다.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let path = response.notification.request.content.userInfo["path"] as? String
+        if let path {
+            Task { @MainActor in PushNotifications.shared.open(path: path) }
+        }
+        completionHandler()
+    }
+}

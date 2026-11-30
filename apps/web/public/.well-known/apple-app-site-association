@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["S45V953HK5.kr.co.cdd.threadofdestiny"],
+        "components": [{ "/": "/invite", "comment": "초대 링크만 앱으로 연다" }]
+      }
+    ]
+  }
+}

@@ -21,6 +21,8 @@ final class WebShell: NSObject {
     private(set) var showsTabBar = false
     private(set) var waiting = 0
     private(set) var loadError: String?
+    // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
+    @ObservationIgnored private var isWebReady = false
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
@@ -52,6 +54,7 @@ final class WebShell: NSObject {
         webView.isInspectable = true
         #endif
         webView.load(URLRequest(url: AppConfig.baseURL))
+        PushNotifications.shared.openPath = { [weak self] path in self?.open(path: path) }
     }
 
     func reload() {
@@ -70,6 +73,33 @@ final class WebShell: NSObject {
         webView.evaluateJavaScript("window.todNavigate?.(\(jsString(next.path)))")
     }
 
+    /// 우리 웹 주소(/invite?code=… 등)를 앱 안에서 연다
+    func open(path: String) {
+        if isWebReady {
+            webView.evaluateJavaScript("window.todNavigate?.(\(jsString(path)))")
+        } else if let url = URL(string: path, relativeTo: AppConfig.baseURL) {
+            webView.load(URLRequest(url: url))
+        }
+    }
+
+    /// Universal Link(https://도메인/invite…)나 카카오톡 공유의 앱 실행 링크(kakao<앱 키>://kakaolink?path=…)를 연다.
+    /// 우리 주소가 아니면 false를 돌려준다
+    func open(url: URL) -> Bool {
+        if url.scheme == "https" && isOwnPage(url) {
+            var path = url.path.isEmpty ? "/" : url.path
+            if let query = url.query, !query.isEmpty { path += "?" + query }
+            open(path: path)
+            return true
+        }
+        if url.scheme?.hasPrefix("kakao") == true && url.host == "kakaolink",
+           let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value,
+           path.hasPrefix("/") {
+            open(path: path)
+            return true
+        }
+        return false
+    }
+
     fileprivate func handle(_ body: Any) async throws -> Any? {
         guard let message = body as? [String: Any], let type = message["type"] as? String else {
             throw BridgeError("메시지 형식이 맞지 않습니다")
@@ -83,7 +113,10 @@ final class WebShell: NSObject {
         case "haptic":
             Haptics.play(message["kind"] as? String ?? "")
             return nil
+        case "pushRegister":
+            return try await PushNotifications.shared.register()
         case "state":
+            isWebReady = true
             if let path = message["path"] as? String { tab = path.hasPrefix("/decide") ? .decide : .diary }
             if let showTabs = message["showTabs"] as? Bool { showsTabBar = showTabs }
             if let count = message["waiting"] as? Int { waiting = count }

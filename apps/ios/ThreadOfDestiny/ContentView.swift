@@ -20,6 +20,12 @@ struct ContentView: View {
         }
         // 키보드는 WKWebView가 알아서 피한다. SwiftUI가 화면을 줄이면 탭바가 키보드 위로 따라 올라온다.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onOpenURL { url in
+            if !shell.open(url: url) { KakaoSignIn.handle(url) }
+        }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL { _ = shell.open(url: url) }
+        }
     }
 }
 

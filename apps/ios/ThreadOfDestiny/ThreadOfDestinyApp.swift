@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct ThreadOfDestinyApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         KakaoSignIn.configure()
     }
@@ -9,7 +11,6 @@ struct ThreadOfDestinyApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .onOpenURL(perform: KakaoSignIn.handle)
         }
     }
 }

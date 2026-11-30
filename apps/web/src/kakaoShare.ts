@@ -45,10 +45,16 @@ const loadSdk = () => {
   return loading;
 };
 
-/** 초대 카드를 카카오톡 친구에게 보낸다. 카드 제목에 보낸 사람 닉네임을 넣는다 */
+/**
+ * 초대 카드를 카카오톡 친구에게 보낸다. 카드 제목에 보낸 사람 닉네임을 넣는다.
+ * 카카오톡 인앱 브라우저는 Universal Link로 앱을 열지 않아서 앱 실행 버튼을 따로 둔다.
+ * 앱이 없는 사람도 받을 수 있게 웹 버튼을 앞에 둔다.
+ */
 export const shareInviteToKakao = async (url: string, inviterName: string) => {
   const kakao = await loadSdk();
   const link = { mobileWebUrl: url, webUrl: url };
+  const parsed = new URL(url);
+  const appLink = { iosExecutionParams: new URLSearchParams({ path: parsed.pathname + parsed.search }).toString(), mobileWebUrl: url, webUrl: url };
   kakao.Share.sendDefault({
     objectType: "feed",
     content: {
@@ -59,6 +65,9 @@ export const shareInviteToKakao = async (url: string, inviterName: string) => {
       imageHeight: 630,
       link,
     },
-    buttons: [{ title: "초대 받기", link }],
+    buttons: [
+      { title: "초대 받기", link },
+      { title: "앱에서 받기", link: appLink },
+    ],
   });
 };
