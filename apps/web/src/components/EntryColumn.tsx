@@ -198,7 +198,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
         <div className="mt-2 flex items-center justify-between text-[0.8rem] text-muted">
           <span>
             {formatTime(entry.createdAt)}
-            {entry.updatedAt !== entry.createdAt && " · 고침"}
+            {entry.updatedAt !== entry.createdAt && " · 수정함"}
           </span>
           <span className="flex items-center gap-3">
             {entry.editable && (
