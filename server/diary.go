@@ -27,6 +27,7 @@ type entry struct {
 	// 글쓴이 본인이고 쓴 날(한국 시간) 안일 때만 true다.
 	Editable bool      `json:"editable"`
 	Comments []comment `json:"comments"`
+	Photos   []photo   `json:"photos"`
 }
 
 const entryCols = `id::text, user_id::text, day, body, late, created_at, updated_at`
@@ -42,6 +43,7 @@ func (a *app) scanEntry(row pgx.Row, viewerID string) (entry, error) {
 	e.Day = formatDay(d)
 	e.Editable = e.AuthorID == viewerID && canEdit(e.CreatedAt, a.now())
 	e.Comments = []comment{}
+	e.Photos = []photo{}
 	return e, nil
 }
 
@@ -130,6 +132,10 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		if err := a.loadPhotos(ctx, &list[i]); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		if list[i].AuthorID == u.ID {
 			res.Mine = &list[i]
 		} else {
@@ -211,11 +217,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if err := a.loadComments(ctx, &existing); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, existing)
+	a.respondEntry(w, r, existing)
 }
 
 // POST /api/entries/{id}/comments — 두 사람 다 어느 글에든 댓글을 달 수 있다.

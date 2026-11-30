@@ -50,7 +50,8 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	}
 	defer tx.Rollback(ctx)
 	if reset {
-		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments,
+		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
+		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
 			questions, question_options, question_answers, question_messages, question_pokes`); err != nil {
 			return err
 		}

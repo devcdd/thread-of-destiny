@@ -116,3 +116,15 @@ create table if not exists question_pokes (
     created_at timestamptz not null default now(),
     primary key (question_id, from_user_id)
 );
+
+-- 일상 기록 사진. 원본은 서버가 줄여서 PHOTO_DIR에 <id>.jpg(긴 변 1600px)와 <id>_thumb.jpg(480px)로 둔다.
+-- 글 하나(사람마다 하루 하나)에 두 장까지다.
+create table if not exists entry_photos (
+    id uuid primary key default gen_random_uuid(),
+    entry_id uuid not null references entries(id) on delete cascade,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_entry_photos_entry_id on entry_photos (entry_id, created_at);

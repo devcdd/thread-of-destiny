@@ -32,6 +32,8 @@ type config struct {
 	KakaoRedirectURI  string
 	// 카카오 로그인을 마친 뒤 돌려보낼 수 있는 앱 주소. 목록에 없는 주소로는 code를 넘기지 않는다.
 	AppRedirectURLs []string
+	// 줄인 사진을 두는 폴더. 배포할 때는 컨테이너 밖 볼륨으로 잇는다.
+	PhotoDir string
 }
 
 func loadConfig() (config, error) {
@@ -45,6 +47,7 @@ func loadConfig() (config, error) {
 		KakaoClientSecret: os.Getenv("KAKAO_CLIENT_SECRET"),
 		KakaoRedirectURI:  os.Getenv("KAKAO_REDIRECT_URI"),
 		AppRedirectURLs:   splitList(os.Getenv("APP_REDIRECT_URLS")),
+		PhotoDir:          envOr("PHOTO_DIR", "data/photos"),
 	}
 	if len(cfg.JWTSecret) == 0 {
 		if !cfg.DevLogin {
@@ -79,6 +82,8 @@ type app struct {
 	httpClient *http.Client
 	appleKeys  appleKeySet
 	now        func() time.Time
+	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
+	photoSlots chan struct{}
 }
 
 func main() {
@@ -99,7 +104,10 @@ func main() {
 		log.Fatalf("schema: %v", err)
 	}
 
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now}
+	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
+		log.Fatalf("photo dir: %v", err)
+	}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2)}
 	if cfg.DevLogin {
 		if err := a.seed(ctx, *resetSeed); err != nil {
 			log.Fatalf("seed: %v", err)
@@ -139,6 +147,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/days/{day}", a.requireCouple(a.handleGetDay))
 	mux.HandleFunc("PUT /api/days/{day}", a.requireCouple(a.handlePutEntry))
 	mux.HandleFunc("POST /api/entries/{id}/comments", a.requireCouple(a.handleAddComment))
+	mux.HandleFunc("POST /api/entries/{id}/photos", a.requireCouple(a.handleAddPhoto))
+	mux.HandleFunc("DELETE /api/entries/{id}/photos/{photoId}", a.requireCouple(a.handleDeletePhoto))
+	mux.HandleFunc("GET /api/photos/{file}", a.handleGetPhoto)
 
 	mux.HandleFunc("GET /api/questions", a.requireCouple(a.handleListQuestions))
 	mux.HandleFunc("POST /api/questions", a.requireCouple(a.handleCreateQuestion))
