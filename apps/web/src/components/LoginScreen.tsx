@@ -1,9 +1,57 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appleSignIn, kakaoNativeSignIn, type IProviders } from "../api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
 import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
 import { callNative, HAS_NATIVE_BRIDGE } from "../shell";
+
+// 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
+// 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
+const APPLE_BUTTON_HEIGHT = 48;
+
+const appleButtonImage = (width: number, color: "black" | "white") =>
+  `https://appleid.cdn-apple.com/appleid/button?${new URLSearchParams({
+    height: String(APPLE_BUTTON_HEIGHT),
+    width: String(width),
+    color,
+    border: "false",
+    type: "continue",
+    border_radius: "12",
+    locale: "ko_KR",
+    scale: "3",
+  })}`;
+
+const AppleButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => void }) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    const button = ref.current;
+    if (!button) return;
+    // 가이드라인의 최소 폭이 140pt다.
+    const measure = () => setWidth(Math.max(140, Math.floor(button.getBoundingClientRect().width)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label="Apple로 계속하기"
+      disabled={disabled}
+      onClick={onClick}
+      className="relative h-12 overflow-hidden rounded-xl bg-black disabled:opacity-60 dark:bg-white"
+    >
+      {width && (
+        <>
+          <img src={appleButtonImage(width, "black")} alt="" className="absolute inset-0 size-full dark:hidden" />
+          <img src={appleButtonImage(width, "white")} alt="" className="absolute inset-0 hidden size-full dark:block" />
+        </>
+      )}
+    </button>
+  );
+};
 
 /**
  * 애플, 카카오 로그인 버튼. 초대 받기 화면에서도 쓴다.
@@ -70,17 +118,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
   };
   return (
     <div className="flex w-full flex-col gap-3">
-      <button
-        type="button"
-        disabled={isSigningIn}
-        onClick={() => void apple()}
-        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-black font-sans text-[15px] font-semibold text-white disabled:opacity-60"
-      >
-        <svg viewBox="0 0 24 24" className="size-5 fill-current" aria-hidden>
-          <path d="M16.37 12.62c-.02-2.13 1.74-3.15 1.82-3.2-1-1.45-2.54-1.65-3.08-1.67-1.31-.13-2.56.77-3.22.77-.67 0-1.69-.75-2.78-.73-1.43.02-2.75.83-3.48 2.11-1.49 2.58-.38 6.39 1.07 8.48.71 1.02 1.55 2.17 2.65 2.13 1.07-.04 1.47-.69 2.76-.69 1.29 0 1.65.69 2.78.67 1.15-.02 1.87-1.04 2.57-2.07.81-1.18 1.14-2.33 1.16-2.39-.03-.01-2.22-.85-2.25-3.41zM14.26 6.36c.59-.71.98-1.7.87-2.69-.85.03-1.88.57-2.49 1.28-.55.63-1.03 1.64-.9 2.61.95.07 1.92-.48 2.52-1.2z" />
-        </svg>
-        Apple로 계속하기
-      </button>
+      <AppleButton disabled={isSigningIn} onClick={() => void apple()} />
       <button
         type="button"
         disabled={isMoving || isSigningIn}

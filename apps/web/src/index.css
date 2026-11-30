@@ -13,6 +13,18 @@
   --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
 }
 
+/* dark: 변형도 data-theme을 따른다. system이면 기기 설정을 본다. */
+@custom-variant dark {
+  html[data-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="system"] & {
+      @slot;
+    }
+  }
+}
+
 /* 어두운 화면. Tailwind 유틸리티가 --color-* 변수를 읽어서 변수만 바꾸면 화면 전체가 따라온다. */
 @layer base {
   html[data-theme="dark"] {
