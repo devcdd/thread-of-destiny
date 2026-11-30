@@ -87,11 +87,14 @@ const PhotoViewer = ({
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
+      // 뷰어는 글 칸 안에 그려져서 터치가 일기 화면의 좌우 넘기기까지 올라간다.
       onTouchStart={event => {
+        event.stopPropagation();
         const touch = event.touches[0];
         touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
       }}
       onTouchEnd={event => {
+        event.stopPropagation();
         const start = touchRef.current;
         const touch = event.changedTouches[0];
         touchRef.current = undefined;

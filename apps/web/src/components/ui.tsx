@@ -96,6 +96,9 @@ export const useScrollLock = () => {
   }, []);
 };
 
+/** 이벤트 처리 중에 팝업이 열려 있는지 볼 때 쓴다 */
+export const isOverlayOpen = () => scrollLocks > 0;
+
 /** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바와 앱 탭바를 숨기는 데 쓴다 */
 export const useIsOverlayOpen = () =>
   useSyncExternalStore(

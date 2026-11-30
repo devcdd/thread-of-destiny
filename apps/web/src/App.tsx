@@ -207,7 +207,7 @@ const AppBody = () => {
         );
       default: {
         const day = route.name === "diary" ? route.day : undefined;
-        return <Diary key={day} me={current} initialDay={day} colors={colors} onOpenSettings={openSettings} />;
+        return <Diary me={current} initialDay={day} colors={colors} onOpenSettings={openSettings} />;
       }
     }
   };

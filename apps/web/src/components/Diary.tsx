@@ -7,18 +7,29 @@ import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
 import { PageHeader } from "./PageHeader";
-import { Avatar, CalendarIcon, ChevronIcon, cx } from "./ui";
+import { navigate } from "../router";
+import { Avatar, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
   colors: { mine: string; partner: string };
-  /** 알림을 눌러 들어오면 그 날짜부터 연다 */
+  /** 주소의 ?day=. 새로고침하거나 알림을 눌러 들어오면 그 날짜를 연다 */
   initialDay?: string;
   onOpenSettings: () => void;
 }
 
 export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) => {
-  const [selected, setSelected] = useState(initialDay && initialDay <= me.today ? initialDay : me.today);
+  const pickDay = (wanted: string | undefined) => (wanted && wanted <= me.today ? wanted : me.today);
+  const [selected, setSelected] = useState(() => pickDay(initialDay));
+  // 알림처럼 밖에서 주소의 날짜를 바꾸면 따라간다.
+  useEffect(() => {
+    setSelected(pickDay(initialDay));
+  }, [initialDay]);
+  // 보는 날짜를 주소에 남겨서 새로고침해도 그 날짜에 머문다. 오늘이면 주소를 비워서 다음 날 열면 그날이 나온다.
+  useEffect(() => {
+    if (location.pathname !== "/") return;
+    navigate(selected === me.today ? "/" : `/?day=${selected}`, { replace: true });
+  }, [selected, me.today]);
   const dayQuery = useDay(selected);
   const day = dayQuery.data;
   const error = dayQuery.error?.message;
@@ -132,6 +143,8 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
       <div
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5"
         onTouchStart={event => {
+          // 사진 뷰어나 캘린더 위에서 민 것은 나와 상대를 넘기지 않는다.
+          if (isOverlayOpen()) return;
           const touch = event.touches[0];
           touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
         }}
