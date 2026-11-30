@@ -89,3 +89,13 @@ body {
     transform: scale(1);
   }
 }
+
+/* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -43,7 +43,7 @@ export const DecideList = ({ partnerName, onOpenSettings }: { partnerName: strin
         </Button>
       </div>
       {error && <p className="mt-4 text-center text-thread">{error}</p>}
-      {questions === undefined && !error && <p className="py-16 text-center text-muted">불러오는 중</p>}
+      {questions === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
       {questions?.length === 0 && (
         <p className="py-16 text-center text-muted">{query ? "찾는 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}</p>
       )}

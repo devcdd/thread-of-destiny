@@ -228,7 +228,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if created {
-		a.notifyPartner(u, pushNote{Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: "/?day=" + target.Format(dayLayout), Thread: "diary"})
+		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: "/?day=" + target.Format(dayLayout), Thread: "diary"})
 	}
 	a.respondEntry(w, r, existing)
 }
@@ -273,7 +273,7 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	a.notifyPartner(u, pushNote{Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
+	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
 }
 

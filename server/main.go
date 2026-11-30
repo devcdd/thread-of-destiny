@@ -171,6 +171,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
 	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.handleDeleteMe))
 	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
+	mux.HandleFunc("PUT /api/me/push-muted", a.requireAuth(a.handlePutPushMuted))
 	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuth(a.handleDeleteDeviceToken))
 	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))

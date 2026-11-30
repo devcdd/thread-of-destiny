@@ -148,3 +148,16 @@ func TestEntryNoteBody(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCleanPushKinds(t *testing.T) {
+	got, err := cleanPushKinds([]string{"comment", "poke", "comment"})
+	if err != nil || strings.Join(got, ",") != "poke,comment" {
+		t.Fatalf("중복을 없애고 정해진 순서로 둔다: %v %v", got, err)
+	}
+	if got, _ := cleanPushKinds(nil); got == nil || len(got) != 0 {
+		t.Fatal("비면 빈 배열이어야 DB에 null이 들어가지 않는다")
+	}
+	if _, err := cleanPushKinds([]string{"spam"}); err == nil {
+		t.Fatal("모르는 종류는 막는다")
+	}
+}

@@ -16,7 +16,11 @@ export interface IMe {
   today: string;
   /** 내가 아직 답하지 않은 우리 이거 정하자 질문 수 */
   waitingQuestions: number;
+  /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
+  pushMuted?: TPushKind[];
 }
+
+export type TPushKind = "poke" | "question" | "diary" | "comment";
 
 export interface IComment {
   id: string;
@@ -214,6 +218,10 @@ export const pokePartner = () => request<{ delivered: boolean }>("/api/couple/po
 
 /** 상대가 마지막으로 나를 찌른 때. 찌른 적이 없으면 null */
 export const getReceivedPoke = () => request<{ receivedAt: string | null }>("/api/couple/poke");
+
+/** 받지 않을 알림 종류를 통째로 바꾼다 */
+export const setPushMuted = (muted: TPushKind[]) =>
+  request<{ muted: TPushKind[] }>("/api/me/push-muted", { method: "PUT", body: JSON.stringify({ muted }) });
 
 export const registerDeviceToken = (token: string, environment: string) =>
   request<void>("/api/me/device-token", { method: "PUT", body: JSON.stringify({ token, environment }) });

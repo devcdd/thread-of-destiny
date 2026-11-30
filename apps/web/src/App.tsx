@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptInvite, deleteAccount, devSignIn, loadSession, signOut, type IMe } from "./api";
+import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
 import { BottomBar } from "./components/BottomBar";
 import { DecideList } from "./components/decide/DecideList";
@@ -154,8 +154,11 @@ const AppBody = () => {
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
-    if (pushUserId) void registerPush();
-  }, [pushUserId]);
+    if (!pushUserId) return;
+    void registerPush();
+    // 우리 이거 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
+    void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
+  }, [pushUserId, queryClient]);
   // 앱 아이콘에 답을 기다리는 질문 수를 띄운다. 로그아웃하면 지운다.
   const badge = me ? me.waitingQuestions : me === null ? 0 : undefined;
   useEffect(() => {
@@ -230,7 +233,7 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id}>
           {renderPage(me)}
-          {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} />}
+          {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
           {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} />}
           {isSettingsOpen && (
             <SettingsDialog

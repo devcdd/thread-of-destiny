@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -131,7 +132,18 @@ func (c *apnsClient) send(ctx context.Context, deviceToken, environment string, 
 	return fmt.Errorf("APNs %d %s", res.StatusCode, reason.Reason)
 }
 
+// 받는 사람이 설정에서 종류별로 끌 수 있다. users.push_muted에 끈 종류를 둔다.
+const (
+	pushPoke     = "poke"
+	pushQuestion = "question"
+	pushDiary    = "diary"
+	pushComment  = "comment"
+)
+
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment}
+
 type pushNote struct {
+	Kind  string
 	Title string
 	Body  string
 	// 알림을 누르면 앱이 여는 웹 주소(예: /decide/<id>)
@@ -171,7 +183,7 @@ func (a *app) notifyPartner(from user, note pushNote) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		rows, err := a.db.Query(ctx, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-			where p.couple_id = $1 and p.id <> $2`, *from.CoupleID, from.ID)
+			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *from.CoupleID, from.ID, note.Kind)
 		if err != nil {
 			log.Printf("push: %v", err)
 			return
@@ -273,11 +285,11 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 	}
 	var devices int
 	if err := a.db.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.couple_id = $1 and p.id <> $2`, *u.CoupleID, u.ID).Scan(&devices); err != nil {
+		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *u.CoupleID, u.ID, pushPoke).Scan(&devices); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	a.notifyPartner(u, pushNote{Title: u.Nickname, Body: "콕 찔렀어요 👉", Path: "/", Thread: "poke"})
+	a.notifyPartner(u, pushNote{Kind: pushPoke, Title: u.Nickname, Body: "콕 찔렀어요 👉", Path: "/", Thread: "poke"})
 	writeJSON(w, http.StatusOK, map[string]bool{"delivered": a.apns != nil && devices > 0})
 }
 
@@ -292,4 +304,43 @@ func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]*time.Time{"receivedAt": at})
+}
+
+// PUT /api/me/push-muted — 받지 않을 알림 종류를 통째로 바꾼다. 웹의 콕 찌르기 토스트도 이 값을 따른다.
+func (a *app) handlePutPushMuted(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Muted []string `json:"muted"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	muted, err := cleanPushKinds(body.Muted)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `update users set push_muted = $2 where id = $1`, currentUser(r).ID, muted); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"muted": muted})
+}
+
+// cleanPushKinds는 모르는 종류를 막고 중복을 없앤다. 순서는 pushKinds를 따른다.
+func cleanPushKinds(in []string) ([]string, error) {
+	want := map[string]bool{}
+	for _, kind := range in {
+		if !slices.Contains(pushKinds, kind) {
+			return nil, fmt.Errorf("모르는 알림 종류입니다: %s", kind)
+		}
+		want[kind] = true
+	}
+	out := []string{}
+	for _, kind := range pushKinds {
+		if want[kind] {
+			out = append(out, kind)
+		}
+	}
+	return out, nil
 }

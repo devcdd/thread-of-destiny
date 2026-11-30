@@ -60,6 +60,8 @@ type meResponse struct {
 	WaitingQuestions int `json:"waitingQuestions"`
 	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
 	Today string `json:"today"`
+	// 설정에서 끈 알림 종류(poke, question, diary, comment)
+	PushMuted []string `json:"pushMuted"`
 }
 
 func (a *app) passesOf(ctx context.Context, q interface {
@@ -84,6 +86,10 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	res := meResponse{User: u, Today: formatDay(dayOf(a.now()))}
+	if err := a.db.QueryRow(ctx, `select push_muted from users where id = $1`, u.ID).Scan(&res.PushMuted); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if u.CoupleID != nil {
 		partner, err := a.partnerOf(ctx, u)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

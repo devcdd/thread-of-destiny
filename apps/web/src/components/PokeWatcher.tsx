@@ -26,7 +26,7 @@ const writeSeen = (at: number) => {
 };
 
 /** 화면을 보고 있는 동안 상대가 찔렀는지 10초마다 보고 토스트로 알린다. 앱에서 알림을 켰으면 푸시가 대신 알린다 */
-export const PokeWatcher = ({ partnerName }: { partnerName: string }) => {
+export const PokeWatcher = ({ partnerName, muted }: { partnerName: string; muted: boolean }) => {
   const toast = useToast();
   const [pushOn, setPushOn] = useState<boolean>();
   useEffect(() => {
@@ -36,7 +36,7 @@ export const PokeWatcher = ({ partnerName }: { partnerName: string }) => {
   const { data } = useQuery({
     queryKey: ["received-poke"],
     queryFn: getReceivedPoke,
-    enabled: pushOn === false,
+    enabled: pushOn === false && !muted,
     refetchInterval: CHECK_MS,
   });
 
