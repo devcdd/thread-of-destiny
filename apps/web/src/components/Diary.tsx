@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IMe } from "../api";
 import { useDay, useInvalidate } from "../queries";
 import { addDays, daysTogether, formatDayLabel } from "../dates";
+import { haptic } from "../haptics";
 import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
@@ -17,6 +18,9 @@ interface IDiaryProps {
   initialDay?: string;
   onOpenSettings: () => void;
 }
+
+// 앱은 화면 왼쪽 끝에서 밀면 뒤로 간다. 그 근처에서 시작한 스와이프는 날짜 넘기기로 받지 않는다.
+const SWIPE_EDGE_PX = 20;
 
 // 탭을 옮기면 이 화면이 사라졌다가 다시 생겨서, 마지막으로 보던 날짜를 화면 밖에 둔다.
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
@@ -74,7 +78,37 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
   const isLastDay = selected >= today;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main
+      className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6"
+      // 화면 어디서든 좌우로 밀면 날짜를 넘긴다. 나와 상대는 위의 버튼으로 바꾼다.
+      onTouchStart={event => {
+        const touch = event.touches[0];
+        const target = event.target as HTMLElement;
+        // 사진 뷰어나 캘린더 위, 글을 고르는 입력칸, 앱의 뒤로 가기 제스처가 걸리는 화면 가장자리에서는 넘기지 않는다.
+        const isEdge = touch !== undefined && (touch.clientX < SWIPE_EDGE_PX || touch.clientX > window.innerWidth - SWIPE_EDGE_PX);
+        if (!touch || isOverlayOpen() || isEdge || target.closest("textarea, input")) {
+          touchRef.current = undefined;
+          return;
+        }
+        touchRef.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={event => {
+        const start = touchRef.current;
+        const touch = event.changedTouches[0];
+        touchRef.current = undefined;
+        if (!start || !touch) return;
+        const dx = touch.clientX - start.x;
+        // 세로 스크롤하다 살짝 옆으로 밀린 것은 넘기지 않는다.
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
+        const isPrev = dx > 0;
+        if (isPrev ? isFirstDay : isLastDay) {
+          haptic("light");
+          return;
+        }
+        haptic("selection");
+        setSelected(addDays(selected, isPrev ? -1 : 1));
+      }}
+    >
       <p className="text-center text-[0.85rem] text-muted select-none">
         {josa(partner.nickname, "과", "와")} 함께한 지{" "}
         <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
@@ -154,25 +188,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
           );
         })}
       </div>
-      <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5"
-        onTouchStart={event => {
-          // 사진 뷰어나 캘린더 위에서 민 것은 나와 상대를 넘기지 않는다.
-          if (isOverlayOpen()) return;
-          const touch = event.touches[0];
-          touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
-        }}
-        onTouchEnd={event => {
-          const start = touchRef.current;
-          const touch = event.changedTouches[0];
-          touchRef.current = undefined;
-          if (!start || !touch) return;
-          const dx = touch.clientX - start.x;
-          // 세로 스크롤하다 살짝 옆으로 밀린 것은 넘기지 않는다.
-          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
-          setSide(dx < 0 ? "partner" : "mine");
-        }}
-      >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
         {day ? (
           <>
             <div className={side === "mine" ? "min-w-0" : "hidden min-w-0 sm:block"}>
