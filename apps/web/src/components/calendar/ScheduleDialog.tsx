@@ -1,5 +1,6 @@
 import { useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { ApiError, createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
+import { inkOf } from "../../colors";
 import { formatClock, formatDayLabel, reminderAt } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
@@ -330,7 +331,7 @@ const ScheduleView = ({
           <span className="text-muted"> · {josa(author.name, "이", "가")} 등록</span>
         </p>
       ) : (
-        <p className="text-[0.8rem]" style={{ color: author.color }}>
+        <p className="text-[0.8rem]" style={{ color: inkOf(author.color) }}>
           {author.name}의 일정
         </p>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
+import { inkOf } from "../colors";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -151,7 +152,7 @@ export const Modal = ({
 export const Avatar = ({ user, color, size = 36 }: { user: IUser; color: string; size?: number }) => (
   <span
     className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card font-bold"
-    style={{ width: size, height: size, borderColor: color, color }}
+    style={{ width: size, height: size, borderColor: color, color: inkOf(color) }}
   >
     {user.avatarUrl ? (
       <img src={user.avatarUrl} alt="" className="size-full object-cover" />

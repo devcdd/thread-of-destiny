@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { addQuestionOption, answerQuestion, ApiError, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
-import { ANSWERED_BORDER_WIDTH, strokeOf, tintOf } from "../../colors";
+import { ANSWERED_BORDER_WIDTH, inkOf, onColorOf, strokeOf, tintOf } from "../../colors";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { useDraft } from "../../drafts";
 import { haptic, type THaptic } from "../../haptics";
@@ -175,7 +175,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
       <section className="rounded-3xl border border-line bg-card p-4">
         <div className="flex items-center gap-2 text-[0.8rem]">
           <Avatar user={q.authorId === user.id ? user : partner} color={nameOf(q.authorId).color} size={24} />
-          <span style={{ color: nameOf(q.authorId).color }}>{nameOf(q.authorId).name}의 질문</span>
+          <span style={{ color: inkOf(nameOf(q.authorId).color) }}>{nameOf(q.authorId).name}의 질문</span>
           {q.pinnedAt && (
             <span className="text-thread" aria-label="고정한 질문">
               <PinIcon className="size-4" />
@@ -207,12 +207,12 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                   >
                     <span className="min-w-0 flex-1 break-keep">{option.label}</span>
                     {isMine && (
-                      <span className="rounded-full px-2 py-0.5 text-[0.8rem] text-white" style={{ background: colors.mine }}>
+                      <span className="rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.mine, color: onColorOf(colors.mine) }}>
                         {user.nickname}
                       </span>
                     )}
                     {isPartner && (
-                      <span className="rounded-full px-2 py-0.5 text-[0.8rem] text-white" style={{ background: colors.partner }}>
+                      <span className="rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.partner, color: onColorOf(colors.partner) }}>
                         {partner.nickname}
                       </span>
                     )}
@@ -258,7 +258,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
         ) : (
           <div className="mt-4 flex flex-col gap-3">
             <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.mine, Boolean(q.mine))}>
-              <p className="mb-1 text-[0.8rem]" style={{ color: colors.mine }}>
+              <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.mine) }}>
                 {user.nickname} (나)
               </p>
               {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
@@ -318,7 +318,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
               )}
             </div>
             <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.partner, q.partnerAnswered)}>
-              <p className="mb-1 text-[0.8rem]" style={{ color: colors.partner }}>
+              <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.partner) }}>
                 {partner.nickname}
               </p>
               {q.partner ? (

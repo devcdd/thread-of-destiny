@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IMe } from "../api";
+import { inkOf } from "../colors";
 import { useDay, useInvalidate } from "../queries";
 import { addDays, daysTogether, formatDayLabel, koreanToday } from "../dates";
 import { peekDraft } from "../drafts";
@@ -217,7 +218,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
               )}
             >
               <Avatar user={owner} color={color} size={24} />
-              <span className="truncate" style={side === each ? { color } : undefined}>
+              <span className="truncate" style={side === each ? { color: inkOf(color) } : undefined}>
                 {owner.nickname}
               </span>
               {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}

@@ -19,7 +19,7 @@ import {
   type IPhoto,
   type IUser,
 } from "../api";
-import { tintOf } from "../colors";
+import { inkOf, tintOf } from "../colors";
 import { formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
@@ -386,7 +386,7 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p>
-            <span className="mr-1.5 font-bold" style={{ color: author.color }}>
+            <span className="mr-1.5 font-bold" style={{ color: inkOf(author.color) }}>
               {author.name}
             </span>
             <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
@@ -665,7 +665,7 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
       {/* 좁은 화면에서는 Diary의 나, 상대 탭이 이 머리를 대신한다. */}
       <header className="hidden items-center gap-2 px-1 sm:flex">
         <Avatar user={owner} color={color} size={30} />
-        <span className="truncate font-bold" style={{ color }}>
+        <span className="truncate font-bold" style={{ color: inkOf(color) }}>
           {owner.nickname}
         </span>
         {isMine && <span className="text-[0.8rem] text-muted">나</span>}

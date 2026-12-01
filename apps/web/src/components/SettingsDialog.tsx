@@ -135,6 +135,11 @@ export const SettingsDialog = ({
     setCustomDraft(value);
     clearTimeout(customTimerRef.current);
     customTimerRef.current = setTimeout(() => {
+      // 서버는 형식만 보므로 읽기 어려운 색은 여기서 막는다. 고른 색은 아래 안내와 함께 그대로 보여 준다.
+      if (isHardToRead(value)) {
+        haptic("warning");
+        return;
+      }
       // 저장이 끝나 color가 바뀐 뒤에 지워야 예전 색으로 잠깐 돌아가지 않는다.
       void run("color", () => updateMe({ color: value }), "내 색을 바꿨어요").finally(() => setCustomDraft(undefined));
     }, CUSTOM_COLOR_SAVE_MS);
@@ -236,7 +241,11 @@ export const SettingsDialog = ({
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
           {isCustom && isHardToRead(shownColor) && (
-            <p className="mt-1 text-[0.8rem] text-thread">이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보일 수 있어요.</p>
+            <p className="mt-1 text-[0.8rem] text-thread">
+              {customDraft === undefined
+                ? "이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보일 수 있어요."
+                : "이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보여서 저장하지 않았어요. 조금 더 진하거나 연한 색을 골라 주세요."}
+            </p>
           )}
           {partnerColor && shownColor.toLowerCase() === partnerColor.toLowerCase() && (
             <p className="mt-1 text-[0.8rem] text-thread">상대 색과 같아서 누가 쓴 글인지 알아보기 어려워요.</p>

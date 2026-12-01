@@ -4,6 +4,18 @@ import type { TDevKey } from "./api";
 /** 설정에서 고를 수 있는 내 색. 밝은 화면과 어두운 화면 모두에서 글자로 읽히는 채도로 골랐다 */
 export const PALETTE = ["#5b7fa6", "#c4697c", "#6f9a74", "#c58b4b", "#8a6fb0", "#4f9c9c", "#d0735a", "#7d7a74"];
 
+/** 화면 읽기 프로그램이 읽을 팔레트 색 이름 */
+export const PALETTE_NAMES: Record<string, string> = {
+  "#5b7fa6": "파랑",
+  "#c4697c": "분홍",
+  "#6f9a74": "초록",
+  "#c58b4b": "주황",
+  "#8a6fb0": "보라",
+  "#4f9c9c": "청록",
+  "#d0735a": "다홍",
+  "#7d7a74": "회색",
+};
+
 // 사람 색은 글자로도 쓰여서 밝은 화면과 어두운 화면의 카드색 모두와 비교한다. index.css의 --color-card와 맞춘다.
 const CARD_COLORS = ["#fdfdfc", "#252421"];
 
@@ -23,6 +35,22 @@ const contrast = (a: string, b: string) => {
 
 /** 직접 고른 색이 한쪽 화면에서 글자로 읽기 어려운지(WCAG 대비 2.5 미만). PALETTE에서 가장 낮은 값이 2.88이다 */
 export const isHardToRead = (hex: string) => CARD_COLORS.some(card => contrast(hex, card) < 2.5);
+
+/**
+ * 사람 색을 글자색으로 쓸 때. 팔레트 색도 카드 위 대비가 3 안팎이라 글자색(ink)을 섞어 읽히게 한다.
+ * ink는 화면 모드를 따라가서 밝은 화면에서는 진해지고 어두운 화면에서는 밝아진다
+ */
+export const inkOf = (color: string) => `color-mix(in srgb, ${color} 65%, var(--color-ink))`;
+
+// index.css 라이트 모드의 --color-ink와 맞춘다.
+const DARK_TEXT = "#2d2b28";
+const LIGHT_TEXT = "#ffffff";
+
+/** 사람 색을 배경으로 깐 말풍선과 배지의 글자색. 흰색과 진한 글자 중 대비가 큰 쪽을 고른다. hex가 아니면 흰색이다 */
+export const onColorOf = (color: string) => {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return LIGHT_TEXT;
+  return contrast(color, LIGHT_TEXT) >= contrast(color, DARK_TEXT) ? LIGHT_TEXT : DARK_TEXT;
+};
 
 /** 카드 배경에 사람 색을 살짝 섞는다. 투명도 대신 카드색에 섞어서 페이지 배경과 카드의 구분을 지킨다 */
 export const tintOf = (color: string) => `color-mix(in srgb, ${color} 3%, var(--color-card))`;

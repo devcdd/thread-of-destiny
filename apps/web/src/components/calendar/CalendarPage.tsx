@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { IAnniversary, IMe, ISchedule } from "../../api";
-import { tintOf } from "../../colors";
+import { inkOf, tintOf } from "../../colors";
 import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "../../dates";
 import { haptic } from "../../haptics";
 import { useSchedules } from "../../queries";
@@ -50,16 +50,16 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner?.nickname ?? "상대", color: colors.partner };
 
   const togetherBar = `linear-gradient(to bottom, ${colors.mine}, ${colors.partner})`;
-  const togetherText = `linear-gradient(90deg, ${colors.mine}, ${colors.partner})`;
+  const togetherText = `linear-gradient(90deg, ${inkOf(colors.mine)}, ${inkOf(colors.partner)})`;
   /** 함께하는 일정은 두 사람 색을 잇고, 아니면 등록한 사람 색으로 칠한다 */
   const paintOf = (s: ISchedule) => {
     if (!s.together) {
       const color = authorOf(s.authorId).color;
-      return { bar: color, chipColor: color, chipBackground: `color-mix(in srgb, ${color} 14%, transparent)` };
+      return { bar: color, chipColor: inkOf(color), chipBackground: `color-mix(in srgb, ${color} 14%, transparent)` };
     }
     // 칸이 좁아 그라디언트 글자는 잘 안 읽혀서, 라벨은 두 사람 색을 반씩 섞은 한 색으로 칠한다.
     const blended = `color-mix(in srgb, ${colors.mine}, ${colors.partner})`;
-    return { bar: togetherBar, chipColor: blended, chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
+    return { bar: togetherBar, chipColor: inkOf(blended), chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
   };
 
   const latestOf = (opened: ISchedule) =>

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { addQuestionMessage, type IUser } from "../../api";
+import { onColorOf } from "../../colors";
 import { formatTime } from "../../dates";
 import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
@@ -87,8 +88,8 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
           return (
             <li key={message.id} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
               <p
-                className="max-w-[80%] rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap text-white"
-                style={{ background: colorOf(message.authorId) }}
+                className="max-w-[80%] rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap"
+                style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
               >
                 {message.body}
               </p>
