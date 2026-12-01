@@ -184,3 +184,35 @@ func TestPushNoteWithoutTitle(t *testing.T) {
 		t.Fatalf("제목 없는 알림 모양이 다르다: %v", got.Aps.Alert)
 	}
 }
+
+func TestAnswerNoteBody(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	each := questionDetail{questionSummary: questionSummary{Mode: "each"}}
+	if got := answerNoteBody(each, nil, strp("비밀 답")); got != "답했어요. 나도 답하면 서로의 답이 열려요" {
+		t.Fatalf("각자 답하기는 답을 숨긴다: %s", got)
+	}
+	each.PartnerAnswered = true
+	if got := answerNoteBody(each, nil, strp("비밀 답")); got != "답했어요. 이제 서로의 답이 열렸어요" {
+		t.Fatalf("상대가 이미 답했으면 열렸다고 알린다: %s", got)
+	}
+	together := questionDetail{questionSummary: questionSummary{Mode: "together"}, Options: []questionOption{{ID: "o1", Label: "파스타"}, {ID: "o2", Label: "초밥"}}}
+	if got := answerNoteBody(together, strp("o2"), nil); got != "초밥" {
+		t.Fatalf("같이 정하기는 고른 선택지를 넣는다: %s", got)
+	}
+	if got := answerNoteBody(together, nil, strp("  주말에\n바다  ")); got != "주말에 바다" {
+		t.Fatalf("서술 답은 한 줄로 줄인다: %s", got)
+	}
+}
+
+func TestLikeAndDiaryPush(t *testing.T) {
+	if got := likeMessage("민지", 12); got != "민지님이 하트를 12개 보냈어요" {
+		t.Fatalf("하트 문구: %s", got)
+	}
+	d, _ := parseDay("2026-12-01")
+	if got := diaryPath(d, "partner"); got != "/?day=2026-12-01&side=partner" {
+		t.Fatalf("일상 기록 주소: %s", got)
+	}
+	if _, err := cleanPushKinds([]string{"answer", "like"}); err != nil {
+		t.Fatalf("새 알림 종류를 끌 수 있어야 한다: %v", err)
+	}
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -10,6 +11,10 @@ import (
 
 // 화면이 연타를 모아 한 번에 보낸다. 한 번에 이보다 많이 오면 잘못 보낸 것으로 본다.
 const likesPerRequestMax = 200
+
+func likeMessage(name string, count int) string {
+	return fmt.Sprintf("%s님이 하트를 %d개 보냈어요", name, count)
+}
 
 type likeTotals struct {
 	Likes   int `json:"likes"`
@@ -32,9 +37,12 @@ func (a *app) handleAddLikes(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(r)
-	var authorID string
-	err := a.db.QueryRow(ctx, `select e.user_id::text from entries e join users w on w.id = e.user_id
-		where e.id::text = $1 and w.couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&authorID)
+	var (
+		authorID string
+		entryDay day
+	)
+	err := a.db.QueryRow(ctx, `select e.user_id::text, e.day from entries e join users w on w.id = e.user_id
+		where e.id::text = $1 and w.couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&authorID, &entryDay)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
 		return
@@ -58,5 +66,7 @@ func (a *app) handleAddLikes(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	// 화면이 연타를 모아 한 번에 보내서 요청 하나에 알림 하나다. 좋아요는 상대 글에만 누르니 받는 사람은 글 주인이다.
+	a.notifyPartner(u, pushNote{Kind: pushLike, Body: likeMessage(u.Nickname, body.Count), Path: diaryPath(entryDay, "mine"), Thread: "diary"})
 	writeJSON(w, http.StatusOK, likeTotals{Likes: e.Likes, MyLikes: e.MyLikes})
 }

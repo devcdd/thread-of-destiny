@@ -194,7 +194,7 @@ create table if not exists device_tokens (
     updated_at timestamptz not null default now()
 );
 create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
--- 받지 않을 알림 종류(poke, question, diary, comment). 비어 있으면 모두 받는다.
+-- 받지 않을 알림 종류(서버의 pushKinds 가운데). 비어 있으면 모두 받는다.
 alter table users add column if not exists push_muted text[] not null default '{}';
 -- 운명의 실 길이(두 사람 사이 거리)를 재려고 주로 있는 곳을 둔다. 상대에게는 거리만 보여 준다.
 alter table users add column if not exists location_label text;

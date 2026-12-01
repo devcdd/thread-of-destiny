@@ -301,16 +301,43 @@ func (a *app) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) {
 			text = &cleaned
 		}
 		ctx := r.Context()
-		if _, err := a.db.Exec(ctx, `
+		// xmax가 0이면 새로 넣은 행이다. 답을 바꿀 때는 알리지 않고 처음 답했을 때만 알린다.
+		var first bool
+		if err := a.db.QueryRow(ctx, `
 			insert into question_answers (question_id, user_id, option_id, body) values ($1, $2, $3, $4)
-			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now()`,
-			d.ID, u.ID, optionID, text); err != nil {
+			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now()
+			returning xmax = 0`,
+			d.ID, u.ID, optionID, text).Scan(&first); err != nil {
 			return http.StatusInternalServerError, err
 		}
 		// 답했으니 상대가 나를 찌른 표시는 지운다.
-		_, err := a.db.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID)
-		return http.StatusInternalServerError, err
+		if _, err := a.db.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
+			return http.StatusInternalServerError, err
+		}
+		if first {
+			a.notifyPartner(u, pushNote{Kind: pushAnswer, Title: u.Nickname + " · " + clip(d.Title), Body: answerNoteBody(d, optionID, text), Path: "/decide/" + d.ID, Thread: "decide"})
+		}
+		return 0, nil
 	})
+}
+
+// answerNoteBody는 상대에게 보낼 답 알림 문장이다. 각자 답하기는 둘 다 답할 때까지 답을 숨기므로 내용을 넣지 않는다.
+func answerNoteBody(d questionDetail, optionID, text *string) string {
+	if d.Mode == "each" {
+		if d.PartnerAnswered {
+			return "답했어요. 이제 서로의 답이 열렸어요"
+		}
+		return "답했어요. 나도 답하면 서로의 답이 열려요"
+	}
+	if text != nil {
+		return clip(*text)
+	}
+	for _, o := range d.Options {
+		if optionID != nil && o.ID == *optionID {
+			return clip(o.Label)
+		}
+	}
+	return "답했어요"
 }
 
 // POST /api/questions/{id}/options — 답하는 사람도 선택지를 더할 수 있다.

@@ -70,7 +70,7 @@ type meResponse struct {
 	WaitingQuestions int `json:"waitingQuestions"`
 	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
 	Today string `json:"today"`
-	// 설정에서 끈 알림 종류(poke, question, diary, comment)
+	// 설정에서 끈 알림 종류. pushKinds 가운데 고른다.
 	PushMuted []string `json:"pushMuted"`
 	// 내 위치. 등록하지 않았으면 null이다.
 	Location *myLocation `json:"location"`

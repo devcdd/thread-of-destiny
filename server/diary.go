@@ -385,6 +385,11 @@ func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// diaryPath는 일상 기록 알림을 눌렀을 때 열 주소다. side는 받는 사람 기준으로 mine(내 글)이나 partner(상대 글)다.
+func diaryPath(d day, side string) string {
+	return "/?day=" + formatDay(d) + "&side=" + side
+}
+
 // 고친 글은 알리지 않는다. 처음 남겼을 때만 알린다.
 func entryNoteBody(target, today day) string {
 	if target.Equal(today) {

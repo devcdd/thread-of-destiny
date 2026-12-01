@@ -145,9 +145,13 @@ const (
 	pushChat = "chat"
 	// 일정 알림. 일정 주인에게 정한 때에 보낸다.
 	pushReminder = "reminder"
+	// 우리 이거 정하자에 상대가 처음 답했을 때
+	pushAnswer = "answer"
+	// 내 일상 기록에 상대가 하트를 보냈을 때
+	pushLike = "like"
 )
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike}
 
 type pushNote struct {
 	Kind  string
