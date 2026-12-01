@@ -53,8 +53,11 @@ export const navigate = (path: string, { replace = false } = {}) => {
   if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
   if (reloadIfUpdated(path)) return;
+  const previousPathname = location.pathname;
   if (replace) history.replaceState(null, "", path);
   else history.pushState(null, "", path);
+  // 다른 화면으로 옮기면 맨 위에서 시작한다. 같은 화면에서 ?day=만 바꿀 때는 보던 자리에 둔다.
+  if (location.pathname !== previousPathname) window.scrollTo(0, 0);
   listeners.forEach(listener => listener());
 };
 
