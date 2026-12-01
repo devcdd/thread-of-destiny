@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
 import type { IPhoto } from "../api";
 import { haptic } from "../haptics";
+import { nativeApp, supports } from "../nativeApp";
+import { HAS_NATIVE_BRIDGE } from "../shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "../zoom";
+import { useToast } from "./Toast";
 import { ChevronIcon, cx, useScrollLock } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
@@ -59,6 +62,26 @@ type TGesture =
   | { kind: "pan"; zoom: IZoom; from: IPoint }
   | { kind: "pinch"; zoom: IZoom; from: IPoint; distance: number };
 
+const SaveIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+  </svg>
+);
+
+/** 앱이면 사진 보관함에, 브라우저면 파일로 내려받는다. 앱에서 보관함 권한을 거절했으면 "denied"로 reject된다 */
+const savePhoto = async (photo: IPhoto) => {
+  if (HAS_NATIVE_BRIDGE && (await supports("saveImage"))) {
+    await nativeApp.saveImage(photo.url);
+    return "사진 보관함에 저장했어요";
+  }
+  // 사진 주소가 같은 출처(/api/photos/…)라 download 속성으로 바로 내려받는다.
+  const link = document.createElement("a");
+  link.href = photo.url;
+  link.download = `운명의실-${photo.id}.jpg`;
+  link.click();
+  return "사진을 내려받았어요";
+};
+
 const pointOf = (touch: { clientX: number; clientY: number }): IPoint => ({ x: touch.clientX, y: touch.clientY });
 const middleOf = (a: IPoint, b: IPoint): IPoint => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -99,6 +122,24 @@ const PhotoViewer = ({
   const goRef = useRef(go);
   goRef.current = go;
   useScrollLock();
+  const toast = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDenied, setIsDenied] = useState(false);
+  const save = () => {
+    setIsSaving(true);
+    savePhoto(photos[index]!)
+      .then(done => toast(done))
+      .catch((reason: unknown) => {
+        const message = reason instanceof Error ? reason.message : String(reason);
+        if (message === "denied") {
+          setIsDenied(true);
+          toast("사진 보관함 접근이 꺼져 있어요. 설정에서 사진 접근을 허용해 주세요", "warning");
+          return;
+        }
+        toast(message, "error");
+      })
+      .finally(() => setIsSaving(false));
+  };
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -228,9 +269,30 @@ const PhotoViewer = ({
       />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] font-sans text-white">
         <span className="text-[13px] tabular-nums opacity-80">{hasMany ? `${index + 1} / ${photos.length}` : ""}</span>
-        <button type="button" aria-label="닫기" onClick={onClose} className="flex size-10 items-center justify-center rounded-full text-[22px] hover:bg-white/15">
-          ×
-        </button>
+        <span className="flex items-center gap-1">
+          {/* 권한을 허용하고 돌아오면 저장 버튼을 다시 누를 수 있게 둘 다 둔다. */}
+          {isDenied && (
+            <button
+              type="button"
+              onClick={() => void nativeApp.openSettings("app")}
+              className="h-10 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60"
+            >
+              설정 열기
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="사진 저장"
+            disabled={isSaving}
+            onClick={save}
+            className="flex size-10 items-center justify-center rounded-full hover:bg-white/15 enabled:active:opacity-60 disabled:opacity-50"
+          >
+            <SaveIcon />
+          </button>
+          <button type="button" aria-label="닫기" onClick={onClose} className="flex size-10 items-center justify-center rounded-full text-[22px] hover:bg-white/15 active:opacity-60">
+            ×
+          </button>
+        </span>
       </div>
       {hasMany && (
         <>
