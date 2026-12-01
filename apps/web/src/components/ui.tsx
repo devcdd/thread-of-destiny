@@ -132,7 +132,7 @@ export const Modal = ({
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-[45] flex items-start justify-center overscroll-contain bg-ink/25 px-4 pt-16 pb-6"
+      className="fixed inset-0 z-[45] flex items-start justify-center overscroll-contain bg-black/40 px-4 pt-16 pb-6 dark:bg-black/60"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}

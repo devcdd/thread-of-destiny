@@ -68,7 +68,7 @@ const PokeButton = () => {
         <PokeIcon />
       </span>
       {pending > 0 && (
-        <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-white tabular-nums">
+        <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper tabular-nums">
           {pending}
         </span>
       )}

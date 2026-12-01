@@ -44,7 +44,7 @@ export const BottomBar = ({ route, waiting }: { route: TRoute; waiting: number }
               {ICONS[path]}
               <span className={cx(isActive && "font-bold")}>{label}</span>
               {badge > 0 && (
-                <span className="absolute top-2 left-1/2 ml-2.5 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-white">
+                <span className="absolute top-2 left-1/2 ml-2.5 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">
                   {badge}
                 </span>
               )}

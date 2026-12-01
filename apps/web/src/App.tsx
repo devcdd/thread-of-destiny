@@ -285,7 +285,7 @@ const AppBody = () => {
   return (
     <>
       {error && (
-        <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 py-2 text-center font-sans text-[13px] text-white">{error}</p>
+        <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 py-2 text-center font-sans text-[13px] text-paper">{error}</p>
       )}
       {me === undefined &&
         (isMeFailed ? (

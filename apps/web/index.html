@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f7f7f5" />
+    <!-- 색은 index.css의 --color-paper와 맞춘다. 직접 고른 테마는 settings.ts의 useTheme이 두 값을 바꾼다. -->
+    <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1a18" media="(prefers-color-scheme: dark)" />
+    <!-- React가 뜨기 전에 고른 테마를 넣어서 첫 화면이 시스템 색으로 번쩍이지 않게 한다. 키는 settings.ts의 THEME_KEY와 맞춘다. -->
+    <script>
+      try {
+        var theme = localStorage.getItem("tod.theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch (error) {}
+    </script>
     <title>운명의 실</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />

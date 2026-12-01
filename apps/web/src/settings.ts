@@ -12,7 +12,11 @@ export const THEME_OPTIONS: { id: TTheme; label: string }[] = [
   { id: "dark", label: "다크" },
 ];
 
+// index.html의 인라인 스크립트도 이 키를 읽는다.
 const THEME_KEY = "tod.theme";
+
+// index.css의 --color-paper와 맞춘다.
+const PAPER_COLORS = { light: "#f7f7f5", dark: "#1b1a18" };
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
@@ -57,6 +61,11 @@ export const useTheme = () => {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     write(THEME_KEY, theme);
+    // 브라우저 주소창 색. 시스템이면 각 메타가 media대로 제 색을 쓰고, 직접 골랐으면 둘 다 그 색으로 맞춘다.
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+      const scheme = meta.media.includes("dark") ? "dark" : "light";
+      meta.content = PAPER_COLORS[theme === "system" ? scheme : theme];
+    });
     // 상태 표시줄과 앱 탭바 색도 같이 바꾼다.
     void nativeApp.setTheme(theme).catch(() => undefined);
   }, [theme]);
