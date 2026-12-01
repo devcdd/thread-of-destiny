@@ -103,6 +103,8 @@ type app struct {
 	kakaoLocalBase string
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
+	// 사진 원본(최대 20MB)을 동시에 몇 개까지 받아 둘지. 변환을 기다리는 요청마다 원본이 메모리에 쌓여서 따로 묶는다.
+	uploadSlots chan struct{}
 	// nil이면 알림을 보내지 않는다.
 	apns *apnsClient
 }
@@ -129,7 +131,7 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
 	if a.apns, err = newAPNSClient(cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, cfg.APNSKey); err != nil {
 		log.Fatal(err)
 	}

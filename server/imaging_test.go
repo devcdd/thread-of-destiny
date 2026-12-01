@@ -124,3 +124,62 @@ func TestProcessPhoto(t *testing.T) {
 		t.Fatal("이미지가 아니면 막아야 한다")
 	}
 }
+
+func TestJpegFrame(t *testing.T) {
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 16, 16)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	samples, components, progressive, ok := jpegFrame(jpg)
+	if !ok || samples != 1.5 || components != 3 || progressive {
+		t.Fatalf("Go 인코더는 4:2:0 베이스라인이다: %v %v %v %v", samples, components, progressive, ok)
+	}
+	// SOF0을 SOF2로 바꾸면 프로그레시브로 읽어야 한다.
+	prog := bytes.Replace(jpg, []byte{0xFF, 0xC0}, []byte{0xFF, 0xC2}, 1)
+	if _, _, progressive, ok := jpegFrame(prog); !ok || !progressive {
+		t.Fatal("SOF2는 프로그레시브다")
+	}
+	if _, _, _, ok := jpegFrame([]byte{0xFF, 0xD8, 0xFF, 0xDA, 0, 2}); ok {
+		t.Fatal("SOF가 없으면 모른다고 해야 한다")
+	}
+}
+
+func TestCheckDecodeSize(t *testing.T) {
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 16, 16)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	prog := bytes.Replace(jpg, []byte{0xFF, 0xC0}, []byte{0xFF, 0xC2}, 1)
+	pngHeader := encode(t, image.NewRGBA(image.Rect(0, 0, 1, 1)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
+	cases := []struct {
+		name   string
+		data   []byte
+		format string
+		model  color.Model
+		w, h   int
+		ok     bool
+	}{
+		{"4800만 화소 베이스라인 JPEG", jpg, "jpeg", color.YCbCrModel, 8000, 6000, true},
+		{"5천만 화소를 넘는 JPEG", jpg, "jpeg", color.YCbCrModel, 10000, 6000, false},
+		{"2400만 화소 프로그레시브 JPEG", prog, "jpeg", color.YCbCrModel, 6000, 4000, true},
+		{"3500만 화소 프로그레시브 JPEG", prog, "jpeg", color.YCbCrModel, 7000, 5000, false},
+		{"3천만 화소 8비트 PNG", pngHeader, "png", color.NRGBAModel, 6000, 5000, true},
+		{"3천만 화소 16비트 PNG", pngHeader, "png", color.NRGBA64Model, 6000, 5000, false},
+	}
+	for _, c := range cases {
+		err := checkDecodeSize(c.data, image.Config{ColorModel: c.model, Width: c.w, Height: c.h}, c.format)
+		if (err == nil) != c.ok {
+			t.Errorf("%s: err=%v, want ok=%v", c.name, err, c.ok)
+		}
+	}
+}
+
+// 큰 원본을 두 단계로 줄여도 가장자리까지 칠해져야 한다. Transform이 마지막 줄을 빠뜨리면 검게 남는다.
+func TestScaleIntoFillsEdges(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
+	red := color.RGBA{R: 255, A: 255}
+	for i := 0; i < len(src.Pix); i += 4 {
+		copy(src.Pix[i:], []byte{red.R, red.G, red.B, red.A})
+	}
+	dst := resizeToFit(src, photoFullSide)
+	b := dst.Bounds()
+	for _, p := range []image.Point{{0, 0}, {b.Max.X - 1, 0}, {0, b.Max.Y - 1}, {b.Max.X - 1, b.Max.Y - 1}, {800, 600}} {
+		if got := dst.RGBAAt(p.X, p.Y); got.R < 250 || got.G > 5 || got.A != 255 {
+			t.Fatalf("%v: %v", p, got)
+		}
+	}
+}

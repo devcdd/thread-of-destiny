@@ -19,10 +19,14 @@ services:
   api:
     image: ghcr.io/${GH_OWNER:-devcdd}/thread-of-destiny-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    # 서버 메모리가 1.8GB라 사진 변환이 몰려도 DB와 다른 프로젝트까지 죽이지 않게 api만 묶는다.
+    # GOMEMLIMIT을 상한보다 낮게 두면 Go가 상한에 닿기 전에 GC를 서둘러 돌린다.
+    mem_limit: 900m
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-tod}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tod}?sslmode=disable
       PHOTO_DIR: /data/photos
+      GOMEMLIMIT: 700MiB
     volumes:
       - tod-photos:/data/photos
     depends_on:

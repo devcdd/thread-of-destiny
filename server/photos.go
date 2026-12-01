@@ -1,14 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -92,25 +93,24 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, photoMaxBytes))
-	var tooBig *http.MaxBytesError
-	if errors.As(err, &tooBig) {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
+	releaseUpload, ok := acquire(ctx, a.uploadSlots)
+	if !ok {
 		return
 	}
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+	defer releaseUpload()
+	data, ok := readUpload(w, r)
+	if !ok {
 		return
 	}
-
-	// 서버 메모리가 작아서 변환은 동시에 몇 개만 돌린다. 기다리는 동안 요청이 끊기면 그만둔다.
-	select {
-	case a.photoSlots <- struct{}{}:
-	case <-ctx.Done():
+	releasePhoto, ok := acquire(ctx, a.photoSlots)
+	if !ok {
 		return
 	}
-	processed, err := processPhoto(data)
-	<-a.photoSlots
+	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
+	processed, err := func() (processedPhoto, error) {
+		defer releasePhoto()
+		return processPhoto(data)
+	}()
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -174,6 +174,40 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	a.removePhotoFiles(id)
 	a.respondEntry(w, r, e)
+}
+
+// acquire는 slots에서 자리 하나를 기다려 잡는다. 기다리는 동안 요청이 끊기면 false다. slots가 nil이면 바로 지나간다.
+func acquire(ctx context.Context, slots chan struct{}) (release func(), ok bool) {
+	if slots == nil {
+		return func() {}, true
+	}
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, false
+	}
+	var once sync.Once
+	return func() { once.Do(func() { <-slots }) }, true
+}
+
+// readUpload는 사진 원본 본문을 읽는다. Content-Length만큼 미리 잡아서 io.ReadAll처럼 버퍼를 두 배씩 늘리지 않는다.
+// 실패하면 답을 쓰고 false를 돌려준다.
+func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	var buf bytes.Buffer
+	if n := r.ContentLength; n > 0 && n <= photoMaxBytes {
+		buf.Grow(int(n) + bytes.MinRead)
+	}
+	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, photoMaxBytes))
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
+		return nil, false
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "사진을 받지 못했습니다. 다시 올려 주세요")
+		return nil, false
+	}
+	return buf.Bytes(), true
 }
 
 func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) {

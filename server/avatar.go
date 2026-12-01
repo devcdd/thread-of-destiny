@@ -12,12 +12,10 @@ import (
 	"image"
 	"image/jpeg"
 	_ "image/png"
-	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
@@ -37,12 +35,11 @@ func (a *app) prepareAvatar(r *http.Request, data []byte) ([]byte, string, error
 		}
 	}
 	// 서버 메모리가 작아서 일상 기록 사진과 같은 자리를 나눠 쓴다.
-	select {
-	case a.photoSlots <- struct{}{}:
-	case <-r.Context().Done():
+	release, ok := acquire(r.Context(), a.photoSlots)
+	if !ok {
 		return nil, "", r.Context().Err()
 	}
-	defer func() { <-a.photoSlots }()
+	defer release()
 	out, err := processAvatar(data)
 	return out, "image/jpeg", err
 }
@@ -59,8 +56,8 @@ func processAvatar(data []byte) ([]byte, error) {
 	default:
 		return nil, errors.New("JPEG, PNG, WebP 사진만 올릴 수 있습니다")
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > photoMaxPixels {
-		return nil, fmt.Errorf("사진이 너무 큽니다. %d만 화소까지 올릴 수 있습니다", photoMaxPixels/10_000)
+	if err := checkDecodeSize(data, cfg, format); err != nil {
+		return nil, err
 	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
@@ -71,7 +68,7 @@ func processAvatar(data []byte) ([]byte, error) {
 	x0, y0 := b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2
 	crop := image.Rect(x0, y0, x0+side, y0+side)
 	square := image.NewRGBA(image.Rect(0, 0, min(side, avatarSide), min(side, avatarSide)))
-	draw.CatmullRom.Scale(square, square.Bounds(), src, crop, draw.Src, nil)
+	scaleInto(square, src, crop)
 	orientation := 1
 	if format == "jpeg" {
 		orientation = jpegOrientation(data)
@@ -103,14 +100,13 @@ func validateAvatar(data []byte) (string, error) {
 
 // PUT /api/me/avatar — 본문은 이미지 바이트 그대로다(최대 20MB). 성공하면 바뀐 사용자를 돌려준다.
 func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, photoMaxBytes))
-	var tooBig *http.MaxBytesError
-	if errors.As(err, &tooBig) {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
+	releaseUpload, ok := acquire(r.Context(), a.uploadSlots)
+	if !ok {
 		return
 	}
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+	defer releaseUpload()
+	data, ok := readUpload(w, r)
+	if !ok {
 		return
 	}
 	data, contentType, err := a.prepareAvatar(r, data)
