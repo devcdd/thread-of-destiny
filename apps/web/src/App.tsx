@@ -314,6 +314,7 @@ const AppBody = () => {
             <SettingsDialog
               user={me.user}
               color={colorsOf(me.user, me.partner, devKey).mine}
+              partnerColor={me.partner ? colorsOf(me.user, me.partner, devKey).partner : undefined}
               font={font}
               onFontChange={setFont}
               handFontId={handFont.id}

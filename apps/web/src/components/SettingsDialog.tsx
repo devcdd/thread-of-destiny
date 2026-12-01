@@ -13,6 +13,8 @@ import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 interface ISettingsDialogProps {
   user: IUser;
   color: string;
+  /** 상대와 연결됐을 때만 있다. 내 색이 같으면 알린다 */
+  partnerColor?: string;
   font: TFont;
   onFontChange: (font: TFont) => void;
   handFontId: string;
@@ -55,6 +57,7 @@ const CUSTOM_COLOR_SAVE_MS = 600;
 export const SettingsDialog = ({
   user,
   color,
+  partnerColor,
   font,
   onFontChange,
   handFontId,
@@ -234,6 +237,9 @@ export const SettingsDialog = ({
           <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
           {isCustom && isHardToRead(shownColor) && (
             <p className="mt-1 text-[0.8rem] text-thread">이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보일 수 있어요.</p>
+          )}
+          {partnerColor && shownColor.toLowerCase() === partnerColor.toLowerCase() && (
+            <p className="mt-1 text-[0.8rem] text-thread">상대 색과 같아서 누가 쓴 글인지 알아보기 어려워요.</p>
           )}
         </Row>
         <NotificationRow Row={Row} />
