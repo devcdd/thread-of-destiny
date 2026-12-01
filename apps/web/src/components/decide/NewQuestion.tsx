@@ -15,7 +15,7 @@ const MODE_OPTIONS = (Object.keys(MODE_LABELS) as TQuestionMode[]).map(id => ({ 
 
 const MODE_HINTS: Record<TQuestionMode, string> = {
   each: "둘 다 답할 때까지 서로의 답이 가려져요.",
-  together: "답이 바로 보이고, 질문 안에서 이야기하며 정해요.",
+  together: "답이 바로 보이고, 질문 안에서 대화하며 정해요.",
 };
 
 const INPUT =

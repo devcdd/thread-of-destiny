@@ -69,7 +69,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
       </PageHeader>
 
       {question && question.mode !== "together" && (
-        <p className="py-16 text-center text-muted">같이 정하기 질문에서만 이야기할 수 있어요.</p>
+        <p className="py-16 text-center text-muted">같이 정하기 질문에서만 대화할 수 있어요.</p>
       )}
       {question?.mode === "together" && question.messages.length === 0 && (
         <p className="py-16 text-center text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>
@@ -112,7 +112,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
             <input
               value={text}
               maxLength={500}
-              placeholder="이야기 남기기"
+              placeholder="대화 남기기"
               onChange={event => setText(event.target.value)}
               className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
             />

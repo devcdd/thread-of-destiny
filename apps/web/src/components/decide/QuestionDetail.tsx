@@ -281,7 +281,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
           <span className="min-w-0 flex-1">
             <span className="block font-bold">대화 더 나누기{q.messages.length > 0 && ` (${q.messages.length})`}</span>
             <span className="mt-0.5 block truncate text-[0.9rem] text-muted">
-              {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 이야기가 없어요"}
+              {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 대화가 없어요"}
             </span>
           </span>
           <span className="shrink-0 text-muted">

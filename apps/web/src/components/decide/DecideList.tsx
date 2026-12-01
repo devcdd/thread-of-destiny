@@ -74,7 +74,7 @@ export const DecideList = ({
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
                   <QuestionTags kind={q.kind} mode={q.mode} />
                   <span className={status.tone}>{status.text}</span>
-                  {q.messageCount > 0 && <span className="text-muted">이야기 {q.messageCount}</span>}
+                  {q.messageCount > 0 && <span className="text-muted">대화 {q.messageCount}</span>}
                   <PersonDots
                     className="ml-auto self-end"
                     mine={q.mineAnswered ? colors.mine : undefined}

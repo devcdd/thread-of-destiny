@@ -349,7 +349,7 @@ func (a *app) handleAddQuestionMessage(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	a.withQuestion(w, r, func(d questionDetail) (int, error) {
 		if d.Mode != "together" {
-			return http.StatusBadRequest, errors.New("같이 정하기 질문에서만 이야기할 수 있어요")
+			return http.StatusBadRequest, errors.New("같이 정하기 질문에서만 대화할 수 있어요")
 		}
 		text, err := cleanBody(body.Body, messageMaxRunes)
 		if err != nil {
