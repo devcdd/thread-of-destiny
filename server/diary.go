@@ -260,7 +260,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if created {
-		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: "/?day=" + target.Format(dayLayout), Thread: "diary"})
+		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: diaryPath(target, "partner"), Thread: "diary"})
 	}
 	a.respondEntry(w, r, existing)
 }
@@ -390,6 +390,14 @@ func diaryPath(d day, side string) string {
 	return "/?day=" + formatDay(d) + "&side=" + side
 }
 
+// commentSide는 댓글 알림을 받는 사람(댓글 쓴 사람의 상대) 기준으로 댓글이 달린 글이 어느 쪽인지 고른다.
+func commentSide(entryAuthorID, commenterID string) string {
+	if entryAuthorID == commenterID {
+		return "partner"
+	}
+	return "mine"
+}
+
 // 고친 글은 알리지 않는다. 처음 남겼을 때만 알린다.
 func entryNoteBody(target, today day) string {
 	if target.Equal(today) {
@@ -413,15 +421,19 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	var c comment
-	var entryDay day
+	var (
+		c             comment
+		entryDay      day
+		entryAuthorID string
+	)
 	err = a.db.QueryRow(r.Context(), `
 		insert into comments (entry_id, user_id, body)
 		select e.id, $3, $4 from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2
-		returning id::text, user_id::text, body, created_at, edited_at, (select e.day from entries e where e.id = comments.entry_id)`,
+		returning id::text, user_id::text, body, created_at, edited_at,
+			(select e.day from entries e where e.id = comments.entry_id), (select e.user_id::text from entries e where e.id = comments.entry_id)`,
 		r.PathValue("id"), u.CoupleID, u.ID, text).
-		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &entryDay)
+		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &entryDay, &entryAuthorID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
 		return
@@ -430,7 +442,7 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
+	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: diaryPath(entryDay, commentSide(entryAuthorID, u.ID)), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
 }
 

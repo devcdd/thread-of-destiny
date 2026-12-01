@@ -216,3 +216,12 @@ func TestLikeAndDiaryPush(t *testing.T) {
 		t.Fatalf("새 알림 종류를 끌 수 있어야 한다: %v", err)
 	}
 }
+
+func TestCommentSide(t *testing.T) {
+	if got := commentSide("partner-id", "me"); got != "mine" {
+		t.Fatalf("상대 글에 단 댓글은 받는 사람(글 주인)에게 mine이다: %s", got)
+	}
+	if got := commentSide("me", "me"); got != "partner" {
+		t.Fatalf("내 글에 단 댓글은 받는 사람에게 partner다: %s", got)
+	}
+}
