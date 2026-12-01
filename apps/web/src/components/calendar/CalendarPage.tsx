@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { IAnniversary, IMe, ISchedule } from "../../api";
 import { inkOf, tintOf } from "../../colors";
 import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "../../dates";
+import { formatDDay, UPCOMING_DAYS } from "../../dday";
 import { haptic } from "../../haptics";
 import { useSchedules } from "../../queries";
 import { PageFooter } from "../PageFooter";
@@ -12,8 +13,6 @@ import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen } from "./ScheduleDialog";
 import { SubscribeDialog } from "./SubscribeDialog";
 
-// 다가오는 일정은 오늘부터 이만큼 앞까지 보여 준다.
-const UPCOMING_DAYS = 90;
 const UPCOMING_LIMIT = 8;
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
@@ -236,13 +235,20 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
         <ul className="flex flex-col gap-2">
           {upcoming.map(item =>
             item.kind === "anniversary" ? (
-              <AnniversaryRow key={item.anniversary.key} anniversary={item.anniversary} showDay onOpen={() => focusDay(item.day)} />
+              <AnniversaryRow
+                key={item.anniversary.key}
+                anniversary={item.anniversary}
+                showDay
+                dDay={formatDDay(item.day, today)}
+                onOpen={() => focusDay(item.day)}
+              />
             ) : (
               <ScheduleRow
                 key={item.schedule.id}
                 schedule={item.schedule}
                 bar={paintOf(item.schedule).bar}
                 showDay
+                dDay={formatDDay(item.day, today)}
                 onOpen={() => focusDay(item.day)}
               />
             ),
@@ -301,8 +307,20 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
 /** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다 */
 const ColorBar = ({ color }: { color: string }) => <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }} />;
 
-/** onOpen을 주면 눌러서 그날로 갈 수 있다 */
-const AnniversaryRow = ({ anniversary, showDay = false, onOpen }: { anniversary: IAnniversary; showDay?: boolean; onOpen?: () => void }) => {
+const DDay = ({ text }: { text: string }) => <span className="shrink-0 self-center text-[0.8rem] font-bold text-thread tabular-nums">{text}</span>;
+
+/** onOpen을 주면 눌러서 그날로 갈 수 있다. dDay는 다가오는 일정 목록에서만 준다 */
+const AnniversaryRow = ({
+  anniversary,
+  showDay = false,
+  dDay,
+  onOpen,
+}: {
+  anniversary: IAnniversary;
+  showDay?: boolean;
+  dDay?: string;
+  onOpen?: () => void;
+}) => {
   const content = (
     <>
       <ColorBar color="var(--color-thread)" />
@@ -319,6 +337,7 @@ const AnniversaryRow = ({ anniversary, showDay = false, onOpen }: { anniversary:
       {onOpen ? (
         <button type="button" onClick={onOpen} className={cx(box, "hover:border-ink/30")} style={style}>
           {content}
+          {dDay && <DDay text={dDay} />}
           <span className="shrink-0 self-center text-muted">
             <ChevronIcon direction="right" />
           </span>
@@ -332,7 +351,19 @@ const AnniversaryRow = ({ anniversary, showDay = false, onOpen }: { anniversary:
   );
 };
 
-const ScheduleRow = ({ schedule, bar, showDay = false, onOpen }: { schedule: ISchedule; bar: string; showDay?: boolean; onOpen: () => void }) => (
+const ScheduleRow = ({
+  schedule,
+  bar,
+  showDay = false,
+  dDay,
+  onOpen,
+}: {
+  schedule: ISchedule;
+  bar: string;
+  showDay?: boolean;
+  dDay?: string;
+  onOpen: () => void;
+}) => (
   <li>
     <button
       type="button"
@@ -347,6 +378,7 @@ const ScheduleRow = ({ schedule, bar, showDay = false, onOpen }: { schedule: ISc
           {schedule.location && ` · ${schedule.location}`}
         </span>
       </span>
+      {dDay && <DDay text={dDay} />}
       <span className="shrink-0 text-muted">
         <ChevronIcon direction="right" />
       </span>

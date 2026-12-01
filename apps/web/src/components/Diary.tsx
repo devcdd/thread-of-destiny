@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { IMe } from "../api";
 import { inkOf } from "../colors";
-import { useDay, useInvalidate } from "../queries";
+import { useDay, useInvalidate, useSchedules } from "../queries";
 import { addDays, daysTogether, formatDayLabel, koreanToday } from "../dates";
+import { nextTogetherDay, UPCOMING_DAYS } from "../dday";
 import { peekDraft } from "../drafts";
 import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
@@ -13,7 +14,7 @@ import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
 import { navigate, type TDiarySide } from "../router";
-import { Avatar, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
+import { Avatar, Button, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
@@ -72,6 +73,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
     navigate(selected === me.today ? "/" : `/?day=${selected}`, { replace: true });
   }, [selected, me.today, me.user.id]);
   const dayQuery = useDay(selected);
+  // 캘린더의 다가오는 일정과 같은 범위라 캐시를 같이 쓴다.
+  const upcomingQuery = useSchedules(me.today, addDays(me.today, UPCOMING_DAYS));
   const day = dayQuery.data;
   const error = dayQuery.error?.message;
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -111,6 +114,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
   const isFirstDay = selected <= couple.startedOn;
   const isLastDay = selected >= today;
   const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
+  const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today);
 
   return (
     <main
@@ -148,9 +152,15 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
         <button
           type="button"
           onClick={() => setIsCalendarOpen(true)}
-          className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40"
+          className={cx(
+            "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40 active:opacity-60",
+            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
+            isOtherYear ? "max-[400px]:px-2.5" : "max-[340px]:px-2.5",
+          )}
         >
-          <CalendarIcon />
+          <span className={cx("flex", isOtherYear ? "max-[400px]:hidden" : "max-[340px]:hidden")}>
+            <CalendarIcon />
+          </span>
           {/* 날짜마다 글자 폭이 달라 옆 화살표가 움직이지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
           <span className="grid font-bold tabular-nums">
             <span aria-hidden className="invisible col-start-1 row-start-1">
@@ -164,7 +174,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           aria-label="전날"
           disabled={isFirstDay}
           onClick={() => setSelected(addDays(selected, -1))}
-          className="rounded-full p-1.5 text-muted hover:text-ink disabled:opacity-30"
+          // 누르는 자리는 넓히고 음수 여백으로 머리줄 폭은 그대로 둔다.
+          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
         >
           <ChevronIcon direction="left" />
         </button>
@@ -173,20 +184,34 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           aria-label="다음날"
           disabled={isLastDay}
           onClick={() => setSelected(addDays(selected, 1))}
-          className="rounded-full p-1.5 text-muted hover:text-ink disabled:opacity-30"
+          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
         >
           <ChevronIcon direction="right" />
         </button>
-        {selected !== today && (
-          <button type="button" onClick={() => setSelected(today)} className="text-[0.85rem] whitespace-nowrap text-muted hover:text-ink">
-            오늘로
-          </button>
-        )}
       </PageHeader>
-      <p className="mt-0.5 rounded-full border border-line bg-card py-1.5 text-center text-[0.85rem] text-muted select-none">
-        {josa(partner.nickname, "과", "와")} 함께한 지{" "}
-        <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
-      </p>
+      {/* 오늘로는 머리줄에 두면 좁은 화면에서 넘쳐서 이 띠 오른쪽에 둔다. */}
+      <div className="mt-0.5 flex items-center gap-1.5 select-none">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 rounded-2xl border border-line bg-card px-4 py-1.5 text-center text-[0.85rem] text-muted">
+          <p>
+            {josa(partner.nickname, "과", "와")} 함께한 지{" "}
+            <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
+          </p>
+          {nextDay && (
+            <button
+              type="button"
+              onClick={() => navigate(`/calendar?day=${nextDay.day}`)}
+              className="-my-1.5 py-1.5 font-bold text-ink hover:underline active:opacity-60"
+            >
+              {nextDay.label}
+            </button>
+          )}
+        </div>
+        {selected !== today && (
+          <Button size="sm" onClick={() => setSelected(today)}>
+            오늘로
+          </Button>
+        )}
+      </div>
 
       <ThreadMark
         className="mx-auto mt-1 mb-3 w-full max-w-60"
