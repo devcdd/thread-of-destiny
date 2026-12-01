@@ -51,7 +51,7 @@ const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none pl
 
 const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
   // DateInput과 같은 까닭으로 iOS 기본 모양을 끄고 줄 높이로 가운데에 둔다.
-  <input type="time" className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[46px]", className)} {...props} />
+  <input type="time" className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[calc(3rem-2px)]", className)} {...props} />
 );
 
 const Label = ({ text, children }: { text: string; children: ReactNode }) => (

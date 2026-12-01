@@ -3,6 +3,7 @@ import { createInvite, getMyInvite, type IInvite, type IUser } from "../../api";
 import { formatDayLabel, koreanToday } from "../../dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "../../kakaoShare";
 import { copyText } from "../../nativeApp";
+import { KAKAO_BUTTON } from "../LoginScreen";
 import { useToast } from "../Toast";
 import { Avatar, Button, DateInput } from "../ui";
 import { Centered } from "./Centered";
@@ -112,7 +113,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
                   setError(reason instanceof Error ? reason.message : String(reason)),
                 )
               }
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[15px] font-semibold text-black/85"
+              className={KAKAO_BUTTON}
             >
               카카오톡으로 보내기
             </button>

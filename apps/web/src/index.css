@@ -5,7 +5,8 @@
   --color-card: #fdfdfc;
   --color-line: #e8e6e1;
   --color-ink: #2d2b28;
-  --color-muted: #8b877f;
+  /* 카드 위 대비 4.9. 흐린 글자도 작은 크기에서 읽히게 한다. */
+  --color-muted: #736f68;
   --color-thread: #c4463c;
   --color-male: #5b7fa6;
   --color-female: #c4697c;
@@ -53,6 +54,37 @@ html {
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
+  /* 띄어쓰기 없는 긴 글자(주소, 영문)가 칸 밖으로 넘치지 않게 한다. */
+  overflow-wrap: break-word;
+  /* 팝업이 스크롤을 잠가 스크롤바가 사라져도 화면이 옆으로 밀리지 않게 자리를 둔다. */
+  scrollbar-gutter: stable;
+}
+
+/* iOS는 16px보다 작은 입력칸에 초점이 가면 화면을 확대한다. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: max(1em, 16px);
+  }
+}
+
+/* 입력칸은 모두 outline-none이라 키보드로 옮겨 왔을 때 어디에 있는지 고리로 보여 준다. */
+@layer base {
+  :is(input, textarea, select):focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ink) 40%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* 손글씨 글꼴과 기준 크기는 src/fonts.ts의 applyHandFont가 고른 후보로 채운다. */

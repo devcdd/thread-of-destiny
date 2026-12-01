@@ -181,7 +181,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                     <span
                       className={cx(
                         "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
-                        day === today && "bg-thread font-bold text-white",
+                        day === today && "bg-thread font-bold text-paper",
                         day !== today && index % 7 === 0 && "text-thread/80",
                       )}
                     >
@@ -191,13 +191,13 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                   {labels.slice(0, CELL_ITEMS).map(label => (
                     <span
                       key={label.key}
-                      className="truncate rounded-[0.3rem] px-1 text-[0.65rem] leading-[1.35] sm:text-[0.7rem]"
+                      className="overflow-hidden rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]"
                       style={{ color: label.color, background: label.background }}
                     >
                       {label.text}
                     </span>
                   ))}
-                  {labels.length > CELL_ITEMS && <span className="px-1 text-[0.65rem] text-muted">+{labels.length - CELL_ITEMS}</span>}
+                  {labels.length > CELL_ITEMS && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{labels.length - CELL_ITEMS}</span>}
                 </button>
               );
             })}
@@ -290,7 +290,7 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
     strokeWidth={isToday ? 2 : 1.5}
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={cx("pointer-events-none absolute -top-[7px] left-1/2 size-[36px] -translate-x-1/2", !isToday && "opacity-70")}
+    className={cx("pointer-events-none absolute -top-[0.4375rem] left-1/2 size-[2.25rem] -translate-x-1/2", !isToday && "opacity-70")}
     aria-hidden
   >
     <path d="M16.3 9.4C14.5 5.7 10.9 4.4 8 5.5 4.7 6.8 3.5 10.8 5.1 14.6c1.9 4.4 6.3 9 10.7 13 4.8-3.7 9.6-8.2 11.3-12.8 1.5-4.2.1-8.2-3.4-9.3-2.8-.9-6.1.6-8.1 4.3" />

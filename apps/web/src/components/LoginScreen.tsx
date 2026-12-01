@@ -8,7 +8,12 @@ import { callNative, HAS_NATIVE_BRIDGE } from "../shell";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
 // 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
+// 이미지 높이가 px로 고정이라 버튼도 글꼴 설정(rem)을 따르지 않고 48px로 둔다.
 const APPLE_BUTTON_HEIGHT = 48;
+
+/** 로그인과 초대 화면의 카카오 버튼. 높이와 글자 크기는 애플 공식 버튼(버튼 높이의 43%)에 맞춘다 */
+export const KAKAO_BUTTON =
+  "flex h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[20px] font-medium text-black/85";
 
 const appleButtonImage = (width: number, color: "black" | "white") =>
   `https://appleid.cdn-apple.com/appleid/button?${new URLSearchParams({
@@ -42,7 +47,7 @@ const AppleButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => 
       aria-label="Apple로 계속하기"
       disabled={disabled}
       onClick={onClick}
-      className="relative h-12 overflow-hidden rounded-xl bg-black disabled:opacity-60 dark:bg-white"
+      className="relative h-[48px] overflow-hidden rounded-xl bg-black disabled:opacity-60 dark:bg-white"
     >
       {width && (
         <>
@@ -171,12 +176,11 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     <div className="flex w-full flex-col gap-3">
       <AppleButton disabled={isSigningIn} onClick={() => void apple()} />
       <LastUsed method="apple" last={last} />
-      {/* 글자 크기는 애플 공식 버튼(버튼 높이의 43%)에 맞춘다. */}
       <button
         type="button"
         disabled={isMoving || isSigningIn}
         onClick={kakao}
-        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[20px] font-medium text-black/85"
+        className={KAKAO_BUTTON}
       >
         <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden>
           <path d="M12 3.5c-5.25 0-9.5 3.33-9.5 7.44 0 2.66 1.78 5 4.46 6.31-.2.73-.71 2.63-.81 3.04-.13.5.18.5.39.36.16-.1 2.55-1.73 3.58-2.43.61.09 1.24.14 1.88.14 5.25 0 9.5-3.33 9.5-7.42S17.25 3.5 12 3.5z" />
