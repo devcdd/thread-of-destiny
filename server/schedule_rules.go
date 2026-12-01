@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -69,9 +70,19 @@ func (f scheduleFields) remindAt() *time.Time {
 	return &at
 }
 
-// limitRunes는 앞뒤 공백을 지우고 길이를 본다. subject에는 조사까지 붙여 넘긴다(예: "장소는").
+// stripControl은 줄바꿈과 탭을 뺀 제어 문자를 지운다. 일정은 ics로도 나가서 \r 같은 문자가 줄을 끊을 수 있다.
+func stripControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// limitRunes는 제어 문자와 앞뒤 공백을 지우고 길이를 본다. subject에는 조사까지 붙여 넘긴다(예: "장소는").
 func limitRunes(s string, maxRunes int, subject string) (string, error) {
-	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(stripControl(s))
 	if utf8.RuneCountInString(s) > maxRunes {
 		return "", fmt.Errorf("%s %d자까지 쓸 수 있습니다", subject, maxRunes)
 	}

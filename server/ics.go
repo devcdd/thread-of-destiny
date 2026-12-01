@@ -23,7 +23,8 @@ type icsEvent struct {
 	Updated          time.Time
 }
 
-var icsEscaper = strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`)
+// 단독 \r을 그대로 두면 캘린더 앱이 줄바꿈으로 읽어서 이벤트 속성을 끼워 넣을 수 있다. \r\n을 먼저 맞춘다.
+var icsEscaper = strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", "")
 
 // foldLine은 75바이트를 넘는 줄을 접는다. 한글이 바이트 중간에서 끊기지 않게 글자 단위로 자른다.
 func foldLine(buf *bytes.Buffer, line string) {

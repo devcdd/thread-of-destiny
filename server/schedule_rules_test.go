@@ -157,3 +157,17 @@ func TestScheduleReminder(t *testing.T) {
 		t.Errorf("종일 일정: %q", got)
 	}
 }
+
+// 단독 \r은 캘린더 앱에서 줄바꿈으로 읽혀 속성을 끼워 넣을 수 있어서 입력에서도, ics에서도 지운다.
+func TestScheduleStripsControlChars(t *testing.T) {
+	f, err := cleanSchedule(scheduleInput{Title: "저녁\rDTSTART:19700101", StartsOn: "2026-12-24", Memo: "첫 줄\r\n둘째\t줄\x00\x1b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Title != "저녁DTSTART:19700101" || f.Memo != "첫 줄\n둘째\t줄" {
+		t.Fatalf("제어 문자가 남았다: %q %q", f.Title, f.Memo)
+	}
+	if got := icsEscaper.Replace("a\rb\r\nc"); got != `ab\nc` {
+		t.Fatalf("ics에 단독 \\r이 남았다: %q", got)
+	}
+}
