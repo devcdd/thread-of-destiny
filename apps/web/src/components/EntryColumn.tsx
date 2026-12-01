@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   ApiError,
   addComment,
@@ -240,8 +240,6 @@ const Composer = ({
 
 const COMMENT_INPUT =
   "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[0.9rem] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
-const COMMENT_ACTION = "text-[0.75rem] text-muted hover:text-ink disabled:opacity-40";
-
 /** PC는 Enter로 보내고 Shift+Enter로 줄을 바꾼다. 휴대폰 키보드의 Enter는 줄바꿈으로 둔다 */
 const isSubmitEnter = (event: KeyboardEvent) =>
   // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
@@ -312,6 +310,66 @@ const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; o
   );
 };
 
+const MoreIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="size-[18px]" aria-hidden>
+    <circle cx="5" cy="12" r="1.6" />
+    <circle cx="12" cy="12" r="1.6" />
+    <circle cx="19" cy="12" r="1.6" />
+  </svg>
+);
+
+const MENU_ITEM = "px-4 py-2 text-left text-[0.9rem] hover:bg-ink/5";
+
+/** 내 댓글의 수정과 삭제를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
+const CommentMenu = ({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+  const pick = (action: () => void) => () => {
+    setIsOpen(false);
+    action();
+  };
+  return (
+    // 버튼은 누르기 쉽게 32px로 두고, 음수 여백으로 댓글 첫 줄 높이 안에 맞춘다.
+    <div ref={ref} className="relative -my-1.5 -mr-1.5 shrink-0">
+      <button
+        type="button"
+        aria-label="댓글 메뉴"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(open => !open)}
+        className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
+      >
+        <MoreIcon />
+      </button>
+      {isOpen && (
+        <div role="menu" className="absolute top-full right-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
+          <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
+            수정
+          </button>
+          <button type="button" role="menuitem" onClick={pick(onDelete)} className={cx(MENU_ITEM, "text-thread")}>
+            삭제
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment; isMine: boolean; nameOf: IEntryColumnProps["nameOf"]; onChanged: () => void }) => {
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
@@ -319,28 +377,20 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
 
   return (
     <li className="text-[0.9rem] leading-snug">
-      <div className="flex items-end gap-2">
-        <p className="min-w-0 flex-1">
-          <span className="mr-1.5 font-bold" style={{ color: author.color }}>
-            {author.name}
-          </span>
-          <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
-        </p>
-        {(comment.editedAt || isMine) && (
-          <span className="flex shrink-0 items-center gap-1.5">
-            {comment.editedAt && <span className="text-[0.75rem] text-muted">수정함</span>}
-            {isMine && (
-              <>
-                <button type="button" onClick={() => setDialog("edit")} className={COMMENT_ACTION}>
-                  수정
-                </button>
-                <button type="button" onClick={() => setDialog("delete")} className={COMMENT_ACTION}>
-                  삭제
-                </button>
-              </>
-            )}
-          </span>
-        )}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p>
+            <span className="mr-1.5 font-bold" style={{ color: author.color }}>
+              {author.name}
+            </span>
+            <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
+          </p>
+          <p className="mt-0.5 text-[0.75rem] text-muted">
+            {formatTime(comment.createdAt)}
+            {comment.editedAt && " · 수정함"}
+          </p>
+        </div>
+        {isMine && <CommentMenu onEdit={() => setDialog("edit")} onDelete={() => setDialog("delete")} />}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
       {dialog === "delete" && (
@@ -395,7 +445,7 @@ const Comments = ({
   return (
     <div className="mt-3 border-t border-dashed border-line pt-3">
       {entry.comments.length > 0 && (
-        <ul className="mb-2 flex flex-col gap-1.5">
+        <ul className="mb-3 flex flex-col gap-2.5">
           {entry.comments.map(comment => (
             <CommentItem key={comment.id} comment={comment} isMine={comment.authorId === viewerId} nameOf={nameOf} onChanged={onChanged} />
           ))}
