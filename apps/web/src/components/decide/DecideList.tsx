@@ -3,7 +3,7 @@ import type { IQuestionSummary } from "../../api";
 import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
 import { PageHeader } from "../PageHeader";
-import { Button } from "../ui";
+import { Button, PersonDots } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const statusOf = (q: IQuestionSummary, partnerName: string) => {
@@ -13,7 +13,15 @@ const statusOf = (q: IQuestionSummary, partnerName: string) => {
 };
 
 /** 질문별로 모아 두고 제목이나 선택지로 찾는다 */
-export const DecideList = ({ partnerName, onOpenSettings }: { partnerName: string; onOpenSettings: () => void }) => {
+export const DecideList = ({
+  partnerName,
+  colors,
+  onOpenSettings,
+}: {
+  partnerName: string;
+  colors: { mine: string; partner: string };
+  onOpenSettings: () => void;
+}) => {
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
   // 글자를 칠 때마다 부르지 않게 잠깐 기다렸다가 찾는다. 찾는 동안은 앞 결과를 그대로 보여 준다.
@@ -67,6 +75,11 @@ export const DecideList = ({ partnerName, onOpenSettings }: { partnerName: strin
                   <QuestionTags kind={q.kind} mode={q.mode} />
                   <span className={status.tone}>{status.text}</span>
                   {q.messageCount > 0 && <span className="text-muted">이야기 {q.messageCount}</span>}
+                  <PersonDots
+                    className="ml-auto self-end"
+                    mine={q.mineAnswered ? colors.mine : undefined}
+                    partner={q.partnerAnswered ? colors.partner : undefined}
+                  />
                 </div>
               </button>
             </li>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCalendar } from "../queries";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS } from "../dates";
 import { haptic } from "../haptics";
-import { ChevronIcon, cx, Modal } from "./ui";
+import { ChevronIcon, cx, Modal, PersonDots } from "./ui";
 
 interface ICalendarPopupProps {
   selected: string;
@@ -85,10 +85,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
                 )}
               >
                 {Number(day.slice(8))}
-                <span className="flex h-1.5 gap-0.5">
-                  {marks?.mine && <span className="size-1.5 rounded-full" style={{ background: myColor }} />}
-                  {marks?.partner && <span className="size-1.5 rounded-full" style={{ background: partnerColor }} />}
-                </span>
+                <PersonDots mine={marks?.mine ? myColor : undefined} partner={marks?.partner ? partnerColor : undefined} />
               </button>
             );
           })}

@@ -197,7 +197,7 @@ const AppBody = () => {
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {
       case "decide":
-        return <DecideList partnerName={partner.nickname} onOpenSettings={openSettings} />;
+        return <DecideList partnerName={partner.nickname} colors={colors} onOpenSettings={openSettings} />;
       case "decide-new":
         return <NewQuestion onOpenSettings={openSettings} />;
       case "question":

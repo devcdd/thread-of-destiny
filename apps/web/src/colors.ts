@@ -4,6 +4,15 @@ import type { TDevKey } from "./api";
 /** 설정에서 고를 수 있는 내 색. 밝은 화면과 어두운 화면 모두에서 글자로 읽히는 채도로 골랐다 */
 export const PALETTE = ["#5b7fa6", "#c4697c", "#6f9a74", "#c58b4b", "#8a6fb0", "#4f9c9c", "#d0735a", "#7d7a74"];
 
+/** 카드 배경에 사람 색을 살짝 섞는다. 투명도 대신 카드색에 섞어서 페이지 배경과 카드의 구분을 지킨다 */
+export const tintOf = (color: string) => `color-mix(in srgb, ${color} 3%, var(--color-card))`;
+
+/** 사람 색 테두리. 진한 색 그대로 두르면 카드가 무거워 보여서 카드색에 섞어 연하게 한다 */
+export const strokeOf = (color: string) => `color-mix(in srgb, ${color} 60%, var(--color-card))`;
+
+/** 사람 색 테두리 두께. 1px은 3% 배경과 함께 두면 색이 잘 구분되지 않는다 */
+export const ANSWERED_BORDER_WIDTH = 2.5;
+
 const MALE = "#5b7fa6";
 const FEMALE = "#c4697c";
 

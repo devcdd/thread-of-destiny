@@ -195,6 +195,14 @@ export const DecideIcon = () => (
   </Icon>
 );
 
+/** 누가 남겼는지 보여 주는 작은 점. 나, 상대 순서로 남긴 사람만 찍는다. 달력과 질문 목록이 같이 쓴다 */
+export const PersonDots = ({ mine, partner, className }: { mine?: string; partner?: string; className?: string }) => (
+  <span className={cx("flex h-1.5 gap-0.5", className)}>
+    {mine && <span className="size-1.5 rounded-full" style={{ background: mine }} />}
+    {partner && <span className="size-1.5 rounded-full" style={{ background: partner }} />}
+  </span>
+);
+
 export const BackIcon = () => <ChevronIcon direction="left" />;
 
 export const PokeIcon = () => (

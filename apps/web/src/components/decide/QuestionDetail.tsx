@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { addQuestionOption, answerQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
+import { ANSWERED_BORDER_WIDTH, strokeOf, tintOf } from "../../colors";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { haptic, type THaptic } from "../../haptics";
 import { josa } from "../../josa";
@@ -22,6 +23,10 @@ interface IQuestionDetailProps {
 }
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+/** 답이 들어온 칸은 답한 사람 색으로 테두리를 두르고 배경에 그 색을 섞는다. 공개 전이어도 답했으면 칠한다 */
+const answeredStyle = (color: string, isAnswered: boolean) =>
+  isAnswered ? { borderWidth: ANSWERED_BORDER_WIDTH, borderColor: strokeOf(color), backgroundColor: tintOf(color) } : undefined;
 
 const InlineForm = ({
   placeholder,
@@ -188,7 +193,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
           </ul>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
-            <div className="rounded-2xl border-l-4 bg-paper/60 px-3.5 py-3" style={{ borderColor: colors.mine }}>
+            <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.mine, Boolean(q.mine))}>
               <p className="mb-1 text-[0.8rem]" style={{ color: colors.mine }}>
                 {user.nickname} (나)
               </p>
@@ -238,7 +243,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                 </form>
               )}
             </div>
-            <div className="rounded-2xl border-l-4 bg-paper/60 px-3.5 py-3" style={{ borderColor: colors.partner }}>
+            <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.partner, q.partnerAnswered)}>
               <p className="mb-1 text-[0.8rem]" style={{ color: colors.partner }}>
                 {partner.nickname}
               </p>

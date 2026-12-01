@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { addComment, deletePhoto, saveEntry, uploadPhoto, type IEntry, type IPhoto, type IUser } from "../api";
+import { tintOf } from "../colors";
 import { formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
@@ -283,7 +284,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
       </header>
       <div
         className={cx("rounded-3xl border bg-card p-3.5 shadow-sm shadow-ink/[0.03]", entry ? "border-line" : "border-dashed border-line")}
-        style={entry ? { borderTopColor: color, borderTopWidth: 3 } : undefined}
+        style={entry ? { borderTopColor: color, borderTopWidth: 3, backgroundColor: tintOf(color) } : undefined}
       >
         {content}
       </div>
