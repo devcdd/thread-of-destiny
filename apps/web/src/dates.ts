@@ -34,10 +34,11 @@ export const addDays = (day: string, delta: number) => {
   return fromUtc(date);
 };
 
-/** 11월 30일 (월) */
-export const formatDayLabel = (day: string) => {
+/** 11월 30일 (월). 올해가 아니면 지난해 날짜와 헷갈리지 않게 2025년 11월 30일 (일)처럼 연도를 붙인다 */
+export const formatDayLabel = (day: string, today = koreanToday()) => {
   const date = toUtc(day);
-  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
+  const year = day.slice(0, 4) === today.slice(0, 4) ? "" : `${date.getUTCFullYear()}년 `;
+  return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
 };
 
 /** 2026년 11월 */
