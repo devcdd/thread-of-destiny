@@ -16,6 +16,9 @@ final class PushNotifications: NSObject {
         }
     }
 
+    /// 웹에 이벤트를 보낸다. WebShell이 채운다
+    var emit: ((String, String) -> Void)?
+
     private var pendingPath: String?
     private var tokenWaiters: [CheckedContinuation<String, Error>] = []
 
@@ -55,6 +58,17 @@ final class PushNotifications: NSObject {
         }
     }
 
+    /// 알림 내용(userInfo)을 웹이 읽을 JSON으로 바꾼다. 문자열이 아닌 키는 버린다
+    nonisolated static func json(_ userInfo: [AnyHashable: Any]) -> String {
+        var payload: [String: Any] = [:]
+        for (key, value) in userInfo {
+            if let key = key as? String { payload[key] = value }
+        }
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload) else { return "{}" }
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+
     private func resumeWaiters(with result: Result<String, Error>) {
         let waiters = tokenWaiters
         tokenWaiters = []
@@ -77,11 +91,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     // 앱을 보고 있을 때도 배너를 띄운다. 다른 탭에 있으면 놓치기 쉽다.
+    // 웹에도 알려서 보고 있는 화면을 새로 받게 한다.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let json = PushNotifications.json(notification.request.content.userInfo)
+        Task { @MainActor in PushNotifications.shared.emit?("push", json) }
         completionHandler([.banner, .list, .sound])
     }
 
@@ -90,9 +107,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let path = response.notification.request.content.userInfo["path"] as? String
-        if let path {
-            Task { @MainActor in PushNotifications.shared.open(path: path) }
+        let userInfo = response.notification.request.content.userInfo
+        let path = userInfo["path"] as? String
+        let json = PushNotifications.json(userInfo)
+        Task { @MainActor in
+            PushNotifications.shared.emit?("pushOpened", json)
+            if let path { PushNotifications.shared.open(path: path) }
         }
         completionHandler()
     }

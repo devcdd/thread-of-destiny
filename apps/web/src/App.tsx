@@ -22,7 +22,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
-import { nativeApp } from "./nativeApp";
+import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders } from "./queries";
 import { navigate, useRoute } from "./router";
@@ -180,6 +180,8 @@ const AppBody = () => {
   useEffect(() => {
     if (badge !== undefined) void nativeApp.setBadge(badge).catch(() => undefined);
   }, [badge]);
+  // 앱을 보고 있을 때 온 푸시는 배너만 뜨고 화면은 그대로라서, 보고 있는 데이터를 새로 받는다.
+  useEffect(() => onNativeEvent("push", () => void queryClient.invalidateQueries()), [queryClient]);
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };

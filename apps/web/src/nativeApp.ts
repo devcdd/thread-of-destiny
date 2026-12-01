@@ -1,4 +1,4 @@
-import { callNative, HAS_NATIVE_BRIDGE } from "./shell";
+import { callNative, HAS_NATIVE_BRIDGE, onNative } from "./shell";
 
 // iOS 앱(apps/ios/ThreadOfDestiny/NativeFeatures.swift)이 열어 둔 기능. 앱 버전마다 되는 기능이 달라서
 // appInfo의 capabilities에 있는 것만 보낸다. 브라우저나 예전 앱에서는 아무것도 하지 않고 undefined를 돌려준다.
@@ -49,4 +49,15 @@ export const nativeApp = {
   /** iOS가 횟수를 제한해서 불러도 창이 안 뜰 수 있다 */
   requestReview: () => send({ type: "requestReview" }),
   setTheme: (theme: "system" | "light" | "dark") => send({ type: "setTheme", theme }),
+  /** 앱 안에서 열 외부 도메인(하위 도메인 포함). 카카오 도메인은 앱에 이미 들어 있고, 부를 때마다 목록을 통째로 바꾼다 */
+  setInAppHosts: (hosts: string[]) => send({ type: "setInAppHosts", hosts }),
 };
+
+/**
+ * 앱이 보내는 이벤트. 이벤트가 없는 예전 앱에서는 아무 일도 일어나지 않는다.
+ * - push: 앱을 보고 있을 때 푸시가 왔다. payload는 푸시의 userInfo(aps, path 등)다
+ * - pushOpened: 사용자가 알림을 눌렀다. path가 있으면 앱이 그 화면도 연다
+ */
+export type TNativeEvent = "push" | "pushOpened";
+
+export const onNativeEvent = (type: TNativeEvent, listener: (payload: Record<string, unknown>) => void) => onNative(type, listener);

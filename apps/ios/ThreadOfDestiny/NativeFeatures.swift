@@ -12,6 +12,7 @@ enum NativeFeatures {
     static let capabilities = [
         "haptic", "state", "tabs", "pushRegister", "appInfo", "setBadge", "scheduleLocal", "cancelLocal", "listLocal",
         "openSettings", "share", "saveImage", "copy", "openInApp", "openExternal", "requestReview", "setTheme",
+        "events", "setInAppHosts",
     ]
 
     static func handle(_ type: String, _ message: [String: Any]) async throws -> Any? {
@@ -54,6 +55,9 @@ enum NativeFeatures {
             return nil
         case "setTheme":
             Theme.apply(message["theme"] as? String ?? "system")
+            return nil
+        case "setInAppHosts":
+            InAppHosts.set(message["hosts"] as? [String] ?? [])
             return nil
         default:
             throw BridgeError("모르는 메시지입니다: \(type)")
@@ -185,5 +189,21 @@ enum Theme {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             scene.windows.forEach { $0.overrideUserInterfaceStyle = style }
         }
+    }
+}
+
+/// 앱 안에서 열 외부 도메인. 다른 사이트에 다녀와야 하는 로그인이나 결제를 웹 배포만으로 붙이려고 웹이 정한다.
+/// 하위 도메인까지 같이 열린다. 앱을 다시 켜도 웹이 보내기 전부터 쓰이게 저장해 둔다
+@MainActor
+enum InAppHosts {
+    private static let key = "tod.inAppHosts"
+
+    static var extra: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+
+    static func set(_ hosts: [String]) {
+        let valid = hosts.map { $0.lowercased() }.filter { host in
+            host.contains(".") && host.allSatisfy { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        }
+        UserDefaults.standard.set(valid, forKey: key)
     }
 }

@@ -36,6 +36,27 @@ export const callNative = <T>(message: { type: string; [key: string]: unknown })
   return handler.postMessage(message) as Promise<T>;
 };
 
+type TNativeListener = (payload: Record<string, unknown>) => void;
+
+const listeners = new Map<string, Set<TNativeListener>>();
+
+// 앱(WebShell.emit)이 window.todNative.emit(type, payload)로 부른다.
+if (HAS_NATIVE_BRIDGE) {
+  (window as { todNative?: unknown }).todNative = {
+    emit: (type: string, payload?: Record<string, unknown>) => listeners.get(type)?.forEach(listener => listener(payload ?? {})),
+  };
+}
+
+/** 앱에서 생긴 일을 듣는다. 돌려준 함수를 부르면 그만 듣는다 */
+export const onNative = (type: string, listener: TNativeListener) => {
+  const set = listeners.get(type) ?? new Set();
+  set.add(listener);
+  listeners.set(type, set);
+  return () => {
+    set.delete(listener);
+  };
+};
+
 /** 답이 필요 없는 알림. 앱 밖이면 아무것도 하지 않는다 */
 export const notifyNative = (message: { type: string; [key: string]: unknown }) => {
   void nativeHandler()?.postMessage(message).catch(() => undefined);

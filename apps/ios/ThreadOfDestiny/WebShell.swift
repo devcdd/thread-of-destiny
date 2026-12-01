@@ -46,6 +46,8 @@ final class WebShell: NSObject {
     // 탭을 누른 직후 웹이 화면을 바꾸기 전에 보낸 옛 주소가 오면, 선택이 잠깐 앞 탭으로 돌아가 글자 굵기가 깜빡인다.
     // 누른 탭의 주소가 돌아오거나 잠시 지날 때까지 다른 주소는 무시한다.
     @ObservationIgnored private var pendingSelection: (path: String, until: Date)?
+    // 웹이 뜨기 전에 생긴 이벤트는 모아 두었다가 첫 state 때 보낸다.
+    @ObservationIgnored private var pendingEvents: [(type: String, json: String)] = []
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
@@ -78,6 +80,24 @@ final class WebShell: NSObject {
         #endif
         webView.load(URLRequest(url: AppConfig.baseURL))
         PushNotifications.shared.openPath = { [weak self] path in self?.open(path: path) }
+        PushNotifications.shared.emit = { [weak self] type, json in self?.emit(type, json: json) }
+    }
+
+    /// 앱에서 생긴 일을 웹(apps/web/src/shell.ts의 onNative)에 알린다. payload는 JSON으로 바꿀 수 있어야 한다
+    func emit(_ type: String, _ payload: [String: Any] = [:]) {
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        emit(type, json: json)
+    }
+
+    private func emit(_ type: String, json: String) {
+        guard isWebReady else {
+            pendingEvents.append((type, json))
+            if pendingEvents.count > 20 { pendingEvents.removeFirst() }
+            return
+        }
+        webView.evaluateJavaScript("window.todNative?.emit(\(jsString(type)), \(json))")
     }
 
     func reload() {
@@ -148,7 +168,12 @@ final class WebShell: NSObject {
         case "pushRegister":
             return try await PushNotifications.shared.register()
         case "state":
-            isWebReady = true
+            if !isWebReady {
+                isWebReady = true
+                let events = pendingEvents
+                pendingEvents = []
+                events.forEach { emit($0.type, json: $0.json) }
+            }
             // 값이 같아도 대입하면 SwiftUI가 탭바를 다시 그려서 바뀐 것만 넣는다.
             if let path = message["path"] as? String, acceptsPath(path), path != currentPath { currentPath = path }
             if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar { showsTabBar = showTabs }
@@ -182,11 +207,12 @@ final class WebShell: NSObject {
     }
 
     // 카카오 웹 로그인은 카카오 페이지에 다녀와서 우리 주소로 돌아와야 해서 앱 안에서 연다.
+    // 웹이 setInAppHosts로 더한 도메인도 같이 본다.
     private static let inAppHostSuffixes = ["kakao.com", "kakao.co.kr", "daum.net"]
 
     private func opensInApp(_ url: URL) -> Bool {
-        guard url.scheme == "https", let host = url.host else { return false }
-        return Self.inAppHostSuffixes.contains { host == $0 || host.hasSuffix("." + $0) }
+        guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
+        return (Self.inAppHostSuffixes + InAppHosts.extra).contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
     private func jsString(_ value: String) -> String {
@@ -205,6 +231,11 @@ extension WebShell: WKNavigationDelegate {
         // 우리 웹 밖으로 나가는 링크(전화, 메일, 다른 사이트)는 앱 안에 가두지 않고 시스템에 맡긴다.
         await UIApplication.shared.open(url)
         return .cancel
+    }
+
+    // 새로고침하면 웹이 다시 state를 보낼 때까지 todNavigate와 todNative가 없다.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        isWebReady = false
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
