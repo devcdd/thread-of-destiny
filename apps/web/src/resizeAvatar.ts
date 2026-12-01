@@ -1,5 +1,14 @@
-// hiphouse의 resizeAvatar를 그대로 옮겼다.
+// hiphouse의 resizeAvatar를 옮겨 왔다.
 const AVATAR_SIDE = 256;
+
+/**
+ * 프로필 사진으로 보낼 본문. 줄이는 일은 서버가 하므로 원본을 그대로 보낸다.
+ * 아이폰 앱 웹뷰가 고해상도 사진을 통째로 디코딩하다 메모리가 모자라 업로드가 끊겼기 때문이다.
+ * 서버가 읽지 못하는 HEIC가 그대로 넘어온 경우(맥에서 .heic를 고른 경우)만 브라우저에서 줄인다.
+ */
+export const avatarUploadBody = (file: File): Promise<Blob> =>
+  /image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name) ? resizeAvatar(file) : Promise.resolve(file);
+
 const QUALITY = 0.85;
 
 // 가운데를 정사각형으로 잘라 256×256으로 줄인다. 서버는 256KB를 넘으면 거절해서

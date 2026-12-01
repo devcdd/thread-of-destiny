@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
@@ -57,5 +58,55 @@ func TestValidateAvatar(t *testing.T) {
 				t.Fatalf("got (%q, %v), want %q", got, err, c.wantType)
 			}
 		})
+	}
+}
+
+func TestProcessAvatar(t *testing.T) {
+	// 가로로 긴 원본은 가운데 정사각형을 잘라 256×256 JPEG가 된다.
+	out, err := processAvatar(encodeTestImage(t, 1600, 900, jpegEnc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(out))
+	if err != nil || format != "jpeg" || cfg.Width != avatarSide || cfg.Height != avatarSide {
+		t.Fatalf("got %s %dx%d, %v", format, cfg.Width, cfg.Height, err)
+	}
+	// 작은 원본은 키우지 않는다.
+	out, err = processAvatar(encodeTestImage(t, 100, 300, pngEnc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _, _ := image.DecodeConfig(bytes.NewReader(out)); cfg.Width != 100 || cfg.Height != 100 {
+		t.Errorf("작은 원본: %dx%d", cfg.Width, cfg.Height)
+	}
+	// 가운데만 빨갛게 칠한 원본을 자르면 결과 전체가 빨개야 한다. 왼쪽 위부터 자르면 검은 부분이 섞인다.
+	src := image.NewRGBA(image.Rect(0, 0, 1200, 400))
+	for y := 0; y < 400; y++ {
+		for x := 400; x < 800; x++ {
+			src.Set(x, y, color.RGBA{R: 255, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, src); err != nil {
+		t.Fatal(err)
+	}
+	out, err = processAvatar(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cropped, _, err := image.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []image.Point{{5, 5}, {128, 128}, {250, 250}} {
+		if r, g, _, _ := cropped.At(p.X, p.Y).RGBA(); r>>8 < 200 || g>>8 > 60 {
+			t.Errorf("%v는 가운데의 빨간 부분이어야 한다: r=%d g=%d", p, r>>8, g>>8)
+		}
+	}
+	if _, err := processAvatar(encodeTestImage(t, 10, 10, gifEnc)); err == nil {
+		t.Error("GIF는 막아야 한다")
+	}
+	if _, err := processAvatar([]byte("not an image")); err == nil {
+		t.Error("이미지가 아니면 막아야 한다")
 	}
 }

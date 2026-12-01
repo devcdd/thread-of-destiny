@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
 import { PALETTE } from "../colors";
 import { haptic } from "../haptics";
-import { resizeAvatar } from "../resizeAvatar";
+import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
@@ -147,7 +147,7 @@ export const SettingsDialog = ({
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) run("avatar", async () => uploadAvatar(await resizeAvatar(file)));
+                if (file) run("avatar", async () => uploadAvatar(await avatarUploadBody(file)));
               }}
             />
           </div>

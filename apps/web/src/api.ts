@@ -264,7 +264,7 @@ export const updateMe = (patch: { nickname?: string; color?: string }) =>
   request<IUser>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });
 
 export const uploadAvatar = (image: Blob) =>
-  request<IUser>("/api/me/avatar", { method: "PUT", body: image, headers: { "Content-Type": image.type } });
+  request<IUser>("/api/me/avatar", { method: "PUT", body: image, headers: { "Content-Type": image.type || "application/octet-stream" } });
 
 export const deleteAvatar = () => request<IUser>("/api/me/avatar", { method: "DELETE" });
 
