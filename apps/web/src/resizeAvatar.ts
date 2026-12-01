@@ -1,19 +1,20 @@
 // hiphouse의 resizeAvatar를 옮겨 왔다.
+import { heicToJpeg, isHeicFile } from "./heic";
+
 const AVATAR_SIDE = 256;
 
 /**
  * 프로필 사진으로 보낼 본문. 줄이는 일은 서버가 하므로 원본을 그대로 보낸다.
  * 아이폰 앱 웹뷰가 고해상도 사진을 통째로 디코딩하다 메모리가 모자라 업로드가 끊겼기 때문이다.
- * 서버가 읽지 못하는 HEIC가 그대로 넘어온 경우(맥에서 .heic를 고른 경우)만 브라우저에서 줄인다.
+ * 서버가 읽지 못하는 HEIC가 그대로 넘어온 경우(PC에서 .heic를 고른 경우)만 JPEG로 바꿔 브라우저에서 줄인다.
  */
-export const avatarUploadBody = (file: File): Promise<Blob> =>
-  /image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name) ? resizeAvatar(file) : Promise.resolve(file);
+export const avatarUploadBody = async (file: File): Promise<Blob> => (isHeicFile(file) ? resizeAvatar(await heicToJpeg(file)) : file);
 
 const QUALITY = 0.85;
 
 // 가운데를 정사각형으로 잘라 256×256으로 줄인다. 서버는 256KB를 넘으면 거절해서
 // 휴대폰 원본 사진은 이 과정을 거쳐야 올라간다. canvas로 다시 그리면서 EXIF(촬영 위치 등)도 사라진다.
-export async function resizeAvatar(file: File): Promise<Blob> {
+export async function resizeAvatar(file: Blob): Promise<Blob> {
   // createImageBitmap은 EXIF 회전값을 반영해서 그려 세로 사진이 눕지 않는다.
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error("이미지를 읽지 못했습니다");

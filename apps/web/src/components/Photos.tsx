@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
 import type { IPhoto } from "../api";
 import { haptic } from "../haptics";
+import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "../heic";
 import { nativeApp, supports } from "../nativeApp";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "../zoom";
@@ -11,8 +12,8 @@ import { ChevronIcon, cx, useScrollLock } from "./ui";
 export const PHOTOS_PER_ENTRY = 2;
 /** 원본 한 장의 최대 크기. 서버의 photoMaxBytes와 맞춘다 */
 export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
-// 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다.
-export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+// 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다. PC는 HEIC를 골라 브라우저에서 바꾼다.
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp" + HEIC_ACCEPT;
 
 /** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로 보여 준다. 누르면 크게 연다 */
 export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
@@ -328,6 +329,7 @@ export const PhotoPicker = ({
   onError: (message: string) => void;
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [converting, setConverting] = useState(false);
   const kept = existing.filter(photo => !draft.remove.includes(photo.id));
   const count = kept.length + draft.add.length;
   const [previews, setPreviews] = useState<string[]>([]);
@@ -366,11 +368,18 @@ export const PhotoPicker = ({
       {count < PHOTOS_PER_ENTRY && (
         <button
           type="button"
+          disabled={converting}
           onClick={() => fileRef.current?.click()}
-          className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink"
+          className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
         >
-          <span className="text-[1.2rem] leading-none">+</span>
-          사진
+          {converting ? (
+            "바꾸는 중"
+          ) : (
+            <>
+              <span className="text-[1.2rem] leading-none">+</span>
+              사진
+            </>
+          )}
         </button>
       )}
       <span className="ml-auto self-end font-sans text-[11px] text-muted tabular-nums">
@@ -382,20 +391,32 @@ export const PhotoPicker = ({
         accept={PHOTO_ACCEPT}
         multiple
         hidden
-        onChange={event => {
+        onChange={async event => {
           const picked = [...(event.target.files ?? [])];
           event.target.value = "";
-          const tooBig = picked.find(file => file.size > PHOTO_MAX_BYTES);
-          if (tooBig) {
+          const room = PHOTOS_PER_ENTRY - count;
+          let ready = picked.slice(0, room);
+          if (ready.some(isHeicFile)) {
+            setConverting(true);
+            try {
+              ready = await Promise.all(ready.map(file => (isHeicFile(file) ? heicToJpeg(file) : file)));
+            } catch (reason) {
+              haptic("warning");
+              onError(reason instanceof Error ? reason.message : "HEIC 사진을 읽지 못했어요.");
+              return;
+            } finally {
+              setConverting(false);
+            }
+          }
+          if (ready.some(file => file.size > PHOTO_MAX_BYTES)) {
             haptic("warning");
             onError("사진은 한 장에 20MB까지 올릴 수 있어요.");
             return;
           }
-          const room = PHOTOS_PER_ENTRY - count;
           if (picked.length > room) haptic("warning");
           else if (picked.length > 0) haptic("soft");
           if (picked.length > room) onError(`사진은 하루에 ${PHOTOS_PER_ENTRY}장까지라서 ${room}장만 담았어요.`);
-          onChange({ ...draft, add: [...draft.add, ...picked.slice(0, room)] });
+          onChange({ ...draft, add: [...draft.add, ...ready] });
         }}
       />
     </div>
