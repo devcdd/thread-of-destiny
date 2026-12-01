@@ -1,12 +1,13 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
-import { PALETTE } from "../colors";
+import { isHardToRead, PALETTE } from "../colors";
 import { haptic } from "../haptics";
 import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow } from "./NotificationRow";
+import { useToast } from "./Toast";
 import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 
 interface ISettingsDialogProps {
@@ -46,6 +47,11 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 type TBusy = "avatar" | "nickname" | "color";
 
+// 직접 고르기 동그라미. 아직 고르지 않았을 때 무지개로 "아무 색이나"를 보여 준다.
+const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e05aa8, #e05a5a)";
+// 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
+const CUSTOM_COLOR_SAVE_MS = 600;
+
 export const SettingsDialog = ({
   user,
   color,
@@ -67,6 +73,7 @@ export const SettingsDialog = ({
   onDeleteAccount,
   onClose,
 }: ISettingsDialogProps) => {
+  const toast = useToast();
   const [nickname, setNickname] = useState(user.nickname);
   const [busy, setBusy] = useState<TBusy>();
   const [error, setError] = useState<string>();
@@ -78,7 +85,7 @@ export const SettingsDialog = ({
     setStartedOnError(undefined);
     updateStartedOn(startedOnDraft)
       .then(() => {
-        haptic("success");
+        toast("사귄 날을 바꿨어요");
         onStartedOnChange();
       })
       .catch(reason => {
@@ -101,12 +108,12 @@ export const SettingsDialog = ({
   };
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const run = (kind: TBusy, task: () => Promise<IUser>) => {
+  const run = (kind: TBusy, task: () => Promise<IUser>, done: string) => {
     setBusy(kind);
     setError(undefined);
-    task()
+    return task()
       .then(user => {
-        haptic("success");
+        toast(done);
         onUserChange(user);
       })
       .catch(reason => {
@@ -114,6 +121,20 @@ export const SettingsDialog = ({
         setError(reason instanceof Error ? reason.message : String(reason));
       })
       .finally(() => setBusy(undefined));
+  };
+
+  const [customDraft, setCustomDraft] = useState<string>();
+  const customTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(customTimerRef.current), []);
+  const shownColor = customDraft ?? color;
+  const isCustom = customDraft !== undefined || !PALETTE.includes(color);
+  const pickCustom = (value: string) => {
+    setCustomDraft(value);
+    clearTimeout(customTimerRef.current);
+    customTimerRef.current = setTimeout(() => {
+      // 저장이 끝나 color가 바뀐 뒤에 지워야 예전 색으로 잠깐 돌아가지 않는다.
+      void run("color", () => updateMe({ color: value }), "내 색을 바꿨어요").finally(() => setCustomDraft(undefined));
+    }, CUSTOM_COLOR_SAVE_MS);
   };
 
   return (
@@ -134,7 +155,7 @@ export const SettingsDialog = ({
                 {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
               </Button>
               {user.avatarUrl && (
-                <Button variant="ghost" disabled={busy !== undefined} onClick={() => run("avatar", deleteAvatar)}>
+                <Button variant="ghost" disabled={busy !== undefined} onClick={() => run("avatar", deleteAvatar, "프로필 사진을 지웠어요")}>
                   지우기
                 </Button>
               )}
@@ -147,7 +168,7 @@ export const SettingsDialog = ({
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) run("avatar", async () => uploadAvatar(await avatarUploadBody(file)));
+                if (file) run("avatar", async () => uploadAvatar(await avatarUploadBody(file)), "프로필 사진을 바꿨어요");
               }}
             />
           </div>
@@ -155,7 +176,7 @@ export const SettingsDialog = ({
             className="mt-3 flex gap-1.5"
             onSubmit={event => {
               event.preventDefault();
-              run("nickname", () => updateMe({ nickname }));
+              run("nickname", () => updateMe({ nickname }), "닉네임을 바꿨어요");
             }}
           >
             <input
@@ -179,21 +200,41 @@ export const SettingsDialog = ({
                 aria-label={`색 ${swatch}`}
                 aria-pressed={swatch === user.color}
                 disabled={busy !== undefined}
-                onClick={() => run("color", () => updateMe({ color: swatch }))}
+                onClick={() => run("color", () => updateMe({ color: swatch }), "내 색을 바꿨어요")}
                 className={cx(
                   "size-8 rounded-full border-2 transition-transform",
-                  swatch === color ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+                  swatch === color && customDraft === undefined ? "scale-110 border-ink" : "border-transparent hover:scale-105",
                 )}
                 style={{ background: swatch }}
               />
             ))}
+            <label
+              title="직접 고르기"
+              className={cx(
+                "relative size-8 cursor-pointer rounded-full border-2 transition-transform",
+                isCustom ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+              )}
+              style={{ background: isCustom ? shownColor : RAINBOW }}
+            >
+              <input
+                type="color"
+                aria-label="색 직접 고르기"
+                value={shownColor}
+                disabled={busy !== undefined}
+                onChange={event => pickCustom(event.target.value)}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+            </label>
             {user.color && (
-              <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }))}>
+              <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }), "기본 색으로 돌렸어요")}>
                 기본 색
               </Button>
             )}
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
+          {isCustom && isHardToRead(shownColor) && (
+            <p className="mt-1 text-[0.8rem] text-thread">이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보일 수 있어요.</p>
+          )}
         </Row>
         <NotificationRow Row={Row} />
         <Row label="화면 모드">
