@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { addQuestionOption, answerQuestion, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
 import { ANSWERED_BORDER_WIDTH, strokeOf, tintOf } from "../../colors";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
+import { useDraft } from "../../drafts";
 import { haptic, type THaptic } from "../../haptics";
 import { josa } from "../../josa";
 import { navigate } from "../../router";
@@ -76,7 +77,8 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   const [actionError, setError] = useState<string>();
   const error = actionError ?? questionQuery.error?.message;
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
+  const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
   const [isBusy, setIsBusy] = useState(false);
   const toast = useToast();
 
@@ -208,7 +210,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
               <p className="mb-1 text-[0.8rem]" style={{ color: colors.mine }}>
                 {user.nickname} (나)
               </p>
-              {q.mine && !isEditing ? (
+              {q.mine && !isEditing && !(draft.trim() && draft !== q.mine.body) ? (
                 <>
                   <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{q.mine.body}</p>
                   {q.canChange && (
@@ -230,7 +232,11 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                   onSubmit={event => {
                     event.preventDefault();
                     void act(() => answerQuestion(q.id, { body: draft }), q.mine ? "답을 고쳤어요" : "답을 남겼어요")
-                      .then(() => setIsEditing(false))
+                      .then(() => {
+                        setIsEditing(false);
+                        setDraft("");
+                        clearAnswerDraft();
+                      })
                       .catch(() => undefined);
                   }}
                 >
@@ -242,8 +248,14 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                     className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"
                   />
                   <div className="flex justify-end gap-1">
-                    {isEditing && (
-                      <Button variant="ghost" onClick={() => setIsEditing(false)}>
+                    {q.mine && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setIsEditing(false);
+                          setDraft("");
+                        }}
+                      >
                         취소
                       </Button>
                     )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createQuestion, type TQuestionKind, type TQuestionMode } from "../../api";
 import { queryKeys, useInvalidate } from "../../queries";
@@ -19,6 +19,27 @@ const MODE_HINTS: Record<TQuestionMode, string> = {
   together: "답이 바로 보이고, 질문 안에서 대화하며 정해요.",
 };
 
+interface IFormDraft {
+  kind: TQuestionKind;
+  mode: TQuestionMode;
+  options: string[];
+}
+
+const EMPTY_FORM: IFormDraft = { kind: "choice", mode: "each", options: ["", ""] };
+const EMPTY_FORM_JSON = JSON.stringify(EMPTY_FORM);
+
+const parseForm = (raw: string): IFormDraft => {
+  try {
+    const value = JSON.parse(raw) as Partial<IFormDraft>;
+    if (value.kind && value.kind in KIND_LABELS && value.mode && value.mode in MODE_LABELS && Array.isArray(value.options) && value.options.length >= 2) {
+      return { kind: value.kind, mode: value.mode, options: value.options.map(String) };
+    }
+  } catch {
+    // 깨진 초안은 버리고 처음 상태로 시작한다.
+  }
+  return EMPTY_FORM;
+};
+
 const INPUT =
   "h-10 w-full rounded-2xl border border-line bg-card px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
@@ -26,9 +47,18 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
   const [title, setTitle, clearTitle] = useDraft("new-question");
-  const [kind, setKind] = useState<TQuestionKind>("choice");
-  const [mode, setMode] = useState<TQuestionMode>("each");
-  const [options, setOptions] = useState(["", ""]);
+  // 제목 말고 고른 방식과 선택지도 남겨서, 앱이 새로 불러와져도 쓰던 질문이 그대로 남는다.
+  const [formJson, setFormJson, clearForm] = useDraft("new-question.form", EMPTY_FORM_JSON);
+  const { kind, mode, options } = parseForm(formJson);
+  const updateForm = (patch: (form: IFormDraft) => Partial<IFormDraft>) =>
+    setFormJson(raw => {
+      const form = parseForm(raw);
+      return JSON.stringify({ ...form, ...patch(form) });
+    });
+  const setKind = (next: TQuestionKind) => updateForm(() => ({ kind: next }));
+  const setMode = (next: TQuestionMode) => updateForm(() => ({ mode: next }));
+  const setOptions = (next: SetStateAction<string[]>) =>
+    updateForm(form => ({ options: typeof next === "function" ? next(form.options) : next }));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -42,6 +72,7 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
     createQuestion({ title, kind, mode, options: kind === "choice" ? filled : [] })
       .then(question => {
         clearTitle();
+        clearForm();
         toast("질문을 보냈어요");
         // 방금 만든 질문은 캐시에 넣어 두고 바로 그 화면으로 간다. 목록과 앱바 배지는 다시 받는다.
         queryClient.setQueryData(queryKeys.question(question.id), question);
