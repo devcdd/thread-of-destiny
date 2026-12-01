@@ -49,9 +49,10 @@ func (a *app) loadPhotos(ctx context.Context, e *entry) error {
 }
 
 // myEditableEntry는 내 글이고 아직 고칠 수 있는 날(쓴 날)인지 확인한다. 사진도 글과 같은 기간에만 더하고 뺀다.
+// adding이면 글을 남긴 직후 자정이 지나도 사진을 올릴 수 있게 canAddPhoto로 본다.
 func (a *app) myEditableEntry(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
-}, entryID string, u user, lock bool) (entry, int, error) {
+}, entryID string, u user, lock, adding bool) (entry, int, error) {
 	query := `select ` + entryCols + ` from entries where id::text = $1 and user_id = $2`
 	if lock {
 		query += ` for update`
@@ -63,7 +64,11 @@ func (a *app) myEditableEntry(ctx context.Context, q interface {
 	if err != nil {
 		return e, http.StatusInternalServerError, err
 	}
-	if !e.Editable {
+	allowed := e.Editable
+	if adding {
+		allowed = canAddPhoto(e.CreatedAt, a.now())
+	}
+	if !allowed {
 		return e, http.StatusForbidden, errors.New("사진은 글을 쓴 날에만 더하거나 뺄 수 있습니다")
 	}
 	return e, 0, nil
@@ -83,7 +88,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	entryID := r.PathValue("id")
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 자리가 있는지 먼저 본다.
-	if _, status, err := a.myEditableEntry(ctx, a.db, entryID, u, false); err != nil {
+	if _, status, err := a.myEditableEntry(ctx, a.db, entryID, u, false, true); err != nil {
 		a.statusError(w, r, status, err)
 		return
 	}
@@ -125,7 +130,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	// 두 장을 동시에 올려도 세 장이 되지 않게 글을 잠그고 다시 센다.
-	e, status, err := a.myEditableEntry(ctx, tx, entryID, u, true)
+	e, status, err := a.myEditableEntry(ctx, tx, entryID, u, true, true)
 	if err != nil {
 		a.statusError(w, r, status, err)
 		return
@@ -159,7 +164,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
-	e, status, err := a.myEditableEntry(ctx, a.db, r.PathValue("id"), u, false)
+	e, status, err := a.myEditableEntry(ctx, a.db, r.PathValue("id"), u, false, false)
 	if err != nil {
 		a.statusError(w, r, status, err)
 		return

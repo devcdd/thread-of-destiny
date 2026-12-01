@@ -97,6 +97,18 @@ func canEdit(createdAt time.Time, now time.Time) bool {
 	return dayOf(createdAt).Equal(dayOf(now))
 }
 
+// 글을 남기고 사진을 올리는 사이 자정이 지나도 이만큼은 사진을 더할 수 있다.
+const photoGraceAfterCreate = 10 * time.Minute
+
+// canAddPhoto는 글에 사진을 더할 수 있는지 본다. 글을 고칠 수 있는 날이거나, 날짜가 바뀌었어도 글을 만든 지 얼마 안 됐으면 된다.
+func canAddPhoto(createdAt, now time.Time) bool {
+	if canEdit(createdAt, now) {
+		return true
+	}
+	since := now.Sub(createdAt)
+	return since >= 0 && since <= photoGraceAfterCreate
+}
+
 func cleanBody(s string, maxRunes int) (string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {

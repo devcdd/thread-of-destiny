@@ -136,3 +136,20 @@ func TestDayChanged(t *testing.T) {
 		}
 	}
 }
+
+func TestCanAddPhotoAfterMidnight(t *testing.T) {
+	created := time.Date(2026, 11, 30, 23, 58, 0, 0, kst)
+	if !canAddPhoto(created, time.Date(2026, 11, 30, 23, 59, 0, 0, kst)) {
+		t.Fatal("쓴 날에는 더할 수 있다")
+	}
+	if !canAddPhoto(created, created.Add(photoGraceAfterCreate)) {
+		t.Fatal("자정이 지나도 만든 지 10분 안이면 더할 수 있다")
+	}
+	if canAddPhoto(created, created.Add(photoGraceAfterCreate+time.Second)) {
+		t.Fatal("10분이 지나 날짜가 바뀌었으면 막는다")
+	}
+	// 이용권으로 지난 날짜에 쓴 글도 기준은 글을 만든 때다.
+	if canAddPhoto(time.Date(2026, 11, 29, 12, 0, 0, 0, kst), time.Date(2026, 11, 30, 0, 5, 0, 0, kst)) {
+		t.Fatal("전날 한낮에 만든 글은 막는다")
+	}
+}
