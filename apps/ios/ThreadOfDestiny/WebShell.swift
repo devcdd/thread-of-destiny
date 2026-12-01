@@ -127,11 +127,20 @@ final class WebShell: NSObject {
 
     /// 우리 웹 주소(/invite?code=… 등)를 앱 안에서 연다
     func open(path: String) {
+        guard let url = ownURL(path: path) else { return }
         if isWebReady {
             webView.evaluateJavaScript("window.todNavigate?.(\(jsString(path)))")
-        } else if let url = URL(string: path, relativeTo: AppConfig.baseURL) {
+        } else {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    /// 카카오 링크나 알림이 준 경로를 우리 주소로 푼다. "//다른호스트"나 "/\다른호스트"는 다른 사이트로 풀려서 거절한다
+    private func ownURL(path: String) -> URL? {
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
+              let url = URL(string: path, relativeTo: AppConfig.baseURL)?.absoluteURL,
+              isOwnPage(url) else { return nil }
+        return url
     }
 
     /// Universal Link(https://도메인/invite…)나 카카오톡 공유의 앱 실행 링크(kakao<앱 키>://kakaolink?path=…)를 연다.
@@ -145,7 +154,7 @@ final class WebShell: NSObject {
         }
         if url.scheme?.hasPrefix("kakao") == true && url.host == "kakaolink",
            let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value,
-           path.hasPrefix("/") {
+           ownURL(path: path) != nil {
             open(path: path)
             return true
         }
