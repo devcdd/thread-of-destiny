@@ -253,14 +253,14 @@ func (a *app) removePhotoFiles(id string) {
 var photoFileName = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(_thumb)?\.jpg$`)
 
 // GET /api/photos/{file} — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
-// 파일은 한 번 만들면 바뀌지 않아서 오래 캐시한다.
+// 파일은 한 번 만들면 바뀌지 않아서 오래 캐시하되, 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 둔다.
 func (a *app) handleGetPhoto(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("file")
 	if !photoFileName.MatchString(name) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeFile(w, r, a.photoPath(name))
 }
