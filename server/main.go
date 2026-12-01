@@ -205,6 +205,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/questions/{id}/options", a.requireCouple(a.handleAddOption))
 	mux.HandleFunc("POST /api/questions/{id}/messages", a.requireCouple(a.handleAddQuestionMessage))
 	mux.HandleFunc("POST /api/questions/{id}/poke", a.requireCouple(a.handlePoke))
+	mux.HandleFunc("PUT /api/questions/{id}/pinned", a.requireCouple(a.handlePinQuestion))
+	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.handleArchiveQuestion))
 	return mux
 }
 

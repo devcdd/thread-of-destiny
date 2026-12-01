@@ -4,7 +4,7 @@ import { parseRoute } from "./router";
 describe("parseRoute", () => {
   it("주소를 화면으로 바꾼다", () => {
     expect(parseRoute("/")).toEqual({ name: "diary" });
-    expect(parseRoute("/decide")).toEqual({ name: "decide" });
+    expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
@@ -18,6 +18,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/?day=2026-11-27")).toEqual({ name: "diary", day: "2026-11-27" });
     expect(parseRoute("/?day=nope")).toEqual({ name: "diary" });
     expect(parseRoute("/invite?code=ABC")).toEqual({ name: "invite" });
+  });
+
+  it("질문 목록은 쿼리스트링으로 보관함을 연다", () => {
+    expect(parseRoute("/decide?view=archived")).toEqual({ name: "decide", archived: true });
+    expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });
   });
 
   it("모르는 주소는 일상 기록으로 보낸다", () => {

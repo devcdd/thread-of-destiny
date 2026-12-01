@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { addQuestionOption, answerQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
+import { addQuestionOption, answerQuestion, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
 import { ANSWERED_BORDER_WIDTH, strokeOf, tintOf } from "../../colors";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { haptic, type THaptic } from "../../haptics";
@@ -10,7 +10,7 @@ import { CountedTextarea } from "../CountedTextarea";
 import { useToast } from "../Toast";
 import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
-import { Avatar, BackIcon, Button, ChevronIcon, cx } from "../ui";
+import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
@@ -126,12 +126,17 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
-        <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+        <button
+          type="button"
+          onClick={() => navigate(q.archivedAt ? "/decide?view=archived" : "/decide")}
+          className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink"
+        >
           <BackIcon />
           <span>우리 이거 정하자</span>
         </button>
       </PageHeader>
 
+      {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
       {q.pokedAt && (
         <p className="mb-3 rounded-2xl bg-thread/10 px-4 py-2.5 text-thread">
           콕! {josa(partner.nickname, "이", "가")} 답을 기다리고 있어요.
@@ -142,6 +147,11 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
         <div className="flex items-center gap-2 text-[0.8rem]">
           <Avatar user={q.authorId === user.id ? user : partner} color={nameOf(q.authorId).color} size={24} />
           <span style={{ color: nameOf(q.authorId).color }}>{nameOf(q.authorId).name}의 질문</span>
+          {q.pinnedAt && (
+            <span className="text-thread" aria-label="고정한 질문">
+              <PinIcon className="size-4" />
+            </span>
+          )}
           <span className="ml-auto flex gap-1.5">
             <QuestionTags kind={q.kind} mode={q.mode} />
           </span>
@@ -272,6 +282,29 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
         )}
         {error && <p className="mt-3 text-[0.9rem] text-thread">{error}</p>}
       </section>
+
+      <div className="mt-2 flex justify-end gap-1 text-[0.85rem]">
+        {!q.archivedAt && (
+          <Button
+            variant="ghost"
+            disabled={isBusy}
+            onClick={() =>
+              void act(() => pinQuestion(q.id, !q.pinnedAt), q.pinnedAt ? "고정을 풀었어요" : "목록 맨 위에 고정했어요").catch(() => undefined)
+            }
+          >
+            {q.pinnedAt ? "고정 풀기" : "고정"}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          disabled={isBusy}
+          onClick={() =>
+            void act(() => archiveQuestion(q.id, !q.archivedAt), q.archivedAt ? "보관함에서 꺼냈어요" : "보관함으로 옮겼어요").catch(() => undefined)
+          }
+        >
+          {q.archivedAt ? "보관함에서 꺼내기" : "보관"}
+        </Button>
+      </div>
 
       {q.mode === "together" && (
         <button

@@ -4,7 +4,7 @@ import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
 import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
-import { Button, PersonDots } from "../ui";
+import { Button, cx, PersonDots, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const statusOf = (q: IQuestionSummary, partnerName: string) => {
@@ -13,12 +13,19 @@ const statusOf = (q: IQuestionSummary, partnerName: string) => {
   return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
 };
 
-/** 질문별로 모아 두고 제목이나 선택지로 찾는다 */
+const TABS = [
+  { archived: false, label: "진행 중", path: "/decide" },
+  { archived: true, label: "보관함", path: "/decide?view=archived" },
+];
+
+/** 질문별로 모아 두고 제목이나 선택지로 찾는다. 고정한 질문은 맨 위에, 보관한 질문은 보관함에 둔다 */
 export const DecideList = ({
+  archived,
   partnerName,
   colors,
   onOpenSettings,
 }: {
+  archived: boolean;
   partnerName: string;
   colors: { mine: string; partner: string };
   onOpenSettings: () => void;
@@ -30,7 +37,7 @@ export const DecideList = ({
     const timer = setTimeout(() => setSearched(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
-  const questionsQuery = useQuestions(searched);
+  const questionsQuery = useQuestions(searched, archived);
   const questions = questionsQuery.data;
   const error = questionsQuery.error?.message;
 
@@ -51,12 +58,31 @@ export const DecideList = ({
           새 질문
         </Button>
       </div>
+      <div role="tablist" className="mt-3 flex gap-1">
+        {TABS.map(tab => (
+          <button
+            key={tab.label}
+            type="button"
+            role="tab"
+            aria-selected={tab.archived === archived}
+            onClick={() => navigate(tab.path, { replace: true })}
+            className={cx(
+              "rounded-full px-3.5 py-1.5 text-[0.9rem]",
+              tab.archived === archived ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
       {error && <p className="mt-4 text-center text-thread">{error}</p>}
       {questions === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
       {questions?.length === 0 && (
-        <p className="py-16 text-center text-muted">{query ? "찾는 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}</p>
+        <p className="py-16 text-center text-muted">
+          {query ? "찾는 질문이 없어요" : archived ? "보관한 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}
+        </p>
       )}
-      <ul className="mt-4 flex flex-col gap-2.5">
+      <ul className="mt-3 flex flex-col gap-2.5">
         {questions?.map(q => {
           const status = statusOf(q, partnerName);
           return (
@@ -67,6 +93,11 @@ export const DecideList = ({
                 className="w-full rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
               >
                 <div className="flex items-start gap-2">
+                  {q.pinnedAt && (
+                    <span className="mt-0.5 shrink-0 text-thread" aria-label="고정한 질문">
+                      <PinIcon className="size-4.5" />
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>
                   {q.pokedAt && (
                     <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>

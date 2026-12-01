@@ -22,6 +22,8 @@ type questionSummary struct {
 	// 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다.
 	PokedAt      *time.Time `json:"pokedAt"`
 	MessageCount int        `json:"messageCount"`
+	PinnedAt     *time.Time `json:"pinnedAt"`
+	ArchivedAt   *time.Time `json:"archivedAt"`
 }
 
 type questionOption struct {
@@ -60,11 +62,12 @@ const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.c
 	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $1),
 	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id <> $1),
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
-	(select count(*) from question_messages m where m.question_id = q.id)::int`
+	(select count(*) from question_messages m where m.question_id = q.id)::int,
+	q.pinned_at, q.archived_at`
 
 func scanSummary(row pgx.Row) (questionSummary, error) {
 	var s questionSummary
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount)
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt)
 	if s.MineAnswered {
 		s.PokedAt = nil
 	}
@@ -75,14 +78,17 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
 }
 
-// GET /api/questions?q= — 질문 제목이나 선택지로 찾는다. 최근에 만든 것부터 준다.
+// GET /api/questions?q=&archived=true — 질문 제목이나 선택지로 찾는다.
+// 기본은 보관하지 않은 질문을 고정한 것부터, 그다음 최근에 만든 것부터 준다. archived=true면 보관함을 최근에 보관한 것부터 준다.
 func (a *app) handleListQuestions(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	archived := r.URL.Query().Get("archived") == "true"
+	// 보관하면 고정이 풀려서, 두 목록 모두 이 정렬 하나로 된다.
 	rows, err := a.db.Query(r.Context(), `select `+summaryCols+` from questions q
-		where q.couple_id = $2 and ($3 = '' or q.title ilike $4 or exists (
+		where q.couple_id = $2 and (q.archived_at is not null) = $5 and ($3 = '' or q.title ilike $4 or exists (
 			select 1 from question_options o where o.question_id = q.id and o.label ilike $4))
-		order by q.created_at desc limit 200`, u.ID, u.CoupleID, q, likePattern(q))
+		order by q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc limit 200`, u.ID, u.CoupleID, q, likePattern(q), archived)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -381,10 +387,53 @@ func (a *app) handlePoke(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// waitingQuestions는 내가 아직 답하지 않은 질문 수다. 앱바 배지에 쓴다.
+// PUT /api/questions/{id}/pinned — 질문을 목록 맨 위에 고정하거나 푼다. 보관한 질문은 고정하지 않는다.
+func (a *app) handlePinQuestion(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Pinned bool `json:"pinned"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+		if body.Pinned && d.ArchivedAt != nil {
+			return http.StatusBadRequest, errors.New("보관한 질문은 고정할 수 없습니다")
+		}
+		// 이미 고정한 질문을 다시 고정해도 순서를 바꾸지 않는다.
+		_, err := a.db.Exec(r.Context(), `update questions set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id::text = $1`, d.ID, body.Pinned)
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+		return 0, nil
+	})
+}
+
+// PUT /api/questions/{id}/archived — 질문을 보관함으로 옮기거나 꺼낸다. 보관하면 고정이 풀린다.
+func (a *app) handleArchiveQuestion(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Archived bool `json:"archived"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+		_, err := a.db.Exec(r.Context(), `update questions
+			set archived_at = case when $2 then coalesce(archived_at, now()) end,
+				pinned_at = case when $2 then null else pinned_at end
+			where id::text = $1`, d.ID, body.Archived)
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+		return 0, nil
+	})
+}
+
+// waitingQuestions는 내가 아직 답하지 않은 질문 수다. 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
 func (a *app) waitingQuestions(ctx context.Context, u user) (int, error) {
 	var n int
-	err := a.db.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $1
+	err := a.db.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $1 and q.archived_at is null
 		and not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $2)`, u.CoupleID, u.ID).Scan(&n)
 	return n, err
 }

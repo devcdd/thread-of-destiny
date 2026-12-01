@@ -6,7 +6,7 @@ import { reloadIfUpdated } from "./appVersion";
 
 export type TRoute =
   | { name: "diary"; day?: string }
-  | { name: "decide" }
+  | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
   | { name: "question"; id: string }
   | { name: "question-chat"; id: string }
@@ -14,10 +14,10 @@ export type TRoute =
   | { name: "invite" }
   | { name: "patch-notes" };
 
-/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록은 ?day=YYYY-MM-DD로 날짜를 받는다 */
+/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록은 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다 */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
-  if (path === "/decide" || path === "/decide/") return { name: "decide" };
+  if (path === "/decide" || path === "/decide/") return { name: "decide", archived: new URLSearchParams(search).get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };

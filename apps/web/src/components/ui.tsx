@@ -205,6 +205,13 @@ export const PersonDots = ({ mine, partner, className }: { mine?: string; partne
 
 export const BackIcon = () => <ChevronIcon direction="left" />;
 
+export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z" />
+    <path d="M12 14v6.5" />
+  </svg>
+);
+
 export const PokeIcon = () => (
   <Icon>
     <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />

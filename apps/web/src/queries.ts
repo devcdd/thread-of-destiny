@@ -20,7 +20,7 @@ export const queryKeys = {
   providers: ["providers"] as const,
   day: (day: string) => ["day", day] as const,
   calendar: (month: string) => ["calendar", month] as const,
-  questions: (q: string) => ["questions", q] as const,
+  questions: (q: string, archived = false) => ["questions", q, archived] as const,
   question: (id: string) => ["question", id] as const,
   invite: (code: string) => ["invite", code] as const,
 };
@@ -56,8 +56,8 @@ export const useCalendar = (month: string) =>
     placeholderData: keepPreviousData,
   });
 
-export const useQuestions = (q: string) =>
-  useQuery({ queryKey: queryKeys.questions(q), queryFn: () => listQuestions(q), placeholderData: keepPreviousData });
+export const useQuestions = (q: string, archived: boolean) =>
+  useQuery({ queryKey: queryKeys.questions(q, archived), queryFn: () => listQuestions(q, archived), placeholderData: keepPreviousData });
 
 /** 질문 화면과 대화 화면이 같은 캐시를 쓴다. 대화 화면은 refetchInterval로 새 메시지를 받는다 */
 export const useQuestion = (id: string, options: { refetchInterval?: number } = {}) =>

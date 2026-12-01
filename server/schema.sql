@@ -92,6 +92,9 @@ create table if not exists questions (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_questions_couple_id on questions (couple_id, created_at desc);
+-- 고정한 질문은 목록 맨 위에, 보관한 질문은 보관함에 둔다. 두 사람이 같은 목록을 본다. 보관하면 고정은 풀린다.
+alter table questions add column if not exists pinned_at timestamptz;
+alter table questions add column if not exists archived_at timestamptz;
 
 create table if not exists question_options (
     id uuid primary key default gen_random_uuid(),
