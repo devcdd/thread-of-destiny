@@ -29,7 +29,9 @@ const (
 	apnsTokenTTL = 50 * time.Minute
 	// 화면이 연타를 모아 한 번에 보낸다. 이보다 많이 오면 잘못 보낸 것으로 본다.
 	pokesPerRequestMax = 200
-	pushBodyMaxRun     = 120
+	// 같은 사람이 이보다 자주 찌르면 429로 막는다. 화면은 연타를 0.7초 모았다가 보낸다.
+	pokeMinInterval = 3 * time.Second
+	pushBodyMaxRun  = 120
 )
 
 // apnsClient는 .p8 키로 서명한 토큰을 붙여 APNs에 알림을 보낸다.
@@ -303,9 +305,16 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(r)
-	if _, err := a.db.Exec(ctx, `insert into pokes (from_user_id, count) values ($1, $2)
-		on conflict (from_user_id) do update set created_at = now(), count = excluded.count`, u.ID, body.Count); err != nil {
+	// 마지막으로 찌른 지 pokeMinInterval이 지나지 않았으면 행을 바꾸지 않아 tag가 0이 된다. 요청마다 푸시가 나가지 않게 막는다.
+	tag, err := a.db.Exec(ctx, `insert into pokes (from_user_id, count) values ($1, $2)
+		on conflict (from_user_id) do update set created_at = now(), count = excluded.count
+		where pokes.created_at <= now() - make_interval(secs => $3)`, u.ID, body.Count, pokeMinInterval.Seconds())
+	if err != nil {
 		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		tooManyRequests(w, pokeMinInterval, "너무 자주 찔렀어요. 잠시 뒤에 다시 찔러 주세요")
 		return
 	}
 	var devices int

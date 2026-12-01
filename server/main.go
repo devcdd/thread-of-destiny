@@ -107,6 +107,10 @@ type app struct {
 	uploadSlots chan struct{}
 	// nil이면 알림을 보내지 않는다.
 	apns *apnsClient
+	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
+	searchLimiter *rateLimiter
+	// 로그인하지 않은 요청이라 사용자로 나눌 수 없어서 전체를 함께 센다. 요청마다 카카오 API를 두 번 부른다.
+	kakaoNativeLimiter *rateLimiter
 }
 
 func main() {
@@ -131,7 +135,7 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
 	if err := a.reencodeStoredAvatars(ctx); err != nil {
 		log.Fatalf("reencode avatars: %v", err)
 	}

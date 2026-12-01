@@ -582,6 +582,10 @@ func (a *app) handleKakaoNative(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "accessToken이 필요합니다")
 		return
 	}
+	if wait, ok := a.kakaoNativeLimiter.allow("all", time.Now()); !ok {
+		tooManyRequests(w, wait, "로그인 요청이 몰렸어요. 잠시 뒤에 다시 해 주세요")
+		return
+	}
 	ctx := r.Context()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.kakaoAPIBase+"/v1/user/access_token_info", nil)
 	if err != nil {

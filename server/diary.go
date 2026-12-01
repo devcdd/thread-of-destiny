@@ -349,10 +349,21 @@ func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	u := currentUser(r)
+	// 글을 쓸 수 없는 날짜(미래, 사귀기 전)에는 임시저장도 받지 않는다. 아무 날짜에나 행을 쌓지 못하게 한다.
+	startedOn, err := a.startedOn(r.Context(), *u.CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if _, err := checkWritableDay(target, dayOf(a.now()), startedOn); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	d, err := scanDraft(a.db.QueryRow(r.Context(), `
 		insert into entry_drafts (user_id, day, body) values ($1, $2, $3)
 		on conflict (user_id, day) do update set body = excluded.body, saved_at = now()
-		returning `+draftCols, currentUser(r).ID, target, text))
+		returning `+draftCols, u.ID, target, text))
 	if err != nil {
 		a.internalError(w, r, err)
 		return

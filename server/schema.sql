@@ -204,7 +204,7 @@ alter table users add column if not exists location_lng double precision;
 update users set location_lat = round(location_lat::numeric, 2), location_lng = round(location_lng::numeric, 2)
 where location_lat::numeric <> round(location_lat::numeric, 2) or location_lng::numeric <> round(location_lng::numeric, 2);
 
--- 질문과 상관없는 콕 찌르기. 너무 자주 찌르지 않게 사람마다 마지막으로 찌른 때만 둔다.
+-- 질문과 상관없는 콕 찌르기. 사람마다 마지막으로 찌른 때만 두고, 서버가 이 시각으로 너무 잦은 찌르기를 막는다(pokeMinInterval).
 create table if not exists pokes (
     from_user_id uuid primary key references users(id) on delete cascade,
     created_at timestamptz not null default now()

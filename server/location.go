@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -145,6 +146,10 @@ func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.cfg.KakaoRESTAPIKey == "" {
 		writeError(w, http.StatusServiceUnavailable, errLocalSearchOff.Error())
+		return
+	}
+	if wait, ok := a.searchLimiter.allow(currentUser(r).ID, time.Now()); !ok {
+		tooManyRequests(w, wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
 		return
 	}
 	places, err := a.searchPlaces(r.Context(), query)
