@@ -286,6 +286,10 @@ private final class ScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
     // 여기서 돌려준 두 번째 값(오류 문자열)은 웹의 postMessage Promise를 그 메시지로 reject한다.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let shell else { return (nil, "앱이 준비되지 않았습니다") }
+        // 앱 안에서 여는 카카오 페이지나 iframe도 같은 웹뷰라서, 우리 웹의 메인 프레임에서 온 메시지만 받는다.
+        guard message.frameInfo.isMainFrame, AppConfig.isOwnOrigin(message.frameInfo.securityOrigin) else {
+            return (nil, "허용되지 않은 출처입니다")
+        }
         do {
             return (try await shell.handle(message.body), nil)
         } catch let error as BridgeError {
@@ -312,4 +316,16 @@ enum AppConfig {
         }
         return url
     }()
+
+    @MainActor
+    static func isOwnOrigin(_ origin: WKSecurityOrigin) -> Bool {
+        origin.protocol == baseURL.scheme && origin.host == baseURL.host
+            && port(origin.port, scheme: origin.protocol) == port(baseURL.port ?? 0, scheme: baseURL.scheme ?? "")
+    }
+
+    // WKSecurityOrigin은 기본 포트를 0으로, URL은 nil로 주어서 둘 다 실제 포트로 맞춰 비교한다.
+    private static func port(_ port: Int, scheme: String) -> Int {
+        guard port == 0 else { return port }
+        return scheme == "https" ? 443 : 80
+    }
 }
