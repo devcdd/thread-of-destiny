@@ -1,3 +1,6 @@
+/** 패치노트 화면과 푸터 버튼을 켤지. 끄면 /patch-notes는 일상 기록으로 간다 */
+export const PATCH_NOTES_ENABLED = false;
+
 export interface IPatchNote {
   /** YYYY-MM-DD */
   day: string;
