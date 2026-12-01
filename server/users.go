@@ -21,6 +21,8 @@ type user struct {
 	CoupleID *string `json:"-"`
 	// 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(한국 시간)이다. 상대 화면도 이 값으로 안내한다.
 	LeavingOn *string `json:"leavingOn"`
+	// 상대가 탈퇴해서 연결이 풀린 날(YYYY-MM-DD). 없으면 null이다. 새 상대와 이어지면 null로 돌아간다.
+	PartnerLeftOn *string `json:"partnerLeftOn"`
 }
 
 // avatarURLExpr는 이미지가 있을 때만 경로를 만든다. v에 밀리초를 넣어 이미지를 바꿀 때마다 주소가 달라지므로
@@ -28,17 +30,22 @@ type user struct {
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at`
+const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on`
 
 func scanUser(row pgx.Row) (user, error) {
 	var (
 		u           user
 		requestedAt *time.Time
+		partnerLeft *time.Time
 	)
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft)
 	if requestedAt != nil {
 		leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
 		u.LeavingOn = &leavingOn
+	}
+	if partnerLeft != nil {
+		leftOn := formatDay(*partnerLeft)
+		u.PartnerLeftOn = &leftOn
 	}
 	return u, err
 }
@@ -303,6 +310,7 @@ func (a *app) purgeUser(ctx context.Context, id string) error {
 		args []any
 	}{
 		{`delete from entries where user_id = any($1::uuid[])`, []any{owners}},
+		{`update users set partner_left_on = $3 where id = any($1::uuid[]) and id <> $2`, []any{owners, u.ID, dayOf(a.now())}},
 		{`delete from couples where id = $1`, []any{u.CoupleID}},
 		{`delete from users where id = $1`, []any{u.ID}},
 	}

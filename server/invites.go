@@ -297,7 +297,8 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	if _, err := tx.Exec(ctx, `update users set couple_id = $1 where id::text in ($2, $3)`, coupleID, inviterID, u.ID); err != nil {
+	// 예전 상대가 탈퇴했다는 안내는 새 상대와 이어지면 더 보이지 않게 지운다.
+	if _, err := tx.Exec(ctx, `update users set couple_id = $1, partner_left_on = null where id::text in ($2, $3)`, coupleID, inviterID, u.ID); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
