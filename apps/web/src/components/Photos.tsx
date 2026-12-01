@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
 import type { IPhoto } from "../api";
 import { haptic } from "../haptics";
+import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "../zoom";
 import { ChevronIcon, cx, useScrollLock } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
@@ -45,7 +46,26 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
 const ARROW =
   "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65";
 
-/** 큰 사진 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다 */
+// 두 번 탭으로 볼 간격과 거리
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
+// 이만큼 움직이지 않고 뗐으면 탭으로 본다.
+const TAP_SLOP_PX = 10;
+// 손을 뗐을 때 배율이 이보다 작으면 원래 크기로 돌린다.
+const SNAP_BACK_SCALE = 1.05;
+
+type TGesture =
+  | { kind: "swipe"; from: IPoint }
+  | { kind: "pan"; zoom: IZoom; from: IPoint }
+  | { kind: "pinch"; zoom: IZoom; from: IPoint; distance: number };
+
+const pointOf = (touch: { clientX: number; clientY: number }): IPoint => ({ x: touch.clientX, y: touch.clientY });
+const middleOf = (a: IPoint, b: IPoint): IPoint => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+// 뷰어가 화면을 다 덮고 사진을 가운데 두므로 사진의 원래 가운데는 화면 가운데다.
+const viewCenter = (): IPoint => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+
+/** 큰 사진 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 핀치와 두 번 탭으로 확대한다 */
 const PhotoViewer = ({
   photos,
   index,
@@ -58,9 +78,22 @@ const PhotoViewer = ({
   onClose: () => void;
 }) => {
   const hasMany = photos.length > 1;
-  const touchRef = useRef<{ x: number; y: number }>(undefined);
+  const [zoom, setZoom] = useState<IZoom>(NO_ZOOM);
+  // 손을 뗀 뒤 제자리로 돌아가거나 두 번 탭으로 확대할 때만 부드럽게 움직인다.
+  const [isSettling, setIsSettling] = useState(false);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const gestureRef = useRef<TGesture>(undefined);
+  const touchStartRef = useRef<IPoint>(undefined);
+  const hadPinchRef = useRef(false);
+  const hasMovedRef = useRef(false);
+  const lastTapRef = useRef<{ at: number; point: IPoint }>(undefined);
+
   const go = (step: number) => {
     haptic("selection");
+    setIsSettling(false);
+    setZoom(NO_ZOOM);
     onIndexChange((index + step + photos.length) % photos.length);
   };
   const goRef = useRef(go);
@@ -77,34 +110,122 @@ const PhotoViewer = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
+  const fit = (next: IZoom) => {
+    const image = imageRef.current;
+    if (!image) return next;
+    return keepInView(next, { width: image.offsetWidth, height: image.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+  };
+
+  const settle = (next: IZoom) => {
+    setIsSettling(true);
+    setZoom(next);
+  };
+
+  // 손가락 수가 바뀔 때마다 지금 상태에서 제스처를 새로 시작한다.
+  const begin = (touches: TReactTouchList) => {
+    const current = zoomRef.current;
+    const [first, second] = [touches[0], touches[1]];
+    if (first && second) {
+      const a = pointOf(first);
+      const b = pointOf(second);
+      gestureRef.current = { kind: "pinch", zoom: current, from: middleOf(a, b), distance: distanceOf(a, b) };
+    } else if (first) {
+      gestureRef.current = current.scale > 1 ? { kind: "pan", zoom: current, from: pointOf(first) } : { kind: "swipe", from: pointOf(first) };
+    } else {
+      gestureRef.current = undefined;
+    }
+  };
+
+  const handleTap = (point: IPoint) => {
+    const last = lastTapRef.current;
+    const now = Date.now();
+    if (!last || now - last.at > DOUBLE_TAP_MS || distanceOf(last.point, point) > DOUBLE_TAP_PX) {
+      lastTapRef.current = { at: now, point };
+      return;
+    }
+    lastTapRef.current = undefined;
+    haptic("light");
+    settle(zoomRef.current.scale > 1 ? NO_ZOOM : fit(zoomBetween(NO_ZOOM, point, point, ZOOM_DOUBLE_TAP, viewCenter())));
+  };
+
   const photo = photos[index]!;
   return (
     <div
       role="dialog"
       aria-modal
       aria-label={`사진 ${index + 1} / ${photos.length}`}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-3 select-none"
+      // 앱은 viewport 확대를 막아 두었고, 웹에서도 페이지 대신 사진만 커지게 브라우저 제스처를 끈다.
+      className="fixed inset-0 z-[60] flex touch-none items-center justify-center overflow-hidden bg-black/90 p-3 select-none"
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
       // 뷰어는 글 칸 안에 그려져서 터치가 일기 화면의 좌우 넘기기까지 올라간다.
       onTouchStart={event => {
         event.stopPropagation();
-        const touch = event.touches[0];
-        touchRef.current = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+        setIsSettling(false);
+        if (event.touches.length === 1) {
+          touchStartRef.current = pointOf(event.touches[0]!);
+          hadPinchRef.current = false;
+          hasMovedRef.current = false;
+        } else {
+          hadPinchRef.current = true;
+        }
+        begin(event.touches);
+      }}
+      onTouchMove={event => {
+        event.stopPropagation();
+        const gesture = gestureRef.current;
+        const [first, second] = [event.touches[0], event.touches[1]];
+        if (!gesture || !first) return;
+        const start = touchStartRef.current;
+        if (start && distanceOf(start, pointOf(first)) > TAP_SLOP_PX) hasMovedRef.current = true;
+        if (gesture.kind === "pinch" && second) {
+          const a = pointOf(first);
+          const b = pointOf(second);
+          const scale = (gesture.zoom.scale * distanceOf(a, b)) / gesture.distance;
+          setZoom(zoomBetween(gesture.zoom, gesture.from, middleOf(a, b), scale, viewCenter()));
+        } else if (gesture.kind === "pan") {
+          const point = pointOf(first);
+          setZoom(fit({ ...gesture.zoom, x: gesture.zoom.x + point.x - gesture.from.x, y: gesture.zoom.y + point.y - gesture.from.y }));
+        }
       }}
       onTouchEnd={event => {
         event.stopPropagation();
-        const start = touchRef.current;
+        if (event.touches.length > 0) {
+          begin(event.touches);
+          return;
+        }
+        const gesture = gestureRef.current;
+        gestureRef.current = undefined;
         const touch = event.changedTouches[0];
-        touchRef.current = undefined;
-        if (!hasMany || !start || !touch) return;
-        const dx = touch.clientX - start.x;
-        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
+        if (hadPinchRef.current) {
+          const current = zoomRef.current;
+          settle(current.scale < SNAP_BACK_SCALE ? NO_ZOOM : fit(current));
+          return;
+        }
+        if (!touch) return;
+        if (!hasMovedRef.current) {
+          if (event.target === imageRef.current) handleTap(pointOf(touch));
+          return;
+        }
+        if (gesture?.kind !== "swipe" || !hasMany) return;
+        const dx = touch.clientX - gesture.from.x;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(touch.clientY - gesture.from.y) * 1.5) return;
         go(dx < 0 ? 1 : -1);
       }}
     >
-      <img key={photo.id} src={photo.url} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
+      <img
+        ref={imageRef}
+        key={photo.id}
+        src={photo.url}
+        alt=""
+        draggable={false}
+        className="max-h-full max-w-full rounded-xl object-contain will-change-transform"
+        style={{
+          transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
+          transition: isSettling ? "transform 200ms ease-out" : undefined,
+        }}
+      />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] font-sans text-white">
         <span className="text-[13px] tabular-nums opacity-80">{hasMany ? `${index + 1} / ${photos.length}` : ""}</span>
         <button type="button" aria-label="닫기" onClick={onClose} className="flex size-10 items-center justify-center rounded-full text-[22px] hover:bg-white/15">
