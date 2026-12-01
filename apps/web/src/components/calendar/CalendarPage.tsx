@@ -13,7 +13,6 @@ import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen } from "./ScheduleDialog";
 import { SubscribeDialog } from "./SubscribeDialog";
 
-const UPCOMING_LIMIT = 8;
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
 
@@ -28,7 +27,7 @@ interface ICalendarPageProps {
   onOpenSettings: () => void;
 }
 
-/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년을 한 달력에 보여 준다 */
+/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일을 한 달력에 보여 준다 */
 export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(initialDay ?? today);
@@ -75,8 +74,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     // 이미 시작한 여러 날 일정은 오늘 칸에 둔다.
     ...(upcomingQuery.data?.schedules ?? []).map(s => ({ kind: "schedule" as const, day: s.startsOn < today ? today : s.startsOn, schedule: s })),
   ]
-    .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1))
-    .slice(0, UPCOMING_LIMIT);
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
 
   // 선택한 날도 넘긴 달로 옮겨서, 일정 추가가 보이지 않는 달의 날짜로 열리지 않게 한다.
   const moveMonth = (delta: number) => {
@@ -230,7 +228,10 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 px-1 font-bold">다가오는 일정</h2>
+        <h2 className="mb-2 flex items-baseline gap-2 px-1 font-bold">
+          다가오는 일정
+          <span className="text-[0.8rem] font-normal text-muted">앞으로 {UPCOMING_DAYS}일</span>
+        </h2>
         {upcomingQuery.data && upcoming.length === 0 && <p className="px-1 text-[0.9rem] text-muted">앞으로 {UPCOMING_DAYS}일 동안은 일정이 없어요</p>}
         <ul className="flex flex-col gap-2">
           {upcoming.map(item =>

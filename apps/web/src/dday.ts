@@ -3,7 +3,7 @@ import { daysTogether } from "./dates";
 import { josa } from "./josa";
 
 /** 캘린더의 다가오는 일정과 일상 기록의 D-day가 같은 범위를 불러 쿼리 캐시를 나눠 쓴다 */
-export const UPCOMING_DAYS = 90;
+export const UPCOMING_DAYS = 100;
 
 /** 오늘부터 day까지 남은 날. 오늘이면 0이다 */
 export const daysUntil = (day: string, today: string) => daysTogether(today, day) - 1;
