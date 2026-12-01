@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, getCalendar, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, loadSession } from "./api";
+import { ApiError, getCalendar, getCalendarFeed, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, listSchedules, loadSession } from "./api";
 
 // 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
 
@@ -23,6 +23,8 @@ export const queryKeys = {
   questions: (q: string, archived = false) => ["questions", q, archived] as const,
   question: (id: string) => ["question", id] as const,
   invite: (code: string) => ["invite", code] as const,
+  schedules: (from: string, to: string) => ["schedules", from, to] as const,
+  calendarFeed: ["calendar-feed"] as const,
 };
 
 /** null은 로그인하지 않은 상태다. 세션이 만료돼 401이 나도 null로 본다 */
@@ -63,6 +65,11 @@ export const useQuestions = (q: string, archived: boolean) =>
 export const useQuestion = (id: string, options: { refetchInterval?: number } = {}) =>
   useQuery({ queryKey: queryKeys.question(id), queryFn: () => getQuestion(id), refetchInterval: options.refetchInterval });
 
+export const useSchedules = (from: string, to: string) =>
+  useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });
+
+export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryKeys.calendarFeed, queryFn: getCalendarFeed, enabled });
+
 export const useInvite = (code: string) =>
   useQuery({ queryKey: queryKeys.invite(code), queryFn: () => getInvite(code), enabled: Boolean(code), staleTime: 0 });
 
@@ -78,6 +85,8 @@ export const useInvalidate = () => {
         client.invalidateQueries({ queryKey: queryKeys.calendar(day.slice(0, 7)) }),
         client.invalidateQueries({ queryKey: queryKeys.me }),
       ]),
+    /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 준다 */
+    schedules: () => client.invalidateQueries({ queryKey: ["schedules"] }),
     /** 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다 */
     questions: () =>
       Promise.all([

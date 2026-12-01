@@ -52,7 +52,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if reset {
 		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
 		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
-			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes cascade`); err != nil {
+			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts cascade`); err != nil {
 			return err
 		}
 	} else {
@@ -110,7 +110,35 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if err := seedQuestions(ctx, tx, coupleID, ids, a.now()); err != nil {
 		return err
 	}
+	for _, s := range seedSchedules {
+		start := today.AddDate(0, 0, s.inDays)
+		if _, err := tx.Exec(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together)
+			values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10)`,
+			coupleID, ids[s.author], s.title, start, start.AddDate(0, 0, s.days-1), s.start, s.end, s.location, s.memo, s.together); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
+}
+
+type seedSchedule struct {
+	inDays     int // 오늘에서 며칠 뒤에 시작하는지
+	days       int
+	author     string
+	title      string
+	start, end *string
+	location   string
+	memo       string
+	together   bool
+}
+
+func clockPtr(s string) *string { return &s }
+
+var seedSchedules = []seedSchedule{
+	{inDays: 2, days: 1, author: "male", title: "영상 통화", start: clockPtr("22:00"), end: clockPtr("23:00"), together: true},
+	{inDays: 6, days: 1, author: "female", title: "크리스마스 선물 고르기", start: clockPtr("14:00"), location: "성수동"},
+	{inDays: 12, days: 3, author: "male", title: "강릉 여행", location: "강릉", memo: "KTX 9시 출발, 숙소는 바다 쪽으로", together: true},
+	{inDays: -3, days: 1, author: "female", title: "서연 친구 결혼식", start: clockPtr("12:30"), location: "더채플 앳 청담"},
 }
 
 type seedAnswer struct {

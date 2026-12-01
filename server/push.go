@@ -138,9 +138,10 @@ const (
 	pushQuestion = "question"
 	pushDiary    = "diary"
 	pushComment  = "comment"
+	pushSchedule = "schedule"
 )
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule}
 
 type pushNote struct {
 	Kind  string

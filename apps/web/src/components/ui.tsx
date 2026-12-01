@@ -205,6 +205,13 @@ export const PersonDots = ({ mine, partner, className }: { mine?: string; partne
 
 export const BackIcon = () => <ChevronIcon direction="left" />;
 
+/** 좋아요와 캘린더 기념일이 같이 쓰는 하트 */
+export const HeartIcon = ({ filled, className = "size-[18px]" }: { filled: boolean; className?: string }) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M12 21C6 16.5 2.5 13 2.5 8.8 2.5 6 4.6 4 7.2 4c2.4 0 4.4 2.6 4.8 7 .4-4.4 2.4-7 4.8-7 2.6 0 4.7 2 4.7 4.8 0 4.2-3.5 7.7-9.5 12.2Z" />
+  </svg>
+);
+
 export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
     <path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z" />

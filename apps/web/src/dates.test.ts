@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatDayLabel, isFreeToWrite, monthGrid } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, isFreeToWrite, monthGrid, monthRange } from "./dates";
 
 describe("dates", () => {
+  it("시각과 달 범위를 다룬다", () => {
+    expect(formatClock("00:05")).toBe("오전 12:05");
+    expect(formatClock("12:00")).toBe("오후 12:00");
+    expect(formatClock("19:30")).toBe("오후 7:30");
+    expect(monthRange("2028-02")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(monthRange("2026-12")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
   it("달과 날짜를 넘긴다", () => {
     expect(addMonths("2026-11", 1)).toBe("2026-12");
     expect(addMonths("2026-01", -1)).toBe("2025-12");

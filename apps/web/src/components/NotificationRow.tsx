@@ -20,6 +20,7 @@ const KINDS: { kind: TPushKind; label: string }[] = [
   { kind: "question", label: "새 질문" },
   { kind: "diary", label: "상대의 일상 기록" },
   { kind: "comment", label: "댓글과 대화" },
+  { kind: "schedule", label: "새 일정" },
 ];
 
 const Toggle = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: () => void }) => (

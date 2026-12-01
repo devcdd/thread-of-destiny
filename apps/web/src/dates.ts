@@ -60,6 +60,18 @@ export const monthGrid = (month: string): (string | null)[][] => {
   return weeks;
 };
 
+/** "19:00"을 "오후 7:00"으로 */
+export const formatClock = (clock: string) => {
+  const [h = 0, m = 0] = clock.split(":").map(Number);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")}`;
+};
+
+/** 그달 첫날과 마지막 날 */
+export const monthRange = (month: string) => {
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  return { from: `${month}-01`, to: last };
+};
+
 const timeFormat = new Intl.DateTimeFormat("ko-KR", {
   hour: "numeric",
   minute: "2-digit",

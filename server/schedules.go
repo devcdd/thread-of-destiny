@@ -1,0 +1,362 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고치고 지운다. 기념일은 저장하지 않고 사귄 날에서 계산한다.
+
+type schedule struct {
+	ID        string    `json:"id"`
+	AuthorID  string    `json:"authorId"`
+	Title     string    `json:"title"`
+	StartsOn  string    `json:"startsOn"`
+	EndsOn    string    `json:"endsOn"`
+	StartTime *string   `json:"startTime"`
+	EndTime   *string   `json:"endTime"`
+	Location  string    `json:"location"`
+	Memo      string    `json:"memo"`
+	Together  bool      `json:"together"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
+	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, created_at, updated_at`
+
+func scanSchedule(row pgx.Row) (schedule, error) {
+	var (
+		s          schedule
+		start, end time.Time
+	)
+	err := row.Scan(&s.ID, &s.AuthorID, &s.Title, &start, &end, &s.StartTime, &s.EndTime, &s.Location, &s.Memo, &s.Together, &s.CreatedAt, &s.UpdatedAt)
+	s.StartsOn, s.EndsOn = formatDay(start), formatDay(end)
+	return s, err
+}
+
+func (s schedule) fields() scheduleFields {
+	start, _ := parseDay(s.StartsOn)
+	end, _ := parseDay(s.EndsOn)
+	return scheduleFields{Title: s.Title, StartsOn: start, EndsOn: end, StartTime: s.StartTime, EndTime: s.EndTime, Location: s.Location, Memo: s.Memo, Together: s.Together}
+}
+
+func (s schedule) icsEvent() icsEvent {
+	return icsEventOf(s.fields(), "schedule-"+s.ID+"@thread-of-destiny", s.UpdatedAt)
+}
+
+// 한 번에 보는 범위. 달력 한 장과 다가오는 한 해 목록이 들어간다.
+const scheduleRangeMaxDays = 400
+
+// GET /api/schedules?from=YYYY-MM-DD&to=YYYY-MM-DD — 그 사이에 걸친 일정과 기념일을 준다. 둘 다 포함한다.
+func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
+	from, err := parseDay(r.URL.Query().Get("from"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	to, err := parseDay(r.URL.Query().Get("to"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if to.Before(from) || to.Sub(from) > scheduleRangeMaxDays*24*time.Hour {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("기간은 %d일까지 볼 수 있습니다", scheduleRangeMaxDays))
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(r)
+	rows, err := a.db.Query(ctx, `select `+scheduleCols+` from schedules
+		where couple_id = $1 and starts_on <= $3 and ends_on >= $2
+		order by starts_on, start_time nulls first, created_at`, u.CoupleID, from, to)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	startedOn, err := a.startedOn(ctx, *u.CoupleID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	anniversaries := anniversariesBetween(startedOn, from, to)
+	if anniversaries == nil {
+		anniversaries = []anniversary{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries})
+}
+
+func readScheduleInput(w http.ResponseWriter, r *http.Request) (scheduleFields, bool) {
+	var in scheduleInput
+	if err := readJSON(r, &in, 16<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return scheduleFields{}, false
+	}
+	f, err := cleanSchedule(in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return scheduleFields{}, false
+	}
+	return f, true
+}
+
+// POST /api/schedules — 새 일정을 넣고 상대에게 알린다.
+func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
+	f, ok := readScheduleInput(w, r)
+	if !ok {
+		return
+	}
+	u := currentUser(r)
+	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
+		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10) returning `+scheduleCols,
+		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	noteTitle := u.Nickname + "님의 새 일정"
+	if f.Together {
+		noteTitle = u.Nickname + "님이 등록한 함께하는 일정"
+	}
+	a.notifyPartner(u, pushNote{Kind: pushSchedule, Title: noteTitle, Body: clip(scheduleNoteBody(f)), Path: "/calendar?day=" + s.StartsOn, Thread: "calendar"})
+	writeJSON(w, http.StatusCreated, s)
+}
+
+// scheduleNoteBody는 "12월 24일 오후 7:00 크리스마스 저녁"처럼 언제 무엇인지 한 줄로 쓴다.
+func scheduleNoteBody(f scheduleFields) string {
+	when := fmt.Sprintf("%d월 %d일", int(f.StartsOn.Month()), f.StartsOn.Day())
+	if !f.EndsOn.Equal(f.StartsOn) {
+		when += fmt.Sprintf("~%d월 %d일", int(f.EndsOn.Month()), f.EndsOn.Day())
+	}
+	if f.StartTime != nil {
+		t, _ := time.Parse(timeLayout, *f.StartTime)
+		half := "오전"
+		if t.Hour() >= 12 {
+			half = "오후"
+		}
+		hour := t.Hour() % 12
+		if hour == 0 {
+			hour = 12
+		}
+		when += fmt.Sprintf(" %s %d:%02d", half, hour, t.Minute())
+	}
+	return when + " " + f.Title
+}
+
+// PUT /api/schedules/{id} — 둘 중 누구나 고친다.
+func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
+	f, ok := readScheduleInput(w, r)
+	if !ok {
+		return
+	}
+	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
+		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
+			location = $8, memo = $9, together = $10, updated_at = now()
+		where id::text = $1 and couple_id = $2 returning `+scheduleCols,
+		r.PathValue("id"), currentUser(r).CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together))
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s)
+}
+
+// DELETE /api/schedules/{id} — 둘 중 누구나 지운다.
+func (a *app) handleDeleteSchedule(w http.ResponseWriter, r *http.Request) {
+	tag, err := a.db.Exec(r.Context(), `delete from schedules where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// 내려받기 주소는 <a>나 앱의 사파리 창이 토큰 헤더 없이 여는 주소라서, 잠깐만 쓰는 서명 토큰을 붙인다.
+const icsLinkTTL = 5 * time.Minute
+
+// POST /api/schedules/download-link — 일정 하나(scheduleId) 또는 전체를 내려받을 주소를 만든다.
+func (a *app) handleScheduleDownloadLink(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ScheduleID string `json:"scheduleId"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	u := currentUser(r)
+	if body.ScheduleID != "" {
+		var exists bool
+		if err := a.db.QueryRow(r.Context(), `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`,
+			body.ScheduleID, u.CoupleID).Scan(&exists); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !exists {
+			writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
+			return
+		}
+	}
+	token, err := a.signServerToken("ics", *u.CoupleID, icsLinkTTL, serverClaims{ScheduleID: body.ScheduleID})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": "/api/ics/" + token})
+}
+
+// GET /api/ics/{token} — download-link가 만든 주소. 일정 하나면 그 일정만, 아니면 일정 전체와 기념일을 준다.
+func (a *app) handleDownloadICS(w http.ResponseWriter, r *http.Request) {
+	claims, err := a.parseServerToken(r.PathValue("token"), "ics")
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "내려받기 주소가 만료되었습니다. 다시 눌러 주세요")
+		return
+	}
+	ctx := r.Context()
+	if claims.ScheduleID == "" {
+		a.writeCoupleICS(w, r, claims.Subject, "attachment")
+		return
+	}
+	s, err := scanSchedule(a.db.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id::text = $2`, claims.ScheduleID, claims.Subject))
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeICS(w, buildICS(s.Title, []icsEvent{s.icsEvent()}, a.now()), s.Title, "attachment")
+}
+
+// writeCoupleICS는 커플의 일정 전체와 사귄 날부터 30년 치 기념일을 쓴다.
+func (a *app) writeCoupleICS(w http.ResponseWriter, r *http.Request, coupleID, disposition string) {
+	ctx := r.Context()
+	events, err := a.coupleICSEvents(ctx, coupleID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeICS(w, buildICS("운명의 실", events, a.now()), "운명의 실", disposition)
+}
+
+func (a *app) coupleICSEvents(ctx context.Context, coupleID string) ([]icsEvent, error) {
+	rows, err := a.db.Query(ctx, `select `+scheduleCols+` from schedules where couple_id::text = $1 order by starts_on, start_time nulls first`, coupleID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		return nil, err
+	}
+	startedOn, err := a.startedOn(ctx, coupleID)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]icsEvent, 0, len(list))
+	for _, s := range list {
+		events = append(events, s.icsEvent())
+	}
+	for _, anniv := range anniversariesBetween(startedOn, startedOn, startedOn.AddDate(anniversaryFeedYears, 0, 0)) {
+		events = append(events, icsAnniversary(anniv, coupleID))
+	}
+	return events, nil
+}
+
+func writeICS(w http.ResponseWriter, body []byte, name, disposition string) {
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if disposition != "" {
+		// 한글 파일 이름은 filename*로 주고, 그것을 못 읽는 곳을 위해 영문 이름도 같이 준다.
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="thread-of-destiny.ics"; filename*=UTF-8''%s`,
+			disposition, url.PathEscape(name+".ics")))
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+func newFeedToken() (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func (a *app) feedURL(r *http.Request, token *string) *string {
+	if token == nil {
+		return nil
+	}
+	u := a.publicOrigin(r) + "/api/feed/" + *token + ".ics"
+	return &u
+}
+
+// GET /api/schedules/feed — 구독 주소. 만들지 않았으면 url이 null이다.
+func (a *app) handleGetFeed(w http.ResponseWriter, r *http.Request) {
+	var token *string
+	if err := a.db.QueryRow(r.Context(), `select calendar_token from couples where id = $1`, currentUser(r).CoupleID).Scan(&token); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, token)})
+}
+
+// POST /api/schedules/feed — 구독 주소를 새로 만든다. 있던 주소는 더 이상 열리지 않는다.
+func (a *app) handleRenewFeed(w http.ResponseWriter, r *http.Request) {
+	token, err := newFeedToken()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `update couples set calendar_token = $2 where id = $1`, currentUser(r).CoupleID, token); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, &token)})
+}
+
+// DELETE /api/schedules/feed — 구독 주소를 없앤다. 이미 구독한 캘린더는 더 받아 가지 못한다.
+func (a *app) handleDeleteFeed(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.db.Exec(r.Context(), `update couples set calendar_token = null where id = $1`, currentUser(r).CoupleID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]*string{"url": nil})
+}
+
+// GET /api/feed/{file} — 캘린더 앱이 로그인 없이 받아 가는 구독 주소다. file은 <토큰>.ics다.
+func (a *app) handleFeed(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimSuffix(r.PathValue("file"), ".ics")
+	var coupleID string
+	err := a.db.QueryRow(r.Context(), `select id::text from couples where calendar_token = $1`, token).Scan(&coupleID)
+	if token == "" || errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	a.writeCoupleICS(w, r, coupleID, "")
+}

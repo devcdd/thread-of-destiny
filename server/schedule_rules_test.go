@@ -1,0 +1,108 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCleanSchedule(t *testing.T) {
+	f, err := cleanSchedule(scheduleInput{Title: "  여행 ", StartsOn: "2026-12-24"})
+	if err != nil || f.Title != "여행" || !f.EndsOn.Equal(f.StartsOn) || f.StartTime != nil {
+		t.Fatalf("종일 하루 일정: %+v, %v", f, err)
+	}
+	f, err = cleanSchedule(scheduleInput{Title: "저녁", StartsOn: "2026-12-24", StartTime: "19:00", EndTime: "21:30"})
+	if err != nil || *f.StartTime != "19:00" || *f.EndTime != "21:30" {
+		t.Fatalf("시각 일정: %+v, %v", f, err)
+	}
+	// 밤을 넘기는 일정은 끝나는 날이 뒤라서 시각이 앞이어도 된다.
+	if _, err := cleanSchedule(scheduleInput{Title: "야간", StartsOn: "2026-12-24", EndsOn: "2026-12-25", StartTime: "22:00", EndTime: "02:00"}); err != nil {
+		t.Fatalf("밤을 넘기는 일정: %v", err)
+	}
+
+	bad := []scheduleInput{
+		{Title: " ", StartsOn: "2026-12-24"},
+		{Title: strings.Repeat("가", scheduleTitleMaxRunes+1), StartsOn: "2026-12-24"},
+		{Title: "a", StartsOn: "2026/12/24"},
+		{Title: "a", StartsOn: "2026-12-24", EndsOn: "2026-12-23"},
+		{Title: "a", StartsOn: "2026-01-01", EndsOn: "2027-01-02"},
+		{Title: "a", StartsOn: "2026-12-24", EndTime: "10:00"},
+		{Title: "a", StartsOn: "2026-12-24", StartTime: "25:00"},
+		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", EndTime: "10:00"},
+		{Title: "a", StartsOn: "2026-12-24", Memo: strings.Repeat("가", scheduleMemoMaxRunes+1)},
+	}
+	for _, in := range bad {
+		if _, err := cleanSchedule(in); err == nil {
+			t.Errorf("막아야 하는 입력: %+v", in)
+		}
+	}
+}
+
+func TestAnniversariesBetween(t *testing.T) {
+	started := mustDay(t, "2026-01-01")
+	got := anniversariesBetween(started, started, mustDay(t, "2027-01-01"))
+	want := []string{"2026-04-10 100일", "2026-07-19 200일", "2026-10-27 300일", "2027-01-01 1주년"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for i, a := range got {
+		if a.Day+" "+a.Title != want[i] {
+			t.Errorf("%d: got %s %s, want %s", i, a.Day, a.Title, want[i])
+		}
+	}
+
+	// 범위 밖은 빼고, 같은 날이면 주년을 앞에 둔다.
+	if got := anniversariesBetween(started, mustDay(t, "2026-04-11"), mustDay(t, "2026-07-18")); len(got) != 0 {
+		t.Errorf("범위 밖: %v", got)
+	}
+	leap := mustDay(t, "2024-02-29")
+	if got := yearsAfter(leap, 1); formatDay(got) != "2025-02-28" {
+		t.Errorf("윤일 1주년: %s", formatDay(got))
+	}
+	if got := yearsAfter(leap, 4); formatDay(got) != "2028-02-29" {
+		t.Errorf("윤일 4주년: %s", formatDay(got))
+	}
+}
+
+func TestBuildICS(t *testing.T) {
+	timed, _ := cleanSchedule(scheduleInput{Title: "저녁, 그리고; 영화", StartsOn: "2026-12-24", StartTime: "19:00", Memo: "줄\n바꿈"})
+	allDay, _ := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-30", EndsOn: "2027-01-01"})
+	out := string(buildICS("운명의 실", []icsEvent{
+		icsEventOf(timed, "a@x", time.Time{}),
+		icsEventOf(allDay, "b@x", time.Time{}),
+		icsAnniversary(anniversary{Day: "2027-01-01", Title: "1주년", Key: "years-1"}, "c1"),
+	}, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)))
+
+	for _, want := range []string{
+		"BEGIN:VCALENDAR\r\n",
+		// 한국 19시는 UTC 10시이고, 끝나는 시각이 없으면 한 시간짜리다.
+		"DTSTART:20261224T100000Z\r\nDTEND:20261224T110000Z\r\n",
+		`SUMMARY:저녁\, 그리고\; 영화`,
+		`DESCRIPTION:줄\n바꿈`,
+		// 종일 일정의 DTEND는 마지막 날의 다음 날이다.
+		"DTSTART;VALUE=DATE:20261230\r\nDTEND;VALUE=DATE:20270102\r\n",
+		"UID:anniversary-years-1-c1@thread-of-destiny",
+		"SUMMARY:우리 1주년",
+		"END:VCALENDAR\r\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("빠진 줄 %q\n%s", want, out)
+		}
+	}
+	for _, line := range strings.Split(out, "\r\n") {
+		if len(line) > 75 {
+			t.Errorf("75바이트를 넘는 줄: %q", line)
+		}
+	}
+}
+
+func TestFoldLineKeepsRunes(t *testing.T) {
+	var buf bytes.Buffer
+	long := "SUMMARY:" + strings.Repeat("한", 60)
+	foldLine(&buf, long)
+	unfolded := strings.ReplaceAll(buf.String(), "\r\n ", "")
+	if strings.TrimSuffix(unfolded, "\r\n") != long {
+		t.Errorf("접었다 펴면 같아야 한다: %q", unfolded)
+	}
+}

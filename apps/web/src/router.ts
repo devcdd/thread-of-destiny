@@ -6,6 +6,7 @@ import { reloadIfUpdated } from "./appVersion";
 
 export type TRoute =
   | { name: "diary"; day?: string }
+  | { name: "calendar"; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
   | { name: "question"; id: string }
@@ -14,9 +15,12 @@ export type TRoute =
   | { name: "invite" }
   | { name: "patch-notes" };
 
-/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록은 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다 */
+/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다 */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
+  const day = new URLSearchParams(search).get("day");
+  const validDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+  if (path === "/calendar" || path === "/calendar/") return validDay ? { name: "calendar", day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: new URLSearchParams(search).get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
@@ -24,8 +28,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/patch-notes") return { name: "patch-notes" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
-  const day = new URLSearchParams(search).get("day");
-  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { name: "diary", day } : { name: "diary" };
+  return validDay ? { name: "diary", day: validDay } : { name: "diary" };
 };
 
 const listeners = new Set<() => void>();

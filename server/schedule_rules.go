@@ -1,0 +1,168 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	scheduleTitleMaxRunes    = 50
+	scheduleLocationMaxRunes = 100
+	scheduleMemoMaxRunes     = 1000
+	// 여행처럼 며칠 이어지는 일정도 한 해를 넘기지는 않는다고 본다.
+	scheduleMaxDays = 366
+	timeLayout      = "15:04"
+	// 구독 캘린더에 미리 넣어 둘 기념일 범위
+	anniversaryFeedYears = 30
+)
+
+type scheduleInput struct {
+	Title    string `json:"title"`
+	StartsOn string `json:"startsOn"`
+	// 비우면 시작일과 같은 날로 본다.
+	EndsOn string `json:"endsOn"`
+	// 둘 다 비우면 종일 일정이다. 시각은 한국 시간 HH:MM이다.
+	StartTime string `json:"startTime"`
+	EndTime   string `json:"endTime"`
+	Location  string `json:"location"`
+	Memo      string `json:"memo"`
+	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
+	Together bool `json:"together"`
+}
+
+type scheduleFields struct {
+	Title     string
+	StartsOn  day
+	EndsOn    day
+	StartTime *string
+	EndTime   *string
+	Location  string
+	Memo      string
+	Together  bool
+}
+
+// limitRunes는 앞뒤 공백을 지우고 길이를 본다. subject에는 조사까지 붙여 넘긴다(예: "장소는").
+func limitRunes(s string, maxRunes int, subject string) (string, error) {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > maxRunes {
+		return "", fmt.Errorf("%s %d자까지 쓸 수 있습니다", subject, maxRunes)
+	}
+	return s, nil
+}
+
+func parseClock(s string) (*string, time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, 0, nil
+	}
+	t, err := time.Parse(timeLayout, s)
+	if err != nil {
+		return nil, 0, errors.New("시각은 HH:MM 꼴이어야 합니다")
+	}
+	formatted := t.Format(timeLayout)
+	return &formatted, time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
+}
+
+// cleanSchedule은 일정 입력을 다듬고 날짜와 시각이 앞뒤가 맞는지 본다.
+func cleanSchedule(in scheduleInput) (scheduleFields, error) {
+	var f scheduleFields
+	title, err := limitRunes(in.Title, scheduleTitleMaxRunes, "일정 이름은")
+	if err != nil {
+		return f, err
+	}
+	if title == "" {
+		return f, errors.New("일정 이름을 적어 주세요")
+	}
+	f.Title = title
+	f.Together = in.Together
+	if f.Location, err = limitRunes(in.Location, scheduleLocationMaxRunes, "장소는"); err != nil {
+		return f, err
+	}
+	if f.Memo, err = limitRunes(in.Memo, scheduleMemoMaxRunes, "메모는"); err != nil {
+		return f, err
+	}
+
+	if f.StartsOn, err = parseDay(in.StartsOn); err != nil {
+		return f, err
+	}
+	f.EndsOn = f.StartsOn
+	if strings.TrimSpace(in.EndsOn) != "" {
+		if f.EndsOn, err = parseDay(in.EndsOn); err != nil {
+			return f, err
+		}
+	}
+	switch {
+	case f.EndsOn.Before(f.StartsOn):
+		return f, errors.New("끝나는 날은 시작하는 날과 같거나 뒤여야 합니다")
+	case f.EndsOn.Sub(f.StartsOn) >= scheduleMaxDays*24*time.Hour:
+		return f, fmt.Errorf("일정은 %d일까지 이어질 수 있습니다", scheduleMaxDays)
+	}
+
+	start, startAt, err := parseClock(in.StartTime)
+	if err != nil {
+		return f, err
+	}
+	end, endAt, err := parseClock(in.EndTime)
+	if err != nil {
+		return f, err
+	}
+	switch {
+	case start == nil && end != nil:
+		return f, errors.New("끝나는 시각만 정할 수는 없습니다")
+	case end != nil && f.EndsOn.Equal(f.StartsOn) && endAt <= startAt:
+		return f, errors.New("끝나는 시각은 시작하는 시각보다 뒤여야 합니다")
+	}
+	f.StartTime, f.EndTime = start, end
+	return f, nil
+}
+
+type anniversary struct {
+	Day   string `json:"day"`
+	Title string `json:"title"`
+	// ics UID에 쓴다. 날짜를 바꿔도 같은 기념일이면 같은 값이다.
+	Key string `json:"key"`
+}
+
+// yearsAfter는 n년 뒤 같은 날이다. 2월 29일에 시작했으면 평년에는 2월 28일로 맞춘다.
+func yearsAfter(d day, n int) day {
+	t := time.Date(d.Year()+n, d.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
+	if t.Month() != d.Month() {
+		t = time.Date(d.Year()+n, d.Month()+1, 0, 0, 0, 0, 0, time.UTC)
+	}
+	return t
+}
+
+// anniversariesBetween은 from과 to 사이(둘 다 포함)의 100일 단위 기념일과 n주년이다. 사귄 날을 1일째로 센다.
+func anniversariesBetween(startedOn, from, to day) []anniversary {
+	var list []anniversary
+	for n := 1; ; n++ {
+		d := startedOn.AddDate(0, 0, n*100-1)
+		if d.After(to) {
+			break
+		}
+		if !d.Before(from) {
+			list = append(list, anniversary{Day: formatDay(d), Title: fmt.Sprintf("%d일", n*100), Key: fmt.Sprintf("days-%d", n*100)})
+		}
+	}
+	for n := 1; ; n++ {
+		d := yearsAfter(startedOn, n)
+		if d.After(to) {
+			break
+		}
+		if !d.Before(from) {
+			list = append(list, anniversary{Day: formatDay(d), Title: fmt.Sprintf("%d주년", n), Key: fmt.Sprintf("years-%d", n)})
+		}
+	}
+	// 같은 날에 겹치면 주년을 앞에 둔다.
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].Day != list[j].Day {
+			return list[i].Day < list[j].Day
+		}
+		return strings.HasPrefix(list[i].Key, "years-") && !strings.HasPrefix(list[j].Key, "years-")
+	})
+	return list
+}

@@ -43,6 +43,8 @@ type serverClaims struct {
 	Type          string `json:"typ"`
 	RedirectTo    string `json:"redirect_to,omitempty"`
 	CodeChallenge string `json:"cc,omitempty"`
+	// ics 내려받기 주소가 일정 하나만 줄 때 그 일정 id
+	ScheduleID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 

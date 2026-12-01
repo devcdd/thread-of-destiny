@@ -79,6 +79,29 @@ create index if not exists idx_comments_entry_id on comments (entry_id, created_
 -- 댓글 내용을 고친 때. 고친 적이 없으면 null이다.
 alter table comments add column if not exists edited_at timestamptz;
 
+-- 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고친다. 100일 단위 기념일과 n주년은 저장하지 않고 계산한다.
+create table if not exists schedules (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    title text not null,
+    starts_on date not null,
+    ends_on date not null,
+    -- 종일 일정이면 null이다. 한국 시간으로 본다.
+    start_time time,
+    end_time time,
+    location text not null default '',
+    memo text not null default '',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    check (ends_on >= starts_on)
+);
+create index if not exists idx_schedules_couple_id on schedules (couple_id, starts_on);
+-- 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true다. 아니면 등록한 사람의 일정으로 본다.
+alter table schedules add column if not exists together boolean not null default false;
+-- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
+alter table couples add column if not exists calendar_token text unique;
+
 -- 우리 이거 정하자. 둘 중 한 사람이 질문을 만들고 두 사람이 답한다.
 create table if not exists questions (
     id uuid primary key default gen_random_uuid(),

@@ -1,0 +1,342 @@
+import { useRef, useState } from "react";
+import type { IAnniversary, IMe, ISchedule } from "../../api";
+import { tintOf } from "../../colors";
+import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "../../dates";
+import { haptic } from "../../haptics";
+import { useSchedules } from "../../queries";
+import { PageFooter } from "../PageFooter";
+import { PageHeader } from "../PageHeader";
+import { useToast } from "../Toast";
+import { Button, ChevronIcon, cx } from "../ui";
+import { downloadICS } from "./download";
+import { ScheduleDialog, formatWhen } from "./ScheduleDialog";
+import { SubscribeDialog } from "./SubscribeDialog";
+
+// 다가오는 일정은 오늘부터 이만큼 앞까지 보여 준다.
+const UPCOMING_DAYS = 90;
+const UPCOMING_LIMIT = 8;
+// 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
+const CELL_ITEMS = 2;
+
+const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.endsOn;
+
+type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" };
+
+interface ICalendarPageProps {
+  me: IMe;
+  initialDay?: string;
+  colors: { mine: string; partner: string };
+  onOpenSettings: () => void;
+}
+
+/** 우리 캘린더. 두 사람의 일정과 100일 단위 기념일, n주년을 한 달력에 보여 준다 */
+export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalendarPageProps) => {
+  const { today, user, partner } = me;
+  const [selected, setSelected] = useState(initialDay ?? today);
+  const [month, setMonth] = useState(monthOf(initialDay ?? today));
+  const [dialog, setDialog] = useState<TDialog>();
+  const [isDownloading, setIsDownloading] = useState(false);
+  const calendarRef = useRef<HTMLElement>(null);
+  const toast = useToast();
+
+  const range = monthRange(month);
+  const monthQuery = useSchedules(range.from, range.to);
+  const upcomingQuery = useSchedules(today, addDays(today, UPCOMING_DAYS));
+  const schedules = monthQuery.data?.schedules ?? [];
+  const anniversaries = monthQuery.data?.anniversaries ?? [];
+  const error = monthQuery.error?.message ?? upcomingQuery.error?.message;
+
+  const authorOf = (userId: string) =>
+    userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner?.nickname ?? "상대", color: colors.partner };
+
+  const togetherBar = `linear-gradient(to bottom, ${colors.mine}, ${colors.partner})`;
+  const togetherText = `linear-gradient(90deg, ${colors.mine}, ${colors.partner})`;
+  /** 함께하는 일정은 두 사람 색을 잇고, 아니면 등록한 사람 색으로 칠한다 */
+  const paintOf = (s: ISchedule) => {
+    if (!s.together) {
+      const color = authorOf(s.authorId).color;
+      return { bar: color, chipColor: color, chipBackground: `color-mix(in srgb, ${color} 14%, transparent)` };
+    }
+    // 칸이 좁아 그라디언트 글자는 잘 안 읽혀서, 라벨은 두 사람 색을 반씩 섞은 한 색으로 칠한다.
+    const blended = `color-mix(in srgb, ${colors.mine}, ${colors.partner})`;
+    return { bar: togetherBar, chipColor: blended, chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
+  };
+
+  const itemsOf = (day: string) => ({
+    anniversaries: anniversaries.filter(a => a.day === day),
+    schedules: schedules.filter(s => coversDay(s, day)),
+  });
+  const selectedItems = itemsOf(selected);
+
+  const upcoming = [
+    ...(upcomingQuery.data?.anniversaries ?? []).map(a => ({ kind: "anniversary" as const, day: a.day, anniversary: a })),
+    // 이미 시작한 여러 날 일정은 오늘 칸에 둔다.
+    ...(upcomingQuery.data?.schedules ?? []).map(s => ({ kind: "schedule" as const, day: s.startsOn < today ? today : s.startsOn, schedule: s })),
+  ]
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1))
+    .slice(0, UPCOMING_LIMIT);
+
+  const moveMonth = (delta: number) => {
+    haptic("selection");
+    setMonth(addMonths(month, delta));
+  };
+  /** 다가오는 일정을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
+  const focusDay = (day: string) => {
+    haptic("selection");
+    setMonth(monthOf(day));
+    setSelected(day);
+    calendarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const goToday = () => {
+    haptic("selection");
+    setMonth(monthOf(today));
+    setSelected(today);
+  };
+  const download = () => {
+    setIsDownloading(true);
+    downloadICS()
+      .catch(reason => toast(reason instanceof Error ? reason.message : String(reason), "error"))
+      .finally(() => setIsDownloading(false));
+  };
+
+  return (
+    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader onOpenSettings={onOpenSettings}>
+        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">캘린더</h1>
+      </PageHeader>
+
+      <section ref={calendarRef} className="scroll-mt-4 rounded-3xl border border-line bg-card p-3 sm:p-4">
+        <div className="mb-2 flex items-center gap-1">
+          <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink">
+            <ChevronIcon direction="left" />
+          </button>
+          <h2 className="min-w-28 text-center text-[1.1rem] font-bold">{formatMonthLabel(month)}</h2>
+          <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink">
+            <ChevronIcon direction="right" />
+          </button>
+          {/* 버튼이 생기고 사라질 때 달력 높이가 바뀌지 않게 자리는 늘 둔다. */}
+          <Button
+            variant="ghost"
+            className={cx("ml-auto px-3", month === monthOf(today) && selected === today && "invisible")}
+            aria-hidden={month === monthOf(today) && selected === today}
+            tabIndex={month === monthOf(today) && selected === today ? -1 : undefined}
+            onClick={goToday}
+          >
+            오늘
+          </Button>
+        </div>
+        <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
+          {WEEKDAY_LABELS.map((label, index) => (
+            <span key={label} className={cx("py-1", index === 0 && "text-thread/80")}>
+              {label}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-px">
+          {monthGrid(month)
+            .flat()
+            .map((day, index) => {
+              if (!day) return <span key={`blank-${index}`} />;
+              const items = itemsOf(day);
+              const labels = [
+                ...items.anniversaries.map(a => ({
+                  key: a.key,
+                  text: a.title,
+                  color: "var(--color-thread)",
+                  background: "color-mix(in srgb, var(--color-thread) 14%, transparent)",
+                })),
+                ...items.schedules.map(s => {
+                  const paint = paintOf(s);
+                  return { key: s.id, text: s.title, color: paint.chipColor, background: paint.chipBackground };
+                }),
+              ];
+              const isSelected = day === selected;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    haptic("selection");
+                    setSelected(day);
+                  }}
+                  className={cx(
+                    "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl p-1 text-left sm:min-h-20",
+                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-paper",
+                  )}
+                >
+                  {items.anniversaries.length > 0 ? (
+                    // 기념일은 날짜에 손으로 그린 하트를 두른다. 칸 높이가 바뀌지 않게 숫자 자리는 그대로 두고 하트만 겹친다.
+                    <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem] text-thread">
+                      <HandHeart isToday={day === today} />
+                      <span className={cx("relative", day === today && "font-bold")}>{Number(day.slice(8))}</span>
+                    </span>
+                  ) : (
+                    <span
+                      className={cx(
+                        "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
+                        day === today && "bg-thread font-bold text-white",
+                        day !== today && index % 7 === 0 && "text-thread/80",
+                      )}
+                    >
+                      {Number(day.slice(8))}
+                    </span>
+                  )}
+                  {labels.slice(0, CELL_ITEMS).map(label => (
+                    <span
+                      key={label.key}
+                      className="truncate rounded-[0.3rem] px-1 text-[0.65rem] leading-[1.35] sm:text-[0.7rem]"
+                      style={{ color: label.color, background: label.background }}
+                    >
+                      {label.text}
+                    </span>
+                  ))}
+                  {labels.length > CELL_ITEMS && <span className="px-1 text-[0.65rem] text-muted">+{labels.length - CELL_ITEMS}</span>}
+                </button>
+              );
+            })}
+        </div>
+      </section>
+
+      <section className="mt-4">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <h2 className="font-bold">{formatDayLabel(selected)}</h2>
+          <Button variant="primary" onClick={() => setDialog({ kind: "new", day: selected })}>
+            일정 추가
+          </Button>
+        </div>
+        {selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 ? (
+          <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {selectedItems.anniversaries.map(a => (
+              <AnniversaryRow key={a.key} anniversary={a} />
+            ))}
+            {selectedItems.schedules.map(s => (
+              <ScheduleRow key={s.id} schedule={s} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-2 px-1 font-bold">다가오는 일정</h2>
+        {upcomingQuery.data && upcoming.length === 0 && <p className="px-1 text-[0.9rem] text-muted">앞으로 {UPCOMING_DAYS}일 동안은 일정이 없어요</p>}
+        <ul className="flex flex-col gap-2">
+          {upcoming.map(item =>
+            item.kind === "anniversary" ? (
+              <AnniversaryRow key={item.anniversary.key} anniversary={item.anniversary} showDay onOpen={() => focusDay(item.day)} />
+            ) : (
+              <ScheduleRow
+                key={item.schedule.id}
+                schedule={item.schedule}
+                bar={paintOf(item.schedule).bar}
+                showDay
+                onOpen={() => focusDay(item.day)}
+              />
+            ),
+          )}
+        </ul>
+      </section>
+
+      {error && <p className="mt-4 text-center text-[0.9rem] text-thread">{error}</p>}
+
+      <div className="mt-6 flex flex-wrap justify-center gap-1.5">
+        <Button disabled={isDownloading} onClick={download}>
+          {isDownloading ? "준비하는 중" : "전체 일정 내려받기 (.ics)"}
+        </Button>
+        <Button onClick={() => setDialog({ kind: "subscribe" })}>캘린더 구독</Button>
+      </div>
+
+      {dialog?.kind === "view" && (
+        <ScheduleDialog
+          key={dialog.schedule.id}
+          schedule={dialog.schedule}
+          viewerId={user.id}
+          togetherColor={togetherText}
+          authorOf={authorOf}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
+      {dialog?.kind === "new" && (
+        <ScheduleDialog newDay={dialog.day} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
+      )}
+      {dialog?.kind === "subscribe" && <SubscribeDialog onClose={() => setDialog(undefined)} />}
+      <PageFooter />
+    </main>
+  );
+};
+
+/**
+ * 달력 기념일 날짜에 두르는 하트. 손으로 그린 것처럼 좌우가 조금 다르고 끝선이 시작점을 살짝 넘는다.
+ * 숫자가 가운데 오목한 곳에 걸리지 않게 오목한 곳을 얕게 그리고, 하트를 숫자보다 위로 올려 둔다.
+ */
+const HandHeart = ({ isToday }: { isToday: boolean }) => (
+  <svg
+    viewBox="0 0 32 32"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={isToday ? 2 : 1.5}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={cx("pointer-events-none absolute -top-[7px] left-1/2 size-[34px] -translate-x-1/2", !isToday && "opacity-70")}
+    aria-hidden
+  >
+    <path d="M16.3 9.4C14.5 5.7 10.9 4.4 8 5.5 4.7 6.8 3.5 10.8 5.1 14.6c1.9 4.4 6.3 9 10.7 13 4.8-3.7 9.6-8.2 11.3-12.8 1.5-4.2.1-8.2-3.4-9.3-2.8-.9-6.1.6-8.1 4.3" />
+  </svg>
+);
+
+/** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다 */
+const ColorBar = ({ color }: { color: string }) => <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }} />;
+
+/** onOpen을 주면 눌러서 그날로 갈 수 있다 */
+const AnniversaryRow = ({ anniversary, showDay = false, onOpen }: { anniversary: IAnniversary; showDay?: boolean; onOpen?: () => void }) => {
+  const content = (
+    <>
+      <ColorBar color="var(--color-thread)" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-thread">우리 {anniversary.title}</span>
+        {showDay && <span className="block text-[0.8rem] text-muted">{formatDayLabel(anniversary.day)}</span>}
+      </span>
+    </>
+  );
+  const box = "flex w-full items-stretch gap-3 rounded-2xl border border-line px-4 py-3 text-left";
+  const style = { backgroundColor: tintOf("var(--color-thread)") };
+  return (
+    <li>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className={cx(box, "hover:border-ink/30")} style={style}>
+          {content}
+          <span className="shrink-0 self-center text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      ) : (
+        <div className={box} style={style}>
+          {content}
+        </div>
+      )}
+    </li>
+  );
+};
+
+const ScheduleRow = ({ schedule, bar, showDay = false, onOpen }: { schedule: ISchedule; bar: string; showDay?: boolean; onOpen: () => void }) => (
+  <li>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left hover:border-ink/30"
+    >
+      <ColorBar color={bar} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{schedule.title}</span>
+        <span className="block truncate text-[0.8rem] text-muted">
+          {showDay ? formatWhen(schedule) : schedule.startTime ? `${formatClock(schedule.startTime)}${schedule.endTime ? ` ~ ${formatClock(schedule.endTime)}` : ""}` : "하루 종일"}
+          {schedule.location && ` · ${schedule.location}`}
+        </span>
+      </span>
+      <span className="shrink-0 text-muted">
+        <ChevronIcon direction="right" />
+      </span>
+    </button>
+  </li>
+);

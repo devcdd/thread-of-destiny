@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
-import { BottomBar } from "./components/BottomBar";
+import { APP_TABS, BottomBar } from "./components/BottomBar";
+import { CalendarPage } from "./components/calendar/CalendarPage";
 import { DecideList } from "./components/decide/DecideList";
 import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
@@ -152,7 +153,15 @@ const AppBody = () => {
   const lastStateRef = useRef("");
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
-    const message = { type: "state", path: location.pathname, showTabs, waiting };
+    // tabs를 모르는 예전 앱은 waiting으로 우리 이거 정하자 배지만 바꾼다.
+    const tabs = APP_TABS.map(({ path, label, symbol, activeSymbol }) => ({
+      path,
+      title: label,
+      symbol,
+      activeSymbol,
+      badge: path === "/decide" ? waiting : 0,
+    }));
+    const message = { type: "state", path: location.pathname, showTabs, waiting, tabs };
     const key = JSON.stringify(message);
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
@@ -199,6 +208,8 @@ const AppBody = () => {
     switch (route.name) {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} onOpenSettings={openSettings} />;
+      case "calendar":
+        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} onOpenSettings={openSettings} />;
       case "patch-notes":
         return <PatchNotes onOpenSettings={openSettings} />;
       case "decide-new":

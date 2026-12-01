@@ -33,7 +33,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "diary" | "comment";
+export type TPushKind = "poke" | "question" | "diary" | "comment" | "schedule";
 
 export interface IComment {
   id: string;
@@ -308,6 +308,65 @@ export const updateComment = (id: string, body: string) =>
 
 /** 내 댓글만 지울 수 있다 */
 export const deleteComment = (id: string) => request<void>(`/api/comments/${id}`, { method: "DELETE" });
+
+export interface IScheduleInput {
+  title: string;
+  startsOn: string;
+  /** 비우면 시작일과 같은 날 */
+  endsOn: string;
+  /** HH:MM. 둘 다 비우면 종일 일정이다 */
+  startTime: string;
+  endTime: string;
+  location: string;
+  memo: string;
+  /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 등록한 사람의 일정이다 */
+  together: boolean;
+}
+
+export interface ISchedule {
+  id: string;
+  authorId: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  startTime: string | null;
+  endTime: string | null;
+  location: string;
+  memo: string;
+  together: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 사귄 날에서 계산한 100일 단위 기념일과 n주년 */
+export interface IAnniversary {
+  day: string;
+  title: string;
+  key: string;
+}
+
+/** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다 */
+export const listSchedules = (from: string, to: string) =>
+  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[] }>(`/api/schedules?from=${from}&to=${to}`);
+
+export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
+
+export const updateSchedule = (id: string, input: IScheduleInput) =>
+  request<ISchedule>(`/api/schedules/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
+
+/** 몇 분만 열리는 ics 내려받기 주소. scheduleId를 빼면 일정 전체와 기념일이다 */
+export const getScheduleDownloadLink = (scheduleId?: string) =>
+  request<{ url: string }>("/api/schedules/download-link", { method: "POST", body: JSON.stringify({ scheduleId: scheduleId ?? "" }) });
+
+/** 캘린더 앱 구독 주소. 만들지 않았으면 null */
+export const getCalendarFeed = () => request<{ url: string | null }>("/api/schedules/feed");
+
+/** 새로 만들면 앞의 주소는 막힌다 */
+export const renewCalendarFeed = () => request<{ url: string }>("/api/schedules/feed", { method: "POST" });
+
+export const deleteCalendarFeed = () => request<{ url: null }>("/api/schedules/feed", { method: "DELETE" });
 
 export type TQuestionKind = "choice" | "text";
 export type TQuestionMode = "each" | "together";

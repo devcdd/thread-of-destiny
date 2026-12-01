@@ -7,6 +7,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
+    expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
+    expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });

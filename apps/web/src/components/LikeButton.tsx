@@ -4,18 +4,12 @@ import { formatCount } from "../count";
 import { haptic } from "../haptics";
 import { useMe } from "../queries";
 import { useToast } from "./Toast";
-import { cx } from "./ui";
+import { cx, HeartIcon } from "./ui";
 
 // 연타가 끝나고 이만큼 지나면 모은 수를 한 번에 보낸다.
 const FLUSH_MS = 600;
 // 서버가 한 번에 받는 최대 수. 계속 누르고 있어도 이만큼 모이면 바로 보낸다.
 const BATCH_MAX = 200;
-
-const HeartIcon = ({ filled }: { filled: boolean }) => (
-  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" className="size-[18px]" aria-hidden>
-    <path d="M12 21C6 16.5 2.5 13 2.5 8.8 2.5 6 4.6 4 7.2 4c2.4 0 4.4 2.6 4.8 7 .4-4.4 2.4-7 4.8-7 2.6 0 4.7 2 4.7 4.8 0 4.2-3.5 7.7-9.5 12.2Z" />
-  </svg>
-);
 
 /** 상대 글이면 여러 번 누를 수 있는 하트, 내 글이면 받은 수만 보여 준다 */
 export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean }) => {

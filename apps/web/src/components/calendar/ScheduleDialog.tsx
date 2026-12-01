@@ -1,0 +1,310 @@
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
+import { formatClock, formatDayLabel } from "../../dates";
+import { haptic } from "../../haptics";
+import { josa } from "../../josa";
+import { useInvalidate } from "../../queries";
+import { lastScheduleTogether, rememberScheduleTogether } from "../../settings";
+import { useToast } from "../Toast";
+import { Button, cx, DateInput, Modal, Segmented } from "../ui";
+import { downloadICS } from "./download";
+
+const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+/** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
+export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
+  const isOneDay = s.startsOn === s.endsOn;
+  if (!s.startTime) return isOneDay ? `${formatDayLabel(s.startsOn)} 하루 종일` : `${formatDayLabel(s.startsOn)} ~ ${formatDayLabel(s.endsOn)}`;
+  const start = `${formatDayLabel(s.startsOn)} ${formatClock(s.startTime)}`;
+  if (isOneDay) return s.endTime ? `${start} ~ ${formatClock(s.endTime)}` : start;
+  return `${start} ~ ${formatDayLabel(s.endsOn)}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`;
+};
+
+const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
+
+const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
+  // DateInput과 같은 까닭으로 iOS 기본 모양을 끄고 줄 높이로 가운데에 둔다.
+  <input type="time" className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[46px]", className)} {...props} />
+);
+
+const Label = ({ text, children }: { text: string; children: ReactNode }) => (
+  <label className="flex flex-col gap-1">
+    <span className="text-[0.8rem] text-muted">{text}</span>
+    {children}
+  </label>
+);
+
+const toInput = (s: ISchedule): IScheduleInput => ({
+  title: s.title,
+  startsOn: s.startsOn,
+  endsOn: s.endsOn,
+  startTime: s.startTime ?? "",
+  endTime: s.endTime ?? "",
+  location: s.location,
+  memo: s.memo,
+  together: s.together,
+});
+
+const ScheduleForm = ({
+  initial,
+  ownerLabel,
+  onSaved,
+  onCancel,
+}: {
+  initial: IScheduleInput & { id?: string };
+  /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
+  ownerLabel: string;
+  onSaved: () => void;
+  onCancel: () => void;
+}) => {
+  const [form, setForm] = useState(initial);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const toast = useToast();
+  const invalidate = useInvalidate();
+  const isAllDay = !form.startTime;
+  const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
+
+  const save = () => {
+    setIsSaving(true);
+    setError(undefined);
+    (initial.id ? updateSchedule(initial.id, form) : createSchedule(form))
+      .then(() => {
+        haptic("success");
+        // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
+        if (!initial.id) rememberScheduleTogether(form.together);
+        toast(initial.id ? "일정을 고쳤어요" : "일정을 등록했어요");
+        void invalidate.schedules();
+        onSaved();
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(errorText(reason));
+      })
+      .finally(() => setIsSaving(false));
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={event => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>
+      <input
+        autoFocus={!initial.id}
+        value={form.title}
+        maxLength={50}
+        placeholder="무엇을 하나요?"
+        onChange={event => set({ title: event.target.value })}
+        className={cx(FIELD, "h-12 font-bold")}
+      />
+      <Segmented
+        options={[
+          { id: "own", label: ownerLabel },
+          { id: "together", label: "함께하는 일정" },
+        ]}
+        value={form.together ? "together" : "own"}
+        onChange={value => set({ together: value === "together" })}
+      />
+      <label className="flex items-center gap-2 text-[0.9rem]">
+        <input
+          type="checkbox"
+          checked={isAllDay}
+          onChange={event => set(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" })}
+          className="size-4 accent-ink"
+        />
+        하루 종일
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <Label text="시작">
+          <DateInput
+            value={form.startsOn}
+            required
+            // 시작을 끝보다 뒤로 옮기면 끝도 같이 옮긴다.
+            onChange={event => set({ startsOn: event.target.value, endsOn: form.endsOn < event.target.value ? event.target.value : form.endsOn })}
+          />
+        </Label>
+        <Label text="끝">
+          <DateInput value={form.endsOn} min={form.startsOn} onChange={event => set({ endsOn: event.target.value })} />
+        </Label>
+        {!isAllDay && (
+          <>
+            <TimeInput value={form.startTime} required onChange={event => set({ startTime: event.target.value })} aria-label="시작 시각" />
+            <TimeInput value={form.endTime} onChange={event => set({ endTime: event.target.value })} aria-label="끝나는 시각" />
+          </>
+        )}
+      </div>
+      <input
+        value={form.location}
+        maxLength={100}
+        placeholder="장소"
+        onChange={event => set({ location: event.target.value })}
+        className={cx(FIELD, "h-12")}
+      />
+      <textarea
+        value={form.memo}
+        maxLength={1000}
+        rows={3}
+        placeholder="메모"
+        onChange={event => set({ memo: event.target.value })}
+        className={cx(FIELD, "resize-none py-2.5 leading-relaxed")}
+      />
+      {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+      <div className="flex justify-end gap-1">
+        <Button variant="ghost" onClick={onCancel}>
+          취소
+        </Button>
+        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn}>
+          {isSaving ? "저장하는 중" : initial.id ? "고치기" : "등록"}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+const ScheduleView = ({
+  schedule,
+  author,
+  togetherColor,
+  onEdit,
+  onClose,
+}: {
+  schedule: ISchedule;
+  author: { name: string; color: string };
+  /** 함께하는 일정의 글자색. 두 사람 색을 이은 그라디언트다 */
+  togetherColor: string;
+  onEdit: () => void;
+  onClose: () => void;
+}) => {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const toast = useToast();
+  const invalidate = useInvalidate();
+  const run = (task: () => Promise<unknown>) => {
+    setIsBusy(true);
+    setError(undefined);
+    task()
+      .catch(reason => {
+        haptic("error");
+        setError(errorText(reason));
+      })
+      .finally(() => setIsBusy(false));
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[1.2rem] leading-snug font-bold break-keep">{schedule.title}</h2>
+        <p className="mt-1 text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
+      </div>
+      {schedule.location && (
+        <p className="text-[0.9rem] break-keep">
+          <span className="mr-1.5 text-muted">장소</span>
+          {schedule.location}
+        </p>
+      )}
+      {schedule.memo && <p className="rounded-2xl bg-paper/60 px-3.5 py-2.5 text-[0.9rem] leading-relaxed break-keep whitespace-pre-wrap">{schedule.memo}</p>}
+      {schedule.together ? (
+        <p className="text-[0.8rem]">
+          <span className="bg-clip-text font-bold text-transparent" style={{ backgroundImage: togetherColor }}>
+            함께하는 일정
+          </span>
+          <span className="text-muted"> · {josa(author.name, "이", "가")} 등록</span>
+        </p>
+      ) : (
+        <p className="text-[0.8rem]" style={{ color: author.color }}>
+          {author.name}의 일정
+        </p>
+      )}
+      {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+      {isConfirming ? (
+        <div className="flex items-center justify-end gap-1">
+          <span className="mr-auto text-[0.9rem]">이 일정을 삭제할까요?</span>
+          <Button variant="ghost" onClick={() => setIsConfirming(false)}>
+            취소
+          </Button>
+          <Button
+            variant="primary"
+            disabled={isBusy}
+            className="bg-thread hover:bg-thread/85 disabled:bg-thread/40"
+            onClick={() =>
+              run(() =>
+                deleteSchedule(schedule.id).then(() => {
+                  toast("일정을 삭제했어요");
+                  void invalidate.schedules();
+                  onClose();
+                }),
+              )
+            }
+          >
+            {isBusy ? "삭제하는 중" : "삭제"}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" className="mr-auto" disabled={isBusy} onClick={() => run(() => downloadICS(schedule.id))}>
+            내 캘린더에 추가
+          </Button>
+          <Button variant="ghost" onClick={() => setIsConfirming(true)}>
+            삭제
+          </Button>
+          <Button onClick={onEdit}>고치기</Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** 일정 하나를 보거나, 고치거나, 새로 만든다. schedule이 없으면 newDay에 새 일정을 만든다 */
+export const ScheduleDialog = ({
+  schedule,
+  newDay,
+  viewerId,
+  togetherColor,
+  authorOf,
+  onClose,
+}: {
+  schedule?: ISchedule;
+  newDay?: string;
+  viewerId: string;
+  togetherColor: string;
+  authorOf: (userId: string) => { name: string; color: string };
+  onClose: () => void;
+}) => {
+  const [isEditing, setIsEditing] = useState(!schedule);
+  const empty: IScheduleInput = {
+    title: "",
+    startsOn: newDay ?? "",
+    endsOn: newDay ?? "",
+    startTime: "",
+    endTime: "",
+    location: "",
+    memo: "",
+    together: lastScheduleTogether(),
+  };
+  const ownerLabel = !schedule || schedule.authorId === viewerId ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
+  return (
+    <Modal label={schedule ? schedule.title : "새 일정"} onClose={onClose} className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+      {schedule && !isEditing ? (
+        <ScheduleView
+          schedule={schedule}
+          author={authorOf(schedule.authorId)}
+          togetherColor={togetherColor}
+          onEdit={() => setIsEditing(true)}
+          onClose={onClose}
+        />
+      ) : (
+        <ScheduleForm
+          initial={schedule ? { ...toInput(schedule), id: schedule.id } : empty}
+          ownerLabel={ownerLabel}
+          onSaved={onClose}
+          onCancel={schedule ? () => setIsEditing(false) : onClose}
+        />
+      )}
+    </Modal>
+  );
+};

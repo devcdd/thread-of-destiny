@@ -15,6 +15,7 @@ export const THEME_OPTIONS: { id: TTheme; label: string }[] = [
 const THEME_KEY = "tod.theme";
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
+const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
 
 const read = (key: string) => {
   try {
@@ -31,6 +32,11 @@ const write = (key: string, value: string) => {
     // 저장하지 못해도 지금 화면에는 적용된다.
   }
 };
+
+/** 새 일정을 함께하는 일정으로 시작할지. 마지막으로 등록한 일정을 따른다 */
+export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) === "true";
+
+export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
 
 /** 글꼴은 이 기기에서만 쓰는 취향이라 서버에 두지 않는다 */
 export const useFont = () => {

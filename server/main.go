@@ -198,6 +198,17 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/entries/{id}/photos/{photoId}", a.requireCouple(a.handleDeletePhoto))
 	mux.HandleFunc("GET /api/photos/{file}", a.handleGetPhoto)
 
+	mux.HandleFunc("GET /api/schedules", a.requireCouple(a.handleListSchedules))
+	mux.HandleFunc("POST /api/schedules", a.requireCouple(a.handleCreateSchedule))
+	mux.HandleFunc("PUT /api/schedules/{id}", a.requireCouple(a.handleUpdateSchedule))
+	mux.HandleFunc("DELETE /api/schedules/{id}", a.requireCouple(a.handleDeleteSchedule))
+	mux.HandleFunc("POST /api/schedules/download-link", a.requireCouple(a.handleScheduleDownloadLink))
+	mux.HandleFunc("GET /api/schedules/feed", a.requireCouple(a.handleGetFeed))
+	mux.HandleFunc("POST /api/schedules/feed", a.requireCouple(a.handleRenewFeed))
+	mux.HandleFunc("DELETE /api/schedules/feed", a.requireCouple(a.handleDeleteFeed))
+	mux.HandleFunc("GET /api/ics/{token}", a.handleDownloadICS)
+	mux.HandleFunc("GET /api/feed/{file}", a.handleFeed)
+
 	mux.HandleFunc("GET /api/questions", a.requireCouple(a.handleListQuestions))
 	mux.HandleFunc("POST /api/questions", a.requireCouple(a.handleCreateQuestion))
 	mux.HandleFunc("GET /api/questions/{id}", a.requireCouple(a.handleGetQuestion))
