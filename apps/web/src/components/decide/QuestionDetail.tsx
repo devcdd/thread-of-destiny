@@ -207,12 +207,12 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                   >
                     <span className="min-w-0 flex-1 break-keep">{option.label}</span>
                     {isMine && (
-                      <span className="rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.mine, color: onColorOf(colors.mine) }}>
+                      <span className="max-w-[40%] truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.mine, color: onColorOf(colors.mine) }}>
                         {user.nickname}
                       </span>
                     )}
                     {isPartner && (
-                      <span className="rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.partner, color: onColorOf(colors.partner) }}>
+                      <span className="max-w-[40%] truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.partner, color: onColorOf(colors.partner) }}>
                         {partner.nickname}
                       </span>
                     )}

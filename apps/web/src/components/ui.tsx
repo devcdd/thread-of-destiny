@@ -65,7 +65,7 @@ export const Segmented = <T extends string>({
   onChange: (value: T) => void;
 }) => (
   // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
-  <div className="inline-flex self-start rounded-full border border-line bg-paper p-0.5">
+  <div className="inline-flex max-w-full self-start rounded-full border border-line bg-paper p-0.5">
     {options.map(({ id, label }) => (
       <button
         key={id}
@@ -73,7 +73,7 @@ export const Segmented = <T extends string>({
         aria-pressed={id === value}
         onClick={() => onChange(id)}
         className={cx(
-          "h-8 min-w-20 rounded-full px-3 text-[0.9rem] transition-colors",
+          "h-8 min-w-20 truncate rounded-full px-3 text-[0.9rem] transition-colors",
           id === value ? "bg-ink text-paper" : "text-muted hover:text-ink",
         )}
       >
@@ -205,7 +205,7 @@ export const Avatar = ({ user, color, size = 36 }: { user: IUser; color: string;
     {user.avatarUrl ? (
       <img src={user.avatarUrl} alt="" className="size-full object-cover" />
     ) : (
-      <span style={{ fontSize: size * 0.45 }}>{user.nickname.slice(0, 1) || "?"}</span>
+      <span style={{ fontSize: size * 0.45 }}>{[...user.nickname][0] ?? "?"}</span>
     )}
   </span>
 );
