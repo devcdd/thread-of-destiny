@@ -64,7 +64,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
   const colorOf = (authorId: string) => (authorId === user.id ? colors.mine : colors.partner);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-44 sm:px-6">
+    <main className={cx("mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6", IS_NATIVE_SHELL ? "pb-24" : "pb-44")}>
       <PageHeader onOpenSettings={onOpenSettings}>
         <button type="button" onClick={() => navigate(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
@@ -108,8 +108,10 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
           }}
           className={cx(
             "fixed inset-x-0 z-20 border-t border-line bg-paper/95 px-3 py-2.5 backdrop-blur sm:px-0",
-            // 웹은 하단 앱바 바로 위에 붙인다.
-            IS_NATIVE_SHELL ? "bottom-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]" : "bottom-[calc(4rem+env(safe-area-inset-bottom))]",
+            // 웹은 하단 앱바 바로 위에 붙인다. 키보드가 올라오면 키보드 바로 위로 올린다.
+            IS_NATIVE_SHELL
+              ? "bottom-[var(--kb,0px)] pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+              : "bottom-[max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))]",
           )}
         >
           <div className="mx-auto flex max-w-3xl gap-1.5 sm:px-6">

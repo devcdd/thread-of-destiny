@@ -1,9 +1,11 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic, type THaptic } from "../haptics";
+import { useRoute } from "../router";
 import { IS_NATIVE_SHELL } from "../shell";
 import { cx } from "./ui";
 
-const SHOW_MS = 2200;
+// 긴 안내도 끝까지 읽을 수 있게 글자 수만큼 오래 띄운다.
+const showMsOf = (message: string) => Math.min(6000, 1600 + message.length * 70);
 
 /** icon은 문구 오른쪽에 붙는다 */
 type TShowToast = (message: string, feel?: THaptic, icon?: ReactNode) => void;
@@ -14,18 +16,21 @@ const ToastContext = createContext<TShowToast>(() => undefined);
 export const useToast = () => use(ToastContext);
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
-  const [toast, setToast] = useState<{ message: string; icon?: ReactNode; key: number }>();
+  const [toast, setToast] = useState<{ message: string; feel: THaptic; icon?: ReactNode; key: number }>();
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const show = useCallback<TShowToast>((message, feel = "success", icon) => {
     haptic(feel);
     clearTimeout(timerRef.current);
-    setToast({ message, icon, key: Date.now() });
+    setToast({ message, feel, icon, key: Date.now() });
     setIsVisible(true);
-    timerRef.current = setTimeout(() => setIsVisible(false), SHOW_MS);
+    timerRef.current = setTimeout(() => setIsVisible(false), showMsOf(message));
   }, []);
   useEffect(() => () => clearTimeout(timerRef.current), []);
+  // 대화 화면은 아래에 입력 막대가 있어서 그 위로 올린다.
+  const isChat = useRoute().name === "question-chat";
+  const isProblem = toast?.feel === "error" || toast?.feel === "warning";
 
   return (
     <ToastContext value={show}>
@@ -34,14 +39,27 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
         role="status"
         aria-live="polite"
         className={cx(
-          "pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 transition-all duration-200 select-none",
-          // 웹은 하단 앱바 위에 띄운다.
-          IS_NATIVE_SHELL ? "bottom-[max(1.5rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
+          // 사진 뷰어(z-60) 위에서도 보이게 가장 위에 둔다. 누르는 것은 막지 않는다.
+          "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 transition-all duration-200 select-none",
+          // 웹은 하단 앱바 위에 띄운다. 키보드가 올라오면 --kb만큼 더 올린다.
+          IS_NATIVE_SHELL
+            ? isChat
+              ? "bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+var(--kb,0px)+4.5rem)]"
+              : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+var(--kb,0px))]"
+            : isChat
+              ? "bottom-[calc(max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))+5rem)]"
+              : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
           isVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
         )}
       >
         {toast && (
-          <p key={toast.key} className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[0.9rem] text-paper shadow-lg shadow-ink/20">
+          <p
+            key={toast.key}
+            className={cx(
+              "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep text-paper shadow-lg shadow-black/20",
+              isProblem ? "bg-thread" : "bg-ink",
+            )}
+          >
             {toast.message}
             {/* inline으로 두면 아이콘이 글자 기준선에 붙어 위로 뜬다 */}
             {toast.icon && <span className="flex shrink-0">{toast.icon}</span>}
