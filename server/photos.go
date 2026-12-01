@@ -81,11 +81,11 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	entryID := r.PathValue("id")
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 자리가 있는지 먼저 본다.
 	if _, status, err := a.myEditableEntry(ctx, a.db, entryID, u, false); err != nil {
-		writeError(w, status, err.Error())
+		a.statusError(w, r, status, err)
 		return
 	}
 	if n, err := a.photoCount(ctx, a.db, entryID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	} else if n >= photosPerEntry {
 		writeError(w, http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
@@ -118,18 +118,18 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
 	// 두 장을 동시에 올려도 세 장이 되지 않게 글을 잠그고 다시 센다.
 	e, status, err := a.myEditableEntry(ctx, tx, entryID, u, true)
 	if err != nil {
-		writeError(w, status, err.Error())
+		a.statusError(w, r, status, err)
 		return
 	}
 	if n, err := a.photoCount(ctx, tx, entryID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	} else if n >= photosPerEntry {
 		writeError(w, http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
@@ -138,16 +138,16 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 	var id string
 	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,
 		entryID, processed.width, processed.height, len(processed.full)+len(processed.thumb)).Scan(&id); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := a.writePhotoFiles(id, processed); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.removePhotoFiles(id)
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.respondEntry(w, r, e)
@@ -159,7 +159,7 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	e, status, err := a.myEditableEntry(ctx, a.db, r.PathValue("id"), u, false)
 	if err != nil {
-		writeError(w, status, err.Error())
+		a.statusError(w, r, status, err)
 		return
 	}
 	var id string
@@ -169,7 +169,7 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.removePhotoFiles(id)
@@ -178,15 +178,15 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) {
 	if err := a.loadComments(r.Context(), &e); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := a.loadPhotos(r.Context(), &e); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := a.loadLikes(r.Context(), &e, currentUser(r).ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, e)

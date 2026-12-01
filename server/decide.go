@@ -90,12 +90,12 @@ func (a *app) handleListQuestions(w http.ResponseWriter, r *http.Request) {
 			select 1 from question_options o where o.question_id = q.id and o.label ilike $4))
 		order by q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc limit 200`, u.ID, u.CoupleID, q, likePattern(q), archived)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionSummary, error) { return scanSummary(row) })
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"questions": list})
@@ -138,24 +138,24 @@ func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
 	var id string
 	if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode) values ($1, $2, $3, $4, $5) returning id::text`,
 		u.CoupleID, u.ID, title, body.Kind, body.Mode).Scan(&id); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	for _, label := range options {
 		if _, err := tx.Exec(ctx, `insert into question_options (question_id, author_id, label) values ($1, $2, $3)`, id, u.ID, label); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.notifyPartner(u, pushNote{Kind: pushQuestion, Title: u.Nickname + "님의 새 질문", Body: clip(title), Path: "/decide/" + id, Thread: "decide"})
@@ -235,7 +235,7 @@ func (a *app) respondQuestion(w http.ResponseWriter, r *http.Request, id string,
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, status, d)
@@ -255,11 +255,11 @@ func (a *app) withQuestion(w http.ResponseWriter, r *http.Request, next func(d q
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if status, err := next(d); err != nil {
-		writeError(w, status, err.Error())
+		a.statusError(w, r, status, err)
 		return
 	}
 	a.respondQuestion(w, r, d.ID, http.StatusOK)

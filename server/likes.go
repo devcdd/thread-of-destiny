@@ -40,7 +40,7 @@ func (a *app) handleAddLikes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if authorID == u.ID {
@@ -51,11 +51,11 @@ func (a *app) handleAddLikes(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.db.Exec(ctx, `insert into entry_likes (entry_id, user_id, count) values ($1, $2, $3)
 		on conflict (entry_id, user_id) do update set count = entry_likes.count + excluded.count, updated_at = now()`,
 		e.ID, u.ID, body.Count); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := a.loadLikes(ctx, &e, u.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, likeTotals{Likes: e.Likes, MyLikes: e.MyLikes})

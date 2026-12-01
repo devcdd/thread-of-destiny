@@ -87,7 +87,7 @@ func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		where u.couple_id = $1 and e.day >= $3 and e.day < $4
 		group by e.day order by e.day`, u.CoupleID, u.ID, from, to)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	type calendarDay struct {
@@ -105,7 +105,7 @@ func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		return c, err
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"days": days})
@@ -124,12 +124,12 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 		select `+prefixed("e.", entryCols)+` from entries e join users u on u.id = e.user_id
 		where u.couple_id = $1 and e.day = $2`, u.CoupleID, d)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (entry, error) { return a.scanEntry(row, u.ID) })
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	res := struct {
@@ -143,20 +143,20 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		res.MyDraft = &draft
 	case !errors.Is(err, pgx.ErrNoRows):
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	for i := range list {
 		if err := a.loadComments(ctx, &list[i]); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if err := a.loadPhotos(ctx, &list[i]); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if err := a.loadLikes(ctx, &list[i], u.ID); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if list[i].AuthorID == u.ID {
@@ -196,7 +196,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -204,7 +204,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	var startedOn time.Time
 	if err := tx.QueryRow(ctx, `select c.started_on from users u join couples c on c.id = u.couple_id where u.id = $1 for update of u`, u.ID).
 		Scan(&startedOn); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 
@@ -235,7 +235,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		if late {
 			passes, passErr := a.passesOf(ctx, tx, u.ID, startedOn)
 			if passErr != nil {
-				writeError(w, http.StatusInternalServerError, passErr.Error())
+				a.internalError(w, r, passErr)
 				return
 			}
 			if passes.Left == 0 {
@@ -248,15 +248,15 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		created = true
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := tx.Exec(ctx, `delete from entry_drafts where user_id = $1 and day = $2`, u.ID, target); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if created {
@@ -277,7 +277,7 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -287,7 +287,7 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if !existing.Editable {
@@ -296,20 +296,20 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := tx.Query(ctx, `select id::text from entry_photos where entry_id = $1`, existing.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := tx.Exec(ctx, `delete from entries where id = $1`, existing.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	for _, id := range photoIDs {
@@ -354,7 +354,7 @@ func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
 		on conflict (user_id, day) do update set body = excluded.body, saved_at = now()
 		returning `+draftCols, currentUser(r).ID, target, text))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -368,7 +368,7 @@ func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from entry_drafts where user_id = $1 and day = $2`, currentUser(r).ID, target); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -411,7 +411,7 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
@@ -441,7 +441,7 @@ func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
@@ -451,7 +451,7 @@ func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 	tag, err := a.db.Exec(r.Context(), `delete from comments where id::text = $1 and user_id = $2`, r.PathValue("id"), currentUser(r).ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {

@@ -257,7 +257,7 @@ func (a *app) handlePutDeviceToken(w http.ResponseWriter, r *http.Request) {
 		on conflict (token) do update set user_id = excluded.user_id, environment = excluded.environment, updated_at = now()`,
 		body.Token, currentUser(r).ID, body.Environment)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -273,7 +273,7 @@ func (a *app) handleDeleteDeviceToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from device_tokens where token = $1 and user_id = $2`, body.Token, currentUser(r).ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -305,13 +305,13 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if _, err := a.db.Exec(ctx, `insert into pokes (from_user_id, count) values ($1, $2)
 		on conflict (from_user_id) do update set created_at = now(), count = excluded.count`, u.ID, body.Count); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	var devices int
 	if err := a.db.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
 		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *u.CoupleID, u.ID, pushPoke).Scan(&devices); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.notifyPartner(u, pushNote{Kind: pushPoke, Body: pokeMessage(u.Nickname, body.Count), Path: "/", Thread: "poke"})
@@ -336,7 +336,7 @@ func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `select p.created_at, p.count from pokes p join users f on f.id = p.from_user_id
 		where f.couple_id = $1 and f.id <> $2`, *u.CoupleID, u.ID).Scan(&res.ReceivedAt, &res.Count)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -357,7 +357,7 @@ func (a *app) handlePutPushMuted(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set push_muted = $2 where id = $1`, currentUser(r).ID, muted); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]string{"muted": muted})

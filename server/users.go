@@ -101,19 +101,19 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	res := meResponse{User: u, Today: formatDay(dayOf(a.now()))}
 	if err := a.db.QueryRow(ctx, `select push_muted from users where id = $1`, u.ID).Scan(&res.PushMuted); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	location, distance, err := a.locationOf(ctx, u)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	res.Location, res.DistanceKm = location, distance
 	if u.CoupleID != nil {
 		partner, err := a.partnerOf(ctx, u)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if err == nil {
@@ -121,17 +121,17 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 		started, err := a.startedOn(ctx, *u.CoupleID)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		passes, err := a.passesOf(ctx, a.db, u.ID, started)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		waiting, err := a.waitingQuestions(ctx, u)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		res.Couple = &coupleInfo{StartedOn: formatDay(started)}
@@ -172,7 +172,7 @@ func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := scanUser(a.db.QueryRow(r.Context(), `update users set nickname = $2, color = $3 where id = $1 returning `+userCols, u.ID, nickname, color))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -188,7 +188,7 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -200,12 +200,12 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, step := range steps {
 		if _, err := tx.Exec(ctx, step, u.ID); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -215,7 +215,7 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) {
 	u, err := scanUser(a.db.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+userCols, currentUser(r).ID))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -330,13 +330,13 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
 	// 글쓰기와 겹치지 않게 커플 행을 잠근다.
 	if _, err := tx.Exec(ctx, `select 1 from couples where id = $1 for update`, *u.CoupleID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	var (
@@ -349,7 +349,7 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 		left join entries e on e.user_id = m.id
 		left join (select user_id, count(*) n from entries where late group by user_id) used on used.user_id = m.id
 		where m.couple_id = $1`, *u.CoupleID).Scan(&earliest, &maxUsed); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if earliest != nil && startedOn.After(*earliest) {
@@ -362,11 +362,11 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := tx.Exec(ctx, `update couples set started_on = $1 where id = $2`, startedOn, *u.CoupleID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

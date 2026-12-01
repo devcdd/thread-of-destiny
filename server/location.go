@@ -146,7 +146,8 @@ func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		log.Printf("location search: %v", err)
+		writeError(w, http.StatusBadGateway, errLocalSearchOff.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]place{"places": places})
@@ -166,7 +167,7 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`,
 		currentUser(r).ID, body.Label, body.Lat, body.Lng); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, myLocation{Label: body.Label})
@@ -175,7 +176,7 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 // DELETE /api/me/location
 func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.db.Exec(r.Context(), `update users set location_label = null, location_lat = null, location_lng = null where id = $1`, currentUser(r).ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

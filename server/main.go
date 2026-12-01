@@ -247,10 +247,65 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
+const internalErrorMessage = "잠시 문제가 생겼어요. 잠시 후 다시 해 주세요"
+
+// internalError는 DB 오류처럼 화면에 보여 줄 수 없는 원문을 로그에만 남기고 고정 문구로 답한다.
+func (a *app) internalError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("%s %s: %v", r.Method, redactPath(r.URL.Path), err)
+	writeError(w, http.StatusInternalServerError, internalErrorMessage)
+}
+
+// statusError는 상태 코드를 함께 돌려주는 검사 함수의 결과를 그대로 답한다. 5xx면 원문을 숨긴다.
+func (a *app) statusError(w http.ResponseWriter, r *http.Request, status int, err error) {
+	if status >= http.StatusInternalServerError {
+		a.internalError(w, r, err)
+		return
+	}
+	writeError(w, status, err.Error())
+}
+
+// 로그인 없이 여는 주소라 경로 자체가 열쇠인 곳. 로그에 남으면 로그를 본 사람이 사진이나 일정을 열 수 있다.
+var secretPathPrefixes = []string{"/api/photos/", "/api/feed/", "/api/ics/"}
+
+func redactPath(path string) string {
+	for _, prefix := range secretPathPrefixes {
+		if strings.HasPrefix(path, prefix) {
+			return prefix + "…"
+		}
+	}
+	return path
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(status int) {
+	if s.status == 0 {
+		s.status = status
+	}
+	s.ResponseWriter.WriteHeader(status)
+}
+
+func (s *statusRecorder) Write(b []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+// ResponseController가 Flush 같은 원래 ResponseWriter의 기능을 찾을 수 있게 한다.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 func logMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(started).Round(time.Millisecond))
+		rec := &statusRecorder{ResponseWriter: w}
+		next.ServeHTTP(rec, r)
+		if rec.status == 0 {
+			rec.status = http.StatusOK
+		}
+		log.Printf("%s %s %d %s", r.Method, redactPath(r.URL.Path), rec.status, time.Since(started).Round(time.Millisecond))
 	})
 }

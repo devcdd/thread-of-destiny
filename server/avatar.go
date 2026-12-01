@@ -124,7 +124,7 @@ func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -133,16 +133,16 @@ func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) {
 		insert into user_avatars (user_id, data, content_type) values ($1, $2, $3)
 		on conflict (user_id) do update set data = excluded.data, content_type = excluded.content_type`,
 		id, data, contentType); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	u, err := scanUser(tx.QueryRow(ctx, `update users set avatar_updated_at = now() where id = $1 returning `+userCols, id))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -153,22 +153,22 @@ func (a *app) handleDeleteAvatar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
 	id := currentUser(r).ID
 	if _, err := tx.Exec(ctx, `delete from user_avatars where user_id = $1`, id); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	u, err := scanUser(tx.QueryRow(ctx, `update users set avatar_updated_at = null where id = $1 returning `+userCols, id))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -187,7 +187,7 @@ func (a *app) handleGetAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	h := w.Header()

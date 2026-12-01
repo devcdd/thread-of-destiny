@@ -85,17 +85,17 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 		where couple_id = $1 and starts_on <= $3 and ends_on >= $2
 		order by starts_on, start_time nulls first, created_at`, u.CoupleID, from, to)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	startedOn, err := a.startedOn(ctx, *u.CoupleID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	anniversaries := anniversariesBetween(startedOn, from, to)
@@ -132,7 +132,7 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
 		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`) returning `+scheduleCols,
 		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes, f.remindAt()))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	noteTitle := u.Nickname + "님의 새 일정"
@@ -174,7 +174,7 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 		var exists bool
 		if err := a.db.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).
 			Scan(&exists); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if exists {
@@ -185,7 +185,7 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s)
@@ -195,7 +195,7 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleDeleteSchedule(w http.ResponseWriter, r *http.Request) {
 	tag, err := a.db.Exec(r.Context(), `delete from schedules where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -222,7 +222,7 @@ func (a *app) handleScheduleDownloadLink(w http.ResponseWriter, r *http.Request)
 		var exists bool
 		if err := a.db.QueryRow(r.Context(), `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`,
 			body.ScheduleID, u.CoupleID).Scan(&exists); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		if !exists {
@@ -232,7 +232,7 @@ func (a *app) handleScheduleDownloadLink(w http.ResponseWriter, r *http.Request)
 	}
 	token, err := a.signServerToken("ics", *u.CoupleID, icsLinkTTL, serverClaims{ScheduleID: body.ScheduleID})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": "/api/ics/" + token})
@@ -256,7 +256,7 @@ func (a *app) handleDownloadICS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeICS(w, buildICS(s.Title, []icsEvent{s.icsEvent()}, a.now()), s.Title, "attachment")
@@ -267,7 +267,7 @@ func (a *app) writeCoupleICS(w http.ResponseWriter, r *http.Request, coupleID, d
 	ctx := r.Context()
 	events, err := a.coupleICSEvents(ctx, coupleID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeICS(w, buildICS("운명의 실", events, a.now()), "운명의 실", disposition)
@@ -328,7 +328,7 @@ func (a *app) feedURL(r *http.Request, token *string) *string {
 func (a *app) handleGetFeed(w http.ResponseWriter, r *http.Request) {
 	var token *string
 	if err := a.db.QueryRow(r.Context(), `select calendar_token from couples where id = $1`, currentUser(r).CoupleID).Scan(&token); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, token)})
@@ -338,11 +338,11 @@ func (a *app) handleGetFeed(w http.ResponseWriter, r *http.Request) {
 func (a *app) handleRenewFeed(w http.ResponseWriter, r *http.Request) {
 	token, err := newFeedToken()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `update couples set calendar_token = $2 where id = $1`, currentUser(r).CoupleID, token); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, &token)})
@@ -351,7 +351,7 @@ func (a *app) handleRenewFeed(w http.ResponseWriter, r *http.Request) {
 // DELETE /api/schedules/feed — 구독 주소를 없앤다. 이미 구독한 캘린더는 더 받아 가지 못한다.
 func (a *app) handleDeleteFeed(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.db.Exec(r.Context(), `update couples set calendar_token = null where id = $1`, currentUser(r).CoupleID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]*string{"url": nil})
@@ -367,7 +367,7 @@ func (a *app) handleFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.writeCoupleICS(w, r, coupleID, "")

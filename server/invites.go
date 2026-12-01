@@ -88,17 +88,17 @@ func (a *app) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	code, err := newInviteCode()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	expires := a.now().Add(inviteTTL)
 	if _, err := a.db.Exec(ctx, `delete from invites where inviter_id = $1 and used_at is null`, u.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := a.db.Exec(ctx, `insert into invites (code, inviter_id, expires_at, started_on) values ($1, $2, $3, $4)`,
 		code, u.ID, expires, startedOn); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, inviteResponse{
@@ -118,12 +118,12 @@ func (a *app) handleGetMyInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	res, err := a.loadInvite(ctx, code)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"invite": res})
@@ -159,7 +159,7 @@ func (a *app) handleGetInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -175,7 +175,7 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -194,7 +194,7 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	switch inviteStatusOf(expiresAt, usedAt, a.now()) {
@@ -212,7 +212,7 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	// 두 사람 모두 아직 상대가 없는지 행을 잠그고 확인한다.
 	rows, err := tx.Query(ctx, `select id::text, couple_id is not null from users where id::text in ($1, $2) for update`, inviterID, u.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	taken := map[string]bool{}
@@ -223,7 +223,7 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		)
 		if err := rows.Scan(&id, &coupled); err != nil {
 			rows.Close()
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 		taken[id] = coupled
@@ -245,19 +245,19 @@ func (a *app) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		started = *startedOn
 	}
 	if err := tx.QueryRow(ctx, `insert into couples (started_on) values ($1) returning id::text`, started).Scan(&coupleID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := tx.Exec(ctx, `update users set couple_id = $1 where id::text in ($2, $3)`, coupleID, inviterID, u.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if _, err := tx.Exec(ctx, `update invites set used_at = now(), used_by = $2 where code = $1`, normalizeInviteCode(r.PathValue("code")), u.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

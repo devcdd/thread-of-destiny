@@ -196,7 +196,7 @@ func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 	if devSoloKeys[body.Key] {
 		// 처음 들어오면 닉네임 없이 만든다. 진짜 첫 로그인과 같은 상태다.
 		if _, err := a.db.Exec(r.Context(), `insert into users (dev_key) values ($1) on conflict (dev_key) do nothing`, body.Key); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			a.internalError(w, r, err)
 			return
 		}
 	}
@@ -208,7 +208,7 @@ func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.getUser(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	a.respondSession(w, r, u)
@@ -217,7 +217,7 @@ func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 func (a *app) respondSession(w http.ResponseWriter, r *http.Request, u user) {
 	session, err := a.issueSession(r.Context(), u)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "세션을 만들지 못했습니다")
+		a.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, session)
@@ -243,7 +243,7 @@ func (a *app) handleAppleSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.signIn(r.Context(), "apple", sub, email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "로그인하지 못했습니다")
+		a.internalError(w, r, err)
 		return
 	}
 	a.respondSession(w, r, u)
@@ -385,7 +385,7 @@ func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) {
 	}
 	state, err := a.signServerToken("kakao_state", "", kakaoStateTTL, serverClaims{RedirectTo: redirectTo, CodeChallenge: challenge})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "로그인을 시작하지 못했습니다")
+		a.internalError(w, r, err)
 		return
 	}
 	q := url.Values{
@@ -554,7 +554,7 @@ func (a *app) handleSignOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from refresh_tokens where token_hash = $1`, hashToken(body.RefreshToken)); err != nil {
-		writeError(w, http.StatusInternalServerError, "로그아웃하지 못했습니다")
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -585,7 +585,7 @@ func (a *app) handleKakaoNative(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.kakaoAPIBase+"/v1/user/access_token_info", nil)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		a.internalError(w, r, err)
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+body.AccessToken)
@@ -607,7 +607,7 @@ func (a *app) handleKakaoNative(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.signIn(ctx, "kakao", kakaoID, email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "로그인하지 못했습니다")
+		a.internalError(w, r, err)
 		return
 	}
 	a.respondSession(w, r, u)
