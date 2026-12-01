@@ -236,7 +236,8 @@ const AppBody = () => {
         );
       default: {
         const day = route.name === "diary" ? route.day : undefined;
-        return <Diary me={current} initialDay={day} colors={colors} onOpenSettings={openSettings} />;
+        const side = route.name === "diary" ? route.side : undefined;
+        return <Diary me={current} initialDay={day} initialSide={side} colors={colors} onOpenSettings={openSettings} />;
       }
     }
   };

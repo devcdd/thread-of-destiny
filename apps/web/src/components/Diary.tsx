@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { IMe } from "../api";
 import { useDay, useInvalidate } from "../queries";
-import { addDays, daysTogether, formatDayLabel } from "../dates";
+import { addDays, daysTogether, formatDayLabel, koreanToday } from "../dates";
+import { peekDraft } from "../drafts";
 import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
 import { josa } from "../josa";
@@ -10,7 +11,7 @@ import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
-import { navigate } from "../router";
+import { navigate, type TDiarySide } from "../router";
 import { Avatar, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
 
 interface IDiaryProps {
@@ -18,6 +19,8 @@ interface IDiaryProps {
   colors: { mine: string; partner: string };
   /** 주소의 ?day=. 새로고침하거나 알림을 눌러 들어오면 그 날짜를 연다 */
   initialDay?: string;
+  /** 주소의 ?side=. 푸시로 들어오면 휴대폰 폭에서 그 사람 칸을 연다 */
+  initialSide?: TDiarySide;
   onOpenSettings: () => void;
 }
 
@@ -28,19 +31,35 @@ const SWIPE_EDGE_PX = 20;
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
-export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) => {
+export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
   };
   const [selected, setSelected] = useState(() => pickDay(initialDay));
   // 앱을 켜 둔 채 날짜가 바뀌면, 오늘을 보고 있던 사람은 새 오늘로 옮긴다. 그대로 두면 오늘 글이 어제로 들어간다.
+  // 쓰던 글이 있으면 그 글이 보이게 그 날에 둔다. 어제는 이용권 없이 남길 수 있다.
   // 주소를 고치는 effect보다 먼저 바뀌어야 해서 렌더 중에 맞춘다.
   const [shownToday, setShownToday] = useState(me.today);
   if (shownToday !== me.today) {
     setShownToday(me.today);
-    if (selected === shownToday) setSelected(me.today);
+    if (selected === shownToday && !peekDraft(`entry.${shownToday}`)) setSelected(me.today);
   }
+  // 화면을 켜 둔 채 자정이 지나면 서버의 오늘을 다시 받는다. 창으로 돌아올 때와 1분마다 본다.
+  const invalidate = useInvalidate();
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "visible" && koreanToday() > me.today) void invalidate.me();
+    };
+    const timer = window.setInterval(check, 60_000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [me.today]);
   // 알림처럼 밖에서 주소의 날짜를 바꾸면 따라간다.
   useEffect(() => {
     setSelected(pickDay(initialDay));
@@ -54,15 +73,20 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
   const dayQuery = useDay(selected);
   const day = dayQuery.data;
   const error = dayQuery.error?.message;
-  const invalidate = useInvalidate();
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
-  const [side, setSide] = useState<"mine" | "partner">("mine");
+  const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
   const touchRef = useRef<{ x: number; y: number }>(undefined);
   const { user, partner, couple, passes, today } = me;
 
   // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
-  const sideSetForRef = useRef<string>(undefined);
+  // 주소로 칸을 정해 들어왔으면 그 날짜는 자동으로 고르지 않는다.
+  const sideSetForRef = useRef<string>(initialSide ? selected : undefined);
+  useEffect(() => {
+    if (!initialSide) return;
+    setSide(initialSide);
+    sideSetForRef.current = pickDay(initialDay);
+  }, [initialDay, initialSide]);
   useEffect(() => {
     if (!day || sideSetForRef.current === selected) return;
     sideSetForRef.current = selected;
@@ -72,7 +96,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
   if (!partner || !couple) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-6 text-center text-muted">
-        아직 상대와 연결되지 않았어요. 연결 화면은 곧 만들 예정이에요.
+        아직 상대와 연결되지 않았어요.
       </main>
     );
   }
