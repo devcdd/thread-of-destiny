@@ -57,20 +57,19 @@ private struct TabBar: View {
                                     Badge(count: tab.badge).offset(x: 14, y: -6)
                                 }
                             }
-                        // 굵기가 바뀌어도 글자 폭이 흔들리지 않게 굵은 글자 폭을 미리 잡아 둔다.
-                        Text(tab.title)
-                            .font(.system(size: 11, weight: .semibold))
-                            .hidden()
-                            .overlay {
-                                Text(tab.title)
-                                    .font(.system(size: 11, weight: isActive ? .semibold : .regular))
-                            }
+                        // 굵기가 바뀌어도 글자 폭이 흔들리지 않게 두 굵기 중 넓은 쪽 폭을 잡아 둔다.
+                        // 한글은 보통 굵기가 semibold보다 조금 넓어서, semibold 폭만 잡으면 보통 굵기 글자 끝이 잘린다.
+                        ZStack {
+                            Text(tab.title).font(.system(size: 11, weight: .semibold)).hidden()
+                            Text(tab.title).font(.system(size: 11, weight: .regular)).hidden()
+                            Text(tab.title).font(.system(size: 11, weight: isActive ? .semibold : .regular))
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .foregroundStyle(isActive ? Color.primary : Color.secondary)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TabButtonStyle())
                 .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
@@ -79,6 +78,14 @@ private struct TabBar: View {
         .transaction { $0.animation = nil }
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
+    }
+}
+
+/// .plain은 누르는 동안 글자와 아이콘을 흐리게 해서, 탭을 누르면 꺼졌다 켜지는 것처럼 보인다.
+/// iOS 기본 탭바처럼 누를 때 모양을 바꾸지 않는다
+private struct TabButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 
