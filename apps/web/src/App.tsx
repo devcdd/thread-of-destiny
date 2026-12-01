@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
+import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar } from "./components/BottomBar";
 import { CalendarPage } from "./components/calendar/CalendarPage";
 import { DecideList } from "./components/decide/DecideList";
@@ -20,7 +21,7 @@ import { LeavingScreen } from "./components/onboarding/LeavingScreen";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastProvider, useToast } from "./components/Toast";
-import { useIsOverlayOpen } from "./components/ui";
+import { Button, cx, useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
@@ -36,6 +37,21 @@ export const App = () => (
   </ToastProvider>
 );
 
+/** 내 정보를 처음 받는 동안. 금방 끝나면 글자가 번쩍이지 않게 조금 늦게 띄운다 */
+const Loading = () => {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), 400);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pb-16">
+      <img src="/logo.svg" alt="운명의 실" className="w-full max-w-64" />
+      <p className={cx("text-muted", !isSlow && "invisible")}>불러오는 중</p>
+    </main>
+  );
+};
+
 const AppBody = () => {
   const [font, setFont] = useFont();
   const [handFont, setHandFont] = useHandFont();
@@ -47,11 +63,15 @@ const AppBody = () => {
   const meQuery = useMe();
   // undefined는 확인하는 중, null은 로그인하지 않은 상태다.
   const me = meQuery.data;
+  // 아래 화면들이 그리기 전에 초안 키의 주인을 맞춘다.
+  setDraftOwner(me?.user.id);
   const [devKey, setDevKey] = useState(() => loadSession()?.devKey);
   const [actionError, setActionError] = useState<string>();
+  // 내 정보를 처음부터 못 받았으면 띠 대신 가운데에 다시 시도 버튼을 그린다.
+  const isMeFailed = me === undefined && meQuery.isError;
   const error = providersQuery.isError
-    ? "서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요."
-    : meQuery.error
+    ? "서버에 연결하지 못했어요. 잠시 뒤 다시 열어 주세요."
+    : meQuery.error && !isMeFailed
       ? meQuery.error.message
       : actionError;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -66,6 +86,7 @@ const AppBody = () => {
     setIsSettingsOpen(false);
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
+    clearAllDrafts();
     haptic("medium");
     void unregisterPush()
       .then(signOut)
@@ -79,10 +100,12 @@ const AppBody = () => {
     await deleteAccount();
     setIsSettingsOpen(false);
     pendingInvite.set(null);
+    clearAllDrafts();
     haptic("heavy");
     setDevKey(undefined);
     await resetAll();
     navigate("/", { replace: true });
+    toast("탈퇴를 신청했어요. 지워지기 전에 다시 로그인하면 되돌릴 수 있어요", "warning");
   };
 
   const switchMode = async (mode: TDevMode) => {
@@ -94,6 +117,7 @@ const AppBody = () => {
       await devSignIn(mode);
       setDevKey(mode);
       // 모드를 바꾸면 보던 날짜와 입력 중이던 글을 버리고 그 사람의 화면을 처음부터 다시 그린다.
+      clearAllDrafts();
       await resetAll();
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : String(reason));
@@ -102,6 +126,11 @@ const AppBody = () => {
 
   const openSettings = () => setIsSettingsOpen(true);
   const refreshMe = () => void reloadMe();
+  // 기념일이 사귄 날에서 계산돼서 일정 쿼리도 같이 다시 받는다.
+  const handleStartedOnChange = () => {
+    void reloadMe();
+    void queryClient.invalidateQueries({ queryKey: ["schedules"] });
+  };
 
   // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
   const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
@@ -183,7 +212,16 @@ const AppBody = () => {
     if (badge !== undefined) void nativeApp.setBadge(badge).catch(() => undefined);
   }, [badge]);
   // 앱을 보고 있을 때 온 푸시는 배너만 뜨고 화면은 그대로라서, 보고 있는 데이터를 새로 받는다.
-  useEffect(() => onNativeEvent("push", () => void queryClient.invalidateQueries()), [queryClient]);
+  // 알림을 눌러 들어올 때도 같은 화면에 머물면 예전 데이터가 남아 있어서 새로 받는다.
+  useEffect(() => {
+    const invalidateAll = () => void queryClient.invalidateQueries();
+    const offPush = onNativeEvent("push", invalidateAll);
+    const offOpened = onNativeEvent("pushOpened", invalidateAll);
+    return () => {
+      offPush();
+      offOpened();
+    };
+  }, [queryClient]);
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
@@ -249,6 +287,17 @@ const AppBody = () => {
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 py-2 text-center font-sans text-[13px] text-white">{error}</p>
       )}
+      {me === undefined &&
+        (isMeFailed ? (
+          <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pb-16 text-center">
+            <p className="break-keep text-thread">{meQuery.error?.message}</p>
+            <Button variant="primary" disabled={meQuery.isFetching} onClick={() => void meQuery.refetch()}>
+              {meQuery.isFetching ? "다시 하는 중" : "다시 시도"}
+            </Button>
+          </main>
+        ) : (
+          <Loading />
+        ))}
       {me === null &&
         (route.name === "invite" ? (
           <InviteLanding me={null} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />
@@ -274,7 +323,7 @@ const AppBody = () => {
               onUserChange={refreshMe}
               startedOn={me.couple?.startedOn}
               today={me.today}
-              onStartedOnChange={refreshMe}
+              onStartedOnChange={handleStartedOnChange}
               location={me.location?.label}
               distanceKm={me.distanceKm}
               partnerName={me.partner?.nickname}
