@@ -10,12 +10,32 @@ interface IStored {
   savedAt: number;
 }
 
+// 한 기기에서 계정을 바꿔 들어와도 앞사람의 초안이 뜨지 않게 키에 사용자 id를 넣는다.
+let owner: string | undefined;
+
+/** App이 로그인한 사람을 알게 되면 화면을 그리기 전에 부른다 */
+export const setDraftOwner = (userId: string | undefined) => {
+  owner = userId;
+};
+
+/** 예전 키(tod.draft.<key>)와 겹치지 않게 사용자 id 뒤에 콜론을 붙인다 */
+export const draftStorageKey = (userId: string | undefined, key: string) => (userId ? `${PREFIX}${userId}:${key}` : PREFIX + key);
+
+const parseStored = (raw: string | null) => {
+  if (!raw) return undefined;
+  const stored = JSON.parse(raw) as IStored;
+  return Date.now() - stored.savedAt < KEEP_MS ? stored : undefined;
+};
+
 const readStored = (key: string) => {
   try {
-    const raw = localStorage.getItem(PREFIX + key);
-    if (!raw) return undefined;
-    const stored = JSON.parse(raw) as IStored;
-    return Date.now() - stored.savedAt < KEEP_MS ? stored : undefined;
+    const own = parseStored(localStorage.getItem(draftStorageKey(owner, key)));
+    if (own || !owner) return own;
+    // 사용자 id를 넣기 전에 남긴 초안은 지금 사람의 것으로 옮긴다. 새 버전을 받는 순간 쓰던 글이 사라지지 않게 하려는 것이다.
+    const legacy = parseStored(localStorage.getItem(PREFIX + key));
+    localStorage.removeItem(PREFIX + key);
+    if (legacy) localStorage.setItem(draftStorageKey(owner, key), JSON.stringify(legacy));
+    return legacy;
   } catch {
     return undefined;
   }
@@ -25,7 +45,7 @@ const read = (key: string) => readStored(key)?.value;
 
 const write = (key: string, value: string) => {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify({ value, savedAt: Date.now() } satisfies IStored));
+    localStorage.setItem(draftStorageKey(owner, key), JSON.stringify({ value, savedAt: Date.now() } satisfies IStored));
   } catch {
     // 저장할 수 없으면 초안 보존만 빠진다.
   }
@@ -36,7 +56,7 @@ export const saveDraft = (key: string, value: string) => write(key, value);
 
 export const clearDraft = (key: string) => {
   try {
-    localStorage.removeItem(PREFIX + key);
+    localStorage.removeItem(draftStorageKey(owner, key));
   } catch {
     // 위와 같다.
   }
@@ -51,13 +71,31 @@ export const peekDraft = (key: string, initial = "") => {
 const prune = () => {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && read(key.slice(PREFIX.length)) === undefined) localStorage.removeItem(key);
+      if (!key.startsWith(PREFIX)) continue;
+      let stored;
+      try {
+        stored = parseStored(localStorage.getItem(key));
+      } catch {
+        stored = undefined;
+      }
+      if (!stored) localStorage.removeItem(key);
     }
   } catch {
     // 위와 같다.
   }
 };
 prune();
+
+/** 로그아웃, 탈퇴, 테스트 모드 전환 때 이 기기에 남은 모든 사람의 초안을 지운다 */
+export const clearAllDrafts = () => {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // 위와 같다.
+  }
+};
 
 /**
  * useState처럼 쓰되 값을 key로 브라우저에 남긴다. 처음 값과 같거나 비면 지운다.
