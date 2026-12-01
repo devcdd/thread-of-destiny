@@ -255,6 +255,10 @@ const AppBody = () => {
               startedOn={me.couple?.startedOn}
               today={me.today}
               onStartedOnChange={refreshMe}
+              location={me.location?.label}
+              distanceKm={me.distanceKm}
+              partnerName={me.partner?.nickname}
+              onLocationChange={refreshMe}
               onSignOut={handleSignOut}
               onDeleteAccount={handleDeleteAccount}
               onClose={() => setIsSettingsOpen(false)}

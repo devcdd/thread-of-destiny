@@ -155,6 +155,10 @@ create table if not exists device_tokens (
 create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
 -- 받지 않을 알림 종류(poke, question, diary, comment). 비어 있으면 모두 받는다.
 alter table users add column if not exists push_muted text[] not null default '{}';
+-- 운명의 실 길이(두 사람 사이 거리)를 재려고 주로 있는 곳을 둔다. 상대에게는 거리만 보여 준다.
+alter table users add column if not exists location_label text;
+alter table users add column if not exists location_lat double precision;
+alter table users add column if not exists location_lng double precision;
 
 -- 질문과 상관없는 콕 찌르기. 너무 자주 찌르지 않게 사람마다 마지막으로 찌른 때만 둔다.
 create table if not exists pokes (

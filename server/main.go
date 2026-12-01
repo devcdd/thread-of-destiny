@@ -99,7 +99,8 @@ type app struct {
 	appleKeys  appleKeySet
 	now        func() time.Time
 	// 테스트가 가짜 카카오 API로 바꿔 끼운다.
-	kakaoAPIBase string
+	kakaoAPIBase   string
+	kakaoLocalBase string
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
 	// nil이면 알림을 보내지 않는다.
@@ -128,7 +129,7 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), kakaoAPIBase: "https://kapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
 	if a.apns, err = newAPNSClient(cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, cfg.APNSKey); err != nil {
 		log.Fatal(err)
 	}
@@ -170,6 +171,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
 	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.handleDeleteMe))
+	mux.HandleFunc("PUT /api/me/location", a.requireAuth(a.handlePutLocation))
+	mux.HandleFunc("DELETE /api/me/location", a.requireAuth(a.handleDeleteLocation))
+	mux.HandleFunc("GET /api/location/search", a.requireAuth(a.handleSearchLocation))
 	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
 	mux.HandleFunc("PUT /api/me/push-muted", a.requireAuth(a.handlePutPushMuted))
 	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuth(a.handleDeleteDeviceToken))

@@ -1,0 +1,206 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+const (
+	locationQueryMaxRunes = 60
+	locationLabelMaxRunes = 100
+	placeResultsMax       = 10
+	earthRadiusKm         = 6371.0
+)
+
+// 주소 검색 결과 한 곳. label은 화면에 보이고 저장되는 이름이다.
+type place struct {
+	Label   string  `json:"label"`
+	Address string  `json:"address"`
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+}
+
+// 상대에게는 거리만 보여 주고 내 위치 이름과 좌표는 나에게만 내려 준다.
+type myLocation struct {
+	Label string `json:"label"`
+}
+
+var errLocalSearchOff = errors.New("주소 검색을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요")
+
+// distanceKm는 두 좌표 사이의 지표면 직선 거리(하버사인)다.
+func distanceKm(lat1, lng1, lat2, lng2 float64) float64 {
+	rad := func(deg float64) float64 { return deg * math.Pi / 180 }
+	dLat := rad(lat2 - lat1)
+	dLng := rad(lng2 - lng1)
+	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(rad(lat1))*math.Cos(rad(lat2))*math.Sin(dLng/2)*math.Sin(dLng/2)
+	return 2 * earthRadiusKm * math.Asin(math.Min(1, math.Sqrt(h)))
+}
+
+func validCoordinate(lat, lng float64) bool {
+	return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !math.IsNaN(lat) && !math.IsNaN(lng)
+}
+
+// 카카오 로컬 API는 좌표를 문자열로 준다(x가 경도, y가 위도).
+type kakaoDocument struct {
+	PlaceName       string `json:"place_name"`
+	AddressName     string `json:"address_name"`
+	RoadAddressName string `json:"road_address_name"`
+	RoadAddress     *struct {
+		AddressName string `json:"address_name"`
+	} `json:"road_address"`
+	X string `json:"x"`
+	Y string `json:"y"`
+}
+
+func (a *app) kakaoLocal(ctx context.Context, kind, query string, size int) ([]kakaoDocument, error) {
+	endpoint := fmt.Sprintf("%s/v2/local/search/%s.json?%s", a.kakaoLocalBase, kind, url.Values{"query": {query}, "size": {strconv.Itoa(size)}}.Encode())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "KakaoAK "+a.cfg.KakaoRESTAPIKey)
+	res, err := a.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		var body struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(res.Body).Decode(&body)
+		// 카카오 앱 설정에서 카카오맵을 켜지 않으면 403과 함께 "disabled OPEN_MAP_AND_LOCAL service"가 온다.
+		log.Printf("kakao local %s: %d %s", kind, res.StatusCode, body.Message)
+		return nil, errLocalSearchOff
+	}
+	var body struct {
+		Documents []kakaoDocument `json:"documents"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		return nil, err
+	}
+	return body.Documents, nil
+}
+
+// searchPlaces는 주소로 먼저 찾고, 가게나 건물 이름으로도 찾아 이어 붙인다.
+func (a *app) searchPlaces(ctx context.Context, query string) ([]place, error) {
+	addresses, err := a.kakaoLocal(ctx, "address", query, 5)
+	if err != nil {
+		return nil, err
+	}
+	keywords, err := a.kakaoLocal(ctx, "keyword", query, placeResultsMax)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := []place{}
+	add := func(label, address, x, y string) {
+		lng, errX := strconv.ParseFloat(x, 64)
+		lat, errY := strconv.ParseFloat(y, 64)
+		if label == "" || errX != nil || errY != nil || !validCoordinate(lat, lng) || seen[label] || len(out) >= placeResultsMax {
+			return
+		}
+		seen[label] = true
+		out = append(out, place{Label: label, Address: address, Lat: lat, Lng: lng})
+	}
+	for _, d := range addresses {
+		road := ""
+		if d.RoadAddress != nil {
+			road = d.RoadAddress.AddressName
+		}
+		add(d.AddressName, road, d.X, d.Y)
+	}
+	for _, d := range keywords {
+		address := d.RoadAddressName
+		if address == "" {
+			address = d.AddressName
+		}
+		add(d.PlaceName, address, d.X, d.Y)
+	}
+	return out, nil
+}
+
+// GET /api/location/search?q= — 카카오 로컬 API로 주소와 장소를 찾는다. 키는 서버에만 둔다.
+func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" || utf8.RuneCountInString(query) > locationQueryMaxRunes {
+		writeError(w, http.StatusBadRequest, "찾을 주소나 장소를 적어 주세요")
+		return
+	}
+	if a.cfg.KakaoRESTAPIKey == "" {
+		writeError(w, http.StatusServiceUnavailable, errLocalSearchOff.Error())
+		return
+	}
+	places, err := a.searchPlaces(r.Context(), query)
+	if errors.Is(err, errLocalSearchOff) {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]place{"places": places})
+}
+
+// PUT /api/me/location — 검색에서 고른 곳을 내 위치로 둔다.
+func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
+	var body place
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	body.Label = strings.TrimSpace(body.Label)
+	if body.Label == "" || utf8.RuneCountInString(body.Label) > locationLabelMaxRunes || !validCoordinate(body.Lat, body.Lng) {
+		writeError(w, http.StatusBadRequest, "위치가 올바르지 않습니다")
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`,
+		currentUser(r).ID, body.Label, body.Lat, body.Lng); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, myLocation{Label: body.Label})
+}
+
+// DELETE /api/me/location
+func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.db.Exec(r.Context(), `update users set location_label = null, location_lat = null, location_lng = null where id = $1`, currentUser(r).ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// locationOf는 내 위치 이름과, 두 사람 모두 위치가 있을 때 둘 사이 거리를 돌려준다.
+func (a *app) locationOf(ctx context.Context, u user) (*myLocation, *float64, error) {
+	var (
+		label      *string
+		lat, lng   *float64
+		pLat, pLng *float64
+	)
+	err := a.db.QueryRow(ctx, `select me.location_label, me.location_lat, me.location_lng, p.location_lat, p.location_lng
+		from users me left join users p on p.couple_id = me.couple_id and p.id <> me.id
+		where me.id = $1 limit 1`, u.ID).Scan(&label, &lat, &lng, &pLat, &pLng)
+	if err != nil {
+		return nil, nil, err
+	}
+	var loc *myLocation
+	if label != nil {
+		loc = &myLocation{Label: *label}
+	}
+	if lat == nil || lng == nil || pLat == nil || pLng == nil {
+		return loc, nil, nil
+	}
+	km := distanceKm(*lat, *lng, *pLat, *pLng)
+	return loc, &km, nil
+}

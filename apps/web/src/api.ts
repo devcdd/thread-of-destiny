@@ -18,6 +18,19 @@ export interface IMe {
   waitingQuestions: number;
   /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
   pushMuted?: TPushKind[];
+  /** 내 위치. 등록하지 않았거나 예전 서버면 없다 */
+  location?: { label: string } | null;
+  /** 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km) */
+  distanceKm?: number | null;
+}
+
+/** 주소 검색 결과 한 곳 */
+export interface IPlace {
+  label: string;
+  /** 도로명 주소. 없으면 빈 문자열 */
+  address: string;
+  lat: number;
+  lng: number;
 }
 
 export type TPushKind = "poke" | "question" | "diary" | "comment";
@@ -221,6 +234,13 @@ export const pokePartner = (count: number, keepalive = false) =>
 
 /** 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 찌른 적이 없으면 receivedAt이 null */
 export const getReceivedPoke = () => request<{ receivedAt: string | null; count: number }>("/api/couple/poke");
+
+export const searchPlaces = (q: string) =>
+  request<{ places: IPlace[] }>(`/api/location/search?q=${encodeURIComponent(q)}`).then(({ places }) => places);
+
+export const setMyLocation = (place: IPlace) => request<{ label: string }>("/api/me/location", { method: "PUT", body: JSON.stringify(place) });
+
+export const clearMyLocation = () => request<void>("/api/me/location", { method: "DELETE" });
 
 /** 받지 않을 알림 종류를 통째로 바꾼다 */
 export const setPushMuted = (muted: TPushKind[]) =>

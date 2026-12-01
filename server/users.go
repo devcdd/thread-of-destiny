@@ -62,6 +62,10 @@ type meResponse struct {
 	Today string `json:"today"`
 	// 설정에서 끈 알림 종류(poke, question, diary, comment)
 	PushMuted []string `json:"pushMuted"`
+	// 내 위치. 등록하지 않았으면 null이다.
+	Location *myLocation `json:"location"`
+	// 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km)
+	DistanceKm *float64 `json:"distanceKm"`
 }
 
 func (a *app) passesOf(ctx context.Context, q interface {
@@ -90,6 +94,12 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	location, distance, err := a.locationOf(ctx, u)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	res.Location, res.DistanceKm = location, distance
 	if u.CoupleID != nil {
 		partner, err := a.partnerOf(ctx, u)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

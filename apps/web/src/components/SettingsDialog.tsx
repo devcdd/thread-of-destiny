@@ -5,6 +5,7 @@ import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
+import { LocationSetting } from "./LocationSetting";
 import { NotificationRow } from "./NotificationRow";
 import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 
@@ -23,6 +24,13 @@ interface ISettingsDialogProps {
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
   onStartedOnChange: () => void;
+  /** 내 위치 이름. 등록하지 않았으면 없다 */
+  location?: string;
+  /** 두 사람 모두 위치를 등록했을 때만 있다 */
+  distanceKm?: number | null;
+  /** 상대와 연결됐을 때만 있다 */
+  partnerName?: string;
+  onLocationChange: () => void;
   onSignOut: () => void;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
@@ -51,6 +59,10 @@ export const SettingsDialog = ({
   startedOn,
   today,
   onStartedOnChange,
+  location,
+  distanceKm,
+  partnerName,
+  onLocationChange,
   onSignOut,
   onDeleteAccount,
   onClose,
@@ -234,6 +246,9 @@ export const SettingsDialog = ({
             {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
           </Row>
         )}
+        <Row label="내 위치">
+          <LocationSetting label={location} distanceKm={distanceKm} partnerName={partnerName} onChange={onLocationChange} />
+        </Row>
         <div className="border-b border-line py-4">
           {isConfirmingDelete ? (
             <>
