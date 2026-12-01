@@ -457,6 +457,9 @@ export interface IInvite {
 export const createInvite = (startedOn: string) =>
   request<IInvite>("/api/invites", { method: "POST", body: JSON.stringify({ startedOn }) });
 
+/** 내가 만든 초대 중 아직 쓸 수 있는 것. 없으면 null */
+export const getMyInvite = () => request<{ invite: IInvite | null }>("/api/invites/mine").then(({ invite }) => invite);
+
 /** 로그인 없이 부른다 */
 export const getInvite = (code: string) =>
   fetch(`/api/invites/${encodeURIComponent(code)}`).then(res => parse<IInvite>(res));

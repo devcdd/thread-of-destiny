@@ -166,6 +166,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/dev", a.handleDevSignIn)
 
 	mux.HandleFunc("POST /api/invites", a.requireAuth(a.handleCreateInvite))
+	mux.HandleFunc("GET /api/invites/mine", a.requireAuth(a.handleGetMyInvite))
 	mux.HandleFunc("GET /api/invites/{code}", a.handleGetInvite)
 	mux.HandleFunc("POST /api/invites/{code}/accept", a.requireAuth(a.handleAcceptInvite))
 	mux.HandleFunc("GET /api/og/invite", a.handleInviteCard)

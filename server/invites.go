@@ -106,6 +106,29 @@ func (a *app) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GET /api/invites/mine — 내가 만든 초대 중 아직 쓸 수 있는 것. 없으면 invite가 null이다.
+// 링크를 보낸 뒤 화면이 새로 불러와져도 같은 링크를 다시 보여 주려고 둔다. 새로 만들면 보낸 링크가 지워지기 때문이다.
+func (a *app) handleGetMyInvite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var code string
+	err := a.db.QueryRow(ctx, `select code from invites where inviter_id = $1 and used_at is null and expires_at > $2
+		order by expires_at desc limit 1`, currentUser(r).ID, a.now()).Scan(&code)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusOK, map[string]any{"invite": nil})
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	res, err := a.loadInvite(ctx, code)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"invite": res})
+}
+
 func (a *app) loadInvite(ctx context.Context, code string) (inviteResponse, error) {
 	var (
 		res       inviteResponse

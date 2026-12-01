@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createInvite, type IInvite, type IUser } from "../../api";
+import { createInvite, getMyInvite, type IInvite, type IUser } from "../../api";
 import { koreanToday } from "../../dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "../../kakaoShare";
 import { useToast } from "../Toast";
@@ -38,6 +38,17 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setIsCreating(false));
   }, [startedOn]);
+
+  // 카카오톡에 다녀오는 사이 화면이 새로 불러와져도 보낸 링크를 다시 보여 준다. 새로 만들면 보낸 링크가 지워진다.
+  useEffect(() => {
+    void getMyInvite()
+      .then(mine => {
+        if (!mine) return;
+        setInvite(current => current ?? mine);
+        setStartedOn(current => current || (mine.startedOn ?? ""));
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
