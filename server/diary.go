@@ -181,6 +181,8 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		// 둘 다 없으면 예전 웹이 보낸 요청이라 따지지 않는다.
 		Create        bool       `json:"create"`
 		BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
+		// 화면이 알고 있는 오늘(YYYY-MM-DD). 새로 쓸 때 서버의 오늘과 다르면 저장하지 않는다.
+		ClientToday string `json:"clientToday"`
 	}
 	if err := readJSON(r, &body, 64<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -190,6 +192,18 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if body.Create {
+		changed, err := dayChanged(body.ClientToday, dayOf(a.now()))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// 409는 화면이 다른 기기와 겹친 것으로 읽어서 따로 412를 쓴다.
+		if changed {
+			writeError(w, http.StatusPreconditionFailed, "날짜가 바뀌었어요. 화면을 새로 불러왔으니 다시 확인하고 남겨 주세요")
+			return
+		}
 	}
 
 	ctx := r.Context()

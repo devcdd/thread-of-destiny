@@ -116,3 +116,23 @@ func TestCheckStartedOn(t *testing.T) {
 		}
 	}
 }
+
+func TestDayChanged(t *testing.T) {
+	today := mustDay(t, "2026-12-01")
+	cases := []struct {
+		client  string
+		changed bool
+		bad     bool
+	}{
+		{"", false, false},
+		{"2026-12-01", false, false},
+		{"2026-11-30", true, false},
+		{"12/01", false, true},
+	}
+	for _, c := range cases {
+		changed, err := dayChanged(c.client, today)
+		if changed != c.changed || (err != nil) != c.bad {
+			t.Errorf("%q: changed=%v err=%v", c.client, changed, err)
+		}
+	}
+}

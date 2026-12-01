@@ -79,6 +79,19 @@ func checkWritableDay(target, today, startedOn day) (late bool, err error) {
 	return target.Before(today.AddDate(0, 0, -graceDays)), nil
 }
 
+// dayChanged는 화면이 본 오늘(clientToday)과 서버의 오늘이 다른지 본다. 자정 전에 연 화면은 날짜가 바뀐 줄 모르고
+// 지난 날짜로 남겨서, 사용자가 모르는 사이 지난 날짜 글이 되거나 이용권을 쓸 수 있다. 보내지 않았으면 따지지 않는다.
+func dayChanged(clientToday string, today day) (bool, error) {
+	if clientToday == "" {
+		return false, nil
+	}
+	seen, err := parseDay(clientToday)
+	if err != nil {
+		return false, err
+	}
+	return !seen.Equal(today), nil
+}
+
 // canEdit은 글을 쓴 날(한국 시간) 안에서만 고칠 수 있게 한다. 이용권으로 지난 날짜에 쓴 글도 쓴 날까지만 고친다.
 func canEdit(createdAt time.Time, now time.Time) bool {
 	return dayOf(createdAt).Equal(dayOf(now))
