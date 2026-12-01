@@ -217,6 +217,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "운명의 실";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "기록에 붙일 사진을 찍으려면 카메라가 필요해요.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "내 위치를 등록하고 두 사람 사이 거리를 알려면 지금 위치가 필요해요.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "목소리를 녹음해 남기려면 마이크가 필요해요.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "사진을 앨범에 저장하려면 사진 보관함 접근이 필요해요.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -246,6 +248,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "운명의 실";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "기록에 붙일 사진을 찍으려면 카메라가 필요해요.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "내 위치를 등록하고 두 사람 사이 거리를 알려면 지금 위치가 필요해요.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "목소리를 녹음해 남기려면 마이크가 필요해요.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "사진을 앨범에 저장하려면 사진 보관함 접근이 필요해요.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
