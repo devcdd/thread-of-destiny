@@ -74,6 +74,10 @@ final class WebShell: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        // 웹이 그려지기 전에 다크 모드에서 흰 화면이 번쩍이지 않게 웹의 종이 색을 깔아 둔다.
+        webView.isOpaque = false
+        webView.backgroundColor = .paper
+        webView.scrollView.backgroundColor = .paper
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         #if DEBUG
         webView.isInspectable = true
@@ -308,6 +312,15 @@ private final class ScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
         } catch {
             return (nil, error.localizedDescription)
         }
+    }
+}
+
+extension UIColor {
+    /// 웹 index.css의 --color-paper와 맞춘다.
+    static let paper = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x1b / 255, green: 0x1a / 255, blue: 0x18 / 255, alpha: 1)
+            : UIColor(red: 0xf7 / 255, green: 0xf7 / 255, blue: 0xf5 / 255, alpha: 1)
     }
 }
 
