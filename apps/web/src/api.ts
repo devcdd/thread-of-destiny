@@ -478,6 +478,18 @@ export const archiveQuestion = (id: string, archived: boolean) =>
 
 export type TInviteStatus = "valid" | "expired" | "used";
 
+/** 로그인 없이 여는 초대 조회의 초대한 사람. 공개 응답이라 id 같은 정보는 빠져 있다 */
+export interface IInviter {
+  nickname: string;
+  avatarUrl: string | null;
+  color: string | null;
+}
+
+/** 쓸 수 없는 초대는 status만 온다 */
+export type TPublicInvite =
+  | { status: "valid"; code: string; inviter: IInviter; expiresAt: string; startedOn?: string; mine?: boolean }
+  | { status: Exclude<TInviteStatus, "valid"> };
+
 export interface IInvite {
   code: string;
   inviter: IUser;
@@ -494,9 +506,8 @@ export const createInvite = (startedOn: string) =>
 /** 내가 만든 초대 중 아직 쓸 수 있는 것. 없으면 null */
 export const getMyInvite = () => request<{ invite: IInvite | null }>("/api/invites/mine").then(({ invite }) => invite);
 
-/** 로그인 없이 부른다 */
-export const getInvite = (code: string) =>
-  send(`/api/invites/${encodeURIComponent(code)}`).then(res => parse<IInvite>(res));
+/** 로그인 없이도 부른다. 로그인했으면 서버가 내가 만든 초대인지(mine) 알려 준다 */
+export const getInvite = (code: string) => request<TPublicInvite>(`/api/invites/${encodeURIComponent(code)}`);
 
 export const acceptInvite = (code: string) =>
   request<void>(`/api/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });

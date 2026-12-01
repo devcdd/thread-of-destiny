@@ -200,7 +200,7 @@ export const Modal = ({
   );
 };
 
-export const Avatar = ({ user, color, size = 36 }: { user: IUser; color: string; size?: number }) => (
+export const Avatar = ({ user, color, size = 36 }: { user: Pick<IUser, "nickname" | "avatarUrl">; color: string; size?: number }) => (
   <span
     className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card font-bold"
     style={{ width: size, height: size, borderColor: color, color: inkOf(color) }}

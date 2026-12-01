@@ -53,7 +53,11 @@ export const completeKakaoLogin = async (params: URLSearchParams) => {
   const error = params.get("error");
   if (error)
     throw new Error(
-      error === "access_denied" ? "카카오 로그인을 취소했어요." : "카카오 로그인에 실패했어요. 다시 시도해 주세요.",
+      error === "access_denied"
+        ? "카카오 로그인을 취소했어요."
+        : error === "state_mismatch"
+          ? "로그인을 시작한 브라우저에서 이어지지 않았어요. 이 화면에서 처음부터 다시 시도해 주세요."
+          : "카카오 로그인에 실패했어요. 다시 시도해 주세요.",
     );
   const code = params.get("code");
   const verifier = storage.get(VERIFIER_KEY);

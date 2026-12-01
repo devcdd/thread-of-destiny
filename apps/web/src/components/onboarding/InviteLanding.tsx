@@ -60,19 +60,19 @@ export const InviteLanding = ({
       </Centered>
     );
   }
-  const name = invite.inviter.nickname;
   if (invite.status !== "valid") {
     return (
       <Centered>
         <p className="text-center">
           {invite.status === "used" ? "이미 쓰인 초대예요." : "초대가 만료됐어요. 초대는 1시간 동안만 열려 있어요."}
         </p>
-        <p className="mt-2 text-center text-[0.9rem] text-muted">{name}님에게 새 초대를 보내 달라고 해 주세요.</p>
+        <p className="mt-2 text-center text-[0.9rem] text-muted">초대한 사람에게 새 초대를 보내 달라고 해 주세요.</p>
         {home}
       </Centered>
     );
   }
-  if (me && me.user.id === invite.inviter.id) {
+  const name = invite.inviter.nickname;
+  if (me && invite.mine) {
     return (
       <Centered>
         <p className="text-center">내가 보낸 초대예요. 이 링크를 상대에게 보내 주세요.</p>

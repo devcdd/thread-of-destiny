@@ -1,9 +1,11 @@
-import { pokePartner } from "./api";
+import { ApiError, pokePartner } from "./api";
 
 // 연타가 끝나고 이만큼 지나면 모은 횟수를 한 번에 보낸다.
 const FLUSH_MS = 700;
 // 서버가 한 번에 받는 최대 횟수
 const BATCH_MAX = 200;
+// 서버가 찌르기 사이를 3초 띄우게 해서, 너무 빨리 보낸 묶음은 횟수를 돌려놓고 이만큼 뒤에 다시 보낸다.
+const RETRY_MS = 3_000;
 
 export type TPokeResult = { count: number } & ({ delivered: boolean } | { error: unknown });
 
@@ -16,10 +18,13 @@ const listeners = new Set<() => void>();
 
 const notify = () => listeners.forEach(listener => listener());
 
+let retryAt = 0;
+
 const schedule = () => {
   clearTimeout(timer);
   if (pending === 0 || isSending) return;
-  timer = setTimeout(flush, pending >= BATCH_MAX ? 0 : FLUSH_MS);
+  const wait = Math.max(pending >= BATCH_MAX ? 0 : FLUSH_MS, retryAt - Date.now());
+  timer = setTimeout(flush, wait);
 };
 
 const flush = (keepalive = false) => {
@@ -31,7 +36,15 @@ const flush = (keepalive = false) => {
   notify();
   void pokePartner(count, keepalive)
     .then(({ delivered }) => onResult?.({ count, delivered }))
-    .catch((error: unknown) => onResult?.({ count, error }))
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 429) {
+        pending += count;
+        retryAt = Date.now() + RETRY_MS;
+        notify();
+        return;
+      }
+      onResult?.({ count, error });
+    })
     .finally(() => {
       isSending = false;
       schedule();
