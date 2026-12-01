@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
+import { deleteAvatar, updateBirthday, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
 import { isHardToRead, PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { avatarUploadBody } from "../resizeAvatar";
@@ -27,6 +27,10 @@ interface ISettingsDialogProps {
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
   onStartedOnChange: () => void;
+  /** 상대와 연결됐을 때만 있다. 있으면 두 사람의 생일을 고칠 수 있다 */
+  partner?: IUser;
+  /** 생일이 캘린더 기념일로 계산돼서 일정도 다시 받아야 한다 */
+  onBirthdayChange: () => void;
   /** 내 위치 이름. 등록하지 않았으면 없다 */
   location?: string;
   /** 두 사람 모두 위치를 등록했을 때만 있다 */
@@ -49,6 +53,49 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 type TBusy = "avatar" | "nickname" | "color";
 
+const BirthdayField = ({ label, user, today, onSaved }: { label: string; user: IUser; today: string; onSaved: () => void }) => {
+  const toast = useToast();
+  const saved = user.birthday ?? "";
+  const [draft, setDraft] = useState(saved);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const save = (value: string) => {
+    setIsSaving(true);
+    setError(undefined);
+    updateBirthday(user.id, value)
+      .then(() => {
+        toast(value ? `${label === "나" ? "내" : `${label}의`} 생일을 저장했어요` : "생일을 지웠어요");
+        setDraft(value);
+        onSaved();
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => setIsSaving(false));
+  };
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <span className="w-16 shrink-0 truncate text-[0.9rem]">{label}</span>
+        <DateInput aria-label={`${label} 생일`} value={draft} max={today} onChange={event => setDraft(event.target.value)} />
+        {draft && draft !== saved ? (
+          <Button variant="primary" size="lg" disabled={isSaving} onClick={() => save(draft)}>
+            {isSaving ? "저장 중" : "저장"}
+          </Button>
+        ) : (
+          saved && (
+            <Button variant="ghost" size="lg" disabled={isSaving} onClick={() => save("")}>
+              지우기
+            </Button>
+          )
+        )}
+      </div>
+      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+    </div>
+  );
+};
+
 // 직접 고르기 동그라미. 아직 고르지 않았을 때 무지개로 "아무 색이나"를 보여 준다.
 const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e05aa8, #e05a5a)";
 // 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
@@ -68,6 +115,8 @@ export const SettingsDialog = ({
   startedOn,
   today,
   onStartedOnChange,
+  partner,
+  onBirthdayChange,
   location,
   distanceKm,
   partnerName,
@@ -295,6 +344,15 @@ export const SettingsDialog = ({
             </div>
             <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
             {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
+          </Row>
+        )}
+        {partner && (
+          <Row label="생일">
+            <div className="space-y-2">
+              <BirthdayField label="나" user={user} today={today} onSaved={onBirthdayChange} />
+              <BirthdayField label={partner.nickname} user={partner} today={today} onSaved={onBirthdayChange} />
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
           </Row>
         )}
         <Row label="내 위치">

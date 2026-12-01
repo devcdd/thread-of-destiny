@@ -11,6 +11,8 @@ export interface IUser {
   leavingOn?: string | null;
   /** 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   partnerLeftOn?: string | null;
+  /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  birthday?: string | null;
 }
 
 export interface IMe {
@@ -256,6 +258,10 @@ export const signOut = async () => {
 export const updateStartedOn = (startedOn: string) =>
   request<void>("/api/couple/started-on", { method: "PUT", body: JSON.stringify({ startedOn }) });
 
+/** 나와 상대 중 누구의 생일이든 고친다. birthday를 빈 문자열로 보내면 지운다 */
+export const updateBirthday = (userId: string, birthday: string) =>
+  request<void>("/api/couple/birthday", { method: "PUT", body: JSON.stringify({ userId, birthday }) });
+
 /** 탈퇴 신청을 되돌린다 */
 export const restoreAccount = () => request<IUser>("/api/me/restore", { method: "POST" });
 
@@ -381,7 +387,7 @@ export interface ISchedule {
   updatedAt: string;
 }
 
-/** 사귄 날에서 계산한 100일 단위 기념일과 n주년 */
+/** 사귄 날에서 계산한 100일 단위 기념일과 n주년, 등록한 생일 */
 export interface IAnniversary {
   day: string;
   title: string;

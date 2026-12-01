@@ -126,7 +126,7 @@ const AppBody = () => {
 
   const openSettings = () => setIsSettingsOpen(true);
   const refreshMe = () => void reloadMe();
-  // 기념일이 사귄 날에서 계산돼서 일정 쿼리도 같이 다시 받는다.
+  // 기념일이 사귄 날과 생일에서 계산돼서 일정 쿼리도 같이 다시 받는다.
   const handleStartedOnChange = () => {
     void reloadMe();
     void queryClient.invalidateQueries({ queryKey: ["schedules"] });
@@ -327,6 +327,8 @@ const AppBody = () => {
               startedOn={me.couple?.startedOn}
               today={me.today}
               onStartedOnChange={handleStartedOnChange}
+              partner={me.partner ?? undefined}
+              onBirthdayChange={handleStartedOnChange}
               location={me.location?.label}
               distanceKm={me.distanceKm}
               partnerName={me.partner?.nickname}
