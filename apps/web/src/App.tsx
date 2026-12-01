@@ -247,6 +247,8 @@ const AppBody = () => {
               color={colorsOf(me.user, me.partner, devKey).mine}
               font={font}
               onFontChange={setFont}
+              handFontId={handFont.id}
+              onHandFontChange={setHandFont}
               theme={theme}
               onThemeChange={setTheme}
               onUserChange={refreshMe}
@@ -264,15 +266,6 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          fontId={font === "hand" ? handFont.id : "sans"}
-          onFontSelect={id => {
-            if (id === "sans") {
-              setFont("sans");
-              return;
-            }
-            setHandFont(id);
-            setFont("hand");
-          }}
           raise={isOnboarding ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}

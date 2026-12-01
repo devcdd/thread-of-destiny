@@ -3,6 +3,7 @@ import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } fro
 import { PALETTE } from "../colors";
 import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
+import { HAND_FONTS } from "../fonts";
 import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { NotificationRow } from "./NotificationRow";
 import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
@@ -12,6 +13,8 @@ interface ISettingsDialogProps {
   color: string;
   font: TFont;
   onFontChange: (font: TFont) => void;
+  handFontId: string;
+  onHandFontChange: (id: string) => void;
   theme: TTheme;
   onThemeChange: (theme: TTheme) => void;
   onUserChange: (user: IUser) => void;
@@ -40,6 +43,8 @@ export const SettingsDialog = ({
   color,
   font,
   onFontChange,
+  handFontId,
+  onHandFontChange,
   theme,
   onThemeChange,
   onUserChange,
@@ -179,6 +184,24 @@ export const SettingsDialog = ({
         </Row>
         <Row label="글꼴">
           <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
+          {font === "hand" && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {HAND_FONTS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={id === handFontId}
+                  onClick={() => onHandFontChange(id)}
+                  className={cx(
+                    "h-8 rounded-full border px-3 text-[0.85rem] transition-colors",
+                    id === handFontId ? "border-ink bg-ink text-paper" : "border-line text-muted hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </Row>
         {startedOn && (
           <Row label="사귄 날">
