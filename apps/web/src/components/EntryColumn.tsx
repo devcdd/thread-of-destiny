@@ -1,5 +1,20 @@
 import { useState, type KeyboardEvent } from "react";
-import { addComment, deleteComment, deletePhoto, saveEntry, updateComment, uploadPhoto, type IComment, type IEntry, type IPhoto, type IUser } from "../api";
+import {
+  addComment,
+  deleteComment,
+  deleteEntry,
+  deleteEntryDraft,
+  deletePhoto,
+  saveEntry,
+  saveEntryDraft,
+  updateComment,
+  uploadPhoto,
+  type IComment,
+  type IEntry,
+  type IEntryDraft,
+  type IPhoto,
+  type IUser,
+} from "../api";
 import { tintOf } from "../colors";
 import { formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, useDraft } from "../drafts";
@@ -19,6 +34,8 @@ interface IEntryColumnProps {
   /** 보고 있는 사람. 이 사람이 쓴 댓글만 고치고 지울 수 있다 */
   viewerId: string;
   entry: IEntry | null;
+  /** 남기기 전에 임시저장한 내 글. 내 칸에만 준다 */
+  myDraft?: IEntryDraft | null;
   day: string;
   today: string;
   /** 지난 날짜 쓰기 이용권 */
@@ -32,6 +49,50 @@ const TEXTAREA =
 
 const EMPTY_DRAFT: IPhotoDraft = { add: [], remove: [] };
 
+const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+// 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다.
+const DeleteDialog = ({
+  title,
+  description,
+  onDelete,
+  onClose,
+}: {
+  title: string;
+  description: string;
+  onDelete: () => Promise<void>;
+  onClose: () => void;
+}) => {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string>();
+  const remove = () => {
+    setIsDeleting(true);
+    setError(undefined);
+    onDelete()
+      .then(onClose)
+      .catch(reason => {
+        haptic("error");
+        setError(errorText(reason));
+      })
+      .finally(() => setIsDeleting(false));
+  };
+  return (
+    <Modal label={title} onClose={onClose}>
+      <h2 className="text-[1.1rem] font-bold">{title}</h2>
+      <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
+      {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+      <div className="mt-4 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
+        <Button variant="primary" disabled={isDeleting} onClick={remove} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40">
+          {isDeleting ? "삭제하는 중" : "삭제"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
 const Composer = ({
   draftKey,
   initial,
@@ -40,6 +101,9 @@ const Composer = ({
   placeholder,
   onSubmit,
   onCancel,
+  savedDraft = null,
+  onSaveDraft,
+  onDiscardDraft,
 }: {
   /** 쓰던 글을 브라우저에 남겨 둘 이름 */
   draftKey: string;
@@ -50,18 +114,42 @@ const Composer = ({
   placeholder: string;
   onSubmit: (body: string, draft: IPhotoDraft) => Promise<void>;
   onCancel?: () => void;
+  /** 서버에 임시저장해 둔 글. 이 기기에 남은 글이 더 나중 것이면 그쪽을 보여 준다 */
+  savedDraft?: IEntryDraft | null;
+  /** 주면 임시저장 버튼을 보여 준다. 사진은 임시저장하지 않는다 */
+  onSaveDraft?: (body: string) => Promise<IEntryDraft>;
+  onDiscardDraft?: () => Promise<void>;
 }) => {
-  const [body, setBody, clearBody] = useDraft(draftKey, initial);
+  const [body, setBody, clearBody] = useDraft(draftKey, savedDraft?.body ?? initial, savedDraft ? Date.parse(savedDraft.savedAt) : undefined);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [saved, setSaved] = useState(savedDraft);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
   const [error, setError] = useState<string>();
+  const toast = useToast();
   const submit = () => {
     setIsSaving(true);
     setError(undefined);
     onSubmit(body, draft)
       .then(clearBody)
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
+      .catch(reason => setError(errorText(reason)))
       .finally(() => setIsSaving(false));
+  };
+  const saveDraft = () => {
+    if (!onSaveDraft) return;
+    setIsSavingDraft(true);
+    setError(undefined);
+    onSaveDraft(body)
+      .then(next => {
+        setSaved(next);
+        toast(draft.add.length > 0 ? "글만 임시저장했어요. 사진은 남길 때 골라 주세요" : "임시저장했어요");
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(errorText(reason));
+      })
+      .finally(() => setIsSavingDraft(false));
   };
   return (
     <div className="flex flex-col gap-2">
@@ -73,6 +161,16 @@ const Composer = ({
         className={TEXTAREA}
       />
       <PhotoPicker existing={photos} draft={draft} onChange={setDraft} onError={setError} />
+      {saved && (
+        <p className="flex items-center gap-2 text-[0.8rem] text-muted">
+          <span>{formatTime(saved.savedAt)}에 임시저장함</span>
+          {onDiscardDraft && (
+            <button type="button" onClick={() => setIsDiscarding(true)} className="hover:text-ink">
+              지우기
+            </button>
+          )}
+        </p>
+      )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       <div className="flex justify-end gap-1">
         {onCancel && (
@@ -80,10 +178,29 @@ const Composer = ({
             취소
           </Button>
         )}
-        <Button variant="primary" disabled={isSaving || !body.trim()} onClick={submit}>
+        {onSaveDraft && (
+          <Button variant="ghost" disabled={isSaving || isSavingDraft || !body.trim() || body.trim() === saved?.body} onClick={saveDraft}>
+            {isSavingDraft ? "임시저장하는 중" : "임시저장"}
+          </Button>
+        )}
+        <Button variant="primary" disabled={isSaving || isSavingDraft || !body.trim()} onClick={submit}>
           {isSaving ? (draft.add.length > 0 ? "사진 올리는 중" : "저장하는 중") : submitLabel}
         </Button>
       </div>
+      {isDiscarding && onDiscardDraft && (
+        <DeleteDialog
+          title="임시저장한 글을 지울까요?"
+          description="지금 쓰던 내용도 함께 비워져요."
+          onClose={() => setIsDiscarding(false)}
+          onDelete={() =>
+            onDiscardDraft().then(() => {
+              setSaved(null);
+              setBody("");
+              toast("임시저장한 글을 지웠어요");
+            })
+          }
+        />
+      )}
     </div>
   );
 };
@@ -162,46 +279,10 @@ const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; o
   );
 };
 
-// 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다.
-const CommentDeleteDialog = ({ comment, onClose, onDeleted }: { comment: IComment; onClose: () => void; onDeleted: () => void }) => {
-  const toast = useToast();
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string>();
-  const remove = () => {
-    setIsDeleting(true);
-    setError(undefined);
-    deleteComment(comment.id)
-      .then(() => {
-        toast("댓글을 삭제했어요");
-        onDeleted();
-        onClose();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsDeleting(false));
-  };
-  return (
-    <Modal label="댓글 삭제" onClose={onClose}>
-      <h2 className="text-[1.1rem] font-bold">댓글을 삭제할까요?</h2>
-      <p className="mt-1 text-[0.9rem] text-muted">삭제한 댓글은 되돌릴 수 없어요.</p>
-      {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-      <div className="mt-4 flex justify-end gap-1">
-        <Button variant="ghost" onClick={onClose}>
-          취소
-        </Button>
-        <Button variant="primary" disabled={isDeleting} onClick={remove} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40">
-          {isDeleting ? "삭제하는 중" : "삭제"}
-        </Button>
-      </div>
-    </Modal>
-  );
-};
-
 const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment; isMine: boolean; nameOf: IEntryColumnProps["nameOf"]; onChanged: () => void }) => {
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
+  const toast = useToast();
 
   return (
     <li className="text-[0.9rem] leading-snug">
@@ -229,7 +310,19 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
         )}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
-      {dialog === "delete" && <CommentDeleteDialog comment={comment} onClose={() => setDialog(undefined)} onDeleted={onChanged} />}
+      {dialog === "delete" && (
+        <DeleteDialog
+          title="댓글을 삭제할까요?"
+          description="삭제한 댓글은 되돌릴 수 없어요."
+          onClose={() => setDialog(undefined)}
+          onDelete={() =>
+            deleteComment(comment.id).then(() => {
+              toast("댓글을 삭제했어요");
+              onChanged();
+            })
+          }
+        />
+      )}
     </li>
   );
 };
@@ -312,10 +405,12 @@ const Comments = ({
 };
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
-export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
+export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = null, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
   // 고치던 글이 남아 있으면 고치기 화면을 다시 연다.
   const [isEditing, setIsEditing] = useState(() => Boolean(entry && peekDraft(`entry-edit.${entry.id}`, entry.body)));
-  const [isUsingPass, setIsUsingPass] = useState(false);
+  // 이용권이 드는 날에 임시저장한 글이 있으면 쓰던 화면을 바로 연다.
+  const [isUsingPass, setIsUsingPass] = useState(() => Boolean(isMine && !entry && myDraft && !isFreeToWrite(day, today)));
+  const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const isToday = day === today;
 
@@ -337,6 +432,12 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today,
     onChanged();
   };
 
+  const draftProps = {
+    savedDraft: myDraft,
+    onSaveDraft: (body: string) => saveEntryDraft(day, body),
+    onDiscardDraft: () => deleteEntryDraft(day).then(onChanged),
+  };
+
   let content;
   if (entry && !isEditing) {
     content = (
@@ -350,14 +451,33 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today,
           </span>
           <span className="flex items-center gap-3">
             {entry.editable && (
-              <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
-                고치기
-              </button>
+              <>
+                <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
+                  고치기
+                </button>
+                <button type="button" onClick={() => setIsDeleting(true)} className="hover:text-ink">
+                  삭제
+                </button>
+              </>
             )}
             <LikeButton entry={entry} canLike={!isMine} />
           </span>
         </div>
         <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} onChanged={onChanged} />
+        {isDeleting && (
+          <DeleteDialog
+            title="이 날 글을 삭제할까요?"
+            description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아와요." : ""}`}
+            onClose={() => setIsDeleting(false)}
+            onDelete={() =>
+              deleteEntry(day).then(() => {
+                clearDraft(`entry-edit.${entry.id}`);
+                toast("글을 삭제했어요");
+                onChanged();
+              })
+            }
+          />
+        )}
       </>
     );
   } else if (entry && isEditing) {
@@ -376,12 +496,12 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today,
       />
     );
   } else if (isMine && isToday) {
-    content = <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} />;
+    content = <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} {...draftProps} />;
   } else if (isMine && isFreeToWrite(day, today)) {
     content = (
       <>
         <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>
-        <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} />
+        <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} {...draftProps} />
       </>
     );
   } else if (isMine && isUsingPass) {
@@ -393,6 +513,7 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today,
         placeholder="이 날 있었던 일을 적어 봐"
         onSubmit={save}
         onCancel={() => setIsUsingPass(false)}
+        {...draftProps}
       />
     );
   } else if (isMine) {

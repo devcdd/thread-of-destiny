@@ -10,16 +10,18 @@ interface IStored {
   savedAt: number;
 }
 
-const read = (key: string) => {
+const readStored = (key: string) => {
   try {
     const raw = localStorage.getItem(PREFIX + key);
     if (!raw) return undefined;
     const stored = JSON.parse(raw) as IStored;
-    return Date.now() - stored.savedAt < KEEP_MS ? stored.value : undefined;
+    return Date.now() - stored.savedAt < KEEP_MS ? stored : undefined;
   } catch {
     return undefined;
   }
 };
+
+const read = (key: string) => readStored(key)?.value;
 
 const write = (key: string, value: string) => {
   try {
@@ -57,9 +59,13 @@ prune();
 /**
  * useState처럼 쓰되 값을 key로 브라우저에 남긴다. 처음 값과 같거나 비면 지운다.
  * 보내기에 성공하면 clear를 불러 남은 초안을 지운다.
+ * initialAt을 주면 그보다 먼저 남긴 초안은 버리고 처음 값을 쓴다. 다른 기기에서 더 나중에 임시저장한 글을 살리려는 것이다.
  */
-export const useDraft = (key: string, initial = "") => {
-  const [value, setValue] = useState(() => read(key) ?? initial);
+export const useDraft = (key: string, initial = "", initialAt?: number) => {
+  const [value, setValue] = useState(() => {
+    const stored = readStored(key);
+    return stored && (initialAt === undefined || stored.savedAt > initialAt) ? stored.value : initial;
+  });
   useEffect(() => {
     if (value.trim() && value !== initial) write(key, value);
     else clearDraft(key);

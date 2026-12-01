@@ -133,10 +133,19 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := struct {
-		Day     string `json:"day"`
-		Mine    *entry `json:"mine"`
-		Partner *entry `json:"partner"`
+		Day     string      `json:"day"`
+		Mine    *entry      `json:"mine"`
+		Partner *entry      `json:"partner"`
+		MyDraft *entryDraft `json:"myDraft"`
 	}{Day: formatDay(d)}
+	draft, err := scanDraft(a.db.QueryRow(ctx, `select `+draftCols+` from entry_drafts where user_id = $1 and day = $2`, u.ID, d))
+	switch {
+	case err == nil:
+		res.MyDraft = &draft
+	case !errors.Is(err, pgx.ErrNoRows):
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	for i := range list {
 		if err := a.loadComments(ctx, &list[i]); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -229,6 +238,10 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if _, err := tx.Exec(ctx, `delete from entry_drafts where user_id = $1 and day = $2`, u.ID, target); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if err := tx.Commit(ctx); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -237,6 +250,115 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: "/?day=" + target.Format(dayLayout), Thread: "diary"})
 	}
 	a.respondEntry(w, r, existing)
+}
+
+// DELETE /api/days/{day} — 그날 내 글을 지운다. 고치기처럼 쓴 날에만 된다.
+// 댓글, 사진, 좋아요는 함께 지워지고, 이용권으로 쓴 글이면 이용권 수가 돌아온다.
+func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
+	target, err := parseDay(r.PathValue("day"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(r)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback(ctx)
+	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2 for update`, u.ID, target), u.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if !existing.Editable {
+		writeError(w, http.StatusForbidden, "글은 쓴 날에만 지울 수 있습니다")
+		return
+	}
+	rows, err := tx.Query(ctx, `select id::text from entry_photos where entry_id = $1`, existing.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := tx.Exec(ctx, `delete from entries where id = $1`, existing.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for _, id := range photoIDs {
+		a.removePhotoFiles(id)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type entryDraft struct {
+	Body    string    `json:"body"`
+	SavedAt time.Time `json:"savedAt"`
+}
+
+const draftCols = `body, saved_at`
+
+func scanDraft(row pgx.Row) (entryDraft, error) {
+	var d entryDraft
+	return d, row.Scan(&d.Body, &d.SavedAt)
+}
+
+// PUT /api/days/{day}/draft — 남기기 전의 글을 임시저장한다. 그날 임시저장은 하나라서 덮어쓴다.
+func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
+	target, err := parseDay(r.PathValue("day"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := readJSON(r, &body, 64<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	text, err := cleanBody(body.Body, entryMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	d, err := scanDraft(a.db.QueryRow(r.Context(), `
+		insert into entry_drafts (user_id, day, body) values ($1, $2, $3)
+		on conflict (user_id, day) do update set body = excluded.body, saved_at = now()
+		returning `+draftCols, currentUser(r).ID, target, text))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+// DELETE /api/days/{day}/draft — 임시저장한 글을 지운다. 없어도 성공으로 본다.
+func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
+	target, err := parseDay(r.PathValue("day"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `delete from entry_drafts where user_id = $1 and day = $2`, currentUser(r).ID, target); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // 고친 글은 알리지 않는다. 처음 남겼을 때만 알린다.

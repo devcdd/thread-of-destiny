@@ -71,10 +71,17 @@ export interface IEntry {
   myLikes: number;
 }
 
+export interface IEntryDraft {
+  body: string;
+  savedAt: string;
+}
+
 export interface IDay {
   day: string;
   mine: IEntry | null;
   partner: IEntry | null;
+  /** 남기기 전에 임시저장한 내 글. 상대에게는 오지 않는다 */
+  myDraft: IEntryDraft | null;
 }
 
 export interface ICalendarDay {
@@ -268,6 +275,14 @@ export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 
 export const saveEntry = (day: string, body: string) =>
   request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
+export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
+
+export const saveEntryDraft = (day: string, body: string) =>
+  request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify({ body }) });
+
+export const deleteEntryDraft = (day: string) => request<void>(`/api/days/${day}/draft`, { method: "DELETE" });
 
 /** 원본을 그대로 보낸다. 서버가 줄여서 저장하고 바뀐 글을 돌려준다 */
 export const uploadPhoto = (entryId: string, file: File) =>

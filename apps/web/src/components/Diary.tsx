@@ -206,6 +206,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
                 isMine
                 viewerId={user.id}
                 entry={day.mine}
+                myDraft={day.myDraft}
                 day={selected}
                 today={today}
                 passesLeft={passes?.left ?? 0}

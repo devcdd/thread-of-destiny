@@ -59,6 +59,15 @@ create table if not exists entries (
     unique (user_id, day)
 );
 
+-- 남기기 전에 임시저장한 글. 다른 기기에서 이어 쓰려고 서버에 두고, 상대에게는 보여 주지 않는다.
+create table if not exists entry_drafts (
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    body text not null,
+    saved_at timestamptz not null default now(),
+    primary key (user_id, day)
+);
+
 create table if not exists comments (
     id uuid primary key default gen_random_uuid(),
     entry_id uuid not null references entries(id) on delete cascade,
