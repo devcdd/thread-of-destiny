@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   ApiError,
@@ -12,6 +13,7 @@ import {
   updateComment,
   uploadPhoto,
   type IComment,
+  type IDay,
   type IEntry,
   type IEntryDraft,
   type IPhoto,
@@ -25,6 +27,7 @@ import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CountedTextarea } from "./CountedTextarea";
 import { LikeButton } from "./LikeButton";
+import { queryKeys } from "../queries";
 import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx, Modal } from "./ui";
@@ -130,7 +133,10 @@ const Composer = ({
   const [incoming, setIncoming] = useState<IEntryDraft>();
   if (savedDraft && savedDraft.savedAt !== seenRemoteAt) {
     setSeenRemoteAt(savedDraft.savedAt);
-    if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
+    if (body === savedDraft.body) {
+      // 이 화면에서 임시저장한 글이 다시 들어온 것이라 안내 없이 저장 시각만 맞춘다.
+      setSaved(savedDraft);
+    } else if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
       const isUntouched = !body.trim() || body === (saved?.body ?? initial);
       if (isUntouched) {
         setBody(savedDraft.body);
@@ -489,12 +495,21 @@ const Comments = ({
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
 export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = null, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
-  // 고치던 글이 남아 있으면 고치기 화면을 다시 연다.
-  const [isEditing, setIsEditing] = useState(() => Boolean(entry && peekDraft(`entry-edit.${entry.id}`, entry.body)));
+  // 고치던 글이 남아 있으면 고치기 화면을 다시 연다. 이제 고칠 수 없는 글이면 그 초안은 버린다.
+  const [isEditing, setIsEditing] = useState(() => {
+    if (!entry) return false;
+    const key = `entry-edit.${entry.id}`;
+    if (!entry.editable) {
+      clearDraft(key);
+      return false;
+    }
+    return Boolean(peekDraft(key, entry.body));
+  });
   // 이용권이 드는 날에 임시저장한 글이 있으면 쓰던 화면을 바로 연다.
   const [isUsingPass, setIsUsingPass] = useState(() => Boolean(isMine && !entry && myDraft && !isFreeToWrite(day, today)));
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
+  const queryClient = useQueryClient();
   const isToday = day === today;
 
   /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
@@ -515,14 +530,16 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
   const save = async (body: string, draft: IPhotoDraft) => {
     let saved;
     try {
-      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true });
+      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today });
     } catch (reason) {
+      // 화면을 켜 둔 채 자정이 지났다. 오늘과 그날 글을 다시 받고, 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
+      if (reason instanceof ApiError && reason.status === 412) onChanged();
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
       await recoverConflict(body);
       throw reason;
     }
     let feel: THaptic = "success";
-    let message = entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
+    let message = entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
     // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
     try {
       for (const photoId of draft.remove) await deletePhoto(saved.id, photoId);
@@ -539,7 +556,12 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
 
   const draftProps = {
     savedDraft: myDraft,
-    onSaveDraft: (body: string) => saveEntryDraft(day, body),
+    // 탭을 옮겼다 돌아와도 방금 임시저장한 글을 다른 기기의 것으로 보지 않게 캐시에도 넣는다.
+    onSaveDraft: (body: string) =>
+      saveEntryDraft(day, body).then(next => {
+        queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: next } : old));
+        return next;
+      }),
     onDiscardDraft: () => deleteEntryDraft(day).then(onChanged),
   };
 
