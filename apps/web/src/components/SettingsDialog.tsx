@@ -106,7 +106,12 @@ export const SettingsDialog = ({
 
   return (
     // 제목은 스크롤 영역 밖에 두어 늘 창 맨 위에 붙어 있고, 아래 내용만 스크롤된다.
-    <Modal label="설정" onClose={onClose} className="flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden p-0!">
+    // 휴대폰은 양옆 여백만 남기고 채우고, 넓은 화면은 화면 폭을 따라 넓어지되 줄이 너무 길어지지 않게 막는다.
+    <Modal
+      label="설정"
+      onClose={onClose}
+      className="flex max-h-[calc(100dvh-5rem)] max-w-none! flex-col overflow-hidden p-0! sm:w-[80vw] sm:max-w-xl!"
+    >
       <h2 className="shrink-0 border-b border-line px-5 pt-5 pb-3 text-[1.2rem] font-bold">설정</h2>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
         <Row label="내 프로필">
