@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -251,6 +253,88 @@ func (a *app) removePhotoFiles(id string) {
 }
 
 var photoFileName = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(_thumb)?\.jpg$`)
+
+// 서버가 만드는 사진 파일 이름. 쓰다 만 .tmp까지 포함한다. 첫 묶음이 사진 id다.
+var photoFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(_thumb)?\.jpg(\.tmp)?$`)
+
+// 이보다 새 파일은 지우지 않는다. 업로드는 파일을 먼저 쓰고 DB에 커밋해서, 막 쓴 파일은 아직 DB에 없을 수 있다.
+const orphanPhotoMinAge = time.Hour
+
+// 사진 행을 지운 뒤 파일 삭제가 실패하거나 그 사이 서버가 꺼지면 파일만 남는다. runPhotoSweep은 하루에 한 번 이런 파일을 지운다.
+func (a *app) runPhotoSweep(ctx context.Context) {
+	ticker := time.NewTicker(24 * time.Hour)
+	defer ticker.Stop()
+	for {
+		removed, err := sweepPhotoDir(a.cfg.PhotoDir, a.now(), func(ids []string) (map[string]bool, error) {
+			rows, err := a.db.Query(ctx, `select id::text from entry_photos where id = any($1::uuid[])`, ids)
+			if err != nil {
+				return nil, err
+			}
+			found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			known := make(map[string]bool, len(found))
+			for _, id := range found {
+				known[id] = true
+			}
+			return known, err
+		})
+		if err != nil {
+			log.Printf("photo sweep: %v", err)
+		} else if removed > 0 {
+			log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// sweepPhotoDir는 dir에서 사진 이름 꼴이고 orphanPhotoMinAge보다 오래됐는데 known이 모르는 id의 파일을 지운다.
+func sweepPhotoDir(dir string, now time.Time, known func(ids []string) (map[string]bool, error)) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	type candidate struct{ id, name string }
+	var (
+		candidates []candidate
+		ids        []string
+		seen       = map[string]bool{}
+	)
+	for _, e := range entries {
+		m := photoFileOnDisk.FindStringSubmatch(e.Name())
+		if m == nil || !e.Type().IsRegular() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) < orphanPhotoMinAge {
+			continue
+		}
+		candidates = append(candidates, candidate{id: m[1], name: e.Name()})
+		if !seen[m[1]] {
+			seen[m[1]] = true
+			ids = append(ids, m[1])
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	exists, err := known(ids)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, c := range candidates {
+		if exists[c.id] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, c.name)); err == nil {
+			removed++
+		}
+	}
+	return removed, nil
+}
 
 // GET /api/photos/{file} — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
 // 파일은 한 번 만들면 바뀌지 않아서 오래 캐시하되, 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 둔다.

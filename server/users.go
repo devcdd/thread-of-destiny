@@ -250,16 +250,30 @@ func (a *app) runAccountPurge(ctx context.Context) {
 // purgeUser는 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.
 // 상대 계정은 남기고 연결만 풀어서(couples를 지우면 users.couple_id가 비워진다) 새 사람을 초대할 수 있게 한다.
 func (a *app) purgeUser(ctx context.Context, id string) error {
-	u, err := a.getUser(ctx, id)
-	if err != nil {
-		return err
-	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 
+	// 대상을 고른 뒤 지우기 전에 되돌렸을 수 있어서, 행을 잠그고 아직 지울 때인지 다시 본다.
+	var (
+		coupleID *string
+		due      bool
+	)
+	err = tx.QueryRow(ctx, `select couple_id::text, coalesce(deletion_requested_at <= now() - make_interval(days => $2), false)
+		from users where id = $1 for update`, id, accountGraceDays).Scan(&coupleID, &due)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !due {
+		return nil
+	}
+
+	u := user{ID: id, CoupleID: coupleID}
 	owners := []string{u.ID}
 	if u.CoupleID != nil {
 		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id <> $2 for update`, *u.CoupleID, u.ID)

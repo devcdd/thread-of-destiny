@@ -155,6 +155,7 @@ func main() {
 
 	go a.runScheduleReminders(ctx)
 	go a.runAccountPurge(ctx)
+	go a.runPhotoSweep(ctx)
 
 	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.apns != nil)
 	srv := &http.Server{Addr: cfg.Addr, Handler: logMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
