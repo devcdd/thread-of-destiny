@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 server/bin/
+server/server
 .DS_Store
 *.log
 .claude/worktrees/
