@@ -34,6 +34,13 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
     return day && day <= me.today ? day : me.today;
   };
   const [selected, setSelected] = useState(() => pickDay(initialDay));
+  // 앱을 켜 둔 채 날짜가 바뀌면, 오늘을 보고 있던 사람은 새 오늘로 옮긴다. 그대로 두면 오늘 글이 어제로 들어간다.
+  // 주소를 고치는 effect보다 먼저 바뀌어야 해서 렌더 중에 맞춘다.
+  const [shownToday, setShownToday] = useState(me.today);
+  if (shownToday !== me.today) {
+    setShownToday(me.today);
+    if (selected === shownToday) setSelected(me.today);
+  }
   // 알림처럼 밖에서 주소의 날짜를 바꾸면 따라간다.
   useEffect(() => {
     setSelected(pickDay(initialDay));
