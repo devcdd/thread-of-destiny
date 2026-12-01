@@ -5,6 +5,7 @@ import { haptic } from "../haptics";
 import { getAppInfo, nativeApp, supports, type IAppInfo } from "../nativeApp";
 import { registerPush } from "../push";
 import { queryKeys, useMe } from "../queries";
+import { IS_NATIVE_SHELL } from "../shell";
 import { Button, ChevronIcon, cx } from "./ui";
 
 const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
@@ -23,12 +24,14 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     kinds: [
       { kind: "diary", label: "상대의 일상 기록" },
       { kind: "comment", label: "댓글" },
+      { kind: "like", label: "하트" },
     ],
   },
   {
     label: "우리 이거 정하자",
     kinds: [
       { kind: "question", label: "새 질문" },
+      { kind: "answer", label: "상대의 답" },
       { kind: "chat", label: "대화" },
     ],
   },
@@ -163,6 +166,7 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
           )}
         </div>
       )}
+      {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 iOS 앱에서 알림을 켠 기기로만 가요.</p>}
       <div className="flex flex-col">
         {GROUPS.map(group => {
           const only = group.kinds.length === 1 ? group.kinds[0] : undefined;
