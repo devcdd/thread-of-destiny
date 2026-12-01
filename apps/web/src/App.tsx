@@ -45,7 +45,7 @@ const Loading = () => {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pb-16">
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16">
       <img src="/logo.svg" alt="운명의 실" className="w-full max-w-64" />
       <p className={cx("text-muted", !isSlow && "invisible")}>불러오는 중</p>
     </main>
@@ -291,7 +291,7 @@ const AppBody = () => {
       )}
       {me === undefined &&
         (isMeFailed ? (
-          <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pb-16 text-center">
+          <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16 text-center">
             <p className="break-keep text-thread">{meQuery.error?.message}</p>
             <Button variant="primary" disabled={meQuery.isFetching} onClick={() => void meQuery.refetch()}>
               {meQuery.isFetching ? "다시 하는 중" : "다시 시도"}

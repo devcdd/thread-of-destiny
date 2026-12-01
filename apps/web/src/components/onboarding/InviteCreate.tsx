@@ -132,7 +132,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
               </Button>
             </div>
           ) : (
-            <button type="button" onClick={() => setIsConfirmingRenew(true)} className="text-[0.85rem] text-muted hover:text-ink">
+            <button type="button" onClick={() => setIsConfirmingRenew(true)} className="-my-2 px-1 py-2 text-[0.85rem] text-muted hover:text-ink active:opacity-60">
               새 링크로 바꾸기
             </button>
           )}
