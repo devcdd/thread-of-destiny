@@ -129,8 +129,8 @@ const ScheduleForm = ({
       />
       <Segmented
         options={[
-          { id: "own", label: ownerLabel },
           { id: "together", label: "함께하는 일정" },
+          { id: "own", label: ownerLabel },
         ]}
         value={form.together ? "together" : "own"}
         onChange={value => set({ together: value === "together" })}
