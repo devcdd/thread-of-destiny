@@ -171,9 +171,13 @@ func yearsAfter(d day, n int) day {
 	return t
 }
 
-// anniversariesBetween은 from과 to 사이(둘 다 포함)의 100일 단위 기념일과 n주년이다. 사귄 날을 1일째로 센다.
+// anniversariesBetween은 from과 to 사이(둘 다 포함)의 기념일이다. 사귄 날(1일), 100일 단위, n주년을 넣는다.
+// 사귄 날을 1일째로 센다.
 func anniversariesBetween(startedOn, from, to day) []anniversary {
 	var list []anniversary
+	if !startedOn.Before(from) && !startedOn.After(to) {
+		list = append(list, anniversary{Day: formatDay(startedOn), Title: "1일", Key: "days-1"})
+	}
 	for n := 1; ; n++ {
 		d := startedOn.AddDate(0, 0, n*100-1)
 		if d.After(to) {

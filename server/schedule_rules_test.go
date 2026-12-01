@@ -42,7 +42,7 @@ func TestCleanSchedule(t *testing.T) {
 func TestAnniversariesBetween(t *testing.T) {
 	started := mustDay(t, "2026-01-01")
 	got := anniversariesBetween(started, started, mustDay(t, "2027-01-01"))
-	want := []string{"2026-04-10 100일", "2026-07-19 200일", "2026-10-27 300일", "2027-01-01 1주년"}
+	want := []string{"2026-01-01 1일", "2026-04-10 100일", "2026-07-19 200일", "2026-10-27 300일", "2027-01-01 1주년"}
 	if len(got) != len(want) {
 		t.Fatalf("got %v", got)
 	}
@@ -83,7 +83,7 @@ func TestBuildICS(t *testing.T) {
 		// 종일 일정의 DTEND는 마지막 날의 다음 날이다.
 		"DTSTART;VALUE=DATE:20261230\r\nDTEND;VALUE=DATE:20270102\r\n",
 		"UID:anniversary-years-1-c1@thread-of-destiny",
-		"SUMMARY:우리 1주년",
+		"SUMMARY:1주년\r\n",
 		"END:VCALENDAR\r\n",
 	} {
 		if !strings.Contains(out, want) {

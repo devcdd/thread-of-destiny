@@ -29,7 +29,7 @@ interface ICalendarPageProps {
   onOpenSettings: () => void;
 }
 
-/** 우리 캘린더. 두 사람의 일정과 100일 단위 기념일, n주년을 한 달력에 보여 준다 */
+/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년을 한 달력에 보여 준다 */
 export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(initialDay ?? today);
@@ -301,7 +301,7 @@ const AnniversaryRow = ({ anniversary, showDay = false, onOpen }: { anniversary:
     <>
       <ColorBar color="var(--color-thread)" />
       <span className="min-w-0 flex-1">
-        <span className="block font-bold text-thread">우리 {anniversary.title}</span>
+        <span className="block font-bold text-thread">{anniversary.title}</span>
         {showDay && <span className="block text-[0.8rem] text-muted">{formatDayLabel(anniversary.day)}</span>}
       </span>
     </>

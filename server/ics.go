@@ -116,7 +116,7 @@ func icsAnniversary(a anniversary, coupleID string) icsEvent {
 	d, _ := parseDay(a.Day)
 	return icsEvent{
 		UID:      "anniversary-" + a.Key + "-" + coupleID + "@thread-of-destiny",
-		Summary:  "우리 " + a.Title,
+		Summary:  a.Title,
 		AllDay:   true,
 		StartDay: d,
 		EndDay:   d.AddDate(0, 0, 1),
