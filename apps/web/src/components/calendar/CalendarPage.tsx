@@ -111,7 +111,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">캘린더</h1>
       </PageHeader>
 
-      <section ref={calendarRef} className="scroll-mt-4 rounded-3xl border border-line bg-card p-3 sm:p-4">
+      <section ref={calendarRef} className="scroll-mt-[calc(env(safe-area-inset-top)+1rem)] rounded-3xl border border-line bg-card p-3 sm:p-4">
         <div className="mb-2 flex items-center gap-1">
           <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink">
             <ChevronIcon direction="left" />

@@ -194,7 +194,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
 };
 
 export const LoginScreen = ({ providers, onSignedIn }: { providers?: IProviders; onSignedIn: () => void }) => (
-  <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 pb-24">
+  <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-24">
     <h1 className="w-full max-w-80">
       <img src="/logo.svg" alt="운명의 실" className="w-full" />
     </h1>
