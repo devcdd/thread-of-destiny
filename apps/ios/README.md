@@ -49,7 +49,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `openInApp`, `openExternal` | `url` | 앱 안 Safari 화면이나 시스템 브라우저로 연다 |
 | `requestReview` | 없음 | 앱스토어 평가 창을 띄운다. iOS가 횟수를 제한한다 |
 | `setTheme` | `theme`: `system` `light` `dark` | 상태 표시줄과 탭바 색을 맞추고 다음 실행을 위해 저장한다 |
-| `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다 |
+| `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 
 앱에서 웹으로는 두 가지를 부른다.
 

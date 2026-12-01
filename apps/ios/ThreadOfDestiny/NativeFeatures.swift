@@ -192,18 +192,25 @@ enum Theme {
     }
 }
 
-/// 앱 안에서 열 외부 도메인. 다른 사이트에 다녀와야 하는 로그인이나 결제를 웹 배포만으로 붙이려고 웹이 정한다.
+/// 앱 안에서 열 외부 도메인. 다른 사이트에 다녀와야 하는 로그인을 웹 배포만으로 붙이려고 웹이 정한다.
 /// 하위 도메인까지 같이 열린다. 앱을 다시 켜도 웹이 보내기 전부터 쓰이게 저장해 둔다
 @MainActor
 enum InAppHosts {
     private static let key = "tod.inAppHosts"
 
-    static var extra: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    // 앱 안에서 연 페이지는 우리 웹뷰의 쿠키와 화면을 같이 써서, 웹이 고를 수 있는 도메인을 로그인 제공자로 묶어 둔다.
+    private static let candidates = ["kakao.com", "kakao.co.kr", "daum.net", "apple.com"]
+
+    // 예전 앱이 후보 밖의 도메인을 저장했을 수 있어서 읽을 때도 거른다.
+    static var extra: [String] { allowed(UserDefaults.standard.stringArray(forKey: key) ?? []) }
 
     static func set(_ hosts: [String]) {
-        let valid = hosts.map { $0.lowercased() }.filter { host in
-            host.contains(".") && host.allSatisfy { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        UserDefaults.standard.set(allowed(hosts), forKey: key)
+    }
+
+    private static func allowed(_ hosts: [String]) -> [String] {
+        hosts.map { $0.lowercased() }.filter { host in
+            candidates.contains { host == $0 || host.hasSuffix("." + $0) }
         }
-        UserDefaults.standard.set(valid, forKey: key)
     }
 }
