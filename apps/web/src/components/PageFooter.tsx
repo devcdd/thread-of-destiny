@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { hasUnseenPatch, PATCH_NOTES_ENABLED, readPatchNotesSeen } from "../patchNotes";
+import { hasUnseenPatch, readPatchNotesSeen } from "../patchNotes";
 import { navigate } from "../router";
 import { IS_NATIVE_SHELL } from "../shell";
 import { cx } from "./ui";
@@ -19,7 +19,6 @@ export const PageFooter = () => {
       )}
     >
       <span>운명의 실</span>
-      {PATCH_NOTES_ENABLED && (
       <button type="button" onClick={() => navigate("/patch-notes")} className="relative -my-2 px-1 py-2 hover:text-ink active:opacity-60">
         패치노트
         {unseen && (
@@ -29,7 +28,6 @@ export const PageFooter = () => {
           </>
         )}
       </button>
-      )}
     </footer>
   );
 };

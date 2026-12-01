@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PATCH_NOTES_ENABLED } from "./patchNotes";
 import { isSameOriginPath, parseRoute } from "./router";
 
 describe("parseRoute", () => {
@@ -7,7 +6,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/")).toEqual({ name: "diary" });
     expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
-    expect(parseRoute("/patch-notes")).toEqual(PATCH_NOTES_ENABLED ? { name: "patch-notes" } : { name: "diary" });
+    expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
