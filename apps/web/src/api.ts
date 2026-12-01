@@ -273,8 +273,12 @@ export const getCalendar = (month: string) =>
 
 export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 
-export const saveEntry = (day: string, body: string) =>
-  request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body }) });
+/**
+ * 새로 쓰면 create를, 고치면 읽어 둔 글의 updatedAt을 준다.
+ * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다
+ */
+export const saveEntry = (day: string, body: string, base: { create: true } | { baseUpdatedAt: string }) =>
+  request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body, ...base }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });

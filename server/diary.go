@@ -177,6 +177,10 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Body string `json:"body"`
+		// 다른 기기에서 먼저 쓰거나 고친 글을 모르고 덮어쓰지 않게, 새로 쓰면 create를, 고치면 읽어 둔 updatedAt을 보낸다.
+		// 둘 다 없으면 예전 웹이 보낸 요청이라 따지지 않는다.
+		Create        bool       `json:"create"`
+		BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 	}
 	if err := readJSON(r, &body, 64<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -207,6 +211,15 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2`, u.ID, target), u.ID)
 	created := false
 	switch {
+	case err == nil && body.Create:
+		writeError(w, http.StatusConflict, "다른 기기에서 이 날 글을 먼저 남겼어요")
+		return
+	case err == nil && body.BaseUpdatedAt != nil && !existing.UpdatedAt.Equal(*body.BaseUpdatedAt):
+		writeError(w, http.StatusConflict, "다른 기기에서 이 글을 먼저 고쳤어요")
+		return
+	case errors.Is(err, pgx.ErrNoRows) && body.BaseUpdatedAt != nil:
+		writeError(w, http.StatusConflict, "고치던 글이 다른 기기에서 지워졌어요")
+		return
 	case err == nil:
 		if !existing.Editable {
 			writeError(w, http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")

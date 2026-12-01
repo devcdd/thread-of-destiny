@@ -31,6 +31,9 @@ const write = (key: string, value: string) => {
   }
 };
 
+/** 화면 밖에서 초안을 남긴다. 예를 들어 다른 기기와 부딪힌 글을 고치기 초안으로 옮길 때 쓴다 */
+export const saveDraft = (key: string, value: string) => write(key, value);
+
 export const clearDraft = (key: string) => {
   try {
     localStorage.removeItem(PREFIX + key);

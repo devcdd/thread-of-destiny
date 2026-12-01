@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent } from "react";
 import {
+  ApiError,
   addComment,
   deleteComment,
   deleteEntry,
   deleteEntryDraft,
   deletePhoto,
+  getDay,
   saveEntry,
   saveEntryDraft,
   updateComment,
@@ -17,7 +19,7 @@ import {
 } from "../api";
 import { tintOf } from "../colors";
 import { formatTime, isFreeToWrite } from "../dates";
-import { clearDraft, peekDraft, useDraft } from "../drafts";
+import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
@@ -414,8 +416,30 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
   const toast = useToast();
   const isToday = day === today;
 
+  /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
+  const recoverConflict = async (body: string) => {
+    const fresh = (await getDay(day)).mine;
+    if (fresh) {
+      saveDraft(`entry-edit.${fresh.id}`, body);
+      setIsEditing(true);
+    }
+    setIsUsingPass(false);
+    toast(
+      fresh ? "다른 기기에서 먼저 남긴 글을 불러왔어요. 쓰던 글은 고치기 화면에 남겨 두었어요" : "다른 기기에서 글이 지워졌어요",
+      "warning",
+    );
+    onChanged();
+  };
+
   const save = async (body: string, draft: IPhotoDraft) => {
-    const saved = await saveEntry(day, body);
+    let saved;
+    try {
+      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true });
+    } catch (reason) {
+      if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
+      await recoverConflict(body);
+      throw reason;
+    }
     let feel: THaptic = "success";
     let message = entry ? "고쳤어요" : isUsingPass ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
     // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
