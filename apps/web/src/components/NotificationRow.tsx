@@ -44,19 +44,42 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   },
 ];
 
+// 손잡이 위치는 글꼴 설정에 따라 크기가 바뀌는 트랙(rem)에 맞춰 오른쪽 끝에서 손잡이 폭과 여백을 뺀다.
+const SwitchTrack = ({ checked }: { checked: boolean }) => (
+  <span className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", checked ? "bg-thread" : "bg-line")}>
+    <span
+      className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", checked ? "left-[calc(100%-1.25rem-0.125rem)]" : "left-0.5")}
+    />
+  </span>
+);
+
 const Switch = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
-  <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} onClick={onChange} className="shrink-0 disabled:opacity-60">
-    <span className={cx("relative block h-6 w-10 rounded-full transition-colors", checked ? "bg-thread" : "bg-line")}>
-      <span className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", checked ? "left-[18px]" : "left-0.5")} />
-    </span>
+  <button
+    type="button"
+    role="switch"
+    aria-label={label}
+    aria-checked={checked}
+    disabled={disabled}
+    onClick={onChange}
+    className="shrink-0 enabled:active:opacity-60 disabled:opacity-60"
+  >
+    <SwitchTrack checked={checked} />
   </button>
 );
 
+/** 이름까지 줄 전체가 스위치라 글자를 눌러도 켜고 끈다 */
 const Toggle = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
-  <div className="flex items-center justify-between py-1.5">
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    disabled={disabled}
+    onClick={onChange}
+    className="flex w-full items-center justify-between gap-2 py-1.5 text-left enabled:active:opacity-60 disabled:opacity-60"
+  >
     <span>{label}</span>
-    <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
-  </div>
+    <SwitchTrack checked={checked} />
+  </button>
 );
 
 /** 묶음 스위치는 하나라도 켜져 있으면 켜진 것으로 보이고, 누르면 묶음 전체를 같이 켜거나 끈다 */

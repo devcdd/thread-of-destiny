@@ -112,11 +112,11 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
 
       <section ref={calendarRef} className="scroll-mt-[calc(env(safe-area-inset-top)+1rem)] rounded-3xl border border-line bg-card p-3 sm:p-4">
         <div className="mb-2 flex items-center gap-1">
-          <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink">
+          <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
             <ChevronIcon direction="left" />
           </button>
           <h2 className="min-w-28 text-center text-[1.1rem] font-bold">{formatMonthLabel(month)}</h2>
-          <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink">
+          <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
             <ChevronIcon direction="right" />
           </button>
           {/* 버튼이 생기고 사라질 때 달력 높이가 바뀌지 않게 자리는 늘 둔다. */}

@@ -35,7 +35,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
             haptic("selection");
             setMonth(addMonths(month, -1));
           }}
-          className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink disabled:opacity-30"
+          className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
         >
           <ChevronIcon direction="left" />
         </button>
@@ -48,7 +48,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
             haptic("selection");
             setMonth(addMonths(month, 1));
           }}
-          className="rounded-full p-1.5 text-muted hover:bg-paper hover:text-ink disabled:opacity-30"
+          className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
         >
           <ChevronIcon direction="right" />
         </button>

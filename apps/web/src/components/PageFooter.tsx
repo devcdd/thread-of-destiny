@@ -19,11 +19,11 @@ export const PageFooter = () => {
       )}
     >
       <span>운명의 실</span>
-      <button type="button" onClick={() => navigate("/patch-notes")} className="relative hover:text-ink">
+      <button type="button" onClick={() => navigate("/patch-notes")} className="relative -my-2 px-1 py-2 hover:text-ink active:opacity-60">
         패치노트
         {unseen && (
           <>
-            <span aria-hidden className="absolute -top-0.5 -right-2 size-1.5 rounded-full bg-thread" />
+            <span aria-hidden className="absolute top-1.5 -right-1 size-1.5 rounded-full bg-thread" />
             <span className="sr-only">새 소식 있음</span>
           </>
         )}

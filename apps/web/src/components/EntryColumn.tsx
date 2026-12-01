@@ -54,6 +54,9 @@ const TEXTAREA =
 
 const EMPTY_DRAFT: IPhotoDraft = { add: [], remove: [] };
 
+// 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
+const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
+
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 // 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다.
@@ -189,7 +192,7 @@ const Composer = ({
           <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
           <button
             type="button"
-            className="font-bold underline underline-offset-2"
+            className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
             onClick={() => {
               setBody(incoming.body);
               setSaved(incoming);
@@ -204,7 +207,7 @@ const Composer = ({
         <p className="flex items-center gap-2 text-[0.8rem] text-muted">
           <span>{formatTime(saved.savedAt)}에 임시저장함</span>
           {onDiscardDraft && (
-            <button type="button" onClick={() => setIsDiscarding(true)} className="hover:text-ink">
+            <button type="button" onClick={() => setIsDiscarding(true)} className={TEXT_BUTTON}>
               지우기
             </button>
           )}
@@ -579,10 +582,10 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
           <span className="flex items-center gap-3">
             {entry.editable && (
               <>
-                <button type="button" onClick={() => setIsEditing(true)} className="hover:text-ink">
+                <button type="button" onClick={() => setIsEditing(true)} className={TEXT_BUTTON}>
                   고치기
                 </button>
-                <button type="button" onClick={() => setIsDeleting(true)} className="hover:text-ink">
+                <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
                   삭제
                 </button>
               </>

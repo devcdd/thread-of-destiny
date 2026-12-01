@@ -318,7 +318,7 @@ export const SettingsDialog = ({
           ) : (
             <button
               type="button"
-              className="text-[0.9rem] font-bold text-thread"
+              className="-my-2 px-1 py-2 text-[0.9rem] font-bold text-thread active:opacity-60"
               onClick={() => {
                 haptic("warning");
                 setIsConfirmingDelete(true);
@@ -330,7 +330,7 @@ export const SettingsDialog = ({
           {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
         </div>
         <div className="flex items-center justify-between pt-4">
-          <button type="button" onClick={onSignOut} className="text-[0.9rem] text-muted hover:text-ink">
+          <button type="button" onClick={onSignOut} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
             로그아웃
           </button>
           <Button variant="primary" onClick={onClose}>

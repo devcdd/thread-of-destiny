@@ -70,7 +70,7 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
         if (pendingRef.current >= BATCH_MAX) flush();
         else timerRef.current = setTimeout(() => flushRef.current(), FLUSH_MS);
       }}
-      className={cx("flex items-center gap-1 rounded-full px-1.5 py-0.5 select-none", myLikes > 0 ? "text-thread" : "hover:text-ink")}
+      className={cx("-my-2 flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 py-0.5 select-none active:opacity-60", myLikes > 0 ? "text-thread" : "hover:text-ink")}
     >
       <span key={bump} className={cx(bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
         <HeartIcon filled={myLikes > 0} />

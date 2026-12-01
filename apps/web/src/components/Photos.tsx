@@ -277,7 +277,7 @@ export const PhotoPicker = ({
 
   const tile = "relative size-16 shrink-0 overflow-hidden rounded-xl bg-line";
   const removeButton =
-    "absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white";
+    "absolute top-0 right-0 flex size-7 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white";
   return (
     <div className="flex items-center gap-2">
       {kept.map(photo => (
