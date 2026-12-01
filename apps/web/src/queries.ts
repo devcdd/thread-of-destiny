@@ -1,5 +1,19 @@
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, onSessionCleared, getCalendar, getCalendarFeed, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, listSchedules, loadSession } from "./api";
+import {
+  ApiError,
+  onSessionCleared,
+  getCalendar,
+  getCalendarFeed,
+  getDay,
+  getInvite,
+  getMe,
+  getProviders,
+  getQuestion,
+  listQuestions,
+  listSchedules,
+  loadSession,
+  type IQuestion,
+} from "./api";
 
 // 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
 
@@ -64,9 +78,19 @@ export const useCalendar = (month: string) =>
 export const useQuestions = (q: string, archived: boolean) =>
   useQuery({ queryKey: queryKeys.questions(q, archived), queryFn: () => listQuestions(q, archived), placeholderData: keepPreviousData });
 
-/** 질문 화면과 대화 화면이 같은 캐시를 쓴다. 대화 화면은 refetchInterval로 새 메시지를 받는다 */
-export const useQuestion = (id: string, options: { refetchInterval?: number } = {}) =>
-  useQuery({ queryKey: queryKeys.question(id), queryFn: () => getQuestion(id), refetchInterval: options.refetchInterval });
+/**
+ * 질문 화면과 대화 화면이 같은 캐시를 쓴다. refetchInterval로 상대의 답과 새 메시지를 받는다.
+ * 창이 가려진 동안은 쿼리가 폴링을 멈춘다
+ */
+export const useQuestion = (id: string, options: { refetchInterval?: number | ((question: IQuestion | undefined) => number | false) } = {}) =>
+  useQuery({
+    queryKey: queryKeys.question(id),
+    queryFn: () => getQuestion(id),
+    refetchInterval: query => {
+      const interval = options.refetchInterval;
+      return typeof interval === "function" ? interval(query.state.data) : (interval ?? false);
+    },
+  });
 
 export const useSchedules = (from: string, to: string) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });

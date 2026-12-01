@@ -4,13 +4,13 @@ import { addQuestionMessage, type IUser } from "../../api";
 import { formatTime } from "../../dates";
 import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
-import { queryKeys, useQuestion } from "../../queries";
+import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { PageHeader } from "../PageHeader";
 import { BackIcon, Button, cx } from "../ui";
 
-// 푸시가 없어서 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
+// 대화 알림은 상대가 끈 동안 오지 않고 앱 밖 웹에는 아예 없어서, 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const POLL_MS = 5000;
 
 interface IQuestionChatProps {
@@ -26,6 +26,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
   const questionQuery = useQuestion(id, { refetchInterval: POLL_MS });
   const question = questionQuery.data;
   const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
   const [sendError, setError] = useState<string>();
   const error = sendError ?? questionQuery.error?.message;
   const [text, setText] = useDraft(`chat.${id}`);
@@ -47,6 +48,8 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
       .then(next => {
         haptic("light");
         queryClient.setQueryData(queryKeys.question(id), next);
+        // 목록의 대화 수가 같이 바뀐다.
+        void invalidate.questions();
         setError(undefined);
         setText("");
       })

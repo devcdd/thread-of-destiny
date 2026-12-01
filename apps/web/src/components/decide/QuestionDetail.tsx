@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { addQuestionOption, answerQuestion, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
+import { addQuestionOption, answerQuestion, ApiError, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
 import { ANSWERED_BORDER_WIDTH, strokeOf, tintOf } from "../../colors";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { useDraft } from "../../drafts";
@@ -15,6 +15,8 @@ import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
+// 상대가 답하거나 고르는 것을 화면을 연 채로 보게 한다. 공개된 각자 답하기는 더 바뀔 게 적어서 받지 않는다.
+const LIVE_POLL_MS = 8000;
 
 interface IQuestionDetailProps {
   id: string;
@@ -70,7 +72,9 @@ const InlineForm = ({
 };
 
 export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQuestionDetailProps) => {
-  const questionQuery = useQuestion(id);
+  const questionQuery = useQuestion(id, {
+    refetchInterval: current => (current && (current.mode === "together" || !current.revealed) ? LIVE_POLL_MS : false),
+  });
   const question = questionQuery.data;
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
@@ -80,6 +84,8 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
   const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
   const [isBusy, setIsBusy] = useState(false);
+  // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
+  const [pendingOptionId, setPendingOptionId] = useState<string>();
   const toast = useToast();
 
   // 상대가 콕 찔러서 들어온 질문이면 처음 열 때 한 번 찌른 느낌을 그대로 전한다.
@@ -91,29 +97,59 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   }, [question?.pokedAt]);
 
   /** 서버가 바뀐 질문을 돌려주면 캐시에 그대로 넣고, 목록과 앱바 배지를 다시 받는다 */
-  const act = async (task: () => Promise<IQuestion>, done?: string, feel?: THaptic) => {
+  const act = async (task: () => Promise<IQuestion>, done?: string | ((next: IQuestion) => string), feel?: THaptic) => {
     setIsBusy(true);
     setError(undefined);
     try {
-      queryClient.setQueryData(queryKeys.question(id), await task());
-      if (done) toast(done, feel);
+      const next = await task();
+      queryClient.setQueryData(queryKeys.question(id), next);
+      const message = typeof done === "function" ? done(next) : done;
+      if (message) toast(message, feel);
       void invalidate.questions();
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
+      // 상대가 먼저 바꿔서 막힌 것이라 지금 상태를 다시 받는다.
+      if (reason instanceof ApiError && (reason.status === 409 || reason.status === 403)) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.question(id) });
+      }
       throw reason;
     } finally {
       setIsBusy(false);
     }
   };
 
+  const backButton = (archived: boolean) => (
+    <button
+      type="button"
+      onClick={() => navigate(archived ? "/decide?view=archived" : "/decide")}
+      className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink"
+    >
+      <BackIcon />
+      <span>우리 이거 정하자</span>
+    </button>
+  );
+
   if (!question) {
     return (
-      <main className="mx-auto max-w-3xl px-3 pt-16 text-center text-muted">{error ?? "불러오는 중"}</main>
+      <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+        <PageHeader onOpenSettings={onOpenSettings}>{backButton(false)}</PageHeader>
+        <p className={cx("py-16 text-center", error ? "text-thread" : "text-muted")}>{error ?? "불러오는 중"}</p>
+      </main>
     );
   }
 
   const q = question;
+  const needsConfirm = q.kind === "choice" && q.mode === "each" && q.partnerAnswered && !q.mineAnswered;
+  const pendingOption = needsConfirm ? q.options.find(option => option.id === pendingOptionId) : undefined;
+  const chooseOption = (optionId: string) => {
+    if (needsConfirm) {
+      haptic("selection");
+      setPendingOptionId(optionId);
+      return;
+    }
+    void act(() => answerQuestion(q.id, { optionId }), "답을 골랐어요", "medium").catch(() => undefined);
+  };
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const lastMessage = q.messages.at(-1);
@@ -127,16 +163,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
-        <button
-          type="button"
-          onClick={() => navigate(q.archivedAt ? "/decide?view=archived" : "/decide")}
-          className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink"
-        >
-          <BackIcon />
-          <span>우리 이거 정하자</span>
-        </button>
-      </PageHeader>
+      <PageHeader onOpenSettings={onOpenSettings}>{backButton(Boolean(q.archivedAt))}</PageHeader>
 
       {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
       {q.pokedAt && (
@@ -163,14 +190,14 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
         {q.kind === "choice" ? (
           <ul className="mt-4 flex flex-col gap-2">
             {q.options.map(option => {
-              const isMine = q.mine?.optionId === option.id;
+              const isMine = pendingOption ? pendingOption.id === option.id : q.mine?.optionId === option.id;
               const isPartner = q.partner?.optionId === option.id;
               return (
                 <li key={option.id}>
                   <button
                     type="button"
                     disabled={!q.canChange || isBusy}
-                    onClick={() => void act(() => answerQuestion(q.id, { optionId: option.id }), "답을 골랐어요", "medium").catch(() => undefined)}
+                    onClick={() => chooseOption(option.id)}
                     className={cx(
                       "flex min-h-11 w-full items-center gap-2 rounded-2xl border px-3.5 py-2 text-left transition-colors",
                       isMine ? "border-2" : "border-line",
@@ -193,13 +220,37 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
                 </li>
               );
             })}
+            {pendingOption && (
+              <li className="mt-1 flex flex-wrap items-center justify-end gap-1">
+                <span className="mr-auto text-[0.85rem] break-keep text-muted">정하면 서로의 답이 열려요.</span>
+                <Button variant="ghost" onClick={() => setPendingOptionId(undefined)}>
+                  취소
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={isBusy}
+                  onClick={() =>
+                    void act(() => answerQuestion(q.id, { optionId: pendingOption.id }), "답을 골랐어요", "medium")
+                      .then(() => setPendingOptionId(undefined))
+                      .catch(() => undefined)
+                  }
+                >
+                  이 답으로 정하기
+                </Button>
+              </li>
+            )}
             {q.canChange && q.options.length < 10 && (
               <li className="mt-1">
                 <InlineForm
                   placeholder="다른 선택지 더하기"
                   submitLabel="더하기"
                   maxLength={30}
-                  onSubmit={label => act(() => addQuestionOption(q.id, label), "선택지를 더했어요")}
+                  onSubmit={label =>
+                    act(
+                      () => addQuestionOption(q.id, label),
+                      next => (next.options.length > q.options.length ? "선택지를 더했어요" : "이미 있는 선택지예요"),
+                    )
+                  }
                 />
               </li>
             )}
@@ -210,7 +261,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
               <p className="mb-1 text-[0.8rem]" style={{ color: colors.mine }}>
                 {user.nickname} (나)
               </p>
-              {q.mine && !isEditing && !(draft.trim() && draft !== q.mine.body) ? (
+              {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
                 <>
                   <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{q.mine.body}</p>
                   {q.canChange && (
