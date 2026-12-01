@@ -40,6 +40,7 @@ export const NicknameSetup = ({ onDone, onSignOut }: { onDone: () => Promise<voi
           {isSaving ? "저장하는 중" : "이 이름으로 할게요"}
         </Button>
       </form>
+      <p className="mt-6 text-center text-[0.8rem] break-keep text-muted">쓰던 계정이 있다면 로그아웃하고 그때 쓴 로그인 방법으로 들어와 주세요.</p>
     </Centered>
   );
 };

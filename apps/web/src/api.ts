@@ -1,3 +1,5 @@
+import { lastLoginMethod } from "./loginMethod";
+
 export interface IUser {
   id: string;
   nickname: string;
@@ -223,12 +225,14 @@ export const getProviders = () => request<IProviders>("/api/auth/providers");
 export const exchangeKakaoCode = async (code: string, codeVerifier: string) => {
   const session = await post<ISession>("/api/auth/kakao/exchange", { code, codeVerifier });
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+  lastLoginMethod.set("kakao");
 };
 
 /** 앱이 카카오 SDK로 받은 액세스 토큰을 세션으로 바꾼다 */
 export const kakaoNativeSignIn = async (accessToken: string) => {
   const session = await post<ISession>("/api/auth/kakao/native", { accessToken });
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+  lastLoginMethod.set("kakao");
 };
 
 export const devSignIn = async (key: TDevKey) => {
@@ -239,6 +243,7 @@ export const devSignIn = async (key: TDevKey) => {
 export const appleSignIn = async (idToken: string, nonce: string) => {
   const session = await post<ISession>("/api/auth/apple", { idToken, nonce });
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+  lastLoginMethod.set("apple");
 };
 
 export const signOut = async () => {

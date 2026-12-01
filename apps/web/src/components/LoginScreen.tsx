@@ -3,6 +3,7 @@ import { appleSignIn, kakaoNativeSignIn, type IProviders } from "../api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
 import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
+import { lastLoginMethod, type TLoginMethod } from "../loginMethod";
 import { callNative, HAS_NATIVE_BRIDGE } from "../shell";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
@@ -53,6 +54,47 @@ const AppleButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => 
   );
 };
 
+class SignInStuck extends Error {}
+
+const STUCK_MS = 4000;
+
+/**
+ * 카카오톡 같은 다른 앱에 다녀온 뒤 앱이 답을 주지 않으면 버튼이 영영 잠긴다.
+ * 화면이 다시 보이고 STUCK_MS 안에 답이 없으면 SignInStuck으로 끝내고, 그 뒤에 온 답은 버린다
+ */
+const untilStuck = <T,>(task: Promise<T>) =>
+  new Promise<T>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", watch);
+    };
+    const watch = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(() => {
+        cleanup();
+        reject(new SignInStuck());
+      }, STUCK_MS);
+    };
+    document.addEventListener("visibilitychange", watch);
+    task.then(
+      value => {
+        cleanup();
+        resolve(value);
+      },
+      (reason: unknown) => {
+        cleanup();
+        reject(reason);
+      },
+    );
+  });
+
+const STUCK_NOTICE = "로그인이 끝나지 않았어요. 다시 눌러 주세요.";
+
+const LastUsed = ({ method, last }: { method: TLoginMethod; last?: TLoginMethod }) =>
+  method === last ? <p className="-mt-1.5 text-center text-[0.8rem] text-muted">지난번에 쓴 방법이에요</p> : null;
+
 /**
  * 애플, 카카오 로그인 버튼. 초대 받기 화면에서도 쓴다.
  * 웹의 카카오는 로그인 페이지로 이동했다가 돌아온다. 애플과 앱의 카카오(카카오톡 앱 또는 SDK 창)는
@@ -62,6 +104,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
   const [notice, setNotice] = useState<string>();
   const [isMoving, setIsMoving] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [last] = useState(lastLoginMethod.get);
   useEffect(preloadAppleSignIn, []);
 
   const apple = async () => {
@@ -72,12 +115,16 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     setNotice(undefined);
     setIsSigningIn(true);
     try {
-      const { idToken, nonce } = await requestAppleIdToken();
+      const { idToken, nonce } = await untilStuck(requestAppleIdToken());
       await appleSignIn(idToken, nonce);
       haptic("success");
       onSignedIn();
     } catch (reason) {
       if (reason instanceof AppleSignInCancelled) return;
+      if (reason instanceof SignInStuck) {
+        setNotice(STUCK_NOTICE);
+        return;
+      }
       haptic("error");
       setNotice(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -88,12 +135,16 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     setNotice(undefined);
     setIsSigningIn(true);
     try {
-      const accessToken = await callNative<string>({ type: "kakaoSignIn" });
+      const accessToken = await untilStuck(callNative<string>({ type: "kakaoSignIn" }));
       await kakaoNativeSignIn(accessToken);
       haptic("success");
       onSignedIn();
     } catch (reason) {
       if (reason instanceof Error && reason.message === "canceled") return;
+      if (reason instanceof SignInStuck) {
+        setNotice(STUCK_NOTICE);
+        return;
+      }
       haptic("error");
       setNotice(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -119,6 +170,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
   return (
     <div className="flex w-full flex-col gap-3">
       <AppleButton disabled={isSigningIn} onClick={() => void apple()} />
+      <LastUsed method="apple" last={last} />
       {/* 글자 크기는 애플 공식 버튼(버튼 높이의 43%)에 맞춘다. */}
       <button
         type="button"
@@ -131,7 +183,8 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
         </svg>
         {isMoving ? "카카오로 이동하는 중" : "카카오로 계속하기"}
       </button>
-      {notice && <p className="mt-1 text-center text-[0.9rem] text-muted">{notice}</p>}
+      <LastUsed method="kakao" last={last} />
+      {notice && <p className="mt-1 text-center text-[0.9rem] text-thread">{notice}</p>}
     </div>
   );
 };
