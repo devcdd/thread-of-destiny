@@ -23,7 +23,7 @@ export const PATCH_NOTES: IPatchNote[] = [
       "일기 카드에 쓴 사람 색이 은은하게 들어가요.",
       "질문 화면 위쪽 제목을 눌러도 뒤로 가요. '이야기'는 '대화'로 이름을 바꿨어요.",
       "함께한 날 수를 날짜 아래 띠로 옮기고, 화면마다 위쪽 아이콘 자리를 맞췄어요.",
-      "화면 맨 아래에서 패치노트를 볼 수 있어요.",
+      "화면 맨 아래에서 패치노트를 볼 수 있어요. 새 소식이 있으면 빨간 점이 떠요.",
     ],
   },
   {
@@ -37,3 +37,29 @@ export const PATCH_NOTES: IPatchNote[] = [
     ],
   },
 ];
+
+const SEEN_KEY = "tod.patchNotesSeen";
+
+/** 날짜가 YYYY-MM-DD라 문자열 비교로 새 패치노트인지 가린다 */
+export const hasUnseenPatch = (seenDay: string | null, notes: IPatchNote[] = PATCH_NOTES) => {
+  const latest = notes[0]?.day;
+  return latest !== undefined && (seenDay === null || seenDay < latest);
+};
+
+export const readPatchNotesSeen = () => {
+  try {
+    return localStorage.getItem(SEEN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+export const markPatchNotesSeen = () => {
+  const latest = PATCH_NOTES[0]?.day;
+  if (latest === undefined) return;
+  try {
+    localStorage.setItem(SEEN_KEY, latest);
+  } catch {
+    // 저장하지 못하면 다음에 점이 한 번 더 보일 뿐이다.
+  }
+};
