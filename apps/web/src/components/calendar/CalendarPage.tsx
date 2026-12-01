@@ -79,9 +79,12 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1))
     .slice(0, UPCOMING_LIMIT);
 
+  // 선택한 날도 넘긴 달로 옮겨서, 일정 추가가 보이지 않는 달의 날짜로 열리지 않게 한다.
   const moveMonth = (delta: number) => {
     haptic("selection");
-    setMonth(addMonths(month, delta));
+    const next = addMonths(month, delta);
+    setMonth(next);
+    setSelected(next === monthOf(today) ? today : `${next}-01`);
   };
   /** 다가오는 일정을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {

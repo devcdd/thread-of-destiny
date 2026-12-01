@@ -59,6 +59,19 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
   </label>
 );
 
+const minutesOf = (clock: string) => {
+  const [h = 0, m = 0] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
+const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** 하루 안의 일정이면 시작 시각을 옮길 때 길이를 지켜 끝 시각도 옮긴다. 자정을 넘기면 끝 시각을 비운다 */
+const moveStartTime = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
+  if (!next || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return { startTime: next };
+  const end = minutesOf(next) + minutesOf(form.endTime) - minutesOf(form.startTime);
+  return { startTime: next, endTime: end > minutesOf(next) && end < 24 * 60 ? clockOf(end) : "" };
+};
+
 const toInput = (s: ISchedule): IScheduleInput => ({
   title: s.title,
   startsOn: s.startsOn,
@@ -88,7 +101,8 @@ const ScheduleForm = ({
   const [error, setError] = useState<string>();
   const toast = useToast();
   const invalidate = useInvalidate();
-  const isAllDay = !form.startTime;
+  // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
+  const [isAllDay, setIsAllDay] = useState(!initial.startTime);
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
 
   const save = () => {
@@ -141,13 +155,14 @@ const ScheduleForm = ({
         <input
           type="checkbox"
           checked={isAllDay}
-          onChange={event =>
+          onChange={event => {
+            setIsAllDay(event.target.checked);
             set({
               ...(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" }),
               // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 켜 두었던 알림은 둘 다 되는 정각(종일은 그날 00:00)으로 맞춘다.
               remindMinutes: form.remindMinutes === null ? null : 0,
-            })
-          }
+            });
+          }}
           className="size-4 accent-ink"
         />
         하루 종일
@@ -171,7 +186,7 @@ const ScheduleForm = ({
         </Label>
         {!isAllDay && (
           <>
-            <TimeInput value={form.startTime} required onChange={event => set({ startTime: event.target.value })} aria-label="시작 시각" />
+            <TimeInput value={form.startTime} required onChange={event => set(moveStartTime(form, event.target.value))} aria-label="시작 시각" />
             <TimeInput value={form.endTime} onChange={event => set({ endTime: event.target.value })} aria-label="끝나는 시각" />
           </>
         )}
@@ -228,7 +243,7 @@ const ScheduleForm = ({
         <Button variant="ghost" onClick={onCancel}>
           취소
         </Button>
-        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn}>
+        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime)}>
           {isSaving ? "저장하는 중" : initial.id ? "고치기" : "등록"}
         </Button>
       </div>
