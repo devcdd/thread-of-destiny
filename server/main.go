@@ -46,6 +46,9 @@ type config struct {
 	APNSKey    string
 }
 
+// HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
+const minJWTSecretBytes = 32
+
 func loadConfig() (config, error) {
 	cfg := config{
 		Addr:              envOr("ADDR", ":8080"),
@@ -65,12 +68,20 @@ func loadConfig() (config, error) {
 		APNSTopic:         os.Getenv("APNS_TOPIC"),
 		APNSKey:           os.Getenv("APNS_KEY"),
 	}
+	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
+	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
+		return cfg, errors.New("PUBLIC_ORIGIN이 https인 서버에서는 DEV_LOGIN을 켤 수 없습니다")
+	}
 	if len(cfg.JWTSecret) == 0 {
 		if !cfg.DevLogin {
 			return cfg, errors.New("JWT_SECRET이 비어 있습니다")
 		}
 		log.Print("JWT_SECRET이 비어 있어서 개발용 값을 씁니다. 운영에서는 꼭 채우세요.")
 		cfg.JWTSecret = []byte("dev-only-secret")
+	}
+	// 운영 값의 길이를 몰라서 막지는 않고 알리기만 한다.
+	if !cfg.DevLogin && len(cfg.JWTSecret) < minJWTSecretBytes {
+		log.Printf("JWT_SECRET이 %d바이트보다 짧습니다. openssl rand -base64 48 같은 긴 값으로 바꿔 주세요.", minJWTSecretBytes)
 	}
 	return cfg, nil
 }

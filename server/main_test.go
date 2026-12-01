@@ -60,3 +60,31 @@ func TestLogMiddlewareRecordsStatus(t *testing.T) {
 		t.Fatalf("상태 코드를 남기고 비밀 경로는 가려야 한다: %s", line)
 	}
 }
+
+func TestLoadConfigRefusesDevLoginOnHTTPS(t *testing.T) {
+	t.Setenv("DEV_LOGIN", "true")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("PUBLIC_ORIGIN", "https://tod.example")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("https 공개 주소에서는 개발용 로그인을 켤 수 없어야 한다")
+	}
+	t.Setenv("PUBLIC_ORIGIN", "http://localhost:5173")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("로컬에서는 켤 수 있어야 한다: %v", err)
+	}
+}
+
+func TestLoadConfigWarnsShortSecret(t *testing.T) {
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
+	t.Setenv("DEV_LOGIN", "false")
+	t.Setenv("PUBLIC_ORIGIN", "")
+	t.Setenv("JWT_SECRET", "short")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("짧아도 켜지기는 해야 한다: %v", err)
+	}
+	if !strings.Contains(logs.String(), "JWT_SECRET") {
+		t.Fatal("짧은 키는 경고를 남겨야 한다")
+	}
+}
