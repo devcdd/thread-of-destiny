@@ -211,8 +211,10 @@ final class WebShell: NSObject {
         return false
     }
 
+    // 운영은 https라서 http로 온 같은 호스트는 우리 페이지로 보지 않는다. Debug에서 http 로컬 웹을 열 때도 같은 규칙으로 맞는다.
     private func isOwnPage(_ url: URL) -> Bool {
-        url.host == AppConfig.baseURL.host && url.port == AppConfig.baseURL.port
+        url.scheme?.lowercased() == AppConfig.baseURL.scheme?.lowercased()
+            && url.host?.lowercased() == AppConfig.baseURL.host?.lowercased() && url.port == AppConfig.baseURL.port
     }
 
     // 카카오 웹 로그인은 카카오 페이지에 다녀와서 우리 주소로 돌아와야 해서 앱 안에서 연다.
