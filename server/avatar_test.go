@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/gif"
@@ -30,49 +31,18 @@ var tinyWebP = []byte{
 	0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
 }
 
-func TestValidateAvatar(t *testing.T) {
-	cases := []struct {
-		name     string
-		data     []byte
-		wantType string
-	}{
-		{"png", encodeTestImage(t, 256, 256, pngEnc), "image/png"},
-		{"jpeg", encodeTestImage(t, 256, 256, jpegEnc), "image/jpeg"},
-		{"webp", tinyWebP, "image/webp"},
-		{"최대 크기", encodeTestImage(t, avatarMaxSide, avatarMaxSide, pngEnc), "image/png"},
-		{"가로 초과", encodeTestImage(t, avatarMaxSide+1, 10, pngEnc), ""},
-		{"gif는 거부", encodeTestImage(t, 10, 10, gifEnc), ""},
-		{"이미지 아님", []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"), ""},
-		{"빈 본문", nil, ""},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got, err := validateAvatar(c.data)
-			if c.wantType == "" {
-				if err == nil {
-					t.Fatalf("got %q, want error", got)
-				}
-				return
-			}
-			if err != nil || got != c.wantType {
-				t.Fatalf("got (%q, %v), want %q", got, err, c.wantType)
-			}
-		})
-	}
-}
-
 func TestProcessAvatar(t *testing.T) {
 	// 가로로 긴 원본은 가운데 정사각형을 잘라 256×256 JPEG가 된다.
-	out, err := processAvatar(encodeTestImage(t, 1600, 900, jpegEnc))
+	out, contentType, err := processAvatar(encodeTestImage(t, 1600, 900, jpegEnc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(out))
-	if err != nil || format != "jpeg" || cfg.Width != avatarSide || cfg.Height != avatarSide {
+	if err != nil || format != "jpeg" || contentType != "image/jpeg" || cfg.Width != avatarSide || cfg.Height != avatarSide {
 		t.Fatalf("got %s %dx%d, %v", format, cfg.Width, cfg.Height, err)
 	}
 	// 작은 원본은 키우지 않는다.
-	out, err = processAvatar(encodeTestImage(t, 100, 300, pngEnc))
+	out, _, err = processAvatar(encodeTestImage(t, 100, 300, pngEnc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +60,7 @@ func TestProcessAvatar(t *testing.T) {
 	if err := png.Encode(&buf, src); err != nil {
 		t.Fatal(err)
 	}
-	out, err = processAvatar(buf.Bytes())
+	out, _, err = processAvatar(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,10 +73,42 @@ func TestProcessAvatar(t *testing.T) {
 			t.Errorf("%v는 가운데의 빨간 부분이어야 한다: r=%d g=%d", p, r>>8, g>>8)
 		}
 	}
-	if _, err := processAvatar(encodeTestImage(t, 10, 10, gifEnc)); err == nil {
+	if _, _, err := processAvatar(encodeTestImage(t, 10, 10, gifEnc)); err == nil {
 		t.Error("GIF는 막아야 한다")
 	}
-	if _, err := processAvatar([]byte("not an image")); err == nil {
+	if _, _, err := processAvatar([]byte("not an image")); err == nil {
 		t.Error("이미지가 아니면 막아야 한다")
+	}
+}
+
+// 작은 이미지도 다시 인코딩해서 EXIF(촬영 위치)를 남기지 않는다.
+func TestProcessAvatarStripsExif(t *testing.T) {
+	small := withOrientation(t, encodeTestImage(t, 64, 64, jpegEnc), 1, binary.BigEndian)
+	if !bytes.Contains(small, []byte("Exif")) {
+		t.Fatal("시험용 원본에 EXIF가 있어야 한다")
+	}
+	out, contentType, err := processAvatar(small)
+	if err != nil || contentType != "image/jpeg" {
+		t.Fatalf("%s %v", contentType, err)
+	}
+	if bytes.Contains(out, []byte("Exif")) {
+		t.Fatal("EXIF가 남았다")
+	}
+}
+
+// 투명한 PNG와 WebP는 JPEG로 바꾸면 검게 칠해져서 PNG로 둔다.
+func TestProcessAvatarKeepsTransparency(t *testing.T) {
+	for name, data := range map[string][]byte{"png": encodeTestImage(t, 40, 40, pngEnc), "webp": tinyWebP} {
+		out, contentType, err := processAvatar(data)
+		if err != nil || contentType != "image/png" {
+			t.Fatalf("%s: %s %v", name, contentType, err)
+		}
+		img, err := png.Decode(bytes.NewReader(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, a := img.At(0, 0).RGBA(); a != 0 {
+			t.Fatalf("%s: 투명해야 한다: %d", name, a)
+		}
 	}
 }

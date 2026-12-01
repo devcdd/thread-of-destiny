@@ -132,6 +132,9 @@ func main() {
 		log.Fatalf("photo dir: %v", err)
 	}
 	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	if err := a.reencodeStoredAvatars(ctx); err != nil {
+		log.Fatalf("reencode avatars: %v", err)
+	}
 	if a.apns, err = newAPNSClient(cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, cfg.APNSKey); err != nil {
 		log.Fatal(err)
 	}
