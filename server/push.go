@@ -27,8 +27,8 @@ const (
 	apnsSandbox    = "https://api.sandbox.push.apple.com"
 	// 애플은 20분보다 자주 새 토큰을 만들면 막고, 60분이 지난 토큰은 받지 않는다.
 	apnsTokenTTL = 50 * time.Minute
-	// 콕 찌르기를 연달아 눌러 상대 휴대폰이 계속 울리지 않게 한다.
-	couplePokeInterval = 5 * time.Second
+	// 화면이 연타를 모아 한 번에 보낸다. 이보다 많이 오면 잘못 보낸 것으로 본다.
+	pokesPerRequestMax = 200
 	pushBodyMaxRun     = 120
 )
 
@@ -155,13 +155,21 @@ type pushNote struct {
 func (n pushNote) payload() []byte {
 	data, _ := json.Marshal(map[string]any{
 		"aps": map[string]any{
-			"alert":     map[string]string{"title": n.Title, "body": n.Body},
+			"alert":     n.alert(),
 			"sound":     "default",
 			"thread-id": n.Thread,
 		},
 		"path": n.Path,
 	})
 	return data
+}
+
+// 제목이 없는 알림은 문장 하나만 보이게 title을 뺀다.
+func (n pushNote) alert() map[string]string {
+	if n.Title == "" {
+		return map[string]string{"body": n.Body}
+	}
+	return map[string]string{"title": n.Title, "body": n.Body}
 }
 
 // clip은 알림 한 줄에 들어갈 만큼만 남긴다.
@@ -264,22 +272,20 @@ func validDeviceToken(s string) bool {
 	return true
 }
 
-// POST /api/couple/poke — 질문과 상관없이 상대를 콕 찌른다. delivered는 상대 기기에 푸시를 보냈는지다.
-// 보내지 못해도 상대가 웹 화면을 보고 있으면 GET으로 알아챈다.
+// POST /api/couple/poke — 질문과 상관없이 상대를 count번 콕 찌른다. delivered는 상대 기기에 푸시를 보냈는지다.
+// 화면이 연타를 모아 한 번에 보내서 알림도 한 번만 간다. 보내지 못해도 상대가 웹 화면을 보고 있으면 GET으로 알아챈다.
 func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Count int `json:"count"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > pokesPerRequestMax {
+		writeError(w, http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
+		return
+	}
 	ctx := r.Context()
 	u := currentUser(r)
-	var last *time.Time
-	if err := a.db.QueryRow(ctx, `select created_at from pokes where from_user_id = $1`, u.ID).Scan(&last); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if last != nil && a.now().Sub(*last) < couplePokeInterval {
-		writeError(w, http.StatusTooManyRequests, "잠깐 있다가 다시 찔러 주세요")
-		return
-	}
-	if _, err := a.db.Exec(ctx, `insert into pokes (from_user_id) values ($1)
-		on conflict (from_user_id) do update set created_at = now()`, u.ID); err != nil {
+	if _, err := a.db.Exec(ctx, `insert into pokes (from_user_id, count) values ($1, $2)
+		on conflict (from_user_id) do update set created_at = now(), count = excluded.count`, u.ID, body.Count); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -289,21 +295,32 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushPoke, Title: u.Nickname, Body: "콕 찔렀어요 👉", Path: "/", Thread: "poke"})
+	a.notifyPartner(u, pushNote{Kind: pushPoke, Body: pokeMessage(u.Nickname, body.Count), Path: "/", Thread: "poke"})
 	writeJSON(w, http.StatusOK, map[string]bool{"delivered": a.apns != nil && devices > 0})
 }
 
-// GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때. 웹은 이 값을 주기적으로 보고 토스트를 띄운다.
+// pokeMessage는 웹 PokeWatcher 토스트와 같은 문장을 만든다.
+func pokeMessage(name string, count int) string {
+	if count <= 1 {
+		return name + "님이 콕 찔렀어요!"
+	}
+	return fmt.Sprintf("%s님이 %d번 찔렀어요!", name, count)
+}
+
+// GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 웹은 이 값을 주기적으로 보고 토스트를 띄운다.
 func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	var at *time.Time
-	err := a.db.QueryRow(r.Context(), `select p.created_at from pokes p join users f on f.id = p.from_user_id
-		where f.couple_id = $1 and f.id <> $2`, *u.CoupleID, u.ID).Scan(&at)
+	var res struct {
+		ReceivedAt *time.Time `json:"receivedAt"`
+		Count      int        `json:"count"`
+	}
+	err := a.db.QueryRow(r.Context(), `select p.created_at, p.count from pokes p join users f on f.id = p.from_user_id
+		where f.couple_id = $1 and f.id <> $2`, *u.CoupleID, u.ID).Scan(&res.ReceivedAt, &res.Count)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]*time.Time{"receivedAt": at})
+	writeJSON(w, http.StatusOK, res)
 }
 
 // PUT /api/me/push-muted — 받지 않을 알림 종류를 통째로 바꾼다. 웹의 콕 찌르기 토스트도 이 값을 따른다.

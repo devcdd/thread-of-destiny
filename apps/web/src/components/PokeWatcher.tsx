@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getReceivedPoke } from "../api";
 import { getAppInfo } from "../nativeApp";
+import { pokeMessage } from "../pokeMessage";
 import { useToast } from "./Toast";
 
 const CHECK_MS = 10_000;
@@ -41,11 +42,12 @@ export const PokeWatcher = ({ partnerName, muted }: { partnerName: string; muted
   });
 
   const receivedAt = data?.receivedAt ? Date.parse(data.receivedAt) : 0;
+  const count = data?.count ?? 1;
   useEffect(() => {
     if (!receivedAt || receivedAt <= readSeen()) return;
     writeSeen(receivedAt);
-    if (Date.now() - receivedAt < FRESH_MS) toast(`${partnerName}님이 콕 찔렀어요 👉`, "heavy");
-  }, [receivedAt, partnerName, toast]);
+    if (Date.now() - receivedAt < FRESH_MS) toast(pokeMessage(partnerName, count), "heavy");
+  }, [receivedAt, count, partnerName, toast]);
 
   return null;
 };

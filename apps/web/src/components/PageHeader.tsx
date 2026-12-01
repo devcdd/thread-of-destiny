@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { pokePartner } from "../api";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { haptic } from "../haptics";
 import { josa } from "../josa";
+import { addPoke, getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useMe } from "../queries";
 import { useToast } from "./Toast";
-import { GearIcon, PokeIcon } from "./ui";
+import { cx, GearIcon, PokeIcon } from "./ui";
 
 /** 페이지 머리. 오른쪽 위는 늘 콕 찌르기와 설정 버튼이다 */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings: () => void }) => (
@@ -18,48 +19,44 @@ export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; 
   </header>
 );
 
-// 연달아 눌러 상대 휴대폰이 계속 울리지 않게 한다. 서버도 같은 간격으로 막는다.
-const POKE_COOLDOWN_MS = 5000;
-
 const PokeButton = () => {
   const partner = useMe().data?.partner;
   const toast = useToast();
-  const [isBusy, setIsBusy] = useState(false);
-  const [isCooling, setIsCooling] = useState(false);
+  const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
+  const [bump, setBump] = useState(0);
+  const nickname = partner?.nickname;
   useEffect(() => {
-    if (!isCooling) return;
-    const timer = setTimeout(() => setIsCooling(false), POKE_COOLDOWN_MS);
-    return () => clearTimeout(timer);
-  }, [isCooling]);
+    if (!nickname) return;
+    return setPokeResultHandler(result => {
+      if ("error" in result) {
+        toast(result.error instanceof Error ? result.error.message : String(result.error), "error");
+        return;
+      }
+      const did = `${josa(nickname, "을", "를")} ${result.count > 1 ? `${result.count}번` : "콕"} 찔렀어요`;
+      toast(result.delivered ? did : `${did}. ${josa(nickname, "이", "가")} 앱 알림을 켜지 않아서 화면을 보고 있을 때만 알 수 있어요`, "heavy");
+    });
+  }, [nickname, toast]);
   if (!partner) return null;
-
-  const poke = async () => {
-    setIsBusy(true);
-    try {
-      const { delivered } = await pokePartner();
-      toast(
-        delivered
-          ? `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`
-          : `콕 찔렀어요. ${josa(partner.nickname, "이", "가")} 앱 알림을 켜지 않아서 화면을 보고 있을 때만 알 수 있어요`,
-        "heavy",
-      );
-      setIsCooling(true);
-    } catch (reason) {
-      toast(reason instanceof Error ? reason.message : String(reason), "error");
-    } finally {
-      setIsBusy(false);
-    }
-  };
 
   return (
     <button
       type="button"
       aria-label={`${partner.nickname} 콕 찌르기`}
-      disabled={isBusy || isCooling}
-      onClick={() => void poke()}
-      className="rounded-full p-2 text-muted hover:bg-card hover:text-ink disabled:opacity-40"
+      onClick={() => {
+        haptic("light");
+        addPoke();
+        setBump(value => value + 1);
+      }}
+      className="relative rounded-full p-2 text-muted hover:bg-card hover:text-ink"
     >
-      <PokeIcon />
+      <span key={bump} className={cx("block", bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
+        <PokeIcon />
+      </span>
+      {pending > 0 && (
+        <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-white tabular-nums">
+          {pending}
+        </span>
+      )}
     </button>
   );
 };

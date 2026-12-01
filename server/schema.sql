@@ -159,6 +159,8 @@ create table if not exists pokes (
     from_user_id uuid primary key references users(id) on delete cascade,
     created_at timestamptz not null default now()
 );
+-- 연타를 모아 보낸 마지막 찌르기의 횟수
+alter table pokes add column if not exists count int not null default 1 check (count > 0);
 
 -- 일기 좋아요. 한 사람이 같은 글에 여러 번 누를 수 있어서 사람마다 누른 수를 쌓는다.
 create table if not exists entry_likes (

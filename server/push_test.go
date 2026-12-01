@@ -161,3 +161,26 @@ func TestCleanPushKinds(t *testing.T) {
 		t.Fatal("모르는 종류는 막는다")
 	}
 }
+
+func TestPokeMessage(t *testing.T) {
+	if got := pokeMessage("민지", 1); got != "민지님이 콕 찔렀어요!" {
+		t.Fatalf("한 번 찌른 문구가 다르다: %s", got)
+	}
+	if got := pokeMessage("민지", 7); got != "민지님이 7번 찔렀어요!" {
+		t.Fatalf("여러 번 찌른 문구가 다르다: %s", got)
+	}
+}
+
+func TestPushNoteWithoutTitle(t *testing.T) {
+	var got struct {
+		Aps struct {
+			Alert map[string]string `json:"alert"`
+		} `json:"aps"`
+	}
+	if err := json.Unmarshal(pushNote{Body: "민지님이 콕 찔렀어요!"}.payload(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got.Aps.Alert["title"]; ok || got.Aps.Alert["body"] != "민지님이 콕 찔렀어요!" {
+		t.Fatalf("제목 없는 알림 모양이 다르다: %v", got.Aps.Alert)
+	}
+}
