@@ -197,6 +197,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
                 owner={user}
                 color={colors.mine}
                 isMine
+                viewerId={user.id}
                 entry={day.mine}
                 day={selected}
                 today={today}
@@ -211,6 +212,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
                 owner={partner}
                 color={colors.partner}
                 isMine={false}
+                viewerId={user.id}
                 entry={day.partner}
                 day={selected}
                 today={today}

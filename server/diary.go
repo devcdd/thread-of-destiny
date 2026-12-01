@@ -15,6 +15,15 @@ type comment struct {
 	AuthorID  string    `json:"authorId"`
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
+	// 고친 적이 없으면 null이다.
+	EditedAt *time.Time `json:"editedAt"`
+}
+
+const commentCols = `id::text, user_id::text, body, created_at, edited_at`
+
+func scanComment(row pgx.Row) (comment, error) {
+	var c comment
+	return c, row.Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt)
 }
 
 type entry struct {
@@ -52,14 +61,11 @@ func (a *app) scanEntry(row pgx.Row, viewerID string) (entry, error) {
 }
 
 func (a *app) loadComments(ctx context.Context, e *entry) error {
-	rows, err := a.db.Query(ctx, `select id::text, user_id::text, body, created_at from comments where entry_id = $1 order by created_at`, e.ID)
+	rows, err := a.db.Query(ctx, `select `+commentCols+` from comments where entry_id = $1 order by created_at`, e.ID)
 	if err != nil {
 		return err
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (comment, error) {
-		var c comment
-		return c, row.Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt)
-	})
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (comment, error) { return scanComment(row) })
 	if err != nil {
 		return err
 	}
@@ -262,9 +268,9 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		insert into comments (entry_id, user_id, body)
 		select e.id, $3, $4 from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2
-		returning id::text, user_id::text, body, created_at, (select e.day from entries e where e.id = comments.entry_id)`,
+		returning id::text, user_id::text, body, created_at, edited_at, (select e.day from entries e where e.id = comments.entry_id)`,
 		r.PathValue("id"), u.CoupleID, u.ID, text).
-		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &entryDay)
+		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &entryDay)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
 		return
@@ -275,6 +281,49 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	}
 	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: "/?day=" + entryDay.Format(dayLayout), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
+}
+
+// PUT /api/comments/{id} — 내 댓글만 고친다. 내용이 그대로면 고친 때를 남기지 않는다.
+func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := readJSON(r, &body, 16<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	text, err := cleanBody(body.Body, commentMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	c, err := scanComment(a.db.QueryRow(r.Context(), `
+		update comments set body = $3, edited_at = case when body = $3 then edited_at else now() end
+		where id::text = $1 and user_id = $2
+		returning `+commentCols, r.PathValue("id"), currentUser(r).ID, text))
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+// DELETE /api/comments/{id} — 내 댓글만 지운다.
+func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
+	tag, err := a.db.Exec(r.Context(), `delete from comments where id::text = $1 and user_id = $2`, r.PathValue("id"), currentUser(r).ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func prefixed(prefix, cols string) string {

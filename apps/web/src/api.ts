@@ -27,6 +27,8 @@ export interface IComment {
   authorId: string;
   body: string;
   createdAt: string;
+  /** 고친 적이 없으면 null */
+  editedAt: string | null;
 }
 
 export interface IPhoto {
@@ -264,6 +266,13 @@ export const addLikes = (entryId: string, count: number, keepalive = false) =>
 
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+/** 내 댓글만 고칠 수 있다 */
+export const updateComment = (id: string, body: string) =>
+  request<IComment>(`/api/comments/${id}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 내 댓글만 지울 수 있다 */
+export const deleteComment = (id: string) => request<void>(`/api/comments/${id}`, { method: "DELETE" });
 
 export type TQuestionKind = "choice" | "text";
 export type TQuestionMode = "each" | "together";

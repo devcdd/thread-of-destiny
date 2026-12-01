@@ -67,6 +67,8 @@ create table if not exists comments (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_comments_entry_id on comments (entry_id, created_at);
+-- 댓글 내용을 고친 때. 고친 적이 없으면 null이다.
+alter table comments add column if not exists edited_at timestamptz;
 
 -- 우리 이거 정하자. 둘 중 한 사람이 질문을 만들고 두 사람이 답한다.
 create table if not exists questions (

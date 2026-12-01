@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { addComment, deletePhoto, saveEntry, uploadPhoto, type IEntry, type IPhoto, type IUser } from "../api";
+import { useState, type KeyboardEvent } from "react";
+import { addComment, deleteComment, deletePhoto, saveEntry, updateComment, uploadPhoto, type IComment, type IEntry, type IPhoto, type IUser } from "../api";
 import { tintOf } from "../colors";
 import { formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, useDraft } from "../drafts";
@@ -10,12 +10,14 @@ import { CountedTextarea } from "./CountedTextarea";
 import { LikeButton } from "./LikeButton";
 import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
 import { useToast } from "./Toast";
-import { Avatar, Button, cx } from "./ui";
+import { Avatar, Button, cx, Modal } from "./ui";
 
 interface IEntryColumnProps {
   owner: IUser;
   color: string;
   isMine: boolean;
+  /** 보고 있는 사람. 이 사람이 쓴 댓글만 고치고 지울 수 있다 */
+  viewerId: string;
   entry: IEntry | null;
   day: string;
   today: string;
@@ -86,12 +88,160 @@ const Composer = ({
   );
 };
 
+const COMMENT_INPUT =
+  "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[0.9rem] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
+const COMMENT_ACTION = "text-[0.75rem] text-muted hover:text-ink disabled:opacity-40";
+
+/** PC는 Enter로 보내고 Shift+Enter로 줄을 바꾼다. 휴대폰 키보드의 Enter는 줄바꿈으로 둔다 */
+const isSubmitEnter = (event: KeyboardEvent) =>
+  // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
+  event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && IS_FINE_POINTER;
+
+// 서버 commentMaxRunes와 맞춘다.
+const COMMENT_MAX_LENGTH = 500;
+
+const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; onClose: () => void; onSaved: () => void }) => {
+  const toast = useToast();
+  const [draft, setDraft] = useState(comment.body);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const save = () => {
+    if (!draft.trim() || isSaving) return;
+    if (draft === comment.body) {
+      onClose();
+      return;
+    }
+    setIsSaving(true);
+    setError(undefined);
+    updateComment(comment.id, draft)
+      .then(() => {
+        toast("댓글을 수정했어요");
+        onSaved();
+        onClose();
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => setIsSaving(false));
+  };
+  return (
+    <Modal label="댓글 수정" onClose={onClose}>
+      <h2 className="mb-3 text-[1.1rem] font-bold">댓글 수정</h2>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={event => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <CountedTextarea
+          autoFocus
+          value={draft}
+          rows={4}
+          maxLength={COMMENT_MAX_LENGTH}
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => {
+            if (!isSubmitEnter(event)) return;
+            event.preventDefault();
+            save();
+          }}
+          className={TEXTAREA}
+        />
+        {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" onClick={onClose}>
+            취소
+          </Button>
+          <Button type="submit" variant="primary" disabled={isSaving || !draft.trim()}>
+            {isSaving ? "저장하는 중" : "저장"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
+// 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다.
+const CommentDeleteDialog = ({ comment, onClose, onDeleted }: { comment: IComment; onClose: () => void; onDeleted: () => void }) => {
+  const toast = useToast();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string>();
+  const remove = () => {
+    setIsDeleting(true);
+    setError(undefined);
+    deleteComment(comment.id)
+      .then(() => {
+        toast("댓글을 삭제했어요");
+        onDeleted();
+        onClose();
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => setIsDeleting(false));
+  };
+  return (
+    <Modal label="댓글 삭제" onClose={onClose}>
+      <h2 className="text-[1.1rem] font-bold">댓글을 삭제할까요?</h2>
+      <p className="mt-1 text-[0.9rem] text-muted">삭제한 댓글은 되돌릴 수 없어요.</p>
+      {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+      <div className="mt-4 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
+        <Button variant="primary" disabled={isDeleting} onClick={remove} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40">
+          {isDeleting ? "삭제하는 중" : "삭제"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
+const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment; isMine: boolean; nameOf: IEntryColumnProps["nameOf"]; onChanged: () => void }) => {
+  const author = nameOf(comment.authorId);
+  const [dialog, setDialog] = useState<"edit" | "delete">();
+
+  return (
+    <li className="text-[0.9rem] leading-snug">
+      <div className="flex items-end gap-2">
+        <p className="min-w-0 flex-1">
+          <span className="mr-1.5 font-bold" style={{ color: author.color }}>
+            {author.name}
+          </span>
+          <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
+        </p>
+        {(comment.editedAt || isMine) && (
+          <span className="flex shrink-0 items-center gap-1.5">
+            {comment.editedAt && <span className="text-[0.75rem] text-muted">수정함</span>}
+            {isMine && (
+              <>
+                <button type="button" onClick={() => setDialog("edit")} className={COMMENT_ACTION}>
+                  수정
+                </button>
+                <button type="button" onClick={() => setDialog("delete")} className={COMMENT_ACTION}>
+                  삭제
+                </button>
+              </>
+            )}
+          </span>
+        )}
+      </div>
+      {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
+      {dialog === "delete" && <CommentDeleteDialog comment={comment} onClose={() => setDialog(undefined)} onDeleted={onChanged} />}
+    </li>
+  );
+};
+
 const Comments = ({
   entry,
+  viewerId,
   nameOf,
   onChanged,
 }: {
   entry: IEntry;
+  viewerId: string;
   nameOf: IEntryColumnProps["nameOf"];
   onChanged: () => void;
 }) => {
@@ -120,17 +270,9 @@ const Comments = ({
     <div className="mt-3 border-t border-dashed border-line pt-3">
       {entry.comments.length > 0 && (
         <ul className="mb-2 flex flex-col gap-1.5">
-          {entry.comments.map(comment => {
-            const author = nameOf(comment.authorId);
-            return (
-              <li key={comment.id} className="text-[0.9rem] leading-snug">
-                <span className="mr-1.5 font-bold" style={{ color: author.color }}>
-                  {author.name}
-                </span>
-                <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
-              </li>
-            );
-          })}
+          {entry.comments.map(comment => (
+            <CommentItem key={comment.id} comment={comment} isMine={comment.authorId === viewerId} nameOf={nameOf} onChanged={onChanged} />
+          ))}
         </ul>
       )}
       <form
@@ -142,18 +284,16 @@ const Comments = ({
       >
         <AutoGrowTextarea
           value={body}
-          maxLength={500}
+          maxLength={COMMENT_MAX_LENGTH}
           maxRows={3}
           placeholder="댓글"
           onChange={event => setBody(event.target.value)}
           onKeyDown={event => {
-            // PC는 Enter로 등록하고 Shift+Enter로 줄을 바꾼다. 휴대폰 키보드의 Enter는 줄바꿈으로 둔다.
-            // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || !IS_FINE_POINTER) return;
+            if (!isSubmitEnter(event)) return;
             event.preventDefault();
             if (!isSending) send();
           }}
-          className="min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[0.9rem] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40"
+          className={COMMENT_INPUT}
         />
         <button
           type="submit"
@@ -172,7 +312,7 @@ const Comments = ({
 };
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
-export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
+export const EntryColumn = ({ owner, color, isMine, viewerId, entry, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
   // 고치던 글이 남아 있으면 고치기 화면을 다시 연다.
   const [isEditing, setIsEditing] = useState(() => Boolean(entry && peekDraft(`entry-edit.${entry.id}`, entry.body)));
   const [isUsingPass, setIsUsingPass] = useState(false);
@@ -217,7 +357,7 @@ export const EntryColumn = ({ owner, color, isMine, entry, day, today, passesLef
             <LikeButton entry={entry} canLike={!isMine} />
           </span>
         </div>
-        <Comments entry={entry} nameOf={nameOf} onChanged={onChanged} />
+        <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} onChanged={onChanged} />
       </>
     );
   } else if (entry && isEditing) {
