@@ -225,6 +225,8 @@ create table if not exists entry_likes (
 alter table users add column if not exists deletion_requested_at timestamptz;
 -- 상대가 탈퇴해서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
 alter table users add column if not exists partner_left_on date;
+-- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.
+alter table users add column if not exists birthday date;
 
 -- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
 create table if not exists data_migrations (

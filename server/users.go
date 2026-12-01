@@ -23,6 +23,8 @@ type user struct {
 	LeavingOn *string `json:"leavingOn"`
 	// 상대가 탈퇴해서 연결이 풀린 날(YYYY-MM-DD). 없으면 null이다. 새 상대와 이어지면 null로 돌아간다.
 	PartnerLeftOn *string `json:"partnerLeftOn"`
+	// 생일(YYYY-MM-DD). 등록하지 않았으면 null이다.
+	Birthday *string `json:"birthday"`
 }
 
 // avatarURLExpr는 이미지가 있을 때만 경로를 만든다. v에 밀리초를 넣어 이미지를 바꿀 때마다 주소가 달라지므로
@@ -30,15 +32,16 @@ type user struct {
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on`
+const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday`
 
 func scanUser(row pgx.Row) (user, error) {
 	var (
 		u           user
 		requestedAt *time.Time
 		partnerLeft *time.Time
+		birthday    *time.Time
 	)
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday)
 	if requestedAt != nil {
 		leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
 		u.LeavingOn = &leavingOn
@@ -46,6 +49,10 @@ func scanUser(row pgx.Row) (user, error) {
 	if partnerLeft != nil {
 		leftOn := formatDay(*partnerLeft)
 		u.PartnerLeftOn = &leftOn
+	}
+	if birthday != nil {
+		b := formatDay(*birthday)
+		u.Birthday = &b
 	}
 	return u, err
 }
@@ -389,6 +396,42 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/couple/birthday — 두 사람 중 누구나 둘의 생일을 고친다. birthday를 빈 문자열로 보내면 지운다.
+func (a *app) handlePutBirthday(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var body struct {
+		UserID   string `json:"userId"`
+		Birthday string `json:"birthday"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || body.UserID == "" {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	var birthday *day
+	if body.Birthday != "" {
+		d, err := parseDay(body.Birthday)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := checkBirthday(d, dayOf(a.now())); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		birthday = &d
+	}
+	tag, err := a.db.Exec(r.Context(), `update users set birthday = $1 where id::text = $2 and couple_id = $3`, birthday, body.UserID, *u.CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "생일을 바꿀 사람을 찾지 못했습니다")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

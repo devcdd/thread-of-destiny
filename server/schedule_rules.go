@@ -182,6 +182,38 @@ func yearsAfter(d day, n int) day {
 	return t
 }
 
+type birthdayOf struct {
+	UserID   string
+	Nickname string
+	Birthday day
+}
+
+// birthdaysBetween은 from과 to 사이(둘 다 포함)에 돌아오는 생일이다. 태어난 날 자체는 넣지 않는다.
+// 2월 29일생은 평년에 2월 28일로 둔다. Key에 해를 넣어 해마다 다른 ics 일정이 되게 한다.
+func birthdaysBetween(people []birthdayOf, from, to day) []anniversary {
+	var list []anniversary
+	for _, p := range people {
+		for year := max(from.Year(), p.Birthday.Year()+1); year <= to.Year(); year++ {
+			d := yearsAfter(p.Birthday, year-p.Birthday.Year())
+			if d.Before(from) || d.After(to) {
+				continue
+			}
+			list = append(list, anniversary{Day: formatDay(d), Title: p.Nickname + " 생일", Key: fmt.Sprintf("birthday-%s-%d", p.UserID, year)})
+		}
+	}
+	return list
+}
+
+// mergeAnniversaries는 사귄 날 기념일 뒤에 생일을 붙여 날짜순으로 둔다. 같은 날이면 사귄 날 기념일이 앞이다.
+func mergeAnniversaries(anniversaries, birthdays []anniversary) []anniversary {
+	list := append(anniversaries, birthdays...)
+	sort.SliceStable(list, func(i, j int) bool { return list[i].Day < list[j].Day })
+	if list == nil {
+		return []anniversary{}
+	}
+	return list
+}
+
 // anniversariesBetween은 from과 to 사이(둘 다 포함)의 기념일이다. 사귄 날(1일), 100일 단위, n주년을 넣는다.
 // 사귄 날을 1일째로 센다.
 func anniversariesBetween(startedOn, from, to day) []anniversary {

@@ -26,11 +26,11 @@ func (f fakeRow) Scan(dest ...any) error {
 
 func TestScanUserPartnerLeftOn(t *testing.T) {
 	left := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	u, err := scanUser(fakeRow{"u1", "하나", (*string)(nil), (*string)(nil), (*string)(nil), (*time.Time)(nil), &left})
+	u, err := scanUser(fakeRow{"u1", "하나", (*string)(nil), (*string)(nil), (*string)(nil), (*time.Time)(nil), &left, (*time.Time)(nil)})
 	if err != nil || u.PartnerLeftOn == nil || *u.PartnerLeftOn != "2026-12-01" {
 		t.Fatalf("partnerLeftOn은 YYYY-MM-DD다: %+v %v", u, err)
 	}
-	u, _ = scanUser(fakeRow{"u1", "하나", (*string)(nil), (*string)(nil), (*string)(nil), (*time.Time)(nil), (*time.Time)(nil)})
+	u, _ = scanUser(fakeRow{"u1", "하나", (*string)(nil), (*string)(nil), (*string)(nil), (*time.Time)(nil), (*time.Time)(nil), (*time.Time)(nil)})
 	raw, _ := json.Marshal(u)
 	if !strings.Contains(string(raw), `"partnerLeftOn":null`) {
 		t.Fatalf("없으면 null로 보낸다: %s", raw)

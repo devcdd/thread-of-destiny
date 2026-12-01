@@ -65,6 +65,38 @@ func TestAnniversariesBetween(t *testing.T) {
 	}
 }
 
+func TestBirthdaysBetween(t *testing.T) {
+	people := []birthdayOf{
+		{UserID: "u1", Nickname: "하나", Birthday: mustDay(t, "1996-03-05")},
+		{UserID: "u2", Nickname: "두리", Birthday: mustDay(t, "2000-02-29")},
+	}
+	got := birthdaysBetween(people, mustDay(t, "2026-12-02"), mustDay(t, "2028-03-04"))
+	want := []string{"2027-03-05 하나 생일 birthday-u1-2027", "2027-02-28 두리 생일 birthday-u2-2027", "2028-02-29 두리 생일 birthday-u2-2028"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for i, a := range got {
+		if a.Day+" "+a.Title+" "+a.Key != want[i] {
+			t.Errorf("%d: got %s %s %s, want %s", i, a.Day, a.Title, a.Key, want[i])
+		}
+	}
+	// 태어난 해는 넣지 않는다.
+	if got := birthdaysBetween(people[:1], mustDay(t, "1996-01-01"), mustDay(t, "1996-12-31")); len(got) != 0 {
+		t.Errorf("태어난 해: %v", got)
+	}
+
+	merged := mergeAnniversaries(
+		[]anniversary{{Day: "2027-03-05", Title: "1주년", Key: "years-1"}},
+		[]anniversary{{Day: "2027-02-28", Title: "두리 생일"}, {Day: "2027-03-05", Title: "하나 생일"}},
+	)
+	if merged[0].Title != "두리 생일" || merged[1].Title != "1주년" || merged[2].Title != "하나 생일" {
+		t.Errorf("합친 순서: %v", merged)
+	}
+	if got := mergeAnniversaries(nil, nil); got == nil {
+		t.Error("비어 있으면 null이 아니라 빈 배열로 보낸다")
+	}
+}
+
 func TestBuildICS(t *testing.T) {
 	timed, _ := cleanSchedule(scheduleInput{Title: "저녁, 그리고; 영화", StartsOn: "2026-12-24", StartTime: "19:00", Memo: "줄\n바꿈"})
 	allDay, _ := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-30", EndsOn: "2027-01-01"})

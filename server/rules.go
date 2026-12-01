@@ -62,6 +62,19 @@ func checkStartedOn(startedOn, today day) error {
 	return nil
 }
 
+// 생일로 받을 수 있는 가장 먼 과거
+const birthdayMaxYears = 120
+
+func checkBirthday(birthday, today day) error {
+	switch {
+	case birthday.After(today):
+		return errors.New("생일은 오늘이나 그 전이어야 해요")
+	case birthday.Before(today.AddDate(-birthdayMaxYears, 0, 0)):
+		return fmt.Errorf("생일은 %d년 안으로 골라 주세요", birthdayMaxYears)
+	}
+	return nil
+}
+
 // passesGranted는 사귀기 시작한 달부터 오늘이 든 달까지 받은 이용권 수다. 쓰지 않은 이용권은 쌓인다.
 func passesGranted(startedOn, today day) int {
 	months := (today.Year()-startedOn.Year())*12 + int(today.Month()) - int(startedOn.Month()) + 1

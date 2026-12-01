@@ -98,10 +98,12 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	anniversaries := anniversariesBetween(startedOn, from, to)
-	if anniversaries == nil {
-		anniversaries = []anniversary{}
+	birthdays, err := a.coupleBirthdays(ctx, *u.CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
 	}
+	anniversaries := mergeAnniversaries(anniversariesBetween(startedOn, from, to), birthdaysBetween(birthdays, from, to))
 	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries})
 }
 
@@ -290,7 +292,12 @@ func (a *app) coupleICSEvents(ctx context.Context, coupleID string) ([]icsEvent,
 	for _, s := range list {
 		events = append(events, s.icsEvent())
 	}
-	for _, anniv := range anniversariesBetween(startedOn, startedOn, startedOn.AddDate(anniversaryFeedYears, 0, 0)) {
+	birthdays, err := a.coupleBirthdays(ctx, coupleID)
+	if err != nil {
+		return nil, err
+	}
+	feedEnd := startedOn.AddDate(anniversaryFeedYears, 0, 0)
+	for _, anniv := range mergeAnniversaries(anniversariesBetween(startedOn, startedOn, feedEnd), birthdaysBetween(birthdays, startedOn, feedEnd)) {
 		events = append(events, icsAnniversary(anniv, coupleID))
 	}
 	return events, nil
@@ -371,4 +378,16 @@ func (a *app) handleFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.writeCoupleICS(w, r, coupleID, "")
+}
+
+func (a *app) coupleBirthdays(ctx context.Context, coupleID string) ([]birthdayOf, error) {
+	rows, err := a.db.Query(ctx, `select id::text, nickname, birthday from users where couple_id::text = $1 and birthday is not null order by id`, coupleID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (birthdayOf, error) {
+		var b birthdayOf
+		err := row.Scan(&b.UserID, &b.Nickname, &b.Birthday)
+		return b, err
+	})
 }
