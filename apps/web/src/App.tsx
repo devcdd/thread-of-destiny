@@ -16,6 +16,7 @@ import { LoginScreen } from "./components/LoginScreen";
 import { InviteCreate } from "./components/onboarding/InviteCreate";
 import { InviteLanding } from "./components/onboarding/InviteLanding";
 import { KakaoCallback } from "./components/onboarding/KakaoCallback";
+import { LeavingScreen } from "./components/onboarding/LeavingScreen";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastProvider, useToast } from "./components/Toast";
@@ -142,7 +143,8 @@ const AppBody = () => {
     void resetAll();
   };
 
-  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple;
+  // 탈퇴를 신청한 계정도 되돌리기 전까지는 온보딩처럼 탭바와 푸시 등록을 건너뛴다.
+  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
   const isOverlayOpen = useIsOverlayOpen();
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
@@ -196,6 +198,7 @@ const AppBody = () => {
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
+    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} onRestored={reloadMe} onSignOut={handleSignOut} />;
     if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} onSignOut={handleSignOut} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;

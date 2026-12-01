@@ -218,6 +218,9 @@ create table if not exists entry_likes (
     primary key (entry_id, user_id)
 );
 
+-- 탈퇴를 신청한 때. 바로 지우지 않고 accountGraceDays 뒤에 지워서, 그 전에 다시 로그인하면 되돌릴 수 있다.
+alter table users add column if not exists deletion_requested_at timestamptz;
+
 -- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
 create table if not exists data_migrations (
     name text primary key,

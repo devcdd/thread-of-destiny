@@ -120,7 +120,17 @@ type ctxKey struct{}
 
 func currentUser(r *http.Request) user { return r.Context().Value(ctxKey{}).(user) }
 
+// requireAuth는 로그인한 사용자를 들인다. 탈퇴를 신청한 계정은 되돌리기 전까지 막는다.
 func (a *app) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return a.authenticate(next, false)
+}
+
+// requireAuthLeaving은 탈퇴를 신청한 계정도 들인다. 내 정보 보기, 탈퇴 되돌리기, 기기 토큰 해제에만 쓴다.
+func (a *app) requireAuthLeaving(next http.HandlerFunc) http.HandlerFunc {
+	return a.authenticate(next, true)
+}
+
+func (a *app) authenticate(next http.HandlerFunc, allowLeaving bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, err := bearerToken(r.Header.Get("Authorization"))
 		if err != nil {
@@ -135,6 +145,10 @@ func (a *app) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		u, err := a.getUser(r.Context(), claims.Subject)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+			return
+		}
+		if u.LeavingOn != nil && !allowLeaving {
+			writeError(w, http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))

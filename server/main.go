@@ -143,6 +143,7 @@ func main() {
 	}
 
 	go a.runScheduleReminders(ctx)
+	go a.runAccountPurge(ctx)
 
 	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.apns != nil)
 	srv := &http.Server{Addr: cfg.Addr, Handler: logMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
@@ -171,7 +172,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/invites/{code}/accept", a.requireAuth(a.handleAcceptInvite))
 	mux.HandleFunc("GET /api/og/invite", a.handleInviteCard)
 
-	mux.HandleFunc("GET /api/me", a.requireAuth(a.handleMe))
+	mux.HandleFunc("GET /api/me", a.requireAuthLeaving(a.handleMe))
+	mux.HandleFunc("POST /api/me/restore", a.requireAuthLeaving(a.handleRestoreMe))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.handleUpdateMe))
 	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.handleDeleteMe))
 	mux.HandleFunc("PUT /api/me/location", a.requireAuth(a.handlePutLocation))
@@ -179,7 +181,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/location/search", a.requireAuth(a.handleSearchLocation))
 	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
 	mux.HandleFunc("PUT /api/me/push-muted", a.requireAuth(a.handlePutPushMuted))
-	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuth(a.handleDeleteDeviceToken))
+	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuthLeaving(a.handleDeleteDeviceToken))
 	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))
 	mux.HandleFunc("GET /api/users/{id}/avatar", a.handleGetAvatar)

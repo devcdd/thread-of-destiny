@@ -5,6 +5,8 @@ export interface IUser {
   avatarUrl: string | null;
   /** #rrggbb. 고르지 않았으면 null */
   color: string | null;
+  /** 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  leavingOn?: string | null;
 }
 
 export interface IMe {
@@ -228,6 +230,10 @@ export const updateStartedOn = (startedOn: string) =>
   request<void>("/api/couple/started-on", { method: "PUT", body: JSON.stringify({ startedOn }) });
 
 /** 연결 끊기(회원 탈퇴). 성공하면 이 기기의 로그인도 지운다 */
+/** 탈퇴 신청을 되돌린다 */
+export const restoreAccount = () => request<IUser>("/api/me/restore", { method: "POST" });
+
+/** 탈퇴 신청. 바로 지우지 않고 30일 뒤에 지워지며, 이 기기는 로그아웃한다 */
 export const deleteAccount = async () => {
   await request<void>("/api/me", { method: "DELETE" });
   saveSession(undefined);

@@ -253,14 +253,15 @@ export const SettingsDialog = ({
           {isConfirmingDelete ? (
             <>
               <p className="text-[0.9rem] text-thread">
-                내 계정과 우리 둘의 글, 댓글, 사진, 질문이 모두 지워지고 상대와의 연결도 끊겨요. 되돌릴 수 없어요.
+                30일 뒤에 내 계정과 우리 둘의 글, 댓글, 사진, 질문, 일정이 모두 지워지고 상대와의 연결도 끊겨요. 그 전에 다시
+                로그인하면 되돌릴 수 있어요.
               </p>
               <div className="mt-3 flex gap-2">
                 <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
                   그만두기
                 </Button>
                 <Button className="border-thread text-thread" disabled={isDeleting} onClick={deleteAccount}>
-                  {isDeleting ? "지우는 중" : "연결 끊고 탈퇴하기"}
+                  {isDeleting ? "신청하는 중" : "탈퇴 신청하기"}
                 </Button>
               </div>
             </>

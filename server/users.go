@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -18,6 +19,8 @@ type user struct {
 	// #rrggbb. 고르지 않았으면 null이다.
 	Color    *string `json:"color"`
 	CoupleID *string `json:"-"`
+	// 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(한국 시간)이다. 상대 화면도 이 값으로 안내한다.
+	LeavingOn *string `json:"leavingOn"`
 }
 
 // avatarURLExpr는 이미지가 있을 때만 경로를 만든다. v에 밀리초를 넣어 이미지를 바꿀 때마다 주소가 달라지므로
@@ -25,11 +28,18 @@ type user struct {
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr
+const userCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at`
 
 func scanUser(row pgx.Row) (user, error) {
-	var u user
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL)
+	var (
+		u           user
+		requestedAt *time.Time
+	)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt)
+	if requestedAt != nil {
+		leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
+		u.LeavingOn = &leavingOn
+	}
 	return u, err
 }
 
@@ -168,8 +178,11 @@ func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, u)
 }
 
-// DELETE /api/me — 연결 끊기(회원 탈퇴). 나를 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문도 지운다.
-// 상대 계정은 남기고 연결만 풀어서(couples를 지우면 users.couple_id가 비워진다) 새 사람을 초대할 수 있게 한다.
+// 탈퇴를 신청하고 이만큼 지나면 계정과 기록을 완전히 지운다. 그 전에는 다시 로그인해서 되돌릴 수 있다.
+const accountGraceDays = 30
+
+// DELETE /api/me — 탈퇴 신청. 바로 지우지 않고 신청한 때만 남기고, 이 기기는 로그아웃시킨다.
+// 신청한 계정은 되돌리기 전까지 다른 API를 쓰지 못하고(requireAuth), 푸시도 받지 않는다.
 func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
@@ -179,31 +192,97 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
+	steps := []string{
+		`update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id = $1`,
+		`delete from refresh_tokens where user_id = $1`,
+		`delete from device_tokens where user_id = $1`,
+		`delete from invites where inviter_id = $1 and used_at is null`,
+	}
+	for _, step := range steps {
+		if _, err := tx.Exec(ctx, step, u.ID); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/me/restore — 탈퇴 신청을 되돌린다.
+func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) {
+	u, err := scanUser(a.db.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+userCols, currentUser(r).ID))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
+// runAccountPurge는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다. 서버가 꺼질 때까지 돈다.
+func (a *app) runAccountPurge(ctx context.Context) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		rows, err := a.db.Query(ctx, `select id::text from users where deletion_requested_at <= now() - make_interval(days => $1)`, accountGraceDays)
+		if err == nil {
+			var ids []string
+			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
+			for _, id := range ids {
+				if err := a.purgeUser(ctx, id); err != nil {
+					log.Printf("purge %s: %v", id, err)
+				}
+			}
+		}
+		if err != nil {
+			log.Printf("purge: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// purgeUser는 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.
+// 상대 계정은 남기고 연결만 풀어서(couples를 지우면 users.couple_id가 비워진다) 새 사람을 초대할 수 있게 한다.
+func (a *app) purgeUser(ctx context.Context, id string) error {
+	u, err := a.getUser(ctx, id)
+	if err != nil {
+		return err
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
 
 	owners := []string{u.ID}
 	if u.CoupleID != nil {
 		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id <> $2 for update`, *u.CoupleID, u.ID)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			return err
 		}
 		partners, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			return err
 		}
 		owners = append(owners, partners...)
 	}
-	// 사진 파일은 DB 밖에 있어서, 지울 사진 id를 먼저 모아 두고 커밋한 뒤에 파일을 지운다.
-	rows, err := tx.Query(ctx, `select p.id::text from entry_photos p join entries e on e.id = p.entry_id where e.user_id = any($1::uuid[])`, owners)
+	// 글을 먼저 잠가서 그 사이 상대가 사진을 더하지 못하게 한다. 사진 파일은 DB 밖에 있어서 지운 사진 id를 돌려받아 커밋한 뒤에 지운다.
+	if _, err := tx.Exec(ctx, `select id from entries where user_id = any($1::uuid[]) for update`, owners); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `delete from entry_photos p using entries e where p.entry_id = e.id and e.user_id = any($1::uuid[]) returning p.id::text`, owners)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+		return err
 	}
 	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+		return err
 	}
 	steps := []struct {
 		sql  string
@@ -215,18 +294,16 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, step := range steps {
 		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+		return err
 	}
-	for _, id := range photoIDs {
-		a.removePhotoFiles(id)
+	for _, photoID := range photoIDs {
+		a.removePhotoFiles(photoID)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // PUT /api/couple/started-on — 두 사람 중 누구나 사귄 날을 고친다.
