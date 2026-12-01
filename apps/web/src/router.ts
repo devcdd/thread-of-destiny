@@ -4,8 +4,11 @@ import { reloadIfUpdated } from "./appVersion";
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
 
+/** 휴대폰 폭에서 일상 기록의 어느 사람 칸을 볼지 */
+export type TDiarySide = "mine" | "partner";
+
 export type TRoute =
-  | { name: "diary"; day?: string }
+  | { name: "diary"; day?: string; side?: TDiarySide }
   | { name: "calendar"; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
@@ -15,26 +18,39 @@ export type TRoute =
   | { name: "invite" }
   | { name: "patch-notes" };
 
-/** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다 */
+/**
+ * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다.
+ * 일상 기록은 ?side=mine|partner로 볼 사람 칸도 받는다(푸시 주소)
+ */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
-  const day = new URLSearchParams(search).get("day");
+  const params = new URLSearchParams(search);
+  const day = params.get("day");
   const validDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
   if (path === "/calendar" || path === "/calendar/") return validDay ? { name: "calendar", day: validDay } : { name: "calendar" };
-  if (path === "/decide" || path === "/decide/") return { name: "decide", archived: new URLSearchParams(search).get("view") === "archived" };
+  if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
-  return validDay ? { name: "diary", day: validDay } : { name: "diary" };
+  const side = params.get("side");
+  return {
+    name: "diary",
+    ...(validDay ? { day: validDay } : {}),
+    ...(side === "mine" || side === "partner" ? { side } : {}),
+  };
 };
+
+/** 같은 출처 안의 경로인지. //host나 /\host는 브라우저가 다른 사이트 주소로 읽어서 거절한다 */
+export const isSameOriginPath = (path: string) => path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\");
 
 const listeners = new Set<() => void>();
 
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {
+  if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
   if (reloadIfUpdated(path)) return;
   if (replace) history.replaceState(null, "", path);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRoute } from "./router";
+import { isSameOriginPath, parseRoute } from "./router";
 
 describe("parseRoute", () => {
   it("주소를 화면으로 바꾼다", () => {
@@ -22,6 +22,12 @@ describe("parseRoute", () => {
     expect(parseRoute("/invite?code=ABC")).toEqual({ name: "invite" });
   });
 
+  it("일상 기록은 쿼리스트링의 사람 칸을 받는다", () => {
+    expect(parseRoute("/?day=2026-11-27&side=partner")).toEqual({ name: "diary", day: "2026-11-27", side: "partner" });
+    expect(parseRoute("/?side=mine")).toEqual({ name: "diary", side: "mine" });
+    expect(parseRoute("/?day=2026-11-27&side=nope")).toEqual({ name: "diary", day: "2026-11-27" });
+  });
+
   it("질문 목록은 쿼리스트링으로 보관함을 연다", () => {
     expect(parseRoute("/decide?view=archived")).toEqual({ name: "decide", archived: true });
     expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });
@@ -30,5 +36,17 @@ describe("parseRoute", () => {
   it("모르는 주소는 일상 기록으로 보낸다", () => {
     expect(parseRoute("/nothing")).toEqual({ name: "diary" });
     expect(parseRoute("/decide/abc")).toEqual({ name: "diary" });
+  });
+});
+
+describe("isSameOriginPath", () => {
+  it("같은 출처의 경로만 받는다", () => {
+    expect(isSameOriginPath("/")).toBe(true);
+    expect(isSameOriginPath("/decide?view=archived")).toBe(true);
+    expect(isSameOriginPath("//evil.example")).toBe(false);
+    expect(isSameOriginPath("/\\evil.example")).toBe(false);
+    expect(isSameOriginPath("\\evil.example")).toBe(false);
+    expect(isSameOriginPath("https://evil.example")).toBe(false);
+    expect(isSameOriginPath("")).toBe(false);
   });
 });

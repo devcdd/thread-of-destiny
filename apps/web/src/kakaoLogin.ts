@@ -1,4 +1,5 @@
 import { exchangeKakaoCode } from "./api";
+import { isSameOriginPath } from "./router";
 
 // 카카오 웹 로그인. 서버가 PKCE challenge를 서명한 state에 담아 카카오에 다녀온 뒤 /auth/kakao?code=…로 돌려보낸다.
 // code만으로는 세션을 못 받고, 처음 요청한 이 브라우저만 아는 verifier가 있어야 바꿀 수 있다.
@@ -41,7 +42,8 @@ const storage = {
 export const startKakaoLogin = async () => {
   const { verifier, challenge } = await makePkce();
   storage.set(VERIFIER_KEY, verifier);
-  storage.set(RETURN_KEY, location.pathname + location.search);
+  const here = location.pathname + location.search;
+  storage.set(RETURN_KEY, isSameOriginPath(here) ? here : "/");
   const query = new URLSearchParams({ redirect_to: `${location.origin}/auth/kakao`, code_challenge: challenge });
   location.href = `/api/auth/kakao/start?${query}`;
 };
@@ -61,7 +63,7 @@ export const completeKakaoLogin = async (params: URLSearchParams) => {
   const returnTo = storage.get(RETURN_KEY);
   storage.set(RETURN_KEY, null);
   // 로그인 화면 주소로 돌아가면 다시 로그인 화면이 떠서 처음 화면으로 보낸다.
-  return returnTo && !returnTo.startsWith("/auth/") ? returnTo : "/";
+  return returnTo && isSameOriginPath(returnTo) && !returnTo.startsWith("/auth/") ? returnTo : "/";
 };
 
 /** 초대 링크에서 "맞아요"를 누른 뒤 로그인, 닉네임 설정을 거치는 동안 초대 코드를 들고 있는다 */
