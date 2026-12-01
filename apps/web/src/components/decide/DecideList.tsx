@@ -94,8 +94,9 @@ export const DecideList = ({
               >
                 <div className="flex items-start gap-2">
                   {q.pinnedAt && (
-                    <span className="mt-0.5 shrink-0 text-thread" aria-label="고정한 질문">
+                    <span className="mt-0.5 shrink-0 text-thread">
                       <PinIcon className="size-4.5" />
+                      <span className="sr-only">고정한 질문</span>
                     </span>
                   )}
                   <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>

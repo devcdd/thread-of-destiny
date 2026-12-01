@@ -180,6 +180,7 @@ const Composer = ({
   return (
     <div className="flex flex-col gap-2">
       <CountedTextarea
+        aria-label="일상 기록"
         value={body}
         rows={6}
         placeholder={placeholder}
@@ -293,6 +294,7 @@ const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; o
         }}
       >
         <CountedTextarea
+          aria-label="댓글"
           autoFocus
           value={draft}
           rows={4}
@@ -468,6 +470,7 @@ const Comments = ({
         }}
       >
         <AutoGrowTextarea
+          aria-label="댓글"
           value={body}
           maxLength={COMMENT_MAX_LENGTH}
           maxRows={3}

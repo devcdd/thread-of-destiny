@@ -248,7 +248,12 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
                 {owner.nickname}
               </span>
               {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
-              {hasEntry && <span aria-label="썼어요" className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+              {hasEntry && (
+                <>
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
+                  <span className="sr-only">썼어요</span>
+                </>
+              )}
             </button>
           );
         })}

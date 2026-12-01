@@ -177,8 +177,9 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
           <Avatar user={q.authorId === user.id ? user : partner} color={nameOf(q.authorId).color} size={24} />
           <span style={{ color: inkOf(nameOf(q.authorId).color) }}>{nameOf(q.authorId).name}의 질문</span>
           {q.pinnedAt && (
-            <span className="text-thread" aria-label="고정한 질문">
+            <span className="text-thread">
               <PinIcon className="size-4" />
+              <span className="sr-only">고정한 질문</span>
             </span>
           )}
           <span className="ml-auto flex gap-1.5">

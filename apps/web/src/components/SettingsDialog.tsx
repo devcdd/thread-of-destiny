@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteAvatar, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
-import { isHardToRead, PALETTE } from "../colors";
+import { isHardToRead, PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
@@ -182,6 +182,7 @@ export const SettingsDialog = ({
             }}
           >
             <input
+              aria-label="닉네임"
               value={nickname}
               maxLength={20}
               onChange={event => setNickname(event.target.value)}
@@ -195,21 +196,21 @@ export const SettingsDialog = ({
         </Row>
         <Row label="내 색">
           <div className="flex flex-wrap items-center gap-2">
-            {PALETTE.map(swatch => (
-              <button
-                key={swatch}
-                type="button"
-                aria-label={`색 ${swatch}`}
-                aria-pressed={swatch === user.color}
-                disabled={busy !== undefined}
-                onClick={() => run("color", () => updateMe({ color: swatch }), "내 색을 바꿨어요")}
-                className={cx(
-                  "size-8 rounded-full border-2 transition-transform",
-                  swatch === color && customDraft === undefined ? "scale-110 border-ink" : "border-transparent hover:scale-105",
-                )}
-                style={{ background: swatch }}
-              />
-            ))}
+            {PALETTE.map(swatch => {
+              const isSelected = swatch === color && customDraft === undefined;
+              return (
+                <button
+                  key={swatch}
+                  type="button"
+                  aria-label={PALETTE_NAMES[swatch] ?? swatch}
+                  aria-pressed={isSelected}
+                  disabled={busy !== undefined}
+                  onClick={() => run("color", () => updateMe({ color: swatch }), "내 색을 바꿨어요")}
+                  className={cx("size-8 rounded-full border-2 transition-transform", isSelected ? "scale-110 border-ink" : "border-transparent hover:scale-105")}
+                  style={{ background: swatch }}
+                />
+              );
+            })}
             <label
               title="직접 고르기"
               className={cx(

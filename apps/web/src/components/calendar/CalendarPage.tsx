@@ -8,7 +8,7 @@ import { useSchedules } from "../../queries";
 import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
-import { Button, ChevronIcon, cx } from "../ui";
+import { Button, ChevronIcon, cx, smoothScroll } from "../ui";
 import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen } from "./ScheduleDialog";
 import { SubscribeDialog } from "./SubscribeDialog";
@@ -90,7 +90,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     haptic("selection");
     setMonth(monthOf(day));
     setSelected(day);
-    calendarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    calendarRef.current?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
   };
   const goToday = () => {
     haptic("selection");

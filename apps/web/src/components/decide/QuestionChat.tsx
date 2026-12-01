@@ -9,7 +9,7 @@ import { queryKeys, useInvalidate, useQuestion } from "../../queries";
 import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { PageHeader } from "../PageHeader";
-import { BackIcon, Button, cx } from "../ui";
+import { BackIcon, Button, cx, smoothScroll } from "../ui";
 
 // 대화 알림은 상대가 끈 동안 오지 않고 앱 밖 웹에는 아예 없어서, 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const POLL_MS = 5000;
@@ -38,7 +38,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
   const count = question?.messages.length ?? 0;
   useEffect(() => {
     if (count === 0 || count === lastCountRef.current) return;
-    window.scrollTo({ top: document.body.scrollHeight, behavior: lastCountRef.current === 0 ? "auto" : "smooth" });
+    window.scrollTo({ top: document.body.scrollHeight, behavior: lastCountRef.current === 0 ? "auto" : smoothScroll() });
     lastCountRef.current = count;
   }, [count]);
 

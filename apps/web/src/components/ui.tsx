@@ -4,6 +4,9 @@ import { inkOf } from "../colors";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
+/** 움직임 줄이기를 켠 기기에서는 스크롤을 부드럽게 옮기지 않고 바로 옮긴다 */
+export const smoothScroll = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
 /**
  * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
  * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(h-12에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.

@@ -13,17 +13,18 @@ export const CountedTextarea = ({
   maxLength = ENTRY_MAX_LENGTH,
   className,
   ...props
-}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value"> & { value: string; maxLength?: number }) => (
-  <div className="flex flex-col">
-    <textarea value={value} maxLength={maxLength} className={className} {...props} />
-    <span
-      aria-live="polite"
-      className={cx(
-        "mt-1 self-end pr-2 font-sans text-[11px] tabular-nums",
-        maxLength - value.length <= WARN_REMAINING ? "font-semibold text-thread" : "text-muted",
-      )}
-    >
-      {value.length} / {maxLength}
-    </span>
-  </div>
-);
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value"> & { value: string; maxLength?: number }) => {
+  const isNearLimit = maxLength - value.length <= WARN_REMAINING;
+  return (
+    <div className="flex flex-col">
+      <textarea value={value} maxLength={maxLength} className={className} {...props} />
+      {/* 글자를 칠 때마다 읽어 주면 시끄러워서 끝에 가까울 때만 읽게 한다. */}
+      <span
+        aria-live={isNearLimit ? "polite" : "off"}
+        className={cx("mt-1 self-end pr-2 font-sans text-[11px] tabular-nums", isNearLimit ? "font-semibold text-thread" : "text-muted")}
+      >
+        {value.length} / {maxLength}
+      </span>
+    </div>
+  );
+};

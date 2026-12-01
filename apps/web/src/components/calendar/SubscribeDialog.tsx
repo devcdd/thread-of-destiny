@@ -61,6 +61,7 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
       ) : url ? (
         <div className="mt-4 flex flex-col gap-3">
           <input
+            aria-label="구독 주소"
             readOnly
             value={url}
             onFocus={event => event.target.select()}
