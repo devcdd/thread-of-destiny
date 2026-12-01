@@ -52,7 +52,7 @@ export const LocationSetting = ({
 
   return (
     <>
-      <p className="text-[0.8rem] text-muted">운명의 실 길이를 재는 데 쓰여요. 주로 있는 곳을 등록해 주세요!</p>
+      <p className="text-[0.8rem] text-muted">운명의 실 길이(직선거리)를 재는 데 쓰여요. 주로 있는 곳을 등록해 주세요!</p>
       {label && (
         <div className="mt-3 flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate font-bold">{label}</p>
