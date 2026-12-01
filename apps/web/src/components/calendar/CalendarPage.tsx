@@ -174,7 +174,8 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                     // 기념일은 날짜에 손으로 그린 하트를 두른다. 칸 높이가 바뀌지 않게 숫자 자리는 그대로 두고 하트만 겹친다.
                     <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem] text-thread">
                       <HandHeart isToday={day === today} />
-                      <span className={cx("relative", day === today && "font-bold")}>{Number(day.slice(8))}</span>
+                      {/* 칸 가운데에 두면 하트 몸통보다 아래로 처져 보여서 1px 올린다. 더 올리면 하트 가운데 오목한 곳에 닿는다. */}
+                      <span className={cx("relative -top-px", day === today && "font-bold")}>{Number(day.slice(8))}</span>
                     </span>
                   ) : (
                     <span
@@ -285,7 +286,7 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
     strokeWidth={isToday ? 2 : 1.5}
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={cx("pointer-events-none absolute -top-[7px] left-1/2 size-[34px] -translate-x-1/2", !isToday && "opacity-70")}
+    className={cx("pointer-events-none absolute -top-[7px] left-1/2 size-[36px] -translate-x-1/2", !isToday && "opacity-70")}
     aria-hidden
   >
     <path d="M16.3 9.4C14.5 5.7 10.9 4.4 8 5.5 4.7 6.8 3.5 10.8 5.1 14.6c1.9 4.4 6.3 9 10.7 13 4.8-3.7 9.6-8.2 11.3-12.8 1.5-4.2.1-8.2-3.4-9.3-2.8-.9-6.1.6-8.1 4.3" />
