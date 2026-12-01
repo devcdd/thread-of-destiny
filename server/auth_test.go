@@ -1,10 +1,16 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 // 네이티브 카카오 로그인은 DB까지 가기 전에 토큰을 발급한 앱이 우리 앱인지부터 막는다.
@@ -44,5 +50,117 @@ func TestKakaoNativeRejectsOtherApps(t *testing.T) {
 	off.handleKakaoNative(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"accessToken":"x"}`)))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("앱 ID가 없으면 503이어야 한다: %d", rec.Code)
+	}
+}
+
+func kakaoWebApp(t *testing.T) *app {
+	t.Helper()
+	kauth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(kauth.Close)
+	return &app{
+		cfg: config{
+			JWTSecret:        []byte("test-secret-test-secret-test-secret"),
+			KakaoRESTAPIKey:  "REST",
+			KakaoRedirectURI: "https://tod.example/api/auth/kakao/callback",
+			AppRedirectURLs:  []string{"https://tod.example/auth/kakao"},
+			PublicOrigin:     "https://tod.example",
+		},
+		httpClient:    kauth.Client(),
+		kakaoAuthBase: kauth.URL,
+		now:           time.Now,
+	}
+}
+
+func startKakao(t *testing.T, a *app, host string) (*http.Cookie, string) {
+	t.Helper()
+	q := url.Values{"redirect_to": {"https://tod.example/auth/kakao"}, "code_challenge": {strings.Repeat("c", 43)}}
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/kakao/start?"+q.Encode(), nil)
+	req.Host = host
+	rec := httptest.NewRecorder()
+	a.handleKakaoStart(rec, req)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body.String())
+	}
+	location, _ := url.Parse(rec.Header().Get("Location"))
+	var cookie *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == kakaoStateCookie {
+			cookie = c
+		}
+	}
+	return cookie, location.Query().Get("state")
+}
+
+func callbackKakao(a *app, state string, cookie *http.Cookie) *url.URL {
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/kakao/callback?"+url.Values{"state": {state}, "code": {"kakao-code"}}.Encode(), nil)
+	if cookie != nil {
+		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+	}
+	rec := httptest.NewRecorder()
+	a.handleKakaoCallback(rec, req)
+	location, _ := url.Parse(rec.Header().Get("Location"))
+	return location
+}
+
+// 카카오 웹 로그인 state는 시작한 브라우저의 쿠키가 있어야 콜백을 지난다.
+func TestKakaoStateBoundToBrowser(t *testing.T) {
+	a := kakaoWebApp(t)
+	cookie, state := startKakao(t, a, "tod.example")
+	if cookie == nil || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/api/auth/kakao" {
+		t.Fatalf("쿠키 속성이 다르다: %+v", cookie)
+	}
+	claims, err := a.parseServerToken(state, "kakao_state")
+	if err != nil || claims.StateBinding != stateBinding(cookie.Value) || strings.Contains(state, cookie.Value) {
+		t.Fatalf("state에는 쿠키 값이 아니라 그 해시가 들어가야 한다: %v", err)
+	}
+
+	if got := callbackKakao(a, state, nil).Query().Get("error"); got != "state_mismatch" {
+		t.Fatalf("쿠키가 없으면 막아야 한다: %q", got)
+	}
+	other, _ := startKakao(t, a, "tod.example")
+	if got := callbackKakao(a, state, other).Query().Get("error"); got != "state_mismatch" {
+		t.Fatalf("다른 브라우저의 쿠키면 막아야 한다: %q", got)
+	}
+	// 쿠키가 맞으면 카카오 토큰 교환까지 간다. 가짜 카카오가 거절해서 kakao_failed로 돌아온다.
+	if got := callbackKakao(a, state, cookie).Query().Get("error"); got != "kakao_failed" {
+		t.Fatalf("맞는 쿠키면 state 검사를 지나야 한다: %q", got)
+	}
+}
+
+// 콜백 주소와 호스트가 다르면 쿠키가 돌아오지 않으니 묶지 않고 예전처럼 동작한다.
+func TestKakaoStateSkipsBindingOnOtherHost(t *testing.T) {
+	a := kakaoWebApp(t)
+	cookie, state := startKakao(t, a, "other.example")
+	if cookie != nil {
+		t.Fatal("다른 호스트에서는 쿠키를 심지 않는다")
+	}
+	if got := callbackKakao(a, state, nil).Query().Get("error"); got != "kakao_failed" {
+		t.Fatalf("묶지 않은 state는 쿠키 없이 지나야 한다: %q", got)
+	}
+}
+
+func TestAuthCodeUsedOnce(t *testing.T) {
+	a := kakaoWebApp(t)
+	verifier := strings.Repeat("v", 50)
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	code, err := a.signServerToken("auth_code", "user-1", authCodeTTL, serverClaims{CodeChallenge: challenge, RegisteredClaims: jwt.RegisteredClaims{ID: "jti-1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.consumeAuthCode(code, "wrong-verifier"); err == nil {
+		t.Fatal("verifier가 다르면 막아야 한다")
+	}
+	if sub, err := a.consumeAuthCode(code, verifier); err != nil || sub != "user-1" {
+		t.Fatalf("처음에는 바꿔 줘야 한다: %q %v", sub, err)
+	}
+	if _, err := a.consumeAuthCode(code, verifier); err == nil {
+		t.Fatal("같은 code를 두 번 쓰면 막아야 한다")
+	}
+	noID, _ := a.signServerToken("auth_code", "user-1", authCodeTTL, serverClaims{CodeChallenge: challenge})
+	if _, err := a.consumeAuthCode(noID, verifier); err == nil {
+		t.Fatal("jti가 없는 code는 막아야 한다")
 	}
 }

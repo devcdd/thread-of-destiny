@@ -15,7 +15,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -45,6 +47,8 @@ type serverClaims struct {
 	CodeChallenge string `json:"cc,omitempty"`
 	// ics 내려받기 주소가 일정 하나만 줄 때 그 일정 id
 	ScheduleID string `json:"sid,omitempty"`
+	// 카카오 웹 로그인 state가 시작한 브라우저의 쿠키 값(sha256, base64url)과 맞는지 볼 때 쓴다.
+	StateBinding string `json:"sb,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -60,6 +64,7 @@ func (a *app) signServerToken(typ, subject string, ttl time.Duration, extra serv
 	now := a.now()
 	extra.Type = typ
 	extra.RegisteredClaims = jwt.RegisteredClaims{
+		ID:        extra.ID,
 		Subject:   subject,
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
@@ -368,7 +373,45 @@ func (a *app) kakaoReady(w http.ResponseWriter) bool {
 	return true
 }
 
+const kakaoStateCookie = "tod_kakao_state"
+
+func randomToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func stateBinding(cookie string) string {
+	sum := sha256.Sum256([]byte(cookie))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// secureRequest는 브라우저가 https로 들어왔는지 본다. TLS는 앞단 nginx가 끝내서 헤더로 판단한다.
+func (a *app) secureRequest(r *http.Request) bool {
+	return r.TLS != nil || strings.HasPrefix(a.cfg.PublicOrigin, "https://") || r.Header.Get("X-Forwarded-Proto") == "https"
+}
+
+// sameCookieHost는 start를 연 주소와 카카오가 돌려보낼 콜백 주소의 호스트가 같은지 본다. 쿠키는 포트를 가리지 않는다.
+// 다르면 start에서 심은 쿠키가 콜백에 오지 않아서 state를 브라우저에 묶을 수 없다.
+func (a *app) sameCookieHost(r *http.Request) bool {
+	callback, err := url.Parse(a.cfg.KakaoRedirectURI)
+	if err != nil {
+		return false
+	}
+	host := r.Host
+	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" {
+		host = forwarded
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.EqualFold(host, callback.Hostname())
+}
+
 // 앱이 브라우저로 여는 진입점. redirect_to와 PKCE challenge를 서명한 state에 담아 콜백까지 들고 간다.
+// state를 훔쳐 다른 브라우저에서 콜백을 열지 못하게, 이 브라우저에만 무작위 쿠키를 심고 state에는 그 해시를 넣는다.
 func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) {
 	if !a.kakaoReady(w) {
 		return
@@ -383,7 +426,27 @@ func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "code_challenge(S256)가 필요합니다")
 		return
 	}
-	state, err := a.signServerToken("kakao_state", "", kakaoStateTTL, serverClaims{RedirectTo: redirectTo, CodeChallenge: challenge})
+	claims := serverClaims{RedirectTo: redirectTo, CodeChallenge: challenge}
+	if a.sameCookieHost(r) {
+		nonce, err := randomToken()
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		claims.StateBinding = stateBinding(nonce)
+		http.SetCookie(w, &http.Cookie{
+			Name:     kakaoStateCookie,
+			Value:    nonce,
+			Path:     "/api/auth/kakao",
+			MaxAge:   int(kakaoStateTTL.Seconds()),
+			HttpOnly: true,
+			Secure:   a.secureRequest(r),
+			SameSite: http.SameSiteLaxMode,
+		})
+	} else {
+		log.Printf("kakao start: 요청 호스트 %q와 KAKAO_REDIRECT_URI의 호스트가 달라 state를 브라우저에 묶지 않습니다", r.Host)
+	}
+	state, err := a.signServerToken("kakao_state", "", kakaoStateTTL, claims)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -394,7 +457,7 @@ func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) {
 		"response_type": {"code"},
 		"state":         {state},
 	}
-	http.Redirect(w, r, "https://kauth.kakao.com/oauth/authorize?"+q.Encode(), http.StatusFound)
+	http.Redirect(w, r, a.kakaoAuthBase+"/oauth/authorize?"+q.Encode(), http.StatusFound)
 }
 
 func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) {
@@ -408,6 +471,14 @@ func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	back := func(params url.Values) {
 		http.Redirect(w, r, appendQuery(state.RedirectTo, params), http.StatusFound)
+	}
+	if state.StateBinding != "" {
+		cookie, err := r.Cookie(kakaoStateCookie)
+		http.SetCookie(w, &http.Cookie{Name: kakaoStateCookie, Path: "/api/auth/kakao", MaxAge: -1, HttpOnly: true, Secure: a.secureRequest(r), SameSite: http.SameSiteLaxMode})
+		if err != nil || stateBinding(cookie.Value) != state.StateBinding {
+			back(url.Values{"error": {"state_mismatch"}})
+			return
+		}
 	}
 	if e := r.URL.Query().Get("error"); e != "" {
 		back(url.Values{"error": {e}})
@@ -423,7 +494,12 @@ func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) {
 		back(url.Values{"error": {"server_error"}})
 		return
 	}
-	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge})
+	jti, err := randomToken()
+	if err != nil {
+		back(url.Values{"error": {"server_error"}})
+		return
+	}
+	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge, RegisteredClaims: jwt.RegisteredClaims{ID: jti}})
 	if err != nil {
 		back(url.Values{"error": {"server_error"}})
 		return
@@ -444,22 +520,58 @@ func (a *app) handleKakaoExchange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "code와 codeVerifier가 필요합니다")
 		return
 	}
-	claims, err := a.parseServerToken(body.Code, "auth_code")
+	subject, err := a.consumeAuthCode(body.Code, body.CodeVerifier)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid code")
+		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
-	sum := sha256.Sum256([]byte(body.CodeVerifier))
-	if base64.RawURLEncoding.EncodeToString(sum[:]) != claims.CodeChallenge {
-		writeError(w, http.StatusUnauthorized, "code_verifier mismatch")
-		return
-	}
-	u, err := a.getUser(r.Context(), claims.Subject)
+	u, err := a.getUser(r.Context(), subject)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
 		return
 	}
 	a.respondSession(w, r, u)
+}
+
+// usedCodes는 이미 세션으로 바꾼 auth_code의 jti다. 서버 한 대에서만 돌고 code는 authCodeTTL 뒤에 만료되니 메모리면 된다.
+type usedCodes struct {
+	mu sync.Mutex
+	m  map[string]time.Time
+}
+
+// use는 처음 쓰는 jti면 기록하고 true를 돌려준다. 만료가 지난 기록은 함께 지운다.
+func (c *usedCodes) use(jti string, expiresAt, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]time.Time{}
+	}
+	for id, exp := range c.m {
+		if now.After(exp) {
+			delete(c.m, id)
+		}
+	}
+	if _, seen := c.m[jti]; seen {
+		return false
+	}
+	c.m[jti] = expiresAt
+	return true
+}
+
+// consumeAuthCode는 code와 PKCE verifier를 확인하고 code를 다시 쓰지 못하게 표시한 뒤 사용자 id를 돌려준다.
+func (a *app) consumeAuthCode(code, verifier string) (string, error) {
+	claims, err := a.parseServerToken(code, "auth_code")
+	if err != nil || claims.ID == "" || claims.ExpiresAt == nil {
+		return "", errors.New("invalid code")
+	}
+	sum := sha256.Sum256([]byte(verifier))
+	if base64.RawURLEncoding.EncodeToString(sum[:]) != claims.CodeChallenge {
+		return "", errors.New("code_verifier mismatch")
+	}
+	if !a.usedAuthCodes.use(claims.ID, claims.ExpiresAt.Time, a.now()) {
+		return "", errors.New("이미 쓴 code입니다")
+	}
+	return claims.Subject, nil
 }
 
 func (a *app) fetchKakaoUser(ctx context.Context, code string) (id, email string, err error) {
@@ -472,7 +584,7 @@ func (a *app) fetchKakaoUser(ctx context.Context, code string) (id, email string
 	if a.cfg.KakaoClientSecret != "" {
 		form.Set("client_secret", a.cfg.KakaoClientSecret)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://kauth.kakao.com/oauth/token", strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.kakaoAuthBase+"/oauth/token", strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", "", err
 	}

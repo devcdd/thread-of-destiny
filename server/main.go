@@ -99,8 +99,10 @@ type app struct {
 	appleKeys  appleKeySet
 	now        func() time.Time
 	// 테스트가 가짜 카카오 API로 바꿔 끼운다.
+	kakaoAuthBase  string
 	kakaoAPIBase   string
 	kakaoLocalBase string
+	usedAuthCodes  usedCodes
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
 	// 사진 원본(최대 20MB)을 동시에 몇 개까지 받아 둘지. 변환을 기다리는 요청마다 원본이 메모리에 쌓여서 따로 묶는다.
@@ -135,7 +137,7 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
 	if err := a.reencodeStoredAvatars(ctx); err != nil {
 		log.Fatalf("reencode avatars: %v", err)
 	}
