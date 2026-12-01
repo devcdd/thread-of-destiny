@@ -212,7 +212,11 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
           </Button>
         </div>
         {selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
+          // 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다.
+          !monthQuery.isPending &&
+          !monthQuery.isPlaceholderData && (
+            <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
+          )
         ) : (
           <ul className="flex flex-col gap-2">
             {selectedItems.anniversaries.map(a => (

@@ -83,3 +83,12 @@ export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
 
 /** 이용권 없이 새 글을 쓸 수 있는 날인지. 오늘과 유예 기간 안의 지난 날이다 */
 export const isFreeToWrite = (day: string, today: string) => day <= today && day >= addDays(today, -GRACE_DAYS);
+
+/**
+ * 일정 알림이 갈 때(epoch ms). 서버처럼 한국 시간으로 계산한다. remindMinutes가 null이면 undefined.
+ * 종일 일정(startTime 없음)은 그날 0시 기준이라 remindMinutes가 0 이하다
+ */
+export const reminderAt = (startsOn: string, startTime: string, remindMinutes: number | null) => {
+  if (remindMinutes === null || !startsOn) return undefined;
+  return Date.parse(`${startsOn}T${startTime || "00:00"}:00+09:00`) - remindMinutes * 60_000;
+};

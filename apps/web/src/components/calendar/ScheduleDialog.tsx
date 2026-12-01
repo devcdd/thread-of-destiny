@@ -1,10 +1,11 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { ApiError, createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
-import { formatClock, formatDayLabel } from "../../dates";
+import { formatClock, formatDayLabel, reminderAt } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { useInvalidate } from "../../queries";
 import { lastScheduleTogether, rememberScheduleTogether } from "../../settings";
+import { IS_NATIVE_SHELL } from "../../shell";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "../ui";
 import { downloadICS } from "./download";
@@ -84,19 +85,27 @@ const toInput = (s: ISchedule): IScheduleInput => ({
   remindMinutes: s.remindMinutes,
 });
 
+const baseOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
+
 const ScheduleForm = ({
   initial,
   ownerLabel,
+  ownerName,
   onSaved,
   onCancel,
 }: {
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
   ownerLabel: string;
+  /** 함께하는 일정이 아닐 때 알림을 받는 사람. 내 일정이면 "나"다 */
+  ownerName: string;
   onSaved: () => void;
   onCancel: () => void;
 }) => {
   const [form, setForm] = useState(initial);
+  // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
+  const baseUpdatedAtRef = useRef(initial.updatedAt);
+  const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -108,12 +117,19 @@ const ScheduleForm = ({
   const save = () => {
     setIsSaving(true);
     setError(undefined);
-    (initial.id ? updateSchedule(initial.id, form, initial.updatedAt) : createSchedule(form))
+    const start = baseOf(initial);
+    const remindAt = reminderAt(form.startsOn, isAllDay ? "" : form.startTime, form.remindMinutes);
+    // 손대지 않은 지난 일정의 알림까지 매번 알리지 않게, 새 일정이거나 언제와 알림을 바꿨을 때만 본다.
+    const isRemindTouched = !initial.id || start !== baseOf(form) || initial.remindMinutes !== form.remindMinutes;
+    const isRemindPast = isRemindTouched && remindAt !== undefined && remindAt <= Date.now();
+    (initial.id ? updateSchedule(initial.id, form, baseUpdatedAtRef.current) : createSchedule(form))
       .then(() => {
         haptic("success");
         // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
         if (!initial.id) rememberScheduleTogether(form.together);
-        toast(initial.id ? "일정을 고쳤어요" : "일정을 등록했어요");
+        const done = initial.id ? "일정을 고쳤어요" : "일정을 등록했어요";
+        if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
+        else toast(done);
         void invalidate.schedules();
         onSaved();
       })
@@ -191,7 +207,7 @@ const ScheduleForm = ({
           </>
         )}
       </div>
-      <Label text={form.together ? "알림 (두 사람 모두 받아요)" : "알림"}>
+      <Label text="알림">
         <span className={cx("grid gap-2", isAllDay && form.remindMinutes !== null && "grid-cols-2")}>
           <span className="relative block">
             <select
@@ -229,6 +245,12 @@ const ScheduleForm = ({
           )}
         </span>
       </Label>
+      {form.remindMinutes !== null && (
+        <p className="-mt-1.5 text-[0.8rem] break-keep text-muted">
+          {form.together ? "두 사람 모두" : `${ownerName}만`} 받아요.
+          {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
+        </p>
+      )}
       <input value={form.location} maxLength={100} placeholder="장소" onChange={event => set({ location: event.target.value })} className={cx(FIELD, "h-12")} />
       <textarea
         value={form.memo}
@@ -238,6 +260,11 @@ const ScheduleForm = ({
         onChange={event => set({ memo: event.target.value })}
         className={cx(FIELD, "resize-none py-2.5 leading-relaxed")}
       />
+      {isChangedByOther && (
+        <p className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
+          상대가 방금 이 일정을 고쳤어요. 취소하면 바뀐 내용을 볼 수 있어요.
+        </p>
+      )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       <div className="flex justify-end gap-1">
         <Button variant="ghost" onClick={onCancel}>
@@ -374,7 +401,8 @@ export const ScheduleDialog = ({
     together: lastScheduleTogether(),
     remindMinutes: null,
   };
-  const ownerLabel = !schedule || schedule.authorId === viewerId ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
+  const isOwn = !schedule || schedule.authorId === viewerId;
+  const ownerLabel = isOwn ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
   return (
     <Modal label={schedule ? schedule.title : "새 일정"} onClose={onClose} className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
       {schedule && !isEditing ? (
@@ -389,6 +417,7 @@ export const ScheduleDialog = ({
         <ScheduleForm
           initial={schedule ? { ...toInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : empty}
           ownerLabel={ownerLabel}
+          ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}
           onCancel={schedule ? () => setIsEditing(false) : onClose}
         />

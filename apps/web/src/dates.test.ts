@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, isFreeToWrite, monthGrid, monthRange } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
   it("시각과 달 범위를 다룬다", () => {
@@ -27,6 +27,12 @@ describe("dates", () => {
     expect(daysTogether("2026-11-30", "2026-11-30")).toBe(1);
     expect(daysTogether("2026-11-01", "2026-11-30")).toBe(30);
     expect(daysTogether("2025-11-30", "2026-11-30")).toBe(366);
+  });
+
+  it("일정 알림 시각을 한국 시간으로 계산한다", () => {
+    expect(reminderAt("2026-12-24", "19:00", 30)).toBe(Date.parse("2026-12-24T18:30:00+09:00"));
+    expect(reminderAt("2026-12-24", "", -540)).toBe(Date.parse("2026-12-24T09:00:00+09:00"));
+    expect(reminderAt("2026-12-24", "19:00", null)).toBeUndefined();
   });
 
   it("요일을 붙여 보여 준다", () => {
