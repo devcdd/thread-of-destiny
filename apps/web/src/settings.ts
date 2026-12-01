@@ -4,11 +4,6 @@ import { nativeApp } from "./nativeApp";
 
 export type TFont = "hand" | "sans";
 
-export const FONT_OPTIONS: { id: TFont; label: string }[] = [
-  { id: "hand", label: "손글씨" },
-  { id: "sans", label: "프리텐다드" },
-];
-
 export type TTheme = "system" | "light" | "dark";
 
 export const THEME_OPTIONS: { id: TTheme; label: string }[] = [

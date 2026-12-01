@@ -4,7 +4,7 @@ import { PALETTE } from "../colors";
 import { haptic } from "../haptics";
 import { resizeAvatar } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
-import { FONT_OPTIONS, THEME_OPTIONS, type TFont, type TTheme } from "../settings";
+import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { NotificationRow } from "./NotificationRow";
 import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
 
@@ -183,25 +183,37 @@ export const SettingsDialog = ({
           <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
         </Row>
         <Row label="글꼴">
-          <Segmented options={FONT_OPTIONS} value={font} onChange={onFontChange} />
-          {font === "hand" && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {HAND_FONTS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={id === handFontId}
-                  onClick={() => onHandFontChange(id)}
-                  className={cx(
-                    "h-8 rounded-full border px-3 text-[0.85rem] transition-colors",
-                    id === handFontId ? "border-ink bg-ink text-paper" : "border-line text-muted hover:text-ink",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="relative">
+            <select
+              aria-label="글꼴"
+              value={font === "sans" ? "sans" : handFontId}
+              onChange={event => {
+                const id = event.target.value;
+                if (id === "sans") return onFontChange("sans");
+                onHandFontChange(id);
+                onFontChange("hand");
+              }}
+              className="block h-12 w-full appearance-none rounded-xl border border-line bg-card pr-10 pl-4 text-ink outline-none focus:border-ink/40"
+            >
+              <optgroup label="손글씨">
+                {HAND_FONTS.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="기본">
+                <option value="sans">프리텐다드</option>
+              </optgroup>
+            </select>
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 fill-none stroke-muted stroke-2"
+            >
+              <path d="M6 9.5l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
         </Row>
         {startedOn && (
           <Row label="사귄 날">
