@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,9 @@ type scheduleInput struct {
 	Memo      string `json:"memo"`
 	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
 	Together bool `json:"together"`
+	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
+	// 종일 일정은 그날 0시를 기준으로 0에서 -1439까지 받아서, 음수면 그만큼 늦은 그날의 시각에 알린다(-540은 오전 9시).
+	RemindMinutes *int `json:"remindMinutes"`
 }
 
 type scheduleFields struct {
@@ -43,6 +47,24 @@ type scheduleFields struct {
 	Location  string
 	Memo      string
 	Together  bool
+	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하로 그날 안의 시각을 뜻한다.
+	RemindMinutes *int
+}
+
+// 시간 일정의 알림 선택지(분). 정각, 10분 전, 30분 전, 1시간 전, 하루 전이다. 화면의 REMIND_OPTIONS와 맞춘다.
+var timedRemindMinutes = []int{0, 10, 30, 60, 24 * 60}
+
+// remindAt은 알림을 보낼 시각이다. 알리지 않는 일정이면 nil이다.
+func (f scheduleFields) remindAt() *time.Time {
+	if f.RemindMinutes == nil {
+		return nil
+	}
+	anchor := clockOn(f.StartsOn, "00:00")
+	if f.StartTime != nil {
+		anchor = clockOn(f.StartsOn, *f.StartTime)
+	}
+	at := anchor.Add(-time.Duration(*f.RemindMinutes) * time.Minute)
+	return &at
 }
 
 // limitRunes는 앞뒤 공백을 지우고 길이를 본다. subject에는 조사까지 붙여 넘긴다(예: "장소는").
@@ -117,6 +139,17 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 		return f, errors.New("끝나는 시각은 시작하는 시각보다 뒤여야 합니다")
 	}
 	f.StartTime, f.EndTime = start, end
+
+	if in.RemindMinutes != nil {
+		switch {
+		case start == nil && (*in.RemindMinutes > 0 || *in.RemindMinutes <= -24*60):
+			return f, errors.New("종일 일정은 그날 안의 시각에만 알릴 수 있습니다")
+		case start != nil && !slices.Contains(timedRemindMinutes, *in.RemindMinutes):
+			return f, errors.New("알림 시각을 다시 골라 주세요")
+		}
+		minutes := *in.RemindMinutes
+		f.RemindMinutes = &minutes
+	}
 	return f, nil
 }
 

@@ -17,29 +17,31 @@ import (
 // 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고치고 지운다. 기념일은 저장하지 않고 사귄 날에서 계산한다.
 
 type schedule struct {
-	ID        string    `json:"id"`
-	AuthorID  string    `json:"authorId"`
-	Title     string    `json:"title"`
-	StartsOn  string    `json:"startsOn"`
-	EndsOn    string    `json:"endsOn"`
-	StartTime *string   `json:"startTime"`
-	EndTime   *string   `json:"endTime"`
-	Location  string    `json:"location"`
-	Memo      string    `json:"memo"`
-	Together  bool      `json:"together"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID        string  `json:"id"`
+	AuthorID  string  `json:"authorId"`
+	Title     string  `json:"title"`
+	StartsOn  string  `json:"startsOn"`
+	EndsOn    string  `json:"endsOn"`
+	StartTime *string `json:"startTime"`
+	EndTime   *string `json:"endTime"`
+	Location  string  `json:"location"`
+	Memo      string  `json:"memo"`
+	Together  bool    `json:"together"`
+	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
+	RemindMinutes *int      `json:"remindMinutes"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
-	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, created_at, updated_at`
+	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at`
 
 func scanSchedule(row pgx.Row) (schedule, error) {
 	var (
 		s          schedule
 		start, end time.Time
 	)
-	err := row.Scan(&s.ID, &s.AuthorID, &s.Title, &start, &end, &s.StartTime, &s.EndTime, &s.Location, &s.Memo, &s.Together, &s.CreatedAt, &s.UpdatedAt)
+	err := row.Scan(&s.ID, &s.AuthorID, &s.Title, &start, &end, &s.StartTime, &s.EndTime, &s.Location, &s.Memo, &s.Together, &s.RemindMinutes, &s.CreatedAt, &s.UpdatedAt)
 	s.StartsOn, s.EndsOn = formatDay(start), formatDay(end)
 	return s, err
 }
@@ -47,12 +49,16 @@ func scanSchedule(row pgx.Row) (schedule, error) {
 func (s schedule) fields() scheduleFields {
 	start, _ := parseDay(s.StartsOn)
 	end, _ := parseDay(s.EndsOn)
-	return scheduleFields{Title: s.Title, StartsOn: start, EndsOn: end, StartTime: s.StartTime, EndTime: s.EndTime, Location: s.Location, Memo: s.Memo, Together: s.Together}
+	return scheduleFields{Title: s.Title, StartsOn: start, EndsOn: end, StartTime: s.StartTime, EndTime: s.EndTime, Location: s.Location, Memo: s.Memo, Together: s.Together, RemindMinutes: s.RemindMinutes}
 }
 
 func (s schedule) icsEvent() icsEvent {
 	return icsEventOf(s.fields(), "schedule-"+s.ID+"@thread-of-destiny", s.UpdatedAt)
 }
+
+// remindedAtExpr는 저장할 때 알림을 다시 보낼 수 있게 비운다. 다만 알릴 때가 이미 지났으면 고치자마자 알림이 가지 않게 보낸 것으로 친다.
+// $12에 remind_at을 받는다.
+const remindedAtExpr = `case when $12::timestamptz <= now() then now() end`
 
 // 한 번에 보는 범위. 달력 한 장과 다가오는 한 해 목록이 들어간다.
 const scheduleRangeMaxDays = 400
@@ -121,9 +127,10 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	u := currentUser(r)
 	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
-		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10) returning `+scheduleCols,
-		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together))
+		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
+			remind_minutes, remind_at, reminded_at)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`) returning `+scheduleCols,
+		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes, f.remindAt()))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -143,16 +150,7 @@ func scheduleNoteBody(f scheduleFields) string {
 		when += fmt.Sprintf("~%d월 %d일", int(f.EndsOn.Month()), f.EndsOn.Day())
 	}
 	if f.StartTime != nil {
-		t, _ := time.Parse(timeLayout, *f.StartTime)
-		half := "오전"
-		if t.Hour() >= 12 {
-			half = "오후"
-		}
-		hour := t.Hour() % 12
-		if hour == 0 {
-			hour = 12
-		}
-		when += fmt.Sprintf(" %s %d:%02d", half, hour, t.Minute())
+		when += " " + clockLabel(*f.StartTime)
 	}
 	return when + " " + f.Title
 }
@@ -165,9 +163,11 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
-			location = $8, memo = $9, together = $10, updated_at = now()
+			location = $8, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
+			updated_at = now()
 		where id::text = $1 and couple_id = $2 returning `+scheduleCols,
-		r.PathValue("id"), currentUser(r).CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together))
+		r.PathValue("id"), currentUser(r).CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
+		f.RemindMinutes, f.remindAt()))
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
 		return

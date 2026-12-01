@@ -142,6 +142,8 @@ func main() {
 		log.Print("더미 데이터를 다시 넣었습니다")
 	}
 
+	go a.runScheduleReminders(ctx)
+
 	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.apns != nil)
 	srv := &http.Server{Addr: cfg.Addr, Handler: logMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())

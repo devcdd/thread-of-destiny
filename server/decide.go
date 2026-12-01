@@ -364,7 +364,7 @@ func (a *app) handleAddQuestionMessage(w http.ResponseWriter, r *http.Request) {
 		if _, err = a.db.Exec(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, d.ID, u.ID, text); err != nil {
 			return http.StatusInternalServerError, err
 		}
-		a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + " · " + clip(d.Title), Body: clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
+		a.notifyPartner(u, pushNote{Kind: pushChat, Title: u.Nickname + " · " + clip(d.Title), Body: clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
 		return 0, nil
 	})
 }

@@ -139,9 +139,13 @@ const (
 	pushDiary    = "diary"
 	pushComment  = "comment"
 	pushSchedule = "schedule"
+	// 우리 이거 정하자의 대화. 예전에는 일상 기록 댓글(comment)과 묶여 있었다.
+	pushChat = "chat"
+	// 일정 알림. 일정 주인에게 정한 때에 보낸다.
+	pushReminder = "reminder"
 )
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder}
 
 type pushNote struct {
 	Kind  string
@@ -191,33 +195,47 @@ func (a *app) notifyPartner(from user, note pushNote) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		rows, err := a.db.Query(ctx, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
+		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
 			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *from.CoupleID, from.ID, note.Kind)
+	}()
+}
+
+// notifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 일정 알림처럼 요청 밖에서 보낼 때 쓴다.
+func (a *app) notifyUsers(ctx context.Context, userIDs []string, note pushNote) {
+	if a.apns == nil || len(userIDs) == 0 {
+		return
+	}
+	a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
+		where p.id::text = any($1) and not ($2 = any(p.push_muted))`, userIDs, note.Kind)
+}
+
+// pushTo는 query가 고른 기기들에 보낸다. 사라진 기기 토큰은 지운다.
+func (a *app) pushTo(ctx context.Context, note pushNote, query string, args ...any) {
+	rows, err := a.db.Query(ctx, query, args...)
+	if err != nil {
+		log.Printf("push: %v", err)
+		return
+	}
+	type device struct{ token, environment string }
+	var devices []device
+	for rows.Next() {
+		var d device
+		if err := rows.Scan(&d.token, &d.environment); err == nil {
+			devices = append(devices, d)
+		}
+	}
+	rows.Close()
+	payload := note.payload()
+	for _, d := range devices {
+		err := a.apns.send(ctx, d.token, d.environment, payload)
+		if errors.Is(err, errDeviceGone) {
+			_, _ = a.db.Exec(ctx, `delete from device_tokens where token = $1`, d.token)
+			continue
+		}
 		if err != nil {
 			log.Printf("push: %v", err)
-			return
 		}
-		type device struct{ token, environment string }
-		var devices []device
-		for rows.Next() {
-			var d device
-			if err := rows.Scan(&d.token, &d.environment); err == nil {
-				devices = append(devices, d)
-			}
-		}
-		rows.Close()
-		payload := note.payload()
-		for _, d := range devices {
-			err := a.apns.send(ctx, d.token, d.environment, payload)
-			if errors.Is(err, errDeviceGone) {
-				_, _ = a.db.Exec(ctx, `delete from device_tokens where token = $1`, d.token)
-				continue
-			}
-			if err != nil {
-				log.Printf("push: %v", err)
-			}
-		}
-	}()
+	}
 }
 
 // PUT /api/me/device-token — 앱이 받은 APNs 기기 토큰을 지금 사용자에게 묶는다.

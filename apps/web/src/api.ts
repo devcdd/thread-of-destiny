@@ -33,7 +33,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "diary" | "comment" | "schedule";
+export type TPushKind = "poke" | "question" | "diary" | "comment" | "schedule" | "chat" | "reminder";
 
 export interface IComment {
   id: string;
@@ -321,6 +321,11 @@ export interface IScheduleInput {
   memo: string;
   /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 등록한 사람의 일정이다 */
   together: boolean;
+  /**
+   * 시작보다 몇 분 먼저 일정 주인에게 알릴지. null이면 알리지 않는다.
+   * 종일 일정은 그날 0시 기준이라 0 이하로 그날 안의 시각을 뜻한다(-540은 오전 9시)
+   */
+  remindMinutes: number | null;
 }
 
 export interface ISchedule {
@@ -334,6 +339,7 @@ export interface ISchedule {
   location: string;
   memo: string;
   together: boolean;
+  remindMinutes: number | null;
   createdAt: string;
   updatedAt: string;
 }

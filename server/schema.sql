@@ -99,6 +99,12 @@ create table if not exists schedules (
 create index if not exists idx_schedules_couple_id on schedules (couple_id, starts_on);
 -- 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true다. 아니면 등록한 사람의 일정으로 본다.
 alter table schedules add column if not exists together boolean not null default false;
+-- 일정 알림. remind_minutes는 시작 시각(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지이고, null이면 알리지 않는다.
+-- remind_at은 저장할 때 계산해 두는 보낼 시각이고, reminded_at은 보냈거나 이미 지나서 보내지 않기로 한 때다.
+alter table schedules add column if not exists remind_minutes integer;
+alter table schedules add column if not exists remind_at timestamptz;
+alter table schedules add column if not exists reminded_at timestamptz;
+create index if not exists idx_schedules_remind_at on schedules (remind_at) where reminded_at is null;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
@@ -211,3 +217,15 @@ create table if not exists entry_likes (
     updated_at timestamptz not null default now(),
     primary key (entry_id, user_id)
 );
+
+-- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
+create table if not exists data_migrations (
+    name text primary key,
+    applied_at timestamptz not null default now()
+);
+-- 우리 이거 정하자 대화 알림을 댓글(comment)에서 chat으로 나눴다. 댓글 알림을 꺼 둔 사람은 대화 알림도 꺼진 채로 둔다.
+with first_run as (
+    insert into data_migrations (name) values ('split-chat-push') on conflict do nothing returning 1
+)
+update users set push_muted = array_append(push_muted, 'chat')
+where exists (select 1 from first_run) and 'comment' = any(push_muted) and not ('chat' = any(push_muted));

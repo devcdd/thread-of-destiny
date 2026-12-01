@@ -6,7 +6,7 @@ import { josa } from "../../josa";
 import { useInvalidate } from "../../queries";
 import { lastScheduleTogether, rememberScheduleTogether } from "../../settings";
 import { useToast } from "../Toast";
-import { Button, cx, DateInput, Modal, Segmented } from "../ui";
+import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "../ui";
 import { downloadICS } from "./download";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -18,6 +18,31 @@ export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime
   const start = `${formatDayLabel(s.startsOn)} ${formatClock(s.startTime)}`;
   if (isOneDay) return s.endTime ? `${start} ~ ${formatClock(s.endTime)}` : start;
   return `${start} ~ ${formatDayLabel(s.endsOn)}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`;
+};
+
+// 서버의 timedRemindMinutes와 맞춘다. 종일 일정은 선택지 대신 그날 알릴 시각을 고른다.
+const TIMED_REMIND_OPTIONS = [
+  { minutes: 0, label: "정각에" },
+  { minutes: 10, label: "10분 전" },
+  { minutes: 30, label: "30분 전" },
+  { minutes: 60, label: "1시간 전" },
+  { minutes: 24 * 60, label: "하루 전" },
+];
+
+/** 종일 일정의 remindMinutes(그날 0시보다 몇 분 먼저, 0 이하)와 "HH:MM"을 서로 바꾼다 */
+const allDayClockOf = (remindMinutes: number) => {
+  const minutes = -remindMinutes;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+const allDayRemindOf = (clock: string) => {
+  const [h = 0, m = 0] = clock.split(":").map(Number);
+  return -(h * 60 + m);
+};
+
+const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
+  if (s.remindMinutes === null) return undefined;
+  if (!s.startTime) return `그날 ${formatClock(allDayClockOf(s.remindMinutes))}에 알림`;
+  return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
 
 const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -43,6 +68,7 @@ const toInput = (s: ISchedule): IScheduleInput => ({
   location: s.location,
   memo: s.memo,
   together: s.together,
+  remindMinutes: s.remindMinutes,
 });
 
 const ScheduleForm = ({
@@ -113,7 +139,13 @@ const ScheduleForm = ({
         <input
           type="checkbox"
           checked={isAllDay}
-          onChange={event => set(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" })}
+          onChange={event =>
+            set({
+              ...(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" }),
+              // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 켜 두었던 알림은 둘 다 되는 정각(종일은 그날 00:00)으로 맞춘다.
+              remindMinutes: form.remindMinutes === null ? null : 0,
+            })
+          }
           className="size-4 accent-ink"
         />
         하루 종일
@@ -124,7 +156,12 @@ const ScheduleForm = ({
             value={form.startsOn}
             required
             // 시작을 끝보다 뒤로 옮기면 끝도 같이 옮긴다.
-            onChange={event => set({ startsOn: event.target.value, endsOn: form.endsOn < event.target.value ? event.target.value : form.endsOn })}
+            onChange={event =>
+              set({
+                startsOn: event.target.value,
+                endsOn: form.endsOn < event.target.value ? event.target.value : form.endsOn,
+              })
+            }
           />
         </Label>
         <Label text="끝">
@@ -137,13 +174,45 @@ const ScheduleForm = ({
           </>
         )}
       </div>
-      <input
-        value={form.location}
-        maxLength={100}
-        placeholder="장소"
-        onChange={event => set({ location: event.target.value })}
-        className={cx(FIELD, "h-12")}
-      />
+      <Label text={form.together ? "알림 (두 사람 모두 받아요)" : "알림"}>
+        <span className={cx("grid gap-2", isAllDay && form.remindMinutes !== null && "grid-cols-2")}>
+          <span className="relative block">
+            <select
+              // 종일 일정은 켜고 끄기만 고르고, 시각은 옆 칸에서 정한다.
+              value={form.remindMinutes === null ? "" : isAllDay ? "day" : form.remindMinutes}
+              onChange={event =>
+                set({
+                  remindMinutes: event.target.value === "" ? null : event.target.value === "day" ? 0 : Number(event.target.value),
+                })
+              }
+              className={cx(FIELD, "h-12 appearance-none pr-10")}
+            >
+              <option value="">알리지 않음</option>
+              {isAllDay ? (
+                <option value="day">그날 알림</option>
+              ) : (
+                TIMED_REMIND_OPTIONS.map(o => (
+                  <option key={o.minutes} value={o.minutes}>
+                    {o.label}
+                  </option>
+                ))
+              )}
+            </select>
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rotate-90 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </span>
+          {isAllDay && form.remindMinutes !== null && (
+            <TimeInput
+              value={allDayClockOf(form.remindMinutes)}
+              required
+              aria-label="알림 시각"
+              onChange={event => event.target.value && set({ remindMinutes: allDayRemindOf(event.target.value) })}
+            />
+          )}
+        </span>
+      </Label>
+      <input value={form.location} maxLength={100} placeholder="장소" onChange={event => set({ location: event.target.value })} className={cx(FIELD, "h-12")} />
       <textarea
         value={form.memo}
         maxLength={1000}
@@ -200,6 +269,7 @@ const ScheduleView = ({
       <div>
         <h2 className="text-[1.2rem] leading-snug font-bold break-keep">{schedule.title}</h2>
         <p className="mt-1 text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
+        {remindLabel(schedule) && <p className="mt-0.5 text-[0.8rem] text-muted">{remindLabel(schedule)}</p>}
       </div>
       {schedule.location && (
         <p className="text-[0.9rem] break-keep">
@@ -285,6 +355,7 @@ export const ScheduleDialog = ({
     location: "",
     memo: "",
     together: lastScheduleTogether(),
+    remindMinutes: null,
   };
   const ownerLabel = !schedule || schedule.authorId === viewerId ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
   return (
