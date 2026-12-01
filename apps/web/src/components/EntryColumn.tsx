@@ -125,6 +125,21 @@ const Composer = ({
   const [body, setBody, clearBody] = useDraft(draftKey, savedDraft?.body ?? initial, savedDraft ? Date.parse(savedDraft.savedAt) : undefined);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saved, setSaved] = useState(savedDraft);
+  // 화면을 열어 둔 사이 다른 기기에서 새로 임시저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
+  const [seenRemoteAt, setSeenRemoteAt] = useState(savedDraft?.savedAt);
+  const [incoming, setIncoming] = useState<IEntryDraft>();
+  if (savedDraft && savedDraft.savedAt !== seenRemoteAt) {
+    setSeenRemoteAt(savedDraft.savedAt);
+    if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
+      const isUntouched = !body.trim() || body === (saved?.body ?? initial);
+      if (isUntouched) {
+        setBody(savedDraft.body);
+        setSaved(savedDraft);
+      } else {
+        setIncoming(savedDraft);
+      }
+    }
+  }
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
@@ -163,6 +178,22 @@ const Composer = ({
         className={TEXTAREA}
       />
       <PhotoPicker existing={photos} draft={draft} onChange={setDraft} onError={setError} />
+      {incoming && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
+          <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
+          <button
+            type="button"
+            className="font-bold underline underline-offset-2"
+            onClick={() => {
+              setBody(incoming.body);
+              setSaved(incoming);
+              setIncoming(undefined);
+            }}
+          >
+            불러오기
+          </button>
+        </p>
+      )}
       {saved && (
         <p className="flex items-center gap-2 text-[0.8rem] text-muted">
           <span>{formatTime(saved.savedAt)}에 임시저장함</span>
