@@ -13,7 +13,7 @@ const APPLE_BUTTON_HEIGHT = 48;
 
 /** 로그인과 초대 화면의 카카오 버튼. 높이와 글자 크기는 애플 공식 버튼(버튼 높이의 43%)에 맞춘다 */
 export const KAKAO_BUTTON =
-  "flex h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[20px] font-medium text-black/85";
+  "flex h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] font-sans text-[20px] font-medium text-black/85 enabled:active:opacity-60";
 
 const appleButtonImage = (width: number, color: "black" | "white") =>
   `https://appleid.cdn-apple.com/appleid/button?${new URLSearchParams({
@@ -47,7 +47,7 @@ const AppleButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => 
       aria-label="Apple로 계속하기"
       disabled={disabled}
       onClick={onClick}
-      className="relative h-[48px] overflow-hidden rounded-xl bg-black disabled:opacity-60 dark:bg-white"
+      className="relative h-[48px] overflow-hidden rounded-xl bg-black enabled:active:opacity-60 disabled:opacity-60 dark:bg-white"
     >
       {width && (
         <>

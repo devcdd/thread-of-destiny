@@ -363,7 +363,7 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit: () => void; onDelete: () =>
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
-        className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
+        className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60"
       >
         <MoreIcon />
       </button>
@@ -487,7 +487,7 @@ const Comments = ({
           type="submit"
           aria-label="댓글 등록"
           disabled={isSending || !body.trim()}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper disabled:bg-ink/20"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
             <path d="M12 19V5M6 11l6-6 6 6" />

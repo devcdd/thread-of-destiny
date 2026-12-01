@@ -47,7 +47,7 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
 };
 
 const ARROW =
-  "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65";
+  "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65 active:opacity-60";
 
 // 두 번 탭으로 볼 간격과 거리
 const DOUBLE_TAP_MS = 300;
@@ -339,7 +339,7 @@ export const PhotoPicker = ({
 
   const tile = "relative size-16 shrink-0 overflow-hidden rounded-xl bg-line";
   const removeButton =
-    "absolute top-0 right-0 flex size-7 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white";
+    "absolute top-0 right-0 flex size-7 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white active:opacity-60";
   return (
     <div className="flex items-center gap-2">
       {kept.map(photo => (
