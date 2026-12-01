@@ -18,6 +18,18 @@ func TestDistanceKm(t *testing.T) {
 	}
 }
 
+func TestRoundLocation(t *testing.T) {
+	if got := roundCoordinate(37.5547); got != 37.55 {
+		t.Fatalf("좌표는 소수 둘째 자리까지: %v", got)
+	}
+	if got := roundCoordinate(-126.9762); got != -126.98 {
+		t.Fatalf("음수도 반올림: %v", got)
+	}
+	if got := roundDistance(325.4499); got != 325.4 {
+		t.Fatalf("거리는 소수 첫째 자리까지: %v", got)
+	}
+}
+
 func TestSearchPlaces(t *testing.T) {
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

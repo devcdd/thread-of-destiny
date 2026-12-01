@@ -200,6 +200,9 @@ alter table users add column if not exists push_muted text[] not null default '{
 alter table users add column if not exists location_label text;
 alter table users add column if not exists location_lat double precision;
 alter table users add column if not exists location_lng double precision;
+-- 좌표는 소수 둘째 자리(약 1km)까지만 둔다. 그 전에 저장한 정확한 좌표도 같은 단위로 줄인다.
+update users set location_lat = round(location_lat::numeric, 2), location_lng = round(location_lng::numeric, 2)
+where location_lat::numeric <> round(location_lat::numeric, 2) or location_lng::numeric <> round(location_lng::numeric, 2);
 
 -- 질문과 상관없는 콕 찌르기. 너무 자주 찌르지 않게 사람마다 마지막으로 찌른 때만 둔다.
 create table if not exists pokes (

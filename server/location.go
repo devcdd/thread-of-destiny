@@ -45,6 +45,13 @@ func distanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 	return 2 * earthRadiusKm * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
+// roundCoordinate는 좌표를 소수 둘째 자리(위도 방향 약 1.1km)로 줄인다. 상대가 자기 위치를 바꿔 가며 거리를 재면
+// 내 좌표를 삼변측량으로 알아낼 수 있어서, 정확한 좌표는 처음부터 저장하지 않는다.
+func roundCoordinate(v float64) float64 { return math.Round(v*100) / 100 }
+
+// roundDistance는 화면이 보여 주는 소수 첫째 자리까지만 남긴다.
+func roundDistance(km float64) float64 { return math.Round(km*10) / 10 }
+
 func validCoordinate(lat, lng float64) bool {
 	return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !math.IsNaN(lat) && !math.IsNaN(lng)
 }
@@ -166,7 +173,7 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`,
-		currentUser(r).ID, body.Label, body.Lat, body.Lng); err != nil {
+		currentUser(r).ID, body.Label, roundCoordinate(body.Lat), roundCoordinate(body.Lng)); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -202,6 +209,6 @@ func (a *app) locationOf(ctx context.Context, u user) (*myLocation, *float64, er
 	if lat == nil || lng == nil || pLat == nil || pLng == nil {
 		return loc, nil, nil
 	}
-	km := distanceKm(*lat, *lng, *pLat, *pLng)
+	km := roundDistance(distanceKm(*lat, *lng, *pLat, *pLng))
 	return loc, &km, nil
 }
