@@ -151,6 +151,55 @@ func (a *app) loadInvite(ctx context.Context, code string) (inviteResponse, erro
 	return res, nil
 }
 
+// 로그인 없이 여는 초대 화면에 줄 초대한 사람 정보. 링크만 있으면 누구나 보므로 이름과 사진, 색만 준다.
+type publicInviter struct {
+	Nickname  string  `json:"nickname"`
+	AvatarURL *string `json:"avatarUrl"`
+	Color     *string `json:"color"`
+}
+
+// publicInvite는 GET /api/invites/{code}의 응답이다. 쓸 수 없는 초대(만료, 사용됨)는 status만 준다.
+type publicInvite struct {
+	Status    inviteStatus   `json:"status"`
+	Code      string         `json:"code,omitempty"`
+	Inviter   *publicInviter `json:"inviter,omitempty"`
+	ExpiresAt *time.Time     `json:"expiresAt,omitempty"`
+	StartedOn string         `json:"startedOn,omitempty"`
+	// 로그인한 채로 열었을 때만 있다. 내가 만든 초대면 true다.
+	Mine *bool `json:"mine,omitempty"`
+}
+
+func publicInviteOf(res inviteResponse, viewerID string) publicInvite {
+	if res.Status != inviteValid {
+		return publicInvite{Status: res.Status}
+	}
+	out := publicInvite{
+		Status:    res.Status,
+		Code:      res.Code,
+		Inviter:   &publicInviter{Nickname: res.Inviter.Nickname, AvatarURL: res.Inviter.AvatarURL, Color: res.Inviter.Color},
+		ExpiresAt: &res.ExpiresAt,
+		StartedOn: res.StartedOn,
+	}
+	if viewerID != "" {
+		mine := viewerID == res.Inviter.ID
+		out.Mine = &mine
+	}
+	return out
+}
+
+// optionalUserID는 Authorization 헤더가 있고 유효한 access token이면 그 사용자 id를, 아니면 빈 문자열을 돌려준다.
+func (a *app) optionalUserID(r *http.Request) string {
+	token, err := bearerToken(r.Header.Get("Authorization"))
+	if err != nil {
+		return ""
+	}
+	claims, err := a.parseServerToken(token, "access")
+	if err != nil {
+		return ""
+	}
+	return claims.Subject
+}
+
 // GET /api/invites/{code} — 로그인 없이 연다. 받은 사람이 누가 보냈는지 보고 맞는지 고른다.
 func (a *app) handleGetInvite(w http.ResponseWriter, r *http.Request) {
 	res, err := a.loadInvite(r.Context(), r.PathValue("code"))
@@ -162,7 +211,7 @@ func (a *app) handleGetInvite(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, publicInviteOf(res, a.optionalUserID(r)))
 }
 
 // POST /api/invites/{code}/accept — 받은 사람이 로그인하고 닉네임을 정한 뒤 두 사람을 커플로 잇는다.
@@ -315,8 +364,10 @@ func (a *app) handleInviteCard(w http.ResponseWriter, r *http.Request) {
 		URL:         origin + "/invite?code=" + code,
 	}
 	if res, err := a.loadInvite(r.Context(), code); err == nil {
-		card.Title = fmt.Sprintf("%s님이 운명의 실로 초대했어요", res.Inviter.Nickname)
-		if res.Status != inviteValid {
+		// 쓸 수 없는 초대는 링크가 퍼져도 초대한 사람을 알 수 없게 이름을 넣지 않는다.
+		if res.Status == inviteValid {
+			card.Title = fmt.Sprintf("%s님이 운명의 실로 초대했어요", res.Inviter.Nickname)
+		} else {
 			card.Description = "이 초대는 이미 쓰였거나 만료됐어요. 새 초대를 받아 주세요."
 		}
 	}
