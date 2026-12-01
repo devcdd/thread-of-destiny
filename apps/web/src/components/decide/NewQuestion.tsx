@@ -129,7 +129,7 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
                   className={INPUT}
                 />
                 {options.length > 2 && (
-                  <Button variant="ghost" className="h-10 shrink-0 px-2" onClick={() => setOptions(current => current.filter((_, i) => i !== index))}>
+                  <Button variant="ghost" size="sm" className="h-10" onClick={() => setOptions(current => current.filter((_, i) => i !== index))}>
                     빼기
                   </Button>
                 )}

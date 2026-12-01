@@ -146,15 +146,9 @@ export const SettingsDialog = ({
   };
 
   return (
-    // 제목은 스크롤 영역 밖에 두어 늘 창 맨 위에 붙어 있고, 아래 내용만 스크롤된다.
     // 휴대폰은 양옆 여백만 남기고 채우고, 넓은 화면은 화면 폭을 따라 넓어지되 줄이 너무 길어지지 않게 막는다.
-    <Modal
-      label="설정"
-      onClose={onClose}
-      className="flex max-h-[calc(100dvh-5rem)] max-w-none! flex-col overflow-hidden p-0! sm:w-[80vw] sm:max-w-xl!"
-    >
-      <h2 className="shrink-0 border-b border-line px-5 pt-5 pb-3 text-[1.2rem] font-bold">설정</h2>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+    <Modal label="설정" title="설정" onClose={onClose} className="max-w-none! sm:w-[80vw] sm:max-w-xl!">
+      <div>
         <Row label="내 프로필">
           <div className="flex items-center gap-3">
             <Avatar user={user} color={color} size={56} />
@@ -191,9 +185,9 @@ export const SettingsDialog = ({
               value={nickname}
               maxLength={20}
               onChange={event => setNickname(event.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 outline-none focus:border-ink/40"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none focus:border-ink/40"
             />
-            <Button type="submit" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
+            <Button type="submit" size="lg" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
               {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
             </Button>
           </form>
@@ -234,7 +228,7 @@ export const SettingsDialog = ({
               />
             </label>
             {user.color && (
-              <Button variant="ghost" className="h-8 px-2" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }), "기본 색으로 돌렸어요")}>
+              <Button variant="ghost" size="sm" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }), "기본 색으로 돌렸어요")}>
                 기본 색
               </Button>
             )}
@@ -293,7 +287,7 @@ export const SettingsDialog = ({
             <div className="flex items-center gap-2">
               <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
               {startedOnDraft && startedOnDraft !== startedOn && (
-                <Button variant="primary" className="h-12 shrink-0 px-5" disabled={isSavingStartedOn} onClick={saveStartedOn}>
+                <Button variant="primary" size="lg" disabled={isSavingStartedOn} onClick={saveStartedOn}>
                   {isSavingStartedOn ? "저장 중" : "저장"}
                 </Button>
               )}

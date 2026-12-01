@@ -25,7 +25,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
   const canGoForward = month < monthOf(today);
 
   return (
-    <Modal label="날짜 고르기" onClose={onClose}>
+    <Modal label="날짜 고르기" title="날짜 고르기" onClose={onClose}>
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"

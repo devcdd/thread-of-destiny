@@ -56,7 +56,7 @@ export const LocationSetting = ({
       {label && (
         <div className="mt-3 flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate font-bold">{label}</p>
-          <Button variant="ghost" className="h-8 shrink-0 px-2" disabled={isBusy} onClick={() => void clear()}>
+          <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => void clear()}>
             지우기
           </Button>
         </div>
@@ -86,7 +86,7 @@ export const LocationSetting = ({
           onChange={event => setQuery(event.target.value)}
           className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
-        <Button type="submit" variant="primary" className="h-12 shrink-0 px-5" disabled={isBusy || !query.trim()}>
+        <Button type="submit" variant="primary" size="lg" disabled={isBusy || !query.trim()}>
           찾기
         </Button>
       </form>

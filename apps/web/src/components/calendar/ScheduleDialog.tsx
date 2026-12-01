@@ -1,4 +1,4 @@
-import { useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { ApiError, createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
 import { inkOf } from "../../colors";
 import { formatClock, formatDayLabel, reminderAt } from "../../dates";
@@ -94,6 +94,7 @@ const ScheduleForm = ({
   ownerName,
   onSaved,
   onCancel,
+  onDirtyChange,
 }: {
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
@@ -102,11 +103,15 @@ const ScheduleForm = ({
   ownerName: string;
   onSaved: () => void;
   onCancel: () => void;
+  /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
+  onDirtyChange: (isDirty: boolean) => void;
 }) => {
   const [form, setForm] = useState(initial);
   // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
   const baseUpdatedAtRef = useRef(initial.updatedAt);
   const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
+  const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => form[key] !== initial[key]);
+  useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -312,8 +317,7 @@ const ScheduleView = ({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h2 className="text-[1.2rem] leading-snug font-bold break-keep">{schedule.title}</h2>
-        <p className="mt-1 text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
+        <p className="text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
         {remindLabel(schedule) && <p className="mt-0.5 text-[0.8rem] text-muted">{remindLabel(schedule)}</p>}
       </div>
       {schedule.location && (
@@ -391,6 +395,7 @@ export const ScheduleDialog = ({
   onClose: () => void;
 }) => {
   const [isEditing, setIsEditing] = useState(!schedule);
+  const [isDirty, setIsDirty] = useState(false);
   const empty: IScheduleInput = {
     title: "",
     startsOn: newDay ?? "",
@@ -405,7 +410,13 @@ export const ScheduleDialog = ({
   const isOwn = !schedule || schedule.authorId === viewerId;
   const ownerLabel = isOwn ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
   return (
-    <Modal label={schedule ? schedule.title : "새 일정"} onClose={onClose} className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+    <Modal
+      label={schedule ? schedule.title : "새 일정"}
+      // 보기 화면에만 닫기 버튼을 둔다. 고치는 화면은 취소 버튼으로 닫는다.
+      title={schedule && !isEditing ? schedule.title : undefined}
+      onClose={onClose}
+      dismissible={!(isEditing && isDirty)}
+    >
       {schedule && !isEditing ? (
         <ScheduleView
           schedule={schedule}
@@ -420,7 +431,15 @@ export const ScheduleDialog = ({
           ownerLabel={ownerLabel}
           ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}
-          onCancel={schedule ? () => setIsEditing(false) : onClose}
+          onCancel={
+            schedule
+              ? () => {
+                  setIsDirty(false);
+                  setIsEditing(false);
+                }
+              : onClose
+          }
+          onDirtyChange={setIsDirty}
         />
       )}
     </Modal>

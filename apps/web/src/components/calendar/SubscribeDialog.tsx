@@ -52,9 +52,8 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
   };
 
   return (
-    <Modal label="캘린더 구독" onClose={onClose} className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
-      <h2 className="text-[1.1rem] font-bold">캘린더 구독</h2>
-      <p className="mt-1 text-[0.9rem] break-keep text-muted">
+    <Modal label="캘린더 구독" title="캘린더 구독" onClose={onClose}>
+      <p className="text-[0.9rem] break-keep text-muted">
         구독해 두면 휴대폰 캘린더가 우리 일정과 기념일을 몇 시간마다 알아서 받아 가요. 주소를 아는 사람은 누구나 볼 수 있으니 둘만 간직해 주세요.
       </p>
       {feed.isPending ? (

@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 import { inkOf } from "../colors";
 
@@ -28,15 +28,26 @@ const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
   ghost: "text-muted hover:text-ink disabled:text-muted/50",
 };
 
+type TButtonSize = "sm" | "md" | "lg";
+
+// cx는 클래스를 이어 붙이기만 해서 className으로 h-8, px-2를 덧붙이면 기본 h-9, px-4에 진다. 높이와 좌우 여백은 size로 고른다.
+const BUTTON_SIZES: Record<TButtonSize, string> = {
+  sm: "h-8 px-2.5",
+  md: "h-9 px-4",
+  lg: "h-12 px-5",
+};
+
 export const Button = ({
   variant = "line",
+  size = "md",
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: TButtonVariant }) => (
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: TButtonVariant; size?: TButtonSize }) => (
   <button
     type="button"
     className={cx(
-      "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[0.9rem] transition-colors disabled:cursor-not-allowed",
+      "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.9rem] whitespace-nowrap transition-[color,background-color,border-color,opacity] enabled:active:opacity-60 disabled:cursor-not-allowed",
+      BUTTON_SIZES[size],
       BUTTON_VARIANTS[variant],
       className,
     )}
@@ -111,40 +122,76 @@ export const useIsOverlayOpen = () =>
     () => scrollLocks > 0,
   );
 
-/** 바깥을 누르거나 Esc를 누르면 닫힌다 */
+/**
+ * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
+ * 입력 중인 창은 dismissible을 false로 넘겨서 바깥 탭이나 Esc로 쓰던 내용이 사라지지 않게 한다
+ */
 export const Modal = ({
   label,
+  title,
   onClose,
+  dismissible = true,
   children,
   className,
 }: {
   label: string;
+  title?: ReactNode;
   onClose: () => void;
+  dismissible?: boolean;
   children: ReactNode;
   className?: string;
 }) => {
   useScrollLock();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // 렌더 중에 잡아야 안쪽 입력칸의 autoFocus가 초점을 가져가기 전의 요소를 기억한다.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && dismissible) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, dismissible]);
   return (
     <div
       className="fixed inset-0 z-[45] flex items-start justify-center overscroll-contain bg-black/40 px-4 pt-16 pb-6 dark:bg-black/60"
       onMouseDown={event => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && dismissible) onClose();
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal
         aria-label={label}
-        className={cx("w-full max-w-sm rounded-3xl border border-line bg-card p-5 shadow-lg shadow-ink/5", className)}
+        tabIndex={-1}
+        className={cx(
+          // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다.
+          "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
+          className,
+        )}
       >
-        {children}
+        {title !== undefined && (
+          <div className="flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5">
+            <h2 className="min-w-0 flex-1 pt-2 text-[1.1rem] leading-snug font-bold break-keep">{title}</h2>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={onClose}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        )}
+        <div className={cx("min-h-0 overflow-y-auto overscroll-contain p-5", title !== undefined && "pt-2")}>{children}</div>
       </div>
     </div>
   );
@@ -200,12 +247,19 @@ export const DecideIcon = () => (
 /** 누가 남겼는지 보여 주는 작은 점. 나, 상대 순서로 남긴 사람만 찍는다. 달력과 질문 목록이 같이 쓴다 */
 export const PersonDots = ({ mine, partner, className }: { mine?: string; partner?: string; className?: string }) => (
   <span className={cx("flex h-1.5 gap-0.5", className)}>
-    {mine && <span className="size-1.5 rounded-full" style={{ background: mine }} />}
-    {partner && <span className="size-1.5 rounded-full" style={{ background: partner }} />}
+    {mine && <span aria-hidden className="size-1.5 rounded-full" style={{ background: mine }} />}
+    {partner && <span aria-hidden className="size-1.5 rounded-full" style={{ background: partner }} />}
+    {(mine || partner) && <span className="sr-only">{mine && partner ? "둘 다 남김" : mine ? "나 남김" : "상대 남김"}</span>}
   </span>
 );
 
 export const BackIcon = () => <ChevronIcon direction="left" />;
+
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+  </Icon>
+);
 
 /** 좋아요와 캘린더 기념일이 같이 쓰는 하트 */
 export const HeartIcon = ({ filled, className = "size-[18px]" }: { filled: boolean; className?: string }) => (

@@ -93,7 +93,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
       </label>
 
       {!invite || isExpired ? (
-        <Button variant="primary" className="mt-6 h-12 w-full" disabled={isCreating || !startedOn} onClick={make}>
+        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={isCreating || !startedOn} onClick={make}>
           {isCreating ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
         </Button>
       ) : (
@@ -118,7 +118,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
               카카오톡으로 보내기
             </button>
           )}
-          <Button className="h-12" onClick={copy}>
+          <Button size="lg" onClick={copy}>
             링크 복사하기
           </Button>
           {isConfirmingRenew ? (

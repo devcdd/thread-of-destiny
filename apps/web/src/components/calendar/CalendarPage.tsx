@@ -123,7 +123,8 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
           {/* 버튼이 생기고 사라질 때 달력 높이가 바뀌지 않게 자리는 늘 둔다. */}
           <Button
             variant="ghost"
-            className={cx("ml-auto px-3", month === monthOf(today) && selected === today && "invisible")}
+            size="sm"
+            className={cx("ml-auto", month === monthOf(today) && selected === today && "invisible")}
             aria-hidden={month === monthOf(today) && selected === today}
             tabIndex={month === monthOf(today) && selected === today ? -1 : undefined}
             onClick={goToday}

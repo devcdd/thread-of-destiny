@@ -211,7 +211,7 @@ const Composer = ({
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
-      <div className="flex justify-end gap-1">
+      <div className="flex flex-wrap justify-end gap-1">
         {onCancel && (
           <Button variant="ghost" onClick={onCancel}>
             취소
@@ -280,7 +280,7 @@ const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; o
       .finally(() => setIsSaving(false));
   };
   return (
-    <Modal label="댓글 수정" onClose={onClose}>
+    <Modal label="댓글 수정" onClose={onClose} dismissible={draft === comment.body}>
       <h2 className="mb-3 text-[1.1rem] font-bold">댓글 수정</h2>
       <form
         className="flex flex-col gap-3"
