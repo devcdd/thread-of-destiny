@@ -34,7 +34,7 @@ export const DecideList = ({
   const error = questionsQuery.error?.message;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">우리 이거 정하자</h1>
       </PageHeader>

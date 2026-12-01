@@ -109,10 +109,6 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
         setSelected(addDays(selected, isPrev ? -1 : 1));
       }}
     >
-      <p className="text-center text-[0.85rem] text-muted select-none">
-        {josa(partner.nickname, "과", "와")} 함께한 지{" "}
-        <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
-      </p>
       <PageHeader onOpenSettings={onOpenSettings}>
         <button
           type="button"
@@ -152,6 +148,10 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
           </button>
         )}
       </PageHeader>
+      <p className="mt-0.5 rounded-full border border-line bg-card py-1.5 text-center text-[0.85rem] text-muted select-none">
+        {josa(partner.nickname, "과", "와")} 함께한 지{" "}
+        <span className="font-bold text-thread">{daysTogether(couple.startedOn, today).toLocaleString()}일째</span>
+      </p>
 
       <ThreadMark
         className="mx-auto mt-1 mb-3 w-full max-w-60"

@@ -60,17 +60,12 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
   const colorOf = (authorId: string) => (authorId === user.id ? colors.mine : colors.partner);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-44 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-44 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
-        <button
-          type="button"
-          aria-label="질문으로"
-          onClick={() => navigate(`/decide/${id}`)}
-          className="rounded-full p-1.5 text-muted hover:text-ink"
-        >
+        <button type="button" onClick={() => navigate(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
+          <span className="min-w-0 truncate font-bold text-ink">{question?.title ?? "대화"}</span>
         </button>
-        <span className="min-w-0 truncate font-bold">{question?.title ?? "대화"}</span>
       </PageHeader>
 
       {question && question.mode !== "together" && (
@@ -108,12 +103,12 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
             send();
           }}
           className={cx(
-            "fixed inset-x-0 z-20 border-t border-line bg-paper/95 px-3 py-2.5 backdrop-blur",
+            "fixed inset-x-0 z-20 border-t border-line bg-paper/95 px-3 py-2.5 backdrop-blur sm:px-0",
             // 웹은 하단 앱바 바로 위에 붙인다.
             IS_NATIVE_SHELL ? "bottom-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]" : "bottom-[calc(4rem+env(safe-area-inset-bottom))]",
           )}
         >
-          <div className="mx-auto flex max-w-2xl gap-1.5">
+          <div className="mx-auto flex max-w-3xl gap-1.5 sm:px-6">
             <input
               value={text}
               maxLength={500}

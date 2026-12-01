@@ -55,12 +55,14 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
   };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
-        <button type="button" aria-label="뒤로" onClick={() => navigate("/decide")} className="rounded-full p-1.5 text-muted hover:text-ink">
-          <BackIcon />
-        </button>
-        <h1 className="text-[1.2rem] font-bold">새 질문</h1>
+        <h1 className="min-w-0">
+          <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+            <BackIcon />
+            <span className="text-[1.2rem] font-bold text-ink">새 질문</span>
+          </button>
+        </h1>
       </PageHeader>
       <form
         className="mt-2 flex flex-col gap-5"

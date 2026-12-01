@@ -106,7 +106,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
 
   if (!question) {
     return (
-      <main className="mx-auto max-w-2xl px-3 pt-16 text-center text-muted">{error ?? "불러오는 중"}</main>
+      <main className="mx-auto max-w-3xl px-3 pt-16 text-center text-muted">{error ?? "불러오는 중"}</main>
     );
   }
 
@@ -123,12 +123,12 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   })();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
-        <button type="button" aria-label="목록으로" onClick={() => navigate("/decide")} className="rounded-full p-1.5 text-muted hover:text-ink">
+        <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
+          <span>우리 이거 정하자</span>
         </button>
-        <span className="text-muted">우리 이거 정하자</span>
       </PageHeader>
 
       {q.pokedAt && (
