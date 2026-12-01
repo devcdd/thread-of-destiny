@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createInvite, getMyInvite, type IInvite, type IUser } from "../../api";
-import { koreanToday } from "../../dates";
+import { formatDayLabel, koreanToday } from "../../dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "../../kakaoShare";
+import { copyText } from "../../nativeApp";
 import { useToast } from "../Toast";
 import { Avatar, Button, DateInput } from "../ui";
 import { Centered } from "./Centered";
@@ -23,6 +24,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
   const [error, setError] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
   const [startedOn, setStartedOn] = useState("");
+  const [isConfirmingRenew, setIsConfirmingRenew] = useState(false);
   const toast = useToast();
   const today = koreanToday();
 
@@ -34,7 +36,10 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
     setIsCreating(true);
     setError(undefined);
     createInvite(startedOn)
-      .then(setInvite)
+      .then(next => {
+        setInvite(next);
+        setIsConfirmingRenew(false);
+      })
       .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setIsCreating(false));
   }, [startedOn]);
@@ -59,8 +64,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
   const url = invite ? inviteUrl(invite.code) : "";
 
   const copy = () => {
-    void navigator.clipboard
-      .writeText(url)
+    void copyText(url)
       .then(() => toast("초대 링크를 복사했어요"))
       .catch(() => setError("복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요."));
   };
@@ -71,6 +75,11 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
         <Avatar user={user} color="var(--color-thread)" size={32} />
         <span className="font-bold">{user.nickname}</span>
       </div>
+      {user.partnerLeftOn && (
+        <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
+          {formatDayLabel(user.partnerLeftOn)}에 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워졌어요.
+        </p>
+      )}
       <h1 className="mt-4 text-center text-[1.3rem] font-bold">이제 상대를 초대해 볼까요?</h1>
       <p className="mt-2 text-center text-[0.9rem] text-muted">
         링크는 1시간 동안 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
@@ -111,13 +120,28 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
           <Button className="h-12" onClick={copy}>
             링크 복사하기
           </Button>
-          <button type="button" onClick={make} className="text-[0.85rem] text-muted hover:text-ink">
-            새 링크로 바꾸기
-          </button>
+          {isConfirmingRenew ? (
+            <div className="flex flex-wrap items-center justify-end gap-1 border-t border-dashed border-line pt-3">
+              <span className="mr-auto text-[0.85rem] break-keep">앞에 보낸 링크는 못 쓰게 돼요.</span>
+              <Button variant="ghost" onClick={() => setIsConfirmingRenew(false)}>
+                취소
+              </Button>
+              <Button variant="primary" disabled={isCreating} onClick={make}>
+                {isCreating ? "만드는 중" : "바꾸기"}
+              </Button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setIsConfirmingRenew(true)} className="text-[0.85rem] text-muted hover:text-ink">
+              새 링크로 바꾸기
+            </button>
+          )}
         </div>
       )}
       {error && <p className="mt-4 text-center text-[0.9rem] text-thread">{error}</p>}
       <p className="mt-8 text-center text-[0.8rem] text-muted">상대가 초대를 받으면 이 화면이 저절로 넘어가요.</p>
+      {!user.partnerLeftOn && (
+        <p className="mt-2 text-center text-[0.8rem] break-keep text-muted">쓰던 계정이 있다면 로그아웃하고 그때 쓴 로그인 방법으로 들어와 주세요.</p>
+      )}
     </Centered>
   );
 };

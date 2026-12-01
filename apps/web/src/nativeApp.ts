@@ -53,6 +53,15 @@ export const nativeApp = {
   setInAppHosts: (hosts: string[]) => send({ type: "setInAppHosts", hosts }),
 };
 
+/** 앱 웹뷰는 클립보드 API가 막힐 때가 있어서 앱이면 앱의 복사를 쓴다. copy를 모르는 예전 앱과 브라우저는 클립보드 API를 쓴다 */
+export const copyText = async (text: string) => {
+  if (await supports("copy")) {
+    await callNative({ type: "copy", text });
+    return;
+  }
+  await navigator.clipboard.writeText(text);
+};
+
 /**
  * 앱이 보내는 이벤트. 이벤트가 없는 예전 앱에서는 아무 일도 일어나지 않는다.
  * - push: 앱을 보고 있을 때 푸시가 왔다. payload는 푸시의 userInfo(aps, path 등)다

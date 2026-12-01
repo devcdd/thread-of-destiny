@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { deleteCalendarFeed, renewCalendarFeed } from "../../api";
 import { haptic } from "../../haptics";
-import { nativeApp } from "../../nativeApp";
+import { copyText, nativeApp } from "../../nativeApp";
 import { queryKeys, useCalendarFeed } from "../../queries";
 import { HAS_NATIVE_BRIDGE } from "../../shell";
 import { useToast } from "../Toast";
@@ -20,7 +20,7 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
   const toast = useToast();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [isConfirmingRenew, setIsConfirmingRenew] = useState(false);
+  const [confirming, setConfirming] = useState<"renew" | "delete">();
 
   const run = (task: () => Promise<{ url: string | null }>, done: string) => {
     setIsBusy(true);
@@ -28,7 +28,7 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
     task()
       .then(next => {
         queryClient.setQueryData(queryKeys.calendarFeed, next);
-        setIsConfirmingRenew(false);
+        setConfirming(undefined);
         toast(done);
       })
       .catch(reason => {
@@ -39,8 +39,7 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
   };
 
   const copy = (text: string) => {
-    void navigator.clipboard
-      .writeText(text)
+    void copyText(text)
       .then(() => toast("구독 주소를 복사했어요"))
       .catch(() => setError("복사하지 못했어요. 주소를 길게 눌러 직접 복사해 주세요."));
   };
@@ -83,22 +82,30 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
           <p className="text-[0.8rem] break-keep text-muted">
             아이폰은 설정의 캘린더 계정에서 '구독 캘린더 추가'를 고르고 복사한 주소를 붙여 넣으면 돼요.
           </p>
-          {isConfirmingRenew ? (
+          {confirming ? (
             <div className="flex flex-wrap items-center justify-end gap-1 border-t border-dashed border-line pt-3">
-              <span className="mr-auto text-[0.85rem] break-keep">지금 주소로 구독한 캘린더는 더 받아 가지 못해요.</span>
-              <Button variant="ghost" onClick={() => setIsConfirmingRenew(false)}>
+              <span className="mr-auto text-[0.85rem] break-keep">
+                {confirming === "renew" ? "지금 주소로 구독한 캘린더는 더 받아 가지 못해요." : "상대가 구독한 캘린더도 더 받아 가지 못해요."}
+              </span>
+              <Button variant="ghost" onClick={() => setConfirming(undefined)}>
                 취소
               </Button>
-              <Button variant="primary" disabled={isBusy} onClick={() => run(renewCalendarFeed, "구독 주소를 새로 만들었어요")}>
-                새로 만들기
-              </Button>
+              {confirming === "renew" ? (
+                <Button variant="primary" disabled={isBusy} onClick={() => run(renewCalendarFeed, "구독 주소를 새로 만들었어요")}>
+                  새로 만들기
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={isBusy} onClick={() => run(deleteCalendarFeed, "구독 주소를 없앴어요")}>
+                  구독 끄기
+                </Button>
+              )}
             </div>
           ) : (
             <div className="flex justify-end gap-1 border-t border-dashed border-line pt-3">
-              <Button variant="ghost" disabled={isBusy} onClick={() => setIsConfirmingRenew(true)}>
+              <Button variant="ghost" disabled={isBusy} onClick={() => setConfirming("renew")}>
                 주소 새로 만들기
               </Button>
-              <Button variant="ghost" disabled={isBusy} onClick={() => run(deleteCalendarFeed, "구독 주소를 없앴어요")}>
+              <Button variant="ghost" disabled={isBusy} onClick={() => setConfirming("delete")}>
                 구독 끄기
               </Button>
             </div>
