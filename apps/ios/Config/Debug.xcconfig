@@ -4,3 +4,6 @@
 // 실제 기기에서는 localhost가 휴대폰 자신이라 맥의 내부 IP(http:/$()/192.168.x.x:5173)를 적는다.
 // TOD_BASE_URL = http:/$()/localhost:5173
 TOD_BASE_URL = https:/$()/thread-of-destiny.cdd.co.kr
+
+// http 로컬 웹(pnpm dev)을 열 수 있게 Debug에서만 ATS의 로컬 네트워크 예외를 넣는다.
+INFOPLIST_PREPROCESSOR_DEFINITIONS = TOD_ALLOWS_LOCAL_NETWORKING

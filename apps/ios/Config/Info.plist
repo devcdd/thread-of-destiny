@@ -20,10 +20,12 @@
 			</array>
 		</dict>
 	</array>
+#ifdef TOD_ALLOWS_LOCAL_NETWORKING
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+#endif
 </dict>
 </plist>

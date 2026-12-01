@@ -10,7 +10,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 - 서명 팀(`S45V953HK5`)은 프로젝트에 들어 있다. 다른 팀으로 빌드하려면 Signing & Capabilities에서 Team을 바꾼다.
 - Debug와 Release 모두 운영 웹(`https://thread-of-destiny.cdd.co.kr`)을 연다. 주소는 `Config/Debug.xcconfig`, `Config/Release.xcconfig`의 `TOD_BASE_URL`이다.
-- 맥의 `pnpm dev`를 보려면 Debug의 `TOD_BASE_URL`을 바꾼다. 시뮬레이터는 `http://localhost:5173`, 실제 기기는 맥의 내부 IP(`http://192.168.x.x:5173`)를 적는다.
+- 맥의 `pnpm dev`를 보려면 Debug의 `TOD_BASE_URL`을 바꾼다. 시뮬레이터는 `http://localhost:5173`, 실제 기기는 맥의 내부 IP(`http://192.168.x.x:5173`)를 적는다. http 로컬 주소를 여는 ATS 예외(`NSAllowsLocalNetworking`)는 `Config/Info.plist`의 `#ifdef`로 Debug 빌드에만 들어간다.
 - 소스 폴더(`ThreadOfDestiny/`)는 Xcode의 폴더 동기화 그룹이라 파일을 더하거나 지워도 프로젝트 파일을 고칠 필요가 없다.
 
 ## 애플 로그인 준비
