@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, getCalendar, getCalendarFeed, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, listSchedules, loadSession } from "./api";
+import { ApiError, onSessionCleared, getCalendar, getCalendarFeed, getDay, getInvite, getMe, getProviders, getQuestion, listQuestions, listSchedules, loadSession } from "./api";
 
 // 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
 
@@ -9,8 +9,8 @@ export const queryClient = new QueryClient({
       // 두 사람이 함께 쓰는 앱이라 창으로 돌아오면 상대가 바꾼 것을 다시 받는다.
       staleTime: 15_000,
       refetchOnWindowFocus: true,
-      // 401은 다시 해 봐야 같아서 바로 실패로 본다. 그 밖의 오류는 한 번만 다시 해 본다.
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
+      // 4xx는 다시 해 봐야 같아서 바로 실패로 본다. 연결 실패(0)와 서버 오류는 한 번만 다시 해 본다.
+      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
     },
   },
 });
@@ -26,6 +26,9 @@ export const queryKeys = {
   schedules: (from: string, to: string) => ["schedules", from, to] as const,
   calendarFeed: ["calendar-feed"] as const,
 };
+
+// refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
+onSessionCleared(() => void queryClient.invalidateQueries({ queryKey: queryKeys.me }));
 
 /** null은 로그인하지 않은 상태다. 세션이 만료돼 401이 나도 null로 본다 */
 export const useMe = () =>

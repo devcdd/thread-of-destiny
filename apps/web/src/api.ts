@@ -7,6 +7,8 @@ export interface IUser {
   color: string | null;
   /** 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   leavingOn?: string | null;
+  /** 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  partnerLeftOn?: string | null;
 }
 
 export interface IMe {
@@ -35,7 +37,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "diary" | "comment" | "schedule" | "chat" | "reminder";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder";
 
 export interface IComment {
   id: string;
@@ -140,6 +142,15 @@ export class ApiError extends Error {
   }
 }
 
+const NETWORK_ERROR = "인터넷 연결을 확인하고 다시 해 주세요";
+
+/** fetch 자체가 실패하면 브라우저마다 다른 영어 문구("Load failed" 등)가 떠서 status 0의 ApiError로 바꾼다 */
+const send = (input: string, init?: RequestInit) =>
+  fetch(input, init).catch((reason: unknown) => {
+    if (reason instanceof DOMException && reason.name === "AbortError") throw reason;
+    throw new ApiError(0, NETWORK_ERROR);
+  });
+
 const parse = async <T>(res: Response): Promise<T> => {
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -148,11 +159,19 @@ const parse = async <T>(res: Response): Promise<T> => {
 };
 
 const post = <T>(path: string, body: unknown) =>
-  fetch(path, {
+  send(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).then(res => parse<T>(res));
+
+const sessionClearedListeners = new Set<() => void>();
+
+/** refresh token이 거절돼 세션을 지웠을 때 부른다. queries.ts가 me를 다시 받게 등록한다(api.ts가 queries.ts를 import하면 순환이 생긴다) */
+export const onSessionCleared = (listener: () => void) => {
+  sessionClearedListeners.add(listener);
+  return () => void sessionClearedListeners.delete(listener);
+};
 
 // access token이 만료되면 refresh token으로 한 번만 바꿔 다시 부른다. 동시에 여러 요청이 만료돼도 바꾸기는 한 번만 한다.
 let refreshing: Promise<ISession | undefined> | undefined;
@@ -166,8 +185,11 @@ const refreshSession = () => {
       const session = { ...next, devKey: current.devKey };
       saveSession(session);
       return session;
-    } catch {
+    } catch (reason) {
+      // 서버가 refresh token을 거절했을 때만 로그아웃한다. 연결이 끊겼거나 서버 오류면 세션을 둔 채 실패만 알린다.
+      if (!(reason instanceof ApiError && reason.status >= 400 && reason.status < 500)) throw reason;
       saveSession(undefined);
+      sessionClearedListeners.forEach(listener => listener());
       return undefined;
     } finally {
       refreshing = undefined;
@@ -177,8 +199,8 @@ const refreshSession = () => {
 };
 
 export const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-  const send = (session: ISession | undefined) =>
-    fetch(path, {
+  const sendWith = (session: ISession | undefined) =>
+    send(path, {
       ...init,
       headers: {
         ...(init.body && !(init.body instanceof Blob) ? { "Content-Type": "application/json" } : {}),
@@ -186,11 +208,11 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
         ...init.headers,
       },
     });
-  let res = await send(loadSession());
+  let res = await sendWith(loadSession());
   if (res.status === 401) {
     const session = await refreshSession();
     if (!session) throw new ApiError(401, "다시 로그인해 주세요");
-    res = await send(session);
+    res = await sendWith(session);
   }
   return parse<T>(res);
 };
@@ -229,7 +251,6 @@ export const signOut = async () => {
 export const updateStartedOn = (startedOn: string) =>
   request<void>("/api/couple/started-on", { method: "PUT", body: JSON.stringify({ startedOn }) });
 
-/** 연결 끊기(회원 탈퇴). 성공하면 이 기기의 로그인도 지운다 */
 /** 탈퇴 신청을 되돌린다 */
 export const restoreAccount = () => request<IUser>("/api/me/restore", { method: "POST" });
 
@@ -280,10 +301,11 @@ export const getCalendar = (month: string) =>
 export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 
 /**
- * 새로 쓰면 create를, 고치면 읽어 둔 글의 updatedAt을 준다.
- * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다
+ * 새로 쓰면 create와 화면이 아는 오늘을, 고치면 읽어 둔 글의 updatedAt을 준다.
+ * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다.
+ * 화면을 켜 둔 채 자정이 지나 clientToday가 서버의 오늘과 다르면 412로 막는다
  */
-export const saveEntry = (day: string, body: string, base: { create: true } | { baseUpdatedAt: string }) =>
+export const saveEntry = (day: string, body: string, base: { create: true; clientToday: string } | { baseUpdatedAt: string }) =>
   request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body, ...base }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
@@ -469,7 +491,7 @@ export const getMyInvite = () => request<{ invite: IInvite | null }>("/api/invit
 
 /** 로그인 없이 부른다 */
 export const getInvite = (code: string) =>
-  fetch(`/api/invites/${encodeURIComponent(code)}`).then(res => parse<IInvite>(res));
+  send(`/api/invites/${encodeURIComponent(code)}`).then(res => parse<IInvite>(res));
 
 export const acceptInvite = (code: string) =>
   request<void>(`/api/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });
