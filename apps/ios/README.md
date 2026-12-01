@@ -27,7 +27,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 ## 웹과 주고받는 메시지
 
-웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다.
+웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다. 메인 프레임이면서 출처(scheme, host, port)가 `TOD_BASE_URL`과 같은 메시지만 받는다. 앱 안에서 연 카카오 페이지나 iframe이 보낸 메시지는 오류로 reject한다.
 
 앱 버전마다 되는 기능이 달라서 웹은 `appInfo`의 `capabilities`에 있는 메시지만 보낸다(`apps/web/src/nativeApp.ts`). 앱을 다시 내지 않고 웹 배포만으로 기능을 붙이려고 범용 기능을 미리 열어 둔다.
 
