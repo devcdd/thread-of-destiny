@@ -62,6 +62,9 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     return { bar: togetherBar, chipColor: blended, chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
   };
 
+  const latestOf = (opened: ISchedule) =>
+    [...schedules, ...(upcomingQuery.data?.schedules ?? [])].find(each => each.id === opened.id) ?? opened;
+
   const itemsOf = (day: string) => ({
     anniversaries: anniversaries.filter(a => a.day === day),
     schedules: schedules.filter(s => coversDay(s, day)),
@@ -250,7 +253,8 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
       {dialog?.kind === "view" && (
         <ScheduleDialog
           key={dialog.schedule.id}
-          schedule={dialog.schedule}
+          // 연 사이 상대가 고친 내용이 보이게 받은 목록에서 최신 일정을 찾는다.
+          schedule={latestOf(dialog.schedule)}
           viewerId={user.id}
           togetherColor={togetherText}
           authorOf={authorOf}

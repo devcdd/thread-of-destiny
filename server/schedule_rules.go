@@ -36,6 +36,8 @@ type scheduleInput struct {
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	// 종일 일정은 그날 0시를 기준으로 0에서 -1439까지 받아서, 음수면 그만큼 늦은 그날의 시각에 알린다(-540은 오전 9시).
 	RemindMinutes *int `json:"remindMinutes"`
+	// 고칠 때 읽어 둔 updatedAt. 그 사이 상대가 고쳤으면 모르고 덮어쓰지 않게 막는다. 없으면 따지지 않는다.
+	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
 
 type scheduleFields struct {

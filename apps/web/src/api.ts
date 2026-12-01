@@ -361,8 +361,9 @@ export const listSchedules = (from: string, to: string) =>
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 
-export const updateSchedule = (id: string, input: IScheduleInput) =>
-  request<ISchedule>(`/api/schedules/${id}`, { method: "PUT", body: JSON.stringify(input) });
+/** baseUpdatedAt은 고치기 시작할 때의 값이다. 그 사이 상대가 고쳤으면 서버가 409로 막는다 */
+export const updateSchedule = (id: string, input: IScheduleInput, baseUpdatedAt?: string) =>
+  request<ISchedule>(`/api/schedules/${id}`, { method: "PUT", body: JSON.stringify({ ...input, baseUpdatedAt }) });
 
 export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
 

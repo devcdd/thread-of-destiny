@@ -1,5 +1,5 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
+import { ApiError, createSchedule, deleteSchedule, updateSchedule, type ISchedule, type IScheduleInput } from "../../api";
 import { formatClock, formatDayLabel } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
@@ -77,7 +77,7 @@ const ScheduleForm = ({
   onSaved,
   onCancel,
 }: {
-  initial: IScheduleInput & { id?: string };
+  initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
   ownerLabel: string;
   onSaved: () => void;
@@ -94,7 +94,7 @@ const ScheduleForm = ({
   const save = () => {
     setIsSaving(true);
     setError(undefined);
-    (initial.id ? updateSchedule(initial.id, form) : createSchedule(form))
+    (initial.id ? updateSchedule(initial.id, form, initial.updatedAt) : createSchedule(form))
       .then(() => {
         haptic("success");
         // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
@@ -106,6 +106,8 @@ const ScheduleForm = ({
       .catch(reason => {
         haptic("error");
         setError(errorText(reason));
+        // 상대가 먼저 고쳤거나 지웠으면 최신 내용을 받아 둔다. 취소하면 상세에 바뀐 내용이 보인다.
+        if (reason instanceof ApiError && (reason.status === 409 || reason.status === 404)) void invalidate.schedules();
       })
       .finally(() => setIsSaving(false));
   };
@@ -370,7 +372,7 @@ export const ScheduleDialog = ({
         />
       ) : (
         <ScheduleForm
-          initial={schedule ? { ...toInput(schedule), id: schedule.id } : empty}
+          initial={schedule ? { ...toInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : empty}
           ownerLabel={ownerLabel}
           onSaved={onClose}
           onCancel={schedule ? () => setIsEditing(false) : onClose}

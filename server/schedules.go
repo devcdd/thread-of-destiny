@@ -105,23 +105,23 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries})
 }
 
-func readScheduleInput(w http.ResponseWriter, r *http.Request) (scheduleFields, bool) {
+func readScheduleInput(w http.ResponseWriter, r *http.Request) (scheduleInput, scheduleFields, bool) {
 	var in scheduleInput
 	if err := readJSON(r, &in, 16<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return scheduleFields{}, false
+		return in, scheduleFields{}, false
 	}
 	f, err := cleanSchedule(in)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
-		return scheduleFields{}, false
+		return in, scheduleFields{}, false
 	}
-	return f, true
+	return in, f, true
 }
 
 // POST /api/schedules — 새 일정을 넣고 상대에게 알린다.
 func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
-	f, ok := readScheduleInput(w, r)
+	_, f, ok := readScheduleInput(w, r)
 	if !ok {
 		return
 	}
@@ -157,19 +157,31 @@ func scheduleNoteBody(f scheduleFields) string {
 
 // PUT /api/schedules/{id} — 둘 중 누구나 고친다.
 func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
-	f, ok := readScheduleInput(w, r)
+	in, f, ok := readScheduleInput(w, r)
 	if !ok {
 		return
 	}
-	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
+	ctx := r.Context()
+	coupleID := currentUser(r).CoupleID
+	s, err := scanSchedule(a.db.QueryRow(ctx, `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = $8, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			updated_at = now()
-		where id::text = $1 and couple_id = $2 returning `+scheduleCols,
-		r.PathValue("id"), currentUser(r).CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
-		f.RemindMinutes, f.remindAt()))
+		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
+		r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
+		f.RemindMinutes, f.remindAt(), in.BaseUpdatedAt))
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "일정을 찾지 못했습니다")
+		var exists bool
+		if err := a.db.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).
+			Scan(&exists); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if exists {
+			writeError(w, http.StatusConflict, "그 사이 이 일정이 고쳐졌어요. 바뀐 내용을 보고 다시 고쳐 주세요")
+			return
+		}
+		writeError(w, http.StatusNotFound, "일정이 지워졌어요")
 		return
 	}
 	if err != nil {
