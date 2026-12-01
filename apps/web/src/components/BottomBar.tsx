@@ -4,9 +4,11 @@ import { cx, DecideIcon, DiaryIcon } from "./ui";
 
 /** 웹에서만 쓰는 하단 앱바. 앱은 자체 탭바로 같은 주소(/, /decide)를 연다 */
 export const BottomBar = ({ route, waiting }: { route: TRoute; waiting: number }) => {
+  // 앱 탭바처럼 우리 이거 정하자 밖의 화면(패치노트 등)은 일상 기록 탭에 둔다.
+  const isDecide = route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat";
   const tabs = [
-    { path: "/", label: "일상 기록", icon: <DiaryIcon />, isActive: route.name === "diary", badge: 0 },
-    { path: "/decide", label: "우리 이거 정하자", icon: <DecideIcon />, isActive: route.name !== "diary", badge: waiting },
+    { path: "/", label: "일상 기록", icon: <DiaryIcon />, isActive: !isDecide, badge: 0 },
+    { path: "/decide", label: "우리 이거 정하자", icon: <DecideIcon />, isActive: isDecide, badge: waiting },
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t select-none [-webkit-touch-callout:none] border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

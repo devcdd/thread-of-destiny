@@ -8,6 +8,7 @@ import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
+import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
 import { navigate } from "../router";
 import { Avatar, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
@@ -80,7 +81,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
 
   return (
     <main
-      className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6"
+      className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6"
       // 화면 어디서든 좌우로 밀면 날짜를 넘긴다. 나와 상대는 위의 버튼으로 바꾼다.
       onTouchStart={event => {
         const touch = event.touches[0];
@@ -244,6 +245,7 @@ export const Diary = ({ me, colors, initialDay, onOpenSettings }: IDiaryProps) =
           onClose={() => setIsCalendarOpen(false)}
         />
       )}
+      <PageFooter />
     </main>
   );
 };

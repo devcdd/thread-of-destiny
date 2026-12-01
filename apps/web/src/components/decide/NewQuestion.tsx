@@ -6,6 +6,7 @@ import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
+import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { BackIcon, Button, Segmented } from "../ui";
 import { KIND_LABELS, MODE_LABELS } from "./QuestionTags";
@@ -55,7 +56,7 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
   };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
         <h1 className="min-w-0">
           <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
@@ -115,6 +116,7 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
           {isSaving ? "보내는 중" : "질문 보내기"}
         </Button>
       </form>
+      <PageFooter />
     </main>
   );
 };

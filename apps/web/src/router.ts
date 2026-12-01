@@ -11,7 +11,8 @@ export type TRoute =
   | { name: "question"; id: string }
   | { name: "question-chat"; id: string }
   | { name: "kakao-callback" }
-  | { name: "invite" };
+  | { name: "invite" }
+  | { name: "patch-notes" };
 
 /** path에 쿼리스트링이 붙어 있어도 된다. 일상 기록은 ?day=YYYY-MM-DD로 날짜를 받는다 */
 export const parseRoute = (url: string): TRoute => {
@@ -20,6 +21,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
+  if (path === "/patch-notes") return { name: "patch-notes" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const day = new URLSearchParams(search).get("day");

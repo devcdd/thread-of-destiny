@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { IQuestionSummary } from "../../api";
 import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
+import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { Button, PersonDots } from "../ui";
 import { QuestionTags } from "./QuestionTags";
@@ -34,7 +35,7 @@ export const DecideList = ({
   const error = questionsQuery.error?.message;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">우리 이거 정하자</h1>
       </PageHeader>
@@ -86,6 +87,7 @@ export const DecideList = ({
           );
         })}
       </ul>
+      <PageFooter />
     </main>
   );
 };

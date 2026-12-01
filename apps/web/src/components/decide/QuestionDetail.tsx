@@ -8,6 +8,7 @@ import { josa } from "../../josa";
 import { navigate } from "../../router";
 import { CountedTextarea } from "../CountedTextarea";
 import { useToast } from "../Toast";
+import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { Avatar, BackIcon, Button, ChevronIcon, cx } from "../ui";
 import { QuestionTags } from "./QuestionTags";
@@ -123,7 +124,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   })();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
         <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
@@ -289,6 +290,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
           </span>
         </button>
       )}
+      <PageFooter />
     </main>
   );
 };

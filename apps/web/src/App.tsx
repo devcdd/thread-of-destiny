@@ -8,6 +8,7 @@ import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
+import { PatchNotes } from "./components/PatchNotes";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -198,6 +199,8 @@ const AppBody = () => {
     switch (route.name) {
       case "decide":
         return <DecideList partnerName={partner.nickname} colors={colors} onOpenSettings={openSettings} />;
+      case "patch-notes":
+        return <PatchNotes onOpenSettings={openSettings} />;
       case "decide-new":
         return <NewQuestion onOpenSettings={openSettings} />;
       case "question":
