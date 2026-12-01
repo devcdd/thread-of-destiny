@@ -27,16 +27,41 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 ## 웹과 주고받는 메시지
 
-웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받는다.
+웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다.
+
+앱 버전마다 되는 기능이 달라서 웹은 `appInfo`의 `capabilities`에 있는 메시지만 보낸다(`apps/web/src/nativeApp.ts`). 앱을 다시 내지 않고 웹 배포만으로 기능을 붙이려고 범용 기능을 미리 열어 둔다.
 
 | type | 보내는 값 | 앱이 하는 일 |
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 id_token을 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `showTabs`, `waiting` | 탭바의 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다 |
+| `state` | `path`, `showTabs`, `tabs`, `waiting` | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
+| `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
+| `appInfo` | 없음 | 앱 버전, 빌드, iOS 버전, `capabilities`, 알림 권한 상태를 돌려준다 |
+| `setBadge` | `count` | 앱 아이콘 숫자를 바꾼다. 0이면 지운다 |
+| `scheduleLocal` | `id`, `at`(밀리초), `title`, `body`, `path`, `repeats`, `thread` | 기기 안 알림을 예약한다. 같은 id면 바꾼다 |
+| `cancelLocal`, `listLocal` | `ids` 또는 `all` | 예약한 알림을 지우거나 id 목록을 돌려준다 |
+| `openSettings` | `target`: `app` `notifications` | 설정 앱의 해당 화면을 연다 |
+| `share` | `text`, `url`, `imageUrl` | 공유 창을 띄우고 실제로 보냈는지 돌려준다 |
+| `saveImage` | `url` | 사진 보관함에 저장한다. 권한이 없으면 `denied`로 reject한다 |
+| `copy` | `text` | 클립보드에 넣는다 |
+| `openInApp`, `openExternal` | `url` | 앱 안 Safari 화면이나 시스템 브라우저로 연다 |
+| `requestReview` | 없음 | 앱스토어 평가 창을 띄운다. iOS가 횟수를 제한한다 |
+| `setTheme` | `theme`: `system` `light` `dark` | 상태 표시줄과 탭바 색을 맞추고 다음 실행을 위해 저장한다 |
+| `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다 |
 
-탭을 누르면 앱이 `window.todNavigate(path)`를 불러 웹이 새로 고치지 않고 화면만 바꾼다. 앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
+앱에서 웹으로는 두 가지를 부른다.
+
+- `window.todNavigate(path)`: 탭을 누르거나 알림, 링크로 들어왔을 때 웹이 새로 고치지 않고 화면만 바꾼다.
+- `window.todNative.emit(type, payload)`: 앱에서 생긴 일을 알린다. 웹은 `onNative`(`shell.ts`)로 듣는다. 웹이 첫 `state`를 보내기 전에 생긴 이벤트는 모아 두었다가 그때 보낸다.
+
+| 이벤트 | payload | 언제 |
+| --- | --- | --- |
+| `push` | 푸시의 userInfo(`aps`, `path` 등) | 앱을 보고 있을 때 푸시가 왔다 |
+| `pushOpened` | 같음 | 사용자가 알림을 눌렀다 |
+
+앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
 
 ## 앱 아이콘
 
