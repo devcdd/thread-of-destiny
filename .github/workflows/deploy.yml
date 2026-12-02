@@ -1,7 +1,7 @@
 name: build-and-deploy
 
 # hiphouse와 같은 방식이다. main에 올리면 테스트하고, arm64 이미지를 ghcr.io에 올린 뒤,
-# 서버(cdd-playground)에 SSH로 들어가 docker compose로 새 이미지를 받아 다시 띄운다.
+# 서버에 SSH로 들어가 docker compose로 새 이미지를 받아 다시 띄운다.
 on:
   push:
     branches: [main]
