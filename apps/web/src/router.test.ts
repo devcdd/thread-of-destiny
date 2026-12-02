@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOriginPath, parseRoute } from "./router";
+import { isSameOriginPath, isTabRoot, parseRoute } from "./router";
 
 describe("parseRoute", () => {
   it("주소를 화면으로 바꾼다", () => {
@@ -50,5 +50,15 @@ describe("isSameOriginPath", () => {
     expect(isSameOriginPath("\\evil.example")).toBe(false);
     expect(isSameOriginPath("https://evil.example")).toBe(false);
     expect(isSameOriginPath("")).toBe(false);
+  });
+});
+
+describe("isTabRoot", () => {
+  it("탭 첫 화면만 true다", () => {
+    expect(isTabRoot(parseRoute("/?day=2026-12-01"))).toBe(true);
+    expect(isTabRoot(parseRoute("/calendar"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide?view=archived"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
+    expect(isTabRoot(parseRoute("/settings"))).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
 import { addPoke, getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useMe } from "../queries";
-import { navigate } from "../router";
+import { canGoBack, navigate } from "../router";
 import { useToast } from "./Toast";
 import { BackIcon, cx, GearIcon, PokeIcon } from "./ui";
 
@@ -45,7 +45,7 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
 );
 
 /** 앞 화면이 있으면 그리로, 주소로 바로 열었으면 fallback으로 간다 */
-export const goBackOr = (fallback: string) => () => (history.length > 1 ? history.back() : navigate(fallback));
+export const goBackOr = (fallback: string) => () => (canGoBack() ? history.back() : navigate(fallback));
 
 const PartnerLeavingNotice = () => {
   const partner = useMe().data?.partner;

@@ -37,7 +37,8 @@ export const BottomBar = ({ route, waiting }: { route: TRoute; waiting: number }
               aria-current={isActive ? "page" : undefined}
               onClick={() => {
                 if (!isActive) haptic("selection");
-                navigate(path);
+                // 탭끼리 옮긴 기록을 쌓으면 뒤로 가기가 앞 화면이 아니라 앞 탭으로 가서 바꿔 끼운다.
+                navigate(path, { replace: true });
               }}
               className={cx("relative flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8rem]", isActive ? "text-ink" : "text-muted")}
             >

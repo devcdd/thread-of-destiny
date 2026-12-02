@@ -28,7 +28,7 @@ import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders } from "./queries";
-import { navigate, useRoute } from "./router";
+import { canGoBack, isTabRoot, navigate, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
 
@@ -192,12 +192,14 @@ const AppBody = () => {
       activeSymbol,
       badge: path === "/decide" ? waiting : 0,
     }));
-    const message = { type: "state", path: location.pathname, showTabs, waiting, tabs };
+    // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
+    const canSwipeBack = canGoBack() && !isTabRoot(route) && !isOverlayOpen;
+    const message = { type: "state", path: location.pathname, showTabs, waiting, tabs, canSwipeBack };
     const key = JSON.stringify(message);
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, waiting]);
+  }, [route, showTabs, waiting, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -225,7 +227,8 @@ const AppBody = () => {
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
-    target.todNavigate = path => navigate(path);
+    // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 바꿔 끼우고, 알림이나 링크가 여는 주소는 쌓는다.
+    target.todNavigate = path => navigate(path, { replace: APP_TABS.some(tab => tab.path === path) });
     return () => {
       delete target.todNavigate;
     };
