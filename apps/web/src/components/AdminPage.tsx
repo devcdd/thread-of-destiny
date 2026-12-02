@@ -37,15 +37,20 @@ export const AdminPage = () => {
   const users = useQuery({ queryKey: [...queryKeys.admin, "users"], queryFn: getAdminUsers });
   const grants = useQuery({ queryKey: [...queryKeys.admin, "grants"], queryFn: getAdminPassGrants });
   const [search, setSearch] = useState("");
-  const [granting, setGranting] = useState<IAdminUser>();
+  const [granting, setGranting] = useState<IAdminUser[]>();
 
+  const groups = useMemo(() => groupByCouple(users.data ?? []), [users.data]);
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    if (!keyword) return users.data ?? [];
-    return (users.data ?? []).filter(
-      user => user.nickname.toLowerCase().includes(keyword) || user.email?.toLowerCase().includes(keyword) || user.id.startsWith(keyword),
+    if (!keyword) return groups;
+    // 한 사람만 맞아도 커플 카드째 보여서 상대를 함께 본다.
+    return groups.filter(members =>
+      members.some(
+        user => user.nickname.toLowerCase().includes(keyword) || user.email?.toLowerCase().includes(keyword) || user.id.startsWith(keyword),
+      ),
     );
-  }, [users.data, search]);
+  }, [groups, search]);
+  const shownUsers = filtered.reduce((count, members) => count + members.length, 0);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -65,7 +70,7 @@ export const AdminPage = () => {
       <section className="mt-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold">
-            유저 <span className="text-muted tabular-nums">{users.data ? filtered.length : ""}</span>
+            유저 <span className="text-muted tabular-nums">{users.data ? shownUsers : ""}</span>
           </h2>
           <input
             type="search"
@@ -78,8 +83,8 @@ export const AdminPage = () => {
         {users.isError && <p className="mt-3 text-[0.9rem] text-thread">{users.error.message}</p>}
         {users.isPending && <p className="mt-3 text-muted">불러오는 중</p>}
         <ul className="mt-3 flex flex-col gap-2">
-          {filtered.map(user => (
-            <UserCard key={user.id} user={user} onGrant={() => setGranting(user)} />
+          {filtered.map(members => (
+            <UserGroupCard key={members[0]!.coupleId ?? members[0]!.id} members={members} onGrant={() => setGranting(members)} />
           ))}
         </ul>
       </section>
@@ -102,45 +107,70 @@ export const AdminPage = () => {
         </ul>
       </section>
 
-      {granting?.coupleId && (
-        <GrantModal
-          coupleId={granting.coupleId}
-          members={(users.data ?? []).filter(user => user.coupleId === granting.coupleId)}
-          onClose={() => setGranting(undefined)}
-        />
-      )}
+      {granting?.[0]?.coupleId && <GrantModal coupleId={granting[0].coupleId} members={granting} onClose={() => setGranting(undefined)} />}
     </main>
   );
 };
 
-const UserCard = ({ user, onGrant }: { user: IAdminUser; onGrant: () => void }) => {
-  const { activity } = user;
+/** 연결된 두 사람을 한 묶음으로 모은다. 목록이 가입한 최신 순이라 묶음도 더 늦게 가입한 사람 자리에 선다 */
+const groupByCouple = (users: IAdminUser[]) => {
+  const groups: IAdminUser[][] = [];
+  const byCouple = new Map<string, IAdminUser[]>();
+  for (const user of users) {
+    const existing = user.coupleId ? byCouple.get(user.coupleId) : undefined;
+    if (existing) {
+      existing.push(user);
+      continue;
+    }
+    const group = [user];
+    groups.push(group);
+    if (user.coupleId) byCouple.set(user.coupleId, group);
+  }
+  return groups;
+};
+
+const UserGroupCard = ({ members, onGrant }: { members: IAdminUser[]; onGrant: () => void }) => {
+  const first = members[0]!;
   return (
     <li className="rounded-2xl border border-line bg-card px-4 py-3 text-[0.85rem]">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.95rem] font-bold">
-            {user.nickname || <span className="text-muted">(닉네임 없음)</span>}
-            {user.leavingOn && <span className="ml-2 text-[0.8rem] font-normal text-thread">{user.leavingOn} 삭제 예정</span>}
+      {first.coupleId ? (
+        <div className="mb-3 flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-muted">
+            커플 · {first.startedOn}부터{members.length < 2 && " · 상대가 떠남"}
           </p>
-          <p className="mt-0.5 break-all text-muted">
-            {user.providers.map(provider => PROVIDER_LABELS[provider]).join(", ") || "로그인 수단 없음"}
-            {user.email && ` · ${user.email}`}
-          </p>
-        </div>
-        {user.coupleId && (
           <Button size="sm" onClick={onGrant}>
             이용권 주기
           </Button>
-        )}
+        </div>
+      ) : (
+        <p className="mb-3 text-muted">연결 전</p>
+      )}
+      <div className={cx("grid gap-4", members.length > 1 && "sm:grid-cols-2")}>
+        {members.map(user => (
+          <UserInfo key={user.id} user={user} />
+        ))}
       </div>
+    </li>
+  );
+};
+
+const UserInfo = ({ user }: { user: IAdminUser }) => {
+  const { activity } = user;
+  return (
+    <div className="min-w-0">
+      <p className="text-[0.95rem] font-bold">
+        {user.nickname || <span className="text-muted">(닉네임 없음)</span>}
+        {user.leavingOn && <span className="ml-2 text-[0.8rem] font-normal text-thread">{user.leavingOn} 삭제 예정</span>}
+      </p>
+      <p className="mt-0.5 break-all text-muted">
+        {user.providers.map(provider => PROVIDER_LABELS[provider]).join(", ") || "로그인 수단 없음"}
+        {user.email && ` · ${user.email}`}
+      </p>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         <dt className="text-muted">가입</dt>
         <dd>{formatDateTime(user.createdAt)}</dd>
         <dt className="text-muted">마지막 접속</dt>
         <dd>{user.lastActive ? formatDateTime(user.lastActive) : "–"}</dd>
-        <dt className="text-muted">상대</dt>
-        <dd>{user.coupleId ? `${user.partner ?? "(떠남)"} · ${user.startedOn}부터` : "연결 전"}</dd>
         {user.passes && (
           <>
             <dt className="text-muted">이용권</dt>
@@ -155,8 +185,8 @@ const UserCard = ({ user, onGrant }: { user: IAdminUser; onGrant: () => void }) 
           글 {activity.entries} · 사진 {activity.photos} · 댓글 {activity.comments} · 질문 {activity.questions} · 일정 {activity.schedules}
         </dd>
       </dl>
-      <p className="mt-1.5 font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
-    </li>
+      <p className="mt-1.5 truncate font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
+    </div>
   );
 };
 
