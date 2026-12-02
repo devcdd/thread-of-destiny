@@ -7,6 +7,7 @@ import {
   getDay,
   getInvite,
   getMe,
+  getPatchNotes,
   getProviders,
   getQuestion,
   getStats,
@@ -44,6 +45,7 @@ export const queryKeys = {
   stats: ["stats"] as const,
   statsPhotos: ["stats", "photos"] as const,
   admin: ["admin"] as const,
+  patchNotes: ["patch-notes"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -101,6 +103,9 @@ export const useSchedules = (from: string, to: string) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });
 
 export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryKeys.calendarFeed, queryFn: getCalendarFeed, enabled });
+
+// 패치노트는 어드민이 고칠 때만 바뀌어서 오래 둔다.
+export const usePatchNotes = () => useQuery({ queryKey: queryKeys.patchNotes, queryFn: getPatchNotes, staleTime: 5 * 60_000 });
 
 export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: getStats });
 

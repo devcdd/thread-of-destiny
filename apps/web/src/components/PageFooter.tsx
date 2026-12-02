@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { hasUnseenPatch, readPatchNotesSeen } from "../patchNotes";
+import { usePatchNotes } from "../queries";
 import { navigate } from "../router";
 import { INSTAGRAM_URL } from "../links";
 import { IS_NATIVE_SHELL } from "../shell";
@@ -11,7 +12,8 @@ import { cx, InstagramIcon } from "./ui";
  */
 export const PageFooter = () => {
   // 패치노트 화면이 열리면서 본 것으로 저장하고, 돌아오면 푸터가 새로 그려져서 점이 사라진다.
-  const [unseen] = useState(() => hasUnseenPatch(readPatchNotesSeen()));
+  const [seenDay] = useState(readPatchNotesSeen);
+  const unseen = hasUnseenPatch(seenDay, usePatchNotes().data ?? []);
   return (
     <footer
       className={cx(

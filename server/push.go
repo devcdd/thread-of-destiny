@@ -225,6 +225,7 @@ func (a *app) pushTo(ctx context.Context, note pushNote, query string, args ...a
 	payload := note.payload()
 	for _, d := range devices {
 		err := a.apns.send(ctx, d.token, d.environment, payload)
+		a.pushStats.record(err)
 		if errors.Is(err, errDeviceGone) {
 			_, _ = a.db.Exec(ctx, `delete from device_tokens where token = $1`, d.token)
 			continue

@@ -156,6 +156,7 @@ func (a *app) authenticate(next http.HandlerFunc, allowLeaving bool) http.Handle
 			writeError(w, http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")
 			return
 		}
+		a.markActive(r.Context(), u.ID)
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	}
 }

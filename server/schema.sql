@@ -255,6 +255,41 @@ create table if not exists pass_grants (
 );
 create index if not exists idx_pass_grants_user_id on pass_grants (user_id);
 
+-- 지운 계정의 이력. 누구였는지는 남기지 않고 언제 신청해서 언제 지웠는지만 둔다. via는 지운 주체다.
+create table if not exists account_deletions (
+    id uuid primary key default gen_random_uuid(),
+    requested_at timestamptz,
+    deleted_at timestamptz not null default now(),
+    via text not null check (via in ('expired', 'admin'))
+);
+create index if not exists idx_account_deletions_deleted_at on account_deletions (deleted_at);
+
+-- 접속한 날(한국 날짜). 어드민의 일별 접속자 추이에만 쓰고, activeDaysKept일이 지나면 지운다.
+create table if not exists user_active_days (
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    primary key (user_id, day)
+);
+create index if not exists idx_user_active_days_day on user_active_days (day);
+
+-- 어드민이 계정에 한 일. 대상 계정이 지워져도 남도록 외래 키를 걸지 않고 id만 둔다.
+create table if not exists admin_actions (
+    id uuid primary key default gen_random_uuid(),
+    admin_id uuid references users(id) on delete set null,
+    action text not null,
+    target_id text not null default '',
+    detail text not null default '',
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_admin_actions_created_at on admin_actions (created_at desc);
+
+-- 패치노트. 어드민이 고치고, 화면은 /api/patch-notes로 읽는다. 처음 한 번은 서버가 patch_notes_seed.json으로 채운다.
+create table if not exists patch_notes (
+    day date primary key,
+    items text[] not null check (cardinality(items) > 0),
+    updated_at timestamptz not null default now()
+);
+
 -- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
 create table if not exists data_migrations (
     name text primary key,

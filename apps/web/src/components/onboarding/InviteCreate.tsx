@@ -78,7 +78,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
       </div>
       {user.partnerLeftOn && (
         <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
-          {formatDayLabel(user.partnerLeftOn)}에 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워졌어요.
+          {formatDayLabel(user.partnerLeftOn)}에 상대와 연결이 끊기고 함께 쓴 기록이 지워졌어요.
         </p>
       )}
       <h1 className="mt-4 text-center text-[1.3rem] font-bold">이제 상대를 초대해 볼까요?</h1>

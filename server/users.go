@@ -240,6 +240,7 @@ func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // runAccountPurge는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다. 서버가 꺼질 때까지 돈다.
+// 오래된 접속일 기록도 같은 주기로 지운다.
 func (a *app) runAccountPurge(ctx context.Context) {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
@@ -249,13 +250,16 @@ func (a *app) runAccountPurge(ctx context.Context) {
 			var ids []string
 			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
 			for _, id := range ids {
-				if err := a.purgeUser(ctx, id); err != nil {
+				if _, err := a.purgeUser(ctx, id, false); err != nil {
 					log.Printf("purge %s: %v", id, err)
 				}
 			}
 		}
 		if err != nil {
 			log.Printf("purge: %v", err)
+		}
+		if err := a.pruneActiveDays(ctx); err != nil {
+			log.Printf("prune active days: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -265,98 +269,126 @@ func (a *app) runAccountPurge(ctx context.Context) {
 	}
 }
 
-// purgeUser는 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.
-// 상대 계정은 남기고 연결만 풀어서(couples를 지우면 users.couple_id가 비워진다) 새 사람을 초대할 수 있게 한다.
-func (a *app) purgeUser(ctx context.Context, id string) error {
+// purgeUser는 탈퇴를 신청한 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.
+// 상대 계정은 남기고 연결만 풀어서 새 사람을 초대할 수 있게 한다.
+// immediately면 유예 기간을 기다리지 않는다(어드민의 즉시 삭제). 신청하지 않았거나 아직 지울 때가 아니면 false를 돌려준다.
+func (a *app) purgeUser(ctx context.Context, id string, immediately bool) (bool, error) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback(ctx)
 
 	// 대상을 고른 뒤 지우기 전에 되돌렸을 수 있어서, 행을 잠그고 아직 지울 때인지 다시 본다.
 	var (
-		coupleID *string
-		due      bool
+		coupleID    *string
+		requestedAt *time.Time
 	)
-	err = tx.QueryRow(ctx, `select couple_id::text, coalesce(deletion_requested_at <= now() - make_interval(days => $2), false)
-		from users where id = $1 for update`, id, accountGraceDays).Scan(&coupleID, &due)
+	err = tx.QueryRow(ctx, `select couple_id::text, deletion_requested_at from users where id::text = $1 for update`, id).Scan(&coupleID, &requestedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
-	if !due {
-		return nil
+	if requestedAt == nil || (!immediately && a.now().Before(requestedAt.Add(accountGraceDays*24*time.Hour))) {
+		return false, nil
 	}
 
-	u := user{ID: id, CoupleID: coupleID}
-	owners := []string{u.ID}
-	if u.CoupleID != nil {
-		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id <> $2 for update`, *u.CoupleID, u.ID)
+	owners := []string{id}
+	var partners []string
+	if coupleID != nil {
+		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id::text <> $2 for update`, *coupleID, id)
 		if err != nil {
-			return err
+			return false, err
 		}
-		partners, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
+		if partners, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return false, err
 		}
 		owners = append(owners, partners...)
 	}
-	// 글을 먼저 잠가서 그 사이 상대가 사진을 더하지 못하게 한다. 사진 파일은 DB 밖에 있어서 지운 사진 id를 돌려받아 커밋한 뒤에 지운다.
-	if _, err := tx.Exec(ctx, `select id from entries where user_id = any($1::uuid[]) for update`, owners); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `delete from entry_photos p using entries e where p.entry_id = e.id and e.user_id = any($1::uuid[]) returning p.id::text`, owners)
+	files, err := a.deleteCoupleRecords(ctx, tx, coupleID, owners, partners)
 	if err != nil {
-		return err
-	}
-	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	voices, err := collectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
-		where e.user_id = any($1::uuid[]) and c.voice_id is not null`, owners))
-	if err != nil {
-		return err
+		return false, err
 	}
 	// identities는 users와 함께 지워지므로 철회할 애플 토큰을 먼저 읽어 둔다.
-	rows, err = tx.Query(ctx, `select apple_client_id, apple_refresh_token from identities
-		where user_id = $1 and provider = 'apple' and apple_refresh_token is not null and apple_client_id is not null`, u.ID)
+	rows, err := tx.Query(ctx, `select apple_client_id, apple_refresh_token from identities
+		where user_id::text = $1 and provider = 'apple' and apple_refresh_token is not null and apple_client_id is not null`, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	appleGrants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appleGrant, error) {
 		var g appleGrant
 		return g, row.Scan(&g.clientID, &g.refreshToken)
 	})
 	if err != nil {
-		return err
+		return false, err
+	}
+	via := "expired"
+	if immediately {
+		via = "admin"
+	}
+	if _, err := tx.Exec(ctx, `delete from users where id::text = $1`, id); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `insert into account_deletions (requested_at, via) values ($1, $2)`, requestedAt, via); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	a.removeCoupleFiles(files)
+	a.revokeAppleGrants(ctx, appleGrants)
+	return true, nil
+}
+
+// coupleFiles는 DB 밖에 있어서 커밋한 뒤에 지울 사진과 녹음 파일이다.
+type coupleFiles struct {
+	photoIDs []string
+	voices   []voiceFile
+}
+
+// deleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글을 지우고 커플을 지운다(질문과 일정은 커플과 함께 지워진다).
+// left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
+func (a *app) deleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
+	var files coupleFiles
+	// 글을 먼저 잠가서 그 사이 상대가 사진을 더하지 못하게 한다.
+	if _, err := tx.Exec(ctx, `select id from entries where user_id::text = any($1) for update`, owners); err != nil {
+		return files, err
+	}
+	rows, err := tx.Query(ctx, `delete from entry_photos p using entries e where p.entry_id = e.id and e.user_id::text = any($1) returning p.id::text`, owners)
+	if err != nil {
+		return files, err
+	}
+	if files.photoIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return files, err
+	}
+	files.voices, err = collectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
+		where e.user_id::text = any($1) and c.voice_id is not null`, owners))
+	if err != nil {
+		return files, err
 	}
 	steps := []struct {
 		sql  string
 		args []any
 	}{
-		{`delete from entries where user_id = any($1::uuid[])`, []any{owners}},
-		{`update users set partner_left_on = $3 where id = any($1::uuid[]) and id <> $2`, []any{owners, u.ID, dayOf(a.now())}},
-		{`delete from couples where id = $1`, []any{u.CoupleID}},
-		{`delete from users where id = $1`, []any{u.ID}},
+		{`delete from entries where user_id::text = any($1)`, []any{owners}},
+		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, dayOf(a.now())}},
+		{`delete from couples where id = $1`, []any{coupleID}},
 	}
 	for _, step := range steps {
 		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
-			return err
+			return files, err
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-	for _, photoID := range photoIDs {
+	return files, nil
+}
+
+func (a *app) removeCoupleFiles(files coupleFiles) {
+	for _, photoID := range files.photoIDs {
 		a.removePhotoFiles(photoID)
 	}
-	a.removeVoiceFiles(voices)
-	a.revokeAppleGrants(ctx, appleGrants)
-	return nil
+	a.removeVoiceFiles(files.voices)
 }
 
 // PUT /api/couple/started-on — 두 사람 중 누구나 사귄 날을 고친다.

@@ -3,9 +3,15 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"net/http"
+	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // 어드민은 계정 현황과 이용권만 다룬다. 글, 사진, 댓글, 일정 같은 기록 내용은 건수만 세고 읽지 않는다.
@@ -36,6 +42,7 @@ type adminSummary struct {
 	ActiveToday    int `json:"activeToday"`
 	Leaving        int `json:"leaving"`
 	WaitingPartner int `json:"waitingPartner"`
+	DeletedMonth   int `json:"deletedMonth"`
 }
 
 // GET /api/admin/summary
@@ -48,8 +55,9 @@ func (a *app) handleAdminSummary(w http.ResponseWriter, r *http.Request) {
 			count(*) filter (where `+lastActiveExpr+` > now() - interval '7 days'),
 			count(*) filter (where `+lastActiveExpr+` > now() - interval '1 day'),
 			count(*) filter (where u.deletion_requested_at is not null),
-			count(*) filter (where u.couple_id is null and u.nickname <> '')
-		from users u`).Scan(&s.Users, &s.Couples, &s.SignedUpWeek, &s.ActiveWeek, &s.ActiveToday, &s.Leaving, &s.WaitingPartner)
+			count(*) filter (where u.couple_id is null and u.nickname <> ''),
+			(select count(*) from account_deletions where deleted_at > now() - interval '30 days')
+		from users u`).Scan(&s.Users, &s.Couples, &s.SignedUpWeek, &s.ActiveWeek, &s.ActiveToday, &s.Leaving, &s.WaitingPartner, &s.DeletedMonth)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -233,5 +241,250 @@ func (a *app) handleAdminGrantPasses(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "커플을 찾지 못했습니다")
 		return
 	}
+	a.logAdminAction(r, "passes", r.PathValue("id"), fmt.Sprintf("%+d장 · %s", body.Amount, reason))
 	writeJSON(w, http.StatusOK, map[string]int64{"granted": tag.RowsAffected()})
+}
+
+// logAdminAction은 어드민이 한 일을 남긴다. 남기지 못해도 이미 한 일은 되돌리지 않는다.
+func (a *app) logAdminAction(r *http.Request, action, targetID, detail string) {
+	if _, err := a.db.Exec(r.Context(), `insert into admin_actions (admin_id, action, target_id, detail) values ($1, $2, $3, $4)`,
+		currentUser(r).ID, action, targetID, detail); err != nil {
+		log.Printf("admin action %s: %v", action, err)
+	}
+}
+
+// 추이 그래프가 보여 줄 날 수
+const adminTrendDays = 30
+
+type adminTrendDay struct {
+	Day     string `json:"day"`
+	SignUps int    `json:"signUps"`
+	Active  int    `json:"active"`
+	Deleted int    `json:"deleted"`
+}
+
+// GET /api/admin/trends — 최근 30일의 날마다 가입, 접속, 계정 삭제 수. 가입 수는 지금 남아 있는 계정만 센다.
+func (a *app) handleAdminTrends(w http.ResponseWriter, r *http.Request) {
+	today := dayOf(a.now())
+	rows, err := a.db.Query(r.Context(), `
+		select d::date,
+			(select count(*) from users u where (u.created_at at time zone 'Asia/Seoul')::date = d::date),
+			(select count(*) from user_active_days x where x.day = d::date),
+			(select count(*) from account_deletions x where (x.deleted_at at time zone 'Asia/Seoul')::date = d::date)
+		from generate_series($1::date, $2::date, interval '1 day') d
+		order by d`, today.AddDate(0, 0, -(adminTrendDays-1)), today)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (adminTrendDay, error) {
+		var (
+			t adminTrendDay
+			d time.Time
+		)
+		err := row.Scan(&d, &t.SignUps, &t.Active, &t.Deleted)
+		t.Day = formatDay(d)
+		return t, err
+	})
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, days)
+}
+
+type adminStatus struct {
+	DBBytes    int64        `json:"dbBytes"`
+	PhotoBytes int64        `json:"photoBytes"`
+	VoiceBytes int64        `json:"voiceBytes"`
+	DiskFree   uint64       `json:"diskFree"`
+	DiskTotal  uint64       `json:"diskTotal"`
+	Push       pushSnapshot `json:"push"`
+	StartedAt  time.Time    `json:"startedAt"`
+}
+
+// GET /api/admin/status — 저장 용량과 서버를 켠 뒤의 알림 전송 결과
+func (a *app) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
+	s := adminStatus{Push: a.pushStats.snapshot(), StartedAt: a.startedAt}
+	if err := a.db.QueryRow(r.Context(), `select pg_database_size(current_database())`).Scan(&s.DBBytes); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	total, err := dirBytes(a.cfg.PhotoDir)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if s.VoiceBytes, err = dirBytes(a.voiceDir()); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	s.PhotoBytes = total - s.VoiceBytes
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(a.cfg.PhotoDir, &st); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	s.DiskFree = st.Bavail * uint64(st.Bsize)
+	s.DiskTotal = st.Blocks * uint64(st.Bsize)
+	writeJSON(w, http.StatusOK, s)
+}
+
+func dirBytes(root string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		total += info.Size()
+		return nil
+	})
+	return total, err
+}
+
+type adminAction struct {
+	ID        string    `json:"id"`
+	Action    string    `json:"action"`
+	Admin     *string   `json:"admin"`
+	TargetID  string    `json:"targetId"`
+	Target    *string   `json:"target"`
+	Detail    string    `json:"detail"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// GET /api/admin/actions — 최근 어드민 작업 100건. 대상이 지워졌으면 target은 null이다.
+func (a *app) handleAdminActions(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `
+		select x.id::text, x.action, adm.nickname, x.target_id, t.nickname, x.detail, x.created_at
+		from admin_actions x
+		left join users adm on adm.id = x.admin_id
+		left join users t on t.id::text = x.target_id
+		order by x.created_at desc
+		limit 100`)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	actions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (adminAction, error) {
+		var x adminAction
+		return x, row.Scan(&x.ID, &x.Action, &x.Admin, &x.TargetID, &x.Target, &x.Detail, &x.CreatedAt)
+	})
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if actions == nil {
+		actions = []adminAction{}
+	}
+	writeJSON(w, http.StatusOK, actions)
+}
+
+// POST /api/admin/users/{id}/restore — 탈퇴 신청을 되돌린다. 신청할 때 로그아웃됐으니 다시 로그인해야 한다.
+func (a *app) handleAdminRestore(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	tag, err := a.db.Exec(r.Context(), `update users set deletion_requested_at = null where id::text = $1 and deletion_requested_at is not null`, id)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusConflict, "탈퇴를 신청한 계정이 아닙니다")
+		return
+	}
+	a.logAdminAction(r, "restore", id, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/admin/users/{id}/purge — 탈퇴를 신청한 계정을 유예 기간 없이 지금 지운다.
+func (a *app) handleAdminPurge(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	purged, err := a.purgeUser(r.Context(), id, true)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if !purged {
+		writeError(w, http.StatusConflict, "탈퇴를 신청한 계정만 바로 지울 수 있습니다")
+		return
+	}
+	a.logAdminAction(r, "purge", id, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/admin/users/{id}/sign-out — 모든 기기의 로그인 유지 토큰과 알림 토큰을 지운다.
+// 이미 받은 access token은 만료될 때까지 쓸 수 있어서, 길어야 그 시간 뒤에 모든 기기가 로그아웃된다.
+func (a *app) handleAdminSignOutAll(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := r.PathValue("id")
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var exists bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from users where id::text = $1)`, id).Scan(&exists); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
+		return
+	}
+	for _, sql := range []string{`delete from refresh_tokens where user_id::text = $1`, `delete from device_tokens where user_id::text = $1`} {
+		if _, err := tx.Exec(ctx, sql, id); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	a.logAdminAction(r, "sign-out", id, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/admin/couples/{id}/unlink — 연결을 끊고 두 사람이 함께 쌓은 기록을 탈퇴할 때처럼 모두 지운다. 두 계정은 남는다.
+func (a *app) handleAdminUnlink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	coupleID := r.PathValue("id")
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `select id::text from users where couple_id::text = $1 for update`, coupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	members, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if len(members) == 0 {
+		writeError(w, http.StatusNotFound, "커플을 찾지 못했습니다")
+		return
+	}
+	files, err := a.deleteCoupleRecords(ctx, tx, &coupleID, members, members)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	a.removeCoupleFiles(files)
+	for _, id := range members {
+		a.logAdminAction(r, "unlink", id, "")
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

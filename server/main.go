@@ -134,6 +134,11 @@ type app struct {
 	uploadSlots chan struct{}
 	// nil이면 알림을 보내지 않는다.
 	apns *apnsClient
+	// 서버를 켠 뒤 보낸 알림 수. 어드민의 서버 상태에 보인다.
+	pushStats pushStats
+	// 오늘 접속을 이미 적은 사용자. 요청마다 DB에 쓰지 않게 기억해 둔다.
+	activeMarks activeMarks
+	startedAt   time.Time
 	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
 	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
@@ -168,13 +173,16 @@ func main() {
 	if err := os.MkdirAll(filepath.Join(cfg.PhotoDir, "voices"), 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), emailSignInLimiter: newRateLimiter(10, 10*time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, startedAt: time.Now(), photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), emailSignInLimiter: newRateLimiter(10, 10*time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
 	if *emailCouple != "" {
 		if err := runCreateEmailCouple(ctx, a, *emailCouple, *emailNicknames, os.Stdin); err != nil {
 			log.Fatalf("create-email-couple: %v", err)
 		}
 		log.Print("이메일 로그인 계정을 만들거나 비밀번호를 바꿨습니다")
 		return
+	}
+	if err := a.seedPatchNotes(ctx); err != nil {
+		log.Fatalf("seed patch notes: %v", err)
 	}
 	if err := a.reencodeStoredAvatars(ctx); err != nil {
 		log.Fatalf("reencode avatars: %v", err)
@@ -283,7 +291,18 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/questions/{id}/pinned", a.requireCouple(a.handlePinQuestion))
 	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.handleArchiveQuestion))
 
+	mux.HandleFunc("GET /api/patch-notes", a.handleListPatchNotes)
+
 	mux.HandleFunc("GET /api/admin/summary", a.requireAdmin(a.handleAdminSummary))
+	mux.HandleFunc("GET /api/admin/trends", a.requireAdmin(a.handleAdminTrends))
+	mux.HandleFunc("GET /api/admin/status", a.requireAdmin(a.handleAdminStatus))
+	mux.HandleFunc("GET /api/admin/actions", a.requireAdmin(a.handleAdminActions))
+	mux.HandleFunc("POST /api/admin/users/{id}/restore", a.requireAdmin(a.handleAdminRestore))
+	mux.HandleFunc("POST /api/admin/users/{id}/purge", a.requireAdmin(a.handleAdminPurge))
+	mux.HandleFunc("POST /api/admin/users/{id}/sign-out", a.requireAdmin(a.handleAdminSignOutAll))
+	mux.HandleFunc("POST /api/admin/couples/{id}/unlink", a.requireAdmin(a.handleAdminUnlink))
+	mux.HandleFunc("PUT /api/admin/patch-notes/{day}", a.requireAdmin(a.handleAdminPutPatchNote))
+	mux.HandleFunc("DELETE /api/admin/patch-notes/{day}", a.requireAdmin(a.handleAdminDeletePatchNote))
 	mux.HandleFunc("GET /api/admin/users", a.requireAdmin(a.handleAdminUsers))
 	mux.HandleFunc("GET /api/admin/pass-grants", a.requireAdmin(a.handleAdminPassGrants))
 	mux.HandleFunc("POST /api/admin/couples/{id}/passes", a.requireAdmin(a.handleAdminGrantPasses))

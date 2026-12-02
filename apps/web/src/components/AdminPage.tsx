@@ -1,6 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  adminPurgeUser,
+  adminRestoreUser,
+  adminSignOutUser,
+  adminUnlinkCouple,
   getAdminPassGrants,
   getAdminSummary,
   getAdminUsers,
@@ -10,9 +14,15 @@ import {
   type TAdminProvider,
 } from "../api";
 import { queryKeys } from "../queries";
+import { AdminActionLog } from "./admin/AdminActionLog";
+import { AdminPatchNotes } from "./admin/AdminPatchNotes";
+import { AdminStatus } from "./admin/AdminStatus";
+import { AdminTrends } from "./admin/AdminTrends";
+import { ConfirmModal } from "./admin/ConfirmModal";
+import { formatAdminTime as formatDateTime } from "./admin/format";
 import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
-import { Button, cx, Modal } from "./ui";
+import { Button, cx, Modal, Segmented } from "./ui";
 
 const goBack = goBackOr("/settings");
 
@@ -26,18 +36,72 @@ const SUMMARY_TILES: { key: keyof IAdminSummary; label: string }[] = [
   { key: "activeToday", label: "최근 24시간 접속" },
   { key: "activeWeek", label: "최근 7일 접속" },
   { key: "leaving", label: "탈퇴 대기" },
+  { key: "deletedMonth", label: "최근 30일 계정 삭제" },
 ];
 
-const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "2-digit", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+type TAdminTab = "overview" | "users" | "patch-notes" | "actions";
+
+const TABS: { id: TAdminTab; label: string }[] = [
+  { id: "overview", label: "현황" },
+  { id: "users", label: "유저" },
+  { id: "patch-notes", label: "패치노트" },
+  { id: "actions", label: "작업 기록" },
+];
+
+/** 고객 요청을 처리하는 일. 연결 해제는 커플, 나머지는 한 사람이 대상이다 */
+type TUserTask = { kind: "restore" | "purge" | "sign-out"; user: IAdminUser } | { kind: "unlink"; members: IAdminUser[] };
 
 /** 계정 현황과 이용권만 다룬다. 기록 내용은 서버가 보내지 않아서 건수만 보인다 */
 export const AdminPage = () => {
+  const [tab, setTab] = useState<TAdminTab>("overview");
+  return (
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader>
+        <BackTitle title="어드민" onBack={goBack} />
+      </PageHeader>
+      <div className="mt-2 flex overflow-x-auto">
+        <Segmented options={TABS} value={tab} onChange={setTab} />
+      </div>
+      <div className="mt-4">
+        {tab === "overview" && <Overview />}
+        {tab === "users" && <Users />}
+        {tab === "patch-notes" && <AdminPatchNotes />}
+        {tab === "actions" && <AdminActionLog />}
+      </div>
+    </main>
+  );
+};
+
+const Overview = () => {
   const summary = useQuery({ queryKey: [...queryKeys.admin, "summary"], queryFn: getAdminSummary });
+  return (
+    <div className="flex flex-col gap-6">
+      <section aria-label="요약" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {SUMMARY_TILES.map(({ key, label }) => (
+          <div key={key} className="rounded-2xl border border-line bg-card px-4 py-3">
+            <p className="text-[0.8rem] text-muted">{label}</p>
+            <p className="mt-0.5 text-[1.4rem] font-bold tabular-nums">{summary.data ? summary.data[key].toLocaleString() : "–"}</p>
+          </div>
+        ))}
+      </section>
+      <section>
+        <h2 className="mb-2 font-bold">최근 30일</h2>
+        <AdminTrends />
+      </section>
+      <section>
+        <h2 className="mb-2 font-bold">서버 상태</h2>
+        <AdminStatus />
+      </section>
+    </div>
+  );
+};
+
+const Users = () => {
   const users = useQuery({ queryKey: [...queryKeys.admin, "users"], queryFn: getAdminUsers });
   const grants = useQuery({ queryKey: [...queryKeys.admin, "grants"], queryFn: getAdminPassGrants });
   const [search, setSearch] = useState("");
   const [granting, setGranting] = useState<IAdminUser[]>();
+  const [task, setTask] = useState<TUserTask>();
 
   const groups = useMemo(() => groupByCouple(users.data ?? []), [users.data]);
   const filtered = useMemo(() => {
@@ -53,21 +117,8 @@ export const AdminPage = () => {
   const shownUsers = filtered.reduce((count, members) => count + members.length, 0);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader>
-        <BackTitle title="어드민" onBack={goBack} />
-      </PageHeader>
-
-      <section aria-label="요약" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {SUMMARY_TILES.map(({ key, label }) => (
-          <div key={key} className="rounded-2xl border border-line bg-card px-4 py-3">
-            <p className="text-[0.8rem] text-muted">{label}</p>
-            <p className="mt-0.5 text-[1.4rem] font-bold tabular-nums">{summary.data ? summary.data[key].toLocaleString() : "–"}</p>
-          </div>
-        ))}
-      </section>
-
-      <section className="mt-6">
+    <>
+      <section>
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold">
             유저 <span className="text-muted tabular-nums">{users.data ? shownUsers : ""}</span>
@@ -84,7 +135,12 @@ export const AdminPage = () => {
         {users.isPending && <p className="mt-3 text-muted">불러오는 중</p>}
         <ul className="mt-3 flex flex-col gap-2">
           {filtered.map(members => (
-            <UserGroupCard key={members[0]!.coupleId ?? members[0]!.id} members={members} onGrant={() => setGranting(members)} />
+            <UserGroupCard
+              key={members[0]!.coupleId ?? members[0]!.id}
+              members={members}
+              onGrant={() => setGranting(members)}
+              onTask={setTask}
+            />
           ))}
         </ul>
       </section>
@@ -108,7 +164,85 @@ export const AdminPage = () => {
       </section>
 
       {granting?.[0]?.coupleId && <GrantModal coupleId={granting[0].coupleId} members={granting} onClose={() => setGranting(undefined)} />}
-    </main>
+      {task && <UserTaskModal task={task} onClose={() => setTask(undefined)} />}
+    </>
+  );
+};
+
+const nameOf = (user: IAdminUser) => user.nickname || "(닉네임 없음)";
+
+/** 고객 요청 처리 확인 창. 되돌릴 수 없는 즉시 삭제와 연결 해제는 낱말을 직접 입력해야 한다 */
+const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void }) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const finish = async (message: string) => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin });
+    toast(message);
+  };
+  if (task.kind === "unlink") {
+    const names = task.members.map(nameOf).join(", ");
+    return (
+      <ConfirmModal
+        title="연결 해제"
+        confirmLabel="연결 해제"
+        confirmWord="해제"
+        onClose={onClose}
+        onConfirm={async () => {
+          await adminUnlinkCouple(task.members[0]!.coupleId!);
+          await finish(`${names}의 연결을 끊었어요`);
+        }}
+      >
+        {names}의 연결을 끊고, 두 사람이 함께 쌓은 글, 사진, 댓글, 질문, 일정을 모두 지웁니다. 두 계정은 남고, 다음에 들어오면 연결이 끊겼다는
+        안내를 봅니다. 지운 기록은 되살릴 수 없습니다.
+      </ConfirmModal>
+    );
+  }
+  const { user } = task;
+  const name = nameOf(user);
+  if (task.kind === "restore") {
+    return (
+      <ConfirmModal
+        title="탈퇴 취소"
+        confirmLabel="탈퇴 취소"
+        onClose={onClose}
+        onConfirm={async () => {
+          await adminRestoreUser(user.id);
+          await finish(`${name}의 탈퇴 신청을 취소했어요`);
+        }}
+      >
+        {name}의 탈퇴 신청을 취소합니다. 신청할 때 모든 기기에서 로그아웃됐으니, 다시 로그인하면 그대로 쓸 수 있습니다.
+      </ConfirmModal>
+    );
+  }
+  if (task.kind === "purge") {
+    return (
+      <ConfirmModal
+        title="지금 삭제"
+        confirmLabel="지금 삭제"
+        confirmWord="삭제"
+        onClose={onClose}
+        onConfirm={async () => {
+          await adminPurgeUser(user.id);
+          await finish(`${name} 계정을 지웠어요`);
+        }}
+      >
+        {name} 계정을 {user.leavingOn}까지 기다리지 않고 지금 지웁니다.
+        {user.coupleId && " 연결된 상대와 함께 쌓은 기록도 모두 지워지고, 상대 계정은 연결만 끊긴 채 남습니다."} 되살릴 수 없습니다.
+      </ConfirmModal>
+    );
+  }
+  return (
+    <ConfirmModal
+      title="모든 기기 로그아웃"
+      confirmLabel="로그아웃"
+      onClose={onClose}
+      onConfirm={async () => {
+        await adminSignOutUser(user.id);
+        await finish(`${name}의 모든 기기를 로그아웃했어요`);
+      }}
+    >
+      {name}의 로그인 유지 정보와 알림 기기를 모두 지웁니다. 이미 열린 화면은 길어야 한 시간쯤 뒤에 로그인 화면으로 바뀝니다.
+    </ConfirmModal>
   );
 };
 
@@ -129,7 +263,7 @@ const groupByCouple = (users: IAdminUser[]) => {
   return groups;
 };
 
-const UserGroupCard = ({ members, onGrant }: { members: IAdminUser[]; onGrant: () => void }) => {
+const UserGroupCard = ({ members, onGrant, onTask }: { members: IAdminUser[]; onGrant: () => void; onTask: (task: TUserTask) => void }) => {
   const first = members[0]!;
   return (
     <li className="rounded-2xl border border-line bg-card px-4 py-3 text-[0.85rem]">
@@ -141,20 +275,23 @@ const UserGroupCard = ({ members, onGrant }: { members: IAdminUser[]; onGrant: (
           <Button size="sm" onClick={onGrant}>
             이용권 주기
           </Button>
+          <Button size="sm" variant="ghost" onClick={() => onTask({ kind: "unlink", members })}>
+            연결 해제
+          </Button>
         </div>
       ) : (
         <p className="mb-3 text-muted">연결 전</p>
       )}
       <div className={cx("grid gap-4", members.length > 1 && "sm:grid-cols-2")}>
         {members.map(user => (
-          <UserInfo key={user.id} user={user} />
+          <UserInfo key={user.id} user={user} onTask={onTask} />
         ))}
       </div>
     </li>
   );
 };
 
-const UserInfo = ({ user }: { user: IAdminUser }) => {
+const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask) => void }) => {
   const { activity } = user;
   return (
     <div className="min-w-0">
@@ -191,6 +328,21 @@ const UserInfo = ({ user }: { user: IAdminUser }) => {
         </dd>
       </dl>
       <p className="mt-1.5 truncate font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {user.leavingOn && (
+          <>
+            <Button size="sm" onClick={() => onTask({ kind: "restore", user })}>
+              탈퇴 취소
+            </Button>
+            <Button size="sm" onClick={() => onTask({ kind: "purge", user })}>
+              지금 삭제
+            </Button>
+          </>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => onTask({ kind: "sign-out", user })}>
+          모든 기기 로그아웃
+        </Button>
+      </div>
     </div>
   );
 };

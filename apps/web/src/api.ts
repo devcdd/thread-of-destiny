@@ -579,6 +579,8 @@ export interface IAdminSummary {
   leaving: number;
   /** 닉네임까지 정하고 상대를 기다리는 사람 */
   waitingPartner: number;
+  /** 최근 30일 동안 지운 계정 수 */
+  deletedMonth: number;
 }
 
 export type TAdminProvider = "apple" | "kakao" | "email" | "dev";
@@ -623,3 +625,64 @@ export const getAdminPassGrants = () => request<IAdminPassGrant[]>("/api/admin/p
 /** 커플의 두 사람에게 각각 amount장을 준다. 음수면 거둔다 */
 export const grantCouplePasses = (coupleId: string, amount: number, reason: string) =>
   request<{ granted: number }>(`/api/admin/couples/${coupleId}/passes`, { method: "POST", body: JSON.stringify({ amount, reason }) });
+
+export interface IPatchNote {
+  /** YYYY-MM-DD */
+  day: string;
+  items: string[];
+}
+
+/** 새것이 앞에 온다. 로그인 없이 읽는다 */
+export const getPatchNotes = () => request<IPatchNote[]>("/api/patch-notes");
+
+export interface IAdminTrendDay {
+  day: string;
+  signUps: number;
+  active: number;
+  deleted: number;
+}
+
+export interface IAdminStatus {
+  dbBytes: number;
+  photoBytes: number;
+  voiceBytes: number;
+  diskFree: number;
+  diskTotal: number;
+  /** 서버를 켠 뒤 보낸 알림. gone은 앱을 지운 기기라서 토큰을 지운 수다 */
+  push: { sent: number; gone: number; failed: number; lastError: string; lastErrorAt: string | null };
+  startedAt: string;
+}
+
+export type TAdminActionKind = "passes" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
+
+export interface IAdminAction {
+  id: string;
+  action: TAdminActionKind;
+  admin: string | null;
+  targetId: string;
+  /** 대상 계정의 닉네임. 지워졌으면 null */
+  target: string | null;
+  detail: string;
+  createdAt: string;
+}
+
+export const getAdminTrends = () => request<IAdminTrendDay[]>("/api/admin/trends");
+
+export const getAdminStatus = () => request<IAdminStatus>("/api/admin/status");
+
+export const getAdminActions = () => request<IAdminAction[]>("/api/admin/actions");
+
+export const adminRestoreUser = (id: string) => request<void>(`/api/admin/users/${id}/restore`, { method: "POST" });
+
+/** 탈퇴를 신청한 계정만 지울 수 있다 */
+export const adminPurgeUser = (id: string) => request<void>(`/api/admin/users/${id}/purge`, { method: "POST" });
+
+export const adminSignOutUser = (id: string) => request<void>(`/api/admin/users/${id}/sign-out`, { method: "POST" });
+
+/** 연결을 끊고 두 사람이 함께 쌓은 기록을 모두 지운다 */
+export const adminUnlinkCouple = (coupleId: string) => request<void>(`/api/admin/couples/${coupleId}/unlink`, { method: "POST" });
+
+export const adminSavePatchNote = (day: string, items: string[]) =>
+  request<IPatchNote>(`/api/admin/patch-notes/${day}`, { method: "PUT", body: JSON.stringify({ items }) });
+
+export const adminDeletePatchNote = (day: string) => request<void>(`/api/admin/patch-notes/${day}`, { method: "DELETE" });
