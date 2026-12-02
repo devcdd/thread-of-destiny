@@ -406,7 +406,7 @@ export const SettingsPage = ({
                 setIsConfirmingDelete(true);
               }}
             >
-              연결 끊기
+              연결 끊기 (회원 탈퇴)
             </button>
           )}
           {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
