@@ -89,6 +89,8 @@ App Store에 올릴 홍보 이미지는 지금 코드의 iOS 앱을 시뮬레이
 | `duo-outer` | iPhone Duo 바깥 화면 | 1398x2034 |
 | `duo-inner` | iPhone Duo 안쪽 화면(가로) | 2853x2007 |
 
+같은 실행에서 찍은 iPad와 iPhone 화면으로 App Store 상세 페이지 헤더와 검색 결과에 같이 쓰는 16:9 대표 이미지(`header.png`, 5244x2950)도 만든다. 헤더(21:9)는 위아래가, 검색 결과(3:2)는 좌우가 잘리므로 글과 기기를 가운데에 둔다. App Store Connect에서는 Header and Search Results에 올리고 "Use header asset in search results"를 켠다.
+
 ```bash
 pnpm promo                            # dist/promo/<기기>/에 저장
 pnpm promo ~/Downloads/promo          # 저장할 폴더를 고른다
@@ -99,7 +101,7 @@ pnpm promo -- --only 03               # 03으로 시작하는 장만 다시 뽑�
 로컬 DB 컨테이너에 `tod_promo` DB를 따로 만들어 개발 시드를 넣고 서버(:8090)를 띄운다. 웹은 빌드해서 :5191에서 내주고, 앱은 그 주소를 여는 Debug로 빌드해 시뮬레이터에 설치한다. 끝나면 서버와 DB를 지운다. 개발 DB는 건드리지 않는다. 시뮬레이터가 없으면 만들고, 꺼져 있으면 켠다.
 
 - iPhone Duo는 접힌 상태면 바깥 화면만, 펼친 상태면 안쪽 화면만 찍힌다. simctl로는 펼칠 수 없어서, 안쪽 화면은 DeviceHub에서 펼쳐 둔 뒤 `--device duo-inner`로 따로 뽑는다.
-- 기기 목록, 문구, 찍을 화면, 더할 데이터는 `scripts/promo/config.mjs`에서, 포스터 모양은 `scripts/promo/poster.html`에서 고친다.
+- 기기 목록, 문구, 찍을 화면, 더할 데이터, 대표 이미지 구성은 `scripts/promo/config.mjs`에서 고친다. 모양은 `scripts/promo/poster.html`(포스터)과 `scripts/promo/header.html`(대표 이미지)에서, 기기 틀 그리기는 `scripts/promo/frame.js`에서 고친다.
 - 포스터 렌더링에는 설치된 크롬을 쓰고, 크롬이 없으면 `pnpm exec playwright install chromium`으로 브라우저를 받는다.
 
 ## 구성

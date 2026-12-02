@@ -104,6 +104,24 @@ export const POSTERS = [
 ];
 
 /** 초대 화면에 나올 보낸 사람과 사귄 날. 상대가 없는 개발용 계정 solo1로 만든다 */
+/**
+ * App Store 상세 페이지 헤더와 검색 결과에 같이 쓰는 16:9 대표 이미지(5244x2950).
+ * 포스터를 찍을 때 남긴 화면을 다시 써서, 그 기기와 장(shot)이 이번 실행에 포함돼야 만든다.
+ * devices의 left, top, screenWidth는 960x540 기준이고 뒤에 오는 기기가 앞에 겹친다.
+ */
+export const HEADER = {
+  file: "header",
+  output: { width: 5244, height: 2950 },
+  scale: 2,
+  name: "운명의 실",
+  title: "같이 있지 않아도<br>우리는 <em>이어져</em> 있어요",
+  sub: "일상 기록부터 캘린더, 함께 정할 일까지 둘이 같이",
+  devices: [
+    { device: "ipad", shot: "01-diary", left: 560, top: 92, screenWidth: 250 },
+    { device: "iphone", shot: "02-heart", left: 500, top: 168, screenWidth: 130 },
+  ],
+};
+
 export const INVITE = { nickname: "서연", startedOn: "2026-10-01" };
 
 /**

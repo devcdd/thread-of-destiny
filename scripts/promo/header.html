@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@noonnu/kyobo-hand@0.1.0/index.css" />
+<style>
+  :root { --paper: #f7f5f0; --ink: #2d2b28; --muted: #736f68; --thread: #c4463c; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { overflow: hidden; }
+  body {
+    position: relative;
+    width: var(--w); height: var(--h);
+    font-family: KyoboHand, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(70% 90% at -5% -10%, rgba(196, 105, 124, 0.22), transparent 60%),
+      radial-gradient(60% 80% at 105% 110%, rgba(91, 127, 166, 0.22), transparent 60%),
+      repeating-linear-gradient(to bottom, transparent 0 28px, rgba(45, 43, 40, 0.045) 28px 29px),
+      var(--paper);
+  }
+  /* 배치는 960x540 기준으로 잡고 출력 크기에 맞춰 늘린다 */
+  .stage { position: absolute; top: 0; left: 0; width: 960px; height: 540px; transform-origin: 0 0; transform: scale(var(--scale)); }
+  /* 21:9 헤더는 위아래 64px, 3:2 검색 결과는 좌우 75px씩 잘려서 글과 기기를 그 안에 둔다 */
+  .copy { position: absolute; left: 110px; top: 150px; width: 380px; }
+  .name { font-size: 22px; color: var(--muted); letter-spacing: 2px; }
+  h1 { margin-top: 14px; font-weight: normal; font-size: 50px; line-height: 1.22; letter-spacing: 1px; }
+  h1 em { font-style: normal; color: var(--thread); }
+  p.sub { margin-top: 18px; font-size: 19px; color: var(--muted); letter-spacing: .3px; }
+  svg.thread { position: absolute; left: 96px; top: 418px; width: 400px; height: 37px; overflow: visible; }
+  .device { position: absolute; filter: drop-shadow(0 22px 26px rgba(45, 43, 40, .28)); }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="copy"><p class="name" id="name"></p><h1 id="title"></h1><p class="sub" id="sub"></p></div>
+    <svg class="thread" viewBox="0 0 430 40">
+      <defs>
+        <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#c4697c" /><stop offset="1" stop-color="#5b7fa6" /></linearGradient>
+      </defs>
+      <path d="M24 22 C 90 6, 150 30, 200 30 S 300 4, 340 6 S 395 14, 406 18" fill="none" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" />
+      <circle cx="24" cy="22" r="6" fill="#c4697c" />
+      <circle cx="406" cy="18" r="6" fill="#5b7fa6" />
+    </svg>
+  </div>
+  <script src="frame.js"></script>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const width = Number(q.get("w"));
+    const height = Number(q.get("h"));
+    const scale = width / 960;
+    const body = document.body.style;
+    body.setProperty("--w", `${width}px`);
+    body.setProperty("--h", `${height}px`);
+    body.setProperty("--scale", String(scale));
+    document.getElementById("name").textContent = q.get("name");
+    document.getElementById("title").innerHTML = q.get("title");
+    document.getElementById("sub").textContent = q.get("sub");
+
+    // 뒤에 오는 기기가 앞에 겹친다.
+    const stage = document.querySelector(".stage");
+    Promise.all(JSON.parse(q.get("devices")).map(spec => {
+      const device = document.createElement("div");
+      device.className = "device";
+      Object.assign(device.style, { left: `${spec.left}px`, top: `${spec.top}px` });
+      stage.append(device);
+      return buildDevice(device, { ...spec, ratio: scale * devicePixelRatio });
+    })).then(() => {
+      document.body.dataset.ready = "1";
+    });
+  </script>
+</body>
+</html>

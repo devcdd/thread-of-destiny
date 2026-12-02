@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { DEVICES, EXTRA_SEED_SQL, INVITE, POSTERS } from "./config.mjs";
+import { DEVICES, EXTRA_SEED_SQL, HEADER, INVITE, POSTERS } from "./config.mjs";
 import { prepareSimulator, screenshot, sleep } from "./simulator.mjs";
 import { startWebServer } from "./webserver.mjs";
 
@@ -227,6 +227,34 @@ const renderPoster = async (browser, device, chrome, poster, shotFile, file) => 
   await page.close();
 };
 
+const renderHeader = async (browser, chromeFor, shots, file) => {
+  const missing = HEADER.devices.filter(spec => !shots.has(`${spec.device}/${spec.shot}`));
+  if (missing.length) {
+    console.log(`대표 이미지는 ${missing.map(spec => `${spec.device}/${spec.shot}`).join(", ")} 화면이 이번에 찍히지 않아서 건너뛰었습니다`);
+    return;
+  }
+  const { width, height } = HEADER.output;
+  const page = await browser.newPage({ viewport: { width: width / HEADER.scale, height: height / HEADER.scale }, deviceScaleFactor: HEADER.scale });
+  const devices = HEADER.devices.map(spec => {
+    const device = DEVICES.find(d => d.id === spec.device);
+    return {
+      shot: pathToFileURL(shots.get(`${spec.device}/${spec.shot}`)).href, pointScale: device.pointScale,
+      frame: { ...device.frame, ...chromeFor(device) }, screenWidth: spec.screenWidth, left: spec.left, top: spec.top,
+    };
+  });
+  const query = new URLSearchParams({
+    name: HEADER.name, title: HEADER.title, sub: HEADER.sub, devices: JSON.stringify(devices),
+    w: String(width / HEADER.scale), h: String(height / HEADER.scale),
+  });
+  await page.goto(`${pathToFileURL(path.join(HERE, "header.html")).href}?${query}`, { waitUntil: "networkidle" });
+  await page.waitForSelector("body[data-ready]");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: file });
+  await page.close();
+  console.log(`${path.basename(file)}`);
+};
+
 const launchBrowser = async () => {
   try {
     return await chromium.launch({ channel: "chrome" });
@@ -253,6 +281,7 @@ try {
   const chromeFor = prepareChromes(devices);
   const prepared = new Map();
   const skipped = [];
+  const shots = new Map();
 
   for (const device of devices) {
     if (!prepared.has(device.simName)) prepared.set(device.simName, await prepareSimulator(device, app, BUNDLE_ID));
@@ -269,10 +298,13 @@ try {
         skipped.push(device.id);
         break;
       }
+      shots.set(`${device.id}/${poster.file}`, shotFile);
       await renderPoster(browser, device, chromeFor(device), poster, shotFile, path.join(dir, `${poster.file}.png`));
       console.log(`${device.id}/${poster.file}.png`);
     }
   }
+  mkdirSync(outDir, { recursive: true });
+  await renderHeader(browser, chromeFor, shots, path.join(outDir, `${HEADER.file}.png`));
   await browser.close();
   console.log(`홍보 이미지를 ${outDir}에 저장했습니다`);
   for (const id of skipped) {
