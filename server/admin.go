@@ -88,7 +88,9 @@ type adminUser struct {
 func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
-		select u.id::text, u.nickname, u.email,
+		select u.id::text, u.nickname,
+			-- 이메일 로그인 계정은 users.email이 비어 있을 수 있어서 로그인 이메일로 채운다.
+			coalesce(u.email, (select e.email from email_accounts e where e.user_id = u.id)),
 			array_remove(array[
 				case when exists (select 1 from identities i where i.user_id = u.id and i.provider = 'apple') then 'apple' end,
 				case when exists (select 1 from identities i where i.user_id = u.id and i.provider = 'kakao') then 'kakao' end,
