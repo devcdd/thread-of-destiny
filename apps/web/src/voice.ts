@@ -34,8 +34,22 @@ export interface IRecording {
 
 export class VoicePermissionError extends Error {}
 
-/** 녹음 하나. start로 마이크를 열고 stop이 녹음 결과를 돌려준다. cancel은 결과 없이 마이크를 닫는다 */
-export const startRecording = async (onAutoStop: () => void) => {
+// 소리는 한 번에 하나만 다룬다. 녹음과 재생이 겹치면 스피커 소리가 녹음에 섞인다.
+// 녹음을 시작하면 재생과 앞선 녹음을 멈추고, 재생을 시작하면 녹음을 멈춘다.
+let playing: HTMLAudioElement | undefined;
+let recording: { requestStop: () => void } | undefined;
+
+const silenceOthers = () => {
+  playing?.pause();
+  recording?.requestStop();
+};
+
+/**
+ * 녹음 하나. 마이크를 열고 stop이 녹음 결과를 돌려준다. cancel은 결과 없이 마이크를 닫는다.
+ * requestStop은 60초가 찼거나 다른 소리를 틀어서 화면이 stop을 불러야 할 때 부른다.
+ */
+export const startRecording = async (requestStop: () => void) => {
+  silenceOthers();
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -45,6 +59,8 @@ export const startRecording = async (onAutoStop: () => void) => {
     if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "SecurityError")) throw new VoicePermissionError();
     throw new Error("마이크를 열지 못했어요");
   }
+  // 권한을 묻는 동안 시작한 재생과 녹음도 멈춘다.
+  silenceOthers();
   setAudioSession("play-and-record");
   const mimeType = pickVoiceMimeType(type => MediaRecorder.isTypeSupported(type));
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 64_000 } : undefined);
@@ -54,11 +70,16 @@ export const startRecording = async (onAutoStop: () => void) => {
   });
   const startedAt = performance.now();
   recorder.start(1000);
-  const timer = setTimeout(onAutoStop, VOICE_MAX_MS);
+  const self = { requestStop };
+  recording = self;
+  const timer = setTimeout(requestStop, VOICE_MAX_MS);
 
   const close = () => {
     clearTimeout(timer);
     stream.getTracks().forEach(track => track.stop());
+    // 다음 녹음이 이미 마이크를 잡았으면 오디오 세션을 재생용으로 돌리지 않는다.
+    if (recording !== self) return;
+    recording = undefined;
     setAudioSession("playback");
   };
   const stop = () =>
@@ -90,10 +111,9 @@ export const startRecording = async (onAutoStop: () => void) => {
   return { startedAt, stop, cancel };
 };
 
-// 음성 댓글은 한 번에 하나만 재생한다. 다른 것을 틀면 앞의 것을 멈춘다.
-let playing: HTMLAudioElement | undefined;
-
+/** 다른 재생과 녹음을 멈추고 튼다. 멈춘 녹음은 화면이 미리 듣기로 넘긴다 */
 export const playExclusively = async (audio: HTMLAudioElement) => {
+  recording?.requestStop();
   if (playing && playing !== audio) playing.pause();
   playing = audio;
   setAudioSession("playback");
