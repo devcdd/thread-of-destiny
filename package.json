@@ -11,6 +11,10 @@
     "db:reset": "pnpm db:up && cd server && DEV_LOGIN=true go run . -reset-seed",
     "test": "pnpm --filter web test && cd server && go test ./...",
     "check": "pnpm --filter web check && cd server && go vet ./... && go test ./...",
-    "build": "pnpm --filter web build && cd server && go build -o bin/server ."
+    "build": "pnpm --filter web build && cd server && go build -o bin/server .",
+    "promo": "node scripts/promo/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }

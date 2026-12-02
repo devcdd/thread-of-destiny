@@ -78,6 +78,18 @@ cd server && DEV_LOGIN=true go run . -create-email-couple a@example.com,b@exampl
 docker compose -f docker-compose.prod.yml run --rm -T api -create-email-couple a@example.com,b@example.com < passwords.txt
 ```
 
+### 홍보 이미지
+
+App Store에 올릴 홍보 이미지(1290x2796)는 지금 코드의 실제 화면을 찍어서 만든다.
+
+```bash
+pnpm promo                       # dist/promo에 저장
+pnpm promo ~/Downloads/promo     # 저장할 폴더를 고른다
+pnpm promo -- --only 03          # 03으로 시작하는 장만 다시 뽑는다
+```
+
+로컬 DB 컨테이너에 `tod_promo` DB를 따로 만들어 개발 시드를 넣고, 서버(:8090)와 웹(:5190)을 띄워 캡처한 뒤 모두 지운다. 개발 DB는 건드리지 않는다. 문구, 찍을 화면, 더할 데이터는 `scripts/promo/config.mjs`에서 고치고, 포스터 모양은 `scripts/promo/poster.html`에서 고친다. 캡처에는 설치된 크롬을 쓰고, 크롬이 없으면 `pnpm exec playwright install chromium`으로 브라우저를 받는다.
+
 ## 구성
 
 | 경로 | 내용 |

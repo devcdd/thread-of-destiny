@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@noonnu/kyobo-hand@0.1.0/index.css" />
+<style>
+  :root { --paper: #f7f5f0; --ink: #2d2b28; --muted: #736f68; --thread: #c4463c; --female: #c4697c; --male: #5b7fa6; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 430px; height: 932px; overflow: hidden; }
+  body {
+    position: relative;
+    font-family: KyoboHand, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(120% 60% at -10% -5%, rgba(196, 105, 124, 0.20), transparent 55%),
+      radial-gradient(90% 55% at 115% 45%, rgba(91, 127, 166, 0.20), transparent 60%),
+      repeating-linear-gradient(to bottom, transparent 0 28px, rgba(45, 43, 40, 0.045) 28px 29px),
+      var(--paper);
+  }
+  .copy { position: absolute; top: 52px; left: 0; right: 0; text-align: center; }
+  h1 { font-weight: normal; font-size: 46px; line-height: 1.22; letter-spacing: 1px; }
+  h1 em { font-style: normal; color: var(--thread); }
+  p.sub { margin-top: 14px; font-size: 21px; color: var(--muted); letter-spacing: .3px; }
+  svg.thread { position: absolute; top: 214px; left: 0; width: 430px; height: 40px; overflow: visible; }
+  .phone {
+    position: absolute; top: 274px; left: 50%; transform: translateX(-50%);
+    width: 296px; height: 625px; padding: 8px;
+    border-radius: 48px; background: #1f1e1c;
+    box-shadow: 0 30px 60px -20px rgba(45, 43, 40, .35), 0 0 0 1.5px #3a3835 inset;
+  }
+  .screen { position: relative; width: 280px; height: 609px; border-radius: 40px; overflow: hidden; background: #f7f7f5; }
+  .screen img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  /* 실제 비율(화면 폭의 32%)보다 좁게 두어 앱 화면을 덜 가린다 */
+  .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 76px; height: 22px; border-radius: 11px; background: #0c0c0c; }
+  .home { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 94px; height: 3.5px; border-radius: 2px; background: #1c1b1a; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <h1 id="title"></h1>
+    <p class="sub" id="sub"></p>
+  </div>
+  <svg class="thread" viewBox="0 0 430 40">
+    <defs>
+      <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#c4697c" /><stop offset="1" stop-color="#5b7fa6" /></linearGradient>
+    </defs>
+    <path d="M24 22 C 90 6, 150 30, 200 30 S 300 4, 340 6 S 395 14, 406 18" fill="none" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" />
+    <circle cx="24" cy="22" r="6" fill="#c4697c" />
+    <circle cx="406" cy="18" r="6" fill="#5b7fa6" />
+  </svg>
+  <div class="phone">
+    <div class="screen">
+      <img id="shot" />
+      <div class="island"></div>
+      <div class="home"></div>
+    </div>
+  </div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    document.getElementById("title").innerHTML = q.get("title");
+    document.getElementById("sub").textContent = q.get("sub");
+    document.getElementById("shot").src = q.get("shot");
+  </script>
+</body>
+</html>

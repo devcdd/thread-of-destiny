@@ -1,0 +1,84 @@
+// 홍보 이미지의 문구, 찍을 화면, 더할 데이터. 문구를 바꾸거나 장을 늘릴 때는 이 파일만 고친다.
+
+/**
+ * 포스터 한 장. title의 <em>은 실 색으로 강조하고 <br>로 줄을 나눈다.
+ * shot.viewer는 화면을 보는 사람이다: female(서연), male(도윤), guest(비로그인).
+ * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다.
+ */
+export const POSTERS = [
+  {
+    file: "01-diary",
+    title: "같이 있지 않아도<br>우리는 <em>이어져</em> 있어요",
+    sub: "하루 한 장, 서로의 일상을 나란히 남겨요",
+    shot: { viewer: "female", path: "/?side=mine" },
+  },
+  {
+    file: "02-heart",
+    title: "보고 싶은 날엔<br><em>하트</em>를 꾹 눌러요",
+    sub: "하트와 콕 찌르기로 마음을 바로 전해요",
+    shot: { viewer: "female", path: "/?side=partner" },
+  },
+  {
+    file: "03-calendar",
+    title: "둘의 하루를<br><em>한 캘린더</em>에",
+    sub: "함께하는 일정과 다가오는 날을 같이 챙겨요",
+    shot: {
+      viewer: "female",
+      path: ctx => `/calendar?day=${ctx.addDays(12)}`,
+      act: async page => {
+        await page.locator("button", { hasText: "하루 종일" }).first().click();
+      },
+    },
+  },
+  {
+    file: "04-decide",
+    title: "고민될 땐<br><em>우리 이거 정하자</em>",
+    sub: "선택지를 고르고 대화하면서 같이 정해요",
+    shot: { viewer: "female", path: ctx => `/decide/${ctx.questionId("12월 여행 어디로 갈까?")}` },
+  },
+  {
+    file: "05-stats",
+    title: "하루하루 쌓여 가는<br>우리 둘의 <em>흔적</em>",
+    sub: "함께한 날과 주고받은 마음을 한눈에",
+    shot: { viewer: "female", path: "/settings/stats" },
+  },
+  {
+    file: "06-invite",
+    title: "링크 하나면<br>둘이 바로 <em>연결</em>돼요",
+    sub: "카카오톡으로 초대를 보내고 로그인하면 끝",
+    shot: { viewer: "guest", path: ctx => `/invite?code=${ctx.inviteCode}` },
+  },
+];
+
+/** 초대 화면에 나올 보낸 사람과 사귄 날. 상대가 없는 개발용 계정 solo1로 만든다 */
+export const INVITE = { nickname: "서연", startedOn: "2026-10-01" };
+
+/**
+ * 서버 개발 시드(server/seed.go) 위에 더하는 데이터. 시드는 오늘을 기준으로 날짜를 잡아서
+ * 여기서도 한국 날짜와 now()로 상대 시간을 맞춘다. 댓글 시간이 "14분 전", "방금"으로 나온다.
+ */
+export const EXTRA_SEED_SQL = `
+with u as (select (select id from users where nickname = '서연') f, (select id from users where nickname = '도윤') m),
+mine as (select e.id from entries e, u where e.user_id = u.f and e.day = (now() at time zone 'Asia/Seoul')::date)
+insert into comments (entry_id, user_id, body, created_at)
+select mine.id, u.m, '여기는 아직 안 와 ㅠㅠ 사진 꼭 보내 줘!', now() - interval '14 minutes' from mine, u
+union all select mine.id, u.f, '내일 아침에 쌓여 있으면 찍어서 보낼게 ☃️', now() - interval '2 minutes' from mine, u
+union all select mine.id, u.m, '장갑 꼭 끼고 다녀. 감기 걸리면 안 돼', now() - interval '1 minute' from mine, u;
+
+insert into entries (user_id, day, body, created_at, updated_at)
+select id, (now() at time zone 'Asia/Seoul')::date, '점심에 회사 앞에서 붕어빵 사 먹었어. 팥이랑 슈크림 반반!' || chr(10) || '다음에 만나면 같이 먹으러 가자. 내가 맛집 찾아 둘게',
+  now() - interval '3 hours', now() - interval '3 hours'
+from users where nickname = '도윤';
+
+insert into entry_likes (entry_id, user_id, count)
+select e.id, (select id from users where nickname = '서연'), 23
+from entries e join users u on u.id = e.user_id where u.nickname = '도윤' and e.day = (now() at time zone 'Asia/Seoul')::date;
+
+insert into entry_likes (entry_id, user_id, count)
+select e.id, (select id from users where nickname = '도윤'), 12
+from entries e join users u on u.id = e.user_id where u.nickname = '서연' and e.day = (now() at time zone 'Asia/Seoul')::date;
+
+insert into comments (entry_id, user_id, body, created_at)
+select e.id, (select id from users where nickname = '서연'), '슈크림 파는 집 찾아 놔! 꼭 가자', now() - interval '2 hours'
+from entries e join users u on u.id = e.user_id where u.nickname = '도윤' and e.day = (now() at time zone 'Asia/Seoul')::date;
+`;
