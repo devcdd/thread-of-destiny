@@ -19,18 +19,16 @@ export const PageFooter = () => {
         IS_NATIVE_SHELL ? "bottom-2" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
       )}
     >
-      <span className="flex items-center gap-1.5">
-        <a
-          href={INSTAGRAM_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="운명의 실 인스타그램"
-          className="-m-2 p-2 hover:text-ink active:opacity-60"
-        >
-          <InstagramIcon />
-        </a>
+      <a
+        href={INSTAGRAM_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="운명의 실 인스타그램"
+        className="-m-2 flex items-center gap-1.5 p-2 hover:text-ink active:opacity-60"
+      >
+        <InstagramIcon />
         운명의 실
-      </span>
+      </a>
       <button type="button" onClick={() => navigate("/patch-notes")} className="relative -my-2 px-1 py-2 hover:text-ink active:opacity-60">
         패치노트
         {unseen && (
