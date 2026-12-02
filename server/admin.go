@@ -399,6 +399,44 @@ func (a *app) handleAdminRestore(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// POST /api/admin/users/{id}/withdraw — 본인이 탈퇴를 신청한 것과 똑같이 처리한다. 유예 기간 동안은 되돌릴 수 있다.
+func (a *app) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := r.PathValue("id")
+	if id == currentUser(r).ID {
+		writeError(w, http.StatusConflict, "내 계정은 설정에서 탈퇴해 주세요")
+		return
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var leaving *time.Time
+	if err := tx.QueryRow(ctx, `select deletion_requested_at from users where id::text = $1 for update`, id).Scan(&leaving); errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
+		return
+	} else if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if leaving != nil {
+		writeError(w, http.StatusConflict, "이미 탈퇴를 신청한 계정입니다")
+		return
+	}
+	if err := requestDeletion(ctx, tx, id); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	a.logAdminAction(r, "withdraw", id, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // POST /api/admin/users/{id}/purge — 탈퇴를 신청한 계정을 유예 기간 없이 지금 지운다.
 func (a *app) handleAdminPurge(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")

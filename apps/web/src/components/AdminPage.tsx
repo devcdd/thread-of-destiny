@@ -4,6 +4,7 @@ import {
   adminPurgeUser,
   adminRestoreUser,
   adminSignOutUser,
+  adminWithdrawUser,
   adminUnlinkCouple,
   getAdminPassGrants,
   getAdminSummary,
@@ -13,6 +14,7 @@ import {
   type IAdminUser,
   type TAdminProvider,
 } from "../api";
+import { josa } from "../josa";
 import { queryKeys } from "../queries";
 import { AdminActionLog } from "./admin/AdminActionLog";
 import { AdminPatchNotes } from "./admin/AdminPatchNotes";
@@ -49,7 +51,7 @@ const TABS: { id: TAdminTab; label: string }[] = [
 ];
 
 /** 고객 요청을 처리하는 일. 연결 해제는 커플, 나머지는 한 사람이 대상이다 */
-type TUserTask = { kind: "restore" | "purge" | "sign-out"; user: IAdminUser } | { kind: "unlink"; members: IAdminUser[] };
+type TUserTask = { kind: "withdraw" | "restore" | "purge" | "sign-out"; user: IAdminUser } | { kind: "unlink"; members: IAdminUser[] };
 
 /** 계정 현황과 이용권만 다룬다. 기록 내용은 서버가 보내지 않아서 건수만 보인다 */
 export const AdminPage = () => {
@@ -199,6 +201,23 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
   }
   const { user } = task;
   const name = nameOf(user);
+  if (task.kind === "withdraw") {
+    return (
+      <ConfirmModal
+        title="탈퇴 처리"
+        confirmLabel="탈퇴 처리"
+        confirmWord="탈퇴"
+        onClose={onClose}
+        onConfirm={async () => {
+          await adminWithdrawUser(user.id);
+          await finish(`${josa(name, "을", "를")} 탈퇴 처리했어요`);
+        }}
+      >
+        {josa(name, "이", "가")} 직접 탈퇴를 신청한 것처럼 처리합니다. 모든 기기에서 로그아웃되고, 30일 뒤에 계정과 기록이 지워집니다.
+        {user.coupleId && " 연결된 상대와 함께 쌓은 기록도 그때 함께 지워집니다."} 그 전에는 탈퇴 취소로 되돌릴 수 있습니다.
+      </ConfirmModal>
+    );
+  }
   if (task.kind === "restore") {
     return (
       <ConfirmModal
@@ -342,6 +361,11 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
         <Button size="sm" variant="ghost" onClick={() => onTask({ kind: "sign-out", user })}>
           모든 기기 로그아웃
         </Button>
+        {!user.leavingOn && (
+          <Button size="sm" variant="ghost" className="text-thread" onClick={() => onTask({ kind: "withdraw", user })}>
+            탈퇴 처리
+          </Button>
+        )}
       </div>
     </div>
   );

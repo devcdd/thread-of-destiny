@@ -298,6 +298,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/status", a.requireAdmin(a.handleAdminStatus))
 	mux.HandleFunc("GET /api/admin/actions", a.requireAdmin(a.handleAdminActions))
 	mux.HandleFunc("POST /api/admin/users/{id}/restore", a.requireAdmin(a.handleAdminRestore))
+	mux.HandleFunc("POST /api/admin/users/{id}/withdraw", a.requireAdmin(a.handleAdminWithdraw))
 	mux.HandleFunc("POST /api/admin/users/{id}/purge", a.requireAdmin(a.handleAdminPurge))
 	mux.HandleFunc("POST /api/admin/users/{id}/sign-out", a.requireAdmin(a.handleAdminSignOutAll))
 	mux.HandleFunc("POST /api/admin/couples/{id}/unlink", a.requireAdmin(a.handleAdminUnlink))

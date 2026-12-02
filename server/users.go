@@ -210,23 +210,31 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	steps := []string{
-		`update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id = $1`,
-		`delete from refresh_tokens where user_id = $1`,
-		`delete from device_tokens where user_id = $1`,
-		`delete from invites where inviter_id = $1 and used_at is null`,
-	}
-	for _, step := range steps {
-		if _, err := tx.Exec(ctx, step, u.ID); err != nil {
-			a.internalError(w, r, err)
-			return
-		}
+	if err := requestDeletion(ctx, tx, u.ID); err != nil {
+		a.internalError(w, r, err)
+		return
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// requestDeletion은 탈퇴 신청 시각을 남기고 모든 기기를 로그아웃시킨다. 쓰지 않은 초대 링크도 지운다.
+func requestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
+	steps := []string{
+		`update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id::text = $1`,
+		`delete from refresh_tokens where user_id::text = $1`,
+		`delete from device_tokens where user_id::text = $1`,
+		`delete from invites where inviter_id::text = $1 and used_at is null`,
+	}
+	for _, step := range steps {
+		if _, err := tx.Exec(ctx, step, userID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // POST /api/me/restore — 탈퇴 신청을 되돌린다.

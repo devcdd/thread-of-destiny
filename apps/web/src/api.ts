@@ -653,7 +653,7 @@ export interface IAdminStatus {
   startedAt: string;
 }
 
-export type TAdminActionKind = "passes" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
+export type TAdminActionKind = "passes" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
 
 export interface IAdminAction {
   id: string;
@@ -671,6 +671,9 @@ export const getAdminTrends = () => request<IAdminTrendDay[]>("/api/admin/trends
 export const getAdminStatus = () => request<IAdminStatus>("/api/admin/status");
 
 export const getAdminActions = () => request<IAdminAction[]>("/api/admin/actions");
+
+/** 본인이 탈퇴를 신청한 것과 같다. 유예 기간 동안은 adminRestoreUser로 되돌릴 수 있다 */
+export const adminWithdrawUser = (id: string) => request<void>(`/api/admin/users/${id}/withdraw`, { method: "POST" });
 
 export const adminRestoreUser = (id: string) => request<void>(`/api/admin/users/${id}/restore`, { method: "POST" });
 
