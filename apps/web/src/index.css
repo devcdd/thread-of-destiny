@@ -76,6 +76,20 @@ html {
   }
 }
 
+/* Tailwind v4는 버튼 커서를 기본(화살표)으로 둬서, PC에서 누를 수 있는 곳임을 알 수 있게 손가락 커서를 되살린다. */
+@layer base {
+  :is(
+      button,
+      [role="button"],
+      select,
+      summary,
+      input:is([type="checkbox"], [type="radio"], [type="color"], [type="file"]),
+      label:has(input:is([type="checkbox"], [type="radio"], [type="color"]))
+    ):not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

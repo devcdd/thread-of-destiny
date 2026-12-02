@@ -286,7 +286,7 @@ export const SettingsPage = ({
             <label
               title="직접 고르기"
               className={cx(
-                "relative size-8 cursor-pointer rounded-full border-2 transition-transform",
+                "relative size-8 rounded-full border-2 transition-transform",
                 isCustom ? "scale-110 border-ink" : "border-transparent hover:scale-105",
               )}
               style={{ background: isCustom ? shownColor : RAINBOW }}
@@ -297,7 +297,7 @@ export const SettingsPage = ({
                 value={shownColor}
                 disabled={busy !== undefined}
                 onChange={event => pickCustom(event.target.value)}
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
+                className="absolute inset-0 size-full opacity-0"
               />
             </label>
             {user.color && (
