@@ -295,19 +295,14 @@ extension WebShell: WKUIDelegate {
 
     // 음성 댓글 녹음. 우리 웹이 마이크를 쓸 때는 웹뷰가 다시 묻지 않게 허락하고, iOS 마이크 권한 창만 처음에 한 번 뜬다.
     // 앱 안에서 연 카카오 페이지 같은 다른 출처와 카메라 요청은 거절한다.
+    // decisionHandler 형태가 SDK와 조금만 달라도 경고만 내고 델리게이트로 잇지 않아서, 매번 묻는 기본 동작이 된다. SDK가 주는 async 형태를 쓴다.
     func webView(
         _ webView: WKWebView,
-        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        type: WKMediaCaptureType,
-        decisionHandler: @escaping (WKPermissionDecision) -> Void
-    ) {
-        let base = AppConfig.baseURL
-        let isOwnOrigin = frame.isMainFrame
-            && origin.protocol.lowercased() == base.scheme?.lowercased()
-            && origin.host.lowercased() == base.host?.lowercased()
-            && origin.port == (base.port ?? 0)
-        decisionHandler(isOwnOrigin && type == .microphone ? .grant : .deny)
+        decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo,
+        type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        frame.isMainFrame && AppConfig.isOwnOrigin(origin) && type == .microphone ? .grant : .deny
     }
 }
 
