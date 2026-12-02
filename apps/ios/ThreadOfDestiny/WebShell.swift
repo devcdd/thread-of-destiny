@@ -73,7 +73,8 @@ final class WebShell: NSObject {
             ScriptBridge(shell: self), contentWorld: .page, name: "tod")
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
+        // 웹이 state의 canSwipeBack으로 켠다. 뒤로 갈 앞 화면이 있는 하위 화면에서만 켜진다.
+        webView.allowsBackForwardNavigationGestures = false
         // 웹이 그려지기 전에 다크 모드에서 흰 화면이 번쩍이지 않게 웹의 종이 색을 깔아 둔다.
         webView.isOpaque = false
         webView.backgroundColor = .paper
@@ -190,6 +191,7 @@ final class WebShell: NSObject {
             // 값이 같아도 대입하면 SwiftUI가 탭바를 다시 그려서 바뀐 것만 넣는다.
             if let path = message["path"] as? String, acceptsPath(path), path != currentPath { currentPath = path }
             if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar { showsTabBar = showTabs }
+            if let canSwipeBack = message["canSwipeBack"] as? Bool { webView.allowsBackForwardNavigationGestures = canSwipeBack }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)
                 let next = parsed.isEmpty ? TabItem.defaults : parsed
@@ -248,9 +250,11 @@ extension WebShell: WKNavigationDelegate {
         return .cancel
     }
 
-    // 새로고침하면 웹이 다시 state를 보낼 때까지 todNavigate와 todNative가 없다.
+    // 새 문서가 열리면 웹이 다시 state를 보낼 때까지 todNavigate와 todNative가 없다.
+    // 스와이프도 그때까지 꺼 둬서, 카카오 로그인에서 돌아온 뒤 카카오 페이지로 되밀리지 않게 한다.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         isWebReady = false
+        webView.allowsBackForwardNavigationGestures = false
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
