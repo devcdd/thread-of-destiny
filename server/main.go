@@ -44,6 +44,11 @@ type config struct {
 	APNSTeamID string
 	APNSTopic  string
 	APNSKey    string
+
+	// Sign in with Apple을 켠 키(.p8)와 그 키 ID, 팀 ID. 하나라도 비면 탈퇴할 때 애플 토큰을 철회하지 않는다.
+	AppleTeamID      string
+	AppleSignInKeyID string
+	AppleSignInKey   string
 }
 
 // HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
@@ -67,6 +72,9 @@ func loadConfig() (config, error) {
 		APNSTeamID:        os.Getenv("APNS_TEAM_ID"),
 		APNSTopic:         os.Getenv("APNS_TOPIC"),
 		APNSKey:           os.Getenv("APNS_KEY"),
+		AppleTeamID:       envOr("APPLE_TEAM_ID", os.Getenv("APNS_TEAM_ID")),
+		AppleSignInKeyID:  os.Getenv("APPLE_SIGN_IN_KEY_ID"),
+		AppleSignInKey:    os.Getenv("APPLE_SIGN_IN_KEY"),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
@@ -120,6 +128,8 @@ type app struct {
 	uploadSlots chan struct{}
 	// nil이면 알림을 보내지 않는다.
 	apns *apnsClient
+	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
+	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
 	searchLimiter *rateLimiter
 	// 로그인하지 않은 요청이라 사용자로 나눌 수 없어서 전체를 함께 센다. 요청마다 카카오 API를 두 번 부른다.
@@ -164,6 +174,9 @@ func main() {
 		log.Fatalf("reencode avatars: %v", err)
 	}
 	if a.apns, err = newAPNSClient(cfg.APNSKeyID, cfg.APNSTeamID, cfg.APNSTopic, cfg.APNSKey); err != nil {
+		log.Fatal(err)
+	}
+	if a.appleTokens, err = newAppleTokenClient(cfg.AppleTeamID, cfg.AppleSignInKeyID, cfg.AppleSignInKey); err != nil {
 		log.Fatal(err)
 	}
 	if cfg.DevLogin {

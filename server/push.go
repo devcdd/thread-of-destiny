@@ -55,18 +55,9 @@ func newAPNSClient(keyID, teamID, topic, rawKey string) (*apnsClient, error) {
 	if keyID == "" || teamID == "" || topic == "" || rawKey == "" {
 		return nil, nil
 	}
-	// .env 한 줄에 넣으려고 줄바꿈을 \n으로 적은 키도 받는다.
-	block, _ := pem.Decode([]byte(strings.ReplaceAll(rawKey, `\n`, "\n")))
-	if block == nil {
-		return nil, errors.New("APNS_KEY를 PEM으로 읽지 못했습니다")
-	}
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	key, err := parseP8Key("APNS_KEY", rawKey)
 	if err != nil {
-		return nil, fmt.Errorf("APNS_KEY: %w", err)
-	}
-	key, ok := parsed.(*ecdsa.PrivateKey)
-	if !ok {
-		return nil, errors.New("APNS_KEY가 EC 키가 아닙니다")
+		return nil, err
 	}
 	return &apnsClient{
 		keyID:  keyID,
@@ -392,4 +383,21 @@ func cleanPushKinds(in []string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// parseP8Key는 Apple Developer에서 받은 .p8 키를 읽는다. .env 한 줄에 넣으려고 줄바꿈을 \n으로 적은 키도 받는다.
+func parseP8Key(name, rawKey string) (*ecdsa.PrivateKey, error) {
+	block, _ := pem.Decode([]byte(strings.ReplaceAll(rawKey, `\n`, "\n")))
+	if block == nil {
+		return nil, fmt.Errorf("%s를 PEM으로 읽지 못했습니다", name)
+	}
+	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	key, ok := parsed.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, fmt.Errorf("%s가 EC 키가 아닙니다", name)
+	}
+	return key, nil
 }

@@ -173,7 +173,7 @@ final class WebShell: NSObject {
         switch type {
         case "appleSignIn":
             guard let nonce = message["nonce"] as? String, !nonce.isEmpty else { throw BridgeError("nonce가 필요합니다") }
-            return try await appleSignIn.idToken(hashedNonce: nonce)
+            return try await appleSignIn.credential(hashedNonce: nonce)
         case "kakaoSignIn":
             return try await KakaoSignIn.accessToken()
         case "haptic":

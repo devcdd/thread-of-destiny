@@ -33,7 +33,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 | type | 보내는 값 | 앱이 하는 일 |
 | --- | --- | --- |
-| `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 id_token을 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
+| `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
 | `state` | `path`, `showTabs`, `tabs`, `waiting` | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |

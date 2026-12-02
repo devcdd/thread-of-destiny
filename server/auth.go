@@ -237,12 +237,14 @@ func (a *app) handleAppleSignIn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IDToken string `json:"idToken"`
 		Nonce   string `json:"nonce"`
+		// 탈퇴할 때 애플 토큰을 철회하려고 받는다. 예전 앱은 보내지 않는다.
+		Code string `json:"code"`
 	}
 	if err := readJSON(r, &body, 1<<20); err != nil || body.IDToken == "" || body.Nonce == "" {
 		writeError(w, http.StatusBadRequest, "idToken과 nonce가 필요합니다")
 		return
 	}
-	sub, email, err := a.verifyAppleIDToken(r.Context(), body.IDToken, body.Nonce)
+	sub, email, clientID, err := a.verifyAppleIDToken(r.Context(), body.IDToken, body.Nonce)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, fmt.Sprintf("애플 로그인을 확인하지 못했습니다: %v", err))
 		return
@@ -252,6 +254,7 @@ func (a *app) handleAppleSignIn(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	a.saveAppleRefreshToken(r.Context(), sub, clientID, body.Code)
 	a.respondSession(w, r, u)
 }
 
@@ -336,7 +339,8 @@ func (a *app) appleKey(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 	return nil, errors.New("unknown apple key id")
 }
 
-func (a *app) verifyAppleIDToken(ctx context.Context, idToken, rawNonce string) (sub, email string, err error) {
+// clientID는 토큰을 발급받은 쪽(앱 번들 ID 또는 웹 Services ID)이다. 애플 토큰을 바꾸거나 철회할 때 같은 값을 써야 한다.
+func (a *app) verifyAppleIDToken(ctx context.Context, idToken, rawNonce string) (sub, email, clientID string, err error) {
 	var claims struct {
 		Nonce string `json:"nonce"`
 		Email string `json:"email"`
@@ -350,20 +354,21 @@ func (a *app) verifyAppleIDToken(ctx context.Context, idToken, rawNonce string) 
 		jwt.WithIssuer(appleIssuer),
 		jwt.WithExpirationRequired())
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	if !slices.ContainsFunc(claims.Audience, func(aud string) bool { return slices.Contains(a.cfg.AppleClientIDs, aud) }) {
-		return "", "", errors.New("audience not allowed")
+	i := slices.IndexFunc(claims.Audience, func(aud string) bool { return slices.Contains(a.cfg.AppleClientIDs, aud) })
+	if i < 0 {
+		return "", "", "", errors.New("audience not allowed")
 	}
 	// 앱은 원문 nonce의 sha256(hex)를 애플에 넘기므로 같은 방식으로 해시해서 비교한다.
 	sum := sha256.Sum256([]byte(rawNonce))
 	if claims.Nonce != hex.EncodeToString(sum[:]) {
-		return "", "", errors.New("nonce mismatch")
+		return "", "", "", errors.New("nonce mismatch")
 	}
 	if claims.Subject == "" {
-		return "", "", errors.New("missing subject")
+		return "", "", "", errors.New("missing subject")
 	}
-	return claims.Subject, claims.Email, nil
+	return claims.Subject, claims.Email, claims.Audience[i], nil
 }
 
 func (a *app) kakaoReady(w http.ResponseWriter) bool {

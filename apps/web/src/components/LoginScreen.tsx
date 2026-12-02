@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appleSignIn, emailSignIn, kakaoNativeSignIn, type IProviders } from "../api";
-import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
+import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleCredential } from "../appleSignIn";
 import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
 import { lastLoginMethod, type TLoginMethod } from "../loginMethod";
@@ -193,8 +193,8 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     setNotice(undefined);
     setIsSigningIn(true);
     try {
-      const { idToken, nonce } = await untilStuck(requestAppleIdToken());
-      await appleSignIn(idToken, nonce);
+      const { idToken, nonce, code } = await untilStuck(requestAppleCredential());
+      await appleSignIn(idToken, nonce, code);
       haptic("success");
       onSignedIn();
     } catch (reason) {

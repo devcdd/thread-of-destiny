@@ -30,6 +30,9 @@ create table if not exists identities (
     primary key (provider, provider_user_id)
 );
 create index if not exists idx_identities_user_id on identities (user_id);
+-- 탈퇴한 애플 로그인 계정의 토큰을 애플에 철회할 때 쓴다. 로그인할 때 받은 authorization code를 바꿔 둔 값이다.
+alter table identities add column if not exists apple_refresh_token text;
+alter table identities add column if not exists apple_client_id text;
 
 -- 원문 대신 sha256만 저장해서 DB가 새어도 토큰을 쓸 수 없게 한다.
 create table if not exists refresh_tokens (

@@ -312,6 +312,19 @@ func (a *app) purgeUser(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	// identities는 users와 함께 지워지므로 철회할 애플 토큰을 먼저 읽어 둔다.
+	rows, err = tx.Query(ctx, `select apple_client_id, apple_refresh_token from identities
+		where user_id = $1 and provider = 'apple' and apple_refresh_token is not null and apple_client_id is not null`, u.ID)
+	if err != nil {
+		return err
+	}
+	appleGrants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appleGrant, error) {
+		var g appleGrant
+		return g, row.Scan(&g.clientID, &g.refreshToken)
+	})
+	if err != nil {
+		return err
+	}
 	steps := []struct {
 		sql  string
 		args []any
@@ -332,6 +345,7 @@ func (a *app) purgeUser(ctx context.Context, id string) error {
 	for _, photoID := range photoIDs {
 		a.removePhotoFiles(photoID)
 	}
+	a.revokeAppleGrants(ctx, appleGrants)
 	return nil
 }
 

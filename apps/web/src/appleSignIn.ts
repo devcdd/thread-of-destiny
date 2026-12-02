@@ -7,7 +7,7 @@ const APPLE_JS = "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1
 
 interface IAppleIDAuth {
   init(config: { clientId: string; scope: string; redirectURI: string; nonce: string; usePopup: boolean }): void;
-  signIn(): Promise<{ authorization: { id_token: string } }>;
+  signIn(): Promise<{ authorization: { id_token: string; code?: string } }>;
 }
 
 /** 사용자가 로그인 창을 닫았다. 실패로 알리지 않는다 */
@@ -76,7 +76,7 @@ const webSignIn = async () => {
   void prepareWeb().catch(() => undefined);
   try {
     const { authorization } = await signingIn;
-    return { idToken: authorization.id_token, nonce: ready.nonce };
+    return { idToken: authorization.id_token, code: authorization.code, nonce: ready.nonce };
   } catch (reason) {
     // 애플 JS는 Error가 아니라 { error: "popup_closed_by_user" } 같은 객체로 reject한다.
     const code = (reason as { error?: string } | undefined)?.error ?? "unknown";
@@ -85,9 +85,11 @@ const webSignIn = async () => {
   }
 };
 
-const nativeIdToken = async (hashedNonce: string) => {
+// 예전 앱은 id_token 문자열만, 지금 앱은 code도 함께 돌려준다.
+const nativeCredential = async (hashedNonce: string): Promise<{ idToken: string; code?: string }> => {
   try {
-    return await callNative<string>({ type: "appleSignIn", nonce: hashedNonce });
+    const result = await callNative<string | { idToken: string; code?: string }>({ type: "appleSignIn", nonce: hashedNonce });
+    return typeof result === "string" ? { idToken: result } : result;
   } catch (reason) {
     if (reason instanceof Error && reason.message === "canceled") throw new AppleSignInCancelled();
     throw reason;
@@ -95,12 +97,12 @@ const nativeIdToken = async (hashedNonce: string) => {
 };
 
 /**
- * 애플에서 id_token을 받는다. 애플에는 nonce의 sha256(hex)만 넘기고, 원문은 서버에 보내서
+ * 애플에서 id_token과 authorization code를 받는다. code는 서버가 탈퇴할 때 애플 토큰을 철회하려고 받아 둔다. 애플에는 nonce의 sha256(hex)만 넘기고, 원문은 서버에 보내서
  * 서버가 다시 해시해 토큰 안의 값과 맞춰 본다(server/auth.go verifyAppleIDToken).
  * 웹은 팝업 차단을 피하려고 클릭 핸들러 안에서 await 없이 바로 불러야 한다.
  */
-export const requestAppleIdToken = async (): Promise<{ idToken: string; nonce: string }> => {
+export const requestAppleCredential = async (): Promise<{ idToken: string; code?: string; nonce: string }> => {
   if (!HAS_NATIVE_BRIDGE) return webSignIn();
   const nonce = randomNonce();
-  return { idToken: await nativeIdToken(await sha256Hex(nonce)), nonce };
+  return { ...(await nativeCredential(await sha256Hex(nonce))), nonce };
 };
