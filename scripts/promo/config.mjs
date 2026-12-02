@@ -1,6 +1,12 @@
 // 홍보 이미지의 문구, 찍을 화면, 더할 데이터. 문구를 바꾸거나 장을 늘릴 때는 이 파일만 고친다.
 
 /**
+ * App Store의 iPhone 6.3" 스크린숏 크기. 6.9"로 낼 때는 1320x2868로 바꾼다.
+ * 앱 화면도 같은 기기(iPhone 16 Pro, 402x874pt) 크기로 찍는다.
+ */
+export const OUTPUT = { width: 1206, height: 2622 };
+
+/**
  * 포스터 한 장. title의 <em>은 실 색으로 강조하고 <br>로 줄을 나눈다.
  * shot.viewer는 화면을 보는 사람이다: female(서연), male(도윤), guest(비로그인).
  * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다.

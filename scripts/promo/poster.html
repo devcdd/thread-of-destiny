@@ -6,9 +6,10 @@
 <style>
   :root { --paper: #f7f5f0; --ink: #2d2b28; --muted: #736f68; --thread: #c4463c; --female: #c4697c; --male: #5b7fa6; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 430px; height: 932px; overflow: hidden; }
+  html, body { overflow: hidden; }
   body {
     position: relative;
+    width: var(--w); height: var(--h);
     font-family: KyoboHand, sans-serif;
     color: var(--ink);
     background:
@@ -17,6 +18,8 @@
       repeating-linear-gradient(to bottom, transparent 0 28px, rgba(45, 43, 40, 0.045) 28px 29px),
       var(--paper);
   }
+  /* 레이아웃은 430x932 기준으로 잡고, 출력 크기에 맞춰 폭 기준으로 통째로 줄이거나 늘린다 */
+  .stage { position: absolute; top: 0; left: 0; width: 430px; height: 932px; transform-origin: 0 0; transform: scale(var(--scale)); }
   .copy { position: absolute; top: 52px; left: 0; right: 0; text-align: center; }
   h1 { font-weight: normal; font-size: 46px; line-height: 1.22; letter-spacing: 1px; }
   h1 em { font-style: normal; color: var(--thread); }
@@ -36,6 +39,7 @@
 </style>
 </head>
 <body>
+  <div class="stage">
   <div class="copy">
     <h1 id="title"></h1>
     <p class="sub" id="sub"></p>
@@ -55,8 +59,13 @@
       <div class="home"></div>
     </div>
   </div>
+  </div>
   <script>
     const q = new URLSearchParams(location.search);
+    const width = Number(q.get("w")), height = Number(q.get("h"));
+    document.body.style.setProperty("--w", `${width}px`);
+    document.body.style.setProperty("--h", `${height}px`);
+    document.body.style.setProperty("--scale", String(width / 430));
     document.getElementById("title").innerHTML = q.get("title");
     document.getElementById("sub").textContent = q.get("sub");
     document.getElementById("shot").src = q.get("shot");

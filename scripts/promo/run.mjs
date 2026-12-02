@@ -1,4 +1,4 @@
-// App Store 홍보 이미지(1290x2796)를 지금 코드의 실제 화면으로 다시 뽑는다.
+// App Store 홍보 이미지(크기는 config.mjs의 OUTPUT)를 지금 코드의 실제 화면으로 다시 뽑는다.
 // 로컬 개발 DB는 건드리지 않고 같은 컨테이너에 tod_promo DB를 따로 만들었다가 지운다.
 //   pnpm promo [출력 폴더]   기본 출력은 dist/promo
 //   pnpm promo -- --only 03  파일 이름이 03으로 시작하는 장만 뽑는다
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { EXTRA_SEED_SQL, INVITE, POSTERS } from "./config.mjs";
+import { EXTRA_SEED_SQL, INVITE, OUTPUT, POSTERS } from "./config.mjs";
 import { deviceInitScript, VIEWPORT } from "./device.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -155,7 +155,7 @@ const captureScreen = async (browser, session, url, act, file) => {
 };
 
 const renderPoster = async (page, poster, shotFile, file) => {
-  const query = new URLSearchParams({ title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href });
+  const query = new URLSearchParams({ title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href, w: String(OUTPUT.width / 3), h: String(OUTPUT.height / 3) });
   await page.goto(`${pathToFileURL(path.join(HERE, "poster.html")).href}?${query}`, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
@@ -180,7 +180,7 @@ try {
   const { sessions, ctx } = await prepare();
   mkdirSync(outDir, { recursive: true });
   const browser = await launchBrowser();
-  const posterPage = await browser.newPage({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 3 });
+  const posterPage = await browser.newPage({ viewport: { width: OUTPUT.width / 3, height: OUTPUT.height / 3 }, deviceScaleFactor: 3 });
   for (const poster of POSTERS) {
     if (only && !poster.file.startsWith(only)) continue;
     const { viewer, path: target, act } = poster.shot;

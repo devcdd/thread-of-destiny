@@ -1,7 +1,7 @@
-// 브라우저에서 아이폰 화면처럼 찍기 위한 설정. 아이폰 15/16 Pro(393x852pt)를 기준으로 한다.
+// 브라우저에서 아이폰 화면처럼 찍기 위한 설정. iPhone 16 Pro(402x874pt)를 기준으로 한다.
 
-export const VIEWPORT = { width: 393, height: 852 };
-const SAFE_TOP = 59;
+export const VIEWPORT = { width: 402, height: 874 };
+const SAFE_TOP = 62;
 const SAFE_BOTTOM = 34;
 
 const STATUS_ICONS =
