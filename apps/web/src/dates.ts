@@ -82,6 +82,31 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", {
 /** 서버 시각을 한국 시간 "오후 9:30"으로 보여 준다 */
 export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** 방금(5분 안), 12분 전, 3시간 전, 2일 전, 4달 전, 1년 전. 달은 30일, 해는 365일로 센다 */
+export const formatRelativeTime = (iso: string, now = Date.now()) => {
+  const elapsed = now - new Date(iso).getTime();
+  if (elapsed < 5 * MINUTE) return "방금";
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)}분 전`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}시간 전`;
+  const days = Math.floor(elapsed / DAY);
+  if (days < 30) return `${days}일 전`;
+  if (days < 365) return `${Math.floor(days / 30)}달 전`;
+  return `${Math.floor(days / 365)}년 전`;
+};
+
+const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Asia/Seoul",
+});
+
+/** 서버 시각을 한국 시간 "2026년 12월 2일 오후 9:30"으로 보여 준다 */
+export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
+
 /** 이용권 없이 새 글을 쓸 수 있는 날인지. 오늘과 유예 기간 안의 지난 날이다 */
 export const isFreeToWrite = (day: string, today: string) => day <= today && day >= addDays(today, -GRACE_DAYS);
 

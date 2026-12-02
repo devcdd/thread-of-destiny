@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, formatRelativeTime, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
+  it("지난 시간을 방금, 분, 시간, 일, 달, 년 단위로 보여 준다", () => {
+    const now = Date.parse("2026-12-02T12:00:00+09:00");
+    const ago = (ms: number) => new Date(now - ms).toISOString();
+    expect(formatRelativeTime(ago(-60_000), now)).toBe("방금");
+    expect(formatRelativeTime(ago(4 * 60_000 + 59_000), now)).toBe("방금");
+    expect(formatRelativeTime(ago(5 * 60_000), now)).toBe("5분 전");
+    expect(formatRelativeTime(ago(59 * 60_000), now)).toBe("59분 전");
+    expect(formatRelativeTime(ago(3_600_000), now)).toBe("1시간 전");
+    expect(formatRelativeTime(ago(23 * 3_600_000), now)).toBe("23시간 전");
+    expect(formatRelativeTime(ago(86_400_000), now)).toBe("1일 전");
+    expect(formatRelativeTime(ago(29 * 86_400_000), now)).toBe("29일 전");
+    expect(formatRelativeTime(ago(30 * 86_400_000), now)).toBe("1달 전");
+    expect(formatRelativeTime(ago(364 * 86_400_000), now)).toBe("12달 전");
+    expect(formatRelativeTime(ago(365 * 86_400_000), now)).toBe("1년 전");
+  });
+
+
   it("시각과 달 범위를 다룬다", () => {
     expect(formatClock("00:05")).toBe("오전 12:05");
     expect(formatClock("12:00")).toBe("오후 12:00");

@@ -20,7 +20,7 @@ import {
   type IUser,
 } from "../api";
 import { inkOf, tintOf } from "../colors";
-import { formatTime, isFreeToWrite } from "../dates";
+import { formatDateTime, formatRelativeTime, formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
@@ -395,7 +395,9 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
               {author.name}
             </span>
             {" · "}
-            {formatTime(comment.createdAt)}
+            <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
+              {formatRelativeTime(comment.createdAt)}
+            </time>
             {comment.editedAt && " · 수정함"}
           </p>
           <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
