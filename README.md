@@ -69,6 +69,15 @@ pnpm dev        # PostgreSQL을 띄우고 서버(:8080)와 웹(:5173)을 같이 
 
 개발 모드에서는 남자(도윤), 여자(서연) 더미 커플이 들어 있다. 오른쪽 아래 테스트 버튼으로 두 사람과 비로그인을 오간다. 상대가 없는 "새 사람 1, 2"로 닉네임 설정과 초대 흐름도 카카오 로그인 없이 시험할 수 있다. `pnpm db:reset`은 더미 데이터를 처음 상태로 돌린다.
 
+이메일 로그인은 회원가입 없이 서버 명령으로 만든 계정만 쓴다. 앱 심사와 시연용 커플 계정은 아래처럼 만든다. 두 계정을 커플로 잇고 더미 기록을 채우며, 이미 있으면 비밀번호만 바꾼다. 비밀번호는 셸 기록에 남지 않게 한 줄에 하나씩 표준 입력으로 넘긴다.
+
+```sh
+# 로컬
+cd server && DEV_LOGIN=true go run . -create-email-couple a@example.com,b@example.com -nicknames 도윤,서연 < passwords.txt
+# 운영(배포 폴더에서)
+docker compose -f docker-compose.prod.yml run --rm -T api -create-email-couple a@example.com,b@example.com < passwords.txt
+```
+
 ## 구성
 
 | 경로 | 내용 |
