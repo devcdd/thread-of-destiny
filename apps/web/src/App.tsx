@@ -11,6 +11,7 @@ import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
 import { PatchNotes } from "./components/PatchNotes";
+import { PolicyPage } from "./components/PolicyPage";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -236,6 +237,7 @@ const AppBody = () => {
 
   const renderPage = (current: IMe) => {
     const { user, partner, couple } = current;
+    if (route.name === "policy") return <PolicyPage page={route.page} />;
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
@@ -312,6 +314,8 @@ const AppBody = () => {
   };
 
   if (route.name === "kakao-callback") return <KakaoCallback onSignedIn={async () => void (await resetAll())} />;
+  // 앱 심사와 로그인 전 이용자도 읽을 수 있게 로그인 없이 연다.
+  if (route.name === "policy" && !me) return <PolicyPage page={route.page} />;
 
   return (
     <>

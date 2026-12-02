@@ -7,6 +7,8 @@ import { reloadIfUpdated } from "./appVersion";
 /** 휴대폰 폭에서 일상 기록의 어느 사람 칸을 볼지 */
 export type TDiarySide = "mine" | "partner";
 
+export type TPolicyPage = "privacy" | "terms" | "support";
+
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide }
   | { name: "calendar"; day?: string }
@@ -17,6 +19,7 @@ export type TRoute =
   | { name: "kakao-callback" }
   | { name: "invite" }
   | { name: "patch-notes" }
+  | { name: "policy"; page: TPolicyPage }
   | { name: "settings" }
   | { name: "stats" };
 
@@ -35,6 +38,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
+  if (path === "/privacy" || path === "/terms" || path === "/support") return { name: "policy", page: path.slice(1) as TPolicyPage };
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
   if (path === "/settings/stats") return { name: "stats" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);

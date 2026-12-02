@@ -16,6 +16,9 @@ describe("parseRoute", () => {
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });
     expect(parseRoute("/auth/kakao")).toEqual({ name: "kakao-callback" });
     expect(parseRoute("/invite")).toEqual({ name: "invite" });
+    expect(parseRoute("/privacy")).toEqual({ name: "policy", page: "privacy" });
+    expect(parseRoute("/terms")).toEqual({ name: "policy", page: "terms" });
+    expect(parseRoute("/support")).toEqual({ name: "policy", page: "support" });
   });
 
   it("일상 기록은 쿼리스트링의 날짜를 받는다", () => {
