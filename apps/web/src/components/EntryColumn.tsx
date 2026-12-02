@@ -398,7 +398,7 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
             <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
               {formatRelativeTime(comment.createdAt)}
             </time>
-            {comment.editedAt && " · 수정함"}
+            {comment.editedAt && " · 수정됨"}
           </p>
           <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
         </div>
@@ -581,7 +581,7 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
         <div className="mt-2 flex items-center justify-between text-[0.8rem] text-muted">
           <span>
             {formatTime(entry.createdAt)}
-            {entry.updatedAt !== entry.createdAt && " · 수정함"}
+            {entry.updatedAt !== entry.createdAt && " · 수정됨"}
           </span>
           <span className="flex items-center gap-3">
             {entry.editable && (
