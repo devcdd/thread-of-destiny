@@ -1,0 +1,87 @@
+// 빌드한 웹을 내주고 /api는 홍보용 서버로 넘긴다.
+// 앱 웹뷰에는 로그인 세션을 밖에서 넣을 방법이 없어서, HTML을 내줄 때 장면을 따라가는 스크립트를 끼운다.
+
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".ico": "image/x-icon" };
+
+/**
+ * 페이지가 뜰 때 지금 장면(scene)을 동기로 받아 온다. 처음 보는 장면이면 세션을 바꾸고 그 주소로 다시 읽는다.
+ * 앱은 웹이 뜬 뒤에는 주소만 바꾸고 페이지를 다시 읽지 않아서, 장면이 바뀌었는지 계속 확인해 직접 다시 읽는다.
+ * scene.clickText가 있으면 화면이 뜬 뒤 그 글자가 든 버튼을 누른다.
+ */
+const INJECTION = `<script>
+(() => {
+  const fetchScene = () => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", "/__promo/scene", false);
+    xhr.send();
+    return JSON.parse(xhr.responseText);
+  };
+  const scene = fetchScene();
+  if (sessionStorage.getItem("promo.scene") !== String(scene.id)) {
+    sessionStorage.setItem("promo.scene", String(scene.id));
+    if (scene.session) localStorage.setItem("tod.session", JSON.stringify(scene.session));
+    else localStorage.removeItem("tod.session");
+    localStorage.setItem("tod.theme", "light");
+    location.replace(scene.path);
+    return;
+  }
+  // 알림 권한 창이 화면을 가리지 않게 앱에 알림 등록을 맡기지 않는다. simctl privacy는 알림 권한을 주지 못한다.
+  const style = document.createElement("style");
+  // 개발 모드의 남녀 전환 버튼
+  style.textContent = ".fixed.right-4.z-40.font-sans { display: none !important; }";
+  document.head.append(style);
+  if (scene.clickText) {
+    let tries = 0;
+    const timer = setInterval(() => {
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent.includes(scene.clickText));
+      if (button) button.click();
+      if (button || ++tries > 50) clearInterval(timer);
+    }, 200);
+  }
+  setInterval(() => {
+    fetch("/__promo/scene").then(r => r.json()).then(next => {
+      if (String(next.id) !== String(scene.id)) location.reload();
+    }, () => {});
+  }, 500);
+})();
+</script>`;
+
+/** getScene()은 { id, session, path, clickText }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다 */
+export const startWebServer = ({ root, port, apiPort, getScene }) =>
+  new Promise(resolve => {
+    const server = http.createServer(async (req, res) => {
+      if (req.url === "/__promo/scene") {
+        res.writeHead(200, { "content-type": TYPES[".json"], "cache-control": "no-store" });
+        res.end(JSON.stringify(getScene()));
+        return;
+      }
+      if (req.url.startsWith("/api/")) {
+        const upstream = http.request({ host: "localhost", port: apiPort, path: req.url, method: req.method, headers: req.headers }, up => {
+          res.writeHead(up.statusCode, up.headers);
+          up.pipe(res);
+        });
+        upstream.on("error", error => {
+          res.writeHead(502);
+          res.end(String(error));
+        });
+        req.pipe(upstream);
+        return;
+      }
+      const pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
+      const file = path.join(root, pathname);
+      if (file.startsWith(root) && existsSync(file) && statSync(file).isFile() && !file.endsWith(".html")) {
+        res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+        createReadStream(file).pipe(res);
+        return;
+      }
+      const html = await readFile(path.join(root, "index.html"), "utf8");
+      res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
+      res.end(html.replace("<head>", `<head>${INJECTION}`));
+    });
+    server.listen(port, () => resolve(server));
+  });

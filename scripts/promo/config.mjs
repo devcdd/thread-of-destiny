@@ -1,15 +1,57 @@
 // 홍보 이미지의 문구, 찍을 화면, 더할 데이터. 문구를 바꾸거나 장을 늘릴 때는 이 파일만 고친다.
 
 /**
- * App Store의 iPhone 6.3" 스크린숏 크기. 6.9"로 낼 때는 1320x2868로 바꾼다.
- * 앱 화면도 같은 기기(iPhone 16 Pro, 402x874pt) 크기로 찍는다.
+ * 포스터를 뽑을 기기. 앱을 시뮬레이터에서 실제로 띄워 찍고, 기기 틀을 씌워 App Store 크기로 저장한다.
+ * output은 App Store Connect가 받는 크기이고, scale은 그 크기를 정수로 나누는 포스터 렌더링 배율이다.
+ * layout은 포스터를 폭 430 기준으로 잡았을 때의 글자 크기와 위치다. 기기 화면이 아래로 넘치면 잘린다.
+ * display는 화면이 둘 이상인 기기에서 찍을 화면 번호다(xcrun simctl io <기기> enumerate).
  */
-export const OUTPUT = { width: 1206, height: 2622 };
+export const DEVICES = [
+  {
+    id: "iphone",
+    simName: "iPhone 17 Pro",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    output: { width: 1206, height: 2622 },
+    scale: 3,
+    layout: { copyTop: 52, titleSize: 46, subSize: 21, threadTop: 214, deviceTop: 274, screenWidth: 280 },
+    frame: { bezel: 8, radius: 40, island: true },
+  },
+  {
+    id: "ipad",
+    simName: "iPad Pro 13-inch (M5)",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
+    output: { width: 2064, height: 2752 },
+    scale: 4,
+    layout: { copyTop: 30, titleSize: 32, subSize: 15, threadTop: 148, deviceTop: 186, screenWidth: 350 },
+    frame: { bezel: 10, radius: 18 },
+  },
+  {
+    id: "duo-outer",
+    simName: "iPhone Duo",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+    display: 1,
+    output: { width: 1398, height: 2034 },
+    scale: 3,
+    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 208, screenWidth: 262 },
+    frame: { bezel: 8, radius: 34 },
+  },
+  {
+    // 펼친 안쪽 화면. simctl로는 펼칠 수 없어서 DeviceHub에서 펼쳐 둔 상태일 때만 찍는다.
+    id: "duo-inner",
+    simName: "iPhone Duo",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+    display: 3,
+    output: { width: 2007, height: 2853 },
+    scale: 3,
+    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 208, screenWidth: 262 },
+    frame: { bezel: 8, radius: 30 },
+  },
+];
 
 /**
  * 포스터 한 장. title의 <em>은 실 색으로 강조하고 <br>로 줄을 나눈다.
  * shot.viewer는 화면을 보는 사람이다: female(서연), male(도윤), guest(비로그인).
- * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다.
+ * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다. shot.clickText는 화면이 뜬 뒤 누를 버튼의 글자다.
  */
 export const POSTERS = [
   {
@@ -28,13 +70,7 @@ export const POSTERS = [
     file: "03-calendar",
     title: "둘의 하루를<br><em>한 캘린더</em>에",
     sub: "함께하는 일정과 다가오는 날을 같이 챙겨요",
-    shot: {
-      viewer: "female",
-      path: ctx => `/calendar?day=${ctx.addDays(12)}`,
-      act: async page => {
-        await page.locator("button", { hasText: "하루 종일" }).first().click();
-      },
-    },
+    shot: { viewer: "female", path: ctx => `/calendar?day=${ctx.addDays(12)}`, clickText: "하루 종일" },
   },
   {
     file: "04-decide",

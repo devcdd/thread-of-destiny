@@ -80,15 +80,27 @@ docker compose -f docker-compose.prod.yml run --rm -T api -create-email-couple a
 
 ### 홍보 이미지
 
-App Store에 올릴 iPhone 6.3인치 홍보 이미지(1206x2622)는 지금 코드의 실제 화면을 찍어서 만든다.
+App Store에 올릴 홍보 이미지는 지금 코드의 iOS 앱을 시뮬레이터에서 실제로 띄워 찍어서 만든다. 기기마다 App Store가 받는 크기로 저장한다.
+
+| 기기 | 시뮬레이터 | 크기 |
+| --- | --- | --- |
+| `iphone` | iPhone 17 Pro(6.3인치) | 1206x2622 |
+| `ipad` | iPad Pro 13-inch (M5) | 2064x2752 |
+| `duo-outer` | iPhone Duo 바깥 화면 | 1398x2034 |
+| `duo-inner` | iPhone Duo 안쪽 화면 | 2007x2853 |
 
 ```bash
-pnpm promo                       # dist/promo에 저장
-pnpm promo ~/Downloads/promo     # 저장할 폴더를 고른다
-pnpm promo -- --only 03          # 03으로 시작하는 장만 다시 뽑는다
+pnpm promo                            # dist/promo/<기기>/에 저장
+pnpm promo ~/Downloads/promo          # 저장할 폴더를 고른다
+pnpm promo -- --device ipad           # 한 기기만 뽑는다
+pnpm promo -- --only 03               # 03으로 시작하는 장만 다시 뽑는다
 ```
 
-로컬 DB 컨테이너에 `tod_promo` DB를 따로 만들어 개발 시드를 넣고, 서버(:8090)와 웹(:5190)을 띄워 캡처한 뒤 모두 지운다. 개발 DB는 건드리지 않는다. 출력 크기, 문구, 찍을 화면, 더할 데이터는 `scripts/promo/config.mjs`에서 고치고, 포스터 모양은 `scripts/promo/poster.html`에서 고친다. 캡처에는 설치된 크롬을 쓰고, 크롬이 없으면 `pnpm exec playwright install chromium`으로 브라우저를 받는다.
+로컬 DB 컨테이너에 `tod_promo` DB를 따로 만들어 개발 시드를 넣고 서버(:8090)를 띄운다. 웹은 빌드해서 :5191에서 내주고, 앱은 그 주소를 여는 Debug로 빌드해 시뮬레이터에 설치한다. 끝나면 서버와 DB를 지운다. 개발 DB는 건드리지 않는다. 시뮬레이터가 없으면 만들고, 꺼져 있으면 켠다.
+
+- iPhone Duo는 접힌 상태면 바깥 화면만, 펼친 상태면 안쪽 화면만 찍힌다. simctl로는 펼칠 수 없어서, 안쪽 화면은 DeviceHub에서 펼쳐 둔 뒤 `--device duo-inner`로 따로 뽑는다.
+- 기기 목록, 문구, 찍을 화면, 더할 데이터는 `scripts/promo/config.mjs`에서, 포스터 모양은 `scripts/promo/poster.html`에서 고친다.
+- 포스터 렌더링에는 설치된 크롬을 쓰고, 크롬이 없으면 `pnpm exec playwright install chromium`으로 브라우저를 받는다.
 
 ## 구성
 

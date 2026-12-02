@@ -1,34 +1,44 @@
-// App Store 홍보 이미지(크기는 config.mjs의 OUTPUT)를 지금 코드의 실제 화면으로 다시 뽑는다.
+// App Store 홍보 이미지를 지금 코드의 실제 앱 화면으로 다시 뽑는다.
 // 로컬 개발 DB는 건드리지 않고 같은 컨테이너에 tod_promo DB를 따로 만들었다가 지운다.
-//   pnpm promo [출력 폴더]   기본 출력은 dist/promo
-//   pnpm promo -- --only 03  파일 이름이 03으로 시작하는 장만 뽑는다
+// iOS 앱을 로컬 웹을 여는 Debug로 빌드해 시뮬레이터에서 띄우고 찍는다.
+//   pnpm promo [출력 폴더]              기본 출력은 dist/promo/<기기>/
+//   pnpm promo -- --only 03             파일 이름이 03으로 시작하는 장만 뽑는다
+//   pnpm promo -- --device ipad         한 기기만 뽑는다(iphone, ipad, duo-outer, duo-inner)
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { EXTRA_SEED_SQL, INVITE, OUTPUT, POSTERS } from "./config.mjs";
-import { deviceInitScript, VIEWPORT } from "./device.mjs";
+import { DEVICES, EXTRA_SEED_SQL, INVITE, POSTERS } from "./config.mjs";
+import { prepareSimulator, screenshot, sleep } from "./simulator.mjs";
+import { startWebServer } from "./webserver.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
+const IOS = path.join(ROOT, "apps/ios");
 const API_PORT = 8090;
-const WEB_PORT = 5190;
+const WEB_PORT = 5191;
 const WEB = `http://localhost:${WEB_PORT}`;
 const DB = "tod_promo";
+const BUNDLE_ID = "kr.co.cdd.threadofdestiny";
 
 const args = process.argv.slice(2).filter(arg => arg !== "--");
-const onlyIndex = args.indexOf("--only");
-const only = onlyIndex >= 0 ? args.splice(onlyIndex, 2)[1] : undefined;
+const takeFlag = name => {
+  const index = args.indexOf(name);
+  return index >= 0 ? args.splice(index, 2)[1] : undefined;
+};
+const only = takeFlag("--only");
+const deviceFilter = takeFlag("--device");
 const outDir = path.resolve(args[0] ?? path.join(ROOT, "dist/promo"));
 const work = mkdtempSync(path.join(tmpdir(), "tod-promo-"));
 const children = [];
+let webServer;
 
 const run = (cmd, cmdArgs, opts = {}) => {
-  const result = spawnSync(cmd, cmdArgs, { cwd: ROOT, encoding: "utf8", ...opts });
-  if (result.status !== 0) throw new Error(`${cmd} ${cmdArgs.join(" ")}\n${result.stderr || result.stdout}`);
+  const result = spawnSync(cmd, cmdArgs, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...opts });
+  if (result.status !== 0) throw new Error(`${cmd} ${cmdArgs.join(" ")}\n${(result.stderr || result.stdout).slice(-4000)}`);
   return result.stdout;
 };
 // docker compose는 폴더 이름을 프로젝트 이름으로 써서, 워크트리에서 부르면 5440을 두고 새 컨테이너를 만들려다 실패한다.
@@ -55,13 +65,13 @@ const waitFor = async (url, child) => {
     } catch {
       // 아직 뜨는 중
     }
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await sleep(500);
   }
   throw new Error(`${url} 서버가 뜨지 않았습니다\n${child.log()}`);
 };
 
 const cleanup = () => {
-  // detached로 띄워서 프로세스 그룹째 끈다. pnpm이 띄운 vite까지 같이 꺼진다.
+  webServer?.close();
   for (const child of children) {
     try {
       process.kill(-child.pid, "SIGTERM");
@@ -69,16 +79,18 @@ const cleanup = () => {
       // 이미 끝남
     }
   }
-  if (container) try {
-    psql("tod", `drop database if exists ${DB} with (force)`);
-  } catch (error) {
-    console.error(`${DB} DB를 지우지 못했습니다: ${error.message}`);
+  if (container) {
+    try {
+      psql("tod", `drop database if exists ${DB} with (force)`);
+    } catch (error) {
+      console.error(`${DB} DB를 지우지 못했습니다: ${error.message}`);
+    }
   }
   rmSync(work, { recursive: true, force: true });
 };
 
 const api = async (session, pathname, init = {}) => {
-  const res = await fetch(`${WEB}${pathname}`, {
+  const res = await fetch(`http://localhost:${API_PORT}${pathname}`, {
     ...init,
     headers: { ...(session ? { authorization: `Bearer ${session.accessToken}` } : {}), ...(init.body ? { "content-type": "application/json" } : {}) },
   });
@@ -93,7 +105,7 @@ const login = async key => {
 
 const koreanToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
 
-const prepare = async () => {
+const prepareData = async () => {
   container = dbContainer();
   if (!container) {
     run("docker", ["compose", "up", "-d", "--wait", "db"]);
@@ -109,11 +121,6 @@ const prepare = async () => {
   });
   await waitFor(`http://localhost:${API_PORT}/api/health`, server);
   psql(DB, EXTRA_SEED_SQL);
-
-  const web = start("pnpm", ["--filter", "web", "exec", "vite", "--port", String(WEB_PORT), "--strictPort"], {
-    env: { ...process.env, API_TARGET: `http://localhost:${API_PORT}` },
-  });
-  await waitFor(WEB, web);
 
   const sessions = { female: await login("female"), male: await login("male"), guest: null };
   const { questions } = await api(sessions.female, "/api/questions?q=&archived=false");
@@ -138,28 +145,53 @@ const prepare = async () => {
   return { sessions, ctx };
 };
 
-const captureScreen = async (browser, session, url, act, file) => {
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "ko-KR", timezoneId: "Asia/Seoul", colorScheme: "light" });
-  await context.addInitScript(s => {
-    if (s) localStorage.setItem("tod.session", JSON.stringify(s));
-    localStorage.setItem("tod.theme", "light");
-  }, session);
-  await context.addInitScript(deviceInitScript);
-  const page = await context.newPage();
-  await page.goto(`${WEB}${url}`, { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  if (act) await act(page);
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: file });
-  await context.close();
+const buildWeb = () => {
+  const dist = path.join(work, "web");
+  run("pnpm", ["--filter", "web", "exec", "vite", "build", "--outDir", dist, "--emptyOutDir"]);
+  return dist;
 };
 
-const renderPoster = async (page, poster, shotFile, file) => {
-  const query = new URLSearchParams({ title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href, w: String(OUTPUT.width / 3), h: String(OUTPUT.height / 3) });
+const buildApp = () => {
+  const derived = path.join(work, "ios");
+  run("xcodebuild", [
+    "-project", "ThreadOfDestiny.xcodeproj", "-scheme", "ThreadOfDestiny", "-configuration", "Debug",
+    "-sdk", "iphonesimulator", "-derivedDataPath", derived, "CODE_SIGNING_ALLOWED=NO", `TOD_BASE_URL=${WEB}`, "build",
+  ], { cwd: IOS });
+  return path.join(derived, "Build/Products/Debug-iphonesimulator/ThreadOfDestiny.app");
+};
+
+// 꺼진 화면(접힌 Duo의 안쪽처럼)은 온통 검게 찍힌다.
+const isBlank = async (browser, file) => {
+  const page = await browser.newPage();
+  await page.setContent(`<img src="data:image/png;base64,${readFileSync(file).toString("base64")}">`);
+  const brightest = await page.evaluate(async () => {
+    const img = document.querySelector("img");
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext("2d");
+    context.drawImage(img, 0, 0, 64, 64);
+    return Math.max(...context.getImageData(0, 0, 64, 64).data.filter((_, i) => i % 4 !== 3));
+  });
+  await page.close();
+  return brightest < 16;
+};
+
+const renderPoster = async (browser, device, poster, shotFile, file) => {
+  const { width, height } = device.output;
+  const page = await browser.newPage({ viewport: { width: width / device.scale, height: height / device.scale }, deviceScaleFactor: device.scale });
+  const query = new URLSearchParams({
+    title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href,
+    w: String(width / device.scale), h: String(height / device.scale),
+    layout: JSON.stringify(device.layout), frame: JSON.stringify(device.frame),
+  });
   await page.goto(`${pathToFileURL(path.join(HERE, "poster.html")).href}?${query}`, { waitUntil: "networkidle" });
+  await page.waitForSelector("body[data-ready]");
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   await page.screenshot({ path: file });
+  await page.close();
 };
 
 const launchBrowser = async () => {
@@ -177,20 +209,41 @@ process.on("SIGINT", () => {
 });
 
 try {
-  const { sessions, ctx } = await prepare();
-  mkdirSync(outDir, { recursive: true });
+  const devices = DEVICES.filter(d => !deviceFilter || d.id === deviceFilter);
+  const posters = POSTERS.filter(p => !only || p.file.startsWith(only));
+  const { sessions, ctx } = await prepareData();
+  let scene = { id: 0, session: null, path: "/" };
+  webServer = await startWebServer({ root: buildWeb(), port: WEB_PORT, apiPort: API_PORT, getScene: () => scene });
+  console.log("앱을 빌드하는 중");
+  const app = buildApp();
   const browser = await launchBrowser();
-  const posterPage = await browser.newPage({ viewport: { width: OUTPUT.width / 3, height: OUTPUT.height / 3 }, deviceScaleFactor: 3 });
-  for (const poster of POSTERS) {
-    if (only && !poster.file.startsWith(only)) continue;
-    const { viewer, path: target, act } = poster.shot;
-    const shotFile = path.join(work, `${poster.file}-screen.png`);
-    await captureScreen(browser, sessions[viewer], typeof target === "function" ? target(ctx) : target, act, shotFile);
-    await renderPoster(posterPage, poster, shotFile, path.join(outDir, `${poster.file}.png`));
-    console.log(`${poster.file}.png`);
+  const prepared = new Map();
+  const skipped = [];
+
+  for (const device of devices) {
+    if (!prepared.has(device.simName)) prepared.set(device.simName, await prepareSimulator(device, app, BUNDLE_ID));
+    const udid = prepared.get(device.simName);
+    const dir = path.join(outDir, device.id);
+    mkdirSync(dir, { recursive: true });
+    for (const poster of posters) {
+      const { viewer, path: target, clickText } = poster.shot;
+      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText };
+      await sleep(clickText ? 6000 : 4500);
+      const shotFile = path.join(work, `${device.id}-${poster.file}.png`);
+      screenshot(udid, device.display, shotFile);
+      if (await isBlank(browser, shotFile)) {
+        skipped.push(device.id);
+        break;
+      }
+      await renderPoster(browser, device, poster, shotFile, path.join(dir, `${poster.file}.png`));
+      console.log(`${device.id}/${poster.file}.png`);
+    }
   }
   await browser.close();
   console.log(`홍보 이미지를 ${outDir}에 저장했습니다`);
+  for (const id of skipped) {
+    console.log(`${id}: 화면이 꺼져 있어서 건너뛰었습니다. DeviceHub에서 iPhone Duo를 ${id === "duo-inner" ? "펼친" : "접은"} 뒤 --device ${id}로 다시 실행하세요.`);
+  }
 } finally {
   cleanup();
 }

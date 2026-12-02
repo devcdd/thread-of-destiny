@@ -31,6 +31,10 @@ final class PushNotifications: NSObject {
 
     /// 권한을 묻고 기기 토큰을 받는다. 사용자가 거절하면 nil이다
     func register() async throws -> [String: String]? {
+        #if DEBUG
+        // 홍보 이미지 촬영(scripts/promo)용. 시뮬레이터는 알림 권한 창을 닫을 방법이 없어서 묻지 않는다.
+        if ProcessInfo.processInfo.environment["TOD_SKIP_PUSH_PROMPT"] != nil { return nil }
+        #endif
         let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         guard granted else { return nil }
         let token = try await withCheckedThrowingContinuation { continuation in

@@ -1,0 +1,39 @@
+// xcrun simctl로 시뮬레이터를 켜고 앱을 띄워 화면을 찍는다.
+
+import { spawnSync } from "node:child_process";
+
+const simctl = (...args) => {
+  // SIMCTL_CHILD_로 시작하는 환경 변수는 simctl launch가 앱에 넘긴다.
+  const result = spawnSync("xcrun", ["simctl", ...args], { encoding: "utf8", env: { ...process.env, SIMCTL_CHILD_TOD_SKIP_PUSH_PROMPT: "1" } });
+  if (result.status !== 0) throw new Error(`simctl ${args.join(" ")}\n${result.stderr || result.stdout}`);
+  return result.stdout;
+};
+
+export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** 이름이 같은 시뮬레이터를 찾고, 없으면 기기 종류로 새로 만든다 */
+const findOrCreate = (name, deviceType) => {
+  const { devices } = JSON.parse(simctl("list", "devices", "available", "-j"));
+  const found = Object.values(devices).flat().find(d => d.name === name);
+  if (found) return found;
+  const udid = simctl("create", name, deviceType).trim();
+  return { udid, name, state: "Shutdown" };
+};
+
+export const prepareSimulator = async (device, appPath, bundleId) => {
+  const sim = findOrCreate(device.simName, device.simType);
+  if (sim.state !== "Booted") simctl("boot", sim.udid);
+  simctl("bootstatus", sim.udid, "-b");
+  simctl("ui", sim.udid, "appearance", "light");
+  simctl("status_bar", sim.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4");
+  simctl("install", sim.udid, appPath);
+  spawnSync("xcrun", ["simctl", "terminate", sim.udid, bundleId]);
+  simctl("launch", sim.udid, bundleId);
+  await sleep(4000);
+  return sim.udid;
+};
+
+export const openUrl = (udid, url) => simctl("openurl", udid, url);
+
+export const screenshot = (udid, display, file) =>
+  simctl("io", udid, "screenshot", ...(display ? [`--display=${display}`] : []), file);
