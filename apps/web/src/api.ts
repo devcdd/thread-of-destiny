@@ -594,6 +594,9 @@ export interface IAdminUser {
   coupleId: string | null;
   startedOn: string | null;
   partner: string | null;
+  /** 탈퇴를 신청한 때. 신청하지 않았으면 null */
+  leavingRequestedAt: string | null;
+  /** 탈퇴를 신청했으면 계정이 지워질 날(YYYY-MM-DD) */
   leavingOn: string | null;
   /** 상대와 연결되지 않았으면 null */
   passes: { granted: number; used: number; left: number } | null;

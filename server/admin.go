@@ -76,7 +76,9 @@ type adminUser struct {
 	CoupleID   *string    `json:"coupleId"`
 	StartedOn  *string    `json:"startedOn"`
 	Partner    *string    `json:"partner"`
-	LeavingOn  *string    `json:"leavingOn"`
+	// 탈퇴를 신청한 때와 계정이 지워질 날(한국 날짜). 신청하지 않았으면 둘 다 null이다.
+	LeavingRequestedAt *time.Time `json:"leavingRequestedAt"`
+	LeavingOn          *string    `json:"leavingOn"`
 	// 상대와 연결되지 않았으면 null이다.
 	Passes *passInfo `json:"passes"`
 	// 관리자가 더 준(음수면 거둔) 이용권의 합
@@ -137,6 +139,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 			u.Passes = &passInfo{Granted: granted, Used: used, Left: max(granted-used, 0)}
 		}
 		if requestedAt != nil {
+			u.LeavingRequestedAt = requestedAt
 			leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
 			u.LeavingOn = &leavingOn
 		}

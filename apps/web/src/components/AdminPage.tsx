@@ -160,8 +160,13 @@ const UserInfo = ({ user }: { user: IAdminUser }) => {
     <div className="min-w-0">
       <p className="text-[0.95rem] font-bold">
         {user.nickname || <span className="text-muted">(닉네임 없음)</span>}
-        {user.leavingOn && <span className="ml-2 text-[0.8rem] font-normal text-thread">{user.leavingOn} 삭제 예정</span>}
       </p>
+      {user.leavingOn && (
+        <p className="mt-0.5 text-thread">
+          {user.leavingRequestedAt && `${formatDateTime(user.leavingRequestedAt)} 탈퇴 신청 · `}
+          {user.leavingOn} 삭제 예정
+        </p>
+      )}
       <p className="mt-0.5 break-all text-muted">
         {user.providers.map(provider => PROVIDER_LABELS[provider]).join(", ") || "로그인 수단 없음"}
         {user.email && ` · ${user.email}`}
