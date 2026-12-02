@@ -4,6 +4,7 @@ import { isHardToRead, PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
+import { POLICY_LINKS } from "../links";
 import { navigate } from "../router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
@@ -417,6 +418,22 @@ export const SettingsPage = ({
           </button>
         </div>
       </div>
+      <nav aria-label="정책과 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
+        {POLICY_LINKS.map(({ label, url }) => (
+          <a
+            key={url}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between border-b border-line py-4 text-[0.9rem] last:border-b-0 hover:text-ink active:opacity-60"
+          >
+            {label}
+            <span className="text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </a>
+        ))}
+      </nav>
     </main>
   );
 };

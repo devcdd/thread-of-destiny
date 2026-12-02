@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { hasUnseenPatch, readPatchNotesSeen } from "../patchNotes";
 import { navigate } from "../router";
+import { INSTAGRAM_URL } from "../links";
 import { IS_NATIVE_SHELL } from "../shell";
-import { cx } from "./ui";
+import { cx, InstagramIcon } from "./ui";
 
 /**
  * 페이지 맨 아래 여백에 붙는 얇은 푸터. 부모 main이 relative여야 한다.
@@ -18,7 +19,18 @@ export const PageFooter = () => {
         IS_NATIVE_SHELL ? "bottom-2" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
       )}
     >
-      <span>운명의 실</span>
+      <span className="flex items-center gap-1.5">
+        <a
+          href={INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="운명의 실 인스타그램"
+          className="-m-2 p-2 hover:text-ink active:opacity-60"
+        >
+          <InstagramIcon />
+        </a>
+        운명의 실
+      </span>
       <button type="button" onClick={() => navigate("/patch-notes")} className="relative -my-2 px-1 py-2 hover:text-ink active:opacity-60">
         패치노트
         {unseen && (
