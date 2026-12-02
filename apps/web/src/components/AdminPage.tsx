@@ -182,7 +182,7 @@ const GrantModal = ({ user, coupleId, onClose }: { user: IAdminUser; coupleId: s
 
   return (
     <Modal label="이용권 주기" title="이용권 주기" onClose={onClose}>
-      <p className="text-[0.9rem] break-keep text-muted">{names} 두 사람에게 각각 같은 수를 줍니다. 음수를 넣으면 거둡니다.</p>
+      <p className="text-[0.9rem] break-keep text-muted">{names} 두 명에게 이용권을 줍니다.</p>
       <label className="mt-4 block text-[0.85rem] text-muted">
         한 사람당 장 수
         <input
