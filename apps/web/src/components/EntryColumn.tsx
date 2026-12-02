@@ -390,16 +390,15 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
     <li className="text-[0.9rem] leading-snug">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p>
-            <span className="mr-1.5 font-bold" style={{ color: inkOf(author.color) }}>
+          <p className="text-[0.75rem] text-muted">
+            <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
               {author.name}
             </span>
-            <span className="break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</span>
-          </p>
-          <p className="mt-0.5 text-[0.75rem] text-muted">
+            {" · "}
             {formatTime(comment.createdAt)}
             {comment.editedAt && " · 수정함"}
           </p>
+          <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
         </div>
         {isMine && <CommentMenu onEdit={() => setDialog("edit")} onDelete={() => setDialog("delete")} />}
       </div>
