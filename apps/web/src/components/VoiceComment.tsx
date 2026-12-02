@@ -46,6 +46,8 @@ const SendIcon = () => (
 const BAR_PITCH_PX = 4;
 // 조용한 구간과 파형 없이 올린 녹음의 막대 높이. 줄 높이에 대한 비율이다.
 const BAR_MIN = 0.16;
+// 맨 끝으로 옮기면 누르자마자 재생이 끝나서 이만큼 앞에 둔다.
+const SEEK_END_MARGIN_MS = 100;
 
 /** 요소의 폭. 파형 막대 수를 폭에 맞추려고 잰다 */
 const useElementWidth = (ref: RefObject<HTMLElement | null>) => {
@@ -62,25 +64,97 @@ const useElementWidth = (ref: RefObject<HTMLElement | null>) => {
   return width;
 };
 
-/** 재생 줄. 녹음하면서 잰 파형을 폭에 맞는 수의 막대로 그리고 들은 데까지 색을 칠한다. 파형 없이 올린 녹음은 낮은 막대만 늘어놓는다 */
-const WaveTrack = ({ wave, progress, color }: { wave?: number[]; progress: number; color: string }) => {
-  const ref = useRef<HTMLSpanElement>(null);
+/**
+ * 재생 줄. 녹음하면서 잰 파형을 폭에 맞는 수의 막대로 그리고 들은 데까지 색을 칠한다. 파형 없이 올린 녹음은 낮은 막대만 늘어놓는다.
+ * 누르거나 끄는 동안 onScrub으로 위치(0~1)를 알리고 손을 떼면 onSeek으로 정한다. 끌다가 스크롤로 넘어가면 onScrub(undefined)만 부른다.
+ */
+const WaveTrack = ({
+  wave,
+  progress,
+  durationMs,
+  color,
+  onScrub,
+  onSeek,
+}: {
+  wave?: number[];
+  progress: number;
+  durationMs: number;
+  color: string;
+  onScrub: (ratio: number | undefined) => void;
+  onSeek: (ratio: number) => void;
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const isScrubbingRef = useRef(false);
   const width = useElementWidth(ref);
   const count = Math.max(0, Math.floor((width + 2) / BAR_PITCH_PX));
   const levels = useMemo(() => (wave ? resampleWave(wave, count) : []), [wave, count]);
+
+  const ratioAt = (clientX: number) => {
+    const rect = ref.current?.getBoundingClientRect();
+    return rect && rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+  };
+  const stopScrubbing = () => {
+    if (!isScrubbingRef.current) return false;
+    isScrubbingRef.current = false;
+    onScrub(undefined);
+    return true;
+  };
+
   return (
-    <span ref={ref} aria-hidden className="flex h-6 min-w-12 flex-1 items-center gap-[2px] overflow-hidden">
-      {Array.from({ length: count }, (_, index) => (
-        <span
-          key={index}
-          className="w-[2px] shrink-0 rounded-full bg-ink/20"
-          style={{
-            height: `${Math.max(BAR_MIN, (levels[index] ?? 0) / 255) * 100}%`,
-            backgroundColor: (index + 0.5) / count <= progress ? color : undefined,
-          }}
-        />
-      ))}
-    </span>
+    <div
+      ref={ref}
+      role="slider"
+      tabIndex={0}
+      aria-label="재생 위치"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(durationMs / 1000)}
+      aria-valuenow={Math.round((progress * durationMs) / 1000)}
+      aria-valuetext={`${formatVoiceDuration(progress * durationMs)} / ${formatVoiceDuration(durationMs)}`}
+      // 누르기 쉽게 막대보다 위아래로 넓게 잡는다. 세로로 밀면 화면이 스크롤되게 가로로 끄는 것만 받는다.
+      className="-my-2 min-w-12 flex-1 cursor-pointer touch-pan-y py-2 select-none"
+      onPointerDown={event => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        isScrubbingRef.current = true;
+        onScrub(ratioAt(event.clientX));
+      }}
+      onPointerMove={event => {
+        if (isScrubbingRef.current) onScrub(ratioAt(event.clientX));
+      }}
+      onPointerUp={event => {
+        if (stopScrubbing()) onSeek(ratioAt(event.clientX));
+      }}
+      onPointerCancel={stopScrubbing}
+      onLostPointerCapture={stopScrubbing}
+      onKeyDown={event => {
+        const step = Math.max(1000, durationMs / 20) / Math.max(durationMs, 1);
+        const targets: Record<string, number> = {
+          ArrowRight: progress + step,
+          ArrowUp: progress + step,
+          ArrowLeft: progress - step,
+          ArrowDown: progress - step,
+          Home: 0,
+          End: 1,
+        };
+        const target = targets[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        onSeek(Math.min(1, Math.max(0, target)));
+      }}
+    >
+      <span aria-hidden className="flex h-6 items-center gap-[2px] overflow-hidden">
+        {Array.from({ length: count }, (_, index) => (
+          <span
+            key={index}
+            className="w-[2px] shrink-0 rounded-full bg-ink/20"
+            style={{
+              height: `${Math.max(BAR_MIN, (levels[index] ?? 0) / 255) * 100}%`,
+              backgroundColor: (index + 0.5) / count <= progress ? color : undefined,
+            }}
+          />
+        ))}
+      </span>
+    </div>
   );
 };
 
@@ -102,9 +176,23 @@ export const VoicePlayer = ({
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
+  // 재생 줄을 끄는 동안 손가락이 가리키는 위치
+  const [scrubMs, setScrubMs] = useState<number>();
+  // 파일을 읽기 전에 옮긴 위치. iOS는 재생을 누를 때까지 파일을 읽지 않기도 해서, 읽고 난 뒤에 맞춘다.
+  const pendingSeekMsRef = useRef<number>(undefined);
   const [error, setError] = useState<string>();
-  const progress = Math.min(1, positionMs / Math.max(durationMs, 1));
+  const shownMs = scrubMs ?? positionMs;
   const levels = useMemo(() => decodeWave(wave), [wave]);
+
+  const seek = (ratio: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    haptic("selection");
+    const targetMs = Math.min(ratio * durationMs, Math.max(0, durationMs - SEEK_END_MARGIN_MS));
+    setPositionMs(targetMs);
+    if (audio.readyState === 0) pendingSeekMsRef.current = targetMs;
+    else audio.currentTime = targetMs / 1000;
+  };
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -130,7 +218,15 @@ export const VoicePlayer = ({
           setIsPlaying(false);
           setPositionMs(0);
         }}
-        onTimeUpdate={event => setPositionMs(event.currentTarget.currentTime * 1000)}
+        onLoadedMetadata={event => {
+          const pendingMs = pendingSeekMsRef.current;
+          if (pendingMs === undefined) return;
+          pendingSeekMsRef.current = undefined;
+          event.currentTarget.currentTime = pendingMs / 1000;
+        }}
+        onTimeUpdate={event => {
+          if (pendingSeekMsRef.current === undefined) setPositionMs(event.currentTarget.currentTime * 1000);
+        }}
         onError={() => setError("이 기기에서 재생할 수 없어요")}
       />
       <button
@@ -147,10 +243,17 @@ export const VoicePlayer = ({
         <span className="text-[0.8rem] text-thread">{error}</span>
       ) : (
         <>
-          <WaveTrack wave={levels} progress={progress} color={color} />
+          <WaveTrack
+            wave={levels}
+            progress={Math.min(1, shownMs / Math.max(durationMs, 1))}
+            durationMs={durationMs}
+            color={color}
+            onScrub={ratio => setScrubMs(ratio === undefined ? undefined : ratio * durationMs)}
+            onSeek={seek}
+          />
           {/* 숫자마다 폭이 다른 글꼴이라 폭을 고정한다. 안 그러면 재생 중에 파형 폭이 흔들려 막대 수가 바뀐다. */}
           <span className="w-8 shrink-0 text-[0.75rem] text-muted tabular-nums">
-            {isPlaying || positionMs > 0 ? formatVoiceDuration(positionMs) : formatVoiceDuration(durationMs)}
+            {scrubMs !== undefined || isPlaying || positionMs > 0 ? formatVoiceDuration(shownMs) : formatVoiceDuration(durationMs)}
           </span>
         </>
       )}

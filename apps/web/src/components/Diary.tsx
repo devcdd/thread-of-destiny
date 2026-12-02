@@ -123,9 +123,9 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
       onTouchStart={event => {
         const touch = event.touches[0];
         const target = event.target as HTMLElement;
-        // 사진 뷰어나 캘린더 위, 글을 고르는 입력칸, 앱의 뒤로 가기 제스처가 걸리는 화면 가장자리에서는 넘기지 않는다.
+        // 사진 뷰어나 캘린더 위, 글을 고르는 입력칸, 옆으로 끌어 옮기는 음성 재생 줄, 앱의 뒤로 가기 제스처가 걸리는 화면 가장자리에서는 넘기지 않는다.
         const isEdge = touch !== undefined && (touch.clientX < SWIPE_EDGE_PX || touch.clientX > window.innerWidth - SWIPE_EDGE_PX);
-        if (!touch || isOverlayOpen() || isEdge || target.closest("textarea, input")) {
+        if (!touch || isOverlayOpen() || isEdge || target.closest("textarea, input, [role=slider]")) {
           touchRef.current = undefined;
           return;
         }
