@@ -101,11 +101,13 @@ type TComposerState =
 const ROUND_BUTTON = "flex size-9 shrink-0 items-center justify-center rounded-full active:opacity-60";
 
 /**
- * 댓글 입력칸 자리에 뜨는 녹음 줄. 뜨자마자 녹음을 시작하고, 멈추면 들어 본 뒤 보낸다.
+ * 댓글 입력칸 자리에 뜨는 녹음 줄. 뜨자마자 녹음을 시작하고, 멈추면 들어 본 뒤 보내거나 다시 녹음한다.
  * onSend가 reject하면 녹음을 그대로 두어 다시 보낼 수 있다.
  */
 export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSend: (recording: IRecording) => Promise<void> }) => {
   const [state, setState] = useState<TComposerState>({ kind: "starting" });
+  // 다시 녹음할 때마다 올려서 녹음을 새로 시작한다.
+  const [attempt, setAttempt] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
@@ -139,8 +141,9 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
     return () => {
       cancelled = true;
       sessionRef.current?.cancel();
+      sessionRef.current = undefined;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (state.kind !== "recording") return;
@@ -195,6 +198,13 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
       .finally(() => setIsSending(false));
   };
 
+  const retry = () => {
+    setError(undefined);
+    setElapsedMs(0);
+    setState({ kind: "starting" });
+    setAttempt(count => count + 1);
+  };
+
   const cancelButton = (
     <button type="button" aria-label="녹음 그만두기" onClick={onCancel} disabled={isSending} className={cx(ROUND_BUTTON, "text-muted hover:bg-ink/5")}>
       <CloseIcon />
@@ -205,6 +215,12 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
     <div>
       <div className="flex min-h-9 items-center gap-1.5">
         {cancelButton}
+        {/* 보내기 버튼 옆에 두면 잘못 눌러 녹음을 날리기 쉬워서 그만두기 옆에 둔다. */}
+        {state.kind === "recorded" && (
+          <button type="button" aria-label="다시 녹음" onClick={retry} disabled={isSending} className={cx(ROUND_BUTTON, "text-muted hover:bg-ink/5")}>
+            <MicIcon />
+          </button>
+        )}
         <div className="flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-paper/60 px-3">
           {state.kind === "starting" && <span className="text-[0.85rem] text-muted">마이크를 여는 중</span>}
           {state.kind === "recording" && (
@@ -232,6 +248,11 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
             className={cx(ROUND_BUTTON, "bg-ink text-paper disabled:bg-ink/20")}
           >
             <SendIcon />
+          </button>
+        )}
+        {state.kind === "failed" && (
+          <button type="button" aria-label="다시 녹음" onClick={retry} className={cx(ROUND_BUTTON, "bg-ink text-paper")}>
+            <MicIcon />
           </button>
         )}
         {state.kind === "denied" && HAS_NATIVE_BRIDGE && (
