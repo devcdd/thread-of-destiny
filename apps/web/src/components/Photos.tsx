@@ -3,6 +3,7 @@ import type { IPhoto } from "../api";
 import { haptic } from "../haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "../heic";
 import { nativeApp, supports } from "../nativeApp";
+import { shrinkPhoto } from "../resizePhoto";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "../zoom";
 import { useToast } from "./Toast";
@@ -10,7 +11,7 @@ import { ChevronIcon, cx, useScrollLock } from "./ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
 export const PHOTOS_PER_ENTRY = 2;
-/** 원본 한 장의 최대 크기. 서버의 photoMaxBytes와 맞춘다 */
+/** 한 장의 최대 크기. 서버의 photoMaxBytes와 맞춘다. 브라우저에서 줄인 뒤의 크기로 본다 */
 export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 // 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다. PC는 HEIC를 골라 브라우저에서 바꾼다.
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp" + HEIC_ACCEPT;
@@ -396,10 +397,13 @@ export const PhotoPicker = ({
           event.target.value = "";
           const room = PHOTOS_PER_ENTRY - count;
           let ready = picked.slice(0, room);
-          if (ready.some(isHeicFile)) {
+          if (ready.length > 0) {
             setConverting(true);
             try {
-              ready = await Promise.all(ready.map(file => (isHeicFile(file) ? heicToJpeg(file) : file)));
+              // 여러 장을 한꺼번에 디코딩하면 휴대폰 메모리가 모자랄 수 있어서 한 장씩 줄인다.
+              const shrunk: File[] = [];
+              for (const file of ready) shrunk.push(await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file));
+              ready = shrunk;
             } catch (reason) {
               haptic("warning");
               onError(reason instanceof Error ? reason.message : "HEIC 사진을 읽지 못했어요.");
