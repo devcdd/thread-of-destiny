@@ -49,9 +49,11 @@ private struct TabBar: View {
                     onSelect(tab)
                 } label: {
                     VStack(spacing: 3) {
+                        // 기호마다 폭이 달라서, 선택 아이콘으로 갈아 끼울 때 자리가 바뀌어 라벨까지 다시 그려지지 않게 크기를 고정한다.
                         Image(systemName: isActive ? tab.activeSymbol : tab.symbol)
                             .font(.system(size: 20))
-                            .frame(height: 24)
+                            .frame(width: 32, height: 24)
+                            .contentTransition(.identity)
                             .overlay(alignment: .topTrailing) {
                                 if tab.badge > 0 {
                                     Badge(count: tab.badge).offset(x: 14, y: -6)
