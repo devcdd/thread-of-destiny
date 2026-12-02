@@ -24,13 +24,13 @@ export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) =
 );
 
 const PlayIcon = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="size-4" aria-hidden>
+  <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5" aria-hidden>
     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
   </svg>
 );
 
 const PauseIcon = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="size-4" aria-hidden>
+  <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5" aria-hidden>
     <rect x="6.5" y="5" width="4" height="14" rx="1" />
     <rect x="13.5" y="5" width="4" height="14" rx="1" />
   </svg>
@@ -137,7 +137,8 @@ export const VoicePlayer = ({
         type="button"
         aria-label={isPlaying ? "음성 댓글 멈추기" : "음성 댓글 듣기"}
         onClick={toggle}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full text-paper active:opacity-60"
+        // 버튼은 작게 그리고 누르는 자리만 바깥으로 넓힌다.
+        className="relative flex size-7 shrink-0 items-center justify-center rounded-full text-paper after:absolute after:-inset-1.5 after:content-[''] active:opacity-60"
         style={{ backgroundColor: color }}
       >
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
