@@ -16,7 +16,9 @@ export type TRoute =
   | { name: "question-chat"; id: string }
   | { name: "kakao-callback" }
   | { name: "invite" }
-  | { name: "patch-notes" };
+  | { name: "patch-notes" }
+  | { name: "settings" }
+  | { name: "stats" };
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다.
@@ -33,6 +35,8 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
+  if (path === "/settings" || path === "/settings/") return { name: "settings" };
+  if (path === "/settings/stats") return { name: "stats" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const side = params.get("side");

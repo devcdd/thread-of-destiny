@@ -311,6 +311,39 @@ export const getCalendar = (month: string) =>
 
 export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 
+export interface IPersonStats {
+  entries: number;
+  comments: number;
+  photos: number;
+  /** 일상 기록 본문 글자 수를 모두 더한 값 */
+  chars: number;
+  /** 내 글에 상대가 누른 좋아요 수 */
+  likesReceived: number;
+  questions: number;
+  schedules: number;
+  /** 처음 일상 기록을 쓴 날(YYYY-MM-DD). 아직 없으면 null */
+  firstDay: string | null;
+}
+
+export interface IStats {
+  mine: IPersonStats;
+  partner: IPersonStats;
+  /** 두 사람 모두 일상 기록을 쓴 날 수 */
+  bothDays: number;
+}
+
+export interface IGalleryPhoto extends IPhoto {
+  /** 사진이 붙은 일상 기록의 날짜 */
+  day: string;
+  authorId: string;
+}
+
+export const getStats = () => request<IStats>("/api/stats");
+
+/** 일상 기록 날짜가 최근인 사진부터 준다. 다음 쪽이 없으면 nextOffset이 null이다 */
+export const getStatsPhotos = (offset: number) =>
+  request<{ photos: IGalleryPhoto[]; nextOffset: number | null }>(`/api/stats/photos?offset=${offset}`);
+
 /**
  * 새로 쓰면 create와 화면이 아는 오늘을, 고치면 읽어 둔 글의 updatedAt을 준다.
  * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다.

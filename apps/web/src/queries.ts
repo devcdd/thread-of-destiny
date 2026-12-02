@@ -1,4 +1,4 @@
-import { keepPreviousData, QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, QueryClient, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
   onSessionCleared,
@@ -9,6 +9,8 @@ import {
   getMe,
   getProviders,
   getQuestion,
+  getStats,
+  getStatsPhotos,
   listQuestions,
   listSchedules,
   loadSession,
@@ -39,6 +41,8 @@ export const queryKeys = {
   invite: (code: string) => ["invite", code] as const,
   schedules: (from: string, to: string) => ["schedules", from, to] as const,
   calendarFeed: ["calendar-feed"] as const,
+  stats: ["stats"] as const,
+  statsPhotos: ["stats", "photos"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -96,6 +100,16 @@ export const useSchedules = (from: string, to: string) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });
 
 export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryKeys.calendarFeed, queryFn: getCalendarFeed, enabled });
+
+export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: getStats });
+
+export const useStatsPhotos = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.statsPhotos,
+    queryFn: ({ pageParam }) => getStatsPhotos(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: last => last.nextOffset ?? undefined,
+  });
 
 export const useInvite = (code: string) =>
   useQuery({ queryKey: queryKeys.invite(code), queryFn: () => getInvite(code), enabled: Boolean(code), staleTime: 0 });

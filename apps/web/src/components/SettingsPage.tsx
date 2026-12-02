@@ -4,13 +4,15 @@ import { isHardToRead, PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
+import { navigate } from "../router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow } from "./NotificationRow";
+import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
-import { Avatar, Button, cx, DateInput, Modal, Segmented } from "./ui";
+import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "./ui";
 
-interface ISettingsDialogProps {
+interface ISettingsPageProps {
   user: IUser;
   color: string;
   /** 상대와 연결됐을 때만 있다. 내 색이 같으면 알린다 */
@@ -41,7 +43,6 @@ interface ISettingsDialogProps {
   onSignOut: () => void;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
-  onClose: () => void;
 }
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -101,7 +102,10 @@ const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e0
 // 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
 const CUSTOM_COLOR_SAVE_MS = 600;
 
-export const SettingsDialog = ({
+// 설정은 어느 화면에서나 열려서 주소로 바로 열었을 때만 일상 기록으로 돌아간다.
+const goBack = goBackOr("/");
+
+export const SettingsPage = ({
   user,
   color,
   partnerColor,
@@ -123,8 +127,7 @@ export const SettingsDialog = ({
   onLocationChange,
   onSignOut,
   onDeleteAccount,
-  onClose,
-}: ISettingsDialogProps) => {
+}: ISettingsPageProps) => {
   const toast = useToast();
   const [nickname, setNickname] = useState(user.nickname);
   const [busy, setBusy] = useState<TBusy>();
@@ -195,9 +198,29 @@ export const SettingsDialog = ({
   };
 
   return (
-    // 휴대폰은 양옆 여백만 남기고 채우고, 넓은 화면은 화면 폭을 따라 넓어지되 줄이 너무 길어지지 않게 막는다.
-    <Modal label="설정" title="설정" onClose={onClose} className="max-w-none! sm:w-[80vw] sm:max-w-xl!">
-      <div>
+    <main className="mx-auto min-h-dvh max-w-xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader>
+        <BackTitle title="설정" onBack={goBack} />
+      </PageHeader>
+      {partner && (
+        <button
+          type="button"
+          onClick={() => {
+            haptic("selection");
+            navigate("/settings/stats");
+          }}
+          className="mt-2 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/40 active:opacity-60"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">통계 보기</span>
+            <span className="mt-0.5 block text-[0.85rem] text-muted">지금까지 쓴 글과 댓글 수, 올린 사진을 모아 봐요</span>
+          </span>
+          <span className="text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      )}
+      <div className="mt-3 rounded-3xl border border-line bg-card px-5">
         <Row label="내 프로필">
           <div className="flex items-center gap-3">
             <Avatar user={user} color={color} size={56} />
@@ -388,15 +411,12 @@ export const SettingsDialog = ({
           )}
           {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
         </div>
-        <div className="flex items-center justify-between pt-4">
+        <div className="py-4">
           <button type="button" onClick={onSignOut} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
             로그아웃
           </button>
-          <Button variant="primary" onClick={onClose}>
-            닫기
-          </Button>
         </div>
       </div>
-    </Modal>
+    </main>
   );
 };

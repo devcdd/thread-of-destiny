@@ -4,28 +4,47 @@ import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
 import { addPoke, getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useMe } from "../queries";
+import { navigate } from "../router";
 import { useToast } from "./Toast";
-import { cx, GearIcon, PokeIcon } from "./ui";
+import { BackIcon, cx, GearIcon, PokeIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
-/** 페이지 머리. 오른쪽 위는 늘 콕 찌르기와 설정 버튼이다. 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다 */
-export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings: () => void }) => (
+/**
+ * 페이지 머리. 오른쪽 위는 콕 찌르기와 설정 버튼이다. 설정 화면 안에서는 onOpenSettings를 넘기지 않아 설정 버튼을 숨긴다.
+ * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
+ */
+export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
   <>
     {/* 높이를 내용에 맡기면 화면마다 오른쪽 아이콘의 세로 위치가 달라진다. 가장 큰 내용인 일상 기록 날짜 버튼(40px)에 맞춘다. */}
     <header className="flex h-14 items-center gap-1 select-none">
       {children}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <PokeButton />
-        <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
-          <GearIcon />
-        </button>
+        {onOpenSettings && (
+          <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
+            <GearIcon />
+          </button>
+        )}
       </div>
     </header>
     <PartnerLeavingNotice />
   </>
 );
+
+/** 탭에 없는 화면의 제목. 누르면 앞 화면으로 돌아간다 */
+export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void }) => (
+  <h1 className="min-w-0">
+    <button type="button" onClick={onBack} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+      <BackIcon />
+      <span className="truncate text-[1.2rem] font-bold text-ink">{title}</span>
+    </button>
+  </h1>
+);
+
+/** 앞 화면이 있으면 그리로, 주소로 바로 열었으면 fallback으로 간다 */
+export const goBackOr = (fallback: string) => () => (history.length > 1 ? history.back() : navigate(fallback));
 
 const PartnerLeavingNotice = () => {
   const partner = useMe().data?.partner;

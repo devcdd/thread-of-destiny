@@ -19,7 +19,8 @@ import { InviteLanding } from "./components/onboarding/InviteLanding";
 import { KakaoCallback } from "./components/onboarding/KakaoCallback";
 import { LeavingScreen } from "./components/onboarding/LeavingScreen";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
-import { SettingsDialog } from "./components/SettingsDialog";
+import { SettingsPage } from "./components/SettingsPage";
+import { StatsPage } from "./components/StatsPage";
 import { ToastProvider, useToast } from "./components/Toast";
 import { Button, cx, useIsOverlayOpen } from "./components/ui";
 import { haptic } from "./haptics";
@@ -74,7 +75,6 @@ const AppBody = () => {
     : meQuery.error && !isMeFailed
       ? meQuery.error.message
       : actionError;
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [joinError, setJoinError] = useState<string>();
   const toast = useToast();
 
@@ -83,7 +83,8 @@ const AppBody = () => {
   const resetAll = useCallback(() => queryClient.resetQueries(), [queryClient]);
 
   const handleSignOut = () => {
-    setIsSettingsOpen(false);
+    // 다시 로그인했을 때 설정 화면에서 시작하지 않게 일상 기록으로 돌려 둔다.
+    if (route.name === "settings" || route.name === "stats") navigate("/", { replace: true });
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     clearAllDrafts();
@@ -98,7 +99,6 @@ const AppBody = () => {
 
   const handleDeleteAccount = async () => {
     await deleteAccount();
-    setIsSettingsOpen(false);
     pendingInvite.set(null);
     clearAllDrafts();
     haptic("heavy");
@@ -124,7 +124,7 @@ const AppBody = () => {
     }
   };
 
-  const openSettings = () => setIsSettingsOpen(true);
+  const openSettings = () => navigate("/settings");
   const refreshMe = () => void reloadMe();
   // 기념일이 사귄 날과 생일에서 계산돼서 일정 쿼리도 같이 다시 받는다.
   const handleStartedOnChange = () => {
@@ -253,6 +253,34 @@ const AppBody = () => {
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} onOpenSettings={openSettings} />;
       case "calendar":
         return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} onOpenSettings={openSettings} />;
+      case "settings":
+        return (
+          <SettingsPage
+            user={user}
+            color={colors.mine}
+            partnerColor={colors.partner}
+            font={font}
+            onFontChange={setFont}
+            handFontId={handFont.id}
+            onHandFontChange={setHandFont}
+            theme={theme}
+            onThemeChange={setTheme}
+            onUserChange={refreshMe}
+            startedOn={couple.startedOn}
+            today={current.today}
+            onStartedOnChange={handleStartedOnChange}
+            partner={partner}
+            onBirthdayChange={handleStartedOnChange}
+            location={current.location?.label}
+            distanceKm={current.distanceKm}
+            partnerName={partner.nickname}
+            onLocationChange={refreshMe}
+            onSignOut={handleSignOut}
+            onDeleteAccount={handleDeleteAccount}
+          />
+        );
+      case "stats":
+        return <StatsPage me={current} colors={colors} />;
       case "patch-notes":
         return <PatchNotes onOpenSettings={openSettings} />;
       case "decide-new":
@@ -312,32 +340,6 @@ const AppBody = () => {
           {renderPage(me)}
           {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
           {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} />}
-          {isSettingsOpen && (
-            <SettingsDialog
-              user={me.user}
-              color={colorsOf(me.user, me.partner, devKey).mine}
-              partnerColor={me.partner ? colorsOf(me.user, me.partner, devKey).partner : undefined}
-              font={font}
-              onFontChange={setFont}
-              handFontId={handFont.id}
-              onHandFontChange={setHandFont}
-              theme={theme}
-              onThemeChange={setTheme}
-              onUserChange={refreshMe}
-              startedOn={me.couple?.startedOn}
-              today={me.today}
-              onStartedOnChange={handleStartedOnChange}
-              partner={me.partner ?? undefined}
-              onBirthdayChange={handleStartedOnChange}
-              location={me.location?.label}
-              distanceKm={me.distanceKm}
-              partnerName={me.partner?.nickname}
-              onLocationChange={refreshMe}
-              onSignOut={handleSignOut}
-              onDeleteAccount={handleDeleteAccount}
-              onClose={() => setIsSettingsOpen(false)}
-            />
-          )}
         </div>
       )}
       {providers?.dev && (

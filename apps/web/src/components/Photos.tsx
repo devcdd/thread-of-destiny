@@ -90,7 +90,7 @@ const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const viewCenter = (): IPoint => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
 
 /** 큰 사진 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 핀치와 두 번 탭으로 확대한다 */
-const PhotoViewer = ({
+export const PhotoViewer = ({
   photos,
   index,
   onIndexChange,
