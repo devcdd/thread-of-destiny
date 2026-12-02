@@ -50,6 +50,8 @@ export interface IComment {
   createdAt: string;
   /** 고친 적이 없으면 null */
   editedAt: string | null;
+  /** 음성 댓글이면 있고 body는 비어 있다. 음성 댓글은 고칠 수 없다 */
+  voice: { url: string; durationMs: number } | null;
 }
 
 export interface IPhoto {
@@ -385,6 +387,13 @@ export const addLikes = (entryId: string, count: number, keepalive = false) =>
 
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const addVoiceComment = (entryId: string, blob: Blob, durationMs: number) =>
+  request<IComment>(`/api/entries/${entryId}/comments/voice?ms=${Math.round(durationMs)}`, {
+    method: "POST",
+    body: blob,
+    headers: { "Content-Type": blob.type || "application/octet-stream" },
+  });
 
 /** 내 댓글만 고칠 수 있다 */
 export const updateComment = (id: string, body: string) =>

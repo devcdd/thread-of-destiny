@@ -81,6 +81,10 @@ create table if not exists comments (
 create index if not exists idx_comments_entry_id on comments (entry_id, created_at);
 -- 댓글 내용을 고친 때. 고친 적이 없으면 null이다.
 alter table comments add column if not exists edited_at timestamptz;
+-- 음성 댓글. 녹음 파일은 PHOTO_DIR/voices/<voice_id>.<voice_ext>에 두고, 이때 body는 비어 있다.
+alter table comments add column if not exists voice_id uuid unique;
+alter table comments add column if not exists voice_ms int;
+alter table comments add column if not exists voice_ext text check (voice_ext in ('m4a', 'webm'));
 
 -- 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고친다. 사귄 날(1일), 100일 단위 기념일, n주년은 저장하지 않고 계산한다.
 create table if not exists schedules (

@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -160,7 +161,7 @@ func main() {
 		log.Fatalf("schema: %v", err)
 	}
 
-	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(cfg.PhotoDir, "voices"), 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
 	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), emailSignInLimiter: newRateLimiter(10, 10*time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
@@ -249,6 +250,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/days/{day}/draft", a.requireCouple(a.handleDeleteDraft))
 	mux.HandleFunc("POST /api/entries/{id}/likes", a.requireCouple(a.handleAddLikes))
 	mux.HandleFunc("POST /api/entries/{id}/comments", a.requireCouple(a.handleAddComment))
+	mux.HandleFunc("POST /api/entries/{id}/comments/voice", a.requireCouple(a.handleAddVoiceComment))
+	mux.HandleFunc("GET /api/voices/{file}", a.handleGetVoice)
 	mux.HandleFunc("PUT /api/comments/{id}", a.requireCouple(a.handleUpdateComment))
 	mux.HandleFunc("DELETE /api/comments/{id}", a.requireCouple(a.handleDeleteComment))
 	mux.HandleFunc("POST /api/entries/{id}/photos", a.requireCouple(a.handleAddPhoto))
@@ -316,8 +319,8 @@ func (a *app) statusError(w http.ResponseWriter, r *http.Request, status int, er
 	writeError(w, status, err.Error())
 }
 
-// 로그인 없이 여는 주소라 경로 자체가 열쇠인 곳. 로그에 남으면 로그를 본 사람이 사진이나 일정을 열 수 있다.
-var secretPathPrefixes = []string{"/api/photos/", "/api/feed/", "/api/ics/"}
+// 로그인 없이 여는 주소라 경로 자체가 열쇠인 곳. 로그에 남으면 로그를 본 사람이 사진, 녹음, 일정을 열 수 있다.
+var secretPathPrefixes = []string{"/api/photos/", "/api/voices/", "/api/feed/", "/api/ics/"}
 
 func redactPath(path string) string {
 	for _, prefix := range secretPathPrefixes {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   ApiError,
   addComment,
+  addVoiceComment,
   deleteComment,
   deleteEntry,
   deleteEntryDraft,
@@ -31,6 +32,8 @@ import { queryKeys } from "../queries";
 import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx, Modal } from "./ui";
+import { CAN_RECORD_VOICE } from "../voice";
+import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
 
 interface IEntryColumnProps {
   owner: IUser;
@@ -332,7 +335,7 @@ const MoreIcon = () => (
 const MENU_ITEM = "px-4 py-2 text-left text-[0.9rem] hover:bg-ink/5";
 
 /** 내 댓글의 수정과 삭제를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
-const CommentMenu = ({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) => {
+const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -369,9 +372,11 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit: () => void; onDelete: () =>
       </button>
       {isOpen && (
         <div role="menu" className="absolute top-full right-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
-          <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
-            수정
-          </button>
+          {onEdit && (
+            <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
+              수정
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={pick(onDelete)} className={cx(MENU_ITEM, "text-thread")}>
             삭제
           </button>
@@ -400,9 +405,13 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
             </time>
             {comment.editedAt && " · 수정됨"}
           </p>
-          <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
+          {comment.voice ? (
+            <VoicePlayer url={comment.voice.url} durationMs={comment.voice.durationMs} color={inkOf(author.color)} className="mt-1 max-w-64" />
+          ) : (
+            <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
+          )}
         </div>
-        {isMine && <CommentMenu onEdit={() => setDialog("edit")} onDelete={() => setDialog("delete")} />}
+        {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
       {dialog === "delete" && (
@@ -434,6 +443,7 @@ const Comments = ({
   onChanged: () => void;
 }) => {
   const [body, setBody, clearBody] = useDraft(`comment.${entry.id}`);
+  const [isRecording, setIsRecording] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -463,38 +473,66 @@ const Comments = ({
           ))}
         </ul>
       )}
-      <form
-        className="flex items-end gap-1.5"
-        onSubmit={event => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        <AutoGrowTextarea
-          aria-label="댓글"
-          value={body}
-          maxLength={COMMENT_MAX_LENGTH}
-          maxRows={3}
-          placeholder="댓글"
-          onChange={event => setBody(event.target.value)}
-          onKeyDown={event => {
-            if (!isSubmitEnter(event)) return;
-            event.preventDefault();
-            if (!isSending) send();
-          }}
-          className={COMMENT_INPUT}
+      {isRecording ? (
+        <VoiceComposer
+          onCancel={() => setIsRecording(false)}
+          onSend={recording =>
+            addVoiceComment(entry.id, recording.blob, recording.durationMs).then(() => {
+              setIsRecording(false);
+              toast("음성 댓글을 남겼어요");
+              onChanged();
+            })
+          }
         />
-        <button
-          type="submit"
-          aria-label="댓글 등록"
-          disabled={isSending || !body.trim()}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
+      ) : (
+        <form
+          className="flex items-end gap-1.5"
+          onSubmit={event => {
+            event.preventDefault();
+            send();
+          }}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
-            <path d="M12 19V5M6 11l6-6 6 6" />
-          </svg>
-        </button>
-      </form>
+          <AutoGrowTextarea
+            aria-label="댓글"
+            value={body}
+            maxLength={COMMENT_MAX_LENGTH}
+            maxRows={3}
+            placeholder="댓글"
+            onChange={event => setBody(event.target.value)}
+            onKeyDown={event => {
+              if (!isSubmitEnter(event)) return;
+              event.preventDefault();
+              if (!isSending) send();
+            }}
+            className={COMMENT_INPUT}
+          />
+          {CAN_RECORD_VOICE && !body.trim() ? (
+            <button
+              type="button"
+              aria-label="음성 댓글 녹음"
+              disabled={isSending}
+              onClick={() => {
+                setError(undefined);
+                setIsRecording(true);
+              }}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
+            >
+              <MicIcon />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="댓글 등록"
+              disabled={isSending || !body.trim()}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
+            </button>
+          )}
+        </form>
+      )}
       {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
     </div>
   );

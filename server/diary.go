@@ -17,13 +17,31 @@ type comment struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// 고친 적이 없으면 null이다.
 	EditedAt *time.Time `json:"editedAt"`
+	// 음성 댓글이면 있고 body는 비어 있다.
+	Voice   *voice `json:"voice"`
+	voiceID string
 }
 
-const commentCols = `id::text, user_id::text, body, created_at, edited_at`
+const commentCols = `id::text, user_id::text, body, created_at, edited_at, voice_id::text, voice_ms, voice_ext`
 
-func scanComment(row pgx.Row) (comment, error) {
-	var c comment
-	return c, row.Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt)
+func scanComment(row pgx.Row) (comment, error) { return scanCommentWith(row) }
+
+// scanCommentWith는 commentCols 뒤에 더 고른 열을 extra로 받는다.
+func scanCommentWith(row pgx.Row, extra ...any) (comment, error) {
+	var (
+		c        comment
+		voiceID  *string
+		voiceMs  *int
+		voiceExt *string
+	)
+	if err := row.Scan(append([]any{&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &voiceID, &voiceMs, &voiceExt}, extra...)...); err != nil {
+		return comment{}, err
+	}
+	if voiceID != nil && voiceMs != nil && voiceExt != nil {
+		c.voiceID = *voiceID
+		c.Voice = &voice{URL: voiceURL(*voiceID, *voiceExt), DurationMs: *voiceMs}
+	}
+	return c, nil
 }
 
 type entry struct {
@@ -318,6 +336,11 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	voices, err := collectVoiceFiles(tx.Query(ctx, `select voice_id::text, voice_ext from comments where entry_id = $1 and voice_id is not null`, existing.ID))
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	if _, err := tx.Exec(ctx, `delete from entries where id = $1`, existing.ID); err != nil {
 		a.internalError(w, r, err)
 		return
@@ -329,6 +352,7 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 	for _, id := range photoIDs {
 		a.removePhotoFiles(id)
 	}
+	a.removeVoiceFiles(voices)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -440,14 +464,14 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		entryDay      day
 		entryAuthorID string
 	)
-	err = a.db.QueryRow(r.Context(), `
+	row := a.db.QueryRow(r.Context(), `
 		insert into comments (entry_id, user_id, body)
 		select e.id, $3, $4 from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2
-		returning id::text, user_id::text, body, created_at, edited_at,
+		returning `+commentCols+`,
 			(select e.day from entries e where e.id = comments.entry_id), (select e.user_id::text from entries e where e.id = comments.entry_id)`,
-		r.PathValue("id"), u.CoupleID, u.ID, text).
-		Scan(&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &entryDay, &entryAuthorID)
+		r.PathValue("id"), u.CoupleID, u.ID, text)
+	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
 		return
@@ -476,7 +500,7 @@ func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := scanComment(a.db.QueryRow(r.Context(), `
 		update comments set body = $3, edited_at = case when body = $3 then edited_at else now() end
-		where id::text = $1 and user_id = $2
+		where id::text = $1 and user_id = $2 and voice_id is null
 		returning `+commentCols, r.PathValue("id"), currentUser(r).ID, text))
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
@@ -491,14 +515,19 @@ func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/comments/{id} — 내 댓글만 지운다.
 func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
-	tag, err := a.db.Exec(r.Context(), `delete from comments where id::text = $1 and user_id = $2`, r.PathValue("id"), currentUser(r).ID)
+	var voiceID, voiceExt *string
+	err := a.db.QueryRow(r.Context(), `delete from comments where id::text = $1 and user_id = $2 returning voice_id::text, voice_ext`,
+		r.PathValue("id"), currentUser(r).ID).Scan(&voiceID, &voiceExt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
+		return
+	}
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
-		return
+	if voiceID != nil && voiceExt != nil {
+		a.removeVoiceFile(*voiceID, *voiceExt)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

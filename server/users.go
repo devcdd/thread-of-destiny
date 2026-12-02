@@ -312,6 +312,11 @@ func (a *app) purgeUser(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	voices, err := collectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
+		where e.user_id = any($1::uuid[]) and c.voice_id is not null`, owners))
+	if err != nil {
+		return err
+	}
 	// identities는 users와 함께 지워지므로 철회할 애플 토큰을 먼저 읽어 둔다.
 	rows, err = tx.Query(ctx, `select apple_client_id, apple_refresh_token from identities
 		where user_id = $1 and provider = 'apple' and apple_refresh_token is not null and apple_client_id is not null`, u.ID)
@@ -345,6 +350,7 @@ func (a *app) purgeUser(ctx context.Context, id string) error {
 	for _, photoID := range photoIDs {
 		a.removePhotoFiles(photoID)
 	}
+	a.removeVoiceFiles(voices)
 	a.revokeAppleGrants(ctx, appleGrants)
 	return nil
 }

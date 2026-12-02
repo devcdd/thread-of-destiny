@@ -265,7 +265,7 @@ var photoFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 // 이보다 새 파일은 지우지 않는다. 업로드는 파일을 먼저 쓰고 DB에 커밋해서, 막 쓴 파일은 아직 DB에 없을 수 있다.
 const orphanPhotoMinAge = time.Hour
 
-// 사진 행을 지운 뒤 파일 삭제가 실패하거나 그 사이 서버가 꺼지면 파일만 남는다. runPhotoSweep은 하루에 한 번 이런 파일을 지운다.
+// 사진이나 음성 댓글 행을 지운 뒤 파일 삭제가 실패하거나 그 사이 서버가 꺼지면 파일만 남는다. runPhotoSweep은 하루에 한 번 이런 파일을 지운다.
 func (a *app) runPhotoSweep(ctx context.Context) {
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
@@ -287,6 +287,11 @@ func (a *app) runPhotoSweep(ctx context.Context) {
 		} else if removed > 0 {
 			log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
 		}
+		if removed, err := a.sweepVoices(ctx); err != nil {
+			log.Printf("voice sweep: %v", err)
+		} else if removed > 0 {
+			log.Printf("voice sweep: DB에 없는 녹음 파일 %d개를 지웠습니다", removed)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -295,8 +300,12 @@ func (a *app) runPhotoSweep(ctx context.Context) {
 	}
 }
 
-// sweepPhotoDir는 dir에서 사진 이름 꼴이고 orphanPhotoMinAge보다 오래됐는데 known이 모르는 id의 파일을 지운다.
 func sweepPhotoDir(dir string, now time.Time, known func(ids []string) (map[string]bool, error)) (int, error) {
+	return sweepDir(dir, photoFileOnDisk, now, known)
+}
+
+// sweepDir는 dir에서 pattern 꼴이고 orphanPhotoMinAge보다 오래됐는데 known이 모르는 id의 파일을 지운다. pattern의 첫 묶음이 id다.
+func sweepDir(dir string, pattern *regexp.Regexp, now time.Time, known func(ids []string) (map[string]bool, error)) (int, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, err
@@ -308,7 +317,7 @@ func sweepPhotoDir(dir string, now time.Time, known func(ids []string) (map[stri
 		seen       = map[string]bool{}
 	)
 	for _, e := range entries {
-		m := photoFileOnDisk.FindStringSubmatch(e.Name())
+		m := pattern.FindStringSubmatch(e.Name())
 		if m == nil || !e.Type().IsRegular() {
 			continue
 		}
