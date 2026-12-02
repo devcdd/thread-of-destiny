@@ -179,6 +179,7 @@ func (a *app) handleProviders(w http.ResponseWriter, _ *http.Request) {
 		// 앱의 네이티브 카카오 로그인은 앱 ID만 있으면 된다.
 		"kakaoNative": a.cfg.KakaoAppID != "",
 		"dev":         a.cfg.DevLogin,
+		"email":       true,
 	})
 }
 

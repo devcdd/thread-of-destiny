@@ -80,7 +80,16 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 		}
 		ids[key] = id
 	}
+	if err := a.seedRecords(ctx, tx, coupleID, ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
 
+// seedRecords는 두 사람(ids의 male, female)에게 최근 두 주의 글과 댓글, 질문, 일정을 채운다.
+// 개발용 더미 커플과 이메일로 들어오는 시연 계정이 같이 쓴다.
+func (a *app) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string) error {
+	today := dayOf(a.now())
 	for _, e := range seedEntries {
 		d := today.AddDate(0, 0, -e.daysAgo)
 		// 그날 밤 아홉 시 반(한국 시간)에 쓴 것으로 둔다. 오늘 글은 지금보다 앞서되 오늘 안이어야 해서 한 시간 전과 자정 가운데 늦은 쪽으로 둔다.
@@ -118,7 +127,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 type seedSchedule struct {

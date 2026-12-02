@@ -124,10 +124,14 @@ type app struct {
 	searchLimiter *rateLimiter
 	// 로그인하지 않은 요청이라 사용자로 나눌 수 없어서 전체를 함께 센다. 요청마다 카카오 API를 두 번 부른다.
 	kakaoNativeLimiter *rateLimiter
+	// 이메일마다 로그인 시도 수를 센다.
+	emailSignInLimiter *rateLimiter
 }
 
 func main() {
 	resetSeed := flag.Bool("reset-seed", false, "모든 데이터를 지우고 더미 데이터를 다시 넣는다")
+	emailCouple := flag.String("create-email-couple", "", "이메일 로그인 계정 둘(쉼표로 구분)을 커플로 만들고 끝낸다. 비밀번호는 표준 입력에서 한 줄에 하나씩 읽는다")
+	emailNicknames := flag.String("nicknames", "도윤,서연", "-create-email-couple로 만들 두 계정의 닉네임(쉼표로 구분)")
 	flag.Parse()
 
 	loadDotEnv(".env", "../.env")
@@ -148,7 +152,14 @@ func main() {
 	if err := os.MkdirAll(cfg.PhotoDir, 0o755); err != nil {
 		log.Fatalf("photo dir: %v", err)
 	}
-	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	a := &app{cfg: cfg, db: db, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now, photoSlots: make(chan struct{}, 2), uploadSlots: make(chan struct{}, 6), searchLimiter: newRateLimiter(30, time.Minute), kakaoNativeLimiter: newRateLimiter(60, time.Minute), emailSignInLimiter: newRateLimiter(10, 10*time.Minute), kakaoAuthBase: "https://kauth.kakao.com", kakaoAPIBase: "https://kapi.kakao.com", kakaoLocalBase: "https://dapi.kakao.com"}
+	if *emailCouple != "" {
+		if err := runCreateEmailCouple(ctx, a, *emailCouple, *emailNicknames, os.Stdin); err != nil {
+			log.Fatalf("create-email-couple: %v", err)
+		}
+		log.Print("이메일 로그인 계정을 만들거나 비밀번호를 바꿨습니다")
+		return
+	}
 	if err := a.reencodeStoredAvatars(ctx); err != nil {
 		log.Fatalf("reencode avatars: %v", err)
 	}
@@ -188,6 +199,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/signout", a.handleSignOut)
 	mux.HandleFunc("GET /api/auth/providers", a.handleProviders)
 	mux.HandleFunc("POST /api/auth/dev", a.handleDevSignIn)
+	mux.HandleFunc("POST /api/auth/email", a.handleEmailSignIn)
 
 	mux.HandleFunc("POST /api/invites", a.requireAuth(a.handleCreateInvite))
 	mux.HandleFunc("GET /api/invites/mine", a.requireAuth(a.handleGetMyInvite))

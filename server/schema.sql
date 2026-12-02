@@ -228,6 +228,15 @@ alter table users add column if not exists partner_left_on date;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.
 alter table users add column if not exists birthday date;
 
+-- 이메일 로그인 계정. 회원가입은 아직 없고 서버 명령(-create-email-couple)으로만 만든다. 이메일은 소문자로 둔다.
+-- 비밀번호는 원문 대신 PBKDF2 해시("pbkdf2-sha256$반복 수$소금$해시")만 둔다.
+create table if not exists email_accounts (
+    email text primary key,
+    user_id uuid not null unique references users(id) on delete cascade,
+    password_hash text not null,
+    created_at timestamptz not null default now()
+);
+
 -- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
 create table if not exists data_migrations (
     name text primary key,
