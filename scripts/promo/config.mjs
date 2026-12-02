@@ -1,20 +1,27 @@
 // 홍보 이미지의 문구, 찍을 화면, 더할 데이터. 문구를 바꾸거나 장을 늘릴 때는 이 파일만 고친다.
 
 /**
- * 포스터를 뽑을 기기. 앱을 시뮬레이터에서 실제로 띄워 찍고, 기기 틀을 씌워 App Store 크기로 저장한다.
+ * 포스터를 뽑을 기기. 앱을 시뮬레이터에서 실제로 띄워 찍고, DeviceHub와 같은 기기 틀을 씌워 App Store 크기로 저장한다.
  * output은 App Store Connect가 받는 크기이고, scale은 그 크기를 정수로 나누는 포스터 렌더링 배율이다.
- * layout은 포스터를 폭 430 기준으로 잡았을 때의 글자 크기와 위치다. 기기 화면이 아래로 넘치면 잘린다.
+ * pointScale은 시뮬레이터 화면의 px/pt 배율이고, 틀 두께(pt)를 화면 크기에 맞출 때 쓴다.
+ * layout은 포스터를 폭 430 기준으로 잡았을 때의 글자 크기와 위치다. side면 글을 왼쪽에, 기기를 오른쪽에 둔다.
+ * frame.chrome은 /Library/Developer/DeviceKit/Chrome 아래 틀 이름이다(기기 프로필의 chromeIdentifier).
+ *   inset: 8조각 틀에서 바깥 테두리부터 화면까지의 두께(pt). phone11은 PhoneComposite와 화면 크기 차이로 쟀다.
+ *   composite: 조각 없이 한 장짜리 틀(PhoneComposite)을 쓰는 Duo. 화면까지의 두께(pt)와 늘이지 않을 모서리 크기(slice)다.
+ *     두께는 틀 PNG에서 쟀다. 경첩 쪽 17pt, 반대쪽은 투명 여백 9pt와 테두리 6pt, 그 안에 검은 베젤 8pt가 있다.
  * display는 화면이 둘 이상인 기기에서 찍을 화면 번호다(xcrun simctl io <기기> enumerate).
  */
 export const DEVICES = [
   {
+    // 아일랜드는 스크린숏에 찍히지 않아서, DeviceHub가 그린 18 Pro 아일랜드를 화면 폭 기준 비율로 옮겨 그린다.
     id: "iphone",
-    simName: "iPhone 17 Pro",
-    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    simName: "iPhone 18 Pro",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
     output: { width: 1206, height: 2622 },
     scale: 3,
-    layout: { copyTop: 52, titleSize: 46, subSize: 21, threadTop: 214, deviceTop: 274, screenWidth: 280 },
-    frame: { bezel: 8, radius: 40, island: true },
+    pointScale: 3,
+    layout: { copyTop: 52, titleSize: 46, subSize: 21, threadTop: 214, deviceTop: 270, screenWidth: 290 },
+    frame: { chrome: "phone11", inset: 17, island: { top: 0.035, width: 0.234, height: 0.0905 } },
   },
   {
     id: "ipad",
@@ -22,29 +29,33 @@ export const DEVICES = [
     simType: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
     output: { width: 2064, height: 2752 },
     scale: 4,
-    layout: { copyTop: 30, titleSize: 32, subSize: 15, threadTop: 148, deviceTop: 186, screenWidth: 350 },
-    frame: { bezel: 10, radius: 18 },
+    pointScale: 2,
+    layout: { copyTop: 30, titleSize: 32, subSize: 15, threadTop: 148, deviceTop: 186, screenWidth: 300 },
+    frame: { chrome: "tablet5", inset: 45 },
   },
   {
+    // 접힌 바깥 화면. 펼친 상태면 이 화면이 꺼진다.
     id: "duo-outer",
     simName: "iPhone Duo",
     simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
     display: 1,
     output: { width: 1398, height: 2034 },
     scale: 3,
-    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 208, screenWidth: 262 },
-    frame: { bezel: 8, radius: 34 },
+    pointScale: 3,
+    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 206, screenWidth: 290 },
+    frame: { chrome: "phone15", composite: { left: 25, top: 14, right: 23, bottom: 14, slice: 110 } },
   },
   {
-    // 펼친 안쪽 화면. simctl로는 펼칠 수 없어서 DeviceHub에서 펼쳐 둔 상태일 때만 찍는다.
+    // 펼친 안쪽 화면은 가로로 찍혀서 가로 크기로 낸다. simctl로는 펼칠 수 없어서 DeviceHub에서 펼쳐 둔 상태일 때만 찍는다.
     id: "duo-inner",
     simName: "iPhone Duo",
     simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
     display: 3,
-    output: { width: 2007, height: 2853 },
+    output: { width: 2853, height: 2007 },
     scale: 3,
-    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 208, screenWidth: 262 },
-    frame: { bezel: 8, radius: 30 },
+    pointScale: 3,
+    layout: { side: true, copyLeft: 8, copyWidth: 160, copyTop: 104, titleSize: 17, subSize: 8.5, threadTop: 172, deviceLeft: 168, deviceTop: 63, screenWidth: 240 },
+    frame: { chrome: "phone15", composite: { left: 23, top: 14, right: 23, bottom: 14, slice: 110, unfold: true } },
   },
 ];
 

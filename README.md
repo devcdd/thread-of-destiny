@@ -80,14 +80,14 @@ docker compose -f docker-compose.prod.yml run --rm -T api -create-email-couple a
 
 ### 홍보 이미지
 
-App Store에 올릴 홍보 이미지는 지금 코드의 iOS 앱을 시뮬레이터에서 실제로 띄워 찍어서 만든다. 기기마다 App Store가 받는 크기로 저장한다.
+App Store에 올릴 홍보 이미지는 지금 코드의 iOS 앱을 시뮬레이터에서 실제로 띄워 찍어서 만든다. 화면은 시뮬레이터의 화면 마스크로 자르고, DeviceHub가 쓰는 기기 틀(`/Library/Developer/DeviceKit/Chrome`)을 씌워 기기마다 App Store가 받는 크기로 저장한다.
 
 | 기기 | 시뮬레이터 | 크기 |
 | --- | --- | --- |
-| `iphone` | iPhone 17 Pro(6.3인치) | 1206x2622 |
+| `iphone` | iPhone 18 Pro(6.3인치) | 1206x2622 |
 | `ipad` | iPad Pro 13-inch (M5) | 2064x2752 |
 | `duo-outer` | iPhone Duo 바깥 화면 | 1398x2034 |
-| `duo-inner` | iPhone Duo 안쪽 화면 | 2007x2853 |
+| `duo-inner` | iPhone Duo 안쪽 화면(가로) | 2853x2007 |
 
 ```bash
 pnpm promo                            # dist/promo/<기기>/에 저장

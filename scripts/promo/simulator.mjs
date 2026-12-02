@@ -28,6 +28,8 @@ export const prepareSimulator = async (device, appPath, bundleId) => {
   simctl("status_bar", sim.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4");
   simctl("install", sim.udid, appPath);
   spawnSync("xcrun", ["simctl", "terminate", sim.udid, bundleId]);
+  // Safari가 앞에 떠 있던 채로 앱을 띄우면 상태 바에 "◀ Safari" 되돌아가기 표시가 남는다.
+  spawnSync("xcrun", ["simctl", "terminate", sim.udid, "com.apple.mobilesafari"]);
   simctl("launch", sim.udid, bundleId);
   await sleep(4000);
   return sim.udid;
@@ -35,5 +37,6 @@ export const prepareSimulator = async (device, appPath, bundleId) => {
 
 export const openUrl = (udid, url) => simctl("openurl", udid, url);
 
+/** 실제 화면 모양(둥근 모서리)대로 바깥을 투명하게 잘라 찍는다 */
 export const screenshot = (udid, display, file) =>
-  simctl("io", udid, "screenshot", ...(display ? [`--display=${display}`] : []), file);
+  simctl("io", udid, "screenshot", "--mask=alpha", ...(display ? [`--display=${display}`] : []), file);

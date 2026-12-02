@@ -23,6 +23,9 @@ const WEB_PORT = 5191;
 const WEB = `http://localhost:${WEB_PORT}`;
 const DB = "tod_promo";
 const BUNDLE_ID = "kr.co.cdd.threadofdestiny";
+const CHROME_DIR = "/Library/Developer/DeviceKit/Chrome";
+// 틀 PDF를 그릴 배율. 포스터에서 틀이 1pt당 최대 4px 남짓으로 커져서 그보다 넉넉히 잡는다.
+const CHROME_SCALE = 8;
 
 const args = process.argv.slice(2).filter(arg => arg !== "--");
 const takeFlag = name => {
@@ -178,13 +181,43 @@ const isBlank = async (browser, file) => {
   return brightest < 16;
 };
 
-const renderPoster = async (browser, device, poster, shotFile, file) => {
+const CHROME_PIECES = ["topLeft", "top", "topRight", "right", "bottomRight", "bottom", "bottomLeft", "left"];
+
+/** DeviceHub 틀 PDF를 PNG로 그리고, 포스터가 조각을 붙일 수 있게 파일과 크기(pt)를 넘긴다 */
+const prepareChromes = devices => {
+  const tool = path.join(work, "pdf2png");
+  run("swiftc", ["-O", path.join(HERE, "pdf2png.swift"), "-o", tool]);
+  const chromes = new Map();
+  for (const device of devices) {
+    const { chrome, composite } = device.frame;
+    const key = `${chrome}${composite?.unfold ? "-unfolded" : ""}`;
+    if (chromes.has(key)) continue;
+    const resources = path.join(CHROME_DIR, `${chrome}.devicechrome/Contents/Resources`);
+    const { images } = JSON.parse(readFileSync(path.join(resources, "chrome.json"), "utf8"));
+    const dir = path.join(work, "chrome", key);
+    mkdirSync(dir, { recursive: true });
+    const names = composite ? [images.composite] : CHROME_PIECES.map(piece => images[piece]);
+    const pdfs = names.map(name => path.join(resources, `${name}.pdf`));
+    const out = run(tool, [String(CHROME_SCALE), dir, ...(composite?.unfold ? ["--unfold", pdfs[0]] : pdfs)]);
+    const sizes = new Map(out.trim().split("\n").map(line => {
+      const [name, width, height] = line.split("\t");
+      return [name, { url: pathToFileURL(path.join(dir, `${name}.png`)).href, width: Number(width), height: Number(height), scale: CHROME_SCALE }];
+    }));
+    chromes.set(key, composite
+      ? { image: [...sizes.values()][0] }
+      : { pieces: Object.fromEntries(CHROME_PIECES.map(piece => [piece, sizes.get(images[piece])])) });
+  }
+  return device => chromes.get(`${device.frame.chrome}${device.frame.composite?.unfold ? "-unfolded" : ""}`);
+};
+
+const renderPoster = async (browser, device, chrome, poster, shotFile, file) => {
   const { width, height } = device.output;
   const page = await browser.newPage({ viewport: { width: width / device.scale, height: height / device.scale }, deviceScaleFactor: device.scale });
   const query = new URLSearchParams({
     title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href,
     w: String(width / device.scale), h: String(height / device.scale),
-    layout: JSON.stringify(device.layout), frame: JSON.stringify(device.frame),
+    layout: JSON.stringify(device.layout), pointScale: String(device.pointScale),
+    frame: JSON.stringify({ ...device.frame, ...chrome }),
   });
   await page.goto(`${pathToFileURL(path.join(HERE, "poster.html")).href}?${query}`, { waitUntil: "networkidle" });
   await page.waitForSelector("body[data-ready]");
@@ -217,6 +250,7 @@ try {
   console.log("앱을 빌드하는 중");
   const app = buildApp();
   const browser = await launchBrowser();
+  const chromeFor = prepareChromes(devices);
   const prepared = new Map();
   const skipped = [];
 
@@ -235,7 +269,7 @@ try {
         skipped.push(device.id);
         break;
       }
-      await renderPoster(browser, device, poster, shotFile, path.join(dir, `${poster.file}.png`));
+      await renderPoster(browser, device, chromeFor(device), poster, shotFile, path.join(dir, `${poster.file}.png`));
       console.log(`${device.id}/${poster.file}.png`);
     }
   }

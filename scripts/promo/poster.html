@@ -25,15 +25,12 @@
   h1 em { font-style: normal; color: var(--thread); }
   p.sub { margin-top: .6em; color: var(--muted); letter-spacing: .3px; }
   svg.thread { position: absolute; left: 0; width: 430px; height: 40px; overflow: visible; }
-  .device {
-    position: absolute; left: 50%; transform: translateX(-50%);
-    background: #1f1e1c;
-    box-shadow: 0 30px 60px -20px rgba(45, 43, 40, .35), 0 0 0 1.5px #3a3835 inset;
-  }
-  .screen { position: relative; overflow: hidden; background: #f7f7f5; }
+  .device { position: absolute; filter: drop-shadow(0 24px 28px rgba(45, 43, 40, .28)); }
+  .device > * { position: absolute; display: block; }
+  .device .fill { background: #000; }
+  .screen { overflow: hidden; }
   .screen img { display: block; width: 100%; height: 100%; }
-  /* 실제 비율(화면 폭의 32%)보다 좁게 두어 앱 화면을 덜 가린다 */
-  .island { position: absolute; top: 1.5%; left: 50%; transform: translateX(-50%); width: 27%; height: 3.6%; border-radius: 99px; background: #0c0c0c; }
+  .island { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 999px; background: #000; }
 </style>
 </head>
 <body>
@@ -47,7 +44,8 @@
       <circle cx="24" cy="22" r="6" fill="#c4697c" />
       <circle cx="406" cy="18" r="6" fill="#5b7fa6" />
     </svg>
-    <div class="device"><div class="screen"><img id="shot" /></div></div>
+    <div class="device"></div>
+    <img id="shot" hidden />
   </div>
   <script>
     const q = new URLSearchParams(location.search);
@@ -63,27 +61,97 @@
     body.setProperty("--stage-h", `${height / scale}px`);
 
     const copy = document.querySelector(".copy");
+    const thread = document.querySelector("svg.thread");
     copy.style.top = `${layout.copyTop}px`;
+    if (layout.side) {
+      copy.style.left = `${layout.copyLeft}px`;
+      copy.style.width = `${layout.copyWidth}px`;
+      thread.style.left = `${layout.copyLeft}px`;
+      thread.style.width = `${layout.copyWidth}px`;
+      thread.style.height = `${40 * layout.copyWidth / 430}px`;
+    }
     document.getElementById("title").style.fontSize = `${layout.titleSize}px`;
     document.getElementById("sub").style.fontSize = `${layout.subSize}px`;
-    document.querySelector("svg.thread").style.top = `${layout.threadTop}px`;
+    thread.style.top = `${layout.threadTop}px`;
     document.getElementById("title").innerHTML = q.get("title");
     document.getElementById("sub").textContent = q.get("sub");
 
+    const pointScale = Number(q.get("pointScale"));
+    const device = document.querySelector(".device");
+    const add = (className, box, tag = "div") => {
+      const el = document.createElement(tag);
+      el.className = className;
+      Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+      device.append(el);
+      return el;
+    };
+    const image = (url, box) => (add("", box, "img").src = url);
+
+    // DeviceHub처럼 모서리 조각은 크기 그대로 두고, 변 조각만 화면 길이에 맞춰 늘인다.
+    const drawPieces = (pieces, width, height, k) => {
+      const { topLeft: tl, top, topRight: tr, right, bottomRight: br, bottom, bottomLeft: bl, left } = pieces;
+      add("fill", { left: tl.width * k / 2, top: tl.height * k / 2, width: width - (tl.width + tr.width) * k / 2, height: height - (tl.height + bl.height) * k / 2 });
+      image(tl.url, { left: 0, top: 0, width: tl.width * k, height: tl.height * k });
+      image(tr.url, { left: width - tr.width * k, top: 0, width: tr.width * k, height: tr.height * k });
+      image(bl.url, { left: 0, top: height - bl.height * k, width: bl.width * k, height: bl.height * k });
+      image(br.url, { left: width - br.width * k, top: height - br.height * k, width: br.width * k, height: br.height * k });
+      image(top.url, { left: tl.width * k, top: 0, width: width - (tl.width + tr.width) * k, height: top.height * k });
+      image(bottom.url, { left: bl.width * k, top: height - bottom.height * k, width: width - (bl.width + br.width) * k, height: bottom.height * k });
+      image(left.url, { left: 0, top: tl.height * k, width: left.width * k, height: height - (tl.height + bl.height) * k });
+      image(right.url, { left: width - right.width * k, top: tr.height * k, width: right.width * k, height: height - (tr.height + br.height) * k });
+    };
+
+    // 한 장짜리 틀은 모서리(slice)를 두고 가운데만 늘인다. border-image는 다 그리기 전에 캡처될 수 있어서 캔버스에 그린다.
+    const drawComposite = async (composite, slice, width, height, k) => {
+      const source = new Image();
+      source.src = composite.url;
+      await source.decode();
+      const ratio = scale * devicePixelRatio;
+      const canvas = add("composite", { left: 0, top: 0, width, height }, "canvas");
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      const context = canvas.getContext("2d");
+      context.imageSmoothingQuality = "high";
+      const s = slice * composite.scale;
+      const d = slice * k * ratio;
+      const xs = [0, s, source.naturalWidth - s, source.naturalWidth];
+      const ys = [0, s, source.naturalHeight - s, source.naturalHeight];
+      const xd = [0, d, canvas.width - d, canvas.width];
+      const yd = [0, d, canvas.height - d, canvas.height];
+      for (let i = 0; i < 3; i += 1) {
+        for (let j = 0; j < 3; j += 1) {
+          context.drawImage(source, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], xd[i], yd[j], xd[i + 1] - xd[i], yd[j + 1] - yd[j]);
+        }
+      }
+    };
+
     const img = document.getElementById("shot");
-    img.onload = () => {
-      const screenWidth = layout.screenWidth;
-      const screenHeight = screenWidth * img.naturalHeight / img.naturalWidth;
-      const device = document.querySelector(".device");
-      const screen = document.querySelector(".screen");
+    img.onload = async () => {
+      const screenPt = { width: img.naturalWidth / pointScale, height: img.naturalHeight / pointScale };
+      const k = layout.screenWidth / screenPt.width;
+      const inset = frame.composite ?? { left: frame.inset, top: frame.inset, right: frame.inset, bottom: frame.inset };
+      const width = (screenPt.width + inset.left + inset.right) * k;
+      const height = (screenPt.height + inset.top + inset.bottom) * k;
+      device.style.width = `${width}px`;
+      device.style.height = `${height}px`;
       device.style.top = `${layout.deviceTop}px`;
-      device.style.padding = `${frame.bezel}px`;
-      device.style.borderRadius = `${frame.radius + frame.bezel}px`;
-      screen.style.width = `${screenWidth}px`;
-      screen.style.height = `${screenHeight}px`;
-      screen.style.borderRadius = `${frame.radius}px`;
-      if (frame.island) screen.insertAdjacentHTML("beforeend", '<div class="island"></div>');
-      document.body.dataset.ready = "1";
+      device.style.left = layout.side ? `${layout.deviceLeft}px` : `${(430 - width) / 2}px`;
+      if (frame.composite) await drawComposite(frame.image, frame.composite.slice, width, height, k);
+      else drawPieces(frame.pieces, width, height, k);
+
+      const screen = add("screen", { left: inset.left * k, top: inset.top * k, width: screenPt.width * k, height: screenPt.height * k });
+      img.hidden = false;
+      screen.append(img);
+      if (frame.island) {
+        const sw = layout.screenWidth;
+        const island = document.createElement("div");
+        island.className = "island";
+        Object.assign(island.style, { top: `${frame.island.top * sw}px`, width: `${frame.island.width * sw}px`, height: `${frame.island.height * sw}px` });
+        screen.append(island);
+      }
+      Promise.all([...device.querySelectorAll("img")].map(el => el.decode().catch(() => undefined))).then(() => {
+        document.body.dataset.ready = "1";
+      });
     };
     img.src = q.get("shot");
   </script>
