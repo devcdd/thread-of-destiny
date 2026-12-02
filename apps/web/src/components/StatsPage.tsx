@@ -34,7 +34,7 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const stats = statsQuery.data;
   const { user, partner, couple, today } = me;
   return (
-    <main className="mx-auto min-h-dvh max-w-xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="통계" onBack={goBack} />
       </PageHeader>

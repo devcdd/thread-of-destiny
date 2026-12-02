@@ -12,7 +12,7 @@ import { BackIcon, cx, GearIcon, PokeIcon } from "./ui";
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
 /**
- * 페이지 머리. 오른쪽 위는 콕 찌르기와 설정 버튼이다. 설정 화면 안에서는 onOpenSettings를 넘기지 않아 설정 버튼을 숨긴다.
+ * 페이지 머리. 오른쪽 위는 콕 찌르기와 설정 버튼이다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 둘 다 숨긴다.
  * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
  */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
@@ -20,14 +20,14 @@ export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; 
     {/* 높이를 내용에 맡기면 화면마다 오른쪽 아이콘의 세로 위치가 달라진다. 가장 큰 내용인 일상 기록 날짜 버튼(40px)에 맞춘다. */}
     <header className="flex h-14 items-center gap-1 select-none">
       {children}
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <PokeButton />
-        {onOpenSettings && (
+      {onOpenSettings && (
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <PokeButton />
           <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
             <GearIcon />
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </header>
     <PartnerLeavingNotice />
   </>

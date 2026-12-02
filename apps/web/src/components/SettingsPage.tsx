@@ -198,7 +198,7 @@ export const SettingsPage = ({
   };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="설정" onBack={goBack} />
       </PageHeader>
