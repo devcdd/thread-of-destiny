@@ -84,6 +84,8 @@ type meResponse struct {
 	WaitingQuestions int `json:"waitingQuestions"`
 	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
 	Today string `json:"today"`
+	// 어드민 화면을 열 수 있는 계정인지. 화면은 이 값으로 설정에 어드민 메뉴를 띄운다.
+	IsAdmin bool `json:"isAdmin"`
 	// 설정에서 끈 알림 종류. pushKinds 가운데 고른다.
 	PushMuted []string `json:"pushMuted"`
 	// 내 위치. 등록하지 않았으면 null이다.
@@ -95,11 +97,12 @@ type meResponse struct {
 func (a *app) passesOf(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, userID string, startedOn day) (passInfo, error) {
-	var used int
-	if err := q.QueryRow(ctx, `select count(*) from entries where user_id = $1 and late`, userID).Scan(&used); err != nil {
+	var used, extra int
+	if err := q.QueryRow(ctx, `select (select count(*) from entries where user_id = $1 and late),
+		(select coalesce(sum(amount), 0) from pass_grants where user_id = $1)`, userID).Scan(&used, &extra); err != nil {
 		return passInfo{}, err
 	}
-	granted := passesGranted(startedOn, dayOf(a.now()))
+	granted := passesGranted(startedOn, dayOf(a.now())) + extra
 	return passInfo{Granted: granted, Used: used, Left: max(granted-used, 0)}, nil
 }
 
@@ -118,6 +121,7 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	res.IsAdmin = a.isAdmin(u)
 	location, distance, err := a.locationOf(ctx, u)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -392,11 +396,13 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 		earliest *time.Time
 		maxUsed  int
 	)
+	// 관리자가 더 준 이용권은 사귄 날과 상관없어서, 쓴 수에서 먼저 빼고 달마다 받는 수와 견준다.
 	if err := tx.QueryRow(ctx, `
-		select min(e.day), coalesce(max(used.n), 0)
+		select min(e.day), coalesce(max(greatest(coalesce(used.n, 0) - coalesce(extra.n, 0), 0)), 0)
 		from users m
 		left join entries e on e.user_id = m.id
 		left join (select user_id, count(*) n from entries where late group by user_id) used on used.user_id = m.id
+		left join (select user_id, sum(amount) n from pass_grants group by user_id) extra on extra.user_id = m.id
 		where m.couple_id = $1`, *u.CoupleID).Scan(&earliest, &maxUsed); err != nil {
 		a.internalError(w, r, err)
 		return

@@ -20,6 +20,7 @@ export type TRoute =
   | { name: "invite" }
   | { name: "patch-notes" }
   | { name: "policy"; page: TPolicyPage }
+  | { name: "admin" }
   | { name: "settings" }
   | { name: "stats" };
 
@@ -40,6 +41,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/patch-notes") return { name: "patch-notes" };
   if (path === "/privacy" || path === "/terms" || path === "/support") return { name: "policy", page: path.slice(1) as TPolicyPage };
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
+  if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };

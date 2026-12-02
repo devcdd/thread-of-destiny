@@ -30,6 +30,8 @@ export interface IMe {
   location?: { label: string } | null;
   /** 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km) */
   distanceKm?: number | null;
+  /** 어드민 화면을 열 수 있는 계정인지. 예전 서버는 보내지 않는다 */
+  isAdmin?: boolean;
 }
 
 /** 주소 검색 결과 한 곳 */
@@ -567,3 +569,54 @@ export const getInvite = (code: string) => request<TPublicInvite>(`/api/invites/
 
 export const acceptInvite = (code: string) =>
   request<void>(`/api/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });
+
+export interface IAdminSummary {
+  users: number;
+  couples: number;
+  signedUpWeek: number;
+  activeWeek: number;
+  activeToday: number;
+  leaving: number;
+  /** 닉네임까지 정하고 상대를 기다리는 사람 */
+  waitingPartner: number;
+}
+
+export type TAdminProvider = "apple" | "kakao" | "email" | "dev";
+
+export interface IAdminUser {
+  id: string;
+  nickname: string;
+  email: string | null;
+  providers: TAdminProvider[];
+  createdAt: string;
+  /** 마지막으로 로그인하거나 토큰을 새로 받은 때 */
+  lastActive: string | null;
+  coupleId: string | null;
+  startedOn: string | null;
+  partner: string | null;
+  leavingOn: string | null;
+  /** 상대와 연결되지 않았으면 null */
+  passes: { granted: number; used: number; left: number } | null;
+  /** 관리자가 더 준(음수면 거둔) 이용권의 합 */
+  extraPasses: number;
+  activity: { entries: number; photos: number; comments: number; questions: number; schedules: number };
+}
+
+export interface IAdminPassGrant {
+  id: string;
+  nickname: string;
+  amount: number;
+  reason: string;
+  grantedBy: string | null;
+  createdAt: string;
+}
+
+export const getAdminSummary = () => request<IAdminSummary>("/api/admin/summary");
+
+export const getAdminUsers = () => request<IAdminUser[]>("/api/admin/users");
+
+export const getAdminPassGrants = () => request<IAdminPassGrant[]>("/api/admin/pass-grants");
+
+/** 커플의 두 사람에게 각각 amount장을 준다. 음수면 거둔다 */
+export const grantCouplePasses = (coupleId: string, amount: number, reason: string) =>
+  request<{ granted: number }>(`/api/admin/couples/${coupleId}/passes`, { method: "POST", body: JSON.stringify({ amount, reason }) });

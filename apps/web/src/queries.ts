@@ -43,6 +43,7 @@ export const queryKeys = {
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
   statsPhotos: ["stats", "photos"] as const,
+  admin: ["admin"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.

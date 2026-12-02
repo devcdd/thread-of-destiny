@@ -51,6 +51,9 @@ type config struct {
 	AppleTeamID      string
 	AppleSignInKeyID string
 	AppleSignInKey   string
+
+	// 어드민 화면과 /api/admin을 쓸 수 있는 사용자 ID. DEV_LOGIN이면 비워 둬도 누구나 쓴다.
+	AdminUserIDs []string
 }
 
 // HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
@@ -77,6 +80,7 @@ func loadConfig() (config, error) {
 		AppleTeamID:       envOr("APPLE_TEAM_ID", os.Getenv("APNS_TEAM_ID")),
 		AppleSignInKeyID:  envOr("APPLE_SIGN_IN_KEY_ID", os.Getenv("APNS_KEY_ID")),
 		AppleSignInKey:    envOr("APPLE_SIGN_IN_KEY", os.Getenv("APNS_KEY")),
+		AdminUserIDs:      splitList(os.Getenv("ADMIN_USER_IDS")),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
@@ -278,6 +282,11 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/questions/{id}/poke", a.requireCouple(a.handlePoke))
 	mux.HandleFunc("PUT /api/questions/{id}/pinned", a.requireCouple(a.handlePinQuestion))
 	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.handleArchiveQuestion))
+
+	mux.HandleFunc("GET /api/admin/summary", a.requireAdmin(a.handleAdminSummary))
+	mux.HandleFunc("GET /api/admin/users", a.requireAdmin(a.handleAdminUsers))
+	mux.HandleFunc("GET /api/admin/pass-grants", a.requireAdmin(a.handleAdminPassGrants))
+	mux.HandleFunc("POST /api/admin/couples/{id}/passes", a.requireAdmin(a.handleAdminGrantPasses))
 	return mux
 }
 

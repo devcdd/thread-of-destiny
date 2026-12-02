@@ -244,6 +244,17 @@ create table if not exists email_accounts (
     created_at timestamptz not null default now()
 );
 
+-- 관리자가 더 준(음수면 거둔) 지난 날짜 쓰기 이용권. 사람마다 쌓이고, 달마다 받는 이용권에 더해서 센다.
+create table if not exists pass_grants (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    amount int not null check (amount <> 0),
+    reason text not null default '',
+    granted_by uuid references users(id) on delete set null,
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_pass_grants_user_id on pass_grants (user_id);
+
 -- 한 번만 돌아야 하는 데이터 옮기기. 이름을 남겨 두어 서버를 다시 켜도 또 돌지 않는다.
 create table if not exists data_migrations (
     name text primary key,

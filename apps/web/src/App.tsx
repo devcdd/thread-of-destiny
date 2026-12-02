@@ -10,6 +10,7 @@ import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
 import { DevModeFab, type TDevMode } from "./components/DevModeFab";
+import { AdminPage } from "./components/AdminPage";
 import { PatchNotes } from "./components/PatchNotes";
 import { PolicyPage } from "./components/PolicyPage";
 import { PokeWatcher } from "./components/PokeWatcher";
@@ -126,6 +127,13 @@ const AppBody = () => {
   };
 
   const openSettings = () => navigate("/settings");
+  // 관리자가 아니면 어드민 화면이 있는 줄 모르게 첫 화면으로 보낸다. 로그인 전이면 로그인 화면이 된다.
+  const isAdminRoute = route.name === "admin";
+  const isAdmin = me?.isAdmin === true;
+  const isMeLoaded = me !== undefined;
+  useEffect(() => {
+    if (isAdminRoute && isMeLoaded && !isAdmin) navigate("/", { replace: true });
+  }, [isAdminRoute, isMeLoaded, isAdmin]);
   const refreshMe = () => void reloadMe();
   // 기념일이 사귄 날과 생일에서 계산돼서 일정 쿼리도 같이 다시 받는다.
   const handleStartedOnChange = () => {
@@ -238,6 +246,7 @@ const AppBody = () => {
   const renderPage = (current: IMe) => {
     const { user, partner, couple } = current;
     if (route.name === "policy") return <PolicyPage page={route.page} />;
+    if (route.name === "admin") return current.isAdmin ? <AdminPage /> : null;
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
@@ -282,6 +291,7 @@ const AppBody = () => {
             onLocationChange={refreshMe}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
+            isAdmin={current.isAdmin === true}
           />
         );
       case "stats":

@@ -44,6 +44,7 @@ interface ISettingsPageProps {
   onSignOut: () => void;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
+  isAdmin: boolean;
 }
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -128,6 +129,7 @@ export const SettingsPage = ({
   onLocationChange,
   onSignOut,
   onDeleteAccount,
+  isAdmin,
 }: ISettingsPageProps) => {
   const toast = useToast();
   const [nickname, setNickname] = useState(user.nickname);
@@ -418,6 +420,18 @@ export const SettingsPage = ({
           </button>
         </div>
       </div>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => navigate("/admin")}
+          className="mt-3 flex w-full items-center justify-between rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] hover:border-ink/40 active:opacity-60"
+        >
+          어드민
+          <span className="text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      )}
       <nav aria-label="정책과 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
         {POLICY_LINKS.map(({ label, path }) => (
           <button
