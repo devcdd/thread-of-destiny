@@ -168,12 +168,15 @@ const silenceOthers = () => {
  */
 export const startRecording = async (requestStop: () => void) => {
   silenceOthers();
+  // 재생하면서 playback으로 바꿔 둔 세션에서는 Safari가 마이크를 열지 않는다(InvalidStateError).
+  setAudioSession("play-and-record");
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true },
     });
   } catch (reason) {
+    if (!recording) setAudioSession("playback");
     if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "SecurityError")) throw new VoicePermissionError();
     throw new Error("마이크를 열지 못했어요");
   }
