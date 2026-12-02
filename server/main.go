@@ -45,7 +45,8 @@ type config struct {
 	APNSTopic  string
 	APNSKey    string
 
-	// Sign in with Apple을 켠 키(.p8)와 그 키 ID, 팀 ID. 하나라도 비면 탈퇴할 때 애플 토큰을 철회하지 않는다.
+	// Sign in with Apple을 켠 키(.p8)와 그 키 ID, 팀 ID. 비우면 APNs 키를 쓴다(한 키에 두 서비스를 함께 켤 수 있다).
+	// 하나라도 비면 탈퇴할 때 애플 토큰을 철회하지 않는다.
 	AppleTeamID      string
 	AppleSignInKeyID string
 	AppleSignInKey   string
@@ -73,8 +74,8 @@ func loadConfig() (config, error) {
 		APNSTopic:         os.Getenv("APNS_TOPIC"),
 		APNSKey:           os.Getenv("APNS_KEY"),
 		AppleTeamID:       envOr("APPLE_TEAM_ID", os.Getenv("APNS_TEAM_ID")),
-		AppleSignInKeyID:  os.Getenv("APPLE_SIGN_IN_KEY_ID"),
-		AppleSignInKey:    os.Getenv("APPLE_SIGN_IN_KEY"),
+		AppleSignInKeyID:  envOr("APPLE_SIGN_IN_KEY_ID", os.Getenv("APNS_KEY_ID")),
+		AppleSignInKey:    envOr("APPLE_SIGN_IN_KEY", os.Getenv("APNS_KEY")),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
