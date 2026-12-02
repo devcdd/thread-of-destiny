@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { appleSignIn, kakaoNativeSignIn, type IProviders } from "../api";
+import { appleSignIn, emailSignIn, kakaoNativeSignIn, type IProviders } from "../api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleIdToken } from "../appleSignIn";
 import { haptic } from "../haptics";
 import { startKakaoLogin } from "../kakaoLogin";
@@ -97,6 +97,79 @@ const untilStuck = <T,>(task: Promise<T>) =>
 
 const STUCK_NOTICE = "로그인이 끝나지 않았어요. 다시 눌러 주세요.";
 
+const EMAIL_FIELD = "h-12 w-full min-w-0 rounded-xl border border-line bg-card px-4 text-ink outline-none focus:border-ink/40";
+
+/** 이메일 로그인. 회원가입은 아직 없어서 서버에서 만든 계정만 들어온다. 지난번에 이메일로 들어왔으면 펼친 채로 시작한다 */
+const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: TLoginMethod; onSignedIn: () => void }) => {
+  const [isOpen, setIsOpen] = useState(last === "email");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [error, setError] = useState<string>();
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="mx-auto -my-1 px-2 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60"
+      >
+        이메일로 로그인
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={event => {
+        event.preventDefault();
+        setIsSigningIn(true);
+        setError(undefined);
+        emailSignIn(email, password)
+          .then(() => {
+            haptic("success");
+            onSignedIn();
+          })
+          .catch((reason: unknown) => {
+            haptic("error");
+            setError(reason instanceof Error ? reason.message : String(reason));
+          })
+          .finally(() => setIsSigningIn(false));
+      }}
+    >
+      <input
+        type="email"
+        aria-label="이메일"
+        placeholder="이메일"
+        autoComplete="username"
+        autoCapitalize="none"
+        required
+        value={email}
+        onChange={event => setEmail(event.target.value)}
+        className={EMAIL_FIELD}
+      />
+      <input
+        type="password"
+        aria-label="비밀번호"
+        placeholder="비밀번호"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={event => setPassword(event.target.value)}
+        className={EMAIL_FIELD}
+      />
+      <button
+        type="submit"
+        disabled={disabled || isSigningIn || !email.trim() || !password}
+        className="h-12 rounded-xl bg-ink font-bold text-paper enabled:active:opacity-60 disabled:bg-ink/30"
+      >
+        {isSigningIn ? "로그인하는 중" : "이메일로 로그인"}
+      </button>
+      {error && <p className="text-center text-[0.9rem] text-thread">{error}</p>}
+      <p className="text-center text-[0.8rem] text-muted">이메일 회원가입은 준비 중이에요.</p>
+    </form>
+  );
+};
+
 const LastUsed = ({ method, last }: { method: TLoginMethod; last?: TLoginMethod }) =>
   method === last ? <p className="-mt-1.5 text-center text-[0.8rem] text-muted">지난번에 쓴 방법이에요</p> : null;
 
@@ -188,6 +261,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
         {isMoving ? "카카오로 이동하는 중" : "카카오로 계속하기"}
       </button>
       <LastUsed method="kakao" last={last} />
+      {providers?.email && <EmailLogin disabled={isMoving || isSigningIn} last={last} onSignedIn={onSignedIn} />}
       {notice && <p className="mt-1 text-center text-[0.9rem] text-thread">{notice}</p>}
     </div>
   );

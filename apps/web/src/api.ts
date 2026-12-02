@@ -105,6 +105,8 @@ export interface IProviders {
   /** 앱의 네이티브 카카오 로그인 */
   kakaoNative: boolean;
   dev: boolean;
+  /** 이메일 로그인. 예전 서버는 보내지 않는다 */
+  email?: boolean;
 }
 
 /** 개발 모드 테스트 계정. solo1, solo2는 상대가 없는 새 사람이라 닉네임 설정과 초대를 시험한다 */
@@ -240,6 +242,12 @@ export const kakaoNativeSignIn = async (accessToken: string) => {
 export const devSignIn = async (key: TDevKey) => {
   const session = await post<ISession>("/api/auth/dev", { key });
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken, devKey: key });
+};
+
+export const emailSignIn = async (email: string, password: string) => {
+  const session = await post<ISession>("/api/auth/email", { email, password });
+  saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+  lastLoginMethod.set("email");
 };
 
 export const appleSignIn = async (idToken: string, nonce: string) => {
