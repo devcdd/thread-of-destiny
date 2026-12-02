@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addLikes, type IEntry } from "../api";
 import { formatCount } from "../count";
 import { haptic } from "../haptics";
+import { useHoldRepeat } from "../useHoldRepeat";
 import { useMe } from "../queries";
 import { useToast } from "./Toast";
 import { cx, HeartIcon } from "./ui";
@@ -44,6 +45,17 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
   // 다른 날짜로 넘기거나 화면을 떠나도 모아 둔 수를 버리지 않는다.
   useEffect(() => () => flushRef.current(true), []);
 
+  const addOne = () => {
+    haptic("light");
+    pendingRef.current += 1;
+    setPending(value => value + 1);
+    setBump(value => value + 1);
+    clearTimeout(timerRef.current);
+    if (pendingRef.current >= BATCH_MAX) flush();
+    else timerRef.current = setTimeout(() => flushRef.current(), FLUSH_MS);
+  };
+  const hold = useHoldRepeat(addOne);
+
   const likes = Math.max(entry.likes, sent?.likes ?? 0) + pending;
   const myLikes = Math.max(entry.myLikes, sent?.myLikes ?? 0) + pending;
 
@@ -61,16 +73,11 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
     <button
       type="button"
       aria-label={`좋아요, 지금 ${likes}개`}
+      {...hold.handlers}
       onClick={() => {
-        haptic("light");
-        pendingRef.current += 1;
-        setPending(value => value + 1);
-        setBump(value => value + 1);
-        clearTimeout(timerRef.current);
-        if (pendingRef.current >= BATCH_MAX) flush();
-        else timerRef.current = setTimeout(() => flushRef.current(), FLUSH_MS);
+        if (!hold.consumeClick()) addOne();
       }}
-      className={cx("-my-2 flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 py-0.5 select-none active:opacity-60", myLikes > 0 ? "text-thread" : "hover:text-ink")}
+      className={cx("-my-2 flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 py-0.5 select-none [-webkit-touch-callout:none] active:opacity-60", myLikes > 0 ? "text-thread" : "hover:text-ink")}
     >
       <span key={bump} className={cx(bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
         <HeartIcon filled={myLikes > 0} />

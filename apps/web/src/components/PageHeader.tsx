@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { haptic } from "../haptics";
+import { useHoldRepeat } from "../useHoldRepeat";
 import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
 import { addPoke, getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
@@ -61,6 +62,12 @@ const PokeButton = () => {
   const toast = useToast();
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
   const [bump, setBump] = useState(0);
+  const pokeOne = () => {
+    haptic("light");
+    addPoke();
+    setBump(value => value + 1);
+  };
+  const hold = useHoldRepeat(pokeOne);
   const nickname = partner?.nickname;
   useEffect(() => {
     if (!nickname) return;
@@ -79,12 +86,11 @@ const PokeButton = () => {
     <button
       type="button"
       aria-label={`${partner.nickname} 콕 찌르기`}
+      {...hold.handlers}
       onClick={() => {
-        haptic("light");
-        addPoke();
-        setBump(value => value + 1);
+        if (!hold.consumeClick()) pokeOne();
       }}
-      className={cx(HEADER_ICON, "relative")}
+      className={cx(HEADER_ICON, "relative select-none [-webkit-touch-callout:none]")}
     >
       <span key={bump} className={cx("block", bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
         <PokeIcon />
