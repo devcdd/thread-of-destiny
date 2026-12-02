@@ -9,7 +9,8 @@ type TTabPath = "/" | "/calendar" | "/decide";
 export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSymbol: string }[] = [
   { path: "/", label: "일상 기록", symbol: "book", activeSymbol: "book.fill" },
   { path: "/calendar", label: "캘린더", symbol: "calendar", activeSymbol: "calendar" },
-  { path: "/decide", label: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist.checked" },
+  // checklist.checked는 채움 버전이 아니라 다른 기호라서, 앱 탭바가 갈아 끼울 때 라벨까지 한 번 깜빡인다.
+  { path: "/decide", label: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist" },
 ];
 
 /** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 일상 기록 탭에 둔다 */
