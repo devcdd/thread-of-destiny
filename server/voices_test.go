@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,6 +27,31 @@ func TestSniffVoice(t *testing.T) {
 		if ext != c.ext || ok != (c.ext != "") {
 			t.Errorf("%s: got %q %v", c.name, ext, ok)
 		}
+	}
+}
+
+func TestParseVoiceWave(t *testing.T) {
+	full := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{200}, voiceWaveMaxBars))
+	cases := []struct {
+		name    string
+		encoded string
+		bars    int
+		ok      bool
+	}{
+		{"파형 없이 올린 녹음", "", 0, true},
+		{"막대 넷", "AAGA/w==", 4, true},
+		{"가장 긴 파형", full, voiceWaveMaxBars, true},
+		{"너무 긴 파형", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{200}, voiceWaveMaxBars+1)), 0, false},
+		{"base64가 아님", "%%%", 0, false},
+	}
+	for _, c := range cases {
+		wave, err := parseVoiceWave(c.encoded)
+		if (err == nil) != c.ok || len(wave) != c.bars {
+			t.Errorf("%s: got %d bars, err %v", c.name, len(wave), err)
+		}
+	}
+	if wave, _ := parseVoiceWave("AAGA/w=="); !bytes.Equal(wave, []byte{0, 1, 128, 255}) {
+		t.Errorf("푼 값이 다르다: %v", wave)
 	}
 }
 

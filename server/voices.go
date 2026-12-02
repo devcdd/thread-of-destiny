@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,11 +20,30 @@ const (
 	voiceMaxMs = 61_000
 	// 60초 AAC나 Opus는 1MB를 넘지 않는다. 비트레이트를 높게 잡는 브라우저를 생각해 2MB까지 받는다.
 	voiceMaxBytes = 2 << 20
+	// 화면의 VOICE_WAVE_BARS와 맞춘다.
+	voiceWaveMaxBars = 64
 )
 
 type voice struct {
 	URL        string `json:"url"`
 	DurationMs int    `json:"durationMs"`
+	// 화면이 녹음하면서 잰 음량 막대. 한 바이트가 막대 하나이고 base64로 나간다. 파형 없이 올린 녹음에는 없다.
+	Wave []byte `json:"wave,omitempty"`
+}
+
+// parseVoiceWave는 ?wave=의 base64를 푼다. 비어 있으면 음량을 못 잰 기기라서 파형 없이 받는다.
+func parseVoiceWave(encoded string) ([]byte, error) {
+	if encoded == "" {
+		return nil, nil
+	}
+	wave, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, err
+	}
+	if len(wave) == 0 || len(wave) > voiceWaveMaxBars {
+		return nil, fmt.Errorf("wave has %d bars", len(wave))
+	}
+	return wave, nil
 }
 
 func voiceURL(id, ext string) string { return "/api/voices/" + id + "." + ext }
@@ -68,13 +88,18 @@ func (a *app) removeVoiceFiles(files []voiceFile) {
 	}
 }
 
-// POST /api/entries/{id}/comments/voice?ms=12345 — 본문은 녹음 파일 그대로다. ms는 화면이 잰 녹음 길이다.
+// POST /api/entries/{id}/comments/voice?ms=12345&wave=... — 본문은 녹음 파일 그대로다. ms는 화면이 잰 녹음 길이고 wave는 음량 막대다.
 func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	ms, err := strconv.Atoi(r.URL.Query().Get("ms"))
 	if err != nil || ms <= 0 || ms > voiceMaxMs {
 		writeError(w, http.StatusBadRequest, "녹음 길이가 맞지 않습니다")
+		return
+	}
+	wave, err := parseVoiceWave(r.URL.Query().Get("wave"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "녹음 파형이 맞지 않습니다")
 		return
 	}
 	// 2MB를 다 받은 뒤에 막으면 아까워서, 우리 둘의 글인지 먼저 본다.
@@ -118,12 +143,12 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
 		entryAuthorID string
 	)
 	row := tx.QueryRow(ctx, `
-		insert into comments (entry_id, user_id, body, voice_id, voice_ms, voice_ext)
-		select e.id, $3, '', gen_random_uuid(), $4, $5 from entries e join users w on w.id = e.user_id
+		insert into comments (entry_id, user_id, body, voice_id, voice_ms, voice_ext, voice_wave)
+		select e.id, $3, '', gen_random_uuid(), $4, $5, $6 from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2
 		returning `+commentCols+`,
 			(select e.day from entries e where e.id = comments.entry_id), (select e.user_id::text from entries e where e.id = comments.entry_id)`,
-		r.PathValue("id"), u.CoupleID, u.ID, ms, ext)
+		r.PathValue("id"), u.CoupleID, u.ID, ms, ext, wave)
 	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")

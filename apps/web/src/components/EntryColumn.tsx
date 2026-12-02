@@ -406,7 +406,13 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
             {comment.editedAt && " · 수정됨"}
           </p>
           {comment.voice ? (
-            <VoicePlayer url={comment.voice.url} durationMs={comment.voice.durationMs} color={inkOf(author.color)} className="mt-1 max-w-64" />
+            <VoicePlayer
+              url={comment.voice.url}
+              durationMs={comment.voice.durationMs}
+              wave={comment.voice.wave}
+              color={inkOf(author.color)}
+              className="mt-1 max-w-64"
+            />
           ) : (
             <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
           )}
@@ -477,7 +483,7 @@ const Comments = ({
         <VoiceComposer
           onCancel={() => setIsRecording(false)}
           onSend={recording =>
-            addVoiceComment(entry.id, recording.blob, recording.durationMs).then(() => {
+            addVoiceComment(entry.id, recording.blob, recording.durationMs, recording.wave).then(() => {
               setIsRecording(false);
               toast("음성 댓글을 남겼어요");
               onChanged();

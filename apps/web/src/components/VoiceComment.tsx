@@ -1,8 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { haptic } from "../haptics";
 import { nativeApp } from "../nativeApp";
 import { HAS_NATIVE_BRIDGE } from "../shell";
-import { formatVoiceDuration, playExclusively, startRecording, VOICE_MAX_MS, VOICE_MIN_MS, VoicePermissionError, type IRecording } from "../voice";
+import {
+  decodeWave,
+  formatVoiceDuration,
+  LIVE_BAR_MS,
+  playExclusively,
+  resampleWave,
+  startRecording,
+  VOICE_MAX_MS,
+  VOICE_MIN_MS,
+  VoicePermissionError,
+  type IRecording,
+} from "../voice";
 import { CloseIcon, cx } from "./ui";
 
 export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) => (
@@ -31,13 +42,69 @@ const SendIcon = () => (
   </svg>
 );
 
+// 막대 2px와 틈 2px
+const BAR_PITCH_PX = 4;
+// 조용한 구간과 파형 없이 올린 녹음의 막대 높이. 줄 높이에 대한 비율이다.
+const BAR_MIN = 0.16;
+
+/** 요소의 폭. 파형 막대 수를 폭에 맞추려고 잰다 */
+const useElementWidth = (ref: RefObject<HTMLElement | null>) => {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+};
+
+/** 재생 줄. 녹음하면서 잰 파형을 폭에 맞는 수의 막대로 그리고 들은 데까지 색을 칠한다. 파형 없이 올린 녹음은 낮은 막대만 늘어놓는다 */
+const WaveTrack = ({ wave, progress, color }: { wave?: number[]; progress: number; color: string }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  const width = useElementWidth(ref);
+  const count = Math.max(0, Math.floor((width + 2) / BAR_PITCH_PX));
+  const levels = useMemo(() => (wave ? resampleWave(wave, count) : []), [wave, count]);
+  return (
+    <span ref={ref} aria-hidden className="flex h-6 min-w-12 flex-1 items-center gap-[2px] overflow-hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <span
+          key={index}
+          className="w-[2px] shrink-0 rounded-full bg-ink/20"
+          style={{
+            height: `${Math.max(BAR_MIN, (levels[index] ?? 0) / 255) * 100}%`,
+            backgroundColor: (index + 0.5) / count <= progress ? color : undefined,
+          }}
+        />
+      ))}
+    </span>
+  );
+};
+
 /** 음성 댓글 재생. 길이는 서버가 준 값을 쓴다. 크롬이 녹음한 WebM은 파일에 길이가 없어서 audio.duration이 Infinity다 */
-export const VoicePlayer = ({ url, durationMs, color, className }: { url: string; durationMs: number; color?: string; className?: string }) => {
+export const VoicePlayer = ({
+  url,
+  durationMs,
+  wave,
+  color = "var(--color-ink)",
+  className,
+}: {
+  url: string;
+  durationMs: number;
+  /** encodeWave로 묶은 파형 */
+  wave?: string;
+  color?: string;
+  className?: string;
+}) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [error, setError] = useState<string>();
   const progress = Math.min(1, positionMs / Math.max(durationMs, 1));
+  const levels = useMemo(() => decodeWave(wave), [wave]);
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -71,7 +138,7 @@ export const VoicePlayer = ({ url, durationMs, color, className }: { url: string
         aria-label={isPlaying ? "음성 댓글 멈추기" : "음성 댓글 듣기"}
         onClick={toggle}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-paper active:opacity-60"
-        style={{ backgroundColor: color ?? "var(--color-ink)" }}
+        style={{ backgroundColor: color }}
       >
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
       </button>
@@ -79,10 +146,9 @@ export const VoicePlayer = ({ url, durationMs, color, className }: { url: string
         <span className="text-[0.8rem] text-thread">{error}</span>
       ) : (
         <>
-          <span className="relative h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-ink/10" aria-hidden>
-            <span className="absolute inset-y-0 left-0 rounded-full bg-ink/50" style={{ width: `${progress * 100}%` }} />
-          </span>
-          <span className="shrink-0 text-[0.75rem] text-muted tabular-nums">
+          <WaveTrack wave={levels} progress={progress} color={color} />
+          {/* 숫자마다 폭이 다른 글꼴이라 폭을 고정한다. 안 그러면 재생 중에 파형 폭이 흔들려 막대 수가 바뀐다. */}
+          <span className="w-8 shrink-0 text-[0.75rem] text-muted tabular-nums">
             {isPlaying || positionMs > 0 ? formatVoiceDuration(positionMs) : formatVoiceDuration(durationMs)}
           </span>
         </>
@@ -100,6 +166,18 @@ type TComposerState =
 
 const ROUND_BUTTON = "flex size-9 shrink-0 items-center justify-center rounded-full active:opacity-60";
 
+// 가장 넓은 녹음 줄도 채울 만큼 받는다. 넘치는 옛 막대는 왼쪽에서 잘린다.
+const LIVE_BAR_COUNT = 80;
+
+/** 녹음 중 흐르는 음량 막대. 가장 최근 소리가 오른쪽 끝이다 */
+const LiveBars = ({ bars }: { bars: number[] }) => (
+  <span aria-hidden className="flex h-5 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden">
+    {bars.map((level, index) => (
+      <span key={index} className="w-[2px] shrink-0 rounded-full bg-thread" style={{ height: `${Math.max(BAR_MIN, level) * 100}%` }} />
+    ))}
+  </span>
+);
+
 /**
  * 댓글 입력칸 자리에 뜨는 녹음 줄. 뜨자마자 녹음을 시작하고, 멈추면 들어 본 뒤 보내거나 다시 녹음한다.
  * onSend가 reject하면 녹음을 그대로 두어 다시 보낼 수 있다.
@@ -109,6 +187,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
   // 다시 녹음할 때마다 올려서 녹음을 새로 시작한다.
   const [attempt, setAttempt] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [bars, setBars] = useState<number[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
   const sessionRef = useRef<Awaited<ReturnType<typeof startRecording>>>(undefined);
@@ -147,9 +226,12 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
 
   useEffect(() => {
     if (state.kind !== "recording") return;
-    const tick = () => setElapsedMs(performance.now() - state.startedAt);
+    const tick = () => {
+      setElapsedMs(performance.now() - state.startedAt);
+      setBars(sessionRef.current?.bars(LIVE_BAR_COUNT) ?? []);
+    };
     tick();
-    const timer = setInterval(tick, 200);
+    const timer = setInterval(tick, LIVE_BAR_MS);
     return () => clearInterval(timer);
   }, [state]);
 
@@ -201,6 +283,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
   const retry = () => {
     setError(undefined);
     setElapsedMs(0);
+    setBars([]);
     setState({ kind: "starting" });
     setAttempt(count => count + 1);
   };
@@ -221,16 +304,25 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
             <MicIcon />
           </button>
         )}
-        <div className="flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-paper/60 px-3">
+        <div
+          className={cx(
+            "flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-paper/60",
+            // 미리 듣기는 둥근 재생 버튼이 줄 끝의 둥근 모서리에 맞게 왼쪽 여백을 줄인다.
+            state.kind === "recorded" ? "pr-3 pl-1" : "px-3",
+          )}
+        >
           {state.kind === "starting" && <span className="text-[0.85rem] text-muted">마이크를 여는 중</span>}
           {state.kind === "recording" && (
             <span className="flex w-full items-center gap-2 text-[0.85rem]" role="timer" aria-live="off">
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-thread" aria-hidden />
-              <span className="tabular-nums">{formatVoiceDuration(elapsedMs)}</span>
-              <span className="text-muted">/ {formatVoiceDuration(VOICE_MAX_MS)}</span>
+              <span className="shrink-0 tabular-nums">{formatVoiceDuration(elapsedMs)}</span>
+              <span className="shrink-0 text-muted">/ {formatVoiceDuration(VOICE_MAX_MS)}</span>
+              {bars.length > 0 && <LiveBars bars={bars} />}
             </span>
           )}
-          {state.kind === "recorded" && <VoicePlayer url={state.url} durationMs={state.recording.durationMs} className="w-full py-0.5" />}
+          {state.kind === "recorded" && (
+            <VoicePlayer url={state.url} durationMs={state.recording.durationMs} wave={state.recording.wave} className="w-full py-0.5" />
+          )}
           {state.kind === "denied" && <span className="text-[0.85rem] text-thread">마이크 권한을 허용해야 녹음할 수 있어요</span>}
           {state.kind === "failed" && <span className="text-[0.85rem] text-thread">{state.message}</span>}
         </div>

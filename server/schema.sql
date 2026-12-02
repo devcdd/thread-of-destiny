@@ -85,6 +85,8 @@ alter table comments add column if not exists edited_at timestamptz;
 alter table comments add column if not exists voice_id uuid unique;
 alter table comments add column if not exists voice_ms int;
 alter table comments add column if not exists voice_ext text check (voice_ext in ('m4a', 'webm'));
+-- 화면이 녹음하면서 잰 음량 막대. 한 바이트가 막대 하나이고 재생 줄을 파형으로 그릴 때 쓴다. 파형 없이 올린 녹음은 null이다.
+alter table comments add column if not exists voice_wave bytea check (octet_length(voice_wave) between 1 and 64);
 
 -- 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고친다. 사귄 날(1일), 100일 단위 기념일, n주년은 저장하지 않고 계산한다.
 create table if not exists schedules (

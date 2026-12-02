@@ -22,24 +22,25 @@ type comment struct {
 	voiceID string
 }
 
-const commentCols = `id::text, user_id::text, body, created_at, edited_at, voice_id::text, voice_ms, voice_ext`
+const commentCols = `id::text, user_id::text, body, created_at, edited_at, voice_id::text, voice_ms, voice_ext, voice_wave`
 
 func scanComment(row pgx.Row) (comment, error) { return scanCommentWith(row) }
 
 // scanCommentWith는 commentCols 뒤에 더 고른 열을 extra로 받는다.
 func scanCommentWith(row pgx.Row, extra ...any) (comment, error) {
 	var (
-		c        comment
-		voiceID  *string
-		voiceMs  *int
-		voiceExt *string
+		c         comment
+		voiceID   *string
+		voiceMs   *int
+		voiceExt  *string
+		voiceWave []byte
 	)
-	if err := row.Scan(append([]any{&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &voiceID, &voiceMs, &voiceExt}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &voiceID, &voiceMs, &voiceExt, &voiceWave}, extra...)...); err != nil {
 		return comment{}, err
 	}
 	if voiceID != nil && voiceMs != nil && voiceExt != nil {
 		c.voiceID = *voiceID
-		c.Voice = &voice{URL: voiceURL(*voiceID, *voiceExt), DurationMs: *voiceMs}
+		c.Voice = &voice{URL: voiceURL(*voiceID, *voiceExt), DurationMs: *voiceMs, Wave: voiceWave}
 	}
 	return c, nil
 }

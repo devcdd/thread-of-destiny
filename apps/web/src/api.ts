@@ -52,8 +52,8 @@ export interface IComment {
   createdAt: string;
   /** 고친 적이 없으면 null */
   editedAt: string | null;
-  /** 음성 댓글이면 있고 body는 비어 있다. 음성 댓글은 고칠 수 없다 */
-  voice: { url: string; durationMs: number } | null;
+  /** 음성 댓글이면 있고 body는 비어 있다. 음성 댓글은 고칠 수 없다. wave는 재생 줄에 그릴 파형이고 voice.ts의 decodeWave로 푼다 */
+  voice: { url: string; durationMs: number; wave?: string } | null;
 }
 
 export interface IPhoto {
@@ -390,8 +390,8 @@ export const addLikes = (entryId: string, count: number, keepalive = false) =>
 export const addComment = (entryId: string, body: string) =>
   request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
 
-export const addVoiceComment = (entryId: string, blob: Blob, durationMs: number) =>
-  request<IComment>(`/api/entries/${entryId}/comments/voice?ms=${Math.round(durationMs)}`, {
+export const addVoiceComment = (entryId: string, blob: Blob, durationMs: number, wave?: string) =>
+  request<IComment>(`/api/entries/${entryId}/comments/voice?${new URLSearchParams({ ms: String(Math.round(durationMs)), ...(wave && { wave }) })}`, {
     method: "POST",
     body: blob,
     headers: { "Content-Type": blob.type || "application/octet-stream" },
