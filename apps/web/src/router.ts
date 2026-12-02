@@ -78,6 +78,29 @@ export const navigate = (path: string, { replace = false } = {}) => {
   listeners.forEach(listener => listener());
 };
 
+let pendingTab: string | undefined;
+
+/**
+ * 탭을 옮길 때마다 쌓인 기록을 처음 자리까지 되돌리고 그 자리를 탭 주소로 바꾼다.
+ * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
+ */
+export const openTab = (path: string) => {
+  const depth = historyDepth();
+  if (depth === 0) return navigate(path, { replace: true });
+  // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 탭만 연다.
+  const isWaiting = pendingTab !== undefined;
+  pendingTab = path;
+  if (isWaiting) return;
+  const onPop = () => {
+    window.removeEventListener("popstate", onPop);
+    const target = pendingTab ?? path;
+    pendingTab = undefined;
+    navigate(target, { replace: true });
+  };
+  window.addEventListener("popstate", onPop);
+  history.go(-depth);
+};
+
 export const useRoute = () => {
   const [path, setPath] = useState(location.pathname + location.search);
   useEffect(() => {

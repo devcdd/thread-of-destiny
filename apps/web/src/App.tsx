@@ -28,7 +28,7 @@ import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders } from "./queries";
-import { canGoBack, isTabRoot, navigate, useRoute } from "./router";
+import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
 
@@ -227,8 +227,8 @@ const AppBody = () => {
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
-    // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 바꿔 끼우고, 알림이나 링크가 여는 주소는 쌓는다.
-    target.todNavigate = path => navigate(path, { replace: APP_TABS.some(tab => tab.path === path) });
+    // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 탭으로 열고, 알림이나 링크가 여는 주소는 쌓는다.
+    target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openTab(path) : navigate(path));
     return () => {
       delete target.todNavigate;
     };
