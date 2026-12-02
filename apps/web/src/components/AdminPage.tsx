@@ -102,7 +102,13 @@ export const AdminPage = () => {
         </ul>
       </section>
 
-      {granting?.coupleId && <GrantModal user={granting} coupleId={granting.coupleId} onClose={() => setGranting(undefined)} />}
+      {granting?.coupleId && (
+        <GrantModal
+          coupleId={granting.coupleId}
+          members={(users.data ?? []).filter(user => user.coupleId === granting.coupleId)}
+          onClose={() => setGranting(undefined)}
+        />
+      )}
     </main>
   );
 };
@@ -154,7 +160,7 @@ const UserCard = ({ user, onGrant }: { user: IAdminUser; onGrant: () => void }) 
   );
 };
 
-const GrantModal = ({ user, coupleId, onClose }: { user: IAdminUser; coupleId: string; onClose: () => void }) => {
+const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members: IAdminUser[]; onClose: () => void }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [amount, setAmount] = useState("1");
@@ -163,7 +169,7 @@ const GrantModal = ({ user, coupleId, onClose }: { user: IAdminUser; coupleId: s
   const [error, setError] = useState<string>();
   const parsed = Number(amount);
   const isValid = Number.isInteger(parsed) && parsed !== 0 && reason.trim() !== "";
-  const names = user.partner ? `${user.nickname}, ${user.partner}` : user.nickname;
+  const names = members.map(member => member.nickname).join(", ");
 
   const submit = async () => {
     setIsSaving(true);
@@ -182,7 +188,14 @@ const GrantModal = ({ user, coupleId, onClose }: { user: IAdminUser; coupleId: s
 
   return (
     <Modal label="이용권 주기" title="이용권 주기" onClose={onClose}>
-      <p className="text-[0.9rem] break-keep text-muted">{names} 두 명에게 이용권을 줍니다.</p>
+      <p className="text-[0.9rem] break-keep text-muted">두 명에게 이용권을 줍니다.</p>
+      <ul className="mt-2 flex flex-col gap-0.5 text-[0.9rem]">
+        {members.map(member => (
+          <li key={member.id} className="break-all">
+            {member.nickname || "(닉네임 없음)"} <span className="text-muted">{member.email ?? "이메일 없음"}</span>
+          </li>
+        ))}
+      </ul>
       <label className="mt-4 block text-[0.85rem] text-muted">
         한 사람당 장 수
         <input
