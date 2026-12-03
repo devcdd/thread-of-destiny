@@ -27,7 +27,7 @@ import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsPage } from "./components/SettingsPage";
 import { StatsPage } from "./components/StatsPage";
 import { ToastProvider, useToast } from "./components/Toast";
-import { Button, cx, useIsOverlayOpen } from "./components/ui";
+import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "./components/ui";
 import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
@@ -36,6 +36,18 @@ import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
+
+const isDarkTheme = () => {
+  const { theme } = document.documentElement.dataset;
+  return theme === "dark" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+};
+
+/** 앱이 탭바에 덮을 막의 농도. Modal의 bg-black/40, dark:bg-black/60과 사진 뷰어의 bg-black/90에 맞춘다 */
+const overlayDimOf = (kind: TOverlayKind | undefined) => {
+  if (kind === "photo") return 0.9;
+  if (kind === "modal") return isDarkTheme() ? 0.6 : 0.4;
+  return 0;
+};
 
 export const App = () => (
   <ToastProvider>
@@ -188,8 +200,10 @@ const AppBody = () => {
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
   const isOverlayOpen = useIsOverlayOpen();
+  const topOverlay = useTopOverlay();
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
-  // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보이고, 팝업이 열린 동안에는 숨는다.
+  // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
+  // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 새 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
   const showTabs = me === undefined ? undefined : !isOnboarding && !isOverlayOpen;
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
@@ -210,12 +224,21 @@ const AppBody = () => {
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
     const canSwipeBack = canGoBack() && !isTabRoot(route) && !isOverlayOpen;
-    const message = { type: "state", path: location.pathname, showTabs, waiting, tabs, canSwipeBack };
+    const message = {
+      type: "state",
+      path: location.pathname,
+      showTabs,
+      tabBar: isOnboarding ? "hidden" : "shown",
+      overlayDim: overlayDimOf(topOverlay),
+      waiting,
+      tabs,
+      canSwipeBack,
+    };
     const key = JSON.stringify(message);
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, waiting, unopened, isOverlayOpen]);
+  }, [route, showTabs, isOnboarding, topOverlay, waiting, unopened, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {

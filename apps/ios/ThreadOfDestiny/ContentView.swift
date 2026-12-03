@@ -16,6 +16,16 @@ struct ContentView: View {
             }
             if shell.showsTabBar {
                 TabBar(tabs: shell.tabs, selected: shell.selectedTab, onSelect: shell.select)
+                    .overlay {
+                        // 웹 팝업의 배경이 서서히 어두워지는 시간(fade-in 150ms)에 맞춰 같이 어두워진다.
+                        Color.black
+                            .opacity(shell.tabBarDim)
+                            .animation(.easeOut(duration: 0.15), value: shell.tabBarDim)
+                            .ignoresSafeArea(edges: .bottom)
+                            .contentShape(Rectangle())
+                            .onTapGesture {}
+                            .allowsHitTesting(shell.tabBarDim > 0)
+                    }
             }
         }
         // 키보드는 WKWebView가 알아서 피한다. SwiftUI가 화면을 줄이면 탭바가 키보드 위로 따라 올라온다.

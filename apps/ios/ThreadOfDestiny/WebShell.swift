@@ -43,6 +43,8 @@ final class WebShell: NSObject {
     private(set) var tabs = TabItem.defaults
     private(set) var currentPath = "/"
     private(set) var showsTabBar = false
+    /// 웹 팝업이 열린 동안 탭바에 덮는 검은 막의 농도(0~1). 웹뷰 크기를 바꾸지 않으려고 탭바를 숨기지 않고 덮는다
+    private(set) var tabBarDim = 0.0
     private(set) var loadError: String?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
@@ -199,7 +201,15 @@ final class WebShell: NSObject {
             }
             // 값이 같아도 대입하면 SwiftUI가 탭바를 다시 그려서 바뀐 것만 넣는다.
             if let path = message["path"] as? String, acceptsPath(path), path != currentPath { currentPath = path }
-            if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar { showsTabBar = showTabs }
+            // 예전 웹은 tabBar 없이 팝업이 열리면 showTabs를 false로 보낸다.
+            if let tabBar = message["tabBar"] as? String {
+                let shows = tabBar == "shown"
+                if shows != showsTabBar { showsTabBar = shows }
+            } else if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar {
+                showsTabBar = showTabs
+            }
+            let dim = min(max(message["overlayDim"] as? Double ?? 0, 0), 1)
+            if dim != tabBarDim { tabBarDim = dim }
             if let canSwipeBack = message["canSwipeBack"] as? Bool { webView.allowsBackForwardNavigationGestures = canSwipeBack }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)

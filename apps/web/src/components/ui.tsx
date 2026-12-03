@@ -86,45 +86,52 @@ export const Segmented = <T extends string>({
   </div>
 );
 
-let scrollLocks = 0;
+/** 팝업의 뒤 배경 종류. 앱이 탭바에 같은 농도의 막을 덮는 데 쓴다 */
+export type TOverlayKind = "modal" | "photo";
+
+// 열린 팝업을 연 순서대로 쌓는다. 마지막이 맨 위 팝업이다.
+const openOverlays: TOverlayKind[] = [];
 let savedScrollY = 0;
 const overlayListeners = new Set<() => void>();
 const notifyOverlay = () => overlayListeners.forEach(listener => listener());
+const subscribeOverlay = (listener: () => void) => {
+  overlayListeners.add(listener);
+  return () => overlayListeners.delete(listener);
+};
 
 /**
  * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다. 팝업이 겹쳐 열려도 마지막 것이 닫힐 때 푼다.
  * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 body를 fixed로 고정하고 닫을 때 위치를 되돌린다.
- * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 사라지지 않아서 layout effect에서 잠근다.
+ * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 바뀌지 않아서 layout effect에서 잠근다.
  */
-export const useScrollLock = () => {
+export const useScrollLock = (kind: TOverlayKind = "modal") => {
   useLayoutEffect(() => {
     const { body } = document;
-    if (scrollLocks++ === 0) {
+    if (openOverlays.length === 0) {
       savedScrollY = window.scrollY;
       Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
-      notifyOverlay();
     }
+    openOverlays.push(kind);
+    notifyOverlay();
     return () => {
-      if (--scrollLocks > 0) return;
-      Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
-      window.scrollTo(0, savedScrollY);
+      openOverlays.splice(openOverlays.lastIndexOf(kind), 1);
+      if (openOverlays.length === 0) {
+        Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
+        window.scrollTo(0, savedScrollY);
+      }
       notifyOverlay();
     };
-  }, []);
+  }, [kind]);
 };
 
 /** 이벤트 처리 중에 팝업이 열려 있는지 볼 때 쓴다 */
-export const isOverlayOpen = () => scrollLocks > 0;
+export const isOverlayOpen = () => openOverlays.length > 0;
 
-/** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바와 앱 탭바를 숨기는 데 쓴다 */
-export const useIsOverlayOpen = () =>
-  useSyncExternalStore(
-    listener => {
-      overlayListeners.add(listener);
-      return () => overlayListeners.delete(listener);
-    },
-    () => scrollLocks > 0,
-  );
+/** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바를 숨기는 데 쓴다 */
+export const useIsOverlayOpen = () => useSyncExternalStore(subscribeOverlay, isOverlayOpen);
+
+/** 맨 위 팝업의 종류. 열린 팝업이 없으면 undefined다 */
+export const useTopOverlay = () => useSyncExternalStore(subscribeOverlay, () => openOverlays.at(-1));
 
 /**
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.

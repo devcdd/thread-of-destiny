@@ -123,7 +123,7 @@ export const PhotoViewer = ({
   };
   const goRef = useRef(go);
   goRef.current = go;
-  useScrollLock();
+  useScrollLock("photo");
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isDenied, setIsDenied] = useState(false);

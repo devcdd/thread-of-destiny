@@ -39,7 +39,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `showTabs`, `tabs`, `waiting` | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다 |
+| `state` | `path`, `tabBar`, `overlayDim`, `showTabs`, `tabs`, `waiting` | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다(`tabBar`). 웹 팝업이 열린 동안에는 웹뷰 크기가 바뀌지 않게 탭바를 숨기지 않고 `overlayDim` 농도의 막을 덮는다. `showTabs`는 `tabBar`를 모르는 1.1.0 (2) 이하 앱이 본다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
 | `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
 | `appInfo` | 없음 | 앱 버전, 빌드, iOS 버전, `capabilities`, 알림 권한 상태를 돌려준다 |
