@@ -8,7 +8,7 @@ import { POLICY_LINKS } from "../links";
 import { navigate } from "../router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
-import { NotificationRow } from "./NotificationRow";
+import { NotificationRow, QuietModeRow } from "./NotificationRow";
 import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "./ui";
@@ -322,6 +322,7 @@ export const SettingsPage = ({
           )}
         </Row>
         <NotificationRow Row={Row} />
+        <QuietModeRow Row={Row} />
         <Row label="화면 모드">
           <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
         </Row>

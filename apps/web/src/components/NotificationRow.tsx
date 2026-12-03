@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { setPushMuted, type IMe, type TPushKind } from "../api";
+import { setPushMuted, setQuietMode, type IMe, type TPushKind } from "../api";
 import { haptic } from "../haptics";
 import { getAppInfo, nativeApp, supports, type IAppInfo } from "../nativeApp";
 import { registerPush } from "../push";
@@ -207,6 +207,44 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
           );
         })}
       </div>
+      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+    </Row>
+  );
+};
+
+/**
+ * 살금살금 모드. 켜 두면 내가 글을 남기거나 댓글, 하트, 콕 찌르기, 선물을 보내도 상대에게 푸시가 가지 않는다.
+ * 기록은 그대로 남아서 상대가 앱을 열면 평소처럼 보인다
+ */
+export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
+  const me = useMe().data;
+  const queryClient = useQueryClient();
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  if (!me?.couple) return null;
+  const isOn = me.quietMode ?? false;
+
+  const toggle = () => {
+    const previous = me;
+    haptic("selection");
+    setError(undefined);
+    setIsSaving(true);
+    queryClient.setQueryData<IMe>(queryKeys.me, { ...me, quietMode: !isOn });
+    setQuietMode(!isOn)
+      .catch(reason => {
+        queryClient.setQueryData(queryKeys.me, previous);
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => setIsSaving(false));
+  };
+
+  const partnerName = me.partner?.nickname ?? "상대";
+  return (
+    <Row label="살금살금 모드">
+      <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={isSaving} onChange={toggle} />
+      <p className="mt-1 text-[0.85rem] break-keep text-muted">
+        켜 두면 글을 남기거나 댓글, 하트, 콕 찌르기, 선물을 보내도 {partnerName}님에게 알림이 가지 않아요. 남긴 기록은 {partnerName}님이 앱을 열면 그대로 보여요.
+      </p>
       {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
     </Row>
   );

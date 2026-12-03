@@ -236,6 +236,8 @@ alter table users add column if not exists deletion_requested_at timestamptz;
 alter table users add column if not exists partner_left_on date;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.
 alter table users add column if not exists birthday date;
+-- 살금살금 모드. 켜 두면 이 사람이 무엇을 해도(글, 댓글, 하트, 콕 찌르기, 선물 등) 상대에게 푸시가 가지 않는다.
+alter table users add column if not exists quiet_mode boolean not null default false;
 
 -- 이메일 로그인 계정. 회원가입은 아직 없고 서버 명령(-create-email-couple)으로만 만든다. 이메일은 소문자로 둔다.
 -- 비밀번호는 원문 대신 PBKDF2 해시("pbkdf2-sha256$반복 수$소금$해시")만 둔다.

@@ -62,7 +62,9 @@ const PartnerLeavingNotice = () => {
 };
 
 const PokeButton = () => {
-  const partner = useMe().data?.partner;
+  const me = useMe().data;
+  const partner = me?.partner;
+  const isQuiet = me?.quietMode ?? false;
   const toast = useToast();
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
   const [bump, setBump] = useState(0);
@@ -81,9 +83,16 @@ const PokeButton = () => {
         return;
       }
       const did = `${josa(nickname, "을", "를")} ${result.count > 1 ? `${result.count}번` : "콕"} 찔렀어요`;
-      toast(result.delivered ? did : `${did}. ${josa(nickname, "이", "가")} 앱 알림을 켜지 않아서 화면을 보고 있을 때만 알 수 있어요`, "heavy");
+      toast(
+        isQuiet
+          ? `${did}. 살금살금 모드라 알림은 보내지 않았어요`
+          : result.delivered
+            ? did
+            : `${did}. ${josa(nickname, "이", "가")} 앱 알림을 켜지 않아서 화면을 보고 있을 때만 알 수 있어요`,
+        "heavy",
+      );
     });
-  }, [nickname, toast]);
+  }, [nickname, isQuiet, toast]);
   if (!partner) return null;
 
   return (

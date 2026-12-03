@@ -269,7 +269,8 @@ func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) {
 	g.Day = formatDay(dayOf(g.CreatedAt))
 	var devices int
 	if err := tx.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.id = $1 and not ($2 = any(p.push_muted))`, partner, pushGift).Scan(&devices); err != nil {
+		where p.id = $1 and not ($2 = any(p.push_muted))
+			and not exists (select 1 from users s where s.id = $3 and s.quiet_mode)`, partner, pushGift, u.ID).Scan(&devices); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

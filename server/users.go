@@ -88,6 +88,8 @@ type meResponse struct {
 	IsAdmin bool `json:"isAdmin"`
 	// 설정에서 끈 알림 종류. pushKinds 가운데 고른다.
 	PushMuted []string `json:"pushMuted"`
+	// 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
+	QuietMode bool `json:"quietMode"`
 	// 내 위치. 등록하지 않았으면 null이다.
 	Location *myLocation `json:"location"`
 	// 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km)
@@ -117,7 +119,7 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	res := meResponse{User: u, Today: formatDay(dayOf(a.now()))}
-	if err := a.db.QueryRow(ctx, `select push_muted from users where id = $1`, u.ID).Scan(&res.PushMuted); err != nil {
+	if err := a.db.QueryRow(ctx, `select push_muted, quiet_mode from users where id = $1`, u.ID).Scan(&res.PushMuted, &res.QuietMode); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

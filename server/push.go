@@ -187,6 +187,9 @@ func clip(s string) string {
 
 // notifyPartner는 보낸 사람의 상대가 등록한 모든 기기에 알린다.
 // 요청을 붙잡지 않게 뒤에서 보내고, 실패는 로그만 남긴다.
+// senderQuiet는 $2(보내는 사람)가 살금살금 모드를 켰는지 보는 조건이다. 상대에게 가는 푸시를 고르는 쿼리가 함께 쓴다.
+const senderQuiet = `exists (select 1 from users s where s.id = $2 and s.quiet_mode)`
+
 func (a *app) notifyPartner(from user, note pushNote) {
 	if a.apns == nil || from.CoupleID == nil {
 		return
@@ -195,7 +198,7 @@ func (a *app) notifyPartner(from user, note pushNote) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *from.CoupleID, from.ID, note.Kind)
+			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *from.CoupleID, from.ID, note.Kind)
 	}()
 }
 
@@ -317,7 +320,7 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 	}
 	var devices int
 	if err := a.db.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted))`, *u.CoupleID, u.ID, pushPoke).Scan(&devices); err != nil {
+		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *u.CoupleID, u.ID, pushPoke).Scan(&devices); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -403,4 +406,20 @@ func parseP8Key(name, rawKey string) (*ecdsa.PrivateKey, error) {
 		return nil, fmt.Errorf("%s가 EC 키가 아닙니다", name)
 	}
 	return key, nil
+}
+
+// PUT /api/me/quiet-mode — 살금살금 모드를 켜거나 끈다. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
+func (a *app) handlePutQuietMode(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		On *bool `json:"on"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil || body.On == nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `update users set quiet_mode = $2 where id = $1`, currentUser(r).ID, *body.On); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"on": *body.On})
 }

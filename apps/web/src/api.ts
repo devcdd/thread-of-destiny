@@ -26,6 +26,8 @@ export interface IMe {
   waitingQuestions: number;
   /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
   pushMuted?: TPushKind[];
+  /** 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 예전 서버는 보내지 않는다 */
+  quietMode?: boolean;
   /** 내 위치. 등록하지 않았거나 예전 서버면 없다 */
   location?: { label: string } | null;
   /** 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km) */
@@ -306,6 +308,9 @@ export const clearMyLocation = () => request<void>("/api/me/location", { method:
 /** 받지 않을 알림 종류를 통째로 바꾼다 */
 export const setPushMuted = (muted: TPushKind[]) =>
   request<{ muted: TPushKind[] }>("/api/me/push-muted", { method: "PUT", body: JSON.stringify({ muted }) });
+
+/** 살금살금 모드를 켜거나 끈다 */
+export const setQuietMode = (on: boolean) => request<{ on: boolean }>("/api/me/quiet-mode", { method: "PUT", body: JSON.stringify({ on }) });
 
 export const registerDeviceToken = (token: string, environment: string) =>
   request<void>("/api/me/device-token", { method: "PUT", body: JSON.stringify({ token, environment }) });

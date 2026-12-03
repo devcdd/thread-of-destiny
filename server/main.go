@@ -243,6 +243,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/location/search", a.requireAuth(a.handleSearchLocation))
 	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
 	mux.HandleFunc("PUT /api/me/push-muted", a.requireAuth(a.handlePutPushMuted))
+	mux.HandleFunc("PUT /api/me/quiet-mode", a.requireAuth(a.handlePutQuietMode))
 	mux.HandleFunc("DELETE /api/me/device-token", a.requireAuthLeaving(a.handleDeleteDeviceToken))
 	mux.HandleFunc("PUT /api/me/avatar", a.requireAuth(a.handlePutAvatar))
 	mux.HandleFunc("DELETE /api/me/avatar", a.requireAuth(a.handleDeleteAvatar))

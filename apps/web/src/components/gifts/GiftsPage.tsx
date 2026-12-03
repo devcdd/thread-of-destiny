@@ -80,7 +80,16 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
           <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
         </>
       )}
-      {picked && data && <SendModal item={picked} points={data.points} partnerName={partnerName} accent={colors.mine} onClose={() => setPicked(undefined)} />}
+      {picked && data && (
+        <SendModal
+          item={picked}
+          points={data.points}
+          partnerName={partnerName}
+          accent={colors.mine}
+          isQuiet={me.quietMode ?? false}
+          onClose={() => setPicked(undefined)}
+        />
+      )}
     </main>
   );
 };
@@ -120,12 +129,15 @@ const SendModal = ({
   points,
   partnerName,
   accent,
+  isQuiet,
   onClose,
 }: {
   item: IGiftItem;
   points: number;
   partnerName: string;
   accent: string;
+  /** 살금살금 모드라 상대에게 알림이 가지 않는지 */
+  isQuiet: boolean;
   onClose: () => void;
 }) => {
   const queryClient = useQueryClient();
@@ -145,7 +157,8 @@ const SendModal = ({
       // 캘린더 칸에도 오늘 보낸 선물 그림이 들어간다.
       void queryClient.invalidateQueries({ queryKey: ["schedules"] });
       const did = `${partnerName}님에게 ${josa(item.name, "을", "를")} 보냈어요`;
-      toast(result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`, "success", <HeartIcon filled className="size-4 text-thread" />);
+      const note = isQuiet ? `${did}. 살금살금 모드라 알림 없이, 다음에 앱을 열면 바로 보여요` : result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`;
+      toast(note, "success", <HeartIcon filled className="size-4 text-thread" />);
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
