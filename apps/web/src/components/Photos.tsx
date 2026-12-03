@@ -198,7 +198,7 @@ export const PhotoViewer = ({
       aria-modal
       aria-label={`사진 ${index + 1} / ${photos.length}`}
       // 앱은 viewport 확대를 막아 두었고, 웹에서도 페이지 대신 사진만 커지게 브라우저 제스처를 끈다.
-      className="fixed inset-0 z-[60] flex touch-none items-center justify-center overflow-hidden bg-black/90 p-3 select-none"
+      className="fixed inset-0 z-[60] flex motion-safe:animate-[fade-in_150ms_ease-out] touch-none items-center justify-center overflow-hidden bg-black/90 p-3 select-none"
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}

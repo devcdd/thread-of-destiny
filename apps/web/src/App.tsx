@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
 import { clearAllDrafts, setDraftOwner } from "./drafts";
@@ -197,7 +197,8 @@ const AppBody = () => {
   const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0);
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
-  useEffect(() => {
+  // 팝업이 열린 그 프레임 안에 앱이 탭바를 숨기도록 화면을 그리기 전에 보낸다.
+  useLayoutEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
     // tabs를 모르는 예전 앱은 waiting으로 우리 이거 정하자 배지만 바꾼다.
     const tabs = APP_TABS.map(({ path, label, symbol, activeSymbol }) => ({

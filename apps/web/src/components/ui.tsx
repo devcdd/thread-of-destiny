@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 import { inkOf } from "../colors";
 
@@ -94,9 +94,10 @@ const notifyOverlay = () => overlayListeners.forEach(listener => listener());
 /**
  * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다. 팝업이 겹쳐 열려도 마지막 것이 닫힐 때 푼다.
  * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 body를 fixed로 고정하고 닫을 때 위치를 되돌린다.
+ * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 사라지지 않아서 layout effect에서 잠근다.
  */
 export const useScrollLock = () => {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { body } = document;
     if (scrollLocks++ === 0) {
       savedScrollY = window.scrollY;
@@ -164,7 +165,7 @@ export const Modal = ({
   }, [onClose, dismissible]);
   return (
     <div
-      className="fixed inset-0 z-[45] flex items-start justify-center overscroll-contain bg-black/40 px-4 pt-16 pb-6 dark:bg-black/60"
+      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 px-4 pt-16 pb-6 dark:bg-black/60"
       onMouseDown={event => {
         if (event.target === event.currentTarget && dismissible) onClose();
       }}
