@@ -291,6 +291,14 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/questions/{id}/pinned", a.requireCouple(a.handlePinQuestion))
 	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.handleArchiveQuestion))
 
+	mux.HandleFunc("GET /api/gifts", a.requireCouple(a.handleListGifts))
+	mux.HandleFunc("POST /api/gifts", a.requireCouple(a.handleSendGift))
+	mux.HandleFunc("GET /api/gifts/unseen", a.requireCouple(a.handleUnseenGifts))
+	mux.HandleFunc("GET /api/gifts/received", a.requireCouple(a.handleReceivedGifts))
+	mux.HandleFunc("POST /api/gifts/{id}/exchange", a.requireCouple(a.handleExchangeGift))
+	mux.HandleFunc("POST /api/passes/buy", a.requireCouple(a.handleBuyPasses))
+	mux.HandleFunc("POST /api/gifts/seen", a.requireCouple(a.handleSeenGifts))
+
 	mux.HandleFunc("GET /api/patch-notes", a.handleListPatchNotes)
 
 	mux.HandleFunc("GET /api/admin/summary", a.requireAdmin(a.handleAdminSummary))
@@ -307,6 +315,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/users", a.requireAdmin(a.handleAdminUsers))
 	mux.HandleFunc("GET /api/admin/pass-grants", a.requireAdmin(a.handleAdminPassGrants))
 	mux.HandleFunc("POST /api/admin/couples/{id}/passes", a.requireAdmin(a.handleAdminGrantPasses))
+	mux.HandleFunc("POST /api/admin/users/{id}/points", a.requireAdmin(a.handleAdminGrantPoints))
 	return mux
 }
 

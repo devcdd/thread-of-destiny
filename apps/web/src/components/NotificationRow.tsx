@@ -19,6 +19,7 @@ const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
 /** 화면별로 묶는다. 종류가 하나뿐인 묶음은 펼치지 않고 스위치 하나로 둔다 */
 const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] = [
   { label: "콕 찌르기", kinds: [{ kind: "poke", label: "콕 찌르기" }] },
+  { label: "선물", kinds: [{ kind: "gift", label: "받은 선물" }] },
   {
     label: "일상 기록",
     kinds: [

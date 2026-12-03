@@ -43,7 +43,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift";
 
 export interface IComment {
   id: string;
@@ -81,6 +81,10 @@ export interface IEntry {
   likes: number;
   /** 그중 내가 누른 수 */
   myLikes: number;
+  /** 글을 그날 처음 남겨서 새로 받은 실타래. 저장 응답에만 있다 */
+  pointsEarned?: number;
+  /** 기념일 피버타임으로 실타래를 더 받았으면 그 기념일 이름(예: 300일) */
+  feverTitle?: string;
 }
 
 export interface IEntryDraft {
@@ -448,7 +452,7 @@ export interface IAnniversary {
 
 /** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다 */
 export const listSchedules = (from: string, to: string) =>
-  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[] }>(`/api/schedules?from=${from}&to=${to}`);
+  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[] }>(`/api/schedules?from=${from}&to=${to}`);
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 
@@ -604,6 +608,8 @@ export interface IAdminUser {
   passes: { granted: number; used: number; left: number } | null;
   /** 관리자가 더 준(음수면 거둔) 이용권의 합 */
   extraPasses: number;
+  /** 지금 남은 실타래. 예전 서버는 보내지 않는다 */
+  points?: number;
   activity: { entries: number; photos: number; comments: number; questions: number; schedules: number };
 }
 
@@ -621,6 +627,10 @@ export const getAdminSummary = () => request<IAdminSummary>("/api/admin/summary"
 export const getAdminUsers = () => request<IAdminUser[]>("/api/admin/users");
 
 export const getAdminPassGrants = () => request<IAdminPassGrant[]>("/api/admin/pass-grants");
+
+/** 한 사람에게 실타래를 amount개 준다. 음수면 거두고, 남은 것보다 많이 거두지는 못한다 */
+export const grantUserPoints = (userId: string, amount: number, reason: string) =>
+  request<{ points: number }>(`/api/admin/users/${userId}/points`, { method: "POST", body: JSON.stringify({ amount, reason }) });
 
 /** 커플의 두 사람에게 각각 amount장을 준다. 음수면 거둔다 */
 export const grantCouplePasses = (coupleId: string, amount: number, reason: string) =>
@@ -653,7 +663,7 @@ export interface IAdminStatus {
   startedAt: string;
 }
 
-export type TAdminActionKind = "passes" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
+export type TAdminActionKind = "passes" | "points" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
 
 export interface IAdminAction {
   id: string;
@@ -689,3 +699,84 @@ export const adminSavePatchNote = (day: string, items: string[]) =>
   request<IPatchNote>(`/api/admin/patch-notes/${day}`, { method: "PUT", body: JSON.stringify({ items }) });
 
 export const adminDeletePatchNote = (day: string) => request<void>(`/api/admin/patch-notes/${day}`, { method: "DELETE" });
+
+/** 선물 상점의 한 가지. 가격은 서버가 정한다 */
+export interface IGiftItem {
+  kind: TGiftKind;
+  name: string;
+  /** 실타래 수 */
+  price: number;
+}
+
+/** 웹 그림 파일(assets/gifts/<kind>.svg)과 맞춘다 */
+export type TGiftKind = "candy" | "lollipop" | "cookie" | "gummy-bear" | "chocolate-bar" | "donut" | "macaron" | "heart-chocolate";
+
+export interface IGift {
+  id: string;
+  kind: TGiftKind;
+  /** 상점의 이름. 상점에서 뺀 선물이면 "선물" */
+  name: string;
+  /** 내가 보냈으면 true, 받았으면 false */
+  fromMe: boolean;
+  createdAt: string;
+  /** 주고받은 날(YYYY-MM-DD, 한국 날짜) */
+  day: string;
+  /** 받은 사람이 열어 본 때. 아직이면 null */
+  seenAt: string | null;
+  /** 받은 사람이 실타래로 바꿨는지. 보낸 사람에게는 늘 false로 온다. 예전 서버는 보내지 않는다 */
+  exchanged?: boolean;
+  /** 받은 사람이 지금 바꾸면 받을 실타래. 바꿀 수 없으면 0 */
+  exchangeValue?: number;
+}
+
+export interface IGifts {
+  /** 지금 쓸 수 있는 실타래(재화 이름이 실타래이고 API는 points라고 부른다) */
+  points: number;
+  pointsPerEntry: number;
+  /** 기념일에 남긴 글로 받는 실타래 */
+  pointsPerFever: number;
+  /** 지난 날짜 쓰기 이용권 한 장 값(실타래). 예전 서버는 보내지 않는다 */
+  passPrice?: number;
+  /** 받은 선물을 실타래로 바꿀 때 산 값에서 빼는 실타래 */
+  exchangeFee?: number;
+  /** 오늘이 기념일이면 그 이름(예: 300일, 1주년, 도윤 생일) */
+  feverToday: string | null;
+  catalog: IGiftItem[];
+  /** 두 사람이 주고받은 선물. 최근 것이 앞에 온다 */
+  gifts: IGift[];
+}
+
+export const listGifts = () => request<IGifts>("/api/gifts");
+
+/** 실타래로 선물을 사서 상대에게 보낸다. 실타래가 모자라면 409 */
+export const sendGift = (kind: TGiftKind) =>
+  request<{ points: number; gift: IGift; delivered: boolean }>("/api/gifts", { method: "POST", body: JSON.stringify({ kind }) });
+
+/** 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다 */
+export const exchangeGift = (id: string) => request<{ points: number; exchanged: number }>(`/api/gifts/${id}/exchange`, { method: "POST" });
+
+/** 실타래로 지난 날짜 쓰기 이용권을 count장 산다 */
+export const buyPasses = (count: number) =>
+  request<{ points: number; passes: { granted: number; used: number; left: number } }>("/api/passes/buy", {
+    method: "POST",
+    body: JSON.stringify({ count }),
+  });
+
+/** 지금 상대에게 받은 선물 가운데 실타래로 바꾸지 않은 것 모두. 최근 것이 앞에 온다 */
+export const getReceivedGifts = () => request<{ gifts: IGift[] }>("/api/gifts/received");
+
+/** 관리자가 준 실타래 한 번. 받은 사람에게 팝업으로 알린다 */
+export interface IPointGrant {
+  id: string;
+  amount: number;
+  /** 관리자가 적은 사유 */
+  note: string;
+  createdAt: string;
+}
+
+/** 받았지만 아직 열어 보지 않은 선물과 관리자가 준 실타래. 먼저 받은 것이 앞에 온다. 예전 서버는 grants를 보내지 않는다 */
+export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[] }>("/api/gifts/unseen");
+
+/** 둘 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
+export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = []) =>
+  request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds }) });

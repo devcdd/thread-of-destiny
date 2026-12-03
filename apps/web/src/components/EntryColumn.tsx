@@ -24,6 +24,7 @@ import { inkOf, tintOf } from "../colors";
 import { formatDateTime, formatRelativeTime, formatTime, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
+import { navigate } from "../router";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CountedTextarea } from "./CountedTextarea";
@@ -591,6 +592,11 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
     }
     let feel: THaptic = "success";
     let message = entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
+    if (saved.pointsEarned) {
+      message += saved.feverTitle
+        ? `. ${saved.feverTitle} 피버타임이라 실타래 ${saved.pointsEarned}개를 받았어요`
+        : `. 실타래 ${saved.pointsEarned}개를 받았어요`;
+    }
     // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
     try {
       for (const photoId of draft.remove) await deletePhoto(saved.id, photoId);
@@ -701,7 +707,12 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
         {passesLeft > 0 ? (
           <Button onClick={() => setIsUsingPass(true)}>이용권으로 쓰기 ({passesLeft}장 남음)</Button>
         ) : (
-          <p className="text-[0.8rem]">지난 날짜 쓰기 이용권이 없어요. 다음 달에 한 장 더 생겨요.</p>
+          <>
+            <p className="text-[0.8rem] break-keep">지난 날짜 쓰기 이용권이 없어요. 다음 달에 한 장 더 생기고, 실타래로 살 수도 있어요.</p>
+            <Button size="sm" onClick={() => navigate("/gifts")}>
+              실타래로 이용권 사기
+            </Button>
+          </>
         )}
       </div>
     );

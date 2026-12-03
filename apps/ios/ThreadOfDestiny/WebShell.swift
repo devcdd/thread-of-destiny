@@ -6,7 +6,7 @@ import WebKit
 @MainActor
 @Observable
 final class WebShell: NSObject {
-    /// 웹이 state 메시지의 tabs로 바꿀 수 있다. 보내지 않으면 기본 두 탭을 쓴다.
+    /// 웹이 state 메시지의 tabs로 바꿀 수 있다. 보내지 않으면 기본 탭(웹 APP_TABS와 같은 네 탭)을 쓴다.
     struct TabItem: Identifiable, Equatable {
         let path: String
         let title: String
@@ -31,9 +31,12 @@ final class WebShell: NSObject {
                       badge: raw["badge"] as? Int ?? 0)
         }
 
+        // 웹이 첫 state를 보내기 전에 잠깐 보이는 탭이다. 웹 apps/web/src/components/BottomBar.tsx의 APP_TABS와 맞춘다.
         static let defaults = [
             TabItem(path: "/", title: "일상 기록", symbol: "book", activeSymbol: "book.fill"),
-            TabItem(path: "/decide", title: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist.checked"),
+            TabItem(path: "/calendar", title: "캘린더", symbol: "calendar", activeSymbol: "calendar"),
+            TabItem(path: "/decide", title: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist"),
+            TabItem(path: "/gifts", title: "선물", symbol: "gift", activeSymbol: "gift.fill"),
         ]
     }
 
@@ -148,13 +151,19 @@ final class WebShell: NSObject {
         return url
     }
 
-    /// Universal Link(https://도메인/invite…)나 카카오톡 공유의 앱 실행 링크(kakao<앱 키>://kakaolink?path=…)를 연다.
-    /// 우리 주소가 아니면 false를 돌려준다
+    /// Universal Link(https://도메인/invite…), 카카오톡 공유의 앱 실행 링크(kakao<앱 키>://kakaolink?path=…),
+    /// 웹 "앱에서 열기"의 주소(threadofdestiny://open?path=…)를 연다. 우리 주소가 아니면 false를 돌려준다
     func open(url: URL) -> Bool {
         if url.scheme == "https" && isOwnPage(url) {
             var path = url.path.isEmpty ? "/" : url.path
             if let query = url.query, !query.isEmpty { path += "?" + query }
             open(path: path)
+            return true
+        }
+        if url.scheme == "threadofdestiny" && url.host == "open" {
+            let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value ?? "/"
+            // 주소가 이상하면 첫 화면을 연다. 앱은 이미 떴으니 true를 돌려 카카오 로그인 처리로 넘기지 않는다.
+            open(path: ownURL(path: path) != nil ? path : "/")
             return true
         }
         if url.scheme?.hasPrefix("kakao") == true && url.host == "kakaolink",

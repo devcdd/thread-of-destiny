@@ -10,6 +10,7 @@ import {
   getAdminSummary,
   getAdminUsers,
   grantCouplePasses,
+  grantUserPoints,
   type IAdminSummary,
   type IAdminUser,
   type TAdminProvider,
@@ -312,6 +313,7 @@ const UserGroupCard = ({ members, onGrant, onTask }: { members: IAdminUser[]; on
 
 const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask) => void }) => {
   const { activity } = user;
+  const [isGrantingPoints, setIsGrantingPoints] = useState(false);
   return (
     <div className="min-w-0">
       <p className="text-[0.95rem] font-bold">
@@ -341,12 +343,19 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
             </dd>
           </>
         )}
+        {user.points !== undefined && (
+          <>
+            <dt className="text-muted">실타래</dt>
+            <dd className="tabular-nums">{user.points.toLocaleString("ko-KR")}개</dd>
+          </>
+        )}
         <dt className="text-muted">활동</dt>
         <dd className="tabular-nums">
           글 {activity.entries} · 사진 {activity.photos} · 댓글 {activity.comments} · 질문 {activity.questions} · 일정 {activity.schedules}
         </dd>
       </dl>
       <p className="mt-1.5 truncate font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
+      {isGrantingPoints && <PointsModal user={user} onClose={() => setIsGrantingPoints(false)} />}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {user.leavingOn && (
           <>
@@ -357,6 +366,11 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
               지금 삭제
             </Button>
           </>
+        )}
+        {user.points !== undefined && (
+          <Button size="sm" onClick={() => setIsGrantingPoints(true)}>
+            실타래 주기
+          </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => onTask({ kind: "sign-out", user })}>
           모든 기기 로그아웃
@@ -432,6 +446,75 @@ const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members:
         <Button onClick={onClose}>취소</Button>
         <Button variant="primary" disabled={!isValid || isSaving} onClick={() => void submit()}>
           {isSaving ? "주는 중" : "주기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
+
+/** 한 사람에게 실타래를 주거나(음수면) 거둔다. 남은 것보다 많이 거두면 서버가 막는다 */
+const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void }) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [amount, setAmount] = useState("100");
+  const [reason, setReason] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const parsed = Number(amount);
+  const isValid = Number.isInteger(parsed) && parsed !== 0 && reason.trim() !== "";
+  const name = nameOf(user);
+
+  const submit = async () => {
+    setIsSaving(true);
+    setError(undefined);
+    try {
+      const result = await grantUserPoints(user.id, parsed, reason.trim());
+      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.admin }), queryClient.invalidateQueries({ queryKey: queryKeys.gifts })]);
+      toast(
+        parsed > 0
+          ? `${name}에게 실타래 ${parsed}개를 줬어요. 이제 ${result.points}개예요. 다음에 앱을 열면 팝업으로 알려요`
+          : `${name}에게서 실타래 ${-parsed}개를 거뒀어요. 이제 ${result.points}개예요`,
+      );
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Modal label="실타래 주기" title="실타래 주기" onClose={onClose}>
+      <p className="text-[0.9rem] break-keep text-muted">
+        {name}에게 실타래를 줍니다. 받은 사람은 앱을 열면 사유와 함께 팝업으로 봅니다. 음수를 넣으면 알리지 않고 거둡니다. 지금{" "}
+        {(user.points ?? 0).toLocaleString("ko-KR")}개가 있습니다.
+      </p>
+      <label className="mt-4 block text-[0.85rem] text-muted">
+        실타래 수
+        <input
+          type="number"
+          inputMode="numeric"
+          value={amount}
+          onChange={event => setAmount(event.target.value)}
+          className="mt-1 block h-12 w-full rounded-xl border border-line bg-card px-4 text-ink outline-none focus:border-ink/40"
+        />
+      </label>
+      <label className="mt-3 block text-[0.85rem] text-muted">
+        사유
+        <input
+          value={reason}
+          maxLength={100}
+          onChange={event => setReason(event.target.value)}
+          placeholder="예: 이벤트 보상"
+          className="mt-1 block h-12 w-full rounded-xl border border-line bg-card px-4 text-ink outline-none placeholder:text-muted/70 focus:border-ink/40"
+        />
+      </label>
+      {error && <p className="mt-3 text-[0.85rem] text-thread">{error}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" disabled={!isValid || isSaving} onClick={() => void submit()}>
+          {isSaving ? "주는 중" : parsed < 0 ? "거두기" : "주기"}
         </Button>
       </div>
     </Modal>

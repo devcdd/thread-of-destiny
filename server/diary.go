@@ -60,6 +60,10 @@ type entry struct {
 	// 두 사람이 누른 좋아요를 더한 수와, 그중 보는 사람이 누른 수
 	Likes   int `json:"likes"`
 	MyLikes int `json:"myLikes"`
+	// 이 요청으로 새로 쌓인 실타래. 글을 그날 처음 남겼을 때만 있다.
+	PointsEarned int `json:"pointsEarned,omitempty"`
+	// 실타래를 더 받은 기념일 이름(예: 300일). 기념일이 아니면 없다.
+	FeverTitle *string `json:"feverTitle,omitempty"`
 }
 
 const entryCols = `id::text, user_id::text, day, body, late, created_at, updated_at`
@@ -288,9 +292,27 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	earned := 0
+	var fever *anniversary
+	if created {
+		birthdays, bErr := a.coupleBirthdays(ctx, *u.CoupleID)
+		if bErr != nil {
+			a.internalError(w, r, bErr)
+			return
+		}
+		fever = feverOf(startedOn, birthdays, target)
+		if earned, err = grantEntryPoints(ctx, tx, u.ID, target, entryPoints(fever)); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
+	}
+	existing.PointsEarned = earned
+	if earned > 0 && fever != nil {
+		existing.FeverTitle = &fever.Title
 	}
 	if created {
 		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: diaryPath(target, "partner"), Thread: "diary"})

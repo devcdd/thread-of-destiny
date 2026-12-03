@@ -90,8 +90,10 @@ type adminUser struct {
 	// 상대와 연결되지 않았으면 null이다.
 	Passes *passInfo `json:"passes"`
 	// 관리자가 더 준(음수면 거둔) 이용권의 합
-	ExtraPasses int           `json:"extraPasses"`
-	Activity    adminActivity `json:"activity"`
+	ExtraPasses int `json:"extraPasses"`
+	// 지금 남은 실타래
+	Points   int           `json:"points"`
+	Activity adminActivity `json:"activity"`
 }
 
 // GET /api/admin/users — 최근 가입한 순서로 모두 돌려준다. 사용자가 적어서 검색과 정렬은 화면이 한다.
@@ -115,7 +117,9 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 			(select count(*) from entry_photos ep join entries e on e.id = ep.entry_id where e.user_id = u.id),
 			(select count(*) from comments cm where cm.user_id = u.id),
 			(select count(*) from questions q where q.author_id = u.id),
-			(select count(*) from schedules s where s.author_id = u.id)
+			(select count(*) from schedules s where s.author_id = u.id),
+			coalesce((select sum(amount) from point_grants g where g.user_id = u.id), 0)::int
+				- coalesce((select sum(price) from gifts gf where gf.from_user_id = u.id), 0)::int
 		from users u
 		left join couples c on c.id = u.couple_id
 		left join users p on p.couple_id = u.couple_id and p.id <> u.id
@@ -136,7 +140,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		)
 		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.Providers, &u.CreatedAt, &u.LastActive,
 			&u.CoupleID, &startedOn, &u.Partner, &requestedAt, &used, &u.ExtraPasses,
-			&u.Activity.Entries, &u.Activity.Photos, &u.Activity.Comments, &u.Activity.Questions, &u.Activity.Schedules); err != nil {
+			&u.Activity.Entries, &u.Activity.Photos, &u.Activity.Comments, &u.Activity.Questions, &u.Activity.Schedules, &u.Points); err != nil {
 			a.internalError(w, r, err)
 			return
 		}

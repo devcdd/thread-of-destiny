@@ -294,6 +294,29 @@ export const PokeIcon = () => (
   </Icon>
 );
 
+/** 머리줄 선물 버튼이 다른 아이콘보다 조금 크게(24px) 그린다. 선이 굵어 보이지 않게 획은 조금 가늘게 둔다 */
+export const GiftIcon = ({ className = "size-6" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
+    <path d="M5 12.5v6.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-6.5M12 8.5v12" />
+    <path d="M12 8.5c-1.4-3.4-5.4-4.4-6-2.2-.4 1.9 3 2.2 6 2.2Zm0 0c1.4-3.4 5.4-4.4 6-2.2.4 1.9-3 2.2-6 2.2Z" />
+  </svg>
+);
+
+/** 실타래. 선물을 사는 재화라서 개수 옆에 붙인다. 실 색으로 칠하고 감긴 실은 밝게 긋는다 */
+export const YarnIcon = ({ className = "size-[18px]" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)} aria-hidden>
+    <path d="M16.4 16.6c1.4 1.3 1.6 3 3.3 3.6 1 .4 1.9 0 2.3-.6" stroke="var(--color-thread)" strokeWidth={1.7} />
+    <circle cx="10.5" cy="10.5" r="8" fill="var(--color-thread)" />
+    <path
+      d="M3.6 7.4c3.3 1.6 9.4 1.4 13.4-1.4M2.8 11.6c3.6 2.3 11 2.1 15.6-2.2M5 16.4c2.9-4.6 7.8-9.6 12.2-11.2M8.6 18.3c1.3-4.9 4.6-10.1 8.9-12.1"
+      stroke="var(--color-paper)"
+      strokeOpacity={0.7}
+      strokeWidth={1.2}
+    />
+  </svg>
+);
+
 export const ChevronIcon = ({ direction }: { direction: "left" | "right" }) => (
   <Icon>
     <path d={direction === "left" ? "M14.5 6l-6 6 6 6" : "M9.5 6l6 6-6 6"} />

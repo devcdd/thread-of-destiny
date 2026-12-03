@@ -23,6 +23,15 @@
 				<string>kakao$(KAKAO_NATIVE_APP_KEY)</string>
 			</array>
 		</dict>
+		<!-- 웹의 "앱에서 열기"가 이 스킴의 open 주소에 path를 실어 앱을 연다(apps/web/src/appLink.ts). -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>kr.co.cdd.threadofdestiny</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>threadofdestiny</string>
+			</array>
+		</dict>
 	</array>
 #ifdef TOD_ALLOWS_LOCAL_NETWORKING
 	<key>NSAppTransportSecurity</key>

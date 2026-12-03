@@ -61,11 +61,14 @@ private struct TabBar: View {
                             }
                         // 굵기가 바뀌어도 글자 폭이 흔들리지 않게 두 굵기 중 넓은 쪽 폭을 잡아 둔다.
                         // 한글은 보통 굵기가 semibold보다 조금 넓어서, semibold 폭만 잡으면 보통 굵기 글자 끝이 잘린다.
+                        // 탭이 넷이라 좁은 iPhone에서 "우리 이거 정하자"가 잘리지 않게 한 줄로 두고 글자를 조금 줄인다.
                         ZStack {
                             Text(tab.title).font(.system(size: 11, weight: .semibold)).hidden()
                             Text(tab.title).font(.system(size: 11, weight: .regular)).hidden()
                             Text(tab.title).font(.system(size: 11, weight: isActive ? .semibold : .regular))
                         }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .foregroundStyle(isActive ? Color.primary : Color.secondary)

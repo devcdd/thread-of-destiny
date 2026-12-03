@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
 import { colorsOf } from "./colors";
 import { clearAllDrafts, setDraftOwner } from "./drafts";
-import { APP_TABS, BottomBar } from "./components/BottomBar";
+import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
 import { CalendarPage } from "./components/calendar/CalendarPage";
 import { DecideList } from "./components/decide/DecideList";
 import { NewQuestion } from "./components/decide/NewQuestion";
@@ -13,6 +13,9 @@ import { DevModeFab, type TDevMode } from "./components/DevModeFab";
 import { AdminPage } from "./components/AdminPage";
 import { PatchNotes } from "./components/PatchNotes";
 import { PolicyPage } from "./components/PolicyPage";
+import { GiftBoxPage } from "./components/gifts/GiftBoxPage";
+import { GiftsPage } from "./components/gifts/GiftsPage";
+import { GiftWatcher } from "./components/gifts/GiftWatcher";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -29,7 +32,7 @@ import { haptic } from "./haptics";
 import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
-import { queryKeys, useMe, useProviders } from "./queries";
+import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
@@ -86,7 +89,7 @@ const AppBody = () => {
 
   const handleSignOut = () => {
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 일상 기록으로 돌려 둔다.
-    if (route.name === "settings" || route.name === "stats") navigate("/", { replace: true });
+    if (route.name === "settings" || route.name === "stats" || route.name === "gifts" || route.name === "gift-box") navigate("/", { replace: true });
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     clearAllDrafts();
@@ -189,6 +192,9 @@ const AppBody = () => {
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보이고, 팝업이 열린 동안에는 숨는다.
   const showTabs = me === undefined ? undefined : !isOnboarding && !isOverlayOpen;
   const waiting = me?.waitingQuestions ?? 0;
+  // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
+  const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
+  const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0);
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
   useEffect(() => {
@@ -199,7 +205,7 @@ const AppBody = () => {
       title: label,
       symbol,
       activeSymbol,
-      badge: path === "/decide" ? waiting : 0,
+      badge: tabBadgeOf(path, { waiting, unopened }),
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
     const canSwipeBack = canGoBack() && !isTabRoot(route) && !isOverlayOpen;
@@ -208,7 +214,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, waiting, isOverlayOpen]);
+  }, [route, showTabs, waiting, unopened, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -296,6 +302,10 @@ const AppBody = () => {
         );
       case "stats":
         return <StatsPage me={current} colors={colors} />;
+      case "gifts":
+        return <GiftsPage me={current} colors={colors} onOpenSettings={openSettings} />;
+      case "gift-box":
+        return <GiftBoxPage me={current} colors={colors} />;
       case "patch-notes":
         return <PatchNotes onOpenSettings={openSettings} />;
       case "decide-new":
@@ -356,7 +366,10 @@ const AppBody = () => {
         <div key={me.user.id}>
           {renderPage(me)}
           {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
-          {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} />}
+          {me.partner && me.couple && !me.user.leavingOn && (
+            <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
+          )}
+          {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
         </div>
       )}
       {providers?.dev && (

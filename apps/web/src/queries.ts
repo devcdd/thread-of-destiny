@@ -12,6 +12,9 @@ import {
   getQuestion,
   getStats,
   getStatsPhotos,
+  getReceivedGifts,
+  getUnseenGifts,
+  listGifts,
   listQuestions,
   listSchedules,
   loadSession,
@@ -46,6 +49,9 @@ export const queryKeys = {
   statsPhotos: ["stats", "photos"] as const,
   admin: ["admin"] as const,
   patchNotes: ["patch-notes"] as const,
+  gifts: ["gifts"] as const,
+  unseenGifts: ["gifts", "unseen"] as const,
+  receivedGifts: ["gifts", "received"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -108,6 +114,16 @@ export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryK
 export const usePatchNotes = () => useQuery({ queryKey: queryKeys.patchNotes, queryFn: getPatchNotes, staleTime: 5 * 60_000 });
 
 export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: getStats });
+
+export const useGifts = () => useQuery({ queryKey: queryKeys.gifts, queryFn: listGifts });
+
+export const useReceivedGifts = () => useQuery({ queryKey: queryKeys.receivedGifts, queryFn: getReceivedGifts });
+
+// 앱을 열 때 바로 보고, 그 뒤로는 화면을 보는 동안 가끔 본다. 푸시를 받았든 아니든 열어 보기 전까지 팝업으로 알린다.
+const UNSEEN_GIFTS_MS = 30_000;
+
+export const useUnseenGifts = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.unseenGifts, queryFn: getUnseenGifts, enabled, refetchInterval: UNSEEN_GIFTS_MS });
 
 export const useStatsPhotos = () =>
   useInfiniteQuery({

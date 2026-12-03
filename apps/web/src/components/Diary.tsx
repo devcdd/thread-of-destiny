@@ -154,11 +154,11 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           onClick={() => setIsCalendarOpen(true)}
           className={cx(
             "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40 active:opacity-60",
-            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
-            isOtherYear ? "max-[400px]:px-2.5" : "max-[340px]:px-2.5",
+            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(선물, 콕 찌르기, 설정)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
+            isOtherYear ? "max-[460px]:px-2.5" : "max-[400px]:px-2.5",
           )}
         >
-          <span className={cx("flex", isOtherYear ? "max-[400px]:hidden" : "max-[340px]:hidden")}>
+          <span className={cx("flex", isOtherYear ? "max-[460px]:hidden" : "max-[400px]:hidden")}>
             <CalendarIcon />
           </span>
           {/* 날짜마다 글자 폭이 달라 옆 화살표가 움직이지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
@@ -175,7 +175,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           disabled={isFirstDay}
           onClick={() => setSelected(addDays(selected, -1))}
           // 누르는 자리는 넓히고 음수 여백으로 머리줄 폭은 그대로 둔다.
-          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
+          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30 max-[399px]:-mx-1.5 max-[340px]:-mx-2"
         >
           <ChevronIcon direction="left" />
         </button>
@@ -184,7 +184,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           aria-label="다음날"
           disabled={isLastDay}
           onClick={() => setSelected(addDays(selected, 1))}
-          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
+          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30 max-[399px]:-mx-1.5 max-[340px]:-mx-2"
         >
           <ChevronIcon direction="right" />
         </button>

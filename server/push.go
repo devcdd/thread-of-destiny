@@ -140,9 +140,11 @@ const (
 	pushAnswer = "answer"
 	// 내 일상 기록에 상대가 하트를 보냈을 때
 	pushLike = "like"
+	// 상대가 포인트로 산 선물을 보냈을 때
+	pushGift = "gift"
 )
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift}
 
 type pushNote struct {
 	Kind  string

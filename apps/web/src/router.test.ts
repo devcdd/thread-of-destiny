@@ -9,6 +9,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/settings")).toEqual({ name: "settings" });
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });
+    expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
+    expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/admin")).toEqual({ name: "admin" });
     expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });

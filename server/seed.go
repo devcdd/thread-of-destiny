@@ -52,7 +52,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if reset {
 		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
 		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
-			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts cascade`); err != nil {
+			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts, point_grants, gifts cascade`); err != nil {
 			return err
 		}
 	} else {
@@ -114,6 +114,29 @@ func (a *app) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, ids m
 				entryID, ids[c.author], c.body, written.Add(time.Duration(i+1)*20*time.Minute)); err != nil {
 				return err
 			}
+		}
+	}
+	// 남긴 글만큼 실타래를 쌓고, 서연이 아직 열어 보지 않은 선물을 하나 받아 둔다.
+	if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, day)
+		select user_id, $3, 'entry', day from entries where user_id::text in ($1, $2)
+		on conflict (user_id, day) where reason = 'entry' do nothing`,
+		ids["male"], ids["female"], pointsPerEntry); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `insert into gifts (from_user_id, to_user_id, kind, price, created_at) values ($1, $2, 'lollipop', 300, $3)`,
+		ids["male"], ids["female"], a.now().Add(-time.Hour)); err != nil {
+		return err
+	}
+	// 캘린더와 선물함에 보이게 지난 선물도 둘 넣는다. 이미 열어 본 것이다.
+	for _, g := range []struct {
+		kind    string
+		price   int
+		daysAgo int
+	}{{"cookie", 350, 3}, {"candy", 300, 8}} {
+		at := a.now().AddDate(0, 0, -g.daysAgo)
+		if _, err := tx.Exec(ctx, `insert into gifts (from_user_id, to_user_id, kind, price, created_at, seen_at) values ($1, $2, $3, $4, $5, $5)`,
+			ids["female"], ids["male"], g.kind, g.price, at); err != nil {
+			return err
 		}
 	}
 	if err := seedQuestions(ctx, tx, coupleID, ids, a.now()); err != nil {

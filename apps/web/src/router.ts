@@ -22,7 +22,9 @@ export type TRoute =
   | { name: "policy"; page: TPolicyPage }
   | { name: "admin" }
   | { name: "settings" }
-  | { name: "stats" };
+  | { name: "stats" }
+  | { name: "gifts" }
+  | { name: "gift-box" };
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다.
@@ -43,6 +45,8 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
+  if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
+  if (path === "/gifts/box") return { name: "gift-box" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const side = params.get("side");
@@ -68,7 +72,7 @@ const historyDepth = () => {
 export const canGoBack = () => historyDepth() > 0;
 
 /** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide";
+export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "gifts";
 
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {

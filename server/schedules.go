@@ -63,7 +63,7 @@ const remindedAtExpr = `case when $12::timestamptz <= now() then now() end`
 // 한 번에 보는 범위. 달력 한 장과 다가오는 한 해 목록이 들어간다.
 const scheduleRangeMaxDays = 400
 
-// GET /api/schedules?from=YYYY-MM-DD&to=YYYY-MM-DD — 그 사이에 걸친 일정과 기념일을 준다. 둘 다 포함한다.
+// GET /api/schedules?from=YYYY-MM-DD&to=YYYY-MM-DD — 그 사이에 걸친 일정과 기념일, 주고받은 선물을 준다. 둘 다 포함한다.
 func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 	from, err := parseDay(r.URL.Query().Get("from"))
 	if err != nil {
@@ -104,7 +104,12 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	anniversaries := mergeAnniversaries(anniversariesBetween(startedOn, from, to), birthdaysBetween(birthdays, from, to))
-	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries})
+	gifts, err := a.giftsBetween(ctx, u, from, to)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries, "gifts": gifts})
 }
 
 func readScheduleInput(w http.ResponseWriter, r *http.Request) (scheduleInput, scheduleFields, bool) {

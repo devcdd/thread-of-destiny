@@ -25,6 +25,10 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 - Kakao Developers의 플랫폼 > iOS에 번들 ID `kr.co.cdd.threadofdestiny`를 등록해야 SDK 로그인이 된다.
 - 서버 `.env`에 `KAKAO_APP_ID`가 있어야 웹이 앱 로그인을 쓴다(`/api/auth/providers`의 `kakaoNative`). 없으면 앱 안에서 카카오 웹 로그인 페이지를 연다.
 
+## 앱에서 열기
+
+웹의 "앱에서 열기" 버튼(초대 확인 화면, 초대 보내는 화면)은 `threadofdestiny://open?path=<우리 주소>`로 앱을 연다. 주소 스킴은 `Config/Info.plist`의 `CFBundleURLTypes`에 있고, `WebShell.open(url:)`이 path를 앱 안에서 연다. 앱이 없어서 1.6초 안에 화면이 넘어가지 않으면 웹이 App Store로 보낸다(`apps/web/src/appLink.ts`). 1.0.6 이하 앱은 이 스킴을 몰라서 App Store 페이지가 열린다.
+
 ## 웹과 주고받는 메시지
 
 웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다. 메인 프레임이면서 출처(scheme, host, port)가 `TOD_BASE_URL`과 같은 메시지만 받는다. 앱 안에서 연 카카오 페이지나 iframe이 보낸 메시지는 오류로 reject한다.

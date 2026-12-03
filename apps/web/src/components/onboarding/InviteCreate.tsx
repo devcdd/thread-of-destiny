@@ -7,6 +7,7 @@ import { KAKAO_BUTTON } from "../LoginScreen";
 import { useToast } from "../Toast";
 import { Avatar, Button, DateInput } from "../ui";
 import { Centered } from "./Centered";
+import { OpenInApp } from "./OpenInApp";
 
 const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
 
@@ -139,6 +140,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
         </div>
       )}
       {error && <p className="mt-4 text-center text-[0.9rem] text-thread">{error}</p>}
+      <OpenInApp path="/" label="앱에서 이어 하기" description="iPhone 앱에서 쓰면 알림도 받을 수 있어요. 앱에서는 같은 방법으로 한 번 더 로그인해 주세요." />
       <p className="mt-8 text-center text-[0.8rem] text-muted">상대가 초대를 받으면 이 화면이 저절로 넘어가요.</p>
       {!user.partnerLeftOn && (
         <p className="mt-2 text-center text-[0.8rem] break-keep text-muted">쓰던 계정이 있다면 로그아웃하고 그때 쓴 로그인 방법으로 들어와 주세요.</p>

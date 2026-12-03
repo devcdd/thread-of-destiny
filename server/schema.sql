@@ -303,3 +303,43 @@ with first_run as (
 )
 update users set push_muted = array_append(push_muted, 'chat')
 where exists (select 1 from first_run) and 'comment' = any(push_muted) and not ('chat' = any(push_muted));
+
+-- 실타래(선물을 사는 재화, 코드와 API에서는 points). 쌓이거나 빠진 일을 한 줄씩 둔다.
+-- reason이 entry면 그날(day) 처음 남긴 일상 기록으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
+-- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
+-- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
+create table if not exists point_grants (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    amount int not null check (amount <> 0),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass')),
+    day date,
+    note text,
+    granted_by uuid references users(id) on delete set null,
+    created_at timestamptz not null default now(),
+    seen_at timestamptz,
+    gift_id uuid unique,
+    check (reason <> 'entry' or day is not null)
+);
+create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
+-- 선물. 보낸 사람의 실타래에서 price만큼 빠진다. seen_at은 받은 사람이 화면에서 선물을 열어 본 때다.
+create table if not exists gifts (
+    id uuid primary key default gen_random_uuid(),
+    from_user_id uuid not null references users(id) on delete cascade,
+    to_user_id uuid not null references users(id) on delete cascade,
+    kind text not null,
+    price int not null check (price > 0),
+    created_at timestamptz not null default now(),
+    seen_at timestamptz,
+    -- 받은 사람이 실타래로 바꾼 때. 보낸 사람에게는 알리지 않고 보낸 기록도 그대로 보여 준다.
+    exchanged_at timestamptz
+);
+create index if not exists gifts_to_user on gifts (to_user_id, created_at desc);
+create index if not exists gifts_from_user on gifts (from_user_id, created_at desc);
+-- 선물 기능을 넣기 전에 남긴 일상 기록도 한 번만 실타래로 쳐 준다. 그때는 기념일을 따지지 않고 모두 100개씩이다.
+with first_run as (
+    insert into data_migrations (name) values ('backfill-entry-points') on conflict do nothing returning 1
+)
+insert into point_grants (user_id, amount, reason, day)
+select user_id, 100, 'entry', day from entries where exists (select 1 from first_run)
+on conflict (user_id, day) where reason = 'entry' do nothing;

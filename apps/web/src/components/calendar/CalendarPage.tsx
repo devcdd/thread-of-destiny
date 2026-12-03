@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
-import type { IAnniversary, IMe, ISchedule } from "../../api";
+import type { IAnniversary, IGift, IMe, ISchedule } from "../../api";
 import { inkOf, tintOf } from "../../colors";
 import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "../../dates";
 import { formatDDay, UPCOMING_DAYS } from "../../dday";
 import { haptic } from "../../haptics";
+import { josa } from "../../josa";
 import { useSchedules } from "../../queries";
+import { navigate } from "../../router";
+import { GiftArt } from "../gifts/GiftArt";
 import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
@@ -15,6 +18,9 @@ import { SubscribeDialog } from "./SubscribeDialog";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
+
+// 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
+const CELL_GIFTS = 3;
 
 const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.endsOn;
 
@@ -27,7 +33,7 @@ interface ICalendarPageProps {
   onOpenSettings: () => void;
 }
 
-/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일을 한 달력에 보여 준다 */
+/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물을 한 달력에 보여 준다 */
 export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(initialDay ?? today);
@@ -42,6 +48,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
   const upcomingQuery = useSchedules(today, addDays(today, UPCOMING_DAYS));
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
+  const gifts = monthQuery.data?.gifts ?? [];
   const error = monthQuery.error?.message ?? upcomingQuery.error?.message;
 
   const authorOf = (userId: string) =>
@@ -66,6 +73,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
   const itemsOf = (day: string) => ({
     anniversaries: anniversaries.filter(a => a.day === day),
     schedules: schedules.filter(s => coversDay(s, day)),
+    gifts: gifts.filter(g => g.day === day),
   });
   const selectedItems = itemsOf(selected);
 
@@ -155,6 +163,8 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                 }),
               ];
               const isSelected = day === selected;
+              // 선물 줄이 들어간 칸은 일정 이름을 한 줄 덜 넣어서 칸 높이가 다른 칸과 같게 둔다.
+              const cellLabels = items.gifts.length > 0 ? CELL_ITEMS - 1 : CELL_ITEMS;
               return (
                 <button
                   key={day}
@@ -186,7 +196,15 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                       {Number(day.slice(8))}
                     </span>
                   )}
-                  {labels.slice(0, CELL_ITEMS).map(label => (
+                  {items.gifts.length > 0 && (
+                    // 그날 주고받은 선물. 날짜 아래 한 줄에 작게 겹쳐 둔다.
+                    <span className="flex justify-center -space-x-1.5">
+                      {items.gifts.slice(0, CELL_GIFTS).map(gift => (
+                        <GiftArt key={gift.id} kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-[18px] sm:size-6" />
+                      ))}
+                    </span>
+                  )}
+                  {labels.slice(0, cellLabels).map(label => (
                     <span
                       key={label.key}
                       className="overflow-hidden rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]"
@@ -195,7 +213,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                       {label.text}
                     </span>
                   ))}
-                  {labels.length > CELL_ITEMS && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{labels.length - CELL_ITEMS}</span>}
+                  {labels.length > cellLabels && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{labels.length - cellLabels}</span>}
                 </button>
               );
             })}
@@ -209,7 +227,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
             일정 추가
           </Button>
         </div>
-        {selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 ? (
+        {selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
           // 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다.
           !monthQuery.isPending &&
           !monthQuery.isPlaceholderData && (
@@ -222,6 +240,9 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
             ))}
             {selectedItems.schedules.map(s => (
               <ScheduleRow key={s.id} schedule={s} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
+            ))}
+            {selectedItems.gifts.map(g => (
+              <GiftRow key={g.id} gift={g} partnerName={partner?.nickname ?? "상대"} accent={g.fromMe ? colors.mine : colors.partner} />
             ))}
           </ul>
         )}
@@ -380,6 +401,25 @@ const ScheduleRow = ({
         </span>
       </span>
       {dDay && <DDay text={dDay} />}
+      <span className="shrink-0 text-muted">
+        <ChevronIcon direction="right" />
+      </span>
+    </button>
+  </li>
+);
+
+/** 그날 주고받은 선물. 누르면 선물 화면으로 간다 */
+const GiftRow = ({ gift, partnerName, accent }: { gift: IGift; partnerName: string; accent: string }) => (
+  <li>
+    <button
+      type="button"
+      onClick={() => navigate(gift.fromMe ? "/gifts" : "/gifts/box")}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-left hover:border-ink/30"
+    >
+      <GiftArt kind={gift.kind} still accent={accent} className="size-9" />
+      <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
+        {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 선물했어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
+      </span>
       <span className="shrink-0 text-muted">
         <ChevronIcon direction="right" />
       </span>

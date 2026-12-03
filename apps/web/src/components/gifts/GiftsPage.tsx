@@ -1,0 +1,280 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { buyPasses, sendGift, type IGift, type IGiftItem, type IGifts, type IMe } from "../../api";
+import { formatRelativeTime } from "../../dates";
+import { josa } from "../../josa";
+import { queryKeys, useGifts } from "../../queries";
+import { navigate } from "../../router";
+import { PageHeader } from "../PageHeader";
+import { useToast } from "../Toast";
+import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "../ui";
+import { GiftArt } from "./GiftArt";
+
+const formatNumber = (n: number) => n.toLocaleString("ko-KR");
+
+interface IColors {
+  mine: string;
+  partner: string;
+}
+
+/** 선물 탭. 실타래를 보여 주고, 실타래로 선물을 사서 보내고, 주고받은 선물을 모아 본다 */
+export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: IColors; onOpenSettings: () => void }) => {
+  const giftsQuery = useGifts();
+  const data = giftsQuery.data;
+  const [picked, setPicked] = useState<IGiftItem>();
+  const partnerName = me.partner?.nickname ?? "상대";
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader onOpenSettings={onOpenSettings}>
+        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">선물</h1>
+      </PageHeader>
+      {!data ? (
+        <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
+      ) : (
+        <>
+          <Wallet data={data} />
+          <button
+            type="button"
+            onClick={() => navigate("/gifts/box")}
+            className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-3.5 text-left hover:border-ink/30 active:opacity-60"
+          >
+            <span className="flex -space-x-2">
+              {data.catalog.slice(0, 3).map(item => (
+                <GiftArt key={item.kind} kind={item.kind} still accent={colors.partner} className="size-8" />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">내 선물함</span>
+              <span className="block text-[0.8rem] text-muted">받은 선물 모아 보기</span>
+            </span>
+            <span className="-mr-1 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+          <section className="mt-6">
+            <h2 className="px-1 font-bold">{partnerName}님에게 선물하기</h2>
+            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {data.catalog.map(item => {
+                const isShort = data.points < item.price;
+                return (
+                  <li key={item.kind}>
+                    <button
+                      type="button"
+                      onClick={() => setPicked(item)}
+                      className={cx(
+                        "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-3 pt-3 pb-3.5 hover:border-ink/30 active:opacity-60",
+                        isShort && "opacity-55",
+                      )}
+                    >
+                      <GiftArt kind={item.kind} accent={colors.mine} className="size-24" />
+                      <span className="mt-1 text-[0.95rem] font-bold">{item.name}</span>
+                      <Price amount={item.price} className="mt-0.5" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          {me.passes && data.passPrice && <PassShop passPrice={data.passPrice} points={data.points} passesLeft={me.passes.left} />}
+          <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
+        </>
+      )}
+      {picked && data && <SendModal item={picked} points={data.points} partnerName={partnerName} accent={colors.mine} onClose={() => setPicked(undefined)} />}
+    </main>
+  );
+};
+
+const Price = ({ amount, className }: { amount: number; className?: string }) => (
+  <span className={cx("flex items-center gap-1 text-[0.9rem] text-muted tabular-nums", className)}>
+    <YarnIcon className="size-4" />
+    {formatNumber(amount)}
+  </span>
+);
+
+const Wallet = ({ data }: { data: IGifts }) => (
+  <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
+    <div className="flex items-center gap-3">
+      <YarnIcon className="size-10" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[0.85rem] text-muted">내 실타래</p>
+        <p className="text-[1.6rem] leading-tight font-bold tabular-nums">
+          {formatNumber(data.points)}
+          <span className="ml-0.5 text-[1rem] font-normal text-muted">개</span>
+        </p>
+      </div>
+    </div>
+    <p className="mt-3 text-[0.85rem] break-keep text-muted">
+      일상 기록을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
+    </p>
+    {data.feverToday && (
+      <p className="mt-3 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
+        오늘은 {data.feverToday}! 피버타임이라 일상 기록을 남기면 실타래 {data.pointsPerFever}개를 받아요
+      </p>
+    )}
+  </section>
+);
+
+const SendModal = ({
+  item,
+  points,
+  partnerName,
+  accent,
+  onClose,
+}: {
+  item: IGiftItem;
+  points: number;
+  partnerName: string;
+  accent: string;
+  onClose: () => void;
+}) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string>();
+  const left = points - item.price;
+
+  const send = async () => {
+    setIsSending(true);
+    setError(undefined);
+    try {
+      const result = await sendGift(item.kind);
+      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous =>
+        previous ? { ...previous, points: result.points, gifts: [result.gift, ...previous.gifts] } : previous,
+      );
+      // 캘린더 칸에도 오늘 보낸 선물 그림이 들어간다.
+      void queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      const did = `${partnerName}님에게 ${josa(item.name, "을", "를")} 보냈어요`;
+      toast(result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`, "success", <HeartIcon filled className="size-4 text-thread" />);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <Modal label={`${item.name} 선물하기`} title={`${partnerName}님에게 ${item.name} 보내기`} onClose={onClose}>
+      <GiftArt kind={item.kind} accent={accent} className="mx-auto size-36" />
+      <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
+        <YarnIcon />
+        <span className="tabular-nums">실타래 {formatNumber(item.price)}개를 써요</span>
+      </div>
+      <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
+        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 일상 기록을 남기면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
+      </p>
+      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" disabled={left < 0 || isSending} onClick={() => void send()}>
+          {isSending ? "보내는 중" : "선물 보내기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
+const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: IColors }) => (
+  <section className="mt-6">
+    <h2 className="px-1 font-bold">주고받은 선물</h2>
+    {gifts.length === 0 ? (
+      <p className="mt-3 rounded-3xl border border-line bg-card px-5 py-6 text-center text-[0.9rem] text-muted">아직 주고받은 선물이 없어요</p>
+    ) : (
+      <ul className="mt-3 flex flex-col rounded-3xl border border-line bg-card px-4">
+        {gifts.map(gift => (
+          <li key={gift.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
+            <GiftArt kind={gift.kind} small accent={gift.fromMe ? colors.mine : colors.partner} className="size-11" />
+            <p className="min-w-0 flex-1 text-[0.9rem] break-keep">
+              {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 보냈어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
+              {gift.exchanged && <span className="text-muted"> · 실타래로 바꿈</span>}
+            </p>
+            <span className="shrink-0 text-[0.8rem] text-muted">{formatRelativeTime(gift.createdAt)}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
+// 한 번에 살 수 있는 이용권 수. 서버 passBuyMax와 맞춘다.
+const PASS_BUY_MAX = 10;
+
+/** 지난 날짜 쓰기 이용권을 실타래로 산다 */
+const PassShop = ({ passPrice, points, passesLeft }: { passPrice: number; points: number; passesLeft: number }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <section className="mt-6">
+      <h2 className="px-1 font-bold">이용권</h2>
+      <div className="mt-3 flex items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4">
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">지난 날짜 쓰기 이용권</span>
+          <span className="block text-[0.85rem] break-keep text-muted">
+            그제보다 지난 날에도 일상 기록을 남길 수 있어요. 지금 {passesLeft}장 있어요.
+          </span>
+        </span>
+        <Button size="sm" disabled={points < passPrice} onClick={() => setIsOpen(true)}>
+          <YarnIcon className="size-4" />
+          {formatNumber(passPrice)}
+        </Button>
+      </div>
+      {isOpen && <BuyPassModal passPrice={passPrice} points={points} passesLeft={passesLeft} onClose={() => setIsOpen(false)} />}
+    </section>
+  );
+};
+
+const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: number; points: number; passesLeft: number; onClose: () => void }) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const affordable = Math.max(1, Math.min(PASS_BUY_MAX, Math.floor(points / passPrice)));
+  const [count, setCount] = useState(1);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const cost = passPrice * count;
+
+  const buy = async () => {
+    setIsSaving(true);
+    setError(undefined);
+    try {
+      const result = await buyPasses(count);
+      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
+      // 이용권 수는 내 정보에 있다.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      toast(`이용권 ${count}장을 샀어요. 이제 ${result.passes.left}장 있어요`);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Modal label="이용권 사기" title="지난 날짜 쓰기 이용권 사기" onClose={onClose}>
+      <div className="flex items-center justify-center gap-4">
+        <Button aria-label="한 장 덜" disabled={count <= 1} onClick={() => setCount(value => value - 1)}>
+          −
+        </Button>
+        <span className="w-16 text-center text-[1.4rem] font-bold tabular-nums">{count}장</span>
+        <Button aria-label="한 장 더" disabled={count >= affordable} onClick={() => setCount(value => value + 1)}>
+          +
+        </Button>
+      </div>
+      <div className="mt-3 flex items-center justify-center gap-1.5 text-[0.95rem]">
+        <YarnIcon />
+        <span className="tabular-nums">실타래 {formatNumber(cost)}개를 써요</span>
+      </div>
+      <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
+        사고 나면 이용권 {passesLeft + count}장, 실타래 {formatNumber(points - cost)}개가 남아요
+      </p>
+      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" disabled={points < cost || isSaving} onClick={() => void buy()}>
+          {isSaving ? "사는 중" : "사기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};

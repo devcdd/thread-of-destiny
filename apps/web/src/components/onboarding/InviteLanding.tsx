@@ -6,6 +6,7 @@ import { navigate } from "../../router";
 import { LoginButtons } from "../LoginScreen";
 import { Avatar, Button } from "../ui";
 import { Centered } from "./Centered";
+import { OpenInApp } from "./OpenInApp";
 
 const formatFullDate = (day: string) => {
   const [y, m, d] = day.split("-").map(Number);
@@ -128,6 +129,11 @@ export const InviteLanding = ({
           </Button>
         </div>
       )}
+      <OpenInApp
+        path={`/invite?code=${encodeURIComponent(invite.code)}`}
+        label="앱에서 초대 받기"
+        description="운명의 실 앱이 있으면 앱에서 바로 이어져요. 앱이 없으면 App Store로 안내해요."
+      />
     </Centered>
   );
 };

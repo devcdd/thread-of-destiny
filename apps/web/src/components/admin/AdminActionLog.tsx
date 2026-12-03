@@ -5,6 +5,7 @@ import { formatAdminTime } from "./format";
 
 const ACTION_LABELS: Record<TAdminActionKind, string> = {
   passes: "이용권",
+  points: "실타래",
   withdraw: "탈퇴 처리",
   restore: "탈퇴 취소",
   purge: "즉시 삭제",
