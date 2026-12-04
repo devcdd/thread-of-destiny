@@ -7,14 +7,17 @@ import { useHoldRepeat } from "../useHoldRepeat";
 import { PokeArt } from "./PokeArt";
 import { Modal, Segmented } from "./ui";
 
-// 짧게 탭해도 눌린 그림이 보이도록 뗀 뒤에도 이만큼 눌린 채로 둔다.
-const PRESS_MS = 140;
+// 짧게 탭해도 손이 끝까지 찔러 들어가는 게 보이도록 뗀 뒤에도 이만큼 눌린 채로 둔다. PokeArt의 JAB_IN과 맞춘다.
+const PRESS_MS = 220;
 
 /** 머리줄 콕 찌르기 버튼이 여는 팝업. 큰 버튼을 누를 때마다 한 번, 꾹 누르면 점점 빠르게 찌른다 */
 export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: string; isQuiet: boolean; onClose: () => void }) => {
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
   const [style, setStyle] = usePokeStyle();
   const [bump, setBump] = useState(0);
+  const [hit, setHit] = useState(0);
+  // 누르는 순간 이미 닿는 느낌(출렁임과 햅틱)을 냈으면, 뗄 때 오는 click에서는 다시 내지 않는다.
+  const hasStruckRef = useRef(false);
   const [isPressed, setIsPressed] = useState(false);
   // 꾹 눌러 연달아 찌르는 중인지. 그동안 그림 전체가 바들바들 떨린다.
   const [isRepeating, setIsRepeating] = useState(false);
@@ -28,8 +31,13 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
       if (!isHoldingRef.current) setIsPressed(false);
     }, PRESS_MS);
   };
-  const pokeOne = () => {
+  const strike = () => {
     haptic("medium");
+    setHit(value => value + 1);
+  };
+  const pokeOne = () => {
+    if (hasStruckRef.current) hasStruckRef.current = false;
+    else strike();
     addPoke();
     setBump(value => value + 1);
     setIsPressed(true);
@@ -56,6 +64,8 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
             if (event.button !== 0) return;
             isHoldingRef.current = true;
             setIsPressed(true);
+            hasStruckRef.current = true;
+            strike();
           }}
           onPointerUp={letGo(hold.handlers.onPointerUp)}
           onPointerLeave={letGo(hold.handlers.onPointerLeave)}
@@ -65,7 +75,7 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
           }}
           className="relative size-56 touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-none"
         >
-          <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} bump={bump} />
+          <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} hit={hit} bump={bump} />
         </button>
         <p className="h-6 text-[0.95rem] font-semibold text-thread tabular-nums" aria-live="polite">
           {pending > 0 ? `${pending}번 모으는 중` : ""}

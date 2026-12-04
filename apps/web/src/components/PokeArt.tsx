@@ -9,12 +9,14 @@ const SLEEVE = "#cfdcea";
 const CREAM = "#fff6ec";
 const BLUSH = "#ffb3b8";
 const LINE = { strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-// 누를 때 손이 들어가는 시간. 짧아야 콕 찌르는 맛이 난다.
-const JAB = "transform 70ms ease-out";
+// 누르면 목표보다 살짝 더 깊이 찔렀다가 되돌아오고, 떼면 스프링처럼 튀며 물러난다. 끝을 넘었다 오는 베지어로 낸다.
+const JAB_IN = "transform 220ms cubic-bezier(0.3, 1.7, 0.55, 1)";
+const JAB_OUT = "transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1)";
 // 하트나 음표가 떠오르는 효과. 하트 자신의 가운데를 기준으로 커졌다 줄어든다.
 const POP = "origin-center [transform-box:fill-box] motion-safe:animate-[poke-heart_600ms_ease-out_both] motion-reduce:hidden";
 
-type TArtProps = { isPressed: boolean; isRepeating: boolean; bump: number };
+/** hit은 손가락이 닿을 때마다 오르고, bump는 실제로 찌르기가 하나 쌓일 때마다 오른다 */
+type TArtProps = { isPressed: boolean; isRepeating: boolean; hit: number; bump: number };
 
 /**
  * 끝이 (x, y)에 오는 사람 손. 손바닥 쪽에서 본 모양이라 손톱은 없다. 검지만 펴서 아래로 찌르고 나머지는 접었다.
@@ -42,7 +44,7 @@ const Hand = ({ x, y, angle = 0, scale = 1 }: { x: number; y: number; angle?: nu
  * 꾹 눌러 연달아 찌를 때는 찌를 때마다 손을 잠깐 뺐다가 다시 넣는다
  */
 const Jab = ({ isPressed, isRepeating, bump, dx, dy, children }: { isPressed: boolean; isRepeating: boolean; bump: number; dx: number; dy: number; children: React.ReactNode }) => (
-  <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: JAB }}>
+  <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: isPressed ? JAB_IN : JAB_OUT }}>
     <g
       key={bump}
       className={isRepeating ? "motion-safe:animate-[poke-jab_110ms_ease-out]" : undefined}
@@ -53,9 +55,19 @@ const Jab = ({ isPressed, isRepeating, bump, dx, dy, children }: { isPressed: bo
   </g>
 );
 
-/** 찔린 쪽. 찌를 때마다 말랑하게 눌렸다가 돌아온다 */
-const Squish = ({ bump, children }: { bump: number; children: React.ReactNode }) => (
-  <g key={bump} className={bump > 0 ? "origin-center [transform-box:fill-box] motion-safe:animate-[poke-squish_150ms_ease-out]" : undefined}>
+/**
+ * 찔린 쪽. 손가락이 닿을 때마다 젤리처럼 찌그러졌다 늘어났다 하며 가라앉는다.
+ * 옆에서 찌르면 가로로(x), 위에서 누르면 세로로(y) 출렁이고, 손가락 반대쪽 끝을 붙잡고 흔들린다
+ */
+const Squish = ({ hit, axis, children }: { hit: number; axis: "x" | "y"; children: React.ReactNode }) => (
+  <g
+    key={hit}
+    className={cx(
+      "[transform-box:fill-box]",
+      axis === "x" ? "origin-left" : "origin-bottom",
+      hit > 0 && (axis === "x" ? "motion-safe:animate-[poke-jelly-x_480ms_ease-out]" : "motion-safe:animate-[poke-jelly-y_480ms_ease-out]"),
+    )}
+  >
     {children}
   </g>
 );
@@ -78,9 +90,9 @@ const Cheeks = ({ left, right, y, size = 8 }: { left: number; right: number; y: 
 );
 
 /** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다 */
-const CheekArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
+const CheekArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
   <>
-    <Squish bump={bump}>
+    <Squish hit={hit} axis="x">
     <path
       d={
         isPressed
@@ -113,9 +125,9 @@ const CheekArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
 );
 
 /** 위에서 모찌를 누른다. 누르면 납작하게 퍼지고 양옆이 흔들린다 */
-const MochiArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
+const MochiArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
   <>
-    <Squish bump={bump}>
+    <Squish hit={hit} axis="y">
     <ellipse cx={100} cy={170} rx={74} ry={9} className="fill-line" />
     <path
       d={isPressed ? "M24 166C18 126 56 110 84 114Q100 126 116 114C144 110 182 126 176 166Z" : "M32 166C28 112 64 92 100 92C136 92 172 112 168 166Z"}
@@ -146,9 +158,9 @@ const MochiArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
 );
 
 /** 위에서 큰 하트 가운데를 누른다. 누를 때마다 작은 하트가 하나씩 튀어 오른다 */
-const HeartArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
+const HeartArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
   <>
-    <Squish bump={bump}>
+    <Squish hit={hit} axis="y">
     <path
       d={
         isPressed
@@ -183,9 +195,9 @@ const HeartArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
 );
 
 /** 초인종을 누른다. 누를 때마다 음표가 떠오르고 띵동 글자가 보인다 */
-const BellArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
+const BellArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
   <>
-    <Squish bump={bump}>
+    <Squish hit={hit} axis="y">
     <rect x={54} y={70} width={92} height={118} rx={22} className="fill-card stroke-ink" {...LINE} />
     <rect x={78} y={88} width={44} height={16} rx={5} fill="#ffe27a" className="stroke-ink" strokeWidth={2} />
     <circle cx={100} cy={146} r={27} className="fill-line stroke-ink" {...LINE} />

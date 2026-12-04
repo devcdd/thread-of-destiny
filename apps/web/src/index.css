@@ -164,16 +164,46 @@ body {
   }
 }
 
-/* 찔린 쪽이 찌를 때마다 말랑하게 눌렸다가 돌아온다 */
-@keyframes poke-squish {
+/* 찔린 쪽이 손가락이 닿을 때마다 젤리처럼 찌그러졌다 늘어났다 하며 가라앉는다. y는 위에서, x는 옆에서 눌릴 때 쓴다 */
+@keyframes poke-jelly-y {
   0% {
-    transform: scale(1);
+    transform: scale(1, 1);
   }
-  35% {
-    transform: scale(1.04, 0.95);
+  18% {
+    transform: scale(1.1, 0.86);
+  }
+  36% {
+    transform: scale(0.95, 1.06);
+  }
+  54% {
+    transform: scale(1.04, 0.97);
+  }
+  72% {
+    transform: scale(0.99, 1.015);
   }
   100% {
-    transform: scale(1);
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes poke-jelly-x {
+  0% {
+    transform: scale(1, 1);
+  }
+  18% {
+    transform: scale(0.86, 1.1);
+  }
+  36% {
+    transform: scale(1.06, 0.95);
+  }
+  54% {
+    transform: scale(0.97, 1.04);
+  }
+  72% {
+    transform: scale(1.015, 0.99);
+  }
+  100% {
+    transform: scale(1, 1);
   }
 }
 
