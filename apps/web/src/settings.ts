@@ -20,6 +20,7 @@ const PAPER_COLORS = { light: "#f7f7f5", dark: "#1b1a18" };
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
+const POKE_STYLE_KEY = "tod.pokeStyle";
 
 const read = (key: string) => {
   try {
@@ -41,6 +42,22 @@ const write = (key: string, value: string) => {
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+
+export type TPokeStyle = "cheek" | "mochi" | "heart" | "bell";
+
+export const POKE_STYLE_OPTIONS: { id: TPokeStyle; label: string }[] = [
+  { id: "cheek", label: "볼 콕" },
+  { id: "mochi", label: "모찌" },
+  { id: "heart", label: "하트" },
+  { id: "bell", label: "초인종" },
+];
+
+/** 콕 찌르기 팝업의 버튼 모양. 글꼴처럼 이 기기에서만 쓰는 취향이다 */
+export const usePokeStyle = () => {
+  const [style, setStyle] = useState<TPokeStyle>(() => POKE_STYLE_OPTIONS.find(option => option.id === read(POKE_STYLE_KEY))?.id ?? "cheek");
+  useEffect(() => write(POKE_STYLE_KEY, style), [style]);
+  return [style, setStyle] as const;
+};
 
 /** 글꼴은 이 기기에서만 쓰는 취향이라 서버에 두지 않는다 */
 export const useFont = () => {
