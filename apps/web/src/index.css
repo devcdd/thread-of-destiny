@@ -151,19 +151,6 @@ body {
   }
 }
 
-/* 꾹 눌러 연달아 찌를 때 찌를 때마다 손을 잠깐 뺐다가 다시 넣는다. 뺄 방향은 그림마다 --jab-x, --jab-y로 준다 */
-@keyframes poke-jab {
-  0% {
-    transform: translate(0, 0);
-  }
-  40% {
-    transform: translate(var(--jab-x), var(--jab-y));
-  }
-  100% {
-    transform: translate(0, 0);
-  }
-}
-
 /* 찔린 쪽이 손가락이 닿을 때마다 젤리처럼 찌그러졌다 늘어났다 하며 가라앉는다. y는 위에서, x는 옆에서 눌릴 때 쓴다 */
 @keyframes poke-jelly-y {
   0% {

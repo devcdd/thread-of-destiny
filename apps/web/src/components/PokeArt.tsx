@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { TPokeStyle } from "../settings";
 import { cx } from "./ui";
 
@@ -39,21 +40,35 @@ const Hand = ({ x, y, angle = 0, scale = 1 }: { x: number; y: number; angle?: nu
   </g>
 );
 
+// 찌를 때마다 손을 물러나 있던 거리의 이만큼만 살짝 뺐다가 다시 넣는다. 더 크면 연타할 때 눈이 아프다.
+const PULL_RATIO = 0.35;
+const PULL_MS = 90;
+// 매번 처음부터 도는 키프레임 대신 transition으로 지금 자리에서 이어 움직여서, 빠르게 눌러도 손이 튀지 않는다.
+const PULL_OUT = "transform 90ms ease-out";
+const PULL_IN = "transform 160ms ease-in-out";
+
 /**
  * 누르지 않을 때 손을 (dx, dy)만큼 물려 두었다가, 누르면 제자리로 찔러 넣는다.
- * 꾹 눌러 연달아 찌를 때는 찌를 때마다 손을 잠깐 뺐다가 다시 넣는다
+ * 연타하든 꾹 눌러 연달아 찌르든 찌를 때마다 손을 살짝 뺐다가 다시 찌른다. 연타하는 동안에는 눌린 채라 이게 없으면 손이 멈춰 보인다
  */
-const Jab = ({ isPressed, isRepeating, bump, dx, dy, children }: { isPressed: boolean; isRepeating: boolean; bump: number; dx: number; dy: number; children: React.ReactNode }) => (
-  <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: isPressed ? JAB_IN : JAB_OUT }}>
-    <g
-      key={bump}
-      className={isRepeating ? "motion-safe:animate-[poke-jab_110ms_ease-out]" : undefined}
-      style={{ "--jab-x": `${dx * 0.6}px`, "--jab-y": `${dy * 0.6}px` } as React.CSSProperties}
-    >
-      {children}
+const Jab = ({ isPressed, bump, dx, dy, children }: { isPressed: boolean; bump: number; dx: number; dy: number; children: React.ReactNode }) => {
+  const [isPulled, setIsPulled] = useState(false);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    if (bump === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setIsPulled(true);
+    // 다음 찌르기가 와도 앞 타이머를 지우지 않는다. 지우면 꾹 누르는 동안 손이 빠진 채 멈춘다.
+    timersRef.current.push(setTimeout(() => setIsPulled(false), PULL_MS));
+  }, [bump]);
+  useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
+  return (
+    <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: isPressed ? JAB_IN : JAB_OUT }}>
+      <g style={{ transform: isPulled ? `translate(${dx * PULL_RATIO}px, ${dy * PULL_RATIO}px)` : "none", transition: isPulled ? PULL_OUT : PULL_IN }}>
+        {children}
+      </g>
     </g>
-  </g>
-);
+  );
+};
 
 /**
  * 찔린 쪽. 손가락이 닿을 때마다 젤리처럼 찌그러졌다 늘어났다 하며 가라앉는다.
@@ -90,7 +105,7 @@ const Cheeks = ({ left, right, y, size = 8 }: { left: number; right: number; y: 
 );
 
 /** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다 */
-const CheekArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
+const CheekArt = ({ isPressed, hit, bump }: TArtProps) => (
   <>
     <Squish hit={hit} axis="x">
     <path
@@ -118,14 +133,14 @@ const CheekArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
     )}
     <Cheeks left={56} right={112} y={126} />
     </Squish>
-    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={14} dy={0}>
+    <Jab isPressed={isPressed} bump={bump} dx={14} dy={0}>
       <Hand x={131} y={124} angle={78} scale={0.44} />
     </Jab>
   </>
 );
 
 /** 위에서 모찌를 누른다. 누르면 납작하게 퍼지고 양옆이 흔들린다 */
-const MochiArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
+const MochiArt = ({ isPressed, hit, bump }: TArtProps) => (
   <>
     <Squish hit={hit} axis="y">
     <ellipse cx={100} cy={170} rx={74} ry={9} className="fill-line" />
@@ -151,14 +166,14 @@ const MochiArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
       </>
     )}
     </Squish>
-    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={0} dy={-26}>
+    <Jab isPressed={isPressed} bump={bump} dx={0} dy={-26}>
       <Hand x={100} y={120} scale={0.5} />
     </Jab>
   </>
 );
 
 /** 위에서 큰 하트 가운데를 누른다. 누를 때마다 작은 하트가 하나씩 튀어 오른다 */
-const HeartArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
+const HeartArt = ({ isPressed, hit, bump }: TArtProps) => (
   <>
     <Squish hit={hit} axis="y">
     <path
@@ -188,14 +203,14 @@ const HeartArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
       </>
     )}
     </Squish>
-    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={0} dy={-24}>
+    <Jab isPressed={isPressed} bump={bump} dx={0} dy={-24}>
       <Hand x={100} y={102} scale={0.5} />
     </Jab>
   </>
 );
 
 /** 초인종을 누른다. 누를 때마다 음표가 떠오르고 띵동 글자가 보인다 */
-const BellArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
+const BellArt = ({ isPressed, hit, bump }: TArtProps) => (
   <>
     <Squish hit={hit} axis="y">
     <rect x={54} y={70} width={92} height={118} rx={22} className="fill-card stroke-ink" {...LINE} />
@@ -218,7 +233,7 @@ const BellArt = ({ isPressed, isRepeating, hit, bump }: TArtProps) => (
       </>
     )}
     </Squish>
-    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={6} dy={-22}>
+    <Jab isPressed={isPressed} bump={bump} dx={6} dy={-22}>
       <Hand x={104} y={144} angle={-14} scale={0.46} />
     </Jab>
   </>
