@@ -27,6 +27,7 @@ import { haptic, type THaptic } from "../haptics";
 import { navigate } from "../router";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
+import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeButton";
 import { CountedTextarea } from "./CountedTextarea";
 import { LikeButton } from "./LikeButton";
 import { queryKeys } from "../queries";
@@ -391,10 +392,13 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
   const toast = useToast();
+  const like = useCommentLike(comment);
+  const doubleTap = useDoubleTap(like.like);
 
   return (
     <li className="text-[0.9rem] leading-snug">
-      <div className="flex items-start gap-2">
+      {/* 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. 끄는 것은 하트 버튼으로만 한다. */}
+      <div className={cx("flex items-start gap-2", !isMine && "touch-manipulation")} {...(!isMine && doubleTap)}>
         <div className="min-w-0 flex-1">
           <p className="text-[0.75rem] text-muted">
             <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
@@ -418,6 +422,7 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
             <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
           )}
         </div>
+        <CommentLikeButton like={like} canLike={!isMine} />
         {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}

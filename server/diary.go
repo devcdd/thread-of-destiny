@@ -18,11 +18,14 @@ type comment struct {
 	// 고친 적이 없으면 null이다.
 	EditedAt *time.Time `json:"editedAt"`
 	// 음성 댓글이면 있고 body는 비어 있다.
-	Voice   *voice `json:"voice"`
+	Voice *voice `json:"voice"`
+	// 댓글 쓴 사람의 상대가 하트를 눌렀으면 true다. 내 댓글에는 누를 수 없어서 누른 사람은 언제나 상대다.
+	Liked   bool `json:"liked"`
 	voiceID string
 }
 
-const commentCols = `id::text, user_id::text, body, created_at, edited_at, voice_id::text, voice_ms, voice_ext, voice_wave`
+const commentCols = `id::text, user_id::text, body, created_at, edited_at, voice_id::text, voice_ms, voice_ext, voice_wave,
+	exists (select 1 from comment_likes l where l.comment_id = comments.id)`
 
 func scanComment(row pgx.Row) (comment, error) { return scanCommentWith(row) }
 
@@ -35,7 +38,7 @@ func scanCommentWith(row pgx.Row, extra ...any) (comment, error) {
 		voiceExt  *string
 		voiceWave []byte
 	)
-	if err := row.Scan(append([]any{&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &voiceID, &voiceMs, &voiceExt, &voiceWave}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&c.ID, &c.AuthorID, &c.Body, &c.CreatedAt, &c.EditedAt, &voiceID, &voiceMs, &voiceExt, &voiceWave, &c.Liked}, extra...)...); err != nil {
 		return comment{}, err
 	}
 	if voiceID != nil && voiceMs != nil && voiceExt != nil {

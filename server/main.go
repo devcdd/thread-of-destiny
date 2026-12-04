@@ -267,6 +267,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/voices/{file}", a.handleGetVoice)
 	mux.HandleFunc("PUT /api/comments/{id}", a.requireCouple(a.handleUpdateComment))
 	mux.HandleFunc("DELETE /api/comments/{id}", a.requireCouple(a.handleDeleteComment))
+	mux.HandleFunc("PUT /api/comments/{id}/like", a.requireCouple(a.handleLikeComment))
+	mux.HandleFunc("DELETE /api/comments/{id}/like", a.requireCouple(a.handleUnlikeComment))
 	mux.HandleFunc("POST /api/entries/{id}/photos", a.requireCouple(a.handleAddPhoto))
 	mux.HandleFunc("DELETE /api/entries/{id}/photos/{photoId}", a.requireCouple(a.handleDeletePhoto))
 	mux.HandleFunc("GET /api/photos/{file}", a.handleGetPhoto)

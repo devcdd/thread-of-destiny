@@ -56,6 +56,8 @@ export interface IComment {
   editedAt: string | null;
   /** 음성 댓글이면 있고 body는 비어 있다. 음성 댓글은 고칠 수 없다. wave는 재생 줄에 그릴 파형이고 voice.ts의 decodeWave로 푼다 */
   voice: { url: string; durationMs: number; wave?: string } | null;
+  /** 댓글 쓴 사람의 상대가 하트를 눌렀는지. 내 댓글에는 누를 수 없다 */
+  liked: boolean;
 }
 
 export interface IPhoto {
@@ -412,6 +414,9 @@ export const updateComment = (id: string, body: string) =>
 
 /** 내 댓글만 지울 수 있다 */
 export const deleteComment = (id: string) => request<void>(`/api/comments/${id}`, { method: "DELETE" });
+
+export const setCommentLike = (id: string, liked: boolean, keepalive = false) =>
+  request<{ liked: boolean }>(`/api/comments/${id}/like`, { method: liked ? "PUT" : "DELETE", keepalive });
 
 export interface IScheduleInput {
   title: string;
