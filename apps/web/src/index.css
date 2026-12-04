@@ -161,6 +161,22 @@ body {
   }
 }
 
+/* 콕 찌를 때마다 버튼 옆에서 하트가 떠올랐다가 사라진다 */
+@keyframes poke-heart {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.9);
+  }
+}
+
 /* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
 @keyframes fade-in {
   from {

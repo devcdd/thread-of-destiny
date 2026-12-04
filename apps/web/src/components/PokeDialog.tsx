@@ -1,14 +1,14 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { haptic } from "../haptics";
 import { josa } from "../josa";
 import { addPoke, getPendingPokes, subscribePokes } from "../pokeQueue";
 import { useHoldRepeat } from "../useHoldRepeat";
 import { cx, Modal } from "./ui";
 
-// 경고 띠의 노란색. 어두운 화면에서도 경고 표시로 읽히게 테마와 상관없이 같은 색을 쓴다.
-const HAZARD_YELLOW = "#f2c14e";
+// 볼터치 분홍. 어두운 화면에서도 빨간 버튼 위에서 볼처럼 보이게 테마와 상관없이 같은 색을 쓴다.
+const BLUSH = "#ffb3b8";
 
-// 원 둘레 점마다 반지름을 이만큼 흔들어 손으로 그린 원처럼 보이게 한다. 렌더마다 모양이 바뀌지 않게 고정값을 쓴다.
+// 원 둘레 점마다 반지름을 이만큼 흔들어 손으로 그린 원처럼 보이게 한다. 렌더마다 모양이 바뀌지 않게 고정값을 쓰고, 큰 원은 찌그러져 보이지 않게 흔드는 폭을 묶어 둔다.
 const WOBBLE = [0.6, -0.9, 0.4, 1.1, -0.5, 0.8, -1.2, 0.3, 0.9, -0.4, 0.2, -0.8];
 
 /** 살짝 찌그러진 원. 점 사이를 Catmull-Rom 곡선으로 이어 매끄럽게 닫는다 */
@@ -16,7 +16,7 @@ const wobblyCircle = (cx: number, cy: number, r: number, shift = 0) => {
   const offset = Math.round(shift * 10);
   const points = WOBBLE.map((_, index) => {
     const angle = (index / WOBBLE.length) * Math.PI * 2 + shift;
-    const radius = r + WOBBLE[(index + offset) % WOBBLE.length]! * (r / 40);
+    const radius = r + WOBBLE[(index + offset) % WOBBLE.length]! * Math.min(r / 40, 1.1);
     return [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] as const;
   });
   const at = (index: number) => points[(index + points.length) % points.length]!;
@@ -32,51 +32,39 @@ const wobblyCircle = (cx: number, cy: number, r: number, shift = 0) => {
   return `${d}Z`;
 };
 
-const PLATE = "M40 32C80 28 140 30 182 33C194 34 197 44 196 58C195 100 198 150 195 190C194 201 186 205 174 204C130 202 90 206 44 203C31 202 24 196 25 182C27 140 23 96 26 50C27 38 31 33 40 32Z";
-const SCREWS = [
-  [44, 52],
-  [176, 50],
-  [45, 186],
-  [177, 187],
-] as const;
-const CENTER = { x: 110, y: 118 };
+const CENTER = { x: 110, y: 112 };
 
-/** 받침판 위에 경고 띠를 두른 빨간 버튼. 낙서처럼 선을 조금씩 어긋나게 겹쳐 긋는다 */
+/** 둘레에 흩어 둔 작은 하트 */
+const heartPath = (x: number, y: number, size: number) => {
+  const k = size / 10;
+  return `M${x} ${y + 8 * k}C${x - 9 * k} ${y + 2 * k} ${x - 6 * k} ${y - 6 * k} ${x} ${y - 2 * k}C${x + 6 * k} ${y - 6 * k} ${x + 9 * k} ${y + 2 * k} ${x} ${y + 8 * k}Z`;
+};
+
+/** 네 갈래 반짝이 */
+const sparklePath = (x: number, y: number, size: number) =>
+  `M${x} ${y - size}Q${x + size * 0.18} ${y - size * 0.18} ${x + size} ${y}Q${x + size * 0.18} ${y + size * 0.18} ${x} ${y + size}Q${x - size * 0.18} ${y + size * 0.18} ${x - size} ${y}Q${x - size * 0.18} ${y - size * 0.18} ${x} ${y - size}Z`;
+
+/** 실로 바느질한 쿠션 위의 동그란 버튼. 누르는 동안 눈을 질끈 감고, 누를 때마다 하트가 하나 떠오른다 */
 const PokeSwitchArt = ({ bump }: { bump: number }) => {
-  const id = useId();
-  const stripes = `${id}-stripes`;
-  const ring = `${id}-ring`;
   const { x, y } = CENTER;
   return (
-    <svg viewBox="0 0 220 230" className="size-full overflow-visible" aria-hidden>
-      <defs>
-        <pattern id={stripes} width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
-          <rect width="16" height="16" fill={HAZARD_YELLOW} />
-          <rect width="7" height="16" fill="#2d2b28" />
-        </pattern>
-        <mask id={ring}>
-          <path d={wobblyCircle(x, y, 76)} fill="white" />
-          <path d={wobblyCircle(x, y, 57, 0.4)} fill="black" />
-        </mask>
-      </defs>
+    <svg viewBox="0 0 220 220" className="size-full overflow-visible" aria-hidden>
+      <path d={heartPath(30, 40, 11)} className="fill-thread stroke-ink" strokeWidth={1.8} strokeLinejoin="round" transform="rotate(-14 30 40)" />
+      <path d={heartPath(192, 176, 8)} className="fill-thread stroke-ink" strokeWidth={1.6} strokeLinejoin="round" transform="rotate(12 192 176)" />
+      <path d={sparklePath(188, 44, 9)} className="fill-card stroke-ink" strokeWidth={1.6} strokeLinejoin="round" />
+      <path d={sparklePath(28, 178, 7)} className="fill-card stroke-ink" strokeWidth={1.5} strokeLinejoin="round" />
+      <circle cx={204} cy={98} r={2.4} className="fill-ink" />
+      <circle cx={16} cy={120} r={2} className="fill-ink" />
 
-      <path d={PLATE} className="fill-card stroke-ink" strokeWidth={3} strokeLinejoin="round" />
-      <path d={PLATE} transform="translate(2.5 2)" fill="none" className="stroke-ink" strokeOpacity={0.3} strokeWidth={1.4} />
-      {SCREWS.map(([sx, sy]) => (
-        <g key={`${sx}-${sy}`}>
-          <path d={wobblyCircle(sx, sy, 7)} className="fill-paper stroke-ink" strokeWidth={2} />
-          <path d={`M${sx - 4} ${sy + 2.5}L${sx + 4} ${sy - 2.5}`} className="stroke-ink" strokeWidth={2} strokeLinecap="round" />
-        </g>
-      ))}
-
-      <rect x={x - 80} y={y - 80} width="160" height="160" fill={`url(#${stripes})`} mask={`url(#${ring})`} />
-      <path d={wobblyCircle(x, y, 76)} fill="none" className="stroke-ink" strokeWidth={3} />
-      <path d={wobblyCircle(x + 1.5, y + 1, 77, 0.7)} fill="none" className="stroke-ink" strokeOpacity={0.3} strokeWidth={1.3} />
-      <path d={wobblyCircle(x, y, 57, 0.4)} className="fill-line stroke-ink" strokeWidth={3} />
+      <path d={wobblyCircle(x, y + 4, 86, 0.2)} className="fill-thread" fillOpacity={0.12} />
+      <path d={wobblyCircle(x, y, 86)} className="fill-card stroke-ink" strokeWidth={3} />
+      <path d={wobblyCircle(x + 2, y + 1.5, 87, 0.6)} fill="none" className="stroke-ink" strokeOpacity={0.25} strokeWidth={1.3} />
+      <path d={wobblyCircle(x, y, 74, 1.1)} fill="none" className="stroke-thread" strokeWidth={3} strokeDasharray="7 8" strokeLinecap="round" />
+      <path d={wobblyCircle(x, y, 58, 0.4)} className="fill-line stroke-ink" strokeWidth={2.6} />
 
       {/* 버튼 옆면. 누르면 윗면이 내려와 옆면이 가려진다 */}
-      <path d={wobblyCircle(x, y + 8, 45, 1.3)} className="fill-thread stroke-ink" strokeWidth={3} />
-      <path d={wobblyCircle(x, y + 8, 45, 1.3)} fill="black" fillOpacity={0.28} />
+      <path d={wobblyCircle(x, y + 8, 47, 1.3)} className="fill-thread stroke-ink" strokeWidth={3} />
+      <path d={wobblyCircle(x, y + 8, 47, 1.3)} fill="black" fillOpacity={0.22} />
       <g
         key={bump}
         className={cx(
@@ -84,14 +72,37 @@ const PokeSwitchArt = ({ bump }: { bump: number }) => {
           bump > 0 && "motion-safe:animate-[poke-press_160ms_ease-out]",
         )}
       >
-        <path d={wobblyCircle(x, y, 45, 0.9)} className="fill-thread stroke-ink" strokeWidth={3} />
-        <path d={wobblyCircle(x - 1.5, y - 1, 46, 2.1)} fill="none" className="stroke-ink" strokeOpacity={0.35} strokeWidth={1.3} />
-        <path d={`M${x - 30} ${y - 8}C${x - 28} ${y - 24} ${x - 16} ${y - 32} ${x - 2} ${y - 33}`} fill="none" stroke="white" strokeOpacity={0.6} strokeWidth={5} strokeLinecap="round" />
-        <circle cx={x + 8} cy={y - 34} r={2.6} fill="white" fillOpacity={0.6} />
-        <text x={x} y={y + 13} textAnchor="middle" fontSize="34" fontWeight="700" fill="white" style={{ fontFamily: "inherit" }}>
-          콕
-        </text>
+        <path d={wobblyCircle(x, y, 47, 0.9)} className="fill-thread stroke-ink" strokeWidth={3} />
+        <path d={`M${x - 31} ${y - 10}C${x - 29} ${y - 25} ${x - 18} ${y - 33} ${x - 4} ${y - 35}`} fill="none" stroke="white" strokeOpacity={0.55} strokeWidth={5} strokeLinecap="round" />
+        <circle cx={x + 6} cy={y - 36} r={2.6} fill="white" fillOpacity={0.55} />
+
+        <ellipse cx={x - 25} cy={y + 12} rx={8} ry={5} fill={BLUSH} fillOpacity={0.85} />
+        <ellipse cx={x + 25} cy={y + 12} rx={8} ry={5} fill={BLUSH} fillOpacity={0.85} />
+        <g fill="none" stroke="#2d2b28" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+          {/* 평소 얼굴 */}
+          <g className="group-active:opacity-0">
+            <path d={`M${x - 20} ${y + 1}Q${x - 15} ${y - 7} ${x - 10} ${y + 1}`} />
+            <path d={`M${x + 10} ${y + 1}Q${x + 15} ${y - 7} ${x + 20} ${y + 1}`} />
+            <path d={`M${x - 6} ${y + 11}Q${x - 3} ${y + 16} ${x} ${y + 11}Q${x + 3} ${y + 16} ${x + 6} ${y + 11}`} />
+          </g>
+          {/* 눌린 얼굴 */}
+          <g className="opacity-0 group-active:opacity-100">
+            <path d={`M${x - 21} ${y - 5}L${x - 12} ${y}L${x - 21} ${y + 5}`} />
+            <path d={`M${x + 21} ${y - 5}L${x + 12} ${y}L${x + 21} ${y + 5}`} />
+            <path d={`M${x - 5} ${y + 12}Q${x} ${y + 8} ${x + 5} ${y + 12}`} />
+          </g>
+        </g>
       </g>
+
+      {bump > 0 && (
+        <path
+          key={`heart-${bump}`}
+          d={heartPath(x + 44, y - 50, 10)}
+          className="origin-center fill-thread stroke-ink [transform-box:fill-box] motion-safe:animate-[poke-heart_600ms_ease-out_both] motion-reduce:hidden"
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+      )}
     </svg>
   );
 };
