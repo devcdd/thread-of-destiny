@@ -16,8 +16,6 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
   const [style, setStyle] = usePokeStyle();
   const [bump, setBump] = useState(0);
   const [hit, setHit] = useState(0);
-  // 누르는 순간 이미 닿는 느낌(출렁임과 햅틱)을 냈으면, 뗄 때 오는 click에서는 다시 내지 않는다.
-  const hasStruckRef = useRef(false);
   const [isPressed, setIsPressed] = useState(false);
   // 꾹 눌러 연달아 찌르는 중인지. 그동안 그림 전체가 바들바들 떨린다.
   const [isRepeating, setIsRepeating] = useState(false);
@@ -36,15 +34,16 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
     setHit(value => value + 1);
   };
   const pokeOne = () => {
-    if (hasStruckRef.current) hasStruckRef.current = false;
-    else strike();
+    strike();
     addPoke();
     setBump(value => value + 1);
     setIsPressed(true);
-    if (isHoldingRef.current) setIsRepeating(true);
     releaseSoon();
   };
-  const hold = useHoldRepeat(pokeOne);
+  const hold = useHoldRepeat(() => {
+    setIsRepeating(true);
+    pokeOne();
+  });
   const letGo = (handler: () => void) => () => {
     handler();
     isHoldingRef.current = false;
@@ -59,19 +58,20 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
           type="button"
           aria-label={`${partnerName} 콕 찌르기`}
           {...hold.handlers}
+          // 누르는 순간 바로 한 번 찌른다. 찔린 그림이 닿을 때마다 새로 그려져서 뗄 때 click이 오지 않아 연타가 빠졌다.
           onPointerDown={(event: PointerEvent) => {
             hold.handlers.onPointerDown(event);
             if (event.button !== 0) return;
             isHoldingRef.current = true;
-            setIsPressed(true);
-            hasStruckRef.current = true;
-            strike();
+            pokeOne();
           }}
           onPointerUp={letGo(hold.handlers.onPointerUp)}
           onPointerLeave={letGo(hold.handlers.onPointerLeave)}
           onPointerCancel={letGo(hold.handlers.onPointerCancel)}
-          onClick={() => {
-            if (!hold.consumeClick()) pokeOne();
+          // 손가락이나 마우스는 pointerdown에서 이미 찔렀다. 키보드(Enter, Space)로 누를 때만 detail이 0이다.
+          onClick={event => {
+            hold.consumeClick();
+            if (event.detail === 0) pokeOne();
           }}
           className="relative size-56 touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-none"
         >
