@@ -220,6 +220,13 @@ create table if not exists pokes (
 );
 -- 연타를 모아 보낸 마지막 찌르기의 횟수
 alter table pokes add column if not exists count int not null default 1 check (count > 0);
+-- 지금까지 콕 찌른 횟수. pokes는 마지막 찌르기만 두어서 통계용으로 따로 쌓는다. 상대가 바뀌면 그 커플에서 새로 센다.
+create table if not exists poke_totals (
+    user_id uuid not null references users(id) on delete cascade,
+    couple_id uuid not null references couples(id) on delete cascade,
+    total int not null default 0 check (total >= 0),
+    primary key (user_id, couple_id)
+);
 
 -- 일기 좋아요. 한 사람이 같은 글에 여러 번 누를 수 있어서 사람마다 누른 수를 쌓는다.
 create table if not exists entry_likes (

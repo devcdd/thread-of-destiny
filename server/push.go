@@ -307,9 +307,16 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	// 마지막으로 찌른 지 pokeMinInterval이 지나지 않았으면 행을 바꾸지 않아 tag가 0이 된다. 요청마다 푸시가 나가지 않게 막는다.
-	tag, err := a.db.Exec(ctx, `insert into pokes (from_user_id, count) values ($1, $2)
-		on conflict (from_user_id) do update set created_at = now(), count = excluded.count
-		where pokes.created_at <= now() - make_interval(secs => $3)`, u.ID, body.Count, pokeMinInterval.Seconds())
+	// 받아들인 찌르기만 통계의 누적 횟수에 더한다.
+	tag, err := a.db.Exec(ctx, `with poked as (
+			insert into pokes (from_user_id, count) values ($1, $2)
+			on conflict (from_user_id) do update set created_at = now(), count = excluded.count
+			where pokes.created_at <= now() - make_interval(secs => $3)
+			returning count
+		)
+		insert into poke_totals (user_id, couple_id, total) select $1, $4, count from poked
+		on conflict (user_id, couple_id) do update set total = poke_totals.total + excluded.total`,
+		u.ID, body.Count, pokeMinInterval.Seconds(), *u.CoupleID)
 	if err != nil {
 		a.internalError(w, r, err)
 		return

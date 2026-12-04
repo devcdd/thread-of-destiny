@@ -344,6 +344,8 @@ export interface IPersonStats {
   likesReceived: number;
   questions: number;
   schedules: number;
+  /** 지금 상대를 콕 찌른 횟수 */
+  pokes: number;
   /** 처음 일상 기록을 쓴 날(YYYY-MM-DD). 아직 없으면 null */
   firstDay: string | null;
 }

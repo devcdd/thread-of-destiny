@@ -19,6 +19,7 @@ const COUNT_ROWS: { key: TCountKey; label: string; unit: string }[] = [
   { key: "likesReceived", label: "받은 하트", unit: "개" },
   { key: "questions", label: "만든 질문", unit: "개" },
   { key: "schedules", label: "등록한 일정", unit: "개" },
+  { key: "pokes", label: "콕 찌른 횟수", unit: "번" },
 ];
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");

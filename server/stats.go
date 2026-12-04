@@ -21,6 +21,8 @@ type personStats struct {
 	LikesReceived int `json:"likesReceived"`
 	Questions     int `json:"questions"`
 	Schedules     int `json:"schedules"`
+	// 지금 상대를 콕 찌른 횟수. 찌르기를 세기 시작한 뒤부터 쌓인다.
+	Pokes int `json:"pokes"`
 	// 처음 일상 기록을 쓴 날(YYYY-MM-DD). 아직 없으면 null이다.
 	FirstDay *string `json:"firstDay"`
 }
@@ -40,6 +42,7 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 				where e.user_id = u.id and l.user_id <> u.id)::int,
 			(select count(*) from questions q where q.couple_id = $1 and q.author_id = u.id)::int,
 			(select count(*) from schedules s where s.couple_id = $1 and s.author_id = u.id)::int,
+			(select coalesce(sum(t.total), 0) from poke_totals t where t.couple_id = $1 and t.user_id = u.id)::int,
 			(select min(e.day) from entries e where e.user_id = u.id)
 		from users u where u.couple_id = $1`, u.CoupleID)
 	if err != nil {
@@ -53,7 +56,7 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 			s        personStats
 			firstDay *time.Time
 		)
-		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Photos, &s.Chars, &s.LikesReceived, &s.Questions, &s.Schedules, &firstDay); err != nil {
+		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Photos, &s.Chars, &s.LikesReceived, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
 			rows.Close()
 			a.internalError(w, r, err)
 			return
