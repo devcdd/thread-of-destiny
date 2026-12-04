@@ -91,7 +91,7 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
         if (!hold.consumeClick()) addOne();
       }}
       // touch-manipulation이 없으면 iOS가 빠른 두 번 탭을 화면 확대로 보고 탭을 삼킨다.
-      // 보이는 크기는 그대로 두고 after로 누르는 자리만 넓힌다. 누를 때는 하트와 숫자만 흐리게 해서 말풍선은 또렷하게 둔다.
+      // 보이는 크기는 그대로 두고 after로 누르는 자리만 넓힌다. 누를 때는 하트와 숫자만 흐리게 해서 떠오르는 하트는 또렷하게 둔다.
       className={cx(
         "group relative -my-2 flex min-h-9 min-w-9 touch-manipulation items-center justify-center gap-1 rounded-full px-1.5 py-0.5 select-none [-webkit-touch-callout:none] after:absolute after:-inset-2",
         myLikes > 0 ? "text-thread" : "hover:text-ink",
@@ -108,15 +108,6 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
           </span>
         ))}
       </span>
-      {pending > 0 && (
-        <span
-          key={pending}
-          aria-hidden
-          className="pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 animate-[like-pop_180ms_ease-out] rounded-full bg-thread px-2 font-sans text-[11px] leading-[18px] font-semibold whitespace-nowrap text-paper tabular-nums"
-        >
-          +{pending}
-        </span>
-      )}
     </button>
   );
 };
