@@ -2,20 +2,17 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
-import { useMe, useUnseenGifts } from "../queries";
+import { useMe } from "../queries";
 import { canGoBack, navigate } from "../router";
 import { PokeDialog } from "./PokeDialog";
 import { useToast } from "./Toast";
-import { BackIcon, cx, GearIcon, GiftIcon, PokeIcon } from "./ui";
+import { BackIcon, cx, GearIcon, PokeIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
-// 오른쪽 위 버튼이 셋이라 400px보다 좁은 화면은 32px, 340px 이하는 28px로 줄여 일상 기록 날짜 버튼과 부딪히지 않게 한다.
-const HEADER_ICON = "rounded-full p-2 max-[399px]:p-1.5 max-[340px]:p-1 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
-// 선물 아이콘은 24px이라 여백을 2px씩 줄여 버튼 크기를 다른 버튼과 맞춘다.
-const GIFT_ICON = "rounded-full p-1.5 max-[399px]:p-1 max-[340px]:p-0.5 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
+const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
 /**
- * 페이지 머리. 오른쪽 위는 선물, 콕 찌르기, 설정 버튼이다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 둘 다 숨긴다.
+ * 페이지 머리. 오른쪽 위는 콕 찌르기와 설정 버튼이다. 선물은 아래 탭에 있다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 둘 다 숨긴다.
  * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
  */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
@@ -24,8 +21,7 @@ export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; 
     <header className="flex h-14 items-center gap-1 select-none">
       {children}
       {onOpenSettings && (
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 max-[340px]:gap-0 min-[400px]:gap-1.5">
-          <GiftButton />
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <PokeButton />
           <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
             <GearIcon />
@@ -100,19 +96,5 @@ const PokeButton = () => {
       </button>
       {isOpen && <PokeDialog partnerName={partner.nickname} isQuiet={isQuiet} onClose={() => setIsOpen(false)} />}
     </>
-  );
-};
-
-/** 선물 화면으로 간다. 열어 보지 않은 선물이나 관리자가 준 실타래가 있으면 점을 찍는다 */
-const GiftButton = () => {
-  const partner = useMe().data?.partner;
-  const unseenData = useUnseenGifts(Boolean(partner)).data;
-  const unseen = (unseenData?.gifts.length ?? 0) + (unseenData?.grants?.length ?? 0);
-  if (!partner) return null;
-  return (
-    <button type="button" aria-label={unseen > 0 ? `선물, 열어 보지 않은 선물 ${unseen}개` : "선물"} onClick={() => navigate("/gifts")} className={cx(GIFT_ICON, "relative")}>
-      <GiftIcon />
-      {unseen > 0 && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-thread" />}
-    </button>
   );
 };
