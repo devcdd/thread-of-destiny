@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { threadStops } from "./ThreadMark";
+import { threadStops } from "./threadColors";
 
 describe("threadStops", () => {
   it("쓴 사람에 따라 실을 칠한다", () => {

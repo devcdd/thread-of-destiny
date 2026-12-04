@@ -154,7 +154,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
           onClick={() => setIsCalendarOpen(true)}
           className={cx(
             "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40 active:opacity-60",
-            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(선물, 콕 찌르기, 설정)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
+            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(콕 찌르기, 설정)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
             isOtherYear ? "max-[460px]:px-2.5" : "max-[400px]:px-2.5",
           )}
         >
