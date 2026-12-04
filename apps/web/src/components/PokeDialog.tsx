@@ -16,6 +16,8 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
   const [style, setStyle] = usePokeStyle();
   const [bump, setBump] = useState(0);
   const [isPressed, setIsPressed] = useState(false);
+  // 꾹 눌러 연달아 찌르는 중인지. 그동안 그림 전체가 바들바들 떨린다.
+  const [isRepeating, setIsRepeating] = useState(false);
   const isHoldingRef = useRef(false);
   const releaseTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(releaseTimerRef.current), []);
@@ -31,12 +33,14 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
     addPoke();
     setBump(value => value + 1);
     setIsPressed(true);
+    if (isHoldingRef.current) setIsRepeating(true);
     releaseSoon();
   };
   const hold = useHoldRepeat(pokeOne);
   const letGo = (handler: () => void) => () => {
     handler();
     isHoldingRef.current = false;
+    setIsRepeating(false);
     releaseSoon();
   };
 
@@ -61,7 +65,7 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
           }}
           className="relative size-56 touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-none"
         >
-          <PokeArt style={style} isPressed={isPressed} bump={bump} />
+          <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} bump={bump} />
         </button>
         <p className="h-6 text-[0.95rem] font-semibold text-thread tabular-nums" aria-live="polite">
           {pending > 0 ? `${pending}번 모으는 중` : ""}

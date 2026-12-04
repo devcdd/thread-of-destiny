@@ -151,6 +151,46 @@ body {
   }
 }
 
+/* 꾹 눌러 연달아 찌를 때 찌를 때마다 손을 잠깐 뺐다가 다시 넣는다. 뺄 방향은 그림마다 --jab-x, --jab-y로 준다 */
+@keyframes poke-jab {
+  0% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(var(--jab-x), var(--jab-y));
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* 찔린 쪽이 찌를 때마다 말랑하게 눌렸다가 돌아온다 */
+@keyframes poke-squish {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.04, 0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 꾹 눌러 연달아 찌르는 동안 그림 전체가 바들바들 떨린다 */
+@keyframes poke-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-1.5deg);
+  }
+  75% {
+    transform: rotate(1.5deg);
+  }
+}
+
 /* 콕 찌를 때마다 버튼 옆에서 하트나 음표가 떠올랐다가 사라진다 */
 @keyframes poke-heart {
   0% {

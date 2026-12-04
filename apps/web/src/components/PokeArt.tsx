@@ -1,4 +1,5 @@
 import type { TPokeStyle } from "../settings";
+import { cx } from "./ui";
 
 // 그림 안의 얼굴과 손은 어두운 화면에서도 같은 색이어야 해서 테마 색 대신 고정색을 쓴다. 테두리만 stroke-ink로 테마를 따른다.
 const FACE_INK = "#2d2b28";
@@ -13,7 +14,7 @@ const JAB = "transform 70ms ease-out";
 // 하트나 음표가 떠오르는 효과. 하트 자신의 가운데를 기준으로 커졌다 줄어든다.
 const POP = "origin-center [transform-box:fill-box] motion-safe:animate-[poke-heart_600ms_ease-out_both] motion-reduce:hidden";
 
-type TArtProps = { isPressed: boolean; bump: number };
+type TArtProps = { isPressed: boolean; isRepeating: boolean; bump: number };
 
 /**
  * 끝이 (x, y)에 오는 사람 손. 손바닥 쪽에서 본 모양이라 손톱은 없다. 검지만 펴서 아래로 찌르고 나머지는 접었다.
@@ -36,9 +37,27 @@ const Hand = ({ x, y, angle = 0, scale = 1 }: { x: number; y: number; angle?: nu
   </g>
 );
 
-/** 누르지 않을 때 손을 (dx, dy)만큼 물려 두었다가, 누르면 제자리로 찔러 넣는다 */
-const Jab = ({ isPressed, dx, dy, children }: { isPressed: boolean; dx: number; dy: number; children: React.ReactNode }) => (
-  <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: JAB }}>{children}</g>
+/**
+ * 누르지 않을 때 손을 (dx, dy)만큼 물려 두었다가, 누르면 제자리로 찔러 넣는다.
+ * 꾹 눌러 연달아 찌를 때는 찌를 때마다 손을 잠깐 뺐다가 다시 넣는다
+ */
+const Jab = ({ isPressed, isRepeating, bump, dx, dy, children }: { isPressed: boolean; isRepeating: boolean; bump: number; dx: number; dy: number; children: React.ReactNode }) => (
+  <g style={{ transform: isPressed ? "none" : `translate(${dx}px, ${dy}px)`, transition: JAB }}>
+    <g
+      key={bump}
+      className={isRepeating ? "motion-safe:animate-[poke-jab_110ms_ease-out]" : undefined}
+      style={{ "--jab-x": `${dx * 0.6}px`, "--jab-y": `${dy * 0.6}px` } as React.CSSProperties}
+    >
+      {children}
+    </g>
+  </g>
+);
+
+/** 찔린 쪽. 찌를 때마다 말랑하게 눌렸다가 돌아온다 */
+const Squish = ({ bump, children }: { bump: number; children: React.ReactNode }) => (
+  <g key={bump} className={bump > 0 ? "origin-center [transform-box:fill-box] motion-safe:animate-[poke-squish_150ms_ease-out]" : undefined}>
+    {children}
+  </g>
 );
 
 const heartPath = (x: number, y: number, size: number) => {
@@ -59,8 +78,9 @@ const Cheeks = ({ left, right, y, size = 8 }: { left: number; right: number; y: 
 );
 
 /** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다 */
-const CheekArt = ({ isPressed }: TArtProps) => (
+const CheekArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
   <>
+    <Squish bump={bump}>
     <path
       d={
         isPressed
@@ -85,15 +105,17 @@ const CheekArt = ({ isPressed }: TArtProps) => (
       </>
     )}
     <Cheeks left={56} right={112} y={126} />
-    <Jab isPressed={isPressed} dx={14} dy={0}>
+    </Squish>
+    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={14} dy={0}>
       <Hand x={131} y={124} angle={78} scale={0.44} />
     </Jab>
   </>
 );
 
 /** 위에서 모찌를 누른다. 누르면 납작하게 퍼지고 양옆이 흔들린다 */
-const MochiArt = ({ isPressed }: TArtProps) => (
+const MochiArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
   <>
+    <Squish bump={bump}>
     <ellipse cx={100} cy={170} rx={74} ry={9} className="fill-line" />
     <path
       d={isPressed ? "M24 166C18 126 56 110 84 114Q100 126 116 114C144 110 182 126 176 166Z" : "M32 166C28 112 64 92 100 92C136 92 172 112 168 166Z"}
@@ -116,15 +138,17 @@ const MochiArt = ({ isPressed }: TArtProps) => (
         <Cheeks left={72} right={128} y={142} />
       </>
     )}
-    <Jab isPressed={isPressed} dx={0} dy={-26}>
+    </Squish>
+    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={0} dy={-26}>
       <Hand x={100} y={120} scale={0.5} />
     </Jab>
   </>
 );
 
 /** 위에서 큰 하트 가운데를 누른다. 누를 때마다 작은 하트가 하나씩 튀어 오른다 */
-const HeartArt = ({ isPressed, bump }: TArtProps) => (
+const HeartArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
   <>
+    <Squish bump={bump}>
     <path
       d={
         isPressed
@@ -151,15 +175,17 @@ const HeartArt = ({ isPressed, bump }: TArtProps) => (
         <path key={`r${bump}`} d={heartPath(180, 112, 9)} className={`fill-thread stroke-ink ${POP}`} strokeWidth={2} strokeLinejoin="round" />
       </>
     )}
-    <Jab isPressed={isPressed} dx={0} dy={-24}>
+    </Squish>
+    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={0} dy={-24}>
       <Hand x={100} y={102} scale={0.5} />
     </Jab>
   </>
 );
 
 /** 초인종을 누른다. 누를 때마다 음표가 떠오르고 띵동 글자가 보인다 */
-const BellArt = ({ isPressed, bump }: TArtProps) => (
+const BellArt = ({ isPressed, isRepeating, bump }: TArtProps) => (
   <>
+    <Squish bump={bump}>
     <rect x={54} y={70} width={92} height={118} rx={22} className="fill-card stroke-ink" {...LINE} />
     <rect x={78} y={88} width={44} height={16} rx={5} fill="#ffe27a" className="stroke-ink" strokeWidth={2} />
     <circle cx={100} cy={146} r={27} className="fill-line stroke-ink" {...LINE} />
@@ -179,7 +205,8 @@ const BellArt = ({ isPressed, bump }: TArtProps) => (
         </text>
       </>
     )}
-    <Jab isPressed={isPressed} dx={6} dy={-22}>
+    </Squish>
+    <Jab isPressed={isPressed} isRepeating={isRepeating} bump={bump} dx={6} dy={-22}>
       <Hand x={104} y={144} angle={-14} scale={0.46} />
     </Jab>
   </>
@@ -196,7 +223,11 @@ const ARTS: Record<TPokeStyle, (props: TArtProps) => React.ReactNode> = {
 export const PokeArt = ({ style, ...props }: TArtProps & { style: TPokeStyle }) => {
   const Art = ARTS[style];
   return (
-    <svg viewBox="0 0 200 200" className="size-full overflow-visible" aria-hidden>
+    <svg
+      viewBox="0 0 200 200"
+      className={cx("size-full overflow-visible", props.isRepeating && "origin-center motion-safe:animate-[poke-shake_160ms_ease-in-out_infinite]")}
+      aria-hidden
+    >
       <Art {...props} />
     </svg>
   );
