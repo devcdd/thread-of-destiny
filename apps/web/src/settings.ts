@@ -49,13 +49,12 @@ export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";
 
 export const markLikeHoldHintSeen = () => write(LIKE_HOLD_HINT_KEY, "true");
 
-export type TPokeStyle = "cheek" | "mochi" | "heart" | "bell";
+export type TPokeStyle = "cheek" | "mochi" | "heart";
 
 export const POKE_STYLE_OPTIONS: { id: TPokeStyle; label: string }[] = [
   { id: "cheek", label: "볼 콕" },
   { id: "mochi", label: "모찌" },
   { id: "heart", label: "하트" },
-  { id: "bell", label: "초인종" },
 ];
 
 /** 콕 찌르기 팝업의 버튼 모양. 글꼴처럼 이 기기에서만 쓰는 취향이다 */

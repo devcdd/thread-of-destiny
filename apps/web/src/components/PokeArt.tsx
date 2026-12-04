@@ -209,41 +209,10 @@ const HeartArt = ({ isPressed, hit, bump }: TArtProps) => (
   </>
 );
 
-/** 초인종을 누른다. 누를 때마다 음표가 떠오르고 띵동 글자가 보인다 */
-const BellArt = ({ isPressed, hit, bump }: TArtProps) => (
-  <>
-    <Squish hit={hit} axis="y">
-    <rect x={54} y={70} width={92} height={118} rx={22} className="fill-card stroke-ink" {...LINE} />
-    <rect x={78} y={88} width={44} height={16} rx={5} fill="#ffe27a" className="stroke-ink" strokeWidth={2} />
-    <circle cx={100} cy={146} r={27} className="fill-line stroke-ink" {...LINE} />
-    <circle cx={100} cy={isPressed ? 148 : 144} r={isPressed ? 15 : 18} className="fill-thread stroke-ink" {...LINE} />
-    {isPressed && (
-      <text x={168} y={150} fontSize={15} fontWeight={700} className="fill-thread" textAnchor="middle">
-        띵동
-      </text>
-    )}
-    {bump > 0 && (
-      <>
-        <text key={`l${bump}`} x={30} y={118} fontSize={24} className={`fill-ink ${POP}`}>
-          ♪
-        </text>
-        <text key={`r${bump}`} x={160} y={104} fontSize={26} className={`fill-ink ${POP}`}>
-          ♫
-        </text>
-      </>
-    )}
-    </Squish>
-    <Jab isPressed={isPressed} bump={bump} dx={6} dy={-22}>
-      <Hand x={104} y={144} angle={-14} scale={0.46} />
-    </Jab>
-  </>
-);
-
 const ARTS: Record<TPokeStyle, (props: TArtProps) => React.ReactNode> = {
   cheek: CheekArt,
   mochi: MochiArt,
   heart: HeartArt,
-  bell: BellArt,
 };
 
 /** 콕 찌르기 팝업의 큰 버튼 그림 */
