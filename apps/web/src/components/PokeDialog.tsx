@@ -89,7 +89,10 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
             </>
           )}
         </p>
-        <Segmented options={POKE_STYLE_OPTIONS} value={style} onChange={setStyle} />
+        {/* Segmented는 다른 화면에 맞춰 왼쪽에 붙어서, 가운데 정렬한 팝업에서는 한 번 감싸 가운데로 둔다. */}
+        <div className="flex w-full justify-center">
+          <Segmented options={POKE_STYLE_OPTIONS} value={style} onChange={setStyle} />
+        </div>
       </div>
     </Modal>
   );
