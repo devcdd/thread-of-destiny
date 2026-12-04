@@ -151,6 +151,16 @@ body {
   }
 }
 
+/* 콕 찌르기 버튼을 눌렀다 뗄 때 윗면이 들어갔다가 올라온다. 짧게 탭하면 :active가 그려지지 않을 때가 있어서 따로 둔다 */
+@keyframes poke-press {
+  0% {
+    transform: translateY(7px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
 /* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
 @keyframes fade-in {
   from {

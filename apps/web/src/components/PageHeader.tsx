@@ -1,11 +1,10 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { haptic } from "../haptics";
-import { useHoldRepeat } from "../useHoldRepeat";
 import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
-import { addPoke, getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
+import { getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useMe, useUnseenGifts } from "../queries";
 import { canGoBack, navigate } from "../router";
+import { PokeDialog } from "./PokeDialog";
 import { useToast } from "./Toast";
 import { BackIcon, cx, GearIcon, GiftIcon, PokeIcon } from "./ui";
 
@@ -67,13 +66,7 @@ const PokeButton = () => {
   const isQuiet = me?.quietMode ?? false;
   const toast = useToast();
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
-  const [bump, setBump] = useState(0);
-  const pokeOne = () => {
-    haptic("light");
-    addPoke();
-    setBump(value => value + 1);
-  };
-  const hold = useHoldRepeat(pokeOne);
+  const [isOpen, setIsOpen] = useState(false);
   const nickname = partner?.nickname;
   useEffect(() => {
     if (!nickname) return;
@@ -96,24 +89,17 @@ const PokeButton = () => {
   if (!partner) return null;
 
   return (
-    <button
-      type="button"
-      aria-label={`${partner.nickname} 콕 찌르기`}
-      {...hold.handlers}
-      onClick={() => {
-        if (!hold.consumeClick()) pokeOne();
-      }}
-      className={cx(HEADER_ICON, "relative select-none [-webkit-touch-callout:none]")}
-    >
-      <span key={bump} className={cx("block", bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
+    <>
+      <button type="button" aria-label={`${partner.nickname} 콕 찌르기`} onClick={() => setIsOpen(true)} className={cx(HEADER_ICON, "relative")}>
         <PokeIcon />
-      </span>
-      {pending > 0 && (
-        <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper tabular-nums">
-          {pending}
-        </span>
-      )}
-    </button>
+        {pending > 0 && (
+          <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper tabular-nums">
+            {pending}
+          </span>
+        )}
+      </button>
+      {isOpen && <PokeDialog partnerName={partner.nickname} isQuiet={isQuiet} onClose={() => setIsOpen(false)} />}
+    </>
   );
 };
 
