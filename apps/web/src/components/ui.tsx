@@ -75,8 +75,9 @@ export const Segmented = <T extends string>({
         type="button"
         aria-pressed={id === value}
         onClick={() => onChange(id)}
+        // 좁은 화면에서는 최소 폭을 풀어 글자 폭만큼만 차지한다. 80px 넷(콕 찌르기 팝업)이면 375px 폰의 팝업 안쪽 폭을 넘는다.
         className={cx(
-          "h-8 min-w-20 truncate rounded-full px-3 text-[0.9rem] transition-colors",
+          "h-8 min-w-20 truncate rounded-full px-3 text-[0.9rem] transition-colors max-[400px]:min-w-0",
           id === value ? "bg-ink text-paper" : "text-muted hover:text-ink",
         )}
       >
