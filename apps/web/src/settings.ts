@@ -21,6 +21,7 @@ const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
 const POKE_STYLE_KEY = "tod.pokeStyle";
+const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 
 const read = (key: string) => {
   try {
@@ -42,6 +43,11 @@ const write = (key: string, value: string) => {
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+
+/** 좋아요를 꾹 누르면 연달아 보낸다는 안내를 이 기기에서 이미 보여 줬는지 */
+export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";
+
+export const markLikeHoldHintSeen = () => write(LIKE_HOLD_HINT_KEY, "true");
 
 export type TPokeStyle = "cheek" | "mochi" | "heart" | "bell";
 

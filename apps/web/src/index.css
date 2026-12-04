@@ -191,6 +191,22 @@ body {
   }
 }
 
+/* 좋아요를 누를 때마다 작은 하트가 버튼 위로 피어오른다. 옆으로 퍼지는 정도는 하트마다 --drift로 준다 */
+@keyframes like-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.3), -6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -40px) scale(0.8);
+  }
+}
+
 /* 콕 찌를 때마다 버튼 옆에서 하트나 음표가 떠올랐다가 사라진다 */
 @keyframes poke-heart {
   0% {
