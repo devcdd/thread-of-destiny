@@ -21,7 +21,7 @@ import {
   type IUser,
 } from "../api";
 import { inkOf, tintOf } from "../colors";
-import { formatDateTime, formatRelativeTime, formatTime, isFreeToWrite } from "../dates";
+import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "../dates";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
 import { haptic, type THaptic } from "../haptics";
 import { navigate } from "../router";
@@ -628,12 +628,19 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
       <>
         <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{entry.body}</p>
         <PhotoGrid photos={entry.photos} />
-        <div className="mt-2 flex items-center justify-between text-[0.8rem] text-muted">
+        <div className="mt-2 flex items-center justify-between gap-3 text-[0.8rem] text-muted">
           <span>
-            {formatTime(entry.createdAt)}
-            {entry.updatedAt !== entry.createdAt && " · 수정됨"}
+            <time dateTime={entry.createdAt} className="whitespace-nowrap">
+              {formatWrittenAt(entry.createdAt)}
+            </time>
+            {entry.updatedAt !== entry.createdAt && (
+              <>
+                {" "}
+                <span className="whitespace-nowrap">· 수정됨</span>
+              </>
+            )}
           </span>
-          <span className="flex items-center gap-3">
+          <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
               <>
                 <button type="button" onClick={() => setIsEditing(true)} className={TEXT_BUTTON}>

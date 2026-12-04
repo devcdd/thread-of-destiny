@@ -82,6 +82,17 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", {
 /** 서버 시각을 한국 시간 "오후 9:30"으로 보여 준다 */
 export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
 
+const monthDayFormat = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
+const yearMonthDayFormat = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Seoul" });
+
+/** 서버 시각을 한국 시간 "12월 3일 오후 9:30"으로 보여 준다. 올해가 아니면 앞에 연도를 붙인다 */
+export const formatWrittenAt = (iso: string, today = koreanToday()) => {
+  const date = new Date(iso);
+  const year = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric" }).format(date);
+  const day = (year === today.slice(0, 4) ? monthDayFormat : yearMonthDayFormat).format(date);
+  return `${day} ${formatTime(iso)}`;
+};
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

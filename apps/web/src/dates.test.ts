@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, formatRelativeTime, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
+  it("글 쓴 시각을 한국 시간 날짜와 함께 보여 주고, 올해가 아니면 연도를 붙인다", () => {
+    // Node ICU는 오전/오후를 AM/PM으로 내보내서 시각 부분은 formatTime과 비교한다.
+    const at = (iso: string) => formatTime(iso);
+    expect(formatWrittenAt("2026-12-03T12:30:00Z", "2026-12-04")).toBe(`12월 3일 ${at("2026-12-03T12:30:00Z")}`);
+    expect(formatWrittenAt("2026-12-03T15:10:00Z", "2026-12-04")).toBe(`12월 4일 ${at("2026-12-03T15:10:00Z")}`);
+    expect(formatWrittenAt("2025-12-31T14:00:00Z", "2026-01-02")).toBe(`2025년 12월 31일 ${at("2025-12-31T14:00:00Z")}`);
+  });
+
   it("지난 시간을 방금, 분, 시간, 일, 달, 년 단위로 보여 준다", () => {
     const now = Date.parse("2026-12-02T12:00:00+09:00");
     const ago = (ms: number) => new Date(now - ms).toISOString();
