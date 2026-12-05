@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
+	"time"
 )
 
 // 다마고치 의상 상점. 내가 산 옷은 상대 캐릭터의 옷장에 들어가고, 값은 내 실타래에서 빠진다.
-// 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다.
+// 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다. 머리, 모자, 옷 색은 haircolor, hatcolor, topcolor, accent, bottomcolor, shoes 칸의 "칸:색 이름"(예: shoes:red)이다.
 // held 칸은 한 손(right)과 두 손(both)에 드는 물건을 같이 담는다. home 칸은 옷이 아니라 방에 놓는 가구이고, wall, pattern, floor, curtain은 방의 벽지 색, 벽지 무늬, 바닥, 커튼이다.
 
 type shopItem struct {
@@ -21,11 +23,11 @@ var shopCatalog = []shopItem{
 	{"hat:beret", 200}, {"hat:straw", 200}, {"hat:party", 200}, {"hat:catears", 300}, {"hat:bunny", 300}, {"hat:headphones", 300},
 	{"hat:crown", 400}, {"hat:bearhood", 500},
 	{"top:stripe", 150}, {"top:long", 150}, {"top:hoodie", 250}, {"top:shirt", 250}, {"top:sweater", 250},
-	{"top:raincoat", 300}, {"top:sailor", 350}, {"top:dress", 350},
+	{"top:raincoat", 500}, {"top:sailor", 350}, {"top:dress", 350},
 	{"bottom:overall", 200},
 	{"held:icecream", 100}, {"held:lollipop", 100}, {"held:donut", 100}, {"held:fishbread", 100}, {"held:onigiri", 100},
 	{"held:cup", 150}, {"held:balloon", 150}, {"held:flower", 150}, {"held:book", 150}, {"held:phone", 200},
-	{"held:heart", 200}, {"held:gift", 200}, {"held:wand", 300}, {"held:camera", 300},
+	{"held:heart", 200}, {"held:gift", 200}, {"held:wand", 99999}, {"held:camera", 1000},
 	{"home:frame", 100}, {"home:plant", 150}, {"home:rug", 200}, {"home:lamp", 200}, {"home:shelf", 300},
 	{"wall:pink", 150}, {"wall:mint", 150}, {"wall:sky", 150}, {"wall:lavender", 150}, {"wall:butter", 150},
 	{"pattern:dots", 200}, {"pattern:stripes", 200}, {"pattern:hearts", 250}, {"pattern:check", 250},
@@ -33,10 +35,108 @@ var shopCatalog = []shopItem{
 	{"curtain:sky", 100}, {"curtain:mint", 100}, {"curtain:butter", 100}, {"curtain:lavender", 100}, {"curtain:coral", 100}, {"curtain:white", 100},
 }
 
-// 처음부터 입을 수 있는 옷. 상점에 없다.
+type namedColor struct{ name, hex string }
+
+// 옷 색 팔레트. 웹 options.ts의 CLOTH_COLOR_HEX와 같은 색이고, 이름은 색 상품 id에 쓴다.
+var clothColors = []namedColor{
+	{"white", "#ffffff"}, {"ivory", "#fff6ec"}, {"gray", "#b9bcc6"}, {"red", "#e8695a"}, {"orange", "#f5a55a"}, {"yellow", "#f6cf5f"}, {"green", "#9ccf9a"},
+	{"mint", "#a8ddd0"}, {"sky", "#8fb4e3"}, {"blue", "#7f9ccb"}, {"navy", "#44567a"}, {"purple", "#b9a4e6"}, {"pink", "#f7b2c4"}, {"brown", "#b98a62"},
+}
+
+// 머리 색 팔레트. 웹 options.ts의 HAIR_COLOR_HEX와 같다.
+var hairColors = []namedColor{
+	{"black", "#3a312b"}, {"brown", "#7a5238"}, {"caramel", "#c98b4f"}, {"blonde", "#f2c66d"},
+	{"orange", "#e58a6f"}, {"pink", "#f3a6b8"}, {"gray", "#8a8fa8"}, {"navy", "#4b5878"},
+}
+
+// 색 칸마다 처음부터 쓸 수 있는 색 하나. 나머지 색은 옷 입히기에서 칸마다 따로 연다. 상점 목록에는 보이지 않는다.
+var colorSlots = []struct {
+	slot, free string
+	palette    []namedColor
+}{
+	{"haircolor", "black", hairColors},
+	{"hatcolor", "red", clothColors},
+	{"topcolor", "white", clothColors},
+	{"accent", "red", clothColors},
+	{"bottomcolor", "blue", clothColors},
+	{"shoes", "white", clothColors},
+}
+
+const colorPrice = 200
+
+func init() {
+	for _, c := range colorSlots {
+		for _, color := range c.palette {
+			if color.name != c.free {
+				shopCatalog = append(shopCatalog, shopItem{c.slot + ":" + color.name, colorPrice})
+			}
+		}
+		freeItems[c.slot+":"+c.free] = true
+	}
+}
+
+// 처음부터 입을 수 있는 옷. 상점에 없다. 색 칸의 기본색은 init에서 더한다.
 var freeItems = map[string]bool{
 	"hat:none": true, "top:tee": true, "bottom:shorts": true, "bottom:pants": true, "bottom:skirt": true, "bottom:none": true, "held:none": true,
 	"wall:cream": true, "pattern:none": true, "floor:wood": true, "curtain:pink": true,
+}
+
+// colorItemID는 색 칸과 색 값으로 색 상품 id를 만든다. 팔레트에 없는 색은 살 수 없는 id가 된다.
+func colorItemID(slot, hex string) string {
+	for _, c := range colorSlots {
+		if c.slot != slot {
+			continue
+		}
+		for _, color := range c.palette {
+			if strings.EqualFold(color.hex, hex) {
+				return slot + ":" + color.name
+			}
+		}
+	}
+	return slot + ":" + hex
+}
+
+// wornColorsOf는 캐릭터가 쓰는 머리 색, 모자 색, 상의 색, 포인트 색, 하의 색, 신발 색을 색 상품 id로 뽑는다. 신발 색이 없으면 웹이 그리는 흰색으로 본다.
+func wornColorsOf(raw json.RawMessage) ([]string, error) {
+	var spec struct {
+		Hair   []any  `json:"hair"`
+		Hat    []any  `json:"hat"`
+		Top    []any  `json:"top"`
+		Bottom []any  `json:"bottom"`
+		Shoes  string `json:"shoes"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		return nil, err
+	}
+	colorAt := func(values []any, i int) string {
+		if i < len(values) {
+			if s, ok := values[i].(string); ok {
+				return s
+			}
+		}
+		return ""
+	}
+	items := []string{}
+	add := func(slot, hex string) {
+		if hex != "" {
+			items = append(items, colorItemID(slot, hex))
+		}
+	}
+	add("haircolor", colorAt(spec.Hair, 1))
+	if name := colorAt(spec.Hat, 0); name != "" && name != "none" {
+		add("hatcolor", colorAt(spec.Hat, 1))
+	}
+	add("topcolor", colorAt(spec.Top, 1))
+	add("accent", colorAt(spec.Top, 2))
+	if colorAt(spec.Bottom, 0) != "none" {
+		add("bottomcolor", colorAt(spec.Bottom, 1))
+	}
+	shoes := spec.Shoes
+	if shoes == "" {
+		shoes = "#ffffff"
+	}
+	add("shoes", shoes)
+	return items, nil
 }
 
 func findShopItem(id string) (shopItem, bool) {
@@ -48,7 +148,7 @@ func findShopItem(id string) (shopItem, bool) {
 	return shopItem{}, false
 }
 
-// wornItemsOf는 캐릭터 값에서 상점 칸에 해당하는 옷 id를 뽑는다. 머리, 얼굴, 신발 색은 상점 물건이 아니라서 보지 않는다.
+// wornItemsOf는 캐릭터 값에서 상점 칸에 해당하는 옷 id를 뽑는다. 머리와 얼굴은 상점 물건이 아니라서 보지 않고, 옷 색은 wornColorsOf가 본다.
 func wornItemsOf(raw json.RawMessage) ([]string, error) {
 	var spec map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &spec); err != nil {
@@ -112,10 +212,11 @@ func ownedList(owned map[string]bool) []string {
 	return list
 }
 
-// POST /api/pet/items — 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다.
+// POST /api/pet/items — 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다. gift가 참이면 상대에게 선물 팝업과 푸시가 간다.
 func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ID string `json:"id"`
+		ID   string `json:"id"`
+		Gift bool   `json:"gift"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -163,6 +264,20 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "이미 옷장에 있는 옷이에요")
 		return
 	}
+	// 선물하기로 샀으면 받은 사람이 앱을 열 때 선물 팝업이 뜨게 남긴다.
+	// 담은 것을 하나씩 사므로, 받은 사람이 아직 열지 않은 선물이 이미 있으면 푸시는 다시 보내지 않는다.
+	notify := false
+	if body.Gift {
+		if err := tx.QueryRow(ctx, `select not exists (select 1 from pet_item_gifts where from_user_id = $1 and to_user_id = $2 and seen_at is null)`,
+			u.ID, partner).Scan(&notify); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		if _, err := tx.Exec(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, $3)`, u.ID, partner, item.ID); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+	}
 	owned, err := ownedItemsOf(ctx, tx, partner)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -171,6 +286,9 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
+	}
+	if notify {
+		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 다마고치 선물을 보냈어요 🎁", Path: "/gifts/pet", Thread: "gift"})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
 }
@@ -234,4 +352,11 @@ func (a *app) handlePutPartnerHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
+}
+
+// 받은 사람이 아직 열어 보지 않은 다마고치 선물 하나. item은 상품 id(예: hat:catears)다.
+type petItemGift struct {
+	ID        string    `json:"id"`
+	Item      string    `json:"item"`
+	CreatedAt time.Time `json:"createdAt"`
 }

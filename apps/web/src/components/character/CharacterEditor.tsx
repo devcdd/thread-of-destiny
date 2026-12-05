@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { cx } from "../ui";
+import { josa } from "../../josa";
+import { Button, cx, Modal, YarnIcon } from "../ui";
 import {
   BOTTOM_LABELS,
   CLOTH_COLORS,
@@ -18,7 +19,7 @@ import type { ICharacterSpec } from "./parts.js";
 import { Character } from "./Character";
 import { IconTab } from "./IconTab";
 import { CapIcon, FaceIcon, HairIcon, HandIcon, LockIcon, ShirtIcon } from "./PetIcons";
-import { itemId, type TSlot } from "./wardrobe";
+import { colorItemId, itemId, itemLabelOf, type TColorSlot, type TSlot } from "./wardrobe";
 
 const TABS = ["머리", "모자", "옷", "손", "얼굴"] as const;
 type TTab = (typeof TABS)[number];
@@ -29,20 +30,46 @@ const DEFAULT_ACCENT = "#e8695a";
 
 /**
  * 캐릭터 꾸미기 고르개. 미리 보기는 화면 위쪽 캐릭터가 맡고, 저장은 부르는 쪽이 한다.
- * canWear가 false인 상점 옷은 자물쇠를 달고 고르지 못하게 막는다
+ * canWear가 false인 상점 옷은 자물쇠를 달고 고르지 못하게 막는다. 잠긴 색은 누르면 unlock으로 실타래를 내고 연다
  */
 export const CharacterEditor = ({
   spec,
   onChange,
   canWear,
+  unlock,
+  hasBackHair = true,
 }: {
   spec: ICharacterSpec;
   onChange: (spec: ICharacterSpec) => void;
   canWear: (id: string) => boolean;
+  /** false면 뒷머리 칸을 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
+  hasBackHair?: boolean;
+  /** 잠긴 색을 실타래로 연다. 없으면 잠긴 색을 누를 수 없다. onUnlock은 열었으면 true */
+  unlock?: { points: number; priceOf: (id: string) => number; onUnlock: (id: string) => Promise<boolean> };
 }) => {
   const [tab, setTab] = useState<TTab>("머리");
   const set = (patch: Partial<ICharacterSpec>) => onChange({ ...spec, ...patch });
   const lockedIn = (slot: TSlot) => (name: string) => !canWear(itemId(slot, name));
+  const [unlocking, setUnlocking] = useState<{ id: string; color: string; pick: () => void }>();
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  // 지금 입은 색은 색을 잠그기 전부터 입던 것일 수 있어서 잠그지 않는다.
+  const swatches = (slot: TColorSlot, colors: string[], value: string | null | undefined, pick: (color: string) => void) => (
+    <Swatches
+      colors={colors}
+      value={value}
+      isLocked={color => color !== value && !canWear(colorItemId(slot, color))}
+      onPick={pick}
+      onLocked={unlock && (color => setUnlocking({ id: colorItemId(slot, color), color, pick: () => pick(color) }))}
+    />
+  );
+  const confirmUnlock = async () => {
+    if (!unlock || !unlocking) return;
+    setIsUnlocking(true);
+    const done = await unlock.onUnlock(unlocking.id).finally(() => setIsUnlocking(false));
+    if (!done) return;
+    unlocking.pick();
+    setUnlocking(undefined);
+  };
   const tiles = (
     labels: Record<string, string>,
     value: string,
@@ -90,11 +117,13 @@ export const CharacterEditor = ({
               {/* 모자를 쓰면 앞머리가 가려져서 아이콘에서는 모자를 벗겨 보여 준다. */}
               {tiles(HAIR_FRONT_LABELS, spec.hair[0], name => ({ hair: [name, spec.hair[1]] }), CROP.head, undefined, { hat: undefined })}
             </Field>
-            <Field label="뒷머리">
-              {tiles(HAIR_BACK_LABELS, spec.back?.[0] ?? "none", name => ({ back: name === "none" ? undefined : [name, spec.back?.[1] ?? DEFAULT_ACCENT] }), CROP.back)}
-            </Field>
+            {hasBackHair && (
+              <Field label="뒷머리">
+                {tiles(HAIR_BACK_LABELS, spec.back?.[0] ?? "none", name => ({ back: name === "none" ? undefined : [name, spec.back?.[1] ?? DEFAULT_ACCENT] }), CROP.back)}
+              </Field>
+            )}
             <Field label="머리 색">
-              <Swatches colors={HAIR_COLORS} value={spec.hair[1]} onPick={color => set({ hair: [spec.hair[0], color] })} />
+              {swatches("haircolor", HAIR_COLORS, spec.hair[1], color => set({ hair: [spec.hair[0], color] }))}
             </Field>
           </>
         )}
@@ -111,7 +140,7 @@ export const CharacterEditor = ({
             </Field>
             {hatName !== "none" && (
               <Field label="모자 색">
-                <Swatches colors={CLOTH_COLORS} value={spec.hat?.[1]} onPick={color => set({ hat: [hatName, color, spec.hat?.[2]] })} />
+                {swatches("hatcolor", CLOTH_COLORS, spec.hat?.[1], color => set({ hat: [hatName, color, spec.hat?.[2]] }))}
               </Field>
             )}
           </>
@@ -122,10 +151,10 @@ export const CharacterEditor = ({
               {tiles(TOP_LABELS, spec.top[0], name => ({ top: [name, spec.top[1], spec.top[2] ?? DEFAULT_ACCENT] }), CROP.body, lockedIn("top"))}
             </Field>
             <Field label="상의 색">
-              <Swatches colors={CLOTH_COLORS} value={spec.top[1]} onPick={color => set({ top: [spec.top[0], color, spec.top[2]] })} />
+              {swatches("topcolor", CLOTH_COLORS, spec.top[1], color => set({ top: [spec.top[0], color, spec.top[2]] }))}
             </Field>
             <Field label="포인트 색">
-              <Swatches colors={CLOTH_COLORS} value={spec.top[2]} onPick={color => set({ top: [spec.top[0], spec.top[1], color] })} />
+              {swatches("accent", CLOTH_COLORS, spec.top[2], color => set({ top: [spec.top[0], spec.top[1], color] }))}
             </Field>
             {hasBottom && (
               <>
@@ -134,13 +163,13 @@ export const CharacterEditor = ({
                 </Field>
                 {spec.bottom[0] !== "none" && (
                   <Field label="하의 색">
-                    <Swatches colors={CLOTH_COLORS} value={spec.bottom[1]} onPick={color => set({ bottom: [spec.bottom[0], color] })} />
+                    {swatches("bottomcolor", CLOTH_COLORS, spec.bottom[1], color => set({ bottom: [spec.bottom[0], color] }))}
                   </Field>
                 )}
               </>
             )}
             <Field label="신발 색">
-              <Swatches colors={CLOTH_COLORS} value={spec.shoes ?? "#ffffff"} onPick={color => set({ shoes: color })} />
+              {swatches("shoes", CLOTH_COLORS, spec.shoes ?? "#ffffff", color => set({ shoes: color }))}
             </Field>
           </>
         )}
@@ -171,12 +200,43 @@ export const CharacterEditor = ({
             <Field label="꾸미기">
               <div className="flex flex-wrap gap-1.5">
                 <Toggle label="안경" on={spec.glasses ?? false} onToggle={on => set({ glasses: on })} />
-                <Toggle label="속눈썹" on={spec.lashes ?? false} onToggle={on => set({ lashes: on })} />
               </div>
             </Field>
           </>
         )}
       </div>
+      {unlocking && unlock && (
+        <Modal label="색 열기" title={`${josa(itemLabelOf(unlocking.id), "을", "를")} 열까요?`} onClose={() => !isUnlocking && setUnlocking(undefined)}>
+          <div className="flex items-center gap-3">
+            <span className="size-12 shrink-0 rounded-full border-2 border-ink/70" style={{ background: unlocking.color }} />
+            <p className="text-[0.9rem] break-keep text-muted">한 번 열면 이 칸에서 계속 쓸 수 있어요</p>
+          </div>
+          <p className="mt-3 flex items-center justify-between rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
+            <span className="text-muted">지금 실타래</span>
+            <span className="flex items-center gap-0.5">
+              <YarnIcon className="size-4" />
+              {unlock.points.toLocaleString("ko-KR")}
+            </span>
+          </p>
+          <Button
+            variant="primary"
+            disabled={isUnlocking || unlock.points < unlock.priceOf(unlocking.id)}
+            onClick={() => void confirmUnlock()}
+            className="mt-4 h-12 w-full gap-1"
+          >
+            {unlock.points < unlock.priceOf(unlocking.id)
+              ? `실타래가 ${(unlock.priceOf(unlocking.id) - unlock.points).toLocaleString("ko-KR")}개 모자라요`
+              : isUnlocking
+                ? "여는 중"
+                : (
+                  <>
+                    <YarnIcon className="size-4" />
+                    {unlock.priceOf(unlocking.id).toLocaleString("ko-KR")}로 열기
+                  </>
+                )}
+          </Button>
+        </Modal>
+      )}
     </>
   );
 };
@@ -259,18 +319,40 @@ const Toggle = ({ label, on, onToggle }: { label: string; on: boolean; onToggle:
   </button>
 );
 
-const Swatches = ({ colors, value, onPick }: { colors: string[]; value: string | null | undefined; onPick: (color: string) => void }) => (
+const Swatches = ({
+  colors,
+  value,
+  isLocked,
+  onPick,
+  onLocked,
+}: {
+  colors: string[];
+  value: string | null | undefined;
+  isLocked?: (color: string) => boolean;
+  onPick: (color: string) => void;
+  /** 잠긴 색을 눌렀을 때. 없으면 잠긴 색은 누를 수 없다 */
+  onLocked?: (color: string) => void;
+}) => (
   <div className="flex flex-wrap gap-2">
-    {colors.map(color => (
-      <button
-        key={color}
-        type="button"
-        aria-label={color}
-        aria-pressed={value === color}
-        onClick={() => onPick(color)}
-        className={cx("size-7 rounded-full border border-ink/20 active:opacity-60", value === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-        style={{ background: color }}
-      />
-    ))}
+    {colors.map(color => {
+      const locked = isLocked?.(color) ?? false;
+      return (
+        <button
+          key={color}
+          type="button"
+          aria-label={locked ? `${color}, 실타래로 열어야 해요` : color}
+          aria-pressed={value === color}
+          disabled={locked && !onLocked}
+          onClick={() => (locked ? onLocked?.(color) : onPick(color))}
+          className={cx(
+            "relative flex size-7 items-center justify-center rounded-full border border-ink/20 active:opacity-60",
+            value === color && "ring-2 ring-ink ring-offset-2 ring-offset-card",
+          )}
+          style={{ background: color }}
+        >
+          {locked && <LockIcon className="size-3.5 opacity-70" />}
+        </button>
+      );
+    })}
   </div>
 );

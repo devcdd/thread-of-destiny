@@ -1,14 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetHistory, type IPetState, type TPetAction } from "../../api";
+import {
+  ApiError,
+  buyCharacterItem,
+  carePet,
+  drainPetGauge,
+  pickPetGender,
+  putPartnerCharacter,
+  swapPetGender,
+  type TPetGender,
+  putPartnerHome,
+  type IMe,
+  type IPet,
+  type IPetHistory,
+  type IPetState,
+  type TPetAction,
+} from "../../api";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, cx, Modal } from "../ui";
-import { Character, sanitizeCharacter } from "./Character";
+import { CharacterPlaceholder, Character, sanitizeCharacter } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
 import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
@@ -36,6 +51,8 @@ interface IActionInfo {
   scene?: TScene;
   /** 쿨다운 중에 누르면 하는 말. 서버 petBusyMessages와 같다 */
   busy: string;
+  /** 이 돌보기가 올리는 게이지. 서버 petStatsOf와 같다 */
+  raises: TGaugeKey;
 }
 
 const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
@@ -43,6 +60,7 @@ const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
 const ACTIONS: IActionInfo[] = [
   {
     action: "feed",
+    raises: "fullness",
     label: "밥 주기",
     icon: <RiceBallIcon />,
     poses: ["onigiri", "gimbap", "ricebowl", "burger", "pizza", "sandwich", "drumstick", "dumpling", "noodles", "tteok"].map(food => ({
@@ -59,6 +77,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "snack",
+    raises: "fullness",
     label: "간식 주기",
     icon: <CookieIcon />,
     poses: ["donut", "lollipop", "fishbread", "cookie", "cupcake", "candy", "strawberry", "chocolate", "pudding", "icepop"].map(food => ({
@@ -75,10 +94,20 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "sleep",
+    raises: "energy",
     label: "재우기",
     icon: <MoonIcon />,
     // 잘 때는 모자를 벗기고 늘 같은 줄무늬 잠옷으로 갈아입혀 침대에 눕힌다.
-    poses: [{ ...EMPTY_HANDS, hat: undefined, top: ["stripe", "#a9c8ef", "#ffffff"], bottom: ["pants", "#a9c8ef"], eyes: "smile", mouth: "flat" }],
+    poses: [
+      {
+        ...EMPTY_HANDS,
+        hat: undefined,
+        top: ["stripe", "#a9c8ef", "#ffffff"],
+        bottom: ["pants", "#a9c8ef"],
+        eyes: "smile",
+        mouth: "flat",
+      },
+    ],
     motion: "",
     floats: ["Z", "z", "Z"],
     lines: ["쿨쿨…", "음냐음냐…", "잘 자…", "꿈에서 만나…", "드르렁…"],
@@ -88,6 +117,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "walk",
+    raises: "happiness",
     label: "산책가기",
     icon: <WalkIcon />,
     poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "open" }],
@@ -100,6 +130,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "hug",
+    raises: "happiness",
     label: "안아주기",
     icon: <HugIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "open" }],
@@ -111,6 +142,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "pat",
+    raises: "happiness",
     label: "쓰다듬기",
     icon: <PatIcon />,
     poses: [{ eyes: "smile", mouth: "cat" }],
@@ -122,6 +154,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "sing",
+    raises: "happiness",
     label: "노래 불러주기",
     icon: <SingIcon />,
     // 노래는 내가 부르고 캐릭터는 의자에 앉아 듣는다. 음표는 화면 아래, 부르는 사람 쪽에서 올라온다.
@@ -135,6 +168,7 @@ const ACTIONS: IActionInfo[] = [
   },
   {
     action: "love",
+    raises: "happiness",
     label: "사랑해",
     icon: <LoveIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "cat" }],
@@ -149,7 +183,11 @@ const ACTIONS: IActionInfo[] = [
 
 type TMode = "care" | "dress" | "home" | "shop";
 
-const MODES: { mode: TMode; label: string; icon: (props: { className?: string }) => ReactNode }[] = [
+const MODES: {
+  mode: TMode;
+  label: string;
+  icon: (props: { className?: string }) => ReactNode;
+}[] = [
   { mode: "care", label: "돌보기", icon: CareIcon },
   { mode: "dress", label: "옷 입히기", icon: ShirtIcon },
   { mode: "home", label: "집 꾸미기", icon: HouseIcon },
@@ -166,8 +204,17 @@ const pickPose = (info: IActionInfo) => {
   return pose;
 };
 
+/** 10 이하로 떨어진 게이지. 여럿이면 GAUGES 순서로 먼저인 것 */
+const bottomedGaugeOf = (stats: IPet["stats"]) => GAUGES.find(gauge => stats[gauge.key] <= PET_STAT_LOW);
+
+/** 세 게이지가 모두 0이면 눈물 웅덩이에 엎어진다. 돌보기 반응 동안에는 일어나서 반응한다 */
+const isCollapsed = (stats: IPet["stats"]) => stats.fullness <= 0 && stats.energy <= 0 && stats.happiness <= 0;
+
 /** 가장 모자란 게이지로 평소 한마디를 고른다 */
 const idleLineOf = (stats: IPet["stats"]) => {
+  if (isCollapsed(stats)) return "흑흑… 아무도 안 돌봐 줘";
+  const bottomed = bottomedGaugeOf(stats);
+  if (bottomed) return bottomed.line;
   const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
   if (lowest >= 60) return "오늘도 좋은 하루!";
   if (lowest === stats.fullness) return "배고파…";
@@ -177,11 +224,29 @@ const idleLineOf = (stats: IPet["stats"]) => {
 
 /** 가장 모자란 게이지가 60 밑이면 그 상태의 표정을 짓는다. idleLineOf와 같은 기준이다 */
 const moodFaceOf = (stats: IPet["stats"]): Partial<ICharacterSpec> => {
+  if (isCollapsed(stats)) return { collapsed: true };
+  const bottomed = bottomedGaugeOf(stats);
+  if (bottomed) return bottomed.face;
   const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
   if (lowest >= 60) return {};
   if (lowest === stats.fullness) return { eyes: "big", mouth: "drool" };
   if (lowest === stats.energy) return { eyes: "sleepy", mouth: "yawn" };
   return { eyes: "sad", mouth: "frown" };
+};
+
+// 말풍선이 모자를 가려서, 돌보기 반응이 아닌 평소 말은 잠깐만 보여 준다.
+const AMBIENT_BUBBLE_MS = 3000;
+
+/** text를 처음 받았을 때와 바뀔 때마다 AMBIENT_BUBBLE_MS 동안만 돌려준다. replay를 부르면 다시 보여 준다 */
+const useBriefly = (text: string) => {
+  const [visible, setVisible] = useState<string>();
+  const [replays, setReplays] = useState(0);
+  useEffect(() => {
+    setVisible(text);
+    const timer = setTimeout(() => setVisible(undefined), AMBIENT_BUBBLE_MS);
+    return () => clearTimeout(timer);
+  }, [text, replays]);
+  return [visible, () => setReplays(count => count + 1)] as const;
 };
 
 const RAPID_ACTIONS = new Set<TPetAction>(["hug", "pat", "love"]);
@@ -192,13 +257,24 @@ const RAPID_MAX = 30;
 const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
 
 /** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
-export const PetPage = ({ me }: { me: IMe }) => {
+export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
   const petQuery = usePet();
   const pet = petQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
-  const [view, setView] = useState<"partner" | "mine">("partner");
+  const [view, setView] = useState<"partner" | "mine">(startMine ? "mine" : "partner");
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
+
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const drain = async (whose: "partner" | "mine", gauge: TGaugeKey) => {
+    try {
+      await drainPetGauge(whose, gauge);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.pet });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "게이지를 내리지 못했어요", "error");
+    }
+  };
 
   const switchView = (value: "partner" | "mine") => {
     if (view === value) return;
@@ -246,9 +322,26 @@ export const PetPage = ({ me }: { me: IMe }) => {
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <h1 className="sr-only">{view === "mine" ? "내 다마고치" : `${partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
-        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} history={mine.history} partnerName={partnerName} topBar={topBar} />
+        <MyPetStatus
+          character={withGender(sanitizeCharacter(mine.character), mine.gender)}
+          isEmpty={mine.gender == null}
+          home={mine.home}
+          stats={mine.stats}
+          history={mine.history}
+          partnerName={partnerName}
+          topBar={topBar}
+          onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
+        />
+      ) : pet && pet.gender === null ? (
+        <GenderSetup partnerName={partnerName} topBar={topBar} />
       ) : pet ? (
-        <PetGame pet={pet} loadedAt={petQuery.dataUpdatedAt} partnerName={partnerName} topBar={topBar} />
+        <PetGame
+          pet={pet}
+          loadedAt={petQuery.dataUpdatedAt}
+          partnerName={partnerName}
+          topBar={topBar}
+          onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
+        />
       ) : (
         <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
       )}
@@ -264,10 +357,22 @@ interface IReaction {
 }
 
 /** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
-const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: number; partnerName: string; topBar: ReactNode }) => {
+const PetGame = ({
+  pet,
+  loadedAt,
+  partnerName,
+  topBar,
+  onDrain,
+}: {
+  pet: IPet;
+  loadedAt: number;
+  partnerName: string;
+  topBar: ReactNode;
+  onDrain?: (gauge: TGaugeKey) => void;
+}) => {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const saved = sanitizeCharacter(pet.character);
+  const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
   const [mode, setMode] = useState<TMode>("care");
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -314,15 +419,25 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   };
 
   const care = async (info: IActionInfo) => {
+    // 반응이 재생되는 동안에는 다른 돌보기를 받지 않는다. 연타하는 돌보기는 같은 버튼만 계속 누를 수 있다.
+    if (reaction && reaction.info.action !== info.action) return;
     if (RAPID_ACTIONS.has(info.action)) {
       // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
       haptic("light");
       setBusyLine(undefined);
-      setReaction({ info, pose: pickPose(info), line: pick(info.lines), key: Date.now() });
+      setReaction({
+        info,
+        pose: pickPose(info),
+        line: pick(info.lines),
+        key: Date.now(),
+      });
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
       if (pendingRef.current && pendingRef.current.action !== info.action) flushRapid();
-      pendingRef.current = { action: info.action, count: (pendingRef.current?.count ?? 0) + 1 };
+      pendingRef.current = {
+        action: info.action,
+        count: (pendingRef.current?.count ?? 0) + 1,
+      };
       if (pendingRef.current.count >= RAPID_MAX) flushRapid();
       else {
         clearTimeout(flushTimerRef.current);
@@ -330,8 +445,8 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       }
       return;
     }
-    // 개발 모드에서는 반응이 끝나기를 기다리지 않고, 남은 시간이 보여도 바로 다시 돌볼 수 있다.
-    if (reaction && !pet.devMode) return;
+    if (reaction) return;
+    // 개발 모드에서는 남은 시간이 보여도 바로 다시 돌볼 수 있다.
     if (waitOf(info.action) > 0 && !pet.devMode) {
       haptic("warning");
       say(info.busy);
@@ -339,7 +454,12 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
     }
     haptic("light");
     setBusyLine(undefined);
-    setReaction({ info, pose: pickPose(info), line: pick(info.lines), key: Date.now() });
+    setReaction({
+      info,
+      pose: pickPose(info),
+      line: pick(info.lines),
+      key: Date.now(),
+    });
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
     try {
@@ -396,6 +516,33 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
     }
   };
 
+  const swapGender = async () => {
+    setIsSaving(true);
+    try {
+      const result = await swapPetGender();
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
+        prev
+          ? {
+              ...prev,
+              gender: result.gender,
+              character: result.character,
+              points: result.points,
+            }
+          : prev,
+      );
+      setDraft(withGender(sanitizeCharacter(result.character), result.gender));
+      setPicks([]);
+      haptic("success");
+      toast(`${partnerName}님 캐릭터가 ${GENDER_LABELS[result.gender]}로 바뀌었어요`, "success");
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "바꾸지 못했어요", "error");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   // 가구는 여러 개 놓을 수 있고, 옷은 칸마다 하나만 입어서 같은 칸의 다른 옷을 고르면 바꿔 담는다.
   const togglePick = (id: string) =>
     setPicks(prev => {
@@ -404,12 +551,25 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
     });
 
-  const buyPicks = async () => {
+  // 옷 입히기에서 잠긴 색을 연다. 입히는 것은 옷 입히기 저장 때 같이 한다.
+  const unlockColor = async (id: string) => {
+    try {
+      const result = await buyCharacterItem(id);
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
+      haptic("success");
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "열지 못했어요", "error");
+      return false;
+    }
+  };
+
+  const buyPicks = async (gift: boolean) => {
     setIsSaving(true);
     try {
       const toBuy = picks.filter(id => !owned.has(id));
       for (const id of toBuy) {
-        const result = await buyCharacterItem(id);
+        const result = await buyCharacterItem(id, gift);
         queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
       }
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
@@ -417,7 +577,14 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       if (clothes.length > 0) await wear(clothes.reduce(applyItem, saved));
       if (homeItems.length > 0) await placeHome(homeItems.reduce(withHomeItem, savedHome));
       haptic("success");
-      toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
+      toast(
+        gift && toBuy.length > 0
+          ? `${partnerName}님에게 ${toBuy.length}개를 선물했어요`
+          : toBuy.length > 0
+            ? `${toBuy.length}개를 사서 꾸며 줬어요`
+            : `${partnerName}님을 꾸며 줬어요`,
+        "success",
+      );
       setPicks([]);
       return true;
     } catch (error) {
@@ -433,18 +600,22 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
   const home = mode === "home" ? homeDraft : pickedHome.reduce(withHomeItem, savedHome);
-  // 돌보기 화면에서 가만히 있을 때만 상태 표정을 짓는다. 옷 입히기에서는 고른 얼굴을 그대로 보여 준다.
-  const shown = reaction ? { ...base, ...reaction.pose } : mode === "care" ? { ...base, ...moodFaceOf(pet.stats) } : base;
-  const bubble =
-    reaction?.line ??
-    busyLine ??
-    (mode === "home" || pickedHome.length > 0
+  // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 옷 입히기나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
+  const shown = reaction
+    ? { ...base, ...reaction.pose }
+    : mode === "care"
+      ? { ...base, ...moodFaceOf(pet.stats) }
+      : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
+  const [ambientLine] = useBriefly(
+    mode === "home" || pickedHome.length > 0
       ? "우와, 방이 예뻐졌다!"
       : mode === "dress" || pickedClothes.length > 0
         ? "어때, 잘 어울려?"
         : mode === "shop"
           ? "뭐 사 줄 거야?"
-          : idleLineOf(pet.stats));
+          : idleLineOf(pet.stats),
+  );
+  const bubble = reaction?.line ?? busyLine ?? ambientLine;
 
   return (
     <>
@@ -464,7 +635,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
         onTap={() => mode === "care" && void care(ACTIONS.find(info => info.action === "pat")!)}
       />
 
-      <Gauges stats={pet.stats} />
+      <Gauges stats={pet.stats} onDrain={onDrain} />
 
       <div role="tablist" className="flex shrink-0 gap-1 border-y border-line bg-card px-2 py-1">
         {MODES.map(({ mode: value, label, icon: Icon }) => (
@@ -488,80 +659,106 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       </div>
 
       <PanelScroll>
-      {mode === "care" ? (
-        // 패널 여백을 지우고 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
-        <ul className="-mx-4 -mt-4 grid grid-cols-4 gap-px border-b border-line bg-line sm:-mx-6">
-          {ACTIONS.map(info => {
-            const wait = waitOf(info.action);
-            return (
-              <li key={info.action} className="bg-card">
-                <button
-                  type="button"
-                  onClick={() => void care(info)}
-                  className={cx(
-                    "flex w-full flex-col items-center px-1 pt-3.5 pb-3 hover:bg-paper active:bg-paper",
-                    wait > 0 && "opacity-55",
-                  )}
-                >
-                  <span className="flex transition-transform [button:active_&]:scale-90">{info.icon}</span>
-                  {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
-                  <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
-                  {/* 남은 시간이 없을 때도 줄 높이를 잡아 둬서 카드 높이가 바뀌지 않게 한다. */}
-                  <span className="h-4 text-[0.7rem] leading-4 text-muted tabular-nums">{wait > 0 ? formatWait(wait) : ""}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : mode === "shop" ? (
-        <ShopPanel
-          spec={saved}
-          home={savedHome}
-          shop={pet.shop ?? []}
-          owned={owned}
-          points={pet.points ?? 0}
-          picks={picks}
-          isBusy={isSaving}
-          onToggle={togglePick}
-          onBuy={buyPicks}
-        />
-      ) : mode === "home" ? (
-        <section>
-          <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
-          {pet.shop && (
-            <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
-              <HangerIcon className="size-4" />
-              자물쇠가 달린 것은 상점에서 사면 쓸 수 있어요
-            </p>
-          )}
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
-              되돌리기
-            </Button>
-            <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
-              {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
-            </Button>
-          </div>
-        </section>
-      ) : (
-        <section>
-          <CharacterEditor spec={draft} onChange={setDraft} canWear={canWear} />
-          {pet.shop && (
-            <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
-              <HangerIcon className="size-4" />
-              자물쇠가 달린 옷은 상점에서 사면 입힐 수 있어요
-            </p>
-          )}
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => setDraft(saved)} className="flex-1">
-              되돌리기
-            </Button>
-            <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
-              {isSaving ? "저장하는 중" : "이렇게 입히기"}
-            </Button>
-          </div>
-        </section>
-      )}
+        {mode === "care" ? (
+          // 패널 여백을 지우고 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
+          <ul className="-mx-4 -mt-4 grid grid-cols-4 gap-px border-b border-line bg-line sm:-mx-6">
+            {ACTIONS.map(info => {
+              const wait = waitOf(info.action);
+              const isBlocked = reaction !== undefined && reaction.info.action !== info.action;
+              return (
+                <li key={info.action} className="bg-card">
+                  <button
+                    type="button"
+                    disabled={isBlocked}
+                    onClick={() => void care(info)}
+                    className={cx(
+                      "relative flex w-full flex-col items-center px-1 pt-3.5 pb-3 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-35",
+                      wait > 0 && "opacity-55",
+                    )}
+                  >
+                    <GaugeDot gauge={info.raises} isHint className="absolute top-2 right-2" />
+                    <span className="flex transition-transform [button:active_&]:scale-90">{info.icon}</span>
+                    {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
+                    <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
+                    {/* 남은 시간이 없을 때도 줄 높이를 잡아 둬서 카드 높이가 바뀌지 않게 한다. */}
+                    <span className="h-4 text-[0.7rem] leading-4 text-muted tabular-nums">{wait > 0 ? formatWait(wait) : ""}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : mode === "shop" ? (
+          <ShopPanel
+            spec={saved}
+            home={savedHome}
+            shop={pet.shop ?? []}
+            owned={owned}
+            points={pet.points ?? 0}
+            picks={picks}
+            isBusy={isSaving}
+            onToggle={togglePick}
+            onBuy={buyPicks}
+            genderSwap={
+              pet.gender && pet.genderSwapPrice
+                ? {
+                    gender: pet.gender,
+                    price: pet.genderSwapPrice,
+                    onSwap: swapGender,
+                  }
+                : undefined
+            }
+          />
+        ) : mode === "home" ? (
+          <section>
+            <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
+            {pet.shop && (
+              <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+                <HangerIcon className="size-4" />
+                자물쇠가 달린 것은 상점에서 사면 쓸 수 있어요
+              </p>
+            )}
+            <div className="mt-4 flex gap-2">
+              <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
+                되돌리기
+              </Button>
+              <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
+                {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <section>
+            <CharacterEditor
+              spec={draft}
+              onChange={setDraft}
+              canWear={canWear}
+              hasBackHair={pet.gender !== "male"}
+              unlock={
+                pet.shop
+                  ? {
+                      points: pet.points ?? 0,
+                      priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
+                      onUnlock: unlockColor,
+                    }
+                  : undefined
+              }
+            />
+            {pet.shop && (
+              <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+                <HangerIcon className="size-4" />
+                자물쇠가 달린 옷은 상점에서 사고, 색은 눌러서 열 수 있어요
+              </p>
+            )}
+            <div className="mt-4 flex gap-2">
+              <Button onClick={() => setDraft(saved)} className="flex-1">
+                되돌리기
+              </Button>
+              <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
+                {isSaving ? "저장하는 중" : "이렇게 입히기"}
+              </Button>
+            </div>
+          </section>
+        )}
       </PanelScroll>
       {isStatsOpen && (
         <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
@@ -609,9 +806,100 @@ const withHomeItem = (home: IHome, id: string) => {
   return isHomeSlot(slot) ? applyHomeItem(home, slot, part) : home;
 };
 
+const GENDER_LABELS: Record<TPetGender, string> = {
+  male: "남자",
+  female: "여자",
+};
+
+/** 여자 캐릭터는 늘 속눈썹이 있고 남자는 없다. 성별을 모르는 예전 서버면 저장된 값을 그대로 쓴다 */
+// 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다.
+const withGender = (spec: ICharacterSpec, gender: TPetGender | null | undefined): ICharacterSpec =>
+  gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
+
+// 고르는 화면의 미리보기. 고르면 서버 petGenderDefaults가 같은 모습을 입힌다.
+const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
+  {
+    gender: "male",
+    spec: {
+      hair: ["spiky", "#3a312b"],
+      top: ["tee", "#ffffff"],
+      bottom: ["shorts", "#7f9ccb"],
+    },
+  },
+  {
+    gender: "female",
+    spec: {
+      hair: ["fringe", "#3a312b"],
+      back: ["bob"],
+      top: ["tee", "#ffffff"],
+      bottom: ["skirt", "#7f9ccb"],
+      lashes: true,
+    },
+  },
+];
+
+/** 상대 캐릭터를 처음 키울 때 성별을 고른다. 한 번 고르면 성별 교환권으로만 바꿀 수 있다 */
+const GenderSetup = ({ partnerName, topBar }: { partnerName: string; topBar: ReactNode }) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [gender, setGender] = useState<TPetGender>();
+  const [isSaving, setIsSaving] = useState(false);
+  const start = async () => {
+    if (!gender) return;
+    setIsSaving(true);
+    try {
+      const result = await pickPetGender(gender);
+      haptic("success");
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, gender: result.gender, character: result.character } : prev));
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "고르지 못했어요", "error");
+      // 다른 기기에서 먼저 골랐으면 그 성별로 다시 받는다.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  return (
+    <section className="flex min-h-0 flex-1 flex-col bg-paper px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between">{topBar}</div>
+      <div className="flex flex-1 flex-col justify-center">
+        <h2 className="text-center text-[1.35rem] font-bold break-keep">{josa(partnerName, "이", "")} 캐릭터를 키워 보세요</h2>
+        <p className="mt-1.5 text-center text-[0.9rem] break-keep text-muted">연인의 성별을 고르는 것을 추천드립니다</p>
+        <div role="radiogroup" aria-label="캐릭터 성별" className="mt-6 grid grid-cols-2 gap-3">
+          {GENDER_CHOICES.map(choice => (
+            <button
+              key={choice.gender}
+              type="button"
+              role="radio"
+              aria-checked={gender === choice.gender}
+              onClick={() => {
+                haptic("selection");
+                setGender(choice.gender);
+              }}
+              className={cx(
+                "flex flex-col items-center rounded-3xl border-2 bg-card pt-3 pb-4 transition-transform active:scale-95",
+                gender === choice.gender ? "border-ink" : "border-line",
+              )}
+            >
+              <Character spec={choice.spec} label={`${GENDER_LABELS[choice.gender]} 캐릭터`} size={130} />
+              <span className="mt-1 text-[1.05rem] font-bold">{GENDER_LABELS[choice.gender]}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-center text-[0.8rem] break-keep text-muted">고른 성별은 나중에 상점의 성별 교환권으로 바꿀 수 있어요</p>
+      </div>
+      <Button variant="primary" disabled={!gender || isSaving} onClick={() => void start()} className="h-12 w-full">
+        {isSaving ? "준비하는 중" : gender ? `${GENDER_LABELS[gender]}로 키우기` : "성별을 골라 주세요"}
+      </Button>
+    </section>
+  );
+};
+
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
 const PanelScroll = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">{children}</div>
+  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">
+    {children}
+  </div>
 );
 
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */
@@ -622,6 +910,8 @@ const MyPetStatus = ({
   history,
   partnerName,
   topBar,
+  onDrain,
+  isEmpty,
 }: {
   character: unknown;
   home: unknown;
@@ -629,37 +919,111 @@ const MyPetStatus = ({
   history?: IPetHistory[];
   partnerName: string;
   topBar: ReactNode;
-}) => (
-  <>
-    <Room topBar={topBar} spec={{ ...sanitizeCharacter(character), ...moodFaceOf(stats) }} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
-    <Gauges stats={stats} />
-    <PanelScroll>
-      <p className="text-[0.9rem] break-keep text-muted">
-        내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
-      </p>
-      <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
-      <HistoryList history={history} />
-    </PanelScroll>
-  </>
-);
+  onDrain?: (gauge: TGaugeKey) => void;
+  isEmpty: boolean;
+}) => {
+  const [line, replayLine] = useBriefly(idleLineOf(stats));
+  if (isEmpty) {
+    return (
+      <>
+        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" tapLabel="내 캐릭터" isEmpty />
+        <PanelScroll>
+          <p className="text-[0.9rem] break-keep text-muted">
+            {josa(partnerName, "이", "가")} 아직 내 다마고치의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
+          </p>
+        </PanelScroll>
+      </>
+    );
+  }
+  return (
+    <>
+      <Room
+        topBar={topBar}
+        spec={{ ...sanitizeCharacter(character), ...moodFaceOf(stats) }}
+        home={sanitizeHome(home)}
+        label="내 캐릭터"
+        bubble={line}
+        tapLabel="내 캐릭터의 한마디 보기"
+        onTap={replayLine}
+      />
+      <Gauges stats={stats} onDrain={onDrain} />
+      <PanelScroll>
+        <p className="text-[0.9rem] break-keep text-muted">내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.</p>
+        <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
+        <HistoryList history={history} />
+      </PanelScroll>
+    </>
+  );
+};
+
+// 게이지가 이 값 이하면 아래 bottom 상태가 된다.
+const PET_STAT_LOW = 10;
 
 const GAUGES = [
-  { key: "fullness", label: "배부름", color: "#f5a55a" },
-  { key: "energy", label: "기운", color: "#8fb4e3" },
-  { key: "happiness", label: "기분", color: "#f3a6b8" },
+  {
+    key: "fullness",
+    label: "배부름",
+    color: "#f5a55a",
+    bottom: "배고픔",
+    line: "배고파서 힘이 없어…",
+    face: { eyes: "teary", mouth: "drool" },
+  },
+  {
+    key: "energy",
+    label: "기운",
+    color: "#8fb4e3",
+    bottom: "수면부족",
+    line: "잠이 부족해… 재워 줘",
+    face: { eyes: "tired", mouth: "yawn" },
+  },
+  {
+    key: "happiness",
+    label: "기분",
+    color: "#f3a6b8",
+    bottom: "삐짐",
+    line: "흥, 나 삐졌어!",
+    face: { eyes: "angry", mouth: "frown" },
+  },
 ] as const;
 
-const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
+type TGaugeKey = (typeof GAUGES)[number]["key"];
+
+/** 돌보기 칸과 게이지 이름에 같은 색 점을 찍어, 어떤 돌보기가 어느 게이지를 올리는지 색으로 잇는다 */
+const GaugeDot = ({ gauge, isHint = false, className }: { gauge: TGaugeKey; isHint?: boolean; className?: string }) => {
+  const { label, color } = GAUGES.find(each => each.key === gauge)!;
+  const a11y = isHint ? { role: "img", "aria-label": `${label}이 올라요` } : { "aria-hidden": true };
+  return <span className={cx("size-2 shrink-0 rounded-full", className)} style={{ background: color }} {...a11y} />;
+};
+
+/** onDrain은 개발 서버에서만 준다. 게이지마다 0으로 내리는 버튼을 단다 */
+const Gauges = ({ stats, onDrain }: { stats: IPet["stats"]; onDrain?: (gauge: TGaugeKey) => void }) => (
   <section className="grid shrink-0 grid-cols-3 gap-4 px-5 py-3.5">
-    {GAUGES.map(({ key, label, color }) => (
+    {GAUGES.map(({ key, label, color, bottom }) => (
       <div key={key}>
         <p className="flex items-baseline justify-between text-[0.8rem]">
-          <span className="font-bold">{label}</span>
-          <span className="text-muted tabular-nums">{stats[key]}</span>
+          <span className="flex items-center gap-1 font-bold">
+            <GaugeDot gauge={key} />
+            {label}
+          </span>
+          {stats[key] <= PET_STAT_LOW ? (
+            <span className="rounded-full bg-thread px-1.5 text-[0.72rem] leading-[1.15rem] font-bold text-white">{bottom}</span>
+          ) : (
+            <span className="text-muted tabular-nums">{stats[key]}</span>
+          )}
         </p>
         <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-paper" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${stats[key]}%`, background: color }} />
         </div>
+        {onDrain && (
+          <button
+            type="button"
+            onClick={() => onDrain(key)}
+            disabled={stats[key] <= 0}
+            className="mt-1.5 w-full rounded-md border border-dashed border-line py-0.5 text-[0.7rem] text-muted disabled:opacity-40"
+          >
+            {label} 0으로
+          </button>
+        )}
       </div>
     ))}
   </section>
@@ -676,6 +1040,7 @@ const Room = ({
   reaction,
   tapLabel,
   onTap,
+  isEmpty = false,
 }: {
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
@@ -684,10 +1049,13 @@ const Room = ({
   spec: ICharacterSpec;
   home: IHome;
   label: string;
-  bubble: string;
+  /** 없으면 말풍선을 숨긴다 */
+  bubble?: string;
   reaction?: IReaction;
   tapLabel: string;
   onTap?: () => void;
+  /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
+  isEmpty?: boolean;
 }) => {
   const isSleeping = reaction?.info.action === "sleep";
   const isListening = reaction?.info.action === "sing";
@@ -703,7 +1071,7 @@ const Room = ({
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       {isListening && <ListeningChair />}
-      {!isSleeping && !isListening && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
+      {!isSleeping && !isListening && !isEmpty && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
       {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}
@@ -719,19 +1087,25 @@ const Room = ({
       >
         {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
         <div key={reaction?.key ?? "idle"} className={reaction?.info.action === "walk" ? reaction.info.motion : undefined}>
-          <DoodleBubble key={bubble} text={bubble} />
+          {bubble && <DoodleBubble key={bubble} text={bubble} />}
         </div>
       </div>
-      {isSleeping ? (
+      {isEmpty ? (
+        <span className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
+          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={190} />
+        </span>
+      ) : isSleeping ? (
         <SleepingInBed spec={spec} label={label} />
       ) : (
         <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className={cx("absolute left-1/2 -translate-x-1/2", isListening ? "bottom-[54px]" : "bottom-[30px]")}>
           <Character
             key={reaction?.key ?? "idle"}
             spec={spec}
+            collapsed={spec.collapsed}
             label={label}
             size={190}
-            className={cx("origin-bottom", reaction ? reaction.info.motion : "animate-[character-bob_2.4s_ease-in-out_infinite]")}
+            // 엎어져 있을 때는 들썩이지 않고 가만히 있는다.
+            className={cx("origin-bottom", reaction ? reaction.info.motion : !spec.collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
           />
         </button>
       )}

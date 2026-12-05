@@ -257,6 +257,36 @@ alter table users add column if not exists quiet_mode boolean not null default f
 alter table users add column if not exists character jsonb;
 -- 다마고치 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.
 alter table users add column if not exists home jsonb;
+-- 다마고치 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
+alter table users add column if not exists pet_gender text check (pet_gender in ('male', 'female'));
+-- 성별 교환권을 쓴 기록. user_id는 성별이 바뀐 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다. gender는 바꾼 뒤 성별이다.
+create table if not exists pet_gender_swaps (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    bought_by uuid not null references users(id) on delete cascade,
+    gender text not null check (gender in ('male', 'female')),
+    price int not null check (price > 0),
+    created_at timestamptz not null default now()
+);
+create index if not exists pet_gender_swaps_bought_by on pet_gender_swaps (bought_by);
+-- 상점에서 선물하기로 산 옷과 가구. 사는 것과 입히는 것은 구매하기와 같고, 이 줄은 받은 사람에게 선물 팝업을 띄우려고 둔다.
+-- 받은 사람이 팝업을 열어 보면 seen_at을 적는다.
+create table if not exists pet_item_gifts (
+    id uuid primary key default gen_random_uuid(),
+    from_user_id uuid not null references users(id) on delete cascade,
+    to_user_id uuid not null references users(id) on delete cascade,
+    item text not null,
+    created_at timestamptz not null default now(),
+    seen_at timestamptz
+);
+create index if not exists pet_item_gifts_unseen on pet_item_gifts (to_user_id) where seen_at is null;
+-- 게이지가 20 밑으로 떨어져 돌보는 사람(상대)에게 보낸 마지막 알림. 그 게이지를 다시 돌봐서 올린 뒤에 또 떨어져야 다시 보낸다.
+create table if not exists pet_alerts (
+    user_id uuid not null references users(id) on delete cascade,
+    gauge text not null check (gauge in ('fullness', 'energy', 'happiness')),
+    sent_at timestamptz not null,
+    primary key (user_id, gauge)
+);
 -- 다마고치 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 하루 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

@@ -3,11 +3,11 @@ export const HAIR_FRONT_LABELS: Record<string, string> = {
   bowl: "바가지",
   spiky: "삐죽",
   part: "가르마",
-  sidepart: "옆가르마",
   swept: "넘긴 머리",
   fringe: "앞머리",
   bang: "뱅",
   locks: "옆머리",
+  longhair: "장발",
   curly: "곱슬",
   tuft: "더벅",
   buzz: "까까",
@@ -91,20 +91,59 @@ export const MOUTH_LABELS: Record<string, string> = { smile: "미소", open: "�
 /** 둘이 겹치지 않는 파츠. 원피스와 우비는 하의를 덮고, 곰돌이 후드는 앞머리를 덮는다 */
 export const TOPS_WITHOUT_BOTTOM = new Set(["dress", "raincoat"]);
 
-export const HAIR_COLORS = ["#3a312b", "#7a5238", "#c98b4f", "#f2c66d", "#e58a6f", "#f3a6b8", "#8a8fa8", "#4b5878"];
-export const CLOTH_COLORS = [
-  "#ffffff",
-  "#fff6ec",
-  "#b9bcc6",
-  "#e8695a",
-  "#f5a55a",
-  "#f6cf5f",
-  "#9ccf9a",
-  "#a8ddd0",
-  "#8fb4e3",
-  "#7f9ccb",
-  "#44567a",
-  "#b9a4e6",
-  "#f7b2c4",
-  "#b98a62",
-];
+/** 머리 색 팔레트. 키는 색 상품 id(예: haircolor:brown)에 쓰는 이름이고 server/wardrobe.go의 hairColors와 같다 */
+export const HAIR_COLOR_HEX: Record<string, string> = {
+  black: "#3a312b",
+  brown: "#7a5238",
+  caramel: "#c98b4f",
+  blonde: "#f2c66d",
+  orange: "#e58a6f",
+  pink: "#f3a6b8",
+  gray: "#8a8fa8",
+  navy: "#4b5878",
+};
+export const HAIR_COLORS = Object.values(HAIR_COLOR_HEX);
+export const HAIR_COLOR_LABELS: Record<string, string> = {
+  black: "검정",
+  brown: "갈색",
+  caramel: "캐러멜",
+  blonde: "금발",
+  orange: "오렌지",
+  pink: "분홍",
+  gray: "회색",
+  navy: "남색",
+};
+/** 옷 색 팔레트. 키는 색 상품 id(예: shoes:red)에 쓰는 이름이고 server/wardrobe.go의 clothColors와 같다 */
+export const CLOTH_COLOR_HEX: Record<string, string> = {
+  white: "#ffffff",
+  ivory: "#fff6ec",
+  gray: "#b9bcc6",
+  red: "#e8695a",
+  orange: "#f5a55a",
+  yellow: "#f6cf5f",
+  green: "#9ccf9a",
+  mint: "#a8ddd0",
+  sky: "#8fb4e3",
+  blue: "#7f9ccb",
+  navy: "#44567a",
+  purple: "#b9a4e6",
+  pink: "#f7b2c4",
+  brown: "#b98a62",
+};
+export const CLOTH_COLORS = Object.values(CLOTH_COLOR_HEX);
+export const CLOTH_COLOR_LABELS: Record<string, string> = {
+  white: "흰색",
+  ivory: "아이보리",
+  gray: "회색",
+  red: "빨강",
+  orange: "주황",
+  yellow: "노랑",
+  green: "초록",
+  mint: "민트",
+  sky: "하늘",
+  blue: "파랑",
+  navy: "남색",
+  purple: "보라",
+  pink: "분홍",
+  brown: "갈색",
+};

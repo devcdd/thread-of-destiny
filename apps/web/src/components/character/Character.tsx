@@ -1,4 +1,5 @@
 import { useId, useMemo, type CSSProperties } from "react";
+import { cx } from "../ui";
 import { BOTTOM, character, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
@@ -59,6 +60,7 @@ export const Character = ({
   crop,
   className,
   style,
+  collapsed = false,
 }: {
   spec: unknown;
   label: string;
@@ -69,12 +71,42 @@ export const Character = ({
   crop?: string;
   className?: string;
   style?: CSSProperties;
+  /** 엎어진 모습으로 그린다. 저장된 캐릭터 값이 아니라서 sanitizeCharacter를 거치지 않고 따로 받는다 */
+  collapsed?: boolean;
 }) => {
   const filterId = `ch${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   // 그림판 기본 이름(name)은 SVG aria-label에 들어가서, 사용자 닉네임 대신 빈 값을 넣고 바깥 요소에 라벨을 단다.
   const html = useMemo(() => {
-    const safe = { ...sanitizeCharacter(spec), name: "" };
+    const safe = { ...sanitizeCharacter(spec), name: "", collapsed };
     return plain ? plainSvgOf(safe, size, crop) : svgOf(safe, size, filterId);
-  }, [spec, size, plain, crop, filterId]);
+  }, [spec, size, plain, crop, filterId, collapsed]);
   return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
 };
+
+/** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 점선 실루엣. 크기는 Character와 같게 잡힌다 */
+export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => (
+  <svg
+    viewBox="-10 -44 220 264"
+    width={size}
+    height={Math.round((size * 264) / 220)}
+    role="img"
+    aria-label={label}
+    className={cx("text-ink/35", className)}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={4}
+    strokeDasharray="9 8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <ellipse cx="100" cy="88" rx="64" ry="60" />
+    <path d="M70 176c0-12 8-20 20-20h20c12 0 20 8 20 20v22H70Z" />
+    <ellipse cx="54" cy="178" rx="9" ry="11" />
+    <ellipse cx="146" cy="178" rx="9" ry="11" />
+    <ellipse cx="84" cy="212" rx="15" ry="8" />
+    <ellipse cx="116" cy="212" rx="15" ry="8" />
+    <text x="100" y="112" textAnchor="middle" fontSize="72" fontWeight="700" fill="currentColor" stroke="none" fontFamily="inherit">
+      ?
+    </text>
+  </svg>
+);

@@ -16,12 +16,12 @@ export const BOYS = [
 export const GIRLS = [
   { name: "단발과 원피스", hair: ["fringe", H.black], back: ["bob"], top: ["dress", K.red, K.white], bottom: ["none"], lashes: true, shoes: K.red, items: "빨간 원피스" },
   { name: "양갈래와 세일러", hair: ["fringe", H.brown], back: ["twintail", K.red], top: ["sailor", K.navy, K.red], bottom: ["skirt", K.navy], lashes: true, eyes: "smile", items: "세일러 상의, 주름치마" },
-  { name: "긴 머리와 밀짚모자", hair: ["sidepart", H.light], back: ["long"], hat: ["straw", K.yellow, K.red], top: ["dress", K.white, K.blue], bottom: ["none"], lashes: true, shoes: K.brown, items: "밀짚모자, 흰 원피스" },
+  { name: "긴 머리와 밀짚모자", hair: ["locks", H.light], back: ["long"], hat: ["straw", K.yellow, K.red], top: ["dress", K.white, K.blue], bottom: ["none"], lashes: true, shoes: K.brown, items: "밀짚모자, 흰 원피스" },
   { name: "당고 머리와 후드", hair: ["fringe", H.pink], back: ["buns"], top: ["hoodie", K.purple], bottom: ["shorts", K.cream], lashes: true, mouth: "cat", items: "보라 후드, 반바지" },
   { name: "포니테일과 멜빵", hair: ["part", H.brown], back: ["pony", K.yellow], top: ["stripe", K.white, K.blue], bottom: ["overall", K.pink], lashes: true, mouth: "open", items: "줄무늬 티, 분홍 멜빵" },
   { name: "땋은 머리와 베레모", hair: ["fringe", H.coral], back: ["braids", K.green], hat: ["beret", K.green], top: ["sweater", K.cream, K.green], bottom: ["skirt", K.brown], lashes: true, glasses: true, items: "베레모, 안경, 스웨터" },
   { name: "토끼 귀 머리띠", hair: ["locks", H.black], back: ["bob"], hat: ["bunny"], top: ["long", K.pink], bottom: ["skirt", K.white], lashes: true, eyes: "big", items: "토끼 귀, 분홍 긴팔" },
-  { name: "웨이브와 리본", hair: ["sidepart", H.blond], back: ["wavy"], hat: ["ribbon", K.red], top: ["shirt", K.white, null], bottom: ["skirt", K.red], lashes: true, eyes: "wink", items: "리본, 셔츠, 빨간 치마" },
+  { name: "웨이브와 리본", hair: ["locks", H.blond], back: ["wavy"], hat: ["ribbon", K.red], top: ["shirt", K.white, null], bottom: ["skirt", K.red], lashes: true, eyes: "wink", items: "리본, 셔츠, 빨간 치마" },
   { name: "올림머리와 우비", hair: ["fringe", H.navy], back: ["topbun"], top: ["raincoat", K.mint], bottom: ["none"], lashes: true, shoes: K.yellow, mouth: "open", items: "민트 우비, 노란 장화" },
   { name: "고양이 귀 머리띠", hair: ["locks", H.brown], back: ["long"], hat: ["catears", H.brown], top: ["tee", K.yellow], bottom: ["skirt", K.denim], lashes: true, mouth: "cat", items: "고양이 귀, 노란 티" },
 ];

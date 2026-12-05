@@ -45,7 +45,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet";
 
 export interface IComment {
   id: string;
@@ -773,7 +773,7 @@ export const putPartnerCharacter = (character: unknown) =>
 export type TPetAction = "feed" | "snack" | "sleep" | "walk" | "hug" | "pat" | "sing" | "love";
 
 export interface IPetState {
-  /** 배부름, 기운, 기분. 30~100이고 시간이 지나도 30 밑으로는 내려가지 않는다 */
+  /** 배부름, 기운, 기분. 0~100이다. 10 이하면 배고픔, 수면부족, 삐짐 상태이고 셋 다 0이면 뒤돌아 앉는다 */
   stats: { fullness: number; energy: number; happiness: number };
   /** 돌보기마다 다시 할 수 있을 때까지 남은 초. 지금 할 수 있으면 0 */
   waitSeconds: Record<TPetAction, number>;
@@ -787,9 +787,15 @@ export interface IPetHistory {
   lastAt: string;
 }
 
+export type TPetGender = "male" | "female";
+
 export interface IPet extends IPetState {
   /** 상대 캐릭터의 파츠 조합. 고르지 않았으면 null */
   character: unknown;
+  /** 상대 캐릭터의 성별. null이면 아직 고르지 않아서 고르는 화면부터 보여 준다. 예전 서버는 보내지 않는다 */
+  gender?: TPetGender | null;
+  /** 성별 교환권 값(실타래) */
+  genderSwapPrice?: number;
   /** 의상 상점. id는 "칸:파츠"(예: top:hoodie)다. 예전 서버는 보내지 않는다 */
   shop?: { id: string; price: number }[];
   /** 사지 않아도 입힐 수 있는 기본 옷 id */
@@ -803,7 +809,7 @@ export interface IPet extends IPetState {
   /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; stats: IPetState["stats"]; history?: IPetHistory[] };
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[] };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -814,12 +820,25 @@ export const putPartnerHome = (home: unknown) =>
   request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
 
 /** 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다 */
-export const buyCharacterItem = (id: string) =>
-  request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id }) });
+/** gift면 상대에게 선물 팝업과 푸시가 간다. 사고 입히는 것은 같다 */
+export const buyCharacterItem = (id: string, gift = false) =>
+  request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id, gift }) });
 
 /** 상대 캐릭터를 돌본다. count는 기다림 없는 돌보기(안아주기, 쓰다듬기, 사랑해)를 연타한 수이고 서버가 30까지 센다. 아직 할 수 없으면 409와 함께 이유가 온다 */
 export const carePet = (action: TPetAction, count = 1) =>
   request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
+
+/** 상대 캐릭터의 성별을 처음 한 번 고른다. 꾸민 적이 없으면 그 성별의 기본 모습을 입혀서 돌려준다 */
+export const pickPetGender = (gender: TPetGender) =>
+  request<{ gender: TPetGender; character: unknown }>("/api/pet/gender", { method: "POST", body: JSON.stringify({ gender }) });
+
+/** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
+export const swapPetGender = () =>
+  request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST" });
+
+/** 개발 서버에서만 된다. 상대나 내 캐릭터의 게이지 하나를 0으로 내린다 */
+export const drainPetGauge = (whose: "partner" | "mine", gauge: keyof IPetState["stats"]) =>
+  request<void>("/api/pet/dev/drain", { method: "POST", body: JSON.stringify({ whose, gauge }) });
 
 /** 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다 */
 export const exchangeGift = (id: string) => request<{ points: number; exchanged: number }>(`/api/gifts/${id}/exchange`, { method: "POST" });
@@ -844,8 +863,16 @@ export interface IPointGrant {
 }
 
 /** 받았지만 아직 열어 보지 않은 선물과 관리자가 준 실타래. 먼저 받은 것이 앞에 온다. 예전 서버는 grants를 보내지 않는다 */
-export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[] }>("/api/gifts/unseen");
+/** 상점에서 선물하기로 받은 다마고치 옷이나 가구 하나 */
+export interface IPetItemGift {
+  id: string;
+  /** 상품 id(예: hat:catears) */
+  item: string;
+  createdAt: string;
+}
 
-/** 둘 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
-export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = []) =>
-  request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds }) });
+export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[]; petGifts?: IPetItemGift[] }>("/api/gifts/unseen");
+
+/** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
+export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
+  request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds, petGiftIds }) });

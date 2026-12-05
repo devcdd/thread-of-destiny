@@ -25,10 +25,10 @@ export type TRoute =
   | { name: "stats" }
   | { name: "gifts" }
   | { name: "gift-box" }
-  | { name: "pet" };
+  | { name: "pet"; mine: boolean };
 
 /**
- * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다.
+ * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 다마고치는 ?view=mine으로 내 다마고치를 받는다.
  * 일상 기록은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
@@ -48,7 +48,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings/stats") return { name: "stats" };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };
-  if (path === "/gifts/pet") return { name: "pet" };
+  if (path === "/gifts/pet") return { name: "pet", mine: params.get("view") === "mine" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const side = params.get("side");

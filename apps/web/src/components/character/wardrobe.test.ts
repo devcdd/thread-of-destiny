@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "./Character";
-import { applyItem, itemLabelOf, wornItemsOf } from "./wardrobe";
+import { applyItem, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
   it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
@@ -20,6 +20,15 @@ describe("wardrobe", () => {
 
   it("입은 옷 id를 서버와 같은 모양으로 뽑는다", () => {
     expect(wornItemsOf(applyItem(DEFAULT_CHARACTER, "held:heart"))).toEqual(["hat:none", "top:tee", "bottom:shorts", "held:heart"]);
+  });
+
+  it("옷 색을 색 상품으로 입히고 뽑는다", () => {
+    const spec = applyItem(applyItem(DEFAULT_CHARACTER, "shoes:red"), "topcolor:navy");
+    expect(spec.shoes).toBe("#e8695a");
+    expect(spec.top[1]).toBe("#44567a");
+    expect(wornColorsOf({ ...spec, top: [spec.top[0], spec.top[1], "#E8695A"] })).toEqual(["haircolor:black", "topcolor:navy", "accent:red", "bottomcolor:blue", "shoes:red"]);
+    expect(itemLabelOf("accent:mint")).toBe("포인트 민트");
+    expect(itemLabelOf("haircolor:blonde")).toBe("머리 금발");
   });
 
   it("옷 이름표를 찾는다", () => {

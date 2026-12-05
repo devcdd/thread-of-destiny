@@ -37,14 +37,29 @@ func (a *app) handlePutPartnerCharacter(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	worn, err := wornItemsOf(body.Character)
-	if err != nil {
+	colors, colorErr := wornColorsOf(body.Character)
+	if err != nil || colorErr != nil {
 		writeError(w, http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
 		return
 	}
+	worn = append(worn, colors...)
 	owned, err := ownedItemsOf(ctx, a.db, partner)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
+	}
+	// 색을 상점에서 팔기 전부터 입던 색은 사지 않아도 계속 입게 둔다. 다른 곳만 고쳐 저장해도 막히지 않는다.
+	var current json.RawMessage
+	if err := a.db.QueryRow(ctx, `select character from users where id = $1`, partner).Scan(&current); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if current != nil {
+		if keep, err := wornColorsOf(current); err == nil {
+			for _, id := range keep {
+				owned[id] = true
+			}
+		}
 	}
 	if missing := missingItemsOf(worn, owned); len(missing) > 0 {
 		writeError(w, http.StatusConflict, "아직 사지 않은 옷이 있어요. 상점에서 먼저 사 주세요")

@@ -212,7 +212,7 @@ const AppBody = () => {
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
-  const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0);
+  const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0) + (unopenedData?.petGifts?.length ?? 0);
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
   // 팝업이 열린 그 프레임 안에 앱이 탭바를 숨기도록 화면을 그리기 전에 보낸다.
@@ -335,7 +335,7 @@ const AppBody = () => {
       case "gift-box":
         return <GiftBoxPage me={current} colors={colors} />;
       case "pet":
-        return <PetPage me={current} />;
+        return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":
         return <PatchNotes onOpenSettings={openSettings} />;
       case "decide-new":

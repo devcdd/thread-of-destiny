@@ -14,10 +14,11 @@ func TestShopCatalog(t *testing.T) {
 		}
 		seen[item.ID] = true
 		slot, _, ok := strings.Cut(item.ID, ":")
-		if !ok || !slices.Contains([]string{"hat", "top", "bottom", "held", "home", "wall", "pattern", "floor", "curtain"}, slot) {
+		if !ok || !slices.Contains([]string{"hat", "top", "bottom", "held", "haircolor", "hatcolor", "topcolor", "accent", "bottomcolor", "shoes", "home", "wall", "pattern", "floor", "curtain"}, slot) {
 			t.Errorf("%s의 칸이 이상합니다", item.ID)
 		}
-		if item.Price <= 0 || item.Price%50 != 0 {
+		// 요술봉은 일부러 99999로 둔 장난 가격이라 50 단위에서 뺀다.
+		if item.Price <= 0 || (item.Price%50 != 0 && item.ID != "held:wand") {
 			t.Errorf("%s 가격 %d는 50 단위 양수여야 합니다", item.ID, item.Price)
 		}
 		if freeItems[item.ID] {
@@ -51,5 +52,22 @@ func TestHomeItemsOf(t *testing.T) {
 	owned := map[string]bool{"wall:pink": true, "home:plant": true}
 	if missing := missingItemsOf(items, owned); !slices.Equal(missing, []string{"curtain:sky", "home:rug"}) {
 		t.Fatalf("missingItemsOf = %v", missing)
+	}
+}
+
+func TestWornColors(t *testing.T) {
+	colors, err := wornColorsOf([]byte(`{"hair":["fringe","#7a5238"],"hat":["cap","#e8695a"],"top":["sweater","#f7b2c4","#E8695A"],"bottom":["skirt","#7f9ccb"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"haircolor:brown", "hatcolor:red", "topcolor:pink", "accent:red", "bottomcolor:blue", "shoes:white"}; !slices.Equal(colors, want) {
+		t.Fatalf("wornColorsOf = %v, want %v", colors, want)
+	}
+	if missing := missingItemsOf(colors, map[string]bool{}); !slices.Equal(missing, []string{"haircolor:brown", "topcolor:pink"}) {
+		t.Fatalf("기본색만 공짜여야 합니다: %v", missing)
+	}
+	colors, _ = wornColorsOf([]byte(`{"hair":["bowl","#3a312b"],"top":["tee","#123456"],"bottom":["none"],"shoes":"#44567a"}`))
+	if want := []string{"haircolor:black", "topcolor:#123456", "shoes:navy"}; !slices.Equal(colors, want) {
+		t.Fatalf("wornColorsOf = %v, want %v", colors, want)
 	}
 }

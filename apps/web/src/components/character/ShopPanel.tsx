@@ -27,7 +27,7 @@ const GROUPS = [
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
-interface IShopItem {
+export interface IShopItem {
   id: string;
   price: number;
 }
@@ -46,6 +46,7 @@ export const ShopPanel = ({
   isBusy,
   onToggle,
   onBuy,
+  genderSwap,
 }: {
   spec: ICharacterSpec;
   home: IHome;
@@ -55,14 +56,19 @@ export const ShopPanel = ({
   picks: string[];
   isBusy: boolean;
   onToggle: (id: string) => void;
-  /** 담은 것 중 없는 것은 사고, 전부 입히거나 놓는다. 끝나면 true */
-  onBuy: () => Promise<boolean>;
+  /** 담은 것 중 없는 것은 사고, 전부 입히거나 놓는다. gift면 상대에게 선물로 알린다. 끝나면 true */
+  onBuy: (gift: boolean) => Promise<boolean>;
+  /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
+  genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }) => {
   const [group, setGroup] = useState<"wear" | "home">("wear");
   const tabs = GROUPS.find(item => item.key === group)!.tabs;
   const [tabLabel, setTabLabel] = useState("모자");
   const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0]!;
-  const [isConfirming, setIsConfirming] = useState(false);
+  // 확인 팝업을 연 버튼. 구매하기와 선물하기는 사고 입히는 것이 같고 선물하기만 상대에게 알린다.
+  const [confirming, setConfirming] = useState<"buy" | "gift" | null>(null);
+  const [isSwapConfirming, setIsSwapConfirming] = useState(false);
+  const nextGender = genderSwap?.gender === "male" ? "여자" : "남자";
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
   const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const items = shop.filter(item => tab.slots.includes(splitItem(item.id).slot));
@@ -70,8 +76,8 @@ export const ShopPanel = ({
   const total = toBuy.reduce((sum, item) => sum + item.price, 0);
   const changes = picks.filter(id => !worn.has(id));
 
-  const buy = async () => {
-    if (await onBuy()) setIsConfirming(false);
+  const buy = async (gift = false) => {
+    if (await onBuy(gift)) setConfirming(null);
   };
 
   return (
@@ -83,6 +89,25 @@ export const ShopPanel = ({
           {formatNumber(points)}
         </span>
       </div>
+      {genderSwap && (
+        <button
+          type="button"
+          onClick={() => setIsSwapConfirming(true)}
+          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+        >
+          <span aria-hidden className="text-[1.4rem]">
+            🔄
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.9rem] font-bold">성별 교환권</span>
+            <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
+          </span>
+          <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+            <YarnIcon className="size-4" />
+            {formatNumber(genderSwap.price)}
+          </span>
+        </button>
+      )}
       <div role="tablist" aria-label="상점 종류" className="mb-2 flex gap-1 rounded-full bg-paper p-1">
         {GROUPS.map(({ key, label, tabs: groupTabs }) => (
           <button
@@ -155,13 +180,18 @@ export const ShopPanel = ({
         // 화면 아래에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
         <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-3 sm:px-6">
           {toBuy.length > 0 ? (
-            <Button variant="primary" disabled={isBusy} onClick={() => setIsConfirming(true)} className="h-13 w-full shadow-lg shadow-ink/20">
-              {toBuy.length}개 구매하기
-              <span className="flex items-center gap-0.5 font-normal opacity-80">
-                <YarnIcon className="size-4" />
-                {formatNumber(total)}
-              </span>
-            </Button>
+            <div className="flex gap-2">
+              <Button disabled={isBusy} onClick={() => setConfirming("gift")} className="h-13 shrink-0 bg-card px-5 shadow-lg shadow-ink/20">
+                🎁 선물하기
+              </Button>
+              <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
+                {toBuy.length}개 구매하기
+                <span className="flex items-center gap-0.5 font-normal opacity-80">
+                  <YarnIcon className="size-4" />
+                  {formatNumber(total)}
+                </span>
+              </Button>
+            </div>
           ) : (
             <Button variant="primary" disabled={isBusy} onClick={() => void buy()} className="h-13 w-full shadow-lg shadow-ink/20">
               {isBusy ? "장착하는 중" : `고른 ${changes.length}개 장착하기`}
@@ -170,8 +200,32 @@ export const ShopPanel = ({
         </div>
       )}
 
-      {isConfirming && toBuy.length > 0 && (
-        <Modal label="구매할 목록" title={`${toBuy.length}개를 살까요?`} onClose={() => !isBusy && setIsConfirming(false)}>
+      {isSwapConfirming && genderSwap && (
+        <Modal label="성별 교환권" title={`${nextGender}로 바꿀까요?`} onClose={() => !isBusy && setIsSwapConfirming(false)}>
+          <p className="text-[0.9rem] break-keep text-muted">지금 입은 옷은 벗고 {nextGender} 기본 모습으로 바뀌어요. 사 둔 옷은 옷장에 그대로 남아요.</p>
+          <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
+            <Row label="성별 교환권" value={genderSwap.price} isBold />
+            <Row label="지금 실타래" value={points} />
+            <Row label="사고 남는 실타래" value={points - genderSwap.price} />
+          </dl>
+          <Button
+            variant="primary"
+            disabled={isBusy || points < genderSwap.price}
+            onClick={() => void genderSwap.onSwap().then(done => done && setIsSwapConfirming(false))}
+            className="mt-4 h-12 w-full"
+          >
+            {points < genderSwap.price ? `실타래가 ${formatNumber(genderSwap.price - points)}개 모자라요` : isBusy ? "바꾸는 중" : `${nextGender}로 바꾸기`}
+          </Button>
+        </Modal>
+      )}
+
+      {confirming && toBuy.length > 0 && (
+        <Modal
+          label={confirming === "gift" ? "선물할 목록" : "구매할 목록"}
+          title={confirming === "gift" ? `${toBuy.length}개를 선물할까요?` : `${toBuy.length}개를 살까요?`}
+          onClose={() => !isBusy && setConfirming(null)}
+        >
+          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">사서 입혀 주고, 상대에게 선물이 왔다고 알려요</p>}
           <ul className="divide-y divide-line">
             {toBuy.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">
@@ -201,12 +255,14 @@ export const ShopPanel = ({
             <Row label="지금 실타래" value={points} />
             <Row label="사고 남는 실타래" value={points - total} />
           </dl>
-          <Button variant="primary" disabled={isBusy || points < total} onClick={() => void buy()} className="mt-4 h-12 w-full">
+          <Button variant="primary" disabled={isBusy || points < total} onClick={() => void buy(confirming === "gift")} className="mt-4 h-12 w-full">
             {points < total
               ? `실타래가 ${formatNumber(total - points)}개 모자라요`
               : isBusy
-                ? "사는 중"
-                : `${josa(`${toBuy.length}개`, "을", "를")} 사서 장착하기`}
+                ? confirming === "gift"
+                  ? "선물하는 중"
+                  : "사는 중"
+                : `${josa(`${toBuy.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
           </Button>
         </Modal>
       )}
@@ -214,7 +270,7 @@ export const ShopPanel = ({
   );
 };
 
-const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
+export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
   const { slot, part } = splitItem(item.id);
   if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain />;
   // 가구는 그 가구만 놓인 방으로, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.

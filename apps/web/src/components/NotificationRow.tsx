@@ -20,6 +20,7 @@ const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
 const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] = [
   { label: "콕 찌르기", kinds: [{ kind: "poke", label: "콕 찌르기" }] },
   { label: "선물", kinds: [{ kind: "gift", label: "받은 선물" }] },
+  { label: "다마고치", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
   {
     label: "일상 기록",
     kinds: [

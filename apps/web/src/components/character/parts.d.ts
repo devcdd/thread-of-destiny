@@ -17,6 +17,8 @@ export interface ICharacterSpec {
   lashes?: boolean;
   lash?: string;
   glasses?: boolean;
+  /** 눈물 웅덩이에 엎어진 모습. 다마고치 게이지가 모두 0일 때만 쓴다 */
+  collapsed?: boolean;
   left?: TPart;
   right?: TPart;
   both?: TPart;

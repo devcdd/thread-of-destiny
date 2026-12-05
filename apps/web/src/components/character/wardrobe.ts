@@ -1,9 +1,40 @@
 import { HOME_LABELS, HOME_SLOTS, type THomeSlot } from "./home";
-import { BOTTOM_LABELS, FRONT_LABELS, HAT_LABELS, HELD_LABELS, TOP_LABELS } from "./options";
+import {
+  BOTTOM_LABELS,
+  CLOTH_COLOR_HEX,
+  CLOTH_COLOR_LABELS,
+  FRONT_LABELS,
+  HAIR_COLOR_HEX,
+  HAIR_COLOR_LABELS,
+  HAT_LABELS,
+  HELD_LABELS,
+  TOP_LABELS,
+} from "./options";
 import type { ICharacterSpec } from "./parts.js";
 
+/** 색 칸. 상품 id는 "칸:색 이름"(예: shoes:red)이고, 칸마다 기본색 하나만 처음부터 쓸 수 있다. 나머지는 옷 입히기에서 연다 */
+export type TColorSlot = "haircolor" | "hatcolor" | "topcolor" | "accent" | "bottomcolor" | "shoes";
+
 /** 상점 칸. 상품 id는 "칸:파츠"(예: top:hoodie, wall:pink)이고 서버 server/wardrobe.go와 같다. 방 칸은 home.ts의 THomeSlot이다 */
-export type TSlot = "hat" | "top" | "bottom" | "held" | THomeSlot;
+export type TSlot = "hat" | "top" | "bottom" | "held" | TColorSlot | THomeSlot;
+
+const COLOR_SLOTS: TColorSlot[] = ["haircolor", "hatcolor", "topcolor", "accent", "bottomcolor", "shoes"];
+const COLOR_SLOT_LABELS: Record<TColorSlot, string> = {
+  haircolor: "머리",
+  hatcolor: "모자",
+  topcolor: "상의",
+  accent: "포인트",
+  bottomcolor: "하의",
+  shoes: "신발",
+};
+const paletteOf = (slot: TColorSlot) => (slot === "haircolor" ? HAIR_COLOR_HEX : CLOTH_COLOR_HEX);
+
+/** 색 칸과 색 값으로 색 상품 id를 만든다. 팔레트에 없는 색은 살 수 없는 id가 된다 */
+export const colorItemId = (slot: TColorSlot, hex: string) => {
+  const palette = paletteOf(slot);
+  const name = Object.keys(palette).find(key => palette[key]!.toLowerCase() === hex.toLowerCase());
+  return itemId(slot, name ?? hex);
+};
 
 export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSlot[]).includes(slot);
 
@@ -27,6 +58,14 @@ const LABELS: Record<TSlot, Record<string, string>> = {
   top: TOP_LABELS,
   bottom: BOTTOM_LABELS,
   held: { ...HELD_LABELS, ...FRONT_LABELS },
+  ...(Object.fromEntries(
+    COLOR_SLOTS.map(slot => [
+      slot,
+      Object.fromEntries(
+        Object.entries(slot === "haircolor" ? HAIR_COLOR_LABELS : CLOTH_COLOR_LABELS).map(([name, label]) => [name, `${COLOR_SLOT_LABELS[slot]} ${label}`]),
+      ),
+    ]),
+  ) as Record<TColorSlot, Record<string, string>>),
   ...HOME_LABELS,
 };
 
@@ -55,6 +94,18 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
       return { ...spec, top: [part, spec.top[1], spec.top[2] ?? NEW_COLOR] };
     case "bottom":
       return { ...spec, bottom: [part, spec.bottom[1] ?? "#7f9ccb"] };
+    case "haircolor":
+      return { ...spec, hair: [spec.hair[0], HAIR_COLOR_HEX[part] ?? spec.hair[1]] };
+    case "hatcolor":
+      return spec.hat ? { ...spec, hat: [spec.hat[0], CLOTH_COLOR_HEX[part] ?? spec.hat[1], spec.hat[2]] } : spec;
+    case "topcolor":
+      return { ...spec, top: [spec.top[0], CLOTH_COLOR_HEX[part] ?? spec.top[1], spec.top[2]] };
+    case "accent":
+      return { ...spec, top: [spec.top[0], spec.top[1], CLOTH_COLOR_HEX[part] ?? spec.top[2]] };
+    case "bottomcolor":
+      return { ...spec, bottom: [spec.bottom[0], CLOTH_COLOR_HEX[part] ?? spec.bottom[1]] };
+    case "shoes":
+      return { ...spec, shoes: CLOTH_COLOR_HEX[part] ?? spec.shoes };
     case "held": {
       const color = spec.both?.[1] ?? spec.right?.[1] ?? NEW_COLOR;
       return part in FRONT_LABELS
@@ -74,3 +125,13 @@ export const wornItemsOf = (spec: ICharacterSpec) =>
     itemId("bottom", spec.bottom[0]),
     itemId("held", spec.both?.[0] ?? spec.right?.[0] ?? spec.left?.[0] ?? "none"),
   ];
+
+/** spec이 쓰는 머리, 모자, 옷 색의 색 상품 id. 서버 wornColorsOf와 같고, 신발 색이 없으면 흰색으로 본다 */
+export const wornColorsOf = (spec: ICharacterSpec) => [
+  ...(spec.hair[1] ? [colorItemId("haircolor", spec.hair[1])] : []),
+  ...(spec.hat && spec.hat[0] !== "none" && spec.hat[1] ? [colorItemId("hatcolor", spec.hat[1])] : []),
+  ...(spec.top[1] ? [colorItemId("topcolor", spec.top[1])] : []),
+  ...(spec.top[2] ? [colorItemId("accent", spec.top[2])] : []),
+  ...(spec.bottom[0] !== "none" && spec.bottom[1] ? [colorItemId("bottomcolor", spec.bottom[1])] : []),
+  colorItemId("shoes", spec.shoes ?? "#ffffff"),
+];

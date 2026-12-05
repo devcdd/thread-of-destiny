@@ -121,6 +121,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 			coalesce((select sum(amount) from point_grants g where g.user_id = u.id), 0)::int
 				- coalesce((select sum(price) from gifts gf where gf.from_user_id = u.id), 0)::int
 				- coalesce((select sum(price) from character_items ci where ci.bought_by = u.id), 0)::int
+				- coalesce((select sum(price) from pet_gender_swaps gs where gs.bought_by = u.id), 0)::int
 		from users u
 		left join couples c on c.id = u.couple_id
 		left join users p on p.couple_id = u.couple_id and p.id <> u.id

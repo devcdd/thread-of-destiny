@@ -116,7 +116,8 @@ func pointsOf(ctx context.Context, q queryer, userID string) (int, error) {
 	err := q.QueryRow(ctx, `select
 		coalesce((select sum(amount) from point_grants where user_id = $1), 0)::int
 		- coalesce((select sum(price) from gifts where from_user_id = $1), 0)::int
-		- coalesce((select sum(price) from character_items where bought_by = $1), 0)::int`, userID).Scan(&points)
+		- coalesce((select sum(price) from character_items where bought_by = $1), 0)::int
+		- coalesce((select sum(price) from pet_gender_swaps where bought_by = $1), 0)::int`, userID).Scan(&points)
 	return points, err
 }
 
@@ -339,17 +340,32 @@ func (a *app) handleUnseenGifts(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "grants": grants})
+	rows, err = a.db.Query(ctx, `select id::text, item, created_at from pet_item_gifts
+		where to_user_id = $1 and from_user_id = $2 and seen_at is null order by created_at limit 20`, u.ID, partner)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	petGifts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (petItemGift, error) {
+		var g petItemGift
+		return g, row.Scan(&g.ID, &g.Item, &g.CreatedAt)
+	})
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "grants": grants, "petGifts": petGifts})
 }
 
-// POST /api/gifts/seen — 받은 선물(ids)과 관리자가 준 실타래(grantIds)를 열어 봤다고 적는다.
-// 둘 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다.
+// POST /api/gifts/seen — 받은 선물(ids), 관리자가 준 실타래(grantIds), 다마고치 선물(petGiftIds)을 열어 봤다고 적는다.
+// 셋 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다.
 func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		IDs      []string `json:"ids"`
-		GrantIDs []string `json:"grantIds"`
+		IDs        []string `json:"ids"`
+		GrantIDs   []string `json:"grantIds"`
+		PetGiftIDs []string `json:"petGiftIds"`
 	}
-	if err := readJSON(r, &body, 4<<10); err != nil || len(body.IDs) > 50 || len(body.GrantIDs) > 50 {
+	if err := readJSON(r, &body, 8<<10); err != nil || len(body.IDs) > 50 || len(body.GrantIDs) > 50 || len(body.PetGiftIDs) > 50 {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
 		return
 	}
@@ -357,13 +373,16 @@ func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	var err error
 	switch {
-	case len(body.IDs) == 0 && len(body.GrantIDs) == 0:
+	case len(body.IDs) == 0 && len(body.GrantIDs) == 0 && len(body.PetGiftIDs) == 0:
 		_, err = a.db.Exec(ctx, `update gifts set seen_at = now() where to_user_id = $1 and seen_at is null`, u.ID)
 	case len(body.IDs) > 0:
 		_, err = a.db.Exec(ctx, `update gifts set seen_at = now() where to_user_id = $1 and seen_at is null and id::text = any($2)`, u.ID, body.IDs)
 	}
 	if err == nil && len(body.GrantIDs) > 0 {
 		_, err = a.db.Exec(ctx, `update point_grants set seen_at = now() where user_id = $1 and seen_at is null and id::text = any($2)`, u.ID, body.GrantIDs)
+	}
+	if err == nil && len(body.PetGiftIDs) > 0 {
+		_, err = a.db.Exec(ctx, `update pet_item_gifts set seen_at = now() where to_user_id = $1 and seen_at is null and id::text = any($2)`, u.ID, body.PetGiftIDs)
 	}
 	if err != nil {
 		a.internalError(w, r, err)

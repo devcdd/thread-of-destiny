@@ -13,14 +13,18 @@ import (
 )
 
 // 다마고치 돌보기. 내 캐릭터는 상대가 돌보고, 나는 상대 캐릭터를 돌본다.
-// 게이지는 돌봄 기록으로 계산한다. 시간이 지나면 내려가지만 petStatFloor 밑으로는 떨어지지 않아서,
-// 오래 못 들어와도 캐릭터가 아프거나 죽지 않는다.
+// 게이지는 돌봄 기록으로 계산한다. 시간이 지나면 0까지 내려가지만 캐릭터가 아프거나 죽지는 않는다.
+// 화면은 10 이하를 배고픔, 수면부족, 삐짐으로 보여 주고, 셋 다 0이면 뒤돌아 앉는다.
 
 const (
-	petStatFloor = 30
+	petStatFloor = 0
 	petStatMax   = 100
-	// 안아주기, 쓰다듬기, 산책, 노래, 사랑해로 오른 기분이 이 시간에 걸쳐 천천히 빠진다.
-	petHappyWindow = 12 * time.Hour
+	// 밥을 먹으면 100이 되고 이 시간에 걸쳐 0까지 내려간다.
+	petFullnessSpan = 10 * time.Hour
+	// 자고 나면 100이 되고 이 시간에 걸쳐 0까지 내려간다.
+	petEnergySpan = 20 * time.Hour
+	// 안아주기, 쓰다듬기, 산책, 노래, 사랑해로 오른 기분이 이 시간에 걸쳐 0까지 빠진다.
+	petHappyWindow = 6 * time.Hour
 	// 간식으로 오른 배부름이 이 시간에 걸쳐 빠진다. 밥보다 짧게 간다.
 	petSnackWindow = 4 * time.Hour
 	petSnackBonus  = 12
@@ -43,7 +47,7 @@ var petActions = map[string]time.Duration{
 const maxCareCount = 30
 
 // 기분을 올리는 돌보기와 한 번에 오르는 양
-var petHappyWeights = map[string]float64{"walk": 25, "hug": 20, "sing": 15, "pat": 10, "love": 10}
+var petHappyWeights = map[string]float64{"walk": 25, "hug": 20, "sing": 15, "pat": 1, "love": 1}
 
 // 쿨다운 중에 다시 누르면 보여 줄 말
 var petBusyMessages = map[string]string{
@@ -97,13 +101,20 @@ func petStatsOf(cares []petCare, now time.Time) petStats {
 			happy += petHappyWeights[c.Action] * fading(c.At, petHappyWindow)
 		}
 	}
-	decay := func(last time.Time, perHour float64) float64 {
+	decay := func(last time.Time, span time.Duration) float64 {
 		if last.IsZero() {
 			return petStatFloor
 		}
-		return math.Max(petStatFloor, petStatMax-perHour*now.Sub(last).Hours())
+		return math.Max(petStatFloor, petStatMax*(1-float64(now.Sub(last))/float64(span)))
 	}
-	return petStats{Fullness: clampStat(decay(lastFeed, 6) + snack), Energy: clampStat(decay(lastSleep, 4)), Happiness: clampStat(happy)}
+	return petStats{Fullness: clampStat(decay(lastFeed, petFullnessSpan) + snack), Energy: clampStat(decay(lastSleep, petEnergySpan)), Happiness: clampStat(happy)}
+}
+
+// 개발 서버에서 게이지를 0으로 내릴 때 기록을 옮길 돌보기. 하루가 지난 기록은 petCares가 읽지 않는다.
+var petGaugeActions = map[string][]string{
+	"fullness":  {"feed", "snack"},
+	"energy":    {"sleep"},
+	"happiness": {"walk", "hug", "sing", "pat", "love"},
 }
 
 func clampStat(v float64) int {
@@ -189,7 +200,8 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var character, home json.RawMessage
-	if err := a.db.QueryRow(ctx, `select character, home from users where id = $1`, partner).Scan(&character, &home); err != nil {
+	var gender *string
+	if err := a.db.QueryRow(ctx, `select character, home, pet_gender from users where id = $1`, partner).Scan(&character, &home, &gender); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -210,7 +222,8 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	}
 	// 내 캐릭터는 상대가 돌봐서 나는 게이지만 본다.
 	var myCharacter, myHome json.RawMessage
-	if err := a.db.QueryRow(ctx, `select character, home from users where id = $1`, u.ID).Scan(&myCharacter, &myHome); err != nil {
+	var myGender *string
+	if err := a.db.QueryRow(ctx, `select character, home, pet_gender from users where id = $1`, u.ID).Scan(&myCharacter, &myHome, &myGender); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -236,13 +249,15 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(free)
 	state := petStateOf(cares, a.now())
 	state["character"] = character
+	state["gender"] = gender
+	state["genderSwapPrice"] = petGenderSwapPrice
 	state["home"] = home
 	state["history"] = history
 	state["shop"] = shopCatalog
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "stats": petStatsOf(myCares, a.now()), "history": myHistory}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory}
 	state["devMode"] = a.cfg.DevLogin
 	writeJSON(w, http.StatusOK, state)
 }
@@ -314,4 +329,43 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	state := petStateOf(cares, now)
 	state["history"] = history
 	writeJSON(w, http.StatusOK, state)
+}
+
+// POST /api/pet/dev/drain — 개발 서버에서만 연다. 상대(whose=partner)나 내(mine) 캐릭터의 게이지 하나를
+// 0으로 내린다. 그 게이지를 올린 최근 하루의 돌봄 기록을 하루 전으로 옮겨서, 통계의 횟수는 그대로 둔다.
+func (a *app) handleDevDrainPet(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.DevLogin {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Whose string `json:"whose"`
+		Gauge string `json:"gauge"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	actions, ok := petGaugeActions[body.Gauge]
+	if !ok || (body.Whose != "partner" && body.Whose != "mine") {
+		writeError(w, http.StatusBadRequest, "whose는 partner나 mine, gauge는 fullness, energy, happiness 가운데 하나여야 합니다")
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(r)
+	target := u.ID
+	if body.Whose == "partner" {
+		partner, err := a.partnerID(ctx, a.db, u)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		target = partner
+	}
+	if _, err := a.db.Exec(ctx, `update pet_cares set created_at = created_at - interval '24 hours'
+		where to_user_id = $1 and action = any($2) and created_at > $3`, target, actions, a.now().Add(-24*time.Hour)); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

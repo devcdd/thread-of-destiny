@@ -203,6 +203,7 @@ func main() {
 	}
 
 	go a.runScheduleReminders(ctx)
+	go a.runPetAlerts(ctx)
 	go a.runAccountPurge(ctx)
 	go a.runPhotoSweep(ctx)
 
@@ -299,6 +300,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/couple/partner-character", a.requireCouple(a.handlePutPartnerCharacter))
 	mux.HandleFunc("GET /api/pet", a.requireCouple(a.handleGetPet))
 	mux.HandleFunc("POST /api/pet/care", a.requireCouple(a.handlePetCare))
+	mux.HandleFunc("POST /api/pet/dev/drain", a.requireCouple(a.handleDevDrainPet))
+	mux.HandleFunc("POST /api/pet/gender", a.requireCouple(a.handlePickPetGender))
+	mux.HandleFunc("POST /api/pet/gender/swap", a.requireCouple(a.handleSwapPetGender))
 	mux.HandleFunc("POST /api/pet/items", a.requireCouple(a.handleBuyCharacterItem))
 	mux.HandleFunc("PUT /api/couple/partner-home", a.requireCouple(a.handlePutPartnerHome))
 	mux.HandleFunc("GET /api/gifts/unseen", a.requireCouple(a.handleUnseenGifts))

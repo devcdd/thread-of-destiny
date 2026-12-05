@@ -1,13 +1,14 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
 
 func TestPetStatsOf(t *testing.T) {
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	if got := petStatsOf(nil, now); got != (petStats{Fullness: 30, Energy: 30, Happiness: 30}) {
+	if got := petStatsOf(nil, now); got != (petStats{Fullness: 0, Energy: 0, Happiness: 0}) {
 		t.Fatalf("기록이 없으면 모두 바닥값이어야 합니다: %+v", got)
 	}
 	got := petStatsOf([]petCare{
@@ -18,11 +19,11 @@ func TestPetStatsOf(t *testing.T) {
 		{"pat", now.Add(-6 * time.Hour)},
 		{"hug", now.Add(-13 * time.Hour)},
 	}, now)
-	// 배부름은 마지막 밥 기준 100-6*2, 기운은 100-4*5, 기분은 30+20+10*0.5다.
-	if got != (petStats{Fullness: 88, Energy: 80, Happiness: 55}) {
+	// 배부름은 마지막 밥 기준 100-10*2, 기운은 100-5*5, 기분은 방금 안아 준 20이다. 6시간 지난 쓰다듬기는 다 빠졌다.
+	if got != (petStats{Fullness: 80, Energy: 75, Happiness: 20}) {
 		t.Fatalf("petStatsOf = %+v", got)
 	}
-	if got := petStatsOf([]petCare{{"feed", now.Add(-20 * time.Hour)}}, now); got.Fullness != 30 {
+	if got := petStatsOf([]petCare{{"feed", now.Add(-20 * time.Hour)}}, now); got.Fullness != 0 {
 		t.Fatalf("오래 지나도 바닥값 밑으로 내려가면 안 됩니다: %d", got.Fullness)
 	}
 	// 간식은 밥과 따로 더하고, 노래와 산책과 사랑해는 기분에 더한다.
@@ -33,7 +34,7 @@ func TestPetStatsOf(t *testing.T) {
 		{"sing", now},
 		{"love", now.Add(-6 * time.Hour)},
 	}, now)
-	if got != (petStats{Fullness: 48, Energy: 30, Happiness: 75}) {
+	if got != (petStats{Fullness: 18, Energy: 0, Happiness: 40}) {
 		t.Fatalf("간식과 산책, 노래, 사랑해 = %+v", got)
 	}
 	var hugs []petCare
@@ -53,6 +54,15 @@ func TestPetActionsHaveMessages(t *testing.T) {
 		if _, isHappy := petHappyWeights[action]; !isHappy && action != "feed" && action != "snack" && action != "sleep" {
 			t.Errorf("%s가 어느 게이지에도 들어가지 않습니다", action)
 		}
+		gauges := 0
+		for _, actions := range petGaugeActions {
+			if slices.Contains(actions, action) {
+				gauges++
+			}
+		}
+		if gauges != 1 {
+			t.Errorf("%s는 개발용 바닥 내리기에서 게이지 하나에만 묶여야 합니다: %d", action, gauges)
+		}
 	}
 }
 
@@ -67,5 +77,43 @@ func TestPetWaitOf(t *testing.T) {
 	}
 	if got := petWaitOf(cares, "hug", now); got != 0 {
 		t.Fatalf("hug 대기 = %v", got)
+	}
+}
+
+func TestPetLowGaugesOf(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	if got := petLowGaugesOf(nil, now); len(got) != 0 {
+		t.Fatalf("한 번도 돌보지 않은 게이지로는 알리지 않습니다: %v", got)
+	}
+	fed := now.Add(-14 * time.Hour)
+	slept := now.Add(-2 * time.Hour)
+	got := petLowGaugesOf([]petCare{{"feed", fed}, {"sleep", slept}, {"pat", now.Add(-11 * time.Hour)}}, now)
+	// 배부름은 10시간이 지나 0이라 알리고, 기운은 90이라 알리지 않는다. 기분은 6시간이 지나 0이라 알린다.
+	if len(got) != 2 || !got["fullness"].Equal(fed) || got["happiness"].IsZero() {
+		t.Fatalf("petLowGaugesOf = %v", got)
+	}
+	for gauge := range petGaugeActions {
+		if petAlertMessages[gauge] == "" {
+			t.Errorf("%s의 알림 문구가 없습니다", gauge)
+		}
+	}
+}
+
+func TestPetGenderDefaultsUseFreeItems(t *testing.T) {
+	for gender, raw := range petGenderDefaults {
+		if !isCharacterObject(raw) {
+			t.Fatalf("%s 기본 모습이 캐릭터 객체가 아닙니다", gender)
+		}
+		worn, err := wornItemsOf(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		colors, err := wornColorsOf(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if missing := missingItemsOf(append(worn, colors...), map[string]bool{}); len(missing) > 0 {
+			t.Errorf("%s 기본 모습에 사야 하는 옷이 있습니다: %v", gender, missing)
+		}
 	}
 }

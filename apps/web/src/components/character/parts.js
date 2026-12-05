@@ -21,12 +21,13 @@ export const HAIR_FRONT = {
   ahoge: (c) => HAIR_FRONT.bowl(c) + thin("M100 22 C94 8 106 0 114 8", INK, 4),
   fringe: (c) => P(`${CAP} C162 78 160 72 158 68 C146 60 124 70 100 70 C76 70 54 60 42 68 C40 72 38 78 38 86 Z`, c),
   locks: (c) => HAIR_FRONT.fringe(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
-  // 눈썹까지 덮는 일자 뱅. 끝을 살짝 들쭉날쭉하게 자르고 얼굴 옆으로 짧은 옆머리를 내린다.
+  // 장발. 가운데 가르마에서 이마 양옆으로 갈라져 내려와 귀를 덮고 어깨에 닿는다.
+  longhair: (c) =>
+    P(`${CAP} C156 64 132 50 100 44 C68 50 44 64 38 86 Z`, c) + mirror(LONG_SIDE(c)) + thin("M100 24 C99 32 100 38 100 44", dark(c, 0.7), 2, 0.6),
+  // 숱을 친 일자 뱅(시스루뱅). 눈썹 위까지 내려온 다섯 묶음 사이로 이마가 비친다. 옆머리는 내리지 않는다.
   bang: (c) =>
-    P(`${CAP} C163 80 160 83 156 85 L146 83 L138 86 L128 83 L118 86 L108 83 L100 86 L92 83 L82 86 L72 83 L62 86 L54 83 L44 85 C40 86 37 82 38 86 Z`, c) +
-    thin("M74 62 C72 72 72 80 74 86 M100 60 C99 72 99 80 100 87 M126 62 C128 72 128 80 126 86", dark(c, 0.7), 2.2, 0.6) +
-    mirror(P("M40 78 C36 96 38 110 44 120 C50 108 50 94 48 80 Z", c)),
-  sidepart: (c) => HAIR_FRONT.part(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
+    P(`${CAP} C162 80 160 74 155 68 C155 77 151 81 147 81 C143 81 139 77 139 68 Q136 65 133 68 C133 77 129 82 125 82 C121 82 117 77 117 68 Q114 65 111 68 C111 77 107 81.5 103 81.5 C99 81.5 95 77 95 68 Q92 65 89 68 C89 77 85 82 81 82 C77 82 73 77 73 68 Q70 65 67 68 C67 77 63 81 59 81 C55 81 51 77 51 68 C44 72 40 78 38 86 Z`, c) +
+    thin("M104 54 C104 61 104.5 65 104 69 M80 55 C80 61 80.5 65 80 69 M128 55 C128 61 128.5 65 128 69", dark(c, 0.7), 1.8, 0.45),
 };
 // 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
 // 멜빵 가슴판. 허리선까지 한 덩어리로 칠해서 바지와 이어 보이게 하고, 테두리는 아래쪽을 비워 둔다.
@@ -39,8 +40,19 @@ const overallBib = (c) =>
   C(86.4, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"') + C(113.6, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"');
 
 export const COVERING_HATS = new Set(["cap", "beanie", "straw", "bucket"]);
+// 장발의 얼굴 옆 머리. 모자를 써도 모자 밑으로 그대로 보인다.
+function LONG_SIDE(c) {
+  return P("M40 70 C32 94 32 124 28 152 C36 158 48 157 55 149 C50 126 48 102 52 80 Z", c);
+}
 const UNDER_HAT_SIDE = "M38 88 C35 76 36 66 40 58 L56 60 C50 68 47 78 46 90 Z";
-const underHat = (style, c) => style === "curly" ? mirror(C(42, 70, 11, c) + C(41, 86, 9, c)) : style === "buzz" ? "" : mirror(P(UNDER_HAT_SIDE, c));
+const underHat = (style, c) =>
+  style === "curly"
+    ? mirror(C(42, 70, 11, c) + C(41, 86, 9, c))
+    : style === "longhair"
+      ? mirror(LONG_SIDE(c))
+      : style === "buzz"
+        ? ""
+        : mirror(P(UNDER_HAT_SIDE, c));
 
 export const HAIR_BACK = {
   none: () => "",
@@ -152,7 +164,18 @@ export const FOOD = {
 };
 
 export const FRONT = {
-  camera: () => thin("M86 144 C84 138 86 132 90 128 M114 144 C116 138 114 132 110 128", "#b98a62", 3) + P("M92 135 h14 v7 h-14 Z", "#5a5f6e") + P("M86 141 h28 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-28 a4 4 0 0 1 -4 -4 v-18 a4 4 0 0 1 4 -4 Z", "#6b7080") + C(100, 154, 9, "#cfe6f5") + C(100, 154, 3.5, "#44567a", NOSTROKE) + C(111, 147, 2, "#f6cf5f", NOSTROKE),
+  // 검은 소형 카메라. 단차 진 윗판에 다이얼 두 개, 다이아몬드 무늬 몸통, 오른쪽으로 치우친 큰 렌즈, 양옆 은색 고리, 빨간 점. 끈과 글자는 없다.
+  camera: () =>
+    P("M103 137.5 h13 a2 2 0 0 1 2 2 v3 h-15 Z", "#2b2b2e", 'stroke-width="2.6"') +
+    P("M84 138 h6 v4 h-6 Z M92 137.4 h9 v4.6 h-9 Z", "#3a3a3e", 'stroke-width="2.4"') +
+    P("M83 142 h34 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-34 a4 4 0 0 1 -4 -4 v-18 a4 4 0 0 1 4 -4 Z", "#2f2f33") +
+    thin("M80.5 147.5 h39", "#4a4a50", 1.6) +
+    thin("M83 151 l6 6 M83 157 l6 6 M89 151 l-6 6 M89 157 l-6 6 M86 150 v0 M117 151 l-3 3 M117 157 l-3 3", "#56565c", 1.1, 0.7) +
+    C(79, 146, 2.2, "#c9c9cf", 'stroke-width="1.6"') + C(121, 146, 2.2, "#c9c9cf", 'stroke-width="1.6"') +
+    P("M91 149.4 h3.4 v2.4 h-3.4 Z", "#8a6a4a", 'stroke-width="1.2"') +
+    C(115.4, 145.2, 2.1, "#e3342f", 'stroke-width="1.2"') +
+    C(103, 156.5, 10.5, "#1c1c1f") + C(103, 156.5, 7.6, "#2a2a2e", 'stroke="#6b6b72" stroke-width="1.4"') +
+    C(103, 156.5, 4.6, "#34466e", 'stroke-width="1.6"') + C(101.4, 154.8, 1.5, "#cfe6f5", NOSTROKE),
   gift: (c = "#f7b2c4") => P("M83 141 h34 v28 h-34 Z", c) + thin("M100 141 V169 M83 154 H117", "#f6cf5f", 5) + P("M83 141 h34 v28 h-34 Z") + P("M100 141 C92 129 84 135 100 141 C116 135 108 129 100 141 Z", "#f6cf5f"),
   heart: () => `<g transform="translate(100 154) scale(1.2) translate(-100 -154)" stroke-width="3.4">` + P("M100 170 C80 156 78 142 86 138 C92 135 98 139 100 145 C102 139 108 135 114 138 C122 142 120 156 100 170 Z", "#e8695a") + thin("M88 145 q2 -4 6 -4", "#ffffff", 3, 0.8) + "</g>",
   book: () => `<g transform="translate(100 156) scale(1.15) translate(-100 -156)" stroke-width="3.5">` + P("M82 142 C90 138 96 140 100 144 C104 140 110 138 118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#ffffff") + thin("M100 144 V168", INK, 2.5) + P("M82 142 L80 144 L80 169 L100 171 L120 169 L120 144 L118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#8fb4e3") + "</g>",
@@ -165,6 +188,28 @@ export const FACE = {
     big: () => C(80, 94, 6.5, INK, NOSTROKE) + C(120, 94, 6.5, INK, NOSTROKE) + C(82, 92, 2, "#ffffff", NOSTROKE) + C(122, 92, 2, "#ffffff", NOSTROKE),
     sleepy: () => thin("M73 95 Q80 99 87 95 M113 95 Q120 99 127 95", INK, 4) + thin("M74 90 h11 M115 90 h11", INK, 2.4, 0.35),
     sad: () => C(80, 95, 4.4, INK, NOSTROKE) + C(120, 95, 4.4, INK, NOSTROKE) + thin("M71 85 L86 80 M129 85 L114 80", INK, 3.4),
+    // 아래 셋은 옷 입히기에서 고르지 않고, 다마고치 게이지가 10 이하일 때만 쓴다(EYES_LABELS에 없다).
+    // teary는 배고픔: 글썽한 큰 눈 아래로 눈물이 고였다가 볼을 따라 한 줄 흐른다.
+    teary: () => mirror(
+      C(80, 94, 6, INK, NOSTROKE) + C(82.2, 91.6, 2.1, "#ffffff", NOSTROKE) + C(77.6, 96.4, 1, "#ffffff", NOSTROKE) +
+      thin("M73.6 100.4 Q80 103 86.4 100.4", "#7cc0e8", 2.6) +
+      P("M75 101.4 C72.4 107 71.6 113 73.6 117.6 C75.4 121 79.6 120 79.8 116 C80 111 77.6 106 75 101.4 Z", "#bfe3f5", 'stroke="#7cc0e8" stroke-width="2"') +
+      thin("M74.4 110 q-0.4 2.4 0.4 4.4", "#ffffff", 1.6, 0.9) +
+      thin("M71 85 L86 80", INK, 3.4),
+    ),
+    // tired는 수면부족: 반쯤 감긴 눈 밑에 보랏빛 다크서클을 옅은 선 세 겹으로 번지게 깔고 잔주름을 한 줄 긋는다.
+    tired: () => mirror(
+      thin("M73 99.6 Q81 107.4 90 99.4", "#7d5d86", 7, 0.2) +
+      thin("M74.2 100 Q81 105.4 88.8 99.8", "#6b4a74", 3.6, 0.3) +
+      thin("M75.4 104.2 Q81.4 107.8 88 103.4", "#5a3f63", 1.4, 0.45) +
+      P("M74.6 93.2 A5.4 4.8 0 0 0 85.4 93.2 Z", INK, NOSTROKE) +
+      thin("M72.6 93.4 Q80 90.4 87.4 93.4", INK, 3.6),
+    ),
+    // angry는 삐짐: 미간 쪽으로 내려온 눈썹과 위가 깎인 눈동자로 흘겨본다.
+    angry: () => mirror(
+      P("M75.2 92.4 L84.8 94 A4.8 4.8 0 0 1 75.2 92.4 Z", INK, NOSTROKE) +
+      thin("M71.5 83 L87.5 88.6", INK, 3.6),
+    ),
   },
   mouth: {
     smile: () => thin("M93 107 Q100 114 107 107", INK, 4),
@@ -206,7 +251,29 @@ const hideHairSeam = (back, front, color) => {
     + `</mask><g mask="url(#${id})" stroke="none">${hairOnly(back, color)}</g>`;
 };
 
+// 엎어진 모습. 앞에서 보면 정수리가 바닥에 닿아 있고, 몸은 머리 뒤로 조금, 팔은 양옆으로 뻗고, 신발 밑창이 머리 너머로 보인다.
+// 얼굴 앞에는 흘린 눈물이 고인 웅덩이를 깐다. 모자와 손에 든 물건은 벗겨진 셈 치고 그리지 않는다.
+const PUDDLE = "#bfe3f5", PUDDLE_LINE = "#7cc0e8";
+const collapsedCharacter = (s) => {
+  const skin = s.skin ?? "#ffe3cf";
+  const hood = s.hat?.[0] === "bearhood";
+  const crown = hood ? s.hat[1] : s.hair[1];
+  const sleeve = TOP[s.top[0]] ? s.top[1] : "#ffffff";
+  return [
+    mirror(E(86, 130, 8.5, 6, s.shoes ?? "#ffffff") + thin("M81 130 h10", INK, 1.8, 0.4)),
+    E(100, 150, 30, 15, sleeve),
+    E(100, 207, 70, 11, PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="2.4"`),
+    thin("M42 206 q8 -3 16 0 M146 209 q8 -3 16 0", "#ffffff", 2.2, 0.9),
+    mirror(E(50, 190, 15, 7, sleeve) + C(33, 191, 7, skin)),
+    hood ? mirror(C(72, 150, 10, crown) + C(72, 150, 4.5, dark(crown, 0.88), NOSTROKE)) : "",
+    `<g transform="translate(100 176) scale(0.72 0.55) translate(-100 -84)">${P(HEAD, crown)}${hood ? "" : thin("M95 54 q5 -6 10 0 q-2 6 -7 4", dark(crown, 0.7), 2.8, 0.6)}</g>`,
+    P("M30 203 c-4 -6 -2 -12 2 -13 c4 3 4 9 -2 13 Z", PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="1.8"`),
+    P("M170 203 c4 -6 2 -12 -2 -13 c-4 3 -4 9 2 13 Z", PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="1.8"`),
+  ].join("");
+};
+
 export const character = (s) => {
+  if (s.collapsed) return collapsedCharacter(s);
   const skin = s.skin ?? "#ffe3cf";
   const hood = s.hat?.[0] === "bearhood";
   const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];

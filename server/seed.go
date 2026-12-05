@@ -58,7 +58,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if reset {
 		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
 		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
-			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts, point_grants, gifts, pet_cares, character_items cascade`); err != nil {
+			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts, point_grants, gifts, pet_cares, character_items, pet_gender_swaps, pet_alerts, pet_item_gifts cascade`); err != nil {
 			return err
 		}
 	} else {

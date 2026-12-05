@@ -5,7 +5,7 @@ import { formatRelativeTime } from "../../dates";
 import { josa } from "../../josa";
 import { queryKeys, useGifts } from "../../queries";
 import { navigate } from "../../router";
-import { Character } from "../character/Character";
+import { Character, CharacterPlaceholder } from "../character/Character";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "../ui";
@@ -120,7 +120,11 @@ const CharacterStage = ({ spec, partnerName, onOpen }: { spec: unknown; partnerN
         <ChevronIcon direction="right" />
       </span>
     </span>
-    <Character spec={spec} label={`${partnerName}의 캐릭터`} size={150} className="-mt-9 origin-bottom animate-[character-bob_2.4s_ease-in-out_infinite]" />
+    {spec == null ? (
+      <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={150} className="-mt-9" />
+    ) : (
+      <Character spec={spec} label={`${partnerName}의 캐릭터`} size={150} className="-mt-9 origin-bottom animate-[character-bob_2.4s_ease-in-out_infinite]" />
+    )}
   </button>
 );
 
