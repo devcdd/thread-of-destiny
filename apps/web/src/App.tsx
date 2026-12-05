@@ -373,7 +373,8 @@ const AppBody = () => {
   return (
     <>
       {/* 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다. */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />
+      {/* 다마고치 화면은 방이 시계 뒤까지 채우고 방은 스크롤되지 않아서 덮지 않는다. */}
+      {route.name !== "pet" && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
       )}

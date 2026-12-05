@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   ApiError,
@@ -257,7 +257,22 @@ const RAPID_MAX = 30;
 const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
 
 /** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
+/**
+ * 다마고치 화면에 있는 동안 페이지 전체가 스크롤되거나 iOS에서 통째로 끌려 내려오지 않게 막는다. 아래 패널의 안쪽 스크롤만 남긴다.
+ * 팝업의 useScrollLock은 body를 붙잡아서, 겹쳐 열려도 서로 풀지 않게 이쪽은 html만 건드린다.
+ */
+const usePageScrollLock = () => {
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    // 앞 화면에서 내려 둔 스크롤이 남아 있으면 잠긴 채로 방 위쪽이 잘려 보인다.
+    window.scrollTo(0, 0);
+    Object.assign(style, { overflow: "hidden", overscrollBehavior: "none" });
+    return () => void Object.assign(style, { overflow: "", overscrollBehavior: "" });
+  }, []);
+};
+
 export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
+  usePageScrollLock();
   const petQuery = usePet();
   const pet = petQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
@@ -373,6 +388,8 @@ const PetGame = ({
   const queryClient = useQueryClient();
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
+  // 상대가 키우는 내 캐릭터. 산책 갈 때 옆에서 같이 걷는다. 아직 성별을 고르지 않았으면 혼자 간다.
+  const walkMate = pet.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined;
   const [mode, setMode] = useState<TMode>("care");
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -631,6 +648,7 @@ const PetGame = ({
           </DoodleButton>
         }
         spec={shown}
+        walkMate={walkMate}
         home={home}
         label={`${partnerName}의 캐릭터`}
         bubble={bubble}
@@ -758,7 +776,7 @@ const PetGame = ({
                 되돌리기
               </Button>
               <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
-                {isSaving ? "저장하는 중" : "이렇게 입히기"}
+                {isSaving ? "저장하는 중" : "저장하기"}
               </Button>
             </div>
           </section>
@@ -1034,6 +1052,7 @@ const Room = ({
   topBar,
   corner,
   spec,
+  walkMate,
   home,
   label,
   bubble,
@@ -1047,6 +1066,8 @@ const Room = ({
   /** 방 오른쪽 아래에 띄우는 버튼 */
   corner?: ReactNode;
   spec: ICharacterSpec;
+  /** 산책할 때 옆에서 같이 걷는 캐릭터 */
+  walkMate?: ICharacterSpec;
   home: IHome;
   label: string;
   /** 없으면 말풍선을 숨긴다 */
@@ -1060,6 +1081,9 @@ const Room = ({
   const isSleeping = reaction?.info.action === "sleep";
   const isListening = reaction?.info.action === "sing";
   const scene: TScene = reaction?.info.scene ?? "room";
+  const mate = reaction?.info.action === "walk" && !isEmpty ? walkMate : undefined;
+  // 둘이 걸을 때는 캐릭터를 왼쪽으로 비켜 세우고 오른쪽에 같이 걷는 캐릭터를 둔다.
+  const centerX = mate ? "left-[calc(50%-58px)]" : "left-1/2";
   return (
     <section
       className={cx(
@@ -1071,7 +1095,8 @@ const Room = ({
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       {isListening && <ListeningChair />}
-      {!isSleeping && !isListening && !isEmpty && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
+      {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[52px] h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
+      {mate && <span className="absolute bottom-[52px] left-[calc(50%+58px)] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
       {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}
@@ -1082,7 +1107,7 @@ const Room = ({
             ? "bottom-[140px] left-[calc(50%-50px)]"
             : isListening
               ? "bottom-[min(236px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2"
-              : "bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2",
+              : cx("bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))]", centerX),
         )}
       >
         {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
@@ -1097,7 +1122,7 @@ const Room = ({
       ) : isSleeping ? (
         <SleepingInBed spec={spec} label={label} />
       ) : (
-        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className={cx("absolute left-1/2 -translate-x-1/2", isListening ? "bottom-[54px]" : "bottom-[30px]")}>
+        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className={cx("absolute -translate-x-1/2", centerX, isListening ? "bottom-[54px]" : "bottom-[30px]")}>
           <Character
             key={reaction?.key ?? "idle"}
             spec={spec}
@@ -1108,6 +1133,19 @@ const Room = ({
             className={cx("origin-bottom", reaction ? reaction.info.motion : !spec.collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
           />
         </button>
+      )}
+      {mate && reaction && (
+        <span className="pointer-events-none absolute bottom-[30px] left-[calc(50%+58px)] -translate-x-1/2">
+          {/* 반 박자 늦게 따라 걸어서 둘이 나란히 걷는 것처럼 보이게 한다. 산책 반응 시간(ms) 안에 끝나도록 지연을 짧게 둔다. */}
+          <Character
+            key={reaction.key}
+            spec={{ ...mate, ...reaction.pose }}
+            label="같이 산책하는 내 캐릭터"
+            size={170}
+            className={cx("origin-bottom", reaction.info.motion)}
+            style={{ animationDelay: "0.15s" }}
+          />
+        </span>
       )}
       {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
       {reaction &&
