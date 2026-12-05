@@ -36,6 +36,12 @@ describe("parseRoute", () => {
     expect(parseRoute("/?day=2026-11-27&side=nope")).toEqual({ name: "diary", day: "2026-11-27" });
   });
 
+  it("일상 기록은 쿼리스트링의 댓글 id를 받는다", () => {
+    const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+    expect(parseRoute(`/?day=2026-11-27&side=mine&comment=${id}`)).toEqual({ name: "diary", day: "2026-11-27", side: "mine", comment: id });
+    expect(parseRoute("/?day=2026-11-27&comment=nope")).toEqual({ name: "diary", day: "2026-11-27" });
+  });
+
   it("질문 목록은 쿼리스트링으로 보관함을 연다", () => {
     expect(parseRoute("/decide?view=archived")).toEqual({ name: "decide", archived: true });
     expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });

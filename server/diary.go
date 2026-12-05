@@ -454,6 +454,11 @@ func diaryPath(d day, side string) string {
 	return "/?day=" + formatDay(d) + "&side=" + side
 }
 
+// commentPath는 댓글 알림 주소다. 화면이 그 댓글까지 내려가 잠깐 강조한다.
+func commentPath(d day, side, commentID string) string {
+	return diaryPath(d, side) + "&comment=" + commentID
+}
+
 // commentSide는 댓글 알림을 받는 사람(댓글 쓴 사람의 상대) 기준으로 댓글이 달린 글이 어느 쪽인지 고른다.
 func commentSide(entryAuthorID, commenterID string) string {
 	if entryAuthorID == commenterID {
@@ -506,7 +511,7 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: diaryPath(entryDay, commentSide(entryAuthorID, u.ID)), Thread: "diary"})
+	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: commentPath(entryDay, commentSide(entryAuthorID, u.ID), c.ID), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
 }
 

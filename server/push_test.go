@@ -212,6 +212,9 @@ func TestLikeAndDiaryPush(t *testing.T) {
 	if got := diaryPath(d, "partner"); got != "/?day=2026-12-01&side=partner" {
 		t.Fatalf("일상 기록 주소: %s", got)
 	}
+	if got := commentPath(d, "mine", "c1"); got != "/?day=2026-12-01&side=mine&comment=c1" {
+		t.Fatalf("댓글 알림 주소: %s", got)
+	}
 	if _, err := cleanPushKinds([]string{"answer", "like"}); err != nil {
 		t.Fatalf("새 알림 종류를 끌 수 있어야 한다: %v", err)
 	}

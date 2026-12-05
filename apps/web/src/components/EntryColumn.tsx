@@ -388,6 +388,8 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
   );
 };
 
+export const commentElementId = (id: string) => `comment-${id}`;
+
 const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment; isMine: boolean; nameOf: IEntryColumnProps["nameOf"]; onChanged: () => void }) => {
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
@@ -396,7 +398,7 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
   const doubleTap = useDoubleTap(like.like);
 
   return (
-    <li className="text-[0.9rem] leading-snug">
+    <li id={commentElementId(comment.id)} className="text-[0.9rem] leading-snug">
       {/* 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. 끄는 것은 하트 버튼으로만 한다. */}
       <div className={cx("flex items-start gap-2", !isMine && "touch-manipulation")} {...(!isMine && doubleTap)}>
         <div className="min-w-0 flex-1">

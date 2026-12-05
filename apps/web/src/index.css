@@ -240,6 +240,23 @@ body {
   }
 }
 
+/* 댓글 알림으로 들어오면 그 댓글이 잠깐 빛났다가 사그라든다. 둘레 그림자로 글자 밖까지 칠한다 */
+.comment-flash {
+  border-radius: 0.5rem;
+  animation: comment-flash 2.2s ease-out;
+}
+@keyframes comment-flash {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--color-thread) 14%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-thread) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
 /* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
 @keyframes fade-in {
   from {
