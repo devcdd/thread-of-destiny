@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "../../josa";
+import { IS_NATIVE_SHELL } from "../../shell";
 import { Button, cx, Modal, YarnIcon } from "../ui";
 import { Character } from "./Character";
 import type { IHome } from "./home";
@@ -64,7 +65,7 @@ export const ShopPanel = ({
   };
 
   return (
-    <section className="mt-3 rounded-3xl border border-line bg-card p-4">
+    <section>
       <div className="mb-2 flex items-center justify-between px-0.5">
         <span className="text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 입어 봐요</span>
         <span className="flex items-center gap-1 font-bold tabular-nums" aria-label={`내 실타래 ${formatNumber(points)}개`}>
@@ -125,7 +126,12 @@ export const ShopPanel = ({
       {changes.length > 0 && <div aria-hidden className="h-16" />}
       {changes.length > 0 && (
         // 하단 탭 바로 위에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
-        <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-3 sm:px-6">
+        <div
+          className={cx(
+            "fixed inset-x-0 z-30 mx-auto max-w-3xl px-3 sm:px-6",
+            IS_NATIVE_SHELL ? "bottom-3" : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]",
+          )}
+        >
           {toBuy.length > 0 ? (
             <Button variant="primary" disabled={isBusy} onClick={() => setIsConfirming(true)} className="h-13 w-full shadow-lg shadow-ink/20">
               {toBuy.length}개 구매하기

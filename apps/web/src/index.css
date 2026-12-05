@@ -320,3 +320,10 @@ body {
     transform: translate(0, -6px);
   }
 }
+
+/* 다마고치 화면에서 상대와 나를 바꿀 때 두 화면이 천천히 겹쳐 바뀌게 한다. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+  animation-timing-function: ease-in-out;
+}

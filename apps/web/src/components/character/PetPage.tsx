@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetState, type TPetAction } from "../../api";
 import { haptic } from "../../haptics";
+import { IS_NATIVE_SHELL } from "../../shell";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
-import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
+import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
-import { Button, cx } from "../ui";
+import { BackIcon, Button, cx } from "../ui";
 import { Character, sanitizeCharacter } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
@@ -169,43 +171,66 @@ export const PetPage = ({ me }: { me: IMe }) => {
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
 
+  const switchView = (value: "partner" | "mine") => {
+    if (view === value) return;
+    haptic("selection");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // 두 화면이 겹쳐 흐려지며 바뀌게 브라우저의 화면 전환(cross-fade)을 쓴다. 지원하지 않으면 바로 바꾼다.
+    if (!reduce && document.startViewTransition) document.startViewTransition(() => flushSync(() => setView(value)));
+    else setView(value);
+  };
+
+  const topBar = (
+    <>
+      <button
+        type="button"
+        aria-label="나가기"
+        onClick={goBack}
+        className="flex size-10 items-center justify-center rounded-full border border-ink/10 bg-white/85 text-[#2d2b28] shadow-sm backdrop-blur active:scale-95"
+      >
+        <BackIcon />
+      </button>
+      {mine && (
+        <div role="tablist" aria-label="누구의 다마고치를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
+          {(
+            [
+              ["partner", partnerName],
+              ["mine", "나"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={view === value}
+              onClick={() => switchView(value)}
+              className={cx(
+                "max-w-24 truncate rounded-full px-3 py-1.5 text-[0.85rem]",
+                view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
   return (
-    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭(4rem) 자리는 비워 둔다.
-    <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-6">
-      <PageHeader>
-        <BackTitle title={view === "mine" ? "내 다마고치" : `${partnerName} 키우기`} onBack={goBack} />
-        {mine && (
-          <div role="tablist" aria-label="누구의 다마고치를 볼지" className="ml-auto flex shrink-0 gap-0.5 rounded-full border border-line bg-card p-0.5">
-            {(
-              [
-                ["partner", partnerName],
-                ["mine", "나"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={view === value}
-                onClick={() => {
-                  if (view !== value) haptic("selection");
-                  setView(value);
-                }}
-                className={cx(
-                  "max-w-24 truncate rounded-full px-3 py-1 text-[0.85rem]",
-                  view === value ? "bg-ink font-bold text-paper" : "text-muted",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </PageHeader>
+    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 방이 맨 위까지 채운다.
+    // 웹은 하단 탭(4rem) 자리를 비워 두고, iOS 앱은 네이티브 탭바가 웹뷰 바깥에 있어서 비우지 않는다.
+    <main
+      className={cx(
+        "mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden",
+        IS_NATIVE_SHELL ? "pb-0" : "pb-[calc(4rem+env(safe-area-inset-bottom))]",
+      )}
+    >
+      <h1 className="sr-only">{view === "mine" ? "내 다마고치" : `${partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
-        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} partnerName={partnerName} />
+        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} partnerName={partnerName} topBar={topBar} />
       ) : pet ? (
-        <PetGame pet={pet} loadedAt={petQuery.dataUpdatedAt} partnerName={partnerName} />
+        <PetGame pet={pet} loadedAt={petQuery.dataUpdatedAt} partnerName={partnerName} topBar={topBar} />
       ) : (
         <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
       )}
@@ -221,7 +246,7 @@ interface IReaction {
 }
 
 /** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
-const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; partnerName: string }) => {
+const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: number; partnerName: string; topBar: ReactNode }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const saved = sanitizeCharacter(pet.character);
@@ -251,7 +276,8 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
   };
 
   const care = async (info: IActionInfo) => {
-    if (reaction) return;
+    // 개발 모드에서는 반응이 끝나기를 기다리지 않고, 남은 시간이 보여도 바로 다시 돌볼 수 있다.
+    if (reaction && !pet.devMode) return;
     if (waitOf(info.action) > 0 && !pet.devMode) {
       haptic("warning");
       say(info.busy);
@@ -370,6 +396,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
   return (
     <>
       <Room
+        topBar={topBar}
         spec={shown}
         home={home}
         label={`${partnerName}의 캐릭터`}
@@ -381,7 +408,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
 
       <Gauges stats={pet.stats} />
 
-      <div role="tablist" className="mt-3 flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1">
+      <div role="tablist" className="flex shrink-0 gap-1 border-y border-line bg-card px-2 py-1">
         {MODES.map(({ mode: value, label, icon: Icon }) => (
           <IconTab
             key={value}
@@ -440,7 +467,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
           onBuy={buyPicks}
         />
       ) : mode === "home" ? (
-        <section className="mt-3 rounded-3xl border border-line bg-card p-4">
+        <section>
           <HomeEditor home={homeDraft} onChange={setHomeDraft} canPlace={canPlace} />
           {pet.shop && (
             <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
@@ -458,7 +485,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
           </div>
         </section>
       ) : (
-        <section className="mt-3 rounded-3xl border border-line bg-card p-4">
+        <section>
           <CharacterEditor spec={draft} onChange={setDraft} canWear={canWear} />
           {pet.shop && (
             <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
@@ -483,15 +510,27 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
 
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
 const PanelScroll = ({ children }: { children: ReactNode }) => (
-  <div className="-mx-3 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 sm:-mx-6 sm:px-6 [&>section]:mt-0">{children}</div>
+  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6 sm:px-6">{children}</div>
 );
 
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */
-const MyPetStatus = ({ character, home, stats, partnerName }: { character: unknown; home: unknown; stats: IPet["stats"]; partnerName: string }) => (
+const MyPetStatus = ({
+  character,
+  home,
+  stats,
+  partnerName,
+  topBar,
+}: {
+  character: unknown;
+  home: unknown;
+  stats: IPet["stats"];
+  partnerName: string;
+  topBar: ReactNode;
+}) => (
   <>
-    <Room spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
+    <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
     <Gauges stats={stats} />
-    <p className="mt-3 shrink-0 rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] break-keep text-muted">
+    <p className="shrink-0 px-5 py-4 text-[0.9rem] break-keep text-muted">
       내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
     </p>
   </>
@@ -504,7 +543,7 @@ const GAUGES = [
 ] as const;
 
 const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
-  <section className="mt-3 grid shrink-0 grid-cols-3 gap-3 rounded-3xl border border-line bg-card px-4 py-3">
+  <section className="grid shrink-0 grid-cols-3 gap-4 px-5 py-3.5">
     {GAUGES.map(({ key, label, color }) => (
       <div key={key}>
         <p className="flex items-baseline justify-between text-[0.8rem]">
@@ -521,6 +560,7 @@ const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
 
 /** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 재우면 밤으로 바뀐다 */
 const Room = ({
+  topBar,
   spec,
   home,
   label,
@@ -529,6 +569,8 @@ const Room = ({
   tapLabel,
   onTap,
 }: {
+  /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
+  topBar: ReactNode;
   spec: ICharacterSpec;
   home: IHome;
   label: string;
@@ -542,17 +584,18 @@ const Room = ({
   return (
     <section
       className={cx(
-        // 낮은 화면에서는 방을 줄인다. 그림을 아래에 붙여 두어서 줄어들 때 천장 쪽이 먼저 잘린다.
-        "relative mt-1 h-[min(330px,max(200px,calc(100dvh-520px)))] shrink-0 overflow-hidden rounded-3xl border border-line shadow-[0_10px_28px_-10px_rgba(45,43,40,0.35)] transition-[filter] duration-700",
+        // 화면 맨 위(노치 영역 포함)까지 채운다. 낮은 화면에서는 방을 줄이는데, 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
+        "relative h-[calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))] shrink-0 overflow-hidden border-b border-line transition-[filter] duration-700",
         isSleeping && "brightness-[0.62]",
       )}
       style={{ background: sceneFillOf(scene, home) }}
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       <span className="absolute bottom-[34px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       <p
         key={bubble}
-        className="absolute top-5 left-1/2 max-w-[70%] -translate-x-1/2 rounded-2xl border-2 border-ink bg-white px-3.5 py-1.5 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]"
+        className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] left-1/2 max-w-[70%] -translate-x-1/2 rounded-2xl border-2 border-ink bg-white px-3.5 py-1.5 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]"
       >
         {bubble}
         <span className="absolute -bottom-[7px] left-1/2 size-3 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-ink bg-white" />
