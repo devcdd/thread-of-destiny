@@ -520,7 +520,8 @@ const Room = ({
   return (
     <section
       className={cx(
-        "relative mt-1 h-[330px] overflow-hidden rounded-3xl border border-line transition-[filter] duration-700",
+        // 아래 패널을 내려도 반응을 볼 수 있게 화면 위에 띄워 둔다. 위쪽 그림자는 바탕색이라 틈으로 지나가는 내용을 가린다.
+        "sticky top-[max(0.5rem,env(safe-area-inset-top))] z-20 mt-1 h-[330px] overflow-hidden rounded-3xl border border-line shadow-[0_-16px_0_0_var(--color-paper),0_10px_28px_-10px_rgba(45,43,40,0.35)] transition-[filter] duration-700",
         isSleeping && "brightness-[0.62]",
       )}
       style={{ background: sceneFillOf(scene, home) }}

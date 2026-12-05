@@ -24,6 +24,15 @@ export const HAIR_FRONT = {
   sidepart: (c) => HAIR_FRONT.part(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
 };
 // 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
+// 멜빵 가슴판. 허리선까지 한 덩어리로 칠해서 바지와 이어 보이게 하고, 테두리는 아래쪽을 비워 둔다.
+const overallBib = (c) =>
+  thin("M84 143 C82 137 80 132 79 127 M116 143 C118 137 120 132 121 127", INK, 9) +
+  thin("M84 143 C82 137 80 132 79 127 M116 143 C118 137 120 132 121 127", c, 4.4) +
+  P("M83 142 C94 139.5 106 139.5 117 142 C117.6 151 120.4 157 128.2 160 L127.6 172 L72.4 172 L71.8 160 C79.6 157 82.4 151 83 142 Z", c, 'stroke="none"') +
+  P("M127.6 172 L128.2 160 C120.4 157 117.6 151 117 142 C106 139.5 94 139.5 83 142 C82.4 151 79.6 157 71.8 160 L72.4 172") +
+  P("M93 147.5 h14 v5.5 c0 4 -14 4 -14 0 Z", dark(c, 0.92), 'stroke-width="2.4"') +
+  C(86.4, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"') + C(113.6, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"');
+
 export const COVERING_HATS = new Set(["cap", "beanie", "straw", "bucket"]);
 const UNDER_HAT_SIDE = "M38 88 C35 76 36 66 40 58 L56 60 C50 68 47 78 46 90 Z";
 const underHat = (style, c) => style === "curly" ? mirror(C(42, 70, 11, c) + C(41, 86, 9, c)) : style === "buzz" ? "" : mirror(P(UNDER_HAT_SIDE, c));
@@ -76,7 +85,8 @@ export const BOTTOM = {
   shorts: (c) => P("M73 160 L127 160 L129 187 L103 187 L100 179 L97 187 L71 187 Z", c),
   pants: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c),
   skirt: (c) => P("M76 158 L124 158 L138 187 Q100 197 62 187 Z", c) + thin("M88 164 L84 190 M100 164 V192 M112 164 L116 190", INK, 2, 0.3),
-  overall: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c) + P("M84 138 h32 v24 h-32 Z", c) + thin("M86 138 L80 128 M114 138 L120 128", c, 7) + C(88, 143, 2.5, "#f6cf5f") + C(112, 143, 2.5, "#f6cf5f"),
+  // 바지는 상의 밑에, 가슴판과 어깨끈은 character가 상의 위에 overallBib으로 한 번 더 그린다.
+  overall: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c),
 };
 const legs = (skin, shoes) => mirror(P("M80 172 L80 200 L97 200 L97 172 Z", skin) + E(86, 203, 14, 8, shoes));
 
@@ -178,7 +188,7 @@ export const character = (s) => {
     legs(skin, s.shoes ?? "#ffffff"),
     s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : BOTTOM[s.bottom[0]](s.bottom[1]),
     TOP[s.top[0]](s.top[1], s.top[2], skin, po),
-    s.bottom?.[0] === "overall" ? BOTTOM.overall(s.bottom[1]) : "",
+    s.bottom?.[0] === "overall" ? overallBib(s.bottom[1]) : "",
     mirror(C(42, 94, 9, skin)),
     P(HEAD, skin),
     E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
