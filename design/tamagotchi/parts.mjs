@@ -1,0 +1,168 @@
+// 다마고치 캐릭터 파츠. 머리, 모자, 상의, 하의, 신발, 손에 든 물건을 따로 그려서 겹친다.
+// 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다. 왼쪽만 그리고 mirror나 flipG로 오른쪽을 만든다.
+export const INK = "#2d2b28", BLUSH = "#ffb3b8";
+const P = (d, fill = "none", extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`;
+const C = (cx, cy, r, fill, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
+const E = (cx, cy, rx, ry, fill, extra = "") => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
+const thin = (d, color = INK, w = 2.5, op = 1) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" opacity="${op}"/>`;
+const mirror = (s) => s + `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
+const NOSTROKE = 'stroke="none"';
+const dark = (hex, k = 0.82) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+
+const CAP = "M38 86 C34 42 64 22 100 22 C136 22 166 42 162 86";
+export const HAIR_FRONT = {
+  spiky: (c) => P(`${CAP} C158 74 154 66 148 60 L138 74 L128 60 L114 74 L100 60 L86 74 L72 60 L62 74 L52 60 C46 66 42 74 38 86 Z`, c),
+  bowl: (c) => P(`${CAP} C162 74 160 70 156 66 C120 74 80 74 44 66 C40 70 38 74 38 86 Z`, c),
+  part: (c) => P(`${CAP} C160 70 152 58 140 52 C120 68 86 74 50 68 C44 72 40 78 38 86 Z`, c),
+  swept: (c) => P(`${CAP} C160 72 154 62 146 58 C132 70 112 70 102 50 C96 68 70 72 54 60 C46 66 40 76 38 86 Z`, c),
+  buzz: (c) => P("M42 76 C40 44 66 26 100 26 C134 26 160 44 158 76 C150 58 130 50 100 50 C70 50 50 58 42 76 Z", c) + thin("M70 40 v5 M86 34 v5 M100 38 v5 M114 34 v5 M130 40 v5", INK, 2, 0.35),
+  tuft: (c) => P("M38 86 C34 54 54 36 72 32 L66 14 L88 26 L98 6 L112 26 L134 14 L128 32 C146 36 166 54 162 86 C156 70 146 62 134 58 C112 68 88 68 66 58 C54 62 44 70 38 86 Z", c),
+  curly: (c) => [[50, 66], [56, 46], [72, 32], [92, 24], [112, 24], [130, 32], [146, 46], [152, 66], [74, 54], [100, 48], [126, 54]].map(([x, y]) => C(x, y, 15, c)).join("") + P("M60 60 C70 40 130 40 142 60 C120 50 80 50 60 60 Z", c, NOSTROKE),
+  ahoge: (c) => HAIR_FRONT.bowl(c) + thin("M100 22 C94 8 106 0 114 8", INK, 4),
+  fringe: (c) => P(`${CAP} C162 78 160 72 158 68 C146 60 124 70 100 70 C76 70 54 60 42 68 C40 72 38 78 38 86 Z`, c),
+  locks: (c) => HAIR_FRONT.fringe(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
+  sidepart: (c) => HAIR_FRONT.part(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
+};
+export const HAIR_BACK = {
+  none: () => "",
+  bob: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 C172 112 172 128 166 140 C140 148 60 148 34 140 C28 128 28 112 32 86 Z", c),
+  long: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 L174 178 C162 190 146 188 138 180 L62 180 C54 188 38 190 26 178 Z", c),
+  wavy: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 C182 110 166 124 178 146 C186 166 170 184 152 178 Q144 190 132 180 L68 180 Q56 190 48 178 C30 184 14 166 22 146 C34 124 18 110 32 86 Z", c),
+  twintail: (c, tie = "#e8695a") => mirror(P("M44 60 C18 62 2 96 12 140 C16 150 24 150 28 142 C42 124 50 100 48 78 Z", c) + C(42, 66, 7, tie)),
+  buns: (c) => mirror(C(52, 28, 18, c) + thin("M44 24 q8 -6 14 2", INK, 2, 0.4)),
+  topbun: (c) => C(100, 14, 20, c) + thin("M90 10 q10 -8 18 2", INK, 2, 0.4),
+  pony: (c, tie = "#f6cf5f") => P("M148 40 C178 30 196 60 188 100 C186 116 176 126 166 128 C174 104 168 78 150 64 Z", c) + C(152, 50, 7, tie),
+  braids: (c, tie = "#e8695a") => mirror([[42, 128], [40, 143], [38, 158]].map(([x, y]) => E(x, y, 10, 9, c)).join("") + C(37, 172, 6, tie) + P("M32 176 L30 190 L37 184 L44 190 L42 176 Z", c)),
+};
+
+const TORSO = "M80 128 C73 140 71 152 71 166 L129 166 C129 152 127 140 120 128 Z";
+// 팔은 어깨에서 겨드랑이까지 열린 선으로 그린다. 몸통 테두리의 어깨 구간은 옷 색으로 덮어서, 어깨선이 팔 바깥선으로 그대로 이어지고 겨드랑이에서만 몸과 만난다.
+const OPEN = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
+const shoulderCover = (c) => `<path d="M81 126 C76.5 133 74 139 72.7 144.5" fill="none" stroke="${c}" stroke-width="6.5" stroke-linecap="butt"/>`;
+const ARM = {
+  down: (sleeve, skin, long) => (long
+    ? C(57.5, 163.5, 7.5, skin) + OPEN("M82 128 C69 130 57 142 51 156 L64.5 162.5 C67 156 69.5 151 72.6 146", sleeve)
+    : OPEN("M72 134 C61 141 54 151 51.5 160 C49 170 62 173.5 65.5 164.5 C67.5 157 70 151 72.6 146", skin) + OPEN("M82 128 C71 130 62 136 57 145 L69.8 151.6 C70.6 149.6 71.6 147.8 72.6 146", sleeve)),
+  // 물건을 옆으로 들어 올린 팔. 손은 HOLD_HAND 자리에 온다.
+  hold: (sleeve, skin, long) => (long
+    ? OPEN("M82 128 C70 129 56 135 45.5 141.5 L51.5 156 C60 153 67 150 72.6 146", sleeve)
+    : OPEN("M72 134 C62 137 52 141 46 144 L51.5 157.5 C58 155 66 151 72.6 146", skin) + OPEN("M82 128 C72 129 64 132 57.5 135.5 L63 149.5 C66.5 148.2 70 147.2 72.6 146", sleeve)),
+  // 두 손으로 가슴 앞에 든 팔. 손은 FRONT_HAND 자리에 온다.
+  front: (sleeve, skin, long) => (long
+    ? OPEN("M82 128 C68 130 54 140 55 152 C56 162 64 165.5 76 164.5 L76 151 L72.6 146", sleeve)
+    : OPEN("M64 140 C54 146 53 160 64 164.5 L76 164.5 L76 151 L72.6 146", skin) + OPEN("M82 128 C70 130 61 136 58.5 145 L71.5 149.5 C71.9 148.3 72.2 147.1 72.6 146", sleeve)),
+};
+const HOLD_HAND = [44, 150.5], FRONT_HAND = [78.5, 158];
+const flipG = (inner) => `<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
+const arms = (sleeve, skin, long, po = ["down", "down"]) => shoulderCover(sleeve) + ARM[po[0]](sleeve, skin, long) + flipG(shoulderCover(sleeve) + ARM[po[1]](sleeve, skin, long));
+export const TOP = {
+  tee: (c, c2, skin, po) => P(TORSO, c) + arms(c, skin, false, po),
+  stripe: (c, c2, skin, po) => P(TORSO, c) + thin("M73 146 L127 146 M72 157 L128 157", c2, 5) + P(TORSO) + arms(c, skin, false, po),
+  long: (c, c2, skin, po) => P(TORSO, c) + arms(c, skin, true, po),
+  hoodie: (c, c2, skin, po) => P(TORSO, c) + P("M88 150 h24 v12 h-24 Z", dark(c, 0.9)) + thin("M93 132 v12 M107 132 v12", "#ffffff", 3) + arms(c, skin, true, po) + P("M74 130 C84 142 116 142 126 130 C122 124 78 124 74 130 Z", dark(c, 0.9)),
+  shirt: (c, c2, skin, po) => P(TORSO, c) + thin("M100 132 V166", INK, 2, 0.4) + arms(c, skin, true, po) + P("M86 128 L100 140 L114 128 L108 126 L100 132 L92 126 Z", "#ffffff") + (c2 ? P("M97 138 L103 138 L105 154 L100 160 L95 154 Z", c2) : ""),
+  sweater: (c, c2, skin, po) => P(TORSO, c) + thin("M73 158 h54", c2, 4) + P(TORSO) + arms(c, skin, true, po) + P("M82 127 C90 136 110 136 118 127 L118 132 C110 140 90 140 82 132 Z", c2),
+  dress: (c, c2, skin, po) => P("M80 128 C74 140 70 152 60 186 Q100 197 140 186 C130 152 126 140 120 128 Z", c) + (c2 ? thin("M63 178 Q100 189 137 178", c2, 4) + P("M80 128 C74 140 70 152 60 186 Q100 197 140 186 C130 152 126 140 120 128 Z") : "") + arms(c, skin, false, po) + P("M84 127 C90 138 110 138 116 127 C110 124 90 124 84 127 Z", "#ffffff"),
+  sailor: (c, c2, skin, po) => P(TORSO, "#ffffff") + arms("#ffffff", skin, false, po) + P("M78 128 L100 150 L122 128 L114 124 L100 138 L86 124 Z", c) + P("M96 148 L104 148 L108 160 L100 156 L92 160 Z", c2),
+  raincoat: (c, c2, skin, po) => P("M80 128 C72 140 68 160 66 182 L134 182 C132 160 128 140 120 128 Z", c) + thin("M100 132 V182", INK, 2.5, 0.5) + C(96, 146, 2.5, INK, NOSTROKE) + C(96, 162, 2.5, INK, NOSTROKE) + arms(c, skin, true, po),
+};
+export const BOTTOM = {
+  none: () => "",
+  shorts: (c) => P("M73 160 L127 160 L129 187 L103 187 L100 179 L97 187 L71 187 Z", c),
+  pants: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c),
+  skirt: (c) => P("M76 158 L124 158 L138 187 Q100 197 62 187 Z", c) + thin("M88 164 L84 190 M100 164 V192 M112 164 L116 190", INK, 2, 0.3),
+  overall: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c) + P("M84 138 h32 v24 h-32 Z", c) + thin("M86 138 L80 128 M114 138 L120 128", c, 7) + C(88, 143, 2.5, "#f6cf5f") + C(112, 143, 2.5, "#f6cf5f"),
+};
+const legs = (skin, shoes) => mirror(P("M80 172 L80 200 L97 200 L97 172 Z", skin) + E(86, 203, 14, 8, shoes));
+
+export const HAT = {
+  none: () => "",
+  cap: (c, c2) => P("M42 64 C42 36 68 18 100 18 C132 18 158 36 158 64 Z", c) + P("M44 62 C64 52 136 52 156 62 C160 78 40 78 44 62 Z", c2 ?? dark(c)) + C(100, 18, 4, c2 ?? dark(c)),
+  beanie: (c, c2) => P("M42 66 C40 36 68 16 100 16 C132 16 160 36 158 66 Z", c) + P("M40 56 h120 a8 8 0 0 1 8 8 v4 a8 8 0 0 1 -8 8 h-120 a8 8 0 0 1 -8 -8 v-4 a8 8 0 0 1 8 -8 Z", c2 ?? dark(c, 0.9)) + thin("M56 58 v16 M78 58 v16 M100 58 v16 M122 58 v16 M144 58 v16", INK, 2, 0.3) + C(100, 10, 11, "#ffffff"),
+  beret: (c) => `<g transform="rotate(-8 100 36)">${E(96, 36, 60, 22, c)}</g>` + thin("M108 14 l5 -9", INK, 4),
+  straw: (c, c2) => E(100, 58, 86, 13, c) + P("M56 56 C56 26 76 12 100 12 C124 12 144 26 144 56 C130 62 70 62 56 56 Z", c) + P("M56 44 C70 50 130 50 144 44 L144 56 C130 62 70 62 56 56 Z", c2 ?? "#e8695a"),
+  bucket: (c) => P("M56 38 C58 20 142 20 144 38 L160 70 C120 80 80 80 40 70 Z", c) + thin("M50 52 C80 60 120 60 150 52", INK, 2.5, 0.45),
+  crown: (c = "#f6cf5f") => P("M70 34 L68 6 L86 20 L100 2 L114 20 L132 6 L130 34 Z", c) + C(100, 24, 3.5, "#e8695a") ,
+  ribbon: (c) => P("M136 40 L112 26 L114 54 Z", c) + P("M136 40 L160 26 L158 54 Z", c) + C(136, 40, 7, c),
+  catears: (c) => mirror(P("M46 46 L48 10 L78 28 Z", c) + P("M54 38 L55 22 L68 30 Z", BLUSH, NOSTROKE)),
+  bunny: (c = "#ffffff") => mirror(`<g transform="rotate(-10 72 6)">${E(72, 4, 12, 30, c)}${E(72, 6, 5, 20, BLUSH, NOSTROKE)}</g>`),
+  party: (c, c2) => P("M80 30 L100 -14 L120 30 Z", c) + thin("M88 14 L112 8 M84 24 L116 16", c2 ?? "#ffffff", 4) + P("M80 30 L100 -14 L120 30 Z") + C(100, -14, 7, c2 ?? "#ffffff"),
+  sprout: () => thin("M100 24 C100 14 100 10 100 4", INK, 4) + P("M100 6 C88 -10 70 -4 74 6 C80 14 94 12 100 6 Z", "#9ccf9a") + P("M100 6 C112 -10 130 -4 126 6 C120 14 106 12 100 6 Z", "#9ccf9a"),
+  headphones: (c) => thin("M40 84 C36 30 164 30 160 84", INK, 9) + thin("M40 84 C36 30 164 30 160 84", c, 4) + mirror(P("M30 76 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-10 Z", c)),
+  flower: (c) => [0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a} 146 46)">${C(146, 36, 7, c)}</g>`).join("") + C(146, 46, 5, "#f6cf5f"),
+  // 곰돌이 후드는 머리 뒤와 앞을 따로 그려야 해서 character가 hoodBack, hoodFront로 직접 그린다.
+  bearhood: () => "",
+};
+const hoodBack = (c) => mirror(C(52, 22, 15, c) + C(52, 22, 7, dark(c, 0.88), NOSTROKE)) + P("M28 90 C24 38 60 12 100 12 C140 12 176 38 172 90 C172 122 162 138 152 144 L48 144 C38 138 28 122 28 90 Z", c);
+const hoodFront = (c) => P("M38 88 C34 42 64 20 100 20 C136 20 166 42 162 88 C156 62 134 48 100 48 C66 48 44 62 38 88 Z", c);
+
+const star = (cx, cy, r) => { let d = ""; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, an = -Math.PI / 2 + i * Math.PI / 5; d += `${i ? "L" : "M"}${(cx + rr * Math.cos(an)).toFixed(1)} ${(cy + rr * Math.sin(an)).toFixed(1)} `; } return d + "Z"; };
+// 한 손에 드는 물건. 손이 (0, 0)에 있고 물건은 위로 뻗는다.
+export const HELD = {
+  icecream: () => P("M-8 -8 L0 12 L8 -8 Z", "#e9b97a") + thin("M-4 -6 L2 6 M4 -6 L-2 6", INK, 1.5, 0.35) + C(0, -17, 11.5, "#f7b2c4") + C(3, -29, 4, "#e8695a"),
+  lollipop: () => thin("M0 10 V-12", INK, 6) + thin("M0 10 V-12", "#ffffff", 2.5) + C(0, -23, 12.5, "#ffffff") + thin("M0 -23 C4 -27 8 -21 3 -17 C-4 -13 -10 -22 -4 -29 C1 -34 10 -30 11 -23", "#e8695a", 3.5),
+  balloon: (c = "#e8695a") => thin("M0 2 C4 -14 -10 -26 -12 -46", INK, 2.5) + E(-14, -68, 17, 21, c) + P("M-17 -47 L-11 -47 L-13 -52 Z", c) + thin("M-22 -76 q3 -8 9 -9", "#ffffff", 3, 0.8),
+  flower: (c = "#f7b2c4") => thin("M0 10 V-18", "#6fae6c", 4.5) + P("M0 -4 C8 -8 12 -2 12 2 C6 4 2 2 0 -4 Z", "#9ccf9a") + [0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a} 0 -26)">${C(0, -35, 6.5, c)}</g>`).join("") + C(0, -26, 5, "#f6cf5f"),
+  cup: () => thin("M3 -22 L7 -40", INK, 6) + thin("M3 -22 L7 -40", "#e8695a", 2.5) + P("M-10 -22 L10 -22 L7.5 8 L-7.5 8 Z", "#e7c7a0") + P("M-11 -26 h22 v5 h-22 Z", "#ffffff") + C(-3, 3, 1.8, INK, NOSTROKE) + C(3, 4, 1.8, INK, NOSTROKE) + C(0, -1, 1.8, INK, NOSTROKE),
+  donut: () => C(0, -14, 14, "#e9b97a") + P("M-12 -18 C-10 -30 10 -30 12 -18 C9 -14 6 -19 2 -15 C-2 -11 -6 -17 -12 -18 Z", "#f7b2c4") + C(0, -15, 4, "#fbf7f2") + thin("M-6 -24 l2 2 M4 -25 l2 -1 M8 -20 l1 2", "#ffffff", 2),
+  onigiri: () => P("M0 -34 C7 -34 18 -10 18 -5 C18 3 -18 3 -18 -5 C-18 -10 -7 -34 0 -34 Z", "#ffffff") + P("M-8 -12 h16 v13 h-16 Z", "#3a4a3f"),
+  phone: () => P("M-9 -30 h18 a3 3 0 0 1 3 3 v30 a3 3 0 0 1 -3 3 h-18 a3 3 0 0 1 -3 -3 v-30 a3 3 0 0 1 3 -3 Z", "#44567a") + P("M-8 -25 h16 v20 h-16 Z", "#cfe6f5", 'stroke-width="2"'),
+  wand: () => thin("M0 10 V-16", INK, 6) + thin("M0 10 V-16", "#f7b2c4", 2.5) + P(star(0, -28, 14), "#f6cf5f"),
+  fishbread: () => `<g transform="rotate(-70 0 -16)">${P("M-18 -16 C-12 -28 8 -28 14 -18 L24 -26 L24 -6 L14 -14 C8 -4 -12 -4 -18 -16 Z", "#e2a45c")}${C(-10, -18, 1.8, INK, NOSTROKE)}${thin("M-2 -22 q3 6 0 12 M5 -21 q3 5 0 10", INK, 1.8, 0.45)}</g>`,
+};
+// 두 손으로 가슴 앞에 드는 물건. 그림 좌표 그대로 그린다.
+export const FRONT = {
+  camera: () => thin("M86 144 C84 138 86 132 90 128 M114 144 C116 138 114 132 110 128", "#b98a62", 3) + P("M92 135 h14 v7 h-14 Z", "#5a5f6e") + P("M86 141 h28 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-28 a4 4 0 0 1 -4 -4 v-18 a4 4 0 0 1 4 -4 Z", "#6b7080") + C(100, 154, 9, "#cfe6f5") + C(100, 154, 3.5, "#44567a", NOSTROKE) + C(111, 147, 2, "#f6cf5f", NOSTROKE),
+  gift: (c = "#f7b2c4") => P("M83 141 h34 v28 h-34 Z", c) + thin("M100 141 V169 M83 154 H117", "#f6cf5f", 5) + P("M83 141 h34 v28 h-34 Z") + P("M100 141 C92 129 84 135 100 141 C116 135 108 129 100 141 Z", "#f6cf5f"),
+  heart: () => `<g transform="translate(100 154) scale(1.2) translate(-100 -154)" stroke-width="3.4">` + P("M100 170 C80 156 78 142 86 138 C92 135 98 139 100 145 C102 139 108 135 114 138 C122 142 120 156 100 170 Z", "#e8695a") + thin("M88 145 q2 -4 6 -4", "#ffffff", 3, 0.8) + "</g>",
+  book: () => `<g transform="translate(100 156) scale(1.15) translate(-100 -156)" stroke-width="3.5">` + P("M82 142 C90 138 96 140 100 144 C104 140 110 138 118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#ffffff") + thin("M100 144 V168", INK, 2.5) + P("M82 142 L80 144 L80 169 L100 171 L120 169 L120 144 L118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#8fb4e3") + "</g>",
+};
+const FACE = {
+  eyes: {
+    dot: () => C(80, 94, 4.8, INK, NOSTROKE) + C(120, 94, 4.8, INK, NOSTROKE),
+    smile: () => thin("M74 95 Q80 88 86 95 M114 95 Q120 88 126 95", INK, 4),
+    wink: () => C(80, 94, 4.8, INK, NOSTROKE) + thin("M114 95 Q120 88 126 95", INK, 4),
+    big: () => C(80, 94, 6.5, INK, NOSTROKE) + C(120, 94, 6.5, INK, NOSTROKE) + C(82, 92, 2, "#ffffff", NOSTROKE) + C(122, 92, 2, "#ffffff", NOSTROKE),
+  },
+  mouth: {
+    smile: () => thin("M93 107 Q100 114 107 107", INK, 4),
+    open: () => P("M93 106 Q100 120 107 106 Z", "#e8695a", 'stroke-width="3.5"'),
+    cat: () => thin("M92 107 Q96 112 100 107 Q104 112 108 107", INK, 3.5),
+    flat: () => thin("M95 109 h10", INK, 4),
+  },
+};
+// 여자 캐릭터 눈. 눈 옆에 짧은 직선으로 그린 속눈썹은 작게 보면 주름처럼 보여서, 기본은 눈 안에 흰 점만 넣는다.
+// "short"는 눈에 붙은 곡선 한 가닥으로, 비교용으로 남겨 둔 시안이다.
+const shortLash = (eyes, isRight) => thin(eyes === "smile" || (eyes === "wink" && isRight) ? "M74.2 94.8 Q72 95.6 70.2 94.4" : (() => { const r = eyes === "big" ? 6.5 : 4.8; return `M${80 - r + 0.6} 93.2 Q${80 - r - 2.6} 93.6 ${80 - r - 4.4} 91`; })(), INK, 2.8);
+const lashes = (eyes = "dot", kind = "sparkle") => {
+  if (kind === "short") return shortLash(eyes, false) + flipG(shortLash(eyes, true));
+  if (eyes !== "dot" && eyes !== "wink") return "";
+  return C(81.8, 92.2, 1.7, "#ffffff", NOSTROKE) + (eyes === "dot" ? C(121.8, 92.2, 1.7, "#ffffff", NOSTROKE) : "");
+};
+const glasses = () => C(80, 94, 13, "none", 'stroke-width="3"') + C(120, 94, 13, "none", 'stroke-width="3"') + thin("M93 94 h14", INK, 3);
+
+/** 캐릭터 설정(cast.mjs의 한 줄)을 받아 겹친 순서대로 그린 SVG 조각을 돌려준다 */
+export const character = (s) => {
+  const skin = s.skin ?? "#ffe3cf";
+  const hood = s.hat?.[0] === "bearhood";
+  const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
+  const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${HELD[item[0]](item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
+  return [
+    HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]),
+    hood ? hoodBack(s.hat[1]) : "",
+    legs(skin, s.shoes ?? "#ffffff"),
+    s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : BOTTOM[s.bottom[0]](s.bottom[1]),
+    TOP[s.top[0]](s.top[1], s.top[2], skin, po),
+    s.bottom?.[0] === "overall" ? BOTTOM.overall(s.bottom[1]) : "",
+    mirror(C(42, 94, 9, skin)),
+    P("M100 30 C140 30 160 52 160 86 C160 120 138 138 100 138 C62 138 40 120 40 86 C40 52 60 30 100 30 Z", skin),
+    E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
+    FACE.eyes[s.eyes ?? "dot"](), s.lashes ? lashes(s.eyes, s.lash) : "", FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
+    hood ? hoodFront(s.hat[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]),
+    hood ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
+    s.left ? held(s.left, false) : "", s.right ? held(s.right, true) : "",
+    s.both ? FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin)) : "",
+  ].join("");
+};
+/** 캐릭터 한 명의 SVG. 한 문서에 여러 명을 넣을 때는 filter id가 겹치지 않게 id를 다르게 준다 */
+export const svgOf = (s, size = 200, id = "w") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -44 220 264" width="${size}" height="${Math.round(size * 264 / 220)}" role="img" aria-label="${s.name}"><defs><filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${s.seed ?? 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#${id})" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(s)}</g></svg>`;
