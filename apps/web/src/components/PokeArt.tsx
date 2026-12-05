@@ -7,6 +7,8 @@ const FACE_INK = "#2d2b28";
 const SKIN = "#ffd9bf";
 const SKIN_SHADE = "#f4bf9c";
 const SLEEVE = "#cfdcea";
+const NAIL = "#fff1e8";
+const NAIL_EDGE = "#e8a986";
 const CREAM = "#fff6ec";
 const BLUSH = "#ffb3b8";
 const LINE = { strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -19,26 +21,65 @@ const POP = "origin-center [transform-box:fill-box] motion-safe:animate-[poke-he
 /** hit은 손가락이 닿을 때마다 오르고, bump는 실제로 찌르기가 하나 쌓일 때마다 오른다 */
 type TArtProps = { isPressed: boolean; isRepeating: boolean; hit: number; bump: number };
 
-/**
- * 끝이 (x, y)에 오는 사람 손. 손바닥 쪽에서 본 모양이라 손톱은 없다. 검지만 펴서 아래로 찌르고 나머지는 접었다.
- * angle은 SVG rotate 값이고, 0이면 위에서 아래로 찌른다
- */
-const Hand = ({ x, y, angle = 0, scale = 1 }: { x: number; y: number; angle?: number; scale?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-    <g transform="translate(0 16)">
-      <path d="M-20 -176 L42 -176 L40 -146 L-18 -146 Z" fill={SLEEVE} className="stroke-ink" />
-      <path d="M-10 -174 v26 M2 -174 v26 M14 -174 v26 M26 -174 v26" stroke={FACE_INK} strokeWidth={1.6} opacity={0.3} />
-      <path d="M-16 -147 C-18 -128 -20 -108 -16 -88 C-14 -80 -10 -76 -4 -76 L34 -78 C42 -90 44 -120 38 -147 Z" fill={SKIN} className="stroke-ink" />
-      <rect x="30" y="-96" width="12" height="20" rx="6" fill={SKIN} className="stroke-ink" />
-      <rect x="19" y="-98" width="13" height="25" rx="6.5" fill={SKIN} className="stroke-ink" />
-      <rect x="7" y="-99" width="14" height="28" rx="7" fill={SKIN} className="stroke-ink" />
-      <path d="M-17 -122 C-28 -110 -24 -92 -12 -88 C-4 -86 2 -90 0 -97 C-2 -103 -8 -106 -10 -118" fill={SKIN} className="stroke-ink" />
-      <path d="M-12 -94 C-9 -92 -6 -93 -5 -95 M10 -130 Q20 -126 30 -130" fill="none" stroke={SKIN_SHADE} strokeWidth={2} />
-    </g>
-    <path d="M-10 -68 L-9.5 -13 C-9.5 4 9.5 4 9.5 -13 L10 -68" fill={SKIN} className="stroke-ink" />
-    <path d="M-3.5 -36 Q0 -34.5 3.5 -36 M-4 -54 Q0 -52.5 4 -54" fill="none" stroke={SKIN_SHADE} strokeWidth={1.4} opacity={0.7} />
+// 손 그림은 오른쪽을 가리키고 손끝이 (0, 0)에 오게 그린다.
+// 손등 선과 검지 윗선을 한 줄로 이어서 검지 바깥쪽에는 접은 손가락을 두지 않는다. 양옆에 손가락이 붙으면 가운뎃손가락을 세운 것처럼 보인다.
+const Cuff = ({ x }: { x: number }) => (
+  <>
+    <path d={`M${x} -27 L${x + 32} -23 L${x + 32} 43 L${x} 49 Z`} fill={SLEEVE} className="stroke-ink" />
+    <path d={`M${x + 3} -11 h27 M${x + 3} 3 h27 M${x + 3} 17 h27 M${x + 3} 31 h27`} stroke={FACE_INK} strokeWidth={1.6} opacity={0.3} />
+  </>
+);
+
+/** 손등 쪽에서 본 손. 접은 손가락은 아래쪽 마디로만 보이고 엄지가 위로 살짝 나온다 */
+const BackHand = () => (
+  <>
+    <path d="M-111.3 -23.3 L-89.3 -39.3 A9 9 0 0 1 -78.7 -24.7 L-100.7 -8.7 A9 9 0 0 1 -111.3 -23.3 Z" fill={SKIN} className="stroke-ink" />
+    <path
+      d="M-150 -17 C-128 -21 -100 -22 -80 -18 C-74 -16.5 -70 -13 -64 -11.5 L-11 -9.5 C-3 -9.5 0 -5 0 0 C0 5 -3 9.5 -11 9.5 L-62 10.5 L-62 11 Q-52 12 -53 20 Q-54 27 -62 28 Q-56 30 -57 37 Q-59 43 -67 43 Q-63 46 -66 51 Q-70 56 -80 54 C-104 54 -130 46 -150 38 Z"
+      fill={SKIN}
+      className="stroke-ink"
+    />
+    <path d="M-62 28 h-9 M-67 43 h-8" fill="none" className="stroke-ink" strokeWidth={2} />
+    {/* 손톱 테두리가 검으면 작게 그렸을 때 검지 끝에 점처럼 찍혀서 살구색으로 옅게 둔다. */}
+    <path d="M-17.5 -6.2 C-20.5 -6 -20.5 6 -17.5 6.2 L-8.5 6 C-2.5 5.6 -2.5 -5.6 -8.5 -6 Z" fill={NAIL} stroke={NAIL_EDGE} strokeWidth={1.6} />
+    <path d="M-15.5 -2.8 L-9.5 -2.8" stroke="white" strokeWidth={1.8} opacity={0.9} />
+    <path d="M-40 -4 q2 4 0 8" fill="none" stroke={SKIN_SHADE} strokeWidth={1.6} />
+    <path d="M-76 14 q4 4 1 9 M-80 31 q3 3 1 7" fill="none" stroke={SKIN_SHADE} strokeWidth={2} />
+    <Cuff x={-178} />
+  </>
+);
+
+/** 손바닥 쪽에서 본 손. 접은 세 손가락 위를 엄지가 비스듬히 덮는다. BackHand보다 검지가 짧고 전체가 굵다 */
+const WrapHand = () => (
+  <g transform="scale(1.07)" strokeWidth={2.45}>
+    <path
+      d="M-140 -17 C-118 -21 -90 -22 -70 -18 C-64 -16.5 -60 -13 -54 -11.5 L-11 -9.5 C-3 -9.5 0 -5 0 0 C0 5 -3 9.5 -11 9.5 L-52 10.5 L-50 14 L-54 30 L-60 44 L-68 54 C-94 54 -120 46 -140 38 Z"
+      fill={SKIN}
+      className="stroke-ink"
+    />
+    <path d="M-82 40 L-65 40 A7.5 7.5 0 0 1 -65 55 L-82 55 A7.5 7.5 0 0 1 -82 40 Z" fill={SKIN} className="stroke-ink" />
+    <path d="M-83 25 L-60 25 A8.5 8.5 0 0 1 -60 42 L-83 42 A8.5 8.5 0 0 1 -83 25 Z" fill={SKIN} className="stroke-ink" />
+    <path d="M-83 9.5 L-55 9.5 A9 9 0 0 1 -55 27.5 L-83 27.5 A9 9 0 0 1 -83 9.5 Z" fill={SKIN} className="stroke-ink" />
+    <path d="M-104.5 -18.6 L-63 6.3 A10 10 0 0 1 -73 23.7 L-115.5 0.6" fill={SKIN} className="stroke-ink" />
+    <path d="M-104 24 Q-96 32 -98 44" fill="none" stroke={SKIN_SHADE} strokeWidth={2} />
+    <Cuff x={-168} />
   </g>
 );
+
+// 지금은 back만 쓴다. wrap은 다음에 바꿔 쓸 수 있게 남겨 둔 시안이다.
+const HAND_SHAPES = { back: BackHand, wrap: WrapHand };
+const HAND_SHAPE: keyof typeof HAND_SHAPES = "back";
+
+/** 끝이 (x, y)에 오는 사람 손. angle은 SVG rotate 값이고, 0이면 위에서 아래로 찌른다 */
+const Hand = ({ x, y, angle = 0, scale = 1 }: { x: number; y: number; angle?: number; scale?: number }) => {
+  const Shape = HAND_SHAPES[HAND_SHAPE];
+  return (
+    // matrix로 x와 y를 맞바꿔서, 오른쪽을 가리키게 그린 손을 아래로 향하게 한다.
+    <g transform={`translate(${x} ${y}) rotate(${angle}) matrix(0 1 1 0 0 0) scale(${scale})`} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <Shape />
+    </g>
+  );
+};
 
 // 찌를 때마다 손을 물러나 있던 거리의 이만큼만 살짝 뺐다가 다시 넣는다. 더 크면 연타할 때 눈이 아프다.
 const PULL_RATIO = 0.35;
@@ -204,7 +245,8 @@ const HeartArt = ({ isPressed, hit, bump }: TArtProps) => (
     )}
     </Squish>
     <Jab isPressed={isPressed} bump={bump} dx={0} dy={-24}>
-      <Hand x={100} y={102} scale={0.5} />
+      {/* 하트는 찌르는 자리가 높아서 0.5로 그리면 물러난 손의 소매가 그림 위로 잘린다. */}
+      <Hand x={100} y={102} scale={0.45} />
     </Jab>
   </>
 );
