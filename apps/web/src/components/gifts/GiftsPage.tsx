@@ -56,24 +56,25 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
               <ChevronIcon direction="right" />
             </span>
           </button>
-          <section className="mt-6">
+          <section className="mt-5">
             <h2 className="px-1 font-bold">{partnerName}님에게 선물하기</h2>
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {/* 옆으로 넘겨 본다. 화면 끝까지 붙여서 다음 칸이 살짝 보이게 하고, 스크롤바는 숨긴다. */}
+            <ul className="-mx-3 mt-2.5 flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden">
               {data.catalog.map(item => {
                 const isShort = data.points < item.price;
                 return (
-                  <li key={item.kind}>
+                  <li key={item.kind} className="shrink-0 snap-start">
                     <button
                       type="button"
                       onClick={() => setPicked(item)}
                       className={cx(
-                        "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-3 pt-3 pb-3.5 hover:border-ink/30 active:opacity-60",
+                        "flex w-28 flex-col items-center rounded-3xl border border-line bg-card px-2 pt-2 pb-3 hover:border-ink/30 active:opacity-60",
                         isShort && "opacity-55",
                       )}
                     >
-                      <GiftArt kind={item.kind} accent={colors.mine} className="size-24" />
-                      <span className="mt-1 text-[0.95rem] font-bold">{item.name}</span>
-                      <Price amount={item.price} className="mt-0.5" />
+                      <GiftArt kind={item.kind} accent={colors.mine} className="size-[4.5rem]" />
+                      <span className="mt-0.5 text-[0.9rem] font-bold whitespace-nowrap">{item.name}</span>
+                      <Price amount={item.price} className="text-[0.8rem]" />
                     </button>
                   </li>
                 );
@@ -220,27 +221,47 @@ const SendModal = ({
   );
 };
 
-const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: IColors }) => (
-  <section className="mt-6">
-    <h2 className="px-1 font-bold">주고받은 선물</h2>
-    {gifts.length === 0 ? (
-      <p className="mt-3 rounded-3xl border border-line bg-card px-5 py-6 text-center text-[0.9rem] text-muted">아직 주고받은 선물이 없어요</p>
-    ) : (
-      <ul className="mt-3 flex flex-col rounded-3xl border border-line bg-card px-4">
-        {gifts.map(gift => (
-          <li key={gift.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-            <GiftArt kind={gift.kind} small accent={gift.fromMe ? colors.mine : colors.partner} className="size-11" />
-            <p className="min-w-0 flex-1 text-[0.9rem] break-keep">
-              {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 보냈어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
-              {gift.exchanged && <span className="text-muted"> · 실타래로 바꿈</span>}
-            </p>
-            <span className="shrink-0 text-[0.8rem] text-muted">{formatRelativeTime(gift.createdAt)}</span>
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
-);
+// 주고받은 기록은 처음에 이만큼만 보이고 나머지는 더보기로 편다.
+const HISTORY_PREVIEW = 3;
+
+const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: IColors }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const shown = isExpanded ? gifts : gifts.slice(0, HISTORY_PREVIEW);
+  const hidden = gifts.length - shown.length;
+  return (
+    <section className="mt-5">
+      <h2 className="px-1 font-bold">주고받은 기록</h2>
+      {gifts.length === 0 ? (
+        <p className="mt-2.5 rounded-3xl border border-line bg-card px-5 py-4 text-center text-[0.85rem] text-muted">아직 주고받은 선물이 없어요</p>
+      ) : (
+        <div className="mt-2.5 rounded-3xl border border-line bg-card px-4">
+          <ul className="flex flex-col">
+            {shown.map(gift => (
+              <li key={gift.id} className="flex items-center gap-2.5 border-b border-line py-2 last:border-b-0">
+                <GiftArt kind={gift.kind} small accent={gift.fromMe ? colors.mine : colors.partner} className="size-8 shrink-0" />
+                <p className="min-w-0 flex-1 truncate text-[0.85rem]">
+                  {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 보냈어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
+                  {gift.exchanged && <span className="text-muted"> · 실타래로 바꿈</span>}
+                </p>
+                <span className="shrink-0 text-[0.75rem] text-muted">{formatRelativeTime(gift.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+          {gifts.length > HISTORY_PREVIEW && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              onClick={() => setIsExpanded(value => !value)}
+              className="w-full border-t border-line py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60"
+            >
+              {isExpanded ? "접기" : `더보기 ${hidden}개`}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
 
 // 한 번에 살 수 있는 이용권 수. 서버 passBuyMax와 맞춘다.
 const PASS_BUY_MAX = 10;
