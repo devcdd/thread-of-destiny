@@ -11,14 +11,14 @@ export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSy
   { path: "/calendar", label: "캘린더", symbol: "calendar", activeSymbol: "calendar" },
   // checklist.checked는 채움 버전이 아니라 다른 기호라서, 앱 탭바가 갈아 끼울 때 라벨까지 한 번 깜빡인다.
   { path: "/decide", label: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist" },
-  { path: "/gifts", label: "선물", symbol: "gift", activeSymbol: "gift.fill" },
+  { path: "/gifts", label: "이것저것", symbol: "gift", activeSymbol: "gift.fill" },
 ];
 
 /** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 일상 기록 탭에 둔다 */
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar") return "/calendar";
   if (route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";
-  if (route.name === "gifts" || route.name === "gift-box") return "/gifts";
+  if (route.name === "gifts" || route.name === "gift-box" || route.name === "pet") return "/gifts";
   return "/";
 };
 
@@ -29,7 +29,7 @@ const ICONS: Record<TTabPath, ReactNode> = {
   "/gifts": <GiftIcon className="size-5" />,
 };
 
-/** 탭에 붙는 숫자. 우리 이거 정하자는 내가 답할 질문 수, 선물은 열어 보지 않은 선물과 실타래 수다 */
+/** 탭에 붙는 숫자. 우리 이거 정하자는 내가 답할 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
 export const tabBadgeOf = (path: TTabPath, counts: { waiting: number; unopened: number }) =>
   path === "/decide" ? counts.waiting : path === "/gifts" ? counts.unopened : 0;
 

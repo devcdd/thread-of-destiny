@@ -1,0 +1,44 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_CHARACTER } from "./Character";
+import { applyItem, itemLabelOf, wornItemsOf } from "./wardrobe";
+
+describe("wardrobe", () => {
+  it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
+    const spec = { ...DEFAULT_CHARACTER, hat: ["cap", "#8fb4e3"] as [string, string] };
+    expect(applyItem(spec, "hat:beanie").hat).toEqual(["beanie", "#8fb4e3", undefined]);
+    expect(applyItem(spec, "top:hoodie").top).toEqual(["hoodie", "#ffffff", "#e8695a"]);
+  });
+
+  it("한 손 소품과 두 손 소품을 서로 바꿔 든다", () => {
+    const withDonut = applyItem(DEFAULT_CHARACTER, "held:donut");
+    expect(withDonut.right?.[0]).toBe("donut");
+    const withBook = applyItem(withDonut, "held:book");
+    expect(withBook.both?.[0]).toBe("book");
+    expect(withBook.right).toBeUndefined();
+  });
+
+  it("입은 옷 id를 서버와 같은 모양으로 뽑는다", () => {
+    expect(wornItemsOf(applyItem(DEFAULT_CHARACTER, "held:heart"))).toEqual(["hat:none", "top:tee", "bottom:shorts", "held:heart"]);
+  });
+
+  it("옷 이름표를 찾는다", () => {
+    expect(itemLabelOf("top:hoodie")).toBe("후드");
+    expect(itemLabelOf("held:camera")).toBe("카메라");
+  });
+});
+
+describe("서버 상점 목록", () => {
+  // 상점 목록은 서버(server/wardrobe.go)에 있어서, 웹에 없는 파츠를 팔면 썸네일이 비고 이름표가 영어로 나온다.
+  const source = readFileSync(new URL("../../../../../server/wardrobe.go", import.meta.url), "utf8");
+  const ids = [...source.matchAll(/\{"((?:hat|top|bottom|held|home):[a-z]+)", \d+\}/g)].map(match => match[1]!);
+
+  it("상점 목록을 읽는다", () => {
+    expect(ids.length).toBeGreaterThan(30);
+  });
+
+  it.each(ids)("%s는 웹 파츠와 이름표가 있다", id => {
+    const part = id.split(":")[1];
+    expect(itemLabelOf(id)).not.toBe(part);
+  });
+});

@@ -5,6 +5,7 @@ import { formatRelativeTime } from "../../dates";
 import { josa } from "../../josa";
 import { queryKeys, useGifts } from "../../queries";
 import { navigate } from "../../router";
+import { Character } from "../character/Character";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "../ui";
@@ -17,23 +18,26 @@ interface IColors {
   partner: string;
 }
 
-/** 선물 탭. 실타래를 보여 주고, 실타래로 선물을 사서 보내고, 주고받은 선물을 모아 본다 */
+/** 이것저것 탭. 상대 캐릭터를 키우고, 실타래로 선물을 사서 보내고, 주고받은 선물을 모아 본다 */
 export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: IColors; onOpenSettings: () => void }) => {
   const giftsQuery = useGifts();
   const data = giftsQuery.data;
   const [picked, setPicked] = useState<IGiftItem>();
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
-        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">선물</h1>
+        <h1 className="min-w-0 flex-1 text-[1.3rem] font-bold whitespace-nowrap">이것저것</h1>
+        {data && <WalletChip points={data.points} onOpen={() => setIsWalletOpen(true)} />}
       </PageHeader>
       {!data ? (
         <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
       ) : (
         <>
-          <Wallet data={data} />
+          {data.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
+          <CharacterStage spec={data.characters?.partner} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
           <button
             type="button"
             onClick={() => navigate("/gifts/box")}
@@ -80,6 +84,7 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
           <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
         </>
       )}
+      {isWalletOpen && data && <WalletModal data={data} onClose={() => setIsWalletOpen(false)} />}
       {picked && data && (
         <SendModal
           item={picked}
@@ -101,27 +106,49 @@ const Price = ({ amount, className }: { amount: number; className?: string }) =>
   </span>
 );
 
-const Wallet = ({ data }: { data: IGifts }) => (
-  <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
-    <div className="flex items-center gap-3">
-      <YarnIcon className="size-10" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[0.85rem] text-muted">내 실타래</p>
-        <p className="text-[1.6rem] leading-tight font-bold tabular-nums">
-          {formatNumber(data.points)}
-          <span className="ml-0.5 text-[1rem] font-normal text-muted">개</span>
-        </p>
-      </div>
-    </div>
-    <p className="mt-3 text-[0.85rem] break-keep text-muted">
+/** 상대의 다마고치 캐릭터. 누르면 돌보고 꾸미는 화면으로 간다 */
+const CharacterStage = ({ spec, partnerName, onOpen }: { spec: unknown; partnerName: string; onOpen: () => void }) => (
+  <button
+    type="button"
+    onClick={onOpen}
+    className="mt-2 flex w-full flex-col items-center rounded-3xl border border-line bg-card px-4 pt-4 pb-3.5 hover:border-ink/30 active:opacity-80"
+  >
+    <span className="flex w-full items-center justify-between px-1">
+      <span className="font-bold">{partnerName} 키우기</span>
+      <span className="flex items-center text-[0.85rem] text-muted">
+        돌보러 가기
+        <ChevronIcon direction="right" />
+      </span>
+    </span>
+    <Character spec={spec} label={`${partnerName}의 캐릭터`} size={150} className="-mt-9 origin-bottom animate-[character-bob_2.4s_ease-in-out_infinite]" />
+  </button>
+);
+
+/** 오른쪽 위 실타래 수. 누르면 실타래 받는 방법을 알려 준다 */
+const WalletChip = ({ points, onOpen }: { points: number; onOpen: () => void }) => (
+  <button
+    type="button"
+    aria-label={`내 실타래 ${formatNumber(points)}개`}
+    onClick={onOpen}
+    className="flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-2.5 pl-1.5 font-bold tabular-nums hover:bg-card active:opacity-60"
+  >
+    <YarnIcon className="size-6" />
+    {formatNumber(points)}
+  </button>
+);
+
+const WalletModal = ({ data, onClose }: { data: IGifts; onClose: () => void }) => (
+  <Modal label="내 실타래" title={`내 실타래 ${formatNumber(data.points)}개`} onClose={onClose}>
+    <p className="text-[0.95rem] break-keep text-muted">
       일상 기록을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
     </p>
-    {data.feverToday && (
-      <p className="mt-3 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
-        오늘은 {data.feverToday}! 피버타임이라 일상 기록을 남기면 실타래 {data.pointsPerFever}개를 받아요
-      </p>
-    )}
-  </section>
+  </Modal>
+);
+
+const FeverBanner = ({ title, points }: { title: string; points: number }) => (
+  <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
+    오늘은 {title}! 피버타임이라 일상 기록을 남기면 실타래 {points}개를 받아요
+  </p>
 );
 
 const SendModal = ({

@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { sanitizeCharacter } from "./Character";
+import { BOTTOM_LABELS, FRONT_LABELS, HAIR_BACK_LABELS, HAIR_FRONT_LABELS, HAT_LABELS, HELD_LABELS, TOP_LABELS } from "./options";
+import { BOTTOM, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP } from "./parts.js";
+
+describe("꾸미기 파츠 이름", () => {
+  it.each([
+    ["앞머리", HAIR_FRONT, HAIR_FRONT_LABELS],
+    ["뒷머리", HAIR_BACK, HAIR_BACK_LABELS],
+    ["모자", HAT, HAT_LABELS],
+    ["상의", TOP, TOP_LABELS],
+    ["하의", BOTTOM, BOTTOM_LABELS],
+    ["한 손", HELD, HELD_LABELS],
+    ["두 손", FRONT, FRONT_LABELS],
+  ])("%s 표의 키와 이름표의 키가 같다", (_, table, labels) => {
+    expect(Object.keys(labels).sort()).toEqual(Object.keys(table).sort());
+  });
+});
+
+describe("sanitizeCharacter", () => {
+  it("표에 없는 파츠와 색이 아닌 값을 버린다", () => {
+    const spec = sanitizeCharacter({
+      hair: ["bowl", "#3a312b"],
+      top: ["tee", "#ffffff"],
+      bottom: ["shorts", "red\" onload=\"x"],
+      hat: ["<script>", "#ffffff"],
+      shoes: "url(x)",
+    });
+    expect(spec.hat).toBeUndefined();
+    expect(spec.shoes).toBeUndefined();
+    expect(spec.bottom).toEqual(["shorts", undefined, null]);
+    expect(svgOf(spec)).not.toContain("onload");
+  });
+
+  it("값이 없거나 머리와 상의가 없으면 기본 캐릭터로 그린다", () => {
+    expect(sanitizeCharacter(null).top[0]).toBe("tee");
+    expect(sanitizeCharacter({ top: ["tee", "#ffffff"] }).hair[0]).toBe("bowl");
+  });
+});

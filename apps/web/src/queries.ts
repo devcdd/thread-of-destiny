@@ -12,6 +12,7 @@ import {
   getQuestion,
   getStats,
   getStatsPhotos,
+  getPet,
   getReceivedGifts,
   getUnseenGifts,
   listGifts,
@@ -52,6 +53,7 @@ export const queryKeys = {
   gifts: ["gifts"] as const,
   unseenGifts: ["gifts", "unseen"] as const,
   receivedGifts: ["gifts", "received"] as const,
+  pet: ["pet"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -116,6 +118,8 @@ export const usePatchNotes = () => useQuery({ queryKey: queryKeys.patchNotes, qu
 export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: getStats });
 
 export const useGifts = () => useQuery({ queryKey: queryKeys.gifts, queryFn: listGifts });
+
+export const usePet = () => useQuery({ queryKey: queryKeys.pet, queryFn: getPet });
 
 export const useReceivedGifts = () => useQuery({ queryKey: queryKeys.receivedGifts, queryFn: getReceivedGifts });
 

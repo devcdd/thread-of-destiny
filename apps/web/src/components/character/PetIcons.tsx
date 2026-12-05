@@ -1,0 +1,208 @@
+import { useId, type ReactNode } from "react";
+
+// 캐릭터와 같은 손그림 느낌이 나게 선을 둥글게 끝내고 살짝 흔든다. 색은 parts.js 팔레트에서 골랐다.
+const INK = "#2d2b28";
+
+const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
+  const id = `doodle${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+  <svg
+    viewBox="0 0 48 48"
+    className={className}
+    fill="none"
+    stroke={INK}
+    strokeWidth={2.6}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <defs>
+      <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={4} result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale={1.6} xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+    <g filter={`url(#${id})`}>{children}</g>
+  </svg>
+  );
+};
+
+/** 밥 주기. 김을 두른 주먹밥 */
+export const RiceBallIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 7.5c3.2-.2 6 2.6 8.6 7.4 3.4 6.2 7.6 12.4 7 18.6-.5 4.8-4.8 7.2-15.6 7.1-10.6.2-15.6-2-16-7.2-.4-5.6 3.8-12.2 7.4-18.6C18 10 20.8 7.6 24 7.5Z" fill="#ffffff" />
+    <path d="M17.8 28.6c4-.6 8.4-.5 12.6.1l.3 12c-4.3.4-9 .4-13.3 0Z" fill="#44567a" />
+    <path d="M19.6 31.4v6.4M28.6 31.6l-.2 6.2" stroke="#ffffff" strokeWidth={1.4} opacity={0.5} />
+    <path d="M14.2 22.4l1.6.6M31.8 21.6l1.4-.8" strokeWidth={2} opacity={0.35} />
+    <ellipse cx="16" cy="25.6" rx="2.4" ry="1.4" fill="#ffb3b8" stroke="none" />
+    <ellipse cx="32.2" cy="25.6" rx="2.4" ry="1.4" fill="#ffb3b8" stroke="none" />
+  </Doodle>
+);
+
+/** 재우기. 잠든 초승달과 별 */
+export const MoonIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M27.8 6.8c-8.2 1.6-13.6 8.4-13 16.6.6 8.6 8 15 16.6 14.4 3.2-.2 6-1.4 8.4-3.2-9.6.4-17.2-6.6-17.4-15.6-.2-4.6 1.8-9 5.4-12.2Z" fill="#f6cf5f" />
+    <path d="M18.6 22.8c1.2.9 2.6.9 3.8 0" strokeWidth={2.2} />
+    <ellipse cx="18.6" cy="27" rx="2" ry="1.2" fill="#ffb3b8" stroke="none" />
+    <path d="M37 9.4l.9 2.4 2.5.4-1.9 1.6.5 2.5-2.1-1.3-2.2 1.2.6-2.5-1.8-1.7 2.5-.3Z" fill="#fff6ec" strokeWidth={1.8} />
+    <path d="M8.4 13.2h3.4l-3.4 3.6h3.6" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 안아주기. 두 팔로 감싼 하트 */
+export const HugIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 38.6c-7.6-5.2-13.2-10-13.2-16.4 0-4 2.8-6.8 6.4-6.8 3 0 5.4 2 6.8 5.2 1.4-3.2 3.8-5.2 6.8-5.2 3.6 0 6.4 2.8 6.4 6.8 0 6.4-5.6 11.2-13.2 16.4Z" fill="#e8695a" />
+    <path d="M17 19.8c-1-.3-2 .4-2.2 1.6" stroke="#ffffff" strokeWidth={2} />
+    <path d="M5.6 25.2c1.4 4 4.6 7 8.8 7.6 1.6.2 2.8-.8 2.6-2.2-.2-1.2-1.4-1.8-2.6-1.6" fill="#ffe3cf" />
+    <path d="M42.4 25.2c-1.4 4-4.6 7-8.8 7.6-1.6.2-2.8-.8-2.6-2.2.2-1.2 1.4-1.8 2.6-1.6" fill="#ffe3cf" />
+  </Doodle>
+);
+
+/** 쓰다듬기. 위아래로 흔드는 손바닥 */
+export const PatIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path
+      d="M15.4 25.4V14.2c0-1.6 1.1-2.6 2.4-2.6s2.4 1 2.4 2.6v8.6-12c0-1.6 1.1-2.6 2.4-2.6s2.4 1 2.4 2.6v12-10.4c0-1.6 1.1-2.6 2.4-2.6s2.4 1 2.4 2.6v11.4-6.6c0-1.6 1.1-2.6 2.4-2.6s2.4 1 2.4 2.6v12.4c0 7.4-4.6 12-11.4 12-4.6 0-7.4-2-9.8-5.4l-4.4-6.4c-.9-1.3-.6-2.8.5-3.6 1.2-.8 2.6-.5 3.6.6Z"
+      fill="#ffe3cf"
+    />
+    <path d="M8.4 9.6c1.4-1.6 3-2.6 4.8-3M37.8 6.4c1.8.4 3.4 1.4 4.6 3" strokeWidth={2} />
+    <ellipse cx="23" cy="33.6" rx="2.4" ry="1.4" fill="#ffb3b8" stroke="none" />
+  </Doodle>
+);
+
+/** 상점에서 아직 사지 않은 옷 */
+export const LockIcon = ({ className = "size-3.5" }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M16 21v-5.4c0-4.8 3.6-8.2 8-8.2s8 3.4 8 8.2V21" strokeWidth={4} />
+    <path d="M11.2 21.2c8.4-.6 17.2-.6 25.6 0 .8 5.8.8 12 0 17.8-8.4.8-17.2.8-25.6 0-.8-5.8-.8-12 0-17.8Z" fill="#f6cf5f" strokeWidth={4} />
+    <path d="M24 28v4.4" strokeWidth={4} />
+  </Doodle>
+);
+
+/** 상점 탭 */
+export const HangerIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M20.4 13.4c0-2.2 1.6-3.8 3.6-3.8s3.6 1.6 3.6 3.6c0 2.4-3.6 3-3.6 5.6v1.4" />
+    <path d="M24 20.2 7.4 31.6c-1.6 1.2-.8 3.6 1.2 3.6h30.8c2 0 2.8-2.4 1.2-3.6Z" fill="#f7b2c4" />
+  </Doodle>
+);
+
+/** 간식 주기. 한 입 베어 문 초코칩 쿠키 */
+export const CookieIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 7.6c4.4-.2 8.4 1.6 11.2 4.6-1.6 1.6-1.2 4 .8 5.2 1.2.8 2.8.6 3.8-.4 1.6 2.8 2.2 6 1.8 9.4-1 8.4-8.4 14.4-17 14-8.8-.4-15.6-7.8-15.2-16.6.4-8.8 6.8-15.8 14.6-16.2Z" fill="#e2b07a" />
+    <circle cx="18" cy="18.4" r="1.8" fill={INK} stroke="none" />
+    <circle cx="27.6" cy="24.6" r="1.8" fill={INK} stroke="none" />
+    <circle cx="17.4" cy="30.2" r="1.8" fill={INK} stroke="none" />
+    <circle cx="28.4" cy="33.8" r="1.6" fill={INK} stroke="none" />
+    <circle cx="34.4" cy="27.6" r="1.4" fill={INK} stroke="none" />
+    <path d="M40.8 9.4l.6 1.2M43.6 13l1.2.2" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 산책가기. 끈을 묶은 운동화 */
+export const WalkIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M7.6 31.6c-.4-4.2.2-9 1.6-12.4 1-2.2 3.6-2.4 5.2-.8 2.6 2.6 5.6 3.4 8.6 1.6l3.4 4.2c4.4 1.2 9.6 2 13 4.2 2.2 1.4 2.4 3.6 1.6 5.2H8.4c-.6-.4-.8-1.2-.8-2Z" fill="#8fb4e3" />
+    <path d="M7.8 33.6h33.4c-.2 1.8-1.2 3.6-3.2 3.6H10.6c-1.6 0-2.8-1.6-2.8-3.6Z" fill="#ffffff" />
+    <path d="M17.4 22.4l2.6 2.2M20.6 21.6l2.4 2.6M15.2 24.4l2.2 1.8" strokeWidth={2} />
+    <path d="M4 14.6c1.4-.6 3-.8 4.4-.4M3.6 20.4h3" strokeWidth={2} opacity={0.6} />
+  </Doodle>
+);
+
+/** 노래 불러주기. 붙은 음표 두 개 */
+export const SingIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M18.4 33.6V12.4l19.2-4.6v21" />
+    <path d="M18.4 17.4l19.2-4.6" strokeWidth={4} />
+    <ellipse cx="13.8" cy="34" rx="5.4" ry="4.2" fill="#b9a4e6" transform="rotate(-16 13.8 34)" />
+    <ellipse cx="33" cy="29.2" rx="5.4" ry="4.2" fill="#b9a4e6" transform="rotate(-16 33 29.2)" />
+    <path d="M6.6 12.4l1.6-2.4M9 16.4l2.6-.8" strokeWidth={2} opacity={0.6} />
+  </Doodle>
+);
+
+/** 사랑해. 하트가 든 말풍선 */
+export const LoveIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 7.8c9.6-.2 17 5.6 17 13.2 0 7.4-7.2 13-16.4 13.2-1.6 0-3.2-.2-4.6-.4l-6.6 5c-.8.6-1.8 0-1.6-1l1-5.6C8.6 30 6.8 25.8 6.8 21.2 7 13.6 14.4 8 24 7.8Z" fill="#fff6ec" />
+    <path d="M24 28.4c-4-2.8-7-5.4-7-8.8 0-2.2 1.6-3.8 3.6-3.8 1.6 0 2.8 1 3.4 2.6.6-1.6 1.8-2.6 3.4-2.6 2 0 3.6 1.6 3.6 3.8 0 3.4-3 6-7 8.8Z" fill="#e8695a" />
+  </Doodle>
+);
+
+/** 꾸미기 탭: 머리. 앞머리를 내린 머리 */
+export const HairIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M9.6 30c-1.4-12 5-20.6 14.4-20.6S39.8 18 38.4 30c.4 4.6 0 8.6-1.4 10.4H11c-1.4-1.8-1.8-5.8-1.4-10.4Z" fill="#7a5238" />
+    <path d="M13.6 26.4c0 9 4.6 14 10.4 14s10.4-5 10.4-14c-3.6 1.2-7 1.8-10.4 1.8s-6.8-.6-10.4-1.8Z" fill="#ffe3cf" />
+    <circle cx="20" cy="32" r="1.2" fill={INK} stroke="none" />
+    <circle cx="28" cy="32" r="1.2" fill={INK} stroke="none" />
+  </Doodle>
+);
+
+/** 꾸미기 탭: 모자. 챙이 있는 야구 모자 */
+export const CapIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M9 30c-.4-10 6.4-17 15-17s15.4 7 15 17Z" fill="#8fb4e3" />
+    <path d="M7.6 29.4c10.6-2.6 22.2-2.6 32.8 0 1.4 4.4-34.2 4.4-32.8 0Z" fill="#e8695a" />
+    <path d="M24 13.4v-2" strokeWidth={3.4} />
+    <path d="M17.4 18.4c-1.4 2.2-2 5-2 8" strokeWidth={1.6} opacity={0.4} />
+  </Doodle>
+);
+
+/** 꾸미기 탭: 옷. 반팔 티셔츠 */
+export const ShirtIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M18 9.6c1.6 2.4 3.6 3.4 6 3.4s4.4-1 6-3.4l9.4 5-3.6 7.4-4-1.6.4 19.2H15.8l.4-19.2-4 1.6-3.6-7.4Z" fill="#f6a06b" />
+    <path d="M20.8 22.6h6.4" strokeWidth={1.8} opacity={0.4} />
+  </Doodle>
+);
+
+/** 상점 칸: 하의. 반바지 */
+export const ShortsIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M11.6 12.4h24.8l3.4 23.6-11.6 1.2L24 22.6l-4.2 14.6L8.2 36Z" fill="#7f9ccb" />
+    <path d="M11.8 16.8h24.4" strokeWidth={1.8} opacity={0.45} />
+  </Doodle>
+);
+
+/** 꾸미기 탭: 손. 하트 풍선을 쥔 손 */
+export const HandIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M31 25.4c-4.4-3.2-9-6.8-9-10.8 0-2.6 1.8-4.4 4-4.4 2 0 3.6 1.2 5 3.4 1.4-2.2 3-3.4 5-3.4 2.2 0 4 1.8 4 4.4 0 4-4.6 7.6-9 10.8Z" fill="#e8695a" />
+    <path d="M31 25.6c-.4 4-2.2 7.2-5.4 9.4" strokeWidth={1.8} />
+    <circle cx="22.6" cy="36" r="7.6" fill="#ffe3cf" />
+    <path d="M17.6 33.6c1.6.4 3.2.4 4.6-.2" strokeWidth={1.6} opacity={0.4} />
+  </Doodle>
+);
+
+/** 꾸미기 탭: 얼굴. 웃는 얼굴 */
+export const FaceIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 8.4c9.4 0 15.6 6 15.6 15.6S33.4 39.6 24 39.6 8.4 33.6 8.4 24 14.6 8.4 24 8.4Z" fill="#ffe3cf" />
+    <circle cx="18" cy="22" r="1.8" fill={INK} stroke="none" />
+    <circle cx="30" cy="22" r="1.8" fill={INK} stroke="none" />
+    <path d="M19.6 28.4c2.4 2.4 6.4 2.4 8.8 0" />
+    <ellipse cx="14.4" cy="27.6" rx="2.6" ry="1.6" fill="#ffb3b8" stroke="none" />
+    <ellipse cx="33.6" cy="27.6" rx="2.6" ry="1.6" fill="#ffb3b8" stroke="none" />
+  </Doodle>
+);
+
+/** 집 꾸미기 탭과 가구 칸. 창문이 달린 작은 집 */
+export const HouseIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M11.4 22.4v16.4h25.2V22.4" fill="#fdf3e6" />
+    <path d="M6.8 24.4 24 9.4l17.2 15c-11.4-1-23-1-34.4 0Z" fill="#e8695a" />
+    <path d="M20.6 38.8v-8.6c0-1.8 1.4-3 3.4-3s3.4 1.2 3.4 3v8.6" fill="#c9966b" />
+    <path d="M30.2 27.4h4v4h-4Z" fill="#cfe6f7" strokeWidth={1.8} />
+  </Doodle>
+);
+
+/** 돌보기 탭. 하트를 품은 손바닥 대신 큰 하트 */
+export const CareIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 39c-8.6-5.8-15-11.4-15-18 0-4.6 3.2-8 7.4-8 3.4 0 5.8 2 7.6 5 1.8-3 4.2-5 7.6-5 4.2 0 7.4 3.4 7.4 8 0 6.6-6.4 12.2-15 18Z" fill="#f7b2c4" />
+    <path d="M15.4 19.4c.6-1.6 1.8-2.6 3.2-2.8" stroke="#ffffff" strokeWidth={2.4} />
+  </Doodle>
+);

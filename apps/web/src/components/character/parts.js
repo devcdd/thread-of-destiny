@@ -23,6 +23,11 @@ export const HAIR_FRONT = {
   locks: (c) => HAIR_FRONT.fringe(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
   sidepart: (c) => HAIR_FRONT.part(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
 };
+// 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
+export const COVERING_HATS = new Set(["cap", "beanie", "straw", "bucket"]);
+const UNDER_HAT_SIDE = "M38 88 C35 76 36 66 40 58 L56 60 C50 68 47 78 46 90 Z";
+const underHat = (style, c) => style === "curly" ? mirror(C(42, 70, 11, c) + C(41, 86, 9, c)) : style === "buzz" ? "" : mirror(P(UNDER_HAT_SIDE, c));
+
 export const HAIR_BACK = {
   none: () => "",
   bob: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 C172 112 172 128 166 140 C140 148 60 148 34 140 C28 128 28 112 32 86 Z", c),
@@ -77,11 +82,11 @@ const legs = (skin, shoes) => mirror(P("M80 172 L80 200 L97 200 L97 172 Z", skin
 
 export const HAT = {
   none: () => "",
-  cap: (c, c2) => P("M42 64 C42 36 68 18 100 18 C132 18 158 36 158 64 Z", c) + P("M44 62 C64 52 136 52 156 62 C160 78 40 78 44 62 Z", c2 ?? dark(c)) + C(100, 18, 4, c2 ?? dark(c)),
-  beanie: (c, c2) => P("M42 66 C40 36 68 16 100 16 C132 16 160 36 158 66 Z", c) + P("M40 56 h120 a8 8 0 0 1 8 8 v4 a8 8 0 0 1 -8 8 h-120 a8 8 0 0 1 -8 -8 v-4 a8 8 0 0 1 8 -8 Z", c2 ?? dark(c, 0.9)) + thin("M56 58 v16 M78 58 v16 M100 58 v16 M122 58 v16 M144 58 v16", INK, 2, 0.3) + C(100, 10, 11, "#ffffff"),
-  beret: (c) => `<g transform="rotate(-8 100 36)">${E(96, 36, 60, 22, c)}</g>` + thin("M108 14 l5 -9", INK, 4),
-  straw: (c, c2) => E(100, 58, 86, 13, c) + P("M56 56 C56 26 76 12 100 12 C124 12 144 26 144 56 C130 62 70 62 56 56 Z", c) + P("M56 44 C70 50 130 50 144 44 L144 56 C130 62 70 62 56 56 Z", c2 ?? "#e8695a"),
-  bucket: (c) => P("M56 38 C58 20 142 20 144 38 L160 70 C120 80 80 80 40 70 Z", c) + thin("M50 52 C80 60 120 60 150 52", INK, 2.5, 0.45),
+  cap: (c, c2) => P("M34 66 C34 30 64 12 100 12 C136 12 166 30 166 66 Z", c) + P("M34 62 C60 50 140 50 166 62 C172 82 28 82 34 62 Z", c2 ?? dark(c)) + C(100, 12, 4, c2 ?? dark(c)),
+  beanie: (c, c2) => P("M36 66 C34 28 66 8 100 8 C134 8 166 28 164 66 Z", c) + P("M36 56 h128 a8 8 0 0 1 8 8 v6 a8 8 0 0 1 -8 8 h-128 a8 8 0 0 1 -8 -8 v-6 a8 8 0 0 1 8 -8 Z", c2 ?? dark(c, 0.9)) + thin("M52 58 v18 M76 58 v18 M100 58 v18 M124 58 v18 M148 58 v18", INK, 2, 0.3) + C(100, 4, 11, "#ffffff"),
+  beret: (c) => `<g transform="rotate(-8 100 40)">${E(96, 40, 70, 26, c)}</g>` + thin("M108 14 l5 -9", INK, 4),
+  straw: (c, c2) => E(100, 60, 90, 14, c) + P("M48 58 C48 24 72 8 100 8 C128 8 152 24 152 58 C134 64 66 64 48 58 Z", c) + P("M48 44 C66 50 134 50 152 44 L152 58 C134 64 66 64 48 58 Z", c2 ?? "#e8695a"),
+  bucket: (c) => P("M46 44 C46 16 154 16 154 44 L170 74 C124 86 76 86 30 74 Z", c) + thin("M42 56 C76 66 124 66 158 56", INK, 2.5, 0.45),
   crown: (c = "#f6cf5f") => P("M70 34 L68 6 L86 20 L100 2 L114 20 L132 6 L130 34 Z", c) + C(100, 24, 3.5, "#e8695a") ,
   ribbon: (c) => P("M136 40 L112 26 L114 54 Z", c) + P("M136 40 L160 26 L158 54 Z", c) + C(136, 40, 7, c),
   catears: (c) => mirror(P("M46 46 L48 10 L78 28 Z", c) + P("M54 38 L55 22 L68 30 Z", BLUSH, NOSTROKE)),
@@ -117,7 +122,7 @@ export const FRONT = {
   heart: () => `<g transform="translate(100 154) scale(1.2) translate(-100 -154)" stroke-width="3.4">` + P("M100 170 C80 156 78 142 86 138 C92 135 98 139 100 145 C102 139 108 135 114 138 C122 142 120 156 100 170 Z", "#e8695a") + thin("M88 145 q2 -4 6 -4", "#ffffff", 3, 0.8) + "</g>",
   book: () => `<g transform="translate(100 156) scale(1.15) translate(-100 -156)" stroke-width="3.5">` + P("M82 142 C90 138 96 140 100 144 C104 140 110 138 118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#ffffff") + thin("M100 144 V168", INK, 2.5) + P("M82 142 L80 144 L80 169 L100 171 L120 169 L120 144 L118 142 L118 166 C110 162 104 164 100 168 C96 164 90 162 82 166 Z", "#8fb4e3") + "</g>",
 };
-const FACE = {
+export const FACE = {
   eyes: {
     dot: () => C(80, 94, 4.8, INK, NOSTROKE) + C(120, 94, 4.8, INK, NOSTROKE),
     smile: () => thin("M74 95 Q80 88 86 95 M114 95 Q120 88 126 95", INK, 4),
@@ -142,23 +147,44 @@ const lashes = (eyes = "dot", kind = "sparkle") => {
 const glasses = () => C(80, 94, 13, "none", 'stroke-width="3"') + C(120, 94, 13, "none", 'stroke-width="3"') + thin("M93 94 h14", INK, 3);
 
 /** 캐릭터 설정(cast.mjs의 한 줄)을 받아 겹친 순서대로 그린 SVG 조각을 돌려준다 */
+const HEAD = "M100 30 C140 30 160 52 160 86 C160 120 138 138 100 138 C62 138 40 120 40 86 C40 52 60 30 100 30 Z";
+let seamCount = 0;
+// 앞머리 테두리가 뒷머리 위에 그대로 그려지면 정수리와 관자놀이에 경계선이 남는다.
+// 앞머리를 그린 뒤 뒷머리 색을 한 번 더 덮어서 그 선만 지운다. 얼굴과 귀, 목 아래는 덮지 않고, 뒷머리 바깥 테두리는 남기려고 덮는 범위를 테두리 두께만큼 줄인다.
+// 머리끈처럼 머리 색이 아닌 조각은 앞머리 밑에 가려져 있어야 해서 덮개에서 뺀다.
+const hairOnly = (svg, color) =>
+  svg.replace(/ stroke(-width)?="[^"]*"/g, "").replace(/ fill="([^"]*)"/g, (all, fill) => (fill === color ? all : ' fill="none"'));
+// 곱슬머리는 동글동글한 테두리가 무늬라서 지우지 않는다.
+const hideHairSeam = (back, front, color) => {
+  if (!back || front === "curly") return "";
+  const id = `hs${seamCount++}`;
+  const shape = back.replace(/ (fill|stroke|stroke-width|opacity)="[^"]*"/g, "");
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-60" y="-80" width="320" height="400">`
+    + `<rect x="-60" y="-80" width="320" height="174" fill="#fff" stroke="none"/>`
+    + `<g fill="none" stroke="#000" stroke-width="7">${shape}</g>`
+    + `<g stroke="#000" stroke-width="4">${P(HEAD, "#000")}${mirror(C(42, 94, 9, "#000"))}</g>`
+    + `</mask><g mask="url(#${id})" stroke="none">${hairOnly(back, color)}</g>`;
+};
+
 export const character = (s) => {
   const skin = s.skin ?? "#ffe3cf";
   const hood = s.hat?.[0] === "bearhood";
   const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
   const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${HELD[item[0]](item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
+  const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
   return [
-    HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]),
+    back,
     hood ? hoodBack(s.hat[1]) : "",
     legs(skin, s.shoes ?? "#ffffff"),
     s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : BOTTOM[s.bottom[0]](s.bottom[1]),
     TOP[s.top[0]](s.top[1], s.top[2], skin, po),
     s.bottom?.[0] === "overall" ? BOTTOM.overall(s.bottom[1]) : "",
     mirror(C(42, 94, 9, skin)),
-    P("M100 30 C140 30 160 52 160 86 C160 120 138 138 100 138 C62 138 40 120 40 86 C40 52 60 30 100 30 Z", skin),
+    P(HEAD, skin),
     E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
     FACE.eyes[s.eyes ?? "dot"](), s.lashes ? lashes(s.eyes, s.lash) : "", FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
-    hood ? hoodFront(s.hat[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]),
+    hood ? hoodFront(s.hat[1]) : COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]),
+    hood ? "" : hideHairSeam(back, COVERING_HATS.has(s.hat?.[0]) ? "" : s.hair[0], s.hair[1]),
     hood ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
     s.left ? held(s.left, false) : "", s.right ? held(s.right, true) : "",
     s.both ? FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin)) : "",

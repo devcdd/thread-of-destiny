@@ -249,3 +249,74 @@ body {
     opacity: 1;
   }
 }
+
+/* 선물 탭의 다마고치 캐릭터가 제자리에서 숨 쉬듯 살짝 들썩인다. 발이 바닥에 붙어 보이게 아래를 기준으로 늘린다 */
+@keyframes character-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.015, 0.985);
+  }
+}
+
+/* 다마고치에게 밥을 줄 때 오물오물 씹듯이 위아래로 눌렸다 펴진다 */
+@keyframes pet-chomp {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.03, 0.96);
+  }
+}
+
+/* 쓰다듬으면 고개를 좌우로 갸웃거린다 */
+@keyframes pet-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+/* 산책하면 공원을 왼쪽 끝에서 오른쪽 끝까지 통통 튀며 오간다 */
+@keyframes pet-walk {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  10% {
+    transform: translate(-22px, -6px);
+  }
+  20% {
+    transform: translate(-45px, 0);
+  }
+  30% {
+    transform: translate(-22px, -6px);
+  }
+  40% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(22px, -6px);
+  }
+  60% {
+    transform: translate(45px, 0);
+  }
+  70% {
+    transform: translate(22px, -6px);
+  }
+  80% {
+    transform: translate(0, 0);
+  }
+  90% {
+    transform: translate(0, -6px);
+  }
+}

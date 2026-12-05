@@ -756,6 +756,8 @@ export interface IGifts {
   catalog: IGiftItem[];
   /** 두 사람이 주고받은 선물. 최근 것이 앞에 온다 */
   gifts: IGift[];
+  /** 다마고치 캐릭터의 파츠 조합(그리기 전에 sanitizeCharacter로 거른다). 고르지 않았으면 null이고, 예전 서버는 보내지 않는다 */
+  characters?: { mine: unknown; partner: unknown };
 }
 
 export const listGifts = () => request<IGifts>("/api/gifts");
@@ -763,6 +765,50 @@ export const listGifts = () => request<IGifts>("/api/gifts");
 /** 실타래로 선물을 사서 상대에게 보낸다. 실타래가 모자라면 409 */
 export const sendGift = (kind: TGiftKind) =>
   request<{ points: number; gift: IGift; delivered: boolean }>("/api/gifts", { method: "POST", body: JSON.stringify({ kind }) });
+
+/** 상대의 다마고치 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
+export const putPartnerCharacter = (character: unknown) =>
+  request<{ character: unknown }>("/api/couple/partner-character", { method: "PUT", body: JSON.stringify({ character }) });
+
+export type TPetAction = "feed" | "snack" | "sleep" | "walk" | "hug" | "pat" | "sing" | "love";
+
+export interface IPetState {
+  /** 배부름, 기운, 기분. 30~100이고 시간이 지나도 30 밑으로는 내려가지 않는다 */
+  stats: { fullness: number; energy: number; happiness: number };
+  /** 돌보기마다 다시 할 수 있을 때까지 남은 초. 지금 할 수 있으면 0 */
+  waitSeconds: Record<TPetAction, number>;
+}
+
+export interface IPet extends IPetState {
+  /** 상대 캐릭터의 파츠 조합. 고르지 않았으면 null */
+  character: unknown;
+  /** 의상 상점. id는 "칸:파츠"(예: top:hoodie)다. 예전 서버는 보내지 않는다 */
+  shop?: { id: string; price: number }[];
+  /** 사지 않아도 입힐 수 있는 기본 옷 id */
+  free?: string[];
+  /** 상대 캐릭터의 옷장에 있는 옷 id */
+  owned?: string[];
+  /** 옷을 살 내 실타래 */
+  points?: number;
+  /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
+  home?: unknown;
+  /** 상대가 돌보는 내 캐릭터와 방. 나는 상태만 본다. 예전 서버는 보내지 않는다 */
+  mine?: { character: unknown; home?: unknown; stats: IPetState["stats"] };
+}
+
+/** 상대 캐릭터의 모습과 게이지 */
+export const getPet = () => request<IPet>("/api/pet");
+
+/** 상대 다마고치의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
+export const putPartnerHome = (home: unknown) =>
+  request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
+
+/** 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다 */
+export const buyCharacterItem = (id: string) =>
+  request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id }) });
+
+/** 상대 캐릭터를 돌본다. 아직 할 수 없으면 409와 함께 이유가 온다 */
+export const carePet = (action: TPetAction) => request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action }) });
 
 /** 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다 */
 export const exchangeGift = (id: string) => request<{ points: number; exchanged: number }>(`/api/gifts/${id}/exchange`, { method: "POST" });

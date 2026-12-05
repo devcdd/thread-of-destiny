@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BOYS, EYES, GIRLS, HOLDS, SWAPS } from "./cast.mjs";
-import { svgOf } from "./parts.mjs";
+import { svgOf } from "../../apps/web/src/components/character/parts.js";
 
 const COLS = 5, CELL_W = 230, CELL_H = 300, TITLE_H = 56;
 const SECTIONS = [

@@ -1,0 +1,80 @@
+import { useId, useMemo, type CSSProperties } from "react";
+import { BOTTOM, character, FACE, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
+
+/** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
+export const DEFAULT_CHARACTER: ICharacterSpec = {
+  hair: ["bowl", "#3a312b"],
+  top: ["tee", "#ffffff"],
+  bottom: ["shorts", "#7f9ccb"],
+};
+
+const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const isKeyOf = (table: Record<string, unknown>, v: unknown): v is string => typeof v === "string" && Object.hasOwn(table, v);
+
+// 파츠는 SVG 문자열에 그대로 끼워 넣어 innerHTML로 그린다. 서버 값이 표에 없는 이름이거나 색이 아니면 그 파츠를 버린다.
+const partOf = (table: Record<string, unknown>, v: unknown): TPart | undefined => {
+  if (!Array.isArray(v) || !isKeyOf(table, v[0])) return undefined;
+  const [name, color, accent] = v as unknown[];
+  return [name as string, isColor(color) ? color : undefined, isColor(accent) ? accent : null];
+};
+
+export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
+  if (typeof raw !== "object" || raw === null) return DEFAULT_CHARACTER;
+  const r = raw as Record<string, unknown>;
+  const hair = partOf(HAIR_FRONT, r.hair);
+  const top = partOf(TOP, r.top);
+  const bottom = partOf(BOTTOM, r.bottom) ?? ["none"];
+  if (!hair?.[1] || !top?.[1]) return DEFAULT_CHARACTER;
+  return {
+    hair,
+    top,
+    bottom,
+    back: partOf(HAIR_BACK, r.back),
+    hat: partOf(HAT, r.hat),
+    left: partOf(HELD, r.left),
+    right: partOf(HELD, r.right),
+    both: partOf(FRONT, r.both),
+    skin: isColor(r.skin) ? r.skin : undefined,
+    shoes: isColor(r.shoes) ? r.shoes : undefined,
+    eyes: isKeyOf(FACE.eyes, r.eyes) ? r.eyes : undefined,
+    mouth: isKeyOf(FACE.mouth, r.mouth) ? r.mouth : undefined,
+    lashes: r.lashes === true,
+    lash: r.lash === "short" ? "short" : undefined,
+    glasses: r.glasses === true,
+  };
+};
+
+// 상점 썸네일처럼 여러 명을 한꺼번에 그릴 때 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
+const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264") => {
+  const [, , w = 220, h = 264] = crop.split(" ").map(Number);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
+};
+
+/** 다마고치 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
+export const Character = ({
+  spec,
+  label,
+  size = 140,
+  plain = false,
+  crop,
+  className,
+  style,
+}: {
+  spec: unknown;
+  label: string;
+  size?: number;
+  /** 흔들림 필터 없이 그린다 */
+  plain?: boolean;
+  /** plain일 때 그림판에서 잘라 보일 영역(SVG viewBox). 꾸미기 아이콘이 머리나 몸만 크게 보여 줄 때 쓴다 */
+  crop?: string;
+  className?: string;
+  style?: CSSProperties;
+}) => {
+  const filterId = `ch${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  // 그림판 기본 이름(name)은 SVG aria-label에 들어가서, 사용자 닉네임 대신 빈 값을 넣고 바깥 요소에 라벨을 단다.
+  const html = useMemo(() => {
+    const safe = { ...sanitizeCharacter(spec), name: "" };
+    return plain ? plainSvgOf(safe, size, crop) : svgOf(safe, size, filterId);
+  }, [spec, size, plain, crop, filterId]);
+  return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
+};

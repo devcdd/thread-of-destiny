@@ -1,0 +1,109 @@
+/** 꾸미기 화면에 보여 줄 파츠 이름. 키는 parts.js의 표 키와 같아야 하고, options.test.ts가 빠진 것을 잡는다 */
+export const HAIR_FRONT_LABELS: Record<string, string> = {
+  bowl: "바가지",
+  spiky: "삐죽",
+  part: "가르마",
+  sidepart: "옆가르마",
+  swept: "넘긴 머리",
+  fringe: "앞머리",
+  locks: "옆머리",
+  curly: "곱슬",
+  tuft: "더벅",
+  buzz: "까까",
+  ahoge: "바보털",
+};
+
+export const HAIR_BACK_LABELS: Record<string, string> = {
+  none: "없음",
+  bob: "단발",
+  long: "긴 머리",
+  wavy: "웨이브",
+  twintail: "양갈래",
+  pony: "포니테일",
+  braids: "땋은 머리",
+  buns: "당고",
+  topbun: "올림머리",
+};
+
+export const HAT_LABELS: Record<string, string> = {
+  none: "없음",
+  cap: "야구 모자",
+  beanie: "비니",
+  beret: "베레모",
+  bucket: "벙거지",
+  straw: "밀짚모자",
+  party: "고깔",
+  crown: "왕관",
+  ribbon: "리본",
+  flower: "꽃 핀",
+  catears: "고양이 귀",
+  bunny: "토끼 귀",
+  sprout: "새싹",
+  headphones: "헤드폰",
+  bearhood: "곰돌이 후드",
+};
+
+export const TOP_LABELS: Record<string, string> = {
+  tee: "반팔 티",
+  stripe: "줄무늬 티",
+  long: "긴팔",
+  hoodie: "후드",
+  shirt: "셔츠",
+  sweater: "스웨터",
+  sailor: "세일러",
+  dress: "원피스",
+  raincoat: "우비",
+};
+
+export const BOTTOM_LABELS: Record<string, string> = {
+  shorts: "반바지",
+  pants: "긴바지",
+  skirt: "치마",
+  overall: "멜빵",
+  none: "없음",
+};
+
+/** 한 손에 드는 물건(HELD)과 두 손으로 드는 물건(FRONT)을 한 줄에 같이 보여 준다 */
+export const HELD_LABELS: Record<string, string> = {
+  icecream: "아이스크림",
+  lollipop: "막대사탕",
+  donut: "도넛",
+  fishbread: "붕어빵",
+  onigiri: "주먹밥",
+  cup: "버블티",
+  balloon: "풍선",
+  flower: "꽃 한 송이",
+  wand: "요술봉",
+  phone: "휴대폰",
+};
+
+export const FRONT_LABELS: Record<string, string> = {
+  heart: "하트",
+  gift: "선물 상자",
+  book: "책",
+  camera: "카메라",
+};
+
+export const EYES_LABELS: Record<string, string> = { dot: "동그란 눈", smile: "웃는 눈", wink: "윙크", big: "큰 눈" };
+export const MOUTH_LABELS: Record<string, string> = { smile: "미소", open: "벌린 입", cat: "고양이 입", flat: "일자 입" };
+
+/** 둘이 겹치지 않는 파츠. 원피스와 우비는 하의를 덮고, 곰돌이 후드는 앞머리를 덮는다 */
+export const TOPS_WITHOUT_BOTTOM = new Set(["dress", "raincoat"]);
+
+export const HAIR_COLORS = ["#3a312b", "#7a5238", "#c98b4f", "#f2c66d", "#e58a6f", "#f3a6b8", "#8a8fa8", "#4b5878"];
+export const CLOTH_COLORS = [
+  "#ffffff",
+  "#fff6ec",
+  "#b9bcc6",
+  "#e8695a",
+  "#f5a55a",
+  "#f6cf5f",
+  "#9ccf9a",
+  "#a8ddd0",
+  "#8fb4e3",
+  "#7f9ccb",
+  "#44567a",
+  "#b9a4e6",
+  "#f7b2c4",
+  "#b98a62",
+];

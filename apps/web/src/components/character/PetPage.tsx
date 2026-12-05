@@ -1,0 +1,566 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetState, type TPetAction } from "../../api";
+import { haptic } from "../../haptics";
+import { josa } from "../../josa";
+import { queryKeys, usePet } from "../../queries";
+import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
+import { useToast } from "../Toast";
+import { Button, cx } from "../ui";
+import { Character, sanitizeCharacter } from "./Character";
+import { CharacterEditor } from "./CharacterEditor";
+import type { ICharacterSpec } from "./parts.js";
+import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { HomeEditor } from "./HomeEditor";
+import { IconTab } from "./IconTab";
+import { sanitizeHome, withFurniture, type IHome } from "./home";
+import { Scenery, sceneFillOf, type TScene } from "./Scenery";
+import { ShopPanel } from "./ShopPanel";
+import { applyItem, itemLabelOf, splitItem } from "./wardrobe";
+
+const goBack = goBackOr("/gifts");
+
+interface IActionInfo {
+  action: TPetAction;
+  label: string;
+  icon: ReactNode;
+  /** 돌보는 동안 잠깐 바꿔 입히는 얼굴과 손. 여럿이면 그중 하나를 고른다 */
+  poses: Partial<ICharacterSpec>[];
+  /** 캐릭터에 거는 CSS 애니메이션 */
+  motion: string;
+  /** 캐릭터 둘레로 떠오르는 것 */
+  floats: string[];
+  lines: string[];
+  ms: number;
+  scene?: TScene;
+  /** 쿨다운 중에 누르면 하는 말. 서버 petBusyMessages와 같다 */
+  busy: string;
+}
+
+const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
+
+const ACTIONS: IActionInfo[] = [
+  {
+    action: "feed",
+    label: "밥 주기",
+    icon: <RiceBallIcon />,
+    poses: [{ ...EMPTY_HANDS, right: ["onigiri"], mouth: "open", eyes: "smile" }],
+    motion: "animate-[pet-chomp_0.5s_ease-in-out_4]",
+    floats: ["✦", "✧", "✦"],
+    lines: ["냠냠, 맛있다!", "배불러~", "주먹밥 최고!"],
+    ms: 2200,
+    busy: "아직 배불러요",
+  },
+  {
+    action: "snack",
+    label: "간식 주기",
+    icon: <CookieIcon />,
+    poses: [
+      { ...EMPTY_HANDS, right: ["donut"], mouth: "open", eyes: "big" },
+      { ...EMPTY_HANDS, right: ["lollipop"], mouth: "open", eyes: "big" },
+      { ...EMPTY_HANDS, right: ["fishbread"], mouth: "open", eyes: "big" },
+    ],
+    motion: "animate-[pet-chomp_0.4s_ease-in-out_4]",
+    floats: ["✦", "♪", "✦"],
+    lines: ["와, 간식이다!", "달콤해~", "하나 더 없어?"],
+    ms: 2000,
+    busy: "간식은 조금 있다가요",
+  },
+  {
+    action: "sleep",
+    label: "재우기",
+    icon: <MoonIcon />,
+    poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "flat" }],
+    motion: "animate-[character-bob_3.2s_ease-in-out_infinite]",
+    floats: ["Z", "z", "Z"],
+    lines: ["쿨쿨…", "음냐음냐…", "잘 자…"],
+    ms: 4200,
+    scene: "night",
+    busy: "아직 졸리지 않아요",
+  },
+  {
+    action: "walk",
+    label: "산책가기",
+    icon: <WalkIcon />,
+    poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "open" }],
+    motion: "animate-[pet-walk_3.6s_ease-in-out_1]",
+    floats: ["✿", "♪", "✿"],
+    lines: ["바람 시원하다!", "같이 걸으니까 좋아", "저기 꽃 핀 것 좀 봐"],
+    ms: 3800,
+    scene: "park",
+    busy: "방금 다녀왔어요",
+  },
+  {
+    action: "hug",
+    label: "안아주기",
+    icon: <HugIcon />,
+    poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "open" }],
+    motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
+    floats: ["♥", "♥", "♥", "♥"],
+    lines: ["따뜻해!", "나도 꼭!", "보고 싶었어"],
+    ms: 2200,
+    busy: "조금만 천천히요",
+  },
+  {
+    action: "pat",
+    label: "쓰다듬기",
+    icon: <PatIcon />,
+    poses: [{ eyes: "smile", mouth: "cat" }],
+    motion: "animate-[pet-tilt_0.6s_ease-in-out_3]",
+    floats: ["♪", "✧", "♪"],
+    lines: ["헤헤, 좋아", "더 해 줘!", "기분 좋아~"],
+    ms: 2000,
+    busy: "조금만 천천히요",
+  },
+  {
+    action: "sing",
+    label: "노래 불러주기",
+    icon: <SingIcon />,
+    poses: [{ eyes: "smile", mouth: "open" }],
+    motion: "animate-[pet-tilt_1s_ease-in-out_3]",
+    floats: ["♪", "♫", "♪", "♫"],
+    lines: ["랄랄라~ ♪", "이 노래 좋아!", "한 곡 더!"],
+    ms: 3000,
+    scene: "stage",
+    busy: "목이 조금 쉬었어요",
+  },
+  {
+    action: "love",
+    label: "사랑해",
+    icon: <LoveIcon />,
+    poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "cat" }],
+    motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
+    floats: ["♥", "♥", "♥", "♥", "♥"],
+    lines: ["나도 사랑해!", "헤헤, 알아~", "나도 나도!"],
+    ms: 2400,
+    scene: "love",
+    busy: "조금만 천천히요",
+  },
+];
+
+type TMode = "care" | "dress" | "home" | "shop";
+
+const MODES: { mode: TMode; label: string; icon: (props: { className?: string }) => ReactNode }[] = [
+  { mode: "care", label: "돌보기", icon: CareIcon },
+  { mode: "dress", label: "옷 입히기", icon: ShirtIcon },
+  { mode: "home", label: "집 꾸미기", icon: HouseIcon },
+  { mode: "shop", label: "상점", icon: HangerIcon },
+];
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
+
+/** 가장 모자란 게이지로 평소 한마디를 고른다 */
+const idleLineOf = (stats: IPet["stats"]) => {
+  const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
+  if (lowest >= 60) return "오늘도 좋은 하루!";
+  if (lowest === stats.fullness) return "배고파…";
+  if (lowest === stats.energy) return "졸려…";
+  return "심심해…";
+};
+
+const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
+
+/** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
+export const PetPage = ({ me }: { me: IMe }) => {
+  const petQuery = usePet();
+  const pet = petQuery.data;
+  const partnerName = me.partner?.nickname ?? "상대";
+  const [view, setView] = useState<"partner" | "mine">("partner");
+  // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
+  const mine = pet?.mine;
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader>
+        <BackTitle title={view === "mine" ? "내 다마고치" : `${partnerName} 키우기`} onBack={goBack} />
+        {mine && (
+          <div role="tablist" aria-label="누구의 다마고치를 볼지" className="ml-auto flex shrink-0 gap-0.5 rounded-full border border-line bg-card p-0.5">
+            {(
+              [
+                ["partner", partnerName],
+                ["mine", "나"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={view === value}
+                onClick={() => {
+                  if (view !== value) haptic("selection");
+                  setView(value);
+                }}
+                className={cx(
+                  "max-w-24 truncate rounded-full px-3 py-1 text-[0.85rem]",
+                  view === value ? "bg-ink font-bold text-paper" : "text-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHeader>
+      {pet && view === "mine" && mine ? (
+        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} partnerName={partnerName} />
+      ) : pet ? (
+        <PetGame pet={pet} loadedAt={petQuery.dataUpdatedAt} partnerName={partnerName} />
+      ) : (
+        <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
+      )}
+    </main>
+  );
+};
+
+interface IReaction {
+  info: IActionInfo;
+  pose: Partial<ICharacterSpec>;
+  line: string;
+  key: number;
+}
+
+/** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
+const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; partnerName: string }) => {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const saved = sanitizeCharacter(pet.character);
+  const [mode, setMode] = useState<TMode>("care");
+  const [tryOn, setTryOn] = useState<string>();
+  const [draft, setDraft] = useState<ICharacterSpec>(saved);
+  const savedHome = sanitizeHome(pet.home);
+  const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
+  const [reaction, setReaction] = useState<IReaction>();
+  const [busyLine, setBusyLine] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - Math.floor((now - loadedAt) / 1000));
+
+  const say = (line: string) => {
+    setBusyLine(line);
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setBusyLine(undefined), 1800);
+  };
+
+  const care = async (info: IActionInfo) => {
+    if (reaction) return;
+    if (waitOf(info.action) > 0) {
+      haptic("warning");
+      say(info.busy);
+      return;
+    }
+    haptic("light");
+    setBusyLine(undefined);
+    setReaction({ info, pose: pick(info.poses), line: pick(info.lines), key: Date.now() });
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
+    try {
+      const next: IPetState = await carePet(info.action);
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
+    } catch (error) {
+      clearTimeout(timerRef.current);
+      setReaction(undefined);
+      if (error instanceof ApiError && error.status === 409) say(error.message);
+      else toast(error instanceof Error ? error.message : "돌보지 못했어요", "error");
+    }
+  };
+
+  // 예전 서버는 상점 정보를 보내지 않아서 모든 옷을 입힐 수 있게 둔다.
+  const free = new Set(pet.free ?? []);
+  const owned = new Set(pet.owned ?? []);
+  const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
+  const canPlace = (name: string) => canWear(`home:${name}`);
+
+  const placeHome = async (home: IHome, note: string) => {
+    const result = await putPartnerHome(home);
+    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, home: result.home } : prev));
+    haptic("success");
+    toast(note, "success");
+  };
+
+  const saveHome = async () => {
+    setIsSaving(true);
+    try {
+      await placeHome(homeDraft, `${partnerName}님 방을 꾸며 줬어요`);
+      setMode("care");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const wear = async (spec: ICharacterSpec, note: string) => {
+    const { character } = await putPartnerCharacter(spec);
+    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, character } : prev));
+    void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
+    haptic("success");
+    toast(note, "success");
+  };
+
+  const save = async () => {
+    setIsSaving(true);
+    try {
+      await wear(draft, `${partnerName}님을 꾸며 줬어요`);
+      setMode("care");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const buy = async (id: string, owns: boolean) => {
+    setIsSaving(true);
+    try {
+      if (!owns) {
+        const result = await buyCharacterItem(id);
+        queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
+      }
+      const label = josa(itemLabelOf(id), "을", "를");
+      const { slot, part } = splitItem(id);
+      if (slot === "home") await placeHome(withFurniture(savedHome, part), owns ? `${label} 놓아 줬어요` : `${label} 사서 놓아 줬어요`);
+      else await wear(applyItem(saved, id), owns ? `${label} 입혀 줬어요` : `${label} 사서 입혀 줬어요`);
+      setTryOn(undefined);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "사지 못했어요", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const base = mode === "dress" ? draft : mode === "shop" && tryOn ? applyItem(saved, tryOn) : saved;
+  const tryOnFurniture = mode === "shop" && tryOn && splitItem(tryOn).slot === "home" ? splitItem(tryOn).part : undefined;
+  const home = mode === "home" ? homeDraft : tryOnFurniture ? withFurniture(savedHome, tryOnFurniture) : savedHome;
+  const shown = reaction ? { ...base, ...reaction.pose } : base;
+  const bubble =
+    reaction?.line ??
+    busyLine ??
+    (mode === "home" || tryOnFurniture
+      ? "우와, 방이 예뻐졌다!"
+      : mode === "dress" || (mode === "shop" && tryOn)
+        ? "어때, 잘 어울려?"
+        : mode === "shop"
+          ? "뭐 사 줄 거야?"
+          : idleLineOf(pet.stats));
+
+  return (
+    <>
+      <Room
+        spec={shown}
+        home={home}
+        label={`${partnerName}의 캐릭터`}
+        bubble={bubble}
+        reaction={reaction}
+        tapLabel={`${partnerName} 쓰다듬기`}
+        onTap={() => mode === "care" && void care(ACTIONS.find(info => info.action === "pat")!)}
+      />
+
+      <Gauges stats={pet.stats} />
+
+      <div role="tablist" className="mt-4 flex gap-1 rounded-2xl border border-line bg-paper p-1">
+        {MODES.map(({ mode: value, label, icon: Icon }) => (
+          <IconTab
+            key={value}
+            label={label}
+            isOn={mode === value}
+            onClick={() => {
+              setMode(value);
+              setDraft(saved);
+              setHomeDraft(savedHome);
+              setTryOn(undefined);
+              clearTimeout(timerRef.current);
+              setReaction(undefined);
+              setBusyLine(undefined);
+            }}
+          >
+            <Icon className="size-8" />
+          </IconTab>
+        ))}
+      </div>
+
+      {mode === "care" ? (
+        <ul className="mt-3 grid grid-cols-4 gap-2">
+          {ACTIONS.map(info => {
+            const wait = waitOf(info.action);
+            return (
+              <li key={info.action}>
+                <button
+                  type="button"
+                  onClick={() => void care(info)}
+                  className={cx(
+                    "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-3 pb-2.5 hover:border-ink/30 active:scale-95",
+                    wait > 0 && "opacity-55",
+                  )}
+                >
+                  {info.icon}
+                  {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
+                  <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
+                  {/* 남은 시간이 없을 때도 줄 높이를 잡아 둬서 카드 높이가 바뀌지 않게 한다. */}
+                  <span className="h-4 text-[0.7rem] leading-4 text-muted tabular-nums">{wait > 0 ? formatWait(wait) : ""}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : mode === "shop" ? (
+        <ShopPanel
+          spec={saved}
+          home={savedHome}
+          shop={pet.shop ?? []}
+          owned={owned}
+          points={pet.points ?? 0}
+          tryOn={tryOn}
+          isBusy={isSaving}
+          onTry={setTryOn}
+          onBuy={id => void buy(id, false)}
+          onWear={id => void buy(id, true)}
+        />
+      ) : mode === "home" ? (
+        <section className="mt-3 rounded-3xl border border-line bg-card p-4">
+          <HomeEditor home={homeDraft} onChange={setHomeDraft} canPlace={canPlace} />
+          {pet.shop && (
+            <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+              <HangerIcon className="size-4" />
+              자물쇠가 달린 가구는 상점에서 사면 놓을 수 있어요
+            </p>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
+              되돌리기
+            </Button>
+            <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
+              {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <section className="mt-3 rounded-3xl border border-line bg-card p-4">
+          <CharacterEditor spec={draft} onChange={setDraft} canWear={canWear} />
+          {pet.shop && (
+            <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+              <HangerIcon className="size-4" />
+              자물쇠가 달린 옷은 상점에서 사면 입힐 수 있어요
+            </p>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button onClick={() => setDraft(saved)} className="flex-1">
+              되돌리기
+            </Button>
+            <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
+              {isSaving ? "저장하는 중" : "이렇게 입히기"}
+            </Button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+};
+
+/** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */
+const MyPetStatus = ({ character, home, stats, partnerName }: { character: unknown; home: unknown; stats: IPet["stats"]; partnerName: string }) => (
+  <>
+    <Room spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
+    <Gauges stats={stats} />
+    <p className="mt-3 rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] break-keep text-muted">
+      내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
+    </p>
+  </>
+);
+
+const GAUGES = [
+  { key: "fullness", label: "배부름", color: "#f5a55a" },
+  { key: "energy", label: "기운", color: "#8fb4e3" },
+  { key: "happiness", label: "기분", color: "#f3a6b8" },
+] as const;
+
+const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
+  <section className="mt-3 grid grid-cols-3 gap-3 rounded-3xl border border-line bg-card px-4 py-3">
+    {GAUGES.map(({ key, label, color }) => (
+      <div key={key}>
+        <p className="flex items-baseline justify-between text-[0.8rem]">
+          <span className="font-bold">{label}</span>
+          <span className="text-muted tabular-nums">{stats[key]}</span>
+        </p>
+        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-paper" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${stats[key]}%`, background: color }} />
+        </div>
+      </div>
+    ))}
+  </section>
+);
+
+/** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 재우면 밤으로 바뀐다 */
+const Room = ({
+  spec,
+  home,
+  label,
+  bubble,
+  reaction,
+  tapLabel,
+  onTap,
+}: {
+  spec: ICharacterSpec;
+  home: IHome;
+  label: string;
+  bubble: string;
+  reaction?: IReaction;
+  tapLabel: string;
+  onTap?: () => void;
+}) => {
+  const isSleeping = reaction?.info.action === "sleep";
+  const scene: TScene = reaction?.info.scene ?? "room";
+  return (
+    <section
+      className={cx(
+        "relative mt-1 h-[330px] overflow-hidden rounded-3xl border border-line transition-[filter] duration-700",
+        isSleeping && "brightness-[0.62]",
+      )}
+      style={{ background: sceneFillOf(scene, home) }}
+    >
+      <Scenery scene={scene} home={home} />
+      <span className="absolute bottom-[34px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
+      <p
+        key={bubble}
+        className="absolute top-5 left-1/2 max-w-[70%] -translate-x-1/2 rounded-2xl border-2 border-ink bg-white px-3.5 py-1.5 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]"
+      >
+        {bubble}
+        <span className="absolute -bottom-[7px] left-1/2 size-3 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-ink bg-white" />
+      </p>
+      <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-3 left-1/2 -translate-x-1/2">
+        <Character
+          key={reaction?.key ?? "idle"}
+          spec={spec}
+          label={label}
+          size={190}
+          className={cx("origin-bottom", reaction ? reaction.info.motion : "animate-[character-bob_2.4s_ease-in-out_infinite]")}
+        />
+      </button>
+      {reaction &&
+        reaction.info.floats.map((mark, i) => (
+          <span
+            key={`${reaction.key}-${i}`}
+            className="pointer-events-none absolute text-[1.4rem] font-bold opacity-0 animate-[like-float_1.6s_ease-out_forwards]"
+            style={
+              {
+                left: `${36 + i * 8}%`,
+                top: `${isSleeping ? 30 : 45}%`,
+                color: reaction.info.action === "hug" || reaction.info.action === "love" ? "#e8695a" : isSleeping ? "#ffffff" : "#f5a55a",
+                animationDelay: `${i * 0.25}s`,
+                "--drift": `${(i - (reaction.info.floats.length - 1) / 2) * 14}px`,
+              } as CSSProperties
+            }
+          >
+            {mark}
+          </span>
+        ))}
+    </section>
+  );
+};
