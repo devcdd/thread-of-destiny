@@ -489,20 +489,21 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
 
       <PanelScroll>
       {mode === "care" ? (
-        <ul className="grid grid-cols-4 gap-2">
+        // 패널 여백을 지우고 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
+        <ul className="-mx-4 -mt-4 grid grid-cols-4 gap-px border-b border-line bg-line sm:-mx-6">
           {ACTIONS.map(info => {
             const wait = waitOf(info.action);
             return (
-              <li key={info.action}>
+              <li key={info.action} className="bg-card">
                 <button
                   type="button"
                   onClick={() => void care(info)}
                   className={cx(
-                    "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-3 pb-2.5 hover:border-ink/30 active:scale-95",
+                    "flex w-full flex-col items-center px-1 pt-3.5 pb-3 hover:bg-paper active:bg-paper",
                     wait > 0 && "opacity-55",
                   )}
                 >
-                  {info.icon}
+                  <span className="flex transition-transform [button:active_&]:scale-90">{info.icon}</span>
                   {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
                   <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
                   {/* 남은 시간이 없을 때도 줄 높이를 잡아 둬서 카드 높이가 바뀌지 않게 한다. */}
