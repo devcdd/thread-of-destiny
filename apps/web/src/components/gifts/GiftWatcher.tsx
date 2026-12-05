@@ -81,12 +81,12 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
             {current.type === "gift"
               ? giftMessage(partnerName, [current.item])
               : current.type === "pet"
-                ? `${partnerName}님이 내 다마고치에게 ${current.items.length > 1 ? `${itemLabelOf(current.items[0]!.item)} 외 ${current.items.length - 1}개를` : josa(itemLabelOf(current.items[0]!.item), "을", "를")} 선물했어요`
+                ? `${partnerName}님이 ${current.items.length > 1 ? `${itemLabelOf(current.items[0]!.item)} 외 ${current.items.length - 1}개를` : josa(itemLabelOf(current.items[0]!.item), "을", "를")} 선물했어요`
                 : `실타래 ${current.item.amount.toLocaleString("ko-KR")}개를 받았어요`}
           </span>
           <HeartIcon filled className="size-5 shrink-0 text-thread" />
         </p>
-        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">벌써 입혀 줬어요. 다마고치에서 확인해 보세요</p>}
+        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">다마고치 옷장에 넣어 뒀어요. {josa(partnerName, "을", "를")} 꾸며 줄 때 써 보세요</p>}
         {current.type === "grant" && (
           <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{["운명의 실에서 보냈어요", current.item.note].filter(Boolean).join(" · ")}</p>
         )}
@@ -99,10 +99,10 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
               variant="primary"
               onClick={() => {
                 close();
-                navigate("/gifts/pet?view=mine");
+                navigate("/gifts/pet");
               }}
             >
-              보러 가기
+              꾸미러 가기
             </Button>
           </>
         ) : current.type === "gift" ? (
@@ -123,11 +123,11 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   );
 };
 
-/** 받은 옷은 지금 내 캐릭터에 입혀 보고, 가구는 그것만 놓인 방으로 보여 준다 */
+/** 받은 옷은 내가 키우는 상대 캐릭터에 입혀 보고, 가구는 그것만 놓인 방으로 보여 준다. 선물은 그 캐릭터의 옷장에 들어온다 */
 const PetGiftItems = ({ items }: { items: string[] }) => {
-  const mine = usePet().data?.mine;
-  const spec = sanitizeCharacter(mine?.character);
-  const home = mine?.home ? sanitizeHome(mine.home) : DEFAULT_HOME;
+  const pet = usePet().data;
+  const spec = sanitizeCharacter(pet?.character);
+  const home = pet?.home ? sanitizeHome(pet.home) : DEFAULT_HOME;
   const shown = items.slice(0, 4);
   return (
     <ul className="flex flex-wrap justify-center gap-2">

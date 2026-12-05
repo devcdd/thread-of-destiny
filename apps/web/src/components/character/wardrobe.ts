@@ -12,7 +12,7 @@ import {
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 
-/** 색 칸. 상품 id는 "칸:색 이름"(예: shoes:red)이고, 칸마다 기본색 하나만 처음부터 쓸 수 있다. 나머지는 옷 입히기에서 연다 */
+/** 색 칸. 상품 id는 "칸:색 이름"(예: shoes:red)이고, 칸마다 기본색 하나만 처음부터 쓸 수 있다. 나머지는 외형에서 연다 */
 export type TColorSlot = "haircolor" | "hatcolor" | "topcolor" | "accent" | "bottomcolor" | "shoes";
 
 /** 상점 칸. 상품 id는 "칸:파츠"(예: top:hoodie, wall:pink)이고 서버 server/wardrobe.go와 같다. 방 칸은 home.ts의 THomeSlot이다 */

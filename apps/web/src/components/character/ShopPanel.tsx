@@ -5,7 +5,7 @@ import { Character } from "./Character";
 import { applyHomeItem, homeItemsOf, type IHome } from "./home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "./parts.js";
-import { CapIcon, CurtainIcon, FloorIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon } from "./PetIcons";
+import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon } from "./PetIcons";
 import { Scenery } from "./Scenery";
 import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "./wardrobe";
 
@@ -182,7 +182,8 @@ export const ShopPanel = ({
           {toBuy.length > 0 ? (
             <div className="flex gap-2">
               <Button disabled={isBusy} onClick={() => setConfirming("gift")} className="h-13 shrink-0 bg-card px-5 shadow-lg shadow-ink/20">
-                🎁 선물하기
+                <GiftIcon className="size-6" />
+                선물하기
               </Button>
               <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
                 {toBuy.length}개 구매하기
@@ -225,7 +226,7 @@ export const ShopPanel = ({
           title={confirming === "gift" ? `${toBuy.length}개를 선물할까요?` : `${toBuy.length}개를 살까요?`}
           onClose={() => !isBusy && setConfirming(null)}
         >
-          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">사서 입혀 주고, 상대에게 선물이 왔다고 알려요</p>}
+          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 다마고치의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
           <ul className="divide-y divide-line">
             {toBuy.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">
@@ -249,7 +250,7 @@ export const ShopPanel = ({
               </li>
             ))}
           </ul>
-          {changes.length > toBuy.length && <p className="mt-2 text-[0.8rem] text-muted">갖고 있던 {changes.length - toBuy.length}개도 같이 장착해요</p>}
+          {confirming === "buy" && changes.length > toBuy.length && <p className="mt-2 text-[0.8rem] text-muted">갖고 있던 {changes.length - toBuy.length}개도 같이 장착해요</p>}
           <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
             <Row label="합계" value={total} isBold />
             <Row label="지금 실타래" value={points} />

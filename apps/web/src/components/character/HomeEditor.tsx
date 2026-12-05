@@ -20,7 +20,7 @@ const TABS: { label: string; icon: (props: { className?: string }) => ReactNode;
 ];
 
 /**
- * 방 꾸미기 고르개. 옷 입히기처럼 분류 탭과 아이콘 타일로 고른다. 미리 보기는 화면 위쪽 방이 맡고, 저장은 부르는 쪽이 한다.
+ * 방 꾸미기 고르개. 외형처럼 분류 탭과 아이콘 타일로 고른다. 미리 보기는 화면 위쪽 방이 맡고, 저장은 부르는 쪽이 한다.
  * canUse가 false인 상품은 자물쇠를 달고 고르지 못하게 막는다
  */
 export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: (home: IHome) => void; canUse: (id: string) => boolean }) => {

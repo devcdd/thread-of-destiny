@@ -49,7 +49,7 @@ var hairColors = []namedColor{
 	{"orange", "#e58a6f"}, {"pink", "#f3a6b8"}, {"gray", "#8a8fa8"}, {"navy", "#4b5878"},
 }
 
-// 색 칸마다 처음부터 쓸 수 있는 색 하나. 나머지 색은 옷 입히기에서 칸마다 따로 연다. 상점 목록에는 보이지 않는다.
+// 색 칸마다 처음부터 쓸 수 있는 색 하나. 나머지 색은 외형에서 칸마다 따로 연다. 상점 목록에는 보이지 않는다.
 var colorSlots = []struct {
 	slot, free string
 	palette    []namedColor
@@ -212,7 +212,8 @@ func ownedList(owned map[string]bool) []string {
 	return list
 }
 
-// POST /api/pet/items — 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다. gift가 참이면 상대에게 선물 팝업과 푸시가 간다.
+// POST /api/pet/items — 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다.
+// gift가 참이면 상대가 키우는 내 캐릭터의 옷장에 넣고 입히지는 않는다. 상대에게 선물 팝업과 푸시가 간다. owned는 어느 쪽이든 내가 키우는 상대 캐릭터의 옷장이다.
 func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID   string `json:"id"`
@@ -254,17 +255,25 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	// 구매하기는 내가 키우는 상대 캐릭터의 옷장에 넣는다. 선물하기는 상대가 키우는 내 캐릭터의 옷장에 넣어서, 상대가 골라 입히게 한다.
+	owner := partner
+	if body.Gift {
+		owner = u.ID
+	}
 	tag, err := tx.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, $3, $4) on conflict (user_id, item) do nothing`,
-		partner, u.ID, item.ID, item.Price)
+		owner, u.ID, item.ID, item.Price)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusConflict, "이미 옷장에 있는 옷이에요")
+		if body.Gift {
+			writeError(w, http.StatusConflict, "이미 받은 적이 있는 거라 선물할 수 없어요")
+		} else {
+			writeError(w, http.StatusConflict, "이미 옷장에 있는 옷이에요")
+		}
 		return
 	}
-	// 선물하기로 샀으면 받은 사람이 앱을 열 때 선물 팝업이 뜨게 남긴다.
 	// 담은 것을 하나씩 사므로, 받은 사람이 아직 열지 않은 선물이 이미 있으면 푸시는 다시 보내지 않는다.
 	notify := false
 	if body.Gift {

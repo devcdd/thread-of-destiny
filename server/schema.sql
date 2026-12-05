@@ -269,7 +269,7 @@ create table if not exists pet_gender_swaps (
     created_at timestamptz not null default now()
 );
 create index if not exists pet_gender_swaps_bought_by on pet_gender_swaps (bought_by);
--- 상점에서 선물하기로 산 옷과 가구. 사는 것과 입히는 것은 구매하기와 같고, 이 줄은 받은 사람에게 선물 팝업을 띄우려고 둔다.
+-- 상점에서 선물하기로 산 옷과 가구. 물건은 character_items에 받은 사람이 키우는 보낸 사람 캐릭터 몫으로 들어가고, 이 줄은 받은 사람에게 선물 팝업을 띄우려고 둔다.
 -- 받은 사람이 팝업을 열어 보면 seen_at을 적는다.
 create table if not exists pet_item_gifts (
     id uuid primary key default gen_random_uuid(),

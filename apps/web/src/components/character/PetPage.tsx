@@ -189,7 +189,7 @@ const MODES: {
   icon: (props: { className?: string }) => ReactNode;
 }[] = [
   { mode: "care", label: "돌보기", icon: CareIcon },
-  { mode: "dress", label: "옷 입히기", icon: ShirtIcon },
+  { mode: "dress", label: "외형", icon: ShirtIcon },
   { mode: "home", label: "집 꾸미기", icon: HouseIcon },
   { mode: "shop", label: "상점", icon: ShopIcon },
 ];
@@ -551,7 +551,7 @@ const PetGame = ({
       return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
     });
 
-  // 옷 입히기에서 잠긴 색을 연다. 입히는 것은 옷 입히기 저장 때 같이 한다.
+  // 외형에서 잠긴 색을 연다. 입히는 것은 외형 저장 때 같이 한다.
   const unlockColor = async (id: string) => {
     try {
       const result = await buyCharacterItem(id);
@@ -568,6 +568,17 @@ const PetGame = ({
     setIsSaving(true);
     try {
       const toBuy = picks.filter(id => !owned.has(id));
+      // 선물은 상대가 키우는 내 캐릭터의 옷장으로 가서, 내가 키우는 캐릭터의 옷장과 차림은 그대로 둔다.
+      if (gift) {
+        for (const id of toBuy) {
+          const result = await buyCharacterItem(id, true);
+          queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points } : prev));
+        }
+        haptic("success");
+        toast(`${partnerName}님에게 ${toBuy.length}개를 선물했어요`, "success");
+        setPicks([]);
+        return true;
+      }
       for (const id of toBuy) {
         const result = await buyCharacterItem(id, gift);
         queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
@@ -577,14 +588,7 @@ const PetGame = ({
       if (clothes.length > 0) await wear(clothes.reduce(applyItem, saved));
       if (homeItems.length > 0) await placeHome(homeItems.reduce(withHomeItem, savedHome));
       haptic("success");
-      toast(
-        gift && toBuy.length > 0
-          ? `${partnerName}님에게 ${toBuy.length}개를 선물했어요`
-          : toBuy.length > 0
-            ? `${toBuy.length}개를 사서 꾸며 줬어요`
-            : `${partnerName}님을 꾸며 줬어요`,
-        "success",
-      );
+      toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
       setPicks([]);
       return true;
     } catch (error) {
@@ -600,7 +604,7 @@ const PetGame = ({
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
   const home = mode === "home" ? homeDraft : pickedHome.reduce(withHomeItem, savedHome);
-  // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 옷 입히기나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
+  // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 외형이나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
   const shown = reaction
     ? { ...base, ...reaction.pose }
     : mode === "care"

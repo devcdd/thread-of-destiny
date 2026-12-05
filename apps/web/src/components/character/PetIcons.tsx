@@ -231,6 +231,17 @@ export const RollerIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 상점의 선물하기. 리본을 묶은 선물 상자 */
+export const GiftIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M10 22h28v17c0 1.4-1 2.4-2.4 2.4H12.4c-1.4 0-2.4-1-2.4-2.4Z" fill="#f7b2c4" />
+    <path d="M8 15.6c0-1.2 1-2.2 2.2-2.2h27.6c1.2 0 2.2 1 2.2 2.2V22H8Z" fill="#f3a6b8" />
+    <path d="M24 13.4v28" stroke="#e8695a" strokeWidth={4.4} />
+    <path d="M24 13.4v28" strokeWidth={1.4} opacity={0.35} />
+    <path d="M24 13c-3-6-11-8.4-11.4-3.4C12.2 13.6 19 13.6 24 13Zm0 0c3-6 11-8.4 11.4-3.4C35.8 13.6 29 13.6 24 13Z" fill="#e8695a" />
+  </Doodle>
+);
+
 /** 집 꾸미기 분류: 바닥. 체크 타일 */
 export const FloorIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
