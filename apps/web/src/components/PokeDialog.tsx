@@ -40,10 +40,11 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
     setIsPressed(true);
     releaseSoon();
   };
+  // 누르는 순간 이미 한 번 찔렀으니 꾹 누르기는 두 번째부터 센다. 0부터 세면 51번까지 간다.
   const hold = useHoldRepeat(() => {
     setIsRepeating(true);
     pokeOne();
-  });
+  }, 1);
   const letGo = (handler: () => void) => () => {
     handler();
     isHoldingRef.current = false;
@@ -73,7 +74,8 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
             hold.consumeClick();
             if (event.detail === 0) pokeOne();
           }}
-          className="relative size-56 touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-none"
+          // touch-manipulation이면 꾹 누른 손가락이 조금만 움직여도 브라우저가 스크롤로 보고 pointercancel을 보내 찌르기가 끊긴다.
+          className="relative size-56 touch-none select-none [-webkit-touch-callout:none] focus-visible:outline-none"
         >
           <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} hit={hit} bump={bump} />
         </button>

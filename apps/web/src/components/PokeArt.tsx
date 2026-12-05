@@ -263,7 +263,8 @@ export const PokeArt = ({ style, ...props }: TArtProps & { style: TPokeStyle }) 
   return (
     <svg
       viewBox="0 0 200 200"
-      className={cx("size-full overflow-visible", props.isRepeating && "origin-center motion-safe:animate-[poke-shake_160ms_ease-in-out_infinite]")}
+      // 찔린 그림은 닿을 때마다 새로 그려진다. 그 조각이 포인터 이벤트의 대상이 되면 누르는 중에 대상이 사라져 꾹 누르기가 끊기므로 버튼이 직접 받게 한다.
+      className={cx("pointer-events-none size-full overflow-visible", props.isRepeating && "origin-center motion-safe:animate-[poke-shake_160ms_ease-in-out_infinite]")}
       aria-hidden
     >
       <Art {...props} />

@@ -1,28 +1,24 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { haptic } from "./haptics";
-import { HOLD_DELAY_MS, HOLD_MAX, holdInterval } from "./holdRepeat";
+import { HOLD_DELAY_MS, startHoldRepeat } from "./holdRepeat";
 
 /**
  * 버튼을 꾹 누르고 있으면 onStep을 점점 빠르게 되풀이한다. 돌려준 핸들러를 버튼에 펼쳐 붙인다.
- * 꾹 눌렀다 떼면 click이 한 번 더 오므로, 버튼의 onClick은 먼저 consumeClick()이 true인지 보고 건너뛴다
+ * 꾹 눌렀다 떼면 click이 한 번 더 오므로, 버튼의 onClick은 먼저 consumeClick()이 true인지 보고 건너뛴다.
+ * 누르는 순간 버튼이 이미 한 번 셌으면 firstStep을 1로 준다
  */
-export const useHoldRepeat = (onStep: () => void) => {
+export const useHoldRepeat = (onStep: () => void, firstStep = 0) => {
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stopRepeatRef = useRef<() => void>(undefined);
   const repeatedRef = useRef(false);
 
-  const stop = () => clearTimeout(timerRef.current);
-  useEffect(() => stop, []);
-
-  const run = (step: number) => {
-    onStepRef.current();
-    if (step + 1 >= HOLD_MAX) {
-      haptic("warning");
-      return;
-    }
-    timerRef.current = setTimeout(() => run(step + 1), holdInterval(step));
+  const stop = () => {
+    clearTimeout(timerRef.current);
+    stopRepeatRef.current?.();
   };
+  useEffect(() => stop, []);
 
   return {
     handlers: {
@@ -32,7 +28,7 @@ export const useHoldRepeat = (onStep: () => void) => {
         repeatedRef.current = false;
         timerRef.current = setTimeout(() => {
           repeatedRef.current = true;
-          run(0);
+          stopRepeatRef.current = startHoldRepeat(() => onStepRef.current(), () => haptic("warning"), firstStep);
         }, HOLD_DELAY_MS);
       },
       onPointerUp: stop,
