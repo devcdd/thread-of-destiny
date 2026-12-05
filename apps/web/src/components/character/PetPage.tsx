@@ -170,6 +170,11 @@ const moodFaceOf = (stats: IPet["stats"]): Partial<ICharacterSpec> => {
   return { eyes: "sad", mouth: "frown" };
 };
 
+const RAPID_ACTIONS = new Set<TPetAction>(["hug", "pat", "love"]);
+const RAPID_DEBOUNCE_MS = 700;
+// 서버 maxCareCount와 같다. 다 차면 기다리지 않고 바로 보낸다.
+const RAPID_MAX = 30;
+
 const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
 
 /** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
@@ -260,12 +265,31 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   const [isSaving, setIsSaving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingRef = useRef<{ action: TPetAction; count: number }>(undefined);
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const sendCare = async (action: TPetAction, count = 1) => {
+    const next: IPetState = await carePet(action, count);
+    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
+  };
+
+  const flushRapid = () => {
+    clearTimeout(flushTimerRef.current);
+    const pending = pendingRef.current;
+    pendingRef.current = undefined;
+    if (!pending) return;
+    sendCare(pending.action, pending.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
+  };
+  const flushRapidRef = useRef(flushRapid);
+  flushRapidRef.current = flushRapid;
+  // 연타를 모으는 중에 화면을 떠나도 센 만큼은 보낸다.
+  useEffect(() => () => flushRapidRef.current(), []);
 
   const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - Math.floor((now - loadedAt) / 1000));
 
@@ -276,6 +300,22 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   };
 
   const care = async (info: IActionInfo) => {
+    if (RAPID_ACTIONS.has(info.action)) {
+      // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
+      haptic("light");
+      setBusyLine(undefined);
+      setReaction({ info, pose: pick(info.poses), line: pick(info.lines), key: Date.now() });
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
+      if (pendingRef.current && pendingRef.current.action !== info.action) flushRapid();
+      pendingRef.current = { action: info.action, count: (pendingRef.current?.count ?? 0) + 1 };
+      if (pendingRef.current.count >= RAPID_MAX) flushRapid();
+      else {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = setTimeout(flushRapid, RAPID_DEBOUNCE_MS);
+      }
+      return;
+    }
     // 개발 모드에서는 반응이 끝나기를 기다리지 않고, 남은 시간이 보여도 바로 다시 돌볼 수 있다.
     if (reaction && !pet.devMode) return;
     if (waitOf(info.action) > 0 && !pet.devMode) {
@@ -289,8 +329,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
     try {
-      const next: IPetState = await carePet(info.action);
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
+      await sendCare(info.action);
     } catch (error) {
       clearTimeout(timerRef.current);
       setReaction(undefined);

@@ -817,8 +817,9 @@ export const putPartnerHome = (home: unknown) =>
 export const buyCharacterItem = (id: string) =>
   request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id }) });
 
-/** 상대 캐릭터를 돌본다. 아직 할 수 없으면 409와 함께 이유가 온다 */
-export const carePet = (action: TPetAction) => request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action }) });
+/** 상대 캐릭터를 돌본다. count는 기다림 없는 돌보기(안아주기, 쓰다듬기, 사랑해)를 연타한 수이고 서버가 30까지 센다. 아직 할 수 없으면 409와 함께 이유가 온다 */
+export const carePet = (action: TPetAction, count = 1) =>
+  request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
 
 /** 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다 */
 export const exchangeGift = (id: string) => request<{ points: number; exchanged: number }>(`/api/gifts/${id}/exchange`, { method: "POST" });

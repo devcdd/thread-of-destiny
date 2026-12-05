@@ -33,10 +33,14 @@ var petActions = map[string]time.Duration{
 	"sleep": 2 * time.Hour,
 	"walk":  time.Hour,
 	"sing":  5 * time.Minute,
-	"hug":   2 * time.Second,
-	"pat":   2 * time.Second,
-	"love":  2 * time.Second,
+	// 안아주기, 쓰다듬기, 사랑해는 연타하는 재미가 있어서 기다리지 않는다. 화면이 연타를 모아 count로 한 번에 보낸다.
+	"hug":  0,
+	"pat":  0,
+	"love": 0,
 }
+
+// 한 요청에 모아 보낼 수 있는 연타 수. 이보다 많으면 여기까지만 센다.
+const maxCareCount = 30
 
 // 기분을 올리는 돌보기와 한 번에 오르는 양
 var petHappyWeights = map[string]float64{"walk": 25, "hug": 20, "sing": 15, "pat": 10, "love": 10}
@@ -247,6 +251,7 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action string `json:"action"`
+		Count  int    `json:"count"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -255,6 +260,10 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	if _, ok := petActions[body.Action]; !ok {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("모르는 돌보기입니다: %q", body.Action))
 		return
+	}
+	count := min(max(body.Count, 1), maxCareCount)
+	if petActions[body.Action] > 0 {
+		count = 1
 	}
 	ctx := r.Context()
 	u := currentUser(r)
@@ -285,8 +294,8 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, petBusyMessages[body.Action])
 		return
 	}
-	if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at) values ($1, $2, $3, $4)`,
-		u.ID, partner, body.Action, now); err != nil {
+	if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at) select $1, $2, $3, $4 from generate_series(1, $5)`,
+		u.ID, partner, body.Action, now, count); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -299,7 +308,10 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	state := petStateOf(append(cares, petCare{Action: body.Action, At: now}), now)
+	for range count {
+		cares = append(cares, petCare{Action: body.Action, At: now})
+	}
+	state := petStateOf(cares, now)
 	state["history"] = history
 	writeJSON(w, http.StatusOK, state)
 }
