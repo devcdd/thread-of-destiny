@@ -86,6 +86,7 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
     <button
       type="button"
       aria-label={`좋아요, 지금 ${likes}개`}
+      ref={hold.ref}
       {...hold.handlers}
       onClick={() => {
         if (!hold.consumeClick()) addOne();
@@ -97,10 +98,11 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
         myLikes > 0 ? "text-thread" : "hover:text-ink",
       )}
     >
-      <span key={bump} className={cx("group-active:opacity-60", bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
+      {/* 하트는 누를 때마다 새로 그려진다. 포인터 이벤트의 대상이 되면 누르는 중에 대상이 사라지므로 버튼이 직접 받게 한다. */}
+      <span key={bump} className={cx("pointer-events-none group-active:opacity-60", bump > 0 && "animate-[like-pop_220ms_ease-out]")}>
         <HeartIcon filled={myLikes > 0} />
       </span>
-      {likes > 0 && <span className="font-sans tabular-nums group-active:opacity-60">{formatCount(likes)}</span>}
+      {likes > 0 && <span className="pointer-events-none font-sans tabular-nums group-active:opacity-60">{formatCount(likes)}</span>}
       <span aria-hidden className="pointer-events-none absolute top-0 left-1.5 text-thread motion-reduce:hidden">
         {floats.map(({ id, drift }) => (
           <span key={id} className="absolute top-0 left-0 animate-[like-float_700ms_ease-out_both]" style={{ "--drift": `${drift}px` } as React.CSSProperties}>
