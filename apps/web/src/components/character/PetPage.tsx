@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetState, type TPetAction } from "../../api";
 import { haptic } from "../../haptics";
@@ -14,10 +14,10 @@ import type { ICharacterSpec } from "./parts.js";
 import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
-import { sanitizeHome, withFurniture, type IHome } from "./home";
+import { applyHomeItem, sanitizeHome, type IHome } from "./home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { ShopPanel } from "./ShopPanel";
-import { applyItem, splitItem } from "./wardrobe";
+import { applyItem, isHomeSlot, splitItem } from "./wardrobe";
 
 const goBack = goBackOr("/gifts");
 
@@ -296,7 +296,6 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   const free = new Set(pet.free ?? []);
   const owned = new Set(pet.owned ?? []);
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
-  const canPlace = (name: string) => canWear(`home:${name}`);
 
   const placeHome = async (home: IHome) => {
     const result = await putPartnerHome(home);
@@ -353,10 +352,10 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
         const result = await buyCharacterItem(id);
         queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
       }
-      const clothes = picks.filter(id => splitItem(id).slot !== "home");
-      const furniture = picks.filter(id => splitItem(id).slot === "home").map(id => splitItem(id).part);
+      const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
+      const homeItems = picks.filter(id => isHomeSlot(splitItem(id).slot));
       if (clothes.length > 0) await wear(clothes.reduce(applyItem, saved));
-      if (furniture.length > 0) await placeHome(furniture.reduce(withFurniture, savedHome));
+      if (homeItems.length > 0) await placeHome(homeItems.reduce(withHomeItem, savedHome));
       haptic("success");
       toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
       setPicks([]);
@@ -370,15 +369,15 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   };
 
   const shopPicks = mode === "shop" ? picks : [];
-  const pickedClothes = shopPicks.filter(id => splitItem(id).slot !== "home");
-  const pickedFurniture = shopPicks.filter(id => splitItem(id).slot === "home").map(id => splitItem(id).part);
+  const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
+  const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
-  const home = mode === "home" ? homeDraft : pickedFurniture.reduce(withFurniture, savedHome);
+  const home = mode === "home" ? homeDraft : pickedHome.reduce(withHomeItem, savedHome);
   const shown = reaction ? { ...base, ...reaction.pose } : base;
   const bubble =
     reaction?.line ??
     busyLine ??
-    (mode === "home" || pickedFurniture.length > 0
+    (mode === "home" || pickedHome.length > 0
       ? "우와, 방이 예뻐졌다!"
       : mode === "dress" || pickedClothes.length > 0
         ? "어때, 잘 어울려?"
@@ -461,11 +460,11 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
         />
       ) : mode === "home" ? (
         <section>
-          <HomeEditor home={homeDraft} onChange={setHomeDraft} canPlace={canPlace} />
+          <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
           {pet.shop && (
             <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
               <HangerIcon className="size-4" />
-              자물쇠가 달린 가구는 상점에서 사면 놓을 수 있어요
+              자물쇠가 달린 것은 상점에서 사면 쓸 수 있어요
             </p>
           )}
           <div className="mt-4 flex gap-2">
@@ -499,6 +498,11 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       </PanelScroll>
     </>
   );
+};
+
+const withHomeItem = (home: IHome, id: string) => {
+  const { slot, part } = splitItem(id);
+  return isHomeSlot(slot) ? applyHomeItem(home, slot, part) : home;
 };
 
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
@@ -584,16 +588,13 @@ const Room = ({
       style={{ background: sceneFillOf(scene, home) }}
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
-      <span className="absolute bottom-[34px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
+      <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
-      <p
-        key={bubble}
-        className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] left-1/2 max-w-[70%] -translate-x-1/2 rounded-2xl border-2 border-ink bg-white px-3.5 py-1.5 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]"
-      >
-        {bubble}
-        <span className="absolute -bottom-[7px] left-1/2 size-3 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-ink bg-white" />
-      </p>
-      <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-3 left-1/2 -translate-x-1/2">
+      {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
+      <div className="absolute bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2 z-[1] -translate-x-1/2">
+        <DoodleBubble key={bubble} text={bubble} />
+      </div>
+      <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
         <Character
           key={reaction?.key ?? "idle"}
           spec={spec}
@@ -621,5 +622,32 @@ const Room = ({
           </span>
         ))}
     </section>
+  );
+};
+
+/** 손그림 테두리를 두른 말풍선. 꼬리는 아래 가운데에서 캐릭터 머리를 가리킨다 */
+const DoodleBubble = ({ text }: { text: string }) => {
+  const id = `bubble${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <p className="relative -rotate-2 px-4 pt-1.5 pb-2 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
+        <defs>
+          <filter id={id} x="-10%" y="-20%" width="120%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves={2} seed={7} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale={2.4} xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+        <path
+          d="M8 2.6C30 1.2 70 1.4 92 2.8c5 .4 7 3 7.2 9 .3 7 .3 13-.4 19-.6 4.6-3 6.6-8 6.8-9 .3-20 .4-31 .3L52 46l-1.6-8.2C34 38 18 38 8.6 37.4 3.4 37 1.2 35 .9 30 .5 23 .6 16 1 10.4 1.4 5 3.4 2.9 8 2.6Z"
+          fill="#ffffff"
+          stroke="#2d2b28"
+          strokeWidth={2.6}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+          filter={`url(#${id})`}
+        />
+      </svg>
+      <span className="relative">{text}</span>
+    </p>
   );
 };

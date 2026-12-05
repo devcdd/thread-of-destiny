@@ -31,7 +31,7 @@ describe("wardrobe", () => {
 describe("서버 상점 목록", () => {
   // 상점 목록은 서버(server/wardrobe.go)에 있어서, 웹에 없는 파츠를 팔면 썸네일이 비고 이름표가 영어로 나온다.
   const source = readFileSync(new URL("../../../../../server/wardrobe.go", import.meta.url), "utf8");
-  const ids = [...source.matchAll(/\{"((?:hat|top|bottom|held|home):[a-z]+)", \d+\}/g)].map(match => match[1]!);
+  const ids = [...source.matchAll(/\{"((?:hat|top|bottom|held|home|wall|pattern|floor|curtain):[a-z]+)", \d+\}/g)].map(match => match[1]!);
 
   it("상점 목록을 읽는다", () => {
     expect(ids.length).toBeGreaterThan(30);

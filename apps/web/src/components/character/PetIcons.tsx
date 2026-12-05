@@ -220,3 +220,43 @@ export const ShopIcon = ({ className }: { className?: string }) => (
     <path d="M27.4 28.4h6.6v5.6h-6.6Z" fill="#cfe6f7" strokeWidth={2} />
   </Doodle>
 );
+
+/** 집 꾸미기 분류: 벽지. 페인트 롤러 */
+export const RollerIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M9.4 9.6h24.4c1.4 0 2.4 1 2.4 2.4v5.2c0 1.4-1 2.4-2.4 2.4H9.4C8 19.6 7 18.6 7 17.2V12c0-1.4 1-2.4 2.4-2.4Z" fill="#f3a6b8" />
+    <path d="M36.2 14.6h3.4v8.6L23.6 26v5.4" />
+    <path d="M21 31.4h5.2v8.4c0 1.4-1.2 2.6-2.6 2.6s-2.6-1.2-2.6-2.6Z" fill="#c9966b" />
+    <path d="M11.6 13.2h8" stroke="#ffffff" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 집 꾸미기 분류: 바닥. 체크 타일 */
+export const FloorIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M14 14.4h20l7.6 21.2H6.4Z" fill="#ecd6bb" />
+    <path d="M24 14.4v21.2M10.4 24.6h27.2" strokeWidth={2} />
+    <path d="M14 14.4h10v10.2H10.4ZM24 24.6h13.6l3.6 11H24Z" fill="#d9b893" stroke="none" />
+    <path d="M14 14.4h20l7.6 21.2H6.4Z" />
+  </Doodle>
+);
+
+/** 집 꾸미기 분류: 커튼. 양쪽으로 묶은 커튼 */
+export const CurtainIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M6.6 8.4h34.8" strokeWidth={3.2} />
+    <path d="M10.2 9.6h27.6v29.4H10.2Z" fill="#cfe6f7" strokeWidth={2} />
+    <path d="M9 9.4c6 2 7.4 9.6 6.6 15.6-.8 5.4-3.4 9.6-6.6 14.2Z" fill="#f7b2c4" />
+    <path d="M39 9.4c-6 2-7.4 9.6-6.6 15.6.8 5.4 3.4 9.6 6.6 14.2Z" fill="#f7b2c4" />
+  </Doodle>
+);
+
+/** 집 꾸미기 분류: 가구. 갓을 씌운 스탠드 */
+export const LampIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M15.4 22.4 18.6 8.6h10.8l3.2 13.8Z" fill="#f6cf5f" />
+    <path d="M24 22.6v14.6" strokeWidth={3} />
+    <path d="M16.4 39.6c1.6-2 13.6-2 15.2 0Z" fill="#c9966b" />
+    <path d="M20 26.4c2.6 1.2 5.4 1.2 8 0" stroke="#f6cf5f" strokeWidth={2} opacity={0.7} />
+  </Doodle>
+);

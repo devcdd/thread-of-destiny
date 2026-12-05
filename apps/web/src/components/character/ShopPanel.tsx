@@ -2,20 +2,28 @@ import { useState, type ReactNode } from "react";
 import { josa } from "../../josa";
 import { Button, cx, Modal, YarnIcon } from "../ui";
 import { Character } from "./Character";
-import type { IHome } from "./home";
+import { applyHomeItem, homeItemsOf, type IHome } from "./home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "./parts.js";
-import { CapIcon, HandIcon, HouseIcon, ShirtIcon, ShortsIcon } from "./PetIcons";
+import { CapIcon, CurtainIcon, FloorIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon } from "./PetIcons";
 import { Scenery } from "./Scenery";
-import { applyItem, itemLabelOf, SLOTS, splitItem, wornItemsOf, type TSlot } from "./wardrobe";
+import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "./wardrobe";
 
-const SLOT_ICONS: Record<TSlot, (props: { className?: string }) => ReactNode> = {
-  hat: CapIcon,
-  top: ShirtIcon,
-  bottom: ShortsIcon,
-  held: HandIcon,
-  home: HouseIcon,
+const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
+  모자: CapIcon,
+  상의: ShirtIcon,
+  하의: ShortsIcon,
+  소품: HandIcon,
+  벽지: RollerIcon,
+  바닥: FloorIcon,
+  커튼: CurtainIcon,
+  가구: LampIcon,
 };
+
+const GROUPS = [
+  { key: "wear", label: "옷", tabs: WEAR_TABS },
+  { key: "home", label: "집", tabs: HOME_TABS },
+] as const;
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -50,11 +58,14 @@ export const ShopPanel = ({
   /** 담은 것 중 없는 것은 사고, 전부 입히거나 놓는다. 끝나면 true */
   onBuy: () => Promise<boolean>;
 }) => {
-  const [slot, setSlot] = useState<TSlot>(() => (picks[0] ? splitItem(picks[0]).slot : "hat"));
+  const [group, setGroup] = useState<"wear" | "home">("wear");
+  const tabs = GROUPS.find(item => item.key === group)!.tabs;
+  const [tabLabel, setTabLabel] = useState("모자");
+  const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0]!;
   const [isConfirming, setIsConfirming] = useState(false);
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
-  const worn = new Set([...wornItemsOf(spec), ...home.furniture.map(name => `home:${name}`)]);
-  const items = shop.filter(item => splitItem(item.id).slot === slot);
+  const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
+  const items = shop.filter(item => tab.slots.includes(splitItem(item.id).slot));
   const toBuy = shop.filter(item => picks.includes(item.id) && !owned.has(item.id));
   const total = toBuy.reduce((sum, item) => sum + item.price, 0);
   const changes = picks.filter(id => !worn.has(id));
@@ -66,17 +77,34 @@ export const ShopPanel = ({
   return (
     <section>
       <div className="mb-2 flex items-center justify-between px-0.5">
-        <span className="text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 입어 봐요</span>
+        <span className="text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</span>
         <span className="flex items-center gap-1 font-bold tabular-nums" aria-label={`내 실타래 ${formatNumber(points)}개`}>
           <YarnIcon className="size-5" />
           {formatNumber(points)}
         </span>
       </div>
+      <div role="tablist" aria-label="상점 종류" className="mb-2 flex gap-1 rounded-full bg-paper p-1">
+        {GROUPS.map(({ key, label, tabs: groupTabs }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={group === key}
+            onClick={() => {
+              setGroup(key);
+              setTabLabel(groupTabs[0]!.label);
+            }}
+            className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
-        {SLOTS.map(({ slot: value, label }) => {
-          const Icon = SLOT_ICONS[value];
+        {tabs.map(({ label }) => {
+          const Icon = TAB_ICONS[label]!;
           return (
-            <IconTab key={value} label={label} isOn={slot === value} onClick={() => setSlot(value)}>
+            <IconTab key={label} label={label} isOn={tab.label === label} onClick={() => setTabLabel(label)}>
               <Icon className="size-7" />
             </IconTab>
           );
@@ -101,9 +129,9 @@ export const ShopPanel = ({
                 <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
                 <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
                   {worn.has(item.id) ? (
-                    splitItem(item.id).slot === "home" ? "놓여 있음" : "입는 중"
+                    "장착중"
                   ) : owned.has(item.id) ? (
-                    "옷장에 있음"
+                    "갖고 있음"
                   ) : (
                     <>
                       <YarnIcon className="size-3.5" />
@@ -136,7 +164,7 @@ export const ShopPanel = ({
             </Button>
           ) : (
             <Button variant="primary" disabled={isBusy} onClick={() => void buy()} className="h-13 w-full shadow-lg shadow-ink/20">
-              {isBusy ? "입히는 중" : `고른 ${changes.length}개 입히기`}
+              {isBusy ? "장착하는 중" : `고른 ${changes.length}개 장착하기`}
             </Button>
           )}
         </div>
@@ -167,7 +195,7 @@ export const ShopPanel = ({
               </li>
             ))}
           </ul>
-          {changes.length > toBuy.length && <p className="mt-2 text-[0.8rem] text-muted">옷장에 있던 {changes.length - toBuy.length}개도 같이 입혀요</p>}
+          {changes.length > toBuy.length && <p className="mt-2 text-[0.8rem] text-muted">갖고 있던 {changes.length - toBuy.length}개도 같이 장착해요</p>}
           <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
             <Row label="합계" value={total} isBold />
             <Row label="지금 실타래" value={points} />
@@ -178,7 +206,7 @@ export const ShopPanel = ({
               ? `실타래가 ${formatNumber(total - points)}개 모자라요`
               : isBusy
                 ? "사는 중"
-                : `${josa(`${toBuy.length}개`, "을", "를")} 사서 입히기`}
+                : `${josa(`${toBuy.length}개`, "을", "를")} 사서 장착하기`}
           </Button>
         </Modal>
       )}
@@ -186,19 +214,17 @@ export const ShopPanel = ({
   );
 };
 
-const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) =>
-  splitItem(item.id).slot === "home" ? (
+const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
+  const { slot, part } = splitItem(item.id);
+  if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain />;
+  // 가구는 그 가구만 놓인 방으로, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
+  const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
+  return (
     <span className="flex items-center overflow-hidden rounded-xl" style={{ height: Math.round((size * 101) / 84) }}>
-      <Scenery
-        scene="room"
-        home={{ ...home, furniture: [splitItem(item.id).part] }}
-        width={Math.round((size * 100) / 84)}
-        className="pointer-events-none"
-      />
+      <Scenery scene="room" home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
     </span>
-  ) : (
-    <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain />
   );
+};
 
 const Row = ({ label, value, isBold = false }: { label: string; value: number; isBold?: boolean }) => (
   <div className={cx("flex items-center justify-between", isBold ? "font-bold" : value < 0 ? "text-thread" : "text-muted")}>

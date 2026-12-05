@@ -1,16 +1,25 @@
-import { FURNITURE_LABELS } from "./home";
+import { HOME_LABELS, HOME_SLOTS, type THomeSlot } from "./home";
 import { BOTTOM_LABELS, FRONT_LABELS, HAT_LABELS, HELD_LABELS, TOP_LABELS } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 
-/** 상점 칸. 옷 id는 "칸:파츠"(예: top:hoodie)이고 서버 server/wardrobe.go와 같다. home은 옷이 아니라 방에 놓는 가구다 */
-export type TSlot = "hat" | "top" | "bottom" | "held" | "home";
+/** 상점 칸. 상품 id는 "칸:파츠"(예: top:hoodie, wall:pink)이고 서버 server/wardrobe.go와 같다. 방 칸은 home.ts의 THomeSlot이다 */
+export type TSlot = "hat" | "top" | "bottom" | "held" | THomeSlot;
 
-export const SLOTS: { slot: TSlot; label: string }[] = [
-  { slot: "hat", label: "모자" },
-  { slot: "top", label: "상의" },
-  { slot: "bottom", label: "하의" },
-  { slot: "held", label: "소품" },
-  { slot: "home", label: "가구" },
+export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSlot[]).includes(slot);
+
+/** 상점과 꾸미기 화면의 분류. 벽지 분류는 벽지 색과 무늬를 같이 보여 준다 */
+export const WEAR_TABS: { label: string; slots: TSlot[] }[] = [
+  { label: "모자", slots: ["hat"] },
+  { label: "상의", slots: ["top"] },
+  { label: "하의", slots: ["bottom"] },
+  { label: "소품", slots: ["held"] },
+];
+
+export const HOME_TABS: { label: string; slots: TSlot[] }[] = [
+  { label: "벽지", slots: ["wall", "pattern"] },
+  { label: "바닥", slots: ["floor"] },
+  { label: "커튼", slots: ["curtain"] },
+  { label: "가구", slots: ["home"] },
 ];
 
 const LABELS: Record<TSlot, Record<string, string>> = {
@@ -18,7 +27,7 @@ const LABELS: Record<TSlot, Record<string, string>> = {
   top: TOP_LABELS,
   bottom: BOTTOM_LABELS,
   held: { ...HELD_LABELS, ...FRONT_LABELS },
-  home: FURNITURE_LABELS,
+  ...HOME_LABELS,
 };
 
 // 처음 사서 입힐 때 쓰는 색. 꾸미기에서 바꿀 수 있다.
@@ -36,7 +45,7 @@ export const itemLabelOf = (id: string) => {
   return LABELS[slot]?.[part] ?? part;
 };
 
-/** spec에 옷 하나를 입힌다. 원래 입던 옷의 색은 그대로 쓴다. 가구(home)는 캐릭터와 상관없어서 그대로 돌려준다 */
+/** spec에 옷 하나를 입힌다. 원래 입던 옷의 색은 그대로 쓴다. 방 상품은 캐릭터와 상관없어서 그대로 돌려준다 */
 export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
   const { slot, part } = splitItem(id);
   switch (slot) {

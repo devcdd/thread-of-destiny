@@ -1,102 +1,87 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cx } from "../ui";
-import { FLOORS, FURNITURE_LABELS, PATTERNS, WALLS, type IHome } from "./home";
-import { CLOTH_COLORS } from "./options";
-import { LockIcon } from "./PetIcons";
+import { applyHomeItem, HOME_LABELS, type IHome, type THomeSlot } from "./home";
+import { IconTab } from "./IconTab";
+import { CurtainIcon, FloorIcon, LampIcon, LockIcon, RollerIcon } from "./PetIcons";
+import { Scenery } from "./Scenery";
+
+const TABS: { label: string; icon: (props: { className?: string }) => ReactNode; fields: { slot: THomeSlot; label: string }[] }[] = [
+  {
+    label: "벽지",
+    icon: RollerIcon,
+    fields: [
+      { slot: "wall", label: "벽지 색" },
+      { slot: "pattern", label: "벽지 무늬" },
+    ],
+  },
+  { label: "바닥", icon: FloorIcon, fields: [{ slot: "floor", label: "바닥" }] },
+  { label: "커튼", icon: CurtainIcon, fields: [{ slot: "curtain", label: "커튼" }] },
+  { label: "가구", icon: LampIcon, fields: [{ slot: "home", label: "가구는 여러 개 놓을 수 있어요" }] },
+];
 
 /**
- * 방 꾸미기 고르개. 미리 보기는 화면 위쪽 방이 맡고, 저장은 부르는 쪽이 한다.
- * 가구는 canPlace가 false면 자물쇠를 달고 놓지 못하게 막는다
+ * 방 꾸미기 고르개. 옷 입히기처럼 분류 탭과 아이콘 타일로 고른다. 미리 보기는 화면 위쪽 방이 맡고, 저장은 부르는 쪽이 한다.
+ * canUse가 false인 상품은 자물쇠를 달고 고르지 못하게 막는다
  */
-export const HomeEditor = ({ home, onChange, canPlace }: { home: IHome; onChange: (home: IHome) => void; canPlace: (name: string) => boolean }) => {
-  const set = (patch: Partial<IHome>) => onChange({ ...home, ...patch });
-  const toggle = (name: string) =>
-    set({ furniture: home.furniture.includes(name) ? home.furniture.filter(item => item !== name) : [...home.furniture, name] });
+export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: (home: IHome) => void; canUse: (id: string) => boolean }) => {
+  const [tab, setTab] = useState(TABS[0]!.label);
+  const current = TABS.find(item => item.label === tab) ?? TABS[0]!;
+
+  const pick = (slot: THomeSlot, part: string) => {
+    if (slot === "home" && home.furniture.includes(part)) onChange({ ...home, furniture: home.furniture.filter(name => name !== part) });
+    else onChange(applyHomeItem(home, slot, part));
+  };
+  const isOn = (slot: THomeSlot, part: string) => (slot === "home" ? home.furniture.includes(part) : home[slot] === part);
 
   return (
     <>
-      <Field label="벽지 색">
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(WALLS).map(([key, { label, color }]) => (
-            <button
-              key={key}
-              type="button"
-              aria-label={label}
-              aria-pressed={home.wall === key}
-              onClick={() => set({ wall: key as IHome["wall"] })}
-              className={cx("size-8 rounded-full border border-ink/20 active:opacity-60", home.wall === key && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-              style={{ background: color }}
-            />
-          ))}
-        </div>
-      </Field>
-      <Field label="벽지 무늬">
-        <Chips options={PATTERNS} value={home.pattern} onPick={key => set({ pattern: key as IHome["pattern"] })} />
-      </Field>
-      <Field label="바닥">
-        <Chips
-          options={Object.fromEntries(Object.entries(FLOORS).map(([key, { label }]) => [key, label]))}
-          value={home.floor}
-          onPick={key => set({ floor: key as IHome["floor"] })}
-        />
-      </Field>
-      <Field label="커튼 색">
-        <div className="flex flex-wrap gap-2">
-          {CLOTH_COLORS.map(color => (
-            <button
-              key={color}
-              type="button"
-              aria-label={color}
-              aria-pressed={home.curtain === color}
-              onClick={() => set({ curtain: color })}
-              className={cx("size-7 rounded-full border border-ink/20 active:opacity-60", home.curtain === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-              style={{ background: color }}
-            />
-          ))}
-        </div>
-      </Field>
-      <Field label="가구">
-        <div className="flex flex-wrap gap-1.5">
-          {Object.entries(FURNITURE_LABELS).map(([name, label]) => {
-            const locked = !canPlace(name);
-            const on = home.furniture.includes(name);
-            return (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={on}
-                disabled={locked}
-                onClick={() => toggle(name)}
-                className={cx(CHIP, "inline-flex items-center gap-1", on ? CHIP_ON : CHIP_OFF, locked && "border-dashed text-muted")}
-              >
-                {locked && <LockIcon />}
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </Field>
+      <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+        {TABS.map(({ label, icon: Icon }) => (
+          <IconTab key={label} label={label} isOn={tab === label} onClick={() => setTab(label)}>
+            <Icon className="size-7" />
+          </IconTab>
+        ))}
+      </div>
+      <div className="mt-2 min-h-56">
+        {current.fields.map(({ slot, label }) => (
+          <div key={slot} className="mt-3 first:mt-0">
+            <p className="mb-1.5 px-0.5 text-[0.8rem] text-muted">{label}</p>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+              {Object.entries(HOME_LABELS[slot]).map(([part, name]) => {
+                const locked = !canUse(`${slot}:${part}`);
+                const on = isOn(slot, part);
+                // 가구는 그 가구만 놓인 방으로, 나머지는 지금 방에 바꿔 본 모습으로 보여 준다.
+                const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
+                return (
+                  <button
+                    key={part}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={locked ? `${name}, 상점에서 사야 해요` : name}
+                    disabled={locked}
+                    onClick={() => pick(slot, part)}
+                    className={cx(
+                      "relative flex flex-col items-center overflow-hidden rounded-2xl border bg-paper p-1 active:scale-95",
+                      on ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
+                      locked && "border-dashed",
+                    )}
+                  >
+                    <span className={cx("flex h-[70px] w-full items-center justify-center overflow-hidden rounded-xl", locked && "opacity-40")}>
+                      <Scenery scene="room" home={preview} width={76} className="pointer-events-none" />
+                    </span>
+                    <span className={cx("mt-0.5 w-full truncate text-center text-[0.72rem]", on ? "font-bold" : locked ? "text-muted" : "")}>{name}</span>
+                    {locked && (
+                      <span className="absolute top-1 right-1">
+                        <LockIcon className="size-4" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     </>
   );
 };
-
-const CHIP = "rounded-full border px-3 py-1 text-[0.85rem] active:opacity-60";
-const CHIP_ON = "border-ink bg-ink font-bold text-paper";
-const CHIP_OFF = "border-line text-ink hover:border-ink/30";
-
-const Field = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="mt-3 first:mt-0">
-    <p className="mb-1.5 px-0.5 text-[0.8rem] text-muted">{label}</p>
-    {children}
-  </div>
-);
-
-const Chips = ({ options, value, onPick }: { options: Record<string, string>; value: string; onPick: (key: string) => void }) => (
-  <div className="flex flex-wrap gap-1.5">
-    {Object.entries(options).map(([key, label]) => (
-      <button key={key} type="button" aria-pressed={value === key} onClick={() => onPick(key)} className={cx(CHIP, value === key ? CHIP_ON : CHIP_OFF)}>
-        {label}
-      </button>
-    ))}
-  </div>
-);

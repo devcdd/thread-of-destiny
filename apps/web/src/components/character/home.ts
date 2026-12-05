@@ -1,4 +1,7 @@
-/** 다마고치 방 꾸미기. 벽지와 바닥, 커튼은 무료로 고르고 가구는 상점에서 산 것만 놓는다 */
+/**
+ * 다마고치 방 꾸미기. 벽지 색, 무늬, 바닥, 커튼, 가구 모두 상점 상품이고 기본값만 무료다.
+ * 표의 키는 상점 상품 id의 파츠(wall:pink, floor:mint, home:plant)와 같다. 서버 server/wardrobe.go와 맞춘다
+ */
 
 export const WALLS = {
   cream: { label: "크림", color: "#fdf3e6" },
@@ -9,16 +12,26 @@ export const WALLS = {
   butter: { label: "버터", color: "#fff4cc" },
 } as const;
 
-export const PATTERNS = { none: "없음", dots: "물방울", stripes: "줄무늬" } as const;
+export const PATTERNS = { none: "무늬 없음", dots: "물방울", stripes: "줄무늬", hearts: "하트", check: "체크" } as const;
 
 export const FLOORS = {
   wood: { label: "나무", color: "#ecd6bb", line: "#d9b893" },
   pink: { label: "분홍 타일", color: "#f3c9d3", line: "#e6a9b8" },
   mint: { label: "민트 장판", color: "#cfe8d8", line: "#a9d0b8" },
   gray: { label: "회색 카펫", color: "#dcdbe0", line: "#c3c1ca" },
+  lavender: { label: "보라 카펫", color: "#ddd3f0", line: "#c4b6e3" },
 } as const;
 
-/** 가구. 키는 상점 옷 id의 파츠(home:plant)와 같다 */
+export const CURTAINS = {
+  pink: { label: "분홍 커튼", color: "#f7b2c4" },
+  sky: { label: "하늘 커튼", color: "#8fb4e3" },
+  mint: { label: "민트 커튼", color: "#9ccf9a" },
+  butter: { label: "노랑 커튼", color: "#f6cf5f" },
+  lavender: { label: "보라 커튼", color: "#b9a4e6" },
+  coral: { label: "빨강 커튼", color: "#e8695a" },
+  white: { label: "하얀 커튼", color: "#ffffff" },
+} as const;
+
 export const FURNITURE_LABELS: Record<string, string> = {
   frame: "하트 액자",
   plant: "화분",
@@ -30,18 +43,26 @@ export const FURNITURE_LABELS: Record<string, string> = {
 export type TWall = keyof typeof WALLS;
 export type TPattern = keyof typeof PATTERNS;
 export type TFloor = keyof typeof FLOORS;
+export type TCurtain = keyof typeof CURTAINS;
 
 export interface IHome {
   wall: TWall;
   pattern: TPattern;
   floor: TFloor;
-  curtain: string;
+  curtain: TCurtain;
   furniture: string[];
 }
 
-export const DEFAULT_HOME: IHome = { wall: "cream", pattern: "none", floor: "wood", curtain: "#f7b2c4", furniture: [] };
+export const DEFAULT_HOME: IHome = { wall: "cream", pattern: "none", floor: "wood", curtain: "pink", furniture: [] };
 
 const isKey = <T extends object>(table: T, v: unknown): v is keyof T => typeof v === "string" && Object.hasOwn(table, v);
+
+// 처음에는 커튼을 색 코드로 저장했다. 표에 같은 색이 있으면 그 커튼으로 읽는다.
+const curtainOf = (v: unknown): TCurtain => {
+  if (isKey(CURTAINS, v)) return v;
+  const legacy = Object.entries(CURTAINS).find(([, { color }]) => typeof v === "string" && color === v.toLowerCase());
+  return (legacy?.[0] as TCurtain | undefined) ?? DEFAULT_HOME.curtain;
+};
 
 /** 서버 값을 거른다. 배경 SVG에 색을 그대로 넣어서 표에 없는 값은 기본값으로 바꾼다 */
 export const sanitizeHome = (raw: unknown): IHome => {
@@ -51,10 +72,48 @@ export const sanitizeHome = (raw: unknown): IHome => {
     wall: isKey(WALLS, r.wall) ? r.wall : DEFAULT_HOME.wall,
     pattern: isKey(PATTERNS, r.pattern) ? r.pattern : DEFAULT_HOME.pattern,
     floor: isKey(FLOORS, r.floor) ? r.floor : DEFAULT_HOME.floor,
-    curtain: typeof r.curtain === "string" && /^#[0-9a-f]{6}$/i.test(r.curtain) ? r.curtain : DEFAULT_HOME.curtain,
+    curtain: curtainOf(r.curtain),
     furniture: Array.isArray(r.furniture) ? [...new Set(r.furniture.filter(name => isKey(FURNITURE_LABELS, name)))] : [],
   };
 };
 
 export const withFurniture = (home: IHome, name: string): IHome =>
   home.furniture.includes(name) ? home : { ...home, furniture: [...home.furniture, name] };
+
+/** 방 상품 칸. home은 가구다 */
+export type THomeSlot = "wall" | "pattern" | "floor" | "curtain" | "home";
+
+export const HOME_SLOTS: THomeSlot[] = ["wall", "pattern", "floor", "curtain", "home"];
+
+export const HOME_LABELS: Record<THomeSlot, Record<string, string>> = {
+  wall: Object.fromEntries(Object.entries(WALLS).map(([key, { label }]) => [key, `${label} 벽지`])),
+  pattern: PATTERNS,
+  floor: Object.fromEntries(Object.entries(FLOORS).map(([key, { label }]) => [key, label])),
+  curtain: Object.fromEntries(Object.entries(CURTAINS).map(([key, { label }]) => [key, label])),
+  home: FURNITURE_LABELS,
+};
+
+/** 방에 상품 하나를 적용한다. 가구는 더하고, 나머지 칸은 바꾼다. 표에 없는 값은 그대로 둔다 */
+export const applyHomeItem = (home: IHome, slot: THomeSlot, part: string): IHome => {
+  switch (slot) {
+    case "wall":
+      return isKey(WALLS, part) ? { ...home, wall: part } : home;
+    case "pattern":
+      return isKey(PATTERNS, part) ? { ...home, pattern: part } : home;
+    case "floor":
+      return isKey(FLOORS, part) ? { ...home, floor: part } : home;
+    case "curtain":
+      return isKey(CURTAINS, part) ? { ...home, curtain: part } : home;
+    case "home":
+      return isKey(FURNITURE_LABELS, part) ? withFurniture(home, part) : home;
+  }
+};
+
+/** 방이 쓰고 있는 상품 id. 서버가 저장할 때 옷장에 있는지 같은 방식으로 본다 */
+export const homeItemsOf = (home: IHome) => [
+  `wall:${home.wall}`,
+  `pattern:${home.pattern}`,
+  `floor:${home.floor}`,
+  `curtain:${home.curtain}`,
+  ...home.furniture.map(name => `home:${name}`),
+];

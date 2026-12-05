@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { DEFAULT_HOME, FLOORS, WALLS, type IHome } from "./home";
+import { CURTAINS, DEFAULT_HOME, FLOORS, WALLS, type IHome } from "./home";
 
 export type TScene = "room" | "night" | "park" | "stage" | "love";
 
@@ -82,6 +82,27 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
         ))}
       </g>
     );
+  if (pattern === "hearts")
+    return (
+      <g fill="#ffffff" stroke="none" opacity={0.85}>
+        {Array.from({ length: 32 }, (_, i) => {
+          const x = (i % 8) * 48 + (Math.floor(i / 8) % 2 ? 24 : 0) + 8;
+          const y = Math.floor(i / 8) * 56 + 18;
+          return <path key={i} d={`M${x} ${y + 7} c-6-4-9-7-9-11 0-3 2-5 4.5-5 2 0 3.5 1.2 4.5 3 1-1.8 2.5-3 4.5-3 2.5 0 4.5 2 4.5 5 0 4-3 7-9 11Z`} />;
+        })}
+      </g>
+    );
+  if (pattern === "check")
+    return (
+      <g fill="#ffffff" stroke="none" opacity={0.45}>
+        {Array.from({ length: 10 }, (_, i) => (
+          <rect key={`v${i}`} x={i * 40} y={-10} width={20} height={240} />
+        ))}
+        {Array.from({ length: 6 }, (_, i) => (
+          <rect key={`h${i}`} x={-10} y={i * 40} width={380} height={20} />
+        ))}
+      </g>
+    );
   if (pattern === "stripes")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.55}>
@@ -127,18 +148,25 @@ const FURNITURE: Record<string, ReactNode> = {
   ),
 };
 
+const ROOM_LIFT = 18;
+
 const Room = ({ home, night = false, hearts = false }: { home: IHome; night?: boolean; hearts?: boolean }) => (
   <>
     <rect x={-10} y={-10} width={380} height={240} fill={WALLS[home.wall].color} stroke="none" />
     <WallPattern pattern={home.pattern} />
     {hearts && <Hearts />}
-    <Window night={night} curtain={home.curtain} />
-    {home.furniture.includes("frame") && FURNITURE.frame}
-    {home.furniture.includes("shelf") && FURNITURE.shelf}
-    <Floor color={FLOORS[home.floor].color} line={FLOORS[home.floor].line} />
-    {home.furniture.includes("rug") && FURNITURE.rug}
-    {home.furniture.includes("lamp") && FURNITURE.lamp}
-    {home.furniture.includes("plant") && FURNITURE.plant}
+    <Window night={night} curtain={CURTAINS[home.curtain].color} />
+    {/* 캐릭터를 올린 만큼 벽과 바닥 경계와 가구도 같이 올려서, 가구가 캐릭터 발보다 너무 아래로 보이지 않게 한다. */}
+    <g transform={`translate(0 ${-ROOM_LIFT})`}>
+      {home.furniture.includes("frame") && FURNITURE.frame}
+      {home.furniture.includes("shelf") && FURNITURE.shelf}
+    </g>
+    <Floor y={224 - ROOM_LIFT} color={FLOORS[home.floor].color} line={FLOORS[home.floor].line} />
+    <g transform={`translate(0 ${-ROOM_LIFT})`}>
+      {home.furniture.includes("rug") && FURNITURE.rug}
+      {home.furniture.includes("lamp") && FURNITURE.lamp}
+      {home.furniture.includes("plant") && FURNITURE.plant}
+    </g>
   </>
 );
 
