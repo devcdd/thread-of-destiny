@@ -91,7 +91,7 @@ export const LocationSetting = ({
         </Button>
       </form>
       {places && (
-        <ul className="mt-2 flex max-h-60 flex-col overflow-y-auto rounded-xl border border-line">
+        <ul className="mt-2 flex max-h-60 flex-col overflow-y-auto [scrollbar-gutter:stable] rounded-xl border border-line">
           {places.length === 0 && <li className="px-4 py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
           {places.map(place => (
             <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
