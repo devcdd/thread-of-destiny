@@ -348,3 +348,35 @@ body {
   animation-duration: 320ms;
   animation-timing-function: ease-in-out;
 }
+
+/* 스크롤바는 트랙 없이 잉크색 막대만 얇게 보인다. 다크 모드에서는 잉크색이 밝아져서 그대로 보인다. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-ink) 80%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Chrome 121부터는 scrollbar-width나 scrollbar-color가 있으면 위 ::-webkit-scrollbar 규칙을 무시해서, 이 값은 Firefox에만 준다. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink) transparent;
+  }
+}
