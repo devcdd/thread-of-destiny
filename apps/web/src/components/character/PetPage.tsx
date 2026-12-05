@@ -251,7 +251,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
 
   const care = async (info: IActionInfo) => {
     if (reaction) return;
-    if (waitOf(info.action) > 0) {
+    if (waitOf(info.action) > 0 && !pet.devMode) {
       haptic("warning");
       say(info.busy);
       return;

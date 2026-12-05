@@ -204,6 +204,7 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["owned"] = ownedList(owned)
 	state["points"] = points
 	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "stats": petStatsOf(myCares, a.now())}
+	state["devMode"] = a.cfg.DevLogin
 	writeJSON(w, http.StatusOK, state)
 }
 
@@ -244,7 +245,8 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := a.now()
-	if petWaitOf(cares, body.Action, now) > 0 {
+	// 개발 모드에서는 반응과 배경을 바로 다시 보려고 대기 시간을 건너뛴다.
+	if !a.cfg.DevLogin && petWaitOf(cares, body.Action, now) > 0 {
 		writeError(w, http.StatusConflict, petBusyMessages[body.Action])
 		return
 	}

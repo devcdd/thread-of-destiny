@@ -790,6 +790,8 @@ export interface IPet extends IPetState {
   owned?: string[];
   /** 옷을 살 내 실타래 */
   points?: number;
+  /** 개발 서버면 true. 남은 시간이 있어도 돌보기를 막지 않는다 */
+  devMode?: boolean;
   /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태만 본다. 예전 서버는 보내지 않는다 */
