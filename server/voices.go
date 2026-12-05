@@ -176,7 +176,7 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: "음성 댓글을 남겼어요", Path: diaryPath(entryDay, commentSide(entryAuthorID, u.ID)), Thread: "diary"})
+	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: "음성 댓글을 남겼어요", Path: commentPath(entryDay, commentSide(entryAuthorID, u.ID), c.ID), Thread: "diary"})
 	writeJSON(w, http.StatusCreated, c)
 }
 

@@ -10,7 +10,7 @@ export type TDiarySide = "mine" | "partner";
 export type TPolicyPage = "privacy" | "terms" | "support";
 
 export type TRoute =
-  | { name: "diary"; day?: string; side?: TDiarySide }
+  | { name: "diary"; day?: string; side?: TDiarySide; comment?: string }
   | { name: "calendar"; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
@@ -29,7 +29,7 @@ export type TRoute =
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을 받는다.
- * 일상 기록은 ?side=mine|partner로 볼 사람 칸도 받는다(푸시 주소)
+ * 일상 기록은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -52,10 +52,12 @@ export const parseRoute = (url: string): TRoute => {
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const side = params.get("side");
+  const comment = params.get("comment");
   return {
     name: "diary",
     ...(validDay ? { day: validDay } : {}),
     ...(side === "mine" || side === "partner" ? { side } : {}),
+    ...(comment && /^[0-9a-f-]{36}$/.test(comment) ? { comment } : {}),
   };
 };
 

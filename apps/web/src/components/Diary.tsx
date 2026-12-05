@@ -9,12 +9,12 @@ import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
 import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
-import { EntryColumn } from "./EntryColumn";
+import { commentElementId, EntryColumn } from "./EntryColumn";
 import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
 import { navigate, type TDiarySide } from "../router";
-import { Avatar, Button, CalendarIcon, ChevronIcon, cx, isOverlayOpen } from "./ui";
+import { Avatar, Button, CalendarIcon, ChevronIcon, cx, isOverlayOpen, smoothScroll, useIsOverlayOpen } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
@@ -23,6 +23,8 @@ interface IDiaryProps {
   initialDay?: string;
   /** 주소의 ?side=. 푸시로 들어오면 휴대폰 폭에서 그 사람 칸을 연다 */
   initialSide?: TDiarySide;
+  /** 주소의 ?comment=. 댓글 알림으로 들어오면 그 댓글까지 내려가 잠깐 강조한다 */
+  focusComment?: string;
   onOpenSettings: () => void;
 }
 
@@ -33,7 +35,7 @@ const SWIPE_EDGE_PX = 20;
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
-export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: IDiaryProps) => {
+export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpenSettings }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
@@ -96,6 +98,43 @@ export const Diary = ({ me, colors, initialDay, initialSide, onOpenSettings }: I
     sideSetForRef.current = selected;
     if (Boolean(day.mine) !== Boolean(day.partner)) setSide(day.mine ? "mine" : "partner");
   }, [day, selected]);
+
+  // 주소는 곧 ?day=만 남게 바뀌어서 받은 댓글 id를 따로 둔다. since 뒤에 받은 글에도 없으면 지워진 댓글로 보고 그만둔다.
+  const [pendingComment, setPendingComment] = useState<{ id: string; day: string; since: number }>();
+  const isOverlayShown = useIsOverlayOpen();
+  useEffect(() => {
+    if (focusComment) setPendingComment({ id: focusComment, day: pickDay(initialDay), since: Date.now() });
+  }, [focusComment, initialDay]);
+  useEffect(() => {
+    if (!pendingComment || pendingComment.day !== selected || !day) return;
+    const commentSide = (["mine", "partner"] as const).find(each => day[each]?.comments.some(comment => comment.id === pendingComment.id));
+    if (!commentSide) {
+      // 알림을 받으면 캐시를 다시 받지만, 그 전에 남아 있던 글이 먼저 그려질 수 있다.
+      if (dayQuery.isFetching) return;
+      if (Math.max(dayQuery.dataUpdatedAt, dayQuery.errorUpdatedAt) >= pendingComment.since) setPendingComment(undefined);
+      else void dayQuery.refetch();
+      return;
+    }
+    // 선물 팝업처럼 앱을 열 때 뜬 팝업이 body를 붙잡고 있으면 스크롤되지 않아서 닫힐 때까지 기다린다.
+    if (isOverlayShown) return;
+    // 휴대폰 폭에서는 숨은 칸의 댓글로 스크롤할 수 없어서 그 칸부터 연다.
+    if (side !== commentSide) {
+      setSide(commentSide);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      setPendingComment(undefined);
+      const element = document.getElementById(commentElementId(pendingComment.id));
+      if (!element) return;
+      element.scrollIntoView({ block: "center", behavior: smoothScroll() });
+      element.classList.remove("comment-flash");
+      // 같은 댓글을 다시 강조할 때 애니메이션이 처음부터 돌게 스타일을 한 번 계산시킨다.
+      void element.offsetWidth;
+      element.classList.add("comment-flash");
+      element.addEventListener("animationend", () => element.classList.remove("comment-flash"), { once: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingComment, selected, day, side, isOverlayShown, dayQuery.isFetching, dayQuery.dataUpdatedAt, dayQuery.errorUpdatedAt]);
 
   if (!partner || !couple) {
     return (
