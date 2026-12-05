@@ -261,12 +261,34 @@ export const LampIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 돌보기 통계. 키가 다른 막대 셋 */
+/** 돌보기 통계. 웃는 얼굴을 단 막대 셋과 반짝이 */
 export const ChartIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
-    <path d="M8 39.6h32" />
-    <path d="M11.6 39.4V27.2c0-1 .8-1.8 1.8-1.8h3.4c1 0 1.8.8 1.8 1.8v12.2" fill="#8fb4e3" />
-    <path d="M20.8 39.4V14.6c0-1 .8-1.8 1.8-1.8H26c1 0 1.8.8 1.8 1.8v24.8" fill="#f3a6b8" />
-    <path d="M30 39.4V21.2c0-1 .8-1.8 1.8-1.8h3.4c1 0 1.8.8 1.8 1.8v18.2" fill="#f6cf5f" />
+    <path d="M6.6 40.6c11.6-.8 23.4-.8 35 0" />
+    <path d="M10.2 40.2c-.4-4.6-.2-9.4.4-13.6.2-1.4 1-2 2.4-2h3.6c1.4 0 2.2.8 2.2 2.2.4 4.4.4 9 0 13.4" fill="#8fb4e3" />
+    <path d="M20.2 40.2c-.6-8.4-.4-16.6.4-23.4.2-1.4 1-2.2 2.4-2.2h3.4c1.4 0 2.2.8 2.4 2.2.6 7 .6 15 0 23.4" fill="#f3a6b8" />
+    <path d="M30.2 40.2c-.4-6.4-.2-12.6.4-18.2.2-1.4 1-2.2 2.4-2.2h3.4c1.4 0 2.2.8 2.2 2.2.6 5.8.6 12 .2 18.2" fill="#f6cf5f" />
+    <path d="M22.4 24.4c.8.8 2 .8 2.8 0" strokeWidth={1.8} />
+    <circle cx="22.4" cy="21.4" r=".9" fill="#2d2b28" stroke="none" />
+    <circle cx="25.4" cy="21.4" r=".9" fill="#2d2b28" stroke="none" />
+    <path d="M37.6 7.6v5.2M35 10.2h5.2M9.6 11.6v3.6M7.8 13.4h3.6" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 나가기. 살짝 열린 문과 밖으로 나가는 화살표 */
+export const DoorIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M10.6 41.4V8.8c0-.8.6-1.4 1.4-1.4h17.6c.8 0 1.4.6 1.4 1.4v32.6" fill="#fdf3e6" />
+    <path d="M10.8 41.2 22.4 37.4V11.8L10.8 7.6Z" fill="#c9966b" />
+    <circle cx="19.2" cy="25.2" r="1.4" fill="#2d2b28" stroke="none" />
+    <path d="M27.6 24.4h13.2M35.8 19.4l5 5-5 5" strokeWidth={3} />
+    <path d="M7.4 41.4h26" />
+  </Doodle>
+);
+
+/** 방 위에 띄우는 손그림 동그라미 버튼의 바탕. 테두리를 살짝 흔들어 그린다 */
+export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string; fill?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 3.6c8.4-.4 16.6 4 19.2 11.6 2.6 7.8.4 17-5.6 22.2-6 5.2-15.8 6.6-23 3.2C7.4 37.2 3.4 29.6 3.8 22 4.2 13.4 9.6 6.2 17 4.4c2.2-.6 4.6-.8 7-.8Z" fill={fill} strokeWidth={2.2} />
   </Doodle>
 );

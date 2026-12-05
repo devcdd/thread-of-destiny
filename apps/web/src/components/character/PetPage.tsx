@@ -7,11 +7,11 @@ import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
-import { BackIcon, Button, cx, Modal } from "../ui";
+import { Button, cx, Modal } from "../ui";
 import { Character, sanitizeCharacter } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { applyHomeItem, sanitizeHome, type IHome } from "./home";
@@ -71,8 +71,9 @@ const ACTIONS: IActionInfo[] = [
     action: "sleep",
     label: "재우기",
     icon: <MoonIcon />,
-    poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "flat" }],
-    motion: "animate-[character-bob_3.2s_ease-in-out_infinite]",
+    // 잘 때는 모자를 벗기고 늘 같은 줄무늬 잠옷으로 갈아입혀 침대에 눕힌다.
+    poses: [{ ...EMPTY_HANDS, hat: undefined, top: ["stripe", "#a9c8ef", "#ffffff"], bottom: ["pants", "#a9c8ef"], eyes: "smile", mouth: "flat" }],
+    motion: "",
     floats: ["Z", "z", "Z"],
     lines: ["쿨쿨…", "음냐음냐…", "잘 자…"],
     ms: 4200,
@@ -190,14 +191,9 @@ export const PetPage = ({ me }: { me: IMe }) => {
 
   const topBar = (
     <>
-      <button
-        type="button"
-        aria-label="나가기"
-        onClick={goBack}
-        className="flex size-10 items-center justify-center rounded-full border border-ink/10 bg-white/85 text-[#2d2b28] shadow-sm backdrop-blur active:scale-95"
-      >
-        <BackIcon />
-      </button>
+      <DoodleButton label="나가기" onClick={goBack}>
+        <DoorIcon className="size-8" />
+      </DoodleButton>
       {mine && (
         <div role="tablist" aria-label="누구의 다마고치를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
@@ -400,6 +396,11 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
     <>
       <Room
         topBar={topBar}
+        corner={
+          <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
+            <ChartIcon className="size-8" />
+          </DoodleButton>
+        }
         spec={shown}
         home={home}
         label={`${partnerName}의 캐릭터`}
@@ -507,16 +508,6 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
         </section>
       )}
       </PanelScroll>
-      {mode !== "shop" && (
-        <button
-          type="button"
-          aria-label="돌보기 통계"
-          onClick={() => setIsStatsOpen(true)}
-          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full border border-line bg-card shadow-lg shadow-ink/15 active:scale-95"
-        >
-          <ChartIcon className="size-8" />
-        </button>
-      )}
       {isStatsOpen && (
         <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
           <HistoryList history={pet.history} />
@@ -622,6 +613,7 @@ const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
 /** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 재우면 밤으로 바뀐다 */
 const Room = ({
   topBar,
+  corner,
   spec,
   home,
   label,
@@ -632,6 +624,8 @@ const Room = ({
 }: {
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
+  /** 방 오른쪽 아래에 띄우는 버튼 */
+  corner?: ReactNode;
   spec: ICharacterSpec;
   home: IHome;
   label: string;
@@ -652,21 +646,35 @@ const Room = ({
       style={{ background: sceneFillOf(scene, home) }}
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
-      <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
+      {!isSleeping && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
-      <div className="absolute bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2 z-[1] -translate-x-1/2">
-        <DoodleBubble key={bubble} text={bubble} />
+      {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}
+      <div
+        className={cx(
+          "absolute z-[1] -translate-x-1/2",
+          isSleeping ? "bottom-[140px] left-[calc(50%-50px)]" : "bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2",
+        )}
+      >
+        {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
+        <div key={reaction?.key ?? "idle"} className={reaction?.info.action === "walk" ? reaction.info.motion : undefined}>
+          <DoodleBubble key={bubble} text={bubble} />
+        </div>
       </div>
-      <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
-        <Character
-          key={reaction?.key ?? "idle"}
-          spec={spec}
-          label={label}
-          size={190}
-          className={cx("origin-bottom", reaction ? reaction.info.motion : "animate-[character-bob_2.4s_ease-in-out_infinite]")}
-        />
-      </button>
+      {isSleeping ? (
+        <SleepingInBed spec={spec} label={label} />
+      ) : (
+        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
+          <Character
+            key={reaction?.key ?? "idle"}
+            spec={spec}
+            label={label}
+            size={190}
+            className={cx("origin-bottom", reaction ? reaction.info.motion : "animate-[character-bob_2.4s_ease-in-out_infinite]")}
+          />
+        </button>
+      )}
+      {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
       {reaction &&
         reaction.info.floats.map((mark, i) => (
           <span
@@ -715,3 +723,50 @@ const DoodleBubble = ({ text }: { text: string }) => {
     </p>
   );
 };
+
+/**
+ * 침대를 옆에서 본 잠자는 모습. 천장을 보고 누운 옆얼굴을 베개에 올리고 몸은 이불로 덮는다.
+ * 캐릭터 파츠는 정면 그림뿐이라 옆얼굴은 머리 색과 피부색만 가져와 따로 그린다
+ */
+const SleepingInBed = ({ spec, label }: { spec: ICharacterSpec; label: string }) => {
+  const hair = spec.hair[1] ?? "#3a312b";
+  const skin = spec.skin ?? "#ffe3cf";
+  return (
+    <div role="img" aria-label={`${label}, 자는 중`} className="pointer-events-none absolute bottom-3 left-1/2 h-[150px] w-[300px] -translate-x-1/2">
+      <svg viewBox="0 0 300 150" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="#2d2b28" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round">
+        <path d="M14 132 C12 90 12 50 16 26 C18 12 44 10 48 26 C51 50 50 90 50 132 Z" fill="#c9966b" />
+        <path d="M40 88 C110 84 220 84 290 88 C294 100 294 112 290 122 C220 126 110 126 40 122 Z" fill="#ffffff" />
+        <path d="M42 122 L42 140 M286 122 L286 140" strokeWidth={6} />
+        <path d="M50 80 C54 64 122 62 128 78 C132 90 120 96 88 96 C60 96 46 92 50 80 Z" fill="#fdfbf7" />
+        {/* 정수리는 머리판 쪽, 얼굴은 위를 본다. 뒤통수와 정수리를 머리카락이 덮는다. */}
+        <circle cx={92} cy={58} r={28} fill={skin} />
+        <path d="M66 70 C58 50 66 30 86 28 C96 27 102 30 104 34 C92 36 84 44 82 56 C80 66 74 72 66 70 Z" fill={hair} />
+        <path d="M64 68 C62 78 70 86 82 86 C90 86 96 84 100 80 C90 82 80 80 72 74 Z" fill={hair} />
+        <circle cx={90} cy={62} r={5.5} fill={skin} strokeWidth={3} />
+        <path d="M100 42 Q106 46 112 42" strokeWidth={3.4} />
+        <path d="M118 36 C121 34 123 36 121 39" strokeWidth={3} />
+        <ellipse cx={110} cy={52} rx={5.5} ry={3.4} fill="#ffb3b8" stroke="none" />
+        <path d="M117 48 q2.6 1 3.4 3.4" strokeWidth={2.6} />
+      </svg>
+      <svg viewBox="0 0 300 150" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="#2d2b28" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+        {/* 이불 밑으로 몸과 발끝이 볼록하게 보인다. */}
+        <path d="M114 78 C130 60 160 62 190 66 C220 70 236 64 252 60 C266 56 280 62 288 72 C296 88 296 106 292 120 C220 126 160 126 112 122 C104 106 104 90 114 78 Z" fill="#f7b2c4" />
+        <path d="M116 86 C160 76 230 74 292 80" stroke="#ffffff" strokeWidth={5} opacity={0.8} />
+        <g fill="#ffffff" stroke="none" opacity={0.75}>
+          <circle cx={146} cy={102} r={4} />
+          <circle cx={186} cy={112} r={4} />
+          <circle cx={226} cy={98} r={4} />
+          <circle cx={264} cy={110} r={4} />
+        </g>
+      </svg>
+    </div>
+  );
+};
+
+/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼 */
+const DoodleButton = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
+  <button type="button" aria-label={label} onClick={onClick} className="relative flex size-12 items-center justify-center drop-shadow-sm active:scale-90">
+    <DoodleBlob className="absolute inset-0 size-full" />
+    <span className="relative">{children}</span>
+  </button>
+);
