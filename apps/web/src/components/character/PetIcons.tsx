@@ -167,13 +167,14 @@ export const ShortsIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 꾸미기 탭: 손. 하트 풍선을 쥔 손 */
+/** 꾸미기 탭과 소품 칸: 손. 손바닥을 편 손 */
 export const HandIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
-    <path d="M31 25.4c-4.4-3.2-9-6.8-9-10.8 0-2.6 1.8-4.4 4-4.4 2 0 3.6 1.2 5 3.4 1.4-2.2 3-3.4 5-3.4 2.2 0 4 1.8 4 4.4 0 4-4.6 7.6-9 10.8Z" fill="#e8695a" />
-    <path d="M31 25.6c-.4 4-2.2 7.2-5.4 9.4" strokeWidth={1.8} />
-    <circle cx="22.6" cy="36" r="7.6" fill="#ffe3cf" />
-    <path d="M17.6 33.6c1.6.4 3.2.4 4.6-.2" strokeWidth={1.6} opacity={0.4} />
+    <path
+      d="M17.2 43 14.6 33c-1.6-2.8-4.6-6-6.6-8.6-1.6-2.2.8-4.6 3-3.2 1.6 1 3 2.6 4 4L14.4 14c0-3.6 5.6-3.6 5.6 0l.2 8 .2-11c0-3.6 5.8-3.6 5.8 0v11l.4-9c.2-3.4 5.6-3.2 5.4.2l-.2 9.8.6-5.4c.2-3.2 5-3 4.8.2L36.4 31c-.4 5-1.6 8.8-3.4 12Z"
+      fill="#ffe3cf"
+    />
+    <path d="M20 33.4c2.4 1.6 6 1.8 8.8.4" strokeWidth={1.6} opacity={0.4} />
   </Doodle>
 );
 
