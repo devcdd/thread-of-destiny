@@ -112,8 +112,8 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	}
 	// 지금 입은 상점 옷과 방에 놓인 가구는 상대가 사 준 것으로 둔다. 옷값으로 실타래가 모자라지 않게, 의상 상점을 바로 써 볼 수 있게 실타래를 넉넉히 준다.
 	homes := map[string]string{
-		"male":   `{"wall":"sky","pattern":"stripes","floor":"wood","curtain":"#8fb4e3","furniture":["lamp","shelf"]}`,
-		"female": `{"wall":"pink","pattern":"dots","floor":"wood","curtain":"#f7b2c4","furniture":["frame","plant","rug"]}`,
+		"male":   `{"wall":"sky","pattern":"stripes","floor":"wood","curtain":"sky","furniture":["lamp","shelf"]}`,
+		"female": `{"wall":"pink","pattern":"dots","floor":"wood","curtain":"pink","furniture":["frame","plant","rug"]}`,
 	}
 	for key, home := range homes {
 		if _, err := tx.Exec(ctx, `update users set home = $2 where id = $1`, ids[key], home); err != nil {
@@ -121,8 +121,8 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 		}
 	}
 	for owner, items := range map[string][]string{
-		"male":   {"hat:cap", "top:hoodie", "home:lamp", "home:shelf"},
-		"female": {"top:sweater", "held:icecream", "home:frame", "home:plant", "home:rug"},
+		"male":   {"hat:cap", "top:hoodie", "home:lamp", "home:shelf", "wall:sky", "pattern:stripes", "curtain:sky"},
+		"female": {"top:sweater", "held:icecream", "home:frame", "home:plant", "home:rug", "wall:pink", "pattern:dots"},
 	} {
 		buyer := "female"
 		if owner == "female" {

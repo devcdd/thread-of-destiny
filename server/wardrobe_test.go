@@ -14,7 +14,7 @@ func TestShopCatalog(t *testing.T) {
 		}
 		seen[item.ID] = true
 		slot, _, ok := strings.Cut(item.ID, ":")
-		if !ok || !slices.Contains([]string{"hat", "top", "bottom", "held", "home"}, slot) {
+		if !ok || !slices.Contains([]string{"hat", "top", "bottom", "held", "home", "wall", "pattern", "floor", "curtain"}, slot) {
 			t.Errorf("%s의 칸이 이상합니다", item.ID)
 		}
 		if item.Price <= 0 || item.Price%50 != 0 {
@@ -42,12 +42,14 @@ func TestWornAndMissingItems(t *testing.T) {
 	}
 }
 
-func TestPlacedFurnitureOf(t *testing.T) {
-	placed, err := placedFurnitureOf([]byte(`{"wall":"pink","furniture":["plant","rug"]}`))
-	if err != nil || !slices.Equal(placed, []string{"home:plant", "home:rug"}) {
-		t.Fatalf("placedFurnitureOf = %v, %v", placed, err)
+func TestHomeItemsOf(t *testing.T) {
+	items, err := homeItemsOf([]byte(`{"wall":"pink","pattern":"none","floor":"wood","curtain":"sky","furniture":["plant","rug"]}`))
+	want := []string{"wall:pink", "pattern:none", "floor:wood", "curtain:sky", "home:plant", "home:rug"}
+	if err != nil || !slices.Equal(items, want) {
+		t.Fatalf("homeItemsOf = %v, %v", items, err)
 	}
-	if missing := missingItemsOf(placed, map[string]bool{"home:plant": true}); !slices.Equal(missing, []string{"home:rug"}) {
+	owned := map[string]bool{"wall:pink": true, "home:plant": true}
+	if missing := missingItemsOf(items, owned); !slices.Equal(missing, []string{"curtain:sky", "home:rug"}) {
 		t.Fatalf("missingItemsOf = %v", missing)
 	}
 }
