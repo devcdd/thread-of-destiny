@@ -6,6 +6,7 @@ export const HAIR_FRONT_LABELS: Record<string, string> = {
   sidepart: "옆가르마",
   swept: "넘긴 머리",
   fringe: "앞머리",
+  bang: "뱅",
   locks: "옆머리",
   curly: "곱슬",
   tuft: "더벅",
