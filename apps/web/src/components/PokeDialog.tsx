@@ -4,6 +4,8 @@ import { josa } from "../josa";
 import { addPoke, getPendingPokes, subscribePokes } from "../pokeQueue";
 import { POKE_STYLE_OPTIONS, usePokeStyle } from "../settings";
 import { useHoldRepeat } from "../useHoldRepeat";
+import { usePet } from "../queries";
+import { sanitizeCharacter, withGender } from "./character/Character";
 import { PokeArt } from "./PokeArt";
 import { Modal, Segmented } from "./ui";
 
@@ -13,6 +15,9 @@ const PRESS_MS = 220;
 /** 머리줄 콕 찌르기 버튼이 여는 팝업. 큰 버튼을 누를 때마다 한 번, 꾹 누르면 점점 빠르게 찌른다 */
 export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: string; isQuiet: boolean; onClose: () => void }) => {
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
+  // 성별을 골라 키우기 시작한 상대 다마고치가 있으면 볼 콕에서 그 얼굴을 찌른다.
+  const pet = usePet().data;
+  const face = pet?.gender ? withGender(sanitizeCharacter(pet.character), pet.gender) : undefined;
   const [style, setStyle] = usePokeStyle();
   const [bump, setBump] = useState(0);
   const [hit, setHit] = useState(0);
@@ -77,7 +82,7 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
           // touch-manipulation이면 꾹 누른 손가락이 조금만 움직여도 브라우저가 스크롤로 보고 pointercancel을 보내 찌르기가 끊긴다.
           className="relative size-56 touch-none select-none [-webkit-touch-callout:none] focus-visible:outline-none"
         >
-          <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} hit={hit} bump={bump} />
+          <PokeArt style={style} isPressed={isPressed} isRepeating={isRepeating} hit={hit} bump={bump} face={face} />
         </button>
         <p className="h-6 text-[0.95rem] font-semibold text-thread tabular-nums" aria-live="polite">
           {pending > 0 ? `${pending}번 모으는 중` : ""}

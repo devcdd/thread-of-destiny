@@ -23,7 +23,7 @@ import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, cx, Modal } from "../ui";
-import { CharacterPlaceholder, Character, sanitizeCharacter } from "./Character";
+import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
 import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
@@ -816,10 +816,6 @@ const GENDER_LABELS: Record<TPetGender, string> = {
 };
 
 /** 여자 캐릭터는 늘 속눈썹이 있고 남자는 없다. 성별을 모르는 예전 서버면 저장된 값을 그대로 쓴다 */
-// 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다.
-const withGender = (spec: ICharacterSpec, gender: TPetGender | null | undefined): ICharacterSpec =>
-  gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
-
 // 고르는 화면의 미리보기. 고르면 서버 petGenderDefaults가 같은 모습을 입힌다.
 const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
   {

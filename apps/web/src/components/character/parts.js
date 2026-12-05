@@ -190,6 +190,8 @@ export const FACE = {
     sad: () => C(80, 95, 4.4, INK, NOSTROKE) + C(120, 95, 4.4, INK, NOSTROKE) + thin("M71 85 L86 80 M129 85 L114 80", INK, 3.4),
     // 아래 셋은 외형에서 고르지 않고, 다마고치 게이지가 10 이하일 때만 쓴다(EYES_LABELS에 없다).
     // teary는 배고픔: 글썽한 큰 눈 아래로 눈물이 고였다가 볼을 따라 한 줄 흐른다.
+    // squeeze는 콕 찔렸을 때 질끈 감은 > < 눈이다.
+    squeeze: () => thin("M73 88 L85 94 L73 100 M127 88 L115 94 L127 100", INK, 4),
     teary: () => mirror(
       C(80, 94, 6, INK, NOSTROKE) + C(82.2, 91.6, 2.1, "#ffffff", NOSTROKE) + C(77.6, 96.4, 1, "#ffffff", NOSTROKE) +
       thin("M73.6 100.4 Q80 103 86.4 100.4", "#7cc0e8", 2.6) +

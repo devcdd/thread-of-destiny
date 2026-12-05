@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { character, INK, type ICharacterSpec } from "./character/parts.js";
 import type { TPokeStyle } from "../settings";
 import { cx } from "./ui";
 
@@ -19,7 +20,14 @@ const JAB_OUT = "transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1)";
 const POP = "origin-center [transform-box:fill-box] motion-safe:animate-[poke-heart_600ms_ease-out_both] motion-reduce:hidden";
 
 /** hit은 손가락이 닿을 때마다 오르고, bump는 실제로 찌르기가 하나 쌓일 때마다 오른다 */
-type TArtProps = { isPressed: boolean; isRepeating: boolean; hit: number; bump: number };
+type TArtProps = {
+  isPressed: boolean;
+  isRepeating: boolean;
+  hit: number;
+  bump: number;
+  /** 상대 다마고치. 있으면 볼 콕의 동그란 얼굴 대신 이 캐릭터의 머리를 찌른다 */
+  face?: ICharacterSpec;
+};
 
 // 손 그림은 오른쪽을 가리키고 손끝이 (0, 0)에 오게 그린다.
 // 손등 선과 검지 윗선을 한 줄로 이어서 검지 바깥쪽에는 접은 손가락을 두지 않는다. 양옆에 손가락이 붙으면 가운뎃손가락을 세운 것처럼 보인다.
@@ -145,8 +153,41 @@ const Cheeks = ({ left, right, y, size = 8 }: { left: number; right: number; y: 
   </>
 );
 
-/** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다 */
-const CheekArt = ({ isPressed, hit, bump }: TArtProps) => (
+/** 다마고치 머리를 볼 콕 얼굴 자리에 맞춰 그린다. 몸은 잘라 내고, 찔리면 눈을 질끈 감고 입을 벌린다 */
+const PetHead = ({ face, isPressed }: { face: ICharacterSpec; isPressed: boolean }) => {
+  const clipId = `pokehead${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const spec = { ...face, left: undefined, right: undefined, both: undefined, ...(isPressed ? { eyes: "squeeze", mouth: "open" } : {}) };
+  return (
+    <>
+      <defs>
+        <clipPath id={clipId}>
+          {/* 어깨가 시작하는 높이까지는 머리카락을 그대로 두고, 그 아래는 얼굴 모양대로 잘라 어깨가 보이지 않게 한다. */}
+          <rect x="-20" y="-40" width="240" height="164" />
+          <ellipse cx="100" cy="86" rx="70" ry="55" />
+        </clipPath>
+      </defs>
+      {/* 캐릭터 그림판의 머리 가운데 (100, 84)를 (84, 122)에 둔다. 머리카락이 위로 솟아서 볼 콕 얼굴보다 조금 내린다. */}
+      <g transform="translate(84 122) scale(0.93) translate(-100 -84)" clipPath={`url(#${clipId})`}>
+        <g stroke={INK} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: character(spec) }} />
+      </g>
+      {isPressed && <path d="M146 130l-6 -8M144 154l-6 8M136 142h-6" stroke={FACE_INK} strokeWidth={2.4} strokeLinecap="round" />}
+    </>
+  );
+};
+
+/** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다. 상대 다마고치가 있으면 그 머리를 찌른다 */
+const CheekArt = ({ isPressed, hit, bump, face }: TArtProps) =>
+  face ? (
+    <>
+      <Squish hit={hit} axis="x">
+        <PetHead face={face} isPressed={isPressed} />
+      </Squish>
+      <Jab isPressed={isPressed} bump={bump} dx={14} dy={0}>
+        {/* 볼 자리(그림판 볼 (134, 106))의 바깥쪽을 찌른다. */}
+        <Hand x={140} y={142} angle={78} scale={0.44} />
+      </Jab>
+    </>
+  ) : (
   <>
     <Squish hit={hit} axis="x">
     <path
@@ -178,7 +219,7 @@ const CheekArt = ({ isPressed, hit, bump }: TArtProps) => (
       <Hand x={131} y={124} angle={78} scale={0.44} />
     </Jab>
   </>
-);
+  );
 
 /** 위에서 모찌를 누른다. 누르면 납작하게 퍼지고 양옆이 흔들린다 */
 const MochiArt = ({ isPressed, hit, bump }: TArtProps) => (

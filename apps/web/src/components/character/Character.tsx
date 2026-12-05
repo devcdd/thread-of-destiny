@@ -83,6 +83,10 @@ export const Character = ({
   return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
 };
 
+/** 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다 */
+export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | null | undefined): ICharacterSpec =>
+  gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
+
 /** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 점선 실루엣. 크기는 Character와 같게 잡힌다 */
 export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => (
   <svg
