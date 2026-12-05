@@ -10,13 +10,13 @@ import { Button, cx } from "../ui";
 import { Character, sanitizeCharacter } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { sanitizeHome, withFurniture, type IHome } from "./home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { ShopPanel } from "./ShopPanel";
-import { applyItem, itemLabelOf, splitItem } from "./wardrobe";
+import { applyItem, splitItem } from "./wardrobe";
 
 const goBack = goBackOr("/gifts");
 
@@ -144,7 +144,7 @@ const MODES: { mode: TMode; label: string; icon: (props: { className?: string })
   { mode: "care", label: "돌보기", icon: CareIcon },
   { mode: "dress", label: "옷 입히기", icon: ShirtIcon },
   { mode: "home", label: "집 꾸미기", icon: HouseIcon },
-  { mode: "shop", label: "상점", icon: HangerIcon },
+  { mode: "shop", label: "상점", icon: ShopIcon },
 ];
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
@@ -170,7 +170,8 @@ export const PetPage = ({ me }: { me: IMe }) => {
   const mine = pet?.mine;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭(4rem) 자리는 비워 둔다.
+    <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-6">
       <PageHeader>
         <BackTitle title={view === "mine" ? "내 다마고치" : `${partnerName} 키우기`} onBack={goBack} />
         {mine && (
@@ -225,7 +226,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
   const toast = useToast();
   const saved = sanitizeCharacter(pet.character);
   const [mode, setMode] = useState<TMode>("care");
-  const [tryOn, setTryOn] = useState<string>();
+  const [picks, setPicks] = useState<string[]>([]);
   const [draft, setDraft] = useState<ICharacterSpec>(saved);
   const savedHome = sanitizeHome(pet.home);
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
@@ -278,17 +279,17 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
   const canPlace = (name: string) => canWear(`home:${name}`);
 
-  const placeHome = async (home: IHome, note: string) => {
+  const placeHome = async (home: IHome) => {
     const result = await putPartnerHome(home);
     queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, home: result.home } : prev));
-    haptic("success");
-    toast(note, "success");
   };
 
   const saveHome = async () => {
     setIsSaving(true);
     try {
-      await placeHome(homeDraft, `${partnerName}님 방을 꾸며 줬어요`);
+      await placeHome(homeDraft);
+      haptic("success");
+      toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
@@ -297,18 +298,18 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
     }
   };
 
-  const wear = async (spec: ICharacterSpec, note: string) => {
+  const wear = async (spec: ICharacterSpec) => {
     const { character } = await putPartnerCharacter(spec);
     queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, character } : prev));
     void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-    haptic("success");
-    toast(note, "success");
   };
 
   const save = async () => {
     setIsSaving(true);
     try {
-      await wear(draft, `${partnerName}님을 꾸며 줬어요`);
+      await wear(draft);
+      haptic("success");
+      toast(`${partnerName}님을 꾸며 줬어요`, "success");
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
@@ -317,35 +318,50 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
     }
   };
 
-  const buy = async (id: string, owns: boolean) => {
+  // 가구는 여러 개 놓을 수 있고, 옷은 칸마다 하나만 입어서 같은 칸의 다른 옷을 고르면 바꿔 담는다.
+  const togglePick = (id: string) =>
+    setPicks(prev => {
+      if (prev.includes(id)) return prev.filter(pick => pick !== id);
+      const { slot } = splitItem(id);
+      return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
+    });
+
+  const buyPicks = async () => {
     setIsSaving(true);
     try {
-      if (!owns) {
+      const toBuy = picks.filter(id => !owned.has(id));
+      for (const id of toBuy) {
         const result = await buyCharacterItem(id);
         queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
       }
-      const label = josa(itemLabelOf(id), "을", "를");
-      const { slot, part } = splitItem(id);
-      if (slot === "home") await placeHome(withFurniture(savedHome, part), owns ? `${label} 놓아 줬어요` : `${label} 사서 놓아 줬어요`);
-      else await wear(applyItem(saved, id), owns ? `${label} 입혀 줬어요` : `${label} 사서 입혀 줬어요`);
-      setTryOn(undefined);
+      const clothes = picks.filter(id => splitItem(id).slot !== "home");
+      const furniture = picks.filter(id => splitItem(id).slot === "home").map(id => splitItem(id).part);
+      if (clothes.length > 0) await wear(clothes.reduce(applyItem, saved));
+      if (furniture.length > 0) await placeHome(furniture.reduce(withFurniture, savedHome));
+      haptic("success");
+      toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
+      setPicks([]);
+      return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : "사지 못했어요", "error");
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
-  const base = mode === "dress" ? draft : mode === "shop" && tryOn ? applyItem(saved, tryOn) : saved;
-  const tryOnFurniture = mode === "shop" && tryOn && splitItem(tryOn).slot === "home" ? splitItem(tryOn).part : undefined;
-  const home = mode === "home" ? homeDraft : tryOnFurniture ? withFurniture(savedHome, tryOnFurniture) : savedHome;
+  const shopPicks = mode === "shop" ? picks : [];
+  const pickedClothes = shopPicks.filter(id => splitItem(id).slot !== "home");
+  const pickedFurniture = shopPicks.filter(id => splitItem(id).slot === "home").map(id => splitItem(id).part);
+  const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
+  const home = mode === "home" ? homeDraft : pickedFurniture.reduce(withFurniture, savedHome);
   const shown = reaction ? { ...base, ...reaction.pose } : base;
   const bubble =
     reaction?.line ??
     busyLine ??
-    (mode === "home" || tryOnFurniture
+    (mode === "home" || pickedFurniture.length > 0
       ? "우와, 방이 예뻐졌다!"
-      : mode === "dress" || (mode === "shop" && tryOn)
+      : mode === "dress" || pickedClothes.length > 0
         ? "어때, 잘 어울려?"
         : mode === "shop"
           ? "뭐 사 줄 거야?"
@@ -365,7 +381,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
 
       <Gauges stats={pet.stats} />
 
-      <div role="tablist" className="mt-4 flex gap-1 rounded-2xl border border-line bg-paper p-1">
+      <div role="tablist" className="mt-3 flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1">
         {MODES.map(({ mode: value, label, icon: Icon }) => (
           <IconTab
             key={value}
@@ -375,7 +391,7 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
               setMode(value);
               setDraft(saved);
               setHomeDraft(savedHome);
-              setTryOn(undefined);
+              setPicks([]);
               clearTimeout(timerRef.current);
               setReaction(undefined);
               setBusyLine(undefined);
@@ -386,8 +402,9 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
         ))}
       </div>
 
+      <PanelScroll>
       {mode === "care" ? (
-        <ul className="mt-3 grid grid-cols-4 gap-2">
+        <ul className="grid grid-cols-4 gap-2">
           {ACTIONS.map(info => {
             const wait = waitOf(info.action);
             return (
@@ -417,11 +434,10 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
           shop={pet.shop ?? []}
           owned={owned}
           points={pet.points ?? 0}
-          tryOn={tryOn}
+          picks={picks}
           isBusy={isSaving}
-          onTry={setTryOn}
-          onBuy={id => void buy(id, false)}
-          onWear={id => void buy(id, true)}
+          onToggle={togglePick}
+          onBuy={buyPicks}
         />
       ) : mode === "home" ? (
         <section className="mt-3 rounded-3xl border border-line bg-card p-4">
@@ -460,16 +476,22 @@ const PetGame = ({ pet, loadedAt, partnerName }: { pet: IPet; loadedAt: number; 
           </div>
         </section>
       )}
+      </PanelScroll>
     </>
   );
 };
+
+/** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
+const PanelScroll = ({ children }: { children: ReactNode }) => (
+  <div className="-mx-3 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 sm:-mx-6 sm:px-6 [&>section]:mt-0">{children}</div>
+);
 
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */
 const MyPetStatus = ({ character, home, stats, partnerName }: { character: unknown; home: unknown; stats: IPet["stats"]; partnerName: string }) => (
   <>
     <Room spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
     <Gauges stats={stats} />
-    <p className="mt-3 rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] break-keep text-muted">
+    <p className="mt-3 shrink-0 rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] break-keep text-muted">
       내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
     </p>
   </>
@@ -482,7 +504,7 @@ const GAUGES = [
 ] as const;
 
 const Gauges = ({ stats }: { stats: IPet["stats"] }) => (
-  <section className="mt-3 grid grid-cols-3 gap-3 rounded-3xl border border-line bg-card px-4 py-3">
+  <section className="mt-3 grid shrink-0 grid-cols-3 gap-3 rounded-3xl border border-line bg-card px-4 py-3">
     {GAUGES.map(({ key, label, color }) => (
       <div key={key}>
         <p className="flex items-baseline justify-between text-[0.8rem]">
@@ -520,13 +542,13 @@ const Room = ({
   return (
     <section
       className={cx(
-        // 아래 패널을 내려도 반응을 볼 수 있게 화면 위에 띄워 둔다. 위쪽 그림자는 바탕색이라 틈으로 지나가는 내용을 가린다.
-        "sticky top-[max(0.5rem,env(safe-area-inset-top))] z-20 mt-1 h-[330px] overflow-hidden rounded-3xl border border-line shadow-[0_-16px_0_0_var(--color-paper),0_10px_28px_-10px_rgba(45,43,40,0.35)] transition-[filter] duration-700",
+        // 낮은 화면에서는 방을 줄인다. 그림을 아래에 붙여 두어서 줄어들 때 천장 쪽이 먼저 잘린다.
+        "relative mt-1 h-[min(330px,max(200px,calc(100dvh-520px)))] shrink-0 overflow-hidden rounded-3xl border border-line shadow-[0_10px_28px_-10px_rgba(45,43,40,0.35)] transition-[filter] duration-700",
         isSleeping && "brightness-[0.62]",
       )}
       style={{ background: sceneFillOf(scene, home) }}
     >
-      <Scenery scene={scene} home={home} />
+      <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       <span className="absolute bottom-[34px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />
       <p
         key={bubble}

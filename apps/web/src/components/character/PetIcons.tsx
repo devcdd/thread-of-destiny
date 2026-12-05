@@ -207,3 +207,16 @@ export const CareIcon = ({ className }: { className?: string }) => (
     <path d="M15.4 19.4c.6-1.6 1.8-2.6 3.2-2.8" stroke="#ffffff" strokeWidth={2.4} />
   </Doodle>
 );
+
+/** 상점 탭. 줄무늬 차양을 단 작은 가게 */
+export const ShopIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M10.4 21.6v17.6h27.2V21.6" fill="#fdf3e6" />
+    <path d="M8.2 12.4c.4-1.6 1.4-2.6 3-2.6h25.6c1.6 0 2.6 1 3 2.6l1.8 8.4H6.4Z" fill="#ffffff" />
+    <path d="M14.6 9.8 13 20.8M21.6 9.8l-.8 11M26.4 9.8l.8 11M33.4 9.8l1.6 11" strokeWidth={2} />
+    <path d="M9.8 10.4 6.6 20.6h6.6l1.6-10.8ZM20.8 9.8l-.4 11h7.2l-.4-11ZM33.2 9.8l1.6 10.8h6.6l-3.2-10.2Z" fill="#e8695a" stroke="none" />
+    <path d="M6.4 20.8c0 2.4 1.6 3.6 3.4 3.6s3.4-1.2 3.4-3.6c0 2.4 1.6 3.6 3.6 3.6s3.6-1.2 3.6-3.6c0 2.4 1.6 3.6 3.6 3.6s3.6-1.2 3.6-3.6c0 2.4 1.6 3.6 3.6 3.6s3.6-1.2 3.6-3.6c0 2.4 1.6 3.6 3.4 3.6s3.4-1.2 3.4-3.6" fill="#ffffff" />
+    <path d="M15.6 39.2v-9.4c0-1 .8-1.8 1.8-1.8h4.2c1 0 1.8.8 1.8 1.8v9.4" fill="#c9966b" />
+    <path d="M27.4 28.4h6.6v5.6h-6.6Z" fill="#cfe6f7" strokeWidth={2} />
+  </Doodle>
+);
