@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -109,12 +110,13 @@ type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// pointsOf는 지금 쓸 수 있는 실타래다. 쌓이거나 빠진 실타래에서 보낸 선물 값을 뺀다.
+// pointsOf는 지금 쓸 수 있는 실타래다. 쌓이거나 빠진 실타래에서 보낸 선물 값과 다마고치 옷값을 뺀다.
 func pointsOf(ctx context.Context, q queryer, userID string) (int, error) {
 	var points int
 	err := q.QueryRow(ctx, `select
 		coalesce((select sum(amount) from point_grants where user_id = $1), 0)::int
-		- coalesce((select sum(price) from gifts where from_user_id = $1), 0)::int`, userID).Scan(&points)
+		- coalesce((select sum(price) from gifts where from_user_id = $1), 0)::int
+		- coalesce((select sum(price) from character_items where bought_by = $1), 0)::int`, userID).Scan(&points)
 	return points, err
 }
 
@@ -193,6 +195,12 @@ func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	var myCharacter, partnerCharacter json.RawMessage
+	if err := a.db.QueryRow(ctx, `select (select character from users where id = $1), (select character from users where id = $2)`,
+		u.ID, partner).Scan(&myCharacter, &partnerCharacter); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	fever, err := a.feverToday(ctx, *u.CoupleID)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -212,6 +220,8 @@ func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
 		"feverToday": feverTitle,
 		"catalog":    giftCatalog,
 		"gifts":      gifts,
+		// 다마고치 캐릭터의 파츠 조합. 아직 고르지 않았으면 null이다.
+		"characters": map[string]json.RawMessage{"mine": myCharacter, "partner": partnerCharacter},
 	})
 }
 

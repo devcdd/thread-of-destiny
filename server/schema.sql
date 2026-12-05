@@ -253,6 +253,31 @@ alter table users add column if not exists partner_left_on date;
 alter table users add column if not exists birthday date;
 -- 살금살금 모드. 켜 두면 이 사람이 무엇을 해도(글, 댓글, 하트, 콕 찌르기, 선물 등) 상대에게 푸시가 가지 않는다.
 alter table users add column if not exists quiet_mode boolean not null default false;
+-- 다마고치 캐릭터의 파츠 조합(머리, 모자, 옷 등). 화면이 그대로 그리고 서버는 내용을 보지 않는다. 비어 있으면 기본 캐릭터다.
+alter table users add column if not exists character jsonb;
+-- 다마고치 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.
+alter table users add column if not exists home jsonb;
+-- 다마고치 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 하루 기록으로 계산한다.
+create table if not exists pet_cares (
+    id bigserial primary key,
+    from_user_id uuid not null references users(id) on delete cascade,
+    to_user_id uuid not null references users(id) on delete cascade,
+    action text not null check (action in ('feed', 'snack', 'sleep', 'walk', 'sing', 'hug', 'pat', 'love')),
+    created_at timestamptz not null default now()
+);
+create index if not exists pet_cares_to_user on pet_cares (to_user_id, created_at desc);
+-- 다마고치 의상 상점에서 산 옷. user_id는 옷을 입을 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다.
+-- item은 "칸:파츠"(예: top:hoodie)이고 같은 옷은 캐릭터마다 한 번만 산다.
+create table if not exists character_items (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    bought_by uuid not null references users(id) on delete cascade,
+    item text not null,
+    price int not null check (price > 0),
+    created_at timestamptz not null default now(),
+    unique (user_id, item)
+);
+create index if not exists character_items_bought_by on character_items (bought_by);
 
 -- 이메일 로그인 계정. 회원가입은 아직 없고 서버 명령(-create-email-couple)으로만 만든다. 이메일은 소문자로 둔다.
 -- 비밀번호는 원문 대신 PBKDF2 해시("pbkdf2-sha256$반복 수$소금$해시")만 둔다.

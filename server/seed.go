@@ -43,6 +43,12 @@ var seedEntries = []seedEntry{
 	{daysAgo: 12, author: "male", body: "친구들이랑 축구 했는데 한 골 넣었다. 자랑하려고 적어 둠."},
 }
 
+// 이것저것 탭의 다마고치 캐릭터. 값 모양은 design/tamagotchi/cast.mjs와 같다.
+var seedCharacters = map[string]string{
+	"male":   `{"hair":["spiky","#3a312b"],"hat":["cap","#8fb4e3"],"top":["hoodie","#f5a55a"],"bottom":["shorts","#7f9ccb"],"shoes":"#e8695a","eyes":"smile"}`,
+	"female": `{"hair":["fringe","#7a5238"],"back":["twintail","#e8695a"],"top":["sweater","#f7b2c4","#e8695a"],"bottom":["skirt","#7f9ccb"],"lashes":true,"right":["icecream"],"mouth":"open"}`,
+}
+
 func (a *app) seed(ctx context.Context, reset bool) error {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -52,7 +58,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if reset {
 		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
 		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
-			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts, point_grants, gifts cascade`); err != nil {
+			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, entry_likes, schedules, entry_drafts, point_grants, gifts, pet_cares, character_items cascade`); err != nil {
 			return err
 		}
 	} else {
@@ -79,6 +85,61 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 			return err
 		}
 		ids[key] = id
+	}
+	for key, spec := range seedCharacters {
+		if _, err := tx.Exec(ctx, `update users set character = $2 where id = $1`, ids[key], spec); err != nil {
+			return err
+		}
+	}
+	// 서연은 도윤이 세 시간 전에 밥을 주고 조금 전에 안아 줘서 배부르고 기분이 좋다.
+	// 도윤은 서연이 간식만 주고 산책과 노래를 해 줘서, 기분은 좋은데 배가 고프고 졸리다.
+	now := a.now()
+	for _, c := range []struct {
+		to, action string
+		ago        time.Duration
+	}{
+		{"female", "feed", 3 * time.Hour}, {"female", "sleep", 9 * time.Hour}, {"female", "hug", 40 * time.Minute}, {"female", "pat", 20 * time.Minute},
+		{"male", "snack", time.Hour}, {"male", "walk", 2 * time.Hour}, {"male", "sing", 30 * time.Minute},
+	} {
+		from := "male"
+		if c.to == "male" {
+			from = "female"
+		}
+		if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at) values ($1, $2, $3, $4)`,
+			ids[from], ids[c.to], c.action, now.Add(-c.ago)); err != nil {
+			return err
+		}
+	}
+	// 지금 입은 상점 옷과 방에 놓인 가구는 상대가 사 준 것으로 둔다. 옷값으로 실타래가 모자라지 않게, 의상 상점을 바로 써 볼 수 있게 실타래를 넉넉히 준다.
+	homes := map[string]string{
+		"male":   `{"wall":"sky","pattern":"stripes","floor":"wood","curtain":"#8fb4e3","furniture":["lamp","shelf"]}`,
+		"female": `{"wall":"pink","pattern":"dots","floor":"wood","curtain":"#f7b2c4","furniture":["frame","plant","rug"]}`,
+	}
+	for key, home := range homes {
+		if _, err := tx.Exec(ctx, `update users set home = $2 where id = $1`, ids[key], home); err != nil {
+			return err
+		}
+	}
+	for owner, items := range map[string][]string{
+		"male":   {"hat:cap", "top:hoodie", "home:lamp", "home:shelf"},
+		"female": {"top:sweater", "held:icecream", "home:frame", "home:plant", "home:rug"},
+	} {
+		buyer := "female"
+		if owner == "female" {
+			buyer = "male"
+		}
+		for _, id := range items {
+			item, _ := findShopItem(id)
+			if _, err := tx.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, $3, $4)`,
+				ids[owner], ids[buyer], item.ID, item.Price); err != nil {
+				return err
+			}
+		}
+	}
+	for _, id := range ids {
+		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, seen_at) values ($1, 2000, 'admin', '다마고치 시험용', now())`, id); err != nil {
+			return err
+		}
 	}
 	if err := a.seedRecords(ctx, tx, coupleID, ids); err != nil {
 		return err
