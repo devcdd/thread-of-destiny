@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "../../josa";
-import { IS_NATIVE_SHELL } from "../../shell";
 import { Button, cx, Modal, YarnIcon } from "../ui";
 import { Character } from "./Character";
 import type { IHome } from "./home";
@@ -125,13 +124,8 @@ export const ShopPanel = ({
 
       {changes.length > 0 && <div aria-hidden className="h-16" />}
       {changes.length > 0 && (
-        // 하단 탭 바로 위에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
-        <div
-          className={cx(
-            "fixed inset-x-0 z-30 mx-auto max-w-3xl px-3 sm:px-6",
-            IS_NATIVE_SHELL ? "bottom-3" : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]",
-          )}
-        >
+        // 화면 아래에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
+        <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-3 sm:px-6">
           {toBuy.length > 0 ? (
             <Button variant="primary" disabled={isBusy} onClick={() => setIsConfirming(true)} className="h-13 w-full shadow-lg shadow-ink/20">
               {toBuy.length}개 구매하기

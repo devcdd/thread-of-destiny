@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { flushSync } from "react-dom";
 import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetState, type TPetAction } from "../../api";
 import { haptic } from "../../haptics";
-import { IS_NATIVE_SHELL } from "../../shell";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
@@ -218,14 +217,8 @@ export const PetPage = ({ me }: { me: IMe }) => {
   );
 
   return (
-    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 방이 맨 위까지 채운다.
-    // 웹은 하단 탭(4rem) 자리를 비워 두고, iOS 앱은 네이티브 탭바가 웹뷰 바깥에 있어서 비우지 않는다.
-    <main
-      className={cx(
-        "mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden",
-        IS_NATIVE_SHELL ? "pb-0" : "pb-[calc(4rem+env(safe-area-inset-bottom))]",
-      )}
-    >
+    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다.
+    <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <h1 className="sr-only">{view === "mine" ? "내 다마고치" : `${partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} partnerName={partnerName} topBar={topBar} />
@@ -510,7 +503,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
 
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
 const PanelScroll = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6 sm:px-6">{children}</div>
+  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">{children}</div>
 );
 
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */

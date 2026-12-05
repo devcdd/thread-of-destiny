@@ -200,12 +200,15 @@ const AppBody = () => {
   // 탈퇴를 신청한 계정도 되돌리기 전까지는 온보딩처럼 탭바와 푸시 등록을 건너뛴다.
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
+  // 다마고치 화면은 게임처럼 화면 전체를 쓰려고 하단 탭을 숨긴다.
+  const hidesTabBar = isOnboarding || route.name === "pet";
+
   const isOverlayOpen = useIsOverlayOpen();
   const topOverlay = useTopOverlay();
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
   // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 새 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
-  const showTabs = me === undefined ? undefined : !isOnboarding && !isOverlayOpen;
+  const showTabs = me === undefined ? undefined : !hidesTabBar && !isOverlayOpen;
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
@@ -229,7 +232,7 @@ const AppBody = () => {
       type: "state",
       path: location.pathname,
       showTabs,
-      tabBar: isOnboarding ? "hidden" : "shown",
+      tabBar: hidesTabBar ? "hidden" : "shown",
       overlayDim: overlayDimOf(topOverlay),
       waiting,
       tabs,
@@ -239,7 +242,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, isOnboarding, topOverlay, waiting, unopened, isOverlayOpen]);
+  }, [route, showTabs, hidesTabBar, topOverlay, waiting, unopened, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -396,14 +399,14 @@ const AppBody = () => {
           {me.partner && me.couple && !me.user.leavingOn && (
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}
-          {!IS_NATIVE_SHELL && !isOnboarding && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
+          {!IS_NATIVE_SHELL && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
         </div>
       )}
       {providers?.dev && (
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          raise={isOnboarding ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
+          raise={hidesTabBar ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}
     </>
