@@ -30,6 +30,7 @@ export const HAT: Record<string, unknown>;
 export const TOP: Record<string, unknown>;
 export const BOTTOM: Record<string, unknown>;
 export const HELD: Record<string, unknown>;
+export const FOOD: Record<string, unknown>;
 export const FRONT: Record<string, unknown>;
 export const FACE: { eyes: Record<string, unknown>; mouth: Record<string, unknown> };
 export const character: (spec: ICharacterSpec) => string;

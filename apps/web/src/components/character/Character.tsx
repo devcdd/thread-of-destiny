@@ -1,5 +1,5 @@
 import { useId, useMemo, type CSSProperties } from "react";
-import { BOTTOM, character, FACE, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
+import { BOTTOM, character, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -32,7 +32,7 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
     back: partOf(HAIR_BACK, r.back),
     hat: partOf(HAT, r.hat),
     left: partOf(HELD, r.left),
-    right: partOf(HELD, r.right),
+    right: partOf(HELD, r.right) ?? partOf(FOOD, r.right),
     both: partOf(FRONT, r.both),
     skin: isColor(r.skin) ? r.skin : undefined,
     shoes: isColor(r.shoes) ? r.shoes : undefined,

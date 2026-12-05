@@ -131,6 +131,26 @@ export const HELD = {
   fishbread: () => `<g transform="rotate(-70 0 -16)">${P("M-18 -16 C-12 -28 8 -28 14 -18 L24 -26 L24 -6 L14 -14 C8 -4 -12 -4 -18 -16 Z", "#e2a45c")}${C(-10, -18, 1.8, INK, NOSTROKE)}${thin("M-2 -22 q3 6 0 12 M5 -21 q3 5 0 10", INK, 1.8, 0.45)}</g>`,
 };
 // 두 손으로 가슴 앞에 드는 물건. 그림 좌표 그대로 그린다.
+/** 돌보기에서 밥과 간식을 줄 때만 손에 쥐는 음식. 상점에서 팔지 않아서 HELD와 따로 둔다 */
+export const FOOD = {
+  gimbap: () => C(0, -16, 14, "#2f3b33") + C(0, -16, 10, "#ffffff") + C(-3, -18, 3, "#f6cf5f", NOSTROKE) + C(3.5, -13.5, 2.8, "#e8695a", NOSTROKE) + C(2.5, -21, 2.4, "#6fae6c", NOSTROKE) + C(-3, -11.5, 2.2, "#f3a06b", NOSTROKE),
+  ricebowl: () => thin("M8 -20 L20 -38 M12 -18 L24 -36", INK, 2.6) + P("M-16 -14 C-14 -28 14 -28 16 -14 Z", "#ffffff") + P("M-18 -14 h36 C18 -2 10 4 0 4 C-10 4 -18 -2 -18 -14 Z", "#8fb4e3"),
+  burger: () => P("M-16 -4 h32 C16 2 12 4 0 4 C-12 4 -16 2 -16 -4 Z", "#e2a45c") + P("M-17 -12 h34 v8 h-34 Z", "#7a4a32") + thin("M-18 -14 q4 4 8 0 q4 4 8 0 q4 4 8 0 q4 4 8 0", "#6fae6c", 4) + P("M-17 -16 C-17 -34 17 -34 17 -16 Z", "#e2a45c") + thin("M-6 -26 l1 -1 M4 -28 l1 -1 M8 -22 l1 -1", "#fdf3e6", 2.4),
+  pizza: () => P("M0 4 L-15 -28 C-6 -34 6 -34 15 -28 Z", "#f6cf5f") + thin("M-15 -28 C-6 -34 6 -34 15 -28", "#c98b4f", 6) + C(-4, -20, 3.4, "#e8695a", NOSTROKE) + C(4, -12, 3, "#e8695a", NOSTROKE) + C(4, -24, 2.6, "#e8695a", NOSTROKE),
+  sandwich: () => P("M-18 -2 L18 -2 L0 -32 Z", "#fdf3e6") + thin("M-13 -9 L13 -9", "#6fae6c", 4) + thin("M-9.5 -15 L9.5 -15", "#f3a6b8", 3.6) + thin("M-6 -21 L6 -21", "#f6cf5f", 3.2),
+  drumstick: () => thin("M0 4 L0 -10", INK, 8) + thin("M0 4 L0 -10", "#ffffff", 4) + C(-3.5, 5, 3.4, "#ffffff") + C(3.5, 5, 3.4, "#ffffff") + E(0, -22, 12, 15, "#c97b3f") + thin("M-5 -28 q2 -3 5 -3", "#e2a45c", 2.6),
+  dumpling: () => P("M-18 -8 C-18 -28 18 -28 18 -8 C10 -4 -10 -4 -18 -8 Z", "#fbf7f2") + thin("M-8 -22 l2 6 M0 -24 v6 M8 -22 l-2 6", INK, 2, 0.55),
+  noodles: () => thin("M6 -26 L14 -46 M10 -26 L18 -44", INK, 2.6) + P("M-15 -24 C-10 -32 10 -32 15 -24 Z", "#f3dc9a") + thin("M-8 -27 q3 -3 6 0 q3 3 6 0", "#e2b85c", 2) + P("M-15 -24 L15 -24 L11 4 L-11 4 Z", "#ffffff") + thin("M-14 -14 L14 -14", "#e8695a", 5),
+  tteok: () => thin("M0 6 V-40", INK, 4.5) + thin("M0 6 V-40", "#e9b97a", 2) + E(0, -10, 8, 5.5, "#e8695a") + E(0, -21, 8, 5.5, "#e8695a") + E(0, -32, 8, 5.5, "#e8695a"),
+  cookie: () => C(0, -16, 15, "#d9a066") + C(-5, -20, 2.2, "#5a3a2a", NOSTROKE) + C(4, -11, 2.2, "#5a3a2a", NOSTROKE) + C(5, -22, 2, "#5a3a2a", NOSTROKE) + C(-5, -10, 2, "#5a3a2a", NOSTROKE),
+  cupcake: () => P("M-14 -12 C-16 -22 -6 -24 -4 -28 C0 -34 6 -30 6 -26 C14 -26 16 -18 14 -12 Z", "#f7b2c4") + C(1, -32, 3.2, "#e8695a") + P("M-12 -12 L12 -12 L9 4 L-9 4 Z", "#8fb4e3") + thin("M-5 -10 L-4 2 M0 -10 V2 M5 -10 L4 2", INK, 1.8, 0.4),
+  candy: () => P("M-10 -16 L-21 -24 L-21 -8 Z", "#f3a6b8") + P("M10 -16 L21 -24 L21 -8 Z", "#f3a6b8") + E(0, -16, 11, 8.5, "#f3a6b8") + thin("M-5 -23 L1 -9 M3 -24 L8 -12", "#ffffff", 2.6),
+  strawberry: () => P("M0 4 C-15 -6 -15 -26 0 -26 C15 -26 15 -6 0 4 Z", "#e8695a") + P("M-8 -26 L-3 -32 L0 -27 L3 -32 L8 -26 L0 -22 Z", "#6fae6c") + [[-5, -16], [4, -18], [0, -9], [-6, -7], [6, -8]].map(([x, y]) => C(x, y, 1.3, "#f6cf5f", NOSTROKE)).join(""),
+  chocolate: () => P("M-11 -34 h22 v28 h-22 Z", "#7a4a32") + thin("M-11 -24 h22 M-11 -15 h22 M0 -34 v28", "#5a3a2a", 2) + P("M-12 -8 h24 v12 h-24 Z", "#e8695a"),
+  pudding: () => E(0, 2, 17, 4.5, "#ffffff") + P("M-12 0 L-8 -22 L8 -22 L12 0 Z", "#f6cf5f") + P("M-8 -22 L8 -22 L7 -26 C3 -29 -3 -29 -7 -26 Z", "#a0602f"),
+  icepop: () => thin("M0 6 V-6", INK, 6) + thin("M0 6 V-6", "#e9b97a", 2.5) + P("M-10 -4 V-30 C-10 -39 10 -39 10 -30 V-4 Z", "#9ccf9a") + thin("M-5 -28 V-12", "#ffffff", 2.6, 0.7),
+};
+
 export const FRONT = {
   camera: () => thin("M86 144 C84 138 86 132 90 128 M114 144 C116 138 114 132 110 128", "#b98a62", 3) + P("M92 135 h14 v7 h-14 Z", "#5a5f6e") + P("M86 141 h28 a4 4 0 0 1 4 4 v18 a4 4 0 0 1 -4 4 h-28 a4 4 0 0 1 -4 -4 v-18 a4 4 0 0 1 4 -4 Z", "#6b7080") + C(100, 154, 9, "#cfe6f5") + C(100, 154, 3.5, "#44567a", NOSTROKE) + C(111, 147, 2, "#f6cf5f", NOSTROKE),
   gift: (c = "#f7b2c4") => P("M83 141 h34 v28 h-34 Z", c) + thin("M100 141 V169 M83 154 H117", "#f6cf5f", 5) + P("M83 141 h34 v28 h-34 Z") + P("M100 141 C92 129 84 135 100 141 C116 135 108 129 100 141 Z", "#f6cf5f"),
@@ -190,7 +210,7 @@ export const character = (s) => {
   const skin = s.skin ?? "#ffe3cf";
   const hood = s.hat?.[0] === "bearhood";
   const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
-  const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${HELD[item[0]](item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
+  const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${(HELD[item[0]] ?? FOOD[item[0]])(item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
   const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
   return [
     back,

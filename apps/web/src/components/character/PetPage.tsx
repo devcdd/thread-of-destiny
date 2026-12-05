@@ -45,10 +45,15 @@ const ACTIONS: IActionInfo[] = [
     action: "feed",
     label: "밥 주기",
     icon: <RiceBallIcon />,
-    poses: [{ ...EMPTY_HANDS, right: ["onigiri"], mouth: "open", eyes: "smile" }],
+    poses: ["onigiri", "gimbap", "ricebowl", "burger", "pizza", "sandwich", "drumstick", "dumpling", "noodles", "tteok"].map(food => ({
+      ...EMPTY_HANDS,
+      right: [food],
+      mouth: "open",
+      eyes: "smile",
+    })),
     motion: "animate-[pet-chomp_0.5s_ease-in-out_4]",
     floats: ["✦", "✧", "✦"],
-    lines: ["냠냠, 맛있다!", "배불러~", "주먹밥 최고!", "밥 먹으니 힘난다!", "잘 먹겠습니다!"],
+    lines: ["냠냠, 맛있다!", "배불러~", "이거 최고!", "밥 먹으니 힘난다!", "잘 먹겠습니다!"],
     ms: 2200,
     busy: "아직 배불러요",
   },
@@ -56,11 +61,12 @@ const ACTIONS: IActionInfo[] = [
     action: "snack",
     label: "간식 주기",
     icon: <CookieIcon />,
-    poses: [
-      { ...EMPTY_HANDS, right: ["donut"], mouth: "open", eyes: "big" },
-      { ...EMPTY_HANDS, right: ["lollipop"], mouth: "open", eyes: "big" },
-      { ...EMPTY_HANDS, right: ["fishbread"], mouth: "open", eyes: "big" },
-    ],
+    poses: ["donut", "lollipop", "fishbread", "cookie", "cupcake", "candy", "strawberry", "chocolate", "pudding", "icepop"].map(food => ({
+      ...EMPTY_HANDS,
+      right: [food],
+      mouth: "open",
+      eyes: "big",
+    })),
     motion: "animate-[pet-chomp_0.4s_ease-in-out_4]",
     floats: ["✦", "♪", "✦"],
     lines: ["와, 간식이다!", "달콤해~", "하나 더 없어?", "바삭바삭!", "이건 비밀 간식이야"],
@@ -151,6 +157,14 @@ const MODES: { mode: TMode; label: string; icon: (props: { className?: string })
 ];
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
+
+// 같은 음식이 두 번 연달아 나오지 않게 행동마다 직전 것을 빼고 고른다.
+const lastPoses = new Map<TPetAction, Partial<ICharacterSpec>>();
+const pickPose = (info: IActionInfo) => {
+  const pose = pick(info.poses.length > 1 ? info.poses.filter(item => item !== lastPoses.get(info.action)) : info.poses);
+  lastPoses.set(info.action, pose);
+  return pose;
+};
 
 /** 가장 모자란 게이지로 평소 한마디를 고른다 */
 const idleLineOf = (stats: IPet["stats"]) => {
@@ -304,7 +318,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
       // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
       haptic("light");
       setBusyLine(undefined);
-      setReaction({ info, pose: pick(info.poses), line: pick(info.lines), key: Date.now() });
+      setReaction({ info, pose: pickPose(info), line: pick(info.lines), key: Date.now() });
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
       if (pendingRef.current && pendingRef.current.action !== info.action) flushRapid();
@@ -325,7 +339,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
     }
     haptic("light");
     setBusyLine(undefined);
-    setReaction({ info, pose: pick(info.poses), line: pick(info.lines), key: Date.now() });
+    setReaction({ info, pose: pickPose(info), line: pick(info.lines), key: Date.now() });
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
     try {
