@@ -260,3 +260,13 @@ export const LampIcon = ({ className }: { className?: string }) => (
     <path d="M20 26.4c2.6 1.2 5.4 1.2 8 0" stroke="#f6cf5f" strokeWidth={2} opacity={0.7} />
   </Doodle>
 );
+
+/** 돌보기 통계. 키가 다른 막대 셋 */
+export const ChartIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M8 39.6h32" />
+    <path d="M11.6 39.4V27.2c0-1 .8-1.8 1.8-1.8h3.4c1 0 1.8.8 1.8 1.8v12.2" fill="#8fb4e3" />
+    <path d="M20.8 39.4V14.6c0-1 .8-1.8 1.8-1.8H26c1 0 1.8.8 1.8 1.8v24.8" fill="#f3a6b8" />
+    <path d="M30 39.4V21.2c0-1 .8-1.8 1.8-1.8h3.4c1 0 1.8.8 1.8 1.8v18.2" fill="#f6cf5f" />
+  </Doodle>
+);

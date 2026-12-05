@@ -138,12 +138,17 @@ export const FACE = {
     smile: () => thin("M74 95 Q80 88 86 95 M114 95 Q120 88 126 95", INK, 4),
     wink: () => C(80, 94, 4.8, INK, NOSTROKE) + thin("M114 95 Q120 88 126 95", INK, 4),
     big: () => C(80, 94, 6.5, INK, NOSTROKE) + C(120, 94, 6.5, INK, NOSTROKE) + C(82, 92, 2, "#ffffff", NOSTROKE) + C(122, 92, 2, "#ffffff", NOSTROKE),
+    sleepy: () => thin("M73 95 Q80 99 87 95 M113 95 Q120 99 127 95", INK, 4) + thin("M74 90 h11 M115 90 h11", INK, 2.4, 0.35),
+    sad: () => C(80, 95, 4.4, INK, NOSTROKE) + C(120, 95, 4.4, INK, NOSTROKE) + thin("M71 85 L86 80 M129 85 L114 80", INK, 3.4),
   },
   mouth: {
     smile: () => thin("M93 107 Q100 114 107 107", INK, 4),
     open: () => P("M93 106 Q100 120 107 106 Z", "#e8695a", 'stroke-width="3.5"'),
     cat: () => thin("M92 107 Q96 112 100 107 Q104 112 108 107", INK, 3.5),
     flat: () => thin("M95 109 h10", INK, 4),
+    yawn: () => E(100, 111, 4.6, 6.4, "#e8695a", 'stroke-width="3.2"'),
+    drool: () => thin("M92 108 q4 -4 8 0 q4 4 8 0", INK, 3.5) + P("M106 111 q-2.6 4.6 0 6.4 q2.6 -1.8 0 -6.4 Z", "#bfe3f5", 'stroke-width="2"'),
+    frown: () => thin("M93 112 Q100 105 107 112", INK, 4),
   },
 };
 // 여자 캐릭터 눈. 눈 옆에 짧은 직선으로 그린 속눈썹은 작게 보면 주름처럼 보여서, 기본은 눈 안에 흰 점만 넣는다.

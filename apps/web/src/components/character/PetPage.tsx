@@ -1,17 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetState, type TPetAction } from "../../api";
+import { ApiError, buyCharacterItem, carePet, putPartnerCharacter, putPartnerHome, type IMe, type IPet, type IPetHistory, type IPetState, type TPetAction } from "../../api";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
-import { BackIcon, Button, cx } from "../ui";
+import { BackIcon, Button, cx, Modal } from "../ui";
 import { Character, sanitizeCharacter } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { applyHomeItem, sanitizeHome, type IHome } from "./home";
@@ -159,6 +159,15 @@ const idleLineOf = (stats: IPet["stats"]) => {
   return "심심해…";
 };
 
+/** 가장 모자란 게이지가 60 밑이면 그 상태의 표정을 짓는다. idleLineOf와 같은 기준이다 */
+const moodFaceOf = (stats: IPet["stats"]): Partial<ICharacterSpec> => {
+  const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
+  if (lowest >= 60) return {};
+  if (lowest === stats.fullness) return { eyes: "big", mouth: "drool" };
+  if (lowest === stats.energy) return { eyes: "sleepy", mouth: "yawn" };
+  return { eyes: "sad", mouth: "frown" };
+};
+
 const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
 
 /** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
@@ -221,7 +230,7 @@ export const PetPage = ({ me }: { me: IMe }) => {
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <h1 className="sr-only">{view === "mine" ? "내 다마고치" : `${partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
-        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} partnerName={partnerName} topBar={topBar} />
+        <MyPetStatus character={mine.character} home={mine.home} stats={mine.stats} history={mine.history} partnerName={partnerName} topBar={topBar} />
       ) : pet ? (
         <PetGame pet={pet} loadedAt={petQuery.dataUpdatedAt} partnerName={partnerName} topBar={topBar} />
       ) : (
@@ -245,6 +254,7 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   const saved = sanitizeCharacter(pet.character);
   const [mode, setMode] = useState<TMode>("care");
   const [picks, setPicks] = useState<string[]>([]);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [draft, setDraft] = useState<ICharacterSpec>(saved);
   const savedHome = sanitizeHome(pet.home);
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
@@ -373,7 +383,8 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
   const home = mode === "home" ? homeDraft : pickedHome.reduce(withHomeItem, savedHome);
-  const shown = reaction ? { ...base, ...reaction.pose } : base;
+  // 돌보기 화면에서 가만히 있을 때만 상태 표정을 짓는다. 옷 입히기에서는 고른 얼굴을 그대로 보여 준다.
+  const shown = reaction ? { ...base, ...reaction.pose } : mode === "care" ? { ...base, ...moodFaceOf(pet.stats) } : base;
   const bubble =
     reaction?.line ??
     busyLine ??
@@ -496,8 +507,55 @@ const PetGame = ({ pet, loadedAt, partnerName, topBar }: { pet: IPet; loadedAt: 
         </section>
       )}
       </PanelScroll>
+      {mode !== "shop" && (
+        <button
+          type="button"
+          aria-label="돌보기 통계"
+          onClick={() => setIsStatsOpen(true)}
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full border border-line bg-card shadow-lg shadow-ink/15 active:scale-95"
+        >
+          <ChartIcon className="size-8" />
+        </button>
+      )}
+      {isStatsOpen && (
+        <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
+          <HistoryList history={pet.history} />
+        </Modal>
+      )}
     </>
   );
+};
+
+/** 행동마다 지금까지 한 횟수와 마지막으로 한 때. 한 번도 안 한 행동도 0번으로 보여 준다 */
+const HistoryList = ({ history }: { history?: IPetHistory[] }) => {
+  const byAction = new Map((history ?? []).map(item => [item.action, item]));
+  return (
+    <ul className="divide-y divide-line">
+      {ACTIONS.map(({ action, label, icon }) => {
+        const item = byAction.get(action);
+        return (
+          <li key={action} className="flex items-center gap-3 py-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center [&>svg]:size-9">{icon}</span>
+            <span className="min-w-0 flex-1 font-bold">{label}</span>
+            <span className="text-right tabular-nums">
+              <span className="block font-bold">{item?.count ?? 0}번</span>
+              <span className="block text-[0.78rem] text-muted">{item ? agoOf(item.lastAt) : "아직 안 했어요"}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const agoOf = (iso: string) => {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "방금";
+  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}시간 전`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}일 전`;
+  const date = new Date(iso);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 };
 
 const withHomeItem = (home: IHome, id: string) => {
@@ -515,21 +573,27 @@ const MyPetStatus = ({
   character,
   home,
   stats,
+  history,
   partnerName,
   topBar,
 }: {
   character: unknown;
   home: unknown;
   stats: IPet["stats"];
+  history?: IPetHistory[];
   partnerName: string;
   topBar: ReactNode;
 }) => (
   <>
-    <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
+    <Room topBar={topBar} spec={{ ...sanitizeCharacter(character), ...moodFaceOf(stats) }} home={sanitizeHome(home)} label="내 캐릭터" bubble={idleLineOf(stats)} tapLabel="내 캐릭터" />
     <Gauges stats={stats} />
-    <p className="shrink-0 px-5 py-4 text-[0.9rem] break-keep text-muted">
-      내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
-    </p>
+    <PanelScroll>
+      <p className="text-[0.9rem] break-keep text-muted">
+        내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.
+      </p>
+      <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
+      <HistoryList history={history} />
+    </PanelScroll>
   </>
 );
 

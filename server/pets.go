@@ -142,6 +142,30 @@ func (a *app) petCares(ctx context.Context, q rowsQueryer, petID string) ([]petC
 	return cares, rows.Err()
 }
 
+// petHistory는 한 행동을 지금까지 몇 번 했고 마지막으로 언제 했는지다. 통계 화면에 쓴다.
+type petHistory struct {
+	Action string    `json:"action"`
+	Count  int       `json:"count"`
+	LastAt time.Time `json:"lastAt"`
+}
+
+func petHistoryOf(ctx context.Context, q rowsQueryer, petID string) ([]petHistory, error) {
+	rows, err := q.Query(ctx, `select action, count(*), max(created_at) from pet_cares where to_user_id = $1 group by action order by action`, petID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	history := []petHistory{}
+	for rows.Next() {
+		var h petHistory
+		if err := rows.Scan(&h.Action, &h.Count, &h.LastAt); err != nil {
+			return nil, err
+		}
+		history = append(history, h)
+	}
+	return history, rows.Err()
+}
+
 func petStateOf(cares []petCare, now time.Time) map[string]any {
 	waits := map[string]int{}
 	for action := range petActions {
@@ -191,6 +215,16 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	history, err := petHistoryOf(ctx, a.db, partner)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	myHistory, err := petHistoryOf(ctx, a.db, u.ID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	free := make([]string, 0, len(freeItems))
 	for id := range freeItems {
 		free = append(free, id)
@@ -199,11 +233,12 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state := petStateOf(cares, a.now())
 	state["character"] = character
 	state["home"] = home
+	state["history"] = history
 	state["shop"] = shopCatalog
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "stats": petStatsOf(myCares, a.now())}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "stats": petStatsOf(myCares, a.now()), "history": myHistory}
 	state["devMode"] = a.cfg.DevLogin
 	writeJSON(w, http.StatusOK, state)
 }
@@ -255,9 +290,16 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	history, err := petHistoryOf(ctx, tx, partner)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, petStateOf(append(cares, petCare{Action: body.Action, At: now}), now))
+	state := petStateOf(append(cares, petCare{Action: body.Action, At: now}), now)
+	state["history"] = history
+	writeJSON(w, http.StatusOK, state)
 }

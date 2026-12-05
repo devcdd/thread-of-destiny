@@ -777,6 +777,14 @@ export interface IPetState {
   stats: { fullness: number; energy: number; happiness: number };
   /** 돌보기마다 다시 할 수 있을 때까지 남은 초. 지금 할 수 있으면 0 */
   waitSeconds: Record<TPetAction, number>;
+  /** 행동마다 지금까지 한 횟수와 마지막 시각. 한 번도 안 한 행동은 없다. 예전 서버는 보내지 않는다 */
+  history?: IPetHistory[];
+}
+
+export interface IPetHistory {
+  action: TPetAction;
+  count: number;
+  lastAt: string;
 }
 
 export interface IPet extends IPetState {
@@ -795,7 +803,7 @@ export interface IPet extends IPetState {
   /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; stats: IPetState["stats"] };
+  mine?: { character: unknown; home?: unknown; stats: IPetState["stats"]; history?: IPetHistory[] };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */

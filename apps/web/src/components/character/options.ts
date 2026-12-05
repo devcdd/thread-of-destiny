@@ -84,8 +84,8 @@ export const FRONT_LABELS: Record<string, string> = {
   camera: "카메라",
 };
 
-export const EYES_LABELS: Record<string, string> = { dot: "동그란 눈", smile: "웃는 눈", wink: "윙크", big: "큰 눈" };
-export const MOUTH_LABELS: Record<string, string> = { smile: "미소", open: "벌린 입", cat: "고양이 입", flat: "일자 입" };
+export const EYES_LABELS: Record<string, string> = { dot: "동그란 눈", smile: "웃는 눈", wink: "윙크", big: "큰 눈", sleepy: "졸린 눈", sad: "시무룩한 눈" };
+export const MOUTH_LABELS: Record<string, string> = { smile: "미소", open: "벌린 입", cat: "고양이 입", flat: "일자 입", yawn: "하품", drool: "꼬르륵 입", frown: "삐죽 입" };
 
 /** 둘이 겹치지 않는 파츠. 원피스와 우비는 하의를 덮고, 곰돌이 후드는 앞머리를 덮는다 */
 export const TOPS_WITHOUT_BOTTOM = new Set(["dress", "raincoat"]);

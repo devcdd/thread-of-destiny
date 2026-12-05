@@ -406,7 +406,8 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          raise={hidesTabBar ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
+          // 다마고치 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
+          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}
     </>
