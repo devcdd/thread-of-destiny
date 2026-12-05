@@ -117,3 +117,26 @@ func TestPetGenderDefaultsUseFreeItems(t *testing.T) {
 		}
 	}
 }
+
+func TestPetAwakeBetween(t *testing.T) {
+	at := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, kst) }
+	cases := []struct {
+		from, to time.Time
+		want     time.Duration
+	}{
+		{at(5, 10), at(5, 14), 4 * time.Hour},
+		{at(5, 22), at(6, 9), 3 * time.Hour},
+		{at(6, 1), at(6, 7), 0},
+		{at(6, 3), at(6, 10), 2 * time.Hour},
+		{at(5, 9), at(7, 9), 32 * time.Hour},
+	}
+	for _, c := range cases {
+		if got := petAwakeBetween(c.from, c.to); got != c.want {
+			t.Errorf("petAwakeBetween(%v, %v) = %v, want %v", c.from, c.to, got, c.want)
+		}
+	}
+	// 밤 11시에 밥을 먹고 아침 9시에 보면 깨어 있던 2시간만 줄어든다.
+	if got := petStatsOf([]petCare{{"feed", at(5, 23)}}, at(6, 9)); got.Fullness != 80 {
+		t.Fatalf("밤에는 배부름이 줄면 안 됩니다: %d", got.Fullness)
+	}
+}

@@ -73,13 +73,42 @@ type petStats struct {
 }
 
 // petStatsOf는 최근 하루의 돌봄 기록(순서 상관없음)으로 배부름, 기운, 기분을 계산한다.
+// 한국 시간으로 이 시각부터 이 시각까지는 다마고치도 자는 시간이라 게이지가 줄지 않는다. 둘 다 잠든 밤에 바닥나지 않게 한다.
+const (
+	petRestStartHour = 0
+	petRestEndHour   = 8
+)
+
+// petAwakeBetween은 from부터 to까지 가운데 밤 쉬는 시간(한국 시간 0시~8시)을 뺀 길이다. 게이지가 줄어드는 시간은 이것으로 센다.
+func petAwakeBetween(from, to time.Time) time.Duration {
+	if !to.After(from) {
+		return to.Sub(from)
+	}
+	awake := to.Sub(from)
+	day := from.In(kst)
+	for d := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, kst); d.Before(to); d = d.AddDate(0, 0, 1) {
+		start := d.Add(petRestStartHour * time.Hour)
+		end := d.Add(petRestEndHour * time.Hour)
+		if start.Before(from) {
+			start = from
+		}
+		if end.After(to) {
+			end = to
+		}
+		if end.After(start) {
+			awake -= end.Sub(start)
+		}
+	}
+	return awake
+}
+
 // 배부름과 기운은 마지막 밥과 잠에서부터 내려가고, 간식과 기분은 기록마다 더한 뒤 시간이 지나며 빠진다.
 func petStatsOf(cares []petCare, now time.Time) petStats {
 	var lastFeed, lastSleep time.Time
 	happy := float64(petStatFloor)
 	var snack float64
 	fading := func(at time.Time, window time.Duration) float64 {
-		age := now.Sub(at)
+		age := petAwakeBetween(at, now)
 		if age < 0 || age >= window {
 			return 0
 		}
@@ -105,7 +134,7 @@ func petStatsOf(cares []petCare, now time.Time) petStats {
 		if last.IsZero() {
 			return petStatFloor
 		}
-		return math.Max(petStatFloor, petStatMax*(1-float64(now.Sub(last))/float64(span)))
+		return math.Max(petStatFloor, petStatMax*(1-float64(petAwakeBetween(last, now))/float64(span)))
 	}
 	return petStats{Fullness: clampStat(decay(lastFeed, petFullnessSpan) + snack), Energy: clampStat(decay(lastSleep, petEnergySpan)), Happiness: clampStat(happy)}
 }
