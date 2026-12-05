@@ -118,10 +118,11 @@ const ACTIONS: IActionInfo[] = [
     action: "sing",
     label: "노래 불러주기",
     icon: <SingIcon />,
-    poses: [{ eyes: "smile", mouth: "open" }],
-    motion: "animate-[pet-tilt_1s_ease-in-out_3]",
-    floats: ["♪", "♫", "♪", "♫"],
-    lines: ["랄랄라~ ♪", "이 노래 좋아!", "한 곡 더!"],
+    // 노래는 내가 부르고 캐릭터는 의자에 앉아 듣는다. 음표는 화면 아래, 부르는 사람 쪽에서 올라온다.
+    poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "smile" }],
+    motion: "animate-[pet-tilt_1.4s_ease-in-out_2]",
+    floats: ["♪", "♫", "♪", "♫", "♪"],
+    lines: ["노래 좋다~", "목소리 예뻐!", "한 곡 더 불러 줘!"],
     ms: 3000,
     scene: "stage",
     busy: "목이 조금 쉬었어요",
@@ -635,6 +636,7 @@ const Room = ({
   onTap?: () => void;
 }) => {
   const isSleeping = reaction?.info.action === "sleep";
+  const isListening = reaction?.info.action === "sing";
   const scene: TScene = reaction?.info.scene ?? "room";
   return (
     <section
@@ -646,14 +648,19 @@ const Room = ({
       style={{ background: sceneFillOf(scene, home) }}
     >
       <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
-      {!isSleeping && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
+      {isListening && <ListeningChair />}
+      {!isSleeping && !isListening && <span className="absolute bottom-[52px] left-1/2 h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
       {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}
       <div
         className={cx(
           "absolute z-[1] -translate-x-1/2",
-          isSleeping ? "bottom-[140px] left-[calc(50%-50px)]" : "bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2",
+          isSleeping
+            ? "bottom-[140px] left-[calc(50%-50px)]"
+            : isListening
+              ? "bottom-[min(236px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2"
+              : "bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2",
         )}
       >
         {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
@@ -664,7 +671,7 @@ const Room = ({
       {isSleeping ? (
         <SleepingInBed spec={spec} label={label} />
       ) : (
-        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
+        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className={cx("absolute left-1/2 -translate-x-1/2", isListening ? "bottom-[54px]" : "bottom-[30px]")}>
           <Character
             key={reaction?.key ?? "idle"}
             spec={spec}
@@ -679,13 +686,16 @@ const Room = ({
         reaction.info.floats.map((mark, i) => (
           <span
             key={`${reaction.key}-${i}`}
-            className="pointer-events-none absolute text-[1.4rem] font-bold opacity-0 animate-[like-float_1.6s_ease-out_forwards]"
+            className={cx(
+              "pointer-events-none absolute font-bold opacity-0",
+              isListening ? "bottom-1 text-[1.8rem] animate-[note-rise_2.4s_ease-out_forwards]" : "text-[1.4rem] animate-[like-float_1.6s_ease-out_forwards]",
+            )}
             style={
               {
-                left: `${36 + i * 8}%`,
-                top: `${isSleeping ? 30 : 45}%`,
-                color: reaction.info.action === "hug" || reaction.info.action === "love" ? "#e8695a" : isSleeping ? "#ffffff" : "#f5a55a",
-                animationDelay: `${i * 0.25}s`,
+                left: isListening ? `${[6, 80, 18, 90, 30][i % 5]}%` : `${36 + i * 8}%`,
+                top: isListening ? undefined : `${isSleeping ? 30 : 45}%`,
+                color: reaction.info.action === "hug" || reaction.info.action === "love" ? "#e8695a" : isSleeping ? "#ffffff" : isListening ? ["#f3a6b8", "#8fb4e3", "#b9a4e6", "#f6cf5f", "#9ccf9a"][i % 5] : "#f5a55a",
+                animationDelay: `${i * (isListening ? 0.4 : 0.25)}s`,
                 "--drift": `${(i - (reaction.info.floats.length - 1) / 2) * 14}px`,
               } as CSSProperties
             }
@@ -762,6 +772,26 @@ const SleepingInBed = ({ spec, label }: { spec: ICharacterSpec; label: string })
     </div>
   );
 };
+
+/** 노래를 들을 때 앉는 의자. 등받이와 앉는 판은 캐릭터 뒤에 두어 다리가 앞으로 내려와 보이게 한다 */
+const ListeningChair = () => (
+  <svg
+    viewBox="0 0 150 160"
+    className="pointer-events-none absolute bottom-[24px] left-1/2 w-[150px] -translate-x-1/2 overflow-visible"
+    fill="none"
+    stroke="#2d2b28"
+    strokeWidth={4}
+    strokeLinejoin="round"
+    strokeLinecap="round"
+    aria-hidden
+  >
+    <ellipse cx={75} cy={156} rx={64} ry={6} fill="#000000" fillOpacity={0.1} stroke="none" />
+    <path d="M36 104 L33 154 M114 104 L117 154 M50 104 L49 140 M100 104 L101 140" strokeWidth={5} />
+    <path d="M30 92 C28 60 30 30 36 16 C44 6 106 6 114 16 C120 30 122 60 120 92 Z" fill="#c9966b" />
+    <path d="M50 26 C66 20 84 20 100 26" stroke="#ffffff" strokeOpacity={0.5} strokeWidth={4} />
+    <path d="M18 92 C40 86 110 86 132 92 C134 97 134 101 132 106 C110 109 40 109 18 106 C16 101 16 97 18 92 Z" fill="#f7b2c4" />
+  </svg>
+);
 
 /** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼 */
 const DoodleButton = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
