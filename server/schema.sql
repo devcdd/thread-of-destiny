@@ -259,6 +259,10 @@ alter table users add column if not exists character jsonb;
 alter table users add column if not exists home jsonb;
 -- 다마고치 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
 alter table users add column if not exists pet_gender text check (pet_gender in ('male', 'female'));
+-- 캐릭터 주인이 고른 지금 기분과 고른 때. 상대가 키우는 내 캐릭터의 표정과 말에 보이고, petMoodTTL이 지나면 보이지 않는다.
+-- 고를 수 있는 기분은 서버 petMoods가 정해서 DB에는 제약을 두지 않는다.
+alter table users add column if not exists pet_mood text;
+alter table users add column if not exists pet_mood_at timestamptz;
 -- 성별 교환권을 쓴 기록. user_id는 성별이 바뀐 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다. gender는 바꾼 뒤 성별이다.
 create table if not exists pet_gender_swaps (
     id uuid primary key default gen_random_uuid(),

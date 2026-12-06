@@ -1,6 +1,6 @@
 import { useId, useMemo, type CSSProperties } from "react";
 import { cx } from "../ui";
-import { BOTTOM, character, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
+import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "./parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -42,6 +42,7 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
     lashes: r.lashes === true,
     lash: r.lash === "short" ? "short" : undefined,
     glasses: r.glasses === true,
+    effect: isKeyOf(EFFECT, r.effect) ? r.effect : undefined,
   };
 };
 

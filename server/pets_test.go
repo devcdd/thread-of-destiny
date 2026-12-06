@@ -140,3 +140,21 @@ func TestPetAwakeBetween(t *testing.T) {
 		t.Fatalf("밤에는 배부름이 줄면 안 됩니다: %d", got.Fullness)
 	}
 }
+
+func TestFreshPetMood(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	mood := func(s string) *string { return &s }
+	at := func(d time.Duration) *time.Time { v := now.Add(-d); return &v }
+	if got := freshPetMood(mood("happy"), at(time.Hour), now); got == nil || got.Mood != "happy" {
+		t.Fatalf("한 시간 전 기분은 보여야 합니다: %+v", got)
+	}
+	if got := freshPetMood(mood("happy"), at(petMoodTTL), now); got != nil {
+		t.Fatalf("petMoodTTL이 지난 기분은 숨겨야 합니다: %+v", got)
+	}
+	if got := freshPetMood(mood("unknown"), at(time.Minute), now); got != nil {
+		t.Fatalf("모르는 기분은 숨겨야 합니다: %+v", got)
+	}
+	if got := freshPetMood(nil, nil, now); got != nil {
+		t.Fatalf("고르지 않았으면 nil이어야 합니다: %+v", got)
+	}
+}

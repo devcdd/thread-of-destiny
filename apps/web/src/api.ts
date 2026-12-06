@@ -789,6 +789,15 @@ export interface IPetHistory {
 
 export type TPetGender = "male" | "female";
 
+/** 캐릭터 주인이 고른 지금 기분. 키는 서버 petMoods와 같다 */
+export type TPetMood = "calm" | "happy" | "flutter" | "excited" | "anxious" | "sad" | "gloomy" | "sick" | "tired" | "angry" | "miss" | "busy";
+
+/** 고른 기분과 고른 때. 서버는 고른 지 4시간이 지나면 보내지 않는다 */
+export interface IPetMood {
+  mood: TPetMood;
+  at: string;
+}
+
 export interface IPet extends IPetState {
   /** 상대 캐릭터의 파츠 조합. 고르지 않았으면 null */
   character: unknown;
@@ -808,8 +817,10 @@ export interface IPet extends IPetState {
   devMode?: boolean;
   /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
-  /** 상대가 돌보는 내 캐릭터와 방. 나는 상태만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[] };
+  /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  mood?: IPetMood | null;
+  /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -835,6 +846,10 @@ export const pickPetGender = (gender: TPetGender) =>
 /** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
 export const swapPetGender = () =>
   request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST" });
+
+/** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
+export const setPetMood = (mood: TPetMood | null) =>
+  request<{ mood: IPetMood | null }>("/api/pet/mood", { method: "POST", body: JSON.stringify({ mood: mood ?? "" }) });
 
 /** 개발 서버에서만 된다. 상대나 내 캐릭터의 게이지 하나를 0으로 내린다 */
 export const drainPetGauge = (whose: "partner" | "mine", gauge: keyof IPetState["stats"]) =>

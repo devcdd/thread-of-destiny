@@ -219,7 +219,7 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 }
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
-// 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지(mine).
+// 상대의 지금 기분(mood), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분(mine).
 func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
@@ -271,6 +271,16 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	partnerMood, err := a.petMoodOf(ctx, partner)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	myMood, err := a.petMoodOf(ctx, u.ID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	free := make([]string, 0, len(freeItems))
 	for id := range freeItems {
 		free = append(free, id)
@@ -286,7 +296,8 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood}
+	state["mood"] = partnerMood
 	state["devMode"] = a.cfg.DevLogin
 	writeJSON(w, http.StatusOK, state)
 }

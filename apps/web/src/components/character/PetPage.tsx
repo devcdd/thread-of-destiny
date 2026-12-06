@@ -8,14 +8,17 @@ import {
   drainPetGauge,
   pickPetGender,
   putPartnerCharacter,
+  setPetMood,
   swapPetGender,
   type TPetGender,
   putPartnerHome,
   type IMe,
   type IPet,
   type IPetHistory,
+  type IPetMood,
   type IPetState,
   type TPetAction,
+  type TPetMood,
 } from "../../api";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
@@ -29,6 +32,7 @@ import type { ICharacterSpec } from "./parts.js";
 import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
+import { MOODS, moodInfoOf, type IMoodInfo } from "./mood";
 import { applyHomeItem, sanitizeHome, type IHome } from "./home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { ShopPanel } from "./ShopPanel";
@@ -210,9 +214,10 @@ const bottomedGaugeOf = (stats: IPet["stats"]) => GAUGES.find(gauge => stats[gau
 /** 세 게이지가 모두 0이면 눈물 웅덩이에 엎어진다. 돌보기 반응 동안에는 일어나서 반응한다 */
 const isCollapsed = (stats: IPet["stats"]) => stats.fullness <= 0 && stats.energy <= 0 && stats.happiness <= 0;
 
-/** 가장 모자란 게이지로 평소 한마디를 고른다 */
-const idleLineOf = (stats: IPet["stats"]) => {
+/** 가장 모자란 게이지로 평소 한마디를 고른다. 주인이 고른 기분이 있으면 엎어졌을 때 말고는 그 기분의 말을 한다 */
+const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
   if (isCollapsed(stats)) return "흑흑… 아무도 안 돌봐 줘";
+  if (mood) return mood.line;
   const bottomed = bottomedGaugeOf(stats);
   if (bottomed) return bottomed.line;
   const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
@@ -223,8 +228,10 @@ const idleLineOf = (stats: IPet["stats"]) => {
 };
 
 /** 가장 모자란 게이지가 60 밑이면 그 상태의 표정을 짓는다. idleLineOf와 같은 기준이다 */
-const moodFaceOf = (stats: IPet["stats"]): Partial<ICharacterSpec> => {
+const moodFaceOf = (stats: IPet["stats"], mood?: IMoodInfo): Partial<ICharacterSpec> => {
   if (isCollapsed(stats)) return { collapsed: true };
+  // 주인이 직접 고른 기분이라 바닥난 게이지 표정보다 먼저 보여 준다. 바닥난 게이지는 게이지 칸의 배고픔, 삐짐 표시로 알 수 있다.
+  if (mood) return mood.face;
   const bottomed = bottomedGaugeOf(stats);
   if (bottomed) return bottomed.face;
   const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
@@ -343,6 +350,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           home={mine.home}
           stats={mine.stats}
           history={mine.history}
+          mood={mine.mood}
+          myName={me.user.nickname}
           partnerName={partnerName}
           topBar={topBar}
           onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
@@ -390,6 +399,7 @@ const PetGame = ({
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
   // 상대가 키우는 내 캐릭터. 산책 갈 때 옆에서 같이 걷는다. 아직 성별을 고르지 않았으면 혼자 간다.
   const walkMate = pet.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined;
+  const partnerMood = moodInfoOf(pet.mood?.mood);
   const [mode, setMode] = useState<TMode>("care");
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -625,7 +635,7 @@ const PetGame = ({
   const shown = reaction
     ? { ...base, ...reaction.pose }
     : mode === "care"
-      ? { ...base, ...moodFaceOf(pet.stats) }
+      ? { ...base, ...moodFaceOf(pet.stats, partnerMood) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const [ambientLine] = useBriefly(
     mode === "home" || pickedHome.length > 0
@@ -634,7 +644,7 @@ const PetGame = ({
         ? "어때, 잘 어울려?"
         : mode === "shop"
           ? "뭐 사 줄 거야?"
-          : idleLineOf(pet.stats),
+          : idleLineOf(pet.stats, partnerMood),
   );
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
 
@@ -649,6 +659,7 @@ const PetGame = ({
         }
         spec={shown}
         walkMate={walkMate}
+        badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
         home={home}
         label={`${partnerName}의 캐릭터`}
         bubble={bubble}
@@ -926,21 +937,40 @@ const MyPetStatus = ({
   home,
   stats,
   history,
+  mood,
+  myName,
   partnerName,
   topBar,
   onDrain,
   isEmpty,
 }: {
-  character: unknown;
+  character: ICharacterSpec;
   home: unknown;
   stats: IPet["stats"];
   history?: IPetHistory[];
+  mood?: IPetMood | null;
+  myName: string;
   partnerName: string;
   topBar: ReactNode;
   onDrain?: (gauge: TGaugeKey) => void;
   isEmpty: boolean;
 }) => {
-  const [line, replayLine] = useBriefly(idleLineOf(stats));
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [isPickingMood, setIsPickingMood] = useState(false);
+  const moodInfo = moodInfoOf(mood?.mood);
+  const [line] = useBriefly(idleLineOf(stats, moodInfo));
+  const pickMood = async (next: TPetMood | null) => {
+    try {
+      const result = await setPetMood(next);
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev?.mine ? { ...prev, mine: { ...prev.mine, mood: result.mood } } : prev));
+      haptic("success");
+      toast(next ? `${partnerName}에게 지금 상태를 알려 줬어요` : "상태를 지웠어요", "success");
+      setIsPickingMood(false);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "상태를 고르지 못했어요", "error");
+    }
+  };
   if (isEmpty) {
     return (
       <>
@@ -957,20 +987,106 @@ const MyPetStatus = ({
     <>
       <Room
         topBar={topBar}
-        spec={{ ...sanitizeCharacter(character), ...moodFaceOf(stats) }}
+        spec={{ ...character, ...moodFaceOf(stats, moodInfo) }}
         home={sanitizeHome(home)}
         label="내 캐릭터"
         bubble={line}
-        tapLabel="내 캐릭터의 한마디 보기"
-        onTap={replayLine}
+        tapLabel="지금 내 상태 고르기"
+        onTap={() => setIsPickingMood(true)}
+        badge={
+          <MoodBadge at={mood?.at} onClick={() => setIsPickingMood(true)}>
+            {moodInfo?.label ?? "상태 고르기"}
+          </MoodBadge>
+        }
       />
       <Gauges stats={stats} onDrain={onDrain} />
       <PanelScroll>
-        <p className="text-[0.9rem] break-keep text-muted">내 다마고치는 {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 여기서는 상태만 볼 수 있어요.</p>
+        <p className="text-[0.9rem] break-keep text-muted">
+          {josa(myName, "은", "는")} {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
+        </p>
         <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
         <HistoryList history={history} />
       </PanelScroll>
+      {isPickingMood && (
+        <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} onPick={pickMood} onClose={() => setIsPickingMood(false)} />
+      )}
     </>
+  );
+};
+
+// 얼굴 둘레만 잘라서 작은 칸에서도 표정이 잘 보이게 한다. 모자 윗부분은 잘린다.
+const MOOD_CROP = "20 6 160 150";
+
+/** 지금 내 기분을 고르는 팝업. 화면 문구에서는 기분을 "상태"라고 부른다. 칸마다 내 캐릭터가 그 기분의 표정을 짓는다. 고르면 바로 저장하고 닫는다 */
+const MoodPicker = ({
+  character,
+  current,
+  partnerName,
+  onPick,
+  onClose,
+}: {
+  character: ICharacterSpec;
+  current?: TPetMood;
+  partnerName: string;
+  onPick: (mood: TPetMood | null) => Promise<void>;
+  onClose: () => void;
+}) => {
+  const [isSaving, setIsSaving] = useState(false);
+  const pick = async (mood: TPetMood | null) => {
+    haptic("selection");
+    setIsSaving(true);
+    await onPick(mood);
+    setIsSaving(false);
+  };
+  return (
+    <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose}>
+      <p className="mb-3 text-[0.85rem] break-keep text-muted">
+        고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요.
+      </p>
+      <div role="radiogroup" aria-label="지금 상태" className="grid grid-cols-4 gap-2">
+        {MOODS.map(info => (
+          <button
+            key={info.mood}
+            type="button"
+            role="radio"
+            aria-checked={current === info.mood}
+            disabled={isSaving}
+            onClick={() => void pick(info.mood)}
+            className={cx(
+              "flex flex-col items-center rounded-2xl border-2 pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
+              current === info.mood ? "border-ink bg-paper" : "border-line bg-card",
+            )}
+          >
+            <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} />
+            <span className="mt-0.5 text-[0.8rem] leading-tight font-bold whitespace-nowrap">{info.label}</span>
+          </button>
+        ))}
+      </div>
+      {current && (
+        <Button onClick={() => void pick(null)} disabled={isSaving} className="mt-4 w-full">
+          상태 지우기
+        </Button>
+      )}
+    </Modal>
+  );
+};
+
+/** 방 왼쪽 아래에 띄우는 지금 기분 표시. 게이지 "기분"과 헷갈리지 않게 "지금 설렘"처럼 쓴다. onClick을 주면 눌러서 기분을 고른다 */
+const MoodBadge = ({ at, onClick, children }: { at?: string; onClick?: () => void; children: ReactNode }) => {
+  const className = "flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/85 px-3 py-1.5 text-[0.85rem] text-[#2d2b28] shadow-sm backdrop-blur";
+  const content = (
+    <>
+      <span className="text-[#2d2b28]/60">지금</span>
+      <span className="font-bold">{children}</span>
+      {at && <span className="text-[0.75rem] text-[#2d2b28]/50">{agoOf(at)}</span>}
+    </>
+  );
+  return onClick ? (
+    <button type="button" onClick={onClick} className={cx(className, "active:scale-95")}>
+      {content}
+    </button>
+  ) : (
+    <p className={className}>{content}</p>
   );
 };
 
@@ -1059,6 +1175,7 @@ const Room = ({
   reaction,
   tapLabel,
   onTap,
+  badge,
   isEmpty = false,
 }: {
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
@@ -1075,6 +1192,8 @@ const Room = ({
   reaction?: IReaction;
   tapLabel: string;
   onTap?: () => void;
+  /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
+  badge?: ReactNode;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
@@ -1147,6 +1266,7 @@ const Room = ({
           />
         </span>
       )}
+      {badge && <div className="absolute bottom-3 left-3 z-10">{badge}</div>}
       {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
       {reaction &&
         reaction.info.floats.map((mark, i) => (
