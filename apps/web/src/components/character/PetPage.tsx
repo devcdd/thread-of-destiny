@@ -26,6 +26,7 @@ import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
+import { usePageScrollLock } from "../../pageScrollLock";
 import { useToast } from "../Toast";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
@@ -266,20 +267,6 @@ const RAPID_MAX = 30;
 const formatWait = (seconds: number) => (seconds >= 3600 ? `${Math.ceil(seconds / 3600)}시간 뒤` : `${Math.max(1, Math.ceil(seconds / 60))}분 뒤`);
 
 /** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
-/**
- * 다마고치 화면에 있는 동안 페이지 전체가 스크롤되거나 iOS에서 통째로 끌려 내려오지 않게 막는다. 아래 패널의 안쪽 스크롤만 남긴다.
- * 팝업의 useScrollLock은 body를 붙잡아서, 겹쳐 열려도 서로 풀지 않게 이쪽은 html만 건드린다.
- */
-const usePageScrollLock = () => {
-  useLayoutEffect(() => {
-    const { style } = document.documentElement;
-    // 앞 화면에서 내려 둔 스크롤이 남아 있으면 잠긴 채로 방 위쪽이 잘려 보인다.
-    window.scrollTo(0, 0);
-    Object.assign(style, { overflow: "hidden", overscrollBehavior: "none" });
-    return () => void Object.assign(style, { overflow: "", overscrollBehavior: "" });
-  }, []);
-};
-
 // 시간이 지나 줄어든 게이지와 풀린 기분을 화면을 켜 둔 채로도 따라간다. 상대가 바꾼 것은 ChangeWatcher가 더 빨리 알려 준다.
 const PET_REFRESH_MS = 60_000;
 

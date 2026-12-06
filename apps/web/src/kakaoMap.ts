@@ -9,6 +9,8 @@ export interface IKakaoMap {
   getLevel: () => number;
   setLevel: (level: number, options?: { anchor?: TKakaoLatLng }) => void;
   setCenter: (point: TKakaoLatLng) => void;
+  /** 가까운 곳이면 부드럽게 옮겨 간다 */
+  panTo: (point: TKakaoLatLng) => void;
   /** 지도를 담은 요소의 크기가 바뀌면 불러야 한다. 창 크기가 바뀔 때는 SDK가 알아서 부른다 */
   relayout: () => void;
   /** 주어진 영역이 다 보이게 중심과 확대 단계를 맞춘다. 여백은 px이다 */
