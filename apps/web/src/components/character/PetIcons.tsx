@@ -303,3 +303,34 @@ export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string
     <path d="M24 3.6c8.4-.4 16.6 4 19.2 11.6 2.6 7.8.4 17-5.6 22.2-6 5.2-15.8 6.6-23 3.2C7.4 37.2 3.4 29.6 3.8 22 4.2 13.4 9.6 6.2 17 4.4c2.2-.6 4.6-.8 7-.8Z" fill={fill} strokeWidth={2.2} />
   </Doodle>
 );
+
+/** 애정 레벨. 반짝이는 분홍 하트에 초록 잎이 하나 돋아 있다. 잎은 경험치 바 색과 같다 */
+export const AffectionIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 40.4c-8.6-5.8-15-11.2-15-18.4 0-4.6 3.2-7.8 7.2-7.8 3.4 0 6.2 2.2 7.8 5.8 1.6-3.6 4.4-5.8 7.8-5.8 4 0 7.2 3.2 7.2 7.8 0 7.2-6.4 12.6-15 18.4Z" fill="#f3a6b8" />
+    <path d="M15.4 19.4c-1.2.2-2 1.2-2 2.6" stroke="#ffffff" strokeWidth={2.2} />
+    <path d="M24 19.8c-.4-4.4.8-8.6 4-11.6" strokeWidth={2.2} />
+    <path d="M27.4 9.2c2.6-3.2 6.8-4 10-2.6-1.4 3.4-5.6 5.4-10 2.6Z" fill="#7cc576" strokeWidth={2} />
+    <path d="M40.6 26.6l.8 2 2.2.4-1.6 1.4.4 2.2-1.8-1.1-2 1 .5-2.2-1.6-1.5 2.2-.2Z" fill="#f6cf5f" strokeWidth={1.6} />
+    <ellipse cx="17.6" cy="27.6" rx="2.2" ry="1.3" fill="#e8695a" stroke="none" opacity={0.45} />
+    <ellipse cx="30.4" cy="27.6" rx="2.2" ry="1.3" fill="#e8695a" stroke="none" opacity={0.45} />
+    <path d="M21.4 25.6c1.6 1.4 3.6 1.4 5.2 0" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 아직 닿지 않은 레벨 보상. 손그림 자물쇠 */
+export const PadlockIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M16.4 21.6v-5.2c0-4.6 3.4-8 7.6-8s7.6 3.4 7.6 8v5.2" strokeWidth={3} />
+    <path d="M12.6 21.4c7.6-.6 15.2-.6 22.8 0 .8 5.4.8 10.8 0 16.2-7.6.6-15.2.6-22.8 0-.8-5.4-.8-10.8 0-16.2Z" fill="#f6cf5f" />
+    <path d="M24 27.4v4.4" strokeWidth={3} />
+  </Doodle>
+);
+
+/** 이미 받은 레벨 보상. 동그라미 안의 체크 */
+export const ClaimedIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 6.4c9.6-.2 17.4 7.4 17.6 17 .2 9.8-7.6 17.8-17.4 18-9.8.2-17.8-7.6-18-17.4-.2-9.8 7.8-17.4 17.8-17.6Z" fill="#7cc576" />
+    <path d="M15.6 24.4l6 5.8 11-12" stroke="#ffffff" strokeWidth={3.4} />
+  </Doodle>
+);

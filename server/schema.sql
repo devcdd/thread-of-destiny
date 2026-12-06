@@ -300,6 +300,8 @@ create table if not exists pet_cares (
     created_at timestamptz not null default now()
 );
 create index if not exists pet_cares_to_user on pet_cares (to_user_id, created_at desc);
+-- 이 돌보기로 게이지가 실제로 오른 양. 애정 레벨 경험치이고, 게이지가 100이라 더 오르지 않으면 0이다. 연타를 모아 여러 줄을 넣을 때는 첫 줄에만 적는다.
+alter table pet_cares add column if not exists xp int not null default 0;
 -- 다마고치 의상 상점에서 산 옷. user_id는 옷을 입을 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다.
 -- item은 "칸:파츠"(예: top:hoodie)이고 같은 옷은 캐릭터마다 한 번만 산다.
 create table if not exists character_items (
@@ -384,11 +386,12 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- reason이 entry면 그날(day) 처음 남긴 일상 기록으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
+-- level이면 다마고치 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -398,6 +401,23 @@ create table if not exists point_grants (
     check (reason <> 'entry' or day is not null)
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 level이 없을 때만 다시 건다.
+do $$
+begin
+    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%level%') then
+        alter table point_grants drop constraint if exists point_grants_reason_check;
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level'));
+    end if;
+end $$;
+-- 다마고치 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
+create table if not exists pet_level_rewards (
+    pet_id uuid not null references users(id) on delete cascade,
+    level int not null check (level >= 2),
+    claimed_by uuid not null references users(id) on delete cascade,
+    grant_id uuid not null references point_grants(id) on delete cascade,
+    claimed_at timestamptz not null default now(),
+    primary key (pet_id, level)
+);
 -- 선물. 보낸 사람의 실타래에서 price만큼 빠진다. seen_at은 받은 사람이 화면에서 선물을 열어 본 때다.
 create table if not exists gifts (
     id uuid primary key default gen_random_uuid(),

@@ -5,6 +5,7 @@ import {
   ApiError,
   buyCharacterItem,
   carePet,
+  claimPetLevelReward,
   drainPetGauge,
   pickPetGender,
   putPartnerCharacter,
@@ -14,6 +15,7 @@ import {
   putPartnerHome,
   type IMe,
   type IPet,
+  type IPetAffection,
   type IPetHistory,
   type IPetMood,
   type IPetState,
@@ -25,11 +27,11 @@ import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { useToast } from "../Toast";
-import { Button, cx, Modal } from "../ui";
+import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { MOODS, moodInfoOf, type IMoodInfo } from "./mood";
@@ -298,6 +300,25 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     }
   };
 
+  const [isLevelOpen, setIsLevelOpen] = useState(false);
+  // 내 다마고치의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
+  const affection = view === "mine" ? mine?.affection : pet?.affection;
+  const canClaim = view === "partner";
+  const hasReward = canClaim && !!affection?.rewards?.some(reward => !reward.claimed && reward.level <= affection.level);
+  /** 받은 실타래 수를 돌려준다. 받지 못했으면 알림을 띄우고 0이다 */
+  const claimReward = async (level?: number) => {
+    try {
+      const result = await claimPetLevelReward(level);
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, affection: result.affection, points: result.points } : prev));
+      haptic("success");
+      return result.claimed;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "보상을 받지 못했어요", "error");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
+      return 0;
+    }
+  };
+
   const switchView = (value: "partner" | "mine") => {
     if (view === value) return;
     haptic("selection");
@@ -309,9 +330,22 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const topBar = (
     <>
-      <DoodleButton label="나가기" onClick={goBack}>
-        <DoorIcon className="size-8" />
-      </DoodleButton>
+      <div className="flex items-center gap-2">
+        <DoodleButton label="나가기" onClick={goBack}>
+          <DoorIcon className="size-8" />
+        </DoodleButton>
+        {affection && (
+          <LevelBadge
+            level={affection.level}
+            hasReward={hasReward}
+            isFever={!!affection.fever}
+            onClick={() => {
+              haptic("selection");
+              setIsLevelOpen(true);
+            }}
+          />
+        )}
+      </div>
       {mine && (
         <div role="tablist" aria-label="누구의 다마고치를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
@@ -352,6 +386,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           history={mine.history}
           mood={mine.mood}
           myName={me.user.nickname}
+          affection={mine.affection}
           partnerName={partnerName}
           topBar={topBar}
           onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
@@ -368,6 +403,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         />
       ) : (
         <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
+      )}
+      {isLevelOpen && affection && (
+        <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} onClose={() => setIsLevelOpen(false)} />
       )}
     </main>
   );
@@ -422,7 +460,12 @@ const PetGame = ({
 
   const sendCare = async (action: TPetAction, count = 1) => {
     const next: IPetState = await carePet(action, count);
+    const before = queryClient.getQueryData<IPet>(queryKeys.pet)?.affection?.level;
     queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
+    if (before && next.affection && next.affection.level > before) {
+      haptic("success");
+      toast(`애정 레벨 Lv.${next.affection.level} 달성! 레벨을 눌러 실타래를 받아 보세요`, "success");
+    }
   };
 
   const flushRapid = () => {
@@ -668,6 +711,7 @@ const PetGame = ({
         onTap={() => mode === "care" && void care(ACTIONS.find(info => info.action === "pat")!)}
       />
 
+      <AffectionBar affection={pet.affection} />
       <Gauges stats={pet.stats} onDrain={onDrain} />
 
       <div role="tablist" className="flex shrink-0 gap-1 border-y border-line bg-card px-2 py-1">
@@ -939,6 +983,7 @@ const MyPetStatus = ({
   history,
   mood,
   myName,
+  affection,
   partnerName,
   topBar,
   onDrain,
@@ -950,6 +995,7 @@ const MyPetStatus = ({
   history?: IPetHistory[];
   mood?: IPetMood | null;
   myName: string;
+  affection?: IPetAffection;
   partnerName: string;
   topBar: ReactNode;
   onDrain?: (gauge: TGaugeKey) => void;
@@ -999,6 +1045,7 @@ const MyPetStatus = ({
           </MoodBadge>
         }
       />
+      <AffectionBar affection={affection} />
       <Gauges stats={stats} onDrain={onDrain} />
       <PanelScroll>
         <p className="text-[0.9rem] break-keep text-muted">
@@ -1089,6 +1136,224 @@ const MoodBadge = ({ at, onClick, children }: { at?: string; onClick?: () => voi
     <p className={className}>{content}</p>
   );
 };
+
+// 애정 경험치 색. 배부름, 기운, 기분 게이지 색과 겹치지 않는 초록이고 AffectionIcon의 잎과 같다.
+const XP_GREEN = "#7cc576";
+
+const levelProgressOf = ({ xp, levelXp, nextXp }: IPetAffection) => (nextXp > levelXp ? Math.min(1, Math.max(0, (xp - levelXp) / (nextXp - levelXp))) : 0);
+
+// 경험치 바 테두리. 100 x 10 판에 손으로 그은 듯 위아래 선을 살짝 출렁이게 그리고, 바 크기에 맞춰 늘린다.
+const XP_TRACK_PATH = "M1.4 2.4C18 1.2 42 2.8 66 1.8 80 1.3 92 2.1 98.6 2.5 99.5 4.4 99.4 6.3 98.5 8 82 8.9 56 7.7 31 8.5 18 8.8 8 8.2 1.5 7.8.6 6 .6 4.1 1.4 2.4Z";
+
+/**
+ * 애정 경험치 바. 다음 레벨까지 얼마나 남았는지 눈으로 세기 쉽게 10칸으로 나눠 긋는다.
+ * 말풍선처럼 테두리와 칸 선을 손으로 그은 듯 삐뚤빼뚤하게 그린다
+ */
+const XpTrack = ({ affection, className }: { affection: IPetAffection; className: string }) => {
+  const percent = Math.round(levelProgressOf(affection) * 100);
+  const id = `xp${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className={className}>
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full overflow-visible text-ink" aria-hidden>
+        <defs>
+          <clipPath id={`${id}clip`}>
+            <path d={XP_TRACK_PATH} />
+          </clipPath>
+          <filter id={`${id}wobble`} x="-2%" y="-40%" width="104%" height="180%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves={2} seed={7} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale={1.2} xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+        <path d={XP_TRACK_PATH} fill="var(--color-paper)" />
+        <g clipPath={`url(#${id}clip)`}>
+          <rect x={0} y={0} height={10} width={percent} fill={XP_GREEN} className="transition-[width] duration-700" />
+          <path
+            d={XP_DIVIDERS}
+            stroke="currentColor"
+            strokeOpacity={0.3}
+            strokeWidth={1.4}
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
+        <path d={XP_TRACK_PATH} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" filter={`url(#${id}wobble)`} />
+      </svg>
+    </div>
+  );
+};
+
+// 칸 선 9개. 위아래 끝을 조금씩 엇갈려 손으로 그은 것처럼 기울인다.
+const XP_DIVIDERS = Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10 + (i % 2 ? 0.3 : -0.3)} 0 L${(i + 1) * 10 + (i % 2 ? -0.2 : 0.3)} 10`).join(" ");
+
+/**
+ * 방 아래, 게이지 칸 바로 위에 여백 없이 붙는 애정 경험치 바. 바깥 모양은 반듯하게 두고,
+ * 채워진 끝과 칸 선만 손으로 그은 듯 삐뚤빼뚤하다. 팝업의 바는 XpTrack처럼 테두리까지 그린다
+ */
+const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
+  const id = `xpbar${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  if (!affection) return null;
+  const percent = Math.round(levelProgressOf(affection) * 100);
+  return (
+    <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 shrink-0 border-b border-ink/30 bg-ink/10">
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full text-ink" aria-hidden>
+        <defs>
+          <filter id={id} x="-2%" y="-20%" width="104%" height="140%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves={2} seed={3} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale={1.4} xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+        {percent > 0 && <path d={`M-2 -1 H${percent} C${percent + 0.5} 3 ${percent - 0.5} 7 ${percent + 0.3} 11 H-2 Z`} fill={XP_GREEN} filter={`url(#${id})`} />}
+        <path d={XP_DIVIDERS} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" filter={`url(#${id})`} />
+      </svg>
+    </div>
+  );
+};
+
+/** 나가기 버튼 오른쪽에 띄우는 애정 레벨. 받을 보상이 있으면 빨간 점을, 기념일이라 경험치가 두 배면 ×2를 단다 */
+const LevelBadge = ({ level, hasReward, isFever, onClick }: { level: number; hasReward: boolean; isFever: boolean; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}`}
+    className="relative flex h-10 items-center gap-0.5 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur active:scale-95"
+  >
+    <AffectionIcon className="size-8" />
+    <span className="tabular-nums">Lv.{level}</span>
+    {isFever && <span className="ml-1 rounded-full px-1.5 text-[0.72rem] leading-[1.15rem] text-white" style={{ background: XP_GREEN }}>×2</span>}
+    {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
+  </button>
+);
+
+/** 애정 레벨 팝업. 돌보는 사람(canClaim)은 레벨마다 실타래 보상을 받는다. 받은 보상도 빼지 않고 연하게 남겨서 깬 레벨이 보이게 한다 */
+const AffectionModal = ({
+  affection,
+  partnerName,
+  canClaim,
+  onClaim,
+  onClose,
+}: {
+  affection: IPetAffection;
+  partnerName: string;
+  canClaim: boolean;
+  onClaim: (level?: number) => Promise<number>;
+  onClose: () => void;
+}) => {
+  const [isClaiming, setIsClaiming] = useState(false);
+  const [received, setReceived] = useState<{ points: number; levels: number[] }>();
+  const listRef = useRef<HTMLDivElement>(null);
+  // 받은 보상이 쌓이면 목록이 길어져서, 열 때 아직 받지 않은 첫 보상이 위에 오게 내려 둔다.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const first = list?.querySelector<HTMLElement>("[data-first-open]");
+    if (list && first) list.scrollTop = first.offsetTop - 4;
+  }, []);
+  const rewards = affection.rewards ?? [];
+  const claimable = rewards.filter(reward => !reward.claimed && reward.level <= affection.level);
+  const firstOpenLevel = rewards.find(reward => !reward.claimed)?.level;
+  const claim = async (level?: number) => {
+    const levels = level ? [level] : claimable.map(reward => reward.level);
+    setIsClaiming(true);
+    const points = await onClaim(level);
+    setIsClaiming(false);
+    if (points > 0) setReceived({ points, levels });
+  };
+  const format = (n: number) => n.toLocaleString("ko-KR");
+  return (
+    <>
+      {/* 받은 실타래 팝업이 위에 떠 있는 동안 Esc를 눌러도 이 팝업까지 같이 닫히지 않게 한다. */}
+      <Modal label="애정 레벨" title="애정 레벨" onClose={onClose} dismissible={!received}>
+        <div className="flex items-center gap-3">
+          <AffectionIcon className="size-14 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="text-[1.35rem] font-bold tabular-nums">Lv.{affection.level}</span>
+              <span className="text-[0.8rem] text-muted tabular-nums">다음 레벨까지 {format(affection.nextXp - affection.xp)}</span>
+            </p>
+            <XpTrack affection={affection} className="mt-1.5 h-4.5" />
+          </div>
+        </div>
+        <p className="mt-3 text-[0.85rem] break-keep text-muted">
+          {canClaim
+            ? "배부름, 기운, 기분을 채워 준 만큼 경험치가 쌓여요. 70 위로 채운 만큼은 두 배로 쌓이고, 가득 찬 게이지는 더 채워도 쌓이지 않아요."
+            : `${josa(partnerName, "이", "가")} 내 다마고치를 채워 준 만큼 경험치가 쌓여요. 레벨 보상은 ${josa(partnerName, "이", "가")} 받아요.`}
+        </p>
+        {affection.fever && (
+          <p className="mt-2 rounded-xl px-3 py-2 text-[0.85rem] font-bold break-keep" style={{ background: `${XP_GREEN}26` }}>
+            오늘은 {josa(affection.fever, "이라", "라")} 경험치가 두 배로 쌓여요
+          </p>
+        )}
+        {canClaim && rewards.length > 0 && (
+          <section className="mt-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold">레벨 보상</h3>
+              {claimable.length > 1 && (
+                <Button variant="primary" onClick={() => void claim()} disabled={isClaiming} className="h-9 px-4">
+                  모두 받기
+                </Button>
+              )}
+            </div>
+            <div ref={listRef} className="relative mt-1 max-h-[min(22rem,45dvh)] overflow-y-auto overscroll-contain">
+              <ul className="divide-y divide-line">
+                {rewards.map(reward => {
+                  const isReached = reward.level <= affection.level;
+                  return (
+                    <li
+                      key={reward.level}
+                      data-first-open={reward.level === firstOpenLevel || undefined}
+                      className={cx("flex items-center gap-3 py-2.5", reward.claimed && "opacity-40")}
+                    >
+                      <span className={cx("w-12 shrink-0 font-bold tabular-nums", !isReached && "text-muted")}>Lv.{reward.level}</span>
+                      <span className="flex flex-1 items-center gap-1 font-bold tabular-nums">
+                        <YarnIcon />
+                        {format(reward.points)}
+                        {reward.bonus && <span className="ml-1 rounded-full bg-[#7cc576] px-1.5 text-[0.72rem] leading-[1.15rem] text-white">3배</span>}
+                      </span>
+                      {reward.claimed ? (
+                        <span className="flex items-center gap-1 text-[0.8rem] font-bold">
+                          <ClaimedIcon className="size-6" />
+                          받았어요
+                        </span>
+                      ) : isReached ? (
+                        <Button variant="primary" onClick={() => void claim(reward.level)} disabled={isClaiming} className="h-9 px-4">
+                          받기
+                        </Button>
+                      ) : (
+                        <PadlockIcon className="size-9" />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </section>
+        )}
+      </Modal>
+      {/* Modal은 포털 없이 그 자리에 그려서, 레벨 팝업 안이 아니라 옆에 둬야 화면 전체를 덮는다. */}
+      {received && <LevelRewardReceived {...received} onClose={() => setReceived(undefined)} />}
+    </>
+  );
+};
+
+/** 레벨 보상을 받으면 띄우는 팝업. 운영자가 실타래를 보냈을 때 뜨는 팝업(GiftWatcher)과 같은 모양이다 */
+const LevelRewardReceived = ({ points, levels, onClose }: { points: number; levels: number[]; onClose: () => void }) => (
+  <Modal label="받은 실타래" onClose={onClose}>
+    <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
+      <YarnIcon className="my-4 size-24" />
+      <p className="mt-3 flex items-center justify-center gap-1.5 text-[1.05rem] font-bold break-keep">
+        <span>실타래 {points.toLocaleString("ko-KR")}개를 받았어요</span>
+        <HeartIcon filled className="size-5 shrink-0 text-thread" />
+      </p>
+      <p className="mt-1.5 text-[0.9rem] break-keep text-muted">
+        {levels.length > 1 ? `애정 레벨 Lv.${levels[0]}부터 Lv.${levels[levels.length - 1]}까지 보상` : `애정 레벨 Lv.${levels[0]} 보상`}
+      </p>
+    </div>
+    <div className="mt-6 flex justify-center">
+      <Button variant="primary" onClick={onClose}>
+        고마워요
+      </Button>
+    </div>
+  </Modal>
+);
 
 // 게이지가 이 값 이하면 아래 bottom 상태가 된다.
 const PET_STAT_LOW = 10;

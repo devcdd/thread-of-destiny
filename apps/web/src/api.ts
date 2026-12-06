@@ -779,6 +779,23 @@ export interface IPetState {
   waitSeconds: Record<TPetAction, number>;
   /** 행동마다 지금까지 한 횟수와 마지막 시각. 한 번도 안 한 행동은 없다. 예전 서버는 보내지 않는다 */
   history?: IPetHistory[];
+  /** 상대 캐릭터의 애정 레벨과 보상. 예전 서버는 보내지 않는다 */
+  affection?: IPetAffection;
+}
+
+/** 애정 레벨. 게이지를 실제로 채운 양이 경험치(xp)로 쌓인다 */
+export interface IPetAffection {
+  level: number;
+  /** 누적 경험치 */
+  xp: number;
+  /** 지금 레벨이 시작된 누적 경험치 */
+  levelXp: number;
+  /** 다음 레벨이 되는 누적 경험치 */
+  nextXp: number;
+  /** 오늘이 기념일이나 생일이면 그 이름(예: 100일). 이날은 경험치가 두 배로 쌓인다 */
+  fever?: string;
+  /** 2레벨부터 40레벨까지의 실타래 보상이고, 레벨이 35를 넘으면 지금 레벨보다 5레벨 앞까지 늘어난다. 돌보는 사람에게만 온다. bonus면 5의 배수 레벨이라 3배다 */
+  rewards?: { level: number; points: number; claimed: boolean; bonus?: boolean }[];
 }
 
 export interface IPetHistory {
@@ -820,7 +837,7 @@ export interface IPet extends IPetState {
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null };
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -850,6 +867,10 @@ export const swapPetGender = () =>
 /** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
 export const setPetMood = (mood: TPetMood | null) =>
   request<{ mood: IPetMood | null }>("/api/pet/mood", { method: "POST", body: JSON.stringify({ mood: mood ?? "" }) });
+
+/** 애정 레벨 보상을 받는다. level을 빼면 받을 수 있는 것을 모두 받는다. 받을 게 없으면 409가 온다 */
+export const claimPetLevelReward = (level = 0) =>
+  request<{ affection: IPetAffection; points: number; claimed: number }>("/api/pet/level-rewards", { method: "POST", body: JSON.stringify({ level }) });
 
 /** 개발 서버에서만 된다. 상대나 내 캐릭터의 게이지 하나를 0으로 내린다 */
 export const drainPetGauge = (whose: "partner" | "mine", gauge: keyof IPetState["stats"]) =>

@@ -219,7 +219,7 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 }
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
-// 상대의 지금 기분(mood), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분(mine).
+// 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨(mine).
 func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
@@ -281,6 +281,24 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	affection, err := petAffectionOf(ctx, a.db, partner, true)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	myAffection, err := petAffectionOf(ctx, a.db, u.ID, false)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	fever, err := a.feverToday(ctx, *u.CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if fever != nil {
+		affection.Fever, myAffection.Fever = fever.Title, fever.Title
+	}
 	free := make([]string, 0, len(freeItems))
 	for id := range freeItems {
 		free = append(free, id)
@@ -296,8 +314,9 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood, "affection": myAffection}
 	state["mood"] = partnerMood
+	state["affection"] = affection
 	state["devMode"] = a.cfg.DevLogin
 	writeJSON(w, http.StatusOK, state)
 }
@@ -322,6 +341,11 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(r)
+	fever, err := a.feverToday(ctx, *u.CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -349,8 +373,17 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, petBusyMessages[body.Action])
 		return
 	}
-	if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at) select $1, $2, $3, $4 from generate_series(1, $5)`,
-		u.ID, partner, body.Action, now, count); err != nil {
+	before := petStatsOf(cares, now)
+	for range count {
+		cares = append(cares, petCare{Action: body.Action, At: now})
+	}
+	xp := petXPGained(before, petStatsOf(cares, now))
+	if fever != nil {
+		xp *= petXPFeverTimes
+	}
+	if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at, xp)
+		select $1, $2, $3, $4, case when g = 1 then $6 else 0 end from generate_series(1, $5) g`,
+		u.ID, partner, body.Action, now, count, xp); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -359,15 +392,21 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	affection, err := petAffectionOf(ctx, tx, partner, true)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if fever != nil {
+		affection.Fever = fever.Title
+	}
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	for range count {
-		cares = append(cares, petCare{Action: body.Action, At: now})
-	}
 	state := petStateOf(cares, now)
 	state["history"] = history
+	state["affection"] = affection
 	writeJSON(w, http.StatusOK, state)
 }
 
