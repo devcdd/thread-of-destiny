@@ -35,9 +35,3 @@ export function formatTravelTime(seconds: number): string {
   const hours = Math.round(seconds / 3600);
   return join(unit(Math.floor(hours / 24), "일"), unit(hours % 24, "시간"));
 }
-
-/**
- * 지도 위에서 움직이는 데 쓸 시간(ms). 실제 시간을 그대로 쓸 수 없어서 로그 눈금으로 줄인다.
- * 빛은 눈 깜빡할 새에, 거북이는 한참 걸려 가서 서로 빠르기 차이가 보이게 한다.
- */
-export const tripDurationMs = (seconds: number) => Math.min(9000, 300 + 1000 * Math.max(0, Math.log10(seconds) - 1));
