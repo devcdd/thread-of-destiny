@@ -216,6 +216,9 @@ const refreshSession = () => {
   return refreshing;
 };
 
+// 이 화면(탭이나 앱 창 하나)의 이름. 서버가 이 화면에서 쓴 변경을 이 화면에는 다시 알리지 않는 데 쓴다(server/changes.go).
+const CLIENT_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+
 export const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const sendWith = (session: ISession | undefined) =>
     send(path, {
@@ -223,6 +226,7 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
       headers: {
         ...(init.body && !(init.body instanceof Blob) ? { "Content-Type": "application/json" } : {}),
         ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+        "X-Client-Id": CLIENT_ID,
         ...init.headers,
       },
     });
@@ -236,6 +240,14 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
 };
 
 export const getProviders = () => request<IProviders>("/api/auth/providers");
+
+/** 이 화면 말고 다른 곳에서 우리 커플의 데이터가 바뀐 횟수를 영역별로 센 번호. boot는 서버가 켜진 시각이라, 달라지면 번호를 새로 세기 시작한 것이다 */
+export interface IChanges {
+  boot: number;
+  revs: Record<string, number>;
+}
+
+export const getChanges = () => request<IChanges>("/api/changes");
 
 /** 카카오 로그인을 마친 뒤 code와 PKCE verifier를 세션으로 바꾼다 */
 export const exchangeKakaoCode = async (code: string, codeVerifier: string) => {

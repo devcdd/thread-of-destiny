@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
+import { ChangeWatcher } from "./changes";
 import { colorsOf } from "./colors";
 import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
@@ -400,6 +401,7 @@ const AppBody = () => {
         <div key={me.user.id}>
           {renderPage(me)}
           {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
+          {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher />}
           {me.partner && me.couple && !me.user.leavingOn && (
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}

@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getReceivedPoke } from "../api";
+import { queryKeys } from "../queries";
 import { getAppInfo } from "../nativeApp";
 import { pokeMessage } from "../pokeMessage";
 import { useToast } from "./Toast";
 
-const CHECK_MS = 10_000;
 // 오래 자리를 비웠다 돌아왔을 때 몇 시간 전 찌르기를 지금 온 것처럼 알리지 않는다.
 const FRESH_MS = 10 * 60_000;
 const SEEN_KEY = "tod.pokeSeenAt";
@@ -26,7 +26,7 @@ const writeSeen = (at: number) => {
   }
 };
 
-/** 화면을 보고 있는 동안 상대가 찔렀는지 10초마다 보고 토스트로 알린다. 앱에서 알림을 켰으면 푸시가 대신 알린다 */
+/** 화면을 보고 있는 동안 상대가 찌르면 토스트로 알린다. 찔렀다는 것은 ChangeWatcher가 알려 준다. 앱에서 알림을 켰으면 푸시가 대신 알린다 */
 export const PokeWatcher = ({ partnerName, muted }: { partnerName: string; muted: boolean }) => {
   const toast = useToast();
   const [pushOn, setPushOn] = useState<boolean>();
@@ -34,12 +34,7 @@ export const PokeWatcher = ({ partnerName, muted }: { partnerName: string; muted
     void getAppInfo().then(info => setPushOn(info?.pushPermission === "authorized"));
   }, []);
 
-  const { data } = useQuery({
-    queryKey: ["received-poke"],
-    queryFn: getReceivedPoke,
-    enabled: pushOn === false && !muted,
-    refetchInterval: CHECK_MS,
-  });
+  const { data } = useQuery({ queryKey: queryKeys.receivedPoke, queryFn: getReceivedPoke, enabled: pushOn === false && !muted });
 
   const receivedAt = data?.receivedAt ? Date.parse(data.receivedAt) : 0;
   const count = data?.count ?? 1;

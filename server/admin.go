@@ -248,6 +248,7 @@ func (a *app) handleAdminGrantPasses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.logAdminAction(r, "passes", r.PathValue("id"), fmt.Sprintf("%+d장 · %s", body.Amount, reason))
+	a.changes.bump(r.PathValue("id"), "", a.now(), areaMe)
 	writeJSON(w, http.StatusOK, map[string]int64{"granted": tag.RowsAffected()})
 }
 

@@ -19,7 +19,6 @@ import {
   listQuestions,
   listSchedules,
   loadSession,
-  type IQuestion,
 } from "./api";
 
 // 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
@@ -54,6 +53,8 @@ export const queryKeys = {
   unseenGifts: ["gifts", "unseen"] as const,
   receivedGifts: ["gifts", "received"] as const,
   pet: ["pet"] as const,
+  receivedPoke: ["received-poke"] as const,
+  changes: ["changes"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -93,19 +94,8 @@ export const useCalendar = (month: string) =>
 export const useQuestions = (q: string, archived: boolean) =>
   useQuery({ queryKey: queryKeys.questions(q, archived), queryFn: () => listQuestions(q, archived), placeholderData: keepPreviousData });
 
-/**
- * 질문 화면과 대화 화면이 같은 캐시를 쓴다. refetchInterval로 상대의 답과 새 메시지를 받는다.
- * 창이 가려진 동안은 쿼리가 폴링을 멈춘다
- */
-export const useQuestion = (id: string, options: { refetchInterval?: number | ((question: IQuestion | undefined) => number | false) } = {}) =>
-  useQuery({
-    queryKey: queryKeys.question(id),
-    queryFn: () => getQuestion(id),
-    refetchInterval: query => {
-      const interval = options.refetchInterval;
-      return typeof interval === "function" ? interval(query.state.data) : (interval ?? false);
-    },
-  });
+/** 질문 화면과 대화 화면이 같은 캐시를 쓴다. 상대의 답과 새 메시지는 ChangeWatcher가 알려 줄 때 다시 받는다 */
+export const useQuestion = (id: string) => useQuery({ queryKey: queryKeys.question(id), queryFn: () => getQuestion(id) });
 
 export const useSchedules = (from: string, to: string) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });
@@ -119,15 +109,13 @@ export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: get
 
 export const useGifts = () => useQuery({ queryKey: queryKeys.gifts, queryFn: listGifts });
 
-export const usePet = () => useQuery({ queryKey: queryKeys.pet, queryFn: getPet });
+/** 게이지는 시간이 지나면 줄어서, 다마고치 화면은 refetchInterval로 가끔 다시 받는다 */
+export const usePet = (options: { refetchInterval?: number } = {}) => useQuery({ queryKey: queryKeys.pet, queryFn: getPet, ...options });
 
 export const useReceivedGifts = () => useQuery({ queryKey: queryKeys.receivedGifts, queryFn: getReceivedGifts });
 
-// 앱을 열 때 바로 보고, 그 뒤로는 화면을 보는 동안 가끔 본다. 푸시를 받았든 아니든 열어 보기 전까지 팝업으로 알린다.
-const UNSEEN_GIFTS_MS = 30_000;
-
-export const useUnseenGifts = (enabled: boolean) =>
-  useQuery({ queryKey: queryKeys.unseenGifts, queryFn: getUnseenGifts, enabled, refetchInterval: UNSEEN_GIFTS_MS });
+// 앱을 열 때 바로 보고, 그 뒤로는 ChangeWatcher가 선물이 왔다고 알려 줄 때 다시 본다. 푸시를 받았든 아니든 열어 보기 전까지 팝업으로 알린다.
+export const useUnseenGifts = (enabled: boolean) => useQuery({ queryKey: queryKeys.unseenGifts, queryFn: getUnseenGifts, enabled });
 
 export const useStatsPhotos = () =>
   useInfiniteQuery({

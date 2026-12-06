@@ -11,9 +11,6 @@ import { IS_NATIVE_SHELL } from "../../shell";
 import { PageHeader } from "../PageHeader";
 import { BackIcon, Button, cx, smoothScroll } from "../ui";
 
-// 대화 알림은 상대가 끈 동안 오지 않고 앱 밖 웹에는 아예 없어서, 화면을 열어 둔 동안 이 간격으로 새 메시지를 받아온다. 창이 가려지면 쿼리가 알아서 멈춘다.
-const POLL_MS = 5000;
-
 interface IQuestionChatProps {
   id: string;
   user: IUser;
@@ -24,7 +21,7 @@ interface IQuestionChatProps {
 
 /** 같이 정하기 질문의 대화. 질문 화면의 "대화 더 나누기"로 들어온다 */
 export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQuestionChatProps) => {
-  const questionQuery = useQuestion(id, { refetchInterval: POLL_MS });
+  const questionQuery = useQuestion(id);
   const question = questionQuery.data;
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();

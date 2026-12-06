@@ -280,9 +280,12 @@ const usePageScrollLock = () => {
   }, []);
 };
 
+// 시간이 지나 줄어든 게이지와 풀린 기분을 화면을 켜 둔 채로도 따라간다. 상대가 바꾼 것은 ChangeWatcher가 더 빨리 알려 준다.
+const PET_REFRESH_MS = 60_000;
+
 export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
   usePageScrollLock();
-  const petQuery = usePet();
+  const petQuery = usePet({ refetchInterval: PET_REFRESH_MS });
   const pet = petQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
   const [view, setView] = useState<"partner" | "mine">(startMine ? "mine" : "partner");
@@ -460,12 +463,16 @@ const PetGame = ({
 
   const sendCare = async (action: TPetAction, count = 1) => {
     const next: IPetState = await carePet(action, count);
+    // 돌보는 사이에 시작된 다시 받기는 돌보기 전 값을 들고 와서 방금 돌본 결과를 덮을 수 있다. 버리고 아래에서 새로 받는다.
+    const wasFetching = queryClient.isFetching({ queryKey: queryKeys.pet }) > 0;
+    if (wasFetching) await queryClient.cancelQueries({ queryKey: queryKeys.pet });
     const before = queryClient.getQueryData<IPet>(queryKeys.pet)?.affection?.level;
     queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
     if (before && next.affection && next.affection.level > before) {
       haptic("success");
       toast(`애정 레벨 Lv.${next.affection.level} 달성! 레벨을 눌러 실타래를 받아 보세요`, "success");
     }
+    if (wasFetching) void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
   };
 
   const flushRapid = () => {

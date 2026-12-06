@@ -1,0 +1,111 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestChangeLogHidesOwnWrites(t *testing.T) {
+	var c changeLog
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	c.bump("couple", "phone", now, areaPet, areaGifts)
+	c.bump("couple", "", now, areaGifts)
+
+	if revs := c.revsFor("couple", "phone", now); revs[areaPet] != 0 || revs[areaGifts] != 1 {
+		t.Fatalf("쓴 화면에는 자기가 쓴 것을 빼고 알려야 합니다: %v", revs)
+	}
+	if revs := c.revsFor("couple", "web", now); revs[areaPet] != 1 || revs[areaGifts] != 2 {
+		t.Fatalf("다른 화면에는 모두 알려야 합니다: %v", revs)
+	}
+	revs := c.revsFor("other", "phone", now)
+	if len(revs) != len(changeAreas) {
+		t.Fatalf("바뀐 적 없는 커플에도 모든 영역이 있어야 합니다: %v", revs)
+	}
+	for area, rev := range revs {
+		if rev != 0 {
+			t.Fatalf("다른 커플의 %s가 %d입니다", area, rev)
+		}
+	}
+}
+
+func TestChangeLogForgetsIdleClients(t *testing.T) {
+	var c changeLog
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	c.bump("couple", "idle", now, areaDiary)
+	c.bump("couple", "polling", now, areaDiary)
+
+	// 계속 물어 온 화면은 남기고, 조용하던 화면만 지운다.
+	c.revsFor("couple", "polling", now.Add(changeClientTTL))
+	later := now.Add(changeClientTTL + time.Hour)
+	c.bump("couple", "new", later, areaPet)
+	if revs := c.revsFor("couple", "polling", later); revs[areaDiary] != 1 {
+		t.Fatalf("계속 물어 온 화면은 자기가 쓴 것을 계속 빼야 합니다: %v", revs)
+	}
+	if revs := c.revsFor("couple", "idle", later); revs[areaDiary] != 2 {
+		t.Fatalf("지워진 화면은 자기가 쓴 것도 바뀐 것으로 봅니다: %v", revs)
+	}
+
+	for i := range changeClientMax * 2 {
+		c.bump("couple", fmt.Sprintf("client-%d", i), later.Add(time.Duration(i)*time.Second), areaPet)
+	}
+	if n := len(c.couples["couple"].own); n > changeClientMax {
+		t.Fatalf("화면을 %d개까지만 기억해야 하는데 %d개입니다", changeClientMax, n)
+	}
+}
+
+func TestTouchesBumpsAfterSuccess(t *testing.T) {
+	a := &app{now: time.Now}
+	couple := "couple"
+	call := func(u user, status int) {
+		h := a.touches(func(w http.ResponseWriter, _ *http.Request) {
+			if status != 0 {
+				w.WriteHeader(status)
+			}
+		}, areaPet)
+		r := httptest.NewRequest(http.MethodPost, "/api/pet/care", nil)
+		r.Header.Set("X-Client-Id", "phone")
+		h(httptest.NewRecorder(), r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+	}
+	pet := func() int64 { return a.changes.revsFor(couple, "web", a.now())[areaPet] }
+
+	call(user{ID: "u1", CoupleID: &couple}, http.StatusConflict)
+	call(user{ID: "u1"}, http.StatusOK)
+	if pet() != 0 {
+		t.Fatalf("실패한 요청과 커플이 없는 사람의 요청은 적지 않아야 합니다: %d", pet())
+	}
+	call(user{ID: "u1", CoupleID: &couple}, http.StatusNoContent)
+	call(user{ID: "u1", CoupleID: &couple}, 0)
+	if pet() != 2 {
+		t.Fatalf("성공한 요청 두 번을 적어야 합니다: %d", pet())
+	}
+	if own := a.changes.revsFor(couple, "phone", a.now())[areaPet]; own != 0 {
+		t.Fatalf("쓴 화면에는 알리지 않아야 합니다: %d", own)
+	}
+}
+
+func TestHandleChanges(t *testing.T) {
+	started := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
+	a := &app{now: time.Now, startedAt: started}
+	couple := "couple"
+	a.changes.bump(couple, "", a.now(), areaDiary)
+
+	r := httptest.NewRequest(http.MethodGet, "/api/changes", nil)
+	rec := httptest.NewRecorder()
+	a.handleChanges(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+
+	var res struct {
+		Boot int64            `json:"boot"`
+		Revs map[string]int64 `json:"revs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Boot != started.UnixMilli() || res.Revs[areaDiary] != 1 || len(res.Revs) != len(changeAreas) {
+		t.Fatalf("boot와 모든 영역의 번호를 돌려줘야 합니다: %+v", res)
+	}
+}

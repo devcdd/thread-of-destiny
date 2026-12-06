@@ -15,8 +15,6 @@ import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
-// 상대가 답하거나 고르는 것을 화면을 연 채로 보게 한다. 공개된 각자 답하기는 더 바뀔 게 적어서 받지 않는다.
-const LIVE_POLL_MS = 8000;
 
 interface IQuestionDetailProps {
   id: string;
@@ -72,9 +70,7 @@ const InlineForm = ({
 };
 
 export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQuestionDetailProps) => {
-  const questionQuery = useQuestion(id, {
-    refetchInterval: current => (current && (current.mode === "together" || !current.revealed) ? LIVE_POLL_MS : false),
-  });
+  const questionQuery = useQuestion(id);
   const question = questionQuery.data;
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
