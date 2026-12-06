@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,6 +22,8 @@ type icsEvent struct {
 	StartDay, EndDay day
 	Start, End       time.Time
 	Updated          time.Time
+	// 반복하는 일정의 RRULE 값. 비어 있으면 한 번뿐이다.
+	RRule string
 }
 
 // 단독 \r을 그대로 두면 캘린더 앱이 줄바꿈으로 읽어서 이벤트 속성을 끼워 넣을 수 있다. \r\n을 먼저 맞춘다.
@@ -44,7 +47,11 @@ func foldLine(buf *bytes.Buffer, line string) {
 	buf.WriteString("\r\n")
 }
 
-const icsUTCLayout = "20060102T150405Z"
+const (
+	icsUTCLayout   = "20060102T150405Z"
+	icsLocalLayout = "20060102T150405"
+	icsTimeZone    = "Asia/Seoul"
+)
 
 func buildICS(name string, events []icsEvent, now time.Time) []byte {
 	var buf bytes.Buffer
@@ -59,6 +66,12 @@ func buildICS(name string, events []icsEvent, now time.Time) []byte {
 	// 구독하는 앱이 몇 시간마다 다시 받아 갈지 알려 준다.
 	line("REFRESH-INTERVAL;VALUE=DURATION:PT6H")
 	line("X-PUBLISHED-TTL:PT6H")
+	if slices.ContainsFunc(events, func(e icsEvent) bool { return e.RRule != "" && !e.AllDay }) {
+		for _, s := range []string{"BEGIN:VTIMEZONE", "TZID:" + icsTimeZone, "BEGIN:STANDARD", "DTSTART:19700101T000000",
+			"TZOFFSETFROM:+0900", "TZOFFSETTO:+0900", "TZNAME:KST", "END:STANDARD", "END:VTIMEZONE"} {
+			line(s)
+		}
+	}
 	stamp := now.UTC().Format(icsUTCLayout)
 	for _, e := range events {
 		line("BEGIN:VEVENT")
@@ -67,12 +80,20 @@ func buildICS(name string, events []icsEvent, now time.Time) []byte {
 		if !e.Updated.IsZero() {
 			line("LAST-MODIFIED:" + e.Updated.UTC().Format(icsUTCLayout))
 		}
-		if e.AllDay {
+		switch {
+		case e.AllDay:
 			line("DTSTART;VALUE=DATE:" + e.StartDay.Format("20060102"))
 			line("DTEND;VALUE=DATE:" + e.EndDay.Format("20060102"))
-		} else {
+		case e.RRule != "":
+			// UTC로 쓰면 캘린더 앱이 요일과 날짜를 UTC로 세서, 한국 시간 오전 9시 전 일정은 반복이 하루씩 밀린다.
+			line("DTSTART;TZID=" + icsTimeZone + ":" + e.Start.In(kst).Format(icsLocalLayout))
+			line("DTEND;TZID=" + icsTimeZone + ":" + e.End.In(kst).Format(icsLocalLayout))
+		default:
 			line("DTSTART:" + e.Start.UTC().Format(icsUTCLayout))
 			line("DTEND:" + e.End.UTC().Format(icsUTCLayout))
+		}
+		if e.RRule != "" {
+			line("RRULE:" + e.RRule)
 		}
 		line("SUMMARY:" + icsEscaper.Replace(e.Summary))
 		if e.Location != "" {
@@ -95,6 +116,9 @@ func clockOn(d day, clock string) time.Time {
 // icsEventOf는 일정을 ics 이벤트로 바꾼다. 끝나는 시각이 없으면 한 시간짜리로 본다.
 func icsEventOf(s scheduleFields, uid string, updated time.Time) icsEvent {
 	e := icsEvent{UID: uid, Summary: s.Title, Location: s.Location, Description: s.Memo, Updated: updated}
+	if s.Repeat != nil {
+		e.RRule = rruleOf(s)
+	}
 	if s.StartTime == nil {
 		e.AllDay = true
 		e.StartDay = s.StartsOn

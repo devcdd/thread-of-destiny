@@ -420,6 +420,17 @@ export const deleteComment = (id: string) => request<void>(`/api/comments/${id}`
 export const setCommentLike = (id: string, liked: boolean, keepalive = false) =>
   request<{ liked: boolean }>(`/api/comments/${id}/like`, { method: liked ? "PUT" : "DELETE", keepalive });
 
+export type TRepeatUnit = "day" | "week" | "month" | "year";
+
+/** 일정의 반복 규칙. 회차를 따로 고치거나 지울 수는 없어서, 고치고 지우면 모든 회차가 함께 바뀐다 */
+export interface IScheduleRepeat {
+  unit: TRepeatUnit;
+  /** 매주일 때 반복하는 요일. 0이 일요일이고 첫 회차의 요일은 늘 들어 있다. 다른 주기에서는 비어 있다 */
+  weekdays: number[];
+  /** 이날까지 시작하는 회차만 있다(YYYY-MM-DD). null이면 끝없이 반복한다 */
+  until: string | null;
+}
+
 export interface IScheduleInput {
   title: string;
   startsOn: string;
@@ -437,6 +448,8 @@ export interface IScheduleInput {
    * 종일 일정은 그날 0시 기준이라 0 이하로 그날 안의 시각을 뜻한다(-540은 오전 9시)
    */
   remindMinutes: number | null;
+  /** null이면 한 번뿐인 일정이다. 반복하면 startsOn과 endsOn이 첫 회차의 날짜다 */
+  repeat: IScheduleRepeat | null;
 }
 
 export interface ISchedule {
@@ -451,6 +464,11 @@ export interface ISchedule {
   memo: string;
   together: boolean;
   remindMinutes: number | null;
+  /**
+   * 반복하는 일정이면 목록에 회차마다 한 건씩 같은 id로 오고, startsOn과 endsOn은 그 회차의 날짜다.
+   * 첫 회차의 날짜는 repeat.startsOn, repeat.endsOn에 있다. 예전 서버는 보내지 않는다
+   */
+  repeat?: (IScheduleRepeat & { startsOn: string; endsOn: string }) | null;
   createdAt: string;
   updatedAt: string;
 }

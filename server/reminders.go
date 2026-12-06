@@ -31,38 +31,40 @@ func (a *app) runScheduleReminders(ctx context.Context) {
 	}
 }
 
-type dueReminder struct {
-	schedule
-	coupleID string
-}
-
 func (a *app) sendDueReminders(ctx context.Context) error {
 	// 보낸 것으로 먼저 표시하고 그 행만 보낸다. 서버가 여러 대여도 같은 알림이 두 번 가지 않는다.
 	rows, err := a.db.Query(ctx, `
 		update schedules set reminded_at = now()
 		where reminded_at is null and remind_at <= now()
-		returning couple_id::text, remind_at > now() - $1::interval, `+scheduleCols, fmt.Sprintf("%d seconds", int(reminderGrace.Seconds())))
+		returning couple_id::text, remind_at, remind_at > now() - $1::interval, `+scheduleCols, fmt.Sprintf("%d seconds", int(reminderGrace.Seconds())))
 	if err != nil {
 		return err
 	}
 	type claimed struct {
-		dueReminder
-		isFresh bool
+		schedule
+		coupleID string
+		remindAt time.Time
+		isFresh  bool
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (claimed, error) {
 		var (
-			c          claimed
-			start, end time.Time
+			c claimed
+			r scheduleRow
 		)
-		err := row.Scan(&c.coupleID, &c.isFresh, &c.ID, &c.AuthorID, &c.Title, &start, &end, &c.StartTime, &c.EndTime,
-			&c.Location, &c.Memo, &c.Together, &c.RemindMinutes, &c.CreatedAt, &c.UpdatedAt)
-		c.StartsOn, c.EndsOn = formatDay(start), formatDay(end)
+		err := row.Scan(append([]any{&c.coupleID, &c.remindAt, &c.isFresh}, r.dest()...)...)
+		c.schedule = r.schedule()
 		return c, err
 	})
 	if err != nil {
 		return err
 	}
 	for _, c := range list {
+		f := c.fields()
+		if f.Repeat != nil {
+			if err := a.armNextReminder(ctx, c.ID, f, c.remindAt); err != nil {
+				log.Printf("reminders: %v", err)
+			}
+		}
 		if !c.isFresh {
 			continue
 		}
@@ -76,12 +78,33 @@ func (a *app) sendDueReminders(ctx context.Context) error {
 		a.notifyUsers(ctx, recipients, pushNote{
 			Kind:   pushReminder,
 			Title:  "일정 알림",
-			Body:   clip(reminderBody(c.fields())),
-			Path:   "/calendar?day=" + c.StartsOn,
+			Body:   clip(reminderBody(f)),
+			Path:   "/calendar?day=" + formatDay(remindedDay(f, c.remindAt)),
 			Thread: "calendar",
 		})
 	}
 	return nil
+}
+
+// armNextReminder는 반복하는 일정의 다음 회차 알림을 걸어 둔다. sent는 방금 보낸 것으로 표시한 알림 시각이다.
+// 서버가 꺼져 있던 사이 지난 회차는 건너뛰되, 아직 reminderGrace 안인 회차는 다음 차례에 보내게 남긴다.
+func (a *app) armNextReminder(ctx context.Context, id string, f scheduleFields, sent time.Time) error {
+	after := sent
+	if earliest := a.now().Add(-reminderGrace); earliest.After(after) {
+		after = earliest
+	}
+	next := f.nextRemindAt(after)
+	if next == nil {
+		return nil
+	}
+	// 그 사이 일정을 고쳤으면 고칠 때 다시 계산한 알림 시각을 덮어쓰지 않는다.
+	_, err := a.db.Exec(ctx, `update schedules set remind_at = $2, reminded_at = null where id::text = $1 and remind_at = $3`, id, *next, sent)
+	return err
+}
+
+// remindedDay는 at에 알림이 간 회차가 시작하는 날이다.
+func remindedDay(f scheduleFields, at time.Time) day {
+	return dayOf(at.Add(time.Duration(*f.RemindMinutes) * time.Minute))
 }
 
 // reminderBody는 "10분 뒤 · 크리스마스 저녁"처럼 언제인지를 앞에 쓴다.

@@ -37,6 +37,8 @@ type scheduleInput struct {
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	// 종일 일정은 그날 0시를 기준으로 0에서 -1439까지 받아서, 음수면 그만큼 늦은 그날의 시각에 알린다(-540은 오전 9시).
 	RemindMinutes *int `json:"remindMinutes"`
+	// 반복 규칙. null이면 한 번뿐인 일정이다.
+	Repeat *repeatInput `json:"repeat"`
 	// 고칠 때 읽어 둔 updatedAt. 그 사이 상대가 고쳤으면 모르고 덮어쓰지 않게 막는다. 없으면 따지지 않는다.
 	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
@@ -52,22 +54,29 @@ type scheduleFields struct {
 	Together  bool
 	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하로 그날 안의 시각을 뜻한다.
 	RemindMinutes *int
+	// nil이면 한 번뿐인 일정이다. 반복하면 StartsOn과 EndsOn은 첫 회차의 날짜다.
+	Repeat *repeatRule
 }
 
 // 시간 일정의 알림 선택지(분). 정각, 10분 전, 30분 전, 1시간 전, 하루 전이다. 화면의 REMIND_OPTIONS와 맞춘다.
 var timedRemindMinutes = []int{0, 10, 30, 60, 24 * 60}
 
-// remindAt은 알림을 보낼 시각이다. 알리지 않는 일정이면 nil이다.
+// remindAt은 첫 회차의 알림을 보낼 시각이다. 알리지 않는 일정이면 nil이다.
 func (f scheduleFields) remindAt() *time.Time {
 	if f.RemindMinutes == nil {
 		return nil
 	}
-	anchor := clockOn(f.StartsOn, "00:00")
-	if f.StartTime != nil {
-		anchor = clockOn(f.StartsOn, *f.StartTime)
-	}
-	at := anchor.Add(-time.Duration(*f.RemindMinutes) * time.Minute)
+	at := f.remindAtOn(f.StartsOn)
 	return &at
+}
+
+// remindAtOn은 start에 시작하는 회차의 알림 시각이다. RemindMinutes가 있을 때만 부른다.
+func (f scheduleFields) remindAtOn(start day) time.Time {
+	anchor := clockOn(start, "00:00")
+	if f.StartTime != nil {
+		anchor = clockOn(start, *f.StartTime)
+	}
+	return anchor.Add(-time.Duration(*f.RemindMinutes) * time.Minute)
 }
 
 // stripControl은 줄바꿈과 탭을 뺀 제어 문자를 지운다. 일정은 ics로도 나가서 \r 같은 문자가 줄을 끊을 수 있다.
@@ -162,6 +171,11 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 		}
 		minutes := *in.RemindMinutes
 		f.RemindMinutes = &minutes
+	}
+	if in.Repeat != nil {
+		if f.Repeat, err = cleanRepeat(*in.Repeat, f.StartsOn, f.EndsOn); err != nil {
+			return f, err
+		}
 	}
 	return f, nil
 }

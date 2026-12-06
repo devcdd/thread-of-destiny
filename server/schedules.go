@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -28,28 +29,95 @@ type schedule struct {
 	Memo      string  `json:"memo"`
 	Together  bool    `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
-	RemindMinutes *int      `json:"remindMinutes"`
-	CreatedAt     time.Time `json:"createdAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	RemindMinutes *int `json:"remindMinutes"`
+	// 반복하지 않으면 null이다. 반복하는 일정을 목록으로 줄 때는 회차마다 한 건씩, startsOn과 endsOn을 그 회차의 날짜로 바꿔 준다.
+	Repeat    *scheduleRepeat `json:"repeat"`
+	CreatedAt time.Time       `json:"createdAt"`
+	UpdatedAt time.Time       `json:"updatedAt"`
 }
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
-	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at`
+	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
+	repeat_unit, repeat_weekdays, repeat_until`
 
-func scanSchedule(row pgx.Row) (schedule, error) {
-	var (
-		s          schedule
-		start, end time.Time
-	)
-	err := row.Scan(&s.ID, &s.AuthorID, &s.Title, &start, &end, &s.StartTime, &s.EndTime, &s.Location, &s.Memo, &s.Together, &s.RemindMinutes, &s.CreatedAt, &s.UpdatedAt)
-	s.StartsOn, s.EndsOn = formatDay(start), formatDay(end)
-	return s, err
+// scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
+type scheduleRow struct {
+	s          schedule
+	start, end time.Time
+	unit       *string
+	weekdays   []int16
+	until      *time.Time
 }
 
+func (r *scheduleRow) dest() []any {
+	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until}
+}
+
+func (r *scheduleRow) schedule() schedule {
+	s := r.s
+	s.StartsOn, s.EndsOn = formatDay(r.start), formatDay(r.end)
+	if r.unit != nil {
+		s.Repeat = &scheduleRepeat{Unit: *r.unit, Weekdays: make([]int, len(r.weekdays)), StartsOn: s.StartsOn, EndsOn: s.EndsOn}
+		for i, w := range r.weekdays {
+			s.Repeat.Weekdays[i] = int(w)
+		}
+		if r.until != nil {
+			until := formatDay(*r.until)
+			s.Repeat.Until = &until
+		}
+	}
+	return s
+}
+
+func scanSchedule(row pgx.Row) (schedule, error) {
+	var r scheduleRow
+	err := row.Scan(r.dest()...)
+	return r.schedule(), err
+}
+
+// fields는 저장된 일정 그대로다. 반복하는 일정이면 회차로 바꾼 startsOn이 아니라 첫 회차의 날짜를 쓴다.
 func (s schedule) fields() scheduleFields {
-	start, _ := parseDay(s.StartsOn)
-	end, _ := parseDay(s.EndsOn)
-	return scheduleFields{Title: s.Title, StartsOn: start, EndsOn: end, StartTime: s.StartTime, EndTime: s.EndTime, Location: s.Location, Memo: s.Memo, Together: s.Together, RemindMinutes: s.RemindMinutes}
+	f := scheduleFields{Title: s.Title, StartTime: s.StartTime, EndTime: s.EndTime, Location: s.Location, Memo: s.Memo, Together: s.Together, RemindMinutes: s.RemindMinutes}
+	startsOn, endsOn := s.StartsOn, s.EndsOn
+	if s.Repeat != nil {
+		startsOn, endsOn = s.Repeat.StartsOn, s.Repeat.EndsOn
+		f.Repeat = &repeatRule{Unit: s.Repeat.Unit}
+		for _, w := range s.Repeat.Weekdays {
+			f.Repeat.Weekdays = append(f.Repeat.Weekdays, time.Weekday(w))
+		}
+		if s.Repeat.Until != nil {
+			until, _ := parseDay(*s.Repeat.Until)
+			f.Repeat.Until = &until
+		}
+	}
+	f.StartsOn, _ = parseDay(startsOn)
+	f.EndsOn, _ = parseDay(endsOn)
+	return f
+}
+
+// repeatArgs는 반복 규칙을 repeat_unit, repeat_weekdays, repeat_until 열에 넣을 값으로 바꾼다.
+func (f scheduleFields) repeatArgs() (unit *string, weekdays []int16, until *day) {
+	weekdays = []int16{}
+	if f.Repeat == nil {
+		return nil, weekdays, nil
+	}
+	for _, w := range f.Repeat.Weekdays {
+		weekdays = append(weekdays, int16(w))
+	}
+	return &f.Repeat.Unit, weekdays, f.Repeat.Until
+}
+
+// occurrencesBetween은 from과 to 사이에 걸친 회차마다 한 건씩 준다. 반복하지 않는 일정은 그대로 한 건이다.
+func (s schedule) occurrencesBetween(from, to day) []schedule {
+	f := s.fields()
+	var list []schedule
+	for _, start := range f.startsBetween(from, to) {
+		each := s
+		each.StartsOn, each.EndsOn = formatDay(start), formatDay(start.Add(f.EndsOn.Sub(f.StartsOn)))
+		list = append(list, each)
+	}
+	return list
 }
 
 func (s schedule) icsEvent() icsEvent {
@@ -82,17 +150,33 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	rows, err := a.db.Query(ctx, `select `+scheduleCols+` from schedules
-		where couple_id = $1 and starts_on <= $3 and ends_on >= $2
+		where couple_id = $1 and starts_on <= $3 and case when repeat_unit is null then ends_on >= $2
+			else repeat_until is null or repeat_until + (ends_on - starts_on) >= $2 end
 		order by starts_on, start_time nulls first, created_at`, u.CoupleID, from, to)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	stored, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
+	list := []schedule{}
+	for _, s := range stored {
+		list = append(list, s.occurrencesBetween(from, to)...)
+	}
+	// 회차로 펼치면 날짜가 섞여서 다시 날짜순으로 둔다. 같은 날 같은 시각이면 쿼리가 정한 등록순이 남는다.
+	sort.SliceStable(list, func(i, j int) bool {
+		x, y := list[i], list[j]
+		if x.StartsOn != y.StartsOn {
+			return x.StartsOn < y.StartsOn
+		}
+		if (x.StartTime == nil) != (y.StartTime == nil) {
+			return x.StartTime == nil
+		}
+		return x.StartTime != nil && *x.StartTime < *y.StartTime
+	})
 	startedOn, err := a.startedOn(ctx, *u.CoupleID)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -133,11 +217,13 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
+	unit, weekdays, until := f.repeatArgs()
 	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
 		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`) returning `+scheduleCols,
-		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes, f.remindAt()))
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15) returning `+scheduleCols,
+		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes,
+		f.nextRemindAt(a.now()), unit, weekdays, until))
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -150,10 +236,13 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, s)
 }
 
-// scheduleNoteBody는 "12월 24일 오후 7:00 크리스마스 저녁"처럼 언제 무엇인지 한 줄로 쓴다.
+// scheduleNoteBody는 "12월 24일 오후 7:00 크리스마스 저녁"처럼 언제 무엇인지 한 줄로 쓴다. 반복하는 일정은 "매주 월, 수요일 오후 7:00 운동"처럼 쓴다.
 func scheduleNoteBody(f scheduleFields) string {
 	when := fmt.Sprintf("%d월 %d일", int(f.StartsOn.Month()), f.StartsOn.Day())
-	if !f.EndsOn.Equal(f.StartsOn) {
+	switch {
+	case f.Repeat != nil:
+		when = repeatLabel(f)
+	case !f.EndsOn.Equal(f.StartsOn):
 		when += fmt.Sprintf("~%d월 %d일", int(f.EndsOn.Month()), f.EndsOn.Day())
 	}
 	if f.StartTime != nil {
@@ -170,13 +259,14 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	coupleID := currentUser(r).CoupleID
+	unit, weekdays, until := f.repeatArgs()
 	s, err := scanSchedule(a.db.QueryRow(ctx, `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = $8, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
-			updated_at = now()
+			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now()
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
-		f.RemindMinutes, f.remindAt(), in.BaseUpdatedAt))
+		f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until))
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
 		if err := a.db.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).

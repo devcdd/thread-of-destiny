@@ -13,7 +13,7 @@ import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, smoothScroll } from "../ui";
 import { downloadICS } from "./download";
-import { ScheduleDialog, formatWhen } from "./ScheduleDialog";
+import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { SubscribeDialog } from "./SubscribeDialog";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
@@ -23,6 +23,9 @@ const CELL_ITEMS = 2;
 const CELL_GIFTS = 3;
 
 const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.endsOn;
+
+// 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
+const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
 type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" };
 
@@ -67,8 +70,11 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
     return { bar: togetherBar, chipColor: inkOf(blended), chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
   };
 
-  const latestOf = (opened: ISchedule) =>
-    [...schedules, ...(upcomingQuery.data?.schedules ?? [])].find(each => each.id === opened.id) ?? opened;
+  /** 반복하는 일정은 연 회차를 다시 찾는다. 고쳐서 그 회차가 없어졌으면 남은 회차 중 하나를 보여 준다 */
+  const latestOf = (opened: ISchedule) => {
+    const same = [...schedules, ...(upcomingQuery.data?.schedules ?? [])].filter(each => each.id === opened.id);
+    return same.find(each => each.startsOn === opened.startsOn) ?? same[0] ?? opened;
+  };
 
   const itemsOf = (day: string) => ({
     anniversaries: anniversaries.filter(a => a.day === day),
@@ -77,10 +83,14 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
   });
   const selectedItems = itemsOf(selected);
 
+  // 반복하는 일정은 목록이 같은 일정으로 덮이지 않게 가장 가까운 회차 하나만 둔다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다.
+  const upcomingSchedules = (upcomingQuery.data?.schedules ?? []).filter(
+    (s, index, list) => !s.repeat || list.findIndex(each => each.id === s.id) === index,
+  );
   const upcoming = [
     ...(upcomingQuery.data?.anniversaries ?? []).map(a => ({ kind: "anniversary" as const, day: a.day, anniversary: a })),
     // 이미 시작한 여러 날 일정은 오늘 칸에 둔다.
-    ...(upcomingQuery.data?.schedules ?? []).map(s => ({ kind: "schedule" as const, day: s.startsOn < today ? today : s.startsOn, schedule: s })),
+    ...upcomingSchedules.map(s => ({ kind: "schedule" as const, day: s.startsOn < today ? today : s.startsOn, schedule: s })),
   ]
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
 
@@ -159,7 +169,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
                 })),
                 ...items.schedules.map(s => {
                   const paint = paintOf(s);
-                  return { key: s.id, text: s.title, color: paint.chipColor, background: paint.chipBackground };
+                  return { key: keyOf(s), text: s.title, color: paint.chipColor, background: paint.chipBackground };
                 }),
               ];
               const isSelected = day === selected;
@@ -239,7 +249,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
               <AnniversaryRow key={a.key} anniversary={a} />
             ))}
             {selectedItems.schedules.map(s => (
-              <ScheduleRow key={s.id} schedule={s} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
+              <ScheduleRow key={keyOf(s)} schedule={s} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
             ))}
             {selectedItems.gifts.map(g => (
               <GiftRow key={g.id} gift={g} partnerName={partner?.nickname ?? "상대"} accent={g.fromMe ? colors.mine : colors.partner} />
@@ -266,7 +276,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
               />
             ) : (
               <ScheduleRow
-                key={item.schedule.id}
+                key={keyOf(item.schedule)}
                 schedule={item.schedule}
                 bar={paintOf(item.schedule).bar}
                 showDay
@@ -397,6 +407,7 @@ const ScheduleRow = ({
         <span className="block truncate font-bold">{schedule.title}</span>
         <span className="block truncate text-[0.8rem] text-muted">
           {showDay ? formatWhen(schedule) : schedule.startTime ? `${formatClock(schedule.startTime)}${schedule.endTime ? ` ~ ${formatClock(schedule.endTime)}` : ""}` : "하루 종일"}
+          {schedule.repeat && ` · ${repeatLabel(schedule.repeat, schedule.repeat.startsOn)}`}
           {schedule.location && ` · ${schedule.location}`}
         </span>
       </span>

@@ -49,6 +49,9 @@ export const formatMonthLabel = (month: string) => {
 
 export const WEEKDAY_LABELS = WEEKDAYS;
 
+/** 0이 일요일이다. WEEKDAY_LABELS의 자리와 같다 */
+export const weekdayOf = (day: string) => toUtc(day).getUTCDay();
+
 /** 달력 칸. 일요일부터 시작하고, 앞뒤 빈칸은 null이다 */
 export const monthGrid = (month: string): (string | null)[][] => {
   const first = toUtc(`${month}-01`);

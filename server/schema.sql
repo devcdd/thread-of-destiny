@@ -114,6 +114,12 @@ alter table schedules add column if not exists remind_minutes integer;
 alter table schedules add column if not exists remind_at timestamptz;
 alter table schedules add column if not exists reminded_at timestamptz;
 create index if not exists idx_schedules_remind_at on schedules (remind_at) where reminded_at is null;
+-- 반복 일정. repeat_unit이 null이면 한 번뿐인 일정이다. 회차는 저장하지 않고 starts_on(첫 회차)에서 계산한다.
+-- repeat_weekdays는 매주일 때 반복하는 요일(0이 일요일)이고, repeat_until은 회차가 마지막으로 시작할 수 있는 날이다(null이면 끝없이 반복).
+-- 반복하는 일정의 remind_at은 다음 회차의 알림 시각이고, 보낼 때마다 그다음 회차로 옮긴다.
+alter table schedules add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
+alter table schedules add column if not exists repeat_weekdays smallint[] not null default '{}';
+alter table schedules add column if not exists repeat_until date;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
