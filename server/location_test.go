@@ -19,10 +19,10 @@ func TestDistanceKm(t *testing.T) {
 }
 
 func TestRoundLocation(t *testing.T) {
-	if got := roundCoordinate(37.5547); got != 37.55 {
-		t.Fatalf("좌표는 소수 둘째 자리까지: %v", got)
+	if got := roundCoordinate(37.554712); got != 37.5547 {
+		t.Fatalf("좌표는 소수 넷째 자리까지: %v", got)
 	}
-	if got := roundCoordinate(-126.9762); got != -126.98 {
+	if got := roundCoordinate(-126.976251); got != -126.9763 {
 		t.Fatalf("음수도 반올림: %v", got)
 	}
 	if got := roundDistance(325.4499); got != 325.4 {

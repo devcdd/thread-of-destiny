@@ -8,8 +8,8 @@ import { Avatar, BackIcon, Button, cx } from "./ui";
 
 const goBack = goBackOr("/settings");
 
-// 좌표가 약 1km 단위라 두 사람이 가까워도 이보다 더 확대해서 시작하지 않는다. 카카오 지도의 확대 단계 6은 축척 500m쯤이다.
-const CLOSEST_LEVEL = 6;
+// 두 사람이 아주 가까워도 동네가 보이게 이보다 더 확대해서 시작하지 않는다. 카카오 지도의 확대 단계 4는 축척 100m쯤이다.
+const CLOSEST_LEVEL = 4;
 const PIN_SIZE = 48;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
 const EDGE = PIN_SIZE / 2 + 24;
@@ -147,14 +147,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             </li>
           ))}
         </ul>
-        <p className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-[0.85rem] text-muted">
-          <span>위치는 약 1km 단위로 보여요</span>
-          {me.distanceKm != null && (
-            <span className="shrink-0">
-              운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
-            </span>
-          )}
-        </p>
+        {me.distanceKm != null && (
+          <p className="mt-3 border-t border-line pt-3 text-right text-[0.85rem] text-muted">
+            운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+          </p>
+        )}
       </section>
       {pins.map(pin => createPortal(<Pin pin={pin} />, holders[pin.who], pin.who))}
     </main>

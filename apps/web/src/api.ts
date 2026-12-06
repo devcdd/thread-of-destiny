@@ -15,7 +15,7 @@ export interface IUser {
   birthday?: string | null;
 }
 
-/** 등록한 위치. 좌표는 서버가 약 1km 단위로 줄여 둔 값이고, 예전 서버는 보내지 않는다 */
+/** 등록한 위치. 좌표는 서버가 소수 넷째 자리(약 11m)까지 줄여 둔 값이고, 예전 서버는 보내지 않는다 */
 export interface ILocation {
   label: string;
   lat?: number;

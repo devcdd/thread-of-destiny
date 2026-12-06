@@ -48,9 +48,8 @@ func distanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 	return 2 * earthRadiusKm * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
-// roundCoordinate는 좌표를 소수 둘째 자리(위도 방향 약 1.1km)로 줄인다. 지도에는 대략 어디쯤인지만 보이면 돼서
-// 정확한 좌표는 처음부터 저장하지 않는다.
-func roundCoordinate(v float64) float64 { return math.Round(v*100) / 100 }
+// roundCoordinate는 좌표를 소수 넷째 자리(약 11m)로 줄인다. 지도에서 건물을 가리키기에 충분하고 그보다 정밀한 값은 쓸 데가 없다.
+func roundCoordinate(v float64) float64 { return math.Round(v*10000) / 10000 }
 
 // roundDistance는 화면이 보여 주는 소수 첫째 자리까지만 남긴다.
 func roundDistance(km float64) float64 { return math.Round(km*10) / 10 }
