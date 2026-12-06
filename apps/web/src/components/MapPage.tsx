@@ -236,7 +236,10 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                           onClick={() => startTrip(traveler)}
                           className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left active:bg-line"
                         >
-                          <Icon className="size-10 shrink-0" />
+                          {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+                          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+                            <Icon className="size-9" />
+                          </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold">{traveler.name}</span>
                             <span className="block truncate text-[0.75rem] text-muted">{traveler.note}</span>
