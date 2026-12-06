@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { threadStops } from "../threadColors";
 import { SWAY_PERIOD_S, SWAY_VALUES, THREAD_PATH } from "../threadSway";
 import { cx } from "./ui";
@@ -9,6 +9,8 @@ interface IThreadMarkProps {
   rightColor?: string;
   /** 넘기면 그날 쓴 사람에 따라 실을 칠한다. 넘기지 않으면 붉은 실 그대로다 */
   written?: { left: boolean; right: boolean };
+  /** 넘기면 양 끝 점 대신 이 요소를 점 자리에 가운데 맞춰 올린다 */
+  ends?: { left: ReactNode; right: ReactNode };
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -34,7 +36,24 @@ const Sway = () => {
 };
 
 /** 두 점을 잇는 실. 일상 기록 머리에 쓴다 */
-export const ThreadMark = ({ className, leftColor, rightColor, written }: IThreadMarkProps) => {
+export const ThreadMark = ({ ends, className, ...rest }: IThreadMarkProps) => {
+  if (!ends) return <ThreadLine className={className} {...rest} />;
+  // 점의 x(12, 148)를 viewBox 너비 160에 대한 비율로 옮긴다.
+  const end = "absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2";
+  return (
+    <div className={cx("relative", className)}>
+      <ThreadLine className="block w-full" {...rest} hasDots={false} />
+      <span className={end} style={{ left: `${(12 / 160) * 100}%` }}>
+        {ends.left}
+      </span>
+      <span className={end} style={{ left: `${(148 / 160) * 100}%` }}>
+        {ends.right}
+      </span>
+    </div>
+  );
+};
+
+const ThreadLine = ({ className, leftColor, rightColor, written, hasDots = true }: Omit<IThreadMarkProps, "ends"> & { hasDots?: boolean }) => {
   const gradientId = useId();
   if (!written || !leftColor || !rightColor) {
     return (
@@ -42,8 +61,12 @@ export const ThreadMark = ({ className, leftColor, rightColor, written }: IThrea
         <path d={THREAD_PATH} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
           <Sway />
         </path>
-        <circle cx="12" cy="20" r="5" fill={leftColor ?? "currentColor"} />
-        <circle cx="148" cy="20" r="5" fill={rightColor ?? "currentColor"} />
+        {hasDots && (
+          <>
+            <circle cx="12" cy="20" r="5" fill={leftColor ?? "currentColor"} />
+            <circle cx="148" cy="20" r="5" fill={rightColor ?? "currentColor"} />
+          </>
+        )}
       </svg>
     );
   }
@@ -68,8 +91,12 @@ export const ThreadMark = ({ className, leftColor, rightColor, written }: IThrea
         <Sway />
       </path>
       {/* 쓴 사람의 점은 채우고, 아직 안 쓴 사람의 점은 테두리만 그린다. */}
-      <circle cx="12" cy="20" r="5" fill={written.left ? leftColor : "var(--color-paper)"} stroke={leftColor} strokeWidth={1.5} />
-      <circle cx="148" cy="20" r="5" fill={written.right ? rightColor : "var(--color-paper)"} stroke={rightColor} strokeWidth={1.5} />
+      {hasDots && (
+        <>
+          <circle cx="12" cy="20" r="5" fill={written.left ? leftColor : "var(--color-paper)"} stroke={leftColor} strokeWidth={1.5} />
+          <circle cx="148" cy="20" r="5" fill={written.right ? rightColor : "var(--color-paper)"} stroke={rightColor} strokeWidth={1.5} />
+        </>
+      )}
     </svg>
   );
 };

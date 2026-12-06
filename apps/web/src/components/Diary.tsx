@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { IMe } from "../api";
+import type { IMe, IUser } from "../api";
 import { inkOf } from "../colors";
-import { useDay, useInvalidate, useSchedules } from "../queries";
+import { useDay, useInvalidate, usePet, useSchedules } from "../queries";
 import { addDays, daysTogether, formatDayLabel, koreanToday } from "../dates";
 import { nextTogetherDay, UPCOMING_DAYS } from "../dday";
 import { peekDraft } from "../drafts";
@@ -10,6 +10,8 @@ import { haptic } from "../haptics";
 import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { commentElementId, EntryColumn } from "./EntryColumn";
+import { CharacterFace, sanitizeCharacter, withGender } from "./character/Character";
+import { ImageViewer } from "./ImageViewer";
 import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
@@ -82,6 +84,13 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
+  const [profileOpened, setProfileOpened] = useState<IUser>();
+  const pet = usePet().data;
+  // 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없다.
+  const characters = {
+    mine: pet?.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined,
+    partner: pet?.gender ? withGender(sanitizeCharacter(pet.character), pet.gender) : undefined,
+  };
   const touchRef = useRef<{ x: number; y: number }>(undefined);
   const { user, partner, couple, passes, today } = me;
 
@@ -257,7 +266,19 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
         leftColor={colors.mine}
         rightColor={colors.partner}
         written={{ left: Boolean(day?.mine), right: Boolean(day?.partner) }}
+        ends={{
+          left: <ThreadEnd user={user} color={colors.mine} hasWritten={Boolean(day?.mine)} onOpen={setProfileOpened} />,
+          right: <ThreadEnd user={partner} color={colors.partner} hasWritten={Boolean(day?.partner)} onOpen={setProfileOpened} />,
+        }}
       />
+      {profileOpened?.avatarUrl && (
+        <ImageViewer
+          images={[{ id: profileOpened.id, url: profileOpened.avatarUrl, fileName: `운명의실-${profileOpened.nickname}.jpg` }]}
+          index={0}
+          title={profileOpened.nickname}
+          onClose={() => setProfileOpened(undefined)}
+        />
+      )}
       {me.distanceKm != null && (
         <p className="-mt-2 mb-3 text-center text-[0.8rem] text-muted select-none">
           운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
@@ -282,7 +303,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
                 side === each ? "bg-paper font-bold" : "text-muted",
               )}
             >
-              <Avatar user={owner} color={color} size={24} />
+              <CharacterFace character={characters[each]} label={`${owner.nickname} 다마고치`} color={color} />
               <span className="truncate" style={side === each ? { color: inkOf(color) } : undefined}>
                 {owner.nickname}
               </span>
@@ -350,5 +371,24 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
       )}
       <PageFooter />
     </main>
+  );
+};
+
+/** 실 끝의 프로필. 그날 아직 안 쓴 사람은 테두리를 점선으로 그리고, 사진이 있으면 눌러서 크게 본다 */
+const ThreadEnd = ({ user, color, hasWritten, onOpen }: { user: IUser; color: string; hasWritten: boolean; onOpen: (user: IUser) => void }) => {
+  const avatar = <Avatar user={user} color={color} size={32} className={hasWritten ? undefined : "border-dashed"} />;
+  if (!user.avatarUrl) return avatar;
+  return (
+    <button
+      type="button"
+      aria-label={`${user.nickname} 프로필 사진 크게 보기`}
+      onClick={() => {
+        haptic("selection");
+        onOpen(user);
+      }}
+      className="rounded-full active:opacity-60"
+    >
+      {avatar}
+    </button>
   );
 };

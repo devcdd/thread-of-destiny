@@ -115,3 +115,26 @@ export const CharacterPlaceholder = ({ label, size = 140, className }: { label: 
     </text>
   </svg>
 );
+
+// 머리를 가운데 둔 정사각형. 모자와 머리 장식이 잘리지 않을 만큼 위를 남긴다.
+const FACE_CROP = "20 5 160 160";
+
+/** 다마고치 얼굴만 동그랗게 잘라 그린다. character가 없으면 아직 만들기 전이라 색 없는 점선 동그라미에 물음표를 둔다 */
+export const CharacterFace = ({ character, label, color, size = 28 }: { character?: ICharacterSpec; label: string; color: string; size?: number }) =>
+  character ? (
+    <span
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card"
+      style={{ width: size, height: size, borderColor: color }}
+    >
+      <Character spec={character} label={label} size={size} plain crop={FACE_CROP} />
+    </span>
+  ) : (
+    <span
+      role="img"
+      aria-label={label}
+      className="inline-flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-ink/35 font-bold text-ink/45"
+      style={{ width: size, height: size, fontSize: size * 0.45 }}
+    >
+      ?
+    </span>
+  );

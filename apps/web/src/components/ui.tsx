@@ -209,9 +209,19 @@ export const Modal = ({
   );
 };
 
-export const Avatar = ({ user, color, size = 36 }: { user: Pick<IUser, "nickname" | "avatarUrl">; color: string; size?: number }) => (
+export const Avatar = ({
+  user,
+  color,
+  size = 36,
+  className,
+}: {
+  user: Pick<IUser, "nickname" | "avatarUrl">;
+  color: string;
+  size?: number;
+  className?: string;
+}) => (
   <span
-    className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card font-bold"
+    className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card font-bold", className)}
     style={{ width: size, height: size, borderColor: color, color: inkOf(color) }}
   >
     {user.avatarUrl ? (
