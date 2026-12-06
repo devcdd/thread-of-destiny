@@ -1212,7 +1212,7 @@ const Room = ({
       )}
       style={{ background: sceneFillOf(scene, home) }}
     >
-      <Scenery scene={scene} home={home} className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
+      <Scenery scene={scene} home={home} bleed className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       {isListening && <ListeningChair />}
       {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[52px] h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
       {mate && <span className="absolute bottom-[52px] left-[calc(50%+58px)] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10" />}
