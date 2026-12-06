@@ -187,6 +187,18 @@ create table if not exists entry_photos (
 );
 create index if not exists idx_entry_photos_entry_id on entry_photos (entry_id, created_at);
 
+-- 글을 남기기 전에 미리 올려 둔 사진. 남기면 같은 id로 entry_photos에 옮긴다. 파일 이름이 id라 파일은 그대로 둔다.
+create table if not exists draft_photos (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_draft_photos_user_day on draft_photos (user_id, day, created_at);
+
 -- 커플 초대. 상대가 없는 사람이 만들고, 1시간 안에 한 번만 쓸 수 있다.
 create table if not exists invites (
     code text primary key,

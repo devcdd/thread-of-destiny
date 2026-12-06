@@ -7,23 +7,23 @@ import {
   deleteComment,
   deleteEntry,
   deleteEntryDraft,
-  deletePhoto,
   getDay,
   saveEntry,
   saveEntryDraft,
   updateComment,
-  uploadPhoto,
   type IComment,
   type IDay,
   type IEntry,
   type IEntryDraft,
+  type IEntryPhotoChange,
   type IPhoto,
   type IUser,
 } from "../api";
 import { inkOf, tintOf } from "../colors";
 import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "../dates";
+import { useDraftPhotos } from "../draftPhotos";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
-import { haptic, type THaptic } from "../haptics";
+import { haptic } from "../haptics";
 import { navigate } from "../router";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
@@ -31,7 +31,7 @@ import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeBu
 import { CountedTextarea } from "./CountedTextarea";
 import { LikeButton } from "./LikeButton";
 import { queryKeys } from "../queries";
-import { PhotoGrid, PhotoPicker, type IPhotoDraft } from "./Photos";
+import { PhotoGrid, PhotoPicker } from "./Photos";
 import { useToast } from "./Toast";
 import { Avatar, Button, cx, Modal } from "./ui";
 import { CAN_RECORD_VOICE } from "../voice";
@@ -46,6 +46,8 @@ interface IEntryColumnProps {
   entry: IEntry | null;
   /** 남기기 전에 임시저장한 내 글. 내 칸에만 준다 */
   myDraft?: IEntryDraft | null;
+  /** 글에 붙이려고 미리 올려 둔 내 사진. 내 칸에만 준다 */
+  myDraftPhotos?: IPhoto[];
   day: string;
   today: string;
   /** 지난 날짜 쓰기 이용권 */
@@ -57,7 +59,7 @@ interface IEntryColumnProps {
 const TEXTAREA =
   "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-const EMPTY_DRAFT: IPhotoDraft = { add: [], remove: [] };
+const NO_PHOTOS: IPhoto[] = [];
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
 const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
@@ -108,8 +110,10 @@ const DeleteDialog = ({
 
 const Composer = ({
   draftKey,
+  day,
   initial,
-  photos = [],
+  photos = NO_PHOTOS,
+  draftPhotos,
   submitLabel,
   placeholder,
   onSubmit,
@@ -120,21 +124,24 @@ const Composer = ({
 }: {
   /** 쓰던 글을 브라우저에 남겨 둘 이름 */
   draftKey: string;
+  day: string;
   initial: string;
   /** 고치는 글에 이미 붙은 사진 */
   photos?: IPhoto[];
+  /** 그날 미리 올려 둔 사진 */
+  draftPhotos: IPhoto[];
   submitLabel: string;
   placeholder: string;
-  onSubmit: (body: string, draft: IPhotoDraft) => Promise<void>;
+  onSubmit: (body: string, photos: IEntryPhotoChange) => Promise<void>;
   onCancel?: () => void;
   /** 서버에 임시저장해 둔 글. 이 기기에 남은 글이 더 나중 것이면 그쪽을 보여 준다 */
   savedDraft?: IEntryDraft | null;
-  /** 주면 임시저장 버튼을 보여 준다. 사진은 임시저장하지 않는다 */
+  /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
   onSaveDraft?: (body: string) => Promise<IEntryDraft>;
   onDiscardDraft?: () => Promise<void>;
 }) => {
   const [body, setBody, clearBody] = useDraft(draftKey, savedDraft?.body ?? initial, savedDraft ? Date.parse(savedDraft.savedAt) : undefined);
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
   const [saved, setSaved] = useState(savedDraft);
   // 화면을 열어 둔 사이 다른 기기에서 새로 임시저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
   const [seenRemoteAt, setSeenRemoteAt] = useState(savedDraft?.savedAt);
@@ -159,10 +166,17 @@ const Composer = ({
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
+  const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
+  const isUploading = draftPhotoState.tiles.some(tile => tile.status === "uploading");
   const submit = () => {
+    if (draftPhotoState.tiles.some(tile => tile.status === "failed")) {
+      haptic("warning");
+      setError("올리지 못한 사진이 있어요. 다시 올리거나 빼고 남겨 주세요.");
+      return;
+    }
     setIsSaving(true);
     setError(undefined);
-    onSubmit(body, draft)
+    onSubmit(body, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])) })
       .then(clearBody)
       .catch(reason => setError(errorText(reason)))
       .finally(() => setIsSaving(false));
@@ -174,7 +188,7 @@ const Composer = ({
     onSaveDraft(body)
       .then(next => {
         setSaved(next);
-        toast(draft.add.length > 0 ? "글만 임시저장했어요. 사진은 남길 때 골라 주세요" : "임시저장했어요");
+        toast("임시저장했어요");
       })
       .catch(reason => {
         haptic("error");
@@ -192,7 +206,13 @@ const Composer = ({
         onChange={event => setBody(event.target.value)}
         className={TEXTAREA}
       />
-      <PhotoPicker existing={photos} draft={draft} onChange={setDraft} onError={setError} />
+      <PhotoPicker
+        existing={photos}
+        removedIds={removedPhotoIds}
+        onRemoveExisting={photoId => setRemovedPhotoIds(current => [...current, photoId])}
+        drafts={draftPhotoState}
+        onError={setError}
+      />
       {incoming && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
           <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
@@ -222,7 +242,17 @@ const Composer = ({
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       <div className="flex flex-wrap justify-end gap-1">
         {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              // 임시저장이 없는 고치기 화면은 취소하면 쓰던 글을 버려서, 미리 올린 사진도 같이 버린다.
+              if (!onSaveDraft && draftPhotoState.tiles.length > 0) {
+                void deleteEntryDraft(day).catch(() => undefined);
+                draftPhotoState.forget();
+              }
+              onCancel();
+            }}
+          >
             취소
           </Button>
         )}
@@ -231,17 +261,18 @@ const Composer = ({
             {isSavingDraft ? "임시저장하는 중" : "임시저장"}
           </Button>
         )}
-        <Button variant="primary" disabled={isSaving || isSavingDraft || !body.trim()} onClick={submit}>
-          {isSaving ? (draft.add.length > 0 ? "사진 올리는 중" : "저장하는 중") : submitLabel}
+        <Button variant="primary" disabled={isSaving || isSavingDraft || isUploading || !body.trim()} onClick={submit}>
+          {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
         </Button>
       </div>
       {isDiscarding && onDiscardDraft && (
         <DeleteDialog
           title="임시저장한 글을 지울까요?"
-          description="지금 쓰던 내용도 함께 비워져요."
+          description="지금 쓰던 내용과 올려 둔 사진도 함께 비워져요."
           onClose={() => setIsDiscarding(false)}
           onDelete={() =>
             onDiscardDraft().then(() => {
+              draftPhotoState.forget();
               setSaved(null);
               setBody("");
               toast("임시저장한 글을 지웠어요");
@@ -553,8 +584,21 @@ const Comments = ({
 };
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
-export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = null, day, today, passesLeft, nameOf, onChanged }: IEntryColumnProps) => {
-  // 고치던 글이 남아 있으면 고치기 화면을 다시 연다. 이제 고칠 수 없는 글이면 그 초안은 버린다.
+export const EntryColumn = ({
+  owner,
+  color,
+  isMine,
+  viewerId,
+  entry,
+  myDraft = null,
+  myDraftPhotos = NO_PHOTOS,
+  day,
+  today,
+  passesLeft,
+  nameOf,
+  onChanged,
+}: IEntryColumnProps) => {
+  // 고치던 글이나 고치면서 올려 둔 사진이 남아 있으면 고치기 화면을 다시 연다. 이제 고칠 수 없는 글이면 그 초안은 버린다.
   const [isEditing, setIsEditing] = useState(() => {
     if (!entry) return false;
     const key = `entry-edit.${entry.id}`;
@@ -562,10 +606,12 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
       clearDraft(key);
       return false;
     }
-    return Boolean(peekDraft(key, entry.body));
+    return Boolean(peekDraft(key, entry.body)) || myDraftPhotos.length > 0;
   });
-  // 이용권이 드는 날에 임시저장한 글이 있으면 쓰던 화면을 바로 연다.
-  const [isUsingPass, setIsUsingPass] = useState(() => Boolean(isMine && !entry && myDraft && !isFreeToWrite(day, today)));
+  // 이용권이 드는 날에 임시저장한 글이나 올려 둔 사진이 있으면 쓰던 화면을 바로 연다.
+  const [isUsingPass, setIsUsingPass] = useState(() =>
+    Boolean(isMine && !entry && (myDraft || myDraftPhotos.length > 0) && !isFreeToWrite(day, today)),
+  );
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -586,33 +632,29 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
     onChanged();
   };
 
-  const save = async (body: string, draft: IPhotoDraft) => {
+  const save = async (body: string, photos: IEntryPhotoChange) => {
     let saved;
     try {
-      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today });
+      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos);
     } catch (reason) {
       // 화면을 켜 둔 채 자정이 지났다. 오늘과 그날 글을 다시 받고, 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
-      if (reason instanceof ApiError && reason.status === 412) onChanged();
+      // 422는 붙이려던 사진이 맞지 않는 경우라 같이 다시 받는다.
+      if (reason instanceof ApiError && (reason.status === 412 || reason.status === 422)) onChanged();
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
       await recoverConflict(body);
       throw reason;
     }
-    let feel: THaptic = "success";
+    // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
+    queryClient.setQueryData<IDay>(queryKeys.day(day), old =>
+      old ? { ...old, myDraftPhotos: (old.myDraftPhotos ?? []).filter(photo => !photos.draftPhotoIds.includes(photo.id)) } : old,
+    );
     let message = entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
     if (saved.pointsEarned) {
       message += saved.feverTitle
         ? `. ${saved.feverTitle} 피버타임이라 실타래 ${saved.pointsEarned}개를 받았어요`
         : `. 실타래 ${saved.pointsEarned}개를 받았어요`;
     }
-    // 글은 이미 저장했으니 사진이 실패해도 창을 닫고 무엇이 안 됐는지만 알린다.
-    try {
-      for (const photoId of draft.remove) await deletePhoto(saved.id, photoId);
-      for (const file of draft.add) await uploadPhoto(saved.id, file);
-    } catch (reason) {
-      feel = "warning";
-      message = `글은 남겼지만 사진을 올리지 못했어요. ${reason instanceof Error ? reason.message : String(reason)}`;
-    }
-    toast(message, feel);
+    toast(message);
     setIsEditing(false);
     setIsUsingPass(false);
     onChanged();
@@ -682,8 +724,10 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
     content = (
       <Composer
         draftKey={`entry-edit.${entry.id}`}
+        day={day}
         initial={entry.body}
         photos={entry.photos}
+        draftPhotos={myDraftPhotos}
         submitLabel="고치기"
         placeholder=""
         onSubmit={save}
@@ -694,18 +738,20 @@ export const EntryColumn = ({ owner, color, isMine, viewerId, entry, myDraft = n
       />
     );
   } else if (isMine && isToday) {
-    content = <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} {...draftProps} />;
+    content = <Composer draftKey={`entry.${day}`} day={day} draftPhotos={myDraftPhotos} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} {...draftProps} />;
   } else if (isMine && isFreeToWrite(day, today)) {
     content = (
       <>
         <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>
-        <Composer draftKey={`entry.${day}`} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} {...draftProps} />
+        <Composer draftKey={`entry.${day}`} day={day} draftPhotos={myDraftPhotos} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} {...draftProps} />
       </>
     );
   } else if (isMine && isUsingPass) {
     content = (
       <Composer
         draftKey={`entry.${day}`}
+        day={day}
+        draftPhotos={myDraftPhotos}
         initial=""
         submitLabel="이용권 쓰고 남기기"
         placeholder="이 날 있었던 일을 적어 봐"

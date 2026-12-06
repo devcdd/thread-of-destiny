@@ -264,6 +264,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/days/{day}", a.requireCouple(a.touches(a.handleDeleteEntry, areaDiary)))
 	mux.HandleFunc("PUT /api/days/{day}/draft", a.requireCouple(a.handlePutDraft))
 	mux.HandleFunc("DELETE /api/days/{day}/draft", a.requireCouple(a.handleDeleteDraft))
+	mux.HandleFunc("POST /api/days/{day}/draft/photos", a.requireCouple(a.handleAddDraftPhoto))
+	mux.HandleFunc("DELETE /api/days/{day}/draft/photos/{photoId}", a.requireCouple(a.handleDeleteDraftPhoto))
 	mux.HandleFunc("POST /api/entries/{id}/likes", a.requireCouple(a.touches(a.handleAddLikes, areaDiary)))
 	mux.HandleFunc("POST /api/entries/{id}/comments", a.requireCouple(a.touches(a.handleAddComment, areaDiary)))
 	mux.HandleFunc("POST /api/entries/{id}/comments/voice", a.requireCouple(a.touches(a.handleAddVoiceComment, areaDiary)))

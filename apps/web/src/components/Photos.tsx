@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { IPhoto } from "../api";
+import type { TDraftPhotos } from "../draftPhotos";
 import { haptic } from "../haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "../heic";
 import { shrinkPhoto } from "../resizePhoto";
@@ -48,35 +49,26 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
 /** 일상 기록 사진을 큰 이미지 보기에 넘길 모양으로 바꾼다 */
 export const toViewerImage = (photo: IPhoto): IViewerImage => ({ id: photo.id, url: photo.url, fileName: `운명의실-${photo.id}.jpg` });
 
-export interface IPhotoDraft {
-  /** 새로 고른 사진 */
-  add: File[];
-  /** 지우기로 한 기존 사진 id */
-  remove: string[];
-}
-
-/** 글쓰기 칸 아래에서 사진을 고르고 빼는 줄. 저장은 부모가 한다 */
+/** 글쓰기 칸 아래에서 사진을 고르고 빼는 줄. 고른 사진은 바로 올라가고, 글에 붙이는 일은 부모가 남길 때 한다 */
 export const PhotoPicker = ({
   existing,
-  draft,
-  onChange,
+  removedIds,
+  onRemoveExisting,
+  drafts,
   onError,
 }: {
+  /** 고치는 글에 이미 붙은 사진 */
   existing: IPhoto[];
-  draft: IPhotoDraft;
-  onChange: (draft: IPhotoDraft) => void;
+  /** existing 가운데 빼기로 한 사진. 글을 고쳐야 실제로 빠진다 */
+  removedIds: string[];
+  onRemoveExisting: (photoId: string) => void;
+  drafts: TDraftPhotos;
   onError: (message: string) => void;
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [converting, setConverting] = useState(false);
-  const kept = existing.filter(photo => !draft.remove.includes(photo.id));
-  const count = kept.length + draft.add.length;
-  const [previews, setPreviews] = useState<string[]>([]);
-  useEffect(() => {
-    const urls = draft.add.map(file => URL.createObjectURL(file));
-    setPreviews(urls);
-    return () => urls.forEach(url => URL.revokeObjectURL(url));
-  }, [draft.add]);
+  const kept = existing.filter(photo => !removedIds.includes(photo.id));
+  const count = kept.length + drafts.tiles.length;
 
   const tile = "relative size-16 shrink-0 overflow-hidden rounded-xl bg-line";
   const removeButton =
@@ -86,20 +78,29 @@ export const PhotoPicker = ({
       {kept.map(photo => (
         <div key={photo.id} className={tile}>
           <img src={photo.thumbUrl} alt="" className="size-full object-cover" />
-          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => onChange({ ...draft, remove: [...draft.remove, photo.id] })}>
+          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => onRemoveExisting(photo.id)}>
             ×
           </button>
         </div>
       ))}
-      {previews.map((url, index) => (
-        <div key={url} className={tile}>
-          <img src={url} alt="" className="size-full object-cover" />
-          <button
-            type="button"
-            aria-label="사진 빼기"
-            className={removeButton}
-            onClick={() => onChange({ ...draft, add: draft.add.filter((_, i) => i !== index) })}
-          >
+      {drafts.tiles.map(({ key, previewUrl, status }) => (
+        <div key={key} className={tile}>
+          <img src={previewUrl} alt="" className="size-full object-cover" />
+          {status === "uploading" && (
+            <span role="status" aria-label="사진 올리는 중" className="absolute inset-0 flex items-center justify-center bg-black/35">
+              <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            </span>
+          )}
+          {status === "failed" && (
+            <button
+              type="button"
+              onClick={() => drafts.retry(key)}
+              className="absolute inset-0 flex items-end justify-center bg-black/55 pb-1.5 font-sans text-[11px] font-bold text-white active:opacity-60"
+            >
+              다시 올리기
+            </button>
+          )}
+          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => drafts.remove(key)}>
             ×
           </button>
         </div>
@@ -158,7 +159,7 @@ export const PhotoPicker = ({
           if (picked.length > room) haptic("warning");
           else if (picked.length > 0) haptic("soft");
           if (picked.length > room) onError(`사진은 하루에 ${PHOTOS_PER_ENTRY}장까지라서 ${room}장만 담았어요.`);
-          onChange({ ...draft, add: [...draft.add, ...ready] });
+          drafts.add(ready);
         }}
       />
     </div>

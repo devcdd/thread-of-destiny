@@ -330,6 +330,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
                 viewerId={user.id}
                 entry={day.mine}
                 myDraft={day.myDraft}
+                myDraftPhotos={day.myDraftPhotos}
                 day={selected}
                 today={today}
                 passesLeft={passes?.left ?? 0}

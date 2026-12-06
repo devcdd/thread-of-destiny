@@ -163,7 +163,13 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 		Mine    *entry      `json:"mine"`
 		Partner *entry      `json:"partner"`
 		MyDraft *entryDraft `json:"myDraft"`
+		// 글에 붙이려고 미리 올려 둔 내 사진. 없으면 빈 목록이다.
+		MyDraftPhotos []photo `json:"myDraftPhotos"`
 	}{Day: formatDay(d)}
+	if res.MyDraftPhotos, err = loadDraftPhotos(ctx, a.db, u.ID, d); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	draft, err := scanDraft(a.db.QueryRow(ctx, `select `+draftCols+` from entry_drafts where user_id = $1 and day = $2`, u.ID, d))
 	switch {
 	case err == nil:
@@ -209,6 +215,9 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 		// 화면이 알고 있는 오늘(YYYY-MM-DD). 새로 쓸 때 서버의 오늘과 다르면 저장하지 않는다.
 		ClientToday string `json:"clientToday"`
+		// 고치면서 빼기로 한 사진과, 미리 올려 둔 사진 가운데 이 글에 붙일 사진
+		RemovePhotoIDs []string `json:"removePhotoIds"`
+		DraftPhotoIDs  []string `json:"draftPhotoIds"`
 	}
 	if err := readJSON(r, &body, 64<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -295,6 +304,16 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	removedPhotos, err := attachDraftPhotos(ctx, tx, existing.ID, u.ID, target, body.RemovePhotoIDs, body.DraftPhotoIDs)
+	// 409는 화면이 다른 기기와 겹친 것으로 읽어서 사진 문제는 422로 알린다.
+	if errors.Is(err, errTooManyPhotos) || errors.Is(err, errDraftPhotoGone) {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	earned := 0
 	var fever *anniversary
 	if created {
@@ -312,6 +331,9 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(ctx); err != nil {
 		a.internalError(w, r, err)
 		return
+	}
+	for _, id := range removedPhotos {
+		a.removePhotoFiles(id)
 	}
 	existing.PointsEarned = earned
 	if earned > 0 && fever != nil {
@@ -435,7 +457,7 @@ func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// DELETE /api/days/{day}/draft — 임시저장한 글을 지운다. 없어도 성공으로 본다.
+// DELETE /api/days/{day}/draft — 임시저장한 글과 그날 미리 올려 둔 사진을 지운다. 없어도 성공으로 본다.
 func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
@@ -443,6 +465,10 @@ func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from entry_drafts where user_id = $1 and day = $2`, currentUser(r).ID, target); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if err := a.discardDraftPhotos(r.Context(), currentUser(r).ID, target); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

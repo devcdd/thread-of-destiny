@@ -102,6 +102,8 @@ export interface IDay {
   partner: IEntry | null;
   /** 남기기 전에 임시저장한 내 글. 상대에게는 오지 않는다 */
   myDraft: IEntryDraft | null;
+  /** 글에 붙이려고 미리 올려 둔 내 사진. 예전 서버면 없다 */
+  myDraftPhotos?: IPhoto[];
 }
 
 export interface ICalendarDay {
@@ -386,8 +388,18 @@ export const getStatsPhotos = (offset: number) =>
  * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다.
  * 화면을 켜 둔 채 자정이 지나 clientToday가 서버의 오늘과 다르면 412로 막는다
  */
-export const saveEntry = (day: string, body: string, base: { create: true; clientToday: string } | { baseUpdatedAt: string }) =>
-  request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body, ...base }) });
+/** 글과 함께 바꿀 사진. 고치면서 뺀 사진과, 미리 올려 둔 사진 가운데 글에 붙일 사진이다 */
+export interface IEntryPhotoChange {
+  removePhotoIds: string[];
+  draftPhotoIds: string[];
+}
+
+export const saveEntry = (
+  day: string,
+  body: string,
+  base: { create: true; clientToday: string } | { baseUpdatedAt: string },
+  photos: IEntryPhotoChange,
+) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body, ...base, ...photos }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
@@ -397,16 +409,15 @@ export const saveEntryDraft = (day: string, body: string) =>
 
 export const deleteEntryDraft = (day: string) => request<void>(`/api/days/${day}/draft`, { method: "DELETE" });
 
-/** 원본을 그대로 보낸다. 서버가 줄여서 저장하고 바뀐 글을 돌려준다 */
-export const uploadPhoto = (entryId: string, file: File) =>
-  request<IEntry>(`/api/entries/${entryId}/photos`, {
+/** 글을 남기기 전에 사진을 미리 올려 둔다. 원본을 그대로 보내면 서버가 줄여서 저장한다. 글을 남길 때 saveEntry에 id를 보내야 글에 붙는다 */
+export const uploadDraftPhoto = (day: string, file: File) =>
+  request<IPhoto>(`/api/days/${day}/draft/photos`, {
     method: "POST",
     body: file,
     headers: { "Content-Type": file.type || "application/octet-stream" },
   });
 
-export const deletePhoto = (entryId: string, photoId: string) =>
-  request<IEntry>(`/api/entries/${entryId}/photos/${photoId}`, { method: "DELETE" });
+export const deleteDraftPhoto = (day: string, photoId: string) => request<void>(`/api/days/${day}/draft/photos/${photoId}`, { method: "DELETE" });
 
 /** 연타를 모아 보낸다. 화면을 떠나는 중에도 요청이 끝나게 keepalive를 켤 수 있다 */
 export const addLikes = (entryId: string, count: number, keepalive = false) =>

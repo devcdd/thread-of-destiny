@@ -100,26 +100,8 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	releaseUpload, ok := acquire(ctx, a.uploadSlots)
+	processed, ok := a.receivePhoto(w, r)
 	if !ok {
-		return
-	}
-	defer releaseUpload()
-	data, ok := readUpload(w, r)
-	if !ok {
-		return
-	}
-	releasePhoto, ok := acquire(ctx, a.photoSlots)
-	if !ok {
-		return
-	}
-	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
-	processed, err := func() (processedPhoto, error) {
-		defer releasePhoto()
-		return processPhoto(data)
-	}()
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -181,6 +163,34 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	a.removePhotoFiles(id)
 	a.respondEntry(w, r, e)
+}
+
+// receivePhoto는 본문으로 온 사진 원본을 받아 두 크기로 줄인다. 실패하면 답을 쓰고 false를 돌려준다.
+func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request) (processedPhoto, bool) {
+	ctx := r.Context()
+	releaseUpload, ok := acquire(ctx, a.uploadSlots)
+	if !ok {
+		return processedPhoto{}, false
+	}
+	defer releaseUpload()
+	data, ok := readUpload(w, r)
+	if !ok {
+		return processedPhoto{}, false
+	}
+	releasePhoto, ok := acquire(ctx, a.photoSlots)
+	if !ok {
+		return processedPhoto{}, false
+	}
+	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
+	processed, err := func() (processedPhoto, error) {
+		defer releasePhoto()
+		return processPhoto(data)
+	}()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return processedPhoto{}, false
+	}
+	return processed, true
 }
 
 // acquire는 slots에서 자리 하나를 기다려 잡는다. 기다리는 동안 요청이 끊기면 false다. slots가 nil이면 바로 지나간다.
@@ -270,8 +280,10 @@ func (a *app) runPhotoSweep(ctx context.Context) {
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
 	for {
+		a.expireDraftPhotos(ctx)
 		removed, err := sweepPhotoDir(a.cfg.PhotoDir, a.now(), func(ids []string) (map[string]bool, error) {
-			rows, err := a.db.Query(ctx, `select id::text from entry_photos where id = any($1::uuid[])`, ids)
+			rows, err := a.db.Query(ctx, `select id::text from entry_photos where id = any($1::uuid[])
+				union all select id::text from draft_photos where id = any($1::uuid[])`, ids)
 			if err != nil {
 				return nil, err
 			}
