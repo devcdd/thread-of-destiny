@@ -23,6 +23,7 @@ export type TRoute =
   | { name: "admin" }
   | { name: "settings" }
   | { name: "stats" }
+  | { name: "map" }
   | { name: "gifts" }
   | { name: "gift-box" }
   | { name: "pet"; mine: boolean };
@@ -46,6 +47,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
+  if (path === "/settings/map") return { name: "map" };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };
   if (path === "/gifts/pet") return { name: "pet", mine: params.get("view") === "mine" };

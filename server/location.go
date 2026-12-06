@@ -30,9 +30,11 @@ type place struct {
 	Lng     float64 `json:"lng"`
 }
 
-// 상대에게는 거리만 보여 주고 내 위치 이름과 좌표는 나에게만 내려 준다.
-type myLocation struct {
-	Label string `json:"label"`
+// 등록한 위치. 지도에 찍을 수 있게 좌표도 내려 준다. 좌표는 저장할 때 roundCoordinate로 줄인 값이다.
+type userLocation struct {
+	Label string  `json:"label"`
+	Lat   float64 `json:"lat"`
+	Lng   float64 `json:"lng"`
 }
 
 var errLocalSearchOff = errors.New("주소 검색을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요")
@@ -46,8 +48,8 @@ func distanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 	return 2 * earthRadiusKm * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
-// roundCoordinate는 좌표를 소수 둘째 자리(위도 방향 약 1.1km)로 줄인다. 상대가 자기 위치를 바꿔 가며 거리를 재면
-// 내 좌표를 삼변측량으로 알아낼 수 있어서, 정확한 좌표는 처음부터 저장하지 않는다.
+// roundCoordinate는 좌표를 소수 둘째 자리(위도 방향 약 1.1km)로 줄인다. 지도에는 대략 어디쯤인지만 보이면 돼서
+// 정확한 좌표는 처음부터 저장하지 않는다.
 func roundCoordinate(v float64) float64 { return math.Round(v*100) / 100 }
 
 // roundDistance는 화면이 보여 주는 소수 첫째 자리까지만 남긴다.
@@ -177,12 +179,13 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "위치가 올바르지 않습니다")
 		return
 	}
+	saved := userLocation{Label: body.Label, Lat: roundCoordinate(body.Lat), Lng: roundCoordinate(body.Lng)}
 	if _, err := a.db.Exec(r.Context(), `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`,
-		currentUser(r).ID, body.Label, roundCoordinate(body.Lat), roundCoordinate(body.Lng)); err != nil {
+		currentUser(r).ID, saved.Label, saved.Lat, saved.Lng); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, myLocation{Label: body.Label})
+	writeJSON(w, http.StatusOK, saved)
 }
 
 // DELETE /api/me/location
@@ -194,26 +197,36 @@ func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// locationOf는 내 위치 이름과, 두 사람 모두 위치가 있을 때 둘 사이 거리를 돌려준다.
-func (a *app) locationOf(ctx context.Context, u user) (*myLocation, *float64, error) {
+// coupleLocations는 내 위치와 상대 위치, 그리고 두 사람 모두 위치가 있을 때 둘 사이 거리다.
+type coupleLocations struct {
+	Mine       *userLocation
+	Partner    *userLocation
+	DistanceKm *float64
+}
+
+func locationFrom(label *string, lat, lng *float64) *userLocation {
+	if label == nil || lat == nil || lng == nil {
+		return nil
+	}
+	return &userLocation{Label: *label, Lat: *lat, Lng: *lng}
+}
+
+func (a *app) locationsOf(ctx context.Context, u user) (coupleLocations, error) {
 	var (
-		label      *string
-		lat, lng   *float64
-		pLat, pLng *float64
+		label, pLabel *string
+		lat, lng      *float64
+		pLat, pLng    *float64
 	)
-	err := a.db.QueryRow(ctx, `select me.location_label, me.location_lat, me.location_lng, p.location_lat, p.location_lng
+	err := a.db.QueryRow(ctx, `select me.location_label, me.location_lat, me.location_lng, p.location_label, p.location_lat, p.location_lng
 		from users me left join users p on p.couple_id = me.couple_id and p.id <> me.id
-		where me.id = $1 limit 1`, u.ID).Scan(&label, &lat, &lng, &pLat, &pLng)
+		where me.id = $1 limit 1`, u.ID).Scan(&label, &lat, &lng, &pLabel, &pLat, &pLng)
 	if err != nil {
-		return nil, nil, err
+		return coupleLocations{}, err
 	}
-	var loc *myLocation
-	if label != nil {
-		loc = &myLocation{Label: *label}
+	res := coupleLocations{Mine: locationFrom(label, lat, lng), Partner: locationFrom(pLabel, pLat, pLng)}
+	if res.Mine != nil && res.Partner != nil {
+		km := roundDistance(distanceKm(res.Mine.Lat, res.Mine.Lng, res.Partner.Lat, res.Partner.Lng))
+		res.DistanceKm = &km
 	}
-	if lat == nil || lng == nil || pLat == nil || pLng == nil {
-		return loc, nil, nil
-	}
-	km := roundDistance(distanceKm(*lat, *lng, *pLat, *pLng))
-	return loc, &km, nil
+	return res, nil
 }

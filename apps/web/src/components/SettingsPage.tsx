@@ -34,8 +34,11 @@ interface ISettingsPageProps {
   partner?: IUser;
   /** 생일이 캘린더 기념일로 계산돼서 일정도 다시 받아야 한다 */
   onBirthdayChange: () => void;
-  /** 내 위치 이름. 등록하지 않았으면 없다 */
+  /** 내 위치와 상대 위치의 이름. 등록하지 않았으면 없다 */
   location?: string;
+  partnerLocation?: string;
+  /** 지도에 찍을 위치가 있고 이 빌드가 지도를 쓸 수 있는지 */
+  hasMap: boolean;
   /** 두 사람 모두 위치를 등록했을 때만 있다 */
   distanceKm?: number | null;
   /** 상대와 연결됐을 때만 있다 */
@@ -47,9 +50,12 @@ interface ISettingsPageProps {
   isAdmin: boolean;
 }
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+const Row = ({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) => (
   <div className="border-b border-line py-4 last:border-b-0">
-    <p className="mb-2 text-[0.85rem] text-muted">{label}</p>
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <p className="text-[0.85rem] text-muted">{label}</p>
+      {action}
+    </div>
     {children}
   </div>
 );
@@ -124,6 +130,8 @@ export const SettingsPage = ({
   partner,
   onBirthdayChange,
   location,
+  partnerLocation,
+  hasMap,
   distanceKm,
   partnerName,
   onLocationChange,
@@ -382,8 +390,31 @@ export const SettingsPage = ({
             <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
           </Row>
         )}
-        <Row label="내 위치">
-          <LocationSetting label={location} distanceKm={distanceKm} partnerName={partnerName} onChange={onLocationChange} />
+        <Row
+          label="내 위치"
+          action={
+            hasMap && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("selection");
+                  navigate("/settings/map");
+                }}
+                className="-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60"
+              >
+                지도 보기
+                <ChevronIcon direction="right" />
+              </button>
+            )
+          }
+        >
+          <LocationSetting
+            label={location}
+            partnerLabel={partnerLocation}
+            distanceKm={distanceKm}
+            partnerName={partnerName}
+            onChange={onLocationChange}
+          />
         </Row>
         <div className="border-b border-line py-4">
           {isConfirmingDelete ? (

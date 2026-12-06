@@ -15,6 +15,13 @@ export interface IUser {
   birthday?: string | null;
 }
 
+/** 등록한 위치. 좌표는 서버가 약 1km 단위로 줄여 둔 값이고, 예전 서버는 보내지 않는다 */
+export interface ILocation {
+  label: string;
+  lat?: number;
+  lng?: number;
+}
+
 export interface IMe {
   user: IUser;
   partner: IUser | null;
@@ -28,8 +35,9 @@ export interface IMe {
   pushMuted?: TPushKind[];
   /** 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 예전 서버는 보내지 않는다 */
   quietMode?: boolean;
-  /** 내 위치. 등록하지 않았거나 예전 서버면 없다 */
-  location?: { label: string } | null;
+  /** 내 위치와 상대 위치. 등록하지 않았거나 예전 서버면 없다 */
+  location?: ILocation | null;
+  partnerLocation?: ILocation | null;
   /** 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km) */
   distanceKm?: number | null;
   /** 어드민 화면을 열 수 있는 계정인지. 예전 서버는 보내지 않는다 */
@@ -317,7 +325,7 @@ export const getReceivedPoke = () => request<{ receivedAt: string | null; count:
 export const searchPlaces = (q: string) =>
   request<{ places: IPlace[] }>(`/api/location/search?q=${encodeURIComponent(q)}`).then(({ places }) => places);
 
-export const setMyLocation = (place: IPlace) => request<{ label: string }>("/api/me/location", { method: "PUT", body: JSON.stringify(place) });
+export const setMyLocation = (place: IPlace) => request<ILocation>("/api/me/location", { method: "PUT", body: JSON.stringify(place) });
 
 export const clearMyLocation = () => request<void>("/api/me/location", { method: "DELETE" });
 

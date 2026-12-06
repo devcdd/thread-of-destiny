@@ -18,6 +18,7 @@ import { GiftBoxPage } from "./components/gifts/GiftBoxPage";
 import { GiftsPage } from "./components/gifts/GiftsPage";
 import { GiftWatcher } from "./components/gifts/GiftWatcher";
 import { PetPage } from "./components/character/PetPage";
+import { MapPage } from "./components/MapPage";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -31,6 +32,7 @@ import { StatsPage } from "./components/StatsPage";
 import { ToastProvider, useToast } from "./components/Toast";
 import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "./components/ui";
 import { haptic } from "./haptics";
+import { HAS_KAKAO_MAP } from "./kakaoMap";
 import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
@@ -103,7 +105,7 @@ const AppBody = () => {
 
   const handleSignOut = () => {
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 일상 기록으로 돌려 둔다.
-    if (route.name === "settings" || route.name === "stats" || route.name === "gifts" || route.name === "gift-box" || route.name === "pet") navigate("/", { replace: true });
+    if (["settings", "stats", "map", "gifts", "gift-box", "pet"].includes(route.name)) navigate("/", { replace: true });
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     clearAllDrafts();
@@ -201,8 +203,9 @@ const AppBody = () => {
   // 탈퇴를 신청한 계정도 되돌리기 전까지는 온보딩처럼 탭바와 푸시 등록을 건너뛴다.
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
-  // 다마고치 화면은 게임처럼 화면 전체를 쓰려고 하단 탭을 숨긴다.
-  const hidesTabBar = isOnboarding || route.name === "pet";
+  // 다마고치와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
+  const isFullScreen = route.name === "pet" || route.name === "map";
+  const hidesTabBar = isOnboarding || isFullScreen;
 
   const isOverlayOpen = useIsOverlayOpen();
   const topOverlay = useTopOverlay();
@@ -321,6 +324,8 @@ const AppBody = () => {
             partner={partner}
             onBirthdayChange={handleStartedOnChange}
             location={current.location?.label}
+            partnerLocation={current.partnerLocation?.label}
+            hasMap={HAS_KAKAO_MAP && Boolean(current.location ?? current.partnerLocation)}
             distanceKm={current.distanceKm}
             partnerName={partner.nickname}
             onLocationChange={refreshMe}
@@ -331,6 +336,8 @@ const AppBody = () => {
         );
       case "stats":
         return <StatsPage me={current} colors={colors} />;
+      case "map":
+        return <MapPage me={current} colors={colors} />;
       case "gifts":
         return <GiftsPage me={current} colors={colors} onOpenSettings={openSettings} />;
       case "gift-box":
@@ -374,8 +381,8 @@ const AppBody = () => {
   return (
     <>
       {/* 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다. */}
-      {/* 다마고치 화면은 방이 시계 뒤까지 채우고 방은 스크롤되지 않아서 덮지 않는다. */}
-      {route.name !== "pet" && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
+      {/* 다마고치 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
+      {!isFullScreen && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
       )}

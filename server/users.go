@@ -90,8 +90,9 @@ type meResponse struct {
 	PushMuted []string `json:"pushMuted"`
 	// 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
 	QuietMode bool `json:"quietMode"`
-	// 내 위치. 등록하지 않았으면 null이다.
-	Location *myLocation `json:"location"`
+	// 내 위치와 상대 위치. 등록하지 않았으면 null이다.
+	Location        *userLocation `json:"location"`
+	PartnerLocation *userLocation `json:"partnerLocation"`
 	// 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km)
 	DistanceKm *float64 `json:"distanceKm"`
 }
@@ -124,12 +125,12 @@ func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res.IsAdmin = a.isAdmin(u)
-	location, distance, err := a.locationOf(ctx, u)
+	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	res.Location, res.DistanceKm = location, distance
+	res.Location, res.PartnerLocation, res.DistanceKm = locations.Mine, locations.Partner, locations.DistanceKm
 	if u.CoupleID != nil {
 		partner, err := a.partnerOf(ctx, u)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

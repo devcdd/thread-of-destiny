@@ -2,18 +2,23 @@ import { useState } from "react";
 import { clearMyLocation, searchPlaces, setMyLocation, type IPlace } from "../api";
 import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
-import { Button } from "./ui";
+import { Button, cx } from "./ui";
+
+// 두 줄의 장소 이름이 같은 자리에서 시작하게 이름 칸의 폭을 맞춘다.
+const WHO = "w-14 shrink-0 truncate text-[0.85rem] text-muted";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-/** 설정의 내 위치 칸. 주소나 장소를 찾아 고르면 저장하고, 두 사람 모두 등록했으면 거리를 보여 준다 */
+/** 설정의 내 위치 칸. 주소나 장소를 찾아 고르면 저장하고, 상대가 등록한 위치와 두 사람 사이 거리를 같이 보여 준다 */
 export const LocationSetting = ({
   label,
+  partnerLabel,
   distanceKm,
   partnerName,
   onChange,
 }: {
   label: string | undefined;
+  partnerLabel: string | undefined;
   distanceKm: number | null | undefined;
   partnerName: string | undefined;
   onChange: () => void;
@@ -52,13 +57,22 @@ export const LocationSetting = ({
 
   return (
     <>
-      <p className="text-[0.8rem] text-muted">운명의 실 길이(직선거리)를 재는 데 쓰여요. 주로 있는 곳을 등록해 주세요!</p>
+      <p className="text-[0.8rem] break-keep text-muted">
+        운명의 실 길이(직선거리)를 재는 데 쓰여요. 주로 있는 곳을 등록해 주세요! 등록한 곳은 상대에게도 보여요.
+      </p>
       {label && (
         <div className="mt-3 flex items-center gap-2">
+          {partnerName && <span className={WHO}>나</span>}
           <p className="min-w-0 flex-1 truncate font-bold">{label}</p>
           <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => void clear()}>
             지우기
           </Button>
+        </div>
+      )}
+      {partnerName && partnerLabel && (
+        <div className={cx("flex items-center gap-2", label ? "mt-1" : "mt-3")}>
+          <span className={WHO}>{partnerName}</span>
+          <p className="min-w-0 flex-1 truncate font-bold">{partnerLabel}</p>
         </div>
       )}
       {partnerName && (
