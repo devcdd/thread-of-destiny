@@ -1,7 +1,8 @@
 // hiphouse의 resizeAvatar를 옮겨 왔다.
 import { heicToJpeg, isHeicFile } from "./heic";
 
-const AVATAR_SIDE = 256;
+// 서버의 avatarSide와 같은 값. 더 크게 보내도 서버가 이 크기로 줄인다.
+const AVATAR_SIDE = 1000;
 
 /**
  * 프로필 사진으로 보낼 본문. 줄이는 일은 서버가 하므로 원본을 그대로 보낸다.
@@ -10,10 +11,11 @@ const AVATAR_SIDE = 256;
  */
 export const avatarUploadBody = async (file: File): Promise<Blob> => (isHeicFile(file) ? resizeAvatar(await heicToJpeg(file)) : file);
 
-const QUALITY = 0.85;
+// 서버가 한 번 더 인코딩하므로 여기서는 덜 깎는다.
+const QUALITY = 0.92;
 
-// 가운데를 정사각형으로 잘라 256×256으로 줄인다. 서버는 256KB를 넘으면 거절해서
-// 휴대폰 원본 사진은 이 과정을 거쳐야 올라간다. canvas로 다시 그리면서 EXIF(촬영 위치 등)도 사라진다.
+// 가운데를 정사각형으로 잘라 한 변 AVATAR_SIDE 이하로 줄인다. 작은 사진은 키우지 않는다.
+// canvas로 다시 그리면서 EXIF(촬영 위치 등)도 사라진다.
 export async function resizeAvatar(file: Blob): Promise<Blob> {
   // createImageBitmap은 EXIF 회전값을 반영해서 그려 세로 사진이 눕지 않는다.
   const bitmap = await createImageBitmap(file).catch(() => {
@@ -21,9 +23,10 @@ export async function resizeAvatar(file: Blob): Promise<Blob> {
   });
   try {
     const side = Math.min(bitmap.width, bitmap.height);
+    const out = Math.min(side, AVATAR_SIDE);
     const canvas = document.createElement("canvas");
-    canvas.width = AVATAR_SIDE;
-    canvas.height = AVATAR_SIDE;
+    canvas.width = out;
+    canvas.height = out;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("이미지를 처리하지 못했습니다");
     ctx.imageSmoothingQuality = "high";
@@ -35,8 +38,8 @@ export async function resizeAvatar(file: Blob): Promise<Blob> {
       side,
       0,
       0,
-      AVATAR_SIDE,
-      AVATAR_SIDE,
+      out,
+      out,
     );
     // WebP 인코딩을 못 하는 브라우저는 요청을 무시하고 PNG를 돌려주므로 그때는 JPEG로 다시 만든다.
     const webp = await toBlob(canvas, "image/webp");
