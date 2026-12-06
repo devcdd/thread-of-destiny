@@ -79,6 +79,17 @@ export const PlaneIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 로켓. 꽁무니에 불을 뿜으며 오른쪽으로 날아간다 */
+export const RocketIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M9.6 20.6c-3.4.2-5.8 1.6-7 3.4 1.2 1.8 3.6 3.2 7 3.4" fill="#f6cf5f" stroke="#e0a400" />
+    <path d="M15.4 18.4l-4.2-7.6h5.2l6.4 7.6M15.4 29.6l-4.2 7.6h5.2l6.4-7.6" fill="#e8695a" />
+    <path d="M9 24c0-3.4 2.4-5.8 5.8-5.8h17.6c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8H14.8C11.4 29.8 9 27.4 9 24Z" fill="#ffffff" />
+    <path d="M32.4 18.2c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8 1.2-1.8 1.8-3.8 1.8-5.8s-.6-4-1.8-5.8Z" fill="#e8695a" />
+    <circle cx="25.4" cy="24" r="3" fill="#cde6f5" />
+  </Doodle>
+);
+
 /** 빛. 반짝이는 빛 덩어리가 꼬리를 끌며 날아간다 */
 export const LightIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
@@ -95,5 +106,6 @@ export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   bolt: SprinterIcon,
   train: TrainIcon,
   plane: PlaneIcon,
+  rocket: RocketIcon,
   light: LightIcon,
 };

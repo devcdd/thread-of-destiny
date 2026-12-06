@@ -324,6 +324,17 @@ body {
   }
 }
 
+/* 지도에서 실을 따라 가는 동안 좌우로 갸우뚱거린다 */
+@keyframes travel-wobble {
+  0%,
+  100% {
+    transform: rotate(-7deg) translateY(0);
+  }
+  50% {
+    transform: rotate(7deg) translateY(-2px);
+  }
+}
+
 /* 산책하면 공원을 왼쪽 끝에서 오른쪽 끝까지 통통 튀며 오간다 */
 @keyframes pet-walk {
   0%,

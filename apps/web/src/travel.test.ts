@@ -19,6 +19,7 @@ describe("travelSeconds", () => {
   it("서울에서 부산 326.6km", () => {
     expect(formatTravelTime(travelSeconds(326.6, speed("train")))).toBe("3시간 16분");
     expect(formatTravelTime(travelSeconds(326.6, speed("turtle")))).toBe("45일 9시간");
+    expect(formatTravelTime(travelSeconds(326.6, speed("rocket")))).toBe("42.1초");
     expect(formatTravelTime(travelSeconds(326.6, speed("light")))).toBe("0.0011초");
   });
 });

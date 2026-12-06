@@ -83,7 +83,10 @@ const Traveler = ({ trip, distanceKm, remaining, flip }: { trip: ITrip; distance
           ? `도착! ${formatTravelTime(travelSeconds(distanceKm, trip.traveler.kmh))} 걸렸어요`
           : `${trip.traveler.name} · ${formatTravelTime(remaining)} 남음`}
       </span>
-      <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", flip && "-scale-x-100")} />
+      {/* 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다. */}
+      <span className={cx("block", !arrived && "animate-[travel-wobble_0.7s_ease-in-out_infinite]")}>
+        <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", flip && "-scale-x-100")} />
+      </span>
     </div>
   );
 };
