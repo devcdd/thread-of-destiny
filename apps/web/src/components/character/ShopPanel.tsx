@@ -34,13 +34,15 @@ export interface IShopItem {
 
 /**
  * 의상과 가구 상점. 누른 것은 picks에 담기고 위쪽 방에서 한꺼번에 미리 입어 보거나 놓아 본다.
- * 하단 버튼으로 담은 것을 확인 팝업에 모아 보여 주고, 한 번 더 눌러야 산다
+ * 하단 버튼으로 담은 것을 확인 팝업에 모아 보여 주고, 한 번 더 눌러야 산다.
+ * 이미 산 것은 다시 사지 못하고, 상대 옷장(giftOwned)에 없을 때만 선물하려고 담을 수 있다
  */
 export const ShopPanel = ({
   spec,
   home,
   shop,
   owned,
+  giftOwned,
   points,
   picks,
   isBusy,
@@ -52,11 +54,13 @@ export const ShopPanel = ({
   home: IHome;
   shop: IShopItem[];
   owned: Set<string>;
+  /** 상대가 키우는 내 캐릭터의 옷장. 선물은 여기로 간다 */
+  giftOwned: Set<string>;
   points: number;
   picks: string[];
   isBusy: boolean;
   onToggle: (id: string) => void;
-  /** 담은 것 중 없는 것은 사고, 전부 입히거나 놓는다. gift면 상대에게 선물로 알린다. 끝나면 true */
+  /** 담은 것을 사서 입히거나 놓는다. gift면 상대 옷장에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
   /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
   genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
@@ -72,9 +76,10 @@ export const ShopPanel = ({
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
   const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const items = shop.filter(item => tab.slots.includes(splitItem(item.id).slot));
-  const toBuy = shop.filter(item => picks.includes(item.id) && !owned.has(item.id));
-  const total = toBuy.reduce((sum, item) => sum + item.price, 0);
-  const changes = picks.filter(id => !worn.has(id));
+  const picked = shop.filter(item => picks.includes(item.id));
+  const total = picked.reduce((sum, item) => sum + item.price, 0);
+  const canBuy = picked.every(item => !owned.has(item.id));
+  const canGift = picked.every(item => !giftOwned.has(item.id));
 
   const buy = async (gift = false) => {
     if (await onBuy(gift)) setConfirming(null);
@@ -139,23 +144,29 @@ export const ShopPanel = ({
       <ul className="mt-3 grid grid-cols-3 gap-2">
         {items.map(item => {
           const isPicked = picks.includes(item.id);
+          const isOwned = owned.has(item.id);
+          const isGiftOnly = isOwned && !giftOwned.has(item.id);
           return (
             <li key={item.id}>
+              {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 상대 옷장에 없으면 선물만 할 수 있다. */}
               <button
                 type="button"
                 aria-pressed={isPicked}
+                disabled={isOwned && !isGiftOnly}
                 onClick={() => onToggle(item.id)}
                 className={cx(
-                  "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95",
+                  "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
                   isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
                 )}
               >
                 <ItemThumb item={item} spec={spec} home={home} />
                 <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
                 <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
-                  {worn.has(item.id) ? (
+                  {isGiftOnly ? (
+                    "선물만 가능"
+                  ) : worn.has(item.id) ? (
                     "장착중"
-                  ) : owned.has(item.id) ? (
+                  ) : isOwned ? (
                     "갖고 있음"
                   ) : (
                     <>
@@ -175,27 +186,33 @@ export const ShopPanel = ({
         })}
       </ul>
 
-      {changes.length > 0 && <div aria-hidden className="h-16" />}
-      {changes.length > 0 && (
+      {picked.length > 0 && <div aria-hidden className="h-16" />}
+      {picked.length > 0 && (
         // 화면 아래에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
-        <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl px-3 sm:px-6">
-          {toBuy.length > 0 ? (
-            <div className="flex gap-2">
-              <Button disabled={isBusy} onClick={() => setConfirming("gift")} className="h-13 shrink-0 bg-card px-5 shadow-lg shadow-ink/20">
-                <GiftIcon className="size-6" />
-                선물하기
-              </Button>
-              <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
-                {toBuy.length}개 구매하기
-                <span className="flex items-center gap-0.5 font-normal opacity-80">
-                  <YarnIcon className="size-4" />
-                  {formatNumber(total)}
-                </span>
-              </Button>
-            </div>
-          ) : (
-            <Button variant="primary" disabled={isBusy} onClick={() => void buy()} className="h-13 w-full shadow-lg shadow-ink/20">
-              {isBusy ? "장착하는 중" : `고른 ${changes.length}개 장착하기`}
+        <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-3xl gap-2 px-3 sm:px-6">
+          {canGift && (
+            <Button
+              variant={canBuy ? undefined : "primary"}
+              disabled={isBusy}
+              onClick={() => setConfirming("gift")}
+              className={cx("h-13 shadow-lg shadow-ink/20", canBuy ? "shrink-0 bg-card px-5" : "flex-1")}
+            >
+              <GiftIcon className="size-6" />
+              {canBuy ? "선물하기" : `${picked.length}개 선물하기`}
+            </Button>
+          )}
+          {canBuy && (
+            <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
+              {picked.length}개 구매하기
+              <span className="flex items-center gap-0.5 font-normal opacity-80">
+                <YarnIcon className="size-4" />
+                {formatNumber(total)}
+              </span>
+            </Button>
+          )}
+          {!canGift && !canBuy && (
+            <Button disabled className="h-13 flex-1 bg-card shadow-lg shadow-ink/20">
+              선물할 것과 살 것을 따로 골라 주세요
             </Button>
           )}
         </div>
@@ -220,15 +237,15 @@ export const ShopPanel = ({
         </Modal>
       )}
 
-      {confirming && toBuy.length > 0 && (
+      {confirming && picked.length > 0 && (confirming === "gift" ? canGift : canBuy) && (
         <Modal
           label={confirming === "gift" ? "선물할 목록" : "구매할 목록"}
-          title={confirming === "gift" ? `${toBuy.length}개를 선물할까요?` : `${toBuy.length}개를 살까요?`}
+          title={confirming === "gift" ? `${picked.length}개를 선물할까요?` : `${picked.length}개를 살까요?`}
           onClose={() => !isBusy && setConfirming(null)}
         >
           {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 다마고치의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
           <ul className="divide-y divide-line">
-            {toBuy.map(item => (
+            {picked.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
                   <ItemThumb item={item} spec={spec} home={home} size={44} />
@@ -250,7 +267,6 @@ export const ShopPanel = ({
               </li>
             ))}
           </ul>
-          {confirming === "buy" && changes.length > toBuy.length && <p className="mt-2 text-[0.8rem] text-muted">갖고 있던 {changes.length - toBuy.length}개도 같이 장착해요</p>}
           <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
             <Row label="합계" value={total} isBold />
             <Row label="지금 실타래" value={points} />
@@ -263,7 +279,7 @@ export const ShopPanel = ({
                 ? confirming === "gift"
                   ? "선물하는 중"
                   : "사는 중"
-                : `${josa(`${toBuy.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
+                : `${josa(`${picked.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
           </Button>
         </Modal>
       )}

@@ -244,6 +244,12 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
+	// 상대가 키우는 내 캐릭터의 옷장. 선물은 여기로 가서, 여기 없는 것만 선물할 수 있다.
+	myOwned, err := ownedItemsOf(ctx, a.db, u.ID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
 	points, err := pointsOf(ctx, a.db, u.ID)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -314,7 +320,7 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood, "affection": myAffection}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned)}
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.cfg.DevLogin

@@ -30,7 +30,7 @@ const DEFAULT_ACCENT = "#e8695a";
 
 /**
  * 캐릭터 꾸미기 고르개. 미리 보기는 화면 위쪽 캐릭터가 맡고, 저장은 부르는 쪽이 한다.
- * canWear가 false인 상점 옷은 자물쇠를 달고 고르지 못하게 막는다. 잠긴 색은 누르면 unlock으로 실타래를 내고 연다
+ * canWear가 false인 상점 옷은 목록에서 뺀다. 잠긴 색은 누르면 unlock으로 실타래를 내고 연다
  */
 export const CharacterEditor = ({
   spec,
@@ -276,8 +276,10 @@ const Tiles = ({
   onPick: (name: string) => void;
 }) => (
   <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-    {Object.entries(labels).map(([name, label]) => {
+    {/* 갖고 있지 않은 상점 옷은 상점에서만 보여 준다. 이미 입고 있는 것은 산 기록이 없어도 남겨서 고른 칸이 비지 않게 한다. */}
+    {Object.entries(labels).flatMap(([name, label]) => {
       const locked = isLocked?.(name) ?? false;
+      if (locked && value !== name) return [];
       const isOn = value === name;
       return (
         <button

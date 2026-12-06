@@ -545,6 +545,7 @@ const PetGame = ({
   // 예전 서버는 상점 정보를 보내지 않아서 모든 옷을 입힐 수 있게 둔다.
   const free = new Set(pet.free ?? []);
   const owned = new Set(pet.owned ?? []);
+  const giftOwned = new Set(pet.mine?.owned ?? []);
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
 
   const placeHome = async (home: IHome) => {
@@ -637,18 +638,21 @@ const PetGame = ({
   const buyPicks = async (gift: boolean) => {
     setIsSaving(true);
     try {
-      const toBuy = picks.filter(id => !owned.has(id));
       // 선물은 상대가 키우는 내 캐릭터의 옷장으로 가서, 내가 키우는 캐릭터의 옷장과 차림은 그대로 둔다.
       if (gift) {
-        for (const id of toBuy) {
+        for (const id of picks) {
           const result = await buyCharacterItem(id, true);
-          queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points } : prev));
+          queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
+            prev ? { ...prev, points: result.points, mine: prev.mine && { ...prev.mine, owned: [...(prev.mine.owned ?? []), id] } } : prev,
+          );
         }
         haptic("success");
-        toast(`${partnerName}님에게 ${toBuy.length}개를 선물했어요`, "success");
+        toast(`${partnerName}님에게 ${picks.length}개를 선물했어요`, "success");
         setPicks([]);
         return true;
       }
+      // 상점은 이미 산 것을 담지 못하게 막지만, 다른 기기에서 먼저 산 경우를 걸러 둔다.
+      const toBuy = picks.filter(id => !owned.has(id));
       for (const id of toBuy) {
         const result = await buyCharacterItem(id, gift);
         queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
@@ -770,6 +774,7 @@ const PetGame = ({
             home={savedHome}
             shop={pet.shop ?? []}
             owned={owned}
+            giftOwned={giftOwned}
             points={pet.points ?? 0}
             picks={picks}
             isBusy={isSaving}
@@ -823,7 +828,7 @@ const PetGame = ({
             {pet.shop && (
               <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
                 <HangerIcon className="size-4" />
-                자물쇠가 달린 옷은 상점에서 사고, 색은 눌러서 열 수 있어요
+                상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
               </p>
             )}
             <div className="mt-4 flex gap-2">

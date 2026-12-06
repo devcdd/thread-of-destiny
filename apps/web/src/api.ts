@@ -855,7 +855,7 @@ export interface IPet extends IPetState {
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection };
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection; owned?: string[] };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
