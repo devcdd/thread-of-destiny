@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ILocation, IMe, IUser } from "../api";
 import { formatDistance } from "../distance";
-import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps } from "../kakaoMap";
+import { formatTravelTime, TRAVELERS, travelSeconds, tripDurationMs, type ITraveler } from "../travel";
+import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { usePageScrollLock } from "../pageScrollLock";
 import { goBackOr } from "./PageHeader";
+import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { Avatar, BackIcon, Button, cx } from "./ui";
 
 const goBack = goBackOr("/settings");
@@ -28,6 +30,15 @@ interface IPin {
   lng: number;
 }
 
+interface ITrip {
+  traveler: ITraveler;
+  /** 같은 것을 다시 눌러도 처음부터 다시 가게 누를 때마다 바꾼다 */
+  id: number;
+}
+
+const isReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 // 폴리라인은 #xxxxxx 꼴의 색만 받아서 테마의 실 색을 계산된 값으로 읽는다.
@@ -41,6 +52,20 @@ const Pin = ({ pin }: { pin: IPin }) => (
     <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
   </span>
 );
+
+// 지도 위를 가는 것. 머리 위에 걸리는 시간을 띄우고, 상대가 왼쪽에 있으면 왼쪽을 보게 뒤집는다.
+const Traveler = ({ trip, distanceKm, arrived, flip }: { trip: ITrip; distanceKm: number; arrived: boolean; flip: boolean }) => {
+  const Icon = TRAVELER_ICONS[trip.traveler.id];
+  const time = formatTravelTime(travelSeconds(distanceKm, trip.traveler.kmh));
+  return (
+    <div className="flex flex-col items-center" style={{ paddingBottom: PIN_SIZE / 2 }}>
+      <span className="mb-0.5 rounded-full bg-card px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+        {arrived ? `도착! ${time}` : `${trip.traveler.name} · ${time}`}
+      </span>
+      <Icon className={cx("size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", flip && "-scale-x-100")} />
+    </div>
+  );
+};
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍어 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
@@ -59,7 +84,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [maps, setMaps] = useState<IKakaoMaps>();
   const [error, setError] = useState<string>();
   // 마커는 React로 그려서 카카오 오버레이가 들고 다닐 상자에 넣는다.
-  const [holders] = useState(() => ({ mine: document.createElement("div"), partner: document.createElement("div") }));
+  const [holders] = useState(() => ({ mine: document.createElement("div"), partner: document.createElement("div"), trip: document.createElement("div") }));
+  const fitRef = useRef<() => void>(undefined);
+  const [isGuideOpen, setGuideOpen] = useState(false);
+  const [trip, setTrip] = useState<ITrip>();
+  const [arrivedTripId, setArrivedTripId] = useState<number>();
 
   const load = useCallback(() => {
     setError(undefined);
@@ -78,7 +107,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
-    const shapes = pins.map(
+    const shapes: IKakaoShape[] = pins.map(
       (pin, index) =>
         new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2 }),
     );
@@ -86,14 +115,19 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
       shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
       const bounds = new maps.LatLngBounds();
       points.forEach(point => bounds.extend(point));
-      const top = (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
-      // 두 사람 사이 거리에 맞춰 둘 다 보이는 확대 단계를 고른다.
-      map.setBounds(bounds, top, EDGE, EDGE, EDGE);
-      // 가운데를 붙잡고 줄여야 위쪽 여백 때문에 올려 둔 중심이 밀리지 않는다.
-      if (map.getLevel() < CLOSEST_LEVEL) {
-        map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((first.lat + second.lat) / 2, (first.lng + second.lng) / 2) });
-      }
+      const fit = () => {
+        const top = (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
+        // 두 사람 사이 거리에 맞춰 둘 다 보이는 확대 단계를 고른다.
+        map.setBounds(bounds, top, EDGE, EDGE, EDGE);
+        // 가운데를 붙잡고 줄여야 위쪽 여백 때문에 올려 둔 중심이 밀리지 않는다.
+        if (map.getLevel() < CLOSEST_LEVEL) {
+          map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((first.lat + second.lat) / 2, (first.lng + second.lng) / 2) });
+        }
+      };
+      fit();
+      fitRef.current = fit;
     } else {
+      fitRef.current = undefined;
       map.setLevel(CLOSEST_LEVEL);
       map.setCenter(points[0]!);
     }
@@ -109,6 +143,41 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     observer.observe(container);
     return () => observer.disconnect();
   }, [maps]);
+
+  const mine = pins.find(pin => pin.who === "mine");
+  const partner = pins.find(pin => pin.who === "partner");
+  const distanceKm = me.distanceKm ?? undefined;
+  const canTravel = maps !== undefined && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
+
+  // 고른 것이 내 위치에서 실을 따라 상대에게 간다. 실제 시간은 너무 길어서 tripDurationMs로 줄여 움직인다.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!maps || !map || !trip || !mine || !partner || distanceKm === undefined) return;
+    fitRef.current?.();
+    const at = (t: number) => new maps.LatLng(mine.lat + (partner.lat - mine.lat) * t, mine.lng + (partner.lng - mine.lng) * t);
+    // 아래쪽을 좌표에 맞추고 상자 아래에 여백을 둬서 출발과 도착 때 프로필 사진 위에 올라선다.
+    const overlay = new maps.CustomOverlay({ map, position: at(0), content: holders.trip, xAnchor: 0.5, yAnchor: 1, zIndex: 3 });
+    const duration = isReducedMotion() ? 0 : tripDurationMs(travelSeconds(distanceKm, trip.traveler.kmh));
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
+      overlay.setPosition(at(easeInOut(t)));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else setArrivedTripId(trip.id);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      overlay.setMap(null);
+    };
+    // mine, partner는 그릴 때마다 새 객체라 좌표를 이어 붙인 spots로 바뀐 때를 가린다.
+  }, [maps, trip, spots, distanceKm, holders]);
+
+  const startTrip = (traveler: ITraveler) => {
+    setGuideOpen(false);
+    setTrip({ traveler, id: Date.now() });
+  };
 
   const focus = (pin: IPin) => {
     const map = mapRef.current;
@@ -148,6 +217,50 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         >
           <BackIcon />
         </button>
+        {canTravel && !notice && (
+          <>
+            {isGuideOpen && (
+              <section
+                id="travel-guide"
+                className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
+              >
+                <p className="px-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
+                <p className="px-1 text-[0.8rem] text-muted">직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면요. 누르면 출발해요.</p>
+                <ul className="mt-2 flex flex-col">
+                  {TRAVELERS.map(traveler => {
+                    const Icon = TRAVELER_ICONS[traveler.id];
+                    return (
+                      <li key={traveler.id}>
+                        <button
+                          type="button"
+                          onClick={() => startTrip(traveler)}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left active:bg-line"
+                        >
+                          <Icon className="size-10 shrink-0" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-bold">{traveler.name}</span>
+                            <span className="block truncate text-[0.75rem] text-muted">{traveler.note}</span>
+                          </span>
+                          <span className="shrink-0 font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            <button
+              type="button"
+              aria-label="상대에게 가는 데 걸리는 시간"
+              aria-expanded={isGuideOpen}
+              aria-controls="travel-guide"
+              onClick={() => setGuideOpen(open => !open)}
+              className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-card shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+            >
+              <QuestionIcon className="size-10" />
+            </button>
+          </>
+        )}
       </div>
       <section className="shrink-0 border-t border-line bg-paper px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <ul className="flex flex-col gap-1">
@@ -176,6 +289,13 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         )}
       </section>
       {pins.map(pin => createPortal(<Pin pin={pin} />, holders[pin.who], pin.who))}
+      {trip &&
+        distanceKm !== undefined &&
+        createPortal(
+          <Traveler trip={trip} distanceKm={distanceKm} arrived={arrivedTripId === trip.id} flip={partner !== undefined && mine !== undefined && partner.lng < mine.lng} />,
+          holders.trip,
+          "trip",
+        )}
     </main>
   );
 };

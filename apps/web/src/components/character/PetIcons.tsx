@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from "react";
 
 // 캐릭터와 같은 손그림 느낌이 나게 선을 둥글게 끝내고 살짝 흔든다. 색은 parts.js 팔레트에서 골랐다.
-const INK = "#2d2b28";
+export const INK = "#2d2b28";
 
-const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
+export const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
   const id = `doodle${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
   <svg

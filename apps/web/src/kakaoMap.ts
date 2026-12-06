@@ -21,9 +21,13 @@ interface IKakaoBounds {
   extend: (point: TKakaoLatLng) => void;
 }
 
-interface IKakaoShape {
+export interface IKakaoShape {
   /** null을 주면 지도에서 뺀다 */
   setMap: (map: IKakaoMap | null) => void;
+}
+
+interface IKakaoOverlay extends IKakaoShape {
+  setPosition: (point: TKakaoLatLng) => void;
 }
 
 export interface IKakaoMaps {
@@ -40,7 +44,7 @@ export interface IKakaoMaps {
     xAnchor?: number;
     yAnchor?: number;
     zIndex?: number;
-  }) => IKakaoShape;
+  }) => IKakaoOverlay;
   Polyline: new (options: {
     map: IKakaoMap;
     path: TKakaoLatLng[];
