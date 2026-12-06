@@ -223,13 +223,10 @@ create table if not exists device_tokens (
 create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
 -- 받지 않을 알림 종류(서버의 pushKinds 가운데). 비어 있으면 모두 받는다.
 alter table users add column if not exists push_muted text[] not null default '{}';
--- 운명의 실 길이(두 사람 사이 거리)를 재려고 주로 있는 곳을 둔다. 상대에게는 거리만 보여 준다.
+-- 운명의 실 길이(두 사람 사이 거리)를 재고 지도에 찍으려고 주로 있는 곳을 둔다. 좌표는 서버가 소수 넷째 자리로 줄여 저장한다.
 alter table users add column if not exists location_label text;
 alter table users add column if not exists location_lat double precision;
 alter table users add column if not exists location_lng double precision;
--- 좌표는 소수 둘째 자리(약 1km)까지만 둔다. 그 전에 저장한 정확한 좌표도 같은 단위로 줄인다.
-update users set location_lat = round(location_lat::numeric, 2), location_lng = round(location_lng::numeric, 2)
-where location_lat::numeric <> round(location_lat::numeric, 2) or location_lng::numeric <> round(location_lng::numeric, 2);
 
 -- 질문과 상관없는 콕 찌르기. 사람마다 마지막으로 찌른 때만 두고, 서버가 이 시각으로 너무 잦은 찌르기를 막는다(pokeMinInterval).
 create table if not exists pokes (
