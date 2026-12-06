@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
+import { haptic } from "../haptics";
+import { nativeApp, supports } from "../nativeApp";
+import { HAS_NATIVE_BRIDGE } from "../shell";
+import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "../zoom";
+import { useToast } from "./Toast";
+import { ChevronIcon, cx, useScrollLock } from "./ui";
+
+export interface IViewerImage {
+  id: string;
+  url: string;
+  /** 브라우저에서 내려받을 때의 파일 이름. 앱에서 사진 보관함에 저장할 때는 쓰지 않는다 */
+  fileName: string;
+}
+
+const ARROW =
+  "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65 active:opacity-60";
+const HEADER_BUTTON = "flex size-10 items-center justify-center rounded-full hover:bg-white/15 enabled:active:opacity-60 disabled:opacity-50";
+
+// 두 번 탭으로 볼 간격과 거리
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
+// 이만큼 움직이지 않고 뗐으면 탭으로 본다.
+const TAP_SLOP_PX = 10;
+// 손을 뗐을 때 배율이 이보다 작으면 원래 크기로 돌린다.
+const SNAP_BACK_SCALE = 1.05;
+
+type TGesture =
+  | { kind: "swipe"; from: IPoint }
+  | { kind: "pan"; zoom: IZoom; from: IPoint }
+  | { kind: "pinch"; zoom: IZoom; from: IPoint; distance: number };
+
+const SaveIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+  </svg>
+);
+
+/** 앱이면 사진 보관함에, 브라우저면 파일로 내려받는다. 앱에서 보관함 권한을 거절했으면 "denied"로 reject된다 */
+const saveImage = async (image: IViewerImage) => {
+  if (HAS_NATIVE_BRIDGE && (await supports("saveImage"))) {
+    await nativeApp.saveImage(image.url);
+    return "사진 보관함에 저장했어요";
+  }
+  // 이미지 주소가 같은 출처(/api/…)라 download 속성으로 바로 내려받는다.
+  const link = document.createElement("a");
+  link.href = image.url;
+  link.download = image.fileName;
+  link.click();
+  return "사진을 내려받았어요";
+};
+
+const pointOf = (touch: { clientX: number; clientY: number }): IPoint => ({ x: touch.clientX, y: touch.clientY });
+const middleOf = (a: IPoint, b: IPoint): IPoint => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * 큰 이미지 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 핀치와 두 번 탭으로 확대한다.
+ * 저장, 닫기 버튼은 이미지 위가 아니라 위쪽 머리줄에 두어서 세로로 긴 이미지와 겹치지 않는다.
+ */
+export const ImageViewer = ({
+  images,
+  index,
+  title,
+  onIndexChange,
+  onClose,
+}: {
+  images: IViewerImage[];
+  index: number;
+  /** 머리줄 왼쪽에 보일 이름 */
+  title?: string;
+  onIndexChange?: (index: number) => void;
+  onClose: () => void;
+}) => {
+  const hasMany = images.length > 1;
+  const [zoom, setZoom] = useState<IZoom>(NO_ZOOM);
+  // 손을 뗀 뒤 제자리로 돌아가거나 두 번 탭으로 확대할 때만 부드럽게 움직인다.
+  const [isSettling, setIsSettling] = useState(false);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const gestureRef = useRef<TGesture>(undefined);
+  const touchStartRef = useRef<IPoint>(undefined);
+  const hadPinchRef = useRef(false);
+  const hasMovedRef = useRef(false);
+  const lastTapRef = useRef<{ at: number; point: IPoint }>(undefined);
+
+  const go = (step: number) => {
+    if (!hasMany) return;
+    haptic("selection");
+    setIsSettling(false);
+    setZoom(NO_ZOOM);
+    onIndexChange?.((index + step + images.length) % images.length);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  useScrollLock("photo");
+  const toast = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDenied, setIsDenied] = useState(false);
+  const save = () => {
+    setIsSaving(true);
+    saveImage(images[index]!)
+      .then(done => toast(done))
+      .catch((reason: unknown) => {
+        const message = reason instanceof Error ? reason.message : String(reason);
+        if (message === "denied") {
+          setIsDenied(true);
+          toast("사진 보관함 접근이 꺼져 있어요. 설정에서 사진 접근을 허용해 주세요", "warning");
+          return;
+        }
+        toast(message, "error");
+      })
+      .finally(() => setIsSaving(false));
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowRight") goRef.current(1);
+      if (event.key === "ArrowLeft") goRef.current(-1);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  // 이미지는 머리줄 아래 영역의 가운데에 놓이므로 확대 기준과 가장자리도 그 영역으로 잡는다.
+  const stageBox = () => stageRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const stageCenter = (): IPoint => {
+    const box = stageBox();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  };
+  const fit = (next: IZoom) => {
+    const image = imageRef.current;
+    if (!image) return next;
+    const box = stageBox();
+    return keepInView(next, { width: image.offsetWidth, height: image.offsetHeight }, { width: box.width, height: box.height });
+  };
+
+  const settle = (next: IZoom) => {
+    setIsSettling(true);
+    setZoom(next);
+  };
+
+  // 손가락 수가 바뀔 때마다 지금 상태에서 제스처를 새로 시작한다.
+  const begin = (touches: TReactTouchList) => {
+    const current = zoomRef.current;
+    const [first, second] = [touches[0], touches[1]];
+    if (first && second) {
+      const a = pointOf(first);
+      const b = pointOf(second);
+      gestureRef.current = { kind: "pinch", zoom: current, from: middleOf(a, b), distance: distanceOf(a, b) };
+    } else if (first) {
+      gestureRef.current = current.scale > 1 ? { kind: "pan", zoom: current, from: pointOf(first) } : { kind: "swipe", from: pointOf(first) };
+    } else {
+      gestureRef.current = undefined;
+    }
+  };
+
+  const handleTap = (point: IPoint) => {
+    const last = lastTapRef.current;
+    const now = Date.now();
+    if (!last || now - last.at > DOUBLE_TAP_MS || distanceOf(last.point, point) > DOUBLE_TAP_PX) {
+      lastTapRef.current = { at: now, point };
+      return;
+    }
+    lastTapRef.current = undefined;
+    haptic("light");
+    settle(zoomRef.current.scale > 1 ? NO_ZOOM : fit(zoomBetween(NO_ZOOM, point, point, ZOOM_DOUBLE_TAP, stageCenter())));
+  };
+
+  const closeOnBackdrop = (event: { target: EventTarget; currentTarget: EventTarget }) => {
+    if (event.target === event.currentTarget) onClose();
+  };
+
+  const image = images[index]!;
+  const counter = hasMany ? `${index + 1} / ${images.length}` : "";
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      aria-label={[title ?? "사진", counter].filter(Boolean).join(" ")}
+      // 앱은 viewport 확대를 막아 두었고, 웹에서도 페이지 대신 이미지만 커지게 브라우저 제스처를 끈다.
+      className="fixed inset-0 z-[60] flex touch-none flex-col bg-black/90 font-sans text-white select-none motion-safe:animate-[fade-in_150ms_ease-out]"
+      // 뷰어는 화면 안쪽에 그려져서 터치가 일기 화면의 좌우 넘기기까지 올라간다.
+      onTouchStart={event => event.stopPropagation()}
+      onTouchMove={event => event.stopPropagation()}
+      onTouchEnd={event => event.stopPropagation()}
+    >
+      <header className="flex shrink-0 items-center gap-2 bg-black/40 pr-2 pb-1.5 pl-4 pt-[max(0.375rem,env(safe-area-inset-top))]">
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          {title && <span className="truncate text-[15px] font-bold">{title}</span>}
+          {counter && <span className="shrink-0 text-[13px] tabular-nums opacity-80">{counter}</span>}
+        </span>
+        {/* 권한을 허용하고 돌아오면 저장 버튼을 다시 누를 수 있게 둘 다 둔다. */}
+        {isDenied && (
+          <button type="button" onClick={() => void nativeApp.openSettings("app")} className="h-10 shrink-0 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60">
+            설정 열기
+          </button>
+        )}
+        <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>
+          <SaveIcon />
+        </button>
+        <button type="button" aria-label="닫기" onClick={onClose} className={cx(HEADER_BUTTON, "text-[22px]")}>
+          ×
+        </button>
+      </header>
+      <div
+        ref={stageRef}
+        className="relative min-h-0 flex-1 overflow-hidden"
+        onClick={closeOnBackdrop}
+        onTouchStart={event => {
+          setIsSettling(false);
+          if (event.touches.length === 1) {
+            touchStartRef.current = pointOf(event.touches[0]!);
+            hadPinchRef.current = false;
+            hasMovedRef.current = false;
+          } else {
+            hadPinchRef.current = true;
+          }
+          begin(event.touches);
+        }}
+        onTouchMove={event => {
+          const gesture = gestureRef.current;
+          const [first, second] = [event.touches[0], event.touches[1]];
+          if (!gesture || !first) return;
+          const start = touchStartRef.current;
+          if (start && distanceOf(start, pointOf(first)) > TAP_SLOP_PX) hasMovedRef.current = true;
+          if (gesture.kind === "pinch" && second) {
+            const a = pointOf(first);
+            const b = pointOf(second);
+            const scale = (gesture.zoom.scale * distanceOf(a, b)) / gesture.distance;
+            setZoom(zoomBetween(gesture.zoom, gesture.from, middleOf(a, b), scale, stageCenter()));
+          } else if (gesture.kind === "pan") {
+            const point = pointOf(first);
+            setZoom(fit({ ...gesture.zoom, x: gesture.zoom.x + point.x - gesture.from.x, y: gesture.zoom.y + point.y - gesture.from.y }));
+          }
+        }}
+        onTouchEnd={event => {
+          if (event.touches.length > 0) {
+            begin(event.touches);
+            return;
+          }
+          const gesture = gestureRef.current;
+          gestureRef.current = undefined;
+          const touch = event.changedTouches[0];
+          if (hadPinchRef.current) {
+            const current = zoomRef.current;
+            settle(current.scale < SNAP_BACK_SCALE ? NO_ZOOM : fit(current));
+            return;
+          }
+          if (!touch) return;
+          if (!hasMovedRef.current) {
+            if (event.target === imageRef.current) handleTap(pointOf(touch));
+            return;
+          }
+          if (gesture?.kind !== "swipe" || !hasMany) return;
+          const dx = touch.clientX - gesture.from.x;
+          if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(touch.clientY - gesture.from.y) * 1.5) return;
+          go(dx < 0 ? 1 : -1);
+        }}
+      >
+        {/* 위아래 여백이 같아야 이미지 가운데가 영역 가운데와 맞아서 확대 기준이 어긋나지 않는다. */}
+        <div
+          className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-bottom))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-center"
+          onClick={closeOnBackdrop}
+        >
+          <img
+            ref={imageRef}
+            key={image.id}
+            src={image.url}
+            alt=""
+            draggable={false}
+            className="max-h-full max-w-full rounded-xl object-contain will-change-transform"
+            style={{
+              transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
+              transition: isSettling ? "transform 200ms ease-out" : undefined,
+            }}
+          />
+        </div>
+        {hasMany && (
+          <>
+            <button type="button" aria-label="이전 사진" onClick={() => go(-1)} className={cx(ARROW, "left-3")}>
+              <ChevronIcon direction="left" />
+            </button>
+            <button type="button" aria-label="다음 사진" onClick={() => go(1)} className={cx(ARROW, "right-3")}>
+              <ChevronIcon direction="right" />
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

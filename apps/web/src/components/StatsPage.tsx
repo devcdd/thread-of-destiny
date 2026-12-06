@@ -4,7 +4,8 @@ import { inkOf } from "../colors";
 import { daysTogether, formatDayLabel, formatMonthLabel, monthOf } from "../dates";
 import { useStats, useStatsPhotos } from "../queries";
 import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
-import { PhotoViewer } from "./Photos";
+import { ImageViewer } from "./ImageViewer";
+import { toViewerImage } from "./Photos";
 import { Avatar, Button, cx } from "./ui";
 
 const goBack = goBackOr("/settings");
@@ -179,7 +180,7 @@ const PhotoGallery = ({ total, myId, colors }: { total: number; myId: string; co
         </div>
       )}
       {openedIndex !== undefined && (
-        <PhotoViewer photos={photos} index={openedIndex} onIndexChange={setOpenedIndex} onClose={() => setOpenedIndex(undefined)} />
+        <ImageViewer images={photos.map(toViewerImage)} index={openedIndex} onIndexChange={setOpenedIndex} onClose={() => setOpenedIndex(undefined)} />
       )}
     </section>
   );
