@@ -44,6 +44,8 @@ export interface IKakaoMaps {
     xAnchor?: number;
     yAnchor?: number;
     zIndex?: number;
+    /** true면 내용을 누를 때 지도가 끌리거나 눌리지 않는다 */
+    clickable?: boolean;
   }) => IKakaoOverlay;
   Polyline: new (options: {
     map: IKakaoMap;

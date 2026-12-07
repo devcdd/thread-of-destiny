@@ -1,13 +1,17 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ILocation, IMe, IUser } from "../api";
+import { claimTrip, startTrip, type IGifts, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
-import { formatTravelTime, TRAVELERS, travelSeconds, type ITraveler, type TTravelerId } from "../travel";
+import { josa } from "../josa";
+import { formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { usePageScrollLock } from "../pageScrollLock";
+import { queryKeys, useMapState } from "../queries";
 import { goBackOr } from "./PageHeader";
+import { useToast } from "./Toast";
 import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
-import { Avatar, BackIcon, Button, cx } from "./ui";
+import { Avatar, BackIcon, Button, cx, YarnIcon } from "./ui";
 
 const goBack = goBackOr("/settings");
 
@@ -30,33 +34,6 @@ interface IPin {
   lng: number;
 }
 
-interface ITrip {
-  traveler: ITraveler;
-  /** 출발한 때(ms). 같은 것을 다시 눌러도 이 값이 바뀌어서 처음부터 다시 간다 */
-  startedAt: number;
-}
-
-// 거북이는 한 달 넘게 걸려서, 화면을 닫았다 열어도 이어서 가게 출발한 때를 기기에 남긴다.
-const tripStorageKey = (userId: string) => `tod.mapTrip.${userId}`;
-
-const loadTrip = (userId: string): ITrip | undefined => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(tripStorageKey(userId)) ?? "null") as { travelerId?: TTravelerId; startedAt?: number } | null;
-    const traveler = TRAVELERS.find(t => t.id === stored?.travelerId);
-    return traveler && typeof stored?.startedAt === "number" ? { traveler, startedAt: stored.startedAt } : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-const saveTrip = (userId: string, trip: ITrip) => {
-  try {
-    localStorage.setItem(tripStorageKey(userId), JSON.stringify({ travelerId: trip.traveler.id, startedAt: trip.startedAt }));
-  } catch {
-    // 저장소가 막힌 브라우저에서는 이 화면에 있는 동안만 간다.
-  }
-};
-
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 // 폴리라인은 #xxxxxx 꼴의 색만 받아서 테마의 실 색을 계산된 값으로 읽는다.
@@ -71,23 +48,94 @@ const Pin = ({ pin }: { pin: IPin }) => (
   </span>
 );
 
-// 실 위를 가는 것. 머리 위에 남은 시간을 띄우고, 상대가 왼쪽에 있으면 왼쪽을 보게 뒤집는다.
-const Traveler = ({ trip, distanceKm, remaining, flip }: { trip: ITrip; distanceKm: number; remaining: number; flip: boolean }) => {
-  const Icon = TRAVELER_ICONS[trip.traveler.id];
+const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
+
+/**
+ * 실 위를 가는 것. 출발한 때부터 지난 시간으로 자리를 정해서 두 사람 화면에서 같은 곳에 있다.
+ * 머리 위에 남은 시간을 띄우고, 가는 쪽이 왼쪽이면 왼쪽을 보게 뒤집는다. 내 것이 닿으면 눌러서 완주를 확인한다
+ */
+const TripMarker = ({
+  maps,
+  map,
+  trip,
+  clockOffset,
+  partnerName,
+  onClaim,
+}: {
+  maps: IKakaoMaps;
+  map: IKakaoMap;
+  trip: IMapTrip;
+  /** 서버 시계에서 기기 시계를 뺀 ms */
+  clockOffset: number;
+  partnerName: string;
+  onClaim: (trip: IMapTrip) => void;
+}) => {
+  const [holder] = useState(() => document.createElement("div"));
+  // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
+  const [remaining, setRemaining] = useState(Infinity);
+  const startedAt = Date.parse(trip.startedAt);
+  const total = (Date.parse(trip.arrivesAt) - startedAt) / 1000;
+  const { from, to } = trip;
+
+  useEffect(() => {
+    const at = (t: number) => new maps.LatLng(from.lat + (to.lat - from.lat) * t, from.lng + (to.lng - from.lng) * t);
+    const overlay = new maps.CustomOverlay({ map, position: at(0), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
+    let frame = 0;
+    let timer = 0;
+    const step = () => {
+      const elapsed = (Date.now() + clockOffset - startedAt) / 1000;
+      const t = total > 0 ? Math.min(1, elapsed / total) : 1;
+      overlay.setPosition(at(t));
+      setRemaining(Math.max(0, total - elapsed));
+      if (t >= 1) return;
+      // 몇 분 안에 닿는 것은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
+      if (total <= 120) frame = requestAnimationFrame(step);
+      else timer = window.setTimeout(step, 1000);
+    };
+    step();
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      overlay.setMap(null);
+    };
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, total, clockOffset]);
+
+  const traveler = travelerOf(trip);
+  if (!traveler) return null;
+  const Icon = TRAVELER_ICONS[traveler.id];
   const arrived = remaining <= 0;
-  return (
-    <div className="relative">
+  const owner = trip.fromMe ? "" : `${partnerName}님의 `;
+  const label = arrived
+    ? trip.fromMe
+      ? "도착! 눌러서 완주 확인"
+      : `${owner}${traveler.name} 도착!`
+    : `${owner}${traveler.name} · ${formatTravelTime(remaining)} 남음`;
+  const body = (
+    <>
       {/* 상자의 크기는 아이콘만으로 정해서, 아이콘 한가운데가 실 위의 좌표에 놓이게 한다. */}
-      <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rounded-full bg-card px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
-        {arrived
-          ? `도착! ${formatTravelTime(travelSeconds(distanceKm, trip.traveler.kmh))} 걸렸어요`
-          : `${trip.traveler.name} · ${formatTravelTime(remaining)} 남음`}
+      <span
+        className={cx(
+          "absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+          arrived && trip.fromMe ? "bg-thread text-white" : "bg-card text-ink",
+        )}
+      >
+        {label}
       </span>
       {/* 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다. */}
       <span className={cx("block", !arrived && "animate-[travel-wobble_0.7s_ease-in-out_infinite]")}>
-        <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", flip && "-scale-x-100")} />
+        <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", to.lng < from.lng && "-scale-x-100")} />
       </span>
-    </div>
+    </>
+  );
+  return createPortal(
+    arrived && trip.fromMe ? (
+      <button type="button" aria-label={`${traveler.name} 완주 확인`} onClick={() => onClaim(trip)} className="relative block active:opacity-60">
+        {body}
+      </button>
+    ) : (
+      <div className="relative">{body}</div>
+    ),
+    holder,
   );
 };
 
@@ -108,12 +156,19 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [maps, setMaps] = useState<IKakaoMaps>();
   const [error, setError] = useState<string>();
   // 마커는 React로 그려서 카카오 오버레이가 들고 다닐 상자에 넣는다.
-  const [holders] = useState(() => ({ mine: document.createElement("div"), partner: document.createElement("div"), trip: document.createElement("div") }));
+  const [holders] = useState(() => ({ mine: document.createElement("div"), partner: document.createElement("div") }));
+  // 마커를 올릴 지도. 처음 만든 뒤에 이동 마커들이 그려지게 상태로도 둔다.
+  const [map, setMap] = useState<IKakaoMap>();
   const fitRef = useRef<() => void>(undefined);
   const [isGuideOpen, setGuideOpen] = useState(false);
-  const [trip, setTrip] = useState(() => loadTrip(me.user.id));
-  // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
-  const [remaining, setRemaining] = useState(Infinity);
+  const [isStarting, setIsStarting] = useState(false);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const mapQuery = useMapState();
+  const mapState = mapQuery.data;
+  const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
+  const trips = mapState?.trips ?? [];
+  const partnerName = me.partner?.nickname ?? "상대";
 
   const load = useCallback(() => {
     setError(undefined);
@@ -129,6 +184,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     if (!maps || !container || !first) return;
     const points = pins.map(pin => new maps.LatLng(pin.lat, pin.lng));
     const map = (mapRef.current ??= new maps.Map(container, { center: points[0]!, level: CLOSEST_LEVEL }));
+    setMap(map);
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
@@ -174,40 +230,53 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const distanceKm = me.distanceKm ?? undefined;
   const canTravel = maps !== undefined && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
 
-  // 고른 것이 실제 빠르기 그대로 내 위치에서 실을 따라 상대에게 간다. 출발한 때부터 지난 시간으로 자리를 정한다.
+  // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다.
+  const partnerTripId = trips.find(trip => !trip.fromMe)?.id;
   useEffect(() => {
-    const map = mapRef.current;
-    if (!maps || !map || !trip || !mine || !partner || distanceKm === undefined) return;
-    const total = travelSeconds(distanceKm, trip.traveler.kmh);
-    const at = (t: number) => new maps.LatLng(mine.lat + (partner.lat - mine.lat) * t, mine.lng + (partner.lng - mine.lng) * t);
-    const overlay = new maps.CustomOverlay({ map, position: at(0), content: holders.trip, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
-    let frame = 0;
-    let timer = 0;
-    const step = () => {
-      const elapsed = (Date.now() - trip.startedAt) / 1000;
-      const t = Math.min(1, elapsed / total);
-      overlay.setPosition(at(t));
-      setRemaining(Math.max(0, total - elapsed));
-      if (t >= 1) return;
-      // 몇 분 안에 닿는 것은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
-      if (total <= 120) frame = requestAnimationFrame(step);
-      else timer = window.setTimeout(step, 1000);
-    };
-    step();
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      overlay.setMap(null);
-    };
-    // mine, partner는 그릴 때마다 새 객체라 좌표를 이어 붙인 spots로 바뀐 때를 가린다.
-  }, [maps, trip, spots, distanceKm, holders]);
+    if (partnerTripId) markTripSeen(me.user.id, partnerTripId);
+  }, [me.user.id, partnerTripId]);
 
-  const startTrip = (traveler: ITraveler) => {
-    setGuideOpen(false);
-    const next = { traveler, startedAt: Date.now() };
-    saveTrip(me.user.id, next);
-    setTrip(next);
-    fitRef.current?.();
+  // 이 화면을 보는 동안 두 사람이 보낸 것이 만나면 바로 알린다. 화면 밖에서는 서버가 푸시로 알린다.
+  const meeting = mapState?.meeting;
+  useEffect(() => {
+    if (!meeting) return;
+    const wait = Date.parse(meeting.metAt) - (Date.now() + clockOffset);
+    if (wait < 0 || wait > 2 ** 31 - 1) return;
+    const timer = window.setTimeout(() => toast("만났어요, 하이파이브!!"), wait);
+    return () => clearTimeout(timer);
+  }, [meeting, clockOffset, toast]);
+
+  const saveMapState = (next: IMapState) => queryClient.setQueryData(queryKeys.map, next);
+
+  const send = async (traveler: ITraveler) => {
+    setIsStarting(true);
+    try {
+      saveMapState(await startTrip(traveler.id));
+      setGuideOpen(false);
+      fitRef.current?.();
+    } catch (error) {
+      toast(errorText(error), "error");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const claim = async (trip: IMapTrip) => {
+    const traveler = travelerOf(trip);
+    try {
+      const result = await claimTrip(trip.id);
+      saveMapState(result.map);
+      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
+      const gives = mapState?.rewards.find(reward => reward.traveler === trip.traveler)?.points !== 0;
+      let note = "완주에 성공했어요!";
+      if (result.reward > 0) note += ` 실타래 ${result.reward}개를 받았어요`;
+      else if (gives && traveler) note += ` ${josa(traveler.name, "은", "는")} 오늘 이미 보상을 받았어요`;
+      toast(note, "success", result.reward > 0 ? <YarnIcon className="size-4" /> : undefined);
+    } catch (error) {
+      toast(errorText(error), "error");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
+    }
   };
 
   const focus = (pin: IPin) => {
@@ -256,16 +325,21 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
               >
                 <p className="px-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
-                <p className="px-1 text-[0.8rem] text-muted">직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면요. 누르면 출발해요.</p>
+                <p className="px-1 text-[0.8rem] break-keep text-muted">
+                  직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서 만나면 실타래{" "}
+                  {mapState?.meetPoints ?? 20}개를 받아요.
+                </p>
                 <ul className="mt-2 flex flex-col">
                   {TRAVELERS.map(traveler => {
                     const Icon = TRAVELER_ICONS[traveler.id];
+                    const reward = mapState?.rewards.find(r => r.traveler === traveler.id);
                     return (
                       <li key={traveler.id}>
                         <button
                           type="button"
-                          onClick={() => startTrip(traveler)}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left active:bg-line"
+                          disabled={isStarting}
+                          onClick={() => void send(traveler)}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left enabled:active:bg-line disabled:opacity-60"
                         >
                           {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
                           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
@@ -275,7 +349,21 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                             <span className="block truncate font-bold">{traveler.name}</span>
                             <span className="block truncate text-[0.75rem] text-muted">{traveler.note}</span>
                           </span>
-                          <span className="shrink-0 font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
+                          <span className="flex shrink-0 flex-col items-end">
+                            <span className="font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
+                            {reward && reward.points > 0 && (
+                              <span className="flex items-center gap-0.5 text-[0.75rem] text-muted tabular-nums">
+                                {reward.rewardedToday ? (
+                                  "오늘 받음"
+                                ) : (
+                                  <>
+                                    <YarnIcon className="size-3.5" />
+                                    {reward.points.toLocaleString("ko-KR")}
+                                  </>
+                                )}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       </li>
                     );
@@ -323,13 +411,10 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         )}
       </section>
       {pins.map(pin => createPortal(<Pin pin={pin} />, holders[pin.who], pin.who))}
-      {trip &&
-        distanceKm !== undefined &&
-        createPortal(
-          <Traveler trip={trip} distanceKm={distanceKm} remaining={remaining} flip={partner !== undefined && mine !== undefined && partner.lng < mine.lng} />,
-          holders.trip,
-          "trip",
-        )}
+      {maps &&
+        map &&
+        !notice &&
+        trips.map(trip => <TripMarker key={trip.id} maps={maps} map={map} trip={trip} clockOffset={clockOffset} partnerName={partnerName} onClaim={claim} />)}
     </main>
   );
 };

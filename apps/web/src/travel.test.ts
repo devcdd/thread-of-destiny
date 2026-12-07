@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTravelTime, TRAVELERS, travelSeconds } from "./travel";
+import { formatTravelTime, isPartnerTripUnseen, TRAVELERS, travelSeconds } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -21,5 +21,19 @@ describe("travelSeconds", () => {
     expect(formatTravelTime(travelSeconds(326.6, speed("turtle")))).toBe("45일 9시간");
     expect(formatTravelTime(travelSeconds(326.6, speed("rocket")))).toBe("42.1초");
     expect(formatTravelTime(travelSeconds(326.6, speed("light")))).toBe("0.0011초");
+  });
+});
+
+describe("isPartnerTripUnseen", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const moving = { id: "p1", fromMe: false, arrivesAt: "2026-12-07T13:00:00Z" };
+  it("상대가 보낸 것이 가는 중이고 아직 보지 않았으면 켠다", () => {
+    expect(isPartnerTripUnseen([moving], now, null)).toBe(true);
+    expect(isPartnerTripUnseen([moving], now, "old")).toBe(true);
+  });
+  it("이미 봤거나, 닿았거나, 내가 보낸 것이면 끈다", () => {
+    expect(isPartnerTripUnseen([moving], now, "p1")).toBe(false);
+    expect(isPartnerTripUnseen([{ ...moving, arrivesAt: "2026-12-07T11:00:00Z" }], now, null)).toBe(false);
+    expect(isPartnerTripUnseen([{ ...moving, fromMe: true }], now, null)).toBe(false);
   });
 });

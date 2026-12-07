@@ -206,6 +206,7 @@ func main() {
 
 	go a.runScheduleReminders(ctx)
 	go a.runPetAlerts(ctx)
+	go a.runMapMeetings(ctx)
 	go a.runAccountPurge(ctx)
 	go a.runPhotoSweep(ctx)
 
@@ -241,8 +242,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/me/restore", a.requireAuthLeaving(a.touches(a.handleRestoreMe, areaMe)))
 	mux.HandleFunc("PATCH /api/me", a.requireAuth(a.touches(a.handleUpdateMe, areaMe)))
 	mux.HandleFunc("DELETE /api/me", a.requireAuth(a.touches(a.handleDeleteMe, areaMe)))
-	mux.HandleFunc("PUT /api/me/location", a.requireAuth(a.touches(a.handlePutLocation, areaMe)))
-	mux.HandleFunc("DELETE /api/me/location", a.requireAuth(a.touches(a.handleDeleteLocation, areaMe)))
+	mux.HandleFunc("PUT /api/me/location", a.requireAuth(a.touches(a.handlePutLocation, areaMe, areaMap)))
+	mux.HandleFunc("DELETE /api/me/location", a.requireAuth(a.touches(a.handleDeleteLocation, areaMe, areaMap)))
 	mux.HandleFunc("GET /api/location/search", a.requireAuth(a.handleSearchLocation))
 	mux.HandleFunc("PUT /api/me/device-token", a.requireAuth(a.handlePutDeviceToken))
 	mux.HandleFunc("PUT /api/me/push-muted", a.requireAuth(a.touches(a.handlePutPushMuted, areaMe)))
@@ -316,6 +317,10 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/gifts/{id}/exchange", a.requireCouple(a.touches(a.handleExchangeGift, areaGifts)))
 	mux.HandleFunc("POST /api/passes/buy", a.requireCouple(a.touches(a.handleBuyPasses, areaMe, areaGifts)))
 	mux.HandleFunc("POST /api/gifts/seen", a.requireCouple(a.touches(a.handleSeenGifts, areaGifts)))
+
+	mux.HandleFunc("GET /api/map", a.requireCouple(a.handleGetMap))
+	mux.HandleFunc("POST /api/map/trips", a.requireCouple(a.touches(a.handleStartTrip, areaMap)))
+	mux.HandleFunc("POST /api/map/trips/{id}/claim", a.requireCouple(a.touches(a.handleClaimTrip, areaMap, areaGifts)))
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))
 

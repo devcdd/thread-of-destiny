@@ -402,11 +402,12 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
 -- level이면 다마고치 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
+-- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 한 줄만 있다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -416,12 +417,13 @@ create table if not exists point_grants (
     check (reason <> 'entry' or day is not null)
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
--- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 level이 없을 때만 다시 건다.
+create unique index if not exists point_grants_meet_day on point_grants (user_id, day) where reason = 'meet';
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 meet이 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%level%') then
+    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%meet%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
-        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level'));
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet'));
     end if;
 end $$;
 -- 다마고치 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
@@ -454,3 +456,40 @@ with first_run as (
 insert into point_grants (user_id, amount, reason, day)
 select user_id, 100, 'entry', day from entries where exists (select 1 from first_run)
 on conflict (user_id, day) where reason = 'entry' do nothing;
+
+-- 지도에서 상대에게 보낸 것(거북이, 토끼 같은 이동 수단). 출발할 때 두 사람 위치와 거리를 적어 두고 그 실 위로만 간다.
+-- 새로 보내거나 가는 중에 누구든 위치를 바꾸면 ended_at을 적어 끝낸다. 도착한 것을 보낸 사람이 누르면 claimed_at을 적고 완주 보상(reward)을 준다.
+-- 완주 보상은 수단마다 하루(reward_day, 한국 날짜) 한 번이라 그날 이미 받았으면 reward가 0이다.
+create table if not exists map_trips (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    traveler text not null,
+    from_lat double precision not null,
+    from_lng double precision not null,
+    to_lat double precision not null,
+    to_lng double precision not null,
+    distance_km double precision not null check (distance_km > 0),
+    started_at timestamptz not null,
+    arrives_at timestamptz not null,
+    ended_at timestamptz,
+    claimed_at timestamptz,
+    reward int not null default 0,
+    reward_day date,
+    grant_id uuid references point_grants(id) on delete set null
+);
+create unique index if not exists map_trips_active on map_trips (user_id) where ended_at is null and claimed_at is null;
+create unique index if not exists map_trips_reward_day on map_trips (user_id, traveler, reward_day) where reward > 0;
+-- 두 사람이 보낸 것이 실 위에서 마주치는 때. 나중에 출발한 쪽이 출발할 때 계산해 두고, 그때가 되면 서버가 푸시를 보내고 sent_at을 적는다.
+create table if not exists map_meetings (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    trip_a uuid not null references map_trips(id) on delete cascade,
+    trip_b uuid not null references map_trips(id) on delete cascade,
+    met_at timestamptz not null,
+    at_lat double precision not null,
+    at_lng double precision not null,
+    sent_at timestamptz,
+    unique (trip_a, trip_b)
+);
+create index if not exists map_meetings_due on map_meetings (met_at) where sent_at is null;

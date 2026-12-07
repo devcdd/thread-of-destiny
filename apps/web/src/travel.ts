@@ -9,6 +9,7 @@ export interface ITraveler {
   note: string;
 }
 
+// 빠르기는 서버 server/map_trips.go의 travelerSpecs와 같아야 목록에 보이는 시간과 실제로 가는 시간이 맞는다.
 // 거북이는 육지 거북이 걷는 빠르기, 토끼는 산토끼가 가장 빨리 달릴 때, 볼트는 100m 세계 기록 9.58초의 평균 빠르기다.
 // 로켓은 2026년 9월 처음 궤도에 오른 스타십 14번째 시험 비행의 고도(약 275km)에서 궤도를 도는 빠르기다.
 export const TRAVELERS: ITraveler[] = [
@@ -37,3 +38,32 @@ export function formatTravelTime(seconds: number): string {
   const hours = Math.round(seconds / 3600);
   return join(unit(Math.floor(hours / 24), "일"), unit(hours % 24, "시간"));
 }
+
+const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;
+
+/** 상대가 보낸 것을 지도에서 봤다고 기기에 남긴다. 이것저것 탭의 지도 보기 버튼이 빨간 점을 끈다 */
+export const markTripSeen = (userId: string, tripId: string) => {
+  try {
+    localStorage.setItem(seenTripKey(userId), tripId);
+  } catch {
+    // 저장소가 막힌 브라우저에서는 점이 남아 있을 뿐이다.
+  }
+};
+
+const seenTripOf = (userId: string) => {
+  try {
+    return localStorage.getItem(seenTripKey(userId));
+  } catch {
+    return null;
+  }
+};
+
+/** 상대가 보낸 것이 아직 가는 중이고 내가 지도에서 보지 않았는지 */
+export const isPartnerTripUnseen = (
+  trips: { id: string; fromMe: boolean; arrivesAt: string }[],
+  nowMs: number,
+  seenTripId: string | null,
+) => trips.some(trip => !trip.fromMe && Date.parse(trip.arrivesAt) > nowMs && trip.id !== seenTripId);
+
+export const hasUnseenPartnerTrip = (userId: string, trips: { id: string; fromMe: boolean; arrivesAt: string }[], nowMs = Date.now()) =>
+  isPartnerTripUnseen(trips, nowMs, seenTripOf(userId));

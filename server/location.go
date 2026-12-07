@@ -179,8 +179,7 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	saved := userLocation{Label: body.Label, Lat: roundCoordinate(body.Lat), Lng: roundCoordinate(body.Lng)}
-	if _, err := a.db.Exec(r.Context(), `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`,
-		currentUser(r).ID, saved.Label, saved.Lat, saved.Lng); err != nil {
+	if err := a.saveLocation(r.Context(), currentUser(r), &saved); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -189,11 +188,46 @@ func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/me/location
 func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
-	if _, err := a.db.Exec(r.Context(), `update users set location_label = null, location_lat = null, location_lng = null where id = $1`, currentUser(r).ID); err != nil {
+	if err := a.saveLocation(r.Context(), currentUser(r), nil); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func sameCoordinate(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// saveLocation은 내 위치를 loc으로 바꾸고(nil이면 지운다), 좌표가 달라져 실이 바뀌면 지도에서 가는 중인 것을 끝낸다.
+func (a *app) saveLocation(ctx context.Context, u user, loc *userLocation) error {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var label *string
+	var lat, lng *float64
+	if loc != nil {
+		label, lat, lng = &loc.Label, &loc.Lat, &loc.Lng
+	}
+	var oldLat, oldLng *float64
+	if err := tx.QueryRow(ctx, `select location_lat, location_lng from users where id = $1 for update`, u.ID).Scan(&oldLat, &oldLng); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update users set location_label = $2, location_lat = $3, location_lng = $4 where id = $1`, u.ID, label, lat, lng); err != nil {
+		return err
+	}
+	moved := !sameCoordinate(oldLat, lat) || !sameCoordinate(oldLng, lng)
+	if moved && u.CoupleID != nil {
+		if err := endMovingTrips(ctx, tx, *u.CoupleID, a.now()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // coupleLocations는 내 위치와 상대 위치, 그리고 두 사람 모두 위치가 있을 때 둘 사이 거리다.

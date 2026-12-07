@@ -1,4 +1,5 @@
 import { lastLoginMethod } from "./loginMethod";
+import type { TTravelerId } from "./travel";
 
 export interface IUser {
   id: string;
@@ -53,7 +54,7 @@ export interface IPlace {
   lng: number;
 }
 
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map";
 
 export interface IComment {
   id: string;
@@ -961,3 +962,43 @@ export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGra
 /** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
 export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
   request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds, petGiftIds }) });
+
+export interface ILatLng {
+  lat: number;
+  lng: number;
+}
+
+/** 지도에서 보낸 것. 출발할 때의 두 사람 위치(from, to) 사이 실 위로 간다 */
+export interface IMapTrip {
+  id: string;
+  traveler: TTravelerId;
+  fromMe: boolean;
+  from: ILatLng;
+  to: ILatLng;
+  distanceKm: number;
+  startedAt: string;
+  arrivesAt: string;
+  /** 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다 */
+  reward: number;
+}
+
+export interface IMapState {
+  /** 서버의 지금. 기기 시계와 차이를 맞춰 두 사람 화면에서 마커가 같은 자리에 있게 한다 */
+  now: string;
+  trips: IMapTrip[];
+  /** 두 사람이 보낸 것이 가는 중에 실 위에서 만나는 때와 자리 */
+  meeting: { id: string; metAt: string; at: ILatLng } | null;
+  /** 지금 거리로 수단마다 완주하면 받을 실타래. 두 사람 위치가 없으면 비어 있다 */
+  rewards: { traveler: TTravelerId; points: number; rewardedToday: boolean }[];
+  /** 만났을 때 두 사람이 하루 한 번 받는 실타래 */
+  meetPoints: number;
+}
+
+export const getMap = () => request<IMapState>("/api/map");
+
+/** 고른 수단을 상대에게 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다. 도착한 것을 아직 누르지 않았으면 409가 온다 */
+export const startTrip = (traveler: TTravelerId) =>
+  request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
+
+/** 도착한 내 것을 눌러 완주를 확인한다. reward는 이번에 받은 실타래이고 오늘 그 수단으로 이미 받았으면 0이다 */
+export const claimTrip = (id: string) => request<{ reward: number; points: number; map: IMapState }>(`/api/map/trips/${id}/claim`, { method: "POST" });

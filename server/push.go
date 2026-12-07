@@ -144,9 +144,11 @@ const (
 	pushGift = "gift"
 	// 내가 돌보는 상대 다마고치의 게이지가 petAlertBelow 밑으로 떨어졌을 때
 	pushPet = "pet"
+	// 두 사람이 지도에서 보낸 것이 실 위에서 만났을 때. 두 사람 모두에게 간다.
+	pushMap = "map"
 )
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap}
 
 type pushNote struct {
 	Kind  string
