@@ -959,6 +959,24 @@ export interface IPetItemGift {
 
 export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[]; petGifts?: IPetItemGift[] }>("/api/gifts/unseen");
 
+/** 상대가 나에게 한 일 하나. 문구는 푸시와 같다 */
+export interface IInboxItem {
+  id: string;
+  kind: TPushKind;
+  /** 없으면 빈 문자열 */
+  title: string;
+  body: string;
+  /** 누르면 여는 화면 주소 */
+  path: string;
+  createdAt: string;
+  unread: boolean;
+}
+
+/** 최근 40개까지 온다 */
+export const getInbox = () => request<{ items: IInboxItem[]; unread: number }>("/api/inbox");
+
+export const markInboxRead = () => request<void>("/api/inbox/read", { method: "POST" });
+
 /** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
 export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
   request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds, petGiftIds }) });

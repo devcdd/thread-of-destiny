@@ -189,18 +189,22 @@ func clip(s string) string {
 	return string([]rune(s)[:pushBodyMaxRun-1]) + "…"
 }
 
-// notifyPartner는 보낸 사람의 상대가 등록한 모든 기기에 알린다.
+// notifyPartner는 보낸 사람의 상대가 등록한 모든 기기에 알리고 상대의 종 목록에 남긴다.
 // 요청을 붙잡지 않게 뒤에서 보내고, 실패는 로그만 남긴다.
 // senderQuiet는 $2(보내는 사람)가 살금살금 모드를 켰는지 보는 조건이다. 상대에게 가는 푸시를 고르는 쿼리가 함께 쓴다.
 const senderQuiet = `exists (select 1 from users s where s.id = $2 and s.quiet_mode)`
 
 func (a *app) notifyPartner(from user, note pushNote) {
-	if a.apns == nil || from.CoupleID == nil {
+	if from.CoupleID == nil {
 		return
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
+		a.recordInbox(ctx, from, note)
+		if a.apns == nil {
+			return
+		}
 		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
 			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *from.CoupleID, from.ID, note.Kind)
 	}()

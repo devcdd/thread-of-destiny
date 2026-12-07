@@ -494,3 +494,17 @@ create table if not exists map_meetings (
     unique (trip_a, trip_b)
 );
 create index if not exists map_meetings_due on map_meetings (met_at) where sent_at is null;
+-- 상대가 나에게 한 일(콕 찌르기, 선물, 상태, 글과 댓글 같은 것)을 머리줄 종 목록에 보여 준다. 푸시와 같은 문구를 쓰고 사람마다 최근 inboxKept개만 둔다.
+create table if not exists inbox_items (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    from_user_id uuid not null references users(id) on delete cascade,
+    kind text not null,
+    title text not null default '',
+    body text not null,
+    path text not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists inbox_items_user on inbox_items (user_id, created_at desc);
+-- 종 목록을 마지막으로 연 때. 이보다 뒤에 온 것만 안 읽은 것으로 센다.
+alter table users add column if not exists inbox_read_at timestamptz;
