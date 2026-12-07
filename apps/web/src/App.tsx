@@ -16,6 +16,7 @@ import { PatchNotes } from "./components/PatchNotes";
 import { PolicyPage } from "./components/PolicyPage";
 import { GiftBoxPage } from "./components/gifts/GiftBoxPage";
 import { GiftsPage } from "./components/gifts/GiftsPage";
+import { AttendanceWatcher } from "./components/gifts/AttendanceWatcher";
 import { GiftWatcher } from "./components/gifts/GiftWatcher";
 import { PetPage } from "./components/character/PetPage";
 import { MapPage } from "./components/MapPage";
@@ -412,6 +413,7 @@ const AppBody = () => {
           {me.partner && me.couple && !me.user.leavingOn && (
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}
+          {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher />}
           {!IS_NATIVE_SHELL && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
         </div>
       )}

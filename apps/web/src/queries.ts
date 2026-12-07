@@ -16,6 +16,7 @@ import {
   getReceivedGifts,
   getUnseenGifts,
   getMap,
+  getAttendance,
   listGifts,
   listQuestions,
   listSchedules,
@@ -57,6 +58,7 @@ export const queryKeys = {
   receivedPoke: ["received-poke"] as const,
   changes: ["changes"] as const,
   map: ["map"] as const,
+  attendance: ["attendance"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -113,6 +115,8 @@ export const useGifts = () => useQuery({ queryKey: queryKeys.gifts, queryFn: lis
 
 /** 게이지는 시간이 지나면 줄어서, 연인 키우기 화면은 refetchInterval로 가끔 다시 받는다 */
 export const usePet = (options: { refetchInterval?: number } = {}) => useQuery({ queryKey: queryKeys.pet, queryFn: getPet, ...options });
+
+export const useAttendance = () => useQuery({ queryKey: queryKeys.attendance, queryFn: getAttendance });
 
 export const useMapState = () => useQuery({ queryKey: queryKeys.map, queryFn: getMap });
 

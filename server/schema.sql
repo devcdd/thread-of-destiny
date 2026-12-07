@@ -403,11 +403,12 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
 -- level이면 연인 키우기 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
 -- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 meetRewardsPerDay줄까지만 있다.
+-- attendance면 출석 보상이라 사람마다 하루(day) 한 줄만 있다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -417,12 +418,13 @@ create table if not exists point_grants (
     check (reason <> 'entry' or day is not null)
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
--- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 meet이 없을 때만 다시 건다.
+create unique index if not exists point_grants_attendance_day on point_grants (user_id, day) where reason = 'attendance';
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 attendance가 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%meet%') then
+    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%attendance%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
-        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet'));
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance'));
     end if;
 end $$;
 -- 연인 키우기 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.

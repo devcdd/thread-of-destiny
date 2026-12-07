@@ -1004,3 +1004,16 @@ export const startTrip = (traveler: TTravelerId) =>
 
 /** 도착한 내 것을 눌러 완주를 확인한다. reward는 이번에 받은 실타래이고 오늘 그 수단으로 이미 받았으면 0이다 */
 export const claimTrip = (id: string) => request<{ reward: number; points: number; map: IMapState }>(`/api/map/trips/${id}/claim`, { method: "POST" });
+
+/** 이번 주 출석. 요일마다 정한 실타래를 하루 한 번 받는다 */
+export interface IAttendance {
+  /** 이번 주 월요일부터 일요일까지 */
+  week: { day: string; label: string; points: number; claimed: boolean; isToday: boolean }[];
+  todayPoints: number;
+  claimedToday: boolean;
+}
+
+export const getAttendance = () => request<IAttendance>("/api/attendance");
+
+/** 오늘 출석 보상을 받는다. 이미 받았으면 409가 온다 */
+export const claimAttendance = () => request<{ attendance: IAttendance; claimed: number; points: number }>("/api/attendance", { method: "POST" });

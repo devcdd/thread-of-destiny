@@ -15,7 +15,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   // 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다.
   decide: [["questions"], ["question"], queryKeys.me],
   // 받은 선물은 캘린더에도 보인다.
-  gifts: [queryKeys.gifts, ["schedules"]],
+  gifts: [queryKeys.gifts, ["schedules"], queryKeys.attendance],
   pet: [queryKeys.pet],
   poke: [queryKeys.receivedPoke, queryKeys.stats],
   map: [queryKeys.map],

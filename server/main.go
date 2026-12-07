@@ -318,6 +318,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/passes/buy", a.requireCouple(a.touches(a.handleBuyPasses, areaMe, areaGifts)))
 	mux.HandleFunc("POST /api/gifts/seen", a.requireCouple(a.touches(a.handleSeenGifts, areaGifts)))
 
+	mux.HandleFunc("GET /api/attendance", a.requireCouple(a.handleGetAttendance))
+	mux.HandleFunc("POST /api/attendance", a.requireCouple(a.touches(a.handleClaimAttendance, areaGifts)))
 	mux.HandleFunc("GET /api/map", a.requireCouple(a.handleGetMap))
 	mux.HandleFunc("POST /api/map/trips", a.requireCouple(a.touches(a.handleStartTrip, areaMap)))
 	mux.HandleFunc("POST /api/map/trips/{id}/claim", a.requireCouple(a.touches(a.handleClaimTrip, areaMap, areaGifts)))
