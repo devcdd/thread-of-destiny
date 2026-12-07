@@ -305,21 +305,18 @@ export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
   </svg>
 );
 
+export const MoreIcon = () => (
+  <Icon>
+    <path d="M4.5 6.5h15M4.5 12h15M4.5 17.5h15" />
+  </Icon>
+);
+
 export const PokeIcon = () => (
   <Icon>
     <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />
     <path d="M10 10V9a2 2 0 0 1 4 0v1M14 10a2 2 0 0 1 4 0v1" />
     <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15" />
   </Icon>
-);
-
-/** 머리줄 선물 버튼이 다른 아이콘보다 조금 크게(24px) 그린다. 선이 굵어 보이지 않게 획은 조금 가늘게 둔다 */
-export const GiftIcon = ({ className = "size-6" }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.55} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-    <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
-    <path d="M5 12.5v6.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-6.5M12 8.5v12" />
-    <path d="M12 8.5c-1.4-3.4-5.4-4.4-6-2.2-.4 1.9 3 2.2 6 2.2Zm0 0c1.4-3.4 5.4-4.4 6-2.2.4 1.9-3 2.2-6 2.2Z" />
-  </svg>
 );
 
 /** 실타래. 선물을 사는 재화라서 개수 옆에 붙인다. 실 색으로 칠하고 감긴 실은 밝게 긋는다 */
