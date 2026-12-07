@@ -12,7 +12,7 @@ import { BackIcon, cx, Modal, PokeIcon, YarnIcon } from "./ui";
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
 /**
- * 페이지 머리. 탭 화면은 hasActions로 오른쪽 위에 내 실타래 수와 콕 찌르기를 둔다. 설정은 이것저것 탭 아래에서 연다.
+ * 페이지 머리. 탭 화면은 hasActions로 오른쪽 위에 콕 찌르기와 내 실타래 수를 둔다. 설정은 이것저것 탭 아래에서 연다.
  * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
  */
 export const PageHeader = ({ children, hasActions = false }: { children: ReactNode; hasActions?: boolean }) => (
@@ -22,8 +22,8 @@ export const PageHeader = ({ children, hasActions = false }: { children: ReactNo
       {children}
       {hasActions && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          <WalletButton />
           <PokeButton />
+          <WalletButton />
         </div>
       )}
     </header>
