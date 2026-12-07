@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, startTrip, type IGifts, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
+import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
@@ -18,7 +18,7 @@ const goBack = goBackOr("/settings");
 
 // 두 사람이 아주 가까워도 동네가 보이게 이보다 더 확대해서 시작하지 않는다. 카카오 지도의 확대 단계 4는 축척 100m쯤이다.
 const CLOSEST_LEVEL = 4;
-// 아래 목록에서 한 사람을 누르면 이 단계(축척 50m쯤)로 확대해서 그 사람에게 간다.
+// 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
 const PIN_SIZE = 48;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
@@ -43,13 +43,27 @@ const threadColor = () => {
   return /^#[0-9a-f]{6}$/i.test(color) ? color : FALLBACK_THREAD;
 };
 
-const Pin = ({ pin }: { pin: IPin }) => (
-  <span className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
+const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
+  <button
+    type="button"
+    aria-label={`${pin.user.nickname} 위치로 옮기기`}
+    onClick={() => onFocus(pin)}
+    className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)] active:opacity-60"
+    style={{ background: pin.color }}
+  >
     <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
-  </span>
+  </button>
 );
 
 const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
+
+/** 서버 시계로 now(ms)일 때 실 위의 자리 */
+const tripPointAt = (trip: IMapTrip, now: number): ILatLng => {
+  const startedAt = Date.parse(trip.startedAt);
+  const total = Date.parse(trip.arrivesAt) - startedAt;
+  const t = total > 0 ? Math.min(1, Math.max(0, (now - startedAt) / total)) : 1;
+  return { lat: trip.from.lat + (trip.to.lat - trip.from.lat) * t, lng: trip.from.lng + (trip.to.lng - trip.from.lng) * t };
+};
 
 /**
  * 실 위를 가는 것. 출발한 때부터 지난 시간으로 자리를 정해서 두 사람 화면에서 같은 곳에 있다.
@@ -63,6 +77,7 @@ const TripMarker = ({
   partnerName,
   color,
   onClaim,
+  onFocus,
 }: {
   maps: IKakaoMaps;
   map: IKakaoMap;
@@ -73,6 +88,7 @@ const TripMarker = ({
   /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
   color: string;
   onClaim: (trip: IMapTrip) => void;
+  onFocus: (point: ILatLng) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
@@ -150,7 +166,14 @@ const TripMarker = ({
         {body}
       </button>
     ) : (
-      <div className="relative">{body}</div>
+      <button
+        type="button"
+        aria-label={`${traveler.name} 있는 곳으로 옮기기`}
+        onClick={() => onFocus(tripPointAt(trip, Date.now() + clockOffset))}
+        className="relative block active:opacity-60"
+      >
+        {body}
+      </button>
     ),
     holder,
   );
@@ -300,7 +323,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     const isStacked = second !== undefined && !isApart;
     const shapes: IKakaoShape[] = pins.map(
       (pin, index) =>
-        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2 }),
+        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2, clickable: true }),
     );
     if (isApart) {
       shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
@@ -395,13 +418,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     }
   };
 
-  const focus = (pin: IPin) => {
+  const focus = ({ lat, lng }: ILatLng, { zoom }: { zoom: boolean }) => {
     const map = mapRef.current;
     if (!maps || !map) return;
-    const point = new maps.LatLng(pin.lat, pin.lng);
-    if (map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
+    const point = new maps.LatLng(lat, lng);
+    if (zoom && map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
     map.panTo(point);
   };
+  // 지도 위 마커는 보던 축척을 두고 옮기기만 하고, 아래 목록과 왼쪽 아래 버튼은 확대까지 한다.
+  const moveTo = (point: ILatLng) => focus(point, { zoom: false });
+  const zoomTo = (point: ILatLng) => focus(point, { zoom: true });
 
   let notice: string | undefined;
   if (pins.length === 0) notice = "위치를 등록하면 지도에 보여요";
@@ -522,6 +548,29 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             </button>
           </>
         )}
+        {maps && !notice && trips.length > 0 && (
+          <ul className="absolute bottom-3 left-3 z-10 flex gap-2">
+            {trips.map(trip => {
+              const traveler = travelerOf(trip);
+              if (!traveler) return null;
+              const Icon = TRAVELER_ICONS[traveler.id];
+              return (
+                <li key={trip.id}>
+                  <button
+                    type="button"
+                    aria-label={`${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name} 있는 곳 보기`}
+                    onClick={() => zoomTo(tripPointAt(trip, Date.now() + clockOffset))}
+                    // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깔고, 누가 보낸 것인지 테두리 색으로 알린다.
+                    className="flex size-12 items-center justify-center rounded-full border-[3px] bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+                    style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
+                  >
+                    <Icon className="size-8" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
       <section className="shrink-0 border-t border-line bg-paper px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <ul className="flex flex-col gap-1">
@@ -532,7 +581,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 <button
                   type="button"
                   disabled={!pin || !maps}
-                  onClick={() => pin && focus(pin)}
+                  onClick={() => pin && zoomTo(pin)}
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1 text-left enabled:active:bg-line disabled:cursor-default"
                 >
                   <Avatar user={user} color={color} size={32} />
@@ -549,7 +598,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           </p>
         )}
       </section>
-      {pins.map(pin => createPortal(<Pin pin={pin} />, holders[pin.who], pin.who))}
+      {pins.map(pin => createPortal(<Pin pin={pin} onFocus={moveTo} />, holders[pin.who], pin.who))}
       {maps &&
         map &&
         !notice &&
@@ -563,6 +612,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             partnerName={partnerName}
             color={trip.fromMe ? colors.mine : colors.partner}
             onClaim={claim}
+            onFocus={moveTo}
           />
         ))}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
