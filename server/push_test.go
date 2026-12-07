@@ -141,10 +141,10 @@ func TestValidDeviceToken(t *testing.T) {
 
 func TestEntryNoteBody(t *testing.T) {
 	today := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
-	if got := entryNoteBody(today, today); got != "오늘의 일상 기록을 남겼어요" {
+	if got := entryNoteBody(today, today); got != "오늘의 끄적끄적을 남겼어요" {
 		t.Fatal(got)
 	}
-	if got := entryNoteBody(today.AddDate(0, 0, -3), today); got != "11월 27일 일상 기록을 남겼어요" {
+	if got := entryNoteBody(today.AddDate(0, 0, -3), today); got != "11월 27일 끄적끄적을 남겼어요" {
 		t.Fatal(got)
 	}
 }
@@ -210,7 +210,7 @@ func TestLikeAndDiaryPush(t *testing.T) {
 	}
 	d, _ := parseDay("2026-12-01")
 	if got := diaryPath(d, "partner"); got != "/?day=2026-12-01&side=partner" {
-		t.Fatalf("일상 기록 주소: %s", got)
+		t.Fatalf("끄적끄적 주소: %s", got)
 	}
 	if got := commentPath(d, "mine", "c1"); got != "/?day=2026-12-01&side=mine&comment=c1" {
 		t.Fatalf("댓글 알림 주소: %s", got)

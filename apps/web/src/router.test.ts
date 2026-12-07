@@ -27,19 +27,19 @@ describe("parseRoute", () => {
     expect(parseRoute("/support")).toEqual({ name: "policy", page: "support" });
   });
 
-  it("일상 기록은 쿼리스트링의 날짜를 받는다", () => {
+  it("끄적끄적은 쿼리스트링의 날짜를 받는다", () => {
     expect(parseRoute("/?day=2026-11-27")).toEqual({ name: "diary", day: "2026-11-27" });
     expect(parseRoute("/?day=nope")).toEqual({ name: "diary" });
     expect(parseRoute("/invite?code=ABC")).toEqual({ name: "invite" });
   });
 
-  it("일상 기록은 쿼리스트링의 사람 칸을 받는다", () => {
+  it("끄적끄적은 쿼리스트링의 사람 칸을 받는다", () => {
     expect(parseRoute("/?day=2026-11-27&side=partner")).toEqual({ name: "diary", day: "2026-11-27", side: "partner" });
     expect(parseRoute("/?side=mine")).toEqual({ name: "diary", side: "mine" });
     expect(parseRoute("/?day=2026-11-27&side=nope")).toEqual({ name: "diary", day: "2026-11-27" });
   });
 
-  it("일상 기록은 쿼리스트링의 댓글 id를 받는다", () => {
+  it("끄적끄적은 쿼리스트링의 댓글 id를 받는다", () => {
     const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
     expect(parseRoute(`/?day=2026-11-27&side=mine&comment=${id}`)).toEqual({ name: "diary", day: "2026-11-27", side: "mine", comment: id });
     expect(parseRoute("/?day=2026-11-27&comment=nope")).toEqual({ name: "diary", day: "2026-11-27" });
@@ -50,7 +50,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });
   });
 
-  it("모르는 주소는 일상 기록으로 보낸다", () => {
+  it("모르는 주소는 끄적끄적으로 보낸다", () => {
     expect(parseRoute("/nothing")).toEqual({ name: "diary" });
     expect(parseRoute("/decide/abc")).toEqual({ name: "diary" });
   });

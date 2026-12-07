@@ -132,13 +132,13 @@ const (
 	pushDiary    = "diary"
 	pushComment  = "comment"
 	pushSchedule = "schedule"
-	// 정하자의 대화. 예전에는 일상 기록 댓글(comment)과 묶여 있었다.
+	// 정하자의 대화. 예전에는 끄적끄적 댓글(comment)과 묶여 있었다.
 	pushChat = "chat"
 	// 일정 알림. 일정 주인에게 정한 때에 보낸다.
 	pushReminder = "reminder"
 	// 정하자에 상대가 처음 답했을 때
 	pushAnswer = "answer"
-	// 내 일상 기록에 상대가 하트를 보냈을 때
+	// 내 끄적끄적에 상대가 하트를 보냈을 때
 	pushLike = "like"
 	// 상대가 포인트로 산 선물을 보냈을 때
 	pushGift = "gift"

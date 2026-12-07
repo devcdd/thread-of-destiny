@@ -17,7 +17,7 @@ const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 
  */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
   <>
-    {/* 높이를 내용에 맡기면 화면마다 오른쪽 아이콘의 세로 위치가 달라진다. 가장 큰 내용인 일상 기록 날짜 버튼(40px)에 맞춘다. */}
+    {/* 높이를 내용에 맡기면 화면마다 오른쪽 아이콘의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
     <header className="flex h-14 items-center gap-1 select-none">
       {children}
       {onOpenSettings && (

@@ -192,14 +192,14 @@ const WalletChip = ({ points, onOpen }: { points: number; onOpen: () => void }) 
 const WalletModal = ({ data, onClose }: { data: IGifts; onClose: () => void }) => (
   <Modal label="내 실타래" title={`내 실타래 ${formatNumber(data.points)}개`} onClose={onClose}>
     <p className="text-[0.95rem] break-keep text-muted">
-      일상 기록을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
+      끄적끄적을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
     </p>
   </Modal>
 );
 
 const FeverBanner = ({ title, points }: { title: string; points: number }) => (
   <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
-    오늘은 {title}! 피버타임이라 일상 기록을 남기면 실타래 {points}개를 받아요
+    오늘은 {title}! 피버타임이라 끄적끄적을 남기면 실타래 {points}개를 받아요
   </p>
 );
 
@@ -255,7 +255,7 @@ const SendModal = ({
         <span className="tabular-nums">실타래 {formatNumber(item.price)}개를 써요</span>
       </div>
       <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 일상 기록을 남기면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
+        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
       </p>
       {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
@@ -323,7 +323,7 @@ const PassShop = ({ passPrice, points, passesLeft }: { passPrice: number; points
         <span className="min-w-0 flex-1">
           <span className="block font-bold">지난 날짜 쓰기 이용권</span>
           <span className="block text-[0.85rem] break-keep text-muted">
-            그제보다 지난 날에도 일상 기록을 남길 수 있어요. 지금 {passesLeft}장 있어요.
+            그제보다 지난 날에도 끄적끄적을 남길 수 있어요. 지금 {passesLeft}장 있어요.
           </span>
         </span>
         <Button size="sm" disabled={points < passPrice} onClick={() => setIsOpen(true)}>

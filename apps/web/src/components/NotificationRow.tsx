@@ -23,9 +23,9 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   { label: "연인 키우기", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
   { label: "지도", kinds: [{ kind: "map", label: "실 위에서 만났을 때" }] },
   {
-    label: "일상 기록",
+    label: "끄적끄적",
     kinds: [
-      { kind: "diary", label: "상대의 일상 기록" },
+      { kind: "diary", label: "상대의 끄적끄적" },
       { kind: "comment", label: "댓글" },
       { kind: "like", label: "하트" },
     ],

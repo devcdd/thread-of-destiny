@@ -33,7 +33,7 @@ final class WebShell: NSObject {
 
         // 웹이 첫 state를 보내기 전에 잠깐 보이는 탭이다. 웹 apps/web/src/components/BottomBar.tsx의 APP_TABS와 맞춘다.
         static let defaults = [
-            TabItem(path: "/", title: "일상 기록", symbol: "book", activeSymbol: "book.fill"),
+            TabItem(path: "/", title: "끄적끄적", symbol: "book", activeSymbol: "book.fill"),
             TabItem(path: "/calendar", title: "캘린더", symbol: "calendar", activeSymbol: "calendar"),
             TabItem(path: "/decide", title: "정하자", symbol: "checklist", activeSymbol: "checklist"),
             TabItem(path: "/gifts", title: "이것저것", symbol: "gift", activeSymbol: "gift.fill"),

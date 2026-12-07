@@ -2,7 +2,7 @@ import type { IAnniversary, ISchedule } from "./api";
 import { daysTogether } from "./dates";
 import { josa } from "./josa";
 
-/** 캘린더의 다가오는 일정과 일상 기록의 D-day가 같은 범위를 불러 쿼리 캐시를 나눠 쓴다 */
+/** 캘린더의 다가오는 일정과 끄적끄적의 D-day가 같은 범위를 불러 쿼리 캐시를 나눠 쓴다 */
 export const UPCOMING_DAYS = 100;
 
 /** 오늘부터 day까지 남은 날. 오늘이면 0이다 */
@@ -15,7 +15,7 @@ export const formatDDay = (day: string, today: string) => {
 };
 
 /**
- * 일상 기록 머리에 띄울 다음 함께하는 날. 오늘 걸친 함께하는 일정이 있으면 그 일정을, 없으면
+ * 끄적끄적 머리에 띄울 다음 함께하는 날. 오늘 걸친 함께하는 일정이 있으면 그 일정을, 없으면
  * 오늘 뒤에 시작하는 첫 함께하는 일정과 가장 가까운 기념일 중 이른 것을 고른다. 없으면 undefined다
  */
 export const nextTogetherDay = (

@@ -4,7 +4,7 @@ import { markPatchNotesSeen } from "../patchNotes";
 import { usePatchNotes } from "../queries";
 import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
 
-// 패치노트는 푸터에서만 들어와서 주소로 바로 열었으면 일상 기록으로 돌아간다.
+// 패치노트는 푸터에서만 들어와서 주소로 바로 열었으면 끄적끄적으로 돌아간다.
 const goBack = goBackOr("/");
 
 /** 지금까지 바뀐 것을 날짜별로 보여 준다 */

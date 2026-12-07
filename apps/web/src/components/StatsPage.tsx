@@ -13,7 +13,7 @@ const goBack = goBackOr("/settings");
 type TCountKey = Exclude<keyof IPersonStats, "firstDay">;
 
 const COUNT_ROWS: { key: TCountKey; label: string; unit: string }[] = [
-  { key: "entries", label: "일상 기록", unit: "편" },
+  { key: "entries", label: "끄적끄적", unit: "편" },
   { key: "chars", label: "쓴 글자", unit: "자" },
   { key: "comments", label: "댓글", unit: "개" },
   { key: "photos", label: "올린 사진", unit: "장" },

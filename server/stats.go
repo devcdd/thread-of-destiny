@@ -15,7 +15,7 @@ type personStats struct {
 	Entries  int `json:"entries"`
 	Comments int `json:"comments"`
 	Photos   int `json:"photos"`
-	// 일상 기록 본문 글자 수를 모두 더한 값
+	// 끄적끄적 본문 글자 수를 모두 더한 값
 	Chars int `json:"chars"`
 	// 내 글에 상대가 누른 좋아요 수
 	LikesReceived int `json:"likesReceived"`
@@ -23,7 +23,7 @@ type personStats struct {
 	Schedules     int `json:"schedules"`
 	// 지금 상대를 콕 찌른 횟수. 찌르기를 세기 시작한 뒤부터 쌓인다.
 	Pokes int `json:"pokes"`
-	// 처음 일상 기록을 쓴 날(YYYY-MM-DD). 아직 없으면 null이다.
+	// 처음 끄적끄적을 쓴 날(YYYY-MM-DD). 아직 없으면 null이다.
 	FirstDay *string `json:"firstDay"`
 }
 
@@ -94,7 +94,7 @@ type galleryPhoto struct {
 	AuthorID string `json:"authorId"`
 }
 
-// GET /api/stats/photos?offset=N — 두 사람이 올린 사진을 일상 기록 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
+// GET /api/stats/photos?offset=N — 두 사람이 올린 사진을 끄적끄적 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
 // 사진은 하루에 사람마다 두 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
 func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) {
 	offset := 0

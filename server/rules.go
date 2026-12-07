@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	// 일상 기록 글과 직접 쓰기 답. 화면의 ENTRY_MAX_LENGTH와 맞춘다.
+	// 끄적끄적 글과 직접 쓰기 답. 화면의 ENTRY_MAX_LENGTH와 맞춘다.
 	entryMaxRunes   = 2000
 	commentMaxRunes = 500
 	dayLayout       = "2006-01-02"

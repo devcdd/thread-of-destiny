@@ -361,7 +361,7 @@ export interface IPersonStats {
   entries: number;
   comments: number;
   photos: number;
-  /** 일상 기록 본문 글자 수를 모두 더한 값 */
+  /** 끄적끄적 본문 글자 수를 모두 더한 값 */
   chars: number;
   /** 내 글에 상대가 누른 좋아요 수 */
   likesReceived: number;
@@ -369,26 +369,26 @@ export interface IPersonStats {
   schedules: number;
   /** 지금 상대를 콕 찌른 횟수 */
   pokes: number;
-  /** 처음 일상 기록을 쓴 날(YYYY-MM-DD). 아직 없으면 null */
+  /** 처음 끄적끄적을 쓴 날(YYYY-MM-DD). 아직 없으면 null */
   firstDay: string | null;
 }
 
 export interface IStats {
   mine: IPersonStats;
   partner: IPersonStats;
-  /** 두 사람 모두 일상 기록을 쓴 날 수 */
+  /** 두 사람 모두 끄적끄적을 쓴 날 수 */
   bothDays: number;
 }
 
 export interface IGalleryPhoto extends IPhoto {
-  /** 사진이 붙은 일상 기록의 날짜 */
+  /** 사진이 붙은 끄적끄적의 날짜 */
   day: string;
   authorId: string;
 }
 
 export const getStats = () => request<IStats>("/api/stats");
 
-/** 일상 기록 날짜가 최근인 사진부터 준다. 다음 쪽이 없으면 nextOffset이 null이다 */
+/** 끄적끄적 날짜가 최근인 사진부터 준다. 다음 쪽이 없으면 nextOffset이 null이다 */
 export const getStatsPhotos = (offset: number) =>
   request<{ photos: IGalleryPhoto[]; nextOffset: number | null }>(`/api/stats/photos?offset=${offset}`);
 

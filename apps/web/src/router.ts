@@ -4,7 +4,7 @@ import { reloadIfUpdated } from "./appVersion";
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
 
-/** 휴대폰 폭에서 일상 기록의 어느 사람 칸을 볼지 */
+/** 휴대폰 폭에서 끄적끄적의 어느 사람 칸을 볼지 */
 export type TDiarySide = "mine" | "partner";
 
 export type TPolicyPage = "privacy" | "terms" | "support";
@@ -29,8 +29,8 @@ export type TRoute =
   | { name: "pet"; mine: boolean };
 
 /**
- * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
- * 일상 기록은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
+ * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
+ * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");

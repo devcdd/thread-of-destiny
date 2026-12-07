@@ -115,7 +115,7 @@ export const HEADER = {
   scale: 2,
   name: "운명의 실",
   title: "같이 있지 않아도<br>우리는 <em>이어져</em> 있어요",
-  sub: "일상 기록부터 캘린더, 함께 정할 일까지 둘이 같이",
+  sub: "끄적끄적부터 캘린더, 함께 정할 일까지 둘이 같이",
   devices: [
     { device: "ipad", shot: "01-diary", left: 560, top: 92, screenWidth: 250 },
     { device: "iphone", shot: "02-heart", left: 500, top: 168, screenWidth: 130 },

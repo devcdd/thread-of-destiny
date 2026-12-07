@@ -7,14 +7,14 @@ type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
 
 /** 웹 하단 앱바와 앱의 자체 탭바가 같은 탭을 쓴다. symbol은 앱 탭바의 SF Symbol 이름이다 */
 export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSymbol: string }[] = [
-  { path: "/", label: "일상 기록", symbol: "book", activeSymbol: "book.fill" },
+  { path: "/", label: "끄적끄적", symbol: "book", activeSymbol: "book.fill" },
   { path: "/calendar", label: "캘린더", symbol: "calendar", activeSymbol: "calendar" },
   // checklist.checked는 채움 버전이 아니라 다른 기호라서, 앱 탭바가 갈아 끼울 때 라벨까지 한 번 깜빡인다.
   { path: "/decide", label: "정하자", symbol: "checklist", activeSymbol: "checklist" },
   { path: "/gifts", label: "이것저것", symbol: "gift", activeSymbol: "gift.fill" },
 ];
 
-/** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 일상 기록 탭에 둔다 */
+/** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 끄적끄적 탭에 둔다 */
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar") return "/calendar";
   if (route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";

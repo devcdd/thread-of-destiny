@@ -46,7 +46,7 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
   );
 };
 
-/** 일상 기록 사진을 큰 이미지 보기에 넘길 모양으로 바꾼다 */
+/** 끄적끄적 사진을 큰 이미지 보기에 넘길 모양으로 바꾼다 */
 export const toViewerImage = (photo: IPhoto): IViewerImage => ({ id: photo.id, url: photo.url, fileName: `운명의실-${photo.id}.jpg` });
 
 /** 글쓰기 칸 아래에서 사진을 고르고 빼는 줄. 고른 사진은 바로 올라가고, 글에 붙이는 일은 부모가 남길 때 한다 */

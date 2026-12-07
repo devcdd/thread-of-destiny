@@ -475,7 +475,7 @@ func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// diaryPath는 일상 기록 알림을 눌렀을 때 열 주소다. side는 받는 사람 기준으로 mine(내 글)이나 partner(상대 글)다.
+// diaryPath는 끄적끄적 알림을 눌렀을 때 열 주소다. side는 받는 사람 기준으로 mine(내 글)이나 partner(상대 글)다.
 func diaryPath(d day, side string) string {
 	return "/?day=" + formatDay(d) + "&side=" + side
 }
@@ -496,9 +496,9 @@ func commentSide(entryAuthorID, commenterID string) string {
 // 고친 글은 알리지 않는다. 처음 남겼을 때만 알린다.
 func entryNoteBody(target, today day) string {
 	if target.Equal(today) {
-		return "오늘의 일상 기록을 남겼어요"
+		return "오늘의 끄적끄적을 남겼어요"
 	}
-	return fmt.Sprintf("%d월 %d일 일상 기록을 남겼어요", int(target.Month()), target.Day())
+	return fmt.Sprintf("%d월 %d일 끄적끄적을 남겼어요", int(target.Month()), target.Day())
 }
 
 // POST /api/entries/{id}/comments — 두 사람 다 어느 글에든 댓글을 달 수 있다.

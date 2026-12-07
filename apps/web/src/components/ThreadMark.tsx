@@ -35,7 +35,7 @@ const Sway = () => {
   return <animate ref={ref} attributeName="d" dur={`${SWAY_PERIOD_S}s`} repeatCount="indefinite" values={SWAY_VALUES} />;
 };
 
-/** 두 점을 잇는 실. 일상 기록 머리에 쓴다 */
+/** 두 점을 잇는 실. 끄적끄적 머리에 쓴다 */
 export const ThreadMark = ({ ends, className, ...rest }: IThreadMarkProps) => {
   if (!ends) return <ThreadLine className={className} {...rest} />;
   // 점의 x(12, 148)를 viewBox 너비 160에 대한 비율로 옮긴다.

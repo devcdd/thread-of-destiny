@@ -105,7 +105,7 @@ const AppBody = () => {
   const resetAll = useCallback(() => queryClient.resetQueries(), [queryClient]);
 
   const handleSignOut = () => {
-    // 다시 로그인했을 때 설정 화면에서 시작하지 않게 일상 기록으로 돌려 둔다.
+    // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다.
     if (["settings", "stats", "map", "gifts", "gift-box", "pet"].includes(route.name)) navigate("/", { replace: true });
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);

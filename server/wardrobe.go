@@ -247,7 +247,7 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if points < item.Price {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 일상 기록을 남기면 실타래가 쌓여요")
+		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 		return
 	}
 	partner, err := a.partnerID(ctx, tx, u)

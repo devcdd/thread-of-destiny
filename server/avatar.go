@@ -1,7 +1,7 @@
 package main
 
 // 프로필 이미지는 서버가 한 변 avatarSide 이하의 정사각형으로 줄여서 DB에 둔다. 처음에는 hiphouse처럼 브라우저가 줄였지만,
-// 아이폰 앱 웹뷰가 고해상도 사진을 통째로 디코딩하다 메모리가 모자라 업로드가 끊겨서 일상 기록 사진처럼 원본을 받는다.
+// 아이폰 앱 웹뷰가 고해상도 사진을 통째로 디코딩하다 메모리가 모자라 업로드가 끊겨서 끄적끄적 사진처럼 원본을 받는다.
 // 이미 작게 줄인 이미지도 다시 인코딩한다. 원본 그대로 두면 EXIF의 촬영 위치가 남아서 누구나 여는 주소로 새어 나간다.
 // 클라이언트는 avatarUrl만 알면 되므로 나중에 S3로 옮겨도 handleGetAvatar를 리다이렉트로 바꾸면 된다.
 
@@ -28,7 +28,7 @@ const (
 
 // prepareAvatar는 원본을 processAvatar로 줄여 저장할 바이트와 Content-Type을 정한다.
 func (a *app) prepareAvatar(r *http.Request, data []byte) ([]byte, string, error) {
-	// 서버 메모리가 작아서 일상 기록 사진과 같은 자리를 나눠 쓴다.
+	// 서버 메모리가 작아서 끄적끄적 사진과 같은 자리를 나눠 쓴다.
 	release, ok := acquire(r.Context(), a.photoSlots)
 	if !ok {
 		return nil, "", r.Context().Err()

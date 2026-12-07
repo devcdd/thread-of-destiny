@@ -199,7 +199,7 @@ const Composer = ({
   return (
     <div className="flex flex-col gap-2">
       <CountedTextarea
-        aria-label="일상 기록"
+        aria-label="끄적끄적"
         value={body}
         rows={6}
         placeholder={placeholder}

@@ -12,7 +12,7 @@ import (
 )
 
 // 화면에서는 이 재화를 "실타래"라고 부른다. 코드와 API에서는 points다.
-// 일상 기록을 처음 남긴 날마다 실타래가 쌓인다. 같은 날 글을 지웠다가 다시 써도 그날은 한 번만 쌓인다.
+// 끄적끄적을 처음 남긴 날마다 실타래가 쌓인다. 같은 날 글을 지웠다가 다시 써도 그날은 한 번만 쌓인다.
 const pointsPerEntry = 100
 
 // 기념일(100일 단위, n주년, 두 사람 생일)에 남긴 글은 피버타임이라 더 받는다.
@@ -259,7 +259,7 @@ func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if points < item.Price {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 일상 기록을 남기면 실타래가 쌓여요")
+		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 		return
 	}
 	partner, err := a.partnerID(ctx, tx, u)
@@ -583,7 +583,7 @@ func (a *app) handleBuyPasses(w http.ResponseWriter, r *http.Request) {
 	}
 	cost := passPrice * body.Count
 	if points < cost {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 일상 기록을 남기면 실타래가 쌓여요")
+		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 		return
 	}
 	if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note) values ($1, $2, 'pass', $3)`,

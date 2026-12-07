@@ -175,7 +175,7 @@ create table if not exists question_pokes (
     primary key (question_id, from_user_id)
 );
 
--- 일상 기록 사진. 원본은 서버가 줄여서 PHOTO_DIR에 <id>.jpg(긴 변 1600px)와 <id>_thumb.jpg(480px)로 둔다.
+-- 끄적끄적 사진. 원본은 서버가 줄여서 PHOTO_DIR에 <id>.jpg(긴 변 1600px)와 <id>_thumb.jpg(480px)로 둔다.
 -- 글 하나(사람마다 하루 하나)에 두 장까지다.
 create table if not exists entry_photos (
     id uuid primary key default gen_random_uuid(),
@@ -398,7 +398,7 @@ update users set push_muted = array_append(push_muted, 'chat')
 where exists (select 1 from first_run) and 'comment' = any(push_muted) and not ('chat' = any(push_muted));
 
 -- 실타래(선물을 사는 재화, 코드와 API에서는 points). 쌓이거나 빠진 일을 한 줄씩 둔다.
--- reason이 entry면 그날(day) 처음 남긴 일상 기록으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
+-- reason이 entry면 그날(day) 처음 남긴 끄적끄적으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
 -- level이면 연인 키우기 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
@@ -450,7 +450,7 @@ create table if not exists gifts (
 );
 create index if not exists gifts_to_user on gifts (to_user_id, created_at desc);
 create index if not exists gifts_from_user on gifts (from_user_id, created_at desc);
--- 선물 기능을 넣기 전에 남긴 일상 기록도 한 번만 실타래로 쳐 준다. 그때는 기념일을 따지지 않고 모두 100개씩이다.
+-- 선물 기능을 넣기 전에 남긴 끄적끄적도 한 번만 실타래로 쳐 준다. 그때는 기념일을 따지지 않고 모두 100개씩이다.
 with first_run as (
     insert into data_migrations (name) values ('backfill-entry-points') on conflict do nothing returning 1
 )
