@@ -148,6 +148,9 @@ const (
 	pushMap = "map"
 )
 
+// 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
+const pushGrant = "grant"
+
 var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap}
 
 type pushNote struct {

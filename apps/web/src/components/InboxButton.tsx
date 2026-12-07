@@ -18,11 +18,12 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   schedule: "일정",
   gift: "선물",
   pet: "상태",
+  grant: "운영자",
 };
 
 type TInbox = { items: IInboxItem[]; unread: number };
 
-/** 머리줄 종 버튼. 상대가 나에게 한 일을 최근 40개까지 모아 보여 주고, 열어 보지 않은 게 있으면 빨간 점을 띄운다 */
+/** 머리줄 종 버튼. 상대와 운영자가 나에게 한 일을 최근 40개까지 모아 보여 주고, 열어 보지 않은 게 있으면 빨간 점을 띄운다 */
 export const InboxButton = ({ className }: { className: string }) => {
   const partner = useMe().data?.partner;
   const inbox = useInbox().data;

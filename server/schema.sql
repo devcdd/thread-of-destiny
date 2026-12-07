@@ -506,5 +506,7 @@ create table if not exists inbox_items (
     created_at timestamptz not null default now()
 );
 create index if not exists inbox_items_user on inbox_items (user_id, created_at desc);
+-- 운영자가 실타래나 이용권을 준 소식은 보낸 사람 없이 남긴다.
+alter table inbox_items alter column from_user_id drop not null;
 -- 종 목록을 마지막으로 연 때. 이보다 뒤에 온 것만 안 읽은 것으로 센다.
 alter table users add column if not exists inbox_read_at timestamptz;

@@ -236,20 +236,37 @@ func (a *app) handleAdminGrantPasses(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	tag, err := a.db.Exec(r.Context(), `
+	rows, err := a.db.Query(r.Context(), `
 		insert into pass_grants (user_id, amount, reason, granted_by)
-		select id, $2, $3, $4 from users where couple_id::text = $1`, r.PathValue("id"), body.Amount, reason, currentUser(r).ID)
+		select id, $2, $3, $4 from users where couple_id::text = $1
+		returning user_id::text`, r.PathValue("id"), body.Amount, reason, currentUser(r).ID)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
+	userIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if len(userIDs) == 0 {
 		writeError(w, http.StatusNotFound, "커플을 찾지 못했습니다")
 		return
 	}
 	a.logAdminAction(r, "passes", r.PathValue("id"), fmt.Sprintf("%+d장 · %s", body.Amount, reason))
 	a.changes.bump(r.PathValue("id"), "", a.now(), areaMe)
-	writeJSON(w, http.StatusOK, map[string]int64{"granted": tag.RowsAffected()})
+	if body.Amount > 0 {
+		a.notifyFromOperator(userIDs, pushNote{Kind: pushGrant, Title: reason, Body: passGrantMessage(body.Amount), Path: "/gifts", Thread: "grant"})
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"granted": len(userIDs)})
+}
+
+func passGrantMessage(count int) string {
+	return fmt.Sprintf("운명의 실 운영자가 지난 날짜 쓰기 이용권 %d장을 지급했어요!", count)
+}
+
+func pointsGrantMessage(amount int) string {
+	return fmt.Sprintf("운명의 실 운영자가 실타래 %d개를 지급했어요!", amount)
 }
 
 // logAdminAction은 어드민이 한 일을 남긴다. 남기지 못해도 이미 한 일은 되돌리지 않는다.

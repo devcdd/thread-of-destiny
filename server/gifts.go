@@ -456,6 +456,9 @@ func (a *app) handleAdminGrantPoints(w http.ResponseWriter, r *http.Request) {
 	}
 	a.logAdminAction(r, "points", userID, fmt.Sprintf("실타래 %+d개 · %s", body.Amount, reason))
 	a.touchUser(ctx, userID, areaGifts)
+	if body.Amount > 0 {
+		a.notifyFromOperator([]string{userID}, pushNote{Kind: pushGrant, Title: reason, Body: pointsGrantMessage(body.Amount), Path: "/gifts", Thread: "grant"})
+	}
 	writeJSON(w, http.StatusOK, map[string]int{"points": points + body.Amount})
 }
 

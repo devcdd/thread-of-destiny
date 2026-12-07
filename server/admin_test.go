@@ -45,6 +45,15 @@ func TestCleanPatchNoteItems(t *testing.T) {
 	}
 }
 
+func TestGrantMessages(t *testing.T) {
+	if got := pointsGrantMessage(30); got != "운명의 실 운영자가 실타래 30개를 지급했어요!" {
+		t.Errorf("pointsGrantMessage = %q", got)
+	}
+	if got := passGrantMessage(2); got != "운명의 실 운영자가 지난 날짜 쓰기 이용권 2장을 지급했어요!" {
+		t.Errorf("passGrantMessage = %q", got)
+	}
+}
+
 func TestPushStatsRecord(t *testing.T) {
 	var s pushStats
 	s.record(nil)

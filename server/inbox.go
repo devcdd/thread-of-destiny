@@ -27,12 +27,35 @@ func (a *app) recordInbox(ctx context.Context, from user, note pushNote) {
 		log.Printf("inbox: %v", err)
 		return
 	}
-	if _, err := a.db.Exec(ctx, `delete from inbox_items where user_id = $1 and id not in (
-			select id from inbox_items where user_id = $1 order by created_at desc limit $2)`, toID, inboxKept); err != nil {
-		log.Printf("inbox prune: %v", err)
-	}
+	a.pruneInbox(ctx, toID)
 	// 요청이 끝난 뒤 뒤에서 남겨서 touches의 알림보다 늦을 수 있다. 남긴 다음에 따로 알린다.
 	a.changes.bump(*from.CoupleID, "", a.now(), areaInbox)
+}
+
+// notifyFromOperator는 운영자가 한 일을 받는 사람의 종 목록에 보낸 사람 없이 남기고 푸시로도 알린다.
+// 상대가 보낸 것이 아니라서 살금살금 모드와 상관없이 간다.
+func (a *app) notifyFromOperator(userIDs []string, note pushNote) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		for _, id := range userIDs {
+			if _, err := a.db.Exec(ctx, `insert into inbox_items (user_id, kind, title, body, path) values ($1, $2, $3, $4, $5)`,
+				id, note.Kind, note.Title, note.Body, note.Path); err != nil {
+				log.Printf("inbox: %v", err)
+				continue
+			}
+			a.pruneInbox(ctx, id)
+			a.touchUser(ctx, id, areaInbox)
+		}
+		a.notifyUsers(ctx, userIDs, note)
+	}()
+}
+
+func (a *app) pruneInbox(ctx context.Context, userID string) {
+	if _, err := a.db.Exec(ctx, `delete from inbox_items where user_id = $1 and id not in (
+			select id from inbox_items where user_id = $1 order by created_at desc limit $2)`, userID, inboxKept); err != nil {
+		log.Printf("inbox prune: %v", err)
+	}
 }
 
 type inboxItem struct {
@@ -45,15 +68,15 @@ type inboxItem struct {
 	Unread    bool      `json:"unread"`
 }
 
-// GET /api/inbox — 지금 상대가 나에게 한 일을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
+// GET /api/inbox — 지금 상대와 운영자가 나에게 한 일을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
 func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	rows, err := a.db.Query(r.Context(), `select i.id::text, i.kind, i.title, i.body, i.path, i.created_at,
 			i.created_at > coalesce(me.inbox_read_at, '-infinity')
 		from inbox_items i
 		join users me on me.id = i.user_id
-		join users f on f.id = i.from_user_id and f.couple_id = me.couple_id
-		where i.user_id = $1
+		left join users f on f.id = i.from_user_id
+		where i.user_id = $1 and (i.from_user_id is null or f.couple_id = me.couple_id)
 		order by i.created_at desc limit $2`, u.ID, inboxKept)
 	if err != nil {
 		a.internalError(w, r, err)
