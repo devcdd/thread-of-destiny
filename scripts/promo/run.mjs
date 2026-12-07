@@ -126,6 +126,8 @@ const prepareData = async () => {
   psql(DB, EXTRA_SEED_SQL);
 
   const sessions = { female: await login("female"), male: await login("male"), guest: null };
+  // 오늘 출석 보상을 받아 두지 않으면 앱을 열 때 출석 팝업이 화면을 가린다.
+  for (const session of [sessions.female, sessions.male]) await api(session, "/api/attendance", { method: "POST" });
   const { questions } = await api(sessions.female, "/api/questions?q=&archived=false");
   const solo = await login("solo1");
   await api(solo, "/api/me", { method: "PATCH", body: JSON.stringify({ nickname: INVITE.nickname }) });
@@ -255,6 +257,14 @@ const renderHeader = async (browser, chromeFor, shots, file) => {
   console.log(`${path.basename(file)}`);
 };
 
+const waitForScene = async id => {
+  for (let i = 0; i < 240; i += 1) {
+    if (webServer.readyScene() === id) return;
+    await sleep(250);
+  }
+  throw new Error(`장면 ${id}이 60초 안에 그려지지 않았습니다. 시뮬레이터에서 앱이 떠 있는지 확인하세요.`);
+};
+
 const launchBrowser = async () => {
   try {
     return await chromium.launch({ channel: "chrome" });
@@ -291,6 +301,7 @@ try {
     for (const poster of posters) {
       const { viewer, path: target, clickText } = poster.shot;
       scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText };
+      await waitForScene(scene.id);
       await sleep(clickText ? 6000 : 4500);
       const shotFile = path.join(work, `${device.id}-${poster.file}.png`);
       screenshot(udid, device.display, shotFile);

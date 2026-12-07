@@ -152,4 +152,13 @@ from entries e join users u on u.id = e.user_id where u.nickname = '서연' and 
 insert into comments (entry_id, user_id, body, created_at)
 select e.id, (select id from users where nickname = '서연'), '슈크림 파는 집 찾아 놔! 꼭 가자', now() - interval '2 hours'
 from entries e join users u on u.id = e.user_id where u.nickname = '도윤' and e.day = (now() at time zone 'Asia/Seoul')::date;
+
+-- 시드에는 열어 보지 않은 선물이 있어서 앱을 열자마자 선물 팝업이 화면을 가린다. 모두 열어 본 것으로 둔다.
+update gifts set seen_at = created_at where seen_at is null;
+update point_grants set seen_at = created_at where seen_at is null;
+update pet_item_gifts set seen_at = created_at where seen_at is null;
+
+-- 연인 키우기 성별을 고르기 전이면 끄적끄적 탭에 캐릭터 얼굴 대신 물음표가 나온다.
+update users set pet_gender = 'female' where nickname = '서연';
+update users set pet_gender = 'male' where nickname = '도윤';
 `;

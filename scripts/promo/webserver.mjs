@@ -12,6 +12,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
  * 페이지가 뜰 때 지금 장면(scene)을 동기로 받아 온다. 처음 보는 장면이면 세션을 바꾸고 그 주소로 다시 읽는다.
  * 앱은 웹이 뜬 뒤에는 주소만 바꾸고 페이지를 다시 읽지 않아서, 장면이 바뀌었는지 계속 확인해 직접 다시 읽는다.
  * scene.clickText가 있으면 화면이 뜬 뒤 그 글자가 든 버튼을 누른다.
+ * 화면에 글자가 보이면 /__promo/ready로 알려서, 막 켠 시뮬레이터처럼 웹이 늦게 뜰 때 빈 화면을 찍지 않게 한다.
  */
 const INJECTION = `<script>
 (() => {
@@ -31,6 +32,12 @@ const INJECTION = `<script>
     return;
   }
   // 알림 권한 창이 화면을 가리지 않게 앱에 알림 등록을 맡기지 않는다. simctl privacy는 알림 권한을 주지 못한다.
+  const ready = setInterval(() => {
+    const root = document.getElementById("root");
+    if (!root || root.innerText.trim().length < 10) return;
+    clearInterval(ready);
+    fetch("/__promo/ready?id=" + scene.id).catch(() => {});
+  }, 200);
   const style = document.createElement("style");
   // 개발 모드의 남녀 전환 버튼
   style.textContent = ".fixed.right-4.z-40.font-sans { display: none !important; }";
@@ -51,10 +58,20 @@ const INJECTION = `<script>
 })();
 </script>`;
 
-/** getScene()은 { id, session, path, clickText }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다 */
+/**
+ * getScene()은 { id, session, path, clickText }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다.
+ * 돌려주는 서버의 readyScene()은 앱이 마지막으로 그렸다고 알린 장면의 id다.
+ */
 export const startWebServer = ({ root, port, apiPort, getScene }) =>
   new Promise(resolve => {
+    let readyScene = -1;
     const server = http.createServer(async (req, res) => {
+      if (req.url.startsWith("/__promo/ready")) {
+        readyScene = Number(new URL(req.url, "http://x").searchParams.get("id"));
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       if (req.url === "/__promo/scene") {
         res.writeHead(200, { "content-type": TYPES[".json"], "cache-control": "no-store" });
         res.end(JSON.stringify(getScene()));
@@ -83,5 +100,5 @@ export const startWebServer = ({ root, port, apiPort, getScene }) =>
       res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
       res.end(html.replace("<head>", `<head>${INJECTION}`));
     });
-    server.listen(port, () => resolve(server));
+    server.listen(port, () => resolve(Object.assign(server, { readyScene: () => readyScene })));
   });
