@@ -1,12 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { buyPasses, sendGift, type IGift, type IGiftItem, type IGifts, type IMe } from "../../api";
 import { formatRelativeTime } from "../../dates";
 import { josa } from "../../josa";
-import { queryKeys, useGifts } from "../../queries";
+import { hasUnseenPartnerTrip } from "../../travel";
+import { HAS_KAKAO_MAP } from "../../kakaoMap";
+import { queryKeys, useGifts, useMapState } from "../../queries";
 import { navigate } from "../../router";
 import { Character, CharacterPlaceholder } from "../character/Character";
 import { PageHeader } from "../PageHeader";
+import { MapIcon } from "../TravelIcons";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "../ui";
 import { GiftArt } from "./GiftArt";
@@ -25,6 +28,8 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
   const [picked, setPicked] = useState<IGiftItem>();
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
+  const mapQuery = useMapState();
+  const hasNewTrip = HAS_KAKAO_MAP && !!mapQuery.data && hasUnseenPartnerTrip(me.user.id, mapQuery.data.trips);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -38,24 +43,30 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
         <>
           {data.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
           <CharacterStage spec={data.characters?.partner} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
-          <button
-            type="button"
-            onClick={() => navigate("/gifts/box")}
-            className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-3.5 text-left hover:border-ink/30 active:opacity-60"
-          >
-            <span className="flex -space-x-2">
-              {data.catalog.slice(0, 3).map(item => (
-                <GiftArt key={item.kind} kind={item.kind} still accent={colors.partner} className="size-8" />
-              ))}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">내 선물함</span>
-              <span className="block text-[0.8rem] text-muted">받은 선물 모아 보기</span>
-            </span>
-            <span className="-mr-1 text-muted">
-              <ChevronIcon direction="right" />
-            </span>
-          </button>
+          <div className={cx("mt-3 grid gap-2.5", HAS_KAKAO_MAP && "grid-cols-2")}>
+            {HAS_KAKAO_MAP && (
+              <ShortcutButton
+                icon={<MapIcon className="size-9" />}
+                title="지도 보기"
+                caption={`${partnerName}님과 나의 위치`}
+                hasDot={hasNewTrip}
+                dotLabel={`${partnerName}님이 보낸 것이 가는 중이에요`}
+                onClick={() => navigate("/settings/map")}
+              />
+            )}
+            <ShortcutButton
+              icon={
+                <span className="flex -space-x-2">
+                  {data.catalog.slice(0, 3).map(item => (
+                    <GiftArt key={item.kind} kind={item.kind} still accent={colors.partner} className="size-8" />
+                  ))}
+                </span>
+              }
+              title="내 선물함"
+              caption="받은 선물 모아 보기"
+              onClick={() => navigate("/gifts/box")}
+            />
+          </div>
           <section className="mt-5">
             <h2 className="px-1 font-bold">{partnerName}님에게 선물하기</h2>
             {/* 옆으로 넘겨 본다. 화면 끝까지 붙여서 다음 칸이 살짝 보이게 하고, 스크롤바는 숨긴다. */}
@@ -99,6 +110,42 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
     </main>
   );
 };
+
+/** 캐릭터 아래에 나란히 놓는 바로 가기. hasDot이면 아이콘 오른쪽 위에 빨간 점을 단다 */
+const ShortcutButton = ({
+  icon,
+  title,
+  caption,
+  hasDot = false,
+  dotLabel,
+  onClick,
+}: {
+  icon: ReactNode;
+  title: string;
+  caption: string;
+  hasDot?: boolean;
+  dotLabel?: string;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex min-w-0 flex-col rounded-3xl border border-line bg-card px-4 pt-3 pb-3.5 text-left hover:border-ink/30 active:opacity-60"
+  >
+    {/* 반쪽 너비라 글이 잘리지 않게 아이콘을 위에, 글을 아래에 둔다. */}
+    <span className="flex items-center justify-between">
+      <span className="relative">
+        {icon}
+        {hasDot && <span role="img" aria-label={dotLabel} className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-thread ring-2 ring-card" />}
+      </span>
+      <span className="-mr-1.5 text-muted">
+        <ChevronIcon direction="right" />
+      </span>
+    </span>
+    <span className="mt-1.5 block font-bold">{title}</span>
+    <span className="block text-[0.8rem] break-keep text-muted">{caption}</span>
+  </button>
+);
 
 const Price = ({ amount, className }: { amount: number; className?: string }) => (
   <span className={cx("flex items-center gap-1 text-[0.9rem] text-muted tabular-nums", className)}>

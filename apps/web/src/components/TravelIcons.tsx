@@ -14,6 +14,17 @@ export const QuestionIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 이것저것 탭의 지도 보기 버튼. 세 겹으로 접힌 종이 지도 위에 두 사람의 점을 빨간 실이 잇는다 */
+export const MapIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M5 11.4l12.4-4.2 13.2 4.4 12.4-4.2v29.4l-12.4 4.2-13.2-4.4L5 40.8Z" fill="#f4ead8" />
+    <path d="M17.4 7.2v29.4M30.6 11.6V41" strokeWidth={2} opacity={0.5} />
+    <path d="M12.4 31.2c3.4-6 8.2-3.2 11.6-8.8 3-5 6.6-6.4 11.4-8.6" stroke="#d2453b" strokeWidth={2.6} strokeDasharray="0.1 4.4" />
+    <circle cx="11.8" cy="31.8" r="3" fill="#f08fa4" />
+    <circle cx="36" cy="13.6" r="3" fill="#7fb6e0" />
+  </Doodle>
+);
+
 /** 거북이. 초록 등딱지를 지고 엉금엉금 */
 export const TurtleIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
