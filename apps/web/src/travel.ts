@@ -5,22 +5,24 @@ export interface ITraveler {
   name: string;
   /** 시속(km/h) */
   kmh: number;
-  /** 목록에서 속도 옆에 붙이는 설명 */
-  note: string;
 }
 
 // 빠르기는 서버 server/map_trips.go의 travelerSpecs와 같아야 목록에 보이는 시간과 실제로 가는 시간이 맞는다.
 // 거북이는 육지 거북이 걷는 빠르기, 토끼는 산토끼가 가장 빨리 달릴 때, 볼트는 100m 세계 기록 9.58초의 평균 빠르기다.
 // 로켓은 2026년 9월 처음 궤도에 오른 스타십 14번째 시험 비행의 고도(약 275km)에서 궤도를 도는 빠르기다.
 export const TRAVELERS: ITraveler[] = [
-  { id: "turtle", name: "거북이", kmh: 0.3, note: "엉금엉금" },
-  { id: "rabbit", name: "토끼", kmh: 56, note: "깡충깡충" },
-  { id: "bolt", name: "우사인 볼트", kmh: 37.6, note: "100m 9.58초로 쉬지 않고" },
-  { id: "train", name: "기차", kmh: 100, note: "칙칙폭폭" },
-  { id: "plane", name: "비행기", kmh: 900, note: "슝" },
-  { id: "rocket", name: "로켓", kmh: 27_900, note: "스타십 궤도 비행 빠르기" },
-  { id: "light", name: "빛", kmh: 299_792.458 * 3600, note: "초속 30만 km" },
+  { id: "turtle", name: "거북이", kmh: 0.3 },
+  { id: "rabbit", name: "토끼", kmh: 56 },
+  { id: "bolt", name: "우사인 볼트", kmh: 37.6 },
+  { id: "train", name: "기차", kmh: 100 },
+  { id: "plane", name: "비행기", kmh: 900 },
+  { id: "rocket", name: "로켓", kmh: 27_900 },
+  { id: "light", name: "빛", kmh: 299_792.458 * 3600 },
 ];
+
+/** 목록에 붙이는 빠르기. 빛처럼 시속으로 쓰면 너무 긴 것은 초속 만 km로 줄인다(시속 0.3km, 시속 27,900km, 초속 30만km) */
+export const formatSpeed = (kmh: number) =>
+  kmh >= 1_000_000 ? `초속 ${Math.round(kmh / 3600 / 10_000).toLocaleString("ko-KR")}만km` : `시속 ${kmh.toLocaleString("ko-KR")}km`;
 
 export const travelSeconds = (km: number, kmh: number) => (km / kmh) * 3600;
 

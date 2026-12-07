@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTravelTime, isPartnerTripUnseen, TRAVELERS, travelSeconds } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, TRAVELERS, travelSeconds } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -35,5 +35,19 @@ describe("isPartnerTripUnseen", () => {
     expect(isPartnerTripUnseen([moving], now, "p1")).toBe(false);
     expect(isPartnerTripUnseen([{ ...moving, arrivesAt: "2026-12-07T11:00:00Z" }], now, null)).toBe(false);
     expect(isPartnerTripUnseen([{ ...moving, fromMe: true }], now, null)).toBe(false);
+  });
+});
+
+describe("formatSpeed", () => {
+  it("빠르기를 짧게 쓴다", () => {
+    expect(TRAVELERS.map(traveler => formatSpeed(traveler.kmh))).toEqual([
+      "시속 0.3km",
+      "시속 56km",
+      "시속 37.6km",
+      "시속 100km",
+      "시속 900km",
+      "시속 27,900km",
+      "초속 30만km",
+    ]);
   });
 });

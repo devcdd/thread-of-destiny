@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
@@ -376,10 +376,6 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
               >
                 <p className="px-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
-                <p className="px-1 text-[0.8rem] break-keep text-muted">
-                  직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서 만나면 실타래{" "}
-                  {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
-                </p>
                 <ul className="mt-2 flex flex-col">
                   {TRAVELERS.map(traveler => {
                     const Icon = TRAVELER_ICONS[traveler.id];
@@ -398,7 +394,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold">{traveler.name}</span>
-                            <span className="block truncate text-[0.75rem] text-muted">{traveler.note}</span>
+                            <span className="block truncate text-[0.75rem] text-muted tabular-nums">{formatSpeed(traveler.kmh)}</span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end">
                             <span className="font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
