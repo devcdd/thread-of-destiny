@@ -52,6 +52,9 @@ const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264"
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
 };
 
+// 캐릭터마다 다른 id로 깜빡임 시작을 0~4.5초 사이로 흩어 둔다.
+const blinkOffsetOf = (id: string) => ([...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 46) / 10;
+
 /** 연인 키우기 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
 export const Character = ({
   spec,
@@ -79,7 +82,8 @@ export const Character = ({
   // 그림판 기본 이름(name)은 SVG aria-label에 들어가서, 사용자 닉네임 대신 빈 값을 넣고 바깥 요소에 라벨을 단다.
   const html = useMemo(() => {
     const safe = { ...sanitizeCharacter(spec), name: "", collapsed };
-    return plain ? plainSvgOf(safe, size, crop) : svgOf(safe, size, filterId);
+    // 상점 썸네일처럼 plain으로 여러 명을 그릴 때는 깜빡이지 않는다.
+    return plain ? plainSvgOf(safe, size, crop) : svgOf({ ...safe, blink: blinkOffsetOf(filterId) }, size, filterId);
   }, [spec, size, plain, crop, filterId, collapsed]);
   return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
 };

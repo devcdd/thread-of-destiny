@@ -289,6 +289,8 @@ const lashes = (eyes = "dot", kind = "sparkle") => {
 const glasses = () => C(80, 94, 13, "none", 'stroke-width="3"') + C(120, 94, 13, "none", 'stroke-width="3"') + thin("M93 94 h14", INK, 3);
 
 const PALE_EYES = new Set(["gloomy"]);
+// 뜬 눈만 깜빡인다. 웃는 눈이나 감은 눈은 이미 닫힌 선이라 접으면 어색하다.
+const BLINK_EYES = new Set(["dot", "big", "sad"]);
 
 /** 캐릭터 설정(cast.mjs의 한 줄)을 받아 겹친 순서대로 그린 SVG 조각을 돌려준다 */
 const HEAD = "M100 30 C140 30 160 52 160 86 C160 120 138 138 100 138 C62 138 40 120 40 86 C40 52 60 30 100 30 Z";
@@ -348,7 +350,7 @@ export const character = (s) => {
     mirror(C(42, 94, 9, skin)),
     P(HEAD, skin),
     PALE_EYES.has(s.eyes) ? "" : E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
-    FACE.eyes[s.eyes ?? "dot"](), s.lashes ? lashes(s.eyes, s.lash) : "", FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
+    blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : "")), FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
     hood ? hoodFront(s.hat[1]) : COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]),
     hood ? "" : hideHairSeam(back, COVERING_HATS.has(s.hat?.[0]) ? "" : s.hair[0], s.hair[1]),
     hood ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
@@ -357,5 +359,8 @@ export const character = (s) => {
     s.effect ? EFFECT[s.effect]() : "",
   ].join("");
 };
+/** s.blink가 있으면 눈을 깜빡이는 묶음으로 감싼다. 값(초)만큼 깜빡임을 앞당겨서 여러 명이 같이 깜빡이지 않게 한다 */
+const blinking = (s, eyes) =>
+  s.blink === undefined || !BLINK_EYES.has(s.eyes ?? "dot") ? eyes : `<g class="character-blink" style="animation-delay:-${s.blink}s">${eyes}</g>`;
 /** 캐릭터 한 명의 SVG. 한 문서에 여러 명을 넣을 때는 filter id가 겹치지 않게 id를 다르게 준다 */
 export const svgOf = (s, size = 200, id = "w") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -44 220 264" width="${size}" height="${Math.round(size * 264 / 220)}" role="img" aria-label="${s.name}"><defs><filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${s.seed ?? 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#${id})" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(s)}</g></svg>`;

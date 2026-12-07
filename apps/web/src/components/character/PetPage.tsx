@@ -1199,10 +1199,14 @@ const XP_DIVIDERS = Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10 + (i % 
  * 방 아래, 게이지 칸 바로 위에 여백 없이 붙는 애정 경험치 바. 바깥 모양은 반듯하게 두고,
  * 채워진 끝과 칸 선만 손으로 그은 듯 삐뚤빼뚤하다. 팝업의 바는 XpTrack처럼 테두리까지 그린다
  */
+// 경험치 바 안을 흐르는 물결. 한 마루가 10칸이라 10칸 흘러가면 처음 모양과 같아져서 끊기지 않고 되풀이된다.
+const XP_RIPPLE = "M-20 5 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0";
+
 const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
   const id = `xpbar${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (!affection) return null;
   const percent = Math.round(levelProgressOf(affection) * 100);
+  const fillPath = `M-2 -1 H${percent} C${percent + 0.5} 3 ${percent - 0.5} 7 ${percent + 0.3} 11 H-2 Z`;
   return (
     <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 shrink-0 border-b border-ink/30 bg-ink/10">
       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full text-ink" aria-hidden>
@@ -1212,7 +1216,17 @@ const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
             <feDisplacementMap in="SourceGraphic" in2="n" scale={1.4} xChannelSelector="R" yChannelSelector="G" />
           </filter>
         </defs>
-        {percent > 0 && <path d={`M-2 -1 H${percent} C${percent + 0.5} 3 ${percent - 0.5} 7 ${percent + 0.3} 11 H-2 Z`} fill={XP_GREEN} filter={`url(#${id})`} />}
+        {percent > 0 && (
+          <>
+            <clipPath id={`${id}fill`}>
+              <path d={fillPath} />
+            </clipPath>
+            <path d={fillPath} fill={XP_GREEN} filter={`url(#${id})`} />
+            <g clipPath={`url(#${id}fill)`}>
+              <path d={XP_RIPPLE} stroke="#ffffff" strokeOpacity={0.35} strokeWidth={1.5} vectorEffect="non-scaling-stroke" className="motion-safe:animate-[xp-ripple_2.8s_linear_infinite]" />
+            </g>
+          </>
+        )}
         <path d={XP_DIVIDERS} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" filter={`url(#${id})`} />
       </svg>
     </div>
@@ -1489,8 +1503,9 @@ const Room = ({
     >
       <Scenery scene={scene} home={home} bleed className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       {isListening && <ListeningChair />}
-      {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[52px] h-4 w-32 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
-      {mate && <span className="absolute bottom-[52px] left-[calc(50%+58px)] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10" />}
+      {/* 캐릭터 그림판 아래 여백만큼 올려서 그림자 가운데가 신발 바닥에 오게 한다. */}
+      {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[31px] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
+      {mate && <span className="absolute bottom-[31px] left-[calc(50%+58px)] h-3.5 w-24 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
       {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
       {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}

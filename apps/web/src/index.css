@@ -288,6 +288,38 @@ body {
   }
 }
 
+/* 경험치 바 안의 물결선이 한 마루(10칸)씩 오른쪽으로 흘러 일렁여 보인다. */
+@keyframes xp-ripple {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(10px);
+  }
+}
+
+/* 캐릭터가 몇 초에 한 번 눈을 깜빡인다. 눈만 위아래로 접었다 편다. */
+.character-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: character-blink 4.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-blink {
+    animation: none;
+  }
+}
+@keyframes character-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
 /* 선물 탭의 캐릭터가 제자리에서 숨 쉬듯 살짝 들썩인다. 발이 바닥에 붙어 보이게 아래를 기준으로 늘린다 */
 @keyframes character-bob {
   0%,
