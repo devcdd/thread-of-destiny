@@ -36,7 +36,7 @@ final class WebShell: NSObject {
             TabItem(path: "/", title: "끄적끄적", symbol: "book", activeSymbol: "book.fill"),
             TabItem(path: "/calendar", title: "캘린더", symbol: "calendar", activeSymbol: "calendar"),
             TabItem(path: "/decide", title: "정하자", symbol: "checklist", activeSymbol: "checklist"),
-            TabItem(path: "/gifts", title: "이것저것", symbol: "line.3.horizontal", activeSymbol: "line.3.horizontal"),
+            TabItem(path: "/gifts", title: "이것저것", symbol: "star", activeSymbol: "star.fill"),
         ]
     }
 
