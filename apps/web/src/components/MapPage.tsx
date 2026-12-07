@@ -202,6 +202,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [map, setMap] = useState<IKakaoMap>();
   const fitRef = useRef<() => void>(undefined);
   const [isGuideOpen, setGuideOpen] = useState(false);
+  const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const queryClient = useQueryClient();
@@ -375,7 +376,17 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 id="travel-guide"
                 className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
               >
-                <p className="px-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
+                <div className="flex items-center gap-1 pl-1">
+                  <p className="min-w-0 flex-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
+                  <button
+                    type="button"
+                    aria-label="이동 수단 설명"
+                    onClick={() => setGuideHelpOpen(true)}
+                    className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
+                  >
+                    <HelpCircleIcon />
+                  </button>
+                </div>
                 <ul className="mt-2 flex flex-col">
                   {TRAVELERS.map(traveler => {
                     const Icon = TRAVELER_ICONS[traveler.id];
@@ -417,6 +428,14 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                   })}
                 </ul>
               </section>
+            )}
+            {isGuideHelpOpen && (
+              <Modal label="이동 수단 설명" title="이동 수단 설명" onClose={() => setGuideHelpOpen(false)}>
+                <p className="text-[0.95rem] break-keep text-muted">
+                  직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서
+                  만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
+                </p>
+              </Modal>
             )}
             <button
               type="button"
@@ -466,3 +485,10 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     </main>
   );
 };
+
+const HelpCircleIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.4a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.7-.9 1.3v.4M12 16.5v.1" />
+  </svg>
+);
