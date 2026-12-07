@@ -26,7 +26,6 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
   const giftsQuery = useGifts();
   const data = giftsQuery.data;
   const [picked, setPicked] = useState<IGiftItem>();
-  const [isWalletOpen, setIsWalletOpen] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
   const mapQuery = useMapState();
   const hasNewTrip = HAS_KAKAO_MAP && !!mapQuery.data && hasUnseenPartnerTrip(me.user.id, mapQuery.data.trips);
@@ -35,7 +34,6 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader onOpenSettings={onOpenSettings}>
         <h1 className="min-w-0 flex-1 text-[1.3rem] font-bold whitespace-nowrap">이것저것</h1>
-        {data && <WalletChip points={data.points} onOpen={() => setIsWalletOpen(true)} />}
       </PageHeader>
       {!data ? (
         <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
@@ -96,7 +94,6 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
           <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
         </>
       )}
-      {isWalletOpen && data && <WalletModal data={data} onClose={() => setIsWalletOpen(false)} />}
       {picked && data && (
         <SendModal
           item={picked}
@@ -174,27 +171,6 @@ const CharacterStage = ({ spec, partnerName, onOpen }: { spec: unknown; partnerN
       <Character spec={spec} label={`${partnerName}의 캐릭터`} size={150} className="-mt-9 origin-bottom animate-[character-bob_2.4s_ease-in-out_infinite]" />
     )}
   </button>
-);
-
-/** 오른쪽 위 실타래 수. 누르면 실타래 받는 방법을 알려 준다 */
-const WalletChip = ({ points, onOpen }: { points: number; onOpen: () => void }) => (
-  <button
-    type="button"
-    aria-label={`내 실타래 ${formatNumber(points)}개`}
-    onClick={onOpen}
-    className="flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-2.5 pl-1.5 font-bold tabular-nums hover:bg-card active:opacity-60"
-  >
-    <YarnIcon className="size-6" />
-    {formatNumber(points)}
-  </button>
-);
-
-const WalletModal = ({ data, onClose }: { data: IGifts; onClose: () => void }) => (
-  <Modal label="내 실타래" title={`내 실타래 ${formatNumber(data.points)}개`} onClose={onClose}>
-    <p className="text-[0.95rem] break-keep text-muted">
-      끄적끄적을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
-    </p>
-  </Modal>
 );
 
 const FeverBanner = ({ title, points }: { title: string; points: number }) => (

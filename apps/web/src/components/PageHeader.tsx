@@ -2,17 +2,17 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { formatDayLabel } from "../dates";
 import { josa } from "../josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
-import { useMe } from "../queries";
+import { useGifts, useMe } from "../queries";
 import { canGoBack, navigate } from "../router";
 import { PokeDialog } from "./PokeDialog";
 import { useToast } from "./Toast";
-import { BackIcon, cx, GearIcon, PokeIcon } from "./ui";
+import { BackIcon, cx, GearIcon, Modal, PokeIcon, YarnIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
 /**
- * 페이지 머리. 오른쪽 위는 콕 찌르기와 설정 버튼이다. 선물은 아래 이것저것 탭에 있다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 둘 다 숨긴다.
+ * 페이지 머리. 오른쪽 위는 내 실타래 수와 콕 찌르기, 설정 버튼이다. 선물은 아래 이것저것 탭에 있다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 셋 다 숨긴다.
  * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
  */
 export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
@@ -22,6 +22,7 @@ export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; 
       {children}
       {onOpenSettings && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <WalletButton />
           <PokeButton />
           <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
             <GearIcon />
@@ -95,6 +96,36 @@ const PokeButton = () => {
         )}
       </button>
       {isOpen && <PokeDialog partnerName={partner.nickname} isQuiet={isQuiet} onClose={() => setIsOpen(false)} />}
+    </>
+  );
+};
+
+const formatNumber = (n: number) => n.toLocaleString("ko-KR");
+
+/** 내 실타래 수. 누르면 실타래 받는 방법을 알려 준다 */
+const WalletButton = () => {
+  const data = useGifts().data;
+  const [isOpen, setIsOpen] = useState(false);
+  if (!data) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`내 실타래 ${formatNumber(data.points)}개`}
+        onClick={() => setIsOpen(true)}
+        className="flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-2.5 pl-1.5 font-bold tabular-nums hover:bg-card active:opacity-60"
+      >
+        <YarnIcon className="size-6" />
+        {formatNumber(data.points)}
+      </button>
+      {isOpen && (
+        <Modal label="내 실타래" title={`내 실타래 ${formatNumber(data.points)}개`} onClose={() => setIsOpen(false)}>
+          <p className="text-[0.95rem] break-keep text-muted">
+            끄적끄적을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
+          </p>
+        </Modal>
+      )}
     </>
   );
 };
