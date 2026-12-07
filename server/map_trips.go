@@ -33,8 +33,9 @@ var travelerSpecs = []travelerSpec{
 	{ID: "light", Name: "빛", Kmh: 299_792.458 * 3600},
 }
 
-// 두 사람이 보낸 것이 실 위에서 만나면 두 사람에게 하루 한 번 주는 실타래
-const meetPoints = 20
+// 두 사람이 보낸 것이 실 위에서 만나면 두 사람에게 주는 실타래와, 사람마다 하루(한국 날짜)에 받을 수 있는 횟수.
+// 빛처럼 바로 닿는 것을 번갈아 보내 계속 받지 못하게 막는다.
+const meetPoints, meetRewardsPerDay = 20, 3
 
 // 만날 때가 된 것을 이 간격으로 보고 알린다.
 const mapMeetingTick = 5 * time.Second
@@ -132,6 +133,8 @@ type mapState struct {
 	// 지금 거리로 수단마다 완주하면 받을 실타래. 두 사람 위치가 없으면 비어 있다.
 	Rewards    []mapReward `json:"rewards"`
 	MeetPoints int         `json:"meetPoints"`
+	// 만남 보상을 하루에 받을 수 있는 횟수
+	MeetRewardsPerDay int `json:"meetRewardsPerDay"`
 }
 
 type mapQueryer interface {
@@ -158,7 +161,7 @@ func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, t
 
 func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, error) {
 	now := a.now()
-	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints}
+	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay}
 	done, err := rewardedTravelersToday(ctx, q, u.ID, dayOf(now))
 	if err != nil {
 		return state, err
@@ -457,8 +460,10 @@ func (a *app) sendMapMeetings(ctx context.Context) error {
 			continue
 		}
 		for _, userID := range []string{m.userA, m.userB} {
-			tag, err := a.db.Exec(ctx, `insert into point_grants (user_id, amount, reason, day, note) values ($1, $2, 'meet', $3, '실 위에서 만남')
-				on conflict (user_id, day) where reason = 'meet' do nothing`, userID, meetPoints, today)
+			// 만남을 알리는 곳은 이 루프 하나라서 센 뒤 넣는 사이에 다른 지급이 끼어들지 않는다.
+			tag, err := a.db.Exec(ctx, `insert into point_grants (user_id, amount, reason, day, note)
+				select $1, $2, 'meet', $3, '실 위에서 만남'
+				where (select count(*) from point_grants where user_id = $1 and reason = 'meet' and day = $3) < $4`, userID, meetPoints, today, meetRewardsPerDay)
 			if err != nil {
 				return err
 			}

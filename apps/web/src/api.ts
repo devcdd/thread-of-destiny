@@ -992,6 +992,8 @@ export interface IMapState {
   rewards: { traveler: TTravelerId; points: number; rewardedToday: boolean }[];
   /** 만났을 때 두 사람이 하루 한 번 받는 실타래 */
   meetPoints: number;
+  /** 만남 보상을 하루에 받을 수 있는 횟수. 예전 서버는 보내지 않는다 */
+  meetRewardsPerDay?: number;
 }
 
 export const getMap = () => request<IMapState>("/api/map");

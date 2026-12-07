@@ -402,7 +402,7 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
 -- level이면 연인 키우기 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
--- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 한 줄만 있다.
+-- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 meetRewardsPerDay줄까지만 있다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
@@ -417,7 +417,6 @@ create table if not exists point_grants (
     check (reason <> 'entry' or day is not null)
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
-create unique index if not exists point_grants_meet_day on point_grants (user_id, day) where reason = 'meet';
 -- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 meet이 없을 때만 다시 건다.
 do $$
 begin

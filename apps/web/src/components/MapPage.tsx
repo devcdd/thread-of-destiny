@@ -6,12 +6,13 @@ import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
+import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
-import { queryKeys, useMapState } from "../queries";
+import { queryKeys, useGifts, useMapState } from "../queries";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
 import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
-import { Avatar, BackIcon, Button, cx, YarnIcon } from "./ui";
+import { Avatar, BackIcon, Button, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
 const goBack = goBackOr("/settings");
 
@@ -139,6 +140,46 @@ const TripMarker = ({
   );
 };
 
+interface ICompleted {
+  traveler: ITraveler;
+  distanceKm: number;
+  reward: number;
+  /** 거리가 아무리 짧아도 완주 보상이 없는 수단(로켓, 빛)인지 */
+  isRewardless: boolean;
+}
+
+/** 내 것이 완주했을 때 띄우는 팝업. 연인 키우기의 레벨 보상 팝업과 같은 모양이다 */
+const TripCompleted = ({ traveler, distanceKm, reward, isRewardless, onClose }: ICompleted & { onClose: () => void }) => {
+  const Icon = TRAVELER_ICONS[traveler.id];
+  let note = `${josa(traveler.name, "은", "는")} 완주 보상이 없어요`;
+  if (reward > 0) note = `실타래 ${reward.toLocaleString("ko-KR")}개를 받았어요`;
+  else if (!isRewardless) note = `${josa(traveler.name, "은", "는")} 오늘 이미 보상을 받았어요`;
+  return (
+    <Modal label="완주" onClose={onClose}>
+      <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
+        {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+        <span className="my-4 flex size-28 items-center justify-center rounded-full bg-[#fff6ec]">
+          <Icon className="size-20" />
+        </span>
+        <p className="text-[1.05rem] font-bold">완주에 성공했어요!</p>
+        <p className="mt-1.5 flex items-center justify-center gap-1.5 font-bold break-keep">
+          {reward > 0 && <YarnIcon className="size-5 shrink-0" />}
+          <span>{note}</span>
+          {reward > 0 && <HeartIcon filled className="size-5 shrink-0 text-thread" />}
+        </p>
+        <p className="mt-1.5 text-[0.9rem] break-keep text-muted">
+          {traveler.name} · {formatDistance(distanceKm)}, {formatTravelTime(travelSeconds(distanceKm, traveler.kmh))} 걸렸어요
+        </p>
+      </div>
+      <div className="mt-6 flex justify-center">
+        <Button variant="primary" onClick={onClose}>
+          {reward > 0 ? "고마워요" : "확인"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍어 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
@@ -162,6 +203,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const fitRef = useRef<() => void>(undefined);
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [completed, setCompleted] = useState<ICompleted>();
   const queryClient = useQueryClient();
   const toast = useToast();
   const mapQuery = useMapState();
@@ -169,6 +211,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
   const partnerName = me.partner?.nickname ?? "상대";
+  const yarn = useGifts().data?.points;
 
   const load = useCallback(() => {
     setError(undefined);
@@ -268,11 +311,10 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
       const result = await claimTrip(trip.id);
       saveMapState(result.map);
       queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
-      const gives = mapState?.rewards.find(reward => reward.traveler === trip.traveler)?.points !== 0;
-      let note = "완주에 성공했어요!";
-      if (result.reward > 0) note += ` 실타래 ${result.reward}개를 받았어요`;
-      else if (gives && traveler) note += ` ${josa(traveler.name, "은", "는")} 오늘 이미 보상을 받았어요`;
-      toast(note, "success", result.reward > 0 ? <YarnIcon className="size-4" /> : undefined);
+      if (!traveler) return;
+      haptic("success");
+      const isRewardless = mapState?.rewards.find(reward => reward.traveler === trip.traveler)?.points === 0;
+      setCompleted({ traveler, distanceKm: trip.distanceKm, reward: result.reward, isRewardless });
     } catch (error) {
       toast(errorText(error), "error");
       void queryClient.invalidateQueries({ queryKey: queryKeys.map });
@@ -317,6 +359,15 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         >
           <BackIcon />
         </button>
+        {yarn !== undefined && (
+          <p
+            aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`}
+            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 flex h-10 items-center gap-1 rounded-full bg-card pr-3.5 pl-2 font-bold text-ink tabular-nums shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
+          >
+            <YarnIcon className="size-6" />
+            {yarn.toLocaleString("ko-KR")}
+          </p>
+        )}
         {canTravel && !notice && (
           <>
             {isGuideOpen && (
@@ -327,7 +378,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 <p className="px-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
                 <p className="px-1 text-[0.8rem] break-keep text-muted">
                   직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서 만나면 실타래{" "}
-                  {mapState?.meetPoints ?? 20}개를 받아요.
+                  {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
                 </p>
                 <ul className="mt-2 flex flex-col">
                   {TRAVELERS.map(traveler => {
@@ -415,6 +466,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         map &&
         !notice &&
         trips.map(trip => <TripMarker key={trip.id} maps={maps} map={map} trip={trip} clockOffset={clockOffset} partnerName={partnerName} onClaim={claim} />)}
+      {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
     </main>
   );
 };
