@@ -320,7 +320,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const topBar = (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <DoodleButton label="나가기" onClick={goBack}>
           <DoorIcon className="size-8" />
         </DoodleButton>
@@ -335,9 +335,19 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
             }}
           />
         )}
+        {pet?.points !== undefined && (
+          <p
+            aria-label={`내 실타래 ${pet.points.toLocaleString("ko-KR")}개`}
+            className="flex h-10 items-center gap-1 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.9rem] font-bold text-[#2d2b28] tabular-nums shadow-sm backdrop-blur"
+          >
+            <YarnIcon className="size-6" />
+            {pet.points.toLocaleString("ko-KR")}
+          </p>
+        )}
       </div>
       {mine && (
-        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
+        // 이름이 길어 한 줄에 안 들어가면 상대 이름이 줄어든다.
+        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="ml-2 flex min-w-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
             [
               ["partner", partnerName],
@@ -352,6 +362,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               onClick={() => switchView(value)}
               className={cx(
                 "max-w-24 truncate rounded-full px-3 py-1.5 text-[0.85rem]",
+                value === "partner" ? "min-w-0" : "shrink-0",
                 view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
               )}
             >

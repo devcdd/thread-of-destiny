@@ -87,13 +87,7 @@ export const ShopPanel = ({
 
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between px-0.5">
-        <span className="text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</span>
-        <span className="flex items-center gap-1 font-bold tabular-nums" aria-label={`내 실타래 ${formatNumber(points)}개`}>
-          <YarnIcon className="size-5" />
-          {formatNumber(points)}
-        </span>
-      </div>
+      <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>
       {genderSwap && (
         <button
           type="button"
