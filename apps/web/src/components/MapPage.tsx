@@ -12,7 +12,7 @@ import { queryKeys, useGifts, useMapState } from "../queries";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
 import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
-import { Avatar, BackIcon, Button, cx, HeartIcon, Modal, YarnIcon } from "./ui";
+import { Avatar, BackIcon, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
 const goBack = goBackOr("/settings");
 
@@ -196,6 +196,55 @@ const TripCompleted = ({ traveler, distanceKm, reward, isRewardless, onClose }: 
   );
 };
 
+interface ISwitching {
+  current: ITraveler;
+  /** 가던 것이 완주했으면 받았을 실타래 */
+  reward: number;
+  next: ITraveler;
+}
+
+/** 내 것이 가는 중에 다른 수단을 고르면 바꾸기 전에 묻는다. 바꾸면 가던 것은 사라지고 완주 보상도 없다 */
+const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitching & { onConfirm: () => void; onClose: () => void }) => {
+  const CurrentIcon = TRAVELER_ICONS[current.id];
+  const NextIcon = TRAVELER_ICONS[next.id];
+  const isSame = current.id === next.id;
+  return (
+    <Modal label="수단 바꾸기" onClose={onClose}>
+      <div className="flex flex-col items-center pt-2 text-center">
+        <span className="my-4 flex items-center gap-3">
+          {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+          <span className="flex size-16 items-center justify-center rounded-full bg-[#fff6ec]">
+            <CurrentIcon className="size-12" />
+          </span>
+          {!isSame && (
+            <>
+              <span className="text-muted">
+                <ChevronIcon direction="right" />
+              </span>
+              <span className="flex size-16 items-center justify-center rounded-full bg-[#fff6ec]">
+                <NextIcon className="size-12" />
+              </span>
+            </>
+          )}
+        </span>
+        <p className="text-[1.05rem] font-bold break-keep">{josa(current.name, "이", "가")} 가는 중이에요</p>
+        <p className="mt-1 break-keep">{isSame ? "처음부터 다시 보낼까요?" : `${josa(next.name, "으로", "로")} 바꿀까요?`}</p>
+        <p className="mt-3 text-[0.85rem] break-keep text-thread">
+          {reward > 0
+            ? `바꾸면 가던 ${josa(current.name, "은", "는")} 사라지고 완주 보상 실타래 ${reward.toLocaleString("ko-KR")}개를 받을 수 없어요.`
+            : `바꾸면 가던 ${josa(current.name, "은", "는")} 사라지고 완주 보상을 받을 수 없어요.`}
+        </p>
+      </div>
+      <div className="mt-6 flex justify-center gap-2">
+        <Button onClick={onClose}>그대로 두기</Button>
+        <Button variant="primary" onClick={onConfirm}>
+          {isSame ? "다시 보내기" : "바꾸기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍어 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
@@ -221,6 +270,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
+  const [switching, setSwitching] = useState<ISwitching>();
   const queryClient = useQueryClient();
   const toast = useToast();
   const mapQuery = useMapState();
@@ -307,6 +357,13 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   }, [meeting, clockOffset, toast]);
 
   const saveMapState = (next: IMapState) => queryClient.setQueryData(queryKeys.map, next);
+
+  const pick = (next: ITraveler) => {
+    const moving = trips.find(trip => trip.fromMe && Date.parse(trip.arrivesAt) > Date.now() + clockOffset);
+    const current = moving && travelerOf(moving);
+    if (moving && current) setSwitching({ current, reward: moving.reward, next });
+    else void send(next);
+  };
 
   const send = async (traveler: ITraveler) => {
     setIsStarting(true);
@@ -412,7 +469,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                         <button
                           type="button"
                           disabled={isStarting}
-                          onClick={() => void send(traveler)}
+                          onClick={() => pick(traveler)}
                           className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left enabled:active:bg-line disabled:opacity-60"
                         >
                           {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
@@ -509,6 +566,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           />
         ))}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
+      {switching && (
+        <SwitchTraveler
+          {...switching}
+          onConfirm={() => {
+            setSwitching(undefined);
+            void send(switching.next);
+          }}
+          onClose={() => setSwitching(undefined)}
+        />
+      )}
     </main>
   );
 };
