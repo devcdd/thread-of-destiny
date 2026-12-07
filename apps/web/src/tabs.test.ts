@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { parseRoute } from "./router";
+import { appTabPathOf } from "./tabs";
+
+const pathOf = (path: string) => appTabPathOf(parseRoute(path), path);
+
+describe("appTabPathOf", () => {
+  it("탭 주소 밑에 있는 화면은 주소를 그대로 보낸다", () => {
+    expect(pathOf("/gifts/pet")).toBe("/gifts/pet");
+    expect(pathOf("/calendar")).toBe("/calendar");
+    expect(pathOf("/")).toBe("/");
+  });
+
+  it("설정, 통계, 지도는 이것저것 탭 주소를 보낸다", () => {
+    expect(pathOf("/settings")).toBe("/gifts");
+    expect(pathOf("/settings/stats")).toBe("/gifts");
+    expect(pathOf("/settings/map")).toBe("/gifts");
+  });
+});

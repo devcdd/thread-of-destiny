@@ -5,6 +5,7 @@ import { ChangeWatcher } from "./changes";
 import { colorsOf } from "./colors";
 import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
+import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "./components/calendar/CalendarPage";
 import { DecideList } from "./components/decide/DecideList";
 import { NewQuestion } from "./components/decide/NewQuestion";
@@ -234,7 +235,7 @@ const AppBody = () => {
     const canSwipeBack = canGoBack() && !isTabRoot(route) && !isOverlayOpen;
     const message = {
       type: "state",
-      path: location.pathname,
+      path: appTabPathOf(route, location.pathname),
       showTabs,
       tabBar: hidesTabBar ? "hidden" : "shown",
       overlayDim: overlayDimOf(topOverlay),

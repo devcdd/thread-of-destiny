@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { haptic } from "../haptics";
 import { openTab, type TRoute } from "../router";
+import { activeTabOf, type TTabPath } from "../tabs";
 import { CalendarIcon, cx, DecideIcon, DiaryIcon, StarIcon } from "./ui";
-
-type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
 
 /** 웹 하단 앱바와 앱의 자체 탭바가 같은 탭을 쓴다. symbol은 앱 탭바의 SF Symbol 이름이다 */
 export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSymbol: string }[] = [
@@ -13,14 +12,6 @@ export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSy
   { path: "/decide", label: "정하자", symbol: "checklist", activeSymbol: "checklist" },
   { path: "/gifts", label: "이것저것", symbol: "star", activeSymbol: "star.fill" },
 ];
-
-/** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 끄적끄적 탭에 둔다 */
-export const activeTabOf = (route: TRoute): TTabPath => {
-  if (route.name === "calendar") return "/calendar";
-  if (route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";
-  if (["gifts", "gift-box", "pet", "settings", "stats", "map"].includes(route.name)) return "/gifts";
-  return "/";
-};
 
 const ICONS: Record<TTabPath, ReactNode> = {
   "/": <DiaryIcon />,
