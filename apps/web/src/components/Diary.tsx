@@ -16,7 +16,7 @@ import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
 import { navigate, type TDiarySide } from "../router";
-import { Avatar, Button, CalendarIcon, ChevronIcon, cx, isOverlayOpen, smoothScroll, useIsOverlayOpen } from "./ui";
+import { Avatar, Button, CalendarIcon, cx, isOverlayOpen, smoothScroll, useIsOverlayOpen } from "./ui";
 
 interface IDiaryProps {
   me: IMe;
@@ -201,39 +201,20 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
           onClick={() => setIsCalendarOpen(true)}
           className={cx(
             "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40 active:opacity-60",
-            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(콕 찌르기, 설정)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
+            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(콕 찌르기, 실타래 수)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
             isOtherYear ? "max-[460px]:px-2.5" : "max-[400px]:px-2.5",
           )}
         >
           <span className={cx("flex", isOtherYear ? "max-[460px]:hidden" : "max-[400px]:hidden")}>
             <CalendarIcon />
           </span>
-          {/* 날짜마다 글자 폭이 달라 옆 화살표가 움직이지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
+          {/* 날짜마다 글자 폭이 달라 버튼 폭이 바뀌지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
           <span className="grid font-bold tabular-nums">
             <span aria-hidden className="invisible col-start-1 row-start-1">
               {isOtherYear ? "2026년 12월 28일 (월)" : "12월 28일 (월)"}
             </span>
             <span className="col-start-1 row-start-1 text-center">{formatDayLabel(selected, today)}</span>
           </span>
-        </button>
-        <button
-          type="button"
-          aria-label="전날"
-          disabled={isFirstDay}
-          onClick={() => setSelected(addDays(selected, -1))}
-          // 누르는 자리는 넓히고 음수 여백으로 머리줄 폭은 그대로 둔다.
-          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30 max-[399px]:-mx-1.5 max-[340px]:-mx-2"
-        >
-          <ChevronIcon direction="left" />
-        </button>
-        <button
-          type="button"
-          aria-label="다음날"
-          disabled={isLastDay}
-          onClick={() => setSelected(addDays(selected, 1))}
-          className="-mx-1 rounded-full p-2.5 text-muted hover:text-ink enabled:active:opacity-60 disabled:opacity-30 max-[399px]:-mx-1.5 max-[340px]:-mx-2"
-        >
-          <ChevronIcon direction="right" />
         </button>
       </PageHeader>
       {/* 오늘로는 머리줄에 두면 좁은 화면에서 넘쳐서 이 띠 오른쪽에 둔다. */}
