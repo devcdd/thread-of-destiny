@@ -61,6 +61,7 @@ const TripMarker = ({
   trip,
   clockOffset,
   partnerName,
+  color,
   onClaim,
 }: {
   maps: IKakaoMaps;
@@ -69,6 +70,8 @@ const TripMarker = ({
   /** 서버 시계에서 기기 시계를 뺀 ms */
   clockOffset: number;
   partnerName: string;
+  /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
+  color: string;
   onClaim: (trip: IMapTrip) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
@@ -106,19 +109,32 @@ const TripMarker = ({
   const Icon = TRAVELER_ICONS[traveler.id];
   const arrived = remaining <= 0;
   const owner = trip.fromMe ? "" : `${partnerName}님의 `;
-  const label = arrived
-    ? trip.fromMe
-      ? "도착! 눌러서 완주 확인"
-      : `${owner}${traveler.name} 도착!`
-    : `${owner}${traveler.name} · ${formatTravelTime(remaining)} 남음`;
+  const name = <span style={{ color }}>{traveler.name}</span>;
+  const label = arrived ? (
+    trip.fromMe ? (
+      "도착! 눌러서 완주 확인"
+    ) : (
+      <>
+        {owner}
+        {name} 도착!
+      </>
+    )
+  ) : (
+    <>
+      {owner}
+      {name} · {formatTravelTime(remaining)} 남음
+    </>
+  );
   const body = (
     <>
       {/* 상자의 크기는 아이콘만으로 정해서, 아이콘 한가운데가 실 위의 좌표에 놓이게 한다. */}
       <span
         className={cx(
           "absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
-          arrived && trip.fromMe ? "bg-thread text-white" : "bg-card text-ink",
+          arrived && trip.fromMe ? "bg-thread text-white" : "text-ink",
         )}
+        // 지도가 비치지 않게 투명도 대신 카드 색에 보낸 사람 색을 조금 섞는다.
+        style={arrived && trip.fromMe ? undefined : { background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
       >
         {label}
       </span>
@@ -480,7 +496,18 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
       {maps &&
         map &&
         !notice &&
-        trips.map(trip => <TripMarker key={trip.id} maps={maps} map={map} trip={trip} clockOffset={clockOffset} partnerName={partnerName} onClaim={claim} />)}
+        trips.map(trip => (
+          <TripMarker
+            key={trip.id}
+            maps={maps}
+            map={map}
+            trip={trip}
+            clockOffset={clockOffset}
+            partnerName={partnerName}
+            color={trip.fromMe ? colors.mine : colors.partner}
+            onClaim={claim}
+          />
+        ))}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
     </main>
   );
