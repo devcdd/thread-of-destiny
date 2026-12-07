@@ -27,7 +27,6 @@ interface IDiaryProps {
   initialSide?: TDiarySide;
   /** 주소의 ?comment=. 댓글 알림으로 들어오면 그 댓글까지 내려가 잠깐 강조한다 */
   focusComment?: string;
-  onOpenSettings: () => void;
 }
 
 // 앱은 화면 왼쪽 끝에서 밀면 뒤로 간다. 그 근처에서 시작한 스와이프는 날짜 넘기기로 받지 않는다.
@@ -37,7 +36,7 @@ const SWIPE_EDGE_PX = 20;
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
-export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpenSettings }: IDiaryProps) => {
+export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
@@ -196,7 +195,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
         setSelected(addDays(selected, isPrev ? -1 : 1));
       }}
     >
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <button
           type="button"
           onClick={() => setIsCalendarOpen(true)}

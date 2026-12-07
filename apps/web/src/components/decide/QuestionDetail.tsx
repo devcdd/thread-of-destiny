@@ -21,7 +21,6 @@ interface IQuestionDetailProps {
   user: IUser;
   partner: IUser;
   colors: { mine: string; partner: string };
-  onOpenSettings: () => void;
 }
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -69,7 +68,7 @@ const InlineForm = ({
   );
 };
 
-export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQuestionDetailProps) => {
+export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
   const queryClient = useQueryClient();
@@ -129,7 +128,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
   if (!question) {
     return (
       <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-        <PageHeader onOpenSettings={onOpenSettings}>{backButton(false)}</PageHeader>
+        <PageHeader hasActions>{backButton(false)}</PageHeader>
         <p className={cx("py-16 text-center", error ? "text-thread" : "text-muted")}>{error ?? "불러오는 중"}</p>
       </main>
     );
@@ -159,7 +158,7 @@ export const QuestionDetail = ({ id, user, partner, colors, onOpenSettings }: IQ
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>{backButton(Boolean(q.archivedAt))}</PageHeader>
+      <PageHeader hasActions>{backButton(Boolean(q.archivedAt))}</PageHeader>
 
       {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
       {q.pokedAt && (

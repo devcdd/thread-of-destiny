@@ -6,27 +6,24 @@ import { useGifts, useMe } from "../queries";
 import { canGoBack, navigate } from "../router";
 import { PokeDialog } from "./PokeDialog";
 import { useToast } from "./Toast";
-import { BackIcon, cx, GearIcon, Modal, PokeIcon, YarnIcon } from "./ui";
+import { BackIcon, cx, Modal, PokeIcon, YarnIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
 
 /**
- * 페이지 머리. 오른쪽 위는 내 실타래 수와 콕 찌르기, 설정 버튼이다. 선물은 아래 이것저것 탭에 있다. 설정과 통계 화면은 onOpenSettings를 넘기지 않아서 셋 다 숨긴다.
+ * 페이지 머리. 탭 화면은 hasActions로 오른쪽 위에 내 실타래 수와 콕 찌르기를 둔다. 설정은 이것저것 탭 아래에서 연다.
  * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
  */
-export const PageHeader = ({ children, onOpenSettings }: { children: ReactNode; onOpenSettings?: () => void }) => (
+export const PageHeader = ({ children, hasActions = false }: { children: ReactNode; hasActions?: boolean }) => (
   <>
-    {/* 높이를 내용에 맡기면 화면마다 오른쪽 아이콘의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
+    {/* 높이를 내용에 맡기면 화면마다 오른쪽 버튼의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
     <header className="flex h-14 items-center gap-1 select-none">
       {children}
-      {onOpenSettings && (
+      {hasActions && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <WalletButton />
           <PokeButton />
-          <button type="button" aria-label="설정" onClick={onOpenSettings} className={cx(HEADER_ICON, "relative")}>
-            <GearIcon />
-          </button>
         </div>
       )}
     </header>

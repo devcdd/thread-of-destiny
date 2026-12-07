@@ -43,7 +43,7 @@ const parseForm = (raw: string): IFormDraft => {
 const INPUT =
   "h-10 w-full rounded-2xl border border-line bg-card px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
+export const NewQuestion = () => {
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
   const [title, setTitle, clearTitle] = useDraft("new-question");
@@ -88,7 +88,7 @@ export const NewQuestion = ({ onOpenSettings }: { onOpenSettings: () => void }) 
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <h1 className="min-w-0">
           <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
             <BackIcon />

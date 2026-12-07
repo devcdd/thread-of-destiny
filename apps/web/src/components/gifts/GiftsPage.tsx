@@ -11,7 +11,7 @@ import { Character, CharacterPlaceholder } from "../character/Character";
 import { PageHeader } from "../PageHeader";
 import { MapIcon } from "../TravelIcons";
 import { useToast } from "../Toast";
-import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "../ui";
+import { Button, ChevronIcon, cx, GearIcon, HeartIcon, Modal, YarnIcon } from "../ui";
 import { GiftArt } from "./GiftArt";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
@@ -22,7 +22,7 @@ interface IColors {
 }
 
 /** 이것저것 탭. 상대 캐릭터를 키우고, 실타래로 선물을 사서 보내고, 주고받은 선물을 모아 본다 */
-export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: IColors; onOpenSettings: () => void }) => {
+export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const giftsQuery = useGifts();
   const data = giftsQuery.data;
   const [picked, setPicked] = useState<IGiftItem>();
@@ -32,7 +32,7 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <h1 className="min-w-0 flex-1 text-[1.3rem] font-bold whitespace-nowrap">이것저것</h1>
       </PageHeader>
       {!data ? (
@@ -94,6 +94,7 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
           <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
         </>
       )}
+      <SettingsCard />
       {picked && data && (
         <SendModal
           item={picked}
@@ -109,6 +110,25 @@ export const GiftsPage = ({ me, colors, onOpenSettings }: { me: IMe; colors: ICo
 };
 
 /** 캐릭터 아래에 나란히 놓는 바로 가기. hasDot이면 아이콘 오른쪽 위에 빨간 점을 단다 */
+const SettingsCard = () => (
+  <button
+    type="button"
+    onClick={() => navigate("/settings")}
+    className="mt-6 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/40 active:opacity-60"
+  >
+    <span className="text-muted">
+      <GearIcon />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block font-bold">설정</span>
+      <span className="mt-0.5 block text-[0.85rem] text-muted">프로필과 알림, 내 위치, 통계를 바꾸고 봐요</span>
+    </span>
+    <span className="text-muted">
+      <ChevronIcon direction="right" />
+    </span>
+  </button>
+);
+
 const ShortcutButton = ({
   icon,
   title,

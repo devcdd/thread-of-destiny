@@ -18,7 +18,7 @@ export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSy
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar") return "/calendar";
   if (route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";
-  if (route.name === "gifts" || route.name === "gift-box" || route.name === "pet") return "/gifts";
+  if (["gifts", "gift-box", "pet", "settings", "stats", "map"].includes(route.name)) return "/gifts";
   return "/";
 };
 

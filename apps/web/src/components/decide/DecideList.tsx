@@ -23,12 +23,10 @@ export const DecideList = ({
   archived,
   partnerName,
   colors,
-  onOpenSettings,
 }: {
   archived: boolean;
   partnerName: string;
   colors: { mine: string; partner: string };
-  onOpenSettings: () => void;
 }) => {
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
@@ -43,7 +41,7 @@ export const DecideList = ({
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">정하자</h1>
       </PageHeader>
       <div className="mt-1 flex gap-2">

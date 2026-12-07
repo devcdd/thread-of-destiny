@@ -8,7 +8,7 @@ import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
 const goBack = goBackOr("/");
 
 /** 지금까지 바뀐 것을 날짜별로 보여 준다 */
-export const PatchNotes = ({ onOpenSettings }: { onOpenSettings: () => void }) => {
+export const PatchNotes = () => {
   const notes = usePatchNotes();
   // 주소로 바로 열어도 본 것으로 친다.
   useEffect(() => {
@@ -16,7 +16,7 @@ export const PatchNotes = ({ onOpenSettings }: { onOpenSettings: () => void }) =
   }, [notes.data]);
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <BackTitle title="패치노트" onBack={goBack} />
       </PageHeader>
       {notes.isPending && <p className="mt-2 text-muted">불러오는 중</p>}

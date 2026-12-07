@@ -33,11 +33,10 @@ interface ICalendarPageProps {
   me: IMe;
   initialDay?: string;
   colors: { mine: string; partner: string };
-  onOpenSettings: () => void;
 }
 
 /** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물을 한 달력에 보여 준다 */
-export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalendarPageProps) => {
+export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(initialDay ?? today);
   const [month, setMonth] = useState(monthOf(initialDay ?? today));
@@ -122,7 +121,7 @@ export const CalendarPage = ({ me, initialDay, colors, onOpenSettings }: ICalend
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">캘린더</h1>
       </PageHeader>
 

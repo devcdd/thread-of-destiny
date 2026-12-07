@@ -146,7 +146,6 @@ const AppBody = () => {
     }
   };
 
-  const openSettings = () => navigate("/settings");
   // 관리자가 아니면 어드민 화면이 있는 줄 모르게 첫 화면으로 보낸다. 로그인 전이면 로그인 화면이 된다.
   const isAdminRoute = route.name === "admin";
   const isAdmin = me?.isAdmin === true;
@@ -303,9 +302,9 @@ const AppBody = () => {
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {
       case "decide":
-        return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} onOpenSettings={openSettings} />;
+        return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "calendar":
-        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} onOpenSettings={openSettings} />;
+        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} />;
       case "settings":
         return (
           <SettingsPage
@@ -340,15 +339,15 @@ const AppBody = () => {
       case "map":
         return <MapPage me={current} colors={colors} />;
       case "gifts":
-        return <GiftsPage me={current} colors={colors} onOpenSettings={openSettings} />;
+        return <GiftsPage me={current} colors={colors} />;
       case "gift-box":
         return <GiftBoxPage me={current} colors={colors} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":
-        return <PatchNotes onOpenSettings={openSettings} />;
+        return <PatchNotes />;
       case "decide-new":
-        return <NewQuestion onOpenSettings={openSettings} />;
+        return <NewQuestion />;
       case "question":
         return (
           <QuestionDetail
@@ -357,19 +356,18 @@ const AppBody = () => {
             user={user}
             partner={partner}
             colors={colors}
-            onOpenSettings={openSettings}
           />
         );
       case "question-chat":
         return (
-          <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} onOpenSettings={openSettings} />
+          <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} />
         );
       default: {
         const day = route.name === "diary" ? route.day : undefined;
         const side = route.name === "diary" ? route.side : undefined;
         const comment = route.name === "diary" ? route.comment : undefined;
         return (
-          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} colors={colors} onOpenSettings={openSettings} />
+          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} colors={colors} />
         );
       }
     }

@@ -16,11 +16,10 @@ interface IQuestionChatProps {
   user: IUser;
   partner: IUser;
   colors: { mine: string; partner: string };
-  onOpenSettings: () => void;
 }
 
 /** 같이 정하기 질문의 대화. 질문 화면의 "대화 더 나누기"로 들어온다 */
-export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQuestionChatProps) => {
+export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
   const queryClient = useQueryClient();
@@ -62,7 +61,7 @@ export const QuestionChat = ({ id, user, partner, colors, onOpenSettings }: IQue
 
   return (
     <main className={cx("mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6", IS_NATIVE_SHELL ? "pb-24" : "pb-44")}>
-      <PageHeader onOpenSettings={onOpenSettings}>
+      <PageHeader hasActions>
         <button type="button" onClick={() => navigate(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
           <span className="min-w-0 truncate font-bold text-ink">{question?.title ?? "대화"}</span>
