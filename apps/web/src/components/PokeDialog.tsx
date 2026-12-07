@@ -15,7 +15,7 @@ const PRESS_MS = 220;
 /** 머리줄 콕 찌르기 버튼이 여는 팝업. 큰 버튼을 누를 때마다 한 번, 꾹 누르면 점점 빠르게 찌른다 */
 export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: string; isQuiet: boolean; onClose: () => void }) => {
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
-  // 성별을 골라 키우기 시작한 상대 다마고치가 있으면 볼 콕에서 그 얼굴을 찌른다.
+  // 성별을 골라 키우기 시작한 상대 캐릭터가 있으면 볼 콕에서 그 얼굴을 찌른다.
   const pet = usePet().data;
   const face = pet?.gender ? withGender(sanitizeCharacter(pet.character), pet.gender) : undefined;
   const [style, setStyle] = usePokeStyle();

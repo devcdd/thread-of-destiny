@@ -303,7 +303,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, onOpe
                 side === each ? "bg-paper font-bold" : "text-muted",
               )}
             >
-              <CharacterFace character={characters[each]} label={`${owner.nickname} 다마고치`} color={color} />
+              <CharacterFace character={characters[each]} label={`${owner.nickname} 캐릭터`} color={color} />
               <span className="truncate" style={side === each ? { color: inkOf(color) } : undefined}>
                 {owner.nickname}
               </span>

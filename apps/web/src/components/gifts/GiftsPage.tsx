@@ -154,7 +154,7 @@ const Price = ({ amount, className }: { amount: number; className?: string }) =>
   </span>
 );
 
-/** 상대의 다마고치 캐릭터. 누르면 돌보고 꾸미는 화면으로 간다 */
+/** 상대의 캐릭터. 누르면 돌보고 꾸미는 화면으로 간다 */
 const CharacterStage = ({ spec, partnerName, onOpen }: { spec: unknown; partnerName: string; onOpen: () => void }) => (
   <button
     type="button"

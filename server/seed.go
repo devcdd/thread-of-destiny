@@ -43,7 +43,7 @@ var seedEntries = []seedEntry{
 	{daysAgo: 12, author: "male", body: "친구들이랑 축구 했는데 한 골 넣었다. 자랑하려고 적어 둠."},
 }
 
-// 이것저것 탭의 다마고치 캐릭터. 값 모양은 design/tamagotchi/cast.mjs와 같다.
+// 이것저것 탭의 캐릭터. 값 모양은 design/tamagotchi/cast.mjs와 같다.
 var seedCharacters = map[string]string{
 	"male":   `{"hair":["spiky","#3a312b"],"hat":["cap","#8fb4e3"],"top":["hoodie","#f5a55a"],"bottom":["shorts","#7f9ccb"],"shoes":"#e8695a","eyes":"smile"}`,
 	"female": `{"hair":["fringe","#7a5238"],"back":["twintail","#e8695a"],"top":["sweater","#f7b2c4","#e8695a"],"bottom":["skirt","#7f9ccb"],"lashes":true,"right":["icecream"],"mouth":"open"}`,
@@ -137,7 +137,7 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 		}
 	}
 	for _, id := range ids {
-		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, seen_at) values ($1, 2000, 'admin', '다마고치 시험용', now())`, id); err != nil {
+		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, seen_at) values ($1, 2000, 'admin', '연인 키우기 시험용', now())`, id); err != nil {
 			return err
 		}
 	}

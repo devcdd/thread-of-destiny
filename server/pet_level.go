@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-// 애정 레벨. 상대 다마고치를 돌봐서 배부름, 기운, 기분이 실제로 오른 양이 경험치다.
+// 애정 레벨. 상대 캐릭터를 돌봐서 배부름, 기운, 기분이 실제로 오른 양이 경험치다.
 // 게이지가 100이면 더 돌봐도 오르지 않아서, 자주 들여다보고 모자란 만큼 채워야 쌓인다.
 //
 // 레벨 L이 되는 데 필요한 누적 경험치는 petLevelXPUnit*(L-1)^2다. 초반은 하루에 몇 레벨씩 오르고 갈수록 느려진다.
@@ -118,7 +118,7 @@ func petAffectionOf(ctx context.Context, q petQueryer, petID string, withRewards
 	return affection, nil
 }
 
-// POST /api/pet/level-rewards — 내가 키우는 상대 다마고치의 애정 레벨 보상을 받는다. level이 0이면 받을 수 있는 것을 모두 받는다.
+// POST /api/pet/level-rewards — 내가 키우는 상대 캐릭터의 애정 레벨 보상을 받는다. level이 0이면 받을 수 있는 것을 모두 받는다.
 func (a *app) handleClaimPetLevelReward(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Level int `json:"level"`

@@ -291,7 +291,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   };
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
-  // 내 다마고치의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
+  // 내 캐릭터의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
   const affection = view === "mine" ? mine?.affection : pet?.affection;
   const canClaim = view === "partner";
   const hasReward = canClaim && !!affection?.rewards?.some(reward => !reward.claimed && reward.level <= affection.level);
@@ -337,7 +337,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         )}
       </div>
       {mine && (
-        <div role="tablist" aria-label="누구의 다마고치를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
+        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="flex shrink-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
             [
               ["partner", partnerName],
@@ -366,7 +366,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   return (
     // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다.
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
-      <h1 className="sr-only">{view === "mine" ? "내 다마고치" : `${partnerName} 키우기`}</h1>
+      <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus
           character={withGender(sanitizeCharacter(mine.character), mine.gender)}
@@ -1022,7 +1022,7 @@ const MyPetStatus = ({
         <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" tapLabel="내 캐릭터" isEmpty />
         <PanelScroll>
           <p className="text-[0.9rem] break-keep text-muted">
-            {josa(partnerName, "이", "가")} 아직 내 다마고치의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
+            {josa(partnerName, "이", "가")} 아직 내 캐릭터의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
           </p>
         </PanelScroll>
       </>
@@ -1274,7 +1274,7 @@ const AffectionModal = ({
         <p className="mt-3 text-[0.85rem] break-keep text-muted">
           {canClaim
             ? "배부름, 기운, 기분을 채워 준 만큼 경험치가 쌓여요. 70 위로 채운 만큼은 두 배로 쌓이고, 가득 찬 게이지는 더 채워도 쌓이지 않아요."
-            : `${josa(partnerName, "이", "가")} 내 다마고치를 채워 준 만큼 경험치가 쌓여요. 레벨 보상은 ${josa(partnerName, "이", "가")} 받아요.`}
+            : `${josa(partnerName, "이", "가")} 내 캐릭터를 채워 준 만큼 경험치가 쌓여요. 레벨 보상은 ${josa(partnerName, "이", "가")} 받아요.`}
         </p>
         {affection.fever && (
           <p className="mt-2 rounded-xl px-3 py-2 text-[0.85rem] font-bold break-keep" style={{ background: `${XP_GREEN}26` }}>

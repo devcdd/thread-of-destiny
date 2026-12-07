@@ -12,14 +12,14 @@ export const sceneFillOf = (scene: TScene, home: IHome) => {
   return WALLS[home.wall].color;
 };
 
-/** bleed일 때 그림 바깥으로 더 그리는 폭. 다마고치 화면 최대 폭(max-w-3xl)과 방 최대 높이를 덮는다 */
+/** bleed일 때 그림 바깥으로 더 그리는 폭. 연인 키우기 화면 최대 폭(max-w-3xl)과 방 최대 높이를 덮는다 */
 const BLEED_X = 220;
 const BLEED_Y = 160;
 const LEFT = -BLEED_X;
 const RIGHT = 360 + BLEED_X;
 
 /**
- * 다마고치 방의 손그림 배경. 360 x 330 그림을 가운데 두고 크기를 바꾸지 않는다.
+ * 연인 키우기 방의 손그림 배경. 360 x 330 그림을 가운데 두고 크기를 바꾸지 않는다.
  * 캐릭터와 같은 흔들림 필터를 걸어서 선이 삐뚤빼뚤하게 보인다.
  * bleed를 켜면 벽지와 바닥을 그림 바깥까지 그려서, 그림보다 넓거나 높은 방도 끝까지 채운다
  */

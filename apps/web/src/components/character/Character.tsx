@@ -52,7 +52,7 @@ const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264"
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
 };
 
-/** 다마고치 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
+/** 연인 키우기 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
 export const Character = ({
   spec,
   label,
@@ -119,7 +119,7 @@ export const CharacterPlaceholder = ({ label, size = 140, className }: { label: 
 // 머리를 가운데 둔 정사각형. 모자와 머리 장식이 잘리지 않을 만큼 위를 남긴다.
 const FACE_CROP = "20 5 160 160";
 
-/** 다마고치 얼굴만 동그랗게 잘라 그린다. character가 없으면 아직 만들기 전이라 색 없는 점선 동그라미에 물음표를 둔다 */
+/** 캐릭터 얼굴만 동그랗게 잘라 그린다. character가 없으면 아직 만들기 전이라 색 없는 점선 동그라미에 물음표를 둔다 */
 export const CharacterFace = ({ character, label, color, size = 28 }: { character?: ICharacterSpec; label: string; color: string; size?: number }) =>
   character ? (
     <span

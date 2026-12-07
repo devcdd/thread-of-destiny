@@ -25,7 +25,7 @@ type TArtProps = {
   isRepeating: boolean;
   hit: number;
   bump: number;
-  /** 상대 다마고치. 있으면 볼 콕의 동그란 얼굴 대신 이 캐릭터의 머리를 찌른다 */
+  /** 상대 캐릭터. 있으면 볼 콕의 동그란 얼굴 대신 이 캐릭터의 머리를 찌른다 */
   face?: ICharacterSpec;
 };
 
@@ -153,7 +153,7 @@ const Cheeks = ({ left, right, y, size = 8 }: { left: number; right: number; y: 
   </>
 );
 
-/** 다마고치 머리를 볼 콕 얼굴 자리에 맞춰 그린다. 몸은 잘라 내고, 찔리면 눈을 질끈 감고 입을 벌린다 */
+/** 캐릭터 머리를 볼 콕 얼굴 자리에 맞춰 그린다. 몸은 잘라 내고, 찔리면 눈을 질끈 감고 입을 벌린다 */
 const PetHead = ({ face, isPressed }: { face: ICharacterSpec; isPressed: boolean }) => {
   const clipId = `pokehead${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const spec = { ...face, left: undefined, right: undefined, both: undefined, ...(isPressed ? { eyes: "squeeze", mouth: "open" } : {}) };
@@ -175,7 +175,7 @@ const PetHead = ({ face, isPressed }: { face: ICharacterSpec; isPressed: boolean
   );
 };
 
-/** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다. 상대 다마고치가 있으면 그 머리를 찌른다 */
+/** 동그란 얼굴의 볼을 옆에서 찌른다. 누르면 볼이 쏙 들어가고 눈을 감는다. 상대 캐릭터가 있으면 그 머리를 찌른다 */
 const CheekArt = ({ isPressed, hit, bump, face }: TArtProps) =>
   face ? (
     <>

@@ -47,7 +47,7 @@ func petLowGaugesOf(cares []petCare, now time.Time) map[string]time.Time {
 	return low
 }
 
-// runPetAlerts는 성별을 골라 키우기 시작한 다마고치의 게이지를 보고, 떨어진 게이지를 상대에게 알린다. 서버가 꺼질 때까지 돈다.
+// runPetAlerts는 성별을 골라 키우기 시작한 캐릭터의 게이지를 보고, 떨어진 게이지를 상대에게 알린다. 서버가 꺼질 때까지 돈다.
 func (a *app) runPetAlerts(ctx context.Context) {
 	ticker := time.NewTicker(petAlertTick)
 	defer ticker.Stop()

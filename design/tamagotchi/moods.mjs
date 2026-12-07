@@ -1,4 +1,4 @@
-// 다마고치 기분 표정(MOODS)을 한 장의 PNG로 뽑는다. 표정을 고친 뒤 뜻이 읽히는지 눈으로 볼 때 쓴다.
+// 연인 키우기 기분 표정(MOODS)을 한 장의 PNG로 뽑는다. 표정을 고친 뒤 뜻이 읽히는지 눈으로 볼 때 쓴다.
 //   node design/tamagotchi/moods.mjs [출력 파일]        기본 출력은 dist/moods.png
 //   node design/tamagotchi/moods.mjs --only gloomy,busy  고른 기분만 크게 뽑는다
 // mood.ts를 그대로 읽어서 타입을 벗겨 주는 Node가 필요하다(24에서 확인).

@@ -29,7 +29,7 @@ export type TRoute =
   | { name: "pet"; mine: boolean };
 
 /**
- * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 다마고치는 ?view=mine으로 내 다마고치를 받는다.
+ * path에 쿼리스트링이 붙어 있어도 된다. 일상 기록과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
  * 일상 기록은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {

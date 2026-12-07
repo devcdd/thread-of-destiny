@@ -203,7 +203,7 @@ const AppBody = () => {
   // 탈퇴를 신청한 계정도 되돌리기 전까지는 온보딩처럼 탭바와 푸시 등록을 건너뛴다.
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
-  // 다마고치와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
+  // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = route.name === "pet" || route.name === "map";
   const hidesTabBar = isOnboarding || isFullScreen;
 
@@ -381,7 +381,7 @@ const AppBody = () => {
   return (
     <>
       {/* 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다. */}
-      {/* 다마고치 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
+      {/* 연인 키우기 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
       {!isFullScreen && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
@@ -419,7 +419,7 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          // 다마고치 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
+          // 연인 키우기 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
           raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}

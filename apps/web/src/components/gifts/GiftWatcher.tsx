@@ -13,7 +13,7 @@ import { ItemThumb } from "../character/ShopPanel";
 import { itemLabelOf } from "../character/wardrobe";
 import { GiftArt } from "./GiftArt";
 
-/** 열어 볼 차례를 기다리는 것 하나. 받은 선물, 관리자가 준 실타래, 상점에서 받은 다마고치 선물 묶음이다 */
+/** 열어 볼 차례를 기다리는 것 하나. 받은 선물, 관리자가 준 실타래, 상점에서 받은 연인 키우기 선물 묶음이다 */
 type TUnopened =
   | { type: "gift"; item: IGift }
   | { type: "grant"; item: IPointGrant }
@@ -86,7 +86,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           </span>
           <HeartIcon filled className="size-5 shrink-0 text-thread" />
         </p>
-        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">다마고치 옷장에 넣어 뒀어요. {josa(partnerName, "을", "를")} 꾸며 줄 때 써 보세요</p>}
+        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">캐릭터 옷장에 넣어 뒀어요. {josa(partnerName, "을", "를")} 꾸며 줄 때 써 보세요</p>}
         {current.type === "grant" && (
           <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{["운명의 실에서 보냈어요", current.item.note].filter(Boolean).join(" · ")}</p>
         )}

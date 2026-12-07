@@ -17,7 +17,7 @@ var petGenderDefaults = map[string]json.RawMessage{
 	"female": json.RawMessage(`{"hair":["fringe","#3a312b"],"back":["bob"],"top":["tee","#ffffff"],"bottom":["skirt","#7f9ccb"]}`),
 }
 
-// POST /api/pet/gender — 상대 다마고치의 성별을 처음 한 번 고른다. 아직 꾸민 적이 없으면 그 성별의 기본 모습을 입힌다.
+// POST /api/pet/gender — 상대 캐릭터의 성별을 처음 한 번 고른다. 아직 꾸민 적이 없으면 그 성별의 기본 모습을 입힌다.
 // 이미 골랐으면 409다. 그 뒤로는 성별 교환권(POST /api/pet/gender/swap)으로만 바꾼다.
 func (a *app) handlePickPetGender(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -47,7 +47,7 @@ func (a *app) handlePickPetGender(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"gender": body.Gender, "character": character})
 }
 
-// POST /api/pet/gender/swap — 성별 교환권을 사서 상대 다마고치의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입히고, 사 둔 옷은 옷장에 남는다.
+// POST /api/pet/gender/swap — 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입히고, 사 둔 옷은 옷장에 남는다.
 func (a *app) handleSwapPetGender(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)

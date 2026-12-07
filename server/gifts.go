@@ -110,7 +110,7 @@ type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// pointsOf는 지금 쓸 수 있는 실타래다. 쌓이거나 빠진 실타래에서 보낸 선물 값과 다마고치 옷값을 뺀다.
+// pointsOf는 지금 쓸 수 있는 실타래다. 쌓이거나 빠진 실타래에서 보낸 선물 값과 연인 키우기 옷값을 뺀다.
 func pointsOf(ctx context.Context, q queryer, userID string) (int, error) {
 	var points int
 	err := q.QueryRow(ctx, `select
@@ -221,7 +221,7 @@ func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
 		"feverToday": feverTitle,
 		"catalog":    giftCatalog,
 		"gifts":      gifts,
-		// 다마고치 캐릭터의 파츠 조합. 아직 고르지 않았으면 null이다.
+		// 연인 키우기 캐릭터의 파츠 조합. 아직 고르지 않았으면 null이다.
 		"characters": map[string]json.RawMessage{"mine": myCharacter, "partner": partnerCharacter},
 	})
 }
@@ -357,7 +357,7 @@ func (a *app) handleUnseenGifts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "grants": grants, "petGifts": petGifts})
 }
 
-// POST /api/gifts/seen — 받은 선물(ids), 관리자가 준 실타래(grantIds), 다마고치 선물(petGiftIds)을 열어 봤다고 적는다.
+// POST /api/gifts/seen — 받은 선물(ids), 관리자가 준 실타래(grantIds), 연인 키우기 선물(petGiftIds)을 열어 봤다고 적는다.
 // 셋 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다.
 func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) {
 	var body struct {

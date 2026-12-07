@@ -806,7 +806,7 @@ export interface IGifts {
   catalog: IGiftItem[];
   /** 두 사람이 주고받은 선물. 최근 것이 앞에 온다 */
   gifts: IGift[];
-  /** 다마고치 캐릭터의 파츠 조합(그리기 전에 sanitizeCharacter로 거른다). 고르지 않았으면 null이고, 예전 서버는 보내지 않는다 */
+  /** 연인 키우기 캐릭터의 파츠 조합(그리기 전에 sanitizeCharacter로 거른다). 고르지 않았으면 null이고, 예전 서버는 보내지 않는다 */
   characters?: { mine: unknown; partner: unknown };
 }
 
@@ -816,7 +816,7 @@ export const listGifts = () => request<IGifts>("/api/gifts");
 export const sendGift = (kind: TGiftKind) =>
   request<{ points: number; gift: IGift; delivered: boolean }>("/api/gifts", { method: "POST", body: JSON.stringify({ kind }) });
 
-/** 상대의 다마고치 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
+/** 상대의 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
 export const putPartnerCharacter = (character: unknown) =>
   request<{ character: unknown }>("/api/couple/partner-character", { method: "PUT", body: JSON.stringify({ character }) });
 
@@ -882,7 +882,7 @@ export interface IPet extends IPetState {
   points?: number;
   /** 개발 서버면 true. 남은 시간이 있어도 돌보기를 막지 않는다 */
   devMode?: boolean;
-  /** 상대 다마고치의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
+  /** 상대 캐릭터의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
@@ -893,7 +893,7 @@ export interface IPet extends IPetState {
 /** 상대 캐릭터의 모습과 게이지 */
 export const getPet = () => request<IPet>("/api/pet");
 
-/** 상대 다마고치의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
+/** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>
   request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
 
@@ -949,7 +949,7 @@ export interface IPointGrant {
 }
 
 /** 받았지만 아직 열어 보지 않은 선물과 관리자가 준 실타래. 먼저 받은 것이 앞에 온다. 예전 서버는 grants를 보내지 않는다 */
-/** 상점에서 선물하기로 받은 다마고치 옷이나 가구 하나 */
+/** 상점에서 선물하기로 받은 연인 키우기 옷이나 가구 하나 */
 export interface IPetItemGift {
   id: string;
   /** 상품 id(예: hat:catears) */

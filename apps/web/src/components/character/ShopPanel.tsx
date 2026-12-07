@@ -243,7 +243,7 @@ export const ShopPanel = ({
           title={confirming === "gift" ? `${picked.length}개를 선물할까요?` : `${picked.length}개를 살까요?`}
           onClose={() => !isBusy && setConfirming(null)}
         >
-          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 다마고치의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
+          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 캐릭터의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
           <ul className="divide-y divide-line">
             {picked.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">

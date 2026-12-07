@@ -268,11 +268,11 @@ alter table users add column if not exists partner_left_on date;
 alter table users add column if not exists birthday date;
 -- 살금살금 모드. 켜 두면 이 사람이 무엇을 해도(글, 댓글, 하트, 콕 찌르기, 선물 등) 상대에게 푸시가 가지 않는다.
 alter table users add column if not exists quiet_mode boolean not null default false;
--- 다마고치 캐릭터의 파츠 조합(머리, 모자, 옷 등). 화면이 그대로 그리고 서버는 내용을 보지 않는다. 비어 있으면 기본 캐릭터다.
+-- 연인 키우기 캐릭터의 파츠 조합(머리, 모자, 옷 등). 화면이 그대로 그리고 서버는 내용을 보지 않는다. 비어 있으면 기본 캐릭터다.
 alter table users add column if not exists character jsonb;
--- 다마고치 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.
+-- 연인 키우기 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.
 alter table users add column if not exists home jsonb;
--- 다마고치 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
+-- 연인 키우기 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
 alter table users add column if not exists pet_gender text check (pet_gender in ('male', 'female'));
 -- 캐릭터 주인이 고른 지금 기분과 고른 때. 상대가 키우는 내 캐릭터의 표정과 말에 보이고, petMoodTTL이 지나면 보이지 않는다.
 -- 고를 수 있는 기분은 서버 petMoods가 정해서 DB에는 제약을 두지 않는다.
@@ -306,7 +306,7 @@ create table if not exists pet_alerts (
     sent_at timestamptz not null,
     primary key (user_id, gauge)
 );
--- 다마고치 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 하루 기록으로 계산한다.
+-- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 하루 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,
     from_user_id uuid not null references users(id) on delete cascade,
@@ -317,7 +317,7 @@ create table if not exists pet_cares (
 create index if not exists pet_cares_to_user on pet_cares (to_user_id, created_at desc);
 -- 이 돌보기로 게이지가 실제로 오른 양. 애정 레벨 경험치이고, 게이지가 100이라 더 오르지 않으면 0이다. 연타를 모아 여러 줄을 넣을 때는 첫 줄에만 적는다.
 alter table pet_cares add column if not exists xp int not null default 0;
--- 다마고치 의상 상점에서 산 옷. user_id는 옷을 입을 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다.
+-- 연인 키우기 의상 상점에서 산 옷. user_id는 옷을 입을 캐릭터 주인이고, 산 사람(bought_by)의 실타래에서 price만큼 빠진다.
 -- item은 "칸:파츠"(예: top:hoodie)이고 같은 옷은 캐릭터마다 한 번만 산다.
 create table if not exists character_items (
     id uuid primary key default gen_random_uuid(),
@@ -401,7 +401,7 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- reason이 entry면 그날(day) 처음 남긴 일상 기록으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.
 -- exchange면 받은 선물(gift_id)을 실타래로 바꾼 것이고, pass면 실타래로 지난 날짜 쓰기 이용권을 산 것(음수)이다.
--- level이면 다마고치 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
+-- level이면 연인 키우기 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
 -- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 한 줄만 있다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
@@ -426,7 +426,7 @@ begin
         alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet'));
     end if;
 end $$;
--- 다마고치 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
+-- 연인 키우기 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
 create table if not exists pet_level_rewards (
     pet_id uuid not null references users(id) on delete cascade,
     level int not null check (level >= 2),

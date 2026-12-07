@@ -20,7 +20,7 @@ const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
 const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] = [
   { label: "콕 찌르기", kinds: [{ kind: "poke", label: "콕 찌르기" }] },
   { label: "선물", kinds: [{ kind: "gift", label: "받은 선물" }] },
-  { label: "다마고치", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
+  { label: "연인 키우기", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
   { label: "지도", kinds: [{ kind: "map", label: "실 위에서 만났을 때" }] },
   {
     label: "일상 기록",
@@ -245,7 +245,7 @@ export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: 
     <Row label="살금살금 모드">
       <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={isSaving} onChange={toggle} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
-        켜 두면 글과 댓글, 하트, 콕 찌르기, 선물은 물론 다마고치 상태를 바꾸거나 일정, 우리 이거 정하자를 남겨도 {partnerName}님에게 알림이 가지 않아요. 남긴 기록은 {partnerName}님이 앱을 열면 그대로 보여요. 다마고치 게이지가 떨어졌을 때와 일정 미리 알림은 그대로 가요.
+        켜 두면 글과 댓글, 하트, 콕 찌르기, 선물은 물론 캐릭터 상태를 바꾸거나 일정, 우리 이거 정하자를 남겨도 {partnerName}님에게 알림이 가지 않아요. 남긴 기록은 {partnerName}님이 앱을 열면 그대로 보여요. 연인 키우기 게이지가 떨어졌을 때와 일정 미리 알림은 그대로 가요.
       </p>
       {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
     </Row>

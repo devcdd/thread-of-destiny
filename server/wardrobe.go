@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// 다마고치 의상 상점. 내가 산 옷은 상대 캐릭터의 옷장에 들어가고, 값은 내 실타래에서 빠진다.
+// 연인 키우기 의상 상점. 내가 산 옷은 상대 캐릭터의 옷장에 들어가고, 값은 내 실타래에서 빠진다.
 // 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다. 머리, 모자, 옷 색은 haircolor, hatcolor, topcolor, accent, bottomcolor, shoes 칸의 "칸:색 이름"(예: shoes:red)이다.
 // held 칸은 한 손(right)과 두 손(both)에 드는 물건을 같이 담는다. home 칸은 옷이 아니라 방에 놓는 가구이고, wall, pattern, floor, curtain은 방의 벽지 색, 벽지 무늬, 바닥, 커튼이다.
 
@@ -297,7 +297,7 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if notify {
-		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 다마고치 선물을 보냈어요 🎁", Path: "/gifts/pet", Thread: "gift"})
+		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요 🎁", Path: "/gifts/pet", Thread: "gift"})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
 }
@@ -326,7 +326,7 @@ func homeItemsOf(raw json.RawMessage) ([]string, error) {
 	return items, nil
 }
 
-// PUT /api/couple/partner-home — 상대 다마고치의 방을 꾸민다. 벽지, 바닥, 커튼, 가구 모두 무료이거나 상대 옷장에 있는 것만 쓴다.
+// PUT /api/couple/partner-home — 상대 캐릭터의 방을 꾸민다. 벽지, 바닥, 커튼, 가구 모두 무료이거나 상대 옷장에 있는 것만 쓴다.
 // 벽지와 바닥 같은 값은 화면이 그릴 때 다시 거른다.
 func (a *app) handlePutPartnerHome(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -363,7 +363,7 @@ func (a *app) handlePutPartnerHome(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
 }
 
-// 받은 사람이 아직 열어 보지 않은 다마고치 선물 하나. item은 상품 id(예: hat:catears)다.
+// 받은 사람이 아직 열어 보지 않은 연인 키우기 선물 하나. item은 상품 id(예: hat:catears)다.
 type petItemGift struct {
 	ID        string    `json:"id"`
 	Item      string    `json:"item"`

@@ -19,7 +19,7 @@ func isCharacterObject(raw json.RawMessage) bool {
 	return json.Unmarshal(trimmed, &obj) == nil
 }
 
-// PUT /api/couple/partner-character — 상대의 다마고치 캐릭터를 꾸민다. 내 캐릭터는 상대가 꾸며 준다.
+// PUT /api/couple/partner-character — 상대의 캐릭터를 꾸민다. 내 캐릭터는 상대가 꾸며 준다.
 // 상점 옷은 상대 캐릭터의 옷장에 있는 것만 입힐 수 있다.
 func (a *app) handlePutPartnerCharacter(w http.ResponseWriter, r *http.Request) {
 	var body struct {

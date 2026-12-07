@@ -17,9 +17,9 @@ export interface ICharacterSpec {
   lashes?: boolean;
   lash?: string;
   glasses?: boolean;
-  /** 머리와 모자 위에 덧그리는 효과(EFFECT). 저장하는 값이 아니고 다마고치의 기분 표정에만 쓴다 */
+  /** 머리와 모자 위에 덧그리는 효과(EFFECT). 저장하는 값이 아니고 캐릭터의 기분 표정에만 쓴다 */
   effect?: string;
-  /** 눈물 웅덩이에 엎어진 모습. 다마고치 게이지가 모두 0일 때만 쓴다 */
+  /** 눈물 웅덩이에 엎어진 모습. 연인 키우기 게이지가 모두 0일 때만 쓴다 */
   collapsed?: boolean;
   left?: TPart;
   right?: TPart;
