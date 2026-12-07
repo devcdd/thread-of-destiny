@@ -240,12 +240,11 @@ export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: 
       .finally(() => setIsSaving(false));
   };
 
-  const partnerName = me.partner?.nickname ?? "상대";
   return (
     <Row label="살금살금 모드">
       <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={isSaving} onChange={toggle} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
-        켜 두면 글과 댓글, 하트, 콕 찌르기, 선물은 물론 캐릭터 상태를 바꾸거나 일정, 우리 이거 정하자를 남겨도 {partnerName}님에게 알림이 가지 않아요. 남긴 기록은 {partnerName}님이 앱을 열면 그대로 보여요. 연인 키우기 게이지가 떨어졌을 때와 일정 미리 알림은 그대로 가요.
+        내가 하는 모든 행위에 대한 알림이 가지 않아요.
       </p>
       {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
     </Row>
