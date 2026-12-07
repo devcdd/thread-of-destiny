@@ -790,7 +790,7 @@ const PetGame = ({
             {pet.shop && (
               <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
                 <HangerIcon className="size-4" />
-                자물쇠가 달린 것은 상점에서 사면 쓸 수 있어요
+                상점에서 사면 여기에 생겨요
               </p>
             )}
             <div className="mt-4 flex gap-2">
