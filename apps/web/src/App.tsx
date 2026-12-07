@@ -223,7 +223,7 @@ const AppBody = () => {
   // 팝업이 열린 그 프레임 안에 앱이 탭바를 숨기도록 화면을 그리기 전에 보낸다.
   useLayoutEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
-    // tabs를 모르는 예전 앱은 waiting으로 우리 이거 정하자 배지만 바꾼다.
+    // tabs를 모르는 예전 앱은 waiting으로 정하자 배지만 바꾼다.
     const tabs = APP_TABS.map(({ path, label, symbol, activeSymbol }) => ({
       path,
       title: label,
@@ -253,7 +253,7 @@ const AppBody = () => {
   useEffect(() => {
     if (!pushUserId) return;
     void registerPush();
-    // 우리 이거 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
+    // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
     void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
   }, [pushUserId, queryClient]);
   // 앱 아이콘에 답을 기다리는 질문 수를 띄운다. 로그아웃하면 지운다.

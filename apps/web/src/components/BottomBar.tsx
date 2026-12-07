@@ -10,7 +10,7 @@ export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSy
   { path: "/", label: "일상 기록", symbol: "book", activeSymbol: "book.fill" },
   { path: "/calendar", label: "캘린더", symbol: "calendar", activeSymbol: "calendar" },
   // checklist.checked는 채움 버전이 아니라 다른 기호라서, 앱 탭바가 갈아 끼울 때 라벨까지 한 번 깜빡인다.
-  { path: "/decide", label: "우리 이거 정하자", symbol: "checklist", activeSymbol: "checklist" },
+  { path: "/decide", label: "정하자", symbol: "checklist", activeSymbol: "checklist" },
   { path: "/gifts", label: "이것저것", symbol: "gift", activeSymbol: "gift.fill" },
 ];
 
@@ -29,7 +29,7 @@ const ICONS: Record<TTabPath, ReactNode> = {
   "/gifts": <GiftIcon className="size-5" />,
 };
 
-/** 탭에 붙는 숫자. 우리 이거 정하자는 내가 답할 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
+/** 탭에 붙는 숫자. 정하자는 내가 답할 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
 export const tabBadgeOf = (path: TTabPath, counts: { waiting: number; unopened: number }) =>
   path === "/decide" ? counts.waiting : path === "/gifts" ? counts.unopened : 0;
 
@@ -54,7 +54,7 @@ export const BottomBar = ({ route, waiting, unopened }: { route: TRoute; waiting
               className={cx("relative flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8rem]", isActive ? "text-ink" : "text-muted")}
             >
               {ICONS[path]}
-              {/* 탭이 넷이라 좁은 화면에서 "우리 이거 정하자"가 두 줄로 꺾이지 않게 줄을 막고 글자를 조금 줄인다. */}
+              {/* 탭이 넷이라 좁은 화면에서 이름이 두 줄로 꺾이지 않게 줄을 막고 글자를 조금 줄인다. */}
               <span className={cx("whitespace-nowrap max-[400px]:text-[0.72rem] max-[400px]:tracking-tight", isActive && "font-bold")}>{label}</span>
               {badge > 0 && (
                 <span className="absolute top-2 left-1/2 ml-2.5 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">

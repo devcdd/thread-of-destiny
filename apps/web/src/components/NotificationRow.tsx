@@ -31,7 +31,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     ],
   },
   {
-    label: "우리 이거 정하자",
+    label: "정하자",
     kinds: [
       { kind: "question", label: "새 질문" },
       { kind: "answer", label: "상대의 답" },

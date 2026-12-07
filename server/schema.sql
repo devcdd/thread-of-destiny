@@ -123,7 +123,7 @@ alter table schedules add column if not exists repeat_until date;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
--- 우리 이거 정하자. 둘 중 한 사람이 질문을 만들고 두 사람이 답한다.
+-- 정하자. 둘 중 한 사람이 질문을 만들고 두 사람이 답한다.
 create table if not exists questions (
     id uuid primary key default gen_random_uuid(),
     couple_id uuid not null references couples(id) on delete cascade,
@@ -390,7 +390,7 @@ create table if not exists data_migrations (
     name text primary key,
     applied_at timestamptz not null default now()
 );
--- 우리 이거 정하자 대화 알림을 댓글(comment)에서 chat으로 나눴다. 댓글 알림을 꺼 둔 사람은 대화 알림도 꺼진 채로 둔다.
+-- 정하자 대화 알림을 댓글(comment)에서 chat으로 나눴다. 댓글 알림을 꺼 둔 사람은 대화 알림도 꺼진 채로 둔다.
 with first_run as (
     insert into data_migrations (name) values ('split-chat-push') on conflict do nothing returning 1
 )

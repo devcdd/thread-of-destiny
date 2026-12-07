@@ -85,7 +85,7 @@ export const POSTERS = [
   },
   {
     file: "04-decide",
-    title: "고민될 땐<br><em>우리 이거 정하자</em>",
+    title: "고민될 땐<br><em>정하자</em>",
     sub: "선택지를 고르고 대화하면서 같이 정해요",
     shot: { viewer: "female", path: ctx => `/decide/${ctx.questionId("12월 여행 어디로 갈까?")}` },
   },

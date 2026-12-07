@@ -30,7 +30,7 @@ export interface IMe {
   passes: { granted: number; used: number; left: number } | null;
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
-  /** 내가 아직 답하지 않은 우리 이거 정하자 질문 수 */
+  /** 내가 아직 답하지 않은 정하자 질문 수 */
   waitingQuestions: number;
   /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
   pushMuted?: TPushKind[];
