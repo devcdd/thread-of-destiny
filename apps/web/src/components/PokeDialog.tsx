@@ -11,6 +11,8 @@ import { Modal, Segmented } from "./ui";
 
 // 짧게 탭해도 손이 끝까지 찔러 들어가는 게 보이도록 뗀 뒤에도 이만큼 눌린 채로 둔다. PokeArt의 JAB_IN과 맞춘다.
 const PRESS_MS = 220;
+// 한 번 꾹 눌러 찌를 수 있는 최대 횟수. 서버가 한 번에 받는 수(pokesPerRequestMax)와 같아서 꾹 한 번이 묶음 하나로 간다.
+const HOLD_MAX_POKES = 200;
 
 /** 머리줄 콕 찌르기 버튼이 여는 팝업. 큰 버튼을 누를 때마다 한 번, 꾹 누르면 점점 빠르게 찌른다 */
 export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: string; isQuiet: boolean; onClose: () => void }) => {
@@ -45,11 +47,15 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
     setIsPressed(true);
     releaseSoon();
   };
-  // 누르는 순간 이미 한 번 찔렀으니 꾹 누르기는 두 번째부터 센다. 0부터 세면 51번까지 간다.
-  const hold = useHoldRepeat(() => {
-    setIsRepeating(true);
-    pokeOne();
-  }, 1);
+  // 누르는 순간 이미 한 번 찔렀으니 꾹 누르기는 두 번째부터 센다. 0부터 세면 한 번 더 간다.
+  const hold = useHoldRepeat(
+    () => {
+      setIsRepeating(true);
+      pokeOne();
+    },
+    1,
+    HOLD_MAX_POKES,
+  );
   const letGo = (handler: () => void) => () => {
     handler();
     isHoldingRef.current = false;
