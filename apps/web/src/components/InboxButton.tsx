@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { markInboxRead, type IInboxItem, type TPushKind } from "../api";
+import { deleteInboxItem, markInboxRead, type IInboxItem, type TPushKind } from "../api";
 import { formatDateTime, formatRelativeTime } from "../dates";
 import { josa } from "../josa";
 import { queryKeys, useInbox, useMe } from "../queries";
 import { navigate } from "../router";
-import { BellIcon, cx, Modal } from "./ui";
+import { BellIcon, CloseIcon, cx, Modal } from "./ui";
 
 const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   poke: "콕 찌르기",
@@ -47,6 +47,14 @@ export const InboxButton = ({ className }: { className: string }) => {
     setIsOpen(false);
     if ((queryClient.getQueryData<TInbox>(queryKeys.inbox)?.unread ?? 0) > 0) markRead();
   };
+  const remove = (id: string) => {
+    queryClient.setQueryData<TInbox>(queryKeys.inbox, old => {
+      if (!old) return old;
+      const items = old.items.filter(item => item.id !== id);
+      return { items, unread: items.filter(item => item.unread).length };
+    });
+    void deleteInboxItem(id).catch(() => queryClient.invalidateQueries({ queryKey: queryKeys.inbox }));
+  };
 
   return (
     <>
@@ -61,18 +69,18 @@ export const InboxButton = ({ className }: { className: string }) => {
               {josa(partner.nickname, "이", "가")} 콕 찌르거나 선물을 보내면 여기에 모여요.
             </p>
           ) : (
-            <ul className="-mx-3.5 flex flex-col gap-1.5">
+            <ul className="-mx-5 flex flex-col divide-y divide-line border-y border-line">
               {inbox.items.map(item => (
-                <li key={item.id}>
-                  <InboxRow
-                    item={item}
-                    isFresh={item.unread || freshIds.has(item.id)}
-                    onOpen={() => {
-                      close();
-                      navigate(item.path);
-                    }}
-                  />
-                </li>
+                <InboxRow
+                  key={item.id}
+                  item={item}
+                  isFresh={item.unread || freshIds.has(item.id)}
+                  onOpen={() => {
+                    close();
+                    navigate(item.path);
+                  }}
+                  onDelete={() => remove(item.id)}
+                />
               ))}
             </ul>
           )}
@@ -82,16 +90,26 @@ export const InboxButton = ({ className }: { className: string }) => {
   );
 };
 
-const InboxRow = ({ item, isFresh, onOpen }: { item: IInboxItem; isFresh: boolean; onOpen: () => void }) => (
-  <button type="button" onClick={onOpen} className={cx("flex w-full flex-col gap-0.5 rounded-2xl px-3 py-2.5 text-left hover:bg-paper active:opacity-60", isFresh && "bg-thread/8")}>
-    <span className="flex items-center gap-1.5 text-[0.75rem] text-muted">
-      {isFresh && <span className="size-1.5 shrink-0 rounded-full bg-thread" aria-label="새 소식" />}
-      <span className="font-semibold">{KIND_LABELS[item.kind] ?? "소식"}</span>
-      <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)} className="ml-auto shrink-0 tabular-nums">
-        {formatRelativeTime(item.createdAt)}
-      </time>
-    </span>
-    {item.title && <span className="truncate text-[0.95rem] font-semibold">{item.title}</span>}
-    <span className="line-clamp-2 text-[0.95rem] break-keep">{item.body}</span>
-  </button>
+const InboxRow = ({ item, isFresh, onOpen, onDelete }: { item: IInboxItem; isFresh: boolean; onOpen: () => void; onDelete: () => void }) => (
+  <li className={cx("flex items-start hover:bg-paper", isFresh && "bg-amber-100/70 dark:bg-amber-300/10")}>
+    <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 pl-5 text-left active:opacity-60">
+      <span className="flex items-center gap-1.5 text-[0.75rem] text-muted">
+        {isFresh && <span className="size-1.5 shrink-0 rounded-full bg-thread" aria-label="새 소식" />}
+        <span className="font-semibold">{KIND_LABELS[item.kind] ?? "소식"}</span>
+        <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)} className="ml-auto shrink-0 tabular-nums">
+          {formatRelativeTime(item.createdAt)}
+        </time>
+      </span>
+      {item.title && <span className="truncate text-[0.95rem] font-semibold">{item.title}</span>}
+      <span className="line-clamp-2 text-[0.95rem] break-keep">{item.body}</span>
+    </button>
+    <button
+      type="button"
+      aria-label="이 소식 지우기"
+      onClick={onDelete}
+      className="mt-1 mr-2 ml-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink active:opacity-60"
+    >
+      <CloseIcon />
+    </button>
+  </li>
 );

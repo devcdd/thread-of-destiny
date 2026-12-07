@@ -977,6 +977,8 @@ export const getInbox = () => request<{ items: IInboxItem[]; unread: number }>("
 
 export const markInboxRead = () => request<void>("/api/inbox/read", { method: "POST" });
 
+export const deleteInboxItem = (id: string) => request<void>(`/api/inbox/${id}`, { method: "DELETE" });
+
 /** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
 export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
   request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds, petGiftIds }) });

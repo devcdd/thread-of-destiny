@@ -86,3 +86,12 @@ func (a *app) handleReadInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// DELETE /api/inbox/{id} — 종 목록에서 하나를 지운다. 이미 지워졌으면 그대로 둔다.
+func (a *app) handleDeleteInbox(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.db.Exec(r.Context(), `delete from inbox_items where id::text = $1 and user_id = $2`, r.PathValue("id"), currentUser(r).ID); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

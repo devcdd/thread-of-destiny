@@ -257,6 +257,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/couple/poke", a.requireCouple(a.touches(a.handleCouplePoke, areaPoke)))
 	mux.HandleFunc("GET /api/inbox", a.requireCouple(a.handleGetInbox))
 	mux.HandleFunc("POST /api/inbox/read", a.requireCouple(a.touches(a.handleReadInbox, areaInbox)))
+	mux.HandleFunc("DELETE /api/inbox/{id}", a.requireCouple(a.touches(a.handleDeleteInbox, areaInbox)))
 	mux.HandleFunc("PUT /api/couple/started-on", a.requireCouple(a.touches(a.handleUpdateStartedOn, areaMe, areaSchedules, areaPet)))
 	mux.HandleFunc("PUT /api/couple/birthday", a.requireCouple(a.touches(a.handlePutBirthday, areaMe, areaSchedules, areaPet)))
 	mux.HandleFunc("GET /api/stats", a.requireCouple(a.handleStats))
