@@ -80,3 +80,28 @@ sips -s format png /tmp/icon.jpg --out apps/ios/ThreadOfDestiny/Assets.xcassets/
 ## 앱스토어에 내기 전에
 
 - 앱에 가입이 있어서 앱 안에서 회원 탈퇴를 할 수 있어야 한다. 애플 로그인 사용자는 탈퇴할 때 애플 토큰도 revoke해야 해서, 서버에 Sign in with Apple 키(`.p8`)가 필요하다.
+
+## 앱스토어 배포
+
+아카이브, 업로드, 스토어 이미지 교체, 심사 제출은 개인 도구인 `cdd-asc`로 한다. App Store Connect API 키와 설정은 `~/.config/appstoreconnect/`에 있고 저장소에는 두지 않는다. 처음 쓰는 맥이면 `cdd-asc doctor`로 키와 Xcode를 먼저 확인한다.
+
+1. `Config/Shared.xcconfig`의 버전을 올리고 커밋한다. 스토어에 보이는 버전은 `MARKETING_VERSION`이고, 같은 버전으로 빌드만 다시 올릴 때는 `CURRENT_PROJECT_VERSION`을 올린다.
+2. 화면이 바뀌었으면 스토어 이미지를 다시 뽑는다. DeviceHub에서 iPhone Duo를 펼쳐 둔 채로 저장소 루트에서 `pnpm promo`를 돌린다. 끝나면 `dist/promo` 아래 이미지를 열어서 빈 화면이나 팝업에 가린 장이 없는지 본다.
+3. 사전 검사 결과와 실행할 일을 미리 본다. 이미 출시된 버전이거나 같은 빌드가 올라가 있으면 여기서 알려 준다. 이미지를 바꾸지 않는 배포에서는 `--screenshots`를 뺀다.
+
+   ```bash
+   cd apps/ios
+   cdd-asc release --whats-new "새로운 기능 문구" --screenshots screenshots.json --dry-run
+   ```
+
+4. `--dry-run`을 빼고 실행한다. 아카이브, 업로드, 빌드 처리 대기, 버전 만들기, 문구 넣기, 스토어 이미지 교체, 심사 제출을 이어서 한다. Apple이 빌드를 처리하는 동안 기다려서 몇 분 걸린다.
+5. `cdd-asc status`로 심사 상태를 본다. 출시 방식이 `AFTER_APPROVAL`이라 승인되면 바로 출시된다. 직접 출시하려면 4번에 `--release-type manual`을 붙인다.
+
+- `screenshots.json`은 스토어의 기기 묶음과 `dist/promo`의 폴더를 잇는다. 아이폰은 `iphone`, 아이패드는 `ipad`, iPhone Duo는 펼친 화면인 `duo-inner`를 올린다. `duo-outer`와 대표 이미지 `header.png`는 이 설정에 없어서 올라가지 않는다.
+- 같은 파일은 다시 올리지 않는다. `cdd-asc screenshots --dry-run`으로 스토어와 `dist/promo`가 얼마나 다른지 볼 수 있다.
+- 새로운 기능 문구는 스토어에 그대로 보인다. 패치노트처럼 "~해요" 체로 쓴다.
+- 심사에 내지 않고 TestFlight까지만 올릴 때는 `cdd-asc upload --wait`를 쓴다.
+- 올린 뒤에 끊겼으면 `release`를 다시 돌리지 않는다. 같은 빌드가 이미 있어서 사전 검사에서 멈춘다. `cdd-asc submit --whats-new "…" --wait`로 이어 가면 이미 된 단계는 건너뛴다.
+- 심사에 낸 뒤에는 스토어 이미지를 바꿀 수 없다. 바꾸려면 `cdd-asc cancel-review`로 제출을 거두고 `cdd-asc submit --screenshots screenshots.json`으로 다시 낸다. 심사 순서는 처음부터 다시 기다린다.
+- 서명과 업로드는 Xcode에 로그인한 Apple 계정으로 한다.
+- 반려 뒤 재제출은 App Store Connect 웹에서 한다.

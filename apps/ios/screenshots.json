@@ -1,0 +1,8 @@
+{
+  "locale": "ko",
+  "sets": [
+    { "displayType": "APP_IPHONE_61", "dir": "../../dist/promo/iphone" },
+    { "displayType": "APP_IPAD_PRO_3GEN_129", "dir": "../../dist/promo/ipad" },
+    { "displayType": "APP_IPHONE_DUO", "dir": "../../dist/promo/duo-inner" }
+  ]
+}
