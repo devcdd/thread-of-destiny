@@ -136,7 +136,8 @@ enum NativeFeatures {
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
             throw BridgeError("denied")
         }
-        try await PHPhotoLibrary.shared().performChanges {
+        // Photos가 이 블록을 자기 큐에서 부른다. @Sendable이 없으면 메인 액터 격리를 이어받아 Swift 6 런타임 검사에 걸려 앱이 죽는다.
+        try await PHPhotoLibrary.shared().performChanges { @Sendable in
             PHAssetChangeRequest.creationRequestForAsset(from: image)
         }
         return nil
