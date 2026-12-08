@@ -1,7 +1,7 @@
 // 번들 ID는 Apple Developer의 App ID, 서버 APPLE_CLIENT_IDS와 같아야 한다.
 PRODUCT_BUNDLE_IDENTIFIER = kr.co.cdd.threadofdestiny
 MARKETING_VERSION = 1.2.0
-CURRENT_PROJECT_VERSION = 5
+CURRENT_PROJECT_VERSION = 6
 // 카카오 네이티브 앱 키. 앱에 그대로 들어가는 공개 값이고, Kakao Developers의 iOS 플랫폼에 등록한 번들 ID에서만 통한다.
 KAKAO_NATIVE_APP_KEY = c1e7fee6827b0bc914afc06a72d81577
 
