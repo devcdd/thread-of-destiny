@@ -214,9 +214,11 @@ export const VoicePlayer = ({
         preload="metadata"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onEnded={() => {
+        onEnded={event => {
           setIsPlaying(false);
           setPositionMs(0);
+          // iOS 웹뷰에서 녹음 직후 미리 듣기를 몇 번 반복하면 앞부분만 나오고 끊겨서, 메모리의 녹음본은 끝날 때마다 다시 읽는다.
+          if (url.startsWith("blob:")) event.currentTarget.load();
         }}
         onLoadedMetadata={event => {
           const pendingMs = pendingSeekMsRef.current;

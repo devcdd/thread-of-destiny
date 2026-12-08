@@ -190,7 +190,8 @@ export const startRecording = async (requestStop: () => void) => {
     if (event.data.size > 0) chunks.push(event.data);
   });
   const startedAt = performance.now();
-  recorder.start(1000);
+  // 조각으로 나눠 받으면 Safari가 시간 정보가 어긋난 MP4를 만들어서, 미리 듣기를 반복하면 앞부분만 나오고 끊긴다(추정). 녹음이 60초까지라 한 덩어리로 받는다.
+  recorder.start();
   const self = { requestStop };
   recording = self;
   const timer = setTimeout(requestStop, VOICE_MAX_MS);
