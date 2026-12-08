@@ -986,8 +986,12 @@ export interface IBucketItem {
 /** 아직 안 한 것이 최근에 넣은 것부터, 다 한 것이 최근에 한 것부터 그 뒤에 온다 */
 export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket");
 
-export const createBucket = (input: { title: string; categories: TBucketCategory[] }) =>
-  request<IBucketItem>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
+/**
+ * foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담는다.
+ * 그때 foodAdded가 오고, 먹도감에 이미 있는 음식이라 버킷리스트만 담았으면 false다
+ */
+export const createBucket = (input: { title: string; categories: TBucketCategory[]; foodName?: string }) =>
+  request<IBucketItem & { foodAdded?: boolean }>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
 
 export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[] }) =>
   request<IBucketItem>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });

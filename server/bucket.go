@@ -54,24 +54,33 @@ func cleanBucketCategories(in []string) ([]string, error) {
 type bucketInput struct {
 	Title      string   `json:"title"`
 	Categories []string `json:"categories"`
+	// 새로 담을 때만 본다. 있으면 이 이름의 음식을 먹도감에도 담는다. categories에 eat이 있어야 한다.
+	FoodName *string `json:"foodName"`
 }
 
-func readBucketInput(w http.ResponseWriter, r *http.Request) (title string, categories []string, ok bool) {
-	var body bucketInput
-	if err := readJSON(r, &body, 4<<10); err != nil {
+// readBucketInput은 다듬은 값을 돌려준다. 실패하면 답을 쓰고 false를 돌려준다.
+func readBucketInput(w http.ResponseWriter, r *http.Request) (in bucketInput, ok bool) {
+	if err := readJSON(r, &in, 4<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return "", nil, false
+		return in, false
 	}
-	title, err := cleanBody(body.Title, bucketTitleMaxRunes)
+	var err error
+	if in.Title, err = cleanBody(in.Title, bucketTitleMaxRunes); err == nil {
+		in.Categories, err = cleanBucketCategories(in.Categories)
+	}
+	if err == nil && in.FoodName != nil && !slices.Contains(in.Categories, "eat") {
+		err = errors.New("먹기를 고른 버킷리스트만 먹도감에 담을 수 있습니다")
+	}
+	if err == nil && in.FoodName != nil {
+		var name string
+		name, err = cleanFoodName(*in.FoodName)
+		in.FoodName = &name
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
-		return "", nil, false
+		return in, false
 	}
-	if categories, err = cleanBucketCategories(body.Categories); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return "", nil, false
-	}
-	return title, categories, true
+	return in, true
 }
 
 // GET /api/bucket — 아직 안 한 것은 최근에 넣은 것부터, 다 한 것은 최근에 한 것부터 뒤에 둔다.
@@ -90,31 +99,57 @@ func (a *app) handleListBucket(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-// POST /api/bucket
+// POST /api/bucket — foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담는다.
+// 먹도감에 이미 있는 음식이면 버킷리스트만 담고 foodAdded를 false로 알린다.
 func (a *app) handleCreateBucket(w http.ResponseWriter, r *http.Request) {
-	title, categories, ok := readBucketInput(w, r)
+	in, ok := readBucketInput(w, r)
 	if !ok {
 		return
 	}
 	u := currentUser(r)
-	item, err := scanBucket(a.db.QueryRow(r.Context(), `insert into bucket_items (couple_id, author_id, title, categories)
-		values ($1, $2, $3, $4) returning `+bucketCols, u.CoupleID, u.ID, title, categories))
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: clip(title), Path: "/decide/bucket", Thread: "bucket"})
-	writeJSON(w, http.StatusCreated, item)
+	defer tx.Rollback(ctx)
+	item, err := scanBucket(tx.QueryRow(ctx, `insert into bucket_items (couple_id, author_id, title, categories)
+		values ($1, $2, $3, $4) returning `+bucketCols, u.CoupleID, u.ID, in.Title, in.Categories))
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	var foodAdded *bool
+	if in.FoodName != nil {
+		tag, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name) values ($1, $2, $3)
+			on conflict (couple_id, lower(name)) do nothing`, u.CoupleID, u.ID, *in.FoodName)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		added := tag.RowsAffected() > 0
+		foodAdded = &added
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	a.notifyPartner(u, pushNote{Kind: pushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: clip(in.Title), Path: "/decide/bucket", Thread: "bucket"})
+	writeJSON(w, http.StatusCreated, struct {
+		bucketItem
+		FoodAdded *bool `json:"foodAdded,omitempty"`
+	}{item, foodAdded})
 }
 
 // PUT /api/bucket/{id} — 제목과 카테고리를 고친다. 누가 넣었든 두 사람 모두 고칠 수 있다.
 func (a *app) handleUpdateBucket(w http.ResponseWriter, r *http.Request) {
-	title, categories, ok := readBucketInput(w, r)
+	in, ok := readBucketInput(w, r)
 	if !ok {
 		return
 	}
 	item, err := scanBucket(a.db.QueryRow(r.Context(), `update bucket_items set title = $3, categories = $4
-		where id::text = $1 and couple_id = $2 returning `+bucketCols, r.PathValue("id"), currentUser(r).CoupleID, title, categories))
+		where id::text = $1 and couple_id = $2 returning `+bucketCols, r.PathValue("id"), currentUser(r).CoupleID, in.Title, in.Categories))
 	a.respondBucket(w, r, item, err)
 }
 

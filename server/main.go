@@ -304,7 +304,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.touches(a.handleArchiveQuestion, areaDecide)))
 
 	mux.HandleFunc("GET /api/bucket", a.requireCouple(a.handleListBucket))
-	mux.HandleFunc("POST /api/bucket", a.requireCouple(a.touches(a.handleCreateBucket, areaBucket)))
+	mux.HandleFunc("POST /api/bucket", a.requireCouple(a.touches(a.handleCreateBucket, areaBucket, areaFood)))
 	mux.HandleFunc("PUT /api/bucket/{id}", a.requireCouple(a.touches(a.handleUpdateBucket, areaBucket)))
 	mux.HandleFunc("PUT /api/bucket/{id}/done", a.requireCouple(a.touches(a.handleDoneBucket, areaBucket)))
 	mux.HandleFunc("DELETE /api/bucket/{id}", a.requireCouple(a.touches(a.handleDeleteBucket, areaBucket)))

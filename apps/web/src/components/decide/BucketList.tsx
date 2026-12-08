@@ -3,9 +3,10 @@ import { useState } from "react";
 import { createBucket, deleteBucket, setBucketDone, updateBucket, type IBucketItem, type TBucketCategory } from "../../api";
 import { BUCKET_CATEGORIES, filterBucket, toggleCategory, type TBucketFilter } from "../../bucket";
 import { formatRelativeTime } from "../../dates";
+import { cleanFoodName, hasFoodNamed } from "../../foods";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { queryKeys, useBucket, useMe } from "../../queries";
+import { queryKeys, useBucket, useFoods, useMe } from "../../queries";
 import { PageFooter } from "../PageFooter";
 import { useToast } from "../Toast";
 import { Button, cx, Modal } from "../ui";
@@ -13,6 +14,8 @@ import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { WhisperHeader } from "./WhisperHeader";
 
 const TITLE_MAX = 60;
+// 서버의 foodNameMaxRunes와 맞춘다.
+const FOOD_NAME_MAX = 30;
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
@@ -171,15 +174,22 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
   const [isBusy, setIsBusy] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string>();
-  const canSave = title.trim().length > 0 && !isBusy;
+  // 먹기를 골랐을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
+  const [wantsFood, setWantsFood] = useState(false);
+  const addsFood = wantsFood && categories.includes("eat");
+  const [foodName, setFoodName] = useState("");
+  const foods = useFoods().data?.items;
+  const isFoodKnown = addsFood && hasFoodNamed(foods ?? [], foodName);
+  const canSave = title.trim().length > 0 && (!addsFood || cleanFoodName(foodName) !== "") && !isBusy;
 
-  const run = (task: () => Promise<unknown>, done: string) => {
+  // task가 돌려준 글을 토스트로 띄운다. 없으면 done을 띄운다.
+  const run = (task: () => Promise<string | void>, done: string) => {
     setIsBusy(true);
     setError(undefined);
     task()
-      .then(() => {
+      .then(note => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.bucket });
-        toast(done);
+        toast(note ?? done);
         onClose();
       })
       .catch(reason => {
@@ -191,7 +201,13 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
   const save = () => {
     if (!canSave) return;
     const input = { title: title.trim(), categories };
-    run(() => (item ? updateBucket(item.id, input) : createBucket(input)), item ? "고쳤어요" : "버킷리스트에 담았어요");
+    if (item) return run(() => updateBucket(item.id, input).then(() => undefined), "고쳤어요");
+    run(async () => {
+      const created = await createBucket(addsFood ? { ...input, foodName: cleanFoodName(foodName) } : input);
+      if (created.foodAdded === undefined) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.foods });
+      return created.foodAdded ? "버킷리스트와 먹도감에 담았어요" : "버킷리스트에 담았어요. 먹도감에는 이미 있는 음식이에요";
+    }, "버킷리스트에 담았어요");
   };
 
   return (
@@ -245,6 +261,38 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
             })}
           </div>
         </fieldset>
+        {!item && categories.includes("eat") && (
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center gap-2.5 self-start text-[0.95rem]">
+              <input
+                type="checkbox"
+                checked={wantsFood}
+                onChange={event => {
+                  haptic("selection");
+                  setWantsFood(event.target.checked);
+                }}
+                className="size-5 accent-ink"
+              />
+              먹도감에 추가
+            </label>
+            {addsFood && (
+              <label className="flex flex-col gap-1.5">
+                <span className="sr-only">먹도감에 담을 음식 이름</span>
+                <input
+                  autoFocus
+                  value={foodName}
+                  maxLength={FOOD_NAME_MAX}
+                  placeholder="음식 이름. 예: 소금빵"
+                  onChange={event => setFoodName(event.target.value)}
+                  className="h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
+                />
+                <span className={cx("text-[0.8rem] break-keep", isFoodKnown ? "text-thread" : "text-muted")}>
+                  {isFoodKnown ? "이미 먹도감에 있는 음식이라 버킷리스트에만 담아요." : "먹도감에 먹을 음식으로 담아 둬요."}
+                </span>
+              </label>
+            )}
+          </div>
+        )}
         {error && <p className="text-[0.85rem] text-thread">{error}</p>}
         {isConfirming && item ? (
           <div className="flex items-center justify-end gap-1">
