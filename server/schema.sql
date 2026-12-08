@@ -42,7 +42,9 @@ create table if not exists refresh_tokens (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_refresh_tokens_user_id on refresh_tokens (user_id);
+-- prev_hash는 이 토큰을 내줄 때 받은 토큰이다. 이 토큰이 갱신에 쓰이면 prev_hash의 토큰에 rotated_at을 적고 더 받지 않는다.
 alter table refresh_tokens add column if not exists rotated_at timestamptz;
+alter table refresh_tokens add column if not exists prev_hash bytea;
 
 -- 바이트를 users에 두면 사용자를 읽는 모든 조회에 이미지가 딸려 와서 따로 둔다.
 create table if not exists user_avatars (

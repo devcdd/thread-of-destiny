@@ -33,10 +33,10 @@ import (
 const (
 	accessTokenTTL  = time.Hour
 	refreshTokenTTL = 60 * 24 * time.Hour
-	// 갱신 응답을 받기 전에 앱이 백그라운드로 가거나 다른 탭이 같은 토큰으로 갱신해도 로그아웃되지 않게, 바꾼 토큰을 잠깐 더 받아 준다.
-	refreshGracePeriod = time.Minute
-	kakaoStateTTL      = 10 * time.Minute
-	authCodeTTL        = 2 * time.Minute
+	// 물러났거나 만료된 refresh token이 다시 들어왔을 때 거절한 이유를 로그에 적으려고 이만큼 더 남겨 둔다.
+	retiredRefreshTokenTTL = 7 * 24 * time.Hour
+	kakaoStateTTL          = 10 * time.Minute
+	authCodeTTL            = 2 * time.Minute
 
 	appleIssuer  = "https://appleid.apple.com"
 	appleKeysURL = "https://appleid.apple.com/auth/keys"
@@ -87,7 +87,8 @@ func (a *app) parseServerToken(raw, typ string) (*serverClaims, error) {
 	return &claims, nil
 }
 
-func (a *app) issueSession(ctx context.Context, u user) (sessionResponse, error) {
+// prevHash는 이 세션을 내주려고 받은 refresh token의 해시다. 로그인으로 새로 시작하는 세션이면 nil이다.
+func (a *app) issueSession(ctx context.Context, u user, prevHash []byte) (sessionResponse, error) {
 	access, err := a.signServerToken("access", u.ID, accessTokenTTL, serverClaims{})
 	if err != nil {
 		return sessionResponse{}, err
@@ -97,8 +98,8 @@ func (a *app) issueSession(ctx context.Context, u user) (sessionResponse, error)
 		return sessionResponse{}, err
 	}
 	refresh := base64.RawURLEncoding.EncodeToString(raw)
-	if _, err := a.db.Exec(ctx, `insert into refresh_tokens (token_hash, user_id, expires_at) values ($1, $2, $3)`,
-		hashToken(refresh), u.ID, a.now().Add(refreshTokenTTL)); err != nil {
+	if _, err := a.db.Exec(ctx, `insert into refresh_tokens (token_hash, user_id, expires_at, prev_hash) values ($1, $2, $3, $4)`,
+		hashToken(refresh), u.ID, a.now().Add(refreshTokenTTL), prevHash); err != nil {
 		return sessionResponse{}, err
 	}
 	return sessionResponse{
@@ -224,7 +225,7 @@ func (a *app) handleDevSignIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) respondSession(w http.ResponseWriter, r *http.Request, u user) {
-	session, err := a.issueSession(r.Context(), u)
+	session, err := a.issueSession(r.Context(), u, nil)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -642,7 +643,8 @@ func (a *app) doJSON(req *http.Request, out any) error {
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-// 한 번 쓴 refresh token은 refreshGracePeriod가 지나면 받지 않아서, 훔친 토큰을 나중에 다시 쓰면 실패하게 한다.
+// refresh token은 쓸 때마다 새것으로 바꿔 준다. 바꿔 준 토큰이 클라이언트에 닿았는지는 그 토큰이 돌아와야 알 수 있어서,
+// 받은 토큰은 그때까지 살려 둔다. 응답이 가는 길에 사라져도 클라이언트는 들고 있던 토큰으로 다시 바꿀 수 있다.
 func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RefreshToken string `json:"refreshToken"`
@@ -651,26 +653,67 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "refreshToken이 필요합니다")
 		return
 	}
-	var userID string
-	grace := refreshGracePeriod.Seconds()
-	if _, err := a.db.Exec(r.Context(), `delete from refresh_tokens where rotated_at < now() - make_interval(secs => $1)`, grace); err != nil {
+	ctx := r.Context()
+	hash := hashToken(body.RefreshToken)
+	var (
+		userID    string
+		prevHash  []byte
+		expiresAt time.Time
+		rotatedAt *time.Time
+	)
+	err := a.db.QueryRow(ctx, `select user_id::text, prev_hash, expires_at, rotated_at from refresh_tokens where token_hash = $1`, hash).
+		Scan(&userID, &prevHash, &expiresAt, &rotatedAt)
+	now := a.now()
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		rejectRefresh(w, "없는 토큰")
+		return
+	case err != nil:
+		a.internalError(w, r, err)
+		return
+	case rotatedAt != nil:
+		rejectRefresh(w, fmt.Sprintf("user=%s 다음 토큰이 쓰여서 %s 전에 물러난 토큰", userID, now.Sub(*rotatedAt).Round(time.Second)))
+		return
+	case !expiresAt.After(now):
+		rejectRefresh(w, fmt.Sprintf("user=%s %s 전에 만료된 토큰", userID, now.Sub(expiresAt).Round(time.Second)))
+		return
+	}
+	if prevHash != nil {
+		// 이 토큰이 돌아왔으니 이 토큰을 내줄 때 받은 토큰과, 같은 토큰으로 내줬지만 클라이언트에 닿지 않은 토큰을 물린다.
+		if _, err := a.db.Exec(ctx, `update refresh_tokens set rotated_at = now()
+			where rotated_at is null and token_hash <> $1 and (token_hash = $2 or prev_hash = $2)`, hash, prevHash); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+	}
+	u, err := a.getUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		rejectRefresh(w, fmt.Sprintf("user=%s 없는 사용자", userID))
+		return
+	}
+	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	err := a.db.QueryRow(r.Context(), `update refresh_tokens set rotated_at = coalesce(rotated_at, now())
-		where token_hash = $1 and expires_at > now() and (rotated_at is null or rotated_at >= now() - make_interval(secs => $2))
-		returning user_id::text`,
-		hashToken(body.RefreshToken), grace).Scan(&userID)
+	session, err := a.issueSession(ctx, u, hash)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "다시 로그인해 주세요")
+		a.internalError(w, r, err)
 		return
 	}
-	u, err := a.getUser(r.Context(), userID)
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
-		return
-	}
-	a.respondSession(w, r, u)
+	writeJSON(w, http.StatusOK, session)
+}
+
+// 화면은 401을 받으면 세션을 지우므로, 토큰을 정말 받을 수 없을 때만 부른다. DB 오류는 500으로 답해서 세션을 남긴다.
+func rejectRefresh(w http.ResponseWriter, reason string) {
+	log.Printf("refresh 거절: %s", reason)
+	writeError(w, http.StatusUnauthorized, "다시 로그인해 주세요")
+}
+
+// pruneRefreshTokens는 물러났거나 만료된 지 retiredRefreshTokenTTL이 지난 토큰을 지운다.
+func (a *app) pruneRefreshTokens(ctx context.Context) error {
+	_, err := a.db.Exec(ctx, `delete from refresh_tokens
+		where rotated_at < now() - make_interval(secs => $1) or expires_at < now() - make_interval(secs => $1)`, retiredRefreshTokenTTL.Seconds())
+	return err
 }
 
 func (a *app) handleSignOut(w http.ResponseWriter, r *http.Request) {
@@ -681,7 +724,11 @@ func (a *app) handleSignOut(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "refreshToken이 필요합니다")
 		return
 	}
-	if _, err := a.db.Exec(r.Context(), `delete from refresh_tokens where token_hash = $1`, hashToken(body.RefreshToken)); err != nil {
+	// 아직 물러나지 않은 앞뒤 토큰도 같은 세션이라 함께 지운다. 남겨 두면 로그아웃한 뒤에도 그 토큰으로 들어올 수 있다.
+	if _, err := a.db.Exec(r.Context(), `with me as (select token_hash, prev_hash from refresh_tokens where token_hash = $1)
+		delete from refresh_tokens t using me
+		where t.token_hash = me.token_hash or t.prev_hash = me.token_hash or t.token_hash = me.prev_hash or t.prev_hash = me.prev_hash`,
+		hashToken(body.RefreshToken)); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

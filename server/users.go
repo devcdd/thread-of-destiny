@@ -251,7 +251,7 @@ func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // runAccountPurge는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다. 서버가 꺼질 때까지 돈다.
-// 오래된 접속일 기록도 같은 주기로 지운다.
+// 오래된 접속일 기록과 refresh token도 같은 주기로 지운다.
 func (a *app) runAccountPurge(ctx context.Context) {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
@@ -271,6 +271,9 @@ func (a *app) runAccountPurge(ctx context.Context) {
 		}
 		if err := a.pruneActiveDays(ctx); err != nil {
 			log.Printf("prune active days: %v", err)
+		}
+		if err := a.pruneRefreshTokens(ctx); err != nil {
+			log.Printf("prune refresh tokens: %v", err)
 		}
 		select {
 		case <-ctx.Done():
