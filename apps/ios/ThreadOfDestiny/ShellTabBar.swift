@@ -57,8 +57,6 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
     private var renderedTabs: [WebShell.TabItem] = []
     // UITabBarController는 탭바를 보인 채로 시작한다.
     private var isBarShown = true
-    // 상태 표시줄 자리. iOS 26부터 그 밑으로 지나가는 웹 내용을 시스템이 흐리게 가린다.
-    private let statusBarEdge = UIView()
 
     init(shell: WebShell) {
         self.shell = shell
@@ -87,24 +85,14 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
         }
         shell.webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         if #available(iOS 26, *) {
-            // 상태 표시줄 위에 떠 있는 요소가 있다고 알려야 스크롤뷰가 그 아래에 가장자리 효과를 그린다. 누르는 것은 막지 않는다.
-            statusBarEdge.isUserInteractionEnabled = false
-            let interaction = UIScrollEdgeElementContainerInteraction()
-            interaction.scrollView = shell.webView.scrollView
-            interaction.edge = .top
-            statusBarEdge.addInteraction(interaction)
-            shell.webView.scrollView.topEdgeEffect.style = .soft
-            view.addSubview(statusBarEdge)
+            // 시스템 가장자리 효과는 상태 표시줄 아래까지 번져서 끈다. 상태 표시줄 자리는 웹이 그 높이만큼만 흐리게 가린다.
+            shell.webView.scrollView.topEdgeEffect.isHidden = true
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if let selectedViewController { attachWebView(to: selectedViewController) }
-        if statusBarEdge.superview === view {
-            view.bringSubviewToFront(statusBarEdge)
-            statusBarEdge.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.safeAreaInsets.top)
-        }
     }
 
     /// 웹뷰를 고른 탭 화면에 넣는다. 탭 화면 밖에 두면 WebKit이 safe area를 웹에 넘기지 않아 env(safe-area-inset-*)가 0이 된다.
