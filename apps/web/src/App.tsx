@@ -233,6 +233,8 @@ const AppBody = () => {
   const usesNativeEdge = hasNativeEdge && showTabs !== undefined;
   // 효과는 웹 위에 그려져서 팝업의 어두운 막과 오류 띠까지 뿌옇게 덮는다. 그때와 스크롤되지 않는 전체 화면에서는 끈다.
   const nativeEdge = usesNativeEdge && !isFullScreen && !isOverlayOpen && !error ? "shown" : "hidden";
+  // 효과는 상태 표시줄 아래로 30pt쯤 더 번져서, 맨 위에 있을 때 첫 줄이 흐려지지 않게 그만큼 내려서 시작한다.
+  const edgeSpace = usesNativeEdge && !isFullScreen ? "[&_main]:pt-[calc(env(safe-area-inset-top)+1.25rem)]" : undefined;
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
@@ -431,7 +433,7 @@ const AppBody = () => {
         ))}
       {me && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
-        <div key={me.user.id} className={tabSpace}>
+        <div key={me.user.id} className={cx(tabSpace, edgeSpace)}>
           {renderPage(me)}
           {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
           {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher />}
