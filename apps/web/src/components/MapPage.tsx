@@ -288,7 +288,7 @@ const MeetingHearts = ({
         ))}
       </div>
       <span className="absolute top-7 left-1/2 -translate-x-1/2 rounded-full bg-thread px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-white shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
-        꽁냥꽁냥 · {formatTravelTime(left)} 뒤 출발
+        꽁냥꽁냥 · {formatTravelTime(Math.ceil(left))} 뒤 출발
       </span>
     </div>,
     holder,
