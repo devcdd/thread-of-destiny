@@ -44,8 +44,75 @@ export const formatEatenDay = (day: string, today: string) => {
 /** 서버의 cleanFoodName처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */
 export const cleanFoodName = (name: string) => name.trim().split(/\s+/).join(" ");
 
-/** 먹도감에 같은 이름이 이미 있는지. 서버처럼 공백과 영문 대소문자 차이는 같은 이름으로 본다. except는 고치는 중인 음식의 id다 */
+/** 같은 음식인지 가리는 열쇠. 서버의 food_items_couple_name_key처럼 띄어쓰기와 영문 대소문자를 뺀다 */
+export const foodNameKey = (name: string) => name.replace(/\s+/g, "").toLowerCase();
+
+/** 먹도감에 같은 이름이 이미 있는지. 띄어쓰기와 영문 대소문자만 다르면 같은 이름으로 본다. except는 고치는 중인 음식의 id다 */
 export const hasFoodNamed = (items: IFoodItem[], name: string, except?: string) => {
-  const key = cleanFoodName(name).toLowerCase();
-  return key !== "" && items.some(item => item.id !== except && item.name.toLowerCase() === key);
+  const key = foodNameKey(name);
+  return key !== "" && items.some(item => item.id !== except && foodNameKey(item.name) === key);
+};
+
+const SYLLABLE_START = 0xac00;
+const SYLLABLE_END = 0xd7a3;
+const VOWEL_COUNT = 21;
+const SYLLABLES_PER_VOWEL = 28;
+const SYLLABLES_PER_CHOSEONG = VOWEL_COUNT * SYLLABLES_PER_VOWEL;
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+// 유니코드의 받침 순서다. 겹받침은 풀어서 두 글자로 적는다.
+const JONGSEONG = "|ㄱ|ㄲ|ㄱㅅ|ㄴ|ㄴㅈ|ㄴㅎ|ㄷ|ㄹ|ㄹㄱ|ㄹㅁ|ㄹㅂ|ㄹㅅ|ㄹㅌ|ㄹㅍ|ㄹㅎ|ㅁ|ㅂ|ㅂㅅ|ㅅ|ㅆ|ㅇ|ㅈ|ㅊ|ㅋ|ㅌ|ㅍ|ㅎ".split("|");
+// ㅗ, ㅜ, ㅡ는 모음을 더 치면 ㅘ, ㅝ, ㅢ 같은 겹모음이 된다. 값은 그 모음에서 이어지는 겹모음까지의 개수다.
+const VOWEL_SPAN: Record<number, number> = { 8: 4, 13: 4, 18: 2 };
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const charRange = (start: number, count: number) => `${String.fromCharCode(start)}-${String.fromCharCode(start + count - 1)}`;
+
+const choseongRange = (jamo: string) => charRange(SYLLABLE_START + CHOSEONG.indexOf(jamo) * SYLLABLES_PER_CHOSEONG, SYLLABLES_PER_CHOSEONG);
+
+/**
+ * 치는 중인 마지막 글자와 맞는 글자들의 정규식.
+ * 한글은 조합이 끝나기 전에 모양이 바뀌어서(마라탕을 치는 중의 "말") 글자 그대로 비교하면 목록이 깜빡인다
+ */
+const typingCharPattern = (char: string) => {
+  if (char.length === 1 && CHOSEONG.includes(char)) return `[${char}${choseongRange(char)}]`;
+  const code = char.charCodeAt(0);
+  if (char.length !== 1 || code < SYLLABLE_START || code > SYLLABLE_END) return escapeRegExp(char);
+  const offset = code - SYLLABLE_START;
+  const base = code - (offset % SYLLABLES_PER_VOWEL);
+  const tail = JONGSEONG[offset % SYLLABLES_PER_VOWEL] ?? "";
+  if (tail === "") {
+    const vowel = Math.floor(offset / SYLLABLES_PER_VOWEL) % VOWEL_COUNT;
+    return `[${charRange(base, SYLLABLES_PER_VOWEL * (VOWEL_SPAN[vowel] ?? 1))}]`;
+  }
+  // 받침은 더 쳐서 겹받침이 되거나(달, 닭), 마지막 자음이 다음 글자의 첫소리로 넘어간다(말, 마라).
+  const grown = JONGSEONG.flatMap((each, index) => (each.startsWith(tail) ? [String.fromCharCode(base + index)] : [])).join("");
+  const kept = String.fromCharCode(base + JONGSEONG.indexOf(tail.slice(0, -1)));
+  return `(?:[${grown}]|${kept}[${choseongRange(tail.slice(-1))}])`;
+};
+
+/**
+ * 이름을 치는 동안 보여 줄, 이미 담은 비슷한 음식.
+ * 같은 이름이 맨 앞이고, 치는 글자로 시작하는 이름, 그 글자가 들어 있는 이름, 치는 이름 안에 통째로 들어 있는 이름 순이다.
+ * except는 고치는 중인 음식의 id다
+ */
+export const suggestFoods = <T extends IFoodItem>(items: T[], name: string, except?: string, limit = 5) => {
+  const key = foodNameKey(name);
+  if (key === "") return [];
+  const chars = [...key];
+  const pattern = new RegExp(escapeRegExp(chars.slice(0, -1).join("")) + typingCharPattern(chars.at(-1) ?? ""));
+  const rankOf = (item: T) => {
+    const itemKey = foodNameKey(item.name);
+    if (itemKey === key) return 0;
+    const at = itemKey.search(pattern);
+    if (at >= 0) return at === 0 ? 1 : 2;
+    return itemKey.length >= 2 && key.includes(itemKey) ? 3 : -1;
+  };
+  return items
+    .filter(item => item.id !== except)
+    .map(item => ({ item, rank: rankOf(item) }))
+    .filter(each => each.rank >= 0)
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, limit)
+    .map(each => each.item);
 };

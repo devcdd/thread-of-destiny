@@ -3,7 +3,7 @@ import { useState } from "react";
 import { createBucket, deleteBucket, setBucketDone, updateBucket, type IBucketItem, type TBucketCategory } from "../../api";
 import { BUCKET_CATEGORIES, filterBucket, toggleCategory, type TBucketFilter } from "../../bucket";
 import { formatRelativeTime } from "../../dates";
-import { cleanFoodName, hasFoodNamed } from "../../foods";
+import { cleanFoodName, hasFoodNamed, suggestFoods } from "../../foods";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { queryKeys, useBucket, useFoods, useMe } from "../../queries";
@@ -180,6 +180,7 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
   const [foodName, setFoodName] = useState("");
   const foods = useFoods().data?.items;
   const isFoodKnown = addsFood && hasFoodNamed(foods ?? [], foodName);
+  const similarFoods = addsFood && !isFoodKnown ? suggestFoods(foods ?? [], foodName, undefined, 3) : [];
   const canSave = title.trim().length > 0 && (!addsFood || cleanFoodName(foodName) !== "") && !isBusy;
 
   // task가 돌려준 글을 토스트로 띄운다. 없으면 done을 띄운다.
@@ -287,7 +288,11 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
                   className="h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
                 />
                 <span className={cx("text-[0.8rem] break-keep", isFoodKnown ? "text-thread" : "text-muted")}>
-                  {isFoodKnown ? "이미 먹도감에 있는 음식이라 버킷리스트에만 담아요." : "먹도감에 먹을 음식으로 담아 둬요."}
+                  {isFoodKnown
+                    ? "이미 먹도감에 있는 음식이라 버킷리스트에만 담아요."
+                    : similarFoods.length > 0
+                      ? `먹도감에 비슷한 음식이 있어요: ${similarFoods.map(food => food.name).join(", ")}`
+                      : "먹도감에 먹을 음식으로 담아 둬요."}
                 </span>
               </label>
             )}

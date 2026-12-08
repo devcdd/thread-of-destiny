@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
-import { cleanFoodName, countFoods, filterFoods, formatEatenDay, formatFoodNo, hasFoodNamed, numberFoods, searchFoods, sortFoods } from "./foods";
+import { cleanFoodName, countFoods, filterFoods, formatEatenDay, formatFoodNo, hasFoodNamed, numberFoods, searchFoods, sortFoods, suggestFoods } from "./foods";
 
 const food = (name: string, eatenOn: string | null): IFoodItem => ({
   id: name,
@@ -59,9 +59,12 @@ describe("formatEatenDay", () => {
 describe("hasFoodNamed", () => {
   const withEnglish = [...foods, food("Egg Tart", null)];
 
-  it("공백과 영문 대소문자가 달라도 같은 이름으로 본다", () => {
+  it("띄어쓰기와 영문 대소문자가 달라도 같은 이름으로 본다", () => {
     expect(hasFoodNamed(withEnglish, "  마라탕 ")).toBe(true);
+    expect(hasFoodNamed(withEnglish, "마 라 탕")).toBe(true);
     expect(hasFoodNamed(withEnglish, "egg   tart")).toBe(true);
+    expect(hasFoodNamed(withEnglish, "EGGTART")).toBe(true);
+    expect(hasFoodNamed([food("한강 라면", null)], "한강라면")).toBe(true);
     expect(hasFoodNamed(withEnglish, "마라")).toBe(false);
     expect(hasFoodNamed(withEnglish, "   ")).toBe(false);
   });
@@ -69,6 +72,49 @@ describe("hasFoodNamed", () => {
   it("고치는 중인 음식은 빼고 본다", () => {
     expect(hasFoodNamed(withEnglish, "마라탕", "마라탕")).toBe(false);
     expect(hasFoodNamed(withEnglish, "훠궈", "마라탕")).toBe(true);
+  });
+});
+
+describe("suggestFoods", () => {
+  const items = ["마라샹궈", "닭갈비", "마라탕", "양념 마라탕", "과자", "Egg Tart", "소금빵", "닭"].map(name => food(name, null));
+  const names = (name: string, except?: string, limit?: number) => suggestFoods(items, name, except, limit).map(item => item.name);
+
+  it("같은 이름, 그 글자로 시작하는 이름, 글자가 들어 있는 이름 순으로 준다", () => {
+    expect(names("마라탕")).toEqual(["마라탕", "양념 마라탕"]);
+    expect(names("마라")).toEqual(["마라샹궈", "마라탕", "양념 마라탕"]);
+    expect(names("eggt")).toEqual(["Egg Tart"]);
+  });
+
+  it("띄어쓰기가 달라도 찾는다", () => {
+    expect(names("양념마라 탕")).toEqual(["양념 마라탕", "마라탕"]);
+    expect(names("eggtart")).toEqual(["Egg Tart"]);
+  });
+
+  it("한글을 조합하는 중에도 찾는다", () => {
+    expect(names("ㅁ")).toEqual(["마라샹궈", "마라탕", "양념 마라탕"]);
+    expect(names("말")).toEqual(["마라샹궈", "마라탕", "양념 마라탕"]);
+    expect(names("마랕")).toEqual(["마라탕", "양념 마라탕"]);
+    expect(names("달")).toEqual(["닭갈비", "닭"]);
+    expect(names("닭ㄱ")).toEqual(["닭갈비"]);
+    expect(names("닭가")).toEqual(["닭갈비"]);
+    expect(names("고")).toEqual(["과자"]);
+    expect(names("소그")).toEqual(["소금빵"]);
+  });
+
+  it("치는 이름 안에 통째로 들어 있는 음식도 준다", () => {
+    expect(names("매운 마라탕면")).toEqual(["마라탕"]);
+    expect(names("닭")).toEqual(["닭", "닭갈비"]);
+  });
+
+  it("고치는 중인 음식은 빼고, 개수를 넘기지 않는다", () => {
+    expect(names("마라탕", "마라탕")).toEqual(["양념 마라탕"]);
+    expect(names("마", undefined, 2)).toEqual(["마라샹궈", "마라탕"]);
+  });
+
+  it("빈 이름이나 맞는 음식이 없으면 비어 있다", () => {
+    expect(names("  ")).toEqual([]);
+    expect(names("(")).toEqual([]);
+    expect(names("떡볶이")).toEqual([]);
   });
 });
 

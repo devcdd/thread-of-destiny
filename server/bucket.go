@@ -123,7 +123,7 @@ func (a *app) handleCreateBucket(w http.ResponseWriter, r *http.Request) {
 	var foodAdded *bool
 	if in.FoodName != nil {
 		tag, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name) values ($1, $2, $3)
-			on conflict (couple_id, lower(name)) do nothing`, u.CoupleID, u.ID, *in.FoodName)
+			on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing`, u.CoupleID, u.ID, *in.FoodName)
 		if err != nil {
 			a.internalError(w, r, err)
 			return

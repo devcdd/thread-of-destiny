@@ -539,7 +539,7 @@ create table if not exists bucket_items (
     done_by uuid references users(id) on delete set null
 );
 create index if not exists bucket_items_couple on bucket_items (couple_id, created_at desc);
--- 먹도감. 두 사람이 먹고 싶은 음식을 담아 두고, 같이 먹으면 eaten_on에 먹은 날을 적는다. 한 커플 안에서 같은 이름은 한 번만 담는다.
+-- 먹도감. 두 사람이 먹고 싶은 음식을 담아 두고, 같이 먹으면 eaten_on에 먹은 날을 적는다.
 -- 사진은 한 장이고, 파일 이름이 photo_id라 끄적끄적 사진과 같은 폴더에 둔다.
 create table if not exists food_items (
     id uuid primary key default gen_random_uuid(),
@@ -554,5 +554,7 @@ create table if not exists food_items (
     photo_height int,
     photo_bytes int
 );
-create unique index if not exists food_items_couple_name on food_items (couple_id, lower(name));
+-- 띄어쓰기와 영문 대소문자만 다른 이름은 같은 음식으로 본다. 이름에 남는 공백은 cleanFoodName이 ' ' 한 칸으로 줄여 둔 것뿐이다.
+drop index if exists food_items_couple_name;
+create unique index if not exists food_items_couple_name_key on food_items (couple_id, lower(replace(name, ' ', '')));
 create index if not exists food_items_couple on food_items (couple_id, created_at);

@@ -5,12 +5,14 @@ import {
   cleanFoodName,
   countFoods,
   filterFoods,
+  foodNameKey,
   formatEatenDay,
   formatFoodNo,
   hasFoodNamed,
   numberFoods,
   searchFoods,
   sortFoods,
+  suggestFoods,
   type INumberedFood,
   type TFoodFilter,
   type TFoodSort,
@@ -121,7 +123,17 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           </ul>
         </>
       )}
-      {editing !== undefined && <FoodEditor item={editing} items={items ?? []} today={me.today} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && (
+        // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
+        <FoodEditor
+          key={editing?.id ?? "new"}
+          item={editing}
+          items={numbered ?? []}
+          today={me.today}
+          onOpen={setEditing}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </main>
   );
 };
@@ -205,8 +217,41 @@ const FoodCard = ({
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
+/** 이름을 치는 동안 보여 주는, 이미 담은 비슷한 음식. 누르면 그 음식을 연다 */
+const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; name: string; today: string; onOpen: (food: INumberedFood) => void }) => (
+  <ul aria-label="이미 담은 비슷한 음식" className="overflow-hidden rounded-xl border border-line">
+    {foods.map(food => (
+      <li key={food.id} className="border-b border-line last:border-b-0">
+        <button
+          type="button"
+          onClick={() => onOpen(food)}
+          className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-ink/4 active:opacity-60"
+        >
+          <span className="shrink-0 font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
+          <span className={cx("min-w-0 flex-1 truncate text-[0.9rem] font-bold", foodNameKey(food.name) === foodNameKey(name) && "text-thread")}>
+            {food.name}
+          </span>
+          <span className="shrink-0 text-[0.75rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "아직 못 먹음"}</span>
+        </button>
+      </li>
+    ))}
+  </ul>
+);
+
 /** item이 null이면 새로 담고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다 */
-const FoodEditor = ({ item, items, today, onClose }: { item: IFoodItem | null; items: IFoodItem[]; today: string; onClose: () => void }) => {
+const FoodEditor = ({
+  item,
+  items,
+  today,
+  onOpen,
+  onClose,
+}: {
+  item: IFoodItem | null;
+  items: INumberedFood[];
+  today: string;
+  onOpen: (food: INumberedFood) => void;
+  onClose: () => void;
+}) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -233,6 +278,8 @@ const FoodEditor = ({ item, items, today, onClose }: { item: IFoodItem | null; i
   const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
   const photoUrl = picked?.url ?? keptPhoto?.url;
   const isDuplicate = hasFoodNamed(items, name, savedId);
+  // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
+  const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
   const canSave = cleanFoodName(name) !== "" && !isDuplicate && (!isEaten || eatenOn !== "") && !isBusy && !isConverting;
 
   const pick = async (file: File | undefined) => {
@@ -309,23 +356,29 @@ const FoodEditor = ({ item, items, today, onClose }: { item: IFoodItem | null; i
           void save();
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="sr-only">음식 이름</span>
-          <input
-            autoFocus={!item}
-            value={name}
-            maxLength={NAME_MAX}
-            placeholder="예: 마라탕"
-            onChange={event => setName(event.target.value)}
-            className={FIELD}
-          />
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col">
+            <span className="sr-only">음식 이름</span>
+            <input
+              autoFocus={!item}
+              value={name}
+              maxLength={NAME_MAX}
+              placeholder="예: 마라탕"
+              autoComplete="off"
+              onChange={event => setName(event.target.value)}
+              className={FIELD}
+            />
+          </label>
           <span className="flex justify-between gap-2 text-[0.75rem] text-muted">
-            <span className="break-keep text-thread">{isDuplicate && "이미 먹도감에 있는 음식이에요."}</span>
+            <span aria-live="polite" className={cx("break-keep", isDuplicate && "text-thread")}>
+              {isDuplicate ? "이미 먹도감에 있는 음식이에요." : similar.length > 0 && "비슷한 음식이 이미 있어요. 누르면 그 음식을 열어요."}
+            </span>
             <span className="shrink-0 tabular-nums">
               {[...name].length}/{NAME_MAX}
             </span>
           </span>
-        </label>
+          {similar.length > 0 && <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />}
+        </div>
         <div className="flex flex-col gap-2">
           <Segmented
             options={[

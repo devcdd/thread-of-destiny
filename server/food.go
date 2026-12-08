@@ -54,7 +54,7 @@ func scanFood(row pgx.Row, extra ...any) (foodItem, error) {
 	return f, nil
 }
 
-// cleanFoodName은 앞뒤와 사이의 공백을 한 칸으로 줄인다. 띄어쓰기만 다른 같은 음식이 두 칸을 차지하지 않게 한다.
+// cleanFoodName은 앞뒤와 사이의 공백을 ' ' 한 칸으로 줄인다. food_items_couple_name_key가 ' '만 빼고 같은 이름인지 봐서, 탭이나 줄바꿈을 남기면 안 된다.
 func cleanFoodName(s string) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {

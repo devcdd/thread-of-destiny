@@ -55,10 +55,11 @@ func TestSeedFoodNamesAreUnique(t *testing.T) {
 		if err != nil || name != f.name {
 			t.Fatalf("시드 음식 이름 %q가 규칙에 맞지 않습니다: %v", f.name, err)
 		}
-		if seen[strings.ToLower(name)] {
+		key := strings.ToLower(strings.ReplaceAll(name, " ", ""))
+		if seen[key] {
 			t.Fatalf("시드 음식 %q가 두 번 나옵니다", f.name)
 		}
-		seen[strings.ToLower(name)] = true
+		seen[key] = true
 		if f.eatenDaysAgo > f.daysAgo {
 			t.Fatalf("시드 음식 %q를 담기도 전에 먹었습니다", f.name)
 		}
