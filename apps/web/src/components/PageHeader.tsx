@@ -19,7 +19,9 @@ const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 
 export const PageHeader = ({ children, hasActions = false }: { children: ReactNode; hasActions?: boolean }) => (
   <>
     {/* 높이를 내용에 맡기면 화면마다 오른쪽 버튼의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
-    <header className="flex h-14 items-center gap-1 select-none">
+    {/* 스크롤해도 상태 표시줄 밑에 붙어 있다. 밑으로 지나가는 내용이 옆으로 비치지 않게 음수 여백으로 main의 좌우 여백까지 배경을 채운다. */}
+    {/* sticky가 쌓임 맥락을 만들어서 머리 안에서 연 팝업이 상태 표시줄 띠(z-30) 밑에 깔린다. 팝업이 열린 동안은 팝업 높이(z-45)로 올린다. */}
+    <header className="sticky top-[env(safe-area-inset-top)] z-20 -mx-3 flex h-14 items-center gap-1 bg-paper px-3 select-none has-[[role=dialog]]:z-[45] sm:-mx-6 sm:px-6">
       {children}
       {hasActions && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">

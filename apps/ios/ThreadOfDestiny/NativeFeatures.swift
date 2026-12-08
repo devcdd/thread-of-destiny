@@ -15,7 +15,7 @@ enum NativeFeatures {
             "openSettings", "share", "saveImage", "copy", "openInApp", "openExternal", "requestReview", "setTheme",
             "events", "setInAppHosts",
         ]
-        // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있으면 자기 띠를 빼고 state의 edge로 효과를 켜고 끈다.
+        // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }
         return list
     }()
