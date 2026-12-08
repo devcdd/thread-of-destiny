@@ -111,6 +111,14 @@ export const LightIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 부스터 불꽃. 오른쪽으로 가는 것의 꼬리에 붙게 왼쪽으로 뻗는다 */
+export const BoostFlameIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M44 12C34 12 28 15 22 18c4 0 5 2 2 3-8 0-15 1-21 3 6 2 13 3 21 3 3 1 2 3-2 3 6 3 12 6 22 6 4-6 4-18 0-24Z" fill="#f08a3c" strokeWidth={2.2} />
+    <path d="M44 18c-6 0-11 2-16 3.5-4 1-8 1.8-12 2.5 4 .7 8 1.5 12 2.5 5 1.5 10 3.5 16 3.5 2-4 2-8 0-12Z" fill="#f6cf5f" stroke="none" />
+  </Doodle>
+);
+
 export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   turtle: TurtleIcon,
   rabbit: RabbitIcon,

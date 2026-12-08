@@ -493,7 +493,7 @@ create table if not exists map_trips (
     reward_day date,
     grant_id uuid references point_grants(id) on delete set null
 );
--- 마주 오던 것과 만나 멈추기 시작한 때들. 만날 때마다 거기서 meetPause만큼 머물러서 arrives_at도 그만큼 늦다.
+-- 마주 오던 것과 만나 멈추기 시작한 때들. 만날 때마다 거기서 meetPause만큼 머물고 밀린 길을 meetBoost 안에 따라잡아서, arrives_at은 meetBoost만큼 늦다.
 alter table map_trips add column if not exists pauses timestamptz[] not null default '{}';
 -- 한 번만 멈출 수 있던 때의 열을 옮기고 없앤다.
 do $$

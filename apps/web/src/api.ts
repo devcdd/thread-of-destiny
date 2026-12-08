@@ -1078,7 +1078,7 @@ export interface IMapTrip {
   distanceKm: number;
   startedAt: string;
   arrivesAt: string;
-  /** 마주 오던 것과 만나 멈추는 때들. 만날 때마다 거기서 meetPauseSeconds만큼 머물고 arrivesAt도 그만큼 늦다. 예전 서버는 보내지 않는다 */
+  /** 마주 오던 것과 만나 멈추는 때들. 만날 때마다 거기서 meetPauseSeconds만큼 머물고, 다시 갈 때 밀린 길을 meetBoostSeconds 안에 따라잡는다. 예전 서버는 보내지 않는다 */
   pauses?: string[];
   /** 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다 */
   reward: number;
@@ -1098,6 +1098,8 @@ export interface IMapState {
   meetRewardsPerDay?: number;
   /** 만나서 머무는 시간(초). 예전 서버는 보내지 않는다 */
   meetPauseSeconds?: number;
+  /** 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 시간(초). 예전 서버는 보내지 않는다 */
+  meetBoostSeconds?: number;
 }
 
 export const getMap = () => request<IMapState>("/api/map");

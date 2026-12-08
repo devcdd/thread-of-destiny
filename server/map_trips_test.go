@@ -98,18 +98,26 @@ func TestMeetingWithPauses(t *testing.T) {
 		t.Fatalf("처음 만나는 때가 다르다: %v %v", ok, first)
 	}
 
-	// 만나면 둘 다 5분 머물러서 그만큼 늦게 닿는다.
+	// 만나면 둘 다 5분 머물고, 다시 갈 때 5초 동안 부스터로 5분어치 길을 따라잡아서 5초만 늦게 닿는다.
 	slow = slow.withPauses([]time.Time{first})
-	if !near(slow.ArrivesAt, at(105)) || slow.moving() != 100*time.Minute {
-		t.Fatalf("멈춘 만큼 늦게 닿아야 한다: %v %v", slow.ArrivesAt, slow.moving())
+	if !near(slow.ArrivesAt, at(100).Add(meetBoost)) || (slow.moving()-100*time.Minute).Abs() > time.Millisecond {
+		t.Fatalf("부스터를 쓴 시간만큼만 늦게 닿아야 한다: %v %v", slow.ArrivesAt, slow.moving())
 	}
 	if got := slow.progressAt(first.Add(3 * time.Minute)); math.Abs(got-slow.progressAt(first)) > 1e-9 {
 		t.Fatalf("멈춘 동안은 그 자리에 있어야 한다: %v", got)
 	}
+	// 부스터를 반쯤 쓰면 2분 30초어치, 다 쓰면 5분어치를 더 갔다.
+	resumed := first.Add(meetPause)
+	if got, want := slow.progressAt(resumed.Add(meetBoost/2)), slow.progressAt(first)+2.5/100; math.Abs(got-want) > 1e-6 {
+		t.Fatalf("부스터를 쓰는 동안은 60배로 가야 한다: %v %v", got, want)
+	}
+	if got, want := slow.progressAt(resumed.Add(meetBoost+time.Minute)), slow.progressAt(first)+6.0/100; math.Abs(got-want) > 1e-6 {
+		t.Fatalf("부스터가 끝나면 평소 빠르기로 가야 한다: %v %v", got, want)
+	}
 
-	// 한 번 멈춘 것도 새로 보낸 것과 다시 만난다. 60분째에 a는 5분 쉰 만큼 덜 가서 55분어치를 갔다.
+	// 한 번 멈춘 것도 새로 보낸 것과 다시 만난다. 60분째에 a는 부스터를 쓴 5초만큼 덜 가 있다.
 	second, spot, ok := meetingOf(slow, fast(60))
-	if !ok || !near(second, at(60+45.0/11)) {
+	if !ok || !near(second, at(60+(40+5.0/60)/11)) {
 		t.Fatalf("멈춘 적이 있어도 다시 만나야 한다: %v %v", ok, second)
 	}
 	if want := 127 + slow.progressAt(second); math.Abs(spot.Lng-want) > 1e-9 {
@@ -124,10 +132,21 @@ func TestMeetingWithPauses(t *testing.T) {
 	if !ok || !near(third, resting.Add(time.Duration(left*float64(2*time.Minute)))) {
 		t.Fatalf("멈춘 동안에는 서 있는 자리에서 만나야 한다: %v %v", ok, third)
 	}
-	// 멈춘 동안 또 만나 겹친 시간은 한 번만 세서, 마지막에 만난 때부터 5분 뒤에 다시 간다.
+	// 멈춘 동안 또 만나면 마지막에 만난 때부터 5분 뒤에 다시 가고, 머문 시간이 길어진 만큼 부스터도 오래 쓴다.
 	twice := slow.withPauses([]time.Time{first, third})
-	if want := at(100).Add(third.Add(meetPause).Sub(first)); !near(twice.ArrivesAt, want) {
+	rested := third.Add(meetPause).Sub(first)
+	if want := at(100).Add(time.Duration(float64(rested) / boostRate)); !near(twice.ArrivesAt, want) {
 		t.Fatalf("겹친 멈춤은 한 번만 세야 한다: %v %v", twice.ArrivesAt, want)
+	}
+
+	// 부스터를 2초 쓰다가 또 만나면, 못 따라잡은 3분어치를 다음 부스터로 넘겨서 8초 동안 쓴다.
+	again := resumed.Add(2 * time.Second)
+	boosted := slow.withPauses([]time.Time{first, again})
+	if want := at(100).Add(2*time.Second + 8*time.Second); !near(boosted.ArrivesAt, want) {
+		t.Fatalf("부스터를 쓰다 멈추면 남은 길을 다음에 따라잡아야 한다: %v %v", boosted.ArrivesAt, want)
+	}
+	if got, want := boosted.progressAt(again.Add(time.Minute)), slow.progressAt(first)+2.0/100; math.Abs(got-want) > 1e-6 {
+		t.Fatalf("부스터를 쓰다 멈춘 자리가 다르다: %v %v", got, want)
 	}
 
 	// 만남이 없던 일이 되면 멈춤을 빼고 도착을 되돌린다.

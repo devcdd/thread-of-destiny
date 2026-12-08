@@ -400,6 +400,35 @@ body {
   }
 }
 
+/* 지도에서 부스터를 쓰는 동안 꼬리의 불꽃이 일렁이고, 불똥이 뒤로 튀고, 몸이 잘게 떨린다 */
+@keyframes boost-flame {
+  from {
+    transform: scale(0.78, 0.9);
+  }
+  to {
+    transform: scale(1.12, 1.06);
+  }
+}
+@keyframes boost-spark {
+  from {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-26px) scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes boost-shake {
+  0%,
+  100% {
+    transform: translate(0, -1px) rotate(-2deg);
+  }
+  50% {
+    transform: translate(1px, 1px) rotate(-2deg);
+  }
+}
+
 /* 산책하면 공원을 왼쪽 끝에서 오른쪽 끝까지 통통 튀며 오간다 */
 @keyframes pet-walk {
   0%,

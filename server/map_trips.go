@@ -38,8 +38,14 @@ var travelerSpecs = []travelerSpec{
 // 빛처럼 바로 닿는 것을 번갈아 보내 계속 받지 못하게 막는다.
 const meetPoints, meetRewardsPerDay = 20, 3
 
-// 만나면 두 사람이 보낸 것이 그 자리에 이만큼 머물다 다시 간다. 도착도 그만큼 늦다.
+// 만나면 두 사람이 보낸 것이 그 자리에 이만큼 머물다 다시 간다.
 const meetPause = 5 * time.Minute
+
+// 다시 갈 때는 부스터를 써서, 머문 시간만큼 밀린 길을 이 시간 안에 따라잡는다. 그래서 도착은 이만큼만 늦다.
+const meetBoost = 5 * time.Second
+
+// 부스터를 쓰는 동안의 빠르기는 평소의 몇 배인지.
+const boostRate = float64(meetPause) / float64(meetBoost)
 
 // 만날 때가 된 것을 이 간격으로 보고 알린다.
 const mapMeetingTick = 5 * time.Second
@@ -72,7 +78,8 @@ type latLng struct {
 }
 
 // tripPath는 출발한 곳과 가는 곳, 그리고 언제 출발해 언제 닿는지다.
-// Pauses는 만나서 멈추기 시작한 때들이고, 멈출 때마다 meetPause만큼 머문다. ArrivesAt은 머문 시간까지 넣은 때다.
+// Pauses는 만나서 멈추기 시작한 때들이다. 멈출 때마다 meetPause만큼 머물고, 다시 갈 때 부스터로 밀린 길을 따라잡는다.
+// ArrivesAt은 그렇게 머물고 따라잡은 시간까지 넣은 때다.
 type tripPath struct {
 	From, To  latLng
 	Km        float64
@@ -81,61 +88,96 @@ type tripPath struct {
 	Pauses    []time.Time
 }
 
-// pausedBetween은 from부터 to까지 가운데 멈춰 있던 시간이다. 멈춘 동안 또 만나 겹친 시간은 한 번만 센다.
-func pausedBetween(pauses []time.Time, from, to time.Time) time.Duration {
-	sorted := slices.Clone(pauses)
-	slices.SortFunc(sorted, time.Time.Compare)
-	var total time.Duration
-	covered := from
-	for _, start := range sorted {
-		end := start.Add(meetPause)
-		if start.Before(covered) {
-			start = covered
-		}
-		if end.After(to) {
-			end = to
-		}
-		if end.After(start) {
-			total += end.Sub(start)
-			covered = end
-		}
-	}
-	return total
+// tripLeg는 from부터 다음 구간이 시작할 때까지 평소 빠르기의 rate배로 간다. 멈춘 동안은 0, 부스터를 쓰는 동안은 boostRate다.
+type tripLeg struct {
+	from time.Time
+	rate float64
 }
 
-// moving은 멈춘 시간을 뺀, 실제로 가는 데 걸리는 시간이다.
+// legs는 출발부터 빠르기가 바뀌는 때마다 끊은 구간들이다. 마지막 구간은 평소 빠르기로 끝없이 이어진다.
+// 멈춘 동안 또 만나면 마지막에 만난 때부터 meetPause 뒤에 다시 가고, 부스터를 쓰다가 또 만나면 못 따라잡은 길을 다음 부스터로 넘긴다.
+func (p tripPath) legs() []tripLeg {
+	pauses := slices.Clone(p.Pauses)
+	slices.SortFunc(pauses, time.Time.Compare)
+	legs := []tripLeg{{from: p.StartedAt, rate: 1}}
+	// 멈춰서 밀린 길을 평소 빠르기로 가는 시간으로 센 것.
+	var owed time.Duration
+	var boostFrom time.Time
+	for i := 0; i < len(pauses); {
+		start, end := pauses[i], pauses[i].Add(meetPause)
+		for i++; i < len(pauses) && !pauses[i].After(end); i++ {
+			end = pauses[i].Add(meetPause)
+		}
+		if start.Before(p.StartedAt) {
+			start = p.StartedAt
+		}
+		if last := legs[len(legs)-1]; len(legs) > 1 && last.from.After(start) {
+			legs = legs[:len(legs)-1]
+			owed -= time.Duration(float64(start.Sub(boostFrom)) * boostRate)
+		} else {
+			owed = 0
+		}
+		owed += end.Sub(start)
+		boostFrom = end
+		legs = append(legs, tripLeg{from: start, rate: 0}, tripLeg{from: end, rate: boostRate},
+			tripLeg{from: end.Add(time.Duration(float64(owed) / boostRate)), rate: 1})
+	}
+	return legs
+}
+
+// goneAt은 t까지 간 길을 평소 빠르기로 가는 시간으로 센 것이다.
+func goneAt(legs []tripLeg, t time.Time) time.Duration {
+	var gone float64
+	for i, leg := range legs {
+		until := t
+		if i+1 < len(legs) && legs[i+1].from.Before(t) {
+			until = legs[i+1].from
+		}
+		if until.After(leg.from) {
+			gone += float64(until.Sub(leg.from)) * leg.rate
+		}
+	}
+	return time.Duration(gone)
+}
+
+// moving은 쉬지 않고 평소 빠르기로 갈 때 걸리는 시간이다.
 func (p tripPath) moving() time.Duration {
-	return p.ArrivesAt.Sub(p.StartedAt) - pausedBetween(p.Pauses, p.StartedAt, p.ArrivesAt)
+	return goneAt(p.legs(), p.ArrivesAt)
 }
 
 // progressAt은 t에 실을 따라 간 몫(0~1)이다.
 func (p tripPath) progressAt(t time.Time) float64 {
-	moving := p.moving()
+	legs := p.legs()
+	moving := goneAt(legs, p.ArrivesAt)
 	if moving <= 0 {
 		return 1
 	}
-	moved := t.Sub(p.StartedAt) - pausedBetween(p.Pauses, p.StartedAt, t)
-	return min(1, max(0, float64(moved)/float64(moving)))
+	return min(1, max(0, float64(goneAt(legs, t))/float64(moving)))
 }
 
 // withPauses는 멈추는 때를 pauses로 바꾸고 도착을 거기에 맞춘다.
 func (p tripPath) withPauses(pauses []time.Time) tripPath {
-	moving := p.moving()
+	left := float64(p.moving())
 	p.Pauses = pauses
-	// 닿기 전에 멈춘 시간만큼 늦게 닿는다. 늦어진 사이에 든 멈춤이 없을 때까지 다시 센다.
-	p.ArrivesAt = p.StartedAt.Add(moving)
-	for {
-		next := p.StartedAt.Add(moving + pausedBetween(pauses, p.StartedAt, p.ArrivesAt))
-		if !next.After(p.ArrivesAt) {
-			return p
+	legs := p.legs()
+	for i, leg := range legs {
+		if i+1 == len(legs) {
+			p.ArrivesAt = leg.from.Add(time.Duration(left))
+			break
 		}
-		p.ArrivesAt = next
+		span := float64(legs[i+1].from.Sub(leg.from)) * leg.rate
+		if leg.rate > 0 && span >= left {
+			p.ArrivesAt = leg.from.Add(time.Duration(left / leg.rate))
+			break
+		}
+		left -= span
 	}
+	return p
 }
 
 // meetingOf는 a와 b가 같은 실의 양 끝에서 마주 보고 갈 때 만나는 때와 자리다.
 // 출발한 곳이 다르거나(그새 위치를 바꿨거나) 한쪽이 먼저 닿으면 만나지 않는다.
-// 둘이 간 몫을 더해 1이 되는 때를 찾는다. 멈춘 동안은 그 몫이 늘지 않아서, 멈추고 다시 가는 때마다 끊어서 본다.
+// 둘이 간 몫을 더해 1이 되는 때를 찾는다. 멈추거나 부스터를 쓰면 그 몫이 느는 빠르기가 달라서, 빠르기가 바뀌는 때마다 끊어서 본다.
 func meetingOf(a, b tripPath) (time.Time, latLng, bool) {
 	if a.From != b.To || a.To != b.From || a.Km <= 0 || a.moving() <= 0 || b.moving() <= 0 {
 		return time.Time{}, latLng{}, false
@@ -151,11 +193,9 @@ func meetingOf(a, b tripPath) (time.Time, latLng, bool) {
 		return time.Time{}, latLng{}, false
 	}
 	cuts := []time.Time{from, to}
-	for _, pause := range slices.Concat(a.Pauses, b.Pauses) {
-		for _, t := range []time.Time{pause, pause.Add(meetPause)} {
-			if t.After(from) && t.Before(to) {
-				cuts = append(cuts, t)
-			}
+	for _, leg := range slices.Concat(a.legs(), b.legs()) {
+		if leg.from.After(from) && leg.from.Before(to) {
+			cuts = append(cuts, leg.from)
 		}
 	}
 	slices.SortFunc(cuts, time.Time.Compare)
@@ -183,7 +223,7 @@ type mapTrip struct {
 	DistanceKm float64   `json:"distanceKm"`
 	StartedAt  time.Time `json:"startedAt"`
 	ArrivesAt  time.Time `json:"arrivesAt"`
-	// 마주 오던 것과 만나 멈추는 때들. 만날 때마다 거기서 meetPauseSeconds만큼 머문다.
+	// 마주 오던 것과 만나 멈추는 때들. 만날 때마다 거기서 meetPauseSeconds만큼 머물고, 다시 갈 때 밀린 길을 meetBoostSeconds 안에 따라잡는다.
 	Pauses []time.Time `json:"pauses"`
 	// 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다.
 	Reward int `json:"reward"`
@@ -215,6 +255,8 @@ type mapState struct {
 	MeetRewardsPerDay int `json:"meetRewardsPerDay"`
 	// 만나서 머무는 시간(초)
 	MeetPauseSeconds int `json:"meetPauseSeconds"`
+	// 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 데 걸리는 시간.
+	MeetBoostSeconds int `json:"meetBoostSeconds"`
 }
 
 type mapQueryer interface {
@@ -242,7 +284,7 @@ func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, t
 func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, error) {
 	now := a.now()
 	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay,
-		MeetPauseSeconds: int(meetPause / time.Second)}
+		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(meetBoost / time.Second)}
 	done, err := rewardedTravelersToday(ctx, q, u.ID, dayOf(now))
 	if err != nil {
 		return state, err
@@ -308,7 +350,7 @@ func endMovingTrips(ctx context.Context, tx pgx.Tx, coupleID string, now time.Ti
 	return deleteStaleMeetings(ctx, tx, coupleID)
 }
 
-// 아직 만나지 않은 채 지운 만남에서는, 계속 가는 쪽이 그 자리에 멈추지 않게 늦춰 둔 도착을 되돌린다.
+// 아직 만나지 않은 채 지운 만남에서는, 계속 가는 쪽이 그 자리에 멈추지 않게 고쳐 둔 도착을 되돌린다.
 func deleteStaleMeetings(ctx context.Context, tx pgx.Tx, coupleID string) error {
 	rows, err := tx.Query(ctx, `delete from map_meetings m where m.couple_id = $1 and m.sent_at is null
 			and exists (select 1 from map_trips t where t.id in (m.trip_a, m.trip_b) and t.ended_at is not null)
@@ -357,7 +399,7 @@ func pausesOf(p tripPath) []time.Time {
 }
 
 // POST /api/map/trips — 고른 수단을 내 위치에서 상대 위치로 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다.
-// 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물게 도착을 늦춘다.
+// 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물다 부스터로 따라잡게 도착을 고친다.
 // 상대가 보낸 것은 내가 새로 보낼 때마다 다시 만나서 여러 번 멈출 수 있다.
 func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 	var body struct {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripProgress, tripRatio } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -55,46 +55,59 @@ describe("formatSpeed", () => {
 describe("tripProgress", () => {
   const at = (minutes: number) => Date.parse("2026-12-08T12:00:00Z") + minutes * 60_000;
   const iso = (minutes: number) => new Date(at(minutes)).toISOString();
-  const pause = 5 * 60_000;
+  const pace = { pauseMs: 5 * 60_000, boostMs: 5000 };
+  const sec = 1 / 60;
 
   it("멈추지 않으면 출발부터 도착까지 고르게 간다", () => {
     const trip = { startedAt: iso(0), arrivesAt: iso(60), pauses: [] };
-    expect(tripProgress(trip, pause, at(-1))).toBe(0);
-    expect(tripProgress(trip, pause, at(30))).toBe(0.5);
-    expect(tripProgress(trip, pause, at(90))).toBe(1);
+    expect(tripProgress(trip, pace, at(-1))).toBe(0);
+    expect(tripProgress(trip, pace, at(30))).toBe(0.5);
+    expect(tripProgress(trip, pace, at(90))).toBe(1);
+    expect(tripPaceAt(trip, pace, at(30))).toEqual({ rate: 1, until: Infinity });
   });
 
-  it("만나면 5분 동안 그 자리에 머물고 그만큼 늦게 닿는다", () => {
-    // 60분 길을 20분째에 만나 5분 쉬어서 65분째에 닿는다.
+  it("만나면 5분 동안 머물고, 다시 갈 때 5초 동안 부스터로 5분어치를 따라잡는다", () => {
+    // 60분 길을 20분째에 만나 5분 쉬고 부스터를 5초 써서 60분 5초째에 닿는다.
+    const trip = { startedAt: iso(0), arrivesAt: iso(60 + 5 * sec), pauses: [iso(20)] };
+    expect(tripMovingMs(trip, pace)).toBeCloseTo(60 * 60_000);
+    expect(tripProgress(trip, pace, at(20))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pace, at(25))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pace, at(25 + 2.5 * sec))).toBeCloseTo(22.5 / 60);
+    expect(tripProgress(trip, pace, at(25 + 5 * sec))).toBeCloseTo(25 / 60);
+    expect(tripProgress(trip, pace, at(45 + 5 * sec))).toBeCloseTo(45 / 60);
+    expect(tripProgress(trip, pace, at(60 + 5 * sec))).toBe(1);
+    expect(isTripPaused(trip, pace, at(19))).toBe(false);
+    expect(isTripPaused(trip, pace, at(22))).toBe(true);
+    expect(isTripPaused(trip, pace, at(25))).toBe(false);
+    expect(tripPaceAt(trip, pace, at(22))).toEqual({ rate: 0, until: at(25) });
+    expect(tripPaceAt(trip, pace, at(25 + 2 * sec))).toEqual({ rate: 60, until: at(25 + 5 * sec) });
+    expect(tripPaceAt(trip, pace, at(30)).rate).toBe(1);
+  });
+
+  it("멈춘 동안 또 만나면 마지막에 만난 때부터 5분 뒤에 다시 가고, 머문 만큼 부스터를 오래 쓴다", () => {
+    // 20분째에 멈춘 채로 22분째에 또 만나면 27분째까지 7분을 머물고 부스터를 7초 쓴다.
+    const trip = { startedAt: iso(0), arrivesAt: iso(60 + 7 * sec), pauses: [iso(22), iso(20)] };
+    expect(tripMovingMs(trip, pace)).toBeCloseTo(60 * 60_000);
+    expect(tripProgress(trip, pace, at(26))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pace, at(27 + 7 * sec))).toBeCloseTo(27 / 60);
+  });
+
+  it("부스터를 쓰다가 또 만나면 못 따라잡은 길을 다음 부스터로 넘긴다", () => {
+    // 25분째부터 부스터를 2초 쓰고 또 만나면, 남은 3분어치에 새로 머문 5분어치를 더해 8초 동안 쓴다.
+    const again = 25 + 2 * sec;
+    const trip = { startedAt: iso(0), arrivesAt: iso(60 + 10 * sec), pauses: [iso(20), iso(again)] };
+    expect(tripMovingMs(trip, pace)).toBeCloseTo(60 * 60_000);
+    expect(tripProgress(trip, pace, at(again + 1))).toBeCloseTo(22 / 60);
+    expect(tripPaceAt(trip, pace, at(again + 5 + 4 * sec))).toEqual({ rate: 60, until: at(again + 5 + 8 * sec) });
+    expect(tripProgress(trip, pace, at(again + 5 + 8 * sec))).toBeCloseTo((30 + 10 * sec) / 60);
+  });
+
+  it("부스터 시간을 보내지 않는 예전 서버와는 머문 만큼 늦게 닿는다", () => {
+    const old = { pauseMs: 5 * 60_000, boostMs: 0 };
     const trip = { startedAt: iso(0), arrivesAt: iso(65), pauses: [iso(20)] };
-    expect(tripProgress(trip, pause, at(20))).toBeCloseTo(1 / 3);
-    expect(tripProgress(trip, pause, at(24))).toBeCloseTo(1 / 3);
-    expect(tripProgress(trip, pause, at(25))).toBeCloseTo(1 / 3);
-    expect(tripProgress(trip, pause, at(45))).toBeCloseTo(2 / 3);
-    expect(tripProgress(trip, pause, at(65))).toBe(1);
-    expect(isTripPaused(trip, pause, at(19))).toBe(false);
-    expect(isTripPaused(trip, pause, at(22))).toBe(true);
-    expect(isTripPaused(trip, pause, at(25))).toBe(false);
-  });
-
-  it("여러 번 만나면 만날 때마다 머문다", () => {
-    // 60분 길을 20분째와 40분째에 만나 5분씩 쉬어서 70분째에 닿는다.
-    const trip = { startedAt: iso(0), arrivesAt: iso(70), pauses: [iso(40), iso(20)] };
-    expect(tripMovingMs(trip, pause)).toBe(60 * 60_000);
-    expect(tripProgress(trip, pause, at(25))).toBeCloseTo(1 / 3);
-    expect(tripProgress(trip, pause, at(40))).toBeCloseTo(35 / 60);
-    expect(tripProgress(trip, pause, at(45))).toBeCloseTo(35 / 60);
-    expect(tripProgress(trip, pause, at(70))).toBe(1);
-    expect(isTripPaused(trip, pause, at(42))).toBe(true);
-    expect(isTripPaused(trip, pause, at(30))).toBe(false);
-  });
-
-  it("멈춘 동안 또 만나 겹친 시간은 한 번만 센다", () => {
-    // 20분째에 멈춘 채로 22분째에 또 만나면 27분째에 다시 가서 67분째에 닿는다.
-    const trip = { startedAt: iso(0), arrivesAt: iso(67), pauses: [iso(20), iso(22)] };
-    expect(tripMovingMs(trip, pause)).toBe(60 * 60_000);
-    expect(tripProgress(trip, pause, at(26))).toBeCloseTo(1 / 3);
-    expect(tripProgress(trip, pause, at(47))).toBeCloseTo(2 / 3);
+    expect(tripMovingMs(trip, old)).toBe(60 * 60_000);
+    expect(tripProgress(trip, old, at(25))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, old, at(45))).toBeCloseTo(2 / 3);
   });
 });
 
@@ -110,7 +123,7 @@ describe("ratioBetween", () => {
 });
 
 describe("tripRatio", () => {
-  const pause = 5 * 60_000;
+  const pause = { pauseMs: 5 * 60_000, boostMs: 5000 };
   const from = { lat: 37, lng: 127 };
   const to = { lat: 35, lng: 129 };
 

@@ -50,38 +50,68 @@ interface ITripTiming {
 
 const pauseStarts = (trip: ITripTiming) => (trip.pauses ?? []).map(at => Date.parse(at)).sort((a, b) => a - b);
 
-/** from부터 to까지 가운데 멈춰 있던 ms. 멈춘 동안 또 만나 겹친 시간은 한 번만 센다 */
-const pausedBetween = (starts: number[], pauseMs: number, from: number, to: number) => {
-  let total = 0;
-  let covered = from;
-  for (const start of starts) {
-    const begin = Math.max(start, covered);
-    const end = Math.min(start + pauseMs, to);
-    if (end > begin) {
-      total += end - begin;
-      covered = end;
+/** 만나면 pauseMs만큼 머물고, 다시 갈 때 그만큼 밀린 길을 boostMs 안에 부스터로 따라잡는다. 서버의 meetPauseSeconds와 meetBoostSeconds다 */
+export interface IMeetPace {
+  pauseMs: number;
+  /** 0이면 부스터 없이 머문 만큼 늦게 닿는다. 예전 서버가 그렇다 */
+  boostMs: number;
+}
+
+/** from(ms)부터 다음 구간이 시작할 때까지 평소 빠르기의 rate배로 간다. 멈춘 동안은 0이고 부스터를 쓰는 동안은 1보다 크다 */
+interface ITripLeg {
+  from: number;
+  rate: number;
+}
+
+// 서버 server/map_trips.go의 legs와 똑같이 끊어야 두 사람 화면과 서버가 같은 자리를 본다.
+// 멈춘 동안 또 만나면 마지막에 만난 때부터 다시 세고, 부스터를 쓰다가 또 만나면 못 따라잡은 길을 다음 부스터로 넘긴다.
+const legsOf = (trip: ITripTiming, pace: IMeetPace): ITripLeg[] => {
+  const boostRate = pace.pauseMs > 0 && pace.boostMs > 0 ? pace.pauseMs / pace.boostMs : 1;
+  const startedAt = Date.parse(trip.startedAt);
+  const starts = pauseStarts(trip);
+  const legs: ITripLeg[] = [{ from: startedAt, rate: 1 }];
+  let owed = 0;
+  let boostFrom = 0;
+  for (let i = 0; i < starts.length; ) {
+    const start = Math.max(starts[i]!, startedAt);
+    let end = starts[i]! + pace.pauseMs;
+    for (i += 1; i < starts.length && starts[i]! <= end; i += 1) end = starts[i]! + pace.pauseMs;
+    if (legs.length > 1 && legs.at(-1)!.from > start) {
+      legs.pop();
+      owed -= (start - boostFrom) * boostRate;
+    } else {
+      owed = 0;
     }
+    owed += end - start;
+    boostFrom = end;
+    legs.push({ from: start, rate: 0 }, { from: end, rate: boostRate }, { from: end + owed / boostRate, rate: 1 });
   }
-  return total;
+  return legs;
 };
 
-/** 멈춘 시간을 뺀, 실제로 가는 데 걸리는 ms. pauseMs는 서버의 meetPauseSeconds다 */
-export const tripMovingMs = (trip: ITripTiming, pauseMs: number) => {
-  const startedAt = Date.parse(trip.startedAt);
-  const arrivesAt = Date.parse(trip.arrivesAt);
-  return arrivesAt - startedAt - pausedBetween(pauseStarts(trip), pauseMs, startedAt, arrivesAt);
+/** t(ms)까지 간 길을 평소 빠르기로 가는 ms로 센 것 */
+const goneAt = (legs: ITripLeg[], t: number) =>
+  legs.reduce((gone, leg, index) => gone + Math.max(0, Math.min(t, legs[index + 1]?.from ?? Infinity) - leg.from) * leg.rate, 0);
+
+/** 쉬지 않고 평소 빠르기로 갈 때 걸리는 ms */
+export const tripMovingMs = (trip: ITripTiming, pace: IMeetPace) => goneAt(legsOf(trip, pace), Date.parse(trip.arrivesAt));
+
+/** 서버 시계로 now(ms)일 때 평소의 몇 배로 가는지(rate)와 그 빠르기가 바뀌는 때(until). 만나서 멈췄으면 0, 부스터를 쓰면 1보다 크다 */
+export const tripPaceAt = (trip: ITripTiming, pace: IMeetPace, now: number) => {
+  const legs = legsOf(trip, pace);
+  const index = legs.findLastIndex(leg => leg.from <= now);
+  return { rate: legs[index]?.rate ?? 1, until: legs[index + 1]?.from ?? Infinity };
 };
 
 /** 만나서 멈춘 동안인지 */
-export const isTripPaused = (trip: ITripTiming, pauseMs: number, now: number) => pauseStarts(trip).some(start => now >= start && now < start + pauseMs);
+export const isTripPaused = (trip: ITripTiming, pace: IMeetPace, now: number) => tripPaceAt(trip, pace, now).rate === 0;
 
-/** 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 그 자리에 머물고, 도착은 그만큼 늦다 */
-export const tripProgress = (trip: ITripTiming, pauseMs: number, now: number) => {
-  const moving = tripMovingMs(trip, pauseMs);
+/** 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 그 자리에 머물고, 다시 갈 때 부스터로 따라잡는다 */
+export const tripProgress = (trip: ITripTiming, pace: IMeetPace, now: number) => {
+  const legs = legsOf(trip, pace);
+  const moving = goneAt(legs, Date.parse(trip.arrivesAt));
   if (moving <= 0) return 1;
-  const startedAt = Date.parse(trip.startedAt);
-  const moved = now - startedAt - pausedBetween(pauseStarts(trip), pauseMs, startedAt, now);
-  return Math.min(1, Math.max(0, moved / moving));
+  return Math.min(1, Math.max(0, goneAt(legs, now) / moving));
 };
 
 interface IPoint {
@@ -110,13 +140,13 @@ export const meetsAt = (trip: ITripTiming, meeting: IMeetingSpot) => pauseStarts
  * 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 지난 시간으로 세지 않고 서버가 적어 둔 만난 자리에서 되짚는다.
  * 빛은 1ms도 안 돼서 만나는데 화면은 ms까지만 알아서, 시간으로 세면 출발지나 도착지가 나온다
  */
-export const tripRatio = (trip: ITripTiming & { from: IPoint; to: IPoint }, pauseMs: number, now: number, meeting?: IMeetingSpot | null) => {
+export const tripRatio = (trip: ITripTiming & { from: IPoint; to: IPoint }, pace: IMeetPace, now: number, meeting?: IMeetingSpot | null) => {
   if (meeting && meetsAt(trip, meeting)) {
     const metAt = Date.parse(meeting.metAt);
     // 서버는 만난 자리를 출발지와 도착지 사이를 위도와 경도로 고르게 나눠 적는다.
-    if (now >= metAt && now < metAt + pauseMs) return ratioBetween(trip.from, trip.to, meeting.at);
+    if (now >= metAt && now < metAt + pace.pauseMs) return ratioBetween(trip.from, trip.to, meeting.at);
   }
-  return tripProgress(trip, pauseMs, now);
+  return tripProgress(trip, pace, now);
 };
 
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;

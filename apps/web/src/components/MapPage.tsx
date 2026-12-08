@@ -1,17 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, meetsAt, ratioBetween, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, markTripSeen, meetsAt, ratioBetween, TRAVELERS, travelSeconds, tripMovingMs, tripPaceAt, tripRatio, type IMeetPace, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useGifts, useMapState } from "../queries";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { BoostFlameIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
 const goBack = goBackOr("/settings");
@@ -57,6 +57,13 @@ const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void })
 
 const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
 
+// 부스터 불꽃에서 뒤로 튀는 불똥. 아이콘 상자 위에서부터의 높이(px)와 튀기 시작하는 때(초)다.
+const BOOST_SPARKS = [
+  { top: 13, delay: 0 },
+  { top: 24, delay: 0.17 },
+  { top: 32, delay: 0.34 },
+];
+
 /**
  * from에서 to로 그은 실을 따라 t(0~1)만큼 간 자리를 준다.
  * 카카오 지도는 실을 자기 평면 좌표에서 곧게 그어서, 위도와 경도를 따로 나누면 먼 거리에서는 실 옆으로 벗어난다
@@ -68,8 +75,8 @@ const threadOf = (maps: IKakaoMaps, from: ILatLng, to: ILatLng) => {
 };
 
 /** 서버 시계로 now(ms)일 때 지도에 그은 실 위의 자리 */
-const tripSpot = (maps: IKakaoMaps, trip: IMapTrip, pauseMs: number, now: number, meeting: IMapState["meeting"]): ILatLng => {
-  const point = threadOf(maps, trip.from, trip.to)(tripRatio(trip, pauseMs, now, meeting));
+const tripSpot = (maps: IKakaoMaps, trip: IMapTrip, pace: IMeetPace, now: number, meeting: IMapState["meeting"]): ILatLng => {
+  const point = threadOf(maps, trip.from, trip.to)(tripRatio(trip, pace, now, meeting));
   return { lat: point.getLat(), lng: point.getLng() };
 };
 
@@ -90,7 +97,7 @@ const TripMarker = ({
   map,
   trip,
   clockOffset,
-  pauseMs,
+  pace,
   meeting,
   partnerName,
   color,
@@ -102,8 +109,7 @@ const TripMarker = ({
   trip: IMapTrip;
   /** 서버 시계에서 기기 시계를 뺀 ms */
   clockOffset: number;
-  /** 만나서 머무는 ms */
-  pauseMs: number;
+  pace: IMeetPace;
   /** 가장 최근에 만난 때와 자리. 거기서 멈춘 동안은 마커를 그 자리에 둔다 */
   meeting: IMapState["meeting"];
   partnerName: string;
@@ -116,6 +122,7 @@ const TripMarker = ({
   // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
   const [remaining, setRemaining] = useState(Infinity);
   const [isPaused, setIsPaused] = useState(false);
+  const [isBoosting, setIsBoosting] = useState(false);
   const { startedAt, arrivesAt, from, to } = trip;
   // 배열은 받을 때마다 새로 만들어져서, 내용이 같으면 마커를 다시 만들지 않게 글자로 비교한다.
   const pausesKey = (trip.pauses ?? []).join(",");
@@ -127,20 +134,23 @@ const TripMarker = ({
     const timing = { startedAt, arrivesAt, pauses: pausesKey ? pausesKey.split(",") : [], from: { lat: from.lat, lng: from.lng }, to: { lat: to.lat, lng: to.lng } };
     const met = metAt !== undefined && metLat !== undefined && metLng !== undefined ? { metAt, at: { lat: metLat, lng: metLng } } : null;
     const arrivesMs = Date.parse(arrivesAt);
-    const moving = tripMovingMs(timing, pauseMs) / 1000;
+    const moving = tripMovingMs(timing, pace) / 1000;
     const at = threadOf(maps, timing.from, timing.to);
     const overlay = new maps.CustomOverlay({ map, position: at(0), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
     let frame = 0;
     let timer = 0;
     const step = () => {
       const now = Date.now() + clockOffset;
-      overlay.setPosition(at(tripRatio(timing, pauseMs, now, met)));
+      overlay.setPosition(at(tripRatio(timing, pace, now, met)));
       setRemaining(Math.max(0, (arrivesMs - now) / 1000));
-      setIsPaused(isTripPaused(timing, pauseMs, now));
+      const { rate, until } = tripPaceAt(timing, pace, now);
+      setIsPaused(rate === 0);
+      setIsBoosting(rate > 1 && now < arrivesMs);
       if (now >= arrivesMs) return;
-      // 몇 분 안에 닿는 것은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
-      if (moving <= 120) frame = requestAnimationFrame(step);
-      else timer = window.setTimeout(step, 1000);
+      // 몇 분 안에 닿는 것과 부스터를 쓰는 동안은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
+      // 멈추거나 부스터를 쓰기 시작하는 때는 놓치지 않게 맞춰서 깨어난다.
+      if (moving <= 120 || rate > 1) frame = requestAnimationFrame(step);
+      else timer = window.setTimeout(step, Math.max(16, Math.min(1000, until - now)));
     };
     step();
     return () => {
@@ -148,7 +158,7 @@ const TripMarker = ({
       clearTimeout(timer);
       overlay.setMap(null);
     };
-  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pauseMs, metAt, metLat, metLng, clockOffset]);
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pace, metAt, metLat, metLng, clockOffset]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;
@@ -196,11 +206,30 @@ const TripMarker = ({
         <span
           className={cx(
             "block",
-            isPaused ? "animate-[meet-lean_1.4s_ease-in-out_infinite]" : !arrived && "animate-[travel-wobble_0.7s_ease-in-out_infinite]",
+            isPaused ? "animate-[meet-lean_1.4s_ease-in-out_infinite]" : !arrived && !isBoosting && "animate-[travel-wobble_0.7s_ease-in-out_infinite]",
           )}
           style={isPaused ? ({ "--lean": to.lng < from.lng ? "-7deg" : "7deg" } as CSSProperties) : undefined}
         >
-          <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", to.lng < from.lng && "-scale-x-100")} />
+          {/* 불꽃이 꼬리 쪽에 붙게 아이콘과 함께 뒤집는다. */}
+          <span className={cx("relative block", to.lng < from.lng && "-scale-x-100")}>
+            {/* 만나서 머문 뒤 밀린 길을 따라잡는 동안은 꼬리에서 불꽃을 뿜고 잘게 떤다. */}
+            {isBoosting && (
+              <>
+                <BoostFlameIcon className="absolute top-1.5 right-[38px] size-9 origin-right animate-[boost-flame_0.13s_ease-in-out_infinite_alternate]" />
+                {BOOST_SPARKS.map(spark => (
+                  <span
+                    key={spark.top}
+                    aria-hidden
+                    className="absolute right-[66px] size-[5px] animate-[boost-spark_0.5s_linear_infinite] rounded-full border-[1.5px] border-[#2d2b28] bg-[#f6cf5f]"
+                    style={{ top: spark.top, animationDelay: `${spark.delay}s` }}
+                  />
+                ))}
+              </>
+            )}
+            <span className={cx("relative block", isBoosting && "animate-[boost-shake_0.09s_linear_infinite]")}>
+              <Icon className="block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
+            </span>
+          </span>
         </span>
       </span>
     </>
@@ -214,7 +243,7 @@ const TripMarker = ({
       <button
         type="button"
         aria-label={`${traveler.name} 있는 곳으로 옮기기`}
-        onClick={() => onFocus(tripSpot(maps, trip, pauseMs, Date.now() + clockOffset, meeting))}
+        onClick={() => onFocus(tripSpot(maps, trip, pace, Date.now() + clockOffset, meeting))}
         className="relative block active:opacity-60"
       >
         {body}
@@ -261,8 +290,8 @@ const MeetingHearts = ({
       const end = metAt + pauseMs;
       setLeft(now >= metAt && now < end ? (end - now) / 1000 : undefined);
       if (now >= end) return;
-      // 만나기 전에는 만날 때 깨어나고, 멈춘 동안은 1초마다 남은 시간을 줄인다.
-      timer = window.setTimeout(tick, now < metAt ? Math.min(metAt - now, 2 ** 31 - 1) : 1000);
+      // 만나기 전에는 만날 때 깨어나고, 멈춘 동안은 1초마다 남은 시간을 줄인다. 다시 출발하는 때에는 맞춰 깨어나서 이름표를 바로 지운다.
+      timer = window.setTimeout(tick, now < metAt ? Math.min(metAt - now, 2 ** 31 - 1) : Math.min(1000, end - now));
     };
     tick();
     return () => {
@@ -417,6 +446,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
+  const boostMs = (mapState?.meetBoostSeconds ?? 0) * 1000;
+  const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
   const partnerName = me.partner?.nickname ?? "상대";
   const yarn = useGifts().data?.points;
 
@@ -676,7 +707,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                   <button
                     type="button"
                     aria-label={`${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name} 있는 곳 보기`}
-                    onClick={() => zoomTo(tripSpot(maps, trip, pauseMs, Date.now() + clockOffset, mapState?.meeting ?? null))}
+                    onClick={() => zoomTo(tripSpot(maps, trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null))}
                     // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깔고, 누가 보낸 것인지 테두리 색으로 알린다.
                     className="flex size-12 items-center justify-center rounded-full border-[3px] bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
                     style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
@@ -726,7 +757,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             map={map}
             trip={trip}
             clockOffset={clockOffset}
-            pauseMs={pauseMs}
+            pace={pace}
             meeting={mapState?.meeting ?? null}
             partnerName={partnerName}
             color={trip.fromMe ? colors.mine : colors.partner}
