@@ -493,6 +493,8 @@ create table if not exists map_trips (
     reward_day date,
     grant_id uuid references point_grants(id) on delete set null
 );
+-- 마주 오던 것과 만나 멈추기 시작한 때. 거기서 meetPause만큼 머물러서 arrives_at도 그만큼 늦다. 멈추지 않으면 null이다.
+alter table map_trips add column if not exists paused_at timestamptz;
 create unique index if not exists map_trips_active on map_trips (user_id) where ended_at is null and claimed_at is null;
 create unique index if not exists map_trips_reward_day on map_trips (user_id, traveler, reward_day) where reward > 0;
 -- 두 사람이 보낸 것이 실 위에서 마주치는 때. 나중에 출발한 쪽이 출발할 때 계산해 두고, 그때가 되면 서버가 푸시를 보내고 sent_at을 적는다.

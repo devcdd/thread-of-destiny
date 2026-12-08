@@ -286,6 +286,32 @@ body {
 }
 
 /* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
+/* 지도에서 둘이 만나 멈춘 동안 그 자리에서 피어오르는 하트 */
+@keyframes meet-heart {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), -56px) scale(1.1);
+  }
+}
+
+/* 만나서 멈춘 두 캐릭터가 서로에게 기대듯 살짝 기운다. 방향은 --lean으로 준다 */
+@keyframes meet-lean {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(var(--lean, 6deg)) translateY(-2px);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

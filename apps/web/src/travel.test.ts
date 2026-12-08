@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, TRAVELERS, travelSeconds } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, tripProgress } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -49,5 +49,31 @@ describe("formatSpeed", () => {
       "시속 27,900km",
       "초속 30만km",
     ]);
+  });
+});
+
+describe("tripProgress", () => {
+  const at = (minutes: number) => Date.parse("2026-12-08T12:00:00Z") + minutes * 60_000;
+  const iso = (minutes: number) => new Date(at(minutes)).toISOString();
+  const pause = 5 * 60_000;
+
+  it("멈추지 않으면 출발부터 도착까지 고르게 간다", () => {
+    const trip = { startedAt: iso(0), arrivesAt: iso(60), pausedAt: null };
+    expect(tripProgress(trip, pause, at(-1))).toBe(0);
+    expect(tripProgress(trip, pause, at(30))).toBe(0.5);
+    expect(tripProgress(trip, pause, at(90))).toBe(1);
+  });
+
+  it("만나면 5분 동안 그 자리에 머물고 그만큼 늦게 닿는다", () => {
+    // 60분 길을 20분째에 만나 5분 쉬어서 65분째에 닿는다.
+    const trip = { startedAt: iso(0), arrivesAt: iso(65), pausedAt: iso(20) };
+    expect(tripProgress(trip, pause, at(20))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pause, at(24))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pause, at(25))).toBeCloseTo(1 / 3);
+    expect(tripProgress(trip, pause, at(45))).toBeCloseTo(2 / 3);
+    expect(tripProgress(trip, pause, at(65))).toBe(1);
+    expect(isTripPaused(trip, pause, at(19))).toBe(false);
+    expect(isTripPaused(trip, pause, at(22))).toBe(true);
+    expect(isTripPaused(trip, pause, at(25))).toBe(false);
   });
 });

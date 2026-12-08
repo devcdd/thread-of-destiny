@@ -37,6 +37,9 @@ var travelerSpecs = []travelerSpec{
 // 빛처럼 바로 닿는 것을 번갈아 보내 계속 받지 못하게 막는다.
 const meetPoints, meetRewardsPerDay = 20, 3
 
+// 만나면 두 사람이 보낸 것이 그 자리에 이만큼 머물다 다시 간다. 도착도 그만큼 늦다.
+const meetPause = 5 * time.Minute
+
 // 만날 때가 된 것을 이 간격으로 보고 알린다.
 const mapMeetingTick = 5 * time.Second
 
@@ -107,6 +110,8 @@ type mapTrip struct {
 	DistanceKm float64   `json:"distanceKm"`
 	StartedAt  time.Time `json:"startedAt"`
 	ArrivesAt  time.Time `json:"arrivesAt"`
+	// 마주 오던 것과 만나 멈추는 때. 거기서 meetPauseSeconds만큼 머문다. 멈추지 않으면 null이다.
+	PausedAt *time.Time `json:"pausedAt"`
 	// 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다.
 	Reward int `json:"reward"`
 }
@@ -135,6 +140,8 @@ type mapState struct {
 	MeetPoints int         `json:"meetPoints"`
 	// 만남 보상을 하루에 받을 수 있는 횟수
 	MeetRewardsPerDay int `json:"meetRewardsPerDay"`
+	// 만나서 머무는 시간(초)
+	MeetPauseSeconds int `json:"meetPauseSeconds"`
 }
 
 type mapQueryer interface {
@@ -161,19 +168,20 @@ func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, t
 
 func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, error) {
 	now := a.now()
-	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay}
+	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay,
+		MeetPauseSeconds: int(meetPause / time.Second)}
 	done, err := rewardedTravelersToday(ctx, q, u.ID, dayOf(now))
 	if err != nil {
 		return state, err
 	}
-	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at
+	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at
 		from map_trips where couple_id = $1 and ended_at is null and claimed_at is null order by started_at`, *u.CoupleID, u.ID)
 	if err != nil {
 		return state, err
 	}
 	state.Trips, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapTrip, error) {
 		var t mapTrip
-		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt)
+		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt, &t.PausedAt)
 		if spec, ok := findTraveler(t.Traveler); ok && t.FromMe && !done[t.Traveler] {
 			t.Reward = tripReward(spec, t.DistanceKm)
 		}
@@ -224,14 +232,21 @@ func endMovingTrips(ctx context.Context, tx pgx.Tx, coupleID string, now time.Ti
 	return deleteStaleMeetings(ctx, tx, coupleID)
 }
 
+// 아직 만나지 않은 채 지운 만남에서는, 계속 가는 쪽이 그 자리에 멈추지 않게 늦춰 둔 도착을 되돌린다.
 func deleteStaleMeetings(ctx context.Context, tx pgx.Tx, coupleID string) error {
-	_, err := tx.Exec(ctx, `delete from map_meetings m where m.couple_id = $1 and m.sent_at is null
-		and exists (select 1 from map_trips t where t.id in (m.trip_a, m.trip_b) and t.ended_at is not null)`, coupleID)
+	_, err := tx.Exec(ctx, `with gone as (
+			delete from map_meetings m where m.couple_id = $1 and m.sent_at is null
+				and exists (select 1 from map_trips t where t.id in (m.trip_a, m.trip_b) and t.ended_at is not null)
+			returning m.trip_a, m.trip_b, m.met_at)
+		update map_trips t set arrives_at = t.arrives_at - make_interval(secs => $2), paused_at = null
+		from gone where t.id in (gone.trip_a, gone.trip_b) and t.ended_at is null and t.claimed_at is null and t.paused_at = gone.met_at`,
+		coupleID, meetPause.Seconds())
 	return err
 }
 
 // POST /api/map/trips — 고른 수단을 내 위치에서 상대 위치로 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다.
-// 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 둔다.
+// 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물게 도착을 늦춘다.
+// 이미 한 번 멈춘 것은 다시 멈추지 않아서, 그때는 만나지 않고 지나간다.
 func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Traveler string `json:"traveler"`
@@ -293,31 +308,48 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		StartedAt: now,
 		ArrivesAt: now.Add(travelDuration(*locations.DistanceKm, spec.Kmh)),
 	}
-	var tripID string
-	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text`,
-		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt).Scan(&tripID); err != nil {
-		a.internalError(w, r, err)
-		return
-	}
 	var (
 		partnerTripID string
 		partner       tripPath
+		partnerPaused *time.Time
 	)
-	err = tx.QueryRow(ctx, `select id::text, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at from map_trips
+	err = tx.QueryRow(ctx, `select id::text, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at from map_trips
 		where couple_id = $1 and user_id <> $2 and ended_at is null and claimed_at is null and arrives_at > $3`, *u.CoupleID, u.ID, now).
-		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt)
+		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partnerPaused)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		a.internalError(w, r, err)
 		return
 	}
-	if err == nil {
-		if metAt, at, ok := meetingOf(partner, mine); ok {
-			if _, err := tx.Exec(ctx, `insert into map_meetings (couple_id, trip_a, trip_b, met_at, at_lat, at_lng) values ($1, $2, $3, $4, $5, $6)`,
-				*u.CoupleID, partnerTripID, tripID, metAt, at.Lat, at.Lng); err != nil {
-				a.internalError(w, r, err)
-				return
-			}
+	var (
+		metAt    time.Time
+		meetAt   latLng
+		meets    bool
+		pausedAt *time.Time
+	)
+	if err == nil && partnerPaused == nil {
+		metAt, meetAt, meets = meetingOf(partner, mine)
+	}
+	if meets {
+		pausedAt = &metAt
+		mine.ArrivesAt = mine.ArrivesAt.Add(meetPause)
+		if _, err := tx.Exec(ctx, `update map_trips set arrives_at = arrives_at + make_interval(secs => $2), paused_at = $3 where id::text = $1`,
+			partnerTripID, meetPause.Seconds(), metAt); err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+	}
+	var tripID string
+	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id::text`,
+		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausedAt).Scan(&tripID); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if meets {
+		if _, err := tx.Exec(ctx, `insert into map_meetings (couple_id, trip_a, trip_b, met_at, at_lat, at_lng) values ($1, $2, $3, $4, $5, $6)`,
+			*u.CoupleID, partnerTripID, tripID, metAt, meetAt.Lat, meetAt.Lng); err != nil {
+			a.internalError(w, r, err)
+			return
 		}
 	}
 	state, err := a.mapStateOf(ctx, tx, u)
@@ -427,9 +459,9 @@ func (a *app) runMapMeetings(ctx context.Context) {
 
 func meetMessage(rewarded bool) string {
 	if rewarded {
-		return fmt.Sprintf("운명의 실 위에서 만났어요, 하이파이브!! 실타래 %d개를 받았어요", meetPoints)
+		return fmt.Sprintf("운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요. 실타래 %d개를 받았어요", meetPoints)
 	}
-	return "운명의 실 위에서 만났어요, 하이파이브!!"
+	return "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요"
 }
 
 func (a *app) sendMapMeetings(ctx context.Context) error {

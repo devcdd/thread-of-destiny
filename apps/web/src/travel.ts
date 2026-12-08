@@ -41,6 +41,30 @@ export function formatTravelTime(seconds: number): string {
   return join(unit(Math.floor(hours / 24), "일"), unit(hours % 24, "시간"));
 }
 
+interface ITripTiming {
+  startedAt: string;
+  arrivesAt: string;
+  pausedAt?: string | null;
+}
+
+/** 만나서 멈춘 동안인지. pauseMs는 서버의 meetPauseSeconds다 */
+export const isTripPaused = (trip: ITripTiming, pauseMs: number, now: number) => {
+  if (!trip.pausedAt) return false;
+  const pausedAt = Date.parse(trip.pausedAt);
+  return now >= pausedAt && now < pausedAt + pauseMs;
+};
+
+/** 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 그 자리에 머물고, 도착은 그만큼 늦다 */
+export const tripProgress = (trip: ITripTiming, pauseMs: number, now: number) => {
+  const startedAt = Date.parse(trip.startedAt);
+  const pausedAt = trip.pausedAt ? Date.parse(trip.pausedAt) : undefined;
+  const moving = Date.parse(trip.arrivesAt) - startedAt - (pausedAt === undefined ? 0 : pauseMs);
+  if (moving <= 0) return 1;
+  let elapsed = now - startedAt;
+  if (pausedAt !== undefined && now >= pausedAt) elapsed = Math.max(pausedAt, now - pauseMs) - startedAt;
+  return Math.min(1, Math.max(0, elapsed / moving));
+};
+
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;
 
 /** 상대가 보낸 것을 지도에서 봤다고 기기에 남긴다. 이것저것 탭의 지도 보기 버튼이 빨간 점을 끈다 */

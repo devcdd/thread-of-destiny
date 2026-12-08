@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatSpeed, formatTravelTime, markTripSeen, TRAVELERS, travelSeconds, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, TRAVELERS, travelSeconds, tripProgress, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
@@ -57,11 +57,9 @@ const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void })
 
 const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
 
-/** 서버 시계로 now(ms)일 때 실 위의 자리 */
-const tripPointAt = (trip: IMapTrip, now: number): ILatLng => {
-  const startedAt = Date.parse(trip.startedAt);
-  const total = Date.parse(trip.arrivesAt) - startedAt;
-  const t = total > 0 ? Math.min(1, Math.max(0, (now - startedAt) / total)) : 1;
+/** 서버 시계로 now(ms)일 때 실 위의 자리. pauseMs는 만나서 머무는 시간이다 */
+const tripPointAt = (trip: IMapTrip, pauseMs: number, now: number): ILatLng => {
+  const t = tripProgress(trip, pauseMs, now);
   return { lat: trip.from.lat + (trip.to.lat - trip.from.lat) * t, lng: trip.from.lng + (trip.to.lng - trip.from.lng) * t };
 };
 
@@ -74,6 +72,7 @@ const TripMarker = ({
   map,
   trip,
   clockOffset,
+  pauseMs,
   partnerName,
   color,
   onClaim,
@@ -84,6 +83,8 @@ const TripMarker = ({
   trip: IMapTrip;
   /** 서버 시계에서 기기 시계를 뺀 ms */
   clockOffset: number;
+  /** 만나서 머무는 ms */
+  pauseMs: number;
   partnerName: string;
   /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
   color: string;
@@ -93,23 +94,26 @@ const TripMarker = ({
   const [holder] = useState(() => document.createElement("div"));
   // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
   const [remaining, setRemaining] = useState(Infinity);
-  const startedAt = Date.parse(trip.startedAt);
-  const total = (Date.parse(trip.arrivesAt) - startedAt) / 1000;
-  const { from, to } = trip;
+  const [isPaused, setIsPaused] = useState(false);
+  const { startedAt, arrivesAt, pausedAt, from, to } = trip;
 
   useEffect(() => {
+    const timing = { startedAt, arrivesAt, pausedAt };
+    const arrivesMs = Date.parse(arrivesAt);
+    const moving = (arrivesMs - Date.parse(startedAt) - (pausedAt ? pauseMs : 0)) / 1000;
     const at = (t: number) => new maps.LatLng(from.lat + (to.lat - from.lat) * t, from.lng + (to.lng - from.lng) * t);
     const overlay = new maps.CustomOverlay({ map, position: at(0), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
     let frame = 0;
     let timer = 0;
     const step = () => {
-      const elapsed = (Date.now() + clockOffset - startedAt) / 1000;
-      const t = total > 0 ? Math.min(1, elapsed / total) : 1;
+      const now = Date.now() + clockOffset;
+      const t = tripProgress(timing, pauseMs, now);
       overlay.setPosition(at(t));
-      setRemaining(Math.max(0, total - elapsed));
-      if (t >= 1) return;
+      setRemaining(Math.max(0, (arrivesMs - now) / 1000));
+      setIsPaused(isTripPaused(timing, pauseMs, now));
+      if (now >= arrivesMs) return;
       // 몇 분 안에 닿는 것은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
-      if (total <= 120) frame = requestAnimationFrame(step);
+      if (moving <= 120) frame = requestAnimationFrame(step);
       else timer = window.setTimeout(step, 1000);
     };
     step();
@@ -118,7 +122,7 @@ const TripMarker = ({
       clearTimeout(timer);
       overlay.setMap(null);
     };
-  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, total, clockOffset]);
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausedAt, pauseMs, clockOffset]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;
@@ -146,6 +150,7 @@ const TripMarker = ({
       {/* 상자의 크기는 아이콘만으로 정해서, 아이콘 한가운데가 실 위의 좌표에 놓이게 한다. */}
       <span
         className={cx(
+          isPaused && "hidden",
           "absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
           arrived && trip.fromMe ? "bg-thread text-white" : "text-ink",
         )}
@@ -155,8 +160,22 @@ const TripMarker = ({
         {label}
       </span>
       {/* 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다. */}
-      <span className={cx("block", !arrived && "animate-[travel-wobble_0.7s_ease-in-out_infinite]")}>
-        <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", to.lng < from.lng && "-scale-x-100")} />
+      {/* 만나서 멈춘 동안은 온 쪽으로 반 칸 비켜 서서 둘이 나란히 마주 보고, 서로에게 기대듯 기운다. */}
+      <span
+        className={cx(
+          "block transition-transform duration-500",
+          isPaused && (to.lng < from.lng ? "translate-x-5" : "-translate-x-5"),
+        )}
+      >
+        <span
+          className={cx(
+            "block",
+            isPaused ? "animate-[meet-lean_1.4s_ease-in-out_infinite]" : !arrived && "animate-[travel-wobble_0.7s_ease-in-out_infinite]",
+          )}
+          style={isPaused ? ({ "--lean": to.lng < from.lng ? "-7deg" : "7deg" } as CSSProperties) : undefined}
+        >
+          <Icon className={cx("block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]", to.lng < from.lng && "-scale-x-100")} />
+        </span>
       </span>
     </>
   );
@@ -169,12 +188,81 @@ const TripMarker = ({
       <button
         type="button"
         aria-label={`${traveler.name} 있는 곳으로 옮기기`}
-        onClick={() => onFocus(tripPointAt(trip, Date.now() + clockOffset))}
+        onClick={() => onFocus(tripPointAt(trip, pauseMs, Date.now() + clockOffset))}
         className="relative block active:opacity-60"
       >
         {body}
       </button>
     ),
+    holder,
+  );
+};
+
+const HEARTS = [
+  { left: -14, drift: -10, delay: 0, size: "size-4" },
+  { left: 4, drift: 8, delay: 0.5, size: "size-5" },
+  { left: -4, drift: -4, delay: 1, size: "size-3.5" },
+  { left: 12, drift: 12, delay: 1.5, size: "size-4" },
+  { left: -18, drift: -14, delay: 2, size: "size-3.5" },
+];
+
+/** 둘이 만나 멈춘 동안 그 자리 위로 하트가 피어오르고, 다시 출발할 때까지 남은 시간을 띄운다 */
+const MeetingHearts = ({
+  maps,
+  map,
+  meeting,
+  pauseMs,
+  clockOffset,
+}: {
+  maps: IKakaoMaps;
+  map: IKakaoMap;
+  meeting: { metAt: string; at: ILatLng };
+  pauseMs: number;
+  clockOffset: number;
+}) => {
+  const [holder] = useState(() => document.createElement("div"));
+  // 다시 출발할 때까지 남은 초. 만나기 전이나 다시 출발한 뒤면 undefined라서 보이지 않는다.
+  const [left, setLeft] = useState<number>();
+  const metAt = Date.parse(meeting.metAt);
+  const { lat, lng } = meeting.at;
+
+  useEffect(() => {
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 1, zIndex: 4 });
+    let timer = 0;
+    const tick = () => {
+      const now = Date.now() + clockOffset;
+      const end = metAt + pauseMs;
+      setLeft(now >= metAt && now < end ? (end - now) / 1000 : undefined);
+      if (now >= end) return;
+      // 만나기 전에는 만날 때 깨어나고, 멈춘 동안은 1초마다 남은 시간을 줄인다.
+      timer = window.setTimeout(tick, now < metAt ? Math.min(metAt - now, 2 ** 31 - 1) : 1000);
+    };
+    tick();
+    return () => {
+      clearTimeout(timer);
+      overlay.setMap(null);
+    };
+  }, [maps, map, holder, lat, lng, metAt, pauseMs, clockOffset]);
+
+  if (left === undefined) return null;
+  return createPortal(
+    // 아이콘 위로 띄워서 마커를 누르는 것은 막지 않는다.
+    <div className="pointer-events-none relative mb-7 flex flex-col items-center">
+      <div aria-hidden className="relative h-14 w-10">
+        {HEARTS.map(heart => (
+          <span
+            key={heart.delay}
+            className="absolute bottom-0 animate-[meet-heart_2.5s_ease-out_infinite] text-thread opacity-0"
+            style={{ left: `calc(50% + ${heart.left}px)`, animationDelay: `${heart.delay}s`, "--drift": `${heart.drift}px` } as CSSProperties}
+          >
+            <HeartIcon filled className={heart.size} />
+          </span>
+        ))}
+      </div>
+      <span className="rounded-full bg-thread px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-white shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+        꽁냥꽁냥 · {formatTravelTime(left)} 뒤 출발
+      </span>
+    </div>,
     holder,
   );
 };
@@ -300,6 +388,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
+  const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
   const partnerName = me.partner?.nickname ?? "상대";
   const yarn = useGifts().data?.points;
 
@@ -375,7 +464,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     if (!meeting) return;
     const wait = Date.parse(meeting.metAt) - (Date.now() + clockOffset);
     if (wait < 0 || wait > 2 ** 31 - 1) return;
-    const timer = window.setTimeout(() => toast("만났어요, 하이파이브!!"), wait);
+    const timer = window.setTimeout(() => toast("만났어요! 5분 동안 꽁냥대다 다시 출발해요"), wait);
     return () => clearTimeout(timer);
   }, [meeting, clockOffset, toast]);
 
@@ -559,7 +648,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                   <button
                     type="button"
                     aria-label={`${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name} 있는 곳 보기`}
-                    onClick={() => zoomTo(tripPointAt(trip, Date.now() + clockOffset))}
+                    onClick={() => zoomTo(tripPointAt(trip, pauseMs, Date.now() + clockOffset))}
                     // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깔고, 누가 보낸 것인지 테두리 색으로 알린다.
                     className="flex size-12 items-center justify-center rounded-full border-[3px] bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
                     style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
@@ -609,12 +698,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             map={map}
             trip={trip}
             clockOffset={clockOffset}
+            pauseMs={pauseMs}
             partnerName={partnerName}
             color={trip.fromMe ? colors.mine : colors.partner}
             onClaim={claim}
             onFocus={moveTo}
           />
         ))}
+      {maps && map && !notice && mapState?.meeting && pauseMs > 0 && (
+        <MeetingHearts maps={maps} map={map} meeting={mapState.meeting} pauseMs={pauseMs} clockOffset={clockOffset} />
+      )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
       {switching && (
         <SwitchTraveler

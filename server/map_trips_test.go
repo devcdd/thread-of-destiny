@@ -83,7 +83,7 @@ func TestMeetingOf(t *testing.T) {
 }
 
 func TestMeetMessage(t *testing.T) {
-	if got := meetMessage(false); got != "운명의 실 위에서 만났어요, 하이파이브!!" {
+	if got := meetMessage(false); got != "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요" {
 		t.Fatalf("보상이 없으면 인사만 한다: %s", got)
 	}
 }
