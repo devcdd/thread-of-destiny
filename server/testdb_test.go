@@ -17,6 +17,10 @@ func newDBApp(t *testing.T) *app {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
+		// CI에서 조용히 건너뛰면 DB 테스트가 돌지 않는 것을 아무도 모른다.
+		if os.Getenv("CI") != "" {
+			t.Fatal("CI에서는 TEST_DATABASE_URL이 있어야 합니다")
+		}
 		t.Skip("TEST_DATABASE_URL이 없어서 건너뜁니다")
 	}
 	ctx := context.Background()
