@@ -2,6 +2,8 @@
 
 SwiftUI로 만든 껍데기 앱이다. 화면은 모두 웹(`apps/web`)이 그리고, 앱은 탭바와 애플 로그인과 햅틱처럼 웹이 못 하는 일만 맡는다.
 
+탭바는 iOS 기본 탭바(`UITabBarController`, `ShellTabBar.swift`)라서 iOS 26부터 리퀴드 글래스로 그려진다. 웹뷰 하나가 고른 탭의 빈 화면으로 옮겨 다니며 화면 끝까지 깔리고, 탭바는 그 위에 뜬다. 웹뷰를 탭 화면 밖에 두면 WebKit이 safe area를 웹에 넘기지 않는다. 탭 화면 안에서는 보이는 탭바 높이가 `env(safe-area-inset-bottom)`에 들어와서, 웹은 앱의 탭 첫 화면에서 그만큼 아래를 비운다.
+
 ## 열기와 실행
 
 ```bash
@@ -39,7 +41,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `tabBar`, `overlayDim`, `showTabs`, `tabs`, `waiting` | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. 로그인, 닉네임 설정, 초대처럼 연결 전 화면에서는 탭바를 숨긴다(`tabBar`). 웹 팝업이 열린 동안에는 웹뷰 크기가 바뀌지 않게 탭바를 숨기지 않고 `overlayDim` 농도의 막을 덮는다. `showTabs`는 `tabBar`를 모르는 1.1.0 (2) 이하 앱이 본다 |
+| `state` | `path`, `bar`, `tabs`, `canSwipeBack` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
 | `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
 | `appInfo` | 없음 | 앱 버전, 빌드, iOS 버전, `capabilities`, 알림 권한 상태를 돌려준다 |

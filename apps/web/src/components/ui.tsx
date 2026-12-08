@@ -260,22 +260,6 @@ export const GearIcon = () => (
   </Icon>
 );
 
-export const DiaryIcon = () => (
-  <Icon>
-    <path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v15.5H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 1-2z" />
-    <path d="M5 18.5a2 2 0 0 1 2-2h11M9 8h5" />
-  </Icon>
-);
-
-/** 소곤소곤 탭. 둘이 주고받는 말풍선 두 개다 */
-export const WhisperIcon = () => (
-  <Icon>
-    <path d="M3.5 5.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H9l-3.5 3v-3a2 2 0 0 1-2-2z" />
-    <path d="M18 8h.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2v3l-3.5-3h-4a2 2 0 0 1-2-2V16" />
-    <path d="M7 8.3h.01M9.5 8.3h.01M12 8.3h.01" strokeWidth={2.2} />
-  </Icon>
-);
-
 /** 누가 남겼는지 보여 주는 작은 점. 나, 상대 순서로 남긴 사람만 찍는다. 달력과 질문 목록이 같이 쓴다 */
 export const PersonDots = ({ mine, partner, className }: { mine?: string; partner?: string; className?: string }) => (
   <span className={cx("flex h-1.5 gap-0.5", className)}>
@@ -305,12 +289,6 @@ export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
     <path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z" />
     <path d="M12 14v6.5" />
   </svg>
-);
-
-export const StarIcon = () => (
-  <Icon>
-    <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
-  </Icon>
 );
 
 export const PokeIcon = () => (

@@ -44,6 +44,7 @@ import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
+import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
 
 const isDarkTheme = () => {
   const { theme } = document.documentElement.dataset;
@@ -214,8 +215,15 @@ const AppBody = () => {
   const topOverlay = useTopOverlay();
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
-  // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 새 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
+  // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 1.1.1 이하 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
   const showTabs = me === undefined ? undefined : !hidesTabBar && !isOverlayOpen;
+  // 1.1.2부터 앱은 웹 위에 뜬 iOS 탭바를 쓰고 bar만 본다. 탭 첫 화면에서만 보이고 한 단계 들어가거나 팝업이 열리면 내린다.
+  const isNativeBarScreen = !hidesTabBar && isTabRoot(route);
+  const nativeBar = isNativeBarScreen && !isOverlayOpen ? "shown" : "hidden";
+  // 1.1.2 앱은 웹뷰가 떠 있는 탭바 밑까지 깔리고, 탭바 높이가 safe area 아래 여백에 들어온다.
+  // 그만큼 내용 끝을 비우고, 화면 높이를 채우는 main은 맨 아래 푸터가 탭바 위에 오게 그만큼 줄인다.
+  // 1.1.1 이하 앱은 웹뷰가 탭바 위에서 끝나서 이 값이 0이다.
+  const tabSpace = IS_NATIVE_SHELL && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
@@ -231,6 +239,7 @@ const AppBody = () => {
       title: label,
       symbol,
       activeSymbol,
+      icon: TAB_ICONS[path].map(({ d, width }) => ({ d, width: width ?? TAB_ICON_STROKE })),
       badge: tabBadgeOf(path, { waiting, unopened }),
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
@@ -240,6 +249,7 @@ const AppBody = () => {
       path: appTabPathOf(route, location.pathname),
       showTabs,
       tabBar: hidesTabBar ? "hidden" : "shown",
+      bar: nativeBar,
       overlayDim: overlayDimOf(topOverlay),
       waiting,
       tabs,
@@ -249,7 +259,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, hidesTabBar, topOverlay, waiting, unopened, isOverlayOpen]);
+  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -411,7 +421,7 @@ const AppBody = () => {
         ))}
       {me && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
-        <div key={me.user.id}>
+        <div key={me.user.id} className={tabSpace}>
           {renderPage(me)}
           {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
           {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher />}

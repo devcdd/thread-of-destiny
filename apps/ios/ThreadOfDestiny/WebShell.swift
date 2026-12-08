@@ -12,23 +12,27 @@ final class WebShell: NSObject {
         let title: String
         let symbol: String
         let activeSymbol: String
+        /// 웹 하단 앱바와 같은 아이콘을 그릴 SVG 경로. 없으면 SF Symbol을 쓴다
+        var icon: [TabIconStroke] = []
         var badge = 0
 
         var id: String { path }
 
-        init(path: String, title: String, symbol: String, activeSymbol: String, badge: Int = 0) {
+        init(path: String, title: String, symbol: String, activeSymbol: String, icon: [TabIconStroke] = [], badge: Int = 0) {
             self.path = path
             self.title = title
             self.symbol = symbol
             self.activeSymbol = activeSymbol
+            self.icon = icon
             self.badge = badge
         }
 
         init?(_ raw: Any) {
             guard let raw = raw as? [String: Any], let path = raw["path"] as? String, path.hasPrefix("/"),
                   let title = raw["title"] as? String, let symbol = raw["symbol"] as? String else { return nil }
+            let icon = (raw["icon"] as? [Any] ?? []).compactMap(TabIconStroke.init)
             self.init(path: path, title: title, symbol: symbol, activeSymbol: raw["activeSymbol"] as? String ?? symbol,
-                      badge: raw["badge"] as? Int ?? 0)
+                      icon: icon, badge: raw["badge"] as? Int ?? 0)
         }
 
         // 웹이 첫 state를 보내기 전에 잠깐 보이는 탭이다. 웹 apps/web/src/components/BottomBar.tsx의 APP_TABS와 맞춘다.
@@ -43,8 +47,6 @@ final class WebShell: NSObject {
     private(set) var tabs = TabItem.defaults
     private(set) var currentPath = "/"
     private(set) var showsTabBar = false
-    /// 웹 팝업이 열린 동안 탭바에 덮는 검은 막의 농도(0~1). 웹뷰 크기를 바꾸지 않으려고 탭바를 숨기지 않고 덮는다
-    private(set) var tabBarDim = 0.0
     private(set) var loadError: String?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
@@ -201,15 +203,16 @@ final class WebShell: NSObject {
             }
             // 값이 같아도 대입하면 SwiftUI가 탭바를 다시 그려서 바뀐 것만 넣는다.
             if let path = message["path"] as? String, acceptsPath(path), path != currentPath { currentPath = path }
-            // 예전 웹은 tabBar 없이 팝업이 열리면 showTabs를 false로 보낸다.
-            if let tabBar = message["tabBar"] as? String {
+            // bar는 탭 첫 화면에서 팝업이 없을 때만 shown이다. 예전 웹은 bar 없이 tabBar만, 그보다 예전 웹은 showTabs만 보낸다.
+            if let bar = message["bar"] as? String {
+                let shows = bar == "shown"
+                if shows != showsTabBar { showsTabBar = shows }
+            } else if let tabBar = message["tabBar"] as? String {
                 let shows = tabBar == "shown"
                 if shows != showsTabBar { showsTabBar = shows }
             } else if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar {
                 showsTabBar = showTabs
             }
-            let dim = min(max(message["overlayDim"] as? Double ?? 0, 0), 1)
-            if dim != tabBarDim { tabBarDim = dim }
             if let canSwipeBack = message["canSwipeBack"] as? Bool { webView.allowsBackForwardNavigationGestures = canSwipeBack }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)
