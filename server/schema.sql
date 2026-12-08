@@ -42,6 +42,7 @@ create table if not exists refresh_tokens (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_refresh_tokens_user_id on refresh_tokens (user_id);
+alter table refresh_tokens add column if not exists rotated_at timestamptz;
 
 -- 바이트를 users에 두면 사용자를 읽는 모든 조회에 이미지가 딸려 와서 따로 둔다.
 create table if not exists user_avatars (

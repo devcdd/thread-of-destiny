@@ -33,8 +33,10 @@ import (
 const (
 	accessTokenTTL  = time.Hour
 	refreshTokenTTL = 60 * 24 * time.Hour
-	kakaoStateTTL   = 10 * time.Minute
-	authCodeTTL     = 2 * time.Minute
+	// 갱신 응답을 받기 전에 앱이 백그라운드로 가거나 다른 탭이 같은 토큰으로 갱신해도 로그아웃되지 않게, 바꾼 토큰을 잠깐 더 받아 준다.
+	refreshGracePeriod = time.Minute
+	kakaoStateTTL      = 10 * time.Minute
+	authCodeTTL        = 2 * time.Minute
 
 	appleIssuer  = "https://appleid.apple.com"
 	appleKeysURL = "https://appleid.apple.com/auth/keys"
@@ -640,7 +642,7 @@ func (a *app) doJSON(req *http.Request, out any) error {
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-// 한 번 쓴 refresh token은 지워서, 훔친 토큰을 다시 쓰면 실패하게 한다.
+// 한 번 쓴 refresh token은 refreshGracePeriod가 지나면 받지 않아서, 훔친 토큰을 나중에 다시 쓰면 실패하게 한다.
 func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RefreshToken string `json:"refreshToken"`
@@ -650,8 +652,15 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var userID string
-	err := a.db.QueryRow(r.Context(), `delete from refresh_tokens where token_hash = $1 and expires_at > now() returning user_id::text`,
-		hashToken(body.RefreshToken)).Scan(&userID)
+	grace := refreshGracePeriod.Seconds()
+	if _, err := a.db.Exec(r.Context(), `delete from refresh_tokens where rotated_at < now() - make_interval(secs => $1)`, grace); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	err := a.db.QueryRow(r.Context(), `update refresh_tokens set rotated_at = coalesce(rotated_at, now())
+		where token_hash = $1 and expires_at > now() and (rotated_at is null or rotated_at >= now() - make_interval(secs => $2))
+		returning user_id::text`,
+		hashToken(body.RefreshToken), grace).Scan(&userID)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "다시 로그인해 주세요")
 		return
