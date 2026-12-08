@@ -359,7 +359,7 @@ type coupleFiles struct {
 	voices   []voiceFile
 }
 
-// deleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글을 지우고 커플을 지운다(질문과 일정은 커플과 함께 지워진다).
+// deleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
 // left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
 func (a *app) deleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
 	var files coupleFiles
@@ -374,6 +374,16 @@ func (a *app) deleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *stri
 	if files.photoIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return files, err
 	}
+	// 먹도감은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
+	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null`, coupleID)
+	if err != nil {
+		return files, err
+	}
+	foodPhotoIDs, err := pgx.CollectRows(foodRows, pgx.RowTo[string])
+	if err != nil {
+		return files, err
+	}
+	files.photoIDs = append(files.photoIDs, foodPhotoIDs...)
 	files.voices, err = collectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
 		where e.user_id::text = any($1) and c.voice_id is not null`, owners))
 	if err != nil {

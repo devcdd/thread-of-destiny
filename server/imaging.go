@@ -27,9 +27,11 @@ const (
 	// 서버(1.8GB)가 버티게 화소 수와 따로 막는다.
 	photoMaxDecodedBytes = 200 << 20
 	photoFullSide        = 1600
-	photoThumbSide       = 480
-	photoQuality         = 82
-	thumbQuality         = 78
+	// 먹도감 사진은 카드와 편집 창에서만 작게 보여서 끄적끄적 사진의 절반으로 둔다.
+	foodPhotoSide  = 800
+	photoThumbSide = 480
+	photoQuality   = 82
+	thumbQuality   = 78
 )
 
 type processedPhoto struct {
@@ -37,8 +39,8 @@ type processedPhoto struct {
 	width, height int
 }
 
-// processPhoto는 원본을 디코딩해서 바로 세우고 두 크기로 줄인다.
-func processPhoto(data []byte) (processedPhoto, error) {
+// processPhoto는 원본을 디코딩해서 바로 세우고, 긴 변이 fullSide를 넘지 않는 사진과 썸네일 두 크기로 줄인다.
+func processPhoto(data []byte, fullSide int) (processedPhoto, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return processedPhoto{}, errors.New("사진 파일을 읽지 못했습니다. JPEG, PNG, WebP 사진만 올릴 수 있습니다")
@@ -60,7 +62,7 @@ func processPhoto(data []byte) (processedPhoto, error) {
 		orientation = jpegOrientation(data)
 	}
 
-	full := orient(resizeToFit(src, photoFullSide), orientation)
+	full := orient(resizeToFit(src, fullSide), orientation)
 	thumb := resizeToFit(full, photoThumbSide)
 	var fullBuf, thumbBuf bytes.Buffer
 	if err := jpeg.Encode(&fullBuf, full, &jpeg.Options{Quality: photoQuality}); err != nil {

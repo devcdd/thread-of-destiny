@@ -87,7 +87,7 @@ func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, full)
 		return
 	}
-	processed, ok := a.receivePhoto(w, r)
+	processed, ok := a.receivePhoto(w, r, photoFullSide)
 	if !ok {
 		return
 	}

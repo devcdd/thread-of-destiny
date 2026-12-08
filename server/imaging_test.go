@@ -98,7 +98,7 @@ func TestOrientRotatesPixels(t *testing.T) {
 func TestProcessPhoto(t *testing.T) {
 	big := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
 	jpg := encode(t, big, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
-	got, err := processPhoto(withOrientation(t, jpg, 6, binary.BigEndian))
+	got, err := processPhoto(withOrientation(t, jpg, 6, binary.BigEndian), photoFullSide)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,15 +112,15 @@ func TestProcessPhoto(t *testing.T) {
 	}
 
 	small := encode(t, image.NewRGBA(image.Rect(0, 0, 300, 200)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
-	if got, err := processPhoto(small); err != nil || got.width != 300 || got.height != 200 {
+	if got, err := processPhoto(small, photoFullSide); err != nil || got.width != 300 || got.height != 200 {
 		t.Fatalf("작은 PNG는 키우지 않는다: %v %v", got.width, err)
 	}
 
 	gifBytes := encode(t, image.NewPaletted(image.Rect(0, 0, 10, 10), color.Palette{color.Black}), func(b *bytes.Buffer, m image.Image) error { return gif.Encode(b, m, nil) })
-	if _, err := processPhoto(gifBytes); err == nil {
+	if _, err := processPhoto(gifBytes, photoFullSide); err == nil {
 		t.Fatal("GIF는 막아야 한다")
 	}
-	if _, err := processPhoto([]byte("not an image")); err == nil {
+	if _, err := processPhoto([]byte("not an image"), photoFullSide); err == nil {
 		t.Fatal("이미지가 아니면 막아야 한다")
 	}
 }

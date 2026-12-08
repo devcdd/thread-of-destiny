@@ -100,7 +100,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	processed, ok := a.receivePhoto(w, r)
+	processed, ok := a.receivePhoto(w, r, photoFullSide)
 	if !ok {
 		return
 	}
@@ -165,8 +165,8 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	a.respondEntry(w, r, e)
 }
 
-// receivePhoto는 본문으로 온 사진 원본을 받아 두 크기로 줄인다. 실패하면 답을 쓰고 false를 돌려준다.
-func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request) (processedPhoto, bool) {
+// receivePhoto는 본문으로 온 사진 원본을 받아 긴 변 fullSide와 썸네일 두 크기로 줄인다. 실패하면 답을 쓰고 false를 돌려준다.
+func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (processedPhoto, bool) {
 	ctx := r.Context()
 	releaseUpload, ok := acquire(ctx, a.uploadSlots)
 	if !ok {
@@ -184,7 +184,7 @@ func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request) (processedPho
 	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
 	processed, err := func() (processedPhoto, error) {
 		defer releasePhoto()
-		return processPhoto(data)
+		return processPhoto(data, fullSide)
 	}()
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -283,7 +283,8 @@ func (a *app) runPhotoSweep(ctx context.Context) {
 		a.expireDraftPhotos(ctx)
 		removed, err := sweepPhotoDir(a.cfg.PhotoDir, a.now(), func(ids []string) (map[string]bool, error) {
 			rows, err := a.db.Query(ctx, `select id::text from entry_photos where id = any($1::uuid[])
-				union all select id::text from draft_photos where id = any($1::uuid[])`, ids)
+				union all select id::text from draft_photos where id = any($1::uuid[])
+				union all select photo_id::text from food_items where photo_id = any($1::uuid[])`, ids)
 			if err != nil {
 				return nil, err
 			}

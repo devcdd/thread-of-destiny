@@ -18,17 +18,20 @@ const loadImage = (url: string) =>
     image.src = url;
   });
 
+/** 먹도감 사진의 긴 변. 서버의 foodPhotoSide와 맞춘다 */
+export const FOOD_PHOTO_SIDE = 800;
+
 /**
- * 긴 변을 PHOTO_SIDE로 줄인 JPEG를 만들어 업로드 시간을 줄인다. 이미 작으면 다시 인코딩하지 않고 그대로 둔다.
+ * 긴 변을 side로 줄인 JPEG를 만들어 업로드 시간을 줄인다. 이미 작으면 다시 인코딩하지 않고 그대로 둔다.
  * 줄이다 실패하면 원본을 돌려줘서 서버가 줄이게 한다. 휴대폰 메모리를 아끼려고 한 장씩 부르고, 쓴 canvas는 바로 비운다
  */
-export async function shrinkPhoto(file: File): Promise<File> {
+export async function shrinkPhoto(file: File, side = PHOTO_SIDE): Promise<File> {
   const url = URL.createObjectURL(file);
   const canvas = document.createElement("canvas");
   try {
     // img는 EXIF 회전값을 반영한 크기로 그려서 세로 사진이 눕지 않는다.
     const image = await loadImage(url);
-    const [width, height] = fitSize(image.naturalWidth, image.naturalHeight, PHOTO_SIDE);
+    const [width, height] = fitSize(image.naturalWidth, image.naturalHeight, side);
     if (width === image.naturalWidth && height === image.naturalHeight) return file;
     canvas.width = width;
     canvas.height = height;

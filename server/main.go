@@ -309,6 +309,13 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/bucket/{id}/done", a.requireCouple(a.touches(a.handleDoneBucket, areaBucket)))
 	mux.HandleFunc("DELETE /api/bucket/{id}", a.requireCouple(a.touches(a.handleDeleteBucket, areaBucket)))
 
+	mux.HandleFunc("GET /api/foods", a.requireCouple(a.handleListFoods))
+	mux.HandleFunc("POST /api/foods", a.requireCouple(a.touches(a.handleCreateFood, areaFood)))
+	mux.HandleFunc("PUT /api/foods/{id}", a.requireCouple(a.touches(a.handleUpdateFood, areaFood)))
+	mux.HandleFunc("DELETE /api/foods/{id}", a.requireCouple(a.touches(a.handleDeleteFood, areaFood)))
+	mux.HandleFunc("POST /api/foods/{id}/photo", a.requireCouple(a.touches(a.handlePutFoodPhoto, areaFood)))
+	mux.HandleFunc("DELETE /api/foods/{id}/photo", a.requireCouple(a.touches(a.handleDeleteFoodPhoto, areaFood)))
+
 	mux.HandleFunc("GET /api/gifts", a.requireCouple(a.handleListGifts))
 	mux.HandleFunc("POST /api/gifts", a.requireCouple(a.touches(a.handleSendGift, areaGifts)))
 	mux.HandleFunc("PUT /api/couple/partner-character", a.requireCouple(a.touches(a.handlePutPartnerCharacter, areaPet)))

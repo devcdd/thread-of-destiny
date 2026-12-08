@@ -203,6 +203,9 @@ func (a *app) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, ids m
 	if err := seedBucket(ctx, tx, coupleID, ids, a.now()); err != nil {
 		return err
 	}
+	if err := seedFoods(ctx, tx, coupleID, ids, a.now()); err != nil {
+		return err
+	}
 	if err := seedQuestions(ctx, tx, coupleID, ids, a.now()); err != nil {
 		return err
 	}
@@ -346,6 +349,47 @@ func seedBucket(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]
 		}
 		if _, err := tx.Exec(ctx, `insert into bucket_items (couple_id, author_id, title, categories, created_at, done_at, done_by)
 			values ($1, $2, $3, $4, $5, $6, $7)`, coupleID, ids[b.author], b.title, b.categories, created, doneAt, doneBy); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// 먹도감. eatenDaysAgo가 0보다 작으면 아직 안 먹은 음식이다. 담은 순서가 도감 번호라 오래된 것부터 적는다.
+var seedFoodList = []struct {
+	author       string
+	name         string
+	memo         string
+	daysAgo      int
+	eatenDaysAgo int
+}{
+	{author: "female", name: "마라탕", memo: "도윤이 처음 먹어 본 날. 2단계도 매워했다", daysAgo: 58, eatenDaysAgo: 55},
+	{author: "male", name: "평양냉면", memo: "슴슴한데 자꾸 생각나는 맛", daysAgo: 52, eatenDaysAgo: 44},
+	{author: "female", name: "소금빵", memo: "성수동에서 30분 줄 서서 먹음", daysAgo: 47, eatenDaysAgo: 40},
+	{author: "male", name: "양꼬치", daysAgo: 41, eatenDaysAgo: -1},
+	{author: "female", name: "감자탕", memo: "비 오는 날 뼈 발라 주기 대결", daysAgo: 36, eatenDaysAgo: 30},
+	{author: "female", name: "훠궈", daysAgo: 33, eatenDaysAgo: -1},
+	{author: "male", name: "오마카세", memo: "100일 기념으로 가기로 함", daysAgo: 29, eatenDaysAgo: -1},
+	{author: "male", name: "닭갈비", memo: "춘천까지 가서 먹은 철판 닭갈비", daysAgo: 24, eatenDaysAgo: 19},
+	{author: "female", name: "크로플", daysAgo: 20, eatenDaysAgo: 12},
+	{author: "male", name: "곱창전골", daysAgo: 16, eatenDaysAgo: -1},
+	{author: "female", name: "똠얌꿍", memo: "서연은 고수 빼고", daysAgo: 13, eatenDaysAgo: -1},
+	{author: "male", name: "한강 라면", memo: "끓여 주는 기계가 제일 신기했다", daysAgo: 10, eatenDaysAgo: 6},
+	{author: "female", name: "에그타르트", daysAgo: 7, eatenDaysAgo: -1},
+	{author: "male", name: "딤섬", daysAgo: 4, eatenDaysAgo: -1},
+	{author: "female", name: "붕어빵", memo: "첫눈 오는 날 팥이랑 슈크림 반반", daysAgo: 2, eatenDaysAgo: 0},
+}
+
+func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
+	today := dayOf(now)
+	for _, f := range seedFoodList {
+		var eatenOn *day
+		if f.eatenDaysAgo >= 0 {
+			d := today.AddDate(0, 0, -f.eatenDaysAgo)
+			eatenOn = &d
+		}
+		if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, memo, created_at, eaten_on) values ($1, $2, $3, $4, $5, $6)`,
+			coupleID, ids[f.author], f.name, f.memo, now.AddDate(0, 0, -f.daysAgo), eatenOn); err != nil {
 			return err
 		}
 	}

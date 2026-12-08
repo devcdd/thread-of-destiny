@@ -8,6 +8,7 @@ import { HAS_KAKAO_MAP } from "../../kakaoMap";
 import { queryKeys, useGifts, useMapState } from "../../queries";
 import { navigate } from "../../router";
 import { Character, CharacterPlaceholder } from "../character/Character";
+import { FoodBookIcon } from "../foods/FoodBookIcon";
 import { PageHeader } from "../PageHeader";
 import { MapIcon } from "../TravelIcons";
 import { useToast } from "../Toast";
@@ -53,16 +54,10 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               />
             )}
             <ShortcutButton
-              icon={
-                <span className="flex -space-x-2">
-                  {data.catalog.slice(0, 3).map(item => (
-                    <GiftArt key={item.kind} kind={item.kind} still accent={colors.partner} className="size-8" />
-                  ))}
-                </span>
-              }
-              title="내 선물함"
-              caption="받은 선물 모아 보기"
-              onClick={() => navigate("/gifts/box")}
+              icon={<FoodBookIcon className="size-9" />}
+              title="먹도감"
+              caption="먹은, 먹을 음식들 모아 보기"
+              onClick={() => navigate("/gifts/foods")}
             />
           </div>
           <section className="mt-5">
@@ -90,6 +85,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               })}
             </ul>
           </section>
+          <GiftBoxCard catalog={data.catalog} accent={colors.partner} />
           {me.passes && data.passPrice && <PassShop passPrice={data.passPrice} points={data.points} passesLeft={me.passes.left} />}
           <History gifts={data.gifts} partnerName={partnerName} colors={colors} />
         </>
@@ -109,7 +105,28 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   );
 };
 
-/** 캐릭터 아래에 나란히 놓는 바로 가기. hasDot이면 아이콘 오른쪽 위에 빨간 점을 단다 */
+/** 선물하기 아래에서 내 선물함으로 가는 줄 */
+const GiftBoxCard = ({ catalog, accent }: { catalog: IGiftItem[]; accent: string }) => (
+  <button
+    type="button"
+    onClick={() => navigate("/gifts/box")}
+    className="mt-2.5 flex w-full items-center gap-3 rounded-3xl border border-line bg-card py-3 pr-4 pl-4 text-left hover:border-ink/30 active:opacity-60"
+  >
+    <span className="flex shrink-0 -space-x-2">
+      {catalog.slice(0, 3).map(item => (
+        <GiftArt key={item.kind} kind={item.kind} still accent={accent} className="size-8" />
+      ))}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block font-bold">내 선물함</span>
+      <span className="block text-[0.8rem] break-keep text-muted">받은 선물 모아 보기</span>
+    </span>
+    <span className="text-muted">
+      <ChevronIcon direction="right" />
+    </span>
+  </button>
+);
+
 const SettingsCard = () => (
   <button
     type="button"
@@ -129,6 +146,7 @@ const SettingsCard = () => (
   </button>
 );
 
+/** 캐릭터 아래에 나란히 놓는 바로 가기. hasDot이면 아이콘 오른쪽 위에 빨간 점을 단다 */
 const ShortcutButton = ({
   icon,
   title,

@@ -55,7 +55,7 @@ export interface IPlace {
 }
 
 /** grant는 운영자 지급 알림이라 설정에서 끄는 목록에는 없다 */
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "grant" | "bucket";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "grant" | "bucket" | "food";
 
 export interface IComment {
   id: string;
@@ -996,6 +996,44 @@ export const setBucketDone = (id: string, done: boolean) =>
   request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done }) });
 
 export const deleteBucket = (id: string) => request<void>(`/api/bucket/${id}`, { method: "DELETE" });
+
+/** 먹도감의 음식 하나. 두 사람이 같이 담고 고친다 */
+export interface IFoodItem {
+  id: string;
+  authorId: string;
+  name: string;
+  /** 안 적었으면 빈 문자열이다 */
+  memo: string;
+  createdAt: string;
+  /** 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null */
+  eatenOn: string | null;
+  photo: IPhoto | null;
+}
+
+export interface IFoodInput {
+  name: string;
+  memo: string;
+  eatenOn: string | null;
+}
+
+/** 담은 순서대로 온다. 이 순서가 도감 번호다 */
+export const listFoods = () => request<{ items: IFoodItem[] }>("/api/foods");
+
+export const createFood = (input: IFoodInput) => request<IFoodItem>("/api/foods", { method: "POST", body: JSON.stringify(input) });
+
+export const updateFood = (id: string, input: IFoodInput) => request<IFoodItem>(`/api/foods/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+export const deleteFood = (id: string) => request<void>(`/api/foods/${id}`, { method: "DELETE" });
+
+/** 사진은 한 장이라 이미 있으면 바뀐다. 원본을 그대로 보내면 서버가 줄여서 저장한다 */
+export const uploadFoodPhoto = (id: string, file: File) =>
+  request<IFoodItem>(`/api/foods/${id}/photo`, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+  });
+
+export const deleteFoodPhoto = (id: string) => request<IFoodItem>(`/api/foods/${id}/photo`, { method: "DELETE" });
 
 /** 상대가 나에게 한 일 하나. 문구는 푸시와 같다 */
 export interface IInboxItem {

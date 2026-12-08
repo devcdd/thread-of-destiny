@@ -18,6 +18,7 @@ import {
   getMap,
   getInbox,
   listBucket,
+  listFoods,
   getAttendance,
   listGifts,
   listQuestions,
@@ -63,6 +64,7 @@ export const queryKeys = {
   attendance: ["attendance"] as const,
   inbox: ["inbox"] as const,
   bucket: ["bucket"] as const,
+  foods: ["foods"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -133,6 +135,8 @@ export const useUnseenGifts = (enabled: boolean) => useQuery({ queryKey: queryKe
 export const useInbox = () => useQuery({ queryKey: queryKeys.inbox, queryFn: getInbox });
 
 export const useBucket = () => useQuery({ queryKey: queryKeys.bucket, queryFn: listBucket });
+
+export const useFoods = () => useQuery({ queryKey: queryKeys.foods, queryFn: listFoods });
 
 export const useStatsPhotos = () =>
   useInfiniteQuery({

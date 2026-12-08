@@ -9,6 +9,7 @@ import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "./components/calendar/CalendarPage";
 import { BucketList } from "./components/decide/BucketList";
 import { DecideList } from "./components/decide/DecideList";
+import { FoodDex } from "./components/foods/FoodDex";
 import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
 import { QuestionDetail } from "./components/decide/QuestionDetail";
@@ -346,6 +347,8 @@ const AppBody = () => {
         return <GiftsPage me={current} colors={colors} />;
       case "gift-box":
         return <GiftBoxPage me={current} colors={colors} />;
+      case "foods":
+        return <FoodDex me={current} colors={colors} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":

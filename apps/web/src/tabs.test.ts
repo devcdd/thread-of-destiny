@@ -7,6 +7,7 @@ const pathOf = (path: string) => appTabPathOf(parseRoute(path), path);
 describe("appTabPathOf", () => {
   it("탭 주소 밑에 있는 화면은 주소를 그대로 보낸다", () => {
     expect(pathOf("/gifts/pet")).toBe("/gifts/pet");
+    expect(pathOf("/gifts/foods")).toBe("/gifts/foods");
     expect(pathOf("/calendar")).toBe("/calendar");
     expect(pathOf("/")).toBe("/");
   });

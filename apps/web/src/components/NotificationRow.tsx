@@ -39,6 +39,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     ],
   },
   { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새 버킷리스트와 이룬 것" }] },
+  { label: "먹도감", kinds: [{ kind: "food", label: "새로 담은 음식과 먹은 음식" }] },
   {
     label: "캘린더",
     kinds: [
