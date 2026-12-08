@@ -227,7 +227,7 @@ const MeetingHearts = ({
   const { lat, lng } = meeting.at;
 
   useEffect(() => {
-    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 1, zIndex: 4 });
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, zIndex: 4 });
     let timer = 0;
     const tick = () => {
       const now = Date.now() + clockOffset;
@@ -246,9 +246,10 @@ const MeetingHearts = ({
 
   if (left === undefined) return null;
   return createPortal(
-    // 아이콘 위로 띄워서 마커를 누르는 것은 막지 않는다.
-    <div className="pointer-events-none relative mb-7 flex flex-col items-center">
-      <div aria-hidden className="relative h-14 w-10">
+    // 크기 없는 상자를 만난 좌표에 두고 거기서부터 잰다. 하트는 두 아이콘 사이에서 피어오르고 이름표는 아이콘 밑에 온다.
+    // 아이콘을 덮어도 마커를 누르는 것은 막지 않는다.
+    <div className="pointer-events-none relative size-0">
+      <div aria-hidden className="absolute bottom-0 left-1/2 h-14 w-10 -translate-x-1/2">
         {HEARTS.map(heart => (
           <span
             key={heart.delay}
@@ -259,7 +260,7 @@ const MeetingHearts = ({
           </span>
         ))}
       </div>
-      <span className="rounded-full bg-thread px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-white shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+      <span className="absolute top-7 left-1/2 -translate-x-1/2 rounded-full bg-thread px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-white shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
         꽁냥꽁냥 · {formatTravelTime(left)} 뒤 출발
       </span>
     </div>,
