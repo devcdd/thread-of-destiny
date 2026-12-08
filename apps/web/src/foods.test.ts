@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
-import { cleanFoodName, countFoods, filterFoods, formatEatenDay, formatFoodNo, hasFoodNamed, numberFoods } from "./foods";
+import { cleanFoodName, countFoods, filterFoods, formatEatenDay, formatFoodNo, hasFoodNamed, numberFoods, searchFoods, sortFoods } from "./foods";
 
 const food = (name: string, eatenOn: string | null): IFoodItem => ({
   id: name,
@@ -75,5 +75,28 @@ describe("hasFoodNamed", () => {
 describe("cleanFoodName", () => {
   it("앞뒤와 사이의 공백을 한 칸으로 줄인다", () => {
     expect(cleanFoodName("  한강   라면\n")).toBe("한강 라면");
+  });
+});
+
+describe("sortFoods", () => {
+  const items = numberFoods([food("소금빵", null), food("마라탕", "2026-12-01"), food("떡볶이", null)]);
+
+  it("등록순은 도감 번호 순, 최신순은 최근에 담은 것부터 둔다", () => {
+    expect(sortFoods(items, "oldest").map(item => item.no)).toEqual([1, 2, 3]);
+    expect(sortFoods(items, "newest").map(item => item.no)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("searchFoods", () => {
+  const items = [food("성수 소금빵", null), { ...food("Pho", null), memo: "을지로 맛집" }];
+
+  it("공백과 대소문자를 가리지 않고 이름과 메모에서 찾는다", () => {
+    expect(searchFoods(items, "수소금").map(item => item.name)).toEqual(["성수 소금빵"]);
+    expect(searchFoods(items, "pho").map(item => item.name)).toEqual(["Pho"]);
+    expect(searchFoods(items, "을지로").map(item => item.name)).toEqual(["Pho"]);
+  });
+
+  it("빈 검색어면 그대로 둔다", () => {
+    expect(searchFoods(items, "  ")).toHaveLength(2);
   });
 });

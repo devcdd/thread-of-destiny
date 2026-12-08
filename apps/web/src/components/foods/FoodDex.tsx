@@ -9,8 +9,11 @@ import {
   formatFoodNo,
   hasFoodNamed,
   numberFoods,
+  searchFoods,
+  sortFoods,
   type INumberedFood,
   type TFoodFilter,
+  type TFoodSort,
 } from "../../foods";
 import { haptic } from "../../haptics";
 import { heicToJpeg, isHeicFile } from "../../heic";
@@ -42,12 +45,15 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const items = foodsQuery.data?.items;
   const error = foodsQuery.error?.message;
   const [filter, setFilter] = useState<TFoodFilter>("all");
+  const [sort, setSort] = useState<TFoodSort>("oldest");
+  const [query, setQuery] = useState("");
   // undefined면 닫혀 있고, null이면 새로 담고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
-  const shown = numbered && filterFoods(numbered, filter);
+  const filtered = numbered && filterFoods(numbered, filter);
+  const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -73,9 +79,29 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 value={filter}
                 onChange={setFilter}
               />
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="음식 이름이나 메모로 찾기"
+                  onChange={event => setQuery(event.target.value)}
+                  className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
+                />
+                <Segmented
+                  options={[
+                    { id: "oldest", label: "등록순" },
+                    { id: "newest", label: "최신순" },
+                  ]}
+                  value={sort}
+                  onChange={setSort}
+                />
+              </div>
             </div>
           )}
-          {counts.total > 0 && shown.length === 0 && (
+          {counts.total > 0 && shown.length === 0 && query.trim() !== "" && filtered.length > 0 && (
+            <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>
+          )}
+          {counts.total > 0 && filtered.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
               {filter === "eaten" ? "아직 같이 먹은 음식이 없어요." : "담아 둔 음식을 다 먹었어요."}
             </p>

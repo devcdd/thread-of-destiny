@@ -14,6 +14,19 @@ export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((i
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
 
+/** oldest는 담은 순서(도감 번호 순), newest는 최근에 담은 것부터다 */
+export type TFoodSort = "oldest" | "newest";
+
+export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort) =>
+  [...items].sort((a, b) => (sort === "oldest" ? a.no - b.no : b.no - a.no));
+
+/** 이름과 메모에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
+export const searchFoods = <T extends IFoodItem>(items: T[], query: string) => {
+  const key = query.replace(/\s+/g, "").toLowerCase();
+  if (key === "") return items;
+  return items.filter(item => `${item.name}${item.memo}`.replace(/\s+/g, "").toLowerCase().includes(key));
+};
+
 export const countFoods = (items: IFoodItem[]) => {
   const eaten = items.filter(item => item.eatenOn !== null).length;
   return { total: items.length, eaten, wish: items.length - eaten };
