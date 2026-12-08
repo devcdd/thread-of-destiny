@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { reloadIfUpdated } from "./appVersion";
+import { lastWhisperPath } from "./whisperView";
 
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
@@ -104,7 +105,8 @@ let pendingTab: string | undefined;
  * 탭을 옮길 때마다 쌓인 기록을 처음 자리까지 되돌리고 그 자리를 탭 주소로 바꾼다.
  * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
  */
-export const openTab = (path: string) => {
+export const openTab = (tabPath: string) => {
+  const path = tabPath === "/decide" ? lastWhisperPath() : tabPath;
   const depth = historyDepth();
   if (depth === 0) return navigate(path, { replace: true });
   // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 탭만 연다.
