@@ -120,7 +120,7 @@ export const HAT = {
   bunny: (c = "#ffffff") => mirror(`<g transform="rotate(-10 72 6)">${E(72, 4, 12, 30, c)}${E(72, 6, 5, 20, BLUSH, NOSTROKE)}</g>`),
   party: (c, c2) => P("M80 30 L100 -14 L120 30 Z", c) + thin("M88 14 L112 8 M84 24 L116 16", c2 ?? "#ffffff", 4) + P("M80 30 L100 -14 L120 30 Z") + C(100, -14, 7, c2 ?? "#ffffff"),
   sprout: () => thin("M100 24 C100 14 100 10 100 4", INK, 4) + P("M100 6 C88 -10 70 -4 74 6 C80 14 94 12 100 6 Z", "#9ccf9a") + P("M100 6 C112 -10 130 -4 126 6 C120 14 106 12 100 6 Z", "#9ccf9a"),
-  headphones: (c) => thin("M40 84 C36 30 164 30 160 84", INK, 9) + thin("M40 84 C36 30 164 30 160 84", c, 4) + mirror(P("M30 76 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-10 Z", c)),
+  headphones: (c) => thin("M40 84 C32 1 168 1 160 84", INK, 9) + thin("M40 84 C32 1 168 1 160 84", c, 4) + mirror(P("M30 76 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-10 Z", c)),
   flower: (c) => [0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a} 146 46)">${C(146, 36, 7, c)}</g>`).join("") + C(146, 46, 5, "#f6cf5f"),
   // 곰돌이 후드는 머리 뒤와 앞을 따로 그려야 해서 character가 hoodBack, hoodFront로 직접 그린다.
   bearhood: () => "",
