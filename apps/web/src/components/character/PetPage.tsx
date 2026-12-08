@@ -352,8 +352,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="ml-2 flex min-w-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
             [
-              ["partner", partnerName],
-              ["mine", "나"],
+              ["partner", pet?.name || partnerName],
+              ["mine", mine.name || "나"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -379,7 +379,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   return (
     // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다.
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
-      <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${partnerName} 키우기`}</h1>
+      <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus
           character={withGender(sanitizeCharacter(mine.character), mine.gender)}
@@ -897,7 +897,7 @@ const PetGame = ({
   );
 };
 
-/** 캐릭터 발밑의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
+/** 캐릭터 머리 위의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
 const NameTag = ({ name, placeholder, onClick }: { name?: string | null; placeholder?: string; onClick?: () => void }) => {
   const text = name || placeholder;
   if (!text) return null;
@@ -1127,7 +1127,7 @@ const MyPetStatus = ({
       <Gauges stats={stats} onDrain={onDrain} />
       <PanelScroll>
         <p className="text-[0.9rem] break-keep text-muted">
-          {josa(myName, "은", "는")} {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
+          {josa(petName || myName, "은", "는")} {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
         </p>
         <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
         <HistoryList history={history} />
@@ -1552,7 +1552,7 @@ const Room = ({
   onTap?: () => void;
   /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
   badge?: ReactNode;
-  /** 캐릭터 발밑에 띄우는 이름표 */
+  /** 캐릭터 머리 위에 띄우는 이름표 */
   nameTag?: ReactNode;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
@@ -1578,22 +1578,25 @@ const Room = ({
       {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[31px] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
       {mate && <span className="absolute bottom-[31px] left-[calc(50%+58px)] h-3.5 w-24 -translate-x-1/2 rounded-[50%] bg-black/10" />}
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
-      {/* 캐릭터 머리 바로 위에 붙인다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
-      {/* 잘 때는 누운 머리 쪽으로 옮긴다. */}
+      {/* 캐릭터 머리 바로 위에 이름표를 붙이고 그 위에 말풍선을 띄운다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
+      {/* 잘 때와 엎어졌을 때는 낮아진 머리 쪽으로 옮긴다. 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다. */}
       <div
         className={cx(
-          "absolute z-[1] -translate-x-1/2",
+          "absolute z-[1] flex -translate-x-1/2 flex-col items-center gap-2.5",
           isSleeping
             ? "bottom-[140px] left-[calc(50%-50px)]"
             : isListening
               ? "bottom-[min(236px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2"
-              : cx("bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))]", centerX),
+              : spec.collapsed
+                ? cx("bottom-[118px]", centerX)
+                : cx("bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))]", centerX),
         )}
       >
         {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
         <div key={reaction?.key ?? "idle"} className={reaction?.info.action === "walk" ? reaction.info.motion : undefined}>
           {bubble && <DoodleBubble key={bubble} text={bubble} />}
         </div>
+        {nameTag && !mate && !isEmpty && nameTag}
       </div>
       {isEmpty ? (
         <span className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
@@ -1628,8 +1631,6 @@ const Room = ({
         </span>
       )}
       {badge && <div className="absolute bottom-3 left-3 z-10">{badge}</div>}
-      {/* 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다. */}
-      {nameTag && !mate && !isEmpty && <div className={cx("absolute bottom-1 z-10 -translate-x-1/2", centerX)}>{nameTag}</div>}
       {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
       {reaction &&
         reaction.info.floats.map((mark, i) => (
