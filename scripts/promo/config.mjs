@@ -62,7 +62,7 @@ export const DEVICES = [
 /**
  * 포스터 한 장. title의 <em>은 실 색으로 강조하고 <br>로 줄을 나눈다.
  * shot.viewer는 화면을 보는 사람이다: female(서연), male(도윤), guest(비로그인).
- * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다. shot.clickText는 화면이 뜬 뒤 누를 버튼의 글자다.
+ * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다. shot.clickText는 화면이 뜬 뒤 누를 버튼의 글자고, shot.scrollY는 화면이 뜬 뒤 내려 둘 px이다.
  */
 export const POSTERS = [
   {

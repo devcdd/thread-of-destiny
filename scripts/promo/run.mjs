@@ -299,8 +299,8 @@ try {
     const dir = path.join(outDir, device.id);
     mkdirSync(dir, { recursive: true });
     for (const poster of posters) {
-      const { viewer, path: target, clickText } = poster.shot;
-      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText };
+      const { viewer, path: target, clickText, scrollY } = poster.shot;
+      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY };
       await waitForScene(scene.id);
       await sleep(clickText ? 6000 : 4500);
       const shotFile = path.join(work, `${device.id}-${poster.file}.png`);
