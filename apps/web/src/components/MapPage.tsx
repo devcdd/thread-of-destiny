@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, TRAVELERS, travelSeconds, tripProgress, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, TRAVELERS, travelSeconds, tripMovingMs, tripProgress, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
@@ -95,12 +95,14 @@ const TripMarker = ({
   // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
   const [remaining, setRemaining] = useState(Infinity);
   const [isPaused, setIsPaused] = useState(false);
-  const { startedAt, arrivesAt, pausedAt, from, to } = trip;
+  const { startedAt, arrivesAt, from, to } = trip;
+  // 배열은 받을 때마다 새로 만들어져서, 내용이 같으면 마커를 다시 만들지 않게 글자로 비교한다.
+  const pausesKey = (trip.pauses ?? []).join(",");
 
   useEffect(() => {
-    const timing = { startedAt, arrivesAt, pausedAt };
+    const timing = { startedAt, arrivesAt, pauses: pausesKey ? pausesKey.split(",") : [] };
     const arrivesMs = Date.parse(arrivesAt);
-    const moving = (arrivesMs - Date.parse(startedAt) - (pausedAt ? pauseMs : 0)) / 1000;
+    const moving = tripMovingMs(timing, pauseMs) / 1000;
     const at = (t: number) => new maps.LatLng(from.lat + (to.lat - from.lat) * t, from.lng + (to.lng - from.lng) * t);
     const overlay = new maps.CustomOverlay({ map, position: at(0), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
     let frame = 0;
@@ -122,7 +124,7 @@ const TripMarker = ({
       clearTimeout(timer);
       overlay.setMap(null);
     };
-  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausedAt, pauseMs, clockOffset]);
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pauseMs, clockOffset]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;

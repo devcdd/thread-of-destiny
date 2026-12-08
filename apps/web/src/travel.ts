@@ -44,25 +44,44 @@ export function formatTravelTime(seconds: number): string {
 interface ITripTiming {
   startedAt: string;
   arrivesAt: string;
-  pausedAt?: string | null;
+  /** 만나서 멈추기 시작한 때들. 예전 서버는 보내지 않는다 */
+  pauses?: string[];
 }
 
-/** 만나서 멈춘 동안인지. pauseMs는 서버의 meetPauseSeconds다 */
-export const isTripPaused = (trip: ITripTiming, pauseMs: number, now: number) => {
-  if (!trip.pausedAt) return false;
-  const pausedAt = Date.parse(trip.pausedAt);
-  return now >= pausedAt && now < pausedAt + pauseMs;
+const pauseStarts = (trip: ITripTiming) => (trip.pauses ?? []).map(at => Date.parse(at)).sort((a, b) => a - b);
+
+/** from부터 to까지 가운데 멈춰 있던 ms. 멈춘 동안 또 만나 겹친 시간은 한 번만 센다 */
+const pausedBetween = (starts: number[], pauseMs: number, from: number, to: number) => {
+  let total = 0;
+  let covered = from;
+  for (const start of starts) {
+    const begin = Math.max(start, covered);
+    const end = Math.min(start + pauseMs, to);
+    if (end > begin) {
+      total += end - begin;
+      covered = end;
+    }
+  }
+  return total;
 };
+
+/** 멈춘 시간을 뺀, 실제로 가는 데 걸리는 ms. pauseMs는 서버의 meetPauseSeconds다 */
+export const tripMovingMs = (trip: ITripTiming, pauseMs: number) => {
+  const startedAt = Date.parse(trip.startedAt);
+  const arrivesAt = Date.parse(trip.arrivesAt);
+  return arrivesAt - startedAt - pausedBetween(pauseStarts(trip), pauseMs, startedAt, arrivesAt);
+};
+
+/** 만나서 멈춘 동안인지 */
+export const isTripPaused = (trip: ITripTiming, pauseMs: number, now: number) => pauseStarts(trip).some(start => now >= start && now < start + pauseMs);
 
 /** 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 그 자리에 머물고, 도착은 그만큼 늦다 */
 export const tripProgress = (trip: ITripTiming, pauseMs: number, now: number) => {
-  const startedAt = Date.parse(trip.startedAt);
-  const pausedAt = trip.pausedAt ? Date.parse(trip.pausedAt) : undefined;
-  const moving = Date.parse(trip.arrivesAt) - startedAt - (pausedAt === undefined ? 0 : pauseMs);
+  const moving = tripMovingMs(trip, pauseMs);
   if (moving <= 0) return 1;
-  let elapsed = now - startedAt;
-  if (pausedAt !== undefined && now >= pausedAt) elapsed = Math.max(pausedAt, now - pauseMs) - startedAt;
-  return Math.min(1, Math.max(0, elapsed / moving));
+  const startedAt = Date.parse(trip.startedAt);
+  const moved = now - startedAt - pausedBetween(pauseStarts(trip), pauseMs, startedAt, now);
+  return Math.min(1, Math.max(0, moved / moving));
 };
 
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;

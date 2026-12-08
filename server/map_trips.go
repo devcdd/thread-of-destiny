@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -71,34 +72,106 @@ type latLng struct {
 }
 
 // tripPath는 출발한 곳과 가는 곳, 그리고 언제 출발해 언제 닿는지다.
+// Pauses는 만나서 멈추기 시작한 때들이고, 멈출 때마다 meetPause만큼 머문다. ArrivesAt은 머문 시간까지 넣은 때다.
 type tripPath struct {
 	From, To  latLng
 	Km        float64
 	StartedAt time.Time
 	ArrivesAt time.Time
+	Pauses    []time.Time
 }
 
-// meetingOf는 a와 b가 같은 실의 양 끝에서 마주 보고 갈 때 스쳐 지나가는 때와 자리다.
+// pausedBetween은 from부터 to까지 가운데 멈춰 있던 시간이다. 멈춘 동안 또 만나 겹친 시간은 한 번만 센다.
+func pausedBetween(pauses []time.Time, from, to time.Time) time.Duration {
+	sorted := slices.Clone(pauses)
+	slices.SortFunc(sorted, time.Time.Compare)
+	var total time.Duration
+	covered := from
+	for _, start := range sorted {
+		end := start.Add(meetPause)
+		if start.Before(covered) {
+			start = covered
+		}
+		if end.After(to) {
+			end = to
+		}
+		if end.After(start) {
+			total += end.Sub(start)
+			covered = end
+		}
+	}
+	return total
+}
+
+// moving은 멈춘 시간을 뺀, 실제로 가는 데 걸리는 시간이다.
+func (p tripPath) moving() time.Duration {
+	return p.ArrivesAt.Sub(p.StartedAt) - pausedBetween(p.Pauses, p.StartedAt, p.ArrivesAt)
+}
+
+// progressAt은 t에 실을 따라 간 몫(0~1)이다.
+func (p tripPath) progressAt(t time.Time) float64 {
+	moving := p.moving()
+	if moving <= 0 {
+		return 1
+	}
+	moved := t.Sub(p.StartedAt) - pausedBetween(p.Pauses, p.StartedAt, t)
+	return min(1, max(0, float64(moved)/float64(moving)))
+}
+
+// withPauses는 멈추는 때를 pauses로 바꾸고 도착을 거기에 맞춘다.
+func (p tripPath) withPauses(pauses []time.Time) tripPath {
+	moving := p.moving()
+	p.Pauses = pauses
+	// 닿기 전에 멈춘 시간만큼 늦게 닿는다. 늦어진 사이에 든 멈춤이 없을 때까지 다시 센다.
+	p.ArrivesAt = p.StartedAt.Add(moving)
+	for {
+		next := p.StartedAt.Add(moving + pausedBetween(pauses, p.StartedAt, p.ArrivesAt))
+		if !next.After(p.ArrivesAt) {
+			return p
+		}
+		p.ArrivesAt = next
+	}
+}
+
+// meetingOf는 a와 b가 같은 실의 양 끝에서 마주 보고 갈 때 만나는 때와 자리다.
 // 출발한 곳이 다르거나(그새 위치를 바꿨거나) 한쪽이 먼저 닿으면 만나지 않는다.
+// 둘이 간 몫을 더해 1이 되는 때를 찾는다. 멈춘 동안은 그 몫이 늘지 않아서, 멈추고 다시 가는 때마다 끊어서 본다.
 func meetingOf(a, b tripPath) (time.Time, latLng, bool) {
-	if a.From != b.To || a.To != b.From || a.Km <= 0 {
+	if a.From != b.To || a.To != b.From || a.Km <= 0 || a.moving() <= 0 || b.moving() <= 0 {
 		return time.Time{}, latLng{}, false
 	}
-	durA := a.ArrivesAt.Sub(a.StartedAt).Seconds()
-	durB := b.ArrivesAt.Sub(b.StartedAt).Seconds()
-	if durA <= 0 || durB <= 0 {
+	from, to := a.StartedAt, a.ArrivesAt
+	if b.StartedAt.After(from) {
+		from = b.StartedAt
+	}
+	if b.ArrivesAt.Before(to) {
+		to = b.ArrivesAt
+	}
+	if !to.After(from) {
 		return time.Time{}, latLng{}, false
 	}
-	// a는 a.From에서, b는 a.To에서 출발한다. a가 간 거리와 b가 간 거리를 더해 전체 거리가 되는 때를 a.StartedAt부터 센다.
-	speedA, speedB := a.Km/durA, b.Km/durB
-	offsetB := b.StartedAt.Sub(a.StartedAt).Seconds()
-	t := (a.Km + speedB*offsetB) / (speedA + speedB)
-	if t < max(0, offsetB) || t > min(durA, offsetB+durB) {
-		return time.Time{}, latLng{}, false
+	cuts := []time.Time{from, to}
+	for _, pause := range slices.Concat(a.Pauses, b.Pauses) {
+		for _, t := range []time.Time{pause, pause.Add(meetPause)} {
+			if t.After(from) && t.Before(to) {
+				cuts = append(cuts, t)
+			}
+		}
 	}
-	ratio := speedA * t / a.Km
-	at := latLng{Lat: a.From.Lat + (a.To.Lat-a.From.Lat)*ratio, Lng: a.From.Lng + (a.To.Lng-a.From.Lng)*ratio}
-	return a.StartedAt.Add(time.Duration(t * float64(time.Second))), at, true
+	slices.SortFunc(cuts, time.Time.Compare)
+	gone := func(t time.Time) float64 { return a.progressAt(t) + b.progressAt(t) }
+	for i := 1; i < len(cuts); i++ {
+		g0, g1 := gone(cuts[i-1]), gone(cuts[i])
+		if g0 > 1 || g1 < 1 || g1 <= g0 {
+			continue
+		}
+		span := cuts[i].Sub(cuts[i-1])
+		metAt := cuts[i-1].Add(time.Duration((1 - g0) / (g1 - g0) * float64(span)))
+		ratio := a.progressAt(metAt)
+		at := latLng{Lat: a.From.Lat + (a.To.Lat-a.From.Lat)*ratio, Lng: a.From.Lng + (a.To.Lng-a.From.Lng)*ratio}
+		return metAt, at, true
+	}
+	return time.Time{}, latLng{}, false
 }
 
 type mapTrip struct {
@@ -110,8 +183,8 @@ type mapTrip struct {
 	DistanceKm float64   `json:"distanceKm"`
 	StartedAt  time.Time `json:"startedAt"`
 	ArrivesAt  time.Time `json:"arrivesAt"`
-	// 마주 오던 것과 만나 멈추는 때. 거기서 meetPauseSeconds만큼 머문다. 멈추지 않으면 null이다.
-	PausedAt *time.Time `json:"pausedAt"`
+	// 마주 오던 것과 만나 멈추는 때들. 만날 때마다 거기서 meetPauseSeconds만큼 머문다.
+	Pauses []time.Time `json:"pauses"`
 	// 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다.
 	Reward int `json:"reward"`
 }
@@ -174,16 +247,19 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 	if err != nil {
 		return state, err
 	}
-	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at
+	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses
 		from map_trips where couple_id = $1 and ended_at is null and claimed_at is null order by started_at`, *u.CoupleID, u.ID)
 	if err != nil {
 		return state, err
 	}
 	state.Trips, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapTrip, error) {
 		var t mapTrip
-		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt, &t.PausedAt)
+		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt, &t.Pauses)
 		if spec, ok := findTraveler(t.Traveler); ok && t.FromMe && !done[t.Traveler] {
 			t.Reward = tripReward(spec, t.DistanceKm)
+		}
+		if t.Pauses == nil {
+			t.Pauses = []time.Time{}
 		}
 		return t, err
 	})
@@ -234,19 +310,55 @@ func endMovingTrips(ctx context.Context, tx pgx.Tx, coupleID string, now time.Ti
 
 // 아직 만나지 않은 채 지운 만남에서는, 계속 가는 쪽이 그 자리에 멈추지 않게 늦춰 둔 도착을 되돌린다.
 func deleteStaleMeetings(ctx context.Context, tx pgx.Tx, coupleID string) error {
-	_, err := tx.Exec(ctx, `with gone as (
-			delete from map_meetings m where m.couple_id = $1 and m.sent_at is null
-				and exists (select 1 from map_trips t where t.id in (m.trip_a, m.trip_b) and t.ended_at is not null)
-			returning m.trip_a, m.trip_b, m.met_at)
-		update map_trips t set arrives_at = t.arrives_at - make_interval(secs => $2), paused_at = null
-		from gone where t.id in (gone.trip_a, gone.trip_b) and t.ended_at is null and t.claimed_at is null and t.paused_at = gone.met_at`,
-		coupleID, meetPause.Seconds())
-	return err
+	rows, err := tx.Query(ctx, `delete from map_meetings m where m.couple_id = $1 and m.sent_at is null
+			and exists (select 1 from map_trips t where t.id in (m.trip_a, m.trip_b) and t.ended_at is not null)
+		returning m.trip_a::text, m.trip_b::text, m.met_at`, coupleID)
+	if err != nil {
+		return err
+	}
+	type gone struct {
+		tripA, tripB string
+		metAt        time.Time
+	}
+	meetings, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (gone, error) {
+		var g gone
+		err := row.Scan(&g.tripA, &g.tripB, &g.metAt)
+		return g, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, m := range meetings {
+		for _, tripID := range []string{m.tripA, m.tripB} {
+			var path tripPath
+			err := tx.QueryRow(ctx, `select started_at, arrives_at, pauses from map_trips where id::text = $1 and ended_at is null and claimed_at is null`, tripID).
+				Scan(&path.StartedAt, &path.ArrivesAt, &path.Pauses)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			path = path.withPauses(slices.DeleteFunc(slices.Clone(path.Pauses), m.metAt.Equal))
+			if _, err := tx.Exec(ctx, `update map_trips set arrives_at = $2, pauses = $3 where id::text = $1`, tripID, path.ArrivesAt, pausesOf(path)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// pauses 열은 null을 받지 않아서 멈춘 적이 없으면 빈 배열을 넣는다.
+func pausesOf(p tripPath) []time.Time {
+	if p.Pauses == nil {
+		return []time.Time{}
+	}
+	return p.Pauses
 }
 
 // POST /api/map/trips — 고른 수단을 내 위치에서 상대 위치로 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다.
 // 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물게 도착을 늦춘다.
-// 이미 한 번 멈춘 것은 다시 멈추지 않아서, 그때는 만나지 않고 지나간다.
+// 상대가 보낸 것은 내가 새로 보낼 때마다 다시 만나서 여러 번 멈출 수 있다.
 func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Traveler string `json:"traveler"`
@@ -311,37 +423,36 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 	var (
 		partnerTripID string
 		partner       tripPath
-		partnerPaused *time.Time
 	)
-	err = tx.QueryRow(ctx, `select id::text, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at from map_trips
+	err = tx.QueryRow(ctx, `select id::text, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses from map_trips
 		where couple_id = $1 and user_id <> $2 and ended_at is null and claimed_at is null and arrives_at > $3`, *u.CoupleID, u.ID, now).
-		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partnerPaused)
+		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partner.Pauses)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		a.internalError(w, r, err)
 		return
 	}
 	var (
-		metAt    time.Time
-		meetAt   latLng
-		meets    bool
-		pausedAt *time.Time
+		metAt  time.Time
+		meetAt latLng
+		meets  bool
 	)
-	if err == nil && partnerPaused == nil {
+	if err == nil {
 		metAt, meetAt, meets = meetingOf(partner, mine)
 	}
 	if meets {
-		pausedAt = &metAt
-		mine.ArrivesAt = mine.ArrivesAt.Add(meetPause)
-		if _, err := tx.Exec(ctx, `update map_trips set arrives_at = arrives_at + make_interval(secs => $2), paused_at = $3 where id::text = $1`,
-			partnerTripID, meetPause.Seconds(), metAt); err != nil {
+		// DB는 마이크로초까지만 담는다. 만남을 지울 때 같은 때의 멈춤을 찾아 빼야 해서 미리 맞춘다.
+		metAt = metAt.Truncate(time.Microsecond)
+		mine = mine.withPauses([]time.Time{metAt})
+		partner = partner.withPauses(append(slices.Clone(partner.Pauses), metAt))
+		if _, err := tx.Exec(ctx, `update map_trips set arrives_at = $2, pauses = $3 where id::text = $1`, partnerTripID, partner.ArrivesAt, partner.Pauses); err != nil {
 			a.internalError(w, r, err)
 			return
 		}
 	}
 	var tripID string
-	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, paused_at)
+	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses)
 		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id::text`,
-		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausedAt).Scan(&tripID); err != nil {
+		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausesOf(mine)).Scan(&tripID); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
