@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, cx, Modal, YarnIcon } from "../ui";
 
 // 서버 petNameMaxRunes와 같다.
-const NAME_MAX = 10;
+const NAME_MAX = 4;
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 

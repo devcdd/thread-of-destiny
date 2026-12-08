@@ -8,8 +8,8 @@ func TestCleanPetName(t *testing.T) {
 		ok       bool
 	}{
 		{"  몽실이 ", "몽실이", true},
-		{"열글자까지되는이름", "열글자까지되는이름", true},
-		{"열한글자는너무긴이름이", "", false},
+		{"네글자요", "네글자요", true},
+		{"다섯글자요", "", false},
 		{"   ", "", false},
 		{"줄\n바꿈", "", false},
 	}

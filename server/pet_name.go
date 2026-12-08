@@ -11,7 +11,7 @@ import (
 // 이름 변경권 값(실타래). 캐릭터마다 처음 한 번은 받지 않는다.
 const petRenamePrice = 1000
 
-const petNameMaxRunes = 10
+const petNameMaxRunes = 4
 
 // cleanPetName은 앞뒤 공백을 지우고, 비었거나 길거나 줄바꿈 같은 제어 문자가 섞인 이름을 거른다.
 func cleanPetName(s string) (string, error) {
@@ -20,7 +20,7 @@ func cleanPetName(s string) (string, error) {
 		return "", errors.New("이름을 적어 주세요")
 	}
 	if utf8.RuneCountInString(s) > petNameMaxRunes {
-		return "", errors.New("이름은 10자까지 지을 수 있어요")
+		return "", errors.New("이름은 4자까지 지을 수 있어요")
 	}
 	if strings.IndexFunc(s, unicode.IsControl) >= 0 {
 		return "", errors.New("이름에 쓸 수 없는 글자가 있어요")
