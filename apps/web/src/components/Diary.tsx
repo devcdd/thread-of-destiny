@@ -7,6 +7,7 @@ import { nextTogetherDay, UPCOMING_DAYS } from "../dday";
 import { peekDraft } from "../drafts";
 import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
+import { HAS_KAKAO_MAP } from "../kakaoMap";
 import { josa } from "../josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { commentElementId, EntryColumn } from "./EntryColumn";
@@ -259,11 +260,25 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
           onClose={() => setProfileOpened(undefined)}
         />
       )}
-      {me.distanceKm != null && (
-        <p className="-mt-2 mb-3 text-center text-[0.8rem] text-muted select-none">
-          운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
-        </p>
-      )}
+      {me.distanceKm != null &&
+        (HAS_KAKAO_MAP ? (
+          <p className="-mt-3 mb-2 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                haptic("selection");
+                navigate("/settings/map");
+              }}
+              className="rounded-full px-2 py-1 text-[0.8rem] text-muted select-none active:opacity-60"
+            >
+              운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+            </button>
+          </p>
+        ) : (
+          <p className="-mt-2 mb-3 text-center text-[0.8rem] text-muted select-none">
+            운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+          </p>
+        ))}
 
       {error && <p className="mb-3 text-center text-[0.9rem] text-thread">{error}</p>}
       <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">
