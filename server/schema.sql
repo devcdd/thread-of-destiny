@@ -288,6 +288,20 @@ create table if not exists pet_gender_swaps (
     created_at timestamptz not null default now()
 );
 create index if not exists pet_gender_swaps_bought_by on pet_gender_swaps (bought_by);
+-- 연인 키우기 캐릭터의 이름. 성별처럼 돌보는 상대가 짓고, 비어 있으면 화면에 주인 닉네임을 쓴다.
+alter table users add column if not exists pet_name text;
+-- 이름 변경권을 쓴 기록. user_id는 이름이 바뀐 캐릭터 주인이고, 바꾼 사람(renamed_by)의 실타래에서 price만큼 빠진다.
+-- 캐릭터마다 처음 한 번은 price가 0이다.
+create table if not exists pet_renames (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    renamed_by uuid not null references users(id) on delete cascade,
+    name text not null,
+    price int not null check (price >= 0),
+    created_at timestamptz not null default now()
+);
+create index if not exists pet_renames_user_id on pet_renames (user_id);
+create index if not exists pet_renames_renamed_by on pet_renames (renamed_by);
 -- 상점에서 선물하기로 산 옷과 가구. 물건은 character_items에 받은 사람이 키우는 보낸 사람 캐릭터 몫으로 들어가고, 이 줄은 받은 사람에게 선물 팝업을 띄우려고 둔다.
 -- 받은 사람이 팝업을 열어 보면 seen_at을 적는다.
 create table if not exists pet_item_gifts (

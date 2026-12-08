@@ -312,6 +312,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/pet/gender", a.requireCouple(a.touches(a.handlePickPetGender, areaPet)))
 	mux.HandleFunc("POST /api/pet/mood", a.requireCouple(a.touches(a.handlePetMood, areaPet)))
 	mux.HandleFunc("POST /api/pet/level-rewards", a.requireCouple(a.touches(a.handleClaimPetLevelReward, areaPet, areaGifts)))
+	mux.HandleFunc("POST /api/pet/name", a.requireCouple(a.touches(a.handleRenamePet, areaPet, areaGifts)))
 	mux.HandleFunc("POST /api/pet/gender/swap", a.requireCouple(a.touches(a.handleSwapPetGender, areaPet, areaGifts)))
 	mux.HandleFunc("POST /api/pet/items", a.requireCouple(a.touches(a.handleBuyCharacterItem, areaPet, areaGifts)))
 	mux.HandleFunc("PUT /api/couple/partner-home", a.requireCouple(a.touches(a.handlePutPartnerHome, areaPet)))

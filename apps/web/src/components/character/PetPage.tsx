@@ -9,6 +9,7 @@ import {
   drainPetGauge,
   pickPetGender,
   putPartnerCharacter,
+  renamePet,
   setPetMood,
   swapPetGender,
   type TPetGender,
@@ -38,6 +39,7 @@ import { IconTab } from "./IconTab";
 import { MOODS, moodInfoOf, type IMoodInfo } from "./mood";
 import { applyHomeItem, sanitizeHome, type IHome } from "./home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
+import { RenameModal } from "./RenameModal";
 import { ShopPanel } from "./ShopPanel";
 import { applyItem, isHomeSlot, splitItem } from "./wardrobe";
 
@@ -387,6 +389,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           history={mine.history}
           mood={mine.mood}
           myName={me.user.nickname}
+          petName={mine.name}
           affection={mine.affection}
           partnerName={partnerName}
           topBar={topBar}
@@ -442,6 +445,7 @@ const PetGame = ({
   const [mode, setMode] = useState<TMode>("care");
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   const [draft, setDraft] = useState<ICharacterSpec>(saved);
   const savedHome = sanitizeHome(pet.home);
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
@@ -619,6 +623,30 @@ const PetGame = ({
     }
   };
 
+  const rename = async (name: string) => {
+    setIsSaving(true);
+    try {
+      const result = await renamePet(name);
+      queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
+        prev ? { ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice } : prev,
+      );
+      haptic("success");
+      toast(`“${result.name}” 이름을 지어 줬어요`, "success");
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "이름을 바꾸지 못했어요", "error");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  // 예전 서버는 renamePrice를 보내지 않아서 그때는 이름 짓기를 숨긴다.
+  const canRename = pet.renamePrice !== undefined;
+  const openRename = () => {
+    haptic("selection");
+    setIsRenaming(true);
+  };
+
   // 가구는 여러 개 놓을 수 있고, 옷은 칸마다 하나만 입어서 같은 칸의 다른 옷을 고르면 바꿔 담는다.
   const togglePick = (id: string) =>
     setPicks(prev => {
@@ -712,8 +740,9 @@ const PetGame = ({
         spec={shown}
         walkMate={walkMate}
         badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
+        nameTag={canRename ? <NameTag name={pet.name} placeholder="이름 지어 주기" onClick={openRename} /> : undefined}
         home={home}
-        label={`${partnerName}의 캐릭터`}
+        label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
         bubble={bubble}
         reaction={reaction}
         tapLabel={`${partnerName} 쓰다듬기`}
@@ -785,6 +814,7 @@ const PetGame = ({
             isBusy={isSaving}
             onToggle={togglePick}
             onBuy={buyPicks}
+            rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
             genderSwap={
               pet.gender && pet.genderSwapPrice
                 ? {
@@ -847,12 +877,46 @@ const PetGame = ({
           </section>
         )}
       </PanelScroll>
+      {isRenaming && (
+        <RenameModal
+          current={pet.name}
+          partnerName={partnerName}
+          price={pet.renamePrice ?? 0}
+          points={pet.points ?? 0}
+          isBusy={isSaving}
+          onSubmit={rename}
+          onClose={() => setIsRenaming(false)}
+        />
+      )}
       {isStatsOpen && (
         <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
           <HistoryList history={pet.history} />
         </Modal>
       )}
     </>
+  );
+};
+
+/** 캐릭터 발밑의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
+const NameTag = ({ name, placeholder, onClick }: { name?: string | null; placeholder?: string; onClick?: () => void }) => {
+  const text = name || placeholder;
+  if (!text) return null;
+  const className = cx(
+    "flex h-6 max-w-40 items-center gap-1 rounded-full border border-ink/10 bg-white/85 px-2.5 text-[0.78rem] whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur",
+    name ? "font-bold" : "text-[#2d2b28]/60",
+  );
+  if (!onClick) {
+    return (
+      <p className={className}>
+        <span className="truncate">{text}</span>
+      </p>
+    );
+  }
+  return (
+    <button type="button" aria-label={name ? `이름 ${name}, 눌러서 바꾸기` : placeholder} onClick={onClick} className={cx(className, "active:scale-95")}>
+      <span className="truncate">{text}</span>
+      <span aria-hidden>✎</span>
+    </button>
   );
 };
 
@@ -993,6 +1057,7 @@ const MyPetStatus = ({
   history,
   mood,
   myName,
+  petName,
   affection,
   partnerName,
   topBar,
@@ -1005,6 +1070,8 @@ const MyPetStatus = ({
   history?: IPetHistory[];
   mood?: IPetMood | null;
   myName: string;
+  /** 상대가 지어 준 내 캐릭터 이름 */
+  petName?: string | null;
   affection?: IPetAffection;
   partnerName: string;
   topBar: ReactNode;
@@ -1045,7 +1112,8 @@ const MyPetStatus = ({
         topBar={topBar}
         spec={{ ...character, ...moodFaceOf(stats, moodInfo) }}
         home={sanitizeHome(home)}
-        label="내 캐릭터"
+        label={petName ? `내 캐릭터 ${petName}` : "내 캐릭터"}
+        nameTag={petName ? <NameTag name={petName} /> : undefined}
         bubble={line}
         tapLabel="지금 내 상태 고르기"
         onTap={() => setIsPickingMood(true)}
@@ -1465,6 +1533,7 @@ const Room = ({
   tapLabel,
   onTap,
   badge,
+  nameTag,
   isEmpty = false,
 }: {
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
@@ -1483,6 +1552,8 @@ const Room = ({
   onTap?: () => void;
   /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
   badge?: ReactNode;
+  /** 캐릭터 발밑에 띄우는 이름표 */
+  nameTag?: ReactNode;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
@@ -1557,6 +1628,8 @@ const Room = ({
         </span>
       )}
       {badge && <div className="absolute bottom-3 left-3 z-10">{badge}</div>}
+      {/* 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다. */}
+      {nameTag && !mate && !isEmpty && <div className={cx("absolute bottom-1 z-10 -translate-x-1/2", centerX)}>{nameTag}</div>}
       {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
       {reaction &&
         reaction.info.floats.map((mark, i) => (

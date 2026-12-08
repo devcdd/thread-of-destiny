@@ -117,7 +117,8 @@ func pointsOf(ctx context.Context, q queryer, userID string) (int, error) {
 		coalesce((select sum(amount) from point_grants where user_id = $1), 0)::int
 		- coalesce((select sum(price) from gifts where from_user_id = $1), 0)::int
 		- coalesce((select sum(price) from character_items where bought_by = $1), 0)::int
-		- coalesce((select sum(price) from pet_gender_swaps where bought_by = $1), 0)::int`, userID).Scan(&points)
+		- coalesce((select sum(price) from pet_gender_swaps where bought_by = $1), 0)::int
+		- coalesce((select sum(price) from pet_renames where renamed_by = $1), 0)::int`, userID).Scan(&points)
 	return points, err
 }
 

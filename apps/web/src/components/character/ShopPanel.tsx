@@ -48,6 +48,7 @@ export const ShopPanel = ({
   isBusy,
   onToggle,
   onBuy,
+  rename,
   genderSwap,
 }: {
   spec: ICharacterSpec;
@@ -62,6 +63,8 @@ export const ShopPanel = ({
   onToggle: (id: string) => void;
   /** 담은 것을 사서 입히거나 놓는다. gift면 상대 옷장에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
+  /** 이름 변경권. price가 0이면 처음 한 번이라 무료다. 누르면 onOpen이 이름 짓는 창을 연다 */
+  rename?: { price: number; onOpen: () => void };
   /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
   genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }) => {
@@ -88,6 +91,29 @@ export const ShopPanel = ({
   return (
     <section>
       <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>
+      {rename && (
+        <button
+          type="button"
+          onClick={rename.onOpen}
+          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+        >
+          <span aria-hidden className="text-[1.4rem]">
+            🏷️
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.9rem] font-bold">이름 변경권</span>
+            <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
+          </span>
+          {rename.price === 0 ? (
+            <span className="text-[0.85rem] font-bold text-thread">처음 한 번 무료</span>
+          ) : (
+            <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+              <YarnIcon className="size-4" />
+              {formatNumber(rename.price)}
+            </span>
+          )}
+        </button>
+      )}
       {genderSwap && (
         <button
           type="button"

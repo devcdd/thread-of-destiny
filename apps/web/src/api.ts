@@ -873,6 +873,10 @@ export interface IPet extends IPetState {
   gender?: TPetGender | null;
   /** 성별 교환권 값(실타래) */
   genderSwapPrice?: number;
+  /** 상대 캐릭터의 이름. 짓지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  name?: string | null;
+  /** 지금 이름을 바꾸는 값(실타래). 처음 한 번은 0이다 */
+  renamePrice?: number;
   /** 의상 상점. id는 "칸:파츠"(예: top:hoodie)다. 예전 서버는 보내지 않는다 */
   shop?: { id: string; price: number }[];
   /** 사지 않아도 입힐 수 있는 기본 옷 id */
@@ -888,7 +892,7 @@ export interface IPet extends IPetState {
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection; owned?: string[] };
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; name?: string | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection; owned?: string[] };
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -914,6 +918,10 @@ export const pickPetGender = (gender: TPetGender) =>
 /** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
 export const swapPetGender = () =>
   request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST" });
+
+/** 이름 변경권을 사서 상대 캐릭터의 이름을 바꾼다. 처음 한 번은 무료이고, renamePrice는 다음에 바꿀 값이다 */
+export const renamePet = (name: string) =>
+  request<{ name: string; points: number; renamePrice: number }>("/api/pet/name", { method: "POST", body: JSON.stringify({ name }) });
 
 /** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
 export const setPetMood = (mood: TPetMood | null) =>

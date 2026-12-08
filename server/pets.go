@@ -229,8 +229,10 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var character, home json.RawMessage
-	var gender *string
-	if err := a.db.QueryRow(ctx, `select character, home, pet_gender from users where id = $1`, partner).Scan(&character, &home, &gender); err != nil {
+	var gender, name *string
+	var renames int
+	if err := a.db.QueryRow(ctx, `select character, home, pet_gender, pet_name, (select count(*) from pet_renames where user_id = users.id)
+		from users where id = $1`, partner).Scan(&character, &home, &gender, &name, &renames); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -257,8 +259,8 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	}
 	// 내 캐릭터는 상대가 돌봐서 나는 게이지만 본다.
 	var myCharacter, myHome json.RawMessage
-	var myGender *string
-	if err := a.db.QueryRow(ctx, `select character, home, pet_gender from users where id = $1`, u.ID).Scan(&myCharacter, &myHome, &myGender); err != nil {
+	var myGender, myName *string
+	if err := a.db.QueryRow(ctx, `select character, home, pet_gender, pet_name from users where id = $1`, u.ID).Scan(&myCharacter, &myHome, &myGender, &myName); err != nil {
 		a.internalError(w, r, err)
 		return
 	}
@@ -314,13 +316,15 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["character"] = character
 	state["gender"] = gender
 	state["genderSwapPrice"] = petGenderSwapPrice
+	state["name"] = name
+	state["renamePrice"] = renamePriceOf(renames)
 	state["home"] = home
 	state["history"] = history
 	state["shop"] = shopCatalog
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned)}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "name": myName, "stats": petStatsOf(myCares, a.now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned)}
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.cfg.DevLogin
