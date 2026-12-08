@@ -55,7 +55,7 @@ export interface IPlace {
 }
 
 /** grant는 운영자 지급 알림이라 설정에서 끄는 목록에는 없다 */
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "grant";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "grant" | "bucket";
 
 export interface IComment {
   id: string;
@@ -967,6 +967,35 @@ export interface IPetItemGift {
 }
 
 export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[]; petGifts?: IPetItemGift[] }>("/api/gifts/unseen");
+
+/** eat은 먹기, go는 가기, do는 하기. 이름은 server/bucket.go와 같다 */
+export type TBucketCategory = "eat" | "go" | "do";
+
+export interface IBucketItem {
+  id: string;
+  authorId: string;
+  title: string;
+  /** 하나도 안 골랐으면 빈 배열이다 */
+  categories: TBucketCategory[];
+  createdAt: string;
+  /** 다 했다고 체크한 때와 사람. 아직이면 null */
+  doneAt: string | null;
+  doneBy: string | null;
+}
+
+/** 아직 안 한 것이 최근에 넣은 것부터, 다 한 것이 최근에 한 것부터 그 뒤에 온다 */
+export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket");
+
+export const createBucket = (input: { title: string; categories: TBucketCategory[] }) =>
+  request<IBucketItem>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
+
+export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[] }) =>
+  request<IBucketItem>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+export const setBucketDone = (id: string, done: boolean) =>
+  request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done }) });
+
+export const deleteBucket = (id: string) => request<void>(`/api/bucket/${id}`, { method: "DELETE" });
 
 /** 상대가 나에게 한 일 하나. 문구는 푸시와 같다 */
 export interface IInboxItem {

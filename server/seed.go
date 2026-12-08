@@ -200,6 +200,9 @@ func (a *app) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, ids m
 			return err
 		}
 	}
+	if err := seedBucket(ctx, tx, coupleID, ids, a.now()); err != nil {
+		return err
+	}
 	if err := seedQuestions(ctx, tx, coupleID, ids, a.now()); err != nil {
 		return err
 	}
@@ -312,6 +315,38 @@ func seedQuestions(ctx context.Context, tx pgx.Tx, coupleID string, ids map[stri
 				qid, ids[q.author], now.Add(-2*time.Hour)); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+var seedBucketList = []struct {
+	author     string
+	title      string
+	categories []string
+	daysAgo    int
+	doneBy     string
+}{
+	{author: "female", title: "성수동 소금빵 먹기", categories: []string{"eat", "go"}, daysAgo: 1},
+	{author: "male", title: "제주도 한 달 살기", categories: []string{"go", "do"}, daysAgo: 3},
+	{author: "female", title: "커플 요가 같이 배우기", categories: []string{"do"}, daysAgo: 5},
+	{author: "male", title: "오마카세 가 보기", categories: []string{"eat"}, daysAgo: 8},
+	{author: "female", title: "둘이 찍은 사진으로 앨범 만들기", categories: []string{}, daysAgo: 12},
+	{author: "male", title: "한강에서 라면 끓여 먹기", categories: []string{"eat", "do"}, daysAgo: 20, doneBy: "female"},
+}
+
+func seedBucket(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
+	for _, b := range seedBucketList {
+		created := now.AddDate(0, 0, -b.daysAgo)
+		var doneAt *time.Time
+		var doneBy *string
+		if b.doneBy != "" {
+			at, by := created.AddDate(0, 0, 4), ids[b.doneBy]
+			doneAt, doneBy = &at, &by
+		}
+		if _, err := tx.Exec(ctx, `insert into bucket_items (couple_id, author_id, title, categories, created_at, done_at, done_by)
+			values ($1, $2, $3, $4, $5, $6, $7)`, coupleID, ids[b.author], b.title, b.categories, created, doneAt, doneBy); err != nil {
+			return err
 		}
 	}
 	return nil

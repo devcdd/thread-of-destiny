@@ -20,6 +20,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   poke: [queryKeys.receivedPoke, queryKeys.stats],
   map: [queryKeys.map],
   inbox: [queryKeys.inbox],
+  bucket: [queryKeys.bucket],
 };
 
 /** 지난번과 번호가 달라진 영역. 처음 받았으면 비어 있고, 서버가 다시 켜져 번호를 새로 세면 "all"이다 */

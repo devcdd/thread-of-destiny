@@ -17,6 +17,7 @@ import {
   getUnseenGifts,
   getMap,
   getInbox,
+  listBucket,
   getAttendance,
   listGifts,
   listQuestions,
@@ -61,6 +62,7 @@ export const queryKeys = {
   map: ["map"] as const,
   attendance: ["attendance"] as const,
   inbox: ["inbox"] as const,
+  bucket: ["bucket"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
@@ -129,6 +131,8 @@ export const useUnseenGifts = (enabled: boolean) => useQuery({ queryKey: queryKe
 
 /** 머리줄 종 버튼의 빨간 점과 목록. 상대가 무엇을 하면 ChangeWatcher가 inbox 영역으로 알려 준다 */
 export const useInbox = () => useQuery({ queryKey: queryKeys.inbox, queryFn: getInbox });
+
+export const useBucket = () => useQuery({ queryKey: queryKeys.bucket, queryFn: listBucket });
 
 export const useStatsPhotos = () =>
   useInfiniteQuery({

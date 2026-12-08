@@ -3,9 +3,9 @@ import type { IQuestionSummary } from "../../api";
 import { useQuestions } from "../../queries";
 import { navigate } from "../../router";
 import { PageFooter } from "../PageFooter";
-import { PageHeader } from "../PageHeader";
 import { Button, cx, PersonDots, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
+import { WhisperHeader } from "./WhisperHeader";
 
 const statusOf = (q: IQuestionSummary, partnerName: string) => {
   if (q.mineAnswered && q.partnerAnswered) return { text: "둘 다 답했어요", tone: "text-muted" };
@@ -41,10 +41,8 @@ export const DecideList = ({
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>
-        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">정하자</h1>
-      </PageHeader>
-      <div className="mt-1 flex gap-2">
+      <WhisperHeader view="decide" />
+      <div className="flex gap-2">
         <input
           data-search
           value={query}

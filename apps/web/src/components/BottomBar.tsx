@@ -2,25 +2,25 @@ import type { ReactNode } from "react";
 import { haptic } from "../haptics";
 import { openTab, type TRoute } from "../router";
 import { activeTabOf, type TTabPath } from "../tabs";
-import { CalendarIcon, cx, DecideIcon, DiaryIcon, StarIcon } from "./ui";
+import { CalendarIcon, cx, DiaryIcon, StarIcon, WhisperIcon } from "./ui";
 
 /** 웹 하단 앱바와 앱의 자체 탭바가 같은 탭을 쓴다. symbol은 앱 탭바의 SF Symbol 이름이다 */
 export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSymbol: string }[] = [
   { path: "/", label: "끄적끄적", symbol: "book", activeSymbol: "book.fill" },
   { path: "/calendar", label: "캘린더", symbol: "calendar", activeSymbol: "calendar" },
-  // checklist.checked는 채움 버전이 아니라 다른 기호라서, 앱 탭바가 갈아 끼울 때 라벨까지 한 번 깜빡인다.
-  { path: "/decide", label: "정하자", symbol: "checklist", activeSymbol: "checklist" },
+  // 정하자와 버킷리스트를 같이 두는 탭이라 둘이 나누는 이야기로 말풍선 두 개를 쓴다.
+  { path: "/decide", label: "소곤소곤", symbol: "bubble.left.and.bubble.right", activeSymbol: "bubble.left.and.bubble.right.fill" },
   { path: "/gifts", label: "이것저것", symbol: "star", activeSymbol: "star.fill" },
 ];
 
 const ICONS: Record<TTabPath, ReactNode> = {
   "/": <DiaryIcon />,
   "/calendar": <CalendarIcon />,
-  "/decide": <DecideIcon />,
+  "/decide": <WhisperIcon />,
   "/gifts": <StarIcon />,
 };
 
-/** 탭에 붙는 숫자. 정하자는 내가 답할 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
+/** 탭에 붙는 숫자. 소곤소곤은 내가 답할 정하자 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
 export const tabBadgeOf = (path: TTabPath, counts: { waiting: number; unopened: number }) =>
   path === "/decide" ? counts.waiting : path === "/gifts" ? counts.unopened : 0;
 

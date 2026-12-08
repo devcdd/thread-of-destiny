@@ -267,10 +267,12 @@ export const DiaryIcon = () => (
   </Icon>
 );
 
-export const DecideIcon = () => (
+/** 소곤소곤 탭. 둘이 주고받는 말풍선 두 개다 */
+export const WhisperIcon = () => (
   <Icon>
-    <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4 3.5v-3.5h-.5a2 2 0 0 1-2-2z" />
-    <path d="M10 9.2a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.3M12 14.2v.1" />
+    <path d="M3.5 5.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H9l-3.5 3v-3a2 2 0 0 1-2-2z" />
+    <path d="M18 8h.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2v3l-3.5-3h-4a2 2 0 0 1-2-2V16" />
+    <path d="M7 8.3h.01M9.5 8.3h.01M12 8.3h.01" strokeWidth={2.2} />
   </Icon>
 );
 

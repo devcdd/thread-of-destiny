@@ -38,6 +38,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
       { kind: "chat", label: "대화" },
     ],
   },
+  { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새 버킷리스트와 이룬 것" }] },
   {
     label: "캘린더",
     kinds: [

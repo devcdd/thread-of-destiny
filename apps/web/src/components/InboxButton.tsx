@@ -18,6 +18,7 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   schedule: "일정",
   gift: "선물",
   pet: "상태",
+  bucket: "버킷리스트",
   grant: "운영자",
 };
 

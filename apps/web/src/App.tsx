@@ -7,6 +7,7 @@ import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
 import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "./components/calendar/CalendarPage";
+import { BucketList } from "./components/decide/BucketList";
 import { DecideList } from "./components/decide/DecideList";
 import { NewQuestion } from "./components/decide/NewQuestion";
 import { QuestionChat } from "./components/decide/QuestionChat";
@@ -304,6 +305,8 @@ const AppBody = () => {
     switch (route.name) {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
+      case "bucket":
+        return <BucketList partnerName={partner.nickname} colors={colors} />;
       case "calendar":
         return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} />;
       case "settings":

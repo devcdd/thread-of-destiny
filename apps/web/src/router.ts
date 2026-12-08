@@ -14,6 +14,7 @@ export type TRoute =
   | { name: "calendar"; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
+  | { name: "bucket" }
   | { name: "question"; id: string }
   | { name: "question-chat"; id: string }
   | { name: "kakao-callback" }
@@ -40,6 +41,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/calendar" || path === "/calendar/") return validDay ? { name: "calendar", day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
+  if (path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
@@ -78,7 +80,7 @@ const historyDepth = () => {
 export const canGoBack = () => historyDepth() > 0;
 
 /** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "gifts";
+export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "bucket" || route.name === "gifts";
 
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {

@@ -146,12 +146,14 @@ const (
 	pushPet = "pet"
 	// 두 사람이 지도에서 보낸 것이 실 위에서 만났을 때. 두 사람 모두에게 간다.
 	pushMap = "map"
+	// 상대가 버킷리스트를 새로 넣거나 다 했다고 체크했을 때
+	pushBucket = "bucket"
 )
 
 // 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
 const pushGrant = "grant"
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap, pushBucket}
 
 type pushNote struct {
 	Kind  string

@@ -5,7 +5,7 @@ export type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
 /** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 끄적끄적 탭에 둔다 */
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar") return "/calendar";
-  if (route.name === "decide" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";
+  if (route.name === "decide" || route.name === "bucket" || route.name === "decide-new" || route.name === "question" || route.name === "question-chat") return "/decide";
   if (["gifts", "gift-box", "pet", "settings", "stats", "map"].includes(route.name)) return "/gifts";
   return "/";
 };
