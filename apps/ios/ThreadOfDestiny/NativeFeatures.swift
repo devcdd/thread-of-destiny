@@ -9,11 +9,16 @@ import UserNotifications
 @MainActor
 enum NativeFeatures {
     /// appInfo가 웹에 알려 주는 목록. 웹은 이 목록에 있는 메시지만 보낸다.
-    static let capabilities = [
-        "haptic", "state", "tabs", "pushRegister", "appInfo", "setBadge", "scheduleLocal", "cancelLocal", "listLocal",
-        "openSettings", "share", "saveImage", "copy", "openInApp", "openExternal", "requestReview", "setTheme",
-        "events", "setInAppHosts",
-    ]
+    static let capabilities: [String] = {
+        var list = [
+            "haptic", "state", "tabs", "pushRegister", "appInfo", "setBadge", "scheduleLocal", "cancelLocal", "listLocal",
+            "openSettings", "share", "saveImage", "copy", "openInApp", "openExternal", "requestReview", "setTheme",
+            "events", "setInAppHosts",
+        ]
+        // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있으면 자기 띠를 빼고 state의 edge로 효과를 켜고 끈다.
+        if #available(iOS 26, *) { list.append("topEdge") }
+        return list
+    }()
 
     static func handle(_ type: String, _ message: [String: Any]) async throws -> Any? {
         switch type {

@@ -41,7 +41,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `bar`, `tabs`, `canSwipeBack` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다 |
+| `state` | `path`, `bar`, `edge`, `tabs`, `canSwipeBack` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. `edge`가 `shown`이면 상태 표시줄 밑을 지나가는 내용을 iOS 26의 가장자리 효과로 흐리게 가린다. 웹은 `capabilities`에 `topEdge`가 있는 앱에서만 자기 띠를 빼고 `shown`을 보내고, 팝업이 열렸거나 전체 화면이면 `hidden`을 보낸다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
 | `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
 | `appInfo` | 없음 | 앱 버전, 빌드, iOS 버전, `capabilities`, 알림 권한 상태를 돌려준다 |

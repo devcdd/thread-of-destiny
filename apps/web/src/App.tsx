@@ -38,7 +38,7 @@ import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "
 import { haptic } from "./haptics";
 import { HAS_KAKAO_MAP } from "./kakaoMap";
 import { pendingInvite } from "./kakaoLogin";
-import { nativeApp, onNativeEvent } from "./nativeApp";
+import { nativeApp, onNativeEvent, supports } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
@@ -224,6 +224,15 @@ const AppBody = () => {
   // 그만큼 내용 끝을 비우고, 화면 높이를 채우는 main은 맨 아래 푸터가 탭바 위에 오게 그만큼 줄인다.
   // 1.1.1 이하 앱은 웹뷰가 탭바 위에서 끝나서 이 값이 0이다.
   const tabSpace = IS_NATIVE_SHELL && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
+  // iOS 26부터 앱은 상태 표시줄 밑을 지나가는 내용을 시스템 가장자리 효과로 흐리게 가린다. 그 앱에서는 웹의 띠를 빼고 효과를 켤 때를 알려 준다.
+  const [hasNativeEdge, setHasNativeEdge] = useState(false);
+  useEffect(() => {
+    void supports("topEdge").then(setHasNativeEdge);
+  }, []);
+  // 앱은 state를 받기 전에는 효과를 꺼 둬서, 그동안은 웹의 띠를 그대로 둔다.
+  const usesNativeEdge = hasNativeEdge && showTabs !== undefined;
+  // 효과는 웹 위에 그려져서 팝업의 어두운 막과 오류 띠까지 뿌옇게 덮는다. 그때와 스크롤되지 않는 전체 화면에서는 끈다.
+  const nativeEdge = usesNativeEdge && !isFullScreen && !isOverlayOpen && !error ? "shown" : "hidden";
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
@@ -250,6 +259,7 @@ const AppBody = () => {
       showTabs,
       tabBar: hidesTabBar ? "hidden" : "shown",
       bar: nativeBar,
+      edge: nativeEdge,
       overlayDim: overlayDimOf(topOverlay),
       waiting,
       tabs,
@@ -259,7 +269,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen]);
+  }, [route, showTabs, hidesTabBar, nativeBar, nativeEdge, topOverlay, waiting, unopened, isOverlayOpen]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -397,8 +407,8 @@ const AppBody = () => {
   return (
     <>
       {/* 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다. */}
-      {/* 연인 키우기 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
-      {!isFullScreen && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
+      {/* 연인 키우기 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. 앱이 가장자리 효과로 가리면 띠가 그 효과를 가려서 뺀다. */}
+      {!isFullScreen && !usesNativeEdge && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper/90 backdrop-blur" />}
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
       )}

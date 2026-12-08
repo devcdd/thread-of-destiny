@@ -47,6 +47,7 @@ final class WebShell: NSObject {
     private(set) var tabs = TabItem.defaults
     private(set) var currentPath = "/"
     private(set) var showsTabBar = false
+    private(set) var showsTopEdge = false
     private(set) var loadError: String?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
@@ -213,6 +214,9 @@ final class WebShell: NSObject {
             } else if let showTabs = message["showTabs"] as? Bool, showTabs != showsTabBar {
                 showsTabBar = showTabs
             }
+            // edge를 모르는 예전 웹은 상태 표시줄 자리에 자기 띠를 그려서 효과를 켜지 않는다.
+            let showsEdge = message["edge"] as? String == "shown"
+            if showsEdge != showsTopEdge { showsTopEdge = showsEdge }
             if let canSwipeBack = message["canSwipeBack"] as? Bool { webView.allowsBackForwardNavigationGestures = canSwipeBack }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)

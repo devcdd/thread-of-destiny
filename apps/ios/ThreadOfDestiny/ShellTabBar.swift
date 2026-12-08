@@ -46,7 +46,7 @@ struct ShellTabBar: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: ShellTabBarController, context: Context) {
-        controller.render(tabs: shell.tabs, selectedPath: shell.selectedTab?.path, showsBar: shell.showsTabBar)
+        controller.render(tabs: shell.tabs, selectedPath: shell.selectedTab?.path, showsBar: shell.showsTabBar, showsTopEdge: shell.showsTopEdge)
     }
 }
 
@@ -85,7 +85,8 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
         }
         shell.webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         if #available(iOS 26, *) {
-            // 시스템 가장자리 효과는 상태 표시줄 아래까지 번져서 끈다. 상태 표시줄 자리는 웹이 그 높이만큼만 흐리게 가린다.
+            // 상태 표시줄 밑을 지나가는 웹 내용을 시스템이 흐리게 가린다. 웹이 state의 edge로 켜기 전에는 웹의 띠와 겹쳐서 꺼 둔다.
+            shell.webView.scrollView.topEdgeEffect.style = .soft
             shell.webView.scrollView.topEdgeEffect.isHidden = true
         }
     }
@@ -103,7 +104,11 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
         if webView.frame != page.view.bounds { webView.frame = page.view.bounds }
     }
 
-    func render(tabs: [WebShell.TabItem], selectedPath: String?, showsBar: Bool) {
+    func render(tabs: [WebShell.TabItem], selectedPath: String?, showsBar: Bool, showsTopEdge: Bool) {
+        if #available(iOS 26, *) {
+            let edge = shell.webView.scrollView.topEdgeEffect
+            if edge.isHidden == showsTopEdge { edge.isHidden = !showsTopEdge }
+        }
         if tabs.map(\.path) != renderedTabs.map(\.path) {
             setViewControllers(tabs.map { _ in Self.emptyPage() }, animated: false)
             renderedTabs = []
