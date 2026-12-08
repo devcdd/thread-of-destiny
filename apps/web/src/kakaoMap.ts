@@ -2,15 +2,26 @@
 // 카카오 개발자 콘솔에서 JavaScript 키의 [JavaScript SDK 도메인]에 이 사이트를 등록하고 [카카오맵 > 사용 설정]을 켜야 지도가 뜬다.
 import { KAKAO_JS_KEY } from "./kakaoShare";
 
-export type TKakaoLatLng = object;
+export interface IKakaoLatLng {
+  getLat: () => number;
+  getLng: () => number;
+  /** 지도가 그림을 그리는 평면의 좌표. 두 곳을 이은 선은 이 평면에서 곧다 */
+  toCoords: () => IKakaoCoords;
+}
+
+interface IKakaoCoords {
+  getX: () => number;
+  getY: () => number;
+  toLatLng: () => IKakaoLatLng;
+}
 
 export interface IKakaoMap {
   /** 작을수록 확대한 것이다(1~14) */
   getLevel: () => number;
-  setLevel: (level: number, options?: { anchor?: TKakaoLatLng }) => void;
-  setCenter: (point: TKakaoLatLng) => void;
+  setLevel: (level: number, options?: { anchor?: IKakaoLatLng }) => void;
+  setCenter: (point: IKakaoLatLng) => void;
   /** 가까운 곳이면 부드럽게 옮겨 간다 */
-  panTo: (point: TKakaoLatLng) => void;
+  panTo: (point: IKakaoLatLng) => void;
   /** 지도를 담은 요소의 크기가 바뀌면 불러야 한다. 창 크기가 바뀔 때는 SDK가 알아서 부른다 */
   relayout: () => void;
   /** 주어진 영역이 다 보이게 중심과 확대 단계를 맞춘다. 여백은 px이다 */
@@ -18,7 +29,7 @@ export interface IKakaoMap {
 }
 
 interface IKakaoBounds {
-  extend: (point: TKakaoLatLng) => void;
+  extend: (point: IKakaoLatLng) => void;
 }
 
 export interface IKakaoShape {
@@ -27,18 +38,19 @@ export interface IKakaoShape {
 }
 
 interface IKakaoOverlay extends IKakaoShape {
-  setPosition: (point: TKakaoLatLng) => void;
+  setPosition: (point: IKakaoLatLng) => void;
 }
 
 export interface IKakaoMaps {
   /** autoload=false로 불러온 SDK가 준비되면 callback을 부른다 */
   load: (callback: () => void) => void;
-  LatLng: new (lat: number, lng: number) => TKakaoLatLng;
+  LatLng: new (lat: number, lng: number) => IKakaoLatLng;
+  Coords: new (x: number, y: number) => IKakaoCoords;
   LatLngBounds: new () => IKakaoBounds;
-  Map: new (container: HTMLElement, options: { center: TKakaoLatLng; level: number }) => IKakaoMap;
+  Map: new (container: HTMLElement, options: { center: IKakaoLatLng; level: number }) => IKakaoMap;
   CustomOverlay: new (options: {
     map: IKakaoMap;
-    position: TKakaoLatLng;
+    position: IKakaoLatLng;
     content: HTMLElement;
     /** 내용의 어디를 좌표에 맞출지(0~1). 기본은 가운데인 0.5 */
     xAnchor?: number;
@@ -49,7 +61,7 @@ export interface IKakaoMaps {
   }) => IKakaoOverlay;
   Polyline: new (options: {
     map: IKakaoMap;
-    path: TKakaoLatLng[];
+    path: IKakaoLatLng[];
     strokeWeight: number;
     /** #xxxxxx 꼴만 받는다 */
     strokeColor: string;

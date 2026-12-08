@@ -84,6 +84,41 @@ export const tripProgress = (trip: ITripTiming, pauseMs: number, now: number) =>
   return Math.min(1, Math.max(0, moved / moving));
 };
 
+interface IPoint {
+  lat: number;
+  lng: number;
+}
+
+/** from에서 to로 곧게 이은 선에서 point가 놓인 몫(0~1) */
+export const ratioBetween = (from: IPoint, to: IPoint, point: IPoint) => {
+  const lat = to.lat - from.lat;
+  const lng = to.lng - from.lng;
+  const length = lat * lat + lng * lng;
+  if (length === 0) return 0;
+  return Math.min(1, Math.max(0, ((point.lat - from.lat) * lat + (point.lng - from.lng) * lng) / length));
+};
+
+interface IMeetingSpot {
+  metAt: string;
+  at: IPoint;
+}
+
+/** trip이 meeting에서 멈추는지. 만나는 둘은 pauses에 만나는 때를 똑같이 갖는다 */
+export const meetsAt = (trip: ITripTiming, meeting: IMeetingSpot) => pauseStarts(trip).includes(Date.parse(meeting.metAt));
+
+/**
+ * 서버 시계로 now(ms)일 때 실을 따라 간 몫(0~1). 만나서 멈춘 동안은 지난 시간으로 세지 않고 서버가 적어 둔 만난 자리에서 되짚는다.
+ * 빛은 1ms도 안 돼서 만나는데 화면은 ms까지만 알아서, 시간으로 세면 출발지나 도착지가 나온다
+ */
+export const tripRatio = (trip: ITripTiming & { from: IPoint; to: IPoint }, pauseMs: number, now: number, meeting?: IMeetingSpot | null) => {
+  if (meeting && meetsAt(trip, meeting)) {
+    const metAt = Date.parse(meeting.metAt);
+    // 서버는 만난 자리를 출발지와 도착지 사이를 위도와 경도로 고르게 나눠 적는다.
+    if (now >= metAt && now < metAt + pauseMs) return ratioBetween(trip.from, trip.to, meeting.at);
+  }
+  return tripProgress(trip, pauseMs, now);
+};
+
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;
 
 /** 상대가 보낸 것을 지도에서 봤다고 기기에 남긴다. 이것저것 탭의 지도 보기 버튼이 빨간 점을 끈다 */

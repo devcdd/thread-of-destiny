@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, TRAVELERS, travelSeconds, tripMovingMs, tripProgress, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, isTripPaused, markTripSeen, meetsAt, ratioBetween, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
@@ -57,10 +57,28 @@ const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void })
 
 const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
 
-/** 서버 시계로 now(ms)일 때 실 위의 자리. pauseMs는 만나서 머무는 시간이다 */
-const tripPointAt = (trip: IMapTrip, pauseMs: number, now: number): ILatLng => {
-  const t = tripProgress(trip, pauseMs, now);
-  return { lat: trip.from.lat + (trip.to.lat - trip.from.lat) * t, lng: trip.from.lng + (trip.to.lng - trip.from.lng) * t };
+/**
+ * from에서 to로 그은 실을 따라 t(0~1)만큼 간 자리를 준다.
+ * 카카오 지도는 실을 자기 평면 좌표에서 곧게 그어서, 위도와 경도를 따로 나누면 먼 거리에서는 실 옆으로 벗어난다
+ */
+const threadOf = (maps: IKakaoMaps, from: ILatLng, to: ILatLng) => {
+  const a = new maps.LatLng(from.lat, from.lng).toCoords();
+  const b = new maps.LatLng(to.lat, to.lng).toCoords();
+  return (t: number) => new maps.Coords(a.getX() + (b.getX() - a.getX()) * t, a.getY() + (b.getY() - a.getY()) * t).toLatLng();
+};
+
+/** 서버 시계로 now(ms)일 때 지도에 그은 실 위의 자리 */
+const tripSpot = (maps: IKakaoMaps, trip: IMapTrip, pauseMs: number, now: number, meeting: IMapState["meeting"]): ILatLng => {
+  const point = threadOf(maps, trip.from, trip.to)(tripRatio(trip, pauseMs, now, meeting));
+  return { lat: point.getLat(), lng: point.getLng() };
+};
+
+/** 만난 자리를 지도에 그은 실 위로 옮긴다. 서버는 위도와 경도를 따로 나눠 적어서 그대로 두면 실 옆에 놓인다 */
+const meetingSpot = (maps: IKakaoMaps, trips: IMapTrip[], meeting: NonNullable<IMapState["meeting"]>): ILatLng => {
+  const trip = trips.find(candidate => meetsAt(candidate, meeting));
+  if (!trip) return meeting.at;
+  const point = threadOf(maps, trip.from, trip.to)(ratioBetween(trip.from, trip.to, meeting.at));
+  return { lat: point.getLat(), lng: point.getLng() };
 };
 
 /**
@@ -73,6 +91,7 @@ const TripMarker = ({
   trip,
   clockOffset,
   pauseMs,
+  meeting,
   partnerName,
   color,
   onClaim,
@@ -85,6 +104,8 @@ const TripMarker = ({
   clockOffset: number;
   /** 만나서 머무는 ms */
   pauseMs: number;
+  /** 가장 최근에 만난 때와 자리. 거기서 멈춘 동안은 마커를 그 자리에 둔다 */
+  meeting: IMapState["meeting"];
   partnerName: string;
   /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
   color: string;
@@ -98,19 +119,22 @@ const TripMarker = ({
   const { startedAt, arrivesAt, from, to } = trip;
   // 배열은 받을 때마다 새로 만들어져서, 내용이 같으면 마커를 다시 만들지 않게 글자로 비교한다.
   const pausesKey = (trip.pauses ?? []).join(",");
+  const metAt = meeting?.metAt;
+  const metLat = meeting?.at.lat;
+  const metLng = meeting?.at.lng;
 
   useEffect(() => {
-    const timing = { startedAt, arrivesAt, pauses: pausesKey ? pausesKey.split(",") : [] };
+    const timing = { startedAt, arrivesAt, pauses: pausesKey ? pausesKey.split(",") : [], from: { lat: from.lat, lng: from.lng }, to: { lat: to.lat, lng: to.lng } };
+    const met = metAt !== undefined && metLat !== undefined && metLng !== undefined ? { metAt, at: { lat: metLat, lng: metLng } } : null;
     const arrivesMs = Date.parse(arrivesAt);
     const moving = tripMovingMs(timing, pauseMs) / 1000;
-    const at = (t: number) => new maps.LatLng(from.lat + (to.lat - from.lat) * t, from.lng + (to.lng - from.lng) * t);
+    const at = threadOf(maps, timing.from, timing.to);
     const overlay = new maps.CustomOverlay({ map, position: at(0), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3, clickable: true });
     let frame = 0;
     let timer = 0;
     const step = () => {
       const now = Date.now() + clockOffset;
-      const t = tripProgress(timing, pauseMs, now);
-      overlay.setPosition(at(t));
+      overlay.setPosition(at(tripRatio(timing, pauseMs, now, met)));
       setRemaining(Math.max(0, (arrivesMs - now) / 1000));
       setIsPaused(isTripPaused(timing, pauseMs, now));
       if (now >= arrivesMs) return;
@@ -124,7 +148,7 @@ const TripMarker = ({
       clearTimeout(timer);
       overlay.setMap(null);
     };
-  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pauseMs, clockOffset]);
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pauseMs, metAt, metLat, metLng, clockOffset]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;
@@ -190,7 +214,7 @@ const TripMarker = ({
       <button
         type="button"
         aria-label={`${traveler.name} 있는 곳으로 옮기기`}
-        onClick={() => onFocus(tripPointAt(trip, pauseMs, Date.now() + clockOffset))}
+        onClick={() => onFocus(tripSpot(maps, trip, pauseMs, Date.now() + clockOffset, meeting))}
         className="relative block active:opacity-60"
       >
         {body}
@@ -212,21 +236,22 @@ const HEARTS = [
 const MeetingHearts = ({
   maps,
   map,
-  meeting,
+  metAt: metAtText,
+  at: { lat, lng },
   pauseMs,
   clockOffset,
 }: {
   maps: IKakaoMaps;
   map: IKakaoMap;
-  meeting: { metAt: string; at: ILatLng };
+  metAt: string;
+  at: ILatLng;
   pauseMs: number;
   clockOffset: number;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   // 다시 출발할 때까지 남은 초. 만나기 전이나 다시 출발한 뒤면 undefined라서 보이지 않는다.
   const [left, setLeft] = useState<number>();
-  const metAt = Date.parse(meeting.metAt);
-  const { lat, lng } = meeting.at;
+  const metAt = Date.parse(metAtText);
 
   useEffect(() => {
     const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, zIndex: 4 });
@@ -651,7 +676,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                   <button
                     type="button"
                     aria-label={`${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name} 있는 곳 보기`}
-                    onClick={() => zoomTo(tripPointAt(trip, pauseMs, Date.now() + clockOffset))}
+                    onClick={() => zoomTo(tripSpot(maps, trip, pauseMs, Date.now() + clockOffset, mapState?.meeting ?? null))}
                     // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깔고, 누가 보낸 것인지 테두리 색으로 알린다.
                     className="flex size-12 items-center justify-center rounded-full border-[3px] bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
                     style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
@@ -702,6 +727,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             trip={trip}
             clockOffset={clockOffset}
             pauseMs={pauseMs}
+            meeting={mapState?.meeting ?? null}
             partnerName={partnerName}
             color={trip.fromMe ? colors.mine : colors.partner}
             onClaim={claim}
@@ -709,7 +735,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           />
         ))}
       {maps && map && !notice && mapState?.meeting && pauseMs > 0 && (
-        <MeetingHearts maps={maps} map={map} meeting={mapState.meeting} pauseMs={pauseMs} clockOffset={clockOffset} />
+        <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
       {switching && (

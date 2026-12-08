@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, tripMovingMs, tripProgress } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -95,5 +95,45 @@ describe("tripProgress", () => {
     expect(tripMovingMs(trip, pause)).toBe(60 * 60_000);
     expect(tripProgress(trip, pause, at(26))).toBeCloseTo(1 / 3);
     expect(tripProgress(trip, pause, at(47))).toBeCloseTo(2 / 3);
+  });
+});
+
+describe("ratioBetween", () => {
+  it("두 곳을 이은 선에서 놓인 몫을 되짚는다", () => {
+    const from = { lat: 37, lng: 127 };
+    const to = { lat: 35, lng: 129 };
+    expect(ratioBetween(from, to, from)).toBe(0);
+    expect(ratioBetween(from, to, { lat: 36.5, lng: 127.5 })).toBe(0.25);
+    expect(ratioBetween(to, from, { lat: 36.5, lng: 127.5 })).toBe(0.75);
+    expect(ratioBetween(from, from, from)).toBe(0);
+  });
+});
+
+describe("tripRatio", () => {
+  const pause = 5 * 60_000;
+  const from = { lat: 37, lng: 127 };
+  const to = { lat: 35, lng: 129 };
+
+  it("가는 동안은 지난 시간만큼 간다", () => {
+    const trip = { from, to, startedAt: "2026-12-08T12:00:00Z", arrivesAt: "2026-12-08T13:00:00Z", pauses: [] };
+    expect(tripRatio(trip, pause, Date.parse("2026-12-08T12:30:00Z"))).toBe(0.5);
+  });
+
+  // 300km를 1ms에 가는 빛이 0.4ms 만에 만나면, ms까지만 아는 화면에서는 출발한 때와 만난 때가 같다.
+  const light = { from, to, startedAt: "2026-12-08T12:00:00.000100Z", arrivesAt: "2026-12-08T12:05:00.001100Z", pauses: ["2026-12-08T12:00:00.000500Z"] };
+  const meeting = { metAt: "2026-12-08T12:00:00.000500Z", at: { lat: 36.2, lng: 127.8 } };
+
+  it("만나서 멈춘 동안은 서버가 적어 둔 만난 자리까지 간 것으로 본다", () => {
+    const now = Date.parse("2026-12-08T12:02:00Z");
+    expect(tripRatio(light, pause, now)).toBe(0);
+    expect(tripRatio(light, pause, now, meeting)).toBeCloseTo(0.4);
+    expect(meetsAt(light, meeting)).toBe(true);
+  });
+
+  it("다시 출발한 뒤나 다른 만남의 자리는 쓰지 않는다", () => {
+    expect(tripRatio(light, pause, Date.parse("2026-12-08T12:05:01Z"), meeting)).toBe(1);
+    const other = { ...meeting, metAt: "2026-12-08T12:01:00Z" };
+    expect(meetsAt(light, other)).toBe(false);
+    expect(tripRatio(light, pause, Date.parse("2026-12-08T12:02:00Z"), other)).toBe(0);
   });
 });
