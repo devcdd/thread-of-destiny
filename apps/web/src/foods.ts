@@ -116,3 +116,33 @@ export const suggestFoods = <T extends IFoodItem>(items: T[], name: string, exce
     .slice(0, limit)
     .map(each => each.item);
 };
+
+/** 뽑기 띠의 카드 수와 뽑힌 카드 자리. 띠가 오른쪽으로 흘러서 뒤쪽 카드에서 출발해 앞쪽의 뽑힌 카드에 멈춘다 */
+export const REEL_LENGTH = 48;
+export const REEL_WINNER_INDEX = 4;
+export const REEL_START_INDEX = REEL_LENGTH - 4;
+
+/**
+ * 뽑기 띠에 늘어놓을 음식. 칸마다 후보에서 고르되 바로 옆과 겹치지 않게 하고, 뽑힌 음식은 정해진 자리에 둔다.
+ * first를 주면 출발 자리에 두어서, 다시 돌릴 때 띠를 바꿔도 가운데 카드가 그대로 보인다.
+ */
+export const buildReel = <T>(candidates: T[], winner: T, first?: T, random = Math.random): T[] => {
+  const reel: T[] = [];
+  for (let i = 0; i < REEL_LENGTH; i++) {
+    let item = candidates[Math.floor(random() * candidates.length)] as T;
+    for (let tries = 0; candidates.length > 1 && item === reel[i - 1] && tries < 5; tries++) {
+      item = candidates[Math.floor(random() * candidates.length)] as T;
+    }
+    reel.push(item);
+  }
+  reel[REEL_WINNER_INDEX] = winner;
+  if (first !== undefined) reel[REEL_START_INDEX] = first;
+  return reel;
+};
+
+/**
+ * index번째 카드의 가운데가 보이는 칸의 가운데에 오도록 띠를 옮길 거리(px).
+ * offset은 -0.5~0.5 사이로, 카드 안에서 멈추는 자리를 살짝 흔든다.
+ */
+export const reelOffset = (index: number, viewport: number, card: number, gap: number, offset = 0) =>
+  viewport / 2 - (index * (card + gap) + card / 2) + offset * card * 0.7;

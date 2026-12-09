@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
-import { cleanFoodName, countFoods, filterFoods, formatEatenDay, formatFoodNo, hasFoodNamed, numberFoods, searchFoods, sortFoods, suggestFoods } from "./foods";
+import {
+  cleanFoodName,
+  countFoods,
+  filterFoods,
+  formatEatenDay,
+  formatFoodNo,
+  hasFoodNamed,
+  numberFoods,
+  buildReel,
+  REEL_LENGTH,
+  REEL_START_INDEX,
+  REEL_WINNER_INDEX,
+  reelOffset,
+  searchFoods,
+  sortFoods,
+  suggestFoods,
+} from "./foods";
 
 const food = (name: string, eatenOn: string | null): IFoodItem => ({
   id: name,
@@ -144,5 +160,23 @@ describe("searchFoods", () => {
 
   it("빈 검색어면 그대로 둔다", () => {
     expect(searchFoods(items, "  ")).toHaveLength(2);
+  });
+
+  it("뽑기 띠는 뽑힌 음식을 정해진 자리에 두고, 다시 돌릴 때는 앞 결과에서 출발한다", () => {
+    const candidates = Array.from({ length: 30 }, (_, i) => i);
+    const reel = buildReel(candidates, 17, 3);
+    expect(reel).toHaveLength(REEL_LENGTH);
+    expect(reel[REEL_WINNER_INDEX]).toBe(17);
+    expect(reel[REEL_START_INDEX]).toBe(3);
+    expect(reel.every(item => candidates.includes(item))).toBe(true);
+    expect(buildReel(["떡볶이"], "떡볶이").every(item => item === "떡볶이")).toBe(true);
+  });
+
+  it("뽑기 띠는 오른쪽으로 흘러 뽑힌 카드의 가운데를 보이는 칸 가운데에 맞춘다", () => {
+    const [viewport, card, gap] = [300, 88, 8];
+    const start = reelOffset(REEL_START_INDEX, viewport, card, gap);
+    const end = reelOffset(REEL_WINNER_INDEX, viewport, card, gap);
+    expect(end).toBeGreaterThan(start);
+    expect(end + REEL_WINNER_INDEX * (card + gap) + card / 2).toBe(viewport / 2);
   });
 });

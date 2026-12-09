@@ -329,6 +329,79 @@ body {
   }
 }
 
+/* 먹도감 랜덤 뽑기에서 뽑힌 카드가 크게 튀어 올랐다가 흔들리며 자리를 잡는다 */
+@keyframes pick-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.3) rotate(-5deg);
+  }
+  55% {
+    transform: scale(1.08) rotate(4deg);
+  }
+  75% {
+    transform: scale(1.18) rotate(-1.5deg);
+  }
+  100% {
+    transform: scale(1.14);
+  }
+}
+
+/* 뽑기 띠는 위아래 24px에서 잘려서, 1.14배 커진 카드의 빛이 그 안에 들어오게 아주 작게만 번진다. 대신 테두리가 숨 쉬듯 두꺼워진다. */
+@keyframes pick-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--color-thread),
+      0 0 3px 1px color-mix(in srgb, var(--color-thread) 25%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3.5px var(--color-thread),
+      0 0 7px 2px color-mix(in srgb, var(--color-thread) 35%, transparent);
+  }
+}
+
+@keyframes pick-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* 꽃가루는 --dx, --dy만큼 위로 튀었다가 --fall만큼 떨어지며 사라진다. */
+@keyframes pick-confetti {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(-50%, -50%) translate(calc(var(--dx) * 0.7), var(--dy)) scale(1) rotate(calc(var(--rot) * 0.4));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--dx), calc(var(--dy) + var(--fall))) scale(0.9) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+@keyframes pick-text {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* 경험치 바 안의 물결선이 한 마루(10칸)씩 오른쪽으로 흘러 일렁여 보인다. */
 @keyframes xp-ripple {
   from {

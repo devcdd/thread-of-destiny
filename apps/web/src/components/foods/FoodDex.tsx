@@ -26,6 +26,7 @@ import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
 import { useFoodSort } from "../../settings";
+import { FoodPicker } from "./FoodPicker";
 import { Button, cx, DateInput, Modal, Segmented } from "../ui";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
@@ -51,6 +52,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const [query, setQuery] = useState("");
   // undefined면 닫혀 있고, null이면 새로 담고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
+  const [isPicking, setIsPicking] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
@@ -72,15 +74,20 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} />
           {counts.total > 0 && (
             <div className="mt-4">
-              <Segmented
-                options={[
-                  { id: "all", label: `전체 ${counts.total}` },
-                  { id: "eaten", label: `먹은 음식 ${counts.eaten}` },
-                  { id: "wish", label: `먹을 음식 ${counts.wish}` },
-                ]}
-                value={filter}
-                onChange={setFilter}
-              />
+              <div className="flex items-center gap-2">
+                <Segmented
+                  options={[
+                    { id: "all", label: `전체 ${counts.total}` },
+                    { id: "eaten", label: `먹은 음식 ${counts.eaten}` },
+                    { id: "wish", label: `먹을 음식 ${counts.wish}` },
+                  ]}
+                  value={filter}
+                  onChange={setFilter}
+                />
+                <Button size="sm" className="ml-auto" onClick={() => setIsPicking(true)}>
+                  랜덤 뽑기
+                </Button>
+              </div>
               <div className="mt-2 flex items-center gap-2">
                 <input
                   type="search"
@@ -122,6 +129,16 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
             ))}
           </ul>
         </>
+      )}
+      {isPicking && numbered && (
+        <FoodPicker
+          items={numbered}
+          onOpen={food => {
+            setIsPicking(false);
+            setEditing(food);
+          }}
+          onClose={() => setIsPicking(false)}
+        />
       )}
       {editing !== undefined && (
         // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
