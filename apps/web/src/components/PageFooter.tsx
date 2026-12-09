@@ -8,7 +8,8 @@ import { cx, InstagramIcon } from "./ui";
 
 /**
  * 페이지 맨 아래 여백에 붙는 얇은 푸터. 부모 main이 relative여야 한다.
- * 웹은 하단 앱바(4rem)가 화면 아래를 덮어서 그 위에 둔다. 앱은 맨 아래에 두고, 떠 있는 탭바만큼은 App이 아래를 비운다
+ * 웹은 하단 앱바(4rem)가 화면 아래를 덮어서 그 위에 둔다. 앱은 떠 있는 탭바만큼 App이 아래를 비우는데,
+ * 그 자리 바로 위에 두면 탭바 그림자에 묻혀서 조금 더 띄운다
  */
 export const PageFooter = () => {
   // 패치노트 화면이 열리면서 본 것으로 저장하고, 돌아오면 푸터가 새로 그려져서 점이 사라진다.
@@ -18,7 +19,7 @@ export const PageFooter = () => {
     <footer
       className={cx(
         "absolute inset-x-3 flex items-center justify-between border-t border-line pt-2 text-[0.75rem] text-muted select-none sm:inset-x-6",
-        IS_NATIVE_SHELL ? "bottom-2" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
+        IS_NATIVE_SHELL ? "bottom-6" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
       )}
     >
       <a
