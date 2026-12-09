@@ -375,6 +375,25 @@ const FoodEditor = ({
           void save();
         }}
       >
+        <div className="flex flex-col gap-2">
+          <Segmented
+            options={[
+              { id: "wish", label: "먹을 음식" },
+              { id: "eaten", label: "먹은 음식" },
+            ]}
+            value={status}
+            onChange={next => {
+              haptic("selection");
+              setStatus(next);
+            }}
+          />
+          {isEaten && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[0.9rem] font-bold">같이 먹은 날</span>
+              <DateInput value={eatenOn} max={today} onChange={event => setEatenOn(event.target.value)} />
+            </label>
+          )}
+        </div>
         <div className="flex flex-col gap-1.5">
           <label className="flex flex-col">
             <span className="sr-only">음식 이름</span>
@@ -397,25 +416,6 @@ const FoodEditor = ({
             </span>
           </span>
           {similar.length > 0 && <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />}
-        </div>
-        <div className="flex flex-col gap-2">
-          <Segmented
-            options={[
-              { id: "wish", label: "먹을 음식" },
-              { id: "eaten", label: "먹은 음식" },
-            ]}
-            value={status}
-            onChange={next => {
-              haptic("selection");
-              setStatus(next);
-            }}
-          />
-          {isEaten && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[0.9rem] font-bold">같이 먹은 날</span>
-              <DateInput value={eatenOn} max={today} onChange={event => setEatenOn(event.target.value)} />
-            </label>
-          )}
         </div>
         <fieldset className="flex flex-col">
           <legend className="mb-2 text-[0.9rem] font-bold">
