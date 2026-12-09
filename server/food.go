@@ -232,14 +232,20 @@ func (a *app) handleDeleteFood(w http.ResponseWriter, r *http.Request) {
 func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, coupleID := r.PathValue("id"), currentUser(r).CoupleID
-	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 음식이 있는지 먼저 본다.
-	var exists bool
-	if err := a.db.QueryRow(ctx, `select exists (select 1 from food_items where id::text = $1 and couple_id = $2)`, id, coupleID).Scan(&exists); err != nil {
+	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 음식이 있는지와 먹었는지 먼저 본다.
+	var eaten bool
+	err := a.db.QueryRow(ctx, `select eaten_on is not null from food_items where id::text = $1 and couple_id = $2`, id, coupleID).Scan(&eaten)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, errFoodNotFound.Error())
+		return
+	}
+	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	if !exists {
-		writeError(w, http.StatusNotFound, errFoodNotFound.Error())
+	// 사진은 같이 먹은 기록이라 아직 안 먹은 음식에는 넣지 않는다.
+	if !eaten {
+		writeError(w, http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있습니다")
 		return
 	}
 	processed, ok := a.receivePhoto(w, r, foodPhotoSide)

@@ -326,11 +326,13 @@ const FoodEditor = ({
     try {
       const saved = savedId ? await updateFood(savedId, input) : await createFood(input);
       setSavedId(saved.id);
+      // 사진은 같이 먹은 기록이라, 먹을 음식으로 저장하면 있던 사진도 뺀다.
+      const uploads = isEaten && picked;
       try {
-        if (picked) await uploadFoodPhoto(saved.id, picked.file);
-        else if (isPhotoRemoved && saved.photo) await deleteFoodPhoto(saved.id);
+        if (uploads) await uploadFoodPhoto(saved.id, picked.file);
+        else if ((isPhotoRemoved || !isEaten) && saved.photo) await deleteFoodPhoto(saved.id);
       } catch (reason) {
-        throw new Error(`음식은 저장했는데 사진을 ${picked ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
+        throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
       if (isEaten && !item?.eatenOn) {
         haptic("success");
@@ -387,6 +389,7 @@ const FoodEditor = ({
               setStatus(next);
             }}
           />
+          {!isEaten && photoUrl && <p className="text-[0.8rem] break-keep text-muted">먹을 음식으로 저장하면 사진은 빠져요.</p>}
           {isEaten && (
             <label className="flex flex-col gap-1.5">
               <span className="text-[0.9rem] font-bold">같이 먹은 날</span>
@@ -435,7 +438,7 @@ const FoodEditor = ({
             className={FIELD}
           />
         </label>
-        {photoUrl ? (
+        {!isEaten ? null : photoUrl ? (
           <div className="relative overflow-hidden rounded-2xl bg-line">
             <button type="button" aria-label="사진 크게 보기" onClick={() => setIsViewing(true)} className="block w-full">
               <img src={photoUrl} alt="" className="aspect-[4/3] w-full object-cover" />
