@@ -355,14 +355,43 @@ func seedBucket(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]
 	return nil
 }
 
-// 먹도감. eatenDaysAgo가 0보다 작으면 아직 안 먹은 음식이다. 담은 순서가 도감 번호라 오래된 것부터 적는다.
-var seedFoodList = []struct {
+type seedFood struct {
 	author       string
 	name         string
 	memo         string
 	daysAgo      int
 	eatenDaysAgo int
-}{
+}
+
+// 먹도감이 길어졌을 때의 화면과 랜덤 뽑기를 볼 수 있게, 아래 목록보다 앞서 담은 음식을 사흘 간격으로 채운다.
+var seedOlderFoodNames = []string{
+	"김치찌개", "된장찌개", "부대찌개", "순두부찌개", "삼겹살", "족발", "보쌈", "치킨", "떡볶이", "순대",
+	"김밥", "짜장면", "짬뽕", "탕수육", "냉모밀", "우동", "라멘", "돈카츠", "규동", "초밥",
+	"회덮밥", "물회", "대게", "랍스터", "연어덮밥", "피자", "파스타", "리조또", "스테이크", "햄버거",
+	"타코", "부리토", "쌀국수", "분짜", "팟타이", "나시고렝", "커리", "탄두리 치킨", "케밥", "샤브샤브",
+	"스키야키", "오코노미야키", "타코야키", "야키토리", "곰탕", "설렁탕", "삼계탕", "갈비찜", "불고기", "비빔밥",
+	"콩국수", "칼국수", "수제비", "만두", "호떡", "빙수", "마카롱", "티라미수", "젤라또", "와플",
+	"츄러스", "베이글", "크루아상", "도넛", "팥죽",
+}
+
+// 셋 중 하나는 아직 안 먹은 음식으로 둔다.
+func seedOlderFoods() []seedFood {
+	foods := make([]seedFood, len(seedOlderFoodNames))
+	for i, name := range seedOlderFoodNames {
+		f := seedFood{author: "female", name: name, daysAgo: 60 + (len(seedOlderFoodNames)-i)*3, eatenDaysAgo: -1}
+		if i%2 == 1 {
+			f.author = "male"
+		}
+		if i%3 != 2 {
+			f.eatenDaysAgo = f.daysAgo - 1 - i%5
+		}
+		foods[i] = f
+	}
+	return foods
+}
+
+// 먹도감. eatenDaysAgo가 0보다 작으면 아직 안 먹은 음식이다. 담은 순서가 도감 번호라 오래된 것부터 적는다.
+var seedFoodList = append(seedOlderFoods(), []seedFood{
 	{author: "female", name: "마라탕", memo: "도윤이 처음 먹어 본 날. 2단계도 매워했다", daysAgo: 58, eatenDaysAgo: 55},
 	{author: "male", name: "평양냉면", memo: "슴슴한데 자꾸 생각나는 맛", daysAgo: 52, eatenDaysAgo: 44},
 	{author: "female", name: "소금빵", memo: "성수동에서 30분 줄 서서 먹음", daysAgo: 47, eatenDaysAgo: 40},
@@ -378,7 +407,7 @@ var seedFoodList = []struct {
 	{author: "female", name: "에그타르트", daysAgo: 7, eatenDaysAgo: -1},
 	{author: "male", name: "딤섬", daysAgo: 4, eatenDaysAgo: -1},
 	{author: "female", name: "붕어빵", memo: "첫눈 오는 날 팥이랑 슈크림 반반", daysAgo: 2, eatenDaysAgo: 0},
-}
+}...)
 
 func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
 	today := dayOf(now)
