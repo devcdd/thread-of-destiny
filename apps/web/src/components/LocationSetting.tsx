@@ -76,7 +76,7 @@ export const LocationSetting = ({
         </div>
       )}
       {partnerName && (
-        <p className="mt-1 text-[0.85rem] text-muted">
+        <p className="mt-2.5 text-[0.85rem] text-muted">
           {distanceKm != null ? (
             <>
               운명의 실 <span className="font-bold text-thread">{formatDistance(distanceKm)}</span>
