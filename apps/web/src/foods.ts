@@ -20,6 +20,7 @@ export const FOOD_CATEGORIES: { id: TFoodCategory; label: string }[] = [
   { id: "western", label: "양식" },
   { id: "chinese", label: "중식" },
   { id: "japanese", label: "일식" },
+  { id: "asian", label: "아시안" },
   { id: "dessert", label: "디저트" },
 ];
 

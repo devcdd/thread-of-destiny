@@ -20,7 +20,7 @@ const (
 var errFoodNotFound = errors.New("음식을 찾지 못했습니다")
 
 // 편집 화면에 보이는 순서. apps/web/src/foods.ts의 FOOD_CATEGORIES와 같다.
-var foodCategories = []string{"korean", "western", "chinese", "japanese", "dessert"}
+var foodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
 
 type foodItem struct {
 	ID        string    `json:"id"`

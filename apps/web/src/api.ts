@@ -1015,7 +1015,7 @@ export interface IFoodItem {
   categories: TFoodCategory[];
 }
 
-export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "dessert";
+export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "asian" | "dessert";
 
 export interface IFoodInput {
   name: string;

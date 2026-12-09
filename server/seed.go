@@ -409,8 +409,16 @@ var seedFoodList = append(seedOlderFoods(), []seedFood{
 	{author: "female", name: "붕어빵", memo: "첫눈 오는 날 팥이랑 슈크림 반반", daysAgo: 2, eatenDaysAgo: 0},
 }...)
 
-// 먹도감 시드 음식의 카테고리. 없는 음식(쌀국수, 커리처럼 다섯 갈래에 안 맞는 것)은 카테고리 없이 담는다.
+// 먹도감 시드 음식의 카테고리. 여섯 갈래에 안 맞는 음식은 카테고리 없이 담는다.
 var seedFoodCategories = map[string][]string{
+	"쌀국수":    {"asian"},
+	"분짜":     {"asian"},
+	"팟타이":    {"asian"},
+	"나시고렝":   {"asian"},
+	"커리":     {"asian"},
+	"탄두리 치킨": {"asian"},
+	"케밥":     {"asian"},
+	"똠얌꿍":    {"asian"},
 	"김치찌개":   {"korean"},
 	"된장찌개":   {"korean"},
 	"부대찌개":   {"korean"},
