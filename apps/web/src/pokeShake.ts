@@ -35,8 +35,18 @@ const shakeFrames = (durationMs: number, amp: number) => {
 // 루트 요소를 직접 움직이면 스크롤한 화면에서 fixed 머리와 토스트가 제자리를 잃는다.
 // 그래서 화면을 통째로 찍어 그 그림을 흔든다. 새 그림은 살아 있어서 그사이 뜨는 토스트도 함께 흔들린다.
 // 이 API가 없는 브라우저(iOS 17 사파리 등)에서는 흔들지 않고 토스트만 띄운다.
+// 글을 쓰는 중에 화면을 찍어 흔들면, iOS가 키보드에 맞춰 옮겨 둔 화면 위치를 잃어 화면이 위로 밀린다. 입력 중인 한글도 끊길 수 있다.
+const isTyping = () => {
+  const element = document.activeElement;
+  return (
+    element instanceof HTMLElement &&
+    (element.isContentEditable ||
+      element.matches("textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range], [type=color])"))
+  );
+};
+
 const shakeScreen = (durationMs: number, amp: number) => {
-  if (window.matchMedia(REDUCED_MOTION).matches || !document.startViewTransition) return;
+  if (window.matchMedia(REDUCED_MOTION).matches || !document.startViewTransition || isTyping()) return;
   const transition = document.startViewTransition(() => undefined);
   void transition.ready
     .then(() => {
