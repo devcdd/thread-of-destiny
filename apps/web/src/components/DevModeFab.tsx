@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import type { TDevKey } from "../api";
+import { DEV_POKE_EVENT } from "../pokeShake";
+import { useHoldRepeat } from "../useHoldRepeat";
 import { cx } from "./ui";
 
 /** 비로그인은 로그아웃해서 로그인 화면을 본다 */
@@ -20,9 +22,55 @@ interface IDevModeFabProps {
   raise: number;
 }
 
+// 서버가 한 번에 받는 찌르기 수(pokesPerRequestMax)와 맞춘다.
+const POKE_MAX = 200;
+
+const receivePoke = (count: number) => window.dispatchEvent(new CustomEvent(DEV_POKE_EVENT, { detail: count }));
+
+/** 상대가 찌른 것처럼 받는다. 누르면 1번이고, 꾹 누르고 있는 동안 횟수가 올라가다가 떼면 그 횟수로 받는다 */
+const ReceivePokeButton = () => {
+  const [count, setCount] = useState(0);
+  const countRef = useRef(0);
+  const setBoth = (next: number) => {
+    countRef.current = next;
+    setCount(next);
+  };
+  // 누르는 순간 1로 시작하니 꾹 누르기는 두 번째부터 센다.
+  const hold = useHoldRepeat(() => setBoth(countRef.current + 1), 1, POKE_MAX);
+  const letGo = (handler: () => void, sends: boolean) => () => {
+    handler();
+    if (sends && countRef.current > 0) receivePoke(countRef.current);
+    setBoth(0);
+  };
+
+  return (
+    <button
+      type="button"
+      ref={hold.ref}
+      {...hold.handlers}
+      onPointerDown={(event: PointerEvent) => {
+        hold.handlers.onPointerDown(event);
+        if (event.button === 0) setBoth(1);
+      }}
+      onPointerUp={letGo(hold.handlers.onPointerUp, true)}
+      // 버튼 밖으로 손가락이 나가면 보내지 않고 그만둔다.
+      onPointerLeave={letGo(hold.handlers.onPointerLeave, false)}
+      onPointerCancel={letGo(hold.handlers.onPointerCancel, false)}
+      // 키보드(Enter, Space)로 누를 때만 detail이 0이다. 포인터는 pointerup에서 이미 보냈다.
+      onClick={event => {
+        hold.consumeClick();
+        if (event.detail === 0) receivePoke(1);
+      }}
+      className="flex h-11 touch-none items-center rounded-full border border-line bg-card px-4 text-[13px] font-semibold text-ink tabular-nums shadow-lg shadow-ink/10 select-none [-webkit-touch-callout:none]"
+    >
+      {count > 0 ? `${count}번 찔리는 중` : "찌르기 받기"}
+    </button>
+  );
+};
+
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
 
-/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오간다 */
+/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고, 상대가 있으면 찌르기를 받아 본다 */
 export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
@@ -60,6 +108,7 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
           ))}
         </div>
       )}
+      {(current === "male" || current === "female") && <ReceivePokeButton />}
       <button
         type="button"
         aria-expanded={isOpen}

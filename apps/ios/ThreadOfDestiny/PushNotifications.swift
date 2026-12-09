@@ -96,14 +96,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     // 앱을 보고 있을 때도 배너를 띄운다. 다른 탭에 있으면 놓치기 쉽다.
     // 웹에도 알려서 보고 있는 화면을 새로 받게 한다.
+    // 찌르기는 웹 PokeWatcher가 토스트와 화면 흔들기, 진동으로 알려서 배너와 소리를 겹쳐 띄우지 않는다.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        let json = PushNotifications.json(notification.request.content.userInfo)
+        let content = notification.request.content
+        let json = PushNotifications.json(content.userInfo)
         Task { @MainActor in PushNotifications.shared.emit?("push", json) }
-        completionHandler([.banner, .list, .sound])
+        completionHandler(content.threadIdentifier == "poke" ? [] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(

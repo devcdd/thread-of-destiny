@@ -13,7 +13,7 @@ enum NativeFeatures {
         var list = [
             "haptic", "state", "tabs", "pushRegister", "appInfo", "setBadge", "scheduleLocal", "cancelLocal", "listLocal",
             "openSettings", "share", "saveImage", "copy", "openInApp", "openExternal", "requestReview", "setTheme",
-            "events", "setInAppHosts",
+            "events", "setInAppHosts", "shake",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }
@@ -63,6 +63,9 @@ enum NativeFeatures {
             return nil
         case "setInAppHosts":
             InAppHosts.set(message["hosts"] as? [String] ?? [])
+            return nil
+        case "shake":
+            ScreenShake.run(durationMs: message["durationMs"] as? Int ?? 400)
             return nil
         default:
             throw BridgeError("모르는 메시지입니다: \(type)")
