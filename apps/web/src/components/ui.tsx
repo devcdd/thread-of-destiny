@@ -173,7 +173,7 @@ export const Modal = ({
   }, [onClose, dismissible]);
   return (
     <div
-      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 px-4 pt-16 pb-6 dark:bg-black/60"
+      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
       onMouseDown={event => {
         if (event.target === event.currentTarget && dismissible) onClose();
       }}
@@ -185,8 +185,8 @@ export const Modal = ({
         aria-label={label}
         tabIndex={-1}
         className={cx(
-          // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다.
-          "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
+          // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다. 폭은 화면에 비례해서 넓히고 PC에서만 상한을 둔다.
+          "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
           className,
         )}
       >

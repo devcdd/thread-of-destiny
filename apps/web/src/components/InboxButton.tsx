@@ -66,7 +66,7 @@ export const InboxButton = ({ className }: { className: string }) => {
         {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-paper bg-thread" aria-hidden />}
       </button>
       {isOpen && (
-        <Modal label={`${partner.nickname}의 소식`} title={`${partner.nickname}의 소식`} onClose={close} className="max-w-md!">
+        <Modal label={`${partner.nickname}의 소식`} title={`${partner.nickname}의 소식`} onClose={close} className="max-w-lg!">
           {!inbox || inbox.items.length === 0 ? (
             <p className="py-6 text-center text-[0.95rem] break-keep text-muted">
               {josa(partner.nickname, "이", "가")} 콕 찌르거나 선물을 보내면 여기에 모여요.
