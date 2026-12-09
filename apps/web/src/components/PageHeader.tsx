@@ -18,18 +18,23 @@ const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 
  */
 export const PageHeader = ({ children, hasActions = false }: { children: ReactNode; hasActions?: boolean }) => (
   <>
-    {/* 높이를 내용에 맡기면 화면마다 오른쪽 버튼의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
-    {/* 스크롤해도 상태 표시줄 밑에 붙어 있다. 밑으로 지나가는 내용이 옆으로 비치지 않게 음수 여백으로 main의 좌우 여백까지 배경을 채운다. */}
-    {/* sticky가 쌓임 맥락을 만들어서 머리 안에서 연 팝업이 상태 표시줄 띠(z-30) 밑에 깔린다. 팝업이 열린 동안은 팝업 높이(z-45)로 올린다. */}
-    <header className="sticky top-[env(safe-area-inset-top)] z-20 -mx-3 flex h-14 items-center gap-1 bg-paper px-3 select-none has-[[role=dialog]]:z-[45] sm:-mx-6 sm:px-6">
-      {children}
-      {hasActions && (
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          <InboxButton className={HEADER_ICON} />
-          <PokeButton />
-          <WalletButton />
-        </div>
-      )}
+    {/* 머리는 화면에 붙여 두고 그 자리는 같은 높이의 빈칸으로 채운다. */}
+    <div aria-hidden className="h-14" />
+    {/* sticky로 두면 iOS에서 맨 위를 끌어 내릴 때 머리까지 내용과 함께 끌려 내려와서, fixed로 화면에 붙인다. 아래 내용만 출렁인다. */}
+    {/* 위쪽 여백(main의 pt)까지 덮어서, 스크롤한 내용이 머리 위 틈으로 비치지 않는다. 가로는 main과 같은 폭과 여백으로 맞춘다. */}
+    {/* fixed가 쌓임 맥락을 만들어서 머리 안에서 연 팝업이 상태 표시줄 띠(z-30) 밑에 깔린다. 팝업이 열린 동안은 팝업 높이(z-45)로 올린다. */}
+    <header className="fixed inset-x-0 top-0 z-20 bg-paper pt-[max(0.75rem,env(safe-area-inset-top))] select-none has-[[role=dialog]]:z-[45]">
+      {/* 높이를 내용에 맡기면 화면마다 오른쪽 버튼의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
+      <div className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-3 sm:px-6">
+        {children}
+        {hasActions && (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <InboxButton className={HEADER_ICON} />
+            <PokeButton />
+            <WalletButton />
+          </div>
+        )}
+      </div>
     </header>
     <PartnerLeavingNotice />
   </>
