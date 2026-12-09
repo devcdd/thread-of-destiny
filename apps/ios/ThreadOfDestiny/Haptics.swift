@@ -28,12 +28,12 @@ enum Haptics {
 @MainActor
 enum ScreenShake {
     private static let beat: TimeInterval = 0.045
-    private static let amplitude: CGFloat = 12
     private static let impact = UIImpactFeedbackGenerator(style: .heavy)
     private static var vibration: Task<Void, Never>?
 
-    static func run(durationMs: Int) {
+    static func run(durationMs: Int, amplitude: Double) {
         let duration = TimeInterval(min(max(durationMs, 100), 5000)) / 1000
+        let amplitude = CGFloat(min(max(amplitude, 1), 20))
         vibrate(for: duration)
         // 동작 줄이기를 켠 사람에게는 진동만 준다.
         guard !UIAccessibility.isReduceMotionEnabled, let window = keyWindow() else { return }

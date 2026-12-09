@@ -1,6 +1,6 @@
 import { haptic } from "./haptics";
 import { nativeApp, supports } from "./nativeApp";
-import { shakeMsOf } from "./pokeShakeDuration";
+import { shakeOf } from "./pokeShakeLevel";
 import { HAS_NATIVE_BRIDGE } from "./shell";
 
 /** detail에 찌른 횟수를 담아 window에 보내면 PokeWatcher가 상대가 찌른 것처럼 알린다. 개발 모드에서만 쓴다 */
@@ -8,7 +8,6 @@ export const DEV_POKE_EVENT = "tod:dev-poke";
 
 // 이 간격으로 짧은 진동을 촘촘히 이어서 빠바바바박 하고 울리고, 화면도 같은 박자로 좌우를 오간다.
 const BEAT_MS = 45;
-const AMP_PX = 12;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 const vibrate = (durationMs: number) => {
@@ -21,14 +20,14 @@ const vibrate = (durationMs: number) => {
   for (let beat = 0; beat < beats; beat++) setTimeout(() => haptic("heavy"), beat * BEAT_MS);
 };
 
-const shakeFrames = (durationMs: number) => {
+const shakeFrames = (durationMs: number, amp: number) => {
   const beats = Math.max(2, Math.round(durationMs / BEAT_MS));
   return Array.from({ length: beats + 1 }, (_, i) => {
     if (i === 0 || i === beats) return { transform: "translate(0, 0)" };
     // 마지막 4분의 1 동안 잦아들어서 뚝 끊기지 않게 멈춘다.
     const fade = Math.min(1, ((beats - i) / beats) * 4);
-    const x = (i % 2 === 0 ? 1 : -1) * AMP_PX * fade * (0.7 + 0.3 * Math.abs(Math.sin(i * 1.7)));
-    const y = AMP_PX * 0.35 * fade * Math.sin(i * 2.3);
+    const x = (i % 2 === 0 ? 1 : -1) * amp * fade * (0.7 + 0.3 * Math.abs(Math.sin(i * 1.7)));
+    const y = amp * 0.35 * fade * Math.sin(i * 2.3);
     return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` };
   });
 };
@@ -36,12 +35,12 @@ const shakeFrames = (durationMs: number) => {
 // 루트 요소를 직접 움직이면 스크롤한 화면에서 fixed 머리와 토스트가 제자리를 잃는다.
 // 그래서 화면을 통째로 찍어 그 그림을 흔든다. 새 그림은 살아 있어서 그사이 뜨는 토스트도 함께 흔들린다.
 // 이 API가 없는 브라우저(iOS 17 사파리 등)에서는 흔들지 않고 토스트만 띄운다.
-const shakeScreen = (durationMs: number) => {
+const shakeScreen = (durationMs: number, amp: number) => {
   if (window.matchMedia(REDUCED_MOTION).matches || !document.startViewTransition) return;
   const transition = document.startViewTransition(() => undefined);
   void transition.ready
     .then(() => {
-      document.documentElement.animate(shakeFrames(durationMs), {
+      document.documentElement.animate(shakeFrames(durationMs, amp), {
         duration: durationMs,
         easing: "linear",
         pseudoElement: "::view-transition-group(root)",
@@ -50,14 +49,14 @@ const shakeScreen = (durationMs: number) => {
     .catch(() => undefined);
 };
 
-/** 상대가 찔렀을 때 찌른 횟수가 많을수록 오래 화면을 흔들고 진동을 울린다 */
+/** 상대가 찔렀을 때 찌른 횟수가 많을수록 오래, 크게 화면을 흔들고 진동을 울린다 */
 export const shakeForPoke = async (pokes: number) => {
-  const durationMs = shakeMsOf(pokes);
+  const { ms: durationMs, amp } = shakeOf(pokes);
   // 웹이 흔들면 앱이 그리는 탭바는 가만히 있어서, 앱이 shake를 알면 창 전체를 앱이 흔든다.
   if (await supports("shake")) {
-    void nativeApp.shake(durationMs);
+    void nativeApp.shake(durationMs, amp);
     return;
   }
   vibrate(durationMs);
-  shakeScreen(durationMs);
+  shakeScreen(durationMs, amp);
 };

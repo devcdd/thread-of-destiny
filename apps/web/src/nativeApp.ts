@@ -51,8 +51,8 @@ export const nativeApp = {
   setTheme: (theme: "system" | "light" | "dark") => send({ type: "setTheme", theme }),
   /** 앱 안에서 열 외부 도메인(하위 도메인 포함). 카카오 도메인은 앱에 이미 들어 있고, 부를 때마다 목록을 통째로 바꾼다 */
   setInAppHosts: (hosts: string[]) => send({ type: "setInAppHosts", hosts }),
-  /** 탭바까지 앱 창 전체를 durationMs 동안 흔들고 같은 박자로 진동을 울린다 */
-  shake: (durationMs: number) => send({ type: "shake", durationMs }),
+  /** 탭바까지 앱 창 전체를 durationMs 동안 amplitude(pt) 폭으로 흔들고 같은 박자로 진동을 울린다 */
+  shake: (durationMs: number, amplitude: number) => send({ type: "shake", durationMs, amplitude }),
 };
 
 /** 앱 웹뷰는 클립보드 API가 막힐 때가 있어서 앱이면 앱의 복사를 쓴다. copy를 모르는 예전 앱과 브라우저는 클립보드 API를 쓴다 */

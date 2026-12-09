@@ -65,7 +65,7 @@ enum NativeFeatures {
             InAppHosts.set(message["hosts"] as? [String] ?? [])
             return nil
         case "shake":
-            ScreenShake.run(durationMs: message["durationMs"] as? Int ?? 400)
+            ScreenShake.run(durationMs: message["durationMs"] as? Int ?? 300, amplitude: message["amplitude"] as? Double ?? 4)
             return nil
         default:
             throw BridgeError("모르는 메시지입니다: \(type)")
