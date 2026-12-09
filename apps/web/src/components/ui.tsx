@@ -203,7 +203,7 @@ export const Modal = ({
             </button>
           </div>
         )}
-        <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] p-5", title !== undefined && "pt-2")}>{children}</div>
+        <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5", title !== undefined && "pt-2")}>{children}</div>
       </div>
     </div>
   );
