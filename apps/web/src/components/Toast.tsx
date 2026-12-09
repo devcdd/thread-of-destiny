@@ -42,10 +42,11 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           // 사진 뷰어(z-60) 위에서도 보이게 가장 위에 둔다. 누르는 것은 막지 않는다.
           "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 transition-all duration-200 select-none",
           // 웹은 하단 앱바 위에 띄운다. 키보드가 올라오면 --kb만큼 더 올린다.
+          // 앱은 safe-area-inset-bottom이 탭바 높이까지 담고 있어서, 그대로 두면 탭바 윗변에 붙어 겹쳐 보인다.
           IS_NATIVE_SHELL
             ? isChat
               ? "bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+var(--kb,0px)+4.5rem)]"
-              : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom))+var(--kb,0px))]"
+              : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
             : isChat
               ? "bottom-[calc(max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))+5rem)]"
               : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
