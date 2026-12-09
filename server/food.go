@@ -19,6 +19,9 @@ const (
 
 var errFoodNotFound = errors.New("음식을 찾지 못했습니다")
 
+// 편집 화면에 보이는 순서. apps/web/src/foods.ts의 FOOD_CATEGORIES와 같다.
+var foodCategories = []string{"korean", "western", "chinese", "japanese", "dessert"}
+
 type foodItem struct {
 	ID        string    `json:"id"`
 	AuthorID  string    `json:"authorId"`
@@ -26,14 +29,15 @@ type foodItem struct {
 	Memo      string    `json:"memo"`
 	CreatedAt time.Time `json:"createdAt"`
 	// 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
-	EatenOn *string `json:"eatenOn"`
-	Photo   *photo  `json:"photo"`
+	EatenOn    *string  `json:"eatenOn"`
+	Photo      *photo   `json:"photo"`
+	Categories []string `json:"categories"`
 }
 
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height`
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories`
 
 func foodDest(f *foodItem, photoID **string, width, height **int) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, photoID, width, height}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, photoID, width, height, &f.Categories}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -93,26 +97,39 @@ type foodInput struct {
 	Name    string  `json:"name"`
 	Memo    string  `json:"memo"`
 	EatenOn *string `json:"eatenOn"`
+	// 카테고리를 모르는 예전 화면은 보내지 않는다. 그때 고치면 원래 카테고리를 그대로 둔다.
+	Categories *[]string `json:"categories"`
 }
 
-func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (name, memo string, eatenOn *day, ok bool) {
+type cleanFood struct {
+	name, memo string
+	eatenOn    *day
+	// nil이면 보내지 않은 것이다.
+	categories []string
+}
+
+func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFood, ok bool) {
 	var body foodInput
 	if err := readJSON(r, &body, 4<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return "", "", nil, false
+		return in, false
 	}
-	name, err := cleanFoodName(body.Name)
+	var err error
+	in.name, err = cleanFoodName(body.Name)
 	if err == nil {
-		memo, err = cleanFoodMemo(body.Memo)
+		in.memo, err = cleanFoodMemo(body.Memo)
 	}
 	if err == nil {
-		eatenOn, err = parseEatenOn(body.EatenOn, dayOf(a.now()))
+		in.eatenOn, err = parseEatenOn(body.EatenOn, dayOf(a.now()))
+	}
+	if err == nil && body.Categories != nil {
+		in.categories, err = cleanCategories(*body.Categories, foodCategories)
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
-		return "", "", nil, false
+		return in, false
 	}
-	return name, memo, eatenOn, true
+	return in, true
 }
 
 func isUniqueViolation(err error) bool {
@@ -141,13 +158,14 @@ func (a *app) handleListFoods(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/foods — 먹은 날을 같이 보내면 이미 먹은 음식으로 담는다.
 func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) {
-	name, memo, eatenOn, ok := a.readFoodInput(w, r)
+	in, ok := a.readFoodInput(w, r)
 	if !ok {
 		return
 	}
+	name, eatenOn := in.name, in.eatenOn
 	u := currentUser(r)
-	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on)
-		values ($1, $2, $3, $4, $5) returning `+foodCols, u.CoupleID, u.ID, name, memo, eatenOn))
+	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories)
+		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}')) returning `+foodCols, u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories))
 	if !a.respondFoodError(w, r, err) {
 		return
 	}
@@ -161,16 +179,17 @@ func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) {
 
 // PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 안 먹은 음식에 먹은 날을 처음 적을 때만 상대에게 알린다.
 func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) {
-	name, memo, eatenOn, ok := a.readFoodInput(w, r)
+	in, ok := a.readFoodInput(w, r)
 	if !ok {
 		return
 	}
+	name := in.name
 	u := currentUser(r)
 	var newlyEaten bool
-	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5
+	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories)
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		r.PathValue("id"), u.CoupleID, name, memo, eatenOn), &newlyEaten)
+		r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories), &newlyEaten)
 	if !a.respondFoodError(w, r, err) {
 		return
 	}

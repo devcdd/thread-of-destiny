@@ -4,6 +4,7 @@ import {
   cleanFoodName,
   countFoods,
   filterFoods,
+  filterFoodsByCategories,
   formatEatenDay,
   formatFoodNo,
   hasFoodNamed,
@@ -16,6 +17,7 @@ import {
   searchFoods,
   sortFoods,
   suggestFoods,
+  toggleFoodCategory,
 } from "./foods";
 
 const food = (name: string, eatenOn: string | null): IFoodItem => ({
@@ -26,6 +28,7 @@ const food = (name: string, eatenOn: string | null): IFoodItem => ({
   createdAt: "2026-12-08T00:00:00Z",
   eatenOn,
   photo: null,
+  categories: [],
 });
 
 const foods = [food("마라탕", "2026-12-01"), food("훠궈", null), food("소금빵", "2026-12-05")];
@@ -178,5 +181,21 @@ describe("searchFoods", () => {
     const end = reelOffset(REEL_WINNER_INDEX, viewport, card, gap);
     expect(end).toBeGreaterThan(start);
     expect(end + REEL_WINNER_INDEX * (card + gap) + card / 2).toBe(viewport / 2);
+  });
+
+  it("카테고리를 켜고 끄면 고른 순서와 상관없이 편집 화면 순서로 둔다", () => {
+    expect(toggleFoodCategory(["dessert"], "korean")).toEqual(["korean", "dessert"]);
+    expect(toggleFoodCategory(["korean", "dessert"], "korean")).toEqual(["dessert"]);
+  });
+
+  it("카테고리로 거르면 고른 것 중 하나라도 해당하는 음식만 남고, 안 고르면 모두 남는다", () => {
+    const items = [
+      { ...food("와플", null), categories: ["western", "dessert"] as const },
+      { ...food("짜장면", null), categories: ["chinese"] as const },
+      food("쌀국수", null),
+    ].map(item => ({ ...item, categories: [...item.categories] }));
+    expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "쌀국수"]);
+    expect(filterFoodsByCategories(items, ["dessert", "chinese"]).map(item => item.name)).toEqual(["와플", "짜장면"]);
+    expect(filterFoodsByCategories(items, ["korean"])).toEqual([]);
   });
 });

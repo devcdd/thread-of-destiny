@@ -409,6 +409,82 @@ var seedFoodList = append(seedOlderFoods(), []seedFood{
 	{author: "female", name: "붕어빵", memo: "첫눈 오는 날 팥이랑 슈크림 반반", daysAgo: 2, eatenDaysAgo: 0},
 }...)
 
+// 먹도감 시드 음식의 카테고리. 없는 음식(쌀국수, 커리처럼 다섯 갈래에 안 맞는 것)은 카테고리 없이 담는다.
+var seedFoodCategories = map[string][]string{
+	"김치찌개":   {"korean"},
+	"된장찌개":   {"korean"},
+	"부대찌개":   {"korean"},
+	"순두부찌개":  {"korean"},
+	"삼겹살":    {"korean"},
+	"족발":     {"korean"},
+	"보쌈":     {"korean"},
+	"치킨":     {"korean"},
+	"떡볶이":    {"korean"},
+	"순대":     {"korean"},
+	"김밥":     {"korean"},
+	"물회":     {"korean"},
+	"대게":     {"korean"},
+	"곰탕":     {"korean"},
+	"설렁탕":    {"korean"},
+	"삼계탕":    {"korean"},
+	"갈비찜":    {"korean"},
+	"불고기":    {"korean"},
+	"비빔밥":    {"korean"},
+	"콩국수":    {"korean"},
+	"칼국수":    {"korean"},
+	"수제비":    {"korean"},
+	"만두":     {"korean", "chinese"},
+	"호떡":     {"korean", "dessert"},
+	"빙수":     {"korean", "dessert"},
+	"팥죽":     {"korean"},
+	"감자탕":    {"korean"},
+	"닭갈비":    {"korean"},
+	"곱창전골":   {"korean"},
+	"한강 라면":  {"korean"},
+	"붕어빵":    {"korean", "dessert"},
+	"평양냉면":   {"korean"},
+	"피자":     {"western"},
+	"파스타":    {"western"},
+	"리조또":    {"western"},
+	"스테이크":   {"western"},
+	"햄버거":    {"western"},
+	"랍스터":    {"western"},
+	"와플":     {"western", "dessert"},
+	"크루아상":   {"western", "dessert"},
+	"베이글":    {"western", "dessert"},
+	"크로플":    {"western", "dessert"},
+	"에그타르트":  {"western", "dessert"},
+	"소금빵":    {"western", "dessert"},
+	"도넛":     {"western", "dessert"},
+	"츄러스":    {"western", "dessert"},
+	"타코":     {"western"},
+	"부리토":    {"western"},
+	"티라미수":   {"western", "dessert"},
+	"젤라또":    {"western", "dessert"},
+	"짜장면":    {"chinese"},
+	"짬뽕":     {"chinese"},
+	"탕수육":    {"chinese"},
+	"마라탕":    {"chinese"},
+	"양꼬치":    {"chinese"},
+	"훠궈":     {"chinese"},
+	"딤섬":     {"chinese"},
+	"냉모밀":    {"japanese"},
+	"우동":     {"japanese"},
+	"라멘":     {"japanese"},
+	"돈카츠":    {"japanese"},
+	"규동":     {"japanese"},
+	"초밥":     {"japanese"},
+	"회덮밥":    {"japanese"},
+	"연어덮밥":   {"japanese"},
+	"샤브샤브":   {"japanese"},
+	"스키야키":   {"japanese"},
+	"오코노미야키": {"japanese"},
+	"타코야키":   {"japanese"},
+	"야키토리":   {"japanese"},
+	"오마카세":   {"japanese"},
+	"마카롱":    {"dessert"},
+}
+
 func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
 	today := dayOf(now)
 	for _, f := range seedFoodList {
@@ -417,8 +493,8 @@ func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]s
 			d := today.AddDate(0, 0, -f.eatenDaysAgo)
 			eatenOn = &d
 		}
-		if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, memo, created_at, eaten_on) values ($1, $2, $3, $4, $5, $6)`,
-			coupleID, ids[f.author], f.name, f.memo, now.AddDate(0, 0, -f.daysAgo), eatenOn); err != nil {
+		if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, memo, created_at, eaten_on, categories) values ($1, $2, $3, $4, $5, $6, $7)`,
+			coupleID, ids[f.author], f.name, f.memo, now.AddDate(0, 0, -f.daysAgo), eatenOn, append([]string{}, seedFoodCategories[f.name]...)); err != nil {
 			return err
 		}
 	}

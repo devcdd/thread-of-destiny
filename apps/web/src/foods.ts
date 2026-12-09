@@ -1,4 +1,4 @@
-import type { IFoodItem } from "./api";
+import type { IFoodItem, TFoodCategory } from "./api";
 
 /** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
 export type TFoodFilter = "all" | "eaten" | "wish";
@@ -13,6 +13,25 @@ export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((i
 
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
+
+/** 편집 화면에 보이는 순서. server/food.go의 foodCategories와 같다 */
+export const FOOD_CATEGORIES: { id: TFoodCategory; label: string }[] = [
+  { id: "korean", label: "한식" },
+  { id: "western", label: "양식" },
+  { id: "chinese", label: "중식" },
+  { id: "japanese", label: "일식" },
+  { id: "dessert", label: "디저트" },
+];
+
+/** 고른 카테고리를 켜고 끈다. 순서는 FOOD_CATEGORIES를 따른다 */
+export const toggleFoodCategory = (selected: TFoodCategory[], id: TFoodCategory) => {
+  const next = selected.includes(id) ? selected.filter(each => each !== id) : [...selected, id];
+  return FOOD_CATEGORIES.map(each => each.id).filter(each => next.includes(each));
+};
+
+/** 카테고리를 고르지 않았으면 모두 남기고, 골랐으면 그중 하나라도 해당하는 음식만 남긴다 */
+export const filterFoodsByCategories = <T extends IFoodItem>(items: T[], selected: TFoodCategory[]) =>
+  selected.length === 0 ? items : items.filter(item => item.categories.some(category => selected.includes(category)));
 
 /** oldest는 담은 순서(도감 번호 순), newest는 최근에 담은 것부터다 */
 export type TFoodSort = "oldest" | "newest";

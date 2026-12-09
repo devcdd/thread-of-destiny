@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type TransitionEvent } from "react";
-import { buildReel, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "../../foods";
+import type { TFoodCategory } from "../../api";
+import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "../../foods";
 import { haptic } from "../../haptics";
 import { Button, cx, Modal } from "../ui";
+import { FoodCategoryChips } from "./FoodCategoryChips";
 
 const CARD = 88;
 const GAP = 8;
@@ -39,7 +41,9 @@ const newReel = (items: INumberedFood[], first?: INumberedFood) => {
 /** 먹도감에서 무엇을 먹을지 카드 띠를 흘려서 하나 뽑는다. 기본은 아직 안 먹은 음식 중에서 뽑는다 */
 export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[]; onOpen: (food: INumberedFood) => void; onClose: () => void }) => {
   const [includeEaten, setIncludeEaten] = useState(false);
-  const candidates = includeEaten ? items : items.filter(item => item.eatenOn === null);
+  const [categories, setCategories] = useState<TFoodCategory[]>([]);
+  const pool = includeEaten ? items : items.filter(item => item.eatenOn === null);
+  const candidates = filterFoodsByCategories(pool, categories);
   const [reel, setReel] = useState(() => newReel(candidates));
   const [x, setX] = useState<number>();
   const [target, setTarget] = useState<number>();
@@ -55,7 +59,10 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
 
   const startOffset = () => reelOffset(REEL_START_INDEX, viewportRef.current?.clientWidth ?? 0, CARD, GAP);
 
-  useLayoutEffect(() => setX(startOffset()), []);
+  // 처음 열 때와 조건을 바꿔 띠를 새로 깔 때 출발 자리에 놓는다. 후보가 없다가 생기면 띠가 그제야 그려져서 그린 뒤에 잰다.
+  useLayoutEffect(() => {
+    if (x === undefined && viewportRef.current) setX(startOffset());
+  });
 
   // 출발 자리를 그린 다음 프레임에 목표로 옮겨야 transition이 출발 자리부터 흐른다.
   useEffect(() => {
@@ -95,11 +102,12 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
     };
   }, [moving]);
 
-  const toggleEaten = (checked: boolean) => {
-    setIncludeEaten(checked);
-    setReel(newReel(checked ? items : items.filter(item => item.eatenOn === null)));
+  const changeFilter = (nextIncludeEaten: boolean, nextCategories: TFoodCategory[]) => {
+    setIncludeEaten(nextIncludeEaten);
+    setCategories(nextCategories);
+    setReel(newReel(filterFoodsByCategories(nextIncludeEaten ? items : items.filter(item => item.eatenOn === null), nextCategories)));
     setResult(undefined);
-    setX(startOffset());
+    setX(undefined);
   };
 
   const spin = () => {
@@ -128,13 +136,26 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
   return (
     <Modal label="랜덤 뽑기" title="오늘 뭐 먹지?" dismissible={!isBusy} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <label className="flex items-center gap-2 self-end text-[0.9rem]">
-          <input type="checkbox" checked={includeEaten} disabled={isBusy} onChange={event => toggleEaten(event.target.checked)} className="m-0 size-4 accent-ink" />
-          먹은 음식도 넣기
-        </label>
+        <div className="flex flex-col gap-2">
+          <FoodCategoryChips value={categories} disabled={isBusy} onChange={next => changeFilter(includeEaten, next)} />
+          <label className="flex items-center gap-2 self-end text-[0.9rem]">
+            <input
+              type="checkbox"
+              checked={includeEaten}
+              disabled={isBusy}
+              onChange={event => changeFilter(event.target.checked, categories)}
+              className="m-0 size-4 accent-ink"
+            />
+            먹은 음식도 넣기
+          </label>
+        </div>
         {candidates.length === 0 ? (
           <p className="py-12 text-center break-keep text-muted">
-            {items.length === 0 ? "먹도감에 담은 음식이 없어요." : "담아 둔 음식을 다 먹었어요. 먹은 음식도 넣어서 뽑아 볼까요?"}
+            {items.length === 0
+              ? "먹도감에 담은 음식이 없어요."
+              : pool.length === 0
+                ? "담아 둔 음식을 다 먹었어요. 먹은 음식도 넣어서 뽑아 볼까요?"
+                : "고른 카테고리에 맞는 음식이 없어요."}
           </p>
         ) : (
           <div className="relative flex flex-col gap-4">

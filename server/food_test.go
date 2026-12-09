@@ -60,8 +60,19 @@ func TestSeedFoodNamesAreUnique(t *testing.T) {
 			t.Fatalf("시드 음식 %q가 두 번 나옵니다", f.name)
 		}
 		seen[key] = true
+		if got, err := cleanCategories(seedFoodCategories[f.name], foodCategories); err != nil || len(got) != len(seedFoodCategories[f.name]) {
+			t.Fatalf("시드 음식 %q의 카테고리가 올바르지 않습니다: %v", f.name, err)
+		}
 		if f.eatenDaysAgo > f.daysAgo {
 			t.Fatalf("시드 음식 %q를 담기도 전에 먹었습니다", f.name)
+		}
+	}
+}
+
+func TestSeedFoodCategoriesNameSeedFoods(t *testing.T) {
+	for name := range seedFoodCategories {
+		if !slices.ContainsFunc(seedFoodList, func(f seedFood) bool { return f.name == name }) {
+			t.Fatalf("seedFoodCategories의 %q가 시드 음식에 없습니다", name)
 		}
 	}
 }

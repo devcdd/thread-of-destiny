@@ -35,15 +35,15 @@ func scanBucket(row pgx.Row) (bucketItem, error) {
 	return b, err
 }
 
-// cleanBucketCategories는 모르는 카테고리를 막고 중복을 없앤다. 순서는 bucketCategories를 따른다.
-func cleanBucketCategories(in []string) ([]string, error) {
+// cleanCategories는 allowed에 없는 카테고리를 막고 중복을 없앤다. 순서는 allowed를 따른다.
+func cleanCategories(in, allowed []string) ([]string, error) {
 	for _, c := range in {
-		if !slices.Contains(bucketCategories, c) {
+		if !slices.Contains(allowed, c) {
 			return nil, errors.New("카테고리가 올바르지 않습니다")
 		}
 	}
 	out := []string{}
-	for _, c := range bucketCategories {
+	for _, c := range allowed {
 		if slices.Contains(in, c) {
 			out = append(out, c)
 		}
@@ -66,7 +66,7 @@ func readBucketInput(w http.ResponseWriter, r *http.Request) (in bucketInput, ok
 	}
 	var err error
 	if in.Title, err = cleanBody(in.Title, bucketTitleMaxRunes); err == nil {
-		in.Categories, err = cleanBucketCategories(in.Categories)
+		in.Categories, err = cleanCategories(in.Categories, bucketCategories)
 	}
 	if err == nil && in.FoodName != nil && !slices.Contains(in.Categories, "eat") {
 		err = errors.New("먹기를 고른 버킷리스트만 먹도감에 담을 수 있습니다")

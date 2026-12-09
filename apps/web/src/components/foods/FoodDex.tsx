@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodItem, type IMe } from "../../api";
+import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodItem, type IMe, type TFoodCategory } from "../../api";
 import {
   cleanFoodName,
   countFoods,
@@ -26,6 +26,7 @@ import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
 import { useFoodSort } from "../../settings";
+import { FoodCategoryChips } from "./FoodCategoryChips";
 import { FoodPicker } from "./FoodPicker";
 import { Button, cx, DateInput, Modal, Segmented } from "../ui";
 
@@ -274,6 +275,7 @@ const FoodEditor = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(item?.name ?? "");
   const [memo, setMemo] = useState(item?.memo ?? "");
+  const [categories, setCategories] = useState<TFoodCategory[]>(item?.categories ?? []);
   const [status, setStatus] = useState<"wish" | "eaten">(item?.eatenOn ? "eaten" : "wish");
   const [eatenOn, setEatenOn] = useState(item?.eatenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
@@ -320,7 +322,7 @@ const FoodEditor = ({
     if (!canSave) return;
     setIsBusy(true);
     setError(undefined);
-    const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null };
+    const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories };
     try {
       const saved = savedId ? await updateFood(savedId, input) : await createFood(input);
       setSavedId(saved.id);
@@ -415,6 +417,12 @@ const FoodEditor = ({
             </label>
           )}
         </div>
+        <fieldset className="flex flex-col">
+          <legend className="mb-2 text-[0.9rem] font-bold">
+            카테고리 <span className="font-normal text-muted">여러 개 골라도 돼요</span>
+          </legend>
+          <FoodCategoryChips value={categories} onChange={setCategories} />
+        </fieldset>
         <label className="flex flex-col gap-1.5">
           <span className="text-[0.9rem] font-bold">
             한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>

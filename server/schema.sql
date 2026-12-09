@@ -569,3 +569,6 @@ create table if not exists food_items (
 drop index if exists food_items_couple_name;
 create unique index if not exists food_items_couple_name_key on food_items (couple_id, lower(replace(name, ' ', '')));
 create index if not exists food_items_couple on food_items (couple_id, created_at);
+-- 한식(korean), 양식(western), 중식(chinese), 일식(japanese), 디저트(dessert) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
+alter table food_items add column if not exists categories text[] not null default '{}'
+    check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'dessert']);

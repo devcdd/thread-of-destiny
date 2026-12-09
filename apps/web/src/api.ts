@@ -1012,12 +1012,16 @@ export interface IFoodItem {
   /** 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null */
   eatenOn: string | null;
   photo: IPhoto | null;
+  categories: TFoodCategory[];
 }
+
+export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "dessert";
 
 export interface IFoodInput {
   name: string;
   memo: string;
   eatenOn: string | null;
+  categories: TFoodCategory[];
 }
 
 /** 담은 순서대로 온다. 이 순서가 도감 번호다 */
