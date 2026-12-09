@@ -5,6 +5,7 @@ import { formatDateTime, formatRelativeTime } from "../dates";
 import { josa } from "../josa";
 import { queryKeys, useInbox, useMe } from "../queries";
 import { navigate } from "../router";
+import { PokeDialog } from "./PokeDialog";
 import { BellIcon, CloseIcon, cx, Modal } from "./ui";
 
 const KIND_LABELS: Partial<Record<TPushKind, string>> = {
@@ -27,10 +28,12 @@ type TInbox = { items: IInboxItem[]; unread: number };
 
 /** 머리줄 종 버튼. 상대와 운영자가 나에게 한 일을 최근 40개까지 모아 보여 주고, 열어 보지 않은 게 있으면 빨간 점을 띄운다 */
 export const InboxButton = ({ className }: { className: string }) => {
-  const partner = useMe().data?.partner;
+  const me = useMe().data;
+  const partner = me?.partner;
   const inbox = useInbox().data;
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [isPokeOpen, setIsPokeOpen] = useState(false);
   // 열자마자 읽음으로 바꾸므로, 이번에 새로 온 줄을 표시하려고 연 순간의 안 읽은 줄을 따로 기억한다.
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set());
   if (!partner) return null;
@@ -80,7 +83,9 @@ export const InboxButton = ({ className }: { className: string }) => {
                   isFresh={item.unread || freshIds.has(item.id)}
                   onOpen={() => {
                     close();
-                    navigate(item.path);
+                    // 찌른 알림은 갈 화면이 없어서 바로 되찌를 수 있게 찌르기 팝업을 연다.
+                    if (item.kind === "poke") setIsPokeOpen(true);
+                    else navigate(item.path);
                   }}
                   onDelete={() => remove(item.id)}
                 />
@@ -89,6 +94,7 @@ export const InboxButton = ({ className }: { className: string }) => {
           )}
         </Modal>
       )}
+      {isPokeOpen && <PokeDialog partnerName={partner.nickname} isQuiet={me?.quietMode ?? false} onClose={() => setIsPokeOpen(false)} />}
     </>
   );
 };
