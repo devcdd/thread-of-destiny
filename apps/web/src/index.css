@@ -276,6 +276,22 @@ body {
   }
 }
 
+/* 스크롤을 내리면 페이지 머리가 3.5rem에서 2.75rem으로 준다. 높이를 바꾸면 긴 화면 전체를 다시 배치해서 transform으로만 줄인다. */
+.page-header-bg,
+.page-header-side {
+  transition: transform 200ms ease-out;
+}
+.page-header[data-compact]:not(:has([role="dialog"])) .page-header-bg {
+  transform: translateY(-0.75rem);
+}
+.page-header[data-compact]:not(:has([role="dialog"])) .page-header-side {
+  transform: translateY(-0.375rem) scale(0.85);
+}
+/* transform이 걸린 요소는 안쪽 fixed 팝업의 기준이 돼서 팝업이 머리 안에 갇힌다. 머리에서 팝업을 열면 움직임 없이 바로 푼다. */
+.page-header:has([role="dialog"]) :is(.page-header-bg, .page-header-side) {
+  transition: none;
+}
+
 /* 댓글 알림으로 들어오면 그 댓글이 잠깐 빛났다가 사그라든다. 둘레 그림자로 글자 밖까지 칠한다 */
 .comment-flash {
   border-radius: 0.5rem;

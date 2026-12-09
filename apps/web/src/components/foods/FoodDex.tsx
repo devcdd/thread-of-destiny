@@ -62,11 +62,14 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader>
+      <PageHeader
+        end={
+          <Button variant="primary" onClick={() => setEditing(null)}>
+            새 음식
+          </Button>
+        }
+      >
         <BackTitle title="먹도감" onBack={goBack} />
-        <Button variant="primary" className="ml-auto" onClick={() => setEditing(null)}>
-          새 음식
-        </Button>
       </PageHeader>
       {error && <p className="mt-4 text-center text-thread">{error}</p>}
       {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
