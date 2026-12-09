@@ -3,8 +3,8 @@ import { useState } from "react";
 import { deleteInboxItem, markInboxRead, type IInboxItem, type TPushKind } from "../api";
 import { formatDateTime, formatRelativeTime } from "../dates";
 import { josa } from "../josa";
+import { openInboxItem } from "../inboxToast";
 import { queryKeys, useInbox, useMe } from "../queries";
-import { navigate } from "../router";
 import { PokeDialog } from "./PokeDialog";
 import { BellIcon, CloseIcon, cx, Modal } from "./ui";
 
@@ -83,9 +83,7 @@ export const InboxButton = ({ className }: { className: string }) => {
                   isFresh={item.unread || freshIds.has(item.id)}
                   onOpen={() => {
                     close();
-                    // 찌른 알림은 갈 화면이 없어서 바로 되찌를 수 있게 찌르기 팝업을 연다.
-                    if (item.kind === "poke") setIsPokeOpen(true);
-                    else navigate(item.path);
+                    openInboxItem(item, () => setIsPokeOpen(true));
                   }}
                   onDelete={() => remove(item.id)}
                 />

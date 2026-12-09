@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe } from "./api";
+import { acceptInvite, deleteAccount, devSignIn, listQuestions, loadSession, signOut, type IMe, type TPushKind } from "./api";
 import { ChangeWatcher } from "./changes";
 import { colorsOf } from "./colors";
 import { clearAllDrafts, setDraftOwner } from "./drafts";
@@ -23,6 +23,7 @@ import { AttendanceWatcher } from "./components/gifts/AttendanceWatcher";
 import { GiftWatcher } from "./components/gifts/GiftWatcher";
 import { PetPage } from "./components/character/PetPage";
 import { MapPage } from "./components/MapPage";
+import { InboxWatcher } from "./components/InboxWatcher";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -46,6 +47,9 @@ import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
+
+// 매번 새 빈 배열을 넘기면 InboxWatcher가 받을 때마다 다시 견준다.
+const NO_MUTED: TPushKind[] = [];
 
 const isDarkTheme = () => {
   const { theme } = document.documentElement.dataset;
@@ -429,7 +433,12 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id} className={tabSpace}>
           {renderPage(me)}
-          {me.partner && me.couple && <PokeWatcher partnerName={me.partner.nickname} muted={me.pushMuted?.includes("poke") ?? false} />}
+          {me.partner && me.couple && (
+            <PokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
+          )}
+          {me.partner && me.couple && !me.user.leavingOn && (
+            <InboxWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted ?? NO_MUTED} />
+          )}
           {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher />}
           {me.partner && me.couple && !me.user.leavingOn && (
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />

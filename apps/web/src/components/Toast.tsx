@@ -7,23 +7,23 @@ import { cx } from "./ui";
 // 긴 안내도 끝까지 읽을 수 있게 글자 수만큼 오래 띄운다.
 const showMsOf = (message: string) => Math.min(6000, 1600 + message.length * 70);
 
-/** icon은 문구 오른쪽에 붙는다 */
-type TShowToast = (message: string, feel?: THaptic, icon?: ReactNode) => void;
+/** icon은 문구 오른쪽에 붙는다. onPress를 주면 토스트를 누를 수 있고, 누르면 토스트를 닫고 부른다 */
+type TShowToast = (message: string, feel?: THaptic, icon?: ReactNode, onPress?: () => void) => void;
 
 const ToastContext = createContext<TShowToast>(() => undefined);
 
-/** 글을 남기거나 댓글을 달았을 때처럼 잘 됐다는 것만 알리는 짧은 안내. 실패는 그 자리에 빨간 글로 보여 준다 */
+/** 글을 남기거나 댓글을 달았을 때처럼 잘 됐다는 것과 상대가 보낸 새 소식을 알리는 짧은 안내. 실패는 그 자리에 빨간 글로 보여 준다 */
 export const useToast = () => use(ToastContext);
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
-  const [toast, setToast] = useState<{ message: string; feel: THaptic; icon?: ReactNode; key: number }>();
+  const [toast, setToast] = useState<{ message: string; feel: THaptic; icon?: ReactNode; onPress?: () => void; key: number }>();
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const show = useCallback<TShowToast>((message, feel = "success", icon) => {
+  const show = useCallback<TShowToast>((message, feel = "success", icon, onPress) => {
     haptic(feel);
     clearTimeout(timerRef.current);
-    setToast({ message, feel, icon, key: Date.now() });
+    setToast({ message, feel, icon, onPress, key: Date.now() });
     setIsVisible(true);
     timerRef.current = setTimeout(() => setIsVisible(false), showMsOf(message));
   }, []);
@@ -31,6 +31,22 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   // 대화 화면은 아래에 입력 막대가 있어서 그 위로 올린다.
   const isChat = useRoute().name === "question-chat";
   const isProblem = toast?.feel === "error" || toast?.feel === "warning";
+  const press = () => {
+    clearTimeout(timerRef.current);
+    setIsVisible(false);
+    toast?.onPress?.();
+  };
+  const bubble = cx(
+    "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep text-paper shadow-lg shadow-black/20",
+    isProblem ? "bg-thread" : "bg-ink",
+  );
+  const content = toast && (
+    <>
+      {toast.message}
+      {/* inline으로 두면 아이콘이 글자 기준선에 붙어 위로 뜬다 */}
+      {toast.icon && <span className="flex shrink-0">{toast.icon}</span>}
+    </>
+  );
 
   return (
     <ToastContext value={show}>
@@ -53,19 +69,22 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           isVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
         )}
       >
-        {toast && (
-          <p
-            key={toast.key}
-            className={cx(
-              "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep text-paper shadow-lg shadow-black/20",
-              isProblem ? "bg-thread" : "bg-ink",
-            )}
-          >
-            {toast.message}
-            {/* inline으로 두면 아이콘이 글자 기준선에 붙어 위로 뜬다 */}
-            {toast.icon && <span className="flex shrink-0">{toast.icon}</span>}
-          </p>
-        )}
+        {toast &&
+          (toast.onPress ? (
+            // 사라지는 중에는 보이지 않는 토스트가 아래 화면을 누르는 것을 가로채지 않게 한다.
+            <button
+              key={toast.key}
+              type="button"
+              onClick={press}
+              className={cx(bubble, isVisible && "pointer-events-auto", "active:opacity-80")}
+            >
+              {content}
+            </button>
+          ) : (
+            <p key={toast.key} className={bubble}>
+              {content}
+            </p>
+          ))}
       </div>
     </ToastContext>
   );
