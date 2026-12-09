@@ -221,7 +221,7 @@ export const FACE = {
     // flutter는 기분 "설렘": 반짝이는 큰 눈에 볼이 진하게 달아오른다.
     flutter: () => mirror(E(66, 106, 11, 6.6, "#ff8fa3", 'stroke="none" opacity="0.6"')) +
       [80, 120].map((x) => C(x, 94, 6.8, INK, NOSTROKE) + C(x + 2.2, 91.6, 2.3, "#ffffff", NOSTROKE) + C(x - 2.4, 96.8, 1.1, "#ffffff", NOSTROKE)).join(""),
-    // anxious는 기분 "불안": 눈썹 안쪽이 치켜 올라가고 눈동자가 작아진 채 볼로 식은땀이 흐른다.
+    // anxious는 기분 "걱정": 눈썹 안쪽이 치켜 올라가고 눈동자가 작아진 채 볼로 식은땀이 흐른다.
     anxious: () => mirror(C(80, 95, 3.4, INK, NOSTROKE) + thin("M70 87 L86 79.5", INK, 3.4)) + drop(147, 80),
     // gloomy는 기분 "우울": 처진 눈썹 아래로 눈을 내리깔아서 눈동자가 아래 반쪽만 보인다. 핏기가 없어 보이게 볼터치도 뺀다(PALE_EYES).
     gloomy: () => mirror(P("M74.8 94.4 A5.2 5 0 0 0 85.2 94.4 Z", INK, NOSTROKE) + thin("M73 94.2 h14", INK, 3.4) + thin("M70 88 L85 82", INK, 3.2)),
@@ -231,6 +231,10 @@ export const FACE = {
       thin("M73.8 101 Q80 103.4 86.2 101", "#7cc0e8", 2.4) +
       thin("M71 85 L86 80", INK, 3.4),
     ) + drop(126.5, 100.5, 0, 0.8),
+    // sob은 기분 "뿌엥": > < 눈을 질끈 감은 채 양쪽 눈꼬리에서 보고 싶음과 같은 눈물방울이 떨어진다.
+    sob: () => FACE.eyes.squeeze() + mirror(thin("M72.6 101 Q76 103 79.4 101.6", "#7cc0e8", 2.4) + drop(73.5, 102, 0, 1.05)),
+    // wistful은 기분 "아련": 무난한 점 눈인데 오른쪽 눈꼬리에만 눈물이 살짝 맺힌다.
+    wistful: () => FACE.eyes.dot() + thin("M115.4 100.2 Q120 102 124.6 100.2", "#7cc0e8", 2.2) + drop(125.5, 100.5, 0, 0.6),
     // swirl은 기분 "바쁨": 정신없어서 빙글빙글 도는 눈이다.
     swirl: () => mirror(thin("M80 94 a1.8 1.8 0 0 1 3.6 0 a3.6 3.6 0 0 1 -7.2 0 a5.4 5.4 0 0 1 10.8 0 a7.2 7.2 0 0 1 -14.4 0", INK, 2.6)),
     // angry는 삐짐: 미간 쪽으로 내려온 눈썹과 위가 깎인 눈동자로 흘겨본다.
@@ -248,7 +252,7 @@ export const FACE = {
     drool: () => thin("M92 108 q4 -4 8 0 q4 4 8 0", INK, 3.5) + P("M106 111 q-2.6 4.6 0 6.4 q2.6 -1.8 0 -6.4 Z", "#bfe3f5", 'stroke-width="2"'),
     frown: () => thin("M93 112 Q100 105 107 112", INK, 4),
     // 아래 입은 외형에서 고르지 않고 기분에만 쓴다(MOUTH_LABELS에 없다).
-    // wavy는 끙끙 앓거나 떨리는 구불구불한 입으로, 기분 "아픔"과 "불안"에 쓴다.
+    // wavy는 끙끙 앓거나 떨리는 구불구불한 입으로, 기분 "아픔"과 "걱정"에 쓴다.
     wavy: () => thin("M91 110 q3 -3.6 6 0 q3 3.6 6 0 q3 -3.6 6 0", INK, 3.4),
     // grit은 기분 "짜증": 이를 악문 지그재그 입이다.
     grit: () => thin("M91 111.5 l4.5 -4.5 l4.5 4.5 l4.5 -4.5 l4.5 4.5", INK, 3.4),
@@ -258,11 +262,20 @@ export const FACE = {
     pout: () => thin("M95.5 111.6 Q100 106.4 104.5 111.6", INK, 3.6),
   },
 };
+// 기분 표정 뒤에 까는 효과. 캐릭터에 가려서 가장자리만 보이게 맨 밑에 그린다.
+export const BACK_EFFECT = {
+  // 분노: 등 뒤로 불길이 활활 치솟는다. 바깥 빨강, 가운데 주황, 안쪽 노랑을 겹친다.
+  fire: () => {
+    const FLAME = "M36 150 C16 126 12 92 24 64 C28 78 34 84 40 82 C32 56 42 30 60 16 C58 32 64 42 72 40 C68 18 82 -2 100 -12 C98 8 108 18 118 10 C124 0 122 -8 120 -14 C140 0 148 24 142 42 C150 38 154 28 154 18 C174 38 180 68 172 90 C168 78 164 74 158 74 C172 98 170 128 162 150 Z";
+    const layer = (scale, fill, stroke) => `<g transform="translate(100 150) scale(${scale}) translate(-100 -150)">${P(FLAME, fill, stroke ? 'stroke-width="3.6"' : NOSTROKE)}</g>`;
+    return layer(1, "#ef5a3c", true) + layer(0.8, "#f6923a") + layer(0.58, "#f6cf5f");
+  },
+};
 // 기분 표정에 덧붙이는 효과. 앞머리와 모자에 가리지 않게 맨 위에 그린다. 외형에서는 고르지 않는다.
 export const EFFECT = {
   // 설렘: 머리 옆으로 하트가 둥실 떠오른다.
   hearts: () => heart(160, 38, 1.15) + heart(172, 18, 0.75),
-  // 불안: 양옆으로 덜덜 떠는 선이다.
+  // 걱정: 양옆으로 덜덜 떠는 선이다.
   shake: () => mirror(thin("M27 76 q-5 9 0 18 M20.5 80 q-3 5 0 10", INK, 2.6, 0.7)),
   // 우울: 머리 위에 비 내리는 먹구름이 떠 있다.
   cloud: () =>
@@ -277,6 +290,19 @@ export const EFFECT = {
   thought: () => C(138, 50, 2.6, "#ffffff", 'stroke-width="2"') + C(145, 43, 3.8, "#ffffff", 'stroke-width="2.2"') + E(160, 25, 16, 14, "#ffffff", 'stroke-width="3"') + heart(160, 26, 0.95),
   // 바쁨: 땀방울이 양옆으로 튄다.
   sweat: () => mirror(drop(34, 60, 135) + drop(37, 86, 110, 0.8)),
+  // 응원: 오른쪽 위에 힘내라고 건네는 갈색 병 드링크가 기울어져 떠 있다. 주황 뚜껑, 노란 라벨에 빨간 하트를 그린다.
+  drink: () => {
+    const BOTTLE = "M-5 -13 L5 -13 L5 -9 C5 -6 10 -5 10 1 L10 21 C10 24 8 26 5 26 L-5 26 C-8 26 -10 24 -10 21 L-10 1 C-10 -5 -5 -6 -5 -9 Z";
+    return `<g transform="translate(159 34) rotate(14)" stroke-width="3">`
+      + P(BOTTLE, "#a8551f")
+      + P("M-10 5 h20 v14 h-20 Z", "#f6c03f", 'stroke-width="2.4"')
+      + heart(0, 12.5, 0.62)
+      + thin("M-6 -2 C-7 4 -7 18 -6.5 22", "#ffffff", 2, 0.5)
+      + P("M-6.5 -21 h13 a1.5 1.5 0 0 1 1.5 1.5 v6 h-16 v-6 a1.5 1.5 0 0 1 1.5 -1.5 Z", "#f29a2e")
+      + thin("M-3.5 -19 v4 M0 -19 v4 M3.5 -19 v4", "#c96f17", 1.4, 0.8)
+      + thin("M-21 -16 l-5 -3 M18 -24 l4 -5 M22 -6 l6 -1", INK, 2.4, 0.6)
+      + `</g>`;
+  },
 };
 // 여자 캐릭터 눈. 눈 옆에 짧은 직선으로 그린 속눈썹은 작게 보면 주름처럼 보여서, 기본은 눈 안에 흰 점만 넣는다.
 // "short"는 눈에 붙은 곡선 한 가닥으로, 비교용으로 남겨 둔 시안이다.
@@ -341,6 +367,7 @@ export const character = (s) => {
   const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${(HELD[item[0]] ?? FOOD[item[0]])(item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
   const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
   return [
+    s.effect && BACK_EFFECT[s.effect] ? BACK_EFFECT[s.effect]() : "",
     back,
     hood ? hoodBack(s.hat[1]) : "",
     legs(skin, s.shoes ?? "#ffffff"),
@@ -356,7 +383,7 @@ export const character = (s) => {
     hood ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
     s.left ? held(s.left, false) : "", s.right ? held(s.right, true) : "",
     s.both ? FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin)) : "",
-    s.effect ? EFFECT[s.effect]() : "",
+    s.effect && EFFECT[s.effect] ? EFFECT[s.effect]() : "",
   ].join("");
 };
 /** s.blink가 있으면 눈을 깜빡이는 묶음으로 감싼다. 값(초)만큼 깜빡임을 앞당겨서 여러 명이 같이 깜빡이지 않게 한다 */

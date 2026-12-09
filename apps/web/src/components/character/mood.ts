@@ -15,13 +15,17 @@ export const MOODS: IMoodInfo[] = [
   { mood: "happy", label: "행복", face: { eyes: "smile", mouth: "open" }, line: "오늘 너무 행복해!" },
   { mood: "flutter", label: "설렘", face: { eyes: "flutter", mouth: "cat", effect: "hearts" }, line: "괜히 두근두근해~" },
   { mood: "excited", label: "신남", face: { eyes: "squeeze", mouth: "open" }, line: "신난다, 신나!" },
-  { mood: "anxious", label: "불안", face: { eyes: "anxious", mouth: "wavy", effect: "shake" }, line: "왠지 마음이 불안해…" },
+  { mood: "cheer", label: "응원", face: { eyes: "squeeze", mouth: "cat", effect: "drink" }, line: "할 수 있어, 화이팅!" },
+  { mood: "anxious", label: "걱정", face: { eyes: "anxious", mouth: "wavy", effect: "shake" }, line: "괜히 걱정돼…" },
   { mood: "sad", label: "슬픔", face: { eyes: "teary", mouth: "frown" }, line: "조금 슬퍼…" },
   { mood: "gloomy", label: "우울", face: { eyes: "gloomy", mouth: "frown", effect: "cloud" }, line: "기분이 축 처져…" },
   { mood: "sick", label: "아픔", face: { eyes: "sick", mouth: "wavy" }, line: "끙끙… 열나고 아파…" },
   { mood: "tired", label: "피곤", face: { eyes: "tired", mouth: "frown" }, line: "너무 피곤해…" },
   { mood: "angry", label: "짜증", face: { eyes: "angry", mouth: "grit", effect: "vein" }, line: "으, 짜증 나!" },
+  { mood: "rage", label: "분노", face: { eyes: "angry", mouth: "shout", effect: "fire" }, line: "부글부글… 진짜 화났어!" },
   { mood: "miss", label: "보고 싶음", face: { eyes: "miss", mouth: "pout", effect: "thought" }, line: "보고 싶어…" },
+  { mood: "wistful", label: "아련", face: { eyes: "wistful", mouth: "smile" }, line: "그때 생각나서 괜히 아련해" },
+  { mood: "sob", label: "뿌엥", face: { eyes: "sob", mouth: "yawn" }, line: "뿌엥… 눈물 나…" },
   { mood: "busy", label: "바쁨", face: { eyes: "swirl", mouth: "shout", effect: "sweat" }, line: "지금 정신없이 바빠!" },
 ];
 

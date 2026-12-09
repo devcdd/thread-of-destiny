@@ -14,13 +14,17 @@ var petMoods = map[string]string{
 	"happy":   "행복",
 	"flutter": "설렘",
 	"excited": "신남",
-	"anxious": "불안",
+	"cheer":   "응원",
+	"anxious": "걱정",
 	"sad":     "슬픔",
 	"gloomy":  "우울",
 	"sick":    "아픔",
 	"tired":   "피곤",
 	"angry":   "짜증",
+	"rage":    "분노",
 	"miss":    "보고 싶음",
+	"wistful": "아련",
+	"sob":     "뿌엥",
 	"busy":    "바쁨",
 }
 

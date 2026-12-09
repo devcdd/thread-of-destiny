@@ -880,7 +880,7 @@ export interface IPetHistory {
 export type TPetGender = "male" | "female";
 
 /** 캐릭터 주인이 고른 지금 기분. 키는 서버 petMoods와 같다 */
-export type TPetMood = "calm" | "happy" | "flutter" | "excited" | "anxious" | "sad" | "gloomy" | "sick" | "tired" | "angry" | "miss" | "busy";
+export type TPetMood = "calm" | "happy" | "flutter" | "excited" | "cheer" | "anxious" | "sad" | "gloomy" | "sick" | "tired" | "angry" | "rage" | "miss" | "wistful" | "sob" | "busy";
 
 /** 고른 기분과 고른 때. 서버는 고른 지 4시간이 지나면 보내지 않는다 */
 export interface IPetMood {
