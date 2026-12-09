@@ -144,6 +144,9 @@ func (a *app) seed(ctx context.Context, reset bool) error {
 	if err := a.seedRecords(ctx, tx, coupleID, ids); err != nil {
 		return err
 	}
+	if err := a.seedMedia(ctx, tx, ids); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 
