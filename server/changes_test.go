@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -107,5 +109,97 @@ func TestHandleChanges(t *testing.T) {
 	}
 	if res.Boot != started.UnixMilli() || res.Revs[areaDiary] != 1 || len(res.Revs) != len(changeAreas) {
 		t.Fatalf("boot와 모든 영역의 번호를 돌려줘야 합니다: %+v", res)
+	}
+}
+
+func TestChangesStreamPushesOthersWrites(t *testing.T) {
+	a := &app{now: time.Now, startedAt: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
+	couple := "couple"
+	srv := httptest.NewServer(logMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a.handleChangesStream(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+	})))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Client-Id", "phone")
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if got := res.Header.Get("Content-Type"); got != "text/event-stream" {
+		t.Fatalf("Content-Type이 %q입니다", got)
+	}
+	lines := bufio.NewScanner(res.Body)
+	next := func() map[string]int64 {
+		t.Helper()
+		for lines.Scan() {
+			data, ok := strings.CutPrefix(lines.Text(), "data: ")
+			if !ok {
+				continue
+			}
+			var event struct {
+				Boot int64            `json:"boot"`
+				Revs map[string]int64 `json:"revs"`
+			}
+			if err := json.Unmarshal([]byte(data), &event); err != nil {
+				t.Fatal(err)
+			}
+			if event.Boot != a.startedAt.UnixMilli() || len(event.Revs) != len(changeAreas) {
+				t.Fatalf("boot와 모든 영역의 번호를 보내야 합니다: %+v", event)
+			}
+			return event.Revs
+		}
+		t.Fatalf("이벤트를 받기 전에 스트림이 끝났습니다: %v", lines.Err())
+		return nil
+	}
+
+	if revs := next(); revs[areaDiary] != 0 {
+		t.Fatalf("열자마자 지금 번호를 보내야 합니다: %v", revs)
+	}
+	// 이 화면이 쓴 것은 알리지 않으므로, 다음에 오는 이벤트는 상대가 쓴 것 하나뿐이다.
+	a.changes.bump(couple, "phone", a.now(), areaPet)
+	a.changes.bump(couple, "web", a.now(), areaDiary)
+	if revs := next(); revs[areaDiary] != 1 || revs[areaPet] != 0 {
+		t.Fatalf("다른 화면이 쓴 것만 알려야 합니다: %v", revs)
+	}
+
+	cancel()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		a.changes.mu.Lock()
+		left := len(a.changes.couples[couple].subs)
+		a.changes.mu.Unlock()
+		if left == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("연결이 끊겼는데 구독이 %d개 남았습니다", left)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestChangesStreamLimitsPerCouple(t *testing.T) {
+	a := &app{now: time.Now}
+	couple := "couple"
+	for range changeClientMax {
+		if a.changes.subscribe(couple, "") == nil {
+			t.Fatal("한도 안에서는 구독돼야 합니다")
+		}
+	}
+	r := httptest.NewRequest(http.MethodGet, "/api/changes/stream", nil)
+	rec := httptest.NewRecorder()
+	a.handleChangesStream(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("스트림이 꽉 찼으면 429여야 하는데 %d입니다", rec.Code)
+	}
+	if a.changes.subscribe("other", "") == nil {
+		t.Fatal("다른 커플은 구독돼야 합니다")
 	}
 }

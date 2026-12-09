@@ -343,6 +343,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/map/trips/{id}/claim", a.requireCouple(a.touches(a.handleClaimTrip, areaMap, areaGifts)))
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))
+	mux.HandleFunc("GET /api/changes/stream", a.requireCouple(a.handleChangesStream))
 
 	mux.HandleFunc("GET /api/patch-notes", a.handleListPatchNotes)
 

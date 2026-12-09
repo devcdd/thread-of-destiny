@@ -231,7 +231,7 @@ const refreshSession = () => {
 // 이 화면(탭이나 앱 창 하나)의 이름. 서버가 이 화면에서 쓴 변경을 이 화면에는 다시 알리지 않는 데 쓴다(server/changes.go).
 const CLIENT_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
 
-export const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+const authorized = async (path: string, init: RequestInit = {}): Promise<Response> => {
   const sendWith = (session: ISession | undefined) =>
     send(path, {
       ...init,
@@ -242,14 +242,14 @@ export const request = async <T>(path: string, init: RequestInit = {}): Promise<
         ...init.headers,
       },
     });
-  let res = await sendWith(loadSession());
-  if (res.status === 401) {
-    const session = await refreshSession();
-    if (!session) throw new ApiError(401, "다시 로그인해 주세요");
-    res = await sendWith(session);
-  }
-  return parse<T>(res);
+  const res = await sendWith(loadSession());
+  if (res.status !== 401) return res;
+  const session = await refreshSession();
+  if (!session) throw new ApiError(401, "다시 로그인해 주세요");
+  return sendWith(session);
 };
+
+export const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => parse<T>(await authorized(path, init));
 
 export const getProviders = () => request<IProviders>("/api/auth/providers");
 
@@ -260,6 +260,9 @@ export interface IChanges {
 }
 
 export const getChanges = () => request<IChanges>("/api/changes");
+
+/** 변경 번호를 SSE로 받는 연결을 연다. EventSource는 Authorization 헤더를 못 붙여서 fetch로 열고 본문을 직접 읽는다(changes.ts) */
+export const openChangesStream = (signal: AbortSignal) => authorized("/api/changes/stream", { signal, headers: { Accept: "text/event-stream" } });
 
 /** 카카오 로그인을 마친 뒤 code와 PKCE verifier를 세션으로 바꾼다 */
 export const exchangeKakaoCode = async (code: string, codeVerifier: string) => {

@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"sync"
 	"time"
 )
 
-// 변경 번호. 커플마다 영역별로 바뀐 횟수를 세어 두고, 화면은 GET /api/changes 하나만 자주 물어서 번호가 달라진 영역만 다시 받는다.
+// 변경 번호. 커플마다 영역별로 바뀐 횟수를 세어 두고, 화면은 번호가 달라진 영역만 다시 받는다.
+// 화면은 GET /api/changes/stream을 열어 두고 번호가 바뀔 때마다 받는다. 스트림이 붙지 않는 동안에는 GET /api/changes를 자주 묻는다.
 // 서버가 한 대라 메모리에만 둔다. 서버를 다시 켜면 0부터 세므로, 화면은 boot가 달라지면 모두 다시 받는다.
 // 영역 이름은 화면의 apps/web/src/changes.ts와 같다.
 const (
@@ -37,6 +40,15 @@ const (
 // 화면이 X-Client-Id로 보내는 이름의 최대 길이
 const clientIDMaxLen = 64
 
+const (
+	// 중간의 nginx가 120초 동안 조용한 연결을 끊어서 그보다 자주 빈 줄을 보낸다. 화면은 이 줄이 끊기면 연결이 죽었다고 본다(changes.ts).
+	changeStreamPing = 25 * time.Second
+	// 스트림은 열 때만 로그인을 확인해서, 탈퇴하거나 연결이 끊긴 사람이 계속 붙어 있지 않게 이만큼 지나면 닫는다. 화면이 바로 다시 연다.
+	changeStreamLife = 15 * time.Minute
+	// 받는 쪽이 멈춘 연결에 쓰다가 핸들러가 붙잡히지 않게 한다.
+	changeStreamWriteTimeout = 10 * time.Second
+)
+
 type changeLog struct {
 	mu      sync.Mutex
 	couples map[string]*coupleChanges
@@ -46,6 +58,14 @@ type coupleChanges struct {
 	total map[string]int64
 	// 화면마다 자기가 올린 번호. 자기가 쓴 것은 이미 화면에 반영돼 있어서 그 화면에 알려 줄 번호에서 뺀다.
 	own map[string]*clientChanges
+	// 스트림을 열어 둔 화면
+	subs map[*changeSub]struct{}
+}
+
+type changeSub struct {
+	clientID string
+	// 번호가 바뀌었다는 신호. 밀린 신호는 하나로 합친다.
+	wake chan struct{}
 }
 
 type clientChanges struct {
@@ -57,16 +77,19 @@ type clientChanges struct {
 func (c *changeLog) bump(coupleID, clientID string, now time.Time, areas ...string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.couples == nil {
-		c.couples = map[string]*coupleChanges{}
-	}
-	couple := c.couples[coupleID]
-	if couple == nil {
-		couple = &coupleChanges{total: map[string]int64{}, own: map[string]*clientChanges{}}
-		c.couples[coupleID] = couple
-	}
+	couple := c.coupleOf(coupleID)
 	for _, area := range areas {
 		couple.total[area]++
+	}
+	for sub := range couple.subs {
+		// 쓴 화면은 자기 번호가 그대로라 깨우지 않는다.
+		if clientID != "" && sub.clientID == clientID {
+			continue
+		}
+		select {
+		case sub.wake <- struct{}{}:
+		default:
+		}
 	}
 	if clientID == "" {
 		return
@@ -80,6 +103,40 @@ func (c *changeLog) bump(coupleID, clientID string, now time.Time, areas ...stri
 	client.at = now
 	for _, area := range areas {
 		client.revs[area]++
+	}
+}
+
+// coupleOf는 coupleID의 기록을 돌려주고 없으면 만든다. c.mu를 잡고 부른다.
+func (c *changeLog) coupleOf(coupleID string) *coupleChanges {
+	if c.couples == nil {
+		c.couples = map[string]*coupleChanges{}
+	}
+	couple := c.couples[coupleID]
+	if couple == nil {
+		couple = &coupleChanges{total: map[string]int64{}, own: map[string]*clientChanges{}, subs: map[*changeSub]struct{}{}}
+		c.couples[coupleID] = couple
+	}
+	return couple
+}
+
+// subscribe는 coupleID의 번호가 바뀔 때마다 wake로 알려 줄 자리를 만든다. 커플의 스트림이 이미 꽉 찼으면 nil이다.
+func (c *changeLog) subscribe(coupleID, clientID string) *changeSub {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	couple := c.coupleOf(coupleID)
+	if len(couple.subs) >= changeClientMax {
+		return nil
+	}
+	sub := &changeSub{clientID: clientID, wake: make(chan struct{}, 1)}
+	couple.subs[sub] = struct{}{}
+	return sub
+}
+
+func (c *changeLog) unsubscribe(coupleID string, sub *changeSub) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if couple := c.couples[coupleID]; couple != nil {
+		delete(couple.subs, sub)
 	}
 }
 
@@ -163,8 +220,73 @@ func (a *app) touchUser(ctx context.Context, userID string, areas ...string) {
 // 화면은 지난번에 받은 번호와 다른 영역만 다시 받는다.
 func (a *app) handleChanges(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	writeJSON(w, http.StatusOK, map[string]any{
+	writeJSON(w, http.StatusOK, a.changesFor(*u.CoupleID, clientIDOf(r)))
+}
+
+func (a *app) changesFor(coupleID, clientID string) map[string]any {
+	return map[string]any{
 		"boot": a.startedAt.UnixMilli(),
-		"revs": a.changes.revsFor(*u.CoupleID, clientIDOf(r), a.now()),
-	})
+		"revs": a.changes.revsFor(coupleID, clientID, a.now()),
+	}
+}
+
+// GET /api/changes/stream — GET /api/changes와 같은 번호를 SSE로 흘려보낸다. 열자마자 한 번, 그 뒤로는 다른 곳에서 바뀔 때마다 보낸다.
+// 매번 번호 전체를 보내서, 화면은 끊겼다 다시 붙어도 놓친 변경을 첫 줄에서 알아챈다.
+func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
+	coupleID, clientID := *currentUser(r).CoupleID, clientIDOf(r)
+	// 번호를 읽기 전에 자리를 잡아야 그 사이의 변경을 놓치지 않는다.
+	sub := a.changes.subscribe(coupleID, clientID)
+	if sub == nil {
+		writeError(w, http.StatusTooManyRequests, "화면을 너무 많이 열어 두었어요")
+		return
+	}
+	defer a.changes.unsubscribe(coupleID, sub)
+
+	rc := http.NewResponseController(w)
+	write := func(format string, args ...any) error {
+		if err := rc.SetWriteDeadline(time.Now().Add(changeStreamWriteTimeout)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, format, args...); err != nil {
+			return err
+		}
+		return rc.Flush()
+	}
+	send := func() error {
+		data, err := json.Marshal(a.changesFor(coupleID, clientID))
+		if err != nil {
+			return err
+		}
+		return write("data: %s\n\n", data)
+	}
+
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-store")
+	// nginx가 줄을 모아 두지 않고 바로 넘기게 한다.
+	h.Set("X-Accel-Buffering", "no")
+	if send() != nil {
+		return
+	}
+
+	ping := time.NewTicker(changeStreamPing)
+	defer ping.Stop()
+	end := time.NewTimer(changeStreamLife)
+	defer end.Stop()
+	for {
+		var err error
+		select {
+		case <-r.Context().Done():
+			return
+		case <-end.C:
+			return
+		case <-sub.wake:
+			err = send()
+		case <-ping.C:
+			err = write(": ping\n\n")
+		}
+		if err != nil {
+			return
+		}
+	}
 }
