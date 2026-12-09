@@ -391,8 +391,8 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
     action();
   };
   return (
-    // 버튼은 누르기 쉽게 32px로 두고, 음수 여백으로 댓글 첫 줄 높이 안에 맞춘다.
-    <div ref={ref} className="relative -my-1.5 -mr-1.5 shrink-0">
+    // 버튼은 누르기 쉽게 32px로 두고, 음수 여백으로 이름 줄 높이 안에 맞춘다.
+    <div ref={ref} className="relative -my-1.5 -ml-1 shrink-0">
       <button
         type="button"
         aria-label="댓글 메뉴"
@@ -404,7 +404,7 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
         <MoreIcon />
       </button>
       {isOpen && (
-        <div role="menu" className="absolute top-full right-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
+        <div role="menu" className="absolute top-full left-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
           {onEdit && (
             <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
               수정
@@ -433,16 +433,19 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
       {/* 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. 끄는 것은 하트 버튼으로만 한다. */}
       <div className={cx("flex items-start gap-2", !isMine && "touch-manipulation")} {...(!isMine && doubleTap)}>
         <div className="min-w-0 flex-1">
-          <p className="text-[0.75rem] text-muted">
-            <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
-              {author.name}
-            </span>
-            {" · "}
-            <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
-              {formatRelativeTime(comment.createdAt)}
-            </time>
-            {comment.editedAt && " · 수정됨"}
-          </p>
+          <div className="flex items-center text-[0.75rem] text-muted">
+            <p className="min-w-0">
+              <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
+                {author.name}
+              </span>
+              {" · "}
+              <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
+                {formatRelativeTime(comment.createdAt)}
+              </time>
+              {comment.editedAt && " · 수정됨"}
+            </p>
+            {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
+          </div>
           {comment.voice ? (
             <VoicePlayer
               url={comment.voice.url}
@@ -456,7 +459,6 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
           )}
         </div>
         <CommentLikeButton like={like} canLike={!isMine} />
-        {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
       {dialog === "delete" && (
