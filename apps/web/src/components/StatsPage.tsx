@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { IGalleryPhoto, IMe, IPersonStats } from "../api";
+import type { ReactNode } from "react";
+import type { IMe, IPersonStats } from "../api";
 import { inkOf } from "../colors";
-import { daysTogether, formatDayLabel, formatMonthLabel, monthOf } from "../dates";
-import { useStats, useStatsPhotos } from "../queries";
+import { daysTogether, formatDayLabel } from "../dates";
+import { haptic } from "../haptics";
+import { useStats } from "../queries";
+import { navigate } from "../router";
 import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
-import { ImageViewer } from "./ImageViewer";
-import { toViewerImage } from "./Photos";
-import { Avatar, Button, cx } from "./ui";
+import { Avatar, ChevronIcon, cx } from "./ui";
 
 const goBack = goBackOr("/settings");
 
-type TCountKey = Exclude<keyof IPersonStats, "firstDay">;
+type TCountKey = Exclude<keyof IPersonStats, "firstDay" | "voices">;
 
 const COUNT_ROWS: { key: TCountKey; label: string; unit: string }[] = [
   { key: "entries", label: "끄적끄적", unit: "편" },
@@ -30,7 +30,7 @@ interface IColors {
   partner: string;
 }
 
-/** 지금까지 두 사람이 남긴 기록 수와 올린 사진을 모아 보여 준다 */
+/** 지금까지 두 사람이 남긴 기록 수를 보여 주고, 사진과 음성 댓글을 모아 보는 화면으로 데려간다 */
 export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const statsQuery = useStats();
   const stats = statsQuery.data;
@@ -62,7 +62,18 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               <span className="min-w-0 flex-1 text-right">{stats.partner.firstDay ? formatDayLabel(stats.partner.firstDay, today) : "-"}</span>
             </div>
           </section>
-          <PhotoGallery total={stats.mine.photos + stats.partner.photos} myId={user.id} colors={colors} />
+          <section className="mt-3 rounded-3xl border border-line bg-card px-5">
+            <CollectionLink
+              label="사진 모아보기"
+              count={`${formatNumber(stats.mine.photos + stats.partner.photos)}장`}
+              path="/settings/stats/photos"
+            />
+            <CollectionLink
+              label="음성 댓글 모아보기"
+              count={`${formatNumber(stats.mine.voices + stats.partner.voices)}개`}
+              path="/settings/stats/voices"
+            />
+          </section>
         </>
       )}
     </main>
@@ -111,77 +122,19 @@ const CompareRow = ({ label, unit, mine, partner, colors }: { label: string; uni
   );
 };
 
-/** 사진을 달별로 묶어 격자로 보여 준다. 끝까지 내리면 다음 쪽을 받는다 */
-const PhotoGallery = ({ total, myId, colors }: { total: number; myId: string; colors: IColors }) => {
-  const photosQuery = useStatsPhotos();
-  const photos = photosQuery.data?.pages.flatMap(page => page.photos) ?? [];
-  const [openedIndex, setOpenedIndex] = useState<number>();
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = photosQuery;
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting && !isFetchingNextPage) void fetchNextPage();
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  const months: { month: string; items: { photo: IGalleryPhoto; index: number }[] }[] = [];
-  photos.forEach((photo, index) => {
-    const month = monthOf(photo.day);
-    const last = months.at(-1);
-    if (last?.month === month) last.items.push({ photo, index });
-    else months.push({ month, items: [{ photo, index }] });
-  });
-
-  return (
-    <section className="mt-6">
-      <h2 className="px-1 font-bold">
-        사진 모아보기 <span className="font-normal text-muted tabular-nums">{formatNumber(total)}장</span>
-      </h2>
-      {photosQuery.isPending ? (
-        <p className="py-10 text-center text-muted">불러오는 중</p>
-      ) : photosQuery.isError && photos.length === 0 ? (
-        <p className="py-10 text-center text-thread">{photosQuery.error.message}</p>
-      ) : photos.length === 0 ? (
-        <p className="py-10 text-center text-muted">아직 올린 사진이 없어요</p>
-      ) : (
-        months.map(({ month, items }) => (
-          <div key={month} className="mt-3">
-            <h3 className="mb-1.5 px-1 text-[0.85rem] text-muted">{formatMonthLabel(month)}</h3>
-            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
-              {items.map(({ photo, index }) => (
-                <button
-                  key={photo.id}
-                  type="button"
-                  aria-label={`${formatDayLabel(photo.day)} 사진 크게 보기`}
-                  onClick={() => setOpenedIndex(index)}
-                  className="relative aspect-square overflow-hidden rounded-xl bg-line"
-                >
-                  <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
-                  <span
-                    aria-hidden
-                    className="absolute top-1.5 right-1.5 size-2 rounded-full ring-2 ring-white/80"
-                    style={{ background: photo.authorId === myId ? colors.mine : colors.partner }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
-      {hasNextPage && (
-        <div ref={sentinelRef} className="mt-4 flex justify-center">
-          <Button disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-            {isFetchingNextPage ? "불러오는 중" : "더 보기"}
-          </Button>
-        </div>
-      )}
-      {openedIndex !== undefined && (
-        <ImageViewer images={photos.map(toViewerImage)} index={openedIndex} onIndexChange={setOpenedIndex} onClose={() => setOpenedIndex(undefined)} />
-      )}
-    </section>
-  );
-};
+const CollectionLink = ({ label, count, path }: { label: string; count: string; path: string }) => (
+  <button
+    type="button"
+    onClick={() => {
+      haptic("selection");
+      navigate(path);
+    }}
+    className="flex w-full items-center gap-2 border-b border-line py-4 text-left last:border-b-0 active:opacity-60"
+  >
+    <span className="min-w-0 flex-1 font-bold">{label}</span>
+    <span className="text-[0.9rem] text-muted tabular-nums">{count}</span>
+    <span className="text-muted">
+      <ChevronIcon direction="right" />
+    </span>
+  </button>
+);

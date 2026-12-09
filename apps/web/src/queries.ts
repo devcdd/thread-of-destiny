@@ -12,6 +12,7 @@ import {
   getQuestion,
   getStats,
   getStatsPhotos,
+  getStatsVoices,
   getPet,
   getReceivedGifts,
   getUnseenGifts,
@@ -24,6 +25,7 @@ import {
   listQuestions,
   listSchedules,
   loadSession,
+  type TStatsWho,
 } from "./api";
 
 // 서버 상태는 모두 여기 쿼리로 읽는다. 쓰기를 마치면 아래 invalidate로 관련 쿼리를 다시 받게 한다.
@@ -51,7 +53,8 @@ export const queryKeys = {
   schedules: (from: string, to: string) => ["schedules", from, to] as const,
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
-  statsPhotos: ["stats", "photos"] as const,
+  statsPhotos: (who?: TStatsWho) => ["stats", "photos", who ?? "all"] as const,
+  statsVoices: (who?: TStatsWho) => ["stats", "voices", who ?? "all"] as const,
   admin: ["admin"] as const,
   patchNotes: ["patch-notes"] as const,
   gifts: ["gifts"] as const,
@@ -138,10 +141,18 @@ export const useBucket = () => useQuery({ queryKey: queryKeys.bucket, queryFn: l
 
 export const useFoods = () => useQuery({ queryKey: queryKeys.foods, queryFn: listFoods });
 
-export const useStatsPhotos = () =>
+export const useStatsPhotos = (who?: TStatsWho) =>
   useInfiniteQuery({
-    queryKey: queryKeys.statsPhotos,
-    queryFn: ({ pageParam }) => getStatsPhotos(pageParam),
+    queryKey: queryKeys.statsPhotos(who),
+    queryFn: ({ pageParam }) => getStatsPhotos(pageParam, who),
+    initialPageParam: 0,
+    getNextPageParam: last => last.nextOffset ?? undefined,
+  });
+
+export const useStatsVoices = (who?: TStatsWho) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.statsVoices(who),
+    queryFn: ({ pageParam }) => getStatsVoices(pageParam, who),
     initialPageParam: 0,
     getNextPageParam: last => last.nextOffset ?? undefined,
   });

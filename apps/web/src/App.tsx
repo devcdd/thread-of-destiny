@@ -32,6 +32,7 @@ import { KakaoCallback } from "./components/onboarding/KakaoCallback";
 import { LeavingScreen } from "./components/onboarding/LeavingScreen";
 import { NicknameSetup } from "./components/onboarding/NicknameSetup";
 import { SettingsPage } from "./components/SettingsPage";
+import { StatsPhotosPage, StatsVoicesPage } from "./components/StatsCollections";
 import { StatsPage } from "./components/StatsPage";
 import { ToastProvider, useToast } from "./components/Toast";
 import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "./components/ui";
@@ -110,7 +111,7 @@ const AppBody = () => {
 
   const handleSignOut = () => {
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다.
-    if (["settings", "stats", "map", "gifts", "gift-box", "pet"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "pet"].includes(route.name)) navigate("/", { replace: true });
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     clearAllDrafts();
@@ -351,6 +352,10 @@ const AppBody = () => {
         );
       case "stats":
         return <StatsPage me={current} colors={colors} />;
+      case "stats-photos":
+        return <StatsPhotosPage me={current} colors={colors} who={route.who} />;
+      case "stats-voices":
+        return <StatsVoicesPage me={current} colors={colors} who={route.who} />;
       case "map":
         return <MapPage me={current} colors={colors} />;
       case "gifts":

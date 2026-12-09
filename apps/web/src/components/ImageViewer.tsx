@@ -62,6 +62,7 @@ export const ImageViewer = ({
   images,
   index,
   title,
+  action,
   onIndexChange,
   onClose,
 }: {
@@ -69,6 +70,8 @@ export const ImageViewer = ({
   index: number;
   /** 머리줄 왼쪽에 보일 이름 */
   title?: string;
+  /** 머리줄 저장 버튼 앞에 두는 글자 버튼. 지금 보는 사진의 순서를 받는다 */
+  action?: { label: string; onClick: (index: number) => void };
   onIndexChange?: (index: number) => void;
   onClose: () => void;
 }) => {
@@ -197,6 +200,11 @@ export const ImageViewer = ({
         {isDenied && (
           <button type="button" onClick={() => void nativeApp.openSettings("app")} className="h-10 shrink-0 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60">
             설정 열기
+          </button>
+        )}
+        {action && (
+          <button type="button" onClick={() => action.onClick(index)} className="h-10 shrink-0 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60">
+            {action.label}
           </button>
         )}
         <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>

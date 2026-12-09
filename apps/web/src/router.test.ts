@@ -9,6 +9,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/settings")).toEqual({ name: "settings" });
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });
+    expect(parseRoute("/settings/stats/photos")).toEqual({ name: "stats-photos" });
+    expect(parseRoute("/settings/stats/voices")).toEqual({ name: "stats-voices" });
+    expect(parseRoute("/settings/stats/photos?who=mine")).toEqual({ name: "stats-photos", who: "mine" });
+    expect(parseRoute("/settings/stats/voices?who=partner")).toEqual({ name: "stats-voices", who: "partner" });
+    expect(parseRoute("/settings/stats/voices?who=both")).toEqual({ name: "stats-voices" });
     expect(parseRoute("/settings/map")).toEqual({ name: "map" });
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });

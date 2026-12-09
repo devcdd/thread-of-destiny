@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { TStatsWho } from "./api";
 import { reloadIfUpdated } from "./appVersion";
 import { lastWhisperPath } from "./whisperView";
 
@@ -25,6 +26,8 @@ export type TRoute =
   | { name: "admin" }
   | { name: "settings" }
   | { name: "stats" }
+  | { name: "stats-photos"; who?: TStatsWho }
+  | { name: "stats-voices"; who?: TStatsWho }
   | { name: "map" }
   | { name: "gifts" }
   | { name: "gift-box" }
@@ -51,6 +54,10 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
+  const who = params.get("who");
+  const validWho: { who?: TStatsWho } = who === "mine" || who === "partner" ? { who } : {};
+  if (path === "/settings/stats/photos") return { name: "stats-photos", ...validWho };
+  if (path === "/settings/stats/voices") return { name: "stats-voices", ...validWho };
   if (path === "/settings/map") return { name: "map" };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };

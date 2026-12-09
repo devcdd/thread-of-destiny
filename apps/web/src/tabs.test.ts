@@ -15,6 +15,7 @@ describe("appTabPathOf", () => {
   it("설정, 통계, 지도는 이것저것 탭 주소를 보낸다", () => {
     expect(pathOf("/settings")).toBe("/gifts");
     expect(pathOf("/settings/stats")).toBe("/gifts");
+    expect(pathOf("/settings/stats/voices")).toBe("/gifts");
     expect(pathOf("/settings/map")).toBe("/gifts");
   });
 });

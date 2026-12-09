@@ -361,6 +361,8 @@ export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
 export interface IPersonStats {
   entries: number;
   comments: number;
+  /** comments 가운데 음성 댓글 수 */
+  voices: number;
   photos: number;
   /** 끄적끄적 본문 글자 수를 모두 더한 값 */
   chars: number;
@@ -389,9 +391,29 @@ export interface IGalleryPhoto extends IPhoto {
 
 export const getStats = () => request<IStats>("/api/stats");
 
-/** 끄적끄적 날짜가 최근인 사진부터 준다. 다음 쪽이 없으면 nextOffset이 null이다 */
-export const getStatsPhotos = (offset: number) =>
-  request<{ photos: IGalleryPhoto[]; nextOffset: number | null }>(`/api/stats/photos?offset=${offset}`);
+export interface IGalleryVoice {
+  id: string;
+  /** 녹음한 사람 */
+  authorId: string;
+  /** 댓글이 달린 끄적끄적의 주인과 날짜 */
+  entryAuthorId: string;
+  day: string;
+  createdAt: string;
+  voice: { url: string; durationMs: number; wave?: string };
+}
+
+/** 모아보기에서 누구 것만 볼지. 없으면 둘 다 본다 */
+export type TStatsWho = "mine" | "partner";
+
+const statsListQuery = (offset: number, who: TStatsWho | undefined) => new URLSearchParams({ offset: String(offset), ...(who && { who }) });
+
+/** 끄적끄적 날짜가 최근인 음성 댓글부터 준다. who는 녹음한 사람으로 거른다. 다음 쪽이 없으면 nextOffset이 null이다 */
+export const getStatsVoices = (offset: number, who?: TStatsWho) =>
+  request<{ voices: IGalleryVoice[]; nextOffset: number | null }>(`/api/stats/voices?${statsListQuery(offset, who)}`);
+
+/** 끄적끄적 날짜가 최근인 사진부터 준다. who는 올린 사람으로 거른다. 다음 쪽이 없으면 nextOffset이 null이다 */
+export const getStatsPhotos = (offset: number, who?: TStatsWho) =>
+  request<{ photos: IGalleryPhoto[]; nextOffset: number | null }>(`/api/stats/photos?${statsListQuery(offset, who)}`);
 
 /**
  * 새로 쓰면 create와 화면이 아는 오늘을, 고치면 읽어 둔 글의 updatedAt을 준다.

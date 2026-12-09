@@ -23,13 +23,13 @@ export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) =
   </svg>
 );
 
-const PlayIcon = () => (
+export const PlayIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5" aria-hidden>
     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
   </svg>
 );
 
-const PauseIcon = () => (
+export const PauseIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5" aria-hidden>
     <rect x="6.5" y="5" width="4" height="14" rx="1" />
     <rect x="13.5" y="5" width="4" height="14" rx="1" />
@@ -68,7 +68,7 @@ const useElementWidth = (ref: RefObject<HTMLElement | null>) => {
  * 재생 줄. 녹음하면서 잰 파형을 폭에 맞는 수의 막대로 그리고 들은 데까지 색을 칠한다. 파형 없이 올린 녹음은 낮은 막대만 늘어놓는다.
  * 누르거나 끄는 동안 onScrub으로 위치(0~1)를 알리고 손을 떼면 onSeek으로 정한다. 끌다가 스크롤로 넘어가면 onScrub(undefined)만 부른다.
  */
-const WaveTrack = ({
+export const WaveTrack = ({
   wave,
   progress,
   durationMs,
@@ -165,6 +165,9 @@ export const VoicePlayer = ({
   wave,
   color = "var(--color-ink)",
   className,
+  playSignal,
+  onPlay,
+  onEnded,
 }: {
   url: string;
   durationMs: number;
@@ -172,6 +175,10 @@ export const VoicePlayer = ({
   wave?: string;
   color?: string;
   className?: string;
+  /** 값이 바뀔 때마다 처음부터 재생한다. 모아 듣기에서 앞 녹음이 끝나면 다음 녹음을 이어 튼다 */
+  playSignal?: number;
+  onPlay?: () => void;
+  onEnded?: () => void;
 }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -183,6 +190,13 @@ export const VoicePlayer = ({
   const [error, setError] = useState<string>();
   const shownMs = scrubMs ?? positionMs;
   const levels = useMemo(() => decodeWave(wave), [wave]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (playSignal === undefined || !audio) return;
+    if (audio.readyState > 0) audio.currentTime = 0;
+    setError(undefined);
+    playExclusively(audio).catch(() => setError("이 기기에서 재생할 수 없어요"));
+  }, [playSignal]);
 
   const seek = (ratio: number) => {
     const audio = audioRef.current;
@@ -212,13 +226,17 @@ export const VoicePlayer = ({
         ref={audioRef}
         src={url}
         preload="metadata"
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          setIsPlaying(true);
+          onPlay?.();
+        }}
         onPause={() => setIsPlaying(false)}
         onEnded={event => {
           setIsPlaying(false);
           setPositionMs(0);
           // iOS 웹뷰에서 녹음 직후 미리 듣기를 몇 번 반복하면 앞부분만 나오고 끊겨서, 메모리의 녹음본은 끝날 때마다 다시 읽는다.
           if (url.startsWith("blob:")) event.currentTarget.load();
+          onEnded?.();
         }}
         onLoadedMetadata={event => {
           const pendingMs = pendingSeekMsRef.current;
