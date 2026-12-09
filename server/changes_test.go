@@ -203,3 +203,22 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 		t.Fatal("다른 커플은 구독돼야 합니다")
 	}
 }
+
+func TestChangeLogCountsOpenStreams(t *testing.T) {
+	var c changeLog
+	// 스트림을 연 적 없이 쓰기만 한 커플은 세지 않는다.
+	c.bump("quiet", "", time.Now(), areaPet)
+	first := c.subscribe("couple", "phone")
+	c.subscribe("couple", "web")
+	c.subscribe("other", "admin")
+	if got := c.streams(""); got != (streamSnapshot{Streams: 3, Couples: 2}) {
+		t.Fatalf("스트림 3개와 커플 2쌍이어야 합니다: %+v", got)
+	}
+	if got := c.streams("admin"); got != (streamSnapshot{Streams: 2, Couples: 1}) {
+		t.Fatalf("묻는 화면과, 그 화면만 열어 둔 커플은 빼야 합니다: %+v", got)
+	}
+	c.unsubscribe("couple", first)
+	if got := c.streams("admin"); got != (streamSnapshot{Streams: 1, Couples: 1}) {
+		t.Fatalf("닫은 스트림은 빼야 합니다: %+v", got)
+	}
+}

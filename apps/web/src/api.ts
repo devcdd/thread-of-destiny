@@ -748,6 +748,8 @@ export interface IAdminStatus {
   diskTotal: number;
   /** 서버를 켠 뒤 보낸 알림. gone은 앱을 지운 기기라서 토큰을 지운 수다 */
   push: { sent: number; gone: number; failed: number; lastError: string; lastErrorAt: string | null };
+  /** 지금 열려 있는 화면 수와 그 화면을 연 커플 수. 이 요청을 보낸 화면은 서버가 빼고 센다. 예전 서버는 보내지 않는다 */
+  live?: { streams: number; couples: number };
   startedAt: string;
 }
 

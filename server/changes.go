@@ -140,6 +140,32 @@ func (c *changeLog) unsubscribe(coupleID string, sub *changeSub) {
 	}
 }
 
+// streamSnapshot은 지금 열려 있는 스트림 수와 그 스트림을 연 커플 수다. 어드민의 서버 상태에 보인다.
+type streamSnapshot struct {
+	Streams int `json:"streams"`
+	Couples int `json:"couples"`
+}
+
+// streams는 exceptClientID 화면을 빼고 센다. 묻는 화면의 스트림이 붙기 전인지 뒤인지에 따라 수가 달라지지 않게 하려는 것이다.
+func (c *changeLog) streams(exceptClientID string) streamSnapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var s streamSnapshot
+	for _, couple := range c.couples {
+		open := 0
+		for sub := range couple.subs {
+			if exceptClientID == "" || sub.clientID != exceptClientID {
+				open++
+			}
+		}
+		if open > 0 {
+			s.Streams += open
+			s.Couples++
+		}
+	}
+	return s
+}
+
 // forget은 오래 쓰지 않은 화면을 지우고, 그래도 꽉 찼으면 가장 오래된 화면 하나를 더 지운다.
 func (c *coupleChanges) forget(now time.Time) {
 	oldest := ""

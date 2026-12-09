@@ -21,11 +21,20 @@ export const AdminStatus = () => {
   const status = useQuery({ queryKey: [...queryKeys.admin, "status"], queryFn: getAdminStatus });
   if (status.isPending) return <p className="text-muted">불러오는 중</p>;
   if (status.isError) return <p className="text-[0.9rem] text-thread">{status.error.message}</p>;
-  const { dbBytes, photoBytes, voiceBytes, diskFree, diskTotal, push, startedAt } = status.data;
+  const { dbBytes, photoBytes, voiceBytes, diskFree, diskTotal, push, live, startedAt } = status.data;
   const usedRatio = diskTotal > 0 ? 1 - diskFree / diskTotal : 0;
   const isDiskTight = usedRatio >= DISK_WARN_RATIO;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-2xl border border-line bg-card px-4 py-3 text-[0.85rem] tabular-nums">
+      {live && (
+        <>
+          <dt className="text-muted">접속 중</dt>
+          <dd>
+            화면 {live.streams}개 · 커플 {live.couples}쌍
+            <span className="block text-[0.75rem] text-muted">지금 화면을 켜고 보는 중인 수. 이 어드민 화면은 뺐어요</span>
+          </dd>
+        </>
+      )}
       <dt className="text-muted">디스크</dt>
       <dd className={isDiskTight ? "font-bold text-thread" : undefined}>
         {formatBytes(diskTotal - diskFree)} / {formatBytes(diskTotal)} 사용 ({Math.round(usedRatio * 100)}%)

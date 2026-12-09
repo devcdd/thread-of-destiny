@@ -325,12 +325,14 @@ type adminStatus struct {
 	DiskFree   uint64       `json:"diskFree"`
 	DiskTotal  uint64       `json:"diskTotal"`
 	Push       pushSnapshot `json:"push"`
-	StartedAt  time.Time    `json:"startedAt"`
+	// 이 요청을 보낸 화면 말고 지금 화면을 보고 있는 사람들. 화면은 보는 동안에만 변경 스트림을 열어 둔다(changes.go).
+	Live      streamSnapshot `json:"live"`
+	StartedAt time.Time      `json:"startedAt"`
 }
 
-// GET /api/admin/status — 저장 용량과 서버를 켠 뒤의 알림 전송 결과
+// GET /api/admin/status — 저장 용량, 지금 접속한 화면 수, 서버를 켠 뒤의 알림 전송 결과
 func (a *app) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
-	s := adminStatus{Push: a.pushStats.snapshot(), StartedAt: a.startedAt}
+	s := adminStatus{Push: a.pushStats.snapshot(), Live: a.changes.streams(clientIDOf(r)), StartedAt: a.startedAt}
 	if err := a.db.QueryRow(r.Context(), `select pg_database_size(current_database())`).Scan(&s.DBBytes); err != nil {
 		a.internalError(w, r, err)
 		return
