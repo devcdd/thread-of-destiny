@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { applyHandFont, findHandFont } from "./fonts";
+import type { TFoodSort } from "./foods";
 import { nativeApp } from "./nativeApp";
 
 export type TFont = "hand" | "sans";
@@ -22,6 +23,7 @@ const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
 const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
+const FOOD_SORT_KEY = "tod.foodSort";
 
 const read = (key: string) => {
   try {
@@ -49,7 +51,14 @@ export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";
 
 export const markLikeHoldHintSeen = () => write(LIKE_HOLD_HINT_KEY, "true");
 
-export type TPokeStyle = "cheek" | "mochi" | "heart";
+/** 먹도감 정렬. 마지막으로 고른 순서를 이 기기에서 기억한다 */
+export const useFoodSort = () => {
+  const [sort, setSort] = useState<TFoodSort>(() => (read(FOOD_SORT_KEY) === "newest" ? "newest" : "oldest"));
+  useEffect(() => write(FOOD_SORT_KEY, sort), [sort]);
+  return [sort, setSort] as const;
+};
+
+export type TPokeStyle ="cheek" | "mochi" | "heart";
 
 export const POKE_STYLE_OPTIONS: { id: TPokeStyle; label: string }[] = [
   { id: "cheek", label: "볼 콕" },

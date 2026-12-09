@@ -15,7 +15,6 @@ import {
   suggestFoods,
   type INumberedFood,
   type TFoodFilter,
-  type TFoodSort,
 } from "../../foods";
 import { haptic } from "../../haptics";
 import { heicToJpeg, isHeicFile } from "../../heic";
@@ -26,6 +25,7 @@ import { ImageViewer } from "../ImageViewer";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
+import { useFoodSort } from "../../settings";
 import { Button, cx, DateInput, Modal, Segmented } from "../ui";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
@@ -47,7 +47,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const items = foodsQuery.data?.items;
   const error = foodsQuery.error?.message;
   const [filter, setFilter] = useState<TFoodFilter>("all");
-  const [sort, setSort] = useState<TFoodSort>("oldest");
+  const [sort, setSort] = useFoodSort();
   const [query, setQuery] = useState("");
   // undefined면 닫혀 있고, null이면 새로 담고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
