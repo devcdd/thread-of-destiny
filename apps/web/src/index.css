@@ -60,6 +60,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* macOS가 오버레이 스크롤바를 쓰면 scrollbar-gutter는 자리를 두지 않는데, 아래에서 꾸민 스크롤바는 6px을 차지해서 긴 화면마다 가운데 정렬이 밀린다.
+   마우스를 쓰는 기기에서는 스크롤바 자리를 늘 둔다. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
 /* iOS는 16px보다 작은 입력칸에 초점이 가면 화면을 확대한다. */
 @supports (-webkit-touch-callout: none) {
   input,
