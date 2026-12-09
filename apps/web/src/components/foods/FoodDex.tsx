@@ -26,7 +26,7 @@ import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
 import { useFoodSort } from "../../settings";
-import { FoodCategoryChips } from "./FoodCategoryChips";
+import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
 import { Button, cx, DateInput, Modal, Segmented } from "../ui";
 
@@ -420,12 +420,12 @@ const FoodEditor = ({
           </span>
           {similar.length > 0 && <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />}
         </div>
-        <fieldset className="flex flex-col">
-          <legend className="mb-2 text-[0.9rem] font-bold">
+        <div className="flex flex-col gap-1.5">
+          <span aria-hidden className="text-[0.9rem] font-bold">
             카테고리 <span className="font-normal text-muted">여러 개 골라도 돼요</span>
-          </legend>
-          <FoodCategoryChips value={categories} onChange={setCategories} />
-        </fieldset>
+          </span>
+          <FoodCategorySelect label="카테고리" placeholder="카테고리 고르기" value={categories} onChange={setCategories} />
+        </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-[0.9rem] font-bold">
             한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>

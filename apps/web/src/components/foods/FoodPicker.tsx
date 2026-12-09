@@ -3,7 +3,7 @@ import type { TFoodCategory } from "../../api";
 import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "../../foods";
 import { haptic } from "../../haptics";
 import { Button, cx, Modal } from "../ui";
-import { FoodCategoryChips } from "./FoodCategoryChips";
+import { FoodCategorySelect } from "./FoodCategorySelect";
 
 const CARD = 88;
 const GAP = 8;
@@ -137,7 +137,13 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
     <Modal label="랜덤 뽑기" title="오늘 뭐 먹지?" dismissible={!isBusy} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <FoodCategoryChips value={categories} disabled={isBusy} onChange={next => changeFilter(includeEaten, next)} />
+          <FoodCategorySelect
+            label="뽑을 카테고리"
+            placeholder="모든 카테고리"
+            value={categories}
+            disabled={isBusy}
+            onChange={next => changeFilter(includeEaten, next)}
+          />
           <label className="flex items-center gap-2 self-end text-[0.9rem]">
             <input
               type="checkbox"
