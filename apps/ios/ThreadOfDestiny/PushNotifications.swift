@@ -94,9 +94,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         MainActor.assumeIsolated { PushNotifications.shared.didFailToRegister(error) }
     }
 
-    // 앱을 보고 있을 때도 배너를 띄운다. 다른 탭에 있으면 놓치기 쉽다.
-    // 웹에도 알려서 보고 있는 화면을 새로 받게 한다.
-    // 찌르기는 웹 PokeWatcher가 토스트와 화면 흔들기, 진동으로 알려서 배너와 소리를 겹쳐 띄우지 않는다.
+    // 앱을 보고 있을 때 온 푸시는 배너와 소리 없이 알림 센터에만 남긴다. 웹이 새 소식과 찌르기를 화면 안에서 토스트로 알린다.
+    // 일정 알림처럼 기기가 예약한 알림은 정한 시각을 놓치면 안 되어서 보고 있어도 배너를 띄운다.
+    // 어느 쪽이든 웹에 알려서 보고 있는 화면을 새로 받게 한다.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -105,7 +105,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let content = notification.request.content
         let json = PushNotifications.json(content.userInfo)
         Task { @MainActor in PushNotifications.shared.emit?("push", json) }
-        completionHandler(content.threadIdentifier == "poke" ? [] : [.banner, .list, .sound])
+        let isRemote = notification.request.trigger is UNPushNotificationTrigger
+        completionHandler(isRemote ? [.list] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(

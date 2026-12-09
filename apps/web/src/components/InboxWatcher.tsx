@@ -7,14 +7,14 @@ import { PokeDialog } from "./PokeDialog";
 import { useToast } from "./Toast";
 
 /** 알림 권한은 앱 밖 설정에서 바뀌어서 화면으로 돌아올 때마다 다시 묻는다 */
-const usePushPermission = () => {
-  const [permission, setPermission] = useState<IAppInfo["pushPermission"]>();
+const useAppInfo = () => {
+  const [info, setInfo] = useState<IAppInfo>();
   useEffect(() => {
     let isCurrent = true;
     const sync = () => {
       if (document.visibilityState !== "visible") return;
       void getAppInfo({ fresh: true }).then(info => {
-        if (isCurrent) setPermission(info?.pushPermission);
+        if (isCurrent) setInfo(info);
       });
     };
     sync();
@@ -24,7 +24,7 @@ const usePushPermission = () => {
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return permission;
+  return info;
 };
 
 /**
@@ -34,7 +34,9 @@ const usePushPermission = () => {
 export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: readonly TPushKind[] }) => {
   const toast = useToast();
   const { data } = useInbox();
-  const pushPermission = usePushPermission();
+  const appInfo = useAppInfo();
+  const pushPermission = appInfo?.pushPermission;
+  const quietPush = appInfo?.capabilities.includes("quietPush") ?? false;
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   // 처음 받은 목록은 기준으로만 삼는다. 앱을 열 때마다 쌓인 소식을 토스트로 띄우지 않는다.
   const knownRef = useRef<ReadonlySet<string>>(undefined);
@@ -45,9 +47,9 @@ export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: str
     knownRef.current = new Set(data.items.map(item => item.id));
     if (!known) return;
     // 한꺼번에 여러 개가 와도 토스트는 하나씩 덮어써서 가장 최근 것만 띄운다. 나머지는 모아보기에 남아 있다.
-    const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, muted });
+    const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, muted });
     if (latest) toast(inboxToastMessage(latest), "light", undefined, () => openInboxItem(latest, () => setIsPokeOpen(true)));
-  }, [data, pushPermission, muted, toast]);
+  }, [data, pushPermission, quietPush, muted, toast]);
 
   return isPokeOpen ? <PokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={() => setIsPokeOpen(false)} /> : null;
 };

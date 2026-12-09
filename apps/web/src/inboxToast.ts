@@ -14,6 +14,8 @@ const BANNER_PERMISSIONS: ReadonlySet<IAppInfo["pushPermission"]> = new Set(["au
 interface IToastContext {
   /** 브라우저에서는 undefined */
   pushPermission: IAppInfo["pushPermission"] | undefined;
+  /** 앱을 보는 동안 원격 푸시를 알림 센터에만 남기는 앱인지(appInfo capabilities의 quietPush). 그런 앱에서는 배너가 뜨지 않는다 */
+  quietPush: boolean;
   /** 설정에서 끈 알림 종류 */
   muted: readonly TPushKind[];
 }
@@ -22,8 +24,8 @@ interface IToastContext {
 const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
 
 /** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent와 맞춘다 */
-const showsBanner = (item: IInboxItem, { pushPermission, muted }: IToastContext) =>
-  pushPermission !== undefined && BANNER_PERMISSIONS.has(pushPermission) && !muted.includes(item.kind) && !isPartnerPoke(item);
+const showsBanner = (item: IInboxItem, { pushPermission, quietPush, muted }: IToastContext) =>
+  !quietPush && pushPermission !== undefined && BANNER_PERMISSIONS.has(pushPermission) && !muted.includes(item.kind) && !isPartnerPoke(item);
 
 /**
  * 지난번 목록에 없던 소식 중에서 토스트로 알릴 것을 최근 것부터 고른다.

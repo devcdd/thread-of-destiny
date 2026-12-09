@@ -31,7 +31,7 @@ const writeSeen = (at: number) => {
 
 /**
  * 화면을 보고 있는 동안 상대가 찌르면 토스트를 띄우고, 찌른 횟수만큼 화면을 흔들고 진동을 울린다. 찔렀다는 것은 ChangeWatcher가 알려 준다.
- * 앱은 보고 있는 동안 찌르기 푸시 배너를 띄우지 않아서(PushNotifications.swift) 알림을 켰어도 여기서 알린다.
+ * 앱은 보고 있는 동안 푸시 배너를 띄우지 않아서(PushNotifications.swift) 알림을 켰어도 여기서 알린다.
  * 토스트를 누르면 모아보기의 찌르기 줄처럼 바로 되찌를 수 있게 찌르기 팝업을 연다
  */
 export const PokeWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: boolean }) => {

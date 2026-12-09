@@ -15,7 +15,7 @@ const item = (overrides: Partial<IInboxItem>): IInboxItem => ({
   ...overrides,
 });
 
-const browser = { pushPermission: undefined, muted: [] };
+const browser = { pushPermission: undefined, quietPush: false, muted: [] };
 const ids = (items: IInboxItem[]) => items.map(each => each.id);
 
 describe("itemsToToast", () => {
@@ -40,14 +40,18 @@ describe("itemsToToast", () => {
   });
 
   it("알림을 끈 종류는 토스트도 띄우지 않는다", () => {
-    expect(itemsToToast([item({})], new Set(), NOW, { pushPermission: undefined, muted: ["comment"] })).toEqual([]);
+    expect(itemsToToast([item({})], new Set(), NOW, { ...browser, muted: ["comment"] })).toEqual([]);
   });
 
   it("앱에서 배너가 뜨는 소식은 빼고, 배너가 뜨지 않는 권한이면 토스트로 알린다", () => {
-    expect(itemsToToast([item({})], new Set(), NOW, { pushPermission: "authorized", muted: [] })).toEqual([]);
+    expect(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission: "authorized" })).toEqual([]);
     for (const pushPermission of ["denied", "notDetermined", "provisional"] as const) {
-      expect(ids(itemsToToast([item({})], new Set(), NOW, { pushPermission, muted: [] }))).toEqual(["1"]);
+      expect(ids(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission }))).toEqual(["1"]);
     }
+  });
+
+  it("보는 동안 배너를 띄우지 않는 앱이면 알림을 켰어도 토스트로 알린다", () => {
+    expect(ids(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission: "authorized", quietPush: true }))).toEqual(["1"]);
   });
 });
 
