@@ -115,7 +115,7 @@ struct PokeWidgetView: View {
     private var art: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            if let image = widgetAsset(entry.hits > 0 ? "poke-hit" : "poke-idle") {
+            if let image = WidgetAssets.image(entry.hits > 0 ? "poke-hit" : "poke-idle") {
                 Image(uiImage: image)
                     .resizable()
                     .keepsColor()

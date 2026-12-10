@@ -6,12 +6,12 @@
 //   pnpm promo -- --device ipad         한 기기만 뽑는다(iphone, ipad, duo-outer, duo-inner)
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { DEVICES, EXTRA_SEED_SQL, HEADER, INVITE, POSTERS } from "./config.mjs";
+import { DEVICES, EXTRA_SEED_SQL, HEADER, INVITE, POSTERS, WIDGET_BOARDS, WIDGET_SEED_SQL, WIDGET_UNSEED_SQL } from "./config.mjs";
 import { prepareSimulator, screenshot, sleep } from "./simulator.mjs";
 import { startWebServer } from "./webserver.mjs";
 
@@ -212,11 +212,75 @@ const prepareChromes = devices => {
   return device => chromes.get(`${device.frame.chrome}${device.frame.composite?.unfold ? "-unfolded" : ""}`);
 };
 
-const renderPoster = async (browser, device, chrome, poster, shotFile, file) => {
+/**
+ * 브라우저를 앱인 것처럼 꾸며서 웹이 앱에 넘기는 위젯 토큰과 캐릭터 그림을 받아 낸다(apps/web/src/widget.ts, widgetAssets.tsx).
+ * 앱에 실제로 넘어가는 것과 같은 그림을 쓰려고 웹의 코드를 그대로 돌린다.
+ */
+const FAKE_APP = () => {
+  window.__promoWidget = {};
+  const answers = {
+    appInfo: () => ({ platform: "ios", version: "0", build: "0", systemVersion: "0", capabilities: ["widgetState", "widgetSession", "widgetAssets"], pushPermission: "denied" }),
+    widgetState: () => ({ hasToken: false, assetsKey: "" }),
+    widgetSession: message => void (window.__promoWidget.token = message.token),
+    widgetAssets: message => void (window.__promoWidget.images = message.images),
+  };
+  window.webkit = { messageHandlers: { tod: { postMessage: async message => answers[message.type]?.(message) } } };
+};
+
+/** 위젯 화면 코드를 시뮬레이터용 실행 파일로 묶는다. 위젯 타깃의 진입점(ThreadWidgetsBundle)은 뺀다 */
+const buildWidgetTool = () => {
+  const tool = path.join(work, "widgets");
+  const swiftIn = dir => readdirSync(dir).filter(name => name.endsWith(".swift") && name !== "ThreadWidgetsBundle.swift").map(name => path.join(dir, name));
+  const sdk = run("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-path"]).trim();
+  run("xcrun", [
+    "--sdk", "iphonesimulator", "swiftc", "-target", `${process.arch === "arm64" ? "arm64" : "x86_64"}-apple-ios17.0-simulator`, "-sdk", sdk, "-swift-version", "5",
+    "-o", tool, ...swiftIn(path.join(HERE, "widgets")), ...swiftIn(path.join(IOS, "ThreadWidgets")), ...swiftIn(path.join(IOS, "Shared")),
+  ]);
+  return tool;
+};
+
+/** 위젯 포스터에 놓을 위젯 그림을 그리고 이름별 파일과 크기(pt)를 돌려준다. viewer의 홈 화면에 보일 모습이다 */
+const renderWidgets = async (browser, udid, session, setScene) => {
+  const dir = path.join(work, "widgets-out");
+  const assets = path.join(work, "widget-assets");
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(assets, { recursive: true });
+  psql(DB, WIDGET_SEED_SQL);
+  try {
+    // 세션은 webserver.mjs가 끼운 스크립트가 장면을 보고 넣는다.
+    setScene({ session, path: "/" });
+    const page = await browser.newPage();
+    await page.addInitScript(FAKE_APP);
+    await page.goto(WEB);
+    await page.waitForFunction(() => window.__promoWidget?.token && window.__promoWidget?.images, undefined, { timeout: 60000 });
+    const { token, images } = await page.evaluate(() => window.__promoWidget);
+    await page.close();
+    for (const [name, dataUrl] of Object.entries(images)) writeFileSync(path.join(assets, `${name}.png`), Buffer.from(dataUrl.split(",")[1], "base64"));
+    const summary = await fetch(`http://localhost:${API_PORT}/api/widget`, { headers: { authorization: `Bearer ${token}` } });
+    if (!summary.ok) throw new Error(`/api/widget ${summary.status} ${await summary.text()}`);
+    writeFileSync(path.join(work, "widget-summary.json"), await summary.text());
+  } finally {
+    psql(DB, WIDGET_UNSEED_SQL);
+  }
+  const out = run("xcrun", ["simctl", "spawn", udid, buildWidgetTool(), path.join(IOS, "ThreadWidgets/KyoboHand.otf"), assets, path.join(work, "widget-summary.json"), dir]);
+  return new Map(out.trim().split("\n").map(line => {
+    const [name, width, height] = line.split("\t");
+    return [name, { url: pathToFileURL(path.join(dir, `${name}.png`)).href, width: Number(width), height: Number(height) }];
+  }));
+};
+
+const tilesFor = (device, widgets) =>
+  WIDGET_BOARDS[device.layout.widgets.board].map(([name, x, y]) => {
+    const image = widgets.get(name);
+    if (!image) throw new Error(`위젯 그림 ${name}이 없습니다`);
+    return { name, x, y, ...image };
+  });
+
+const renderPoster = async (browser, device, chrome, poster, shotFile, file, tiles) => {
   const { width, height } = device.output;
   const page = await browser.newPage({ viewport: { width: width / device.scale, height: height / device.scale }, deviceScaleFactor: device.scale });
   const query = new URLSearchParams({
-    title: poster.title, sub: poster.sub, shot: pathToFileURL(shotFile).href,
+    title: poster.title, sub: poster.sub, ...(tiles ? { tiles: JSON.stringify(tiles) } : { shot: pathToFileURL(shotFile).href }),
     w: String(width / device.scale), h: String(height / device.scale),
     layout: JSON.stringify(device.layout), pointScale: String(device.pointScale),
     frame: JSON.stringify({ ...device.frame, ...chrome }),
@@ -292,6 +356,7 @@ try {
   const prepared = new Map();
   const skipped = [];
   const shots = new Map();
+  let widgets;
 
   for (const device of devices) {
     if (!prepared.has(device.simName)) prepared.set(device.simName, await prepareSimulator(device, app, BUNDLE_ID));
@@ -299,6 +364,13 @@ try {
     const dir = path.join(outDir, device.id);
     mkdirSync(dir, { recursive: true });
     for (const poster of posters) {
+      if (poster.widgets) {
+        // 위젯 그림은 기기와 상관없어서 처음 한 번만 그린다.
+        widgets ??= await renderWidgets(browser, udid, sessions[poster.widgets.viewer], next => (scene = { id: scene.id + 1, ...next }));
+        await renderPoster(browser, device, chromeFor(device), poster, undefined, path.join(dir, `${poster.file}.png`), tilesFor(device, widgets));
+        console.log(`${device.id}/${poster.file}.png`);
+        continue;
+      }
       const { viewer, path: target, clickText, scrollY } = poster.shot;
       scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY };
       await waitForScene(scene.id);

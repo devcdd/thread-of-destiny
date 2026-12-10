@@ -111,7 +111,7 @@ struct MapWidget: Widget {
 
 struct MapWidgetView: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.widgetFamily) private var family
+    @Family private var family
     let entry: MapEntry
 
     private var isLarge: Bool { family == .systemLarge }
@@ -198,7 +198,7 @@ struct MapWidgetView: View {
 
     @ViewBuilder
     private func travelerIcon(_ trip: WidgetSummary.Trip, size: CGFloat) -> some View {
-        if let image = widgetAsset("traveler-\(trip.traveler)") {
+        if let image = WidgetAssets.image("traveler-\(trip.traveler)") {
             Image(uiImage: image).resizable().keepsColor().scaledToFit().frame(width: size, height: size)
         } else {
             Image(systemName: Self.symbols[trip.traveler] ?? "heart.fill").font(.system(size: size * 0.6)).foregroundStyle(Color.ink).frame(width: size, height: size)

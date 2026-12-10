@@ -15,7 +15,7 @@ struct FoodWidget: Widget {
 }
 
 struct FoodWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Family private var family
     let entry: SummaryEntry
 
     // 화면의 FOOD_CATEGORIES와 같다.
@@ -38,7 +38,7 @@ struct FoodWidgetView: View {
 
     private var book: some View {
         Group {
-            if let image = widgetAsset("icon-foodbook") {
+            if let image = WidgetAssets.image("icon-foodbook") {
                 Image(uiImage: image).resizable().keepsColor().scaledToFit()
             } else {
                 Image(systemName: "fork.knife").font(.system(size: 22)).foregroundStyle(Color.muted)

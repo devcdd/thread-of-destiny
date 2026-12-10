@@ -5,6 +5,7 @@
  * output은 App Store Connect가 받는 크기이고, scale은 그 크기를 정수로 나누는 포스터 렌더링 배율이다.
  * pointScale은 시뮬레이터 화면의 px/pt 배율이고, 틀 두께(pt)를 화면 크기에 맞출 때 쓴다.
  * layout은 포스터를 폭 430 기준으로 잡았을 때의 글자 크기와 위치다. side면 글을 왼쪽에, 기기를 오른쪽에 둔다.
+ *   layout.widgets는 위젯 포스터에서 기기 대신 놓는 위젯 묶음이다. board는 WIDGET_BOARDS의 이름이고 width에 맞춰 줄인다. left를 안 주면 가운데에 둔다.
  * frame.chrome은 /Library/Developer/DeviceKit/Chrome 아래 틀 이름이다(기기 프로필의 chromeIdentifier).
  *   inset: 8조각 틀에서 바깥 테두리부터 화면까지의 두께(pt). phone11은 PhoneComposite와 화면 크기 차이로 쟀다.
  *   composite: 조각 없이 한 장짜리 틀(PhoneComposite)을 쓰는 Duo. 화면까지의 두께(pt)와 늘이지 않을 모서리 크기(slice)다.
@@ -20,7 +21,7 @@ export const DEVICES = [
     output: { width: 1206, height: 2622 },
     scale: 3,
     pointScale: 3,
-    layout: { copyTop: 52, titleSize: 46, subSize: 21, threadTop: 214, deviceTop: 270, screenWidth: 290 },
+    layout: { copyTop: 52, titleSize: 46, subSize: 21, threadTop: 214, deviceTop: 270, screenWidth: 290, widgets: { board: "tall", width: 306, top: 272 } },
     frame: { chrome: "phone11", inset: 17, island: { top: 0.035, width: 0.234, height: 0.0905 } },
   },
   {
@@ -30,7 +31,7 @@ export const DEVICES = [
     output: { width: 2064, height: 2752 },
     scale: 4,
     pointScale: 2,
-    layout: { copyTop: 30, titleSize: 32, subSize: 15, threadTop: 148, deviceTop: 186, screenWidth: 300 },
+    layout: { copyTop: 30, titleSize: 32, subSize: 15, threadTop: 148, deviceTop: 186, screenWidth: 300, widgets: { board: "wide", width: 396, top: 222 } },
     frame: { chrome: "tablet5", inset: 45 },
   },
   {
@@ -42,7 +43,7 @@ export const DEVICES = [
     output: { width: 1398, height: 2034 },
     scale: 3,
     pointScale: 3,
-    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 206, screenWidth: 290 },
+    layout: { copyTop: 36, titleSize: 36, subSize: 17, threadTop: 162, deviceTop: 206, screenWidth: 290, widgets: { board: "wide", width: 396, top: 262 } },
     frame: { chrome: "phone15", composite: { left: 25, top: 14, right: 23, bottom: 14, slice: 110 } },
   },
   {
@@ -54,7 +55,7 @@ export const DEVICES = [
     output: { width: 2853, height: 2007 },
     scale: 3,
     pointScale: 3,
-    layout: { side: true, copyLeft: 8, copyWidth: 160, copyTop: 104, titleSize: 17, subSize: 8.5, threadTop: 172, deviceLeft: 168, deviceTop: 63, screenWidth: 240 },
+    layout: { side: true, copyLeft: 8, copyWidth: 160, copyTop: 104, titleSize: 17, subSize: 8.5, threadTop: 172, deviceLeft: 168, deviceTop: 63, screenWidth: 240, widgets: { board: "wide", width: 250, left: 170, top: 58 } },
     frame: { chrome: "phone15", composite: { left: 23, top: 14, right: 23, bottom: 14, slice: 110, unfold: true } },
   },
 ];
@@ -63,6 +64,7 @@ export const DEVICES = [
  * 포스터 한 장. title의 <em>은 실 색으로 강조하고 <br>로 줄을 나눈다.
  * shot.viewer는 화면을 보는 사람이다: female(서연), male(도윤), guest(비로그인).
  * shot.path가 함수면 준비 단계 결과(ctx)를 받아 주소를 만든다. shot.clickText는 화면이 뜬 뒤 누를 버튼의 글자고, shot.scrollY는 화면이 뜬 뒤 내려 둘 px이다.
+ * shot 대신 widgets를 주면 앱 화면을 찍지 않고, widgets.viewer의 홈 화면 위젯을 그려 기기 자리에 늘어놓는다.
  */
 export const POSTERS = [
   {
@@ -101,7 +103,65 @@ export const POSTERS = [
     sub: "카카오톡으로 초대를 보내고 로그인하면 끝",
     shot: { viewer: "guest", path: ctx => `/invite?code=${ctx.inviteCode}` },
   },
+  {
+    file: "07-widgets",
+    title: "앱을 열지 않아도<br><em>홈 화면</em>에서 바로",
+    sub: "위젯으로 콕 찌르고 일정과 지도를 한눈에 봐요",
+    widgets: { viewer: "female" },
+  },
 ];
+
+/**
+ * 위젯 포스터에서 위젯을 놓는 자리. [이름, x, y]이고 단위는 위젯을 그린 pt다(작은 위젯 170, 가로 364x170, 큰 위젯 364x364, 간격 24).
+ * 이름은 scripts/promo/widgets/main.swift가 그리는 그림의 이름이다.
+ */
+export const WIDGET_BOARDS = {
+  // 세로로 긴 아이폰
+  tall: [
+    ["map-medium", 0, 0],
+    ["poke", 0, 194], ["schedule", 194, 194],
+    ["pet-medium", 0, 388],
+    ["write", 0, 582], ["food", 194, 582],
+  ],
+  // 가로가 넉넉한 아이패드와 Duo
+  wide: [
+    ["map-large", 0, 0], ["poke", 388, 0], ["schedule", 582, 0], ["write", 388, 194], ["pet", 582, 194],
+    ["pet-medium", 0, 388], ["food-medium", 388, 388],
+  ],
+};
+
+/**
+ * 위젯을 그리기 직전에 더했다가 그린 뒤 되돌리는 데이터. 위치를 등록해 두면 끄적끄적 화면에도 거리가 나와서 다른 장을 찍는 동안에는 두지 않는다.
+ * 초대 화면에 쓰는 혼자인 계정도 닉네임이 서연이라 커플인 계정만 고른다.
+ * 도윤이 부산에서 서울로 기차를 보낸 지 50분이 됐고, 둘은 방금 서로의 캐릭터를 돌봤다.
+ */
+export const WIDGET_SEED_SQL = `
+update users set location_label = '서울 마포구', location_lat = 37.5563, location_lng = 126.9236 where nickname = '서연' and couple_id is not null;
+update users set location_label = '부산 해운대구', location_lat = 35.1631, location_lng = 129.1636 where nickname = '도윤' and couple_id is not null;
+insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at)
+select couple_id, id, 'train', 35.1631, 129.1636, 37.5563, 126.9236, 331, now() - interval '50 minutes', now() + interval '42 minutes'
+from users where nickname = '도윤' and couple_id is not null;
+
+-- 시드의 돌봄 기록만으로는 게이지가 바닥나 있어서, 방금 서로 돌본 것으로 둔다. 되돌릴 때 지우려고 더한 줄의 id를 적어 둔다.
+create table promo_widget_cares as
+with u as (select (select id from users where nickname = '서연' and couple_id is not null) f, (select id from users where nickname = '도윤' and couple_id is not null) m),
+added as (
+  insert into pet_cares (from_user_id, to_user_id, action, created_at)
+  select u.f, u.m, care.action, now() - care.ago from u, (values
+    ('feed', interval '50 minutes'), ('sleep', interval '3 hours'), ('walk', interval '40 minutes'), ('hug', interval '10 minutes')) care(action, ago)
+  union all
+  select u.m, u.f, care.action, now() - care.ago from u, (values
+    ('feed', interval '2 hours'), ('walk', interval '30 minutes'), ('hug', interval '5 minutes')) care(action, ago)
+  returning id
+)
+select id from added;
+`;
+export const WIDGET_UNSEED_SQL = `
+delete from pet_cares where id in (select id from promo_widget_cares);
+drop table promo_widget_cares;
+delete from map_trips where user_id in (select id from users where nickname in ('서연', '도윤') and couple_id is not null);
+update users set location_label = null, location_lat = null, location_lng = null where nickname in ('서연', '도윤') and couple_id is not null;
+`;
 
 /** 초대 화면에 나올 보낸 사람과 사귄 날. 상대가 없는 개발용 계정 solo1로 만든다 */
 /**

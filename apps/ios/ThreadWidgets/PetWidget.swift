@@ -77,7 +77,7 @@ struct PetWidget: Widget {
 }
 
 struct PetWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Family private var family
     let entry: PetEntry
 
     static func path(_ who: String) -> String {
@@ -165,7 +165,7 @@ private struct PetHalf: View {
 
     @ViewBuilder
     private func character(_ stats: WidgetSummary.Stats) -> some View {
-        if let image = widgetAsset("\(who)-full-\(variant(stats))") ?? widgetAsset("\(who)-full-normal") {
+        if let image = WidgetAssets.image("\(who)-full-\(variant(stats))") ?? WidgetAssets.image("\(who)-full-normal") {
             Image(uiImage: image).resizable().keepsColor().scaledToFit()
         } else {
             Image(systemName: "figure.stand").font(.system(size: 36)).foregroundStyle(Color.faintLine)

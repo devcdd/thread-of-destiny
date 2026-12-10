@@ -26,6 +26,8 @@
   p.sub { margin-top: .6em; color: var(--muted); letter-spacing: .3px; }
   svg.thread { position: absolute; left: 0; width: 430px; height: 40px; overflow: visible; }
   .device { position: absolute; filter: drop-shadow(0 24px 28px rgba(45, 43, 40, .28)); }
+  .board { position: absolute; }
+  .board img { position: absolute; filter: drop-shadow(0 5px 9px rgba(45, 43, 40, .2)); }
 </style>
 </head>
 <body>
@@ -72,7 +74,24 @@
     document.getElementById("sub").textContent = q.get("sub");
 
     const device = document.querySelector(".device");
-    buildDevice(device, {
+    // 위젯 포스터는 기기 대신 위젯 그림을 정해 둔 자리에 늘어놓는다. tiles는 { name, url, x, y, width, height }(pt)의 목록이다.
+    const tiles = q.get("tiles") ? JSON.parse(q.get("tiles")) : undefined;
+    if (tiles) {
+      const natural = Math.max(...tiles.map(tile => tile.x + tile.width));
+      const ratio = layout.widgets.width / natural;
+      const board = document.createElement("div");
+      board.className = "board";
+      board.style.top = `${layout.widgets.top}px`;
+      board.style.left = `${layout.widgets.left ?? (430 - layout.widgets.width) / 2}px`;
+      for (const tile of tiles) {
+        const img = document.createElement("img");
+        img.src = tile.url;
+        Object.assign(img.style, { left: `${tile.x * ratio}px`, top: `${tile.y * ratio}px`, width: `${tile.width * ratio}px`, height: `${tile.height * ratio}px` });
+        board.append(img);
+      }
+      device.replaceWith(board);
+      Promise.all([...board.querySelectorAll("img")].map(img => img.decode())).then(() => (document.body.dataset.ready = "1"));
+    } else buildDevice(device, {
       shot: q.get("shot"), pointScale: Number(q.get("pointScale")), frame, screenWidth: layout.screenWidth, ratio: scale * devicePixelRatio,
     }).then(({ width }) => {
       device.style.top = `${layout.deviceTop}px`;

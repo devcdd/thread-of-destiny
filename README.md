@@ -19,6 +19,9 @@
     <td><img src="docs/images/05-stats.jpg" width="240" alt="통계. 함께한 날과 주고받은 마음을 한눈에 본다"></td>
     <td><img src="docs/images/06-invite.jpg" width="240" alt="초대 링크 하나로 둘이 바로 이어진다"></td>
   </tr>
+  <tr>
+    <td><img src="docs/images/07-widgets.jpg" width="240" alt="홈 화면 위젯. 앱을 열지 않고 콕 찌르고 일정과 지도를 본다"></td>
+  </tr>
 </table>
 
 이미지는 `pnpm promo`로 만든 App Store 홍보 이미지를 줄인 것이다. 화면이 바뀌면 다시 뽑아서 `docs/images/`도 바꾼다.
@@ -185,6 +188,8 @@ pnpm promo -- --only 03               # 03으로 시작하는 장만 다시 뽑�
 
 로컬 DB 컨테이너에 `tod_promo` DB를 따로 만들어 개발 시드를 넣고 서버(:8090)를 띄운다. 웹은 빌드해서 :5191에서 내주고, 앱은 그 주소를 여는 Debug로 빌드해 시뮬레이터에 설치한다. 끝나면 서버와 DB를 지운다. 개발 DB는 건드리지 않는다. 시뮬레이터가 없으면 만들고, 꺼져 있으면 켠다.
 
+- 위젯 포스터(`07-widgets`)는 앱 화면을 찍지 않는다. simctl로는 홈 화면에 위젯을 올릴 수 없어서, 위젯 타깃의 화면 코드를 `scripts/promo/widgets/main.swift`와 같이 컴파일해 시뮬레이터 안에서 그림으로 그린다. 요약은 홍보용 서버의 `/api/widget`에서 받고, 캐릭터 그림은 웹이 앱에 넘기는 것을 그대로 받아 쓴다. 위젯을 놓는 자리는 `config.mjs`의 `WIDGET_BOARDS`에서 고친다.
+- 위젯 포스터의 지도 지명은 시뮬레이터의 시스템 언어를 따른다. 영문 시뮬레이터에서는 나라 전체가 보이는 가로 지도의 지명이 영문으로 나온다.
 - iPhone Duo는 접힌 상태면 바깥 화면만, 펼친 상태면 안쪽 화면만 찍힌다. simctl로는 펼칠 수 없어서, 안쪽 화면은 DeviceHub에서 펼쳐 둔 뒤 `--device duo-inner`로 따로 뽑는다.
 - 기기 목록, 문구, 찍을 화면, 더할 데이터, 대표 이미지 구성은 `scripts/promo/config.mjs`에서 고친다. 모양은 `scripts/promo/poster.html`(포스터)과 `scripts/promo/header.html`(대표 이미지)에서, 기기 틀 그리기는 `scripts/promo/frame.js`에서 고친다.
 - 포스터 렌더링에는 설치된 크롬을 쓰고, 크롬이 없으면 `pnpm exec playwright install chromium`으로 브라우저를 받는다.

@@ -42,10 +42,30 @@ extension Font {
     }
 }
 
-/// 웹이 그려 보낸 그림. 아직 받지 못했으면 nil이다
-func widgetAsset(_ name: String) -> UIImage? {
-    guard let path = WidgetShared.assetURL(name)?.path else { return nil }
-    return UIImage(contentsOfFile: path)
+/// 웹이 그려 보낸 그림
+@MainActor
+enum WidgetAssets {
+    /// 홍보 이미지를 뽑을 때(scripts/promo/widgets/main.swift)는 App Group을 못 써서 다른 폴더로 바꾼다
+    static var directory = WidgetShared.assetsDirectory
+
+    /// 아직 받지 못했으면 nil이다
+    static func image(_ name: String) -> UIImage? {
+        guard let path = directory?.appendingPathComponent(name + ".png").path else { return nil }
+        return UIImage(contentsOfFile: path)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var widgetFamilyOverride: WidgetFamily?
+}
+
+/// 위젯 크기. widgetFamily는 위젯 밖에서 정할 수 없어서, 홍보 이미지를 뽑을 때는 widgetFamilyOverride로 넘긴다
+@propertyWrapper
+struct Family: DynamicProperty {
+    @Environment(\.widgetFamily) private var actual
+    @Environment(\.widgetFamilyOverride) private var override
+
+    var wrappedValue: WidgetFamily { override ?? actual }
 }
 
 extension Image {
@@ -182,7 +202,7 @@ struct PersonFace: View {
     var body: some View {
         ZStack {
             Circle().fill(Color.cream)
-            if let image = widgetAsset("\(who)-head") {
+            if let image = WidgetAssets.image("\(who)-head") {
                 Image(uiImage: image).resizable().keepsColor().scaledToFit().padding(size * 0.06)
             } else {
                 Circle().fill(color.opacity(0.35))
