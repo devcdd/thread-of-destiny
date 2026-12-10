@@ -118,6 +118,14 @@ func appLink(_ path: String) -> URL {
     return components.url ?? URL(string: "threadofdestiny://open")!
 }
 
+/// 위젯 안쪽 여백. 위젯을 나란히 놓았을 때 이름표와 맨 아랫줄의 높이가 맞게 모든 위젯이 같이 쓴다
+enum WidgetInsets {
+    static let top: CGFloat = 14
+    static let side: CGFloat = 15
+    static let bottom: CGFloat = 13
+    static let content = EdgeInsets(top: top, leading: side, bottom: bottom, trailing: side)
+}
+
 /// 위젯 맨 위의 작은 이름표
 struct WidgetLabel: View {
     let text: String
@@ -161,7 +169,7 @@ struct WidgetNotice: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(15)
+        .padding(WidgetInsets.content)
     }
 }
 

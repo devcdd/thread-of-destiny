@@ -30,7 +30,7 @@ struct FoodWidgetView: View {
                     progress(foods).frame(width: 150).padding(.leading, 16)
                 }
             }
-            .padding(EdgeInsets(top: 14, leading: 15, bottom: 12, trailing: 15))
+            .padding(WidgetInsets.content)
         } else {
             WidgetNotice(content: entry.content, title: "오늘의 메뉴")
         }

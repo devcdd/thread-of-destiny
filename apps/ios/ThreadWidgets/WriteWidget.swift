@@ -36,7 +36,7 @@ struct WriteWidgetView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(EdgeInsets(top: 14, leading: 15, bottom: 12, trailing: 15))
+            .padding(WidgetInsets.content)
         } else {
             WidgetNotice(content: entry.content, title: "오늘의 끄적끄적")
         }

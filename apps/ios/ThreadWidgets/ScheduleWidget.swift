@@ -37,7 +37,7 @@ struct ScheduleWidgetView: View {
             Text("캘린더에서 일정을 남겨 보세요").font(.hand(12.5)).foregroundStyle(Color.muted).padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(15)
+        .padding(WidgetInsets.content)
     }
 
     private func found(_ schedule: WidgetSummary.Schedule, _ summary: WidgetSummary) -> some View {
@@ -61,7 +61,9 @@ struct ScheduleWidgetView: View {
             Text(dateLabel(schedule)).font(.hand(13)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(EdgeInsets(top: 14, leading: 15, bottom: 13, trailing: 13))
+        // 얼굴 표시는 이름표보다 커서 오른쪽을 조금 더 붙인다.
+        .padding(WidgetInsets.content)
+        .padding(.trailing, -2)
     }
 
     @ViewBuilder

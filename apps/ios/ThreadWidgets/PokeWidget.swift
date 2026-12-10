@@ -101,8 +101,8 @@ struct PokeWidgetView: View {
             Button(intent: PokeIntent()) {
                 ZStack(alignment: .topLeading) {
                     art
-                    WidgetLabel(text: "\(summary.partner?.nickname ?? "상대") 콕 찌르기").padding(EdgeInsets(top: 14, leading: 15, bottom: 0, trailing: 15))
-                    footer.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(EdgeInsets(top: 0, leading: 15, bottom: 10, trailing: 15))
+                    WidgetLabel(text: "\(summary.partner?.nickname ?? "상대") 콕 찌르기").padding(WidgetInsets.content)
+                    footer.padding(WidgetInsets.content).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
             }
             .buttonStyle(.plain)

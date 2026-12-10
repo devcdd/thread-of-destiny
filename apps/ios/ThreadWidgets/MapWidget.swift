@@ -130,7 +130,7 @@ struct MapWidgetView: View {
                     Text("설정의 내 위치에서 등록해요").font(.hand(12.5)).foregroundStyle(Color.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(15)
+                .padding(WidgetInsets.content)
             }
         } else {
             WidgetNotice(content: entry.content, title: "운명의 실 지도")
