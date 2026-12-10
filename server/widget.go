@@ -138,9 +138,31 @@ type widgetTrip struct {
 	Traveler string `json:"traveler"`
 	Name     string `json:"name"`
 	FromMe   bool   `json:"fromMe"`
-	// 지금 실을 따라 간 몫(0~1). 위젯은 여기서 arrivesAt까지 고르게 간다고 보고 그린다.
+	// 지금 실을 따라 간 몫(0~1)
 	Progress  float64   `json:"progress"`
 	ArrivesAt time.Time `json:"arrivesAt"`
+	// 지금부터 닿을 때까지 빠르기가 바뀌는 때마다 찍은 자리. 위젯은 점 사이를 고르게 간다고 보고 그리고,
+	// 이어진 두 점의 몫이 같으면 만나서 멈춘 동안으로 본다.
+	Track []widgetTrackPoint `json:"track"`
+}
+
+type widgetTrackPoint struct {
+	At       time.Time `json:"at"`
+	Progress float64   `json:"progress"`
+}
+
+// trackFrom은 now부터 닿을 때까지 빠르기가 바뀌는 때마다 간 몫을 적는다. 이미 닿았으면 점 하나다.
+func (p tripPath) trackFrom(now time.Time) []widgetTrackPoint {
+	track := []widgetTrackPoint{{At: now, Progress: p.progressAt(now)}}
+	if !p.ArrivesAt.After(now) {
+		return track
+	}
+	for _, leg := range p.legs() {
+		if leg.from.After(now) && leg.from.Before(p.ArrivesAt) {
+			track = append(track, widgetTrackPoint{At: leg.from, Progress: p.progressAt(leg.from)})
+		}
+	}
+	return append(track, widgetTrackPoint{At: p.ArrivesAt, Progress: 1})
 }
 
 type widgetMap struct {
@@ -363,7 +385,8 @@ func (a *app) widgetMapOf(ctx context.Context, u user) (widgetMap, error) {
 			continue
 		}
 		path := tripPath{From: t.From, To: t.To, Km: t.DistanceKm, StartedAt: t.StartedAt, ArrivesAt: t.ArrivesAt, Pauses: t.Pauses}
-		res.Trips = append(res.Trips, widgetTrip{Traveler: t.Traveler, Name: spec.Name, FromMe: t.FromMe, Progress: path.progressAt(state.Now), ArrivesAt: t.ArrivesAt})
+		res.Trips = append(res.Trips, widgetTrip{Traveler: t.Traveler, Name: spec.Name, FromMe: t.FromMe, Progress: path.progressAt(state.Now), ArrivesAt: t.ArrivesAt,
+			Track: path.trackFrom(state.Now)})
 	}
 	return res, nil
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -72,6 +73,34 @@ func TestDailyPick(t *testing.T) {
 	}
 	if len(seen) < 10 {
 		t.Errorf("날마다 고르는 값이 너무 겹칩니다: %d가지", len(seen))
+	}
+}
+
+func TestTripTrack(t *testing.T) {
+	start := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	at := func(minutes float64) time.Time { return start.Add(time.Duration(minutes * float64(time.Minute))) }
+	// 100분 길을 가다 40분째에 만나 5분 머문다.
+	path := tripPath{Km: 100, StartedAt: at(0), ArrivesAt: at(100)}.withPauses([]time.Time{at(40)})
+
+	track := path.trackFrom(at(10))
+	wantAt := []time.Time{at(10), at(40), at(45), at(45).Add(meetBoost), path.ArrivesAt}
+	wantProgress := []float64{0.1, 0.4, 0.4, 0.45, 1}
+	if len(track) != len(wantAt) {
+		t.Fatalf("빠르기가 바뀌는 때마다 점이 있어야 한다: %+v", track)
+	}
+	for i, point := range track {
+		if !point.At.Equal(wantAt[i]) || math.Abs(point.Progress-wantProgress[i]) > 1e-6 {
+			t.Errorf("%d번째 점: %v %v, 바란 것 %v %v", i, point.At, point.Progress, wantAt[i], wantProgress[i])
+		}
+	}
+
+	// 멈춘 동안 받으면 지금 자리와 다시 가는 때의 자리가 같다.
+	resting := path.trackFrom(at(42))
+	if len(resting) != 4 || resting[0].Progress != resting[1].Progress || !resting[1].At.Equal(at(45)) {
+		t.Errorf("멈춘 동안의 점: %+v", resting)
+	}
+	if done := path.trackFrom(path.ArrivesAt.Add(time.Minute)); len(done) != 1 || done[0].Progress != 1 {
+		t.Errorf("닿은 뒤에는 점 하나여야 한다: %+v", done)
 	}
 }
 
@@ -208,6 +237,9 @@ func TestWidgetSummary(t *testing.T) {
 	}
 	if trip := res.Map.Trips[0]; trip.Name != "토끼" || !trip.FromMe || trip.Progress < 0.45 || trip.Progress > 0.55 {
 		t.Errorf("가는 중인 것: %+v", trip)
+	}
+	if track := res.Map.Trips[0].Track; len(track) != 2 || track[0].Progress != res.Map.Trips[0].Progress || track[1].Progress != 1 {
+		t.Errorf("멈추지 않는 것은 지금과 도착, 두 점이어야 합니다: %+v", track)
 	}
 	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 2 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
 		t.Errorf("먹도감: %+v %+v", res.Foods, res.Foods.Today)
