@@ -49,6 +49,38 @@ struct WidgetSummary: Codable, Sendable {
         let fromMe: Bool
         let progress: Double
         let arrivesAt: Date
+        /// 지금부터 닿을 때까지 빠르기가 바뀌는 때마다 찍은 자리. 예전 서버는 주지 않는다
+        var track: [TrackPoint]?
+
+        /// 만나서 멈춰 있으면 다시 출발하는 때. 이어진 두 점의 몫이 같으면 그 사이는 멈춘 동안이다
+        func restsUntil(at date: Date) -> Date? {
+            guard let track, let first = track.first else { return nil }
+            let date = max(date, first.at)
+            for (a, b) in zip(track, track.dropFirst()) where a.at <= date && date < b.at {
+                return abs(b.progress - a.progress) < 1e-9 ? b.at : nil
+            }
+            return nil
+        }
+
+        /// date에 실을 따라 간 몫(0~1). received는 요약을 받은 때다
+        func progress(at date: Date, received: Date) -> Double {
+            guard let track, let first = track.first else {
+                // 점이 없으면 받은 때의 자리에서 도착까지 고르게 간다고 본다.
+                let whole = arrivesAt.timeIntervalSince(received)
+                guard whole > 0 else { return 1 }
+                return min(1, max(0, progress + (1 - progress) * date.timeIntervalSince(received) / whole))
+            }
+            guard date > first.at else { return first.progress }
+            for (a, b) in zip(track, track.dropFirst()) where date < b.at {
+                return a.progress + (b.progress - a.progress) * date.timeIntervalSince(a.at) / b.at.timeIntervalSince(a.at)
+            }
+            return track.last?.progress ?? 1
+        }
+    }
+
+    struct TrackPoint: Codable, Sendable {
+        let at: Date
+        let progress: Double
     }
 
     struct MapInfo: Codable, Sendable {
