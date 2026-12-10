@@ -24,7 +24,7 @@ struct MapScene: Sendable {
     private static func insets(_ family: WidgetFamily) -> UIEdgeInsets {
         switch family {
         case .systemLarge: UIEdgeInsets(top: 78, left: 46, bottom: 142, right: 46)
-        case .systemSmall: UIEdgeInsets(top: 30, left: 30, bottom: 40, right: 40)
+        case .systemSmall: UIEdgeInsets(top: 40, left: 30, bottom: 30, right: 40)
         default: UIEdgeInsets(top: 34, left: 136, bottom: 34, right: 44)
         }
     }
@@ -241,7 +241,7 @@ struct MapWidgetView: View {
                         .position(distanceSpot(scene, curve, pin))
                 }
                 RefreshButton(done: entry.refreshed)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("운명의 실").font(.hand(11.5)).foregroundStyle(Color.muted)
