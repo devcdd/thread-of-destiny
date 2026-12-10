@@ -62,3 +62,37 @@ export const HOLDS = [
   { ...BOYS[3], name: "책", both: ["book"], items: "두 손으로 앞에 들기" },
   { ...GIRLS[1], name: "하트", both: ["heart"], items: "두 손으로 앞에 들기" },
 ];
+
+// 상점에 새로 넣거나 다시 그린 옷. 한 칸에 옷 하나씩 보여 주고, items에는 칸과 실타래 값을 적는다.
+const boyB = { hair: ["part", H.brown] };
+const girlB = { hair: ["locks", H.brown], back: ["long"], lashes: true };
+export const NEW_CLOTHES = [
+  { ...boy, name: "후드 (다시 그림)", top: ["hoodie", K.gray], bottom: ["shorts", K.navy], items: "상의 250, 넘긴 모자가 보임" },
+  { ...girl, name: "곰돌이 후드 (다시 그림)", hat: ["bearhood", K.brown], top: ["long", K.cream], bottom: ["skirt", K.brown], items: "모자 500, 곰 얼굴과 앞머리" },
+  { ...boyB, name: "가죽 자켓", top: ["leather", K.white], bottom: ["pants", K.navy], items: "상의 450, 안에 입은 티만 색이 바뀜" },
+  { ...girlB, name: "가죽 바지", top: ["tee", K.white], bottom: ["leatherpants"], items: "하의 350, 검은색 고정" },
+  { ...boy, name: "져지", top: ["jersey", K.navy, K.white], bottom: ["shorts", K.gray], items: "상의 250, 줄은 포인트 색" },
+  { ...girl, name: "츄리닝 바지", top: ["tee", K.white], bottom: ["joggers", K.gray], items: "하의 200" },
+  { ...boyB, name: "청바지", top: ["tee", K.white], bottom: ["jeans", K.denim], items: "하의 200" },
+  { ...girlB, name: "청자켓", top: ["denim", K.yellow], bottom: ["skirt", K.white], items: "상의 350, 안에 입은 티만 색이 바뀜" },
+  { ...boy, name: "야구 점퍼", top: ["varsity", K.navy, K.cream], bottom: ["pants", K.gray], items: "상의 350, 소매는 포인트 색" },
+  { ...girl, name: "패딩", top: ["padding", K.orange], bottom: ["pants", K.navy], items: "상의 400" },
+  { ...boyB, name: "맨투맨", top: ["sweatshirt", K.gray, K.red], bottom: ["shorts", K.navy], items: "상의 200, 하트는 포인트 색" },
+  { ...girlB, name: "가디건", top: ["cardigan", K.pink, K.red], bottom: ["skirt", K.cream], items: "상의 250" },
+  { ...boy, name: "체크 셔츠", top: ["flannel", K.red, K.navy], bottom: ["pants", K.brown], items: "상의 250, 체크는 포인트 색" },
+  { ...girl, name: "목폴라", top: ["turtleneck", K.cream], bottom: ["skirt", K.brown], items: "상의 200" },
+  { ...boyB, name: "니트 조끼", top: ["vest", K.navy, K.yellow], bottom: ["pants", K.gray], items: "상의 300" },
+  { ...girlB, name: "코트", top: ["coat", K.brown, K.white], bottom: ["pants", K.navy], shoes: K.brown, items: "상의 450" },
+  { ...boy, name: "민소매", top: ["tank", K.white], bottom: ["shorts", K.denim], items: "상의 150" },
+  { ...girl, name: "슬랙스", top: ["tee", K.white], bottom: ["slacks", K.brown], items: "하의 200" },
+  { ...boyB, name: "카고 바지", top: ["tee", K.white], bottom: ["cargo", K.green], items: "하의 250" },
+  { ...girlB, name: "체크 치마", top: ["tee", K.white], bottom: ["checkskirt", K.red], items: "하의 250" },
+];
+// 새 옷끼리 맞춰 입은 모습
+export const NEW_OUTFITS = [
+  { ...boy, name: "가죽 자켓과 가죽 바지", top: ["leather", K.white], bottom: ["leatherpants"], shoes: K.navy, items: "올블랙" },
+  { ...girl, name: "져지와 츄리닝 바지", top: ["jersey", K.red, K.white], bottom: ["joggers", K.red], items: "츄리닝 한 벌" },
+  { ...boyB, name: "청자켓과 청바지", top: ["denim", K.white], bottom: ["jeans", K.denim], shoes: K.brown, items: "청청" },
+  { ...girlB, name: "후드와 청바지", top: ["hoodie", K.purple], bottom: ["jeans", K.navy], items: "보라 후드" },
+  { ...boy, name: "곰돌이 후드와 맨투맨", hat: ["bearhood", K.gray], top: ["sweatshirt", K.gray, K.red], bottom: ["joggers", K.gray], items: "회색 곰" },
+];

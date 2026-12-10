@@ -2,7 +2,7 @@
 // PNG가 필요하면 rsvg-convert design/tamagotchi/preview.svg -o design/tamagotchi/preview.png
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOYS, EYES, GIRLS, HOLDS, SWAPS } from "./cast.mjs";
+import { BOYS, EYES, GIRLS, HOLDS, NEW_CLOTHES, NEW_OUTFITS, SWAPS } from "./cast.mjs";
 import { svgOf } from "../../apps/web/src/components/character/parts.js";
 
 const COLS = 5, CELL_W = 230, CELL_H = 300, TITLE_H = 56;
@@ -12,6 +12,8 @@ const SECTIONS = [
   ["같은 캐릭터에 아이템만 갈아입히기", SWAPS],
   ["손에 쥐는 아이템", HOLDS],
   ["여자 캐릭터 눈 비교", EYES],
+  ["상점에 새로 넣거나 다시 그린 옷", NEW_CLOTHES],
+  ["새 옷끼리 맞춰 입기", NEW_OUTFITS],
 ];
 
 let y = 0, count = 0, body = "";
