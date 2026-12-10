@@ -13,6 +13,7 @@ import {
   HELD_LABELS,
   MOUTH_LABELS,
   TOP_LABELS,
+  TOPS_COVERING_HAIR,
   TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
@@ -97,6 +98,8 @@ export const CharacterEditor = ({
   const hatName = spec.hat?.[0] ?? "none";
   const heldName = spec.both?.[0] ?? spec.right?.[0] ?? "none";
   const hasBottom = !TOPS_WITHOUT_BOTTOM.has(spec.top[0]);
+  // 모자와 후드는 머리를 가려서 머리 모양 아이콘에서는 벗겨 보여 준다.
+  const bareHead: Partial<ICharacterSpec> = { hat: undefined, ...(TOPS_COVERING_HAIR.has(spec.top[0]) ? { top: ["long", spec.top[1], spec.top[2]] } : {}) };
 
   return (
     <>
@@ -114,12 +117,11 @@ export const CharacterEditor = ({
         {tab === "머리" && (
           <>
             <Field label="앞머리">
-              {/* 모자를 쓰면 앞머리가 가려져서 아이콘에서는 모자를 벗겨 보여 준다. */}
-              {tiles(HAIR_FRONT_LABELS, spec.hair[0], name => ({ hair: [name, spec.hair[1]] }), CROP.head, undefined, { hat: undefined })}
+              {tiles(HAIR_FRONT_LABELS, spec.hair[0], name => ({ hair: [name, spec.hair[1]] }), CROP.head, undefined, bareHead)}
             </Field>
             {hasBackHair && (
               <Field label="뒷머리">
-                {tiles(HAIR_BACK_LABELS, spec.back?.[0] ?? "none", name => ({ back: name === "none" ? undefined : [name, spec.back?.[1] ?? DEFAULT_ACCENT] }), CROP.back)}
+                {tiles(HAIR_BACK_LABELS, spec.back?.[0] ?? "none", name => ({ back: name === "none" ? undefined : [name, spec.back?.[1] ?? DEFAULT_ACCENT] }), CROP.back, undefined, bareHead)}
               </Field>
             )}
             <Field label="머리 색">

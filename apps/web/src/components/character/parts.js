@@ -87,44 +87,62 @@ const ARM = {
 const HOLD_HAND = [44, 150.5], FRONT_HAND = [78.5, 158];
 const flipG = (inner) => `<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
 // 긴 소매 위에 덧그리는 장식. 소매 끝단(cuff), 소매를 따라 내려가는 줄(stripe), 소매를 가로지르는 줄(cross)이고 줄은 [색, 굵기, 투명도]다.
+// shine은 가죽처럼 반들거리는 소매에 긋는 끊어진 광택선이고, hem은 짧은 소매의 밑단 줄이다.
 // 두 손으로 든 팔(front)은 소매 끝이 손과 물건에 가려서 끝단을 그리지 않는다.
 const CUFF = { down: "M51 156 L64.5 162.5 L66.3 157.8 L53 151.4 Z", hold: "M45.5 141.5 L51.5 156 L56.2 154.3 L49.8 138.9 Z" };
 const SLEEVE_LINE = { down: "M78 133.5 C70 136 62 144.5 57 154", hold: "M79 133 C70 134.5 60 139 51.5 144.5", front: "M79 133.5 C70 136 60 142.5 60.5 152 C61 157.5 66 160.3 72 160" };
 const SLEEVE_CROSS = { down: "M58 144.5 L68.6 152.6", hold: "M60 134.6 L63.4 150.6", front: "M60.4 139.6 L71.6 147.6" };
+const SHORT_HEM = { down: "M59.6 142 L71 147.9", hold: "M61 134.2 L66 147.6", front: "M59.8 141.5 L72 145.8" };
 const sleeveTrim = (pose, trim) =>
+  (trim.hem ? thin(SHORT_HEM[pose], ...trim.hem) : "") +
   (trim.stripe ? thin(SLEEVE_LINE[pose], ...trim.stripe) : "") +
   (trim.cross ? thin(SLEEVE_CROSS[pose], ...trim.cross) : "") +
+  (trim.shine ? `<path d="${SLEEVE_LINE[pose]}" fill="none" stroke="${trim.shine}" stroke-width="2.8" stroke-dasharray="15 4.5 3 80"/>` : "") +
   (trim.cuff && CUFF[pose] ? P(CUFF[pose], trim.cuff, 'stroke-width="3"') : "");
 const arm = (pose, sleeve, skin, long, trim) => shoulderCover(sleeve) + ARM[pose](sleeve, skin, long) + (trim ? sleeveTrim(pose, trim) : "");
 const arms = (sleeve, skin, long, po = ["down", "down"], trim) => arm(po[0], sleeve, skin, long, trim) + flipG(arm(po[1], sleeve, skin, long, trim));
-const LEATHER = "#35353b", LEATHER_LINE = "#8a8a93", SILVER = "#dcdce2", DENIM = "#6f8ec6", STITCH = "#f7e3a6";
+const LEATHER = "#42444d", LEATHER_LIGHT = "#5b5d69", LEATHER_SHINE = "#a3a5b3", SILVER = "#e4e5ea", DENIM = "#6f8ec6", STITCH = "#f7e3a6";
 // 상의 색을 안에 받쳐 입은 티에 쓰고 겉옷은 정해진 색으로 그리는 상의
 const FIXED_BODY = { leather: LEATHER, denim: DENIM };
 // 옷 밑단. 몸통 맨 아래를 띠 모양으로 덮는다.
 const HEM = "M71.2 159.5 L128.8 159.5 L129 166 L71 166 Z";
 const zipper = (y1, y2, color = "#ffffff") => thin(`M100 ${y1} V${y2}`, INK, 4.6) + thin(`M100 ${y1} V${y2}`, color, 1.8);
 // 턱 밑으로 보이는 세운 옷깃. 위쪽은 머리에 가린다.
+// 턱 밑으로 보이는 둥근 목둘레 단
+const crewNeck = (c) => P("M84 130 C90 141 110 141 116 130 L118.5 135 C110 147.5 90 147.5 81.5 135 Z", c, 'stroke-width="3"');
+// 턱 밑으로 내려온 셔츠 깃
+const shirtCollar = (c) => mirror(P("M100 139 L89 132 L85.5 142.5 L95.5 149.5 Z", c, 'stroke-width="3"'));
+const DRESS = "M80 128 C74 140 70 152 60 186 Q100 197 140 186 C130 152 126 140 120 128 Z";
 const standCollar = (c) => P("M83 130 C89 142 111 142 117 130 L120 136.5 C111 149.5 89 149.5 80 136.5 Z", c);
 export const TOP = {
-  tee: (c, c2, skin, po) => P(TORSO, c) + arms(c, skin, false, po),
-  stripe: (c, c2, skin, po) => P(TORSO, c) + thin("M73 146 L127 146 M72 157 L128 157", c2, 5) + P(TORSO) + arms(c, skin, false, po),
-  long: (c, c2, skin, po) => P(TORSO, c) + arms(c, skin, true, po),
-  // 벗어서 뒤로 넘긴 모자가 머리 양옆과 턱 밑으로 보인다. 모자 안쪽은 어둡게 칠하고, 모자 끈 두 가닥과 앞주머니를 그린다.
+  tee: (c, c2, skin, po) => P(TORSO, c) + arms(c, skin, false, po, { hem: [INK, 2, 0.3] }) + crewNeck(dark(c, 0.9)),
+  stripe: (c, c2, skin, po) => P(TORSO, c) + thin("M73 148.5 L127 148.5 M72 158.5 L128 158.5", c2, 5) + P(TORSO) + arms(c, skin, false, po, { hem: [c2, 3.2] }) + crewNeck(c2),
+  long: (c, c2, skin, po) => P(TORSO, c) + thin("M72 161.5 H128", INK, 2, 0.25) + arms(c, skin, true, po, { cuff: dark(c, 0.9) }) + crewNeck(dark(c, 0.9)),
+  // 후드는 모자를 머리에 쓴 모습이다. 모자는 머리 뒤와 앞을 따로 그려야 해서 character가 hoodBack, hoodFront로 그리고, 여기서는 몸통과 끈, 앞주머니만 그린다.
   hoodie: (c, c2, skin, po) =>
-    P(TORSO, c) + P("M86.5 166 L89.5 157 L110.5 157 L113.5 166", dark(c, 0.9), 'stroke-width="3"') + arms(c, skin, true, po, { cuff: dark(c, 0.9) }) +
-    P("M53 110 C38 121 44 140 62 146.5 C78 152.5 92 153.5 100 149 C108 153.5 122 152.5 138 146.5 C156 140 162 121 147 110 Z", c) +
-    P("M60 115 C52 126 58 136 70 140.5 C88 146.5 112 146.5 130 140.5 C142 136 148 126 140 115 Z", dark(c, 0.74), 'stroke-width="2.8"') +
-    thin("M94 150 V158.5 M106 150 V158.5", INK, 5.4) + thin("M94 150 V158.5 M106 150 V158.5", "#ffffff", 2.4),
-  shirt: (c, c2, skin, po) => P(TORSO, c) + thin("M100 132 V166", INK, 2, 0.4) + arms(c, skin, true, po) + P("M86 128 L100 140 L114 128 L108 126 L100 132 L92 126 Z", "#ffffff") + (c2 ? P("M97 138 L103 138 L105 154 L100 160 L95 154 Z", c2) : ""),
-  sweater: (c, c2, skin, po) => P(TORSO, c) + thin("M73 158 h54", c2, 4) + P(TORSO) + arms(c, skin, true, po) + P("M82 127 C90 136 110 136 118 127 L118 132 C110 140 90 140 82 132 Z", c2),
-  dress: (c, c2, skin, po) => P("M80 128 C74 140 70 152 60 186 Q100 197 140 186 C130 152 126 140 120 128 Z", c) + (c2 ? thin("M63 178 Q100 189 137 178", c2, 4) + P("M80 128 C74 140 70 152 60 186 Q100 197 140 186 C130 152 126 140 120 128 Z") : "") + arms(c, skin, false, po) + P("M84 127 C90 138 110 138 116 127 C110 124 90 124 84 127 Z", "#ffffff"),
-  sailor: (c, c2, skin, po) => P(TORSO, "#ffffff") + arms("#ffffff", skin, false, po) + P("M78 128 L100 150 L122 128 L114 124 L100 138 L86 124 Z", c) + P("M96 148 L104 148 L108 160 L100 156 L92 160 Z", c2),
-  // 검은 가죽은 색을 고르지 않는다. 상의 색은 안에 받쳐 입은 티에 쓴다.
+    P(TORSO, c) + P("M84.5 166 L88 158 Q100 156.2 112 158 L115.5 166", dark(c, 0.9), 'stroke-width="3"') + arms(c, skin, true, po, { cuff: dark(c, 0.9) }) +
+    thin("M93.5 142 V154 M106.5 142 V154", INK, 5.2) + thin("M93.5 142 V154 M106.5 142 V154", "#ffffff", 2.2) +
+    C(93.5, 155.5, 2.3, "#ffffff", 'stroke-width="1.8"') + C(106.5, 155.5, 2.3, "#ffffff", 'stroke-width="1.8"'),
+  // 넥타이는 포인트 색이 있을 때만 맨다. 없으면 단추를 그린다.
+  shirt: (c, c2, skin, po) =>
+    P(TORSO, c) + thin("M100 146 V166", INK, 2, 0.4) + arms(c, skin, true, po, { cuff: light(c, 0.5) }) +
+    (c2 ? P("M97.2 146 L102.8 146 L105 157.5 L100 163 L95 157.5 Z", c2, 'stroke-width="3"') : C(100, 154, 1.7, "#ffffff", 'stroke-width="1.4"') + C(100, 161, 1.7, "#ffffff", 'stroke-width="1.4"')) +
+    shirtCollar("#ffffff"),
+  sweater: (c, c2, skin, po) => P(TORSO, c) + thin("M73 158 h54", c2 ?? dark(c, 0.85), 4) + P(TORSO) + arms(c, skin, true, po, { cuff: c2 ?? dark(c, 0.85) }) + crewNeck(c2 ?? dark(c, 0.85)),
+  dress: (c, c2, skin, po) =>
+    P(DRESS, c) + (c2 ? thin("M63 178 Q100 189 137 178", c2, 4) + P(DRESS) : "") + arms(c, skin, false, po, { hem: c2 ? [c2, 3.2] : [INK, 2, 0.3] }) +
+    mirror(P("M100 140 C95 140 88.5 137 85 133 C82.5 140 86 147.5 93 148.5 C97 148.5 99.6 145 100 140 Z", "#ffffff", 'stroke-width="3"')),
+  sailor: (c, c2, skin, po) =>
+    P(TORSO, "#ffffff") + arms("#ffffff", skin, false, po, { hem: [c, 3.2] }) + P("M76 130 L100 153 L124 130 L116 124 L100 139 L84 124 Z", c) + thin("M81.5 132 L100 149.5 L118.5 132", "#ffffff", 1.7) +
+    P("M95.5 151 L104.5 151 L109 163 L100 158.5 L91 163 Z", c2 ?? "#e8695a", 'stroke-width="3"') + C(100, 152, 2.6, c2 ?? "#e8695a", 'stroke-width="2.4"'),
+  // 라이더 자켓. 앞을 열어 입어서 안에 받쳐 입은 티가 보이고, 상의 색은 그 티에 쓴다. 가죽은 검은색으로만 그린다.
+  // 넓은 옷깃과 똑딱단추, 앞섶의 은색 지퍼, 밑단 벨트와 버클, 소매의 광택선으로 가죽 자켓임을 보여 준다.
   leather: (c, c2, skin, po) =>
-    P(TORSO, LEATHER) + P(HEM, LEATHER, `stroke="${LEATHER_LINE}" stroke-width="1.8"`) + P("M96.5 159.5 h7 v6.5 h-7 Z", SILVER, 'stroke-width="2"') + P(TORSO) +
-    arms(LEATHER, skin, true, po, { cross: [LEATHER_LINE, 1.8, 0.9] }) +
-    mirror(P("M86 131 L100 156 L88.5 157.5 L77 144 Z", LEATHER, `stroke="${LEATHER_LINE}" stroke-width="2.2"`) + C(82.5, 148.5, 1.6, SILVER, NOSTROKE) + C(87.5, 153.5, 1.6, SILVER, NOSTROKE)) +
-    P("M86.5 131 L113.5 131 L100 156 Z", c, 'stroke-width="3"') + thin("M100 156 L97.5 159.5", SILVER, 2.2),
+    P(TORSO, LEATHER) + P("M90.5 131 L109.5 131 L108.6 166 L91.4 166 Z", c, 'stroke-width="3"') +
+    mirror(P("M71.2 159.6 L91.3 159.6 L91.4 166 L71 166 Z", LEATHER_LIGHT, 'stroke-width="2.6"') + thin("M91 155.5 V159.6", SILVER, 1.8)) +
+    P("M110 158.4 h6.6 v8.2 h-6.6 Z", SILVER, 'stroke-width="2"') + thin("M75.5 154 L83 150.6", SILVER, 1.8) + P(TORSO) +
+    arms(LEATHER, skin, true, po, { shine: LEATHER_SHINE, cuff: LEATHER_LIGHT }) +
+    mirror(P("M90.5 132 L76.5 140.5 L81.5 144.5 L78.5 148 L91.2 155.5 Z", LEATHER_LIGHT, 'stroke-width="2.6"') + C(80.6, 141.6, 1.4, SILVER, NOSTROKE)),
   // 져지(트랙 재킷). 소매 줄은 포인트 색이다.
   jersey: (c, c2, skin, po) =>
     P(TORSO, c) + P(HEM, dark(c, 0.85), 'stroke-width="3"') + thin("M74 151 H126", c2 ?? "#ffffff", 3.4) + P(TORSO) +
@@ -152,7 +170,7 @@ export const TOP = {
   // 맨투맨. 가슴의 하트는 포인트 색이다.
   sweatshirt: (c, c2, skin, po) =>
     P(TORSO, c) + P(HEM, dark(c, 0.88), 'stroke-width="3"') + P(TORSO) + arms(c, skin, true, po, { cuff: dark(c, 0.88) }) +
-    P("M84 130 C90 141 110 141 116 130 L118.5 135 C110 147.5 90 147.5 81.5 135 Z", dark(c, 0.88)) + heart(100, 154, 0.8, c2 ?? "#e8695a"),
+    crewNeck(dark(c, 0.88)) + heart(100, 154, 0.8, c2 ?? "#e8695a"),
   turtleneck: (c, c2, skin, po) =>
     P(TORSO, c) + thin("M83 150 V166 M91.5 151 V166 M100 151.5 V166 M108.5 151 V166 M117 150 V166", INK, 1.8, 0.2) + P(TORSO) + arms(c, skin, true, po) +
     P("M82 129 C81 139 84 145 91 148 C97 150 103 150 109 148 C116 145 119 139 118 129 Z", c) + thin("M86 142 C94 146.5 106 146.5 114 142", INK, 2, 0.35),
@@ -164,7 +182,7 @@ export const TOP = {
   flannel: (c, c2, skin, po) =>
     P(TORSO, c) + thin("M86 134 V166 M114 134 V166 M72.5 149 H127.5 M71.5 159 H128.5", c2 ?? "#ffffff", 3.4, 0.9) + thin("M90.5 134 V166 M109.5 134 V166 M72.5 153.5 H127.5", dark(c, 0.72), 1.5, 0.8) + P(TORSO) +
     arms(c, skin, true, po, { stripe: [c2 ?? "#ffffff", 3, 0.9], cross: [c2 ?? "#ffffff", 3, 0.9] }) +
-    thin("M100 146 V166", INK, 2, 0.45) + mirror(P("M100 139 L89 132 L85.5 142.5 L95.5 149.5 Z", light(c, 0.35), 'stroke-width="3"')),
+    thin("M100 146 V166", INK, 2, 0.45) + shirtCollar(light(c, 0.35)),
   // 코트. 엉덩이를 덮는 길이라 바지는 밑단만 보인다. 안에 받쳐 입은 옷은 포인트 색이다.
   coat: (c, c2, skin, po) =>
     P("M80 128 C72 140 68 160 66 185 L134 185 C132 160 128 140 120 128 Z", c) + thin("M100 153 V185", INK, 2.4, 0.5) +
@@ -177,12 +195,15 @@ export const TOP = {
     thin("M80 138 C78.6 142 77.4 145.4 76 148.5 M120 138 C121.4 142 122.6 145.4 124 148.5", INK, 3) +
     P("M88 131 L112 131 L100 155 Z", "#ffffff", NOSTROKE) + thin("M88 131 L100 155 L112 131", INK, 7.4) + thin("M88 131 L100 155 L112 131", c2 ?? "#ffffff", 3.4) +
     mirror(P("M100 139.5 L91.5 133 L89 141 L96 146.5 Z", "#ffffff", 'stroke-width="2.6"')),
-  raincoat: (c, c2, skin, po) => P("M80 128 C72 140 68 160 66 182 L134 182 C132 160 128 140 120 128 Z", c) + thin("M100 132 V182", INK, 2.5, 0.5) + C(96, 146, 2.5, INK, NOSTROKE) + C(96, 162, 2.5, INK, NOSTROKE) + arms(c, skin, true, po),
+  raincoat: (c, c2, skin, po) =>
+    P("M80 128 C72 140 68 160 66 182 L134 182 C132 160 128 140 120 128 Z", c) + thin("M100 140 V182", INK, 2.5, 0.5) + C(96, 150, 2.5, INK, NOSTROKE) + C(96, 164, 2.5, INK, NOSTROKE) +
+    mirror(P("M73 167 h13.5 v5 h-13.5 Z", dark(c, 0.9), 'stroke-width="2.6"')) +
+    arms(c, skin, true, po, { cuff: dark(c, 0.9) }),
 };
 export const BOTTOM = {
   none: () => "",
-  shorts: (c) => P("M73 160 L127 160 L129 187 L103 187 L100 179 L97 187 L71 187 Z", c),
-  pants: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c),
+  shorts: (c) => P("M73 160 L127 160 L129 187 L103 187 L100 179 L97 187 L71 187 Z", c) + thin("M100 167 V174", INK, 2, 0.35) + mirror(thin("M75.5 168 q5 5.5 10.5 3", INK, 2, 0.3) + thin("M71.6 182.8 L98.4 182.8", INK, 2, 0.28)),
+  pants: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c) + thin("M100 167 V176", INK, 2, 0.35) + mirror(thin("M75.5 168 q5 5.5 10.5 3", INK, 2, 0.3)),
   skirt: (c) => P("M76 158 L124 158 L138 187 Q100 197 62 187 Z", c) + thin("M88 164 L84 190 M100 164 V192 M112 164 L116 190", INK, 2, 0.3),
   // 바지는 상의 밑에, 가슴판과 어깨끈은 character가 상의 위에 overallBib으로 한 번 더 그린다.
   overall: (c) => P("M73 160 L127 160 L124 199 L103 199 L100 180 L97 199 L76 199 Z", c),
@@ -197,9 +218,10 @@ Object.assign(BOTTOM, {
   joggers: (c) =>
     P("M73 160 L127 160 C130.5 174 129.5 186 123.5 193 L123.5 199 L103 199 L103 193 L100 180 L97 193 L97 199 L76.5 199 L76.5 193 C70.5 186 69.5 174 73 160 Z", c) +
     mirror(thin("M76.6 167 C74.6 176 75.2 185 79.4 191.6", "#ffffff", 3.2) + P("M76.5 193 L97 193 L97 199 L76.5 199 Z", dark(c, 0.82), 'stroke-width="3"')),
-  // 가죽 바지는 가죽 자켓처럼 검은색으로만 그린다.
+  // 라이더 바지. 가죽 자켓처럼 검은색으로만 그리고, 허벅지의 광택과 무릎의 누빔 줄로 가죽임을 보여 준다.
   leatherpants: () =>
-    PANTS(LEATHER) + mirror(thin("M81 169.5 C80.2 176 80.6 182 81.6 187", "#ffffff", 3.2, 0.34) + thin("M91.5 186 C91.8 190 92 193 92.2 195.5", "#ffffff", 2.4, 0.26)),
+    PANTS(LEATHER) + thin("M100 167 V176", INK, 2, 0.5) +
+    mirror(thin("M80.4 168.5 C79.6 172 79.6 175.5 80 178.5", LEATHER_SHINE, 3) + thin("M78 182 H96.6 M78.3 185.5 H96.9 M78.6 189 H97.2", LEATHER_SHINE, 1.5, 0.85) + thin("M92.6 193 V196.5", LEATHER_SHINE, 2.4)),
   // 슬랙스. 통이 넓고 다리 가운데에 주름선이 있다.
   slacks: (c) =>
     P("M73 160 L127 160 L128.5 199 L102.5 199 L100 178 L97.5 199 L71.5 199 Z", c) + mirror(thin("M85.5 167.5 L84.8 197", INK, 2, 0.38)),
@@ -218,12 +240,16 @@ const legs = (skin, shoes) => mirror(P("M80 172 L80 200 L97 200 L97 172 Z", skin
 
 export const HAT = {
   none: () => "",
-  cap: (c, c2) => P("M34 66 C34 30 64 12 100 12 C136 12 166 30 166 66 Z", c) + P("M34 62 C60 50 140 50 166 62 C172 82 28 82 34 62 Z", c2 ?? dark(c)) + C(100, 12, 4, c2 ?? dark(c)),
+  cap: (c, c2) =>
+    P("M34 66 C34 30 64 12 100 12 C136 12 166 30 166 66 Z", c) + thin("M100 16 V52 M100 14 C80 22 66 38 62 55 M100 14 C120 22 134 38 138 55", INK, 2, 0.22) +
+    P("M34 62 C60 50 140 50 166 62 C172 82 28 82 34 62 Z", c2 ?? dark(c)) + thin("M50 68.5 C80 60.5 120 60.5 150 68.5", "#ffffff", 2.4, 0.3) + C(100, 12, 4, c2 ?? dark(c)),
   beanie: (c, c2) => P("M36 66 C34 28 66 8 100 8 C134 8 166 28 164 66 Z", c) + P("M36 56 h128 a8 8 0 0 1 8 8 v6 a8 8 0 0 1 -8 8 h-128 a8 8 0 0 1 -8 -8 v-6 a8 8 0 0 1 8 -8 Z", c2 ?? dark(c, 0.9)) + thin("M52 58 v18 M76 58 v18 M100 58 v18 M124 58 v18 M148 58 v18", INK, 2, 0.3) + C(100, 4, 11, "#ffffff"),
   beret: (c) => `<g transform="rotate(-8 100 40)">${E(96, 40, 70, 26, c)}</g>` + thin("M108 14 l5 -9", INK, 4),
   straw: (c, c2) => E(100, 60, 90, 14, c) + P("M48 58 C48 24 72 8 100 8 C128 8 152 24 152 58 C134 64 66 64 48 58 Z", c) + P("M48 44 C66 50 134 50 152 44 L152 58 C134 64 66 64 48 58 Z", c2 ?? "#e8695a"),
-  bucket: (c) => P("M46 44 C46 16 154 16 154 44 L170 74 C124 86 76 86 30 74 Z", c) + thin("M42 56 C76 66 124 66 158 56", INK, 2.5, 0.45),
-  crown: (c = "#f6cf5f") => P("M70 34 L68 6 L86 20 L100 2 L114 20 L132 6 L130 34 Z", c) + C(100, 24, 3.5, "#e8695a") ,
+  bucket: (c) => P("M46 44 C46 16 154 16 154 44 L170 74 C124 86 76 86 30 74 Z", c) + thin("M42 56 C76 66 124 66 158 56", INK, 2.5, 0.45) + `<path d="M37 68 C78 80 122 80 163 68" fill="none" stroke="${INK}" stroke-width="1.8" stroke-dasharray="4 4" opacity="0.3"/>`,
+  crown: (c = "#f6cf5f") =>
+    P("M70 34 L68 6 L86 20 L100 2 L114 20 L132 6 L130 34 Z", c) + thin("M71.5 28 H128.5", INK, 2, 0.3) + [[68, 6], [100, 2], [132, 6]].map(([x, y]) => C(x, y, 3.6, c, 'stroke-width="2.6"')).join("") +
+    C(100, 20, 3.4, "#e8695a", 'stroke-width="2.4"') + C(84.5, 23, 2.3, "#8fb4e3", 'stroke-width="2"') + C(115.5, 23, 2.3, "#8fb4e3", 'stroke-width="2"'),
   ribbon: (c) => P("M136 40 L112 26 L114 54 Z", c) + P("M136 40 L160 26 L158 54 Z", c) + C(136, 40, 7, c),
   catears: (c) => mirror(P("M46 46 L48 10 L78 28 Z", c) + P("M54 38 L55 22 L68 30 Z", BLUSH, NOSTROKE)),
   bunny: (c = "#ffffff") => mirror(`<g transform="rotate(-10 72 6)">${E(72, 4, 12, 30, c)}${E(72, 6, 5, 20, BLUSH, NOSTROKE)}</g>`),
@@ -234,20 +260,21 @@ export const HAT = {
   // 곰돌이 후드는 머리 뒤와 앞을 따로 그려야 해서 character가 hoodBack, hoodFront로 직접 그린다.
   bearhood: () => "",
 };
-// 곰돌이 후드. 뒤쪽은 귀와 머리 뒤를 감싼 모자이고, 앞쪽은 얼굴만 내놓고 머리를 덮은 테두리에 곰 얼굴을 그린다.
+// 머리에 쓴 모자. 뒤쪽은 머리 뒤를 감싸고, 앞쪽은 얼굴만 내놓고 머리를 덮는다. 상의 후드와 곰돌이 후드가 같이 쓴다.
+// 곰돌이 후드(bear)는 뒤에 귀를 달고 앞에 곰 얼굴과 밝은 테두리를 그린다.
 const HOOD_OUTER = "M31 88 C27 42 60 13 100 13 C140 13 173 42 169 88 C169 122 144 143 100 143 C56 143 31 122 31 88 Z";
 const HOOD_WINDOW = "M45 93 C43 66 67 53 100 53 C133 53 157 66 155 93 C155 117 133 132 100 132 C67 132 45 117 45 93 Z";
-const hoodBack = (c) =>
-  mirror(C(50, 24, 17, c) + C(50, 25, 8.5, light(c, 0.55), NOSTROKE)) +
-  P(HOOD_OUTER, c);
-// 앞머리는 얼굴 구멍 안에서만 보이게 잘라 그려서, 삐죽한 머리나 곱슬머리가 후드 밖으로 나오지 않는다.
-const hoodFront = (c, hair) => {
+const hoodBack = (c, bear) => (bear ? mirror(C(50, 24, 17, c) + C(50, 25, 8.5, light(c, 0.55), NOSTROKE)) : "") + P(HOOD_OUTER, c);
+// 앞머리는 얼굴 구멍 안에서만 보이게 잘라 그려서, 삐죽한 머리나 곱슬머리가 모자 밖으로 나오지 않는다.
+const hoodFront = (c, hair, bear) => {
   const id = `hw${seamCount++}`;
   return `<clipPath id="${id}"><path d="${HOOD_WINDOW}"/></clipPath><g clip-path="url(#${id})">${hair}</g>` +
     `<path d="${HOOD_OUTER} ${HOOD_WINDOW}" fill="${c}" fill-rule="evenodd"/>` +
-    thin(HOOD_WINDOW, INK, 9.4) + thin(HOOD_WINDOW, light(c, 0.55), 4.4) +
-    E(100, 38.5, 10.5, 7.5, light(c, 0.55), 'stroke-width="2.6"') + E(100, 35.6, 3.6, 2.6, INK, NOSTROKE) + thin("M100 38 V41.5 M96.6 42.6 Q100 45 103.4 42.6", INK, 1.8) +
-    C(82, 31.5, 2.8, INK, NOSTROKE) + C(118, 31.5, 2.8, INK, NOSTROKE);
+    thin(HOOD_WINDOW, INK, 9.4) + thin(HOOD_WINDOW, bear ? light(c, 0.55) : dark(c, 0.86), 4.4) +
+    (bear
+      ? E(100, 38.5, 10.5, 7.5, light(c, 0.55), 'stroke-width="2.6"') + E(100, 35.6, 3.6, 2.6, INK, NOSTROKE) + thin("M100 38 V41.5 M96.6 42.6 Q100 45 103.4 42.6", INK, 1.8) +
+        C(82, 31.5, 2.8, INK, NOSTROKE) + C(118, 31.5, 2.8, INK, NOSTROKE)
+      : thin("M100 16 V46", INK, 2, 0.25));
 };
 
 const star = (cx, cy, r) => { let d = ""; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, an = -Math.PI / 2 + i * Math.PI / 5; d += `${i ? "L" : "M"}${(cx + rr * Math.cos(an)).toFixed(1)} ${(cy + rr * Math.sin(an)).toFixed(1)} `; } return d + "Z"; };
@@ -262,7 +289,12 @@ export const HELD = {
   onigiri: () => P("M0 -34 C7 -34 18 -10 18 -5 C18 3 -18 3 -18 -5 C-18 -10 -7 -34 0 -34 Z", "#ffffff") + P("M-8 -12 h16 v13 h-16 Z", "#3a4a3f"),
   phone: () => P("M-9 -30 h18 a3 3 0 0 1 3 3 v30 a3 3 0 0 1 -3 3 h-18 a3 3 0 0 1 -3 -3 v-30 a3 3 0 0 1 3 -3 Z", "#44567a") + P("M-8 -25 h16 v20 h-16 Z", "#cfe6f5", 'stroke-width="2"'),
   wand: () => thin("M0 10 V-16", INK, 6) + thin("M0 10 V-16", "#f7b2c4", 2.5) + P(star(0, -28, 14), "#f6cf5f"),
-  fishbread: () => `<g transform="rotate(-70 0 -16)">${P("M-18 -16 C-12 -28 8 -28 14 -18 L24 -26 L24 -6 L14 -14 C8 -4 -12 -4 -18 -16 Z", "#e2a45c")}${C(-10, -18, 1.8, INK, NOSTROKE)}${thin("M-2 -22 q3 6 0 12 M5 -21 q3 5 0 10", INK, 1.8, 0.45)}</g>`,
+  // 붕어빵. 꼬리를 쥐고 머리가 위로 가게 들어서 눈과 아가미, 비늘이 손에 가리지 않는다.
+  fishbread: () =>
+    `<g transform="translate(0 -2) rotate(62) scale(0.88) translate(-27 18)">` +
+    P("M-21 -18 C-15 -32 7 -32 13 -21 L25 -31 C23 -23 23 -13 25 -5 L13 -15 C7 -4 -15 -4 -21 -18 Z", "#e2a45c") +
+    thin("M-7 -28 q5 10 0 20", INK, 2, 0.55) + thin("M-1 -24 q3.4 3 0 6 M-1 -18 q3.4 3 0 6 M6 -21 q3.4 3 0 6", "#b9773a", 2) + thin("M19 -24 L21 -18 L19 -12", "#b9773a", 1.8) +
+    C(-13.5, -20, 2, INK, NOSTROKE) + thin("M-19.5 -15 q2.6 1.4 4.6 0", INK, 1.8) + `</g>`,
 };
 // 두 손으로 가슴 앞에 드는 물건. 그림 좌표 그대로 그린다.
 /** 돌보기에서 밥과 간식을 줄 때만 손에 쥐는 음식. 상점에서 팔지 않아서 HELD와 따로 둔다 */
@@ -465,8 +497,9 @@ const hideHairSeam = (back, front, color) => {
 const PUDDLE = "#bfe3f5", PUDDLE_LINE = "#7cc0e8";
 const collapsedCharacter = (s) => {
   const skin = s.skin ?? "#ffe3cf";
-  const hood = s.hat?.[0] === "bearhood";
-  const crown = hood ? s.hat[1] : s.hair[1];
+  const bear = s.hat?.[0] === "bearhood";
+  const hood = bear || s.top[0] === "hoodie";
+  const crown = bear ? s.hat[1] : hood ? s.top[1] : s.hair[1];
   const sleeve = FIXED_BODY[s.top[0]] ?? (TOP[s.top[0]] ? s.top[1] : "#ffffff");
   return [
     mirror(E(86, 130, 8.5, 6, s.shoes ?? "#ffffff") + thin("M81 130 h10", INK, 1.8, 0.4)),
@@ -474,7 +507,7 @@ const collapsedCharacter = (s) => {
     E(100, 207, 70, 11, PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="2.4"`),
     thin("M42 206 q8 -3 16 0 M146 209 q8 -3 16 0", "#ffffff", 2.2, 0.9),
     mirror(E(50, 190, 15, 7, sleeve) + C(33, 191, 7, skin)),
-    hood ? mirror(C(72, 150, 10, crown) + C(72, 150, 4.5, dark(crown, 0.88), NOSTROKE)) : "",
+    bear ? mirror(C(72, 150, 10, crown) + C(72, 150, 4.5, dark(crown, 0.88), NOSTROKE)) : "",
     `<g transform="translate(100 176) scale(0.72 0.55) translate(-100 -84)">${P(HEAD, crown)}${hood ? "" : thin("M95 54 q5 -6 10 0 q-2 6 -7 4", dark(crown, 0.7), 2.8, 0.6)}</g>`,
     P("M30 203 c-4 -6 -2 -12 2 -13 c4 3 4 9 -2 13 Z", PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="1.8"`),
     P("M170 203 c4 -6 2 -12 -2 -13 c-4 3 -4 9 2 13 Z", PUDDLE, `stroke="${PUDDLE_LINE}" stroke-width="1.8"`),
@@ -484,14 +517,18 @@ const collapsedCharacter = (s) => {
 export const character = (s) => {
   if (s.collapsed) return collapsedCharacter(s);
   const skin = s.skin ?? "#ffe3cf";
-  const hood = s.hat?.[0] === "bearhood";
+  // 곰돌이 후드를 쓰면 상의 후드의 모자는 그 밑에 가린 셈 치고 그리지 않는다. 다른 모자는 상의 후드의 모자 위에 쓴다.
+  const bear = s.hat?.[0] === "bearhood";
+  const hood = bear || s.top[0] === "hoodie";
+  const hoodColor = bear ? s.hat[1] : s.top[1];
+  const hair = COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]);
   const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
   const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${(HELD[item[0]] ?? FOOD[item[0]])(item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
   const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
   return [
     s.effect && BACK_EFFECT[s.effect] ? BACK_EFFECT[s.effect]() : "",
     back,
-    hood ? hoodBack(s.hat[1]) : "",
+    hood ? hoodBack(hoodColor, bear) : "",
     legs(skin, s.shoes ?? "#ffffff"),
     s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : BOTTOM[s.bottom[0]](s.bottom[1]),
     TOP[s.top[0]](s.top[1], s.top[2], skin, po),
@@ -500,9 +537,9 @@ export const character = (s) => {
     P(HEAD, skin),
     PALE_EYES.has(s.eyes) ? "" : E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
     blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : "")), FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
-    hood ? hoodFront(s.hat[1], HAIR_FRONT[s.hair[0]](s.hair[1])) : COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]),
+    hood ? hoodFront(hoodColor, hair, bear) : hair,
     hood ? "" : hideHairSeam(back, COVERING_HATS.has(s.hat?.[0]) ? "" : s.hair[0], s.hair[1]),
-    hood ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
+    bear ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
     s.left ? held(s.left, false) : "", s.right ? held(s.right, true) : "",
     s.both ? FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin)) : "",
     s.effect && EFFECT[s.effect] ? EFFECT[s.effect]() : "",

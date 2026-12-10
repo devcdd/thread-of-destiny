@@ -67,10 +67,10 @@ export const HOLDS = [
 const boyB = { hair: ["part", H.brown] };
 const girlB = { hair: ["locks", H.brown], back: ["long"], lashes: true };
 export const NEW_CLOTHES = [
-  { ...boy, name: "후드 (다시 그림)", top: ["hoodie", K.gray], bottom: ["shorts", K.navy], items: "상의 250, 넘긴 모자가 보임" },
+  { ...boy, name: "후드 (다시 그림)", top: ["hoodie", K.gray], bottom: ["shorts", K.navy], items: "상의 250, 모자를 쓴 모습" },
   { ...girl, name: "곰돌이 후드 (다시 그림)", hat: ["bearhood", K.brown], top: ["long", K.cream], bottom: ["skirt", K.brown], items: "모자 500, 곰 얼굴과 앞머리" },
   { ...boyB, name: "가죽 자켓", top: ["leather", K.white], bottom: ["pants", K.navy], items: "상의 450, 안에 입은 티만 색이 바뀜" },
-  { ...girlB, name: "가죽 바지", top: ["tee", K.white], bottom: ["leatherpants"], items: "하의 350, 검은색 고정" },
+  { ...girlB, name: "가죽 바지", top: ["tee", K.white], bottom: ["leatherpants"], items: "하의 350, 무릎 누빔과 광택" },
   { ...boy, name: "져지", top: ["jersey", K.navy, K.white], bottom: ["shorts", K.gray], items: "상의 250, 줄은 포인트 색" },
   { ...girl, name: "츄리닝 바지", top: ["tee", K.white], bottom: ["joggers", K.gray], items: "하의 200" },
   { ...boyB, name: "청바지", top: ["tee", K.white], bottom: ["jeans", K.denim], items: "하의 200" },
