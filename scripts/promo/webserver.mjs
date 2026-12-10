@@ -103,7 +103,13 @@ export const startWebServer = ({ root, port, apiPort, getScene }) =>
         createReadStream(file).pipe(res);
         return;
       }
-      const html = await readFile(path.join(root, "index.html"), "utf8");
+      // 끝나고 작업 폴더를 지운 뒤에도 앱이 페이지를 다시 달라고 할 수 있다. 그때 던지면 스크립트가 오류로 끝난다.
+      const html = await readFile(path.join(root, "index.html"), "utf8").catch(() => undefined);
+      if (html === undefined) {
+        res.writeHead(503);
+        res.end();
+        return;
+      }
       res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
       res.end(html.replace("<head>", `<head>${INJECTION}`));
     });
