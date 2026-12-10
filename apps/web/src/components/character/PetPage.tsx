@@ -31,6 +31,7 @@ import { usePageScrollLock } from "../../pageScrollLock";
 import { useToast } from "../Toast";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
+import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "./gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
@@ -1446,38 +1447,6 @@ const LevelRewardReceived = ({ points, levels, onClose }: { points: number; leve
     </div>
   </Modal>
 );
-
-// 게이지가 이 값 이하면 아래 bottom 상태가 된다.
-const PET_STAT_LOW = 10;
-
-const GAUGES = [
-  {
-    key: "fullness",
-    label: "배부름",
-    color: "#f5a55a",
-    bottom: "배고픔",
-    line: "배고파서 힘이 없어…",
-    face: { eyes: "teary", mouth: "drool" },
-  },
-  {
-    key: "energy",
-    label: "기운",
-    color: "#8fb4e3",
-    bottom: "수면부족",
-    line: "잠이 부족해… 재워 줘",
-    face: { eyes: "tired", mouth: "yawn" },
-  },
-  {
-    key: "happiness",
-    label: "기분",
-    color: "#f3a6b8",
-    bottom: "삐짐",
-    line: "흥, 나 삐졌어!",
-    face: { eyes: "angry", mouth: "frown" },
-  },
-] as const;
-
-type TGaugeKey = (typeof GAUGES)[number]["key"];
 
 /** 돌보기 칸과 게이지 이름에 같은 색 점을 찍어, 어떤 돌보기가 어느 게이지를 올리는지 색으로 잇는다 */
 const GaugeDot = ({ gauge, isHint = false, className }: { gauge: TGaugeKey; isHint?: boolean; className?: string }) => {

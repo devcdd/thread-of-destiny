@@ -301,6 +301,13 @@ export const signOut = async () => {
   if (session) await post("/api/auth/signout", { refreshToken: session.refreshToken }).catch(() => undefined);
 };
 
+/** 홈 화면 위젯이 쓸 토큰을 새로 받는다. 이 토큰으로는 위젯 요약을 읽고 콕 찌르기만 할 수 있다 */
+export const issueWidgetToken = () => request<{ token: string }>("/api/widget/token", { method: "POST" });
+
+/** 위젯 토큰을 버린다. 그 토큰으로 인증해서 로그아웃한 뒤에도 부를 수 있다 */
+export const revokeWidgetToken = (token: string) =>
+  send("/api/widget/token", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).then(res => parse<void>(res));
+
 /** 두 사람 중 누구나 사귄 날을 고친다 */
 export const updateStartedOn = (startedOn: string) =>
   request<void>("/api/couple/started-on", { method: "PUT", body: JSON.stringify({ startedOn }) });

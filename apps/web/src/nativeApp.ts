@@ -53,6 +53,12 @@ export const nativeApp = {
   setInAppHosts: (hosts: string[]) => send({ type: "setInAppHosts", hosts }),
   /** 탭바까지 앱 창 전체를 durationMs 동안 amplitude(pt) 폭으로 흔들고 같은 박자로 진동을 울린다 */
   shake: (durationMs: number, amplitude: number) => send({ type: "shake", durationMs, amplitude }),
+  /** 홈 화면 위젯에 넘겨 둔 것. assetsKey는 앱이 가진 그림의 key이고 없으면 빈 문자열이다 */
+  widgetState: () => send<{ hasToken: boolean; assetsKey: string }>({ type: "widgetState" }),
+  /** 위젯이 서버를 부를 때 쓸 토큰. 앞의 토큰과 다르면 앱이 그림을 지우고, null이면 넘겨 둔 것을 모두 지운다 */
+  setWidgetSession: (token: string | null) => send({ type: "widgetSession", token }),
+  /** 위젯에 그릴 그림. images는 이름(영문 소문자, 숫자, 하이픈)과 PNG data URL의 짝이고, 부를 때마다 통째로 바꾼다 */
+  setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
 };
 
 /** 앱 웹뷰는 클립보드 API가 막힐 때가 있어서 앱이면 앱의 복사를 쓴다. copy를 모르는 예전 앱과 브라우저는 클립보드 API를 쓴다 */

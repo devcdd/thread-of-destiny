@@ -24,6 +24,7 @@ import { GiftWatcher } from "./components/gifts/GiftWatcher";
 import { PetPage } from "./components/character/PetPage";
 import { MapPage } from "./components/MapPage";
 import { InboxWatcher } from "./components/InboxWatcher";
+import { WidgetSync } from "./components/WidgetSync";
 import { PokeWatcher } from "./components/PokeWatcher";
 import { Diary } from "./components/Diary";
 import { LoginScreen } from "./components/LoginScreen";
@@ -45,6 +46,7 @@ import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
 import { useFont, useHandFont, useTheme } from "./settings";
+import { clearWidget } from "./widget";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
 
@@ -121,6 +123,7 @@ const AppBody = () => {
     clearAllDrafts();
     haptic("medium");
     void unregisterPush()
+      .then(clearWidget)
       .then(signOut)
       .then(() => {
         setDevKey(undefined);
@@ -273,6 +276,10 @@ const AppBody = () => {
     // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
     void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
   }, [pushUserId, queryClient]);
+  // 세션이 만료돼 로그인 화면으로 나왔을 때도 위젯에 앞사람의 것이 남지 않게 한다.
+  useEffect(() => {
+    if (me === null && HAS_NATIVE_BRIDGE) void clearWidget();
+  }, [me]);
   // 앱 아이콘에 답을 기다리는 질문 수를 띄운다. 로그아웃하면 지운다.
   const badge = me ? me.waitingQuestions : me === null ? 0 : undefined;
   useEffect(() => {
@@ -444,6 +451,7 @@ const AppBody = () => {
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}
           {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher />}
+          {HAS_NATIVE_BRIDGE && <WidgetSync userId={me.user.id} isLinked={Boolean(me.partner && me.couple) && !me.user.leavingOn} />}
           {!IS_NATIVE_SHELL && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
         </div>
       )}

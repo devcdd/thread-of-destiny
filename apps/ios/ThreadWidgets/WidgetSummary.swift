@@ -1,0 +1,206 @@
+import Foundation
+
+/// 서버 GET /api/widget의 답. server/widget.go의 widgetSummary와 맞춘다.
+struct WidgetSummary: Codable, Sendable {
+    struct Person: Codable, Sendable {
+        let id: String
+        let nickname: String
+        let color: String
+    }
+
+    struct Schedule: Codable, Sendable {
+        let title: String
+        let startsOn: String
+        let endsOn: String
+        let startTime: String?
+        /// both, me, partner, anniversary
+        let owner: String
+    }
+
+    struct Stats: Codable, Sendable {
+        let fullness: Int
+        let energy: Int
+        let happiness: Int
+    }
+
+    struct Pet: Codable, Sendable {
+        let name: String
+        let level: Int
+        let stats: Stats
+        let ready: Bool
+    }
+
+    struct Diary: Codable, Sendable {
+        let mine: Bool
+        let partner: Bool
+        let partnerBody: String
+        let comments: Int
+    }
+
+    struct Location: Codable, Sendable {
+        let label: String
+        let lat: Double
+        let lng: Double
+    }
+
+    struct Trip: Codable, Sendable {
+        let traveler: String
+        let name: String
+        let fromMe: Bool
+        let progress: Double
+        let arrivesAt: Date
+    }
+
+    struct MapInfo: Codable, Sendable {
+        let mine: Location?
+        let partner: Location?
+        let distanceKm: Double?
+        let trips: [Trip]?
+    }
+
+    struct Food: Codable, Sendable {
+        let no: Int
+        let name: String
+        let categories: [String]
+    }
+
+    struct Foods: Codable, Sendable {
+        let today: Food?
+        let todo: Int
+        let done: Int
+    }
+
+    let linked: Bool
+    let now: Date
+    let today: String
+    let me: Person?
+    let partner: Person?
+    let pokeTotal: Int
+    let schedule: Schedule?
+    /// mine은 상대가 돌보는 내 캐릭터, partner는 내가 돌보는 상대 캐릭터다
+    let pets: [String: Pet]?
+    let diary: Diary
+    let map: MapInfo
+    let foods: Foods
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            guard let date = parseServerDate(text) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "날짜가 아닙니다: \(text)"))
+            }
+            return date
+        }
+        return decoder
+    }()
+
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+}
+
+/// Go는 초 밑을 나노초까지 적어서 ISO8601DateFormatter가 읽지 못한다. 초 밑을 떼고 따로 더한다.
+private func parseServerDate(_ text: String) -> Date? {
+    var whole = text
+    var fraction = 0.0
+    if let dot = text.firstIndex(of: ".") {
+        let rest = text[text.index(after: dot)...]
+        let digits = rest.prefix { $0.isNumber }
+        fraction = Double("0." + digits) ?? 0
+        whole = String(text[..<dot]) + rest.dropFirst(digits.count)
+    }
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime]
+    return formatter.date(from: whole)?.addingTimeInterval(fraction)
+}
+
+/// 위젯이 그릴 것. 요약을 못 받았을 때 왜 못 받았는지도 담는다
+enum WidgetContent: Sendable {
+    /// 앱에서 로그인하지 않았다
+    case signedOut
+    /// 로그인했지만 아직 상대와 이어지지 않았다
+    case unlinked
+    /// 한 번도 받지 못했는데 지금도 연결이 안 된다
+    case unavailable
+    case ready(WidgetSummary)
+
+    var summary: WidgetSummary? {
+        if case .ready(let summary) = self { return summary }
+        return nil
+    }
+}
+
+extension WidgetSummary {
+    /// 위젯 고르기 화면과 자리표시에 쓰는 본보기. 로그인하지 않은 사람에게도 위젯이 어떻게 생겼는지 보여 준다
+    static let sample = WidgetSummary(
+        linked: true,
+        now: Date(),
+        today: Day.text(Date()),
+        me: Person(id: "me", nickname: "도윤", color: "#5b7fa6"),
+        partner: Person(id: "partner", nickname: "서연", color: "#c4697c"),
+        pokeTotal: 12,
+        schedule: Schedule(title: "제주도 여행", startsOn: Day.text(Date().addingTimeInterval(12 * 86400)), endsOn: Day.text(Date().addingTimeInterval(14 * 86400)), startTime: nil, owner: "both"),
+        pets: [
+            "mine": Pet(name: "도윤", level: 11, stats: Stats(fullness: 54, energy: 63, happiness: 72), ready: true),
+            "partner": Pet(name: "서연", level: 12, stats: Stats(fullness: 82, energy: 46, happiness: 91), ready: true),
+        ],
+        diary: Diary(mine: false, partner: true, partnerBody: "퇴근길에 붕어빵 샀는데 네 생각나서 두 개 더 샀어", comments: 0),
+        map: MapInfo(
+            mine: Location(label: "서울", lat: 37.5665, lng: 126.978),
+            partner: Location(label: "부산", lat: 35.1796, lng: 129.0756),
+            distanceKm: 325,
+            trips: [Trip(traveler: "rabbit", name: "토끼", fromMe: true, progress: 0.56, arrivesAt: Date().addingTimeInterval(80 * 60))]
+        ),
+        foods: Foods(today: Food(no: 23, name: "마라탕", categories: ["chinese", "asian"]), todo: 37, done: 43)
+    )
+}
+
+/// 서버는 날짜를 한국 시간 기준 YYYY-MM-DD로 준다
+enum Day {
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        calendar.locale = Locale(identifier: "ko_KR")
+        return calendar
+    }()
+
+    static func date(_ text: String) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    static func text(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// at이 속한 날부터 day까지 남은 날. 지났으면 0이다
+    static func daysLeft(until day: String, at: Date) -> Int {
+        guard let target = date(day) else { return 0 }
+        let from = calendar.startOfDay(for: at)
+        return max(0, calendar.dateComponents([.day], from: from, to: target).day ?? 0)
+    }
+
+    static func nextMidnight(after date: Date) -> Date {
+        calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date.addingTimeInterval(86400)
+    }
+
+    private static let weekdays = ["일", "월", "화", "수", "목", "금", "토"]
+
+    /// "12월 22일 (화)"
+    static func label(_ day: String) -> String {
+        guard let date = date(day) else { return day }
+        let parts = calendar.dateComponents([.month, .day, .weekday], from: date)
+        return "\(parts.month ?? 0)월 \(parts.day ?? 0)일 (\(weekdays[(parts.weekday ?? 1) - 1]))"
+    }
+
+    /// "12월 10일 목요일"
+    static func longLabel(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.month, .day, .weekday], from: date)
+        return "\(parts.month ?? 0)월 \(parts.day ?? 0)일 \(weekdays[(parts.weekday ?? 1) - 1])요일"
+    }
+}

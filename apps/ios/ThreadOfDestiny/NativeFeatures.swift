@@ -19,7 +19,7 @@ enum NativeFeatures {
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }
-        return list
+        return list + WidgetBridge.messages
     }()
 
     static func handle(_ type: String, _ message: [String: Any]) async throws -> Any? {
@@ -69,6 +69,8 @@ enum NativeFeatures {
         case "shake":
             ScreenShake.run(durationMs: message["durationMs"] as? Int ?? 300, amplitude: message["amplitude"] as? Double ?? 4)
             return nil
+        case _ where WidgetBridge.messages.contains(type):
+            return try WidgetBridge.handle(type, message)
         default:
             throw BridgeError("모르는 메시지입니다: \(type)")
         }

@@ -47,7 +47,7 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
 };
 
 // 상점 썸네일처럼 여러 명을 한꺼번에 그릴 때 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
-const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264") => {
+export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264") => {
   const [, , w = 220, h = 264] = crop.split(" ").map(Number);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
 };

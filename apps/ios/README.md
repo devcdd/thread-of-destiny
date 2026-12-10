@@ -55,6 +55,9 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `openInApp`, `openExternal` | `url` | 앱 안 Safari 화면이나 시스템 브라우저로 연다 |
 | `requestReview` | 없음 | 앱스토어 평가 창을 띄운다. iOS가 횟수를 제한한다 |
 | `setTheme` | `theme`: `system` `light` `dark` | 상태 표시줄과 탭바 색을 맞추고 다음 실행을 위해 저장한다 |
+| `widgetState` | 없음 | 위젯에 넘겨 둔 것을 돌려준다. `hasToken`은 위젯 토큰이 있는지, `assetsKey`는 갖고 있는 그림의 key다 |
+| `widgetSession` | `token`: 위젯 토큰이나 `null` | 위젯이 서버를 부를 때 쓸 토큰을 App Group에 둔다. 앞의 토큰과 다르면 그림과 받아 둔 요약을 지우고, `null`이면 모두 지운다 |
+| `widgetAssets` | `key`, `images`: 이름과 PNG data URL의 짝 | 위젯에 그릴 그림을 App Group 폴더에 통째로 바꿔 넣는다 |
 | `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 
 앱에서 웹으로는 두 가지를 부른다.
@@ -68,6 +71,17 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `pushOpened` | 같음 | 사용자가 알림을 눌렀다 |
 
 앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
+
+## 홈 화면 위젯
+
+위젯은 `ThreadWidgetsExtension` 타깃(`ThreadWidgets/`)에 있고, 앱과는 App Group `group.kr.co.cdd.threadofdestiny`로 토큰과 그림을 나눈다. 둘이 같이 쓰는 코드는 `Shared/`에 둔다.
+
+- 위젯은 웹뷰의 로그인 정보를 못 읽는다. 그래서 웹이 서버에서 위젯 토큰을 따로 받아 `widgetSession`으로 앱에 넘긴다(`apps/web/src/widget.ts`). 이 토큰으로는 `GET /api/widget`의 요약 읽기와 `POST /api/widget/poke`만 된다.
+- 캐릭터는 웹의 `parts.js`가 SVG로 그려서 위젯이 직접 그리지 못한다. 웹이 PNG로 만들어 `widgetAssets`로 넘기고(`apps/web/src/widgetAssets.tsx`), 위젯은 그 파일을 읽는다. 캐릭터 모습이 바뀔 때만 다시 보낸다.
+- 그림 이름은 `mine-full-normal`, `partner-head`, `poke-idle`, `traveler-rabbit`, `icon-foodbook` 같은 꼴이다. `mine`은 상대가 돌보는 내 캐릭터, `partner`는 내가 돌보는 상대 캐릭터다. 웹에서 이름이나 크기를 바꾸면 위젯의 `widgetAsset("…")` 쪽도 같이 고친다.
+- 위젯마다 서버를 따로 부르지 않게, 20초 안에 받은 요약은 App Group의 파일에서 읽는다. 연결이 끊기면 마지막으로 받은 요약을 그린다.
+- 위젯 타깃은 App Group capability가 필요하다. 자동 서명이 App ID `kr.co.cdd.threadofdestiny.widgets`와 App Group을 만들어 준다.
+- 글꼴은 `ThreadWidgets/KyoboHand.otf`다. 글꼴 가족 이름이 없는 파일은 iOS가 등록하지 않아서 이름을 채운 파일을 쓴다.
 
 ## 앱 아이콘
 
