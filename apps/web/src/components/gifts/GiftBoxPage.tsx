@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { exchangeGift, type IGift, type IMe, type TGiftKind } from "../../api";
-import { formatDayLabel } from "../../dates";
+import { applyGift, type IGift, type IMe, type TGiftKind } from "../../api";
+import { formatDayLabel, formatRelativeTime } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { queryKeys, useGifts, useReceivedGifts } from "../../queries";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
-import { Button, cx, Modal, YarnIcon } from "../ui";
+import { Button, cx, HeartIcon, Modal } from "../ui";
 import { GiftArt } from "./GiftArt";
 
 const goBack = goBackOr("/gifts");
@@ -19,14 +19,16 @@ interface IColors {
 
 /**
  * 상대에게 받은 선물을 종류별로 모아 보고, 받은 순서대로 늘어놓는다. 종류를 누르면 그 선물만 본다.
- * 선물 하나를 누르면 실타래로 바꿀 수 있다. 바꾼 선물은 여기서 빠지고, 보낸 사람에게는 알리지 않는다
+ * 선물 하나를 누르면 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 쓴 선물은 여기서 빠지고, 보낸 사람에게는 알리지 않는다.
+ * 아래에는 두 사람이 주고받은 기록을 둔다
  */
 export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const receivedQuery = useReceivedGifts();
   // 상점 순서와 이름을 그대로 쓰려고 상점 목록을 같이 받는다. 선물 화면에서 왔으면 캐시에 있다.
-  const catalog = useGifts().data?.catalog;
+  const giftsData = useGifts().data;
+  const catalog = giftsData?.catalog;
   const [picked, setPicked] = useState<TGiftKind>();
-  const [exchanging, setExchanging] = useState<IGift>();
+  const [opened, setOpened] = useState<IGift>();
   const received = receivedQuery.data?.gifts;
   const partnerName = me.partner?.nickname ?? "상대";
 
@@ -86,7 +88,7 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
             {shown && shown.length > 0 ? (
               <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {shown.map(gift => (
-                  <ReceivedTile key={gift.id} gift={gift} today={me.today} accent={colors.partner} onOpen={() => setExchanging(gift)} />
+                  <ReceivedTile key={gift.id} gift={gift} today={me.today} accent={colors.partner} onOpen={() => setOpened(gift)} />
                 ))}
               </ul>
             ) : (
@@ -95,12 +97,15 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               </p>
             )}
             {shown && shown.length > 0 && (
-              <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">선물을 누르면 실타래로 바꿀 수 있어요. {partnerName}님에게는 알리지 않아요.</p>
+              <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
+                선물을 누르면 써서 {partnerName}님 캐릭터에 애정 경험치를 쌓을 수 있어요. {partnerName}님에게는 알리지 않아요.
+              </p>
             )}
           </section>
+          {giftsData && <History gifts={giftsData.gifts} partnerName={partnerName} colors={colors} />}
         </>
       )}
-      {exchanging && <ExchangeModal gift={exchanging} partnerName={partnerName} accent={colors.partner} onClose={() => setExchanging(undefined)} />}
+      {opened && <UseModal gift={opened} partnerName={partnerName} accent={colors.partner} onClose={() => setOpened(undefined)} />}
     </main>
   );
 };
@@ -120,21 +125,22 @@ const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: str
   </li>
 );
 
-const ExchangeModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partnerName: string; accent: string; onClose: () => void }) => {
+const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partnerName: string; accent: string; onClose: () => void }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const value = gift.exchangeValue ?? 0;
+  const xp = gift.useXp ?? 0;
 
-  const exchange = async () => {
+  const use = async () => {
     setIsSaving(true);
     setError(undefined);
     try {
-      const result = await exchangeGift(gift.id);
-      // 선물 화면의 실타래, 선물함 목록을 다시 받는다.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-      toast(`${josa(gift.name, "을", "를")} 실타래 ${result.exchanged}개로 바꿨어요. 이제 ${result.points.toLocaleString("ko-KR")}개예요`);
+      const result = await applyGift(gift.id);
+      haptic("success");
+      // 선물함 목록과 주고받은 기록, 연인 키우기의 애정 레벨을 다시 받는다.
+      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.gifts }), queryClient.invalidateQueries({ queryKey: queryKeys.pet })]);
+      toast(`${josa(gift.name, "을", "를")} 써서 애정 경험치가 ${result.xp.toLocaleString("ko-KR")} 올랐어요. 이제 ${result.affection.level}레벨이에요`);
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -144,23 +150,79 @@ const ExchangeModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; pa
     }
   };
 
+  if (gift.keepsake) {
+    return (
+      <Modal label={gift.name} title={gift.name} onClose={onClose}>
+        <GiftArt kind={gift.kind} accent={accent} className="mx-auto size-32" />
+        <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">
+          {partnerName}님이 보낸 {josa(gift.name, "은", "는")} 쓸 수 없어요. 선물함에 간직해 둬요.
+        </p>
+        <div className="mt-5 flex justify-end">
+          <Button onClick={onClose}>닫기</Button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal label={`${gift.name} 바꾸기`} title={`${gift.name} 실타래로 바꾸기`} onClose={onClose}>
+    <Modal label={`${gift.name} 쓰기`} title={`${gift.name} 쓰기`} onClose={onClose}>
       <GiftArt kind={gift.kind} accent={accent} className="mx-auto size-32" />
       <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
-        <YarnIcon />
-        <span className="tabular-nums">실타래 {value.toLocaleString("ko-KR")}개를 받아요</span>
+        <HeartIcon filled className="size-4 text-thread" />
+        <span className="tabular-nums">애정 경험치가 {xp.toLocaleString("ko-KR")} 쌓여요</span>
       </div>
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted">
-        바꾼 선물은 선물함에서 사라지고 되돌릴 수 없어요. {partnerName}님에게는 알리지 않아요.
+        {partnerName}님 캐릭터에 쌓여요. 쓴 선물은 선물함에서 사라지고 되돌릴 수 없어요. {partnerName}님에게는 알리지 않아요.
       </p>
       {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={value <= 0 || isSaving} onClick={() => void exchange()}>
-          {isSaving ? "바꾸는 중" : "실타래로 바꾸기"}
+        <Button variant="primary" disabled={xp <= 0 || isSaving} onClick={() => void use()}>
+          {isSaving ? "쓰는 중" : "쓰기"}
         </Button>
       </div>
     </Modal>
+  );
+};
+
+// 주고받은 기록은 처음에 이만큼만 보이고 나머지는 더보기로 편다.
+const HISTORY_PREVIEW = 5;
+
+const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: IColors }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const shown = isExpanded ? gifts : gifts.slice(0, HISTORY_PREVIEW);
+  const hidden = gifts.length - shown.length;
+  return (
+    <section className="mt-6">
+      <h2 className="px-1 font-bold">주고받은 기록</h2>
+      {gifts.length === 0 ? (
+        <p className="mt-2.5 rounded-3xl border border-line bg-card px-5 py-4 text-center text-[0.85rem] text-muted">아직 주고받은 선물이 없어요</p>
+      ) : (
+        <div className="mt-2.5 rounded-3xl border border-line bg-card px-4">
+          <ul className="flex flex-col">
+            {shown.map(gift => (
+              <li key={gift.id} className="flex items-center gap-2.5 border-b border-line py-2 last:border-b-0">
+                <GiftArt kind={gift.kind} small accent={gift.fromMe ? colors.mine : colors.partner} className="size-8 shrink-0" />
+                <p className="min-w-0 flex-1 truncate text-[0.85rem]">
+                  {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 보냈어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
+                  {gift.used && <span className="text-muted"> · 씀</span>}
+                </p>
+                <span className="shrink-0 text-[0.75rem] text-muted">{formatRelativeTime(gift.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+          {gifts.length > HISTORY_PREVIEW && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              onClick={() => setIsExpanded(value => !value)}
+              className="w-full border-t border-line py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60"
+            >
+              {isExpanded ? "접기" : `더보기 ${hidden}개`}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 };

@@ -21,8 +21,8 @@ const pointsPerFeverEntry = 200
 // 어드민이 한 번에 주거나 거둘 수 있는 실타래
 const maxPointGrant = 100000
 
-// 받은 선물을 실타래로 바꾸면 산 값에서 이만큼 빼고 돌려준다.
-const giftExchangeFee = 100
+// 받은 선물을 쓰면 산 값에 이만큼 곱한 애정 경험치가 보낸 사람 캐릭터에 쌓인다. 내가 키우는 캐릭터가 그 캐릭터라서 레벨 보상도 쓴 사람이 받는다.
+const giftXPPerPoint = 2
 
 // 지난 날짜 쓰기 이용권 한 장 값과 한 번에 살 수 있는 장 수
 const (
@@ -38,6 +38,10 @@ type giftItem struct {
 	Kind  string `json:"kind"`
 	Name  string `json:"name"`
 	Price int    `json:"price"`
+	// 받은 사람이 쓸 수 없고 선물함에 간직만 하는 선물
+	Keepsake bool `json:"keepsake,omitempty"`
+	// 받은 사람이 쓰면 쌓이는 애정 경험치. 간직만 하는 선물은 0이다.
+	XP int `json:"xp"`
 }
 
 // giftCatalog는 선물 상점이다. 가격은 서버가 정하고 화면은 이 목록을 받아 그린다.
@@ -51,6 +55,22 @@ var giftCatalog = []giftItem{
 	{Kind: "donut", Name: "도넛", Price: 400},
 	{Kind: "macaron", Name: "마카롱", Price: 450},
 	{Kind: "heart-chocolate", Name: "하트 초콜릿", Price: 500},
+	{Kind: "pepero", Name: "빼빼로", Price: 300},
+	{Kind: "star", Name: "작은 별", Price: 99999, Keepsake: true},
+}
+
+func init() {
+	for i := range giftCatalog {
+		giftCatalog[i].XP = giftUseXP(giftCatalog[i].Kind, giftCatalog[i].Price)
+	}
+}
+
+// giftUseXP는 kind 선물(산 값 price)을 쓰면 쌓이는 애정 경험치다. 상점에서 뺀 선물도 산 값으로 센다.
+func giftUseXP(kind string, price int) int {
+	if item, ok := findGift(kind); ok && item.Keepsake {
+		return 0
+	}
+	return price * giftXPPerPoint
 }
 
 func findGift(kind string) (giftItem, bool) {
@@ -77,13 +97,15 @@ type gift struct {
 	// 주고받은 날(한국 날짜). 캘린더가 이 날 칸에 선물 그림을 넣는다.
 	Day    string     `json:"day"`
 	SeenAt *time.Time `json:"seenAt"`
-	// 받은 사람이 실타래로 바꿨는지. 보낸 사람이 보는 목록에서는 늘 false다.
-	Exchanged bool `json:"exchanged"`
-	// 받은 사람이 지금 바꾸면 받을 실타래. 바꿀 수 없으면(보낸 선물, 이미 바꾼 선물) 0이다.
-	ExchangeValue int `json:"exchangeValue"`
+	// 받은 사람이 썼는지. 예전에 실타래로 바꾼 선물도 쓴 것으로 친다. 보낸 사람이 보는 목록에서는 늘 false다.
+	Used bool `json:"used"`
+	// 받은 사람이 지금 쓰면 쌓이는 애정 경험치. 쓸 수 없으면(보낸 선물, 이미 쓴 선물, 간직만 하는 선물) 0이다.
+	UseXP int `json:"useXp"`
+	// 쓸 수 없고 간직만 하는 선물인지
+	Keepsake bool `json:"keepsake,omitempty"`
 }
 
-// giftCols는 scanGift가 읽는 칸이다. $1은 보는 사람이고, 교환 여부는 받은 사람에게만 보여 준다.
+// giftCols는 scanGift가 읽는 칸이다. $1은 보는 사람이고, 쓴 여부는 받은 사람에게만 보여 준다.
 const giftCols = `id::text, kind, from_user_id = $1, created_at, seen_at, (exchanged_at is not null and to_user_id = $1), price`
 
 func scanGift(row pgx.CollectableRow) (gift, error) {
@@ -91,16 +113,17 @@ func scanGift(row pgx.CollectableRow) (gift, error) {
 		g     gift
 		price int
 	)
-	if err := row.Scan(&g.ID, &g.Kind, &g.FromMe, &g.CreatedAt, &g.SeenAt, &g.Exchanged, &price); err != nil {
+	if err := row.Scan(&g.ID, &g.Kind, &g.FromMe, &g.CreatedAt, &g.SeenAt, &g.Used, &price); err != nil {
 		return g, err
 	}
-	if !g.FromMe && !g.Exchanged {
-		g.ExchangeValue = exchangeValueOf(price)
+	if !g.FromMe && !g.Used {
+		g.UseXP = giftUseXP(g.Kind, price)
 	}
 	g.Day = formatDay(dayOf(g.CreatedAt))
 	g.Name = "선물"
 	if item, ok := findGift(g.Kind); ok {
 		g.Name = item.Name
+		g.Keepsake = item.Keepsake
 	}
 	return g, nil
 }
@@ -217,7 +240,6 @@ func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
 		"pointsPerEntry": pointsPerEntry,
 		"pointsPerFever": pointsPerFeverEntry,
 		"passPrice":      passPrice,
-		"exchangeFee":    giftExchangeFee,
 		// 오늘이 기념일이면 그 이름(예: 300일, 1주년, 도윤 생일). 화면이 피버타임을 알린다.
 		"feverToday": feverTitle,
 		"catalog":    giftCatalog,
@@ -272,7 +294,7 @@ func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true}
+	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true, Keepsake: item.Keepsake}
 	if err := tx.QueryRow(ctx, `insert into gifts (from_user_id, to_user_id, kind, price) values ($1, $2, $3, $4) returning id::text, created_at`,
 		u.ID, partner, item.Kind, item.Price).Scan(&g.ID, &g.CreatedAt); err != nil {
 		a.internalError(w, r, err)
@@ -466,7 +488,7 @@ func (a *app) handleAdminGrantPoints(w http.ResponseWriter, r *http.Request) {
 // 선물함에 한 번에 내려 주는 받은 선물 수
 const receivedGiftsMax = 500
 
-// GET /api/gifts/received — 지금 상대에게 받은 선물 가운데 실타래로 바꾸지 않은 것을 모두(최근 것부터). 선물함이 종류별로 모아 보여 준다.
+// GET /api/gifts/received — 지금 상대에게 받은 선물 가운데 쓰지 않은 것을 모두(최근 것부터). 선물함이 종류별로 모아 보여 준다.
 func (a *app) handleReceivedGifts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
@@ -508,13 +530,8 @@ func (a *app) giftsBetween(ctx context.Context, u user, from, to day) ([]gift, e
 	return pgx.CollectRows(rows, scanGift)
 }
 
-// exchangeValueOf는 price에 산 선물을 실타래로 바꿀 때 돌려줄 양이다.
-func exchangeValueOf(price int) int {
-	return max(price-giftExchangeFee, 0)
-}
-
-// POST /api/gifts/{id}/exchange — 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다.
-func (a *app) handleExchangeGift(w http.ResponseWriter, r *http.Request) {
+// POST /api/gifts/{id}/use — 받은 선물을 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 보낸 사람에게는 알리지 않는다.
+func (a *app) handleUseGift(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(r)
 	id := r.PathValue("id")
@@ -524,27 +541,37 @@ func (a *app) handleExchangeGift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	// 바꾼 때를 먼저 적어서 두 번 눌러도 한 번만 돌려준다. 열어 보지 않은 선물이면 열어 본 것으로도 둔다.
-	var price int
-	err = tx.QueryRow(ctx, `update gifts set exchanged_at = now(), seen_at = coalesce(seen_at, now())
-		where id::text = $1 and to_user_id = $2 and exchanged_at is null returning price`, id, u.ID).Scan(&price)
+	partner, err := a.partnerID(ctx, tx, u)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	// 두 번 눌러도 한 번만 쌓이게 선물 행을 잠그고 아직 쓰지 않았는지 본다.
+	var (
+		kind  string
+		price int
+	)
+	err = tx.QueryRow(ctx, `select kind, price from gifts
+		where id::text = $1 and to_user_id = $2 and from_user_id = $3 and exchanged_at is null for update`, id, u.ID, partner).Scan(&kind, &price)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, "바꿀 수 있는 선물이 아니에요. 이미 바꾼 선물일 수 있어요")
+		writeError(w, http.StatusConflict, "쓸 수 있는 선물이 아니에요. 이미 쓴 선물일 수 있어요")
 		return
 	}
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	value := exchangeValueOf(price)
-	if value > 0 {
-		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, gift_id) values ($1, $2, 'exchange', $3::uuid)`,
-			u.ID, value, id); err != nil {
-			a.internalError(w, r, err)
-			return
-		}
+	xp := giftUseXP(kind, price)
+	if xp == 0 {
+		writeError(w, http.StatusConflict, "이 선물은 쓸 수 없어요. 선물함에 간직해 둬요")
+		return
 	}
-	points, err := pointsOf(ctx, tx, u.ID)
+	// 열어 보지 않은 선물이면 열어 본 것으로도 둔다.
+	if _, err := tx.Exec(ctx, `update gifts set exchanged_at = now(), seen_at = coalesce(seen_at, now()), xp = $2 where id::text = $1`, id, xp); err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	affection, err := petAffectionOf(ctx, tx, partner, true)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -553,7 +580,7 @@ func (a *app) handleExchangeGift(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"points": points, "exchanged": value})
+	writeJSON(w, http.StatusOK, map[string]any{"xp": xp, "affection": affection})
 }
 
 // POST /api/passes/buy — 실타래로 지난 날짜 쓰기 이용권을 count장 산다.

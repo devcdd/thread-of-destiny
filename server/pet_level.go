@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-// 애정 레벨. 상대 캐릭터를 돌봐서 배부름, 기운, 기분이 실제로 오른 양이 경험치다.
+// 애정 레벨. 상대 캐릭터를 돌봐서 배부름, 기운, 기분이 실제로 오른 양과 상대에게 받은 선물을 쓴 양이 경험치다.
 // 게이지가 100이면 더 돌봐도 오르지 않아서, 자주 들여다보고 모자란 만큼 채워야 쌓인다.
 //
 // 레벨 L이 되는 데 필요한 누적 경험치는 petLevelXPUnit*(L-1)^2다. 초반은 하루에 몇 레벨씩 오르고 갈수록 느려진다.
@@ -88,7 +88,9 @@ type petQueryer interface {
 
 func petAffectionOf(ctx context.Context, q petQueryer, petID string, withRewards bool) (petAffection, error) {
 	var xp int
-	if err := q.QueryRow(ctx, `select coalesce(sum(xp), 0)::int from pet_cares where to_user_id = $1`, petID).Scan(&xp); err != nil {
+	// 돌보기로 쌓인 경험치에, 캐릭터 주인이 보낸 선물을 상대가 써서 쌓인 경험치를 더한다.
+	if err := q.QueryRow(ctx, `select (coalesce((select sum(xp) from pet_cares where to_user_id = $1), 0)
+		+ coalesce((select sum(xp) from gifts where from_user_id = $1), 0))::int`, petID).Scan(&xp); err != nil {
 		return petAffection{}, err
 	}
 	level := petLevelOf(xp)

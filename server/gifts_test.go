@@ -12,18 +12,27 @@ func TestGiftCatalog(t *testing.T) {
 			t.Fatalf("선물 종류가 겹칩니다: %s", item.Kind)
 		}
 		seen[item.Kind] = true
+		if item.Name == "" {
+			t.Errorf("%s 이름이 비어 있습니다", item.Kind)
+		}
+		if item.Keepsake {
+			continue
+		}
 		if item.Price < 300 || item.Price > 500 {
 			t.Errorf("%s 가격 %d가 300~500 밖입니다", item.Kind, item.Price)
 		}
 		if item.Price%50 != 0 {
 			t.Errorf("%s 가격 %d는 50 단위여야 합니다", item.Kind, item.Price)
 		}
-		if item.Name == "" {
-			t.Errorf("%s 이름이 비어 있습니다", item.Kind)
-		}
 	}
-	if len(giftCatalog) != 8 {
-		t.Fatalf("선물은 8종이어야 합니다: %d", len(giftCatalog))
+	if len(giftCatalog) != 10 {
+		t.Fatalf("선물은 10종이어야 합니다: %d", len(giftCatalog))
+	}
+	if star, ok := findGift("star"); !ok || star.Price != 99999 || !star.Keepsake {
+		t.Fatalf("작은 별 = %+v, %v", star, ok)
+	}
+	if pepero, ok := findGift("pepero"); !ok || pepero.Price != 300 || pepero.Keepsake {
+		t.Fatalf("빼빼로 = %+v, %v", pepero, ok)
 	}
 }
 
@@ -90,13 +99,17 @@ func TestCheckPointGrant(t *testing.T) {
 	}
 }
 
-func TestExchangeValue(t *testing.T) {
+func TestGiftUseXP(t *testing.T) {
 	for _, item := range giftCatalog {
-		if got := exchangeValueOf(item.Price); got != item.Price-100 || got <= 0 {
-			t.Errorf("%s 교환 값 = %d", item.Kind, got)
+		want := item.Price * 2
+		if item.Keepsake {
+			want = 0
+		}
+		if got := giftUseXP(item.Kind, item.Price); got != want || item.XP != want {
+			t.Errorf("%s 경험치 = %d, 상점 %d, want %d", item.Kind, got, item.XP, want)
 		}
 	}
-	if exchangeValueOf(50) != 0 {
-		t.Error("수수료보다 싼 선물은 0이어야 합니다")
+	if giftUseXP("diamond", 700) != 1400 {
+		t.Error("상점에서 뺀 선물도 산 값의 두 배여야 합니다")
 	}
 }

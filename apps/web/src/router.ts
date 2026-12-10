@@ -31,6 +31,7 @@ export type TRoute =
   | { name: "map" }
   | { name: "gifts" }
   | { name: "gift-box" }
+  | { name: "gift-shop" }
   | { name: "foods" }
   | { name: "pet"; mine: boolean };
 
@@ -61,6 +62,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings/map") return { name: "map" };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };
+  if (path === "/gifts/shop") return { name: "gift-shop" };
   if (path === "/gifts/foods") return { name: "foods" };
   if (path === "/gifts/pet") return { name: "pet", mine: params.get("view") === "mine" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);

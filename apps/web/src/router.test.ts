@@ -17,6 +17,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/settings/map")).toEqual({ name: "map" });
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
+    expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });
     expect(parseRoute("/gifts/pet")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/gifts/pet?view=mine")).toEqual({ name: "pet", mine: true });
     expect(parseRoute("/admin")).toEqual({ name: "admin" });

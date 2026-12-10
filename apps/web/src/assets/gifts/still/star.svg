@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="작은 별">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 13 Q19 24 30 24 Q19 24 19 35 Q19 24 8 24 Q19 24 19 13 Z" class="tod-dd-a" stroke="none"/>
+    <path d="M19 13 Q19 24 30 24 Q19 24 19 35 Q19 24 8 24 Q19 24 19 13 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    <path d="M101 19.2 Q101 24 105.8 24 Q101 24 101 28.8 Q101 24 96.2 24 Q101 24 101 19.2 Z" class="tod-dd-a" stroke="none"/>
+    <path d="M101 19.2 Q101 24 105.8 24 Q101 24 101 28.8 Q101 24 96.2 24 Q101 24 101 19.2 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    <path d="M102 88.5 Q102 98 111.5 98 Q102 98 102 107.5 Q102 98 92.5 98 Q102 98 102 88.5 Z" class="tod-dd-a" stroke="none"/>
+    <path d="M102 88.5 Q102 98 111.5 98 Q102 98 102 107.5 Q102 98 92.5 98 Q102 98 102 88.5 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    <path d="M18 91.1 Q18 96 22.9 96 Q18 96 18 100.9 Q18 96 13.1 96 Q18 96 18 91.1 Z" class="tod-dd-a" stroke="none"/>
+    <path d="M18 91.1 Q18 96 22.9 96 Q18 96 18 100.9 Q18 96 13.1 96 Q18 96 18 91.1 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    <g transform="rotate(-4 60 64)">
+    <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="#f4cf5e" stroke="none" transform="translate(0.9 0.9)"/>
+    <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
+    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
+    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
+    <path d="M55 70 Q60 74.5 65 70" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M42.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
+    <path d="M70.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
+    </g>
+  </g>
+</svg>

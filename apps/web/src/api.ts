@@ -803,10 +803,24 @@ export interface IGiftItem {
   name: string;
   /** 실타래 수 */
   price: number;
+  /** 받은 사람이 쓸 수 없고 선물함에 간직만 하는 선물 */
+  keepsake?: boolean;
+  /** 받은 사람이 쓰면 쌓이는 애정 경험치. 간직만 하는 선물은 0 */
+  xp?: number;
 }
 
 /** 웹 그림 파일(assets/gifts/<kind>.svg)과 맞춘다 */
-export type TGiftKind = "candy" | "lollipop" | "cookie" | "gummy-bear" | "chocolate-bar" | "donut" | "macaron" | "heart-chocolate";
+export type TGiftKind =
+  | "candy"
+  | "lollipop"
+  | "cookie"
+  | "gummy-bear"
+  | "chocolate-bar"
+  | "donut"
+  | "macaron"
+  | "heart-chocolate"
+  | "pepero"
+  | "star";
 
 export interface IGift {
   id: string;
@@ -820,10 +834,12 @@ export interface IGift {
   day: string;
   /** 받은 사람이 열어 본 때. 아직이면 null */
   seenAt: string | null;
-  /** 받은 사람이 실타래로 바꿨는지. 보낸 사람에게는 늘 false로 온다. 예전 서버는 보내지 않는다 */
-  exchanged?: boolean;
-  /** 받은 사람이 지금 바꾸면 받을 실타래. 바꿀 수 없으면 0 */
-  exchangeValue?: number;
+  /** 받은 사람이 썼는지. 예전에 실타래로 바꾼 선물도 쓴 것으로 온다. 보낸 사람에게는 늘 false로 온다 */
+  used?: boolean;
+  /** 받은 사람이 지금 쓰면 쌓이는 애정 경험치. 쓸 수 없으면 0 */
+  useXp?: number;
+  /** 쓸 수 없고 간직만 하는 선물인지 */
+  keepsake?: boolean;
 }
 
 export interface IGifts {
@@ -834,8 +850,6 @@ export interface IGifts {
   pointsPerFever: number;
   /** 지난 날짜 쓰기 이용권 한 장 값(실타래). 예전 서버는 보내지 않는다 */
   passPrice?: number;
-  /** 받은 선물을 실타래로 바꿀 때 산 값에서 빼는 실타래 */
-  exchangeFee?: number;
   /** 오늘이 기념일이면 그 이름(예: 300일, 1주년, 도윤 생일) */
   feverToday: string | null;
   catalog: IGiftItem[];
@@ -969,8 +983,8 @@ export const claimPetLevelReward = (level = 0) =>
 export const drainPetGauge = (whose: "partner" | "mine", gauge: keyof IPetState["stats"]) =>
   request<void>("/api/pet/dev/drain", { method: "POST", body: JSON.stringify({ whose, gauge }) });
 
-/** 받은 선물을 실타래로 바꾼다. 보낸 사람에게는 알리지 않는다 */
-export const exchangeGift = (id: string) => request<{ points: number; exchanged: number }>(`/api/gifts/${id}/exchange`, { method: "POST" });
+/** 받은 선물을 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 보낸 사람에게는 알리지 않는다 */
+export const applyGift = (id: string) => request<{ xp: number; affection: IPetAffection }>(`/api/gifts/${id}/use`, { method: "POST" });
 
 /** 실타래로 지난 날짜 쓰기 이용권을 count장 산다 */
 export const buyPasses = (count: number) =>

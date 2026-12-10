@@ -469,9 +469,11 @@ create table if not exists gifts (
     price int not null check (price > 0),
     created_at timestamptz not null default now(),
     seen_at timestamptz,
-    -- 받은 사람이 실타래로 바꾼 때. 보낸 사람에게는 알리지 않고 보낸 기록도 그대로 보여 준다.
+    -- 받은 사람이 선물을 쓴 때. 처음에는 실타래로 바꿨고 지금은 애정 경험치로 쓴다. 보낸 사람에게는 알리지 않고 보낸 기록도 그대로 보여 준다.
     exchanged_at timestamptz
 );
+-- 받은 사람이 선물을 써서 보낸 사람 캐릭터에 쌓은 애정 경험치. 실타래로 바꾼 예전 선물은 0이다.
+alter table gifts add column if not exists xp int not null default 0;
 create index if not exists gifts_to_user on gifts (to_user_id, created_at desc);
 create index if not exists gifts_from_user on gifts (from_user_id, created_at desc);
 -- 선물 기능을 넣기 전에 남긴 끄적끄적도 한 번만 실타래로 쳐 준다. 그때는 기념일을 따지지 않고 모두 100개씩이다.
