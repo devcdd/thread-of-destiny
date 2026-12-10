@@ -101,7 +101,7 @@ sips -s format png /tmp/icon.jpg --out apps/ios/ThreadOfDestiny/Assets.xcassets/
 
 아카이브, 업로드, 스토어 이미지 교체, 심사 제출은 개인 도구인 `cdd-asc`로 한다. App Store Connect API 키와 설정은 `~/.config/appstoreconnect/`에 있고 저장소에는 두지 않는다. 처음 쓰는 맥이면 `cdd-asc doctor`로 키와 Xcode를 먼저 확인한다.
 
-1. `Config/Shared.xcconfig`의 버전을 올리고 커밋한다. 스토어에 보이는 버전은 `MARKETING_VERSION`이고, 같은 버전으로 빌드만 다시 올릴 때는 `CURRENT_PROJECT_VERSION`을 올린다.
+1. `Config/Shared.xcconfig`의 버전을 올리고 커밋한다. 스토어에 보이는 버전은 `MARKETING_VERSION`이고, 같은 버전으로 빌드만 다시 올릴 때는 `CURRENT_PROJECT_VERSION`을 올린다. `MARKETING_VERSION`을 올릴 때는 `CURRENT_PROJECT_VERSION`을 1로 되돌려서 빌드 번호를 버전마다 1부터 센다. 1.3.0까지는 버전이 바뀌어도 이어서 세서 10까지 갔다.
 2. 화면이 바뀌었으면 스토어 이미지를 다시 뽑는다. DeviceHub에서 iPhone Duo를 펼쳐 둔 채로 저장소 루트에서 `pnpm promo`를 돌린다. 끝나면 `dist/promo` 아래 이미지를 열어서 빈 화면이나 팝업에 가린 장이 없는지 본다.
 3. 사전 검사 결과와 실행할 일을 미리 본다. 이미 출시된 버전이거나 같은 빌드가 올라가 있으면 여기서 알려 준다. 이미지를 바꾸지 않는 배포에서는 `--screenshots`를 뺀다.
 
