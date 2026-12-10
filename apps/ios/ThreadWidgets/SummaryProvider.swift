@@ -22,14 +22,17 @@ struct SummaryProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<SummaryEntry>) -> Void) {
         Task {
-            let now = Date()
             let content = await WidgetAPI.content()
-            let midnight = Day.nextMidnight(after: now)
-            let refresh = now.addingTimeInterval(Self.refreshSeconds)
-            var entries = [SummaryEntry(date: now, content: content)]
-            if midnight < refresh { entries.append(SummaryEntry(date: midnight, content: content)) }
-            completion(Timeline(entries: entries, policy: .after(min(refresh, midnight.addingTimeInterval(60)))))
+            let plan = Self.plan(from: Date())
+            completion(Timeline(entries: plan.dates.map { SummaryEntry(date: $0, content: content) }, policy: .after(plan.reload)))
         }
+    }
+
+    /// 엔트리를 둘 시각과 다시 받을 시각. 다시 받기 전에 자정이 끼면 자정에도 한 번 그린다.
+    static func plan(from now: Date) -> (dates: [Date], reload: Date) {
+        let midnight = Day.nextMidnight(after: now)
+        let refresh = now.addingTimeInterval(refreshSeconds)
+        return (midnight < refresh ? [now, midnight] : [now], min(refresh, midnight.addingTimeInterval(60)))
     }
 
     /// 위젯 고르기 화면에서는 로그인하지 않은 사람에게도 본보기를 보여 준다

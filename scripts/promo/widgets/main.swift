@@ -74,8 +74,8 @@ Task { @MainActor in
     draw("poke", .systemSmall, small, PokeWidgetView(entry: PokeEntry(date: now, content: content, hits: 0, total: summary.pokeTotal)))
     draw("schedule", .systemSmall, small, ScheduleWidgetView(entry: entry))
     draw("write", .systemSmall, small, WriteWidgetView(entry: entry))
-    draw("food", .systemSmall, small, FoodWidgetView(entry: entry))
-    draw("food-medium", .systemMedium, medium, FoodWidgetView(entry: entry))
+    draw("food", .systemSmall, small, FoodWidgetView(entry: FoodEntry(date: now, content: content, style: .bar)))
+    draw("food-medium", .systemMedium, medium, FoodWidgetView(entry: FoodEntry(date: now, content: content, style: .bar)))
     draw("pet", .systemSmall, small, PetWidgetView(entry: PetEntry(date: now, content: content, choice: "partner")))
     draw("pet-medium", .systemMedium, medium, PetWidgetView(entry: PetEntry(date: now, content: content, choice: "partner")))
     for (name, family, size) in [("map-medium", WidgetFamily.systemMedium, medium), ("map-large", .systemLarge, large)] {
