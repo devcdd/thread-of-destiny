@@ -29,11 +29,18 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const catalog = giftsData?.catalog;
   const [picked, setPicked] = useState<TGiftKind>();
   const [opened, setOpened] = useState<IGift>();
+  const [showsMissing, setShowsMissing] = useState(false);
   const received = receivedQuery.data?.gifts;
   const partnerName = me.partner?.nickname ?? "상대";
 
-  const countOf = (kind: TGiftKind) => received?.filter(gift => gift.kind === kind).length ?? 0;
+  const counts = new Map<TGiftKind, number>();
+  for (const gift of received ?? []) counts.set(gift.kind, (counts.get(gift.kind) ?? 0) + 1);
+  const countOf = (kind: TGiftKind) => counts.get(kind) ?? 0;
   const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
+  // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
+  const owned = catalog?.filter(item => countOf(item.kind) > 0) ?? [];
+  const missing = catalog?.filter(item => countOf(item.kind) === 0) ?? [];
+  const tiles = showsMissing ? [...owned, ...missing] : owned;
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -47,8 +54,8 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <p className="mt-1 px-1 text-[0.9rem] text-muted">
             {partnerName}님에게 받은 선물 <span className="font-bold text-ink tabular-nums">{received.length}</span>개
           </p>
-          <ul className="mt-3 grid grid-cols-4 gap-2">
-            {catalog.map(item => {
+          <ul className="mt-3 grid grid-cols-4 gap-2 empty:hidden">
+            {tiles.map(item => {
               const count = countOf(item.kind);
               const isPicked = picked === item.kind;
               return (
@@ -75,6 +82,16 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               );
             })}
           </ul>
+          {missing.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={showsMissing}
+              onClick={() => setShowsMissing(value => !value)}
+              className="mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60"
+            >
+              {showsMissing ? "아직 못 받은 선물 접기" : `아직 못 받은 선물 ${missing.length}종 보기`}
+            </button>
+          )}
 
           <section className="mt-6">
             <h2 className="flex items-baseline gap-2 px-1 font-bold">

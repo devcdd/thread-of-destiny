@@ -1,38 +1,49 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestGiftCatalog(t *testing.T) {
 	seen := map[string]bool{}
+	closed := map[string]bool{}
+	group := ""
 	for _, item := range giftCatalog {
 		if seen[item.Kind] {
 			t.Fatalf("선물 종류가 겹칩니다: %s", item.Kind)
 		}
 		seen[item.Kind] = true
-		if item.Name == "" {
-			t.Errorf("%s 이름이 비어 있습니다", item.Kind)
+		if item.Name == "" || item.Group == "" {
+			t.Errorf("%s 이름이나 갈래가 비어 있습니다", item.Kind)
 		}
-		if item.Keepsake {
-			continue
+		if item.Price < 300 {
+			t.Errorf("%s 가격 %d가 300보다 쌉니다", item.Kind, item.Price)
 		}
-		if item.Price < 300 || item.Price > 500 {
-			t.Errorf("%s 가격 %d가 300~500 밖입니다", item.Kind, item.Price)
+		// 화면은 목록 순서대로 갈래를 끊어 그려서, 같은 갈래가 떨어져 있으면 제목이 두 번 나온다.
+		if item.Group != group {
+			if closed[item.Group] {
+				t.Errorf("%s의 갈래 %q가 목록에서 떨어져 있습니다", item.Kind, item.Group)
+			}
+			closed[group] = true
+			group = item.Group
 		}
-		if item.Price%50 != 0 {
-			t.Errorf("%s 가격 %d는 50 단위여야 합니다", item.Kind, item.Price)
+		for _, file := range []string{item.Kind + ".svg", item.Kind + "-sm.svg", "still/" + item.Kind + ".svg"} {
+			if _, err := os.Stat(filepath.Join("..", "apps", "web", "src", "assets", "gifts", file)); err != nil {
+				t.Errorf("%s 그림 파일이 없습니다: %s", item.Kind, file)
+			}
 		}
 	}
-	if len(giftCatalog) != 10 {
-		t.Fatalf("선물은 10종이어야 합니다: %d", len(giftCatalog))
+	if len(giftCatalog) != 39 {
+		t.Fatalf("선물은 39종이어야 합니다: %d", len(giftCatalog))
 	}
 	if star, ok := findGift("star"); !ok || star.Price != 99999 || !star.Keepsake {
 		t.Fatalf("작은 별 = %+v, %v", star, ok)
 	}
-	if pepero, ok := findGift("pepero"); !ok || pepero.Price != 300 || pepero.Keepsake {
-		t.Fatalf("빼빼로 = %+v, %v", pepero, ok)
+	if moon, ok := findGift("moon"); !ok || moon.Price != 20000 || moon.Keepsake {
+		t.Fatalf("초승달 = %+v, %v", moon, ok)
 	}
 }
 

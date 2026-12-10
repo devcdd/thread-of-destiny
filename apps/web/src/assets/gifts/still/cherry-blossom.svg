@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="벚꽃">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-cherry-blossom-still0-1"><path d="M8 104 C 30 96, 50 84, 64 66 C 72 56, 84 44, 100 38 L 103 44 C 88 50, 78 60, 71 70 C 56 90, 34 102, 11 111 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-2"><path d="M26 84 C 20 78, 22 70, 28 68 C 34 70, 36 78, 30 86 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-3"><path d="M84 52 Q90.2 49.3 90 41.6 Q83.2 45.3 84 52 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-4"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-5"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-6"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-7"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-8"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-9"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-10"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-11"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-12"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-13"><path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-14"><path d="M0 -6 C 5 -3, 5 4, 0 7 C -5 4, -5 -3, 0 -6 Z"/></clipPath>
+    <clipPath id="tod-dd-cherry-blossom-still0-15"><path d="M0 -5 C 4 -2, 4 3, 0 6 C -4 3, -4 -2, 0 -5 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-1)">
+    <path d="M8 104 C 30 96, 50 84, 64 66 C 72 56, 84 44, 100 38 L 103 44 C 88 50, 78 60, 71 70 C 56 90, 34 102, 11 111 Z" fill="#644432"/>
+    <path d="M8 104 C 30 96, 50 84, 64 66 C 72 56, 84 44, 100 38 L 103 44 C 88 50, 78 60, 71 70 C 56 90, 34 102, 11 111 Z" fill="#7a5540" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M8 104 C 30 96, 50 84, 64 66 C 72 56, 84 44, 100 38 L 103 44 C 88 50, 78 60, 71 70 C 56 90, 34 102, 11 111 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-2)">
+    <path d="M26 84 C 20 78, 22 70, 28 68 C 34 70, 36 78, 30 86 Z" fill="#f4a3b8"/>
+    </g></g>
+    <path d="M26 84 C 20 78, 22 70, 28 68 C 34 70, 36 78, 30 86 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-3)">
+    <path d="M84 52 Q90.2 49.3 90 41.6 Q83.2 45.3 84 52 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M84 52 Q90.2 49.3 90 41.6 Q83.2 45.3 84 52 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(90 30) rotate(10) scale(0.6)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-4)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="5.2"/>
+    </g>
+    <g transform="translate(90 30) rotate(82) scale(0.6)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-5)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="5.2"/>
+    </g>
+    <g transform="translate(90 30) rotate(154) scale(0.6)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-6)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="5.2"/>
+    </g>
+    <g transform="translate(90 30) rotate(226) scale(0.6)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-7)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="5.2"/>
+    </g>
+    <g transform="translate(90 30) rotate(298) scale(0.6)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-8)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="5.2"/>
+    </g>
+    <path d="M88 30 a2 2 0 1 0 4.1 0 a2 2 0 1 0 -4.1 0 Z" fill="#f4c94f" stroke="none"/>
+    <g transform="translate(50 56) rotate(0) scale(1.0)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-9)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    </g>
+    <g transform="translate(50 56) rotate(72) scale(1.0)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-10)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    </g>
+    <g transform="translate(50 56) rotate(144) scale(1.0)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-11)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    </g>
+    <g transform="translate(50 56) rotate(216) scale(1.0)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-12)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    </g>
+    <g transform="translate(50 56) rotate(288) scale(1.0)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-13)">
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#f6b4c5"/>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="#fbd0da" transform="translate(-1.4 -1.8)"/>
+    <path d="M-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#f4a3b8" stroke="none" opacity="0.6"/>
+    </g></g>
+    <path d="M0 -3 C -11 -9, -12 -24, -5 -28 L 0 -23 L 5 -28 C 12 -24, 11 -9, 0 -3 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    </g>
+    <path d="M46.6 56 a3.4 3.4 0 1 0 6.8 0 a3.4 3.4 0 1 0 -6.8 0 Z" fill="#f4c94f" stroke="none"/>
+    <g transform="translate(18 30) rotate(40)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-14)">
+    <path d="M0 -6 C 5 -3, 5 4, 0 7 C -5 4, -5 -3, 0 -6 Z" fill="#fbd0da"/>
+    </g></g>
+    <path d="M0 -6 C 5 -3, 5 4, 0 7 C -5 4, -5 -3, 0 -6 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(102 82) rotate(-30)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cherry-blossom-still0-15)">
+    <path d="M0 -5 C 4 -2, 4 3, 0 6 C -4 3, -4 -2, 0 -5 Z" fill="#fbd0da"/>
+    </g></g>
+    <path d="M0 -5 C 4 -2, 4 3, 0 6 C -4 3, -4 -2, 0 -5 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    </g>
+  </g>
+</svg>

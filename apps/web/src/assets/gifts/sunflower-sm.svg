@@ -1,0 +1,474 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="해바라기">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <style>
+    .tod-dd-fr { opacity: 0; animation: tod-dd-flip var(--doodle-duration, 0.9s) step-end infinite;
+                 animation-play-state: var(--doodle-play, running); }
+    .tod-dd-fr0 { opacity: 1; animation-delay: calc(var(--doodle-duration, 0.9s) * -1); }
+    .tod-dd-fr1 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.75); }
+    .tod-dd-fr2 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.5); }
+    .tod-dd-fr3 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.25); }
+    @keyframes tod-dd-flip { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .tod-dd-fr { animation: none; }
+    }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-sunflower-sm0-1"><path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-2"><path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-3"><path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-4"><path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-5"><path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-6"><path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-7"><path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-8"><path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-9"><path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-10"><path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-11"><path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-12"><path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-13"><path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-14"><path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-15"><path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-16"><path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm0-17"><path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-1"><path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-2"><path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-3"><path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-4"><path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-5"><path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-6"><path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-7"><path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-8"><path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-9"><path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-10"><path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-11"><path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-12"><path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-13"><path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-14"><path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-15"><path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-16"><path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm1-17"><path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-1"><path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-2"><path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-3"><path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-4"><path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-5"><path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-6"><path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-7"><path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-8"><path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-9"><path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-10"><path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-11"><path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-12"><path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-13"><path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-14"><path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-15"><path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-16"><path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm2-17"><path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-1"><path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-2"><path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-3"><path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-4"><path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-5"><path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-6"><path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-7"><path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-8"><path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-9"><path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-10"><path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-11"><path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-12"><path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-13"><path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-14"><path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-15"><path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-16"><path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z"/></clipPath>
+    <clipPath id="tod-dd-sunflower-sm3-17"><path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr0">
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" class="tod-dd-k" stroke-width="9.3"/>
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" stroke="#4f9a55" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-1)">
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#49b14e"/>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-2)">
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#49b14e"/>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="rotate(0 60 42)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-3)">
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-4)">
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-5)">
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-6)">
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-7)">
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-8)">
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-9)">
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-10)">
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-11)">
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-12)">
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-13)">
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-14)">
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-15)">
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-16)">
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm0-17)">
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#673b20"/>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#7d4b2b" transform="translate(-2.4 -2.8)"/>
+    </g></g>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <path d="M52.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M62.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M56.8 44.5 Q60 48 63.2 44.5" fill="none" stroke="#2d2b28" stroke-width="2.8"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr1">
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" class="tod-dd-k" stroke-width="9.3"/>
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" stroke="#4f9a55" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-1)">
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#49b14e"/>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-2)">
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#49b14e"/>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="rotate(4 60 42)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-3)">
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-4)">
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-5)">
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-6)">
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-7)">
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-8)">
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-9)">
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-10)">
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-11)">
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-12)">
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-13)">
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-14)">
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-15)">
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-16)">
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm1-17)">
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#673b20"/>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#7d4b2b" transform="translate(-2.4 -2.8)"/>
+    </g></g>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <path d="M52.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M62.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M56.8 44.5 Q60 48 63.2 44.5" fill="none" stroke="#2d2b28" stroke-width="2.8"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr2">
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" class="tod-dd-k" stroke-width="9.3"/>
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" stroke="#4f9a55" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-1)">
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#49b14e"/>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-2)">
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#49b14e"/>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="rotate(0 60 42)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-3)">
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-4)">
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-5)">
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-6)">
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-7)">
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-8)">
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-9)">
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-10)">
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-11)">
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-12)">
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-13)">
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-14)">
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-15)">
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-16)">
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm2-17)">
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#673b20"/>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#7d4b2b" transform="translate(-2.4 -2.8)"/>
+    </g></g>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <path d="M52.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M62.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M56.8 44.5 Q60 48 63.2 44.5" fill="none" stroke="#2d2b28" stroke-width="2.8"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr3">
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" class="tod-dd-k" stroke-width="9.3"/>
+    <path d="M60 60 C 57 80, 63 96, 60 114" fill="none" stroke="#4f9a55" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-1)">
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#49b14e"/>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 96 Q53.2 82.9 36.4 85 Q45.6 99.2 60 96 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-2)">
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#49b14e"/>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="#6fbf73" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M60 88 Q74.4 91.2 83.6 77 Q66.8 74.9 60 88 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="rotate(-4 60 42)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-3)">
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.6 48.5 88 42 Q72.6 35.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-4)">
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q68.5 53.3 85.2 54.1 Q74.2 41.6 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-5)">
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q62.8 55.9 77.5 63.9 Q72.9 47.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-6)">
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q56.5 55.7 66.2 69.3 Q69.1 52.8 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-7)">
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q50.9 52.8 53.8 69.3 Q63.5 55.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-8)">
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.1 47.8 42.5 63.9 Q57.2 55.9 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-9)">
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q45.8 41.6 34.8 54.1 Q51.5 53.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-10)">
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q47.4 35.5 32 42 Q47.4 48.5 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-11)">
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q51.5 30.7 34.8 29.9 Q45.8 42.4 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-12)">
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q57.2 28.1 42.5 20.1 Q47.1 36.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-13)">
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q63.5 28.3 53.8 14.7 Q50.9 31.2 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-14)">
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q69.1 31.2 66.2 14.7 Q56.5 28.3 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-15)">
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q72.9 36.2 77.5 20.1 Q62.8 28.1 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-16)">
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#f0b53f"/>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="#fad455" transform="translate(-1 -1.3)"/>
+    </g></g>
+    <path d="M60 42 Q74.2 42.4 85.2 29.9 Q68.5 30.7 60 42 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-sunflower-sm3-17)">
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#673b20"/>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="#7d4b2b" transform="translate(-2.4 -2.8)"/>
+    </g></g>
+    <path d="M45.5 42 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <path d="M52.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M62.7 40 a2.3 2.3 0 1 0 4.6 0 a2.3 2.3 0 1 0 -4.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M56.8 44.5 Q60 48 63.2 44.5" fill="none" stroke="#2d2b28" stroke-width="2.8"/>
+    </g>
+  </g>
+</svg>

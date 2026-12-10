@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="반지">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-ring-still0-1"><path d="M27 62 V36 C 27 27, 34 22, 43 22 H77 C 86 22, 93 27, 93 36 V62 Z"/></clipPath>
+    <radialGradient id="tod-dd-ring-still0-2"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <clipPath id="tod-dd-ring-still0-3"><path d="M50 39 L 55 31 H65 L 70 39 L 60 50 Z"/></clipPath>
+    <clipPath id="tod-dd-ring-still0-4"><path d="M31 62 H89 Q97 62 97 70 V98 Q97 106 89 106 H31 Q23 106 23 98 V70 Q23 62 31 62 Z"/></clipPath>
+    <clipPath id="tod-dd-ring-still0-5"><path d="M57 72 H63 Q66 72 66 75 V79 Q66 82 63 82 H57 Q54 82 54 79 V75 Q54 72 57 72 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-ring-still0-1)">
+    <path d="M27 62 V36 C 27 27, 34 22, 43 22 H77 C 86 22, 93 27, 93 36 V62 Z" class="tod-dd-ad"/>
+    <path d="M33 66 V38 C 33 32, 38 28, 44 28 H76 C 82 28, 87 32, 87 38 V66 Z" fill="#fff4dc" stroke="none"/>
+    <path d="M33 28 H87 V33 H33 Z" fill="#efe0bd" stroke="none"/>
+    </g></g>
+    <path d="M27 62 V36 C 27 27, 34 22, 43 22 H77 C 86 22, 93 27, 93 36 V62 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <circle cx="60" cy="40" r="20" fill="url(#tod-dd-ring-still0-2)"/>
+    <path d="M47.5 60 a12.5 12.5 0 1 0 25 0 a12.5 12.5 0 1 0 -25 0 Z" fill="none" class="tod-dd-k" stroke-width="9.5"/>
+    <path d="M47.5 60 a12.5 12.5 0 1 0 25 0 a12.5 12.5 0 1 0 -25 0 Z" fill="none" stroke="#f4c94f" stroke-width="3.6"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-ring-still0-3)">
+    <path d="M50 39 L 55 31 H65 L 70 39 L 60 50 Z" fill="#a9d6ea"/>
+    <path d="M50 39 L 55 31 H65 L 70 39 L 60 50 Z" fill="#dff4fb" transform="translate(-1.8 -2.2)"/>
+    <path d="M55 31 H60 L 57 39 H50 Z" fill="#ffffff" stroke="none"/>
+    <path d="M57 39 H63 L 60 50 Z" fill="#f4fcff" stroke="none"/>
+    </g></g>
+    <path d="M50 39 L 55 31 H65 L 70 39 L 60 50 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-ring-still0-4)">
+    <path d="M31 62 H89 Q97 62 97 70 V98 Q97 106 89 106 H31 Q23 106 23 98 V70 Q23 62 31 62 Z" class="tod-dd-ad"/>
+    <path d="M31 62 H89 Q97 62 97 70 V98 Q97 106 89 106 H31 Q23 106 23 98 V70 Q23 62 31 62 Z" class="tod-dd-a" transform="translate(-3 -3.6)"/>
+    <path d="M32 60 C 32 72, 88 72, 88 60 Z" fill="#fff4dc" stroke="none"/>
+    <path d="M23 62 H97 V66 H23 Z" fill="#ffffff" stroke="none" opacity="0.25"/>
+    <path d="M19 78 H101" fill="none" stroke="#f4c94f" stroke-width="3.1"/>
+    </g></g>
+    <path d="M31 62 H89 Q97 62 97 70 V98 Q97 106 89 106 H31 Q23 106 23 98 V70 Q23 62 31 62 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M32 62 C 34 71, 86 71, 88 62" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-ring-still0-5)">
+    <path d="M57 72 H63 Q66 72 66 75 V79 Q66 82 63 82 H57 Q54 82 54 79 V75 Q54 72 57 72 Z" fill="#dfa230"/>
+    <path d="M57 72 H63 Q66 72 66 75 V79 Q66 82 63 82 H57 Q54 82 54 79 V75 Q54 72 57 72 Z" fill="#f4c94f" transform="translate(-1.4 -1.8)"/>
+    </g></g>
+    <path d="M57 72 H63 Q66 72 66 75 V79 Q66 82 63 82 H57 Q54 82 54 79 V75 Q54 72 57 72 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M78 23 Q78 30 85 30 Q78 30 78 37 Q78 30 71 30 Q78 30 78 23 Z" fill="#ffffff" stroke="none"/>
+    <path d="M78 23 Q78 30 85 30 Q78 30 78 37 Q78 30 71 30 Q78 30 78 23 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+    <path d="M42 33.3 Q42 36 44.7 36 Q42 36 42 38.7 Q42 36 39.3 36 Q42 36 42 33.3 Z" fill="#ffffff" stroke="none"/>
+    <path d="M42 33.3 Q42 36 44.7 36 Q42 36 42 38.7 Q42 36 39.3 36 Q42 36 42 33.3 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+</svg>

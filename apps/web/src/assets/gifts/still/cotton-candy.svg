@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="솜사탕">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-cotton-candy-still0-1"><path d="M52 72 L 60 116 L 68 72 Z"/></clipPath>
+    <clipPath id="tod-dd-cotton-candy-still0-2"><path d="M34 64 C 16 60, 14 40, 30 34 C 26 16, 48 8, 58 18 C 68 6, 92 12, 90 30 C 106 34, 108 56, 90 62 C 86 74, 70 78, 60 70 C 52 78, 38 76, 34 64 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cotton-candy-still0-1)">
+    <path d="M52 72 L 60 116 L 68 72 Z" fill="#e6dfcd"/>
+    <path d="M52 72 L 60 116 L 68 72 Z" fill="#fffdf6" transform="translate(-1.4 -1.6)"/>
+    <path d="M48 80 L 72 72" fill="none" class="tod-dd-as" stroke-width="4"/>
+    <path d="M48 90 L 72 82" fill="none" class="tod-dd-as" stroke-width="4"/>
+    <path d="M48 100 L 72 92" fill="none" class="tod-dd-as" stroke-width="4"/>
+    </g></g>
+    <path d="M52 72 L 60 116 L 68 72 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="rotate(0 60 72)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cotton-candy-still0-2)">
+    <path d="M34 64 C 16 60, 14 40, 30 34 C 26 16, 48 8, 58 18 C 68 6, 92 12, 90 30 C 106 34, 108 56, 90 62 C 86 74, 70 78, 60 70 C 52 78, 38 76, 34 64 Z" class="tod-dd-am"/>
+    <path d="M34 64 C 16 60, 14 40, 30 34 C 26 16, 48 8, 58 18 C 68 6, 92 12, 90 30 C 106 34, 108 56, 90 62 C 86 74, 70 78, 60 70 C 52 78, 38 76, 34 64 Z" class="tod-dd-al" transform="translate(-3.4 -4)"/>
+    <path d="M30 32 a16 10 0 1 0 32 0 a16 10 0 1 0 -32 0 Z" class="tod-dd-ap" stroke="none" opacity="0.9"/>
+    <path d="M64 30 a10 6 0 1 0 20 0 a10 6 0 1 0 -20 0 Z" class="tod-dd-ap" stroke="none" opacity="0.7"/>
+    </g></g>
+    <path d="M34 64 C 16 60, 14 40, 30 34 C 26 16, 48 8, 58 18 C 68 6, 92 12, 90 30 C 106 34, 108 56, 90 62 C 86 74, 70 78, 60 70 C 52 78, 38 76, 34 64 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    </g>
+    <path d="M98 12 Q98 18 104 18 Q98 18 98 24 Q98 18 92 18 Q98 18 98 12 Z" fill="#ffffff" stroke="none"/>
+    <path d="M98 12 Q98 18 104 18 Q98 18 98 24 Q98 18 92 18 Q98 18 98 12 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="커피">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-coffee-still0-1"><path d="M14 96 H104 C 102 105, 92 109, 80 109 H38 C 26 109, 16 105, 14 96 Z"/></clipPath>
+    <clipPath id="tod-dd-coffee-still0-2"><path d="M82 58 C 106 52, 108 92, 78 90 L 80 82 C 97 84, 96 62, 83 66 Z"/></clipPath>
+    <clipPath id="tod-dd-coffee-still0-3"><path d="M36 53 C 38 44, 78 44, 80 53 Z"/></clipPath>
+    <clipPath id="tod-dd-coffee-still0-4"><path d="M30 52 H86 V78 C 86 92, 76 100, 62 100 H54 C 40 100, 30 92, 30 78 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 40 C 43 34, 53 30, 48 24 C 44 20, 51 16, 49 12" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M64 40 C 69 34, 59 30, 64 24 C 68 20, 61 16, 63 12" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-coffee-still0-1)">
+    <path d="M14 96 H104 C 102 105, 92 109, 80 109 H38 C 26 109, 16 105, 14 96 Z" fill="#e9d59d"/>
+    <path d="M14 96 H104 C 102 105, 92 109, 80 109 H38 C 26 109, 16 105, 14 96 Z" fill="#f6efdc" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M14 96 H104 C 102 105, 92 109, 80 109 H38 C 26 109, 16 105, 14 96 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-coffee-still0-2)">
+    <path d="M82 58 C 106 52, 108 92, 78 90 L 80 82 C 97 84, 96 62, 83 66 Z" class="tod-dd-ad"/>
+    <path d="M82 58 C 106 52, 108 92, 78 90 L 80 82 C 97 84, 96 62, 83 66 Z" class="tod-dd-a" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M82 58 C 106 52, 108 92, 78 90 L 80 82 C 97 84, 96 62, 83 66 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-coffee-still0-3)">
+    <path d="M36 53 C 38 44, 78 44, 80 53 Z" fill="#f3e2c4"/>
+    </g></g>
+    <path d="M36 53 C 38 44, 78 44, 80 53 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-coffee-still0-4)">
+    <path d="M30 52 H86 V78 C 86 92, 76 100, 62 100 H54 C 40 100, 30 92, 30 78 Z" class="tod-dd-ad"/>
+    <path d="M30 52 H86 V78 C 86 92, 76 100, 62 100 H54 C 40 100, 30 92, 30 78 Z" class="tod-dd-a" transform="translate(-3 -3.6)"/>
+    <path d="M30 52 H86 V57 H30 Z" fill="#ffffff" stroke="none" opacity="0.45"/>
+    </g></g>
+    <path d="M30 52 H86 V78 C 86 92, 76 100, 62 100 H54 C 40 100, 30 92, 30 78 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M57 87.4 C 47 79.9, 45.8 71.1, 50.8 69.2 C 53.9 68, 56.1 69.9, 57 72.4 C 57.9 69.9, 60.1 68, 63.2 69.2 C 68.2 71.1, 67 79.9, 57 87.4 Z" fill="#f6efdc" stroke="none"/>
+    <path d="M57 87.4 C 47 79.9, 45.8 71.1, 50.8 69.2 C 53.9 68, 56.1 69.9, 57 72.4 C 57.9 69.9, 60.1 68, 63.2 69.2 C 68.2 71.1, 67 79.9, 57 87.4 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+  </g>
+</svg>

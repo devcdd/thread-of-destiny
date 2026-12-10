@@ -38,25 +38,70 @@ type giftItem struct {
 	Kind  string `json:"kind"`
 	Name  string `json:"name"`
 	Price int    `json:"price"`
+	// 상점에서 묶어 보여 주는 갈래 이름
+	Group string `json:"group"`
 	// 받은 사람이 쓸 수 없고 선물함에 간직만 하는 선물
 	Keepsake bool `json:"keepsake,omitempty"`
 	// 받은 사람이 쓰면 쌓이는 애정 경험치. 간직만 하는 선물은 0이다.
 	XP int `json:"xp"`
 }
 
-// giftCatalog는 선물 상점이다. 가격은 서버가 정하고 화면은 이 목록을 받아 그린다.
-// kind는 웹의 그림 파일 이름(snack-<번호>-<kind>.svg)과 맞춘다.
+const (
+	giftGroupSweet   = "달콤한 간식"
+	giftGroupFood    = "과일과 먹거리"
+	giftGroupHeart   = "꽃과 마음"
+	giftGroupWinter  = "겨울"
+	giftGroupSpecial = "특별한 선물"
+	giftGroupSky     = "하늘"
+)
+
+// giftCatalog는 선물 상점이다. 가격은 서버가 정하고 화면은 이 목록을 받아 순서대로, 갈래별로 묶어 그린다.
+// kind는 웹의 그림 파일 이름(assets/gifts/<kind>.svg)과 맞춘다. 그림은 scripts/gifts/generate.py로 만든다.
 var giftCatalog = []giftItem{
-	{Kind: "candy", Name: "사탕", Price: 300},
-	{Kind: "lollipop", Name: "막대사탕", Price: 300},
-	{Kind: "cookie", Name: "쿠키", Price: 350},
-	{Kind: "gummy-bear", Name: "젤리 곰", Price: 350},
-	{Kind: "chocolate-bar", Name: "초콜릿", Price: 400},
-	{Kind: "donut", Name: "도넛", Price: 400},
-	{Kind: "macaron", Name: "마카롱", Price: 450},
-	{Kind: "heart-chocolate", Name: "하트 초콜릿", Price: 500},
-	{Kind: "pepero", Name: "빼빼로", Price: 300},
-	{Kind: "star", Name: "작은 별", Price: 99999, Keepsake: true},
+	{Kind: "candy", Name: "사탕", Price: 300, Group: giftGroupSweet},
+	{Kind: "lollipop", Name: "막대사탕", Price: 300, Group: giftGroupSweet},
+	{Kind: "pepero", Name: "빼빼로", Price: 300, Group: giftGroupSweet},
+	{Kind: "cookie", Name: "쿠키", Price: 350, Group: giftGroupSweet},
+	{Kind: "gummy-bear", Name: "젤리 곰", Price: 350, Group: giftGroupSweet},
+	{Kind: "cotton-candy", Name: "솜사탕", Price: 350, Group: giftGroupSweet},
+	{Kind: "pudding", Name: "푸딩", Price: 350, Group: giftGroupSweet},
+	{Kind: "ice-cream", Name: "아이스크림", Price: 350, Group: giftGroupSweet},
+	{Kind: "chocolate-bar", Name: "초콜릿", Price: 400, Group: giftGroupSweet},
+	{Kind: "donut", Name: "도넛", Price: 400, Group: giftGroupSweet},
+	{Kind: "cupcake", Name: "컵케이크", Price: 400, Group: giftGroupSweet},
+	{Kind: "macaron", Name: "마카롱", Price: 450, Group: giftGroupSweet},
+	{Kind: "heart-chocolate", Name: "하트 초콜릿", Price: 500, Group: giftGroupSweet},
+	{Kind: "cake-slice", Name: "조각 케이크", Price: 500, Group: giftGroupSweet},
+
+	{Kind: "strawberry", Name: "딸기", Price: 300, Group: giftGroupFood},
+	{Kind: "cherry", Name: "체리", Price: 300, Group: giftGroupFood},
+	{Kind: "watermelon", Name: "수박", Price: 300, Group: giftGroupFood},
+	{Kind: "onigiri", Name: "주먹밥", Price: 300, Group: giftGroupFood},
+	{Kind: "taiyaki", Name: "붕어빵", Price: 300, Group: giftGroupFood},
+	{Kind: "coffee", Name: "커피", Price: 400, Group: giftGroupFood},
+	{Kind: "bubble-tea", Name: "버블티", Price: 400, Group: giftGroupFood},
+	{Kind: "pizza", Name: "피자", Price: 450, Group: giftGroupFood},
+	{Kind: "burger", Name: "햄버거", Price: 450, Group: giftGroupFood},
+
+	{Kind: "cherry-blossom", Name: "벚꽃", Price: 400, Group: giftGroupHeart},
+	{Kind: "sunflower", Name: "해바라기", Price: 450, Group: giftGroupHeart},
+	{Kind: "heart-balloon", Name: "하트 풍선", Price: 450, Group: giftGroupHeart},
+	{Kind: "love-letter", Name: "러브레터", Price: 500, Group: giftGroupHeart},
+	{Kind: "gift-box", Name: "선물 상자", Price: 600, Group: giftGroupHeart},
+	{Kind: "clover", Name: "네잎클로버", Price: 777, Group: giftGroupHeart},
+
+	{Kind: "snowman", Name: "눈사람", Price: 500, Group: giftGroupWinter},
+	{Kind: "mitten", Name: "벙어리장갑", Price: 600, Group: giftGroupWinter},
+	{Kind: "christmas-tree", Name: "트리", Price: 1225, Group: giftGroupWinter},
+
+	{Kind: "candle", Name: "향초", Price: 700, Group: giftGroupSpecial},
+	{Kind: "perfume", Name: "향수", Price: 1000, Group: giftGroupSpecial},
+	{Kind: "music-box", Name: "오르골", Price: 1200, Group: giftGroupSpecial},
+	{Kind: "ring", Name: "반지", Price: 10000, Group: giftGroupSpecial},
+
+	{Kind: "rainbow", Name: "무지개", Price: 2000, Group: giftGroupSky},
+	{Kind: "moon", Name: "초승달", Price: 20000, Group: giftGroupSky},
+	{Kind: "star", Name: "작은 별", Price: 99999, Group: giftGroupSky, Keepsake: true},
 }
 
 func init() {

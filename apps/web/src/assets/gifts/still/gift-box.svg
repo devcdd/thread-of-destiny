@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="선물 상자">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-gift-box-still0-1"><path d="M30 58 H90 Q95 58 95 63 V103 Q95 108 90 108 H30 Q25 108 25 103 V63 Q25 58 30 58 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-2"><path d="M24.5 44 H95.5 Q100 44 100 48.5 V56.5 Q100 61 95.5 61 H24.5 Q20 61 20 56.5 V48.5 Q20 44 24.5 44 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-3"><path d="M56 44 C 50 54, 44 58, 38 60 L 40 52 L 34 50 C 44 48, 52 46, 56 44 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-4"><path d="M64 44 C 70 54, 76 58, 82 60 L 80 52 L 86 50 C 76 48, 68 46, 64 44 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-5"><path d="M60 44 C 52 22, 26 22, 30 38 C 32 48, 50 48, 60 44 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-6"><path d="M60 44 C 68 22, 94 22, 90 38 C 88 48, 70 48, 60 44 Z"/></clipPath>
+    <clipPath id="tod-dd-gift-box-still0-7"><path d="M58 37 H62 Q66 37 66 41 V44 Q66 48 62 48 H58 Q54 48 54 44 V41 Q54 37 58 37 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-1)">
+    <path d="M30 58 H90 Q95 58 95 63 V103 Q95 108 90 108 H30 Q25 108 25 103 V63 Q25 58 30 58 Z" class="tod-dd-ad"/>
+    <path d="M30 58 H90 Q95 58 95 63 V103 Q95 108 90 108 H30 Q25 108 25 103 V63 Q25 58 30 58 Z" class="tod-dd-a" transform="translate(-3 -3.6)"/>
+    <path d="M52 54 H68 V112 H52 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M64 54 H68 V112 H64 Z" fill="#dfa230" stroke="none"/>
+    </g></g>
+    <path d="M30 58 H90 Q95 58 95 63 V103 Q95 108 90 108 H30 Q25 108 25 103 V63 Q25 58 30 58 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M52 62 V108 M68 62 V108" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-2)">
+    <path d="M24.5 44 H95.5 Q100 44 100 48.5 V56.5 Q100 61 95.5 61 H24.5 Q20 61 20 56.5 V48.5 Q20 44 24.5 44 Z" class="tod-dd-ad"/>
+    <path d="M24.5 44 H95.5 Q100 44 100 48.5 V56.5 Q100 61 95.5 61 H24.5 Q20 61 20 56.5 V48.5 Q20 44 24.5 44 Z" class="tod-dd-a" transform="translate(-2.4 -3)"/>
+    <path d="M52 40 H68 V64 H52 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M64 40 H68 V64 H64 Z" fill="#dfa230" stroke="none"/>
+    <path d="M20 44 H100 V48 H20 Z" fill="#ffffff" stroke="none" opacity="0.3"/>
+    </g></g>
+    <path d="M24.5 44 H95.5 Q100 44 100 48.5 V56.5 Q100 61 95.5 61 H24.5 Q20 61 20 56.5 V48.5 Q20 44 24.5 44 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M52 45 V60 M68 45 V60" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="rotate(0 60 44)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-3)">
+    <path d="M56 44 C 50 54, 44 58, 38 60 L 40 52 L 34 50 C 44 48, 52 46, 56 44 Z" fill="#dfa230"/>
+    <path d="M56 44 C 50 54, 44 58, 38 60 L 40 52 L 34 50 C 44 48, 52 46, 56 44 Z" fill="#f4c94f" transform="translate(-1.2 -1.6)"/>
+    </g></g>
+    <path d="M56 44 C 50 54, 44 58, 38 60 L 40 52 L 34 50 C 44 48, 52 46, 56 44 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-4)">
+    <path d="M64 44 C 70 54, 76 58, 82 60 L 80 52 L 86 50 C 76 48, 68 46, 64 44 Z" fill="#dfa230"/>
+    <path d="M64 44 C 70 54, 76 58, 82 60 L 80 52 L 86 50 C 76 48, 68 46, 64 44 Z" fill="#f4c94f" transform="translate(-1.2 -1.6)"/>
+    </g></g>
+    <path d="M64 44 C 70 54, 76 58, 82 60 L 80 52 L 86 50 C 76 48, 68 46, 64 44 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-5)">
+    <path d="M60 44 C 52 22, 26 22, 30 38 C 32 48, 50 48, 60 44 Z" fill="#dfa230"/>
+    <path d="M60 44 C 52 22, 26 22, 30 38 C 32 48, 50 48, 60 44 Z" fill="#f4c94f" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M60 44 C 52 22, 26 22, 30 38 C 32 48, 50 48, 60 44 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-6)">
+    <path d="M60 44 C 68 22, 94 22, 90 38 C 88 48, 70 48, 60 44 Z" fill="#dfa230"/>
+    <path d="M60 44 C 68 22, 94 22, 90 38 C 88 48, 70 48, 60 44 Z" fill="#f4c94f" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M60 44 C 68 22, 94 22, 90 38 C 88 48, 70 48, 60 44 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-gift-box-still0-7)">
+    <path d="M58 37 H62 Q66 37 66 41 V44 Q66 48 62 48 H58 Q54 48 54 44 V41 Q54 37 58 37 Z" fill="#dfa230"/>
+    <path d="M58 37 H62 Q66 37 66 41 V44 Q66 48 62 48 H58 Q54 48 54 44 V41 Q54 37 58 37 Z" fill="#f4c94f" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M58 37 H62 Q66 37 66 41 V44 Q66 48 62 48 H58 Q54 48 54 44 V41 Q54 37 58 37 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    </g>
+  </g>
+</svg>

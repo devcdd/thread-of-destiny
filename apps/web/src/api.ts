@@ -803,6 +803,8 @@ export interface IGiftItem {
   name: string;
   /** 실타래 수 */
   price: number;
+  /** 상점에서 묶어 보여 주는 갈래 이름. 예전 서버는 보내지 않는다 */
+  group?: string;
   /** 받은 사람이 쓸 수 없고 선물함에 간직만 하는 선물 */
   keepsake?: boolean;
   /** 받은 사람이 쓰면 쌓이는 애정 경험치. 간직만 하는 선물은 0 */
@@ -820,6 +822,35 @@ export type TGiftKind =
   | "macaron"
   | "heart-chocolate"
   | "pepero"
+  | "cotton-candy"
+  | "pudding"
+  | "ice-cream"
+  | "cupcake"
+  | "cake-slice"
+  | "strawberry"
+  | "cherry"
+  | "watermelon"
+  | "onigiri"
+  | "taiyaki"
+  | "coffee"
+  | "bubble-tea"
+  | "pizza"
+  | "burger"
+  | "cherry-blossom"
+  | "sunflower"
+  | "heart-balloon"
+  | "love-letter"
+  | "gift-box"
+  | "clover"
+  | "snowman"
+  | "mitten"
+  | "christmas-tree"
+  | "candle"
+  | "perfume"
+  | "music-box"
+  | "ring"
+  | "rainbow"
+  | "moon"
   | "star";
 
 export interface IGift {

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="하트 풍선">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-heart-balloon-still0-1"><path d="M66.5 98 H77.5 Q80 98 80 100.5 V106.5 Q80 109 77.5 109 H66.5 Q64 109 64 106.5 V100.5 Q64 98 66.5 98 Z"/></clipPath>
+    <clipPath id="tod-dd-heart-balloon-still0-2"><path d="M55 86 H65 L 63 93 H57 Z"/></clipPath>
+    <clipPath id="tod-dd-heart-balloon-still0-3"><path d="M60 83.2 C 22.4 55, 17.7 22.1, 36.5 15.1 C 48.2 10.4, 56.7 17.4, 60 26.8 C 63.3 17.4, 71.8 10.4, 83.5 15.1 C 102.3 22.1, 97.6 55, 60 83.2 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-3 60 116)">
+    <path d="M60 88 C 54 96, 66 102, 60 110 C 58 113, 59 116, 61 118" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="rotate(14 72 104)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-heart-balloon-still0-1)">
+    <path d="M66.5 98 H77.5 Q80 98 80 100.5 V106.5 Q80 109 77.5 109 H66.5 Q64 109 64 106.5 V100.5 Q64 98 66.5 98 Z" fill="#e3d6b4"/>
+    <path d="M66.5 98 H77.5 Q80 98 80 100.5 V106.5 Q80 109 77.5 109 H66.5 Q64 109 64 106.5 V100.5 Q64 98 66.5 98 Z" fill="#f6efdc" transform="translate(-1.2 -1.4)"/>
+    </g></g>
+    <path d="M66.5 98 H77.5 Q80 98 80 100.5 V106.5 Q80 109 77.5 109 H66.5 Q64 109 64 106.5 V100.5 Q64 98 66.5 98 Z" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <path d="M72 106.7 C 68.6 104.1, 68.2 101.2, 69.9 100.6 C 71 100.1, 71.7 100.8, 72 101.6 C 72.3 100.8, 73 100.1, 74.1 100.6 C 75.8 101.2, 75.4 104.1, 72 106.7 Z" class="tod-dd-a" stroke="none"/>
+    </g>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-heart-balloon-still0-2)">
+    <path d="M55 86 H65 L 63 93 H57 Z" class="tod-dd-ad"/>
+    </g></g>
+    <path d="M55 86 H65 L 63 93 H57 Z" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-heart-balloon-still0-3)">
+    <path d="M60 83.2 C 22.4 55, 17.7 22.1, 36.5 15.1 C 48.2 10.4, 56.7 17.4, 60 26.8 C 63.3 17.4, 71.8 10.4, 83.5 15.1 C 102.3 22.1, 97.6 55, 60 83.2 Z" class="tod-dd-ad"/>
+    <path d="M60 83.2 C 22.4 55, 17.7 22.1, 36.5 15.1 C 48.2 10.4, 56.7 17.4, 60 26.8 C 63.3 17.4, 71.8 10.4, 83.5 15.1 C 102.3 22.1, 97.6 55, 60 83.2 Z" class="tod-dd-a" transform="translate(-4 -4.8)"/>
+    <path d="M29 36 a13 10 0 1 0 26 0 a13 10 0 1 0 -26 0 Z" class="tod-dd-am" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 83.2 C 22.4 55, 17.7 22.1, 36.5 15.1 C 48.2 10.4, 56.7 17.4, 60 26.8 C 63.3 17.4, 71.8 10.4, 83.5 15.1 C 102.3 22.1, 97.6 55, 60 83.2 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
+    </g>
+  </g>
+</svg>

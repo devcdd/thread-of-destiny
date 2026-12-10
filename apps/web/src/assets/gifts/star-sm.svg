@@ -31,9 +31,9 @@
     <g transform="rotate(-4 60 64)">
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="#f4cf5e" stroke="none" transform="translate(0.9 0.9)"/>
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
-    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M55 70 Q60 74.5 65 70" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M55 70 Q60 74.5 65 70" fill="none" stroke="#2d2b28" stroke-width="3.1"/>
     <path d="M42.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     <path d="M70.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     </g>
@@ -50,9 +50,9 @@
     <g transform="rotate(0 60 64)">
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="#f4cf5e" stroke="none" transform="translate(0.9 0.9)"/>
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
-    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M55 70 Q60 74.5 65 70" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M55 70 Q60 74.5 65 70" fill="none" stroke="#2d2b28" stroke-width="3.1"/>
     <path d="M42.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     <path d="M70.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     </g>
@@ -69,9 +69,9 @@
     <g transform="rotate(4 60 64)">
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="#f4cf5e" stroke="none" transform="translate(0.9 0.9)"/>
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
-    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M55 70 Q60 74.5 65 70" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M55 70 Q60 74.5 65 70" fill="none" stroke="#2d2b28" stroke-width="3.1"/>
     <path d="M42.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     <path d="M70.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     </g>
@@ -88,9 +88,9 @@
     <g transform="rotate(0 60 64)">
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="#f4cf5e" stroke="none" transform="translate(0.9 0.9)"/>
     <path d="M60 22 L 71.8 47.8 L 99.9 51 L 79 70.2 L 84.7 98 L 60 84 L 35.3 98 L 41 70.2 L 20.1 51 L 48.2 47.8 Z" fill="none" class="tod-dd-k" stroke-width="4.3"/>
-    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" class="tod-dd-kf" stroke="none"/>
-    <path d="M55 70 Q60 74.5 65 70" fill="none" class="tod-dd-k" stroke-width="3.1"/>
+    <path d="M50.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M64.2 62 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M55 70 Q60 74.5 65 70" fill="none" stroke="#2d2b28" stroke-width="3.1"/>
     <path d="M42.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     <path d="M70.6 70 a3.4 2.2 0 1 0 6.8 0 a3.4 2.2 0 1 0 -6.8 0 Z" class="tod-dd-a" stroke="none" opacity="0.75"/>
     </g>

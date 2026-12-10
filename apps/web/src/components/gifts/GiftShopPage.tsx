@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { sendGift, type IGiftItem, type IGifts, type IMe } from "../../api";
+import { groupGifts } from "../../giftGroups";
 import { josa } from "../../josa";
 import { queryKeys, useGifts } from "../../queries";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
@@ -37,24 +38,29 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
             <YarnIcon className="size-4" />
             지금 실타래 <span className="font-bold text-ink tabular-nums">{formatNumber(data.points)}</span>개
           </p>
-          <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {data.catalog.map(item => (
-              <li key={item.kind}>
-                <button
-                  type="button"
-                  onClick={() => setPicked(item)}
-                  className={cx(
-                    "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60",
-                    data.points < item.price && "opacity-55",
-                  )}
-                >
-                  <GiftArt kind={item.kind} accent={colors.mine} className="size-[4.5rem]" />
-                  <span className="mt-0.5 text-[0.9rem] font-bold whitespace-nowrap">{item.name}</span>
-                  <Price amount={item.price} className="text-[0.8rem]" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          {groupGifts(data.catalog).map(group => (
+            <section key={group.name} className="mt-5 first-of-type:mt-3">
+              {group.name && <h2 className="px-1 font-bold">{group.name}</h2>}
+              <ul className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {group.items.map(item => (
+                  <li key={item.kind}>
+                    <button
+                      type="button"
+                      onClick={() => setPicked(item)}
+                      className={cx(
+                        "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60",
+                        data.points < item.price && "opacity-55",
+                      )}
+                    >
+                      <GiftArt kind={item.kind} accent={colors.mine} className="size-[4.5rem]" />
+                      <span className="mt-0.5 text-[0.9rem] font-bold whitespace-nowrap">{item.name}</span>
+                      <Price amount={item.price} className="text-[0.8rem]" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
             받은 선물을 {partnerName}님이 쓰면 {partnerName}님이 키우는 내 캐릭터에 애정 경험치가 쌓여요.
           </p>

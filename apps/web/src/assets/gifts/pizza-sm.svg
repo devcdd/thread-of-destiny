@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="피자">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <style>
+    .tod-dd-fr { opacity: 0; animation: tod-dd-flip var(--doodle-duration, 0.9s) step-end infinite;
+                 animation-play-state: var(--doodle-play, running); }
+    .tod-dd-fr0 { opacity: 1; animation-delay: calc(var(--doodle-duration, 0.9s) * -1); }
+    .tod-dd-fr1 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.75); }
+    .tod-dd-fr2 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.5); }
+    .tod-dd-fr3 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.25); }
+    @keyframes tod-dd-flip { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .tod-dd-fr { animation: none; }
+    }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-pizza-sm0-1"><path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm0-2"><path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm1-1"><path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm1-2"><path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm2-1"><path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm2-2"><path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm3-1"><path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z"/></clipPath>
+    <clipPath id="tod-dd-pizza-sm3-2"><path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr0">
+    <g transform="rotate(8 60 70)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm0-1)">
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#eab54a"/>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#f9d36c" transform="translate(-3 -3.4)"/>
+    <path d="M20 30 H100 V46 C 80 36, 40 36, 20 46 Z" fill="#e2604a" stroke="none"/>
+    <path d="M43.5 52 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M43.9 51 a5.3 5.3 0 1 0 10.6 0 a5.3 5.3 0 1 0 -10.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 58 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M64.4 57 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M50 74 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M50.4 73 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M40 68 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M40.4 67 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 44 Q67.3 49.5 74.3 47.8 Q70 41.9 64 44 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M62 90 Q63.8 84.5 58.6 80.6 Q57.1 87 62 90 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M73 72 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M74.8 72 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z" fill="#f9d36c" stroke="none"/>
+    </g></g>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm0-2)">
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#c38340"/>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#e0a45a" transform="translate(-2.4 -3)"/>
+    </g></g>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr1">
+    <g transform="rotate(6 60 70)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm1-1)">
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#eab54a"/>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#f9d36c" transform="translate(-3 -3.4)"/>
+    <path d="M20 30 H100 V46 C 80 36, 40 36, 20 46 Z" fill="#e2604a" stroke="none"/>
+    <path d="M43.5 52 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M43.9 51 a5.3 5.3 0 1 0 10.6 0 a5.3 5.3 0 1 0 -10.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 58 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M64.4 57 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M50 74 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M50.4 73 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M40 68 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M40.4 67 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 44 Q67.3 49.5 74.3 47.8 Q70 41.9 64 44 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M62 90 Q63.8 84.5 58.6 80.6 Q57.1 87 62 90 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M73 72 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M74.8 72 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z" fill="#f9d36c" stroke="none"/>
+    </g></g>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm1-2)">
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#c38340"/>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#e0a45a" transform="translate(-2.4 -3)"/>
+    </g></g>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr2">
+    <g transform="rotate(8 60 70)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm2-1)">
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#eab54a"/>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#f9d36c" transform="translate(-3 -3.4)"/>
+    <path d="M20 30 H100 V46 C 80 36, 40 36, 20 46 Z" fill="#e2604a" stroke="none"/>
+    <path d="M43.5 52 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M43.9 51 a5.3 5.3 0 1 0 10.6 0 a5.3 5.3 0 1 0 -10.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 58 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M64.4 57 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M50 74 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M50.4 73 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M40 68 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M40.4 67 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 44 Q67.3 49.5 74.3 47.8 Q70 41.9 64 44 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M62 90 Q63.8 84.5 58.6 80.6 Q57.1 87 62 90 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M73 72 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M74.8 72 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z" fill="#f9d36c" stroke="none"/>
+    </g></g>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm2-2)">
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#c38340"/>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#e0a45a" transform="translate(-2.4 -3)"/>
+    </g></g>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    </g>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr3">
+    <g transform="rotate(10 60 70)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm3-1)">
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#eab54a"/>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="#f9d36c" transform="translate(-3 -3.4)"/>
+    <path d="M20 30 H100 V46 C 80 36, 40 36, 20 46 Z" fill="#e2604a" stroke="none"/>
+    <path d="M43.5 52 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M43.9 51 a5.3 5.3 0 1 0 10.6 0 a5.3 5.3 0 1 0 -10.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 58 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M64.4 57 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M50 74 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M50.4 73 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M40 68 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z" fill="#b93a33" stroke="none"/>
+    <path d="M40.4 67 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 Z" fill="#dc4f44" stroke="none"/>
+    <path d="M64 44 Q67.3 49.5 74.3 47.8 Q70 41.9 64 44 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M62 90 Q63.8 84.5 58.6 80.6 Q57.1 87 62 90 Z" fill="#6fbf73" stroke="none"/>
+    <path d="M73 72 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M74.8 72 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z" fill="#f9d36c" stroke="none"/>
+    </g></g>
+    <path d="M60 112 L 24 36 C 44 24, 76 24, 96 36 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-pizza-sm3-2)">
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#c38340"/>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="#e0a45a" transform="translate(-2.4 -3)"/>
+    </g></g>
+    <path d="M19 34 C 42 14, 78 14, 101 34 C 104 40, 99 46, 94 43 C 76 32, 44 32, 26 43 C 21 46, 16 40, 19 34 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="조각 케이크">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <style>
+    .tod-dd-fr { opacity: 0; animation: tod-dd-flip var(--doodle-duration, 0.9s) step-end infinite;
+                 animation-play-state: var(--doodle-play, running); }
+    .tod-dd-fr0 { opacity: 1; animation-delay: calc(var(--doodle-duration, 0.9s) * -1); }
+    .tod-dd-fr1 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.75); }
+    .tod-dd-fr2 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.5); }
+    .tod-dd-fr3 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.25); }
+    @keyframes tod-dd-flip { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .tod-dd-fr { animation: none; }
+    }
+  </style>
+  <defs>
+    <filter id="tod-dd-wob-cake-slice-0" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
+    </filter>
+    <filter id="tod-dd-wob-cake-slice-1" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="19"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
+    </filter>
+    <filter id="tod-dd-wob-cake-slice-2" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="31"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
+    </filter>
+    <filter id="tod-dd-wob-cake-slice-3" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="43"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
+    </filter>
+    <clipPath id="tod-dd-cake-slice-full0-1"><path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-2"><path d="M18 62 L 100 60 V 95 L 18 96 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-3"><path d="M18 62 L 84 42 L 100 60 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-4"><path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-5"><path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-6"><path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full0-7"><path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-1"><path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-2"><path d="M18 62 L 100 60 V 95 L 18 96 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-3"><path d="M18 62 L 84 42 L 100 60 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-4"><path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-5"><path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-6"><path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full1-7"><path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-1"><path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-2"><path d="M18 62 L 100 60 V 95 L 18 96 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-3"><path d="M18 62 L 84 42 L 100 60 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-4"><path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-5"><path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-6"><path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full2-7"><path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-1"><path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-2"><path d="M18 62 L 100 60 V 95 L 18 96 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-3"><path d="M18 62 L 84 42 L 100 60 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-4"><path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-5"><path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-6"><path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z"/></clipPath>
+    <clipPath id="tod-dd-cake-slice-full3-7"><path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" filter="url(#tod-dd-wob-cake-slice-0)" class="tod-dd-fr tod-dd-fr0">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-1)">
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-ad"/>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-a" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <path d="M20 100 H38" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-2)">
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#e3bd66"/>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#f6dc98" transform="translate(-2.6 -3)"/>
+    <path d="M10 74 L 110 72 V 78 L 10 80 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M10 86 L 110 84 V 88 L 10 90 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M31 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M51 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M71 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M89 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M10 56 H110 V66 C 104 72, 98 72, 96 66 C 94 62, 86 63, 84 68 C 82 74, 74 74, 72 68 C 70 63, 62 64, 60 69 C 58 75, 50 75, 48 69 C 46 64, 38 65, 36 69 C 34 73, 28 72, 27 67 L 10 66 Z" fill="#f4a3b8" stroke="none"/>
+    </g></g>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="none" class="tod-dd-k" stroke-width="2.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-3)">
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#f4a3b8"/>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#fbd0da" transform="translate(-2 -2.4)"/>
+    </g></g>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <g transform="rotate(0 76 54)">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-4)">
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ece4d0"/>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ffffff" transform="translate(-1.8 -2.2)"/>
+    </g></g>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-5)">
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e32018"/>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e5514b" transform="translate(-1.8 -2.2)"/>
+    <path d="M74 34.2 C 75.2 35.8, 75.1 37.2, 74 37.2 C 72.9 37.2, 72.8 35.8, 74 34.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M80 33.2 C 81.2 34.8, 81.1 36.2, 80 36.2 C 78.9 36.2, 78.8 34.8, 80 33.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M77 39.2 C 78.2 40.8, 78.1 42.2, 77 42.2 C 75.9 42.2, 75.8 40.8, 77 39.2 Z" fill="#fdeaa6" stroke="none"/>
+    </g></g>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-6)">
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full0-7)">
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    </g>
+    <path d="M30 62 L 60 53" fill="none" stroke="#ffffff" stroke-width="2.0" opacity="0.7"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" filter="url(#tod-dd-wob-cake-slice-1)" class="tod-dd-fr tod-dd-fr1">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-1)">
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-ad"/>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-a" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <path d="M20 100 H38" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-2)">
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#e3bd66"/>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#f6dc98" transform="translate(-2.6 -3)"/>
+    <path d="M10 74 L 110 72 V 78 L 10 80 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M10 86 L 110 84 V 88 L 10 90 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M31 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M51 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M71 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M89 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M10 56 H110 V66 C 104 72, 98 72, 96 66 C 94 62, 86 63, 84 68 C 82 74, 74 74, 72 68 C 70 63, 62 64, 60 69 C 58 75, 50 75, 48 69 C 46 64, 38 65, 36 69 C 34 73, 28 72, 27 67 L 10 66 Z" fill="#f4a3b8" stroke="none"/>
+    </g></g>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="none" class="tod-dd-k" stroke-width="2.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-3)">
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#f4a3b8"/>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#fbd0da" transform="translate(-2 -2.4)"/>
+    </g></g>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <g transform="rotate(-2 76 54)">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-4)">
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ece4d0"/>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ffffff" transform="translate(-1.8 -2.2)"/>
+    </g></g>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-5)">
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e32018"/>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e5514b" transform="translate(-1.8 -2.2)"/>
+    <path d="M74 34.2 C 75.2 35.8, 75.1 37.2, 74 37.2 C 72.9 37.2, 72.8 35.8, 74 34.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M80 33.2 C 81.2 34.8, 81.1 36.2, 80 36.2 C 78.9 36.2, 78.8 34.8, 80 33.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M77 39.2 C 78.2 40.8, 78.1 42.2, 77 42.2 C 75.9 42.2, 75.8 40.8, 77 39.2 Z" fill="#fdeaa6" stroke="none"/>
+    </g></g>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-6)">
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full1-7)">
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    </g>
+    <path d="M30 62 L 60 53" fill="none" stroke="#ffffff" stroke-width="2.0" opacity="0.7"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" filter="url(#tod-dd-wob-cake-slice-2)" class="tod-dd-fr tod-dd-fr2">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-1)">
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-ad"/>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-a" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <path d="M20 100 H38" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-2)">
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#e3bd66"/>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#f6dc98" transform="translate(-2.6 -3)"/>
+    <path d="M10 74 L 110 72 V 78 L 10 80 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M10 86 L 110 84 V 88 L 10 90 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M31 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M51 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M71 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M89 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M10 56 H110 V66 C 104 72, 98 72, 96 66 C 94 62, 86 63, 84 68 C 82 74, 74 74, 72 68 C 70 63, 62 64, 60 69 C 58 75, 50 75, 48 69 C 46 64, 38 65, 36 69 C 34 73, 28 72, 27 67 L 10 66 Z" fill="#f4a3b8" stroke="none"/>
+    </g></g>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="none" class="tod-dd-k" stroke-width="2.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-3)">
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#f4a3b8"/>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#fbd0da" transform="translate(-2 -2.4)"/>
+    </g></g>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <g transform="rotate(0 76 54)">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-4)">
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ece4d0"/>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ffffff" transform="translate(-1.8 -2.2)"/>
+    </g></g>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-5)">
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e32018"/>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e5514b" transform="translate(-1.8 -2.2)"/>
+    <path d="M74 34.2 C 75.2 35.8, 75.1 37.2, 74 37.2 C 72.9 37.2, 72.8 35.8, 74 34.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M80 33.2 C 81.2 34.8, 81.1 36.2, 80 36.2 C 78.9 36.2, 78.8 34.8, 80 33.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M77 39.2 C 78.2 40.8, 78.1 42.2, 77 42.2 C 75.9 42.2, 75.8 40.8, 77 39.2 Z" fill="#fdeaa6" stroke="none"/>
+    </g></g>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-6)">
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full2-7)">
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    </g>
+    <path d="M30 62 L 60 53" fill="none" stroke="#ffffff" stroke-width="2.0" opacity="0.7"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" filter="url(#tod-dd-wob-cake-slice-3)" class="tod-dd-fr tod-dd-fr3">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-1)">
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-ad"/>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" class="tod-dd-a" transform="translate(-2 -2.6)"/>
+    </g></g>
+    <path d="M8 95 H112 C 110 105, 100 110, 88 110 H32 C 20 110, 10 105, 8 95 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <path d="M20 100 H38" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-2)">
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#e3bd66"/>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="#f6dc98" transform="translate(-2.6 -3)"/>
+    <path d="M10 74 L 110 72 V 78 L 10 80 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M10 86 L 110 84 V 88 L 10 90 Z" fill="#fffdf6" stroke="none"/>
+    <path d="M31 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M51 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M71 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M89 76.5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z" fill="#e5514b" stroke="none"/>
+    <path d="M10 56 H110 V66 C 104 72, 98 72, 96 66 C 94 62, 86 63, 84 68 C 82 74, 74 74, 72 68 C 70 63, 62 64, 60 69 C 58 75, 50 75, 48 69 C 46 64, 38 65, 36 69 C 34 73, 28 72, 27 67 L 10 66 Z" fill="#f4a3b8" stroke="none"/>
+    </g></g>
+    <path d="M18 62 L 100 60 V 95 L 18 96 Z" fill="none" class="tod-dd-k" stroke-width="2.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-3)">
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#f4a3b8"/>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="#fbd0da" transform="translate(-2 -2.4)"/>
+    </g></g>
+    <path d="M18 62 L 84 42 L 100 60 Z" fill="none" class="tod-dd-k" stroke-width="2.4"/>
+    <g transform="rotate(2 76 54)">
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-4)">
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ece4d0"/>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="#ffffff" transform="translate(-1.8 -2.2)"/>
+    </g></g>
+    <path d="M64 55 C 61 48, 68 44, 72 46 C 72 39, 84 39, 84 46 C 90 44, 94 52, 88 56 C 84 59, 68 59, 64 55 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-5)">
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e32018"/>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="#e5514b" transform="translate(-1.8 -2.2)"/>
+    <path d="M74 34.2 C 75.2 35.8, 75.1 37.2, 74 37.2 C 72.9 37.2, 72.8 35.8, 74 34.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M80 33.2 C 81.2 34.8, 81.1 36.2, 80 36.2 C 78.9 36.2, 78.8 34.8, 80 33.2 Z" fill="#fdeaa6" stroke="none"/>
+    <path d="M77 39.2 C 78.2 40.8, 78.1 42.2, 77 42.2 C 75.9 42.2, 75.8 40.8, 77 39.2 Z" fill="#fdeaa6" stroke="none"/>
+    </g></g>
+    <path d="M78 47 C 69 43, 67 32, 74 29 C 76 28, 80 28, 82 29 C 89 32, 87 43, 78 47 Z" fill="none" class="tod-dd-k" stroke-width="2.2"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-6)">
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q75.6 25.9 70.5 27.3 Q73.6 31.6 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    <g transform="translate(1.4 1.4)"><g clip-path="url(#tod-dd-cake-slice-full3-7)">
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="#6fbf73"/>
+    </g></g>
+    <path d="M78 30 Q82.4 31.6 85.5 27.3 Q80.4 25.9 78 30 Z" fill="none" class="tod-dd-k" stroke-width="1.6"/>
+    </g>
+    <path d="M30 62 L 60 53" fill="none" stroke="#ffffff" stroke-width="2.0" opacity="0.7"/>
+  </g>
+</svg>

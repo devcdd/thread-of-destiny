@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="컵케이크">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-cupcake-still0-1"><path d="M35 68 H85 L 78 108 H42 Z"/></clipPath>
+    <clipPath id="tod-dd-cupcake-still0-2"><path d="M29 66 C 24 56, 33 47, 43 51 C 50 42, 70 42, 77 51 C 87 47, 96 56, 91 66 C 92 73, 28 73, 29 66 Z"/></clipPath>
+    <clipPath id="tod-dd-cupcake-still0-3"><path d="M39 50 C 35 41, 43 33, 51 37 C 55 30, 66 30, 69 37 C 77 33, 85 41, 81 50 C 81 56, 39 56, 39 50 Z"/></clipPath>
+    <clipPath id="tod-dd-cupcake-still0-4"><path d="M49 36 C 46 28, 53 22, 60 15 C 65 22, 74 28, 71 36 C 71 41, 49 41, 49 36 Z"/></clipPath>
+    <clipPath id="tod-dd-cupcake-still0-5"><path d="M53.5 14 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cupcake-still0-1)">
+    <path d="M35 68 H85 L 78 108 H42 Z" class="tod-dd-a"/>
+    <path d="M35 66 H41.2 L 46.5 110 H42 Z" class="tod-dd-ad" stroke="none" opacity="0.45"/>
+    <path d="M47.5 66 H53.8 L 55.5 110 H51 Z" class="tod-dd-ad" stroke="none" opacity="0.45"/>
+    <path d="M60 66 H66.2 L 64.5 110 H60 Z" class="tod-dd-ad" stroke="none" opacity="0.45"/>
+    <path d="M72.5 66 H78.8 L 73.5 110 H69 Z" class="tod-dd-ad" stroke="none" opacity="0.45"/>
+    <path d="M85 66 H91.2 L 82.5 110 H78 Z" class="tod-dd-ad" stroke="none" opacity="0.45"/>
+    <path d="M35 66 H85 V71 H35 Z" fill="#ffffff" stroke="none" opacity="0.3"/>
+    </g></g>
+    <path d="M35 68 H85 L 78 108 H42 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <g transform="rotate(0 60 68)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cupcake-still0-2)">
+    <path d="M29 66 C 24 56, 33 47, 43 51 C 50 42, 70 42, 77 51 C 87 47, 96 56, 91 66 C 92 73, 28 73, 29 66 Z" fill="#f2a5b8"/>
+    <path d="M29 66 C 24 56, 33 47, 43 51 C 50 42, 70 42, 77 51 C 87 47, 96 56, 91 66 C 92 73, 28 73, 29 66 Z" fill="#fcd5de" transform="translate(-2.6 -3)"/>
+    </g></g>
+    <path d="M29 66 C 24 56, 33 47, 43 51 C 50 42, 70 42, 77 51 C 87 47, 96 56, 91 66 C 92 73, 28 73, 29 66 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cupcake-still0-3)">
+    <path d="M39 50 C 35 41, 43 33, 51 37 C 55 30, 66 30, 69 37 C 77 33, 85 41, 81 50 C 81 56, 39 56, 39 50 Z" fill="#f2a5b8"/>
+    <path d="M39 50 C 35 41, 43 33, 51 37 C 55 30, 66 30, 69 37 C 77 33, 85 41, 81 50 C 81 56, 39 56, 39 50 Z" fill="#fcd5de" transform="translate(-2.6 -3)"/>
+    </g></g>
+    <path d="M39 50 C 35 41, 43 33, 51 37 C 55 30, 66 30, 69 37 C 77 33, 85 41, 81 50 C 81 56, 39 56, 39 50 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cupcake-still0-4)">
+    <path d="M49 36 C 46 28, 53 22, 60 15 C 65 22, 74 28, 71 36 C 71 41, 49 41, 49 36 Z" fill="#f2a5b8"/>
+    <path d="M49 36 C 46 28, 53 22, 60 15 C 65 22, 74 28, 71 36 C 71 41, 49 41, 49 36 Z" fill="#fcd5de" transform="translate(-2.6 -3)"/>
+    </g></g>
+    <path d="M49 36 C 46 28, 53 22, 60 15 C 65 22, 74 28, 71 36 C 71 41, 49 41, 49 36 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    <g transform="rotate(30 40 62)">
+    </g>
+    <g transform="rotate(-30 54 64)">
+    </g>
+    <g transform="rotate(50 70 63)">
+    </g>
+    <g transform="rotate(-20 82 62)">
+    </g>
+    <g transform="rotate(60 48 47)">
+    </g>
+    <g transform="rotate(10 66 48)">
+    </g>
+    <g transform="rotate(-50 72 46)">
+    </g>
+    <path d="M62 12 C 62 6, 66 3, 71 3" fill="none" class="tod-dd-k" stroke-width="2.8"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-cupcake-still0-5)">
+    <path d="M53.5 14 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#cc211e"/>
+    <path d="M53.5 14 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="#dc423f" transform="translate(-1.6 -2)"/>
+    </g></g>
+    <path d="M53.5 14 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="네잎클로버">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <style>
+    .tod-dd-fr { opacity: 0; animation: tod-dd-flip var(--doodle-duration, 0.9s) step-end infinite;
+                 animation-play-state: var(--doodle-play, running); }
+    .tod-dd-fr0 { opacity: 1; animation-delay: calc(var(--doodle-duration, 0.9s) * -1); }
+    .tod-dd-fr1 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.75); }
+    .tod-dd-fr2 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.5); }
+    .tod-dd-fr3 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.25); }
+    @keyframes tod-dd-flip { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .tod-dd-fr { animation: none; }
+    }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-clover-sm0-1"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm0-2"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm0-3"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm0-4"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm1-1"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm1-2"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm1-3"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm1-4"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm2-1"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm2-2"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm2-3"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm2-4"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm3-1"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm3-2"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm3-3"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+    <clipPath id="tod-dd-clover-sm3-4"><path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr0">
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" class="tod-dd-k" stroke-width="8.9"/>
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" stroke="#4f9a55" stroke-width="3"/>
+    <g transform="rotate(0 60 56)">
+    <g transform="rotate(45 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm0-1)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(135 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm0-2)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(225 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm0-3)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(315 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm0-4)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <path d="M57.4 56 a2.6 2.6 0 1 0 5.2 0 a2.6 2.6 0 1 0 -5.2 0 Z" fill="#4f9a55" stroke="none"/>
+    </g>
+    <path d="M98 19 Q98 26 105 26 Q98 26 98 33 Q98 26 91 26 Q98 26 98 19 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M98 19 Q98 26 105 26 Q98 26 98 33 Q98 26 91 26 Q98 26 98 19 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr1">
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" class="tod-dd-k" stroke-width="8.9"/>
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" stroke="#4f9a55" stroke-width="3"/>
+    <g transform="rotate(3 60 56)">
+    <g transform="rotate(45 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm1-1)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(135 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm1-2)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(225 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm1-3)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(315 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm1-4)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <path d="M57.4 56 a2.6 2.6 0 1 0 5.2 0 a2.6 2.6 0 1 0 -5.2 0 Z" fill="#4f9a55" stroke="none"/>
+    </g>
+    <path d="M98 21.8 Q98 26 102.2 26 Q98 26 98 30.2 Q98 26 93.8 26 Q98 26 98 21.8 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M98 21.8 Q98 26 102.2 26 Q98 26 98 30.2 Q98 26 93.8 26 Q98 26 98 21.8 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr2">
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" class="tod-dd-k" stroke-width="8.9"/>
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" stroke="#4f9a55" stroke-width="3"/>
+    <g transform="rotate(0 60 56)">
+    <g transform="rotate(45 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm2-1)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(135 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm2-2)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(225 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm2-3)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(315 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm2-4)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <path d="M57.4 56 a2.6 2.6 0 1 0 5.2 0 a2.6 2.6 0 1 0 -5.2 0 Z" fill="#4f9a55" stroke="none"/>
+    </g>
+    <path d="M98 19.7 Q98 26 104.3 26 Q98 26 98 32.3 Q98 26 91.7 26 Q98 26 98 19.7 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M98 19.7 Q98 26 104.3 26 Q98 26 98 32.3 Q98 26 91.7 26 Q98 26 98 19.7 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" class="tod-dd-fr tod-dd-fr3">
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" class="tod-dd-k" stroke-width="8.9"/>
+    <path d="M60 58 C 62 78, 70 96, 84 110" fill="none" stroke="#4f9a55" stroke-width="3"/>
+    <g transform="rotate(-3 60 56)">
+    <g transform="rotate(45 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm3-1)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(135 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm3-2)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(225 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm3-3)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <g transform="rotate(315 60 56)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-clover-sm3-4)">
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#4f9a55"/>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="#6fbf73" transform="translate(-2.2 -2.6)"/>
+    <path d="M48 34 a5 7 0 1 0 10 0 a5 7 0 1 0 -10 0 Z" fill="#93d48f" stroke="none" opacity="0.8"/>
+    </g></g>
+    <path d="M60 56 C 44 48, 40 28, 51 24 C 56 22, 60 26, 60 30 C 60 26, 64 22, 69 24 C 80 28, 76 48, 60 56 Z" fill="none" class="tod-dd-k" stroke-width="3.7"/>
+    </g>
+    <path d="M57.4 56 a2.6 2.6 0 1 0 5.2 0 a2.6 2.6 0 1 0 -5.2 0 Z" fill="#4f9a55" stroke="none"/>
+    </g>
+    <path d="M98 21.4 Q98 26 102.5 26 Q98 26 98 30.6 Q98 26 93.5 26 Q98 26 98 21.4 Z" fill="#f4c94f" stroke="none"/>
+    <path d="M98 21.4 Q98 26 102.5 26 Q98 26 98 30.6 Q98 26 93.5 26 Q98 26 98 21.4 Z" fill="none" class="tod-dd-k" stroke-width="2.3"/>
+  </g>
+</svg>

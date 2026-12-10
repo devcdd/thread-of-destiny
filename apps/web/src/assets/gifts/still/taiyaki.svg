@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="붕어빵">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-taiyaki-still0-1"><path d="M44 40 C 52 26, 66 28, 72 42 Z"/></clipPath>
+    <clipPath id="tod-dd-taiyaki-still0-2"><path d="M48 84 C 56 96, 66 94, 70 84 Z"/></clipPath>
+    <clipPath id="tod-dd-taiyaki-still0-3"><path d="M14 62 C 20 44, 44 34, 62 38 C 74 40, 82 48, 88 56 L 104 42 C 109 54, 109 70, 104 82 L 88 68 C 82 78, 72 86, 58 86 C 40 88, 20 80, 14 62 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-8 60 62)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-taiyaki-still0-1)">
+    <path d="M44 40 C 52 26, 66 28, 72 42 Z" fill="#d18c42"/>
+    </g></g>
+    <path d="M44 40 C 52 26, 66 28, 72 42 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-taiyaki-still0-2)">
+    <path d="M48 84 C 56 96, 66 94, 70 84 Z" fill="#d18c42"/>
+    </g></g>
+    <path d="M48 84 C 56 96, 66 94, 70 84 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-taiyaki-still0-3)">
+    <path d="M14 62 C 20 44, 44 34, 62 38 C 74 40, 82 48, 88 56 L 104 42 C 109 54, 109 70, 104 82 L 88 68 C 82 78, 72 86, 58 86 C 40 88, 20 80, 14 62 Z" fill="#c17a33"/>
+    <path d="M14 62 C 20 44, 44 34, 62 38 C 74 40, 82 48, 88 56 L 104 42 C 109 54, 109 70, 104 82 L 88 68 C 82 78, 72 86, 58 86 C 40 88, 20 80, 14 62 Z" fill="#e2a253" transform="translate(-3 -3.6)"/>
+    <path d="M20 78 a30 8 0 1 0 60 0 a30 8 0 1 0 -60 0 Z" fill="#efbe78" stroke="none" opacity="0.7"/>
+    <path d="M48 43 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M58 43 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M68 43 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M78 43 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M53 53 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M63 53 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M73 53 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M83 53 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M48 63 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M58 63 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M68 63 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M78 63 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M53 73 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M63 73 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M73 73 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M83 73 q 6 5 0 10" fill="none" stroke="#b8702c" stroke-width="2.8"/>
+    <path d="M40 42 Q 48 62 40 82" fill="none" stroke="#b8702c" stroke-width="3.1"/>
+    </g></g>
+    <path d="M14 62 C 20 44, 44 34, 62 38 C 74 40, 82 48, 88 56 L 104 42 C 109 54, 109 70, 104 82 L 88 68 C 82 78, 72 86, 58 86 C 40 88, 20 80, 14 62 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M24.6 57 a3.4 3.4 0 1 0 6.8 0 a3.4 3.4 0 1 0 -6.8 0 Z" fill="#2d2b28" stroke="none"/>
+    <path d="M25.9 56 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z" fill="#ffffff" stroke="none"/>
+    <path d="M15 65 Q 19 69 23 65" fill="none" stroke="#2d2b28" stroke-width="2.8"/>
+    <path d="M27.4 68 a3.6 2.2 0 1 0 7.2 0 a3.6 2.2 0 1 0 -7.2 0 Z" class="tod-dd-a" stroke="none" opacity="0.7"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="버블티">
+  <style>
+    svg { --tod-dd-ink: #2d2b28; }
+    @media (prefers-color-scheme: dark) { svg { --tod-dd-ink: #ecebe7; } }
+    .tod-dd-k { stroke: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-kf { fill: var(--color-ink, var(--tod-dd-ink)); }
+    .tod-dd-a { fill: var(--doodle-accent, #e27e73); }
+    .tod-dd-ad { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 54%, #000); }
+    .tod-dd-am { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 78%, #fff); }
+    .tod-dd-al { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 52%, #fff); }
+    .tod-dd-ap { fill: color-mix(in srgb, var(--doodle-accent, #e27e73) 26%, #fff); }
+    .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
+    .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
+  </style>
+  <defs>
+    <clipPath id="tod-dd-bubble-tea-still0-1"><path d="M63 4 L 73 6 L 65 54 L 55 52 Z"/></clipPath>
+    <clipPath id="tod-dd-bubble-tea-still0-2"><path d="M34 44 H86 L 79 108 H41 Z"/></clipPath>
+    <clipPath id="tod-dd-bubble-tea-still0-3"><path d="M33.5 38 H86.5 Q90 38 90 41.5 V42.5 Q90 46 86.5 46 H33.5 Q30 46 30 42.5 V41.5 Q30 38 33.5 38 Z"/></clipPath>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(0 60 108)">
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-bubble-tea-still0-1)">
+    <path d="M63 4 L 73 6 L 65 54 L 55 52 Z" class="tod-dd-ad"/>
+    <path d="M63 4 L 73 6 L 65 54 L 55 52 Z" class="tod-dd-a" transform="translate(-1.6 -2)"/>
+    <path d="M52 14 L 78 19" fill="none" stroke="#ffffff" stroke-width="4.7" opacity="0.55"/>
+    <path d="M52 26 L 78 31" fill="none" stroke="#ffffff" stroke-width="4.7" opacity="0.55"/>
+    <path d="M52 38 L 78 43" fill="none" stroke="#ffffff" stroke-width="4.7" opacity="0.55"/>
+    </g></g>
+    <path d="M63 4 L 73 6 L 65 54 L 55 52 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <path d="M34 40 C 34 20, 86 20, 86 40 Z" fill="#ffffff" stroke="none" opacity="0.55"/>
+    <path d="M34 40 C 34 20, 86 20, 86 40" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-bubble-tea-still0-2)">
+    <path d="M34 44 H86 L 79 108 H41 Z" fill="#cfa372"/>
+    <path d="M34 44 H86 L 79 108 H41 Z" fill="#e7c39a" transform="translate(-2.6 -3.2)"/>
+    <path d="M30 40 H90 V58 C 82 64, 72 54, 60 60 C 48 66, 40 56, 30 60 Z" fill="#f8ecd8" stroke="none"/>
+    <path d="M43.9 100 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M53.9 102 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M63.9 100 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M69.9 92 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M48.9 92 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M59.9 93 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M41.9 86 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M65.9 84 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M53.9 84 a4.1 4.1 0 1 0 8.2 0 a4.1 4.1 0 1 0 -8.2 0 Z" fill="#33231f" stroke="none"/>
+    <path d="M39 46 H45 L 49 104 H44 Z" fill="#ffffff" stroke="none" opacity="0.4"/>
+    </g></g>
+    <path d="M34 44 H86 L 79 108 H41 Z" fill="none" class="tod-dd-k" stroke-width="4"/>
+    <path d="M64 79.5 C 56 73.5, 55 66.5, 59 65 C 61.5 64, 63.3 65.5, 64 67.5 C 64.7 65.5, 66.5 64, 69 65 C 73 66.5, 72 73.5, 64 79.5 Z" class="tod-dd-a" stroke="none"/>
+    <path d="M64 79.5 C 56 73.5, 55 66.5, 59 65 C 61.5 64, 63.3 65.5, 64 67.5 C 64.7 65.5, 66.5 64, 69 65 C 73 66.5, 72 73.5, 64 79.5 Z" fill="none" class="tod-dd-k" stroke-width="2.5"/>
+    <g transform="translate(0.9 0.9)"><g clip-path="url(#tod-dd-bubble-tea-still0-3)">
+    <path d="M33.5 38 H86.5 Q90 38 90 41.5 V42.5 Q90 46 86.5 46 H33.5 Q30 46 30 42.5 V41.5 Q30 38 33.5 38 Z" class="tod-dd-ad"/>
+    <path d="M33.5 38 H86.5 Q90 38 90 41.5 V42.5 Q90 46 86.5 46 H33.5 Q30 46 30 42.5 V41.5 Q30 38 33.5 38 Z" class="tod-dd-a" transform="translate(-1.4 -1.8)"/>
+    </g></g>
+    <path d="M33.5 38 H86.5 Q90 38 90 41.5 V42.5 Q90 46 86.5 46 H33.5 Q30 46 30 42.5 V41.5 Q30 38 33.5 38 Z" fill="none" class="tod-dd-k" stroke-width="3.4"/>
+    </g>
+  </g>
+</svg>

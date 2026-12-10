@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import type { TGiftKind } from "../../api";
+import { scopeSvgIds } from "../../svgIds";
 import { cx } from "../ui";
 
 // 그림은 4프레임 애니메이션이 든 SVG다. still/은 캘린더 칸처럼 작고 많이 늘어놓는 자리에 쓰는 정지 그림(작은 크기용 첫 프레임)이다.
@@ -26,6 +27,9 @@ export const GiftArt = ({
 }) => {
   const path = still ? `../../assets/gifts/still/${kind}.svg` : `../../assets/gifts/${kind}${small ? "-sm" : ""}.svg`;
   const [svg, setSvg] = useState(() => cache.get(path));
+  // useId가 주는 값에는 url(#...)에 쓸 수 없는 글자가 섞여 있어서 글자와 숫자만 남긴다.
+  const scope = `g${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const html = useMemo(() => (svg ? scopeSvgIds(svg, scope) : undefined), [svg, scope]);
   useEffect(() => {
     const cached = cache.get(path);
     if (cached) {
@@ -47,7 +51,7 @@ export const GiftArt = ({
       className={cx("block shrink-0 [&>svg]:size-full", className)}
       style={accent ? ({ "--doodle-accent": accent } as CSSProperties) : undefined}
       // 저장소에 든 그림 파일만 넣는다.
-      dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
+      dangerouslySetInnerHTML={html ? { __html: html } : undefined}
     />
   );
 };
