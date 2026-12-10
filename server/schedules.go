@@ -149,18 +149,36 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(r)
-	rows, err := a.db.Query(ctx, `select `+scheduleCols+` from schedules
-		where couple_id = $1 and starts_on <= $3 and case when repeat_unit is null then ends_on >= $2
-			else repeat_until is null or repeat_until + (ends_on - starts_on) >= $2 end
-		order by starts_on, start_time nulls first, created_at`, u.CoupleID, from, to)
+	list, err := a.schedulesBetween(ctx, *u.CoupleID, from, to)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	stored, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	anniversaries, err := a.coupleAnniversaries(ctx, *u.CoupleID, from, to)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
+	}
+	gifts, err := a.giftsBetween(ctx, u, from, to)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries, "gifts": gifts})
+}
+
+// schedulesBetween은 from과 to 사이에 걸친 일정을 회차마다 한 건씩 날짜순으로 준다.
+func (a *app) schedulesBetween(ctx context.Context, coupleID string, from, to day) ([]schedule, error) {
+	rows, err := a.db.Query(ctx, `select `+scheduleCols+` from schedules
+		where couple_id = $1 and starts_on <= $3 and case when repeat_unit is null then ends_on >= $2
+			else repeat_until is null or repeat_until + (ends_on - starts_on) >= $2 end
+		order by starts_on, start_time nulls first, created_at`, coupleID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		return nil, err
 	}
 	list := []schedule{}
 	for _, s := range stored {
@@ -177,23 +195,20 @@ func (a *app) handleListSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		return x.StartTime != nil && *x.StartTime < *y.StartTime
 	})
-	startedOn, err := a.startedOn(ctx, *u.CoupleID)
+	return list, nil
+}
+
+// coupleAnniversaries는 from과 to 사이의 사귄 날 기념일과 두 사람 생일이다.
+func (a *app) coupleAnniversaries(ctx context.Context, coupleID string, from, to day) ([]anniversary, error) {
+	startedOn, err := a.startedOn(ctx, coupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return nil, err
 	}
-	birthdays, err := a.coupleBirthdays(ctx, *u.CoupleID)
+	birthdays, err := a.coupleBirthdays(ctx, coupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return nil, err
 	}
-	anniversaries := mergeAnniversaries(anniversariesBetween(startedOn, from, to), birthdaysBetween(birthdays, from, to))
-	gifts, err := a.giftsBetween(ctx, u, from, to)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries, "gifts": gifts})
+	return mergeAnniversaries(anniversariesBetween(startedOn, from, to), birthdaysBetween(birthdays, from, to)), nil
 }
 
 func readScheduleInput(w http.ResponseWriter, r *http.Request) (scheduleInput, scheduleFields, bool) {

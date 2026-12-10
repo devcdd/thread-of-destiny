@@ -319,9 +319,21 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
 		return
 	}
-	ctx := r.Context()
-	u := currentUser(r)
-	// 마지막으로 찌른 지 pokeMinInterval이 지나지 않았으면 행을 바꾸지 않아 tag가 0이 된다. 요청마다 푸시가 나가지 않게 막는다.
+	accepted, delivered, err := a.pokePartner(r.Context(), currentUser(r), body.Count)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if !accepted {
+		tooManyRequests(w, pokeMinInterval, "너무 자주 찔렀어요. 잠시 뒤에 다시 찔러 주세요")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"delivered": delivered})
+}
+
+// pokePartner는 count번 찌른 것을 남기고 상대에게 알린다. delivered는 상대 기기에 푸시를 보냈는지다.
+// 마지막으로 찌른 지 pokeMinInterval이 지나지 않았으면 아무것도 바꾸지 않고 accepted가 false다. 요청마다 푸시가 나가지 않게 막는다.
+func (a *app) pokePartner(ctx context.Context, u user, count int) (accepted, delivered bool, err error) {
 	// 받아들인 찌르기만 통계의 누적 횟수에 더한다.
 	tag, err := a.db.Exec(ctx, `with poked as (
 			insert into pokes (from_user_id, count) values ($1, $2)
@@ -331,23 +343,17 @@ func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
 		)
 		insert into poke_totals (user_id, couple_id, total) select $1, $4, count from poked
 		on conflict (user_id, couple_id) do update set total = poke_totals.total + excluded.total`,
-		u.ID, body.Count, pokeMinInterval.Seconds(), *u.CoupleID)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		tooManyRequests(w, pokeMinInterval, "너무 자주 찔렀어요. 잠시 뒤에 다시 찔러 주세요")
-		return
+		u.ID, count, pokeMinInterval.Seconds(), *u.CoupleID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, false, err
 	}
 	var devices int
 	if err := a.db.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
 		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *u.CoupleID, u.ID, pushPoke).Scan(&devices); err != nil {
-		a.internalError(w, r, err)
-		return
+		return true, false, err
 	}
-	a.notifyPartner(u, pushNote{Kind: pushPoke, Body: pokeMessage(u.Nickname, body.Count), Path: "/", Thread: "poke"})
-	writeJSON(w, http.StatusOK, map[string]bool{"delivered": a.apns != nil && devices > 0})
+	a.notifyPartner(u, pushNote{Kind: pushPoke, Body: pokeMessage(u.Nickname, count), Path: "/", Thread: "poke"})
+	return true, a.apns != nil && devices > 0, nil
 }
 
 // pokeMessage는 웹 PokeWatcher 토스트와 같은 문장을 만든다.

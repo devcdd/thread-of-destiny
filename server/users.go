@@ -230,6 +230,7 @@ func requestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
 		`update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id::text = $1`,
 		`delete from refresh_tokens where user_id::text = $1`,
 		`delete from device_tokens where user_id::text = $1`,
+		`delete from widget_tokens where user_id::text = $1`,
 		`delete from invites where inviter_id::text = $1 and used_at is null`,
 	}
 	for _, step := range steps {

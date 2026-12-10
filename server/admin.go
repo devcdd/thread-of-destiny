@@ -500,7 +500,7 @@ func (a *app) handleAdminSignOutAll(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
 		return
 	}
-	for _, sql := range []string{`delete from refresh_tokens where user_id::text = $1`, `delete from device_tokens where user_id::text = $1`} {
+	for _, sql := range []string{`delete from refresh_tokens where user_id::text = $1`, `delete from device_tokens where user_id::text = $1`, `delete from widget_tokens where user_id::text = $1`} {
 		if _, err := tx.Exec(ctx, sql, id); err != nil {
 			a.internalError(w, r, err)
 			return

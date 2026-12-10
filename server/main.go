@@ -139,8 +139,10 @@ type app struct {
 	// 오늘 접속을 이미 적은 사용자. 요청마다 DB에 쓰지 않게 기억해 둔다.
 	activeMarks activeMarks
 	// 커플마다 영역별로 바뀐 횟수. 화면이 다시 받을 영역을 고르는 데 쓴다(changes.go).
-	changes   changeLog
-	startedAt time.Time
+	changes changeLog
+	// 위젯에서 연달아 누른 콕 찌르기를 모아 둔다(widget.go).
+	pokeBursts pokeBursts
+	startedAt  time.Time
 	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
 	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
@@ -344,6 +346,11 @@ func (a *app) routes() http.Handler {
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))
 	mux.HandleFunc("GET /api/changes/stream", a.requireCouple(a.handleChangesStream))
+
+	mux.HandleFunc("POST /api/widget/token", a.requireAuth(a.handleCreateWidgetToken))
+	mux.HandleFunc("DELETE /api/widget/token", a.handleDeleteWidgetToken)
+	mux.HandleFunc("GET /api/widget", a.requireWidget(a.handleWidgetSummary))
+	mux.HandleFunc("POST /api/widget/poke", a.requireWidget(a.handleWidgetPoke))
 
 	mux.HandleFunc("GET /api/patch-notes", a.handleListPatchNotes)
 

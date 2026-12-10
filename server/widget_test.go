@@ -1,0 +1,236 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestNextWidgetSchedule(t *testing.T) {
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	clock := "19:00"
+	trip := schedule{AuthorID: "me", Title: "제주도 여행", StartsOn: "2026-12-22", EndsOn: "2026-12-24", Together: true}
+	party := schedule{AuthorID: "you", Title: "회사 송년회", StartsOn: "2026-12-15", EndsOn: "2026-12-15", StartTime: &clock}
+	mine := schedule{AuthorID: "me", Title: "치과", StartsOn: "2026-12-15", EndsOn: "2026-12-15"}
+	ongoing := schedule{AuthorID: "me", Title: "출장", StartsOn: "2026-12-08", EndsOn: "2026-12-11"}
+	ended := schedule{AuthorID: "me", Title: "지난 일정", StartsOn: "2026-12-01", EndsOn: "2026-12-09"}
+	day400 := anniversary{Day: "2026-12-13", Title: "400일"}
+	sameDay := anniversary{Day: "2026-12-15", Title: "서연 생일"}
+
+	cases := []struct {
+		name          string
+		schedules     []schedule
+		anniversaries []anniversary
+		title, owner  string
+		daysLeft      int
+	}{
+		{"기념일이 더 이르면 기념일", []schedule{party, trip}, []anniversary{day400}, "400일", "anniversary", 3},
+		{"상대 일정", []schedule{party, trip}, nil, "회사 송년회", "partner", 5},
+		{"내 일정", []schedule{mine, trip}, nil, "치과", "me", 5},
+		{"함께하는 일정", []schedule{trip}, nil, "제주도 여행", "both", 12},
+		{"같은 날이면 기념일이 앞", []schedule{party}, []anniversary{sameDay}, "서연 생일", "anniversary", 5},
+		{"이미 시작한 일정은 오늘", []schedule{ongoing, party}, []anniversary{day400}, "출장", "me", 0},
+		{"끝난 일정은 건너뜀", []schedule{ended, trip}, nil, "제주도 여행", "both", 12},
+	}
+	for _, c := range cases {
+		got := nextWidgetSchedule(c.schedules, c.anniversaries, "me", today)
+		if got == nil || got.Title != c.title || got.Owner != c.owner || got.DaysLeft != c.daysLeft {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+	}
+	if got := nextWidgetSchedule([]schedule{ended}, nil, "me", today); got != nil {
+		t.Errorf("다가오는 것이 없으면 nil이어야 합니다: %+v", got)
+	}
+	if got := nextWidgetSchedule([]schedule{party}, nil, "me", today); got.StartTime == nil || *got.StartTime != clock {
+		t.Errorf("시작 시각이 빠졌습니다: %+v", got)
+	}
+}
+
+func TestWidgetSnippet(t *testing.T) {
+	if got := widgetSnippet("퇴근길에\n붕어빵   샀어 "); got != "퇴근길에 붕어빵 샀어" {
+		t.Errorf("한 줄로 펴지 못했습니다: %q", got)
+	}
+	long := widgetSnippet(strings.Repeat("가", widgetDiaryRunes+10))
+	if []rune(long)[widgetDiaryRunes] != '…' || len([]rune(long)) != widgetDiaryRunes+1 {
+		t.Errorf("긴 글을 자르지 못했습니다: %q", long)
+	}
+}
+
+func TestDailyPick(t *testing.T) {
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	first := dailyPick("couple", today, 37)
+	if first < 0 || first >= 37 || first != dailyPick("couple", today, 37) {
+		t.Fatalf("같은 날 같은 커플이면 같은 값이어야 합니다: %d", first)
+	}
+	seen := map[int]bool{}
+	for i := 0; i < 30; i++ {
+		seen[dailyPick("couple", today.AddDate(0, 0, i), 37)] = true
+	}
+	if len(seen) < 10 {
+		t.Errorf("날마다 고르는 값이 너무 겹칩니다: %d가지", len(seen))
+	}
+}
+
+func TestPokeBursts(t *testing.T) {
+	var b pokeBursts
+	if !b.add("a") || b.add("a") || !b.add("b") {
+		t.Fatal("사람마다 첫 찌르기에서만 새로 모으기 시작해야 합니다")
+	}
+	if got := b.take("a"); got != 2 {
+		t.Fatalf("take = %d", got)
+	}
+	if got := b.take("a"); got != 0 {
+		t.Fatalf("꺼낸 뒤에는 비어야 합니다: %d", got)
+	}
+	if !b.add("a") {
+		t.Fatal("꺼낸 뒤에는 다시 모으기 시작해야 합니다")
+	}
+	for i := 0; i < pokesPerRequestMax+10; i++ {
+		b.add("c")
+	}
+	if got := b.take("c"); got != pokesPerRequestMax {
+		t.Fatalf("한 번에 보내는 횟수를 넘겼습니다: %d", got)
+	}
+}
+
+func widgetRequest(a *app, method, path, token string, h http.HandlerFunc) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	return rec
+}
+
+func issueWidgetToken(t *testing.T, a *app, u user) string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/widget/token", nil)
+	rec := httptest.NewRecorder()
+	a.handleCreateWidgetToken(rec, req.WithContext(context.WithValue(req.Context(), ctxKey{}, u)))
+	var body struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || body.Token == "" {
+		t.Fatalf("토큰을 받지 못했습니다: %d %s", rec.Code, rec.Body)
+	}
+	return body.Token
+}
+
+func TestWidgetToken(t *testing.T) {
+	a := newDBApp(t)
+	u := newTestUser(t, a)
+	summary := a.requireWidget(a.handleWidgetSummary)
+
+	if rec := widgetRequest(a, http.MethodGet, "/api/widget", "없는토큰", summary); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("모르는 토큰을 받아들였습니다: %d", rec.Code)
+	}
+	token := issueWidgetToken(t, a, u)
+	rec := widgetRequest(a, http.MethodGet, "/api/widget", token, summary)
+	var res widgetSummary
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || res.Linked {
+		t.Fatalf("상대가 없으면 linked가 false여야 합니다: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := widgetRequest(a, http.MethodDelete, "/api/widget/token", token, a.handleDeleteWidgetToken); rec.Code != http.StatusNoContent {
+		t.Fatalf("토큰을 지우지 못했습니다: %d", rec.Code)
+	}
+	if rec := widgetRequest(a, http.MethodGet, "/api/widget", token, summary); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("지운 토큰을 받아들였습니다: %d", rec.Code)
+	}
+
+	first := issueWidgetToken(t, a, u)
+	// created_at이 같으면 어느 것을 지울지 정해지지 않아서 첫 토큰을 옛것으로 만든다.
+	if _, err := a.db.Exec(context.Background(), `update widget_tokens set created_at = now() - interval '1 hour' where token_hash = $1`, hashToken(first)); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < widgetTokensPerUser; i++ {
+		issueWidgetToken(t, a, u)
+	}
+	if rec := widgetRequest(a, http.MethodGet, "/api/widget", first, summary); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("가장 오래된 토큰이 남아 있습니다: %d", rec.Code)
+	}
+}
+
+func TestWidgetSummary(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := newTestCouple(t, a)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := a.db.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 사귄 날이 오늘이면 "1일" 기념일이 일정보다 앞선다.
+	exec(`update couples set started_on = $2 where id = $1`, *me.CoupleID, dayOf(a.now()).AddDate(0, 0, -10))
+	exec(`update users set nickname = '서연', pet_name = '연두', pet_gender = 'female', location_label = '부산', location_lat = 35.1796, location_lng = 129.0756 where id = $1`, partner.ID)
+	exec(`update users set nickname = '도윤', location_label = '서울', location_lat = 37.5665, location_lng = 126.978 where id = $1`, me.ID)
+	exec(`insert into entries (user_id, day, body) values ($1, $2, '퇴근길에' || chr(10) || '붕어빵 샀어')`, partner.ID, dayOf(a.now()))
+	exec(`insert into comments (entry_id, user_id, body) select id, $1, '맛있겠다' from entries`, me.ID)
+	exec(`insert into schedules (couple_id, author_id, title, starts_on, ends_on, together) values ($1, $2, '제주도 여행', $3, $3, true)`,
+		*me.CoupleID, me.ID, dayOf(a.now()).AddDate(0, 0, 3))
+	exec(`insert into food_items (couple_id, author_id, name, eaten_on, created_at) values ($1, $2, '떡볶이', current_date, now() - interval '2 hours'),
+		($1, $2, '마라탕', null, now() - interval '1 hour')`, *me.CoupleID, me.ID)
+	exec(`insert into poke_totals (user_id, couple_id, total) values ($1, $2, 12)`, me.ID, *me.CoupleID)
+	exec(`insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at)
+		values ($1, $2, 'rabbit', 37.5665, 126.978, 35.1796, 129.0756, 325, now() - interval '1 hour', now() + interval '1 hour')`, *me.CoupleID, me.ID)
+
+	rec := widgetRequest(a, http.MethodGet, "/api/widget", issueWidgetToken(t, a, me), a.requireWidget(a.handleWidgetSummary))
+	var res widgetSummary
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("요약을 받지 못했습니다: %d %s", rec.Code, rec.Body)
+	}
+	if !res.Linked || res.Me.Nickname != "도윤" || res.Partner.Nickname != "서연" || res.Me.Color == res.Partner.Color {
+		t.Errorf("두 사람: %+v %+v", res.Me, res.Partner)
+	}
+	if res.PokeTotal != 12 {
+		t.Errorf("찌른 횟수: %d", res.PokeTotal)
+	}
+	if res.Schedule == nil || res.Schedule.Title != "제주도 여행" || res.Schedule.Owner != "both" || res.Schedule.DaysLeft != 3 {
+		t.Errorf("일정: %+v", res.Schedule)
+	}
+	if got := res.Pets["partner"]; got.Name != "연두" || !got.Ready {
+		t.Errorf("상대 캐릭터: %+v", got)
+	}
+	if got := res.Pets["mine"]; got.Name != "도윤" || got.Ready {
+		t.Errorf("이름을 안 지은 캐릭터는 닉네임을 써야 합니다: %+v", got)
+	}
+	if res.Diary.Mine || !res.Diary.Partner || res.Diary.PartnerBody != "퇴근길에 붕어빵 샀어" || res.Diary.Comments != 1 {
+		t.Errorf("끄적끄적: %+v", res.Diary)
+	}
+	if res.Map.DistanceKm == nil || len(res.Map.Trips) != 1 {
+		t.Fatalf("지도: %+v", res.Map)
+	}
+	if trip := res.Map.Trips[0]; trip.Name != "토끼" || !trip.FromMe || trip.Progress < 0.45 || trip.Progress > 0.55 {
+		t.Errorf("가는 중인 것: %+v", trip)
+	}
+	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 2 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
+		t.Errorf("먹도감: %+v %+v", res.Foods, res.Foods.Today)
+	}
+}
+
+func TestFlushWidgetPokes(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	poke := a.requireWidget(a.handleWidgetPoke)
+	token := issueWidgetToken(t, a, me)
+	for i := 0; i < 3; i++ {
+		if rec := widgetRequest(a, http.MethodPost, "/api/widget/poke", token, poke); rec.Code != http.StatusAccepted {
+			t.Fatalf("찌르기를 받지 않았습니다: %d", rec.Code)
+		}
+	}
+	// 타이머를 기다리지 않고 바로 보낸다. 타이머가 나중에 돌아도 모은 것이 없어서 아무 일도 하지 않는다.
+	a.flushWidgetPokes(me.ID)
+	var count, total int
+	if err := a.db.QueryRow(context.Background(), `select p.count, t.total from pokes p join poke_totals t on t.user_id = p.from_user_id where p.from_user_id = $1`, me.ID).Scan(&count, &total); err != nil {
+		t.Fatal(err)
+	}
+	if count != 3 || total != 3 {
+		t.Fatalf("세 번 누른 것이 한 번에 가야 합니다: count=%d total=%d", count, total)
+	}
+}

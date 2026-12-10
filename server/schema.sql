@@ -224,6 +224,13 @@ create table if not exists device_tokens (
     updated_at timestamptz not null default now()
 );
 create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
+-- iOS 홈 화면 위젯이 쓰는 토큰. 웹뷰의 로그인 정보를 위젯이 못 읽어서 따로 주고, 요약 읽기와 콕 찌르기만 된다. 해시만 둔다.
+create table if not exists widget_tokens (
+    token_hash bytea primary key,
+    user_id uuid not null references users(id) on delete cascade,
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_widget_tokens_user_id on widget_tokens (user_id);
 -- 받지 않을 알림 종류(서버의 pushKinds 가운데). 비어 있으면 모두 받는다.
 alter table users add column if not exists push_muted text[] not null default '{}';
 -- 운명의 실 길이(두 사람 사이 거리)를 재고 지도에 찍으려고 주로 있는 곳을 둔다. 좌표는 서버가 소수 넷째 자리로 줄여 저장한다.
