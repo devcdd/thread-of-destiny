@@ -46,6 +46,8 @@ struct PetEntry: TimelineEntry {
     let content: WidgetContent
     /// 작은 위젯에 보여 줄 캐릭터(mine, partner)
     let choice: String
+    /// 방금 새로 고침을 눌러서 버튼에 체크 표시를 보여 주는 동안
+    var refreshed = false
 }
 
 struct PetProvider: AppIntentTimelineProvider {
@@ -58,12 +60,17 @@ struct PetProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: PetWidgetIntent, in context: Context) async -> Timeline<PetEntry> {
-        let entry = PetEntry(date: Date(), content: await WidgetAPI.content(), choice: configuration.character?.id ?? "partner")
-        return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(SummaryProvider.refreshSeconds)))
+        let choice = configuration.character?.id ?? "partner"
+        let content = await WidgetAPI.content()
+        let now = Date()
+        let done = WidgetRefresh.doneUntil(at: now)
+        var entries = [PetEntry(date: now, content: content, choice: choice, refreshed: done != nil)]
+        if let done { entries.append(PetEntry(date: done, content: content, choice: choice)) }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(SummaryProvider.refreshSeconds)))
     }
 }
 
-/// 캐릭터의 배부름, 기운, 기분. 작은 위젯은 고른 캐릭터 하나, 가로 위젯은 둘 다 보여 준다.
+/// 캐릭터의 배부름, 기운, 기분. 작은 위젯은 고른 캐릭터 하나, 가로 위젯은 둘 다 보여 준다. 오른쪽 위 버튼으로 바로 새로 받는다.
 struct PetWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PetWidget", intent: PetWidgetIntent.self, provider: PetProvider()) { entry in
@@ -86,21 +93,24 @@ struct PetWidgetView: View {
 
     var body: some View {
         if let summary = entry.content.summary, let pets = summary.pets {
-            if family == .systemMedium {
-                HStack(spacing: 14) {
-                    // 앱처럼 내 것을 왼쪽에, 상대 것을 오른쪽에 둔다.
-                    ForEach(["mine", "partner"], id: \.self) { who in
-                        if who == "partner" { Rectangle().fill(Color.line).frame(width: 1).padding(.vertical, 6) }
-                        Link(destination: appLink(Self.path(who))) {
-                            PetHalf(who: who, pet: pets[who], caption: caption(who, summary))
+            Group {
+                if family == .systemMedium {
+                    HStack(spacing: 14) {
+                        // 앱처럼 내 것을 왼쪽에, 상대 것을 오른쪽에 둔다.
+                        ForEach(["mine", "partner"], id: \.self) { who in
+                            if who == "partner" { Rectangle().fill(Color.line).frame(width: 1).padding(.vertical, 6) }
+                            Link(destination: appLink(Self.path(who))) {
+                                PetHalf(who: who, pet: pets[who], caption: caption(who, summary))
+                            }
                         }
                     }
+                    .padding(EdgeInsets(top: 11, leading: 16, bottom: 12, trailing: 16))
+                } else {
+                    PetHalf(who: entry.choice, pet: pets[entry.choice], caption: caption(entry.choice, summary))
+                        .padding(EdgeInsets(top: 11, leading: 14, bottom: 12, trailing: 14))
                 }
-                .padding(EdgeInsets(top: 11, leading: 16, bottom: 12, trailing: 16))
-            } else {
-                PetHalf(who: entry.choice, pet: pets[entry.choice], caption: caption(entry.choice, summary))
-                    .padding(EdgeInsets(top: 11, leading: 14, bottom: 12, trailing: 14))
             }
+            .overlay(alignment: .topTrailing) { RefreshButton(done: entry.refreshed, floats: false) }
         } else {
             WidgetNotice(content: entry.content, title: "연인 키우기")
         }

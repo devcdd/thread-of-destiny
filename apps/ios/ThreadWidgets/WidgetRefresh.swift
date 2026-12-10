@@ -38,6 +38,8 @@ struct RefreshIntent: AppIntent {
 struct RefreshButton: View {
     /// 방금 새로 고쳐서 체크 표시를 보여 줄 때
     let done: Bool
+    /// 지도처럼 그림 위에 띄울 때. 아니면 카드 바탕에 놓이게 그림자 없이 옅게 칠한다
+    var floats = true
 
     static let size: CGFloat = 24
     static let margin: CGFloat = 7
@@ -48,7 +50,7 @@ struct RefreshButton: View {
                 .font(.system(size: 10.5, weight: .bold))
                 .foregroundStyle(done ? Color.thread : Color.ink)
                 .frame(width: Self.size, height: Self.size)
-                .background(Circle().fill(Color.card).shadow(color: .black.opacity(0.2), radius: 3, y: 1))
+                .background(Circle().fill(floats ? Color.card : Color.line).shadow(color: .black.opacity(floats ? 0.2 : 0), radius: 3, y: 1))
                 // 보이는 동그라미보다 넓게 눌리게 한다.
                 .padding(Self.margin)
                 .contentShape(Rectangle())
