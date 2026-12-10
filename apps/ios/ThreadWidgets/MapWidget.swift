@@ -9,17 +9,36 @@ struct MapScene: Sendable {
     let dark: URL
     let mine: CGPoint
     let partner: CGPoint
+    let size: CGSize
 
-    /// 두 사람이 겹치는 글자(거리 칸, 아래 목록)에 가리지 않게 비워 두는 가장자리
-    private static func insets(isLarge: Bool) -> UIEdgeInsets {
-        isLarge ? UIEdgeInsets(top: 78, left: 46, bottom: 142, right: 46) : UIEdgeInsets(top: 34, left: 136, bottom: 34, right: 44)
+    /// 얼굴 지름
+    static func pin(_ family: WidgetFamily) -> CGFloat {
+        switch family {
+        case .systemLarge: 46
+        case .systemSmall: 34
+        default: 36
+        }
+    }
+
+    /// 두 사람이 겹치는 것(거리 칸, 아래 목록, 새로 고침 버튼)에 가리지 않게 비워 두는 가장자리
+    private static func insets(_ family: WidgetFamily) -> UIEdgeInsets {
+        switch family {
+        case .systemLarge: UIEdgeInsets(top: 78, left: 46, bottom: 142, right: 46)
+        case .systemSmall: UIEdgeInsets(top: 30, left: 30, bottom: 40, right: 40)
+        default: UIEdgeInsets(top: 34, left: 136, bottom: 34, right: 44)
+        }
+    }
+
+    /// 실을 그릴 만큼 두 얼굴이 떨어져 있는지
+    func isApart(_ family: WidgetFamily) -> Bool {
+        hypot(partner.x - mine.x, partner.y - mine.y) > Self.pin(family)
     }
 
     @MainActor
-    static func make(mine: WidgetSummary.Location, partner: WidgetSummary.Location, size: CGSize, isLarge: Bool) async -> MapScene? {
+    static func make(mine: WidgetSummary.Location, partner: WidgetSummary.Location, size: CGSize, family: WidgetFamily) async -> MapScene? {
         let a = MKMapPoint(CLLocationCoordinate2D(latitude: mine.lat, longitude: mine.lng))
         let b = MKMapPoint(CLLocationCoordinate2D(latitude: partner.lat, longitude: partner.lng))
-        let insets = insets(isLarge: isLarge)
+        let insets = insets(family)
         let inner = CGSize(width: size.width - insets.left - insets.right, height: size.height - insets.top - insets.bottom)
         guard inner.width > 0, inner.height > 0 else { return nil }
         // 지도 좌표 몇 칸이 화면 1pt인지. 같은 동네에 살아도 지도가 끝없이 커지지 않게 아래를 둔다(1pt에 약 20m).
@@ -32,8 +51,8 @@ struct MapScene: Sendable {
         }
 
         guard let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        // 위치와 크기가 같으면 찍어 둔 그림을 다시 쓴다.
-        let key = "\(mine.lat),\(mine.lng),\(partner.lat),\(partner.lng),\(Int(size.width))x\(Int(size.height))"
+        // 위치와 크기, 여백이 같으면 찍어 둔 그림을 다시 쓴다.
+        let key = "\(mine.lat),\(mine.lng),\(partner.lat),\(partner.lng),\(Int(size.width))x\(Int(size.height)),\(insets)"
         let name = SHA256.hash(data: Data(key.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         var urls: [UIUserInterfaceStyle: URL] = [:]
         for style in [UIUserInterfaceStyle.light, .dark] {
@@ -53,7 +72,16 @@ struct MapScene: Sendable {
             urls[style] = url
         }
         guard let light = urls[.light], let dark = urls[.dark] else { return nil }
-        return MapScene(light: light, dark: dark, mine: place(a), partner: place(b))
+        var mineAt = place(a), partnerAt = place(b)
+        // 가까이 살면 얼굴이 포개져서 한 사람이 가린다. 가운데에서 양쪽으로 벌려 나란히 둔다.
+        let gap = hypot(partnerAt.x - mineAt.x, partnerAt.y - mineAt.y), least = pin(family) * 0.8
+        if gap < least {
+            let direction = gap < 0.5 ? CGPoint(x: 1, y: 0) : CGPoint(x: (partnerAt.x - mineAt.x) / gap, y: (partnerAt.y - mineAt.y) / gap)
+            let middle = CGPoint(x: (mineAt.x + partnerAt.x) / 2, y: (mineAt.y + partnerAt.y) / 2)
+            mineAt = CGPoint(x: middle.x - direction.x * least / 2, y: middle.y - direction.y * least / 2)
+            partnerAt = CGPoint(x: middle.x + direction.x * least / 2, y: middle.y + direction.y * least / 2)
+        }
+        return MapScene(light: light, dark: dark, mine: mineAt, partner: partnerAt, size: size)
     }
 }
 
@@ -61,6 +89,8 @@ struct MapEntry: TimelineEntry {
     let date: Date
     let content: WidgetContent
     let scene: MapScene?
+    /// 방금 새로 고침을 눌러서 버튼에 체크 표시를 보여 주는 동안
+    var refreshed = false
 }
 
 struct MapProvider: TimelineProvider {
@@ -69,34 +99,38 @@ struct MapProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping @Sendable (MapEntry) -> Void) {
-        let size = context.displaySize, isLarge = context.family == .systemLarge, isPreview = context.isPreview
+        let size = context.displaySize, family = context.family, isPreview = context.isPreview
         Task {
             let content = await SummaryProvider.previewable(isPreview)
-            completion(MapEntry(date: Date(), content: content, scene: await Self.scene(content, size, isLarge)))
+            completion(MapEntry(date: Date(), content: content, scene: await Self.scene(content, size, family)))
         }
     }
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<MapEntry>) -> Void) {
-        let size = context.displaySize, isLarge = context.family == .systemLarge
+        let size = context.displaySize, family = context.family
         Task {
             let now = Date()
             let content = await WidgetAPI.content()
-            let scene = await Self.scene(content, size, isLarge)
+            let scene = await Self.scene(content, size, family)
             // 가는 중인 것이 있으면 5분마다 한 칸씩 옮겨 그린다.
             let isMoving = content.summary?.map.trips?.isEmpty == false
             let steps = isMoving ? [0, 5, 10] : [0]
-            let entries = steps.map { MapEntry(date: now.addingTimeInterval(Double($0) * 60), content: content, scene: scene) }
+            var entries = steps.map { MapEntry(date: now.addingTimeInterval(Double($0) * 60), content: content, scene: scene) }
+            if let until = WidgetRefresh.doneUntil(at: now) {
+                entries[0].refreshed = true
+                entries.insert(MapEntry(date: until, content: content, scene: scene), at: 1)
+            }
             completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(SummaryProvider.refreshSeconds))))
         }
     }
 
-    private static func scene(_ content: WidgetContent, _ size: CGSize, _ isLarge: Bool) async -> MapScene? {
+    private static func scene(_ content: WidgetContent, _ size: CGSize, _ family: WidgetFamily) async -> MapScene? {
         guard let map = content.summary?.map, let mine = map.mine, let partner = map.partner else { return nil }
-        return await MapScene.make(mine: mine, partner: partner, size: size, isLarge: isLarge)
+        return await MapScene.make(mine: mine, partner: partner, size: size, family: family)
     }
 }
 
-/// 두 사람 자리와 그 사이 운명의 실, 가는 중인 것. 누르면 지도로 간다.
+/// 두 사람 자리와 그 사이 운명의 실, 가는 중인 것. 누르면 지도로 간다. 작은 위젯은 새로 고침 버튼이 있다.
 struct MapWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MapWidget", provider: MapProvider()) { entry in
@@ -104,7 +138,7 @@ struct MapWidget: Widget {
         }
         .configurationDisplayName("운명의 실 지도")
         .description("두 사람 자리와 거리, 가는 중인 것을 보여 줘요.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }
@@ -115,6 +149,7 @@ struct MapWidgetView: View {
     let entry: MapEntry
 
     private var isLarge: Bool { family == .systemLarge }
+    private var isSmall: Bool { family == .systemSmall }
 
     var body: some View {
         if let summary = entry.content.summary, let me = summary.me, let partner = summary.partner {
@@ -127,10 +162,14 @@ struct MapWidgetView: View {
                     Text(summary.map.mine == nil || summary.map.partner == nil ? "두 사람이 위치를 등록하면 지도가 보여요" : "지도를 불러오지 못했어요")
                         .font(.hand(16))
                         .foregroundStyle(Color.ink)
-                    Text("설정의 내 위치에서 등록해요").font(.hand(12.5)).foregroundStyle(Color.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("설정의 내 위치에서 등록해요").font(.hand(12.5)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(WidgetInsets.content)
+                .overlay(alignment: .topTrailing) {
+                    if isSmall { RefreshButton(done: entry.refreshed) }
+                }
             }
         } else {
             WidgetNotice(content: entry.content, title: "운명의 실 지도")
@@ -142,10 +181,12 @@ struct MapWidgetView: View {
         let curve = ThreadCurve(from: scene.mine, to: scene.partner)
         // 가로 위젯은 좁아서 먼저 도착하는 것 하나만 그린다.
         let trips = Array((summary.map.trips ?? []).sorted { $0.arrivesAt < $1.arrivesAt }.prefix(isLarge ? 2 : 1))
-        let pin: CGFloat = isLarge ? 46 : 36
+        let pin = MapScene.pin(family)
         return ZStack(alignment: .topLeading) {
             Image(uiImage: image).resizable().keepsColor()
-            curve.path.stroke(Color.thread, style: StrokeStyle(lineWidth: isLarge ? 2.8 : 2.4, lineCap: .round))
+            if scene.isApart(family) {
+                curve.path.stroke(Color.thread, style: StrokeStyle(lineWidth: isLarge ? 2.8 : isSmall ? 2.2 : 2.4, lineCap: .round))
+            }
             ForEach([("mine", scene.mine, mine, me.nickname), ("partner", scene.partner, yours, partner.nickname)], id: \.0) { who, point, color, name in
                 PersonFace(who: who, color: color, size: pin)
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
@@ -158,18 +199,39 @@ struct MapWidgetView: View {
             ForEach(Array(trips.enumerated()), id: \.offset) { _, trip in
                 traveler(trip, summary, curve, color: trip.fromMe ? mine : yours)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text("운명의 실").font(.hand(11.5)).foregroundStyle(Color.muted)
-                if let km = summary.map.distanceKm {
-                    Text(km >= 10 ? "\(Int(km.rounded()))km" : String(format: "%.1fkm", km)).font(.hand(23)).foregroundStyle(Color.thread)
+            if isSmall {
+                // 작은 위젯은 가는 것의 남은 시간이 실 위에 뜨므로 그때는 거리를 적지 않는다.
+                if trips.isEmpty, let km = summary.map.distanceKm {
+                    chip { Text(Self.distance(km)).font(.hand(13.5)).foregroundStyle(Color.thread).fixedSize() }
+                        .position(distanceSpot(scene, curve, pin))
                 }
+                RefreshButton(done: entry.refreshed)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("운명의 실").font(.hand(11.5)).foregroundStyle(Color.muted)
+                    if let km = summary.map.distanceKm {
+                        Text(Self.distance(km)).font(.hand(23)).foregroundStyle(Color.thread)
+                    }
+                }
+                .padding(EdgeInsets(top: 6, leading: 11, bottom: 5, trailing: 11))
+                .background(RoundedRectangle(cornerRadius: 13).fill(Color.card).shadow(color: .black.opacity(0.14), radius: 4, y: 2))
+                .padding(12)
+                bottom(summary, me, partner, trips, mine, yours)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
-            .padding(EdgeInsets(top: 6, leading: 11, bottom: 5, trailing: 11))
-            .background(RoundedRectangle(cornerRadius: 13).fill(Color.card).shadow(color: .black.opacity(0.14), radius: 4, y: 2))
-            .padding(12)
-            bottom(summary, me, partner, trips, mine, yours)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
+    }
+
+    private static func distance(_ km: Double) -> String {
+        km >= 10 ? "\(Int(km.rounded()))km" : String(format: "%.1fkm", km)
+    }
+
+    /// 작은 위젯에서 거리를 적는 자리. 실이 길면 실 가운데에, 짧으면 얼굴에 가리지 않게 얼굴 아래에 둔다
+    private func distanceSpot(_ scene: MapScene, _ curve: ThreadCurve, _ pin: CGFloat) -> CGPoint {
+        let middle = curve.point(at: 0.5)
+        if hypot(scene.partner.x - scene.mine.x, scene.partner.y - scene.mine.y) > pin * 2 { return middle }
+        return CGPoint(x: middle.x, y: min(max(scene.mine.y, scene.partner.y) + pin / 2 + 14, scene.size.height - 16))
     }
 
     private func chip(@ViewBuilder _ label: () -> some View) -> some View {
@@ -212,10 +274,10 @@ struct MapWidgetView: View {
         // 내가 보낸 것은 내 자리에서 상대 자리로, 상대가 보낸 것은 거꾸로 간다.
         let point = curve.point(at: trip.fromMe ? gone : 1 - gone)
         let headsLeft = trip.fromMe ? curve.to.x < curve.from.x : curve.from.x < curve.to.x
-        let size: CGFloat = isLarge ? 36 : 30
+        let size: CGFloat = isLarge ? 36 : isSmall ? 26 : 30
         return VStack(spacing: -1) {
             Text(remaining(trip))
-                .font(.hand(11.5))
+                .font(.hand(isSmall ? 10.5 : 11.5))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .fixedSize()

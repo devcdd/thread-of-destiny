@@ -19,9 +19,10 @@ enum WidgetAPI {
         return request
     }
 
-    static func content() async -> WidgetContent {
+    /// fresh면 방금 받은 요약이 있어도 서버에서 다시 받는다
+    static func content(fresh: Bool = false) async -> WidgetContent {
         guard WidgetShared.token != nil else { return .signedOut }
-        if let cached = cachedSummary(maxAge: freshSeconds) { return wrap(cached) }
+        if !fresh, let cached = cachedSummary(maxAge: freshSeconds) { return wrap(cached) }
         guard let request = request("api/widget") else { return .unavailable }
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

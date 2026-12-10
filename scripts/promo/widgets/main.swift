@@ -81,7 +81,7 @@ Task { @MainActor in
     for (name, family, size) in [("map-medium", WidgetFamily.systemMedium, medium), ("map-large", .systemLarge, large)] {
         var scene: MapScene?
         if let mine = summary.map.mine, let partner = summary.map.partner {
-            scene = await MapScene.make(mine: mine, partner: partner, size: size, isLarge: family == .systemLarge)
+            scene = await MapScene.make(mine: mine, partner: partner, size: size, family: family)
         }
         draw(name, family, size, MapWidgetView(entry: MapEntry(date: now, content: content, scene: scene)))
     }
