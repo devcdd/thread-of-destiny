@@ -34,7 +34,7 @@ final class NativeMap: NSObject {
     private var controller: KMController?
     private var map: KakaoMap?
     private var isShown = false
-    private var hasFailed = false
+    private var failure: String?
     private var frame: CGRect = .zero
     private var blocks: [CGRect] = []
     private var isInteractive = false
@@ -93,6 +93,12 @@ final class NativeMap: NSObject {
         if !isShown {
             isShown = true
             resume()
+            // 웹은 지도 화면에 들어올 때마다 ready나 error를 새로 기다리는데, 지도는 처음 한 번만 만들어서 다시 알려 준다.
+            if let failure {
+                emit("map", ["event": "error", "message": failure])
+            } else if map != nil {
+                emit("map", ["event": "ready"])
+            }
         }
         placeLogo()
     }
@@ -142,8 +148,8 @@ final class NativeMap: NSObject {
     }
 
     private func fail(_ message: String) {
-        guard !hasFailed else { return }
-        hasFailed = true
+        guard failure == nil else { return }
+        failure = message
         emit("map", ["event": "error", "message": message])
     }
 

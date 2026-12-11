@@ -39,7 +39,8 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
   const handlers = useRef({ onReady, onError, onTap, fitTop });
   handlers.current = { onReady, onError, onTap, fitTop };
 
-  useEffect(
+  // 다시 들어오면 앱이 show를 받자마자 ready를 보내서, show를 보내는 아래 layout effect보다 먼저 듣는다.
+  useLayoutEffect(
     () =>
       onNativeEvent("map", payload => {
         if (payload.event === "ready") handlers.current.onReady();
