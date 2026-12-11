@@ -20,6 +20,8 @@ enum NativeFeatures {
             "map",
             // 지도가 웹이 고른 수단을 따라간다(NativeMap.swift의 follow). 웹은 이 값이 없으면 그 자리로 한 번만 옮긴다.
             "mapFollow",
+            // 지도가 웹이 보낸 빠르기를 hold 동안 이어 가서 소식 사이에도 수단이 움직인다(NativeMap.swift의 glide). 웹은 이 값이 있으면 부스터를 쓰는 동안 소식을 덜 보낸다.
+            "mapGlide",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }

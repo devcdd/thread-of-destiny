@@ -15,6 +15,10 @@ final class NativeMap: NSObject {
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
     private static let layers = ["pins", "trips", "tripLabels", "meeting"]
+    // 수단을 다음 웹 소식보다 이만큼(초) 앞까지 미리 옮겨 둔다. 소식이 늦게 와도 그 사이에 서지 않는다.
+    private static let glideAhead = 2.0
+    // 수단이 있어야 할 자리에서 이보다 많이 벗어나 있으면 빠르기를 바꿔 따라잡지 않고 그 자리로 옮긴다.
+    private static let snapMeters = 1.0
 
     private struct Marker {
         let layerID: String
@@ -27,6 +31,21 @@ final class NativeMap: NSObject {
         var style = ""
         /// 위치를 공유받아 따라가는 마커의 ID. 이름표는 수단을 따라가서 따로 옮기지 않는다
         var leader: String?
+        /// 마지막으로 시킨 moveAt. 지금 어디쯤 가고 있는지 셈한다
+        var glide: Glide?
+    }
+
+    private struct Glide {
+        let from: MapPoint
+        let to: MapPoint
+        let start: CFTimeInterval
+        let duration: Double
+
+        func position(at time: CFTimeInterval) -> MapPoint {
+            let progress = duration > 0 ? min(1, max(0, (time - start) / duration)) : 1
+            let a = from.wgsCoord, b = to.wgsCoord
+            return MapPoint(longitude: a.longitude + (b.longitude - a.longitude) * progress, latitude: a.latitude + (b.latitude - a.latitude) * progress)
+        }
     }
 
     private let emit: (String, [String: Any]) -> Void
@@ -50,6 +69,7 @@ final class NativeMap: NSObject {
     /// 웹이 따라가 달라고 한 수단의 trip ID와, 그 수단으로 카메라를 옮기기 시작했는지
     private var followedTrip: String?
     private var isFollowStarted = false
+    private var isGlideScheduled = false
 
     init(webView: WKWebView, emit: @escaping (String, [String: Any]) -> Void) {
         self.webView = webView
@@ -81,7 +101,7 @@ final class NativeMap: NSObject {
             startFollowing()
         case "trips":
             trips = Trips(message)
-            renderTrips()
+            renderTrips(isMessage: true)
         default:
             throw BridgeError("모르는 지도 동작입니다")
         }
@@ -198,7 +218,7 @@ final class NativeMap: NSObject {
     private func renderScene(fitTop: Double?) {
         guard let map, let scene else { return }
         for pin in scene.pins {
-            place("pin:\(pin.id)", in: "pins", sprite: pin.sprite, rank: 1, at: pin.point)
+            placeStill("pin:\(pin.id)", in: "pins", sprite: pin.sprite, rank: 1, at: pin.point)
         }
         removeMarkers(in: "pins", except: Set(scene.pins.map { "pin:\($0.id)" }))
 
@@ -278,27 +298,35 @@ final class NativeMap: NSObject {
         map?.getTrackingManager().stopTracking()
     }
 
-    private func renderTrips() {
+    /// isMessage는 웹이 새 소식을 보냈는지다. 그림만 새로 떴을 때는 움직이던 마커의 길을 건드리지 않는다
+    private func renderTrips(isMessage: Bool = false) {
         guard map != nil, let trips else { return }
-        // 소식을 받은 뒤 지난 시간만큼 앞으로 당겨서, 그림을 기다렸다가 늦게 걸어도 제자리에서 이어 간다.
-        let elapsed = Date().timeIntervalSince(trips.receivedAt)
+        // 웹이 계산한 뒤 지난 시간만큼 앞으로 당겨서, 늦게 받거나 그림을 기다렸다가 걸어도 제자리에서 이어 간다.
+        let elapsed = Date().timeIntervalSince(trips.computedAt)
         var ids: Set<String> = []
         for item in trips.items {
+            let tripID = "trip:\(item.id)"
             let position = item.spot(after: elapsed)
-            let remaining = max(0, item.interval / 1000 - elapsed)
-            let next = remaining > 0 && item.velocity != 0 ? item.spot(after: item.interval / 1000) : nil
-            ids.insert("trip:\(item.id)")
-            place("trip:\(item.id)", in: "trips", sprite: item.icon, rank: 2, at: position, next: next, duration: remaining)
-            if let label = item.label {
-                ids.insert("label:\(item.id)")
-                // 이름표는 그림이 1초마다 바뀌는데, 그때마다 따로 옮기면 수단과 어긋나 뚝뚝 끊겨 보여서 수단 위치를 따라가게 한다.
-                place("label:\(item.id)", in: "tripLabels", sprite: label, rank: 3, at: position, next: next, duration: remaining, following: "trip:\(item.id)")
+            ids.insert(tripID)
+            if let placed = place(tripID, in: "trips", sprite: item.icon, rank: 2, at: position), placed.isNew || isMessage {
+                glide(tripID, placed.poi, item, elapsed: elapsed, isNew: placed.isNew)
+            }
+            guard let label = item.label else { continue }
+            let labelID = "label:\(item.id)"
+            ids.insert(labelID)
+            guard let placed = place(labelID, in: "tripLabels", sprite: label, rank: 3, at: position) else { continue }
+            // 이름표는 그림이 1초마다 바뀌는데, 그때마다 따로 옮기면 수단과 어긋나 보여서 수단 위치를 나눠 받는다. 수단 그림을 기다리는 동안만 혼자 간다.
+            if markers[labelID]?.leader == nil, let leader = existingPoi(tripID) {
+                leader.sharePositionWithPoi(placed.poi)
+                markers[labelID]?.leader = tripID
+            } else if markers[labelID]?.leader == nil, placed.isNew || isMessage {
+                glide(labelID, placed.poi, item, elapsed: elapsed, isNew: placed.isNew)
             }
         }
         if let meeting = trips.meeting {
             ids.formUnion(["meeting:hearts", "meeting:label"])
-            place("meeting:hearts", in: "meeting", sprite: meeting.hearts, rank: 4, at: meeting.spot.mapPoint, clickable: false)
-            place("meeting:label", in: "meeting", sprite: meeting.label, rank: 5, at: meeting.spot.mapPoint, clickable: false)
+            placeStill("meeting:hearts", in: "meeting", sprite: meeting.hearts, rank: 4, at: meeting.spot.mapPoint, clickable: false)
+            placeStill("meeting:label", in: "meeting", sprite: meeting.label, rank: 5, at: meeting.spot.mapPoint, clickable: false)
         }
         for layer in ["trips", "tripLabels", "meeting"] { removeMarkers(in: layer, except: ids) }
         if let followedTrip, !ids.contains("trip:\(followedTrip)") { stopFollowing() }
@@ -306,48 +334,77 @@ final class NativeMap: NSObject {
         tidy()
     }
 
-    /// 마커가 없으면 만들고, 있으면 그림을 바꾼 뒤 다음 소식이 올 때까지 있을 자리로 천천히 옮긴다. 그림을 아직 뜨는 중이면 앞의 그림을 둔다
-    private func place(
-        _ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, next: MapPoint? = nil, duration: Double = 0,
-        clickable: Bool = true, following leaderID: String? = nil
-    ) {
-        guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return }
+    /// 마커가 없으면 position에 만들고, 있으면 그림만 바꾼다. 그림을 아직 뜨는 중이면 앞의 그림을 두고, 처음 그림을 기다리는 동안은 nil을 준다
+    private func place(_ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, clickable: Bool = true) -> (poi: Poi, isNew: Bool)? {
+        guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return nil }
         var marker = markers[id] ?? Marker(layerID: layerID, wanted: ref.key)
         marker.wanted = ref.key
         if let sprite = sprites.sprite(ref) {
             marker.shown = sprite
             marker.shownKey = ref.key
         }
-        guard let sprite = marker.shown else {
-            markers[id] = marker
+        defer { markers[id] = marker }
+        guard let sprite = marker.shown else { return nil }
+        let style = styleID(sprite, key: marker.shownKey, frame: Self.frameIndex(sprite))
+        if let existing = layer.getPoi(poiID: id) {
+            if marker.style != style { existing.changeStyle(styleID: style, enableTransition: false) }
+            marker.style = style
+            return (existing, false)
+        }
+        let options = PoiOptions(styleID: style, poiID: id)
+        options.rank = rank
+        options.clickable = clickable
+        guard let added = layer.addPoi(option: options, at: position) else { return nil }
+        added.show()
+        marker.style = style
+        marker.leader = nil
+        marker.glide = nil
+        return (added, true)
+    }
+
+    /// 움직이지 않는 마커(핀, 만난 자리)는 바로 그 자리에 둔다
+    private func placeStill(_ id: String, in layerID: String, sprite: MapSprites.Ref, rank: Int, at position: MapPoint, clickable: Bool = true) {
+        guard let placed = place(id, in: layerID, sprite: sprite, rank: rank, at: position, clickable: clickable), !placed.isNew else { return }
+        placed.poi.position = position
+    }
+
+    /// 웹이 알려 준 빠르기로 다음 소식보다 넉넉히 앞까지 옮겨 두고, 소식이 오면 지금 가는 자리에서 새 목표로 잇는다.
+    /// 지도 SDK는 position을 한 번이라도 넣은 마커의 moveAt을 무시해서 수단은 moveAt으로만 옮긴다. 순간이동도 1ms짜리 moveAt이다
+    private func glide(_ id: String, _ poi: Poi, _ item: Trips.Item, elapsed: Double, isNew: Bool) {
+        let now = CACurrentMediaTime()
+        let current = item.spot(after: elapsed)
+        let end = item.glideEnd(after: elapsed, ahead: Self.glideAhead)
+        let target = item.spot(after: end)
+        let expected = isNew ? current : markers[id]?.glide?.position(at: now) ?? current
+        let travel = Self.meters(current, target)
+        // 웹이 시계를 다시 맞췄거나 앱이 멈췄다 돌아와서 많이 어긋났으면, 빠르기를 바꿔 따라잡지 않고 제자리로 옮긴 뒤 곧 다시 출발한다.
+        if Self.meters(expected, current) > max(Self.snapMeters, travel / 2) {
+            poi.moveAt(current, duration: 1)
+            markers[id]?.glide = Glide(from: current, to: current, start: now, duration: 0)
+            if travel > 0 { scheduleGlide() }
             return
         }
-        let style = styleID(sprite, key: marker.shownKey, frame: Self.frameIndex(sprite))
-        let poi: Poi
-        if let existing = layer.getPoi(poiID: id) {
-            poi = existing
-            if marker.style != style { poi.changeStyle(styleID: style, enableTransition: false) }
-        } else {
-            let options = PoiOptions(styleID: style, poiID: id)
-            options.rank = rank
-            options.clickable = clickable
-            guard let added = layer.addPoi(option: options, at: position) else { return }
-            poi = added
-            poi.show()
-            marker.leader = nil
+        guard end > elapsed, travel > 0 else { return }
+        poi.moveAt(target, duration: UInt(max(1, ((end - elapsed) * 1000).rounded())))
+        markers[id]?.glide = Glide(from: expected, to: target, start: now, duration: end - elapsed)
+    }
+
+    /// 순간이동한 수단이 다음 소식까지 서 있지 않게, 옮겨 간 다음 화면에서 다시 출발시킨다
+    private func scheduleGlide() {
+        guard !isGlideScheduled else { return }
+        isGlideScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.isGlideScheduled = false
+                self?.renderTrips(isMessage: true)
+            }
         }
-        // 따라갈 마커가 아직 그림을 기다리는 중이면 그동안은 혼자 옮긴다.
-        if marker.leader == nil, let leaderID, let leader = existingPoi(leaderID) {
-            poi.position = leader.position
-            leader.sharePositionWithPoi(poi)
-            marker.leader = leaderID
-        }
-        if marker.leader == nil {
-            poi.position = position
-            if let next, duration > 0 { poi.moveAt(next, duration: UInt(duration * 1000)) }
-        }
-        marker.style = style
-        markers[id] = marker
+    }
+
+    private static func meters(_ a: MapPoint, _ b: MapPoint) -> Double {
+        let p = a.wgsCoord, q = b.wgsCoord
+        let x = (q.longitude - p.longitude) * cos((p.latitude + q.latitude) / 2 * Double.pi / 180)
+        return hypot(x, q.latitude - p.latitude) * 111_320
     }
 
     private func existingPoi(_ id: String) -> Poi? {
@@ -567,16 +624,26 @@ private struct Trips {
         let from: Geo
         let to: Geo
         let ratio: Double
-        /// 1초에 실을 따라 가는 몫. 다음 소식이 올 때까지 이 빠르기로 옮긴다
+        /// 1초에 실을 따라 가는 몫
         let velocity: Double
         /// 다음 소식까지 남은 ms
         let interval: Double
+        /// velocity가 맞는 ms. 멈추거나 부스터를 쓰기 시작하는 것처럼 빠르기가 바뀌는 때까지다. 예전 웹은 보내지 않아서 다음 소식까지로 본다
+        let hold: Double
         let icon: MapSprites.Ref
         /// 만나서 멈춘 동안은 이름표가 없다
         let label: MapSprites.Ref?
 
+        /// 웹이 계산하고 seconds초 뒤의 자리. 빠르기가 바뀌는 때를 넘기면 거기서 다음 소식을 기다린다
         func spot(after seconds: Double) -> MapPoint {
-            Spot.along(from, to, min(1, ratio + velocity * seconds))
+            Spot.along(from, to, min(1, max(0, ratio + velocity * min(seconds, hold / 1000))))
+        }
+
+        /// 지금 빠르기로 미리 옮겨 둘 끝(초). elapsed에서 ahead만큼 앞서되, 빠르기가 바뀌는 때와 실의 끝을 넘지 않는다
+        func glideEnd(after elapsed: Double, ahead: Double) -> Double {
+            guard velocity != 0 else { return elapsed }
+            let edge = ((velocity > 0 ? 1 : 0) - ratio) / velocity
+            return max(elapsed, min(elapsed + ahead, hold / 1000, edge))
         }
 
         init?(_ raw: Any) {
@@ -588,6 +655,7 @@ private struct Trips {
             self.ratio = ratio
             velocity = raw["velocity"] as? Double ?? 0
             interval = raw["interval"] as? Double ?? 0
+            hold = raw["hold"] as? Double ?? interval
             self.icon = icon
             label = MapSprites.Ref(raw["label"])
         }
@@ -608,11 +676,16 @@ private struct Trips {
 
     let items: [Item]
     let meeting: Meeting?
-    let receivedAt = Date()
+    /// 웹이 이 자리들을 계산한 때. 예전 웹은 sentAt을 보내지 않아서 받은 때로 본다
+    let computedAt: Date
 
     init(_ raw: [String: Any]) {
         items = (raw["items"] as? [Any] ?? []).compactMap(Item.init)
         meeting = Meeting(raw["meeting"])
+        let now = Date()
+        let sentAt = (raw["sentAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        // 웹과 앱은 같은 기기 시계를 읽지만, 이상한 값이 와도 엉뚱한 곳으로 가지 않게 몇 초 안일 때만 믿는다.
+        computedAt = sentAt.flatMap { (-5...0.1).contains($0.timeIntervalSince(now)) ? $0 : nil } ?? now
     }
 }
 

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { IMapTrip } from "../api";
-import { nativeApp, onNativeEvent } from "../nativeApp";
-import { labelAway, meetsAt, ratioBetween, tripRatio, type IMeetPace } from "../travel";
+import { nativeApp, onNativeEvent, supports } from "../nativeApp";
+import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
 import { meetingHeartsSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
@@ -156,11 +156,18 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
     // pins는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey로 가린다.
   }, [sceneKey]);
 
-  // 실 위를 가는 것은 웹이 계산해서 보내고, 앱은 다음 소식까지 그 빠르기로 옮긴다.
+  // 빠르기를 이어 가지 못하는 예전 앱은 소식마다 수단을 옮겨서, 부스터처럼 빠를 때는 자주 보내야 덜 끊긴다.
+  const [canGlide, setCanGlide] = useState(false);
+  useEffect(() => {
+    void supports("mapGlide").then(setCanGlide);
+  }, []);
+
+  // 실 위를 가는 것은 웹이 계산해서 보내고, 앱은 빠르기가 바뀔 때까지 그 빠르기로 옮긴다.
   useEffect(() => {
     let timer = 0;
     const tick = () => {
-      const now = Date.now() + clockOffset;
+      const sentAt = Date.now();
+      const now = sentAt + clockOffset;
       let interval = 1000;
       const frames = trips.flatMap(trip => {
         const traveler = travelerOf(trip);
@@ -168,14 +175,15 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
         const other = trips.find(t => t.fromMe !== trip.fromMe);
         const frame = tripFrame(trip, trip.regions, other, pace, now, meeting);
         if (!frame.arrived) {
-          // 1분 안에 닿는 것은 남은 시간을 0.1초까지 보여 줘서 자주 보낸다. 부스터로 따라잡는 동안도 빠르게 옮긴다.
-          if (Date.parse(trip.arrivesAt) - now < 60_000 || frame.isBoosting) interval = Math.min(interval, 100);
+          // 1분 안에 닿는 것은 남은 시간을 0.1초까지 보여 줘서 자주 보낸다.
+          if (Date.parse(trip.arrivesAt) - now < 60_000 || (frame.isBoosting && !canGlide)) interval = Math.min(interval, 100);
           interval = Math.min(interval, Math.max(16, frame.until - now));
         }
         return [{ trip, traveler, other, frame }];
       });
       const items = frames.map(({ trip, traveler, other, frame }) => {
-        const later = frame.arrived ? frame.ratio : tripRatio(trip, pace, now + interval, meeting);
+        const moving = tripMovingMs(trip, pace);
+        const velocity = frame.arrived || frame.isPaused || moving <= 0 ? 0 : (tripPaceAt(trip, pace, now).rate * 1000) / moving;
         const away = frame.isOtherAhead === undefined || !other ? undefined : labelAway(trip.from, trip.to, frame.isOtherAhead ? 0 : 1, frame.isOtherAhead ? 1 : 0);
         const color = trip.fromMe ? colors.mine : colors.partner;
         return {
@@ -183,8 +191,10 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
           from: trip.from,
           to: trip.to,
           ratio: frame.ratio,
-          velocity: (later - frame.ratio) / (interval / 1000),
+          velocity,
           interval,
+          // 이 빠르기가 맞는 ms. 멈추거나 부스터를 쓰기 시작하는 때까지다.
+          hold: Math.max(0, Math.min(frame.until, Date.parse(trip.arrivesAt)) - now),
           icon: tripIconSprite({ Icon: TRAVELER_ICONS[traveler.id], isFlipped: trip.to.lng < trip.from.lng, isPaused: frame.isPaused, arrived: frame.arrived, isBoosting: frame.isBoosting }),
           label: frame.isPaused ? null : tripLabelSprite({ parts: tripLabel(trip.fromMe, traveler.name, frame), color, away, isClaim: frame.arrived && trip.fromMe }),
         };
@@ -205,12 +215,13 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
           interval = Math.min(interval, metAt - now);
         }
       }
-      void nativeApp.map({ action: "trips", items, meeting: hearts });
+      // 앱은 바쁠 때 늦게 받아도 sentAt(기기 시계)부터 지난 만큼 수단을 앞으로 당긴다.
+      void nativeApp.map({ action: "trips", items, meeting: hearts, sentAt });
       if (frames.some(({ frame }) => !frame.arrived) || hearts || isMeetingAhead) timer = window.setTimeout(tick, Math.min(interval, 2 ** 31 - 1));
     };
     tick();
     return () => clearTimeout(timer);
-  }, [trips, pace, clockOffset, meeting, colors.mine, colors.partner]);
+  }, [trips, pace, clockOffset, meeting, colors.mine, colors.partner, canGlide]);
 
   return null;
 };
