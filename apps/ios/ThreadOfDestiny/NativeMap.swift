@@ -25,6 +25,8 @@ final class NativeMap: NSObject {
         var shownKey = ""
         /// 지도에 걸어 둔 스타일
         var style = ""
+        /// 위치를 공유받아 따라가는 마커의 ID. 이름표는 수단을 따라가서 따로 옮기지 않는다
+        var leader: String?
     }
 
     private let emit: (String, [String: Any]) -> Void
@@ -260,7 +262,8 @@ final class NativeMap: NSObject {
             place("trip:\(item.id)", in: "trips", sprite: item.icon, rank: 2, at: position, next: next, duration: remaining)
             if let label = item.label {
                 ids.insert("label:\(item.id)")
-                place("label:\(item.id)", in: "tripLabels", sprite: label, rank: 3, at: position, next: next, duration: remaining)
+                // 이름표는 그림이 1초마다 바뀌는데, 그때마다 따로 옮기면 수단과 어긋나 뚝뚝 끊겨 보여서 수단 위치를 따라가게 한다.
+                place("label:\(item.id)", in: "tripLabels", sprite: label, rank: 3, at: position, next: next, duration: remaining, following: "trip:\(item.id)")
             }
         }
         if let meeting = trips.meeting {
@@ -273,7 +276,10 @@ final class NativeMap: NSObject {
     }
 
     /// 마커가 없으면 만들고, 있으면 그림을 바꾼 뒤 다음 소식이 올 때까지 있을 자리로 천천히 옮긴다. 그림을 아직 뜨는 중이면 앞의 그림을 둔다
-    private func place(_ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, next: MapPoint? = nil, duration: Double = 0, clickable: Bool = true) {
+    private func place(
+        _ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, next: MapPoint? = nil, duration: Double = 0,
+        clickable: Bool = true, following leaderID: String? = nil
+    ) {
         guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return }
         var marker = markers[id] ?? Marker(layerID: layerID, wanted: ref.key)
         marker.wanted = ref.key
@@ -286,25 +292,42 @@ final class NativeMap: NSObject {
             return
         }
         let style = styleID(sprite, key: marker.shownKey, frame: Self.frameIndex(sprite))
-        if let poi = layer.getPoi(poiID: id) {
+        let poi: Poi
+        if let existing = layer.getPoi(poiID: id) {
+            poi = existing
             if marker.style != style { poi.changeStyle(styleID: style, enableTransition: false) }
-            poi.position = position
-            if let next, duration > 0 { poi.moveAt(next, duration: UInt(duration * 1000)) }
         } else {
             let options = PoiOptions(styleID: style, poiID: id)
             options.rank = rank
             options.clickable = clickable
-            guard let poi = layer.addPoi(option: options, at: position) else { return }
+            guard let added = layer.addPoi(option: options, at: position) else { return }
+            poi = added
             poi.show()
+            marker.leader = nil
+        }
+        // 따라갈 마커가 아직 그림을 기다리는 중이면 그동안은 혼자 옮긴다.
+        if marker.leader == nil, let leaderID, let leader = existingPoi(leaderID) {
+            poi.position = leader.position
+            leader.sharePositionWithPoi(poi)
+            marker.leader = leaderID
+        }
+        if marker.leader == nil {
+            poi.position = position
             if let next, duration > 0 { poi.moveAt(next, duration: UInt(duration * 1000)) }
         }
         marker.style = style
         markers[id] = marker
     }
 
+    private func existingPoi(_ id: String) -> Poi? {
+        guard let marker = markers[id] else { return nil }
+        return map?.getLabelManager().getLabelLayer(layerID: marker.layerID)?.getPoi(poiID: id)
+    }
+
     private func removeMarkers(in layerID: String, except ids: Set<String>) {
         let layer = map?.getLabelManager().getLabelLayer(layerID: layerID)
         for (id, marker) in markers where marker.layerID == layerID && !ids.contains(id) {
+            if let leaderID = marker.leader, let follower = layer?.getPoi(poiID: id) { existingPoi(leaderID)?.removeSharePositionWithPoi(follower) }
             layer?.removePoi(poiID: id)
             markers[id] = nil
         }
