@@ -15,10 +15,21 @@ final class NativeMap: NSObject {
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
     private static let layers = ["pins", "trips", "tripLabels", "meeting"]
-    // 수단을 다음 웹 소식보다 이만큼(초) 앞까지 미리 옮겨 둔다. 소식이 늦게 와도 그 사이에 서지 않는다.
-    private static let glideAhead = 2.0
-    // 수단이 있어야 할 자리에서 이보다 많이 벗어나 있으면 빠르기를 바꿔 따라잡지 않고 그 자리로 옮긴다.
+    // moveAt을 다시 걸면 마커가 한 화면 멈춰서 따라가는 카메라까지 튄다. 그래서 빠르기가 바뀌는 때까지, 길면 이만큼(초) 앞까지 한 번에 걸어 두고
+    // 남은 시간이 glideRenew초보다 짧아진 뒤에 온 소식에서 늘려 건다.
+    private static let glideAhead = 90.0
+    private static let glideRenew = 30.0
+    // 수단이 있어야 할 자리에서 이 시간(초)만큼 갈 거리보다 더 벗어나 있으면 그 자리로 옮기고, driftSeconds만큼보다 더 벗어나 있으면 빠르기를 조금 바꿔 따라잡는다.
+    private static let snapSeconds = 0.5
+    private static let driftSeconds = 0.1
+    // 위 두 거리의 최소(m). 멈춰 있을 때도 이 정도 어긋난 것은 그냥 둔다.
     private static let snapMeters = 1.0
+    // 따라가기를 걸기 전에 카메라를 수단으로 옮기는 시간(초)
+    private static let followMove = 0.3
+    // 엔진은 카메라 이동과 서 있던 마커의 moveAt을 두 화면쯤 뒤에 시작한다(초).
+    private static let engineDelay = 0.035
+    // 움직이는 마커에 다시 건 moveAt은 다음 화면부터 새 빠르기로 가서, 더 빨라지는 구간으로 이어 갈 때 한 화면(초) 먼저 건다.
+    private static let frameTime = 1.0 / 60
 
     private struct Marker {
         let layerID: String
@@ -31,21 +42,17 @@ final class NativeMap: NSObject {
         var style = ""
         /// 위치를 공유받아 따라가는 마커의 ID. 이름표는 수단을 따라가서 따로 옮기지 않는다
         var leader: String?
-        /// 마지막으로 시킨 moveAt. 지금 어디쯤 가고 있는지 셈한다
+        /// 마지막으로 시킨 moveAt. 소식이 와도 이 길이 맞으면 다시 걸지 않는다
         var glide: Glide?
     }
 
+    /// 실 위의 몫으로 적은 moveAt. 지도 SDK의 moveAt은 메르카토르 평면에서 곧게 가서, 실 위의 몫이 시간에 비례해 바뀌는 것과 같다
     private struct Glide {
-        let from: MapPoint
-        let to: MapPoint
-        let start: CFTimeInterval
-        let duration: Double
-
-        func position(at time: CFTimeInterval) -> MapPoint {
-            let progress = duration > 0 ? min(1, max(0, (time - start) / duration)) : 1
-            let a = from.wgsCoord, b = to.wgsCoord
-            return MapPoint(longitude: a.longitude + (b.longitude - a.longitude) * progress, latitude: a.latitude + (b.latitude - a.latitude) * progress)
-        }
+        let from: Geo
+        let to: Geo
+        /// 다 갔을 때의 몫과 그 시각
+        let target: Double
+        let end: CFTimeInterval
     }
 
     private let emit: (String, [String: Any]) -> Void
@@ -70,6 +77,9 @@ final class NativeMap: NSObject {
     private var followedTrip: String?
     private var isFollowStarted = false
     private var isGlideScheduled = false
+    /// 빠르기가 바뀌는 때에 다음 빠르기로 이어 갈 타이머. 마커 ID마다 하나다
+    private var chains: [String: (token: Int, timer: DispatchSourceTimer)] = [:]
+    private var chainToken = 0
 
     init(webView: WKWebView, emit: @escaping (String, [String: Any]) -> Void) {
         self.webView = webView
@@ -283,9 +293,16 @@ final class NativeMap: NSObject {
     private func startFollowing() {
         guard let map, let id = followedTrip, !isFollowStarted, let poi = existingPoi("trip:\(id)") else { return }
         isFollowStarted = true
+        // 카메라가 가는 동안에도 수단은 움직여서, 다 갔을 때 수단이 있을 자리로 옮겨야 따라가기를 걸 때 화면이 튀지 않는다.
+        var target = poi.position
+        if let trips, let item = trips.items.first(where: { $0.id == id }) {
+            let elapsed = Date().timeIntervalSince(trips.computedAt)
+            let lead = Self.followMove + Self.engineDelay
+            target = item.spot(ratio: item.ratio(of: poi.position) + item.ratio(after: elapsed + lead) - item.ratio(after: elapsed))
+        }
         map.animateCamera(
-            cameraUpdate: CameraUpdate.make(target: poi.position, zoomLevel: max(map.zoomLevel, Self.focusLevel), mapView: map),
-            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300)
+            cameraUpdate: CameraUpdate.make(target: target, zoomLevel: max(map.zoomLevel, Self.focusLevel), mapView: map),
+            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: UInt(Self.followMove * 1000))
         ) { [weak self] in
             guard let self, self.followedTrip == id, let poi = self.existingPoi("trip:\(id)") else { return }
             self.map?.getTrackingManager().startTrackingPoi(poi)
@@ -368,43 +385,90 @@ final class NativeMap: NSObject {
         placed.poi.position = position
     }
 
-    /// 웹이 알려 준 빠르기로 다음 소식보다 넉넉히 앞까지 옮겨 두고, 소식이 오면 지금 가는 자리에서 새 목표로 잇는다.
+    /// 웹이 알려 준 빠르기로 빠르기가 바뀌는 때까지 한 번에 옮겨 둔다. 소식이 와도 걸어 둔 길이 맞으면 그대로 두고,
+    /// 빠르기나 멈출 때가 바뀌었거나, 수단이 있어야 할 자리에서 벗어났거나, 걸어 둔 길의 끝이 가까울 때만 다시 건다.
     /// 지도 SDK는 position을 한 번이라도 넣은 마커의 moveAt을 무시해서 수단은 moveAt으로만 옮긴다. 순간이동도 1ms짜리 moveAt이다
     private func glide(_ id: String, _ poi: Poi, _ item: Trips.Item, elapsed: Double, isNew: Bool) {
+        cancelChain(id)
         let now = CACurrentMediaTime()
-        let current = item.spot(after: elapsed)
+        let current = item.ratio(after: elapsed)
         let end = item.glideEnd(after: elapsed, ahead: Self.glideAhead)
-        let target = item.spot(after: end)
-        let expected = isNew ? current : markers[id]?.glide?.position(at: now) ?? current
-        let travel = Self.meters(current, target)
+        let endTime = now + end - elapsed
+        // 빠르기가 바뀌기 바로 전의 소식이면 엔진이 이미 다음 빠르기로 가고 있을 수 있어서, 둘 중 빠른 쪽으로 벗어난 정도를 잰다.
+        let speed = max(item.speed(at: elapsed), item.speed(at: elapsed + Self.snapSeconds))
+        // 실제로 있는 자리와 견줘서, 엔진이 moveAt을 늦게 시작한 것과 앱이 멈췄다 돌아오는 동안 엔진만 서 있던 것까지 바로잡는다.
+        let gap = isNew ? 0 : item.meters(item.ratio(of: poi.position), current)
         // 웹이 시계를 다시 맞췄거나 앱이 멈췄다 돌아와서 많이 어긋났으면, 빠르기를 바꿔 따라잡지 않고 제자리로 옮긴 뒤 곧 다시 출발한다.
-        if Self.meters(expected, current) > max(Self.snapMeters, travel / 2) {
-            poi.moveAt(current, duration: 1)
-            markers[id]?.glide = Glide(from: current, to: current, start: now, duration: 0)
-            if travel > 0 { scheduleGlide() }
+        if gap > max(Self.snapMeters, speed * Self.snapSeconds) {
+            poi.moveAt(item.spot(ratio: current), duration: 1)
+            markers[id]?.glide = Glide(from: item.from, to: item.to, target: current, end: now)
+            if end > elapsed || item.next != nil { scheduleGlide() }
             return
         }
-        guard end > elapsed, travel > 0 else { return }
-        poi.moveAt(target, duration: UInt(max(1, ((end - elapsed) * 1000).rounded())))
-        markers[id]?.glide = Glide(from: expected, to: target, start: now, duration: end - elapsed)
+        defer { chainNextLeg(id, item, elapsed: elapsed, now: now) }
+        let tolerance = max(Self.snapMeters, speed * Self.driftSeconds)
+        let old = markers[id]?.glide.flatMap { $0.from == item.from && $0.to == item.to ? $0 : nil }
+        if !isNew, gap <= tolerance, let old,
+           item.meters(old.target, item.ratio(after: elapsed + old.end - now)) <= tolerance,
+           old.end - now > Self.glideRenew || endTime <= old.end + Self.driftSeconds {
+            return
+        }
+        guard end > elapsed else {
+            // 멈출 때다. 앞의 moveAt이 이 자리를 지나 더 가려던 참이면 여기에 세운다.
+            if let glide = markers[id]?.glide, glide.end > now, old == nil || item.meters(glide.target, current) > tolerance {
+                poi.moveAt(item.spot(ratio: current), duration: 1)
+            }
+            markers[id]?.glide = Glide(from: item.from, to: item.to, target: current, end: now)
+            return
+        }
+        let target = item.ratio(after: end)
+        poi.moveAt(item.spot(ratio: target), duration: UInt(max(1, ((end - elapsed) * 1000).rounded())))
+        markers[id]?.glide = Glide(from: item.from, to: item.to, target: target, end: endTime)
     }
 
-    /// 순간이동한 수단이 다음 소식까지 서 있지 않게, 옮겨 간 다음 화면에서 다시 출발시킨다
+    /// 지금 구간이 끝날 때 웹이 미리 알려 준 다음 빠르기로 바로 이어 간다. 다음 소식을 기다리면 그동안 구간 끝에 서 있다가 출발한다
+    private func chainNextLeg(_ id: String, _ item: Trips.Item, elapsed: Double, now: CFTimeInterval) {
+        let legEnd = item.hold / 1000
+        guard let next = item.next, next.velocity != 0, elapsed < legEnd, legEnd - elapsed <= Self.glideAhead else { return }
+        let boundary = now + legEnd - elapsed
+        // 구간 끝 바로 전에 온 소식이면 다음 구간까지 이미 걸어 두었다. 다시 걸면 그 화면에 마커가 멈춘다.
+        if let glide = markers[id]?.glide, glide.end > boundary + Self.driftSeconds { return }
+        chainToken += 1
+        let token = chainToken
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+        // 다시 건 화면에는 마커가 거의 서 있어서, 느려지는 구간으로 이어 갈 때 먼저 걸면 빠른 구간의 한 화면 거리를 느린 구간에서 따라잡느라 빨리 간다.
+        let lead = abs(next.velocity) >= abs(item.leg(at: elapsed).velocity) ? Self.frameTime : 0
+        timer.schedule(deadline: .now() + max(0, legEnd - elapsed - lead), leeway: .milliseconds(1))
+        timer.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.chains[id]?.token == token else { return }
+                self.cancelChain(id)
+                let end = item.glideEnd(after: legEnd, ahead: Self.glideAhead)
+                guard end > legEnd, let poi = self.existingPoi(id) else { return }
+                let target = item.ratio(after: end)
+                poi.moveAt(item.spot(ratio: target), duration: UInt(max(1, ((end - legEnd) * 1000).rounded())))
+                self.markers[id]?.glide = Glide(from: item.from, to: item.to, target: target, end: boundary + end - legEnd)
+            }
+        }
+        chains[id] = (token, timer)
+        timer.resume()
+    }
+
+    private func cancelChain(_ id: String) {
+        chains[id]?.timer.cancel()
+        chains[id] = nil
+    }
+
+    /// 순간이동한 수단이 다음 소식까지 서 있지 않게, 엔진이 옮겨 놓은 뒤에 다시 출발시킨다
     private func scheduleGlide() {
         guard !isGlideScheduled else { return }
         isGlideScheduled = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated {
                 self?.isGlideScheduled = false
                 self?.renderTrips(isMessage: true)
             }
         }
-    }
-
-    private static func meters(_ a: MapPoint, _ b: MapPoint) -> Double {
-        let p = a.wgsCoord, q = b.wgsCoord
-        let x = (q.longitude - p.longitude) * cos((p.latitude + q.latitude) / 2 * Double.pi / 180)
-        return hypot(x, q.latitude - p.latitude) * 111_320
     }
 
     private func existingPoi(_ id: String) -> Poi? {
@@ -415,6 +479,7 @@ final class NativeMap: NSObject {
     private func removeMarkers(in layerID: String, except ids: Set<String>) {
         let layer = map?.getLabelManager().getLabelLayer(layerID: layerID)
         for (id, marker) in markers where marker.layerID == layerID && !ids.contains(id) {
+            cancelChain(id)
             if let leaderID = marker.leader, let follower = layer?.getPoi(poiID: id) { existingPoi(leaderID)?.removeSharePositionWithPoi(follower) }
             layer?.removePoi(poiID: id)
             markers[id] = nil
@@ -480,6 +545,7 @@ final class NativeMap: NSObject {
         stopFollowing()
         animationTimer?.invalidate()
         animationTimer = nil
+        chains.keys.forEach(cancelChain)
         markers = [:]
         guard let map else { return }
         let labels = map.getLabelManager()
@@ -536,7 +602,7 @@ extension NativeMap: @preconcurrency KakaoMapEventDelegate {
     }
 }
 
-private struct Geo {
+private struct Geo: Equatable {
     let lat: Double
     let lng: Double
 
@@ -570,11 +636,21 @@ private enum Spot {
         }
     }
 
+    /// 두 곳 사이 거리(m). 가까운 두 곳을 평면으로 보고 잰다
+    static func meters(_ a: MapPoint, _ b: MapPoint) -> Double {
+        let p = a.wgsCoord, q = b.wgsCoord
+        let x = (q.longitude - p.longitude) * cos((p.latitude + q.latitude) / 2 * Double.pi / 180)
+        return hypot(x, q.latitude - p.latitude) * 111_320
+    }
+
+    static func mercator(_ lat: Double) -> Double {
+        log(tan(Double.pi / 4 + lat * Double.pi / 360))
+    }
+
     /// 메르카토르 평면에서 곧게 그은 선 위의 자리. 지도가 그리는 실과 같은 선이라 마커가 실을 벗어나지 않는다
     static func along(_ from: Geo, _ to: Geo, _ ratio: Double) -> MapPoint {
-        let y = { (lat: Double) in log(tan(Double.pi / 4 + lat * Double.pi / 360)) }
-        let mercator = y(from.lat) + (y(to.lat) - y(from.lat)) * ratio
-        let lat = (2 * atan(exp(mercator)) - Double.pi / 2) * 180 / Double.pi
+        let y = mercator(from.lat) + (mercator(to.lat) - mercator(from.lat)) * ratio
+        let lat = (2 * atan(exp(y)) - Double.pi / 2) * 180 / Double.pi
         return MapPoint(longitude: from.lng + (to.lng - from.lng) * ratio, latitude: lat)
     }
 }
@@ -630,20 +706,59 @@ private struct Trips {
         let interval: Double
         /// velocity가 맞는 ms. 멈추거나 부스터를 쓰기 시작하는 것처럼 빠르기가 바뀌는 때까지다. 예전 웹은 보내지 않아서 다음 소식까지로 본다
         let hold: Double
+        /// hold가 끝난 뒤의 빠르기와 그 빠르기가 맞는 ms. 그 전에 닿으면 없고, 예전 웹도 보내지 않는다
+        let next: (velocity: Double, hold: Double)?
         let icon: MapSprites.Ref
         /// 만나서 멈춘 동안은 이름표가 없다
         let label: MapSprites.Ref?
 
-        /// 웹이 계산하고 seconds초 뒤의 자리. 빠르기가 바뀌는 때를 넘기면 거기서 다음 소식을 기다린다
-        func spot(after seconds: Double) -> MapPoint {
-            Spot.along(from, to, min(1, max(0, ratio + velocity * min(seconds, hold / 1000))))
+        /// 웹이 계산하고 seconds초 뒤의 실 위의 몫. 다음 빠르기를 알면 그 구간 끝까지 이어 가고, 모르면 빠르기가 바뀌는 때에서 다음 소식을 기다린다
+        func ratio(after seconds: Double) -> Double {
+            var moved = velocity * min(seconds, hold / 1000)
+            if let next, seconds > hold / 1000 { moved += next.velocity * min(seconds - hold / 1000, next.hold / 1000) }
+            return min(1, max(0, ratio + moved))
         }
 
-        /// 지금 빠르기로 미리 옮겨 둘 끝(초). elapsed에서 ahead만큼 앞서되, 빠르기가 바뀌는 때와 실의 끝을 넘지 않는다
+        /// 웹이 계산하고 elapsed초 지났을 때 가는 구간의 빠르기와 그 구간이 끝나는 때(초)
+        func leg(at elapsed: Double) -> (velocity: Double, end: Double) {
+            guard let next, elapsed >= hold / 1000 else { return (velocity, hold / 1000) }
+            return (next.velocity, (hold + next.hold) / 1000)
+        }
+
+        /// point에서 실에 내린 수선의 발이 몇 몫인지. 메르카토르 평면에서 잰다
+        func ratio(of point: MapPoint) -> Double {
+            let p = point.wgsCoord
+            let dx = (to.lng - from.lng) * Double.pi / 180, dy = Spot.mercator(to.lat) - Spot.mercator(from.lat)
+            let length = dx * dx + dy * dy
+            guard length > 0 else { return ratio }
+            return ((p.longitude - from.lng) * Double.pi / 180 * dx + (Spot.mercator(p.latitude) - Spot.mercator(from.lat)) * dy) / length
+        }
+
+        func spot(ratio: Double) -> MapPoint {
+            Spot.along(from, to, ratio)
+        }
+
+        func spot(after seconds: Double) -> MapPoint {
+            spot(ratio: ratio(after: seconds))
+        }
+
+        /// 실 위의 두 몫 사이 거리(m)
+        func meters(_ a: Double, _ b: Double) -> Double {
+            Spot.meters(spot(ratio: a), spot(ratio: b))
+        }
+
+        /// elapsed초 지났을 때 가는 구간의 빠르기로 1초에 가는 거리(m)
+        func speed(at elapsed: Double) -> Double {
+            let current = ratio(after: elapsed)
+            return meters(current, current + leg(at: elapsed).velocity)
+        }
+
+        /// 지금 구간의 빠르기로 미리 옮겨 둘 끝(초). elapsed에서 ahead만큼 앞서되, 구간이 끝나는 때와 실의 끝을 넘지 않는다
         func glideEnd(after elapsed: Double, ahead: Double) -> Double {
-            guard velocity != 0 else { return elapsed }
-            let edge = ((velocity > 0 ? 1 : 0) - ratio) / velocity
-            return max(elapsed, min(elapsed + ahead, hold / 1000, edge))
+            let leg = leg(at: elapsed)
+            guard leg.velocity != 0 else { return elapsed }
+            let edge = elapsed + ((leg.velocity > 0 ? 1 : 0) - ratio(after: elapsed)) / leg.velocity
+            return max(elapsed, min(elapsed + ahead, leg.end, edge))
         }
 
         init?(_ raw: Any) {
@@ -656,6 +771,8 @@ private struct Trips {
             velocity = raw["velocity"] as? Double ?? 0
             interval = raw["interval"] as? Double ?? 0
             hold = raw["hold"] as? Double ?? interval
+            let next = raw["next"] as? [String: Any]
+            if let velocity = next?["velocity"] as? Double, let hold = next?["hold"] as? Double { self.next = (velocity, hold) } else { self.next = nil }
             self.icon = icon
             label = MapSprites.Ref(raw["label"])
         }

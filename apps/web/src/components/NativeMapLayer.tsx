@@ -184,6 +184,10 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
       const items = frames.map(({ trip, traveler, other, frame }) => {
         const moving = tripMovingMs(trip, pace);
         const velocity = frame.arrived || frame.isPaused || moving <= 0 ? 0 : (tripPaceAt(trip, pace, now).rate * 1000) / moving;
+        const arrivesAt = Date.parse(trip.arrivesAt);
+        const legEnd = Math.min(frame.until, arrivesAt);
+        // 다음 빠르기를 미리 알면 앱이 빠르기가 바뀌는 때에 이 소식을 기다리지 않고 바로 이어 간다.
+        const upcoming = !frame.arrived && moving > 0 && legEnd < arrivesAt ? tripPaceAt(trip, pace, legEnd) : undefined;
         const away = frame.isOtherAhead === undefined || !other ? undefined : labelAway(trip.from, trip.to, frame.isOtherAhead ? 0 : 1, frame.isOtherAhead ? 1 : 0);
         const color = trip.fromMe ? colors.mine : colors.partner;
         return {
@@ -194,7 +198,8 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
           velocity,
           interval,
           // 이 빠르기가 맞는 ms. 멈추거나 부스터를 쓰기 시작하는 때까지다.
-          hold: Math.max(0, Math.min(frame.until, Date.parse(trip.arrivesAt)) - now),
+          hold: Math.max(0, legEnd - now),
+          next: upcoming ? { velocity: (upcoming.rate * 1000) / moving, hold: Math.min(upcoming.until, arrivesAt) - legEnd } : null,
           icon: tripIconSprite({ Icon: TRAVELER_ICONS[traveler.id], isFlipped: trip.to.lng < trip.from.lng, isPaused: frame.isPaused, arrived: frame.arrived, isBoosting: frame.isBoosting }),
           label: frame.isPaused ? null : tripLabelSprite({ parts: tripLabel(trip.fromMe, traveler.name, frame), color, away, isClaim: frame.arrived && trip.fromMe }),
         };
