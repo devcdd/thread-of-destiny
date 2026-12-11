@@ -182,8 +182,9 @@ const TripMarker = ({
   onFocus: (point: ILatLng) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
-  // 도착까지 남은 시간(초). 마커를 옮길 때마다 같이 줄인다.
-  const [remaining, setRemaining] = useState(Infinity);
+  // 매 프레임 바뀌는 초 대신 화면에 보이는 글자를 들고 있어서, 글자가 그대로인 프레임에는 마커를 다시 그리지 않는다.
+  const [arrived, setArrived] = useState(false);
+  const [remainingText, setRemainingText] = useState("");
   const [isPaused, setIsPaused] = useState(false);
   const [isBoosting, setIsBoosting] = useState(false);
   const [region, setRegion] = useState<string>();
@@ -222,7 +223,8 @@ const TripMarker = ({
         const spot = { lat: rival.from.lat + (rival.to.lat - rival.from.lat) * r, lng: rival.from.lng + (rival.to.lng - rival.from.lng) * r };
         setIsOtherAhead(ratioBetween(timing.from, timing.to, spot) > ratio);
       } else setIsOtherAhead(undefined);
-      setRemaining(Math.max(0, (arrivesMs - now) / 1000));
+      setArrived(now >= arrivesMs);
+      setRemainingText(formatTravelTime(Math.max(0, (arrivesMs - now) / 1000)));
       const { rate, until } = tripPaceAt(timing, pace, now);
       setIsPaused(rate === 0);
       setIsBoosting(rate > 1 && now < arrivesMs);
@@ -243,9 +245,8 @@ const TripMarker = ({
   const traveler = travelerOf(trip);
   if (!traveler) return null;
   const Icon = TRAVELER_ICONS[traveler.id];
-  const arrived = remaining <= 0;
   const name = <span style={{ color }}>{traveler.name}</span>;
-  const left = `${formatTravelTime(remaining)} 남음`;
+  const left = `${remainingText} 남음`;
   // 누가 보낸 것인지는 이름 색으로 알 수 있어서 이름표에는 수단 이름만 쓴다. 지나는 곳을 알면 남은 시간을 그 옆으로 내린다.
   const caption = region && !arrived ? `${region} · ${left}` : undefined;
   const label = arrived ? (
