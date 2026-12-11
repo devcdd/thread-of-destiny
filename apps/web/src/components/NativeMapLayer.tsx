@@ -32,12 +32,14 @@ interface INativeMapLayerProps {
   onReady: () => void;
   onError: (message: string) => void;
   onTap: (id: string) => void;
+  /** 사람이 지도를 끌어서 앱이 수단 따라가기를 멈췄다 */
+  onUnfollow: () => void;
 }
 
 /** 네이티브 지도에 핀, 실, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap }: INativeMapLayerProps) => {
-  const handlers = useRef({ onReady, onError, onTap, fitTop });
-  handlers.current = { onReady, onError, onTap, fitTop };
+export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
+  const handlers = useRef({ onReady, onError, onTap, onUnfollow, fitTop });
+  handlers.current = { onReady, onError, onTap, onUnfollow, fitTop };
 
   // 다시 들어오면 앱이 show를 받자마자 ready를 보내서, show를 보내는 아래 layout effect보다 먼저 듣는다.
   useLayoutEffect(
@@ -46,6 +48,7 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
         if (payload.event === "ready") handlers.current.onReady();
         else if (payload.event === "error") handlers.current.onError(String(payload.message ?? "지도를 불러오지 못했어요"));
         else if (payload.event === "tap" && typeof payload.id === "string") handlers.current.onTap(payload.id);
+        else if (payload.event === "unfollow") handlers.current.onUnfollow();
       }),
     [],
   );

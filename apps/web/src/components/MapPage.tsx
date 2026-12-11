@@ -142,6 +142,7 @@ const TripMarker = ({
   pace,
   meeting,
   color,
+  isFollowed,
   onClaim,
   onFocus,
 }: {
@@ -157,6 +158,8 @@ const TripMarker = ({
   meeting: IMapState["meeting"];
   /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
   color: string;
+  /** 지도가 이 수단을 따라가는지. 따라가는 동안은 매 프레임 옮기고 지도 가운데를 맞춘다 */
+  isFollowed: boolean;
   onClaim: (trip: IMapTrip) => void;
   onFocus: (point: ILatLng) => void;
 }) => {
@@ -187,6 +190,9 @@ const TripMarker = ({
   const metAt = meeting?.metAt;
   const metLat = meeting?.at.lat;
   const metLng = meeting?.at.lng;
+  const followedRef = useRef(isFollowed);
+  followedRef.current = isFollowed;
+  const wakeRef = useRef<() => void>(undefined);
 
   useEffect(() => {
     const timing = { startedAt, arrivesAt, pauses: pausesKey ? pausesKey.split(",") : [], from: { lat: from.lat, lng: from.lng }, to: { lat: to.lat, lng: to.lng } };
@@ -199,21 +205,35 @@ const TripMarker = ({
     const step = () => {
       const now = Date.now() + clockOffset;
       const next = tripFrame(timing, regionsRef.current, otherRef.current, pace, now, met);
-      overlay.setPosition(at(next.ratio));
+      const position = at(next.ratio);
+      overlay.setPosition(position);
+      if (followedRef.current) map.setCenter(position);
       setFrameState(next);
       if (next.arrived) return;
       // 몇 분 안에 닿는 것과 부스터를 쓰는 동안은 매 프레임 움직이고, 오래 걸리는 것은 1초마다 옮겨도 화면에서 차이가 없다.
+      // 따라가는 동안은 확대해서 보니 1초마다 옮기면 뚝뚝 끊겨 보여서 매 프레임 옮긴다.
       // 멈추거나 부스터를 쓰기 시작하는 때는 놓치지 않게 맞춰서 깨어난다.
-      if (moving <= 120 || next.isBoosting) frame = requestAnimationFrame(step);
+      if (moving <= 120 || next.isBoosting || followedRef.current) frame = requestAnimationFrame(step);
       else timer = window.setTimeout(step, Math.max(16, Math.min(1000, next.until - now)));
     };
     step();
+    wakeRef.current = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      step();
+    };
     return () => {
+      wakeRef.current = undefined;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       overlay.setMap(null);
     };
   }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pace, metAt, metLat, metLng, clockOffset, otherKey]);
+
+  // 1초마다 깨어나던 마커도 따라가기 시작하면 바로 매 프레임 옮긴다.
+  useEffect(() => {
+    if (isFollowed) wakeRef.current?.();
+  }, [isFollowed]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;
@@ -304,6 +324,8 @@ interface ITripButtonsProps {
   meeting: IMapState["meeting"];
   partnerName: string;
   colors: { mine: string; partner: string };
+  /** 지도가 따라가는 수단 */
+  followedId: string | undefined;
   onFocus: (trip: IMapTrip) => void;
   onFocusMeeting: (point: ILatLng) => void;
 }
@@ -357,10 +379,10 @@ const TripPillText = ({ title, caption }: { title: string; caption: string }) =>
 );
 
 /**
- * 지도 왼쪽 아래 알약 하나에 가는 것마다 누가 보낸 무엇이 어디를 지나는지 구분선으로 나눠 보여 주고, 누르면 그 자리로 옮긴다. 내 것이 왼쪽, 상대 것이 오른쪽이다.
+ * 지도 왼쪽 아래 알약 하나에 가는 것마다 누가 보낸 무엇이 어디를 지나는지 구분선으로 나눠 보여 주고, 누르면 지도가 그것을 따라간다. 내 것이 왼쪽, 상대 것이 오른쪽이다.
  * 둘이 실 위에서 만나 머무는 동안은 한 칸으로 합친다
  */
-const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, onFocus, onFocusMeeting }: ITripButtonsProps) => {
+const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting }: ITripButtonsProps) => {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     setNow(Date.now() + clockOffset);
@@ -415,10 +437,19 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, o
       {items.map(({ trip, traveler, ratio, ring }, index) => {
         const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
         const caption = now >= Date.parse(trip.arrivesAt) ? "도착했어요" : (regionAt(trip.regions, ratio) ?? "가는 중");
+        const isFollowed = trip.id === followedId;
         return (
           <Fragment key={trip.id}>
             {index > 0 && <span aria-hidden className="h-7 w-px shrink-0 bg-[#e8e1d6]" />}
-            <button type="button" aria-label={`${title} 있는 곳 보기, ${caption}`} onClick={() => onFocus(trip)} className={TRIP_PILL_BUTTON_CLASS}>
+            <button
+              type="button"
+              aria-label={`${title} 따라가기, ${caption}`}
+              aria-pressed={isFollowed}
+              onClick={() => onFocus(trip)}
+              className={cx(TRIP_PILL_BUTTON_CLASS, "rounded-full")}
+              // 알약 바탕이 늘 밝아서 사람 색 고리가 어두운 테마에서도 보인다.
+              style={isFollowed ? { boxShadow: `inset 0 0 0 2.5px ${trip.fromMe ? colors.mine : colors.partner}` } : undefined}
+            >
               {ring}
               <TripPillText title={title} caption={caption} />
             </button>
@@ -539,6 +570,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   // 마커를 올릴 지도. 처음 만든 뒤에 이동 마커들이 그려지게 상태로도 둔다.
   const [map, setMap] = useState<IKakaoMap>();
   const fitRef = useRef<() => void>(undefined);
+  // 왼쪽 아래 알약에서 고른 수단. 지도가 그것을 따라가고, 다시 누르거나 지도를 끌면 풀린다.
+  const [followedId, setFollowedId] = useState<string>();
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -560,6 +593,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isNativeReady, setNativeReady] = useState(false);
   useEffect(() => {
     if (isNative === undefined) void supports("map").then(setIsNative);
+  }, [isNative]);
+  // 따라가기를 모르는 예전 앱은 고른 자리로 한 번만 옮긴다.
+  const [canNativeFollow, setCanNativeFollow] = useState(false);
+  useEffect(() => {
+    if (isNative) void supports("mapFollow").then(setCanNativeFollow);
   }, [isNative]);
 
   const load = useCallback(() => {
@@ -682,6 +720,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   };
 
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {
+    setFollowedId(undefined);
     if (isNative) {
       void nativeApp.map({ action: "focus", at: spot, zoom });
       return;
@@ -698,6 +737,45 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const tripSpotNow = (trip: IMapTrip): TMapSpot => ({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
 
+  /** 처음 열었을 때처럼 두 사람이 다 보이게 줄인다 */
+  const resetView = () => {
+    if (isNative) {
+      void nativeApp.map({ action: "fit", top: fitTop() });
+      return;
+    }
+    if (fitRef.current) fitRef.current();
+    else if (maps && map && pins[0]) {
+      map.setLevel(CLOSEST_LEVEL);
+      map.setCenter(new maps.LatLng(pins[0].lat, pins[0].lng));
+    }
+  };
+
+  const toggleFollow = (trip: IMapTrip) => {
+    if (trip.id === followedId) {
+      setFollowedId(undefined);
+      resetView();
+      return;
+    }
+    if (isNative && !canNativeFollow) zoomTo(tripSpotNow(trip));
+    // 웹 지도는 마커가 다음 프레임부터 지도 가운데를 맞추니 확대만 먼저 한다.
+    else if (!isNative && map && map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL);
+    setFollowedId(trip.id);
+  };
+
+  // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다.
+  const followed = trips.some(trip => trip.id === followedId) ? followedId : undefined;
+  useEffect(() => {
+    if (isNative && canNativeFollow) void nativeApp.map({ action: "follow", id: followed ?? null });
+  }, [isNative, canNativeFollow, followed]);
+
+  // 지도를 직접 끌어서 다른 곳을 보면 따라가기를 멈춘다.
+  useEffect(() => {
+    if (!maps || !map) return;
+    const stop = () => setFollowedId(undefined);
+    maps.event.addListener(map, "dragstart", stop);
+    return () => maps.event.removeListener(map, "dragstart", stop);
+  }, [maps, map]);
+
   // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
@@ -709,7 +787,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     const trip = trips.find(candidate => candidate.id === key);
     if (!trip) return;
     if (trip.fromMe && Date.now() + clockOffset >= Date.parse(trip.arrivesAt)) void claim(trip);
-    else moveTo(tripSpotNow(trip));
+    else if (trip.id !== followed) moveTo(tripSpotNow(trip));
   };
 
   // 앱의 지도가 못 뜨면 카카오 JavaScript 지도로 다시 연다.
@@ -811,7 +889,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             meeting={mapState?.meeting ?? null}
             partnerName={partnerName}
             colors={colors}
-            onFocus={trip => zoomTo(tripSpotNow(trip))}
+            followedId={followed}
+            onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
           />
         )}
@@ -862,8 +941,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             pace={pace}
             meeting={mapState?.meeting ?? null}
             color={trip.fromMe ? colors.mine : colors.partner}
+            isFollowed={trip.id === followed}
             onClaim={claim}
-            onFocus={moveTo}
+            onFocus={spot => trip.id !== followed && moveTo(spot)}
           />
         ))}
       {maps && map && !notice && mapState?.meeting && pauseMs > 0 && (
@@ -883,6 +963,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           onReady={() => setNativeReady(true)}
           onError={handleNativeError}
           onTap={handleNativeTap}
+          onUnfollow={() => setFollowedId(undefined)}
         />
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}

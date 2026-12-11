@@ -47,6 +47,9 @@ final class NativeMap: NSObject {
     // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 "세대|그림 key"다.
     private var styles: [String: [String]] = [:]
     private var animationTimer: Timer?
+    /// 웹이 따라가 달라고 한 수단의 trip ID와, 그 수단으로 카메라를 옮기기 시작했는지
+    private var followedTrip: String?
+    private var isFollowStarted = false
 
     init(webView: WKWebView, emit: @escaping (String, [String: Any]) -> Void) {
         self.webView = webView
@@ -66,10 +69,16 @@ final class NativeMap: NSObject {
             scene = Scene(message)
             renderScene(fitTop: message["fitTop"] as? Double)
         case "fit":
+            stopFollowing()
             if let top = message["top"] as? Double { fit(top: top) }
         case "focus":
             guard let spot = Spot(message["at"]) else { throw BridgeError("at이 필요합니다") }
+            stopFollowing()
             focus(spot.mapPoint, zoom: message["zoom"] as? Bool ?? false)
+        case "follow":
+            stopFollowing()
+            followedTrip = message["id"] as? String
+            startFollowing()
         case "trips":
             trips = Trips(message)
             renderTrips()
@@ -249,6 +258,26 @@ final class NativeMap: NSObject {
             options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300))
     }
 
+    /// 따라갈 수단이 지도에 있으면 확대하며 그리로 옮긴 뒤, 그 마커가 움직이는 대로 카메라가 따라가게 한다.
+    /// 수단 그림을 아직 뜨는 중이면 renderTrips가 마커를 건 뒤에 다시 부른다
+    private func startFollowing() {
+        guard let map, let id = followedTrip, !isFollowStarted, let poi = existingPoi("trip:\(id)") else { return }
+        isFollowStarted = true
+        map.animateCamera(
+            cameraUpdate: CameraUpdate.make(target: poi.position, zoomLevel: max(map.zoomLevel, Self.focusLevel), mapView: map),
+            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300)
+        ) { [weak self] in
+            guard let self, self.followedTrip == id, let poi = self.existingPoi("trip:\(id)") else { return }
+            self.map?.getTrackingManager().startTrackingPoi(poi)
+        }
+    }
+
+    private func stopFollowing() {
+        followedTrip = nil
+        isFollowStarted = false
+        map?.getTrackingManager().stopTracking()
+    }
+
     private func renderTrips() {
         guard map != nil, let trips else { return }
         // 소식을 받은 뒤 지난 시간만큼 앞으로 당겨서, 그림을 기다렸다가 늦게 걸어도 제자리에서 이어 간다.
@@ -272,6 +301,8 @@ final class NativeMap: NSObject {
             place("meeting:label", in: "meeting", sprite: meeting.label, rank: 5, at: meeting.spot.mapPoint, clickable: false)
         }
         for layer in ["trips", "tripLabels", "meeting"] { removeMarkers(in: layer, except: ids) }
+        if let followedTrip, !ids.contains("trip:\(followedTrip)") { stopFollowing() }
+        startFollowing()
         tidy()
     }
 
@@ -389,6 +420,7 @@ final class NativeMap: NSObject {
     }
 
     private func clearMarkers() {
+        stopFollowing()
         animationTimer?.invalidate()
         animationTimer = nil
         markers = [:]
@@ -437,6 +469,13 @@ extension NativeMap: @preconcurrency KakaoMapEventDelegate {
         // 이름표를 눌러도 그 수단을 누른 것으로 본다.
         let id = poiID.hasPrefix("label:") ? "trip:" + poiID.dropFirst(6) : poiID
         emit("map", ["event": "tap", "id": id])
+    }
+
+    /// 수단을 따라가는 동안 사람이 지도를 끌면 따라가기를 멈추고 웹에 알린다. 확대와 회전은 따라가는 채로 둔다
+    func cameraWillMove(kakaoMap: KakaoMap, by: MoveBy) {
+        guard followedTrip != nil, by == .pan || by == .longTapAndDrag else { return }
+        stopFollowing()
+        emit("map", ["event": "unfollow"])
     }
 }
 

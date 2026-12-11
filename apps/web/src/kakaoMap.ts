@@ -47,6 +47,10 @@ export interface IKakaoMaps {
   LatLng: new (lat: number, lng: number) => IKakaoLatLng;
   Coords: new (x: number, y: number) => IKakaoCoords;
   LatLngBounds: new () => IKakaoBounds;
+  event: {
+    addListener: (target: IKakaoMap, type: "dragstart", handler: () => void) => void;
+    removeListener: (target: IKakaoMap, type: "dragstart", handler: () => void) => void;
+  };
   Map: new (container: HTMLElement, options: { center: IKakaoLatLng; level: number }) => IKakaoMap;
   CustomOverlay: new (options: {
     map: IKakaoMap;
