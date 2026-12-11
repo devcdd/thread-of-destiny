@@ -59,6 +59,7 @@ final class WebShell: NSObject {
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
+    @ObservationIgnored private var nativeMap: NativeMap?
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -74,8 +75,11 @@ final class WebShell: NSObject {
             """,
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true))
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = ShellWebView(frame: .zero, configuration: configuration)
+        self.webView = webView
         super.init()
+        nativeMap = NativeMap(webView: webView) { [weak self] type, payload in self?.emit(type, payload) }
+        webView.nativeMap = nativeMap
 
         webView.configuration.userContentController.addScriptMessageHandler(
             ScriptBridge(shell: self), contentWorld: .page, name: "tod")
@@ -229,6 +233,8 @@ final class WebShell: NSObject {
                 tabs[index].badge = count
             }
             return nil
+        case "map":
+            return try nativeMap?.handle(message)
         default:
             return try await NativeFeatures.handle(type, message)
         }

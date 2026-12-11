@@ -59,6 +59,8 @@ export const nativeApp = {
   setWidgetSession: (token: string | null) => send({ type: "widgetSession", token }),
   /** 위젯에 그릴 그림. images는 이름(영문 소문자, 숫자, 하이픈)과 PNG data URL의 짝이고, 부를 때마다 통째로 바꾼다 */
   setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
+  /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
+  map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
 };
 
 /** 앱 웹뷰는 클립보드 API가 막힐 때가 있어서 앱이면 앱의 복사를 쓴다. copy를 모르는 예전 앱과 브라우저는 클립보드 API를 쓴다 */
@@ -74,7 +76,8 @@ export const copyText = async (text: string) => {
  * 앱이 보내는 이벤트. 이벤트가 없는 예전 앱에서는 아무 일도 일어나지 않는다.
  * - push: 앱을 보고 있을 때 푸시가 왔다. payload는 푸시의 userInfo(aps, path 등)다
  * - pushOpened: 사용자가 알림을 눌렀다. path가 있으면 앱이 그 화면도 연다
+ * - map: 네이티브 지도가 준비됐거나(event: ready) 못 떴거나(error, message) 마커를 눌렀다(tap, id)
  */
-export type TNativeEvent = "push" | "pushOpened";
+export type TNativeEvent = "push" | "pushOpened" | "map";
 
 export const onNativeEvent = (type: TNativeEvent, listener: (payload: Record<string, unknown>) => void) => onNative(type, listener);

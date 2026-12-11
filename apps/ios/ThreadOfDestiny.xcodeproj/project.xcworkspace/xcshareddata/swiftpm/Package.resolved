@@ -1,5 +1,5 @@
 {
-  "originHash" : "0a9a0565c23645eacdcd0d177a036429567ab510b257a7f2538ea8bb318bf8d2",
+  "originHash" : "e278bdbb28257852113dca02dd393ba3e180817ca97333756a5ec7e779e546ce",
   "pins" : [
     {
       "identity" : "alamofire",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "7a3aecd54167b56dddd29a52f581634db897b8e7",
         "version" : "2.30.0"
+      }
+    },
+    {
+      "identity" : "kakaomapssdk-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kakao-mapsSDK/KakaoMapsSDK-SPM",
+      "state" : {
+        "revision" : "f4d72bc1f1508032ce71b4fce8e7964f066537e4",
+        "version" : "2.12.19"
       }
     }
   ],

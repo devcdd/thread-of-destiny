@@ -1,7 +1,7 @@
 import type { TTravelerId } from "../travel";
 import { Doodle, INK } from "./character/PetIcons";
 
-type TIcon = ({ className }: { className?: string }) => React.JSX.Element;
+export type TIcon = ({ className }: { className?: string }) => React.JSX.Element;
 
 // 지도 위를 오른쪽으로 달려가게 모두 오른쪽을 보고 있다. 상대가 왼쪽에 있으면 지도 화면이 좌우로 뒤집는다.
 

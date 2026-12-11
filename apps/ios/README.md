@@ -58,6 +58,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `widgetState` | 없음 | 위젯에 넘겨 둔 것을 돌려준다. `hasToken`은 위젯 토큰이 있는지, `assetsKey`는 갖고 있는 그림의 key다 |
 | `widgetSession` | `token`: 위젯 토큰이나 `null` | 위젯이 서버를 부를 때 쓸 토큰을 App Group에 둔다. 앞의 토큰과 다르면 그림과 받아 둔 요약을 지우고, `null`이면 모두 지운다 |
 | `widgetAssets` | `key`, `images`: 이름과 PNG data URL의 짝 | 위젯에 그릴 그림을 App Group 폴더에 통째로 바꿔 넣는다 |
+| `map` | `action`: `show` `hide` `head` `scene` `trips` `fit` `focus`와 그 값 | 지도 화면의 네이티브 카카오 지도를 다룬다. 아래 "네이티브 지도"를 본다 |
 | `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 
 앱에서 웹으로는 두 가지를 부른다.
@@ -69,8 +70,19 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `push` | 푸시의 userInfo(`aps`, `path` 등) | 앱을 보고 있을 때 푸시가 왔다 |
 | `pushOpened` | 같음 | 사용자가 알림을 눌렀다 |
+| `map` | `event`: `ready`, `error`(`message`), `tap`(`id`: `pin:mine` `pin:partner` `trip:<id>`) | 네이티브 지도가 떴거나 못 떴거나 마커를 눌렀다 |
 
 앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
+
+## 네이티브 지도
+
+지도 화면은 `capabilities`에 `map`이 있으면 카카오 JavaScript 지도 대신 카카오맵 iOS SDK(`KakaoMapsSDK-SPM`)로 그린다(`NativeMap.swift`, 웹은 `NativeMapLayer.tsx`).
+
+- 지도 뷰는 웹뷰 안 맨 아래에 깔리고, 웹은 지도 칸과 문서 배경을 비워서 지도가 비쳐 보이게 한다. 뒤로 가기 같은 버튼은 웹이 그대로 그린다. 웹은 버튼 자리(`data-map-block`)를 `show`로 알리고, `ShellWebView`는 그 밖의 지도 칸 터치를 지도로 넘긴다.
+- 핀, 수단, 이름표, 하트의 생김새는 웹 컴포넌트(`mapMarkers.tsx`)가 정한다. 웹이 HTML을 보내면 `MapSprites.swift`가 화면에 붙이지 않은 웹뷰에서 웹과 같은 스타일시트와 글꼴(`head`)로 그려 그림으로 뜬다. CSS 애니메이션은 시각을 옮겨 가며 여러 장으로 떠서 차례로 바꿔 보여 준다.
+- 수단의 자리는 웹이 계산해서 1초마다(1분 안에 닿거나 부스터를 쓰는 동안은 0.1초마다) 보내고, 앱은 다음 소식까지 그 빠르기로 옮긴다.
+- 지도가 인증에 실패하거나 뜨지 못하면 `map` 이벤트의 `error`를 보내고, 웹은 카카오 JavaScript 지도로 돌아간다.
+- Kakao Developers의 앱에서 카카오맵을 켜야 네이티브 앱 키(`KAKAO_NATIVE_APP_KEY`)로 지도가 뜬다. 번들 ID는 카카오 로그인과 같이 플랫폼 > iOS에 등록한 것을 쓴다.
 
 ## 홈 화면 위젯
 

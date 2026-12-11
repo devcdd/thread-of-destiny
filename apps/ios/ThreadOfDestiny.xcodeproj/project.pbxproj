@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A90000000000000000000011 /* KakaoSDKAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000002 /* KakaoSDKAuth */; };
 		A90000000000000000000012 /* KakaoSDKUser in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000003 /* KakaoSDKUser */; };
+		A90000000000000000000013 /* KakaoMapsSDK-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000005 /* KakaoMapsSDK-SPM */; };
 		B90000000000000000000001 /* ThreadWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* ThreadWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -73,6 +74,7 @@
 			files = (
 				A90000000000000000000011 /* KakaoSDKAuth in Frameworks */,
 				A90000000000000000000012 /* KakaoSDKUser in Frameworks */,
+				A90000000000000000000013 /* KakaoMapsSDK-SPM in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -145,6 +147,7 @@
 			packageProductDependencies = (
 				A90000000000000000000002 /* KakaoSDKAuth */,
 				A90000000000000000000003 /* KakaoSDKUser */,
+				A90000000000000000000005 /* KakaoMapsSDK-SPM */,
 			);
 			productName = ThreadOfDestiny;
 			productReference = A10000000000000000000001 /* ThreadOfDestiny.app */;
@@ -200,6 +203,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A90000000000000000000001 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */,
+				A90000000000000000000004 /* XCRemoteSwiftPackageReference "KakaoMapsSDK-SPM" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A40000000000000000000003 /* Products */;
@@ -456,6 +460,14 @@
 				minimumVersion = 2.22.0;
 			};
 		};
+		A90000000000000000000004 /* XCRemoteSwiftPackageReference "KakaoMapsSDK-SPM" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kakao-mapsSDK/KakaoMapsSDK-SPM";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.12.19;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -468,6 +480,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A90000000000000000000001 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
 			productName = KakaoSDKUser;
+		};
+		A90000000000000000000005 /* KakaoMapsSDK-SPM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A90000000000000000000004 /* XCRemoteSwiftPackageReference "KakaoMapsSDK-SPM" */;
+			productName = "KakaoMapsSDK-SPM";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
