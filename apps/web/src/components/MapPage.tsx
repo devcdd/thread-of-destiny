@@ -57,6 +57,68 @@ const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void })
 
 const travelerOf = (trip: IMapTrip) => TRAVELERS.find(t => t.id === trip.traveler);
 
+interface ITravelerListProps {
+  distanceKm: number;
+  rewards: IMapState["rewards"] | undefined;
+  isDisabled: boolean;
+  onPick: (traveler: ITraveler) => void;
+}
+
+/** 수단마다 걸리는 시간과 완주 보상을 보여 주는 목록. 한 줄이 3.25rem이라 일곱 줄까지만 보이고 나머지는 안에서 넘긴다 */
+const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerListProps) => {
+  const [isAtEnd, setAtEnd] = useState(false);
+  const measure = useCallback((list: HTMLUListElement | null) => {
+    if (list) setAtEnd(list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
+  }, []);
+  return (
+    <ul
+      ref={measure}
+      onScroll={event => measure(event.currentTarget)}
+      // iOS는 넘길 때만 스크롤바를 보여 줘서, 아래에 더 있는 동안은 끝을 흐리게 해서 알린다. 스크롤바는 카드 여백에 놓는다.
+      className={cx("mt-2 -mr-2 flex max-h-[22.75rem] flex-col overflow-y-auto overscroll-contain pr-2", !isAtEnd && "mask-b-from-[calc(100%-2.5rem)]")}
+    >
+      {TRAVELERS.map(traveler => {
+        const Icon = TRAVELER_ICONS[traveler.id];
+        const reward = rewards?.find(r => r.traveler === traveler.id);
+        return (
+          <li key={traveler.id}>
+            <button
+              type="button"
+              disabled={isDisabled}
+              onClick={() => onPick(traveler)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left enabled:active:bg-line disabled:opacity-60"
+            >
+              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+                <Icon className="size-9" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">{traveler.name}</span>
+                <span className="block truncate text-[0.75rem] text-muted tabular-nums">{formatSpeed(traveler.kmh)}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end">
+                <span className="font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
+                {reward && reward.points > 0 && (
+                  <span className="flex items-center gap-0.5 text-[0.75rem] text-muted tabular-nums">
+                    {reward.rewardedToday ? (
+                      "오늘 받음"
+                    ) : (
+                      <>
+                        <YarnIcon className="size-3.5" />
+                        {reward.points.toLocaleString("ko-KR")}
+                      </>
+                    )}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
 // 부스터 불꽃에서 뒤로 튀는 불똥. 아이콘 상자 위에서부터의 높이(px)와 튀기 시작하는 때(초)다.
 const BOOST_SPARKS = [
   { top: 13, delay: 0 },
@@ -634,46 +696,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                     <HelpCircleIcon />
                   </button>
                 </div>
-                <ul className="mt-2 flex flex-col">
-                  {TRAVELERS.map(traveler => {
-                    const Icon = TRAVELER_ICONS[traveler.id];
-                    const reward = mapState?.rewards.find(r => r.traveler === traveler.id);
-                    return (
-                      <li key={traveler.id}>
-                        <button
-                          type="button"
-                          disabled={isStarting}
-                          onClick={() => pick(traveler)}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left enabled:active:bg-line disabled:opacity-60"
-                        >
-                          {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-                          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
-                            <Icon className="size-9" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-bold">{traveler.name}</span>
-                            <span className="block truncate text-[0.75rem] text-muted tabular-nums">{formatSpeed(traveler.kmh)}</span>
-                          </span>
-                          <span className="flex shrink-0 flex-col items-end">
-                            <span className="font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
-                            {reward && reward.points > 0 && (
-                              <span className="flex items-center gap-0.5 text-[0.75rem] text-muted tabular-nums">
-                                {reward.rewardedToday ? (
-                                  "오늘 받음"
-                                ) : (
-                                  <>
-                                    <YarnIcon className="size-3.5" />
-                                    {reward.points.toLocaleString("ko-KR")}
-                                  </>
-                                )}
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={isStarting} onPick={pick} />
               </section>
             )}
             {isGuideHelpOpen && (

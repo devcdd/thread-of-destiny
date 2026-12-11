@@ -9,6 +9,8 @@ import (
 func TestTripReward(t *testing.T) {
 	turtle, _ := findTraveler("turtle")
 	bolt, _ := findTraveler("bolt")
+	pigeon, _ := findTraveler("pigeon")
+	eagle, _ := findTraveler("eagle")
 	plane, _ := findTraveler("plane")
 	rocket, _ := findTraveler("rocket")
 	light, _ := findTraveler("light")
@@ -21,6 +23,10 @@ func TestTripReward(t *testing.T) {
 		{turtle, 100, 2000},
 		{turtle, 9600, 2000},
 		{bolt, 20, 20},
+		{pigeon, 100, 60},
+		{pigeon, 326.6, 120},
+		{eagle, 100, 40},
+		{eagle, 326.6, 70},
 		{plane, 0.3, 1},
 		{rocket, 300, 0},
 		{light, 300, 0},

@@ -304,7 +304,7 @@ struct MapWidgetView: View {
         }
     }
 
-    private static let symbols = ["turtle": "tortoise.fill", "rabbit": "hare.fill", "bolt": "figure.run", "train": "tram.fill", "plane": "airplane", "rocket": "paperplane.fill", "light": "bolt.fill"]
+    private static let symbols = ["turtle": "tortoise.fill", "rabbit": "hare.fill", "bolt": "figure.run", "pigeon": "bird.fill", "eagle": "bird.fill", "train": "tram.fill", "plane": "airplane", "rocket": "paperplane.fill", "light": "bolt.fill"]
 
     private var travelerSize: CGFloat { isLarge ? 36 : isSmall ? 26 : 30 }
 

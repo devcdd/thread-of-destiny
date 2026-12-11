@@ -28,6 +28,8 @@ var travelerSpecs = []travelerSpec{
 	{ID: "turtle", Name: "거북이", Kmh: 0.3, PointsPerKm: 20, MaxPoints: 2000},
 	{ID: "rabbit", Name: "토끼", Kmh: 56, PointsPerKm: 0.7, MaxPoints: 150},
 	{ID: "bolt", Name: "우사인 볼트", Kmh: 37.6, PointsPerKm: 1, MaxPoints: 200},
+	{ID: "pigeon", Name: "비둘기", Kmh: 80, PointsPerKm: 0.6, MaxPoints: 120},
+	{ID: "eagle", Name: "독수리", Kmh: 160, PointsPerKm: 0.4, MaxPoints: 70},
 	{ID: "train", Name: "기차", Kmh: 100, PointsPerKm: 0.5, MaxPoints: 100},
 	{ID: "plane", Name: "비행기", Kmh: 900, PointsPerKm: 0.1, MaxPoints: 20},
 	{ID: "rocket", Name: "로켓", Kmh: 27_900},

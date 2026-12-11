@@ -63,6 +63,35 @@ export const SprinterIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 비둘기. 빨간 실에 편지를 매달고 나는 회색 비둘기 */
+export const PigeonIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M14.6 23.6c-.6-7 1.6-13.2 6.4-18.4 4.6 4 7 9.6 6.6 15.6" fill="#8fa0b3" />
+    <path d="M20.6 11.6c.8 3 .8 6 .2 9" strokeWidth={1.8} opacity={0.45} />
+    <path d="M4 25.4l4.6 1c3-3.6 8.6-5.6 14.6-5.6 2.6 0 4.8-1 6-3.2 1-4 3.6-6.6 7.2-6.6 3.4 0 6 2.6 6 6 0 2.6-1.4 4.6-3.6 5.4-.2 7.6-6 13.6-14.4 14-5.8.2-10.6-1.6-13.6-4.6L4.6 32l2-3.2Z" fill="#c3ccd6" />
+    <path d="M41.8 14.8l5.2 2.8-5.4 2.2" fill="#f0a04b" strokeWidth={2.2} />
+    <circle cx="38" cy="15.6" r="1.1" fill={INK} stroke="none" />
+    <path d="M31.4 20.6c2 1.8 4.6 2.6 7.2 2" stroke="#7fb069" strokeWidth={2.4} />
+    <path d="M29.6 35.6l1.6 3" stroke="#d2453b" strokeWidth={2} />
+    <path d="M26.6 38.6h11v7h-11Z" fill="#ffffff" strokeWidth={2} />
+    <path d="M26.6 38.6l5.5 3.8 5.5-3.8" strokeWidth={1.8} />
+  </Doodle>
+);
+
+/** 독수리. 머리와 꽁지가 흰 흰머리수리가 날개를 치켜들고 난다 */
+export const EagleIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M10.6 25.6l-7.2-1.6 1.2 4.6-1.6 4.4 7.6-.6" fill="#ffffff" />
+    <path d="M9.8 25.4c6.6-3 14.2-4.2 20.6-3.6l2 8.4c-6.4 4.4-16 5-22.8 2.2Z" fill="#8a5a3c" />
+    <path d="M14.6 24.8C11 18 10.4 11 12.6 4.6l3.4 4.2 2.2-4.6 2.6 5 3-4c3.6 5.2 5.4 11.2 4.6 17" fill="#6f4630" />
+    <path d="M29.8 21.6c.2-4.4 3.4-7.6 7.4-7.6 3.4 0 6 2.4 6 5.8 0 4.4-3.4 8-8 8.6l-3.4 1.6Z" fill="#ffffff" />
+    <path d="M42.4 17.4c3-.4 4.8 1.4 4.4 5.4-.8-1.2-2-1.8-3.6-1.6" fill="#f6cf5f" strokeWidth={2.2} />
+    <circle cx="38.4" cy="19.4" r="1.1" fill={INK} stroke="none" />
+    <path d="M36 16.8l4.2 1.4" strokeWidth={1.8} />
+    <path d="M18.6 33.8l-1 3.4M24 34.2l.4 3.6" stroke="#e0a400" />
+  </Doodle>
+);
+
 /** 기차. 빨간 기관차가 철길 위를 달린다 */
 export const TrainIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
@@ -123,6 +152,8 @@ export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   turtle: TurtleIcon,
   rabbit: RabbitIcon,
   bolt: SprinterIcon,
+  pigeon: PigeonIcon,
+  eagle: EagleIcon,
   train: TrainIcon,
   plane: PlaneIcon,
   rocket: RocketIcon,

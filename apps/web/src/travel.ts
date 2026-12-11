@@ -1,4 +1,4 @@
-export type TTravelerId = "turtle" | "rabbit" | "bolt" | "train" | "plane" | "rocket" | "light";
+export type TTravelerId = "turtle" | "rabbit" | "bolt" | "pigeon" | "eagle" | "train" | "plane" | "rocket" | "light";
 
 export interface ITraveler {
   id: TTravelerId;
@@ -9,11 +9,14 @@ export interface ITraveler {
 
 // 빠르기는 서버 server/map_trips.go의 travelerSpecs와 같아야 목록에 보이는 시간과 실제로 가는 시간이 맞는다.
 // 거북이는 육지 거북이 걷는 빠르기, 토끼는 산토끼가 가장 빨리 달릴 때, 볼트는 100m 세계 기록 9.58초의 평균 빠르기다.
+// 비둘기는 경주 비둘기가 먼 길을 날 때의 평균 빠르기, 독수리는 흰머리수리가 먹이를 보고 내리꽂을 때의 빠르기다.
 // 로켓은 2026년 9월 처음 궤도에 오른 스타십 14번째 시험 비행의 고도(약 275km)에서 궤도를 도는 빠르기다.
 export const TRAVELERS: ITraveler[] = [
   { id: "turtle", name: "거북이", kmh: 0.3 },
   { id: "rabbit", name: "토끼", kmh: 56 },
   { id: "bolt", name: "우사인 볼트", kmh: 37.6 },
+  { id: "pigeon", name: "비둘기", kmh: 80 },
+  { id: "eagle", name: "독수리", kmh: 160 },
   { id: "train", name: "기차", kmh: 100 },
   { id: "plane", name: "비행기", kmh: 900 },
   { id: "rocket", name: "로켓", kmh: 27_900 },
