@@ -13,6 +13,7 @@ import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, ChevronIcon, cx, GearIcon, smoothScroll } from "../ui";
+import { useHorizontalSwipe } from "../useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
@@ -111,6 +112,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
     setMonth(next);
     setSelected(next === monthOf(today) ? today : `${next}-01`);
   };
+  const swipeMonth = useHorizontalSwipe(isPrev => moveMonth(isPrev ? -1 : 1));
   /** 다가오는 일정을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {
     haptic("selection");
@@ -136,7 +138,8 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">캘린더</h1>
       </PageHeader>
 
-      <section ref={calendarRef} className="scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] rounded-3xl border border-line bg-card p-3 sm:p-4">
+      {/* 달력을 좌우로 밀면 이전 달과 다음 달로 넘긴다. */}
+      <section ref={calendarRef} className="scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] rounded-3xl border border-line bg-card p-3 sm:p-4" {...swipeMonth}>
         <div className="mb-2 flex items-center gap-1">
           <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
             <ChevronIcon direction="left" />
