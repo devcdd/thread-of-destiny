@@ -17,7 +17,8 @@ import { ThreadMark } from "./ThreadMark";
 import { PageFooter } from "./PageFooter";
 import { PageHeader } from "./PageHeader";
 import { navigate, type TDiarySide } from "../router";
-import { Avatar, Button, CalendarIcon, cx, isOverlayOpen, smoothScroll, useIsOverlayOpen } from "./ui";
+import { Avatar, Button, CalendarIcon, cx, smoothScroll, useIsOverlayOpen } from "./ui";
+import { useHorizontalSwipe } from "./useHorizontalSwipe";
 
 interface IDiaryProps {
   me: IMe;
@@ -29,9 +30,6 @@ interface IDiaryProps {
   /** 주소의 ?comment=. 댓글 알림으로 들어오면 그 댓글까지 내려가 잠깐 강조한다 */
   focusComment?: string;
 }
-
-// 앱은 화면 왼쪽 끝에서 밀면 뒤로 간다. 그 근처에서 시작한 스와이프는 날짜 넘기기로 받지 않는다.
-const SWIPE_EDGE_PX = 20;
 
 // 탭을 옮기면 이 화면이 사라졌다가 다시 생겨서, 마지막으로 보던 날짜를 화면 밖에 둔다.
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
@@ -91,8 +89,16 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
     mine: pet?.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined,
     partner: pet?.gender ? withGender(sanitizeCharacter(pet.character), pet.gender) : undefined,
   };
-  const touchRef = useRef<{ x: number; y: number }>(undefined);
   const { user, partner, couple, passes, today } = me;
+  const swipeDay = useHorizontalSwipe(isPrev => {
+    if (!couple) return;
+    if (isPrev ? selected <= couple.startedOn : selected >= today) {
+      haptic("light");
+      return;
+    }
+    haptic("selection");
+    setSelected(addDays(selected, isPrev ? -1 : 1));
+  });
 
   // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
   // 주소로 칸을 정해 들어왔으면 그 날짜는 자동으로 고르지 않는다.
@@ -159,8 +165,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
     // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
     void invalidate.day(selected);
   };
-  const isFirstDay = selected <= couple.startedOn;
-  const isLastDay = selected >= today;
   const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
   const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today);
 
@@ -168,33 +172,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
     <main
       className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6"
       // 화면 어디서든 좌우로 밀면 날짜를 넘긴다. 나와 상대는 위의 버튼으로 바꾼다.
-      onTouchStart={event => {
-        const touch = event.touches[0];
-        const target = event.target as HTMLElement;
-        // 사진 뷰어나 캘린더 위, 글을 고르는 입력칸, 옆으로 끌어 옮기는 음성 재생 줄, 앱의 뒤로 가기 제스처가 걸리는 화면 가장자리에서는 넘기지 않는다.
-        const isEdge = touch !== undefined && (touch.clientX < SWIPE_EDGE_PX || touch.clientX > window.innerWidth - SWIPE_EDGE_PX);
-        if (!touch || isOverlayOpen() || isEdge || target.closest("textarea, input, [role=slider]")) {
-          touchRef.current = undefined;
-          return;
-        }
-        touchRef.current = { x: touch.clientX, y: touch.clientY };
-      }}
-      onTouchEnd={event => {
-        const start = touchRef.current;
-        const touch = event.changedTouches[0];
-        touchRef.current = undefined;
-        if (!start || !touch) return;
-        const dx = touch.clientX - start.x;
-        // 세로 스크롤하다 살짝 옆으로 밀린 것은 넘기지 않는다.
-        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.5) return;
-        const isPrev = dx > 0;
-        if (isPrev ? isFirstDay : isLastDay) {
-          haptic("light");
-          return;
-        }
-        haptic("selection");
-        setSelected(addDays(selected, isPrev ? -1 : 1));
-      }}
+      {...swipeDay}
     >
       <PageHeader hasActions>
         <button
