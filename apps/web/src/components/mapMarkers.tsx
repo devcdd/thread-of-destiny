@@ -8,8 +8,8 @@ import { Avatar, cx, HeartIcon } from "./ui";
 // iOS 앱의 네이티브 지도(NativeMapLayer)는 같은 것을 그림으로 떠서 쓴다. 생김새를 바꾸면 두 지도에 같이 반영된다.
 
 export const PIN_SIZE = 48;
-// 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 아이콘 가장자리보다 조금 바깥이다.
-export const LABEL_GAP = 30;
+// 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 흔들리며 기우는 아이콘과 그림자에 닿지 않게 가장자리에서 10px 띄운다.
+export const LABEL_GAP = 34;
 
 export const PinFace = ({ pin }: { pin: IPin }) => (
   <span className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
@@ -62,16 +62,18 @@ export const TripIcon = ({ Icon, isFlipped, isPaused, arrived, isBoosting }: { I
  * away가 있으면 상대 쪽 것과 함께 가는 것이라 아이콘 가운데에서 반대쪽으로 비켜난 곳에 이름표의 가까운 모서리를 붙인다
  */
 export const TripLabel = ({ parts, color, away, isClaim }: { parts: ITripLabel; color: string; away: { x: number; y: number } | undefined; isClaim: boolean }) => {
-  const awayStyle: CSSProperties | undefined = away && {
-    left: `calc(50% + ${away.x * LABEL_GAP}px)`,
-    top: `calc(50% + ${away.y * LABEL_GAP}px)`,
-    transform: `translate(${-50 + away.x * 50}%, ${-50 + away.y * 50}%)`,
+  // 아이콘은 네모라서 방향을 원 대신 네모 둘레로 늘린다. 원으로 재면 대각선에서 이름표 모서리가 아이콘 상자 안으로 들어온다.
+  const edge = away && { x: away.x / Math.max(Math.abs(away.x), Math.abs(away.y)), y: away.y / Math.max(Math.abs(away.x), Math.abs(away.y)) };
+  const awayStyle: CSSProperties | undefined = edge && {
+    left: `calc(50% + ${edge.x * LABEL_GAP}px)`,
+    top: `calc(50% + ${edge.y * LABEL_GAP}px)`,
+    transform: `translate(${-50 + edge.x * 50}%, ${-50 + edge.y * 50}%)`,
   };
   return (
     <span
       className={cx(
         "absolute px-2 py-0.5 text-center text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
-        !awayStyle && "bottom-full left-1/2 mb-0.5 -translate-x-1/2",
+        !awayStyle && "bottom-full left-1/2 mb-1.5 -translate-x-1/2",
         parts.caption ? "rounded-xl" : "rounded-full",
         isClaim ? "bg-thread text-white" : "text-ink",
       )}
