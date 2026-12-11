@@ -25,6 +25,9 @@ const CELL_ITEMS = 2;
 
 const LABEL_CLASS = "rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
 
+// 칸이 좁아 "…"도 자리를 차지해서, 넘치는 글자는 끝을 흐리게 지운다. 라벨 배경까지 흐려지지 않게 글자를 감싼 안쪽 요소에 건다.
+const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
+
 // 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
 const CELL_GIFTS = 3;
 
@@ -260,8 +263,8 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                     ) : "schedule" in entry ? (
                       <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule)} />
                     ) : (
-                      <span key={entry.key} className={cx(LABEL_CLASS, "overflow-hidden")} style={{ color: entry.color, background: entry.background }}>
-                        {entry.text}
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
+                        <span className={FADE_CLASS}>{entry.text}</span>
                       </span>
                     ),
                   )}
@@ -429,7 +432,7 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
       {"\u00a0"}
       {slot.isHead && (
         // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
-        <span className="pointer-events-none absolute top-0 left-0.5 z-[1] overflow-hidden text-ellipsis" style={{ width: textWidth, color: paint.chipColor }}>
+        <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.chipColor }}>
           {slot.schedule.title}
         </span>
       )}
