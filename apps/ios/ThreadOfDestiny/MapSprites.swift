@@ -17,6 +17,7 @@ final class MapSprites: NSObject {
     }
 
     final class Sprite {
+        let key: String
         let frames: [UIImage]
         /// 지도 좌표에 놓일 곳. 그림 크기에 대한 비율이다
         let anchor: CGPoint
@@ -27,7 +28,8 @@ final class MapSprites: NSObject {
         /// 사진을 받지 못해 그 자리를 비우고 뜬 그림이다. 조금 뒤에 다시 떠서 바꾼다
         let isMissingImage: Bool
 
-        init(frames: [UIImage], anchor: CGPoint, interval: Double, serial: Int, isMissingImage: Bool) {
+        init(key: String, frames: [UIImage], anchor: CGPoint, interval: Double, serial: Int, isMissingImage: Bool) {
+            self.key = key
             self.frames = frames
             self.anchor = anchor
             self.interval = interval
@@ -65,8 +67,12 @@ final class MapSprites: NSObject {
     private var serial = 0
     private var isLoaded = false
     private var isRendering = false
+    /// 지금 뜨고 있는 그림. 문서가 바뀌어 결과를 버릴 그림이면 nil이다
+    private var rendering: Ref?
     private var sprites: [String: Sprite] = [:]
     private var queue: [Ref] = []
+    /// 곧 쓸 그림. queue를 다 뜬 다음에 뜬다
+    private var upcoming: [Ref] = []
     /// 다시 뜰 그림의 key와 몇 번째 다시 뜨기인지
     private var retries: [String: (ref: Ref, attempt: Int)] = [:]
     private var unstyledCount = 0
@@ -103,32 +109,64 @@ final class MapSprites: NSObject {
         sprites = [:]
         retries = [:]
         unstyledCount = 0
+        // 뜨던 그림은 앞 문서로 그린 것이라 버리고 새 문서로 다시 뜬다.
+        if let rendering { queue.insert(rendering, at: 0) }
+        rendering = nil
         webView.loadHTMLString(html, baseURL: AppConfig.baseURL)
     }
 
     /// 떠 둔 그림을 준다. 없으면 뜰 차례에 넣고 nil을 준다
     func sprite(_ ref: Ref) -> Sprite? {
         if let sprite = sprites[ref.key] { return sprite }
-        if !queue.contains(where: { $0.key == ref.key }) { queue.append(ref) }
+        upcoming.removeAll { $0.key == ref.key }
+        // 뜨는 동안에도 소식마다 같은 그림을 찾아서, 뜨고 있는 그림은 다시 넣지 않는다.
+        if !isPending(ref.key) { queue.append(ref) }
         pump()
         return nil
     }
 
-    /// 지금 쓰는 그림만 남기고, 뜰 차례였어도 이제 쓰지 않는 것은 뜨지 않는다
-    func retain(_ keys: Set<String>) {
-        sprites = sprites.filter { keys.contains($0.key) }
+    /// 떠 둔 그림만 찾고, 없어도 뜰 차례에 넣지 않는다
+    func cached(_ key: String) -> Sprite? {
+        sprites[key]
+    }
+
+    /// 곧 쓸 그림을 지금 쓰는 그림을 다 뜬 다음에 미리 떠 둔다. 쓸 때가 되면 기다리지 않고 바로 바뀐다
+    func prefetch(_ refs: [Ref]) {
+        for ref in refs where sprites[ref.key] == nil && !isPending(ref.key) && !upcoming.contains(where: { $0.key == ref.key }) {
+            upcoming.append(ref)
+        }
+        pump()
+    }
+
+    /// 지금 쓰는 그림만 남기고, 뜰 차례였어도 이제 쓰지 않는 것은 뜨지 않는다. spare는 이미 떴으면 남기지만 새로 뜨지는 않는다
+    func retain(_ keys: Set<String>, spare: Set<String> = []) {
+        sprites = sprites.filter { keys.contains($0.key) || spare.contains($0.key) }
         queue.removeAll { !keys.contains($0.key) }
+        upcoming.removeAll { !keys.contains($0.key) }
         retries = retries.filter { keys.contains($0.key) }
     }
 
+    private func isPending(_ key: String) -> Bool {
+        key == rendering?.key || queue.contains { $0.key == key }
+    }
+
     private func pump() {
-        guard isLoaded, !isRendering, !queue.isEmpty else { return }
-        let ref = queue.removeFirst()
+        guard isLoaded, !isRendering else { return }
+        let ref: Ref
+        if !queue.isEmpty {
+            ref = queue.removeFirst()
+        } else if !upcoming.isEmpty {
+            ref = upcoming.removeFirst()
+        } else {
+            return
+        }
         let generation = generation
         isRendering = true
+        rendering = ref
         Task {
             let outcome = await render(ref)
             isRendering = false
+            rendering = nil
             if generation == self.generation {
                 switch outcome {
                 case let .drawn(sprite):
@@ -159,7 +197,7 @@ final class MapSprites: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.retryDelays[min(attempt, Self.retryDelays.count) - 1]) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, generation == self.generation, let retry = self.retries[ref.key], retry.attempt == attempt else { return }
-                if !self.queue.contains(where: { $0.key == ref.key }) { self.queue.append(retry.ref) }
+                if !self.isPending(ref.key) { self.queue.append(retry.ref) }
                 self.pump()
             }
         }
@@ -203,7 +241,7 @@ final class MapSprites: NSObject {
         guard frames.count == count else { return .failed }
         serial += 1
         return .drawn(Sprite(
-            frames: frames, anchor: CGPoint(x: anchorX, y: anchorY), interval: result["interval"] as? Double ?? 0,
+            key: ref.key, frames: frames, anchor: CGPoint(x: anchorX, y: anchorY), interval: result["interval"] as? Double ?? 0,
             serial: serial, isMissingImage: result["isMissingImage"] as? Bool ?? false))
     }
 

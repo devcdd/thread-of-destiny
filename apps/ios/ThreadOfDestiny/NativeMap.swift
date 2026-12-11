@@ -37,6 +37,8 @@ final class NativeMap: NSObject {
         var wanted: String
         /// 지도에 걸려 있는 그림. 새 그림을 뜨는 동안은 앞의 그림을 그대로 둔다
         var shown: MapSprites.Sprite?
+        /// 보여 달라고 했지만 아직 걸지 못한 그림. 오래된 것부터다
+        var waiting: [String] = []
         /// 지도에 걸어 둔 스타일
         var style = ""
         /// 위치를 공유받아 따라가는 마커의 ID. 이름표는 수단을 따라가서 따로 옮기지 않는다
@@ -93,7 +95,10 @@ final class NativeMap: NSObject {
         switch message["action"] as? String {
         case "show": show(message)
         case "hide": hide()
-        case "head": sprites.setHead(message)
+        case "head":
+            sprites.setHead(message)
+            // 핀은 소식이 드물게 와서, 테마가 바뀌면 지금 마커의 그림을 바로 새 문서로 뜨게 한다. 다 뜰 때까지는 앞 그림을 둔다.
+            render()
         case "scene":
             scene = Scene(message)
             renderScene(fitTop: message["fitTop"] as? Double)
@@ -345,6 +350,7 @@ final class NativeMap: NSObject {
             placeStill("meeting:label", in: "meeting", sprite: meeting.label, rank: 5, at: meeting.spot.mapPoint, clickable: false)
         }
         for layer in ["trips", "tripLabels", "meeting"] { removeMarkers(in: layer, except: ids) }
+        sprites.prefetch(trips.prefetch)
         if let followedTrip, !ids.contains("trip:\(followedTrip)") { stopFollowing() }
         startFollowing()
         tidy()
@@ -355,7 +361,19 @@ final class NativeMap: NSObject {
         guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return nil }
         var marker = markers[id] ?? Marker(layerID: layerID, wanted: ref.key)
         marker.wanted = ref.key
-        if let sprite = sprites.sprite(ref) { marker.shown = sprite }
+        if let sprite = sprites.sprite(ref) {
+            marker.shown = sprite
+            marker.waiting = []
+        } else if marker.shown?.key == ref.key {
+            marker.waiting = []
+        } else {
+            // 마지막 1분의 이름표처럼 그림을 뜨는 것보다 자주 바뀌면 바라는 그림은 늘 아직이라서, 그사이 떠진 것 중 가장 새것을 건다.
+            if marker.waiting.last != ref.key { marker.waiting = Array((marker.waiting + [ref.key]).suffix(20)) }
+            if let index = marker.waiting.lastIndex(where: { sprites.cached($0) != nil }) {
+                marker.shown = sprites.cached(marker.waiting[index])
+                marker.waiting.removeFirst(index + 1)
+            }
+        }
         defer { markers[id] = marker }
         guard let sprite = marker.shown else { return nil }
         let style = styleID(sprite, frame: Self.frameIndex(sprite))
@@ -501,7 +519,7 @@ final class NativeMap: NSObject {
 
     /// 더 쓰지 않는 그림과 스타일을 치우고, 움직이는 그림이 있으면 화면을 그릴 때마다 장을 넘긴다
     private func tidy() {
-        sprites.retain(Set(markers.values.map(\.wanted)))
+        sprites.retain(Set(markers.values.map(\.wanted)).union(trips?.prefetch.map(\.key) ?? []), spare: Set(markers.values.flatMap(\.waiting)))
         let inUse = Set(markers.values.compactMap { $0.shown?.serial })
         let stale = styles.filter { !inUse.contains($0.key) }
         if !stale.isEmpty {
@@ -790,12 +808,15 @@ private struct Trips {
 
     let items: [Item]
     let meeting: Meeting?
+    /// 빠르기가 곧 바뀌거나 곧 만날 때 쓸 그림. 미리 떠 둔다
+    let prefetch: [MapSprites.Ref]
     /// 웹이 이 자리들을 계산한 때. 예전 웹은 sentAt을 보내지 않아서 받은 때로 본다
     let computedAt: Date
 
     init(_ raw: [String: Any]) {
         items = (raw["items"] as? [Any] ?? []).compactMap(Item.init)
         meeting = Meeting(raw["meeting"])
+        prefetch = (raw["prefetch"] as? [Any] ?? []).compactMap(MapSprites.Ref.init)
         let now = Date()
         let sentAt = (raw["sentAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
         // 웹과 앱은 같은 기기 시계를 읽지만, 이상한 값이 와도 엉뚱한 곳으로 가지 않게 몇 초 안일 때만 믿는다.

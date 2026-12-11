@@ -9,6 +9,9 @@ import { TRAVELER_ICONS } from "./TravelIcons";
 // iOS 앱의 네이티브 카카오 지도(apps/ios/ThreadOfDestiny/NativeMap.swift)에 무엇을 어디에 그릴지 보낸다.
 // 지도는 웹뷰 밑에 깔려서, 이 화면의 지도 칸과 문서 배경이 투명한 동안 비쳐 보인다. 마커의 생김새는 mapSprites가 웹 컴포넌트로 만든다.
 
+// 빠르기가 바뀌거나 만나기 이만큼(ms) 전부터 그때 쓸 그림을 앱이 미리 떠 두게 보낸다.
+const SPRITE_AHEAD_MS = 20_000;
+
 /** 폴리라인은 #xxxxxx 꼴의 색만 받아서 테마의 실 색을 계산된 값으로 읽는다 */
 const threadColor = () => getComputedStyle(document.documentElement).getPropertyValue("--color-thread").trim();
 
@@ -181,6 +184,7 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
         }
         return [{ trip, traveler, other, frame }];
       });
+      const prefetch: ISprite[] = [];
       const items = frames.map(({ trip, traveler, other, frame }) => {
         const moving = tripMovingMs(trip, pace);
         const velocity = frame.arrived || frame.isPaused || moving <= 0 ? 0 : (tripPaceAt(trip, pace, now).rate * 1000) / moving;
@@ -188,6 +192,12 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
         const legEnd = Math.min(frame.until, arrivesAt);
         // 다음 빠르기를 미리 알면 앱이 빠르기가 바뀌는 때에 이 소식을 기다리지 않고 바로 이어 간다.
         const upcoming = !frame.arrived && moving > 0 && legEnd < arrivesAt ? tripPaceAt(trip, pace, legEnd) : undefined;
+        const iconOf = (state: { isPaused: boolean; arrived: boolean; isBoosting: boolean }) =>
+          tripIconSprite({ Icon: TRAVELER_ICONS[traveler.id], isFlipped: trip.to.lng < trip.from.lng, ...state });
+        // 부스터는 5초뿐이라 빠르기가 바뀐 뒤에 그림을 새로 뜨면 그동안 앞 그림이 남는다.
+        if (!frame.arrived && legEnd - now <= SPRITE_AHEAD_MS && (upcoming || legEnd >= arrivesAt)) {
+          prefetch.push(iconOf({ isPaused: upcoming?.rate === 0, arrived: !upcoming, isBoosting: !!upcoming && upcoming.rate > 1 }));
+        }
         const away = frame.isOtherAhead === undefined || !other ? undefined : labelAway(trip.from, trip.to, frame.isOtherAhead ? 0 : 1, frame.isOtherAhead ? 1 : 0);
         const color = trip.fromMe ? colors.mine : colors.partner;
         return {
@@ -200,7 +210,7 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
           // 이 빠르기가 맞는 ms. 멈추거나 부스터를 쓰기 시작하는 때까지다.
           hold: Math.max(0, legEnd - now),
           next: upcoming ? { velocity: (upcoming.rate * 1000) / moving, hold: Math.min(upcoming.until, arrivesAt) - legEnd } : null,
-          icon: tripIconSprite({ Icon: TRAVELER_ICONS[traveler.id], isFlipped: trip.to.lng < trip.from.lng, isPaused: frame.isPaused, arrived: frame.arrived, isBoosting: frame.isBoosting }),
+          icon: iconOf({ isPaused: frame.isPaused, arrived: frame.arrived, isBoosting: frame.isBoosting }),
           label: frame.isPaused ? null : tripLabelSprite({ parts: tripLabel(trip.fromMe, traveler.name, frame), color, away, isClaim: frame.arrived && trip.fromMe }),
         };
       });
@@ -218,10 +228,11 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
         } else if (now < metAt) {
           isMeetingAhead = true;
           interval = Math.min(interval, metAt - now);
+          if (metAt - now <= SPRITE_AHEAD_MS) prefetch.push(meetingHeartsSprite(), meetingPillSprite(pace.pauseMs / 1000));
         }
       }
       // 앱은 바쁠 때 늦게 받아도 sentAt(기기 시계)부터 지난 만큼 수단을 앞으로 당긴다.
-      void nativeApp.map({ action: "trips", items, meeting: hearts, sentAt });
+      void nativeApp.map({ action: "trips", items, meeting: hearts, prefetch, sentAt });
       if (frames.some(({ frame }) => !frame.arrived) || hearts || isMeetingAhead) timer = window.setTimeout(tick, Math.min(interval, 2 ** 31 - 1));
     };
     tick();
