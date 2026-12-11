@@ -44,20 +44,72 @@ export const TurtleIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
-/** 토끼. 귀를 세우고 깡충 뛰는 흰 토끼 */
+// 흰 속살에 검은 테두리를 두른 다리 마디. 테두리를 먼저 다 그리고 속살을 덮어서, 마디가 이어지는 곳에는 선이 남지 않는다.
+const OUTLINE = 5.2;
+type TLegPass = "outline" | "fill";
+const legStroke = (pass: TLegPass, width: number) => (pass === "outline" ? { stroke: INK, strokeWidth: width + OUTLINE } : { stroke: "#ffffff", strokeWidth: width });
+
+/** 토끼 뒷다리의 무릎 아래. 정강이는 무릎에서, 길고 납작한 발은 발꿈치에서 접힌다 */
+const RabbitShin = ({ pass, style }: { pass: TLegPass; style?: React.CSSProperties }) => (
+  <g transform="translate(0 6)">
+    <g className="traveler-joint traveler-rabbit-shin" style={style} transform="rotate(15)">
+      <path d="M0 0v6" {...legStroke(pass, 2.6)} />
+      <g transform="translate(0 6)">
+        <path className="traveler-joint traveler-rabbit-foot" style={style} transform="rotate(-10)" d="M0 0v6" {...legStroke(pass, 2.2)} />
+      </g>
+    </g>
+  </g>
+);
+
+/** 토끼 뒷다리. 앉으면 허벅지는 앞으로, 정강이는 뒤로, 발은 다시 앞으로 접혀 Z 모양이 되고, 뛰면 뒤로 쭉 펴진다 */
+const RabbitHindLeg = ({ at, hasHaunch, style }: { at: string; hasHaunch?: boolean; style?: React.CSSProperties }) => (
+  <g transform={`translate(${at})`}>
+    <g className="traveler-joint traveler-rabbit-thigh" style={style} transform="rotate(40)">
+      <RabbitShin pass="outline" style={style} />
+      <RabbitShin pass="fill" style={style} />
+      {/* 허벅지는 엉덩이 쪽이 몸통에 녹아들게 위를 열어 둔 둥근 살덩이로 그린다. */}
+      {hasHaunch && <path d="M-4.6.4c-.6 4.6 1.4 8.4 4.6 8.6 3.2-.2 5.2-4 4.6-8.6" fill="#ffffff" />}
+    </g>
+  </g>
+);
+
+/** 토끼 앞다리. 어깨와 팔꿈치에서 접힌다 */
+const RabbitForeLeg = ({ at, style }: { at: string; style?: React.CSSProperties }) => (
+  <g transform={`translate(${at})`}>
+    {(["outline", "fill"] as const).map(pass => (
+      <g key={pass} className="traveler-joint traveler-rabbit-arm" style={style} transform="rotate(-50)">
+        <path d="M0 0v4.6" {...legStroke(pass, 2.4)} />
+        <g transform="translate(0 4.6)">
+          <path className="traveler-joint traveler-rabbit-paw" style={style} transform="rotate(-5)" d="M0 0v5.2" {...legStroke(pass, 2.2)} />
+        </g>
+      </g>
+    ))}
+  </g>
+);
+
+/** 토끼. 뒷다리로 땅을 밀어 몸을 쭉 펴고 날았다가, 앞발로 딛고 뒷발을 앞으로 당겨 웅크리는 흰 토끼 */
 export const RabbitIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
     <g className="traveler-part traveler-hop">
-      <g className="traveler-part traveler-ear">
-        <path d="M32.4 19.6c-1.6-5.4-1.2-10.6 1.2-12.2 2.4.8 3 6 2.2 11.6M36.8 19.6c.6-5.4 2.8-9.6 5.4-10 1.6 1.8 0 6.6-3 11" fill="#ffffff" />
-        <path d="M34.6 16.4c-.6-2.6-.6-4.8 0-6.4" stroke="#ffb3b8" strokeWidth={1.8} />
+      {/* 뒷다리를 뒤로 뻗어도 그림 밖으로 나가지 않게 몸을 오른쪽에 둔다. */}
+      <g transform="translate(2.6 0)">
+        <RabbitHindLeg at="16 25.8" style={delay(-0.04)} />
+        <RabbitForeLeg at="29 27.8" style={delay(-0.04)} />
+        <circle cx="6.6" cy="24.6" r="2.8" fill="#ffffff" />
+        <RabbitForeLeg at="27.6 28.6" />
+        <path className="traveler-part traveler-stretch" d="M8.2 26.4c.6-5 6.2-8.2 13-8.2 4 0 7.2 1.2 9.2 3.4 1.4 2.6 1.2 5.6-.4 8-2 2.8-5.8 4.2-10.6 4.2-6.6 0-12-2.2-11.2-7.4Z" fill="#ffffff" />
+        <RabbitHindLeg at="14.5 26.5" hasHaunch />
+        <g className="traveler-part traveler-ear">
+          <path d="M35.6 16c-.2-4.6 1.2-8.6 3.6-10 1.8 2 1.4 6.4-.4 10.4" fill="#ffffff" />
+          <path d="M31.6 17.2c-2.2-4.4-2.6-9.6-.6-12.4 2.8 1.2 4.4 5.6 4.2 11" fill="#ffffff" />
+          <path d="M32 13.6c-.8-2.2-1-4-.6-5.6" stroke="#ffb3b8" strokeWidth={1.8} />
+        </g>
+        <path d="M29.2 23c-.4-4 2.4-7 6.4-7.2 3.8-.2 7 2.2 7.6 5.4.4 3-1.8 5.4-5.2 6.2-4 1-8.4-.6-8.8-4.4Z" fill="#ffffff" />
+        <circle cx="37.4" cy="20.2" r="1.2" fill={INK} stroke="none" />
+        <ellipse cx="35.4" cy="24.2" rx="1.8" ry="1.1" fill="#ffb3b8" stroke="none" />
+        <ellipse cx="41.4" cy="21.4" rx="1.1" ry="0.9" fill="#f08fa4" stroke="none" />
+        <path d="M41 23.4c-.6.8-1.6 1.2-2.6 1" strokeWidth={1.6} />
       </g>
-      <path d="M8.6 30.2c0-6.6 6-11 13.4-11 4 0 6.4 1 8.4 2.6l3-.8c4.6-1.4 9.4 1.4 9.6 5.2.2 3.6-2.8 5.4-6.4 5.6-1.6 2.6-4.6 4.8-9.4 5.4-8.4 1-18.6-.4-18.6-7Z" fill="#ffffff" />
-      <circle cx="38.6" cy="24.6" r="1.2" fill={INK} stroke="none" />
-      <ellipse cx="36.8" cy="28.6" rx="1.8" ry="1.1" fill="#ffb3b8" stroke="none" />
-      <path d="M42.6 26.8l.6.4" strokeWidth={2.2} />
-      <circle cx="7.4" cy="27.4" r="3" fill="#ffffff" />
-      <path d="M13.6 36.4c-2 1.8-4.4 3-7 3.2M27 37.4c1 1.6 2.6 2.4 4.6 2.4" />
     </g>
   </Doodle>
 );

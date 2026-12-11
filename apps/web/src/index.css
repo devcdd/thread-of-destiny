@@ -521,6 +521,27 @@ body {
   transform-origin: bottom;
   animation: traveler-ear 0.64s ease-in-out infinite;
 }
+/* 토끼의 다리는 관절에서 접힌다(TravelIcons.tsx). 한 번 뛰는 동안 웅크린 채 땅을 밀고(0%), 다리를 펴며 떠서(15%), 몸을 쭉 펴고 날다가(35~55%),
+   앞발로 딛으며 뒷발을 앞발 옆까지 당겨 온다(80%). 웅크리면 뒷다리가 Z 모양으로 접히고 긴 발이 앞을 본다. traveler-hop과 같은 길이로 돈다. */
+.traveler-rabbit-thigh {
+  animation: traveler-rabbit-thigh 0.64s linear infinite;
+}
+.traveler-rabbit-shin {
+  animation: traveler-rabbit-shin 0.64s linear infinite;
+}
+.traveler-rabbit-foot {
+  animation: traveler-rabbit-foot 0.64s linear infinite;
+}
+.traveler-rabbit-arm {
+  animation: traveler-rabbit-arm 0.64s linear infinite;
+}
+.traveler-rabbit-paw {
+  animation: traveler-rabbit-paw 0.64s linear infinite;
+}
+/* 웅크릴 때는 몸통이 짧고 통통해지고, 날 때는 길고 납작해진다 */
+.traveler-stretch {
+  animation: traveler-stretch 0.64s ease-in-out infinite;
+}
 .traveler-bob {
   animation: traveler-bob 0.8s ease-in-out infinite;
 }
@@ -738,6 +759,115 @@ body {
 @keyframes traveler-ear {
   45% {
     transform: rotate(-13deg);
+  }
+}
+@keyframes traveler-rabbit-thigh {
+  0% {
+    transform: rotate(-50deg);
+  }
+  15% {
+    transform: rotate(15deg);
+  }
+  35% {
+    transform: rotate(40deg);
+  }
+  55% {
+    transform: rotate(38deg);
+  }
+  80% {
+    transform: rotate(-45deg);
+  }
+  100% {
+    transform: rotate(-50deg);
+  }
+}
+@keyframes traveler-rabbit-shin {
+  0% {
+    transform: rotate(85deg);
+  }
+  15% {
+    transform: rotate(35deg);
+  }
+  35% {
+    transform: rotate(15deg);
+  }
+  55% {
+    transform: rotate(22deg);
+  }
+  80% {
+    transform: rotate(110deg);
+  }
+  100% {
+    transform: rotate(85deg);
+  }
+}
+@keyframes traveler-rabbit-foot {
+  0% {
+    transform: rotate(-115deg);
+  }
+  15% {
+    transform: rotate(-60deg);
+  }
+  35% {
+    transform: rotate(-10deg);
+  }
+  55% {
+    transform: rotate(-12deg);
+  }
+  80% {
+    transform: rotate(-125deg);
+  }
+  100% {
+    transform: rotate(-115deg);
+  }
+}
+@keyframes traveler-rabbit-arm {
+  0% {
+    transform: rotate(30deg);
+  }
+  15% {
+    transform: rotate(15deg);
+  }
+  35% {
+    transform: rotate(-10deg);
+  }
+  55% {
+    transform: rotate(-55deg);
+  }
+  80% {
+    transform: rotate(-25deg);
+  }
+  100% {
+    transform: rotate(30deg);
+  }
+}
+@keyframes traveler-rabbit-paw {
+  0% {
+    transform: rotate(-30deg);
+  }
+  15% {
+    transform: rotate(-80deg);
+  }
+  35% {
+    transform: rotate(-90deg);
+  }
+  55% {
+    transform: rotate(0deg);
+  }
+  80% {
+    transform: rotate(15deg);
+  }
+  100% {
+    transform: rotate(-30deg);
+  }
+}
+@keyframes traveler-stretch {
+  0%,
+  100% {
+    transform: scale(0.95, 1.05);
+  }
+  40% {
+    transform: scale(1.05, 0.96);
   }
 }
 @keyframes traveler-bob {
