@@ -497,6 +497,349 @@ body {
   }
 }
 
+/* 찾아가기의 수단 그림은 조각마다 제 몸짓으로 움직인다(TravelIcons.tsx). 좌표는 그림의 48칸 기준이라 크기가 달라도 같은 폭으로 움직인다.
+   기준점은 조각의 상자에서 잡는다. 동작 줄이기를 켜면 위의 전체 규칙이 멈춰서 원래 그림으로 남는다. */
+.traveler-part {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* 도착했거나 만나서 멈춘 것은 가만히 있는다 */
+.traveler-still :is(.traveler-part, .traveler-joint) {
+  animation: none;
+}
+.traveler-step {
+  transform-origin: top;
+  animation: traveler-step 1.8s ease-in-out infinite;
+}
+.traveler-peek {
+  animation: traveler-peek 1.8s ease-in-out infinite;
+}
+.traveler-hop {
+  animation: traveler-hop 0.64s ease-in-out infinite;
+}
+.traveler-ear {
+  transform-origin: bottom;
+  animation: traveler-ear 0.64s ease-in-out infinite;
+}
+.traveler-bob {
+  animation: traveler-bob 0.8s ease-in-out infinite;
+}
+.traveler-streak {
+  animation: traveler-streak 0.5s linear infinite;
+}
+.traveler-flicker {
+  animation: traveler-flicker 0.3s step-end infinite;
+}
+.traveler-flap {
+  transform-origin: bottom;
+  animation: traveler-flap 0.4s ease-in-out infinite;
+}
+.traveler-swing {
+  transform-origin: 30% top;
+  animation: traveler-swing 0.8s ease-in-out infinite;
+}
+.traveler-puff {
+  animation: traveler-puff 1.5s linear infinite;
+}
+.traveler-spin {
+  animation: traveler-spin 0.9s linear infinite;
+}
+.traveler-rattle {
+  animation: traveler-rattle 0.22s ease-in-out infinite;
+}
+.traveler-float {
+  animation: traveler-float 2.2s ease-in-out infinite;
+}
+.traveler-flame {
+  transform-origin: right;
+  animation: traveler-flame 0.13s ease-in-out infinite alternate;
+}
+.traveler-shake {
+  animation: traveler-shake 0.1s linear infinite;
+}
+.traveler-twinkle {
+  animation: traveler-twinkle 0.9s ease-in-out infinite;
+}
+.traveler-glow {
+  animation: traveler-glow 0.9s ease-in-out infinite;
+}
+/* 볼트의 팔다리는 엉덩이와 무릎, 어깨와 팔꿈치에서 접힌다. 관절이 좌표의 원점에 오게 그려서(TravelIcons.tsx의 Limb) 기준점을 따로 잡지 않는다.
+   한 바퀴는 발이 닿고(0%), 눌리고(12.5%), 밀고(25%), 떠서(37.5%) 뒤꿈치를 엉덩이로 당겼다가(50%) 무릎을 앞으로 치켜드는(75%) 순서다.
+   걷는 것처럼 보이지 않게 닿을 때는 다리를 펴고 눌릴 때는 굽히며, 두 발이 다 떠 있는 때가 있다. 반대쪽 팔다리는 반 바퀴 늦게 돈다. */
+.traveler-joint {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.traveler-leg-upper {
+  animation: traveler-leg-upper 0.5s linear infinite;
+}
+.traveler-leg-lower {
+  animation: traveler-leg-lower 0.5s linear infinite;
+}
+.traveler-arm-upper {
+  animation: traveler-arm-upper 0.5s linear infinite;
+}
+.traveler-arm-lower {
+  animation: traveler-arm-lower 0.5s linear infinite;
+}
+/* 한 걸음마다 닿은 뒤에 가라앉았다가 밀고 나서 떠오른다 */
+.traveler-stride {
+  animation: traveler-stride 0.25s linear infinite;
+}
+@keyframes traveler-leg-upper {
+  0% {
+    transform: rotate(-35deg);
+  }
+  12.5% {
+    transform: rotate(-5deg);
+  }
+  25% {
+    transform: rotate(28deg);
+  }
+  37.5% {
+    transform: rotate(48deg);
+  }
+  50% {
+    transform: rotate(30deg);
+  }
+  62.5% {
+    transform: rotate(-20deg);
+  }
+  75% {
+    transform: rotate(-75deg);
+  }
+  87.5% {
+    transform: rotate(-62deg);
+  }
+  100% {
+    transform: rotate(-35deg);
+  }
+}
+@keyframes traveler-leg-lower {
+  0% {
+    transform: rotate(10deg);
+  }
+  12.5% {
+    transform: rotate(60deg);
+  }
+  25% {
+    transform: rotate(22deg);
+  }
+  37.5% {
+    transform: rotate(8deg);
+  }
+  50% {
+    transform: rotate(110deg);
+  }
+  62.5% {
+    transform: rotate(130deg);
+  }
+  75% {
+    transform: rotate(80deg);
+  }
+  87.5% {
+    transform: rotate(30deg);
+  }
+  100% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes traveler-arm-upper {
+  0% {
+    transform: rotate(2deg);
+  }
+  12.5% {
+    transform: rotate(-42deg);
+  }
+  25% {
+    transform: rotate(-60deg);
+  }
+  37.5% {
+    transform: rotate(-42deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+  62.5% {
+    transform: rotate(47deg);
+  }
+  75% {
+    transform: rotate(65deg);
+  }
+  87.5% {
+    transform: rotate(47deg);
+  }
+  100% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes traveler-arm-lower {
+  0% {
+    transform: rotate(-88deg);
+  }
+  12.5% {
+    transform: rotate(-95deg);
+  }
+  25% {
+    transform: rotate(-98deg);
+  }
+  37.5% {
+    transform: rotate(-95deg);
+  }
+  50% {
+    transform: rotate(-88deg);
+  }
+  62.5% {
+    transform: rotate(-81deg);
+  }
+  75% {
+    transform: rotate(-78deg);
+  }
+  87.5% {
+    transform: rotate(-81deg);
+  }
+  100% {
+    transform: rotate(-88deg);
+  }
+}
+@keyframes traveler-stride {
+  25% {
+    transform: translateY(1.1px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-1.3px);
+  }
+}
+@keyframes traveler-step {
+  0%,
+  100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-16deg);
+  }
+}
+@keyframes traveler-peek {
+  50% {
+    transform: translate(1.2px, 0.6px);
+  }
+}
+@keyframes traveler-hop {
+  35% {
+    transform: translateY(-4px) rotate(-7deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(4deg);
+  }
+}
+@keyframes traveler-ear {
+  45% {
+    transform: rotate(-13deg);
+  }
+}
+@keyframes traveler-bob {
+  50% {
+    transform: translateY(-1.4px);
+  }
+}
+@keyframes traveler-streak {
+  0% {
+    transform: translateX(5px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateX(-3px);
+    opacity: 0;
+  }
+}
+@keyframes traveler-flicker {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes traveler-flap {
+  50% {
+    transform: scaleY(0.2) skewX(-10deg);
+  }
+}
+@keyframes traveler-swing {
+  0%,
+  100% {
+    transform: rotate(9deg);
+  }
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+/* 그림의 연기는 굴뚝에서 조금 떠 있어서, 굴뚝 바로 위에서 작게 나와 뒤로 흘러가며 커진다 */
+@keyframes traveler-puff {
+  0% {
+    transform: translate(2.2px, 2px) scale(0.45);
+    opacity: 0;
+  }
+  15%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-8px, -2.5px) scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes traveler-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes traveler-rattle {
+  50% {
+    transform: translateY(0.6px);
+  }
+}
+@keyframes traveler-float {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(1.5deg);
+  }
+  50% {
+    transform: translateY(-1.4px) rotate(-2.5deg);
+  }
+}
+@keyframes traveler-flame {
+  from {
+    transform: scaleX(0.6);
+  }
+  to {
+    transform: scaleX(1.3);
+  }
+}
+@keyframes traveler-shake {
+  0%,
+  100% {
+    transform: translate(0, -0.4px);
+  }
+  50% {
+    transform: translate(0.4px, 0.4px);
+  }
+}
+@keyframes traveler-twinkle {
+  50% {
+    transform: scale(0.8) rotate(22.5deg);
+    opacity: 0.7;
+  }
+}
+@keyframes traveler-glow {
+  50% {
+    transform: scale(1.1);
+  }
+}
+
 /* 지도에서 부스터를 쓰는 동안 꼬리의 불꽃이 일렁이고, 불똥이 뒤로 튀고, 몸이 잘게 떨린다 */
 @keyframes boost-flame {
   from {

@@ -288,7 +288,7 @@ const TripMarker = ({
                 ))}
               </>
             )}
-            <span className={cx("relative block", isBoosting && "animate-[boost-shake_0.09s_linear_infinite]")}>
+            <span className={cx("relative block", isBoosting && "animate-[boost-shake_0.09s_linear_infinite]", (isPaused || arrived) && "traveler-still")}>
               <Icon className="block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
             </span>
           </span>

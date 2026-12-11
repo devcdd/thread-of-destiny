@@ -25,12 +25,19 @@ export const MapIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+// 조각을 움직이는 몸짓은 index.css의 traveler-*에 있다. 움직이지 않을 때의 모습이 위젯 그림과 동작 줄이기에서 보이는 모습이다.
+const delay = (seconds: number) => ({ animationDelay: `${seconds}s` });
+const beat = (seconds: number) => ({ animationDuration: `${seconds}s` });
+
 /** 거북이. 초록 등딱지를 지고 엉금엉금 */
 export const TurtleIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M35.6 28.6c1.4-3.6 3.4-6 6.4-6 2.6 0 4 2 3.8 4.2-.2 2.4-2.2 3.8-4.8 3.8h-5.4" fill="#c9e3a5" />
-    <circle cx="41.8" cy="25.8" r="1.1" fill={INK} stroke="none" />
-    <path d="M10.6 31.4v4.4c0 1 .8 1.6 1.8 1.6h2.4c1 0 1.6-.8 1.6-1.6v-4.2M28.6 31.4v4.4c0 1 .8 1.6 1.8 1.6h2.4c1 0 1.6-.8 1.6-1.6v-4.2" fill="#c9e3a5" />
+    <g className="traveler-part traveler-peek">
+      <path d="M35.6 28.6c1.4-3.6 3.4-6 6.4-6 2.6 0 4 2 3.8 4.2-.2 2.4-2.2 3.8-4.8 3.8h-5.4" fill="#c9e3a5" />
+      <circle cx="41.8" cy="25.8" r="1.1" fill={INK} stroke="none" />
+    </g>
+    <path className="traveler-part traveler-step" d="M10.6 31.4v4.4c0 1 .8 1.6 1.8 1.6h2.4c1 0 1.6-.8 1.6-1.6v-4.2" fill="#c9e3a5" />
+    <path className="traveler-part traveler-step" style={delay(-0.9)} d="M28.6 31.4v4.4c0 1 .8 1.6 1.8 1.6h2.4c1 0 1.6-.8 1.6-1.6v-4.2" fill="#c9e3a5" />
     <path d="M6.6 30.4l-3.4 1.8" />
     <path d="M6.8 31.4c-.4-9.4 7-17 16.6-17.2 9.6-.2 15.6 7.6 15 17.2Z" fill="#7fb069" />
     <path d="M14.2 31l2.4-7.6 6.6-3.8 6.8 3.6 2.6 7.8M16.6 23.4l13.4.2M23.2 19.6v-5" strokeWidth={2} opacity={0.55} />
@@ -40,103 +47,176 @@ export const TurtleIcon: TIcon = ({ className }) => (
 /** 토끼. 귀를 세우고 깡충 뛰는 흰 토끼 */
 export const RabbitIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M32.4 19.6c-1.6-5.4-1.2-10.6 1.2-12.2 2.4.8 3 6 2.2 11.6M36.8 19.6c.6-5.4 2.8-9.6 5.4-10 1.6 1.8 0 6.6-3 11" fill="#ffffff" />
-    <path d="M34.6 16.4c-.6-2.6-.6-4.8 0-6.4" stroke="#ffb3b8" strokeWidth={1.8} />
-    <path d="M8.6 30.2c0-6.6 6-11 13.4-11 4 0 6.4 1 8.4 2.6l3-.8c4.6-1.4 9.4 1.4 9.6 5.2.2 3.6-2.8 5.4-6.4 5.6-1.6 2.6-4.6 4.8-9.4 5.4-8.4 1-18.6-.4-18.6-7Z" fill="#ffffff" />
-    <circle cx="38.6" cy="24.6" r="1.2" fill={INK} stroke="none" />
-    <ellipse cx="36.8" cy="28.6" rx="1.8" ry="1.1" fill="#ffb3b8" stroke="none" />
-    <path d="M42.6 26.8l.6.4" strokeWidth={2.2} />
-    <circle cx="7.4" cy="27.4" r="3" fill="#ffffff" />
-    <path d="M13.6 36.4c-2 1.8-4.4 3-7 3.2M27 37.4c1 1.6 2.6 2.4 4.6 2.4" />
+    <g className="traveler-part traveler-hop">
+      <g className="traveler-part traveler-ear">
+        <path d="M32.4 19.6c-1.6-5.4-1.2-10.6 1.2-12.2 2.4.8 3 6 2.2 11.6M36.8 19.6c.6-5.4 2.8-9.6 5.4-10 1.6 1.8 0 6.6-3 11" fill="#ffffff" />
+        <path d="M34.6 16.4c-.6-2.6-.6-4.8 0-6.4" stroke="#ffb3b8" strokeWidth={1.8} />
+      </g>
+      <path d="M8.6 30.2c0-6.6 6-11 13.4-11 4 0 6.4 1 8.4 2.6l3-.8c4.6-1.4 9.4 1.4 9.6 5.2.2 3.6-2.8 5.4-6.4 5.6-1.6 2.6-4.6 4.8-9.4 5.4-8.4 1-18.6-.4-18.6-7Z" fill="#ffffff" />
+      <circle cx="38.6" cy="24.6" r="1.2" fill={INK} stroke="none" />
+      <ellipse cx="36.8" cy="28.6" rx="1.8" ry="1.1" fill="#ffb3b8" stroke="none" />
+      <path d="M42.6 26.8l.6.4" strokeWidth={2.2} />
+      <circle cx="7.4" cy="27.4" r="3" fill="#ffffff" />
+      <path d="M13.6 36.4c-2 1.8-4.4 3-7 3.2M27 37.4c1 1.6 2.6 2.4 4.6 2.4" />
+    </g>
   </Doodle>
 );
 
-/** 우사인 볼트. 노란 운동복을 입고 번개처럼 달리는 사람 */
+// 달리기 한 바퀴(두 걸음)에 걸리는 시간(초). index.css의 traveler-leg-*, traveler-arm-*, traveler-stride와 맞춘다.
+const RUN = 0.5;
+
+interface ILimbProps {
+  /** 엉덩이나 어깨의 자리 */
+  at: string;
+  motion: "leg" | "arm";
+  /** 위 마디와 아래 마디의 길이 */
+  upper: number;
+  lower: number;
+  foot?: number;
+  /** 움직이지 않을 때 두 관절의 각도. 위젯 그림과 동작 줄이기에서 이 자세로 보인다 */
+  rest: [number, number];
+  /** 반 바퀴 늦게 움직이는 반대쪽 팔다리 */
+  isLate?: boolean;
+}
+
+/** 관절 둘로 접히는 팔다리. 관절이 좌표의 원점에 오게 옮겨 놓고 아래로 뻗게 그려서, 돌리기만 하면 그 관절에서 돈다 */
+const Limb = ({ at, motion, upper, lower, foot, rest, isLate }: ILimbProps) => {
+  const style = isLate ? delay(-RUN / 2) : undefined;
+  return (
+    <g transform={`translate(${at})`}>
+      <g className={`traveler-joint traveler-${motion}-upper`} style={style} transform={`rotate(${rest[0]})`}>
+        <path d={`M0 0v${upper}`} />
+        <g transform={`translate(0 ${upper})`}>
+          <path className={`traveler-joint traveler-${motion}-lower`} style={style} transform={`rotate(${rest[1]})`} d={`M0 0v${lower}${foot ? `h${foot}` : ""}`} />
+        </g>
+      </g>
+    </g>
+  );
+};
+
+const HIP = "23.2 27.8";
+const SHOULDER = "28.4 17.6";
+
+/** 우사인 볼트. 노란 운동복을 입고 번개처럼 달리는 사람. 팔다리가 관절에서 접히며 달리기 한 바퀴를 돈다 */
 export const SprinterIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M3 17.6h7M1.8 23.6h8.6M4 29.6h6" strokeWidth={2.2} opacity={0.45} />
-    <path d="M29.6 15.4l-6.4 12.4M24.8 18.6l-6.2 1.6-3 4.6M29 18l5.6 4.4 4.4-3" />
-    <path d="M23.2 27.8l7 5.2-1.8 8.6h3M23.2 27.8l-5 6.6-6.8.6" />
-    <path d="M27.6 14.2l4.4 1.8-6.2 12.4-4.4-1.8Z" fill="#f6cf5f" />
-    <circle cx="32.4" cy="9.6" r="4.4" fill="#8a5a3c" />
-    <path d="M42.6 26.6l-3.8 6h3.8l-3 6.4" stroke="#e0a400" strokeWidth={2.4} />
+    <path className="traveler-part traveler-streak" d="M3 17.6h7" strokeWidth={2.2} opacity={0.45} />
+    <path className="traveler-part traveler-streak" style={delay(-0.17)} d="M1.8 23.6h8.6" strokeWidth={2.2} opacity={0.45} />
+    <path className="traveler-part traveler-streak" style={delay(-0.34)} d="M4 29.6h6" strokeWidth={2.2} opacity={0.45} />
+    <g className="traveler-part traveler-stride">
+      <Limb at={SHOULDER} motion="arm" upper={6.2} lower={5.6} rest={[47, -81]} isLate />
+      <Limb at={HIP} motion="leg" upper={8.4} lower={8.4} foot={3} rest={[-62, 30]} isLate />
+      <path d="M29.6 15.4l-6.4 12.4" />
+      <Limb at={HIP} motion="leg" upper={8.4} lower={8.4} foot={3} rest={[48, 8]} />
+      <path d="M27.6 14.2l4.4 1.8-6.2 12.4-4.4-1.8Z" fill="#f6cf5f" />
+      <Limb at={SHOULDER} motion="arm" upper={6.2} lower={5.6} rest={[-42, -95]} />
+      <circle cx="32.4" cy="9.6" r="4.4" fill="#8a5a3c" />
+    </g>
+    <path className="traveler-part traveler-flicker" d="M45 19.6l-3.8 6h3.8l-3 6.4" stroke="#e0a400" strokeWidth={2.4} />
   </Doodle>
 );
 
-/** 비둘기. 빨간 실에 편지를 매달고 나는 회색 비둘기 */
+/** 비둘기. 빨간 실에 편지를 매달고 날개를 파닥이는 회색 비둘기 */
 export const PigeonIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M14.6 23.6c-.6-7 1.6-13.2 6.4-18.4 4.6 4 7 9.6 6.6 15.6" fill="#8fa0b3" />
-    <path d="M20.6 11.6c.8 3 .8 6 .2 9" strokeWidth={1.8} opacity={0.45} />
-    <path d="M4 25.4l4.6 1c3-3.6 8.6-5.6 14.6-5.6 2.6 0 4.8-1 6-3.2 1-4 3.6-6.6 7.2-6.6 3.4 0 6 2.6 6 6 0 2.6-1.4 4.6-3.6 5.4-.2 7.6-6 13.6-14.4 14-5.8.2-10.6-1.6-13.6-4.6L4.6 32l2-3.2Z" fill="#c3ccd6" />
-    <path d="M41.8 14.8l5.2 2.8-5.4 2.2" fill="#f0a04b" strokeWidth={2.2} />
-    <circle cx="38" cy="15.6" r="1.1" fill={INK} stroke="none" />
-    <path d="M31.4 20.6c2 1.8 4.6 2.6 7.2 2" stroke="#7fb069" strokeWidth={2.4} />
-    <path d="M29.6 35.6l1.6 3" stroke="#d2453b" strokeWidth={2} />
-    <path d="M26.6 38.6h11v7h-11Z" fill="#ffffff" strokeWidth={2} />
-    <path d="M26.6 38.6l5.5 3.8 5.5-3.8" strokeWidth={1.8} />
+    <g className="traveler-part traveler-bob" style={beat(0.4)}>
+      <g className="traveler-part traveler-flap" style={beat(0.4)}>
+        <path d="M14.6 23.6c-.6-7 1.6-13.2 6.4-18.4 4.6 4 7 9.6 6.6 15.6" fill="#8fa0b3" />
+        <path d="M20.6 11.6c.8 3 .8 6 .2 9" strokeWidth={1.8} opacity={0.45} />
+      </g>
+      <path d="M4 25.4l4.6 1c3-3.6 8.6-5.6 14.6-5.6 2.6 0 4.8-1 6-3.2 1-4 3.6-6.6 7.2-6.6 3.4 0 6 2.6 6 6 0 2.6-1.4 4.6-3.6 5.4-.2 7.6-6 13.6-14.4 14-5.8.2-10.6-1.6-13.6-4.6L4.6 32l2-3.2Z" fill="#c3ccd6" />
+      <path d="M41.8 14.8l5.2 2.8-5.4 2.2" fill="#f0a04b" strokeWidth={2.2} />
+      <circle cx="38" cy="15.6" r="1.1" fill={INK} stroke="none" />
+      <path d="M31.4 20.6c2 1.8 4.6 2.6 7.2 2" stroke="#7fb069" strokeWidth={2.4} />
+      <g className="traveler-part traveler-swing">
+        <path d="M29.6 35.6l1.6 3" stroke="#d2453b" strokeWidth={2} />
+        <path d="M26.6 38.6h11v7h-11Z" fill="#ffffff" strokeWidth={2} />
+        <path d="M26.6 38.6l5.5 3.8 5.5-3.8" strokeWidth={1.8} />
+      </g>
+    </g>
   </Doodle>
 );
 
-/** 독수리. 머리와 꽁지가 흰 흰머리수리가 날개를 치켜들고 난다 */
+/** 독수리. 머리와 꽁지가 흰 흰머리수리가 큰 날개를 천천히 친다 */
 export const EagleIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M10.6 25.6l-7.2-1.6 1.2 4.6-1.6 4.4 7.6-.6" fill="#ffffff" />
-    <path d="M9.8 25.4c6.6-3 14.2-4.2 20.6-3.6l2 8.4c-6.4 4.4-16 5-22.8 2.2Z" fill="#8a5a3c" />
-    <path d="M14.6 24.8C11 18 10.4 11 12.6 4.6l3.4 4.2 2.2-4.6 2.6 5 3-4c3.6 5.2 5.4 11.2 4.6 17" fill="#6f4630" />
-    <path d="M29.8 21.6c.2-4.4 3.4-7.6 7.4-7.6 3.4 0 6 2.4 6 5.8 0 4.4-3.4 8-8 8.6l-3.4 1.6Z" fill="#ffffff" />
-    <path d="M42.4 17.4c3-.4 4.8 1.4 4.4 5.4-.8-1.2-2-1.8-3.6-1.6" fill="#f6cf5f" strokeWidth={2.2} />
-    <circle cx="38.4" cy="19.4" r="1.1" fill={INK} stroke="none" />
-    <path d="M36 16.8l4.2 1.4" strokeWidth={1.8} />
-    <path d="M18.6 33.8l-1 3.4M24 34.2l.4 3.6" stroke="#e0a400" />
+    <g className="traveler-part traveler-bob" style={beat(1.1)}>
+      <path d="M10.6 25.6l-7.2-1.6 1.2 4.6-1.6 4.4 7.6-.6" fill="#ffffff" />
+      <path d="M9.8 25.4c6.6-3 14.2-4.2 20.6-3.6l2 8.4c-6.4 4.4-16 5-22.8 2.2Z" fill="#8a5a3c" />
+      <path className="traveler-part traveler-flap" style={beat(1.1)} d="M14.6 24.8C11 18 10.4 11 12.6 4.6l3.4 4.2 2.2-4.6 2.6 5 3-4c3.6 5.2 5.4 11.2 4.6 17" fill="#6f4630" />
+      <path d="M29.8 21.6c.2-4.4 3.4-7.6 7.4-7.6 3.4 0 6 2.4 6 5.8 0 4.4-3.4 8-8 8.6l-3.4 1.6Z" fill="#ffffff" />
+      <path d="M42.4 17.4c3-.4 4.8 1.4 4.4 5.4-.8-1.2-2-1.8-3.6-1.6" fill="#f6cf5f" strokeWidth={2.2} />
+      <circle cx="38.4" cy="19.4" r="1.1" fill={INK} stroke="none" />
+      <path d="M36 16.8l4.2 1.4" strokeWidth={1.8} />
+      <path d="M18.6 33.8l-1 3.4M24 34.2l.4 3.6" stroke="#e0a400" />
+    </g>
   </Doodle>
 );
 
-/** 기차. 빨간 기관차가 철길 위를 달린다 */
+/** 기차. 굴뚝으로 연기를 뿜으며 철길 위를 달리는 빨간 기관차 */
 export const TrainIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M5.6 13.4h27.6c5.6 0 9.6 4.4 9.6 10.4v8.6H5.6Z" fill="#e8695a" />
-    <path d="M9.4 17.6h6.4v5.6H9.4ZM19.2 17.6h6.4v5.6h-6.4Z" fill="#cde6f5" strokeWidth={2.2} />
-    <path d="M29.4 17.6h3.8c2.8 0 4.8 2.2 5.4 5.6h-9.2Z" fill="#cde6f5" strokeWidth={2.2} />
-    <path d="M6.4 27.4h35.6" stroke="#ffffff" strokeWidth={2} />
-    <circle cx="12" cy="35.2" r="3" fill="#fff6ec" />
-    <circle cx="22.4" cy="35.2" r="3" fill="#fff6ec" />
-    <circle cx="34.4" cy="35.2" r="3" fill="#fff6ec" />
+    <circle className="traveler-part traveler-puff" cx="9.6" cy="6.4" r="2.8" fill="#ffffff" strokeWidth={1.6} />
+    <circle className="traveler-part traveler-puff" style={delay(-0.5)} cx="9.6" cy="6.4" r="2.8" fill="#ffffff" strokeWidth={1.6} opacity={0} />
+    <circle className="traveler-part traveler-puff" style={delay(-1)} cx="9.6" cy="6.4" r="2.8" fill="#ffffff" strokeWidth={1.6} opacity={0} />
+    <g className="traveler-part traveler-rattle">
+      <path d="M9.4 13.4v-3h4.8v3" fill="#5a524a" />
+      <path d="M5.6 13.4h27.6c5.6 0 9.6 4.4 9.6 10.4v8.6H5.6Z" fill="#e8695a" />
+      <path d="M9.4 17.6h6.4v5.6H9.4ZM19.2 17.6h6.4v5.6h-6.4Z" fill="#cde6f5" strokeWidth={2.2} />
+      <path d="M29.4 17.6h3.8c2.8 0 4.8 2.2 5.4 5.6h-9.2Z" fill="#cde6f5" strokeWidth={2.2} />
+      <path d="M6.4 27.4h35.6" stroke="#ffffff" strokeWidth={2} />
+    </g>
+    {[12, 22.4, 34.4].map(cx => (
+      <g key={cx} className="traveler-part traveler-spin">
+        <circle cx={cx} cy="35.2" r="3" fill="#fff6ec" />
+        <path d={`M${cx} 33.6v3.2`} strokeWidth={1.4} />
+      </g>
+    ))}
     <path d="M3.4 40.2h41.2" strokeWidth={2.2} />
   </Doodle>
 );
 
-/** 비행기. 흰 여객기가 오른쪽으로 난다 */
+/** 비행기. 흰 여객기가 바람을 가르며 오른쪽으로 난다 */
 export const PlaneIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M20.6 21.6L15.8 8.4h4.6l11.4 13.2M20.6 26.8l-4.8 13.2h4.6l11.4-13.2" fill="#cde6f5" />
-    <path d="M9.4 21.4L6.6 13.6h3.6l5.6 7.8" fill="#e8695a" />
-    <path d="M5.4 24.2c0-1.8 1.6-2.8 3.6-2.8h27c4.6 0 8.6 1.2 8.6 2.8s-4 2.8-8.6 2.8H9c-2 0-3.6-1-3.6-2.8Z" fill="#ffffff" />
-    <circle cx="24.6" cy="24" r="0.9" fill={INK} stroke="none" />
-    <circle cx="28.2" cy="24" r="0.9" fill={INK} stroke="none" />
-    <circle cx="31.8" cy="24" r="0.9" fill={INK} stroke="none" />
-    <path d="M39.2 22.6c1.6.2 2.8.6 3.6 1.2" strokeWidth={1.8} />
+    <path className="traveler-part traveler-streak" style={beat(0.7)} d="M1.6 15.4h5.4" strokeWidth={2} opacity={0} />
+    <path className="traveler-part traveler-streak" style={{ ...beat(0.7), ...delay(-0.35) }} d="M2.4 33.2h5" strokeWidth={2} opacity={0} />
+    <g className="traveler-part traveler-float">
+      <path d="M20.6 21.6L15.8 8.4h4.6l11.4 13.2M20.6 26.8l-4.8 13.2h4.6l11.4-13.2" fill="#cde6f5" />
+      <path d="M9.4 21.4L6.6 13.6h3.6l5.6 7.8" fill="#e8695a" />
+      <path d="M5.4 24.2c0-1.8 1.6-2.8 3.6-2.8h27c4.6 0 8.6 1.2 8.6 2.8s-4 2.8-8.6 2.8H9c-2 0-3.6-1-3.6-2.8Z" fill="#ffffff" />
+      <circle cx="24.6" cy="24" r="0.9" fill={INK} stroke="none" />
+      <circle cx="28.2" cy="24" r="0.9" fill={INK} stroke="none" />
+      <circle cx="31.8" cy="24" r="0.9" fill={INK} stroke="none" />
+      <path d="M39.2 22.6c1.6.2 2.8.6 3.6 1.2" strokeWidth={1.8} />
+    </g>
   </Doodle>
 );
 
-/** 로켓. 꽁무니에 불을 뿜으며 오른쪽으로 날아간다 */
+/** 로켓. 꽁무니의 불꽃이 일렁이고 몸이 잘게 떨린다 */
 export const RocketIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M9.6 20.6c-3.4.2-5.8 1.6-7 3.4 1.2 1.8 3.6 3.2 7 3.4" fill="#f6cf5f" stroke="#e0a400" />
-    <path d="M15.4 18.4l-4.2-7.6h5.2l6.4 7.6M15.4 29.6l-4.2 7.6h5.2l6.4-7.6" fill="#e8695a" />
-    <path d="M9 24c0-3.4 2.4-5.8 5.8-5.8h17.6c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8H14.8C11.4 29.8 9 27.4 9 24Z" fill="#ffffff" />
-    <path d="M32.4 18.2c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8 1.2-1.8 1.8-3.8 1.8-5.8s-.6-4-1.8-5.8Z" fill="#e8695a" />
-    <circle cx="25.4" cy="24" r="3" fill="#cde6f5" />
+    <path className="traveler-part traveler-flame" d="M9.6 20.6c-3.4.2-5.8 1.6-7 3.4 1.2 1.8 3.6 3.2 7 3.4" fill="#f6cf5f" stroke="#e0a400" />
+    <g className="traveler-part traveler-shake">
+      <path d="M15.4 18.4l-4.2-7.6h5.2l6.4 7.6M15.4 29.6l-4.2 7.6h5.2l6.4-7.6" fill="#e8695a" />
+      <path d="M9 24c0-3.4 2.4-5.8 5.8-5.8h17.6c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8H14.8C11.4 29.8 9 27.4 9 24Z" fill="#ffffff" />
+      <path d="M32.4 18.2c5 0 9.8 2.8 12.8 5.8-3 3-7.8 5.8-12.8 5.8 1.2-1.8 1.8-3.8 1.8-5.8s-.6-4-1.8-5.8Z" fill="#e8695a" />
+      <circle cx="25.4" cy="24" r="3" fill="#cde6f5" />
+    </g>
   </Doodle>
 );
 
 /** 빛. 반짝이는 빛 덩어리가 꼬리를 끌며 날아간다 */
 export const LightIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M3 19.4h12M1.6 24h14M3.4 28.6h12" stroke="#e0a400" strokeWidth={2.2} opacity={0.6} />
-    <path d="M30 6.4v5M30 36.6v5M14.4 24h-1M45.4 24h-4.6M19.2 13.2l3.4 3.4M40.8 34.8l-3.4-3.4M40.8 13.2l-3.4 3.4M19.2 34.8l3.4-3.4" stroke="#e0a400" strokeWidth={2.4} />
-    <path d="M30 14.8c5.2-.2 9.4 4 9.4 9.2 0 5.2-4.2 9.4-9.4 9.4-5.2 0-9.4-4-9.4-9.2 0-5.4 4-9.2 9.4-9.4Z" fill="#f6cf5f" />
-    <path d="M26.4 20.8c.8-1.2 2-2 3.4-2.2" stroke="#ffffff" strokeWidth={2} />
+    <path className="traveler-part traveler-streak" style={beat(0.36)} d="M3 19.4h12" stroke="#e0a400" strokeWidth={2.2} opacity={0.6} />
+    <path className="traveler-part traveler-streak" style={{ ...beat(0.36), ...delay(-0.12) }} d="M1.6 24h14" stroke="#e0a400" strokeWidth={2.2} opacity={0.6} />
+    <path className="traveler-part traveler-streak" style={{ ...beat(0.36), ...delay(-0.24) }} d="M3.4 28.6h12" stroke="#e0a400" strokeWidth={2.2} opacity={0.6} />
+    <path className="traveler-part traveler-twinkle" d="M30 6.4v5M30 36.6v5M45.4 24h-4.6M19.2 13.2l3.4 3.4M40.8 34.8l-3.4-3.4M40.8 13.2l-3.4 3.4M19.2 34.8l3.4-3.4" stroke="#e0a400" strokeWidth={2.4} />
+    <g className="traveler-part traveler-glow">
+      <path d="M30 14.8c5.2-.2 9.4 4 9.4 9.2 0 5.2-4.2 9.4-9.4 9.4-5.2 0-9.4-4-9.4-9.2 0-5.4 4-9.2 9.4-9.4Z" fill="#f6cf5f" />
+      <path d="M26.4 20.8c.8-1.2 2-2 3.4-2.2" stroke="#ffffff" strokeWidth={2} />
+    </g>
   </Doodle>
 );
 
