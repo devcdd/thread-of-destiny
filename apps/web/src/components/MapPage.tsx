@@ -743,29 +743,34 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           </ul>
         )}
       </div>
-      <section className="shrink-0 border-t border-line bg-paper px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <ul className="flex flex-col gap-1">
-          {people.map(({ who, user, color, location }) => {
-            const pin = pins.find(p => p.who === who);
-            return (
-              <li key={who}>
-                <button
-                  type="button"
-                  disabled={!pin || !maps}
-                  onClick={() => pin && zoomTo(pin)}
-                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1 text-left enabled:active:bg-line disabled:cursor-default"
-                >
-                  <Avatar user={user} color={color} size={32} />
-                  <span className="max-w-[40%] shrink-0 truncate font-bold">{who === "mine" ? "나" : user.nickname}</span>
-                  <span className={cx("min-w-0 flex-1 truncate text-right", !location && "text-muted")}>{location?.label ?? "아직 등록하지 않았어요"}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. */}
+      <section className="flex shrink-0 items-center gap-1 border-t border-line bg-paper px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
+        {people.map(({ who, user, color, location }) => {
+          const pin = pins.find(p => p.who === who);
+          const isMine = who === "mine";
+          return (
+            <button
+              key={who}
+              type="button"
+              disabled={!pin || !maps}
+              onClick={() => pin && zoomTo(pin)}
+              className={cx(
+                "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 enabled:active:bg-line disabled:cursor-default",
+                isMine ? "text-left" : "order-2 flex-row-reverse text-right",
+              )}
+            >
+              <Avatar user={user} color={color} size={28} />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
+                <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
+              </span>
+            </button>
+          );
+        })}
         {me.distanceKm != null && (
-          <p className="mt-3 border-t border-line pt-3 text-right text-[0.85rem] text-muted">
-            운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+          <p className="order-1 shrink-0 px-1 text-center leading-tight">
+            <span className="block text-[0.7rem] text-muted">운명의 실</span>
+            <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
           </p>
         )}
       </section>
