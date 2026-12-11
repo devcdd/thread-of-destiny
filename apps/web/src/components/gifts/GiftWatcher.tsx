@@ -48,7 +48,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   // 이미 선물 화면이면 답례하기는 팝업만 닫는다.
   const isGiftsRoute = useRoute().name === "gifts";
 
-  const close = (goToGifts = false) => {
+  const close = ({ goToGifts = false, goToShop = false } = {}) => {
     if (!current) return;
     const ids = current.type === "pet" ? current.items.map(gift => gift.id) : [current.item.id];
     setClosedIds(previous => new Set([...previous, ...ids]));
@@ -60,7 +60,8 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
         void queryClient.invalidateQueries({ queryKey: ["schedules"] });
       });
     if (current.type === "pet") void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
-    if (goToGifts && !isGiftsRoute) navigate("/gifts");
+    if (goToShop) navigate("/gifts/shop");
+    else if (goToGifts && !isGiftsRoute) navigate("/gifts");
   };
 
   if (!current) return null;
@@ -94,7 +95,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
       <div className="mt-6 flex justify-center gap-2">
         {current.type === "pet" ? (
           <>
-            <Button onClick={() => close()}>{left > 0 ? "다음 선물 열기" : "고마워요"}</Button>
+            <Button onClick={() => close({ goToShop: left === 0 })}>{left > 0 ? "다음 선물 열기" : "고마워요"}</Button>
             <Button
               variant="primary"
               onClick={() => {
@@ -107,13 +108,13 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           </>
         ) : current.type === "gift" ? (
           <>
-            <Button onClick={() => close()}>{left > 0 ? "다음 선물 열기" : "고마워요"}</Button>
-            <Button variant="primary" onClick={() => close(true)}>
+            <Button onClick={() => close({ goToShop: left === 0 })}>{left > 0 ? "다음 선물 열기" : "고마워요"}</Button>
+            <Button variant="primary" onClick={() => close({ goToGifts: true })}>
               답례하기
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={() => close()}>
+          <Button variant="primary" onClick={() => close({ goToShop: left === 0 })}>
             {left > 0 ? "다음 선물 열기" : "고마워요"}
           </Button>
         )}
