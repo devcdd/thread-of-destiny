@@ -9,7 +9,7 @@ import { navigate } from "../router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
-import { BackTitle, goBackOr, PageHeader } from "./PageHeader";
+import { BackTitle, PageHeader } from "./PageHeader";
 import { useToast } from "./Toast";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "./ui";
 
@@ -110,8 +110,8 @@ const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e0
 // 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
 const CUSTOM_COLOR_SAVE_MS = 600;
 
-// 설정은 이것저것 탭에서 열어서, 주소로 바로 열었으면 이것저것으로 돌아간다.
-const goBack = goBackOr("/gifts");
+// 설정은 어디서 열었든 이것저것 탭으로 돌아간다.
+const goBack = () => navigate("/gifts");
 
 export const SettingsPage = ({
   user,
