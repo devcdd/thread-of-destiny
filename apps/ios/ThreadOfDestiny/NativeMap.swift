@@ -17,9 +17,9 @@ final class NativeMap: NSObject {
     private static let layers = ["pins", "trips", "tripLabels", "meeting"]
     // moveAt을 다시 걸면 마커가 한 화면 멈춰서 따라가는 카메라까지 튄다. 그래서 빠르기가 바뀌는 때까지, 길면 이만큼(초) 앞까지 한 번에 걸어 두고
     // 남은 시간이 glideRenew초보다 짧아진 뒤에 온 소식에서 늘려 건다.
-    private static let glideAhead = 90.0
+    private static let glideAhead = 3600.0
     private static let glideRenew = 30.0
-    // 수단이 있어야 할 자리에서 이 시간(초)만큼 갈 거리보다 더 벗어나 있으면 그 자리로 옮기고, driftSeconds만큼보다 더 벗어나 있으면 빠르기를 조금 바꿔 따라잡는다.
+    // 수단이 있어야 할 자리에서 이 시간(초)만큼 갈 거리보다 더 벗어나 있으면 그 자리로 옮긴다. 걸어 둔 길에서 driftSeconds만큼 갈 거리보다 더 벗어나면 지금 자리에서 다시 걸어 빠르기를 조금 바꿔 따라잡는다.
     private static let snapSeconds = 0.5
     private static let driftSeconds = 0.1
     // 위 두 거리의 최소(m). 멈춰 있을 때도 이 정도 어긋난 것은 그냥 둔다.
@@ -51,9 +51,22 @@ final class NativeMap: NSObject {
     private struct Glide {
         let from: Geo
         let to: Geo
+        /// 걸 때 마커가 있던 몫과 그 시각
+        let start: Double
+        let startTime: CFTimeInterval
         /// 다 갔을 때의 몫과 그 시각
         let target: Double
         let end: CFTimeInterval
+
+        /// 엔진이 시킨 대로 옮기고 있으면 time에 마커가 있을 몫
+        func ratio(at time: CFTimeInterval) -> Double {
+            guard end > startTime else { return target }
+            return start + (target - start) * min(1, max(0, (time - startTime) / (end - startTime)))
+        }
+
+        static func still(_ item: Trips.Item, at ratio: Double, time: CFTimeInterval) -> Glide {
+            Glide(from: item.from, to: item.to, start: ratio, startTime: time, target: ratio, end: time)
+        }
     }
 
     private let emit: (String, [String: Any]) -> Void
@@ -400,7 +413,7 @@ final class NativeMap: NSObject {
     }
 
     /// 웹이 알려 준 빠르기로 빠르기가 바뀌는 때까지 한 번에 옮겨 둔다. 소식이 와도 걸어 둔 길이 맞으면 그대로 두고,
-    /// 빠르기나 멈출 때가 바뀌었거나, 수단이 있어야 할 자리에서 벗어났거나, 걸어 둔 길의 끝이 가까울 때만 다시 건다.
+    /// 빠르기나 멈출 때가 바뀌었거나, 마커가 걸어 둔 길에서 벗어났거나, 걸어 둔 길의 끝이 가까울 때만 다시 건다.
     /// 지도 SDK는 position을 한 번이라도 넣은 마커의 moveAt을 무시해서 수단은 moveAt으로만 옮긴다. 순간이동도 1ms짜리 moveAt이다
     private func glide(_ id: String, _ poi: Poi, _ item: Trips.Item, elapsed: Double, isNew: Bool) {
         cancelChain(id)
@@ -410,19 +423,21 @@ final class NativeMap: NSObject {
         let endTime = now + end - elapsed
         // 빠르기가 바뀌기 바로 전의 소식이면 엔진이 이미 다음 빠르기로 가고 있을 수 있어서, 둘 중 빠른 쪽으로 벗어난 정도를 잰다.
         let speed = max(item.speed(at: elapsed), item.speed(at: elapsed + Self.snapSeconds))
-        // 실제로 있는 자리와 견줘서, 엔진이 moveAt을 늦게 시작한 것과 앱이 멈췄다 돌아오는 동안 엔진만 서 있던 것까지 바로잡는다.
-        let gap = isNew ? 0 : item.meters(item.ratio(of: poi.position), current)
+        let actual = isNew ? current : item.ratio(of: poi.position)
+        let gap = item.meters(actual, current)
         // 웹이 시계를 다시 맞췄거나 앱이 멈췄다 돌아와서 많이 어긋났으면, 빠르기를 바꿔 따라잡지 않고 제자리로 옮긴 뒤 곧 다시 출발한다.
         if gap > max(Self.snapMeters, speed * Self.snapSeconds) {
             poi.moveAt(item.spot(ratio: current), duration: 1)
-            markers[id]?.glide = Glide(from: item.from, to: item.to, target: current, end: now)
+            markers[id]?.glide = .still(item, at: current, time: now)
             if end > elapsed || item.next != nil { scheduleGlide() }
             return
         }
         defer { chainNextLeg(id, item, elapsed: elapsed, now: now) }
         let tolerance = max(Self.snapMeters, speed * Self.driftSeconds)
         let old = markers[id]?.glide.flatMap { $0.from == item.from && $0.to == item.to ? $0 : nil }
-        if !isNew, gap <= tolerance, let old,
+        // 마커가 걸어 둔 길에서 벗어났을 때만 다시 건다. 엔진은 새 마커의 그림 스타일을 다 올린 뒤에야 moveAt을 시작해서 처음에는 뒤처지지만, 그 길을 따라가면 끝에서 제자리에 닿는다.
+        // 있어야 할 자리와 견주면 뒤처진 만큼 소식마다 다시 걸게 되고, 다시 건 화면마다 마커가 멈춰서 더 뒤처진다.
+        if !isNew, let old, item.meters(old.ratio(at: now), actual) <= tolerance,
            item.meters(old.target, item.ratio(after: elapsed + old.end - now)) <= tolerance,
            old.end - now > Self.glideRenew || endTime <= old.end + Self.driftSeconds {
             return
@@ -432,12 +447,12 @@ final class NativeMap: NSObject {
             if let glide = markers[id]?.glide, glide.end > now, old == nil || item.meters(glide.target, current) > tolerance {
                 poi.moveAt(item.spot(ratio: current), duration: 1)
             }
-            markers[id]?.glide = Glide(from: item.from, to: item.to, target: current, end: now)
+            markers[id]?.glide = .still(item, at: current, time: now)
             return
         }
         let target = item.ratio(after: end)
         poi.moveAt(item.spot(ratio: target), duration: UInt(max(1, ((end - elapsed) * 1000).rounded())))
-        markers[id]?.glide = Glide(from: item.from, to: item.to, target: target, end: endTime)
+        markers[id]?.glide = Glide(from: item.from, to: item.to, start: actual, startTime: now, target: target, end: endTime)
     }
 
     /// 지금 구간이 끝날 때 웹이 미리 알려 준 다음 빠르기로 바로 이어 간다. 다음 소식을 기다리면 그동안 구간 끝에 서 있다가 출발한다
@@ -461,7 +476,8 @@ final class NativeMap: NSObject {
                 guard end > legEnd, let poi = self.existingPoi(id) else { return }
                 let target = item.ratio(after: end)
                 poi.moveAt(item.spot(ratio: target), duration: UInt(max(1, ((end - legEnd) * 1000).rounded())))
-                self.markers[id]?.glide = Glide(from: item.from, to: item.to, target: target, end: boundary + end - legEnd)
+                self.markers[id]?.glide = Glide(
+                    from: item.from, to: item.to, start: item.ratio(of: poi.position), startTime: CACurrentMediaTime(), target: target, end: boundary + end - legEnd)
             }
         }
         chains[id] = (token, timer)
