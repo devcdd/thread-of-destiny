@@ -327,7 +327,7 @@ interface ITripButtonsProps {
   /** 지도가 따라가는 수단 */
   followedId: string | undefined;
   onFocus: (trip: IMapTrip) => void;
-  onFocusMeeting: (point: ILatLng) => void;
+  onFocusMeeting: (spot: TMapSpot) => void;
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
@@ -410,13 +410,15 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
   const together = meeting && trips.length === 2 && trips.every(trip => meetsAt(trip, meeting) && isTripPaused(trip, pace, now)) ? meeting : undefined;
   const mine = trips.find(trip => trip.fromMe);
   if (together && mine) {
-    const place = regionAt(mine.regions, ratioBetween(mine.from, mine.to, together.at));
+    // 서버는 만난 자리를 위도와 경도로 따로 나눠 적어서, 그대로 옮기면 먼 거리일수록 지도에 그은 실과 하트에서 비껴 난다.
+    const meetRatio = ratioBetween(mine.from, mine.to, together.at);
+    const place = regionAt(mine.regions, meetRatio);
     return (
       <div data-map-block className={TRIP_PILL_CLASS}>
         <button
           type="button"
           aria-label={`${partnerName}님과 만난 곳 보기${place ? `, ${place}` : ""}`}
-          onClick={() => onFocusMeeting(together.at)}
+          onClick={() => onFocusMeeting({ from: mine.from, to: mine.to, ratio: meetRatio })}
           className={TRIP_PILL_BUTTON_CLASS}
         >
           <span className="flex shrink-0">
