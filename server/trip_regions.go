@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -171,4 +173,61 @@ func (a *app) tripRegionsFor(ctx context.Context, q queryer, coupleID string, fr
 		return []tripRegion{}
 	}
 	return regions
+}
+
+// 출발할 때 구간을 못 구했거나 이 기능보다 먼저 출발한 것을 이 간격마다 다시 채운다.
+const tripRegionFillTick = 10 * time.Minute
+
+func (a *app) runTripRegionFill(ctx context.Context) {
+	ticker := time.NewTicker(tripRegionFillTick)
+	defer ticker.Stop()
+	for {
+		if err := a.fillTripRegions(ctx); err != nil {
+			log.Printf("찾아가기 지역 채우기: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// fillTripRegions는 가는 중인데 구간이 빈 찾아가기에 구간을 채우고, 두 사람 화면이 지도를 다시 받게 알린다.
+func (a *app) fillTripRegions(ctx context.Context) error {
+	if a.cfg.KakaoRESTAPIKey == "" {
+		return nil
+	}
+	rows, err := a.db.Query(ctx, `select id::text, couple_id::text, from_lat, from_lng, to_lat, to_lng, distance_km from map_trips
+		where ended_at is null and claimed_at is null and arrives_at > $1 and regions = '[]'::jsonb order by started_at limit 20`, a.now())
+	if err != nil {
+		return err
+	}
+	type pending struct {
+		id, coupleID string
+		from, to     latLng
+		km           float64
+	}
+	trips, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pending, error) {
+		var p pending
+		err := row.Scan(&p.id, &p.coupleID, &p.from.Lat, &p.from.Lng, &p.to.Lat, &p.to.Lng, &p.km)
+		return p, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, p := range trips {
+		regions := a.tripRegionsFor(ctx, a.db, p.coupleID, p.from, p.to, p.km)
+		if len(regions) == 0 {
+			continue
+		}
+		tag, err := a.db.Exec(ctx, `update map_trips set regions = $2 where id::text = $1 and regions = '[]'::jsonb`, p.id, regions)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() > 0 {
+			a.changes.bump(p.coupleID, "", a.now(), areaMap)
+		}
+	}
+	return nil
 }

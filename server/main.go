@@ -209,6 +209,7 @@ func main() {
 	go a.runScheduleReminders(ctx)
 	go a.runPetAlerts(ctx)
 	go a.runMapMeetings(ctx)
+	go a.runTripRegionFill(ctx)
 	go a.runAccountPurge(ctx)
 	go a.runPhotoSweep(ctx)
 
