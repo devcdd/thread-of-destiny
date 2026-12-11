@@ -507,6 +507,8 @@ create table if not exists map_trips (
 );
 -- 마주 오던 것과 만나 멈추기 시작한 때들. 만날 때마다 거기서 meetPause만큼 머물고 밀린 길을 meetBoost 안에 따라잡아서, arrives_at은 meetBoost만큼 늦다.
 alter table map_trips add column if not exists pauses timestamptz[] not null default '{}';
+-- 실을 따라 지나는 시/군/구 구간. [{from, name}]이고 from은 실을 따라 간 몫(0~1)이다. 출발할 때 카카오 로컬 API로 한 번 구한다.
+alter table map_trips add column if not exists regions jsonb not null default '[]';
 -- 한 번만 멈출 수 있던 때의 열을 옮기고 없앤다.
 do $$
 begin

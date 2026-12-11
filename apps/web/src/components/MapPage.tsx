@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
-import { formatSpeed, formatTravelTime, markTripSeen, meetsAt, ratioBetween, TRAVELERS, travelSeconds, tripMovingMs, tripPaceAt, tripRatio, type IMeetPace, type ITraveler } from "../travel";
+import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripPaceAt, tripRatio, type IMeetPace, type ITraveler } from "../travel";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "../kakaoMap";
 import { haptic } from "../haptics";
 import { usePageScrollLock } from "../pageScrollLock";
@@ -152,12 +152,13 @@ const meetingSpot = (maps: IKakaoMaps, trips: IMapTrip[], meeting: NonNullable<I
 
 /**
  * 실 위를 가는 것. 출발한 때부터 지난 시간으로 자리를 정해서 두 사람 화면에서 같은 곳에 있다.
- * 머리 위에 남은 시간을 띄우고, 가는 쪽이 왼쪽이면 왼쪽을 보게 뒤집는다. 내 것이 닿으면 눌러서 완주를 확인한다
+ * 머리 위에 남은 시간과 지나는 시/군/구를 띄우고, 가는 쪽이 왼쪽이면 왼쪽을 보게 뒤집는다. 내 것이 닿으면 눌러서 완주를 확인한다
  */
 const TripMarker = ({
   maps,
   map,
   trip,
+  other,
   clockOffset,
   pace,
   meeting,
@@ -169,6 +170,8 @@ const TripMarker = ({
   maps: IKakaoMaps;
   map: IKakaoMap;
   trip: IMapTrip;
+  /** 상대 쪽 사람이 보낸 것. 있으면 이름표를 그것과 반대쪽에 띄운다 */
+  other: IMapTrip | undefined;
   /** 서버 시계에서 기기 시계를 뺀 ms */
   clockOffset: number;
   pace: IMeetPace;
@@ -185,7 +188,16 @@ const TripMarker = ({
   const [remaining, setRemaining] = useState(Infinity);
   const [isPaused, setIsPaused] = useState(false);
   const [isBoosting, setIsBoosting] = useState(false);
+  const [region, setRegion] = useState<string>();
+  // 상대가 보낸 것이 실 위에서 내 앞에 있는지. 없으면 undefined라서 이름표를 머리 위에 띄운다.
+  const [isOtherAhead, setIsOtherAhead] = useState<boolean>();
   const { startedAt, arrivesAt, from, to } = trip;
+  // 마커를 옮길 때마다 읽기만 해서, 바뀌어도 마커를 다시 만들지 않게 ref로 넘긴다.
+  const regionsRef = useRef(trip.regions);
+  regionsRef.current = trip.regions;
+  const otherRef = useRef(other);
+  otherRef.current = other;
+  const otherKey = other ? [other.id, other.startedAt, other.arrivesAt, ...(other.pauses ?? [])].join(",") : "";
   // 배열은 받을 때마다 새로 만들어져서, 내용이 같으면 마커를 다시 만들지 않게 글자로 비교한다.
   const pausesKey = (trip.pauses ?? []).join(",");
   const metAt = meeting?.metAt;
@@ -203,7 +215,15 @@ const TripMarker = ({
     let timer = 0;
     const step = () => {
       const now = Date.now() + clockOffset;
-      overlay.setPosition(at(tripRatio(timing, pace, now, met)));
+      const ratio = tripRatio(timing, pace, now, met);
+      overlay.setPosition(at(ratio));
+      setRegion(regionAt(regionsRef.current, ratio));
+      const rival = otherRef.current;
+      if (rival) {
+        const r = tripRatio(rival, pace, now, met);
+        const spot = { lat: rival.from.lat + (rival.to.lat - rival.from.lat) * r, lng: rival.from.lng + (rival.to.lng - rival.from.lng) * r };
+        setIsOtherAhead(ratioBetween(timing.from, timing.to, spot) > ratio);
+      } else setIsOtherAhead(undefined);
       setRemaining(Math.max(0, (arrivesMs - now) / 1000));
       const { rate, until } = tripPaceAt(timing, pace, now);
       setIsPaused(rate === 0);
@@ -220,7 +240,7 @@ const TripMarker = ({
       clearTimeout(timer);
       overlay.setMap(null);
     };
-  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pace, metAt, metLat, metLng, clockOffset]);
+  }, [maps, map, holder, from.lat, from.lng, to.lat, to.lng, startedAt, arrivesAt, pausesKey, pace, metAt, metLat, metLng, clockOffset, otherKey]);
 
   const traveler = travelerOf(trip);
   if (!traveler) return null;
@@ -243,19 +263,30 @@ const TripMarker = ({
       {name} · {formatTravelTime(remaining)} 남음
     </>
   );
+  const passing = region && !arrived ? `${region} 지나는 중` : undefined;
+  const away = isOtherAhead === undefined ? undefined : labelAway(from, to, isOtherAhead ? 0 : 1, isOtherAhead ? 1 : 0);
+  // 상대 쪽 것과 함께 가면 아이콘 가운데에서 반대쪽으로 비켜난 곳에 이름표의 가까운 모서리를 붙인다.
+  const awayStyle: CSSProperties | undefined = away && {
+    left: `calc(50% + ${away.x * LABEL_GAP}px)`,
+    top: `calc(50% + ${away.y * LABEL_GAP}px)`,
+    transform: `translate(${-50 + away.x * 50}%, ${-50 + away.y * 50}%)`,
+  };
   const body = (
     <>
       {/* 상자의 크기는 아이콘만으로 정해서, 아이콘 한가운데가 실 위의 좌표에 놓이게 한다. */}
       <span
         className={cx(
           isPaused && "hidden",
-          "absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+          "absolute px-2 py-0.5 text-center text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+          !awayStyle && "bottom-full left-1/2 mb-0.5 -translate-x-1/2",
+          passing ? "rounded-xl" : "rounded-full",
           arrived && trip.fromMe ? "bg-thread text-white" : "text-ink",
         )}
         // 지도가 비치지 않게 투명도 대신 카드 색에 보낸 사람 색을 조금 섞는다.
-        style={arrived && trip.fromMe ? undefined : { background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
+        style={{ ...awayStyle, ...(arrived && trip.fromMe ? undefined : { background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }) }}
       >
-        {label}
+        <span className="block">{label}</span>
+        {passing && <span className="block text-[0.7rem] font-medium text-muted">{passing}</span>}
       </span>
       {/* 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다. */}
       {/* 만나서 멈춘 동안은 온 쪽으로 반 칸 비켜 서서 둘이 나란히 마주 보고, 서로에게 기대듯 기운다. */}
@@ -314,6 +345,9 @@ const TripMarker = ({
     holder,
   );
 };
+
+// 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 아이콘 가장자리보다 조금 바깥이다.
+const LABEL_GAP = 30;
 
 const HEARTS = [
   { left: -14, drift: -10, delay: 0, size: "size-4" },
@@ -383,6 +417,97 @@ const MeetingHearts = ({
       </span>
     </div>,
     holder,
+  );
+};
+
+interface ITripButtonsProps {
+  trips: IMapTrip[];
+  pace: IMeetPace;
+  clockOffset: number;
+  meeting: IMapState["meeting"];
+  partnerName: string;
+  colors: { mine: string; partner: string };
+  onFocus: (trip: IMapTrip) => void;
+  onFocusMeeting: (point: ILatLng) => void;
+}
+
+// 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
+const TRIP_BUTTON_CLASS =
+  "flex h-12 max-w-[calc(100vw-6rem)] items-center gap-2 rounded-full border-[3px] bg-[#fff6ec] pr-3.5 pl-1 text-left text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60";
+
+const TripButtonText = ({ title, caption }: { title: string; caption: string }) => (
+  <span className="min-w-0 leading-tight">
+    <span className="block truncate text-[0.7rem] text-[#736f68]">{title}</span>
+    <span className="block truncate text-[0.85rem] font-bold">{caption}</span>
+  </span>
+);
+
+/**
+ * 지도 왼쪽 아래에서 가는 것마다 누가 보낸 무엇이 어디를 지나는지 보여 주고, 누르면 그 자리로 옮긴다. 상대 것이 위, 내 것이 아래에 쌓인다.
+ * 둘이 실 위에서 만나 머무는 동안은 한 버튼으로 합친다
+ */
+const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, onFocus, onFocusMeeting }: ITripButtonsProps) => {
+  const [now, setNow] = useState(() => Date.now() + clockOffset);
+  useEffect(() => {
+    setNow(Date.now() + clockOffset);
+    // 지역은 몇 분에 한 번 바뀌어서 1초마다 다시 봐도 충분하다.
+    const timer = window.setInterval(() => setNow(Date.now() + clockOffset), 1000);
+    return () => clearInterval(timer);
+  }, [clockOffset]);
+
+  const together = meeting && trips.length === 2 && trips.every(trip => meetsAt(trip, meeting) && isTripPaused(trip, pace, now)) ? meeting : undefined;
+  const mine = trips.find(trip => trip.fromMe);
+  if (together && mine) {
+    const icons = [...trips].sort((a, b) => Number(b.fromMe) - Number(a.fromMe)).map(trip => travelerOf(trip));
+    const place = regionAt(mine.regions, ratioBetween(mine.from, mine.to, together.at));
+    return (
+      <div className="absolute bottom-3 left-3 z-10">
+        <button
+          type="button"
+          aria-label={`${partnerName}님과 만난 곳 보기${place ? `, ${place}` : ""}`}
+          onClick={() => onFocusMeeting(together.at)}
+          className={cx(TRIP_BUTTON_CLASS, "border-thread")}
+        >
+          <span className="flex shrink-0">
+            {icons.map((traveler, index) => {
+              if (!traveler) return null;
+              const Icon = TRAVELER_ICONS[traveler.id];
+              return <Icon key={index} className={cx("size-8", index > 0 && "-ml-3")} />;
+            })}
+          </span>
+          <TripButtonText title={`${partnerName}님과 만나는 중`} caption={place ?? "실 위에서 만났어요"} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="absolute bottom-3 left-3 z-10 flex flex-col items-start gap-2">
+      {[...trips]
+        .sort((a, b) => Number(a.fromMe) - Number(b.fromMe))
+        .map(trip => {
+          const traveler = travelerOf(trip);
+          if (!traveler) return null;
+          const Icon = TRAVELER_ICONS[traveler.id];
+          const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
+          const isArrived = now >= Date.parse(trip.arrivesAt);
+          const caption = isArrived ? "도착했어요" : (regionAt(trip.regions, tripRatio(trip, pace, now, meeting)) ?? "가는 중");
+          return (
+            <li key={trip.id}>
+              <button
+                type="button"
+                aria-label={`${title} 있는 곳 보기, ${caption}`}
+                onClick={() => onFocus(trip)}
+                className={TRIP_BUTTON_CLASS}
+                style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
+              >
+                <Icon className="size-8 shrink-0" />
+                <TripButtonText title={title} caption={caption} />
+              </button>
+            </li>
+          );
+        })}
+    </ul>
   );
 };
 
@@ -720,27 +845,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           </>
         )}
         {maps && !notice && trips.length > 0 && (
-          <ul className="absolute bottom-3 left-3 z-10 flex gap-2">
-            {trips.map(trip => {
-              const traveler = travelerOf(trip);
-              if (!traveler) return null;
-              const Icon = TRAVELER_ICONS[traveler.id];
-              return (
-                <li key={trip.id}>
-                  <button
-                    type="button"
-                    aria-label={`${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name} 있는 곳 보기`}
-                    onClick={() => zoomTo(tripSpot(maps, trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null))}
-                    // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깔고, 누가 보낸 것인지 테두리 색으로 알린다.
-                    className="flex size-12 items-center justify-center rounded-full border-[3px] bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
-                    style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
-                  >
-                    <Icon className="size-8" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <TripButtons
+            trips={trips}
+            pace={pace}
+            clockOffset={clockOffset}
+            meeting={mapState?.meeting ?? null}
+            partnerName={partnerName}
+            colors={colors}
+            onFocus={trip => zoomTo(tripSpot(maps, trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null))}
+            onFocusMeeting={zoomTo}
+          />
         )}
       </div>
       {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. */}
@@ -784,6 +898,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             maps={maps}
             map={map}
             trip={trip}
+            other={trips.find(t => t.fromMe !== trip.fromMe)}
             clockOffset={clockOffset}
             pace={pace}
             meeting={mapState?.meeting ?? null}

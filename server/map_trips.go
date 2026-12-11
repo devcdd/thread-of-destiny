@@ -229,6 +229,8 @@ type mapTrip struct {
 	Pauses []time.Time `json:"pauses"`
 	// 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다.
 	Reward int `json:"reward"`
+	// 실을 따라 지나는 시/군/구. 출발할 때 구하지 못했으면 비어 있다.
+	Regions []tripRegion `json:"regions"`
 }
 
 type mapMeeting struct {
@@ -291,19 +293,22 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 	if err != nil {
 		return state, err
 	}
-	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses
+	rows, err := q.Query(ctx, `select id::text, traveler, user_id = $2, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions
 		from map_trips where couple_id = $1 and ended_at is null and claimed_at is null order by started_at`, *u.CoupleID, u.ID)
 	if err != nil {
 		return state, err
 	}
 	state.Trips, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapTrip, error) {
 		var t mapTrip
-		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt, &t.Pauses)
+		err := row.Scan(&t.ID, &t.Traveler, &t.FromMe, &t.From.Lat, &t.From.Lng, &t.To.Lat, &t.To.Lng, &t.DistanceKm, &t.StartedAt, &t.ArrivesAt, &t.Pauses, &t.Regions)
 		if spec, ok := findTraveler(t.Traveler); ok && t.FromMe && !done[t.Traveler] {
 			t.Reward = tripReward(spec, t.DistanceKm)
 		}
 		if t.Pauses == nil {
 			t.Pauses = []time.Time{}
+		}
+		if t.Regions == nil {
+			t.Regions = []tripRegion{}
 		}
 		return t, err
 	})
@@ -427,6 +432,10 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "두 사람이 서로 다른 곳에 위치를 등록해야 보낼 수 있어요")
 		return
 	}
+	from := latLng{Lat: locations.Mine.Lat, Lng: locations.Mine.Lng}
+	to := latLng{Lat: locations.Partner.Lat, Lng: locations.Partner.Lng}
+	// 카카오 API를 기다리는 동안 행을 잠그지 않게 트랜잭션 전에 구한다.
+	regions := a.tripRegionsFor(ctx, a.db, *u.CoupleID, from, to, *locations.DistanceKm)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		a.internalError(w, r, err)
@@ -458,8 +467,8 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mine := tripPath{
-		From:      latLng{Lat: locations.Mine.Lat, Lng: locations.Mine.Lng},
-		To:        latLng{Lat: locations.Partner.Lat, Lng: locations.Partner.Lng},
+		From:      from,
+		To:        to,
 		Km:        *locations.DistanceKm,
 		StartedAt: now,
 		ArrivesAt: now.Add(travelDuration(*locations.DistanceKm, spec.Kmh)),
@@ -494,9 +503,9 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var tripID string
-	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id::text`,
-		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausesOf(mine)).Scan(&tripID); err != nil {
+	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id::text`,
+		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausesOf(mine), regions).Scan(&tripID); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

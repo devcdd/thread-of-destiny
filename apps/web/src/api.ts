@@ -1165,6 +1165,14 @@ export interface IMapTrip {
   pauses?: string[];
   /** 내가 보낸 것이면 완주했을 때 받을 실타래. 오늘 이 수단으로 이미 받았거나 상대가 보낸 것이면 0이다 */
   reward: number;
+  /** 실을 따라 지나는 시/군/구. 예전 서버는 보내지 않고, 출발할 때 구하지 못했으면 비어 있다 */
+  regions?: ITripRegion[];
+}
+
+/** 실을 따라 간 몫이 from(0~1)부터 다음 구간 전까지 지나는 시/군/구. name이 비면 바다 위나 해외다 */
+export interface ITripRegion {
+  from: number;
+  name: string;
 }
 
 export interface IMapState {

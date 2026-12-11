@@ -152,6 +152,23 @@ export const tripRatio = (trip: ITripTiming & { from: IPoint; to: IPoint }, pace
   return tripProgress(trip, pace, now);
 };
 
+/** 실을 따라 간 몫이 ratio일 때 지나는 시/군/구. 모르는 곳이거나 구간이 없으면 undefined다 */
+export const regionAt = (regions: readonly { from: number; name: string }[] | undefined, ratio: number) =>
+  regions?.findLast(region => region.from <= ratio)?.name || undefined;
+
+/**
+ * 이름표를 띄울 화면 방향(단위 벡터, 아래가 +y). 실 위에서 상대가 보낸 것이 앞에 있으면 뒤쪽으로, 지나쳤으면 앞쪽으로 띄워서 둘이 가까워져도 이름표가 겹치지 않는다.
+ * 지도는 메르카토르라 위도 1도가 경도 1도보다 1/cos(위도)배 길게 그려진다
+ */
+export const labelAway = (from: IPoint, to: IPoint, ratio: number, otherRatio: number) => {
+  const x = to.lng - from.lng;
+  const y = -(to.lat - from.lat) / Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180);
+  const length = Math.hypot(x, y);
+  if (length === 0) return { x: 0, y: -1 };
+  const sign = otherRatio > ratio ? -1 : 1;
+  return { x: (sign * x) / length, y: (sign * y) / length };
+};
+
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;
 
 /** 상대가 보낸 것을 지도에서 봤다고 기기에 남긴다. 이것저것 탭의 지도 보기 버튼이 빨간 점을 끈다 */

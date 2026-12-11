@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -152,5 +152,43 @@ describe("tripRatio", () => {
     const other = { ...meeting, metAt: "2026-12-08T12:01:00Z" };
     expect(meetsAt(light, other)).toBe(false);
     expect(tripRatio(light, pause, Date.parse("2026-12-08T12:02:00Z"), other)).toBe(0);
+  });
+});
+
+describe("regionAt", () => {
+  const regions = [
+    { from: 0, name: "서울 강남구" },
+    { from: 0.4, name: "" },
+    { from: 0.6, name: "부산 해운대구" },
+  ];
+  it("간 몫이 들어 있는 구간의 이름을 준다", () => {
+    expect(regionAt(regions, 0)).toBe("서울 강남구");
+    expect(regionAt(regions, 0.39)).toBe("서울 강남구");
+    expect(regionAt(regions, 0.6)).toBe("부산 해운대구");
+    expect(regionAt(regions, 1)).toBe("부산 해운대구");
+  });
+  it("바다 위나 구간이 없으면 undefined다", () => {
+    expect(regionAt(regions, 0.5)).toBeUndefined();
+    expect(regionAt([], 0.5)).toBeUndefined();
+    expect(regionAt(undefined, 0.5)).toBeUndefined();
+  });
+});
+
+describe("labelAway", () => {
+  const seoul = { lat: 37.5, lng: 127 };
+  const busan = { lat: 35.1, lng: 129 };
+  it("상대가 앞에 있으면 온 쪽(북서)으로 띄운다", () => {
+    const away = labelAway(seoul, busan, 0.4, 0.6);
+    expect(away.x).toBeLessThan(0);
+    expect(away.y).toBeLessThan(0);
+    expect(Math.hypot(away.x, away.y)).toBeCloseTo(1);
+  });
+  it("상대를 지나쳤으면 가는 쪽(남동)으로 띄운다", () => {
+    const away = labelAway(seoul, busan, 0.6, 0.4);
+    expect(away.x).toBeGreaterThan(0);
+    expect(away.y).toBeGreaterThan(0);
+  });
+  it("출발지와 도착지가 같으면 위로 띄운다", () => {
+    expect(labelAway(seoul, seoul, 0, 0)).toEqual({ x: 0, y: -1 });
   });
 });
