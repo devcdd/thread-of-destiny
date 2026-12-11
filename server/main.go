@@ -54,6 +54,9 @@ type config struct {
 
 	// 어드민 화면과 /api/admin을 쓸 수 있는 사용자 ID. DEV_LOGIN이면 비워 둬도 누구나 쓴다.
 	AdminUserIDs []string
+
+	// 공공데이터포털 한국천문연구원 특일 정보의 인증키. 비우면 캘린더에 공휴일을 보여 주지 않는다.
+	HolidayAPIKey string
 }
 
 // HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
@@ -81,6 +84,7 @@ func loadConfig() (config, error) {
 		AppleSignInKeyID:  envOr("APPLE_SIGN_IN_KEY_ID", os.Getenv("APNS_KEY_ID")),
 		AppleSignInKey:    envOr("APPLE_SIGN_IN_KEY", os.Getenv("APNS_KEY")),
 		AdminUserIDs:      splitList(os.Getenv("ADMIN_USER_IDS")),
+		HolidayAPIKey:     os.Getenv("HOLIDAY_API_KEY"),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
@@ -127,6 +131,8 @@ type app struct {
 	kakaoAuthBase  string
 	kakaoAPIBase   string
 	kakaoLocalBase string
+	// 비우면 holidayAPIBase를 쓴다. 테스트가 가짜 API로 바꿔 끼운다.
+	holidayAPIBase string
 	usedAuthCodes  usedCodes
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
@@ -210,6 +216,7 @@ func main() {
 	go a.runPetAlerts(ctx)
 	go a.runMapMeetings(ctx)
 	go a.runTripRegionFill(ctx)
+	go a.runHolidayRefresh(ctx)
 	go a.runAccountPurge(ctx)
 	go a.runPhotoSweep(ctx)
 

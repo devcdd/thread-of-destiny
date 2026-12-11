@@ -51,6 +51,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = monthQuery.data?.gifts ?? [];
+  const holidays = monthQuery.data?.holidays ?? [];
   const error = monthQuery.error?.message ?? upcomingQuery.error?.message;
 
   const authorOf = (userId: string) =>
@@ -76,6 +77,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   };
 
   const itemsOf = (day: string) => ({
+    holidays: holidays.filter(h => h.day === day),
     anniversaries: anniversaries.filter(a => a.day === day),
     schedules: schedules.filter(s => coversDay(s, day)),
     gifts: gifts.filter(g => g.day === day),
@@ -160,6 +162,8 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               if (!day) return <span key={`blank-${index}`} />;
               const items = itemsOf(day);
               const labels = [
+                // 공휴일은 일정과 헷갈리지 않게 배경 없이 빨간 글자로만 쓴다.
+                ...items.holidays.map(h => ({ key: `holiday:${h.name}`, text: h.name, color: "var(--color-thread)", background: "transparent" })),
                 ...items.anniversaries.map(a => ({
                   key: a.key,
                   text: a.title,
@@ -199,7 +203,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                       className={cx(
                         "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
                         day === today && "bg-thread font-bold text-paper",
-                        day !== today && index % 7 === 0 && "text-thread/80",
+                        day !== today && (index % 7 === 0 || items.holidays.length > 0) && "text-thread/80",
                       )}
                     >
                       {Number(day.slice(8))}
@@ -231,7 +235,12 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
 
       <section className="mt-4">
         <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="font-bold">{formatDayLabel(selected)}</h2>
+          <h2 className="flex min-w-0 items-baseline gap-2 font-bold">
+            {formatDayLabel(selected)}
+            {selectedItems.holidays.length > 0 && (
+              <span className="truncate text-[0.85rem] font-normal text-thread/80">{selectedItems.holidays.map(h => h.name).join(", ")}</span>
+            )}
+          </h2>
           <Button variant="primary" onClick={() => setDialog({ kind: "new", day: selected })}>
             일정 추가
           </Button>

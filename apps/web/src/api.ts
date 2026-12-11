@@ -545,9 +545,15 @@ export interface IAnniversary {
   key: string;
 }
 
-/** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다 */
+/** 공휴일. 캘린더 화면에만 보이고 ics 내려받기와 구독에는 들어가지 않는다. 하루에 둘이 겹치면 두 건으로 온다 */
+export interface IHoliday {
+  day: string;
+  name: string;
+}
+
+/** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다. holidays는 예전 서버가 보내지 않는다 */
 export const listSchedules = (from: string, to: string) =>
-  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[] }>(`/api/schedules?from=${from}&to=${to}`);
+  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[]; holidays?: IHoliday[] }>(`/api/schedules?from=${from}&to=${to}`);
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 
