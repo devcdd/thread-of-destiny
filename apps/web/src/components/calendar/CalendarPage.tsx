@@ -141,8 +141,12 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">캘린더</h1>
       </PageHeader>
 
-      {/* 달력을 좌우로 밀면 이전 달과 다음 달로 넘긴다. */}
-      <section ref={calendarRef} className="scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] rounded-3xl border border-line bg-card p-3 sm:p-4" {...swipeMonth}>
+      {/* 달력을 좌우로 밀면 이전 달과 다음 달로 넘긴다. 좁은 화면에서는 페이지 여백과 카드 여백이 겹쳐 칸이 좁아져서, 카드를 화면 끝까지 펼친다. */}
+      <section
+        ref={calendarRef}
+        className="-mx-3 scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] border-y border-line bg-card px-1 py-3 sm:mx-0 sm:rounded-3xl sm:border sm:p-4"
+        {...swipeMonth}
+      >
         <div className="mb-2 flex items-center gap-1">
           <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
             <ChevronIcon direction="left" />
@@ -217,7 +221,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                     setSelected(day);
                   }}
                   className={cx(
-                    "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl p-1 text-left sm:min-h-20",
+                    "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
                     isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-paper",
                   )}
                 >
@@ -394,8 +398,8 @@ const chipBackgroundsOf = (color: string) => ({
   spanBackground: `color-mix(in srgb, ${color} 14%, var(--color-card))`,
 });
 
-// 달력 칸의 안쪽 여백(p-1)과 칸 사이 틈(gap-px)
-const CELL_PADDING = 4;
+// 달력 칸의 좌우 안쪽 여백(px-0.5)과 칸 사이 틈(gap-px)
+const CELL_PADDING = 2;
 const CELL_GAP = 1;
 
 /**
