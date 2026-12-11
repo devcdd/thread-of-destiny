@@ -310,6 +310,17 @@ body {
 }
 
 /* 금방 끝나는 로딩에서 문구가 번쩍이지 않게, 늦어질 때만 천천히 보인다 */
+/* 지도 왼쪽 아래 수단 테두리에서 차오르는 끝에 물결이 퍼져서 지금도 가는 중임을 보여 준다 */
+@keyframes ring-tip {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
 /* 지도에서 둘이 만나 멈춘 동안 그 자리에서 피어오르는 하트 */
 @keyframes meet-heart {
   0% {

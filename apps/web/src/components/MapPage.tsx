@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
@@ -429,82 +429,123 @@ interface ITripButtonsProps {
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
-const TRIP_BUTTON_CLASS =
-  "flex h-12 max-w-[calc(100vw-6rem)] items-center gap-2 rounded-full border-[3px] bg-[#fff6ec] pr-3.5 pl-1 text-left text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60";
+const TRIP_PILL_CLASS =
+  "absolute bottom-3 left-3 z-10 flex h-12 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
+const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 pr-3 pl-1 text-left active:opacity-60";
 
-const TripButtonText = ({ title, caption }: { title: string; caption: string }) => (
+const RING_RADIUS = 17;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** 수단 아이콘을 둘러싼 테두리가 그 사람 색으로 차오르며 얼마나 왔는지 보여 주고, 가는 동안은 차오르는 끝에서 물결이 퍼진다 */
+const ProgressRing = ({ progress, color, isMoving, children }: { progress: number; color: string; isMoving: boolean; children: ReactNode }) => {
+  const ratio = Math.min(1, Math.max(0, progress));
+  const filled = RING_LENGTH * ratio;
+  const angle = ratio * 2 * Math.PI;
+  return (
+    <span className="relative flex size-10 shrink-0 items-center justify-center">
+      <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 size-10 -rotate-90 overflow-visible">
+        <circle cx="20" cy="20" r={RING_RADIUS} fill="#fffdf8" stroke="#e8e1d6" strokeWidth="3" />
+        <circle
+          cx="20"
+          cy="20"
+          r={RING_RADIUS}
+          fill="none"
+          stroke={color}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={RING_LENGTH}
+          strokeDashoffset={RING_LENGTH - filled}
+        />
+        {/* 차오르는 끝에 사람 색 점을 두고 거기서 물결이 퍼진다. svg를 -90도 돌려 두어서 0도가 12시 방향이다. */}
+        {isMoving && (
+          <g transform={`translate(${20 + RING_RADIUS * Math.cos(angle)} ${20 + RING_RADIUS * Math.sin(angle)})`}>
+            <circle r="3" fill={color} className="origin-center animate-[ring-tip_1.6s_ease-out_infinite] [transform-box:fill-box] motion-reduce:hidden" />
+            <circle r="2.5" fill={color} stroke="#fff" strokeWidth="1" />
+          </g>
+        )}
+      </svg>
+      <span className="relative">{children}</span>
+    </span>
+  );
+};
+
+const TripPillText = ({ title, caption }: { title: string; caption: string }) => (
   <span className="min-w-0 leading-tight">
     <span className="block truncate text-[0.7rem] text-[#736f68]">{title}</span>
-    <span className="block truncate text-[0.85rem] font-bold">{caption}</span>
+    <span className="block truncate text-[0.8rem] font-bold">{caption}</span>
   </span>
 );
 
 /**
- * 지도 왼쪽 아래에서 가는 것마다 누가 보낸 무엇이 어디를 지나는지 보여 주고, 누르면 그 자리로 옮긴다. 상대 것이 위, 내 것이 아래에 쌓인다.
- * 둘이 실 위에서 만나 머무는 동안은 한 버튼으로 합친다
+ * 지도 왼쪽 아래 알약 하나에 가는 것마다 누가 보낸 무엇이 어디를 지나는지 구분선으로 나눠 보여 주고, 누르면 그 자리로 옮긴다. 내 것이 왼쪽, 상대 것이 오른쪽이다.
+ * 둘이 실 위에서 만나 머무는 동안은 한 칸으로 합친다
  */
 const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, onFocus, onFocusMeeting }: ITripButtonsProps) => {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     setNow(Date.now() + clockOffset);
-    // 지역은 몇 분에 한 번 바뀌어서 1초마다 다시 봐도 충분하다.
+    // 지역과 테두리는 천천히 바뀌어서 1초마다 다시 봐도 충분하다.
     const timer = window.setInterval(() => setNow(Date.now() + clockOffset), 1000);
     return () => clearInterval(timer);
   }, [clockOffset]);
 
+  const items = [...trips]
+    .sort((a, b) => Number(b.fromMe) - Number(a.fromMe))
+    .flatMap(trip => {
+      const traveler = travelerOf(trip);
+      if (!traveler) return [];
+      const Icon = TRAVELER_ICONS[traveler.id];
+      const ratio = tripRatio(trip, pace, now, meeting);
+      const isMoving = now < Date.parse(trip.arrivesAt) && !isTripPaused(trip, pace, now);
+      const ring = (
+        <ProgressRing progress={ratio} color={trip.fromMe ? colors.mine : colors.partner} isMoving={isMoving}>
+          <Icon className="size-7" />
+        </ProgressRing>
+      );
+      return [{ trip, traveler, ratio, ring }];
+    });
+
   const together = meeting && trips.length === 2 && trips.every(trip => meetsAt(trip, meeting) && isTripPaused(trip, pace, now)) ? meeting : undefined;
   const mine = trips.find(trip => trip.fromMe);
   if (together && mine) {
-    const icons = [...trips].sort((a, b) => Number(b.fromMe) - Number(a.fromMe)).map(trip => travelerOf(trip));
     const place = regionAt(mine.regions, ratioBetween(mine.from, mine.to, together.at));
     return (
-      <div className="absolute bottom-3 left-3 z-10">
+      <div className={TRIP_PILL_CLASS}>
         <button
           type="button"
           aria-label={`${partnerName}님과 만난 곳 보기${place ? `, ${place}` : ""}`}
           onClick={() => onFocusMeeting(together.at)}
-          className={cx(TRIP_BUTTON_CLASS, "border-thread")}
+          className={TRIP_PILL_BUTTON_CLASS}
         >
           <span className="flex shrink-0">
-            {icons.map((traveler, index) => {
-              if (!traveler) return null;
-              const Icon = TRAVELER_ICONS[traveler.id];
-              return <Icon key={index} className={cx("size-8", index > 0 && "-ml-3")} />;
-            })}
+            {items.map((item, index) => (
+              <span key={item.trip.id} className={cx(index > 0 && "-ml-2.5")}>
+                {item.ring}
+              </span>
+            ))}
           </span>
-          <TripButtonText title={`${partnerName}님과 만나는 중`} caption={place ?? "실 위에서 만났어요"} />
+          <TripPillText title={`${partnerName}님과 만나는 중`} caption={place ?? "실 위에서 만났어요"} />
         </button>
       </div>
     );
   }
 
   return (
-    <ul className="absolute bottom-3 left-3 z-10 flex flex-col items-start gap-2">
-      {[...trips]
-        .sort((a, b) => Number(a.fromMe) - Number(b.fromMe))
-        .map(trip => {
-          const traveler = travelerOf(trip);
-          if (!traveler) return null;
-          const Icon = TRAVELER_ICONS[traveler.id];
-          const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
-          const isArrived = now >= Date.parse(trip.arrivesAt);
-          const caption = isArrived ? "도착했어요" : (regionAt(trip.regions, tripRatio(trip, pace, now, meeting)) ?? "가는 중");
-          return (
-            <li key={trip.id}>
-              <button
-                type="button"
-                aria-label={`${title} 있는 곳 보기, ${caption}`}
-                onClick={() => onFocus(trip)}
-                className={TRIP_BUTTON_CLASS}
-                style={{ borderColor: trip.fromMe ? colors.mine : colors.partner }}
-              >
-                <Icon className="size-8 shrink-0" />
-                <TripButtonText title={title} caption={caption} />
-              </button>
-            </li>
-          );
-        })}
-    </ul>
+    <div className={TRIP_PILL_CLASS}>
+      {items.map(({ trip, traveler, ratio, ring }, index) => {
+        const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
+        const caption = now >= Date.parse(trip.arrivesAt) ? "도착했어요" : (regionAt(trip.regions, ratio) ?? "가는 중");
+        return (
+          <Fragment key={trip.id}>
+            {index > 0 && <span aria-hidden className="h-7 w-px shrink-0 bg-[#e8e1d6]" />}
+            <button type="button" aria-label={`${title} 있는 곳 보기, ${caption}`} onClick={() => onFocus(trip)} className={TRIP_PILL_BUTTON_CLASS}>
+              {ring}
+              <TripPillText title={title} caption={caption} />
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
   );
 };
 
