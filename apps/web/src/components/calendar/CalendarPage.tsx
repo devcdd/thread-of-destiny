@@ -17,10 +17,13 @@ import { useHorizontalSwipe } from "../useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
+import { isMultiDay, layoutWeek, type ISpanSlot } from "./spanLayout";
 import { SubscribeDialog } from "./SubscribeDialog";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
+
+const LABEL_CLASS = "rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
 
 // 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
 const CELL_GIFTS = 3;
@@ -68,11 +71,11 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const paintOf = (s: ISchedule) => {
     if (!s.together) {
       const color = authorOf(s.authorId).color;
-      return { bar: color, chipColor: inkOf(color), chipBackground: `color-mix(in srgb, ${color} 14%, transparent)` };
+      return { bar: color, chipColor: inkOf(color), ...chipBackgroundsOf(color) };
     }
     // 칸이 좁아 그라디언트 글자는 잘 안 읽혀서, 라벨은 두 사람 색을 반씩 섞은 한 색으로 칠한다.
     const blended = `color-mix(in srgb, ${colors.mine}, ${colors.partner})`;
-    return { bar: togetherBar, chipColor: inkOf(blended), chipBackground: `color-mix(in srgb, ${blended} 14%, transparent)` };
+    return { bar: togetherBar, chipColor: inkOf(blended), ...chipBackgroundsOf(blended) };
   };
 
   /** 반복하는 일정은 연 회차를 다시 찾는다. 고쳐서 그 회차가 없어졌으면 남은 회차 중 하나를 보여 준다 */
@@ -176,11 +179,13 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
           ))}
         </div>
         <div className="grid grid-cols-7 gap-px">
-          {monthGrid(month)
-            .flat()
-            .map((day, index) => {
+          {monthGrid(month).flatMap((week, weekIndex) => {
+            const spans = layoutWeek(week, schedules, new Set(gifts.map(g => g.day)));
+            return week.map((day, weekday) => {
+              const index = weekIndex * 7 + weekday;
               if (!day) return <span key={`blank-${index}`} />;
               const items = itemsOf(day);
+              const lanes = spans.lanes.get(day) ?? [];
               const labels = [
                 // 공휴일과 기념일은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 쉬는 날만 빨갛게 칠한다.
                 ...(marks.holidays ? items.holidays : []).map(h => ({ key: `holiday:${h.name}`, text: h.name, color: "var(--color-thread)", background: "transparent" })),
@@ -191,14 +196,18 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                   color: "var(--color-thread)",
                   background: "color-mix(in srgb, var(--color-thread) 14%, transparent)",
                 })),
-                ...items.schedules.map(s => {
+                ...items.schedules.filter(s => !isMultiDay(s)).map(s => {
                   const paint = paintOf(s);
                   return { key: keyOf(s), text: s.title, color: paint.chipColor, background: paint.chipBackground };
                 }),
               ];
               const isSelected = day === selected;
               // 선물 줄이 들어간 칸은 일정 이름을 한 줄 덜 넣어서 칸 높이가 다른 칸과 같게 둔다.
-              const cellLabels = items.gifts.length > 0 ? CELL_ITEMS - 1 : CELL_ITEMS;
+              const hasGiftRow = spans.giftRowDays.has(day);
+              const cellLabels = hasGiftRow ? CELL_ITEMS - 1 : CELL_ITEMS;
+              // 여러 날 일정은 줄을 맞춰야 칸끼리 막대가 이어져서, 위에 줄 순서대로 먼저 두고 빈 줄은 자리만 둔다.
+              const entries = [...Array.from(lanes, slot => slot ?? null), ...labels];
+              const hiddenCount = entries.slice(cellLabels).filter(Boolean).length;
               return (
                 <button
                   key={day}
@@ -230,6 +239,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                       {Number(day.slice(8))}
                     </span>
                   )}
+                  {hasGiftRow && items.gifts.length === 0 && <span aria-hidden className="h-[18px] shrink-0 sm:h-6" />}
                   {items.gifts.length > 0 && (
                     // 그날 주고받은 선물. 날짜 아래 한 줄에 작게 겹쳐 둔다.
                     <span className="flex justify-center -space-x-1.5">
@@ -238,19 +248,24 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                       ))}
                     </span>
                   )}
-                  {labels.slice(0, cellLabels).map(label => (
-                    <span
-                      key={label.key}
-                      className="overflow-hidden rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]"
-                      style={{ color: label.color, background: label.background }}
-                    >
-                      {label.text}
-                    </span>
-                  ))}
-                  {labels.length > cellLabels && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{labels.length - cellLabels}</span>}
+                  {entries.slice(0, cellLabels).map((entry, lane) =>
+                    !entry ? (
+                      <span key={`lane-${lane}`} aria-hidden className={cx(LABEL_CLASS, "invisible")}>
+                        {"\u00a0"}
+                      </span>
+                    ) : "schedule" in entry ? (
+                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule)} />
+                    ) : (
+                      <span key={entry.key} className={cx(LABEL_CLASS, "overflow-hidden")} style={{ color: entry.color, background: entry.background }}>
+                        {entry.text}
+                      </span>
+                    ),
+                  )}
+                  {hiddenCount > 0 && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{hiddenCount}</span>}
                 </button>
               );
-            })}
+            });
+          })}
         </div>
       </section>
 
@@ -372,6 +387,51 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
     <path d="M16.3 9.4C14.5 5.7 10.9 4.4 8 5.5 4.7 6.8 3.5 10.8 5.1 14.6c1.9 4.4 6.3 9 10.7 13 4.8-3.7 9.6-8.2 11.3-12.8 1.5-4.2.1-8.2-3.4-9.3-2.8-.9-6.1.6-8.1 4.3" />
   </svg>
 );
+
+/** 일정 라벨 배경. 여러 날 막대는 조각끼리 겹쳐도 같은 색이 되게 카드 색에 섞은 불투명한 색을 쓴다 */
+const chipBackgroundsOf = (color: string) => ({
+  chipBackground: `color-mix(in srgb, ${color} 14%, transparent)`,
+  spanBackground: `color-mix(in srgb, ${color} 14%, var(--color-card))`,
+});
+
+// 달력 칸의 안쪽 여백(p-1)과 칸 사이 틈(gap-px)
+const CELL_PADDING = 4;
+const CELL_GAP = 1;
+
+/**
+ * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백과 틈을 덮어 옆 조각에 붙인다.
+ * 이름은 주마다 첫 조각에만 쓰고, 그 주에서 막대가 끝나는 곳까지 넘쳐 보이게 둔다.
+ */
+const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: { chipColor: string; spanBackground: string } }) => {
+  // 칸 너비가 소수점 픽셀이라 딱 맞대면 틈이 비쳐서 1px 겹친다. 겹친 곳이 진해지지 않게 배경은 불투명한 spanBackground를 쓴다.
+  const reachRight = slot.joinsNext ? CELL_PADDING + CELL_GAP + 1 : 0;
+  const reachLeft = slot.joinsPrev ? CELL_PADDING : 0;
+  // 첫 조각 너비(100%)에서 막대 전체 너비를 구한다. 양쪽 px-0.5만큼 글자 자리를 줄인다.
+  const textWidth = `calc(${slot.length} * (100% - ${reachRight}px) + ${(slot.length - 1) * (CELL_PADDING * 2 + CELL_GAP) - 4}px)`;
+  return (
+    <span
+      className={cx(LABEL_CLASS, "relative")}
+      style={{
+        background: paint.spanBackground,
+        marginLeft: -reachLeft,
+        marginRight: -reachRight,
+        // 앞뒤 달이나 앞뒤 주에서 이어지는 쪽은 모서리를 각지게 둬서 끊긴 게 아니라 이어진다는 걸 보인다.
+        borderTopLeftRadius: day === slot.schedule.startsOn ? undefined : 0,
+        borderBottomLeftRadius: day === slot.schedule.startsOn ? undefined : 0,
+        borderTopRightRadius: day === slot.schedule.endsOn ? undefined : 0,
+        borderBottomRightRadius: day === slot.schedule.endsOn ? undefined : 0,
+      }}
+    >
+      {"\u00a0"}
+      {slot.isHead && (
+        // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
+        <span className="pointer-events-none absolute top-0 left-0.5 z-[1] overflow-hidden text-ellipsis" style={{ width: textWidth, color: paint.chipColor }}>
+          {slot.schedule.title}
+        </span>
+      )}
+    </span>
+  );
+};
 
 /** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다 */
 const ColorBar = ({ color }: { color: string }) => <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }} />;
