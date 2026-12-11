@@ -162,7 +162,6 @@ const TripMarker = ({
   clockOffset,
   pace,
   meeting,
-  partnerName,
   color,
   onClaim,
   onFocus,
@@ -177,7 +176,6 @@ const TripMarker = ({
   pace: IMeetPace;
   /** 가장 최근에 만난 때와 자리. 거기서 멈춘 동안은 마커를 그 자리에 둔다 */
   meeting: IMapState["meeting"];
-  partnerName: string;
   /** 보낸 사람의 색. 이름표의 수단 이름과 배경을 칠한다 */
   color: string;
   onClaim: (trip: IMapTrip) => void;
@@ -246,24 +244,23 @@ const TripMarker = ({
   if (!traveler) return null;
   const Icon = TRAVELER_ICONS[traveler.id];
   const arrived = remaining <= 0;
-  const owner = trip.fromMe ? "" : `${partnerName}님의 `;
   const name = <span style={{ color }}>{traveler.name}</span>;
+  const left = `${formatTravelTime(remaining)} 남음`;
+  // 누가 보낸 것인지는 이름 색으로 알 수 있어서 이름표에는 수단 이름만 쓴다. 지나는 곳을 알면 남은 시간을 그 옆으로 내린다.
+  const caption = region && !arrived ? `${region} · ${left}` : undefined;
   const label = arrived ? (
     trip.fromMe ? (
       "도착! 눌러서 완주 확인"
     ) : (
-      <>
-        {owner}
-        {name} 도착!
-      </>
+      <>{name} 도착!</>
     )
+  ) : caption ? (
+    name
   ) : (
     <>
-      {owner}
-      {name} · {formatTravelTime(remaining)} 남음
+      {name} · {left}
     </>
   );
-  const passing = region && !arrived ? `${region} 지나는 중` : undefined;
   const away = isOtherAhead === undefined ? undefined : labelAway(from, to, isOtherAhead ? 0 : 1, isOtherAhead ? 1 : 0);
   // 상대 쪽 것과 함께 가면 아이콘 가운데에서 반대쪽으로 비켜난 곳에 이름표의 가까운 모서리를 붙인다.
   const awayStyle: CSSProperties | undefined = away && {
@@ -279,14 +276,14 @@ const TripMarker = ({
           isPaused && "hidden",
           "absolute px-2 py-0.5 text-center text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
           !awayStyle && "bottom-full left-1/2 mb-0.5 -translate-x-1/2",
-          passing ? "rounded-xl" : "rounded-full",
+          caption ? "rounded-xl" : "rounded-full",
           arrived && trip.fromMe ? "bg-thread text-white" : "text-ink",
         )}
         // 지도가 비치지 않게 투명도 대신 카드 색에 보낸 사람 색을 조금 섞는다.
         style={{ ...awayStyle, ...(arrived && trip.fromMe ? undefined : { background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }) }}
       >
         <span className="block">{label}</span>
-        {passing && <span className="block text-[0.7rem] font-medium text-muted">{passing}</span>}
+        {caption && <span className="block text-[0.7rem] font-medium text-muted">{caption}</span>}
       </span>
       {/* 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다. */}
       {/* 만나서 멈춘 동안은 온 쪽으로 반 칸 비켜 서서 둘이 나란히 마주 보고, 서로에게 기대듯 기운다. */}
@@ -902,7 +899,6 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             clockOffset={clockOffset}
             pace={pace}
             meeting={mapState?.meeting ?? null}
-            partnerName={partnerName}
             color={trip.fromMe ? colors.mine : colors.partner}
             onClaim={claim}
             onFocus={moveTo}
