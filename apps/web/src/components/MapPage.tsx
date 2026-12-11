@@ -686,7 +686,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
                 className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
               >
                 <div className="flex items-center gap-1 pl-1">
-                  <p className="min-w-0 flex-1 font-bold">상대에게 가려면 얼마나 걸릴까요?</p>
+                  <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
                   <button
                     type="button"
                     aria-label="이동 수단 설명"
@@ -709,7 +709,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             )}
             <button
               type="button"
-              aria-label="상대에게 가는 데 걸리는 시간"
+              aria-label="상대방 찾아가기"
               aria-expanded={isGuideOpen}
               aria-controls="travel-guide"
               onClick={() => setGuideOpen(open => !open)}
