@@ -35,9 +35,8 @@ final class NativeMap: NSObject {
         let layerID: String
         /// 웹이 지금 보여 달라는 그림
         var wanted: String
-        /// 지도에 걸려 있는 그림과 몇 번째 장인지. 새 그림을 뜨는 동안은 앞의 그림을 그대로 둔다
+        /// 지도에 걸려 있는 그림. 새 그림을 뜨는 동안은 앞의 그림을 그대로 둔다
         var shown: MapSprites.Sprite?
-        var shownKey = ""
         /// 지도에 걸어 둔 스타일
         var style = ""
         /// 위치를 공유받아 따라가는 마커의 ID. 이름표는 수단을 따라가서 따로 옮기지 않는다
@@ -70,9 +69,9 @@ final class NativeMap: NSObject {
     private var scene: Scene?
     private var trips: Trips?
     private var markers: [String: Marker] = [:]
-    // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 "세대|그림 key"다.
-    private var styles: [String: [String]] = [:]
-    private var animationTimer: Timer?
+    // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 그림의 serial이다.
+    private var styles: [Int: [String]] = [:]
+    private var frameLink: CADisplayLink?
     /// 웹이 따라가 달라고 한 수단의 trip ID와, 그 수단으로 카메라를 옮기기 시작했는지
     private var followedTrip: String?
     private var isFollowStarted = false
@@ -356,13 +355,10 @@ final class NativeMap: NSObject {
         guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return nil }
         var marker = markers[id] ?? Marker(layerID: layerID, wanted: ref.key)
         marker.wanted = ref.key
-        if let sprite = sprites.sprite(ref) {
-            marker.shown = sprite
-            marker.shownKey = ref.key
-        }
+        if let sprite = sprites.sprite(ref) { marker.shown = sprite }
         defer { markers[id] = marker }
         guard let sprite = marker.shown else { return nil }
-        let style = styleID(sprite, key: marker.shownKey, frame: Self.frameIndex(sprite))
+        let style = styleID(sprite, frame: Self.frameIndex(sprite))
         if let existing = layer.getPoi(poiID: id) {
             if marker.style != style { existing.changeStyle(styleID: style, enableTransition: false) }
             marker.style = style
@@ -486,28 +482,27 @@ final class NativeMap: NSObject {
         }
     }
 
-    private static func frameIndex(_ sprite: MapSprites.Sprite) -> Int {
+    private static func frameIndex(_ sprite: MapSprites.Sprite, at time: CFTimeInterval = CACurrentMediaTime()) -> Int {
         guard sprite.frames.count > 1, sprite.interval > 0 else { return 0 }
-        return Int(CACurrentMediaTime() / sprite.interval) % sprite.frames.count
+        return Int(time / sprite.interval) % sprite.frames.count
     }
 
-    /// 그림의 장마다 스타일을 한 번만 올린다
-    private func styleID(_ sprite: MapSprites.Sprite, key: String, frame: Int) -> String {
-        let entry = "\(sprite.generation)|\(key)"
-        if let ids = styles[entry] { return ids[frame] }
+    /// 그림의 장마다 스타일을 한 번만 올린다. 지운 이름을 다시 올리면 SDK가 지우기와 올리기를 어떤 차례로 할지 몰라서, 그림을 뜰 때마다 새로 매긴 serial로 짓는다
+    private func styleID(_ sprite: MapSprites.Sprite, frame: Int) -> String {
+        if let ids = styles[sprite.serial] { return ids[frame] }
         let labels = map?.getLabelManager()
-        let ids = sprite.frames.indices.map { "\(entry)#\($0)" }
+        let ids = sprite.frames.indices.map { "\(sprite.serial)#\($0)" }
         for (index, image) in sprite.frames.enumerated() {
             labels?.addPoiStyle(PoiStyle(styleID: ids[index], styles: [PerLevelPoiStyle(iconStyle: PoiIconStyle(symbol: image, anchorPoint: sprite.anchor), level: 0)]))
         }
-        styles[entry] = ids
+        styles[sprite.serial] = ids
         return ids[frame]
     }
 
-    /// 더 쓰지 않는 그림과 스타일을 치우고, 움직이는 그림이 있으면 장을 넘길 타이머를 돌린다
+    /// 더 쓰지 않는 그림과 스타일을 치우고, 움직이는 그림이 있으면 화면을 그릴 때마다 장을 넘긴다
     private func tidy() {
         sprites.retain(Set(markers.values.map(\.wanted)))
-        let inUse = Set(markers.values.compactMap { marker in marker.shown.map { "\($0.generation)|\(marker.shownKey)" } })
+        let inUse = Set(markers.values.compactMap { $0.shown?.serial })
         let stale = styles.filter { !inUse.contains($0.key) }
         if !stale.isEmpty {
             stale.keys.forEach { styles[$0] = nil }
@@ -521,20 +516,22 @@ final class NativeMap: NSObject {
         }
         let isAnimating = markers.values.contains { ($0.shown?.frames.count ?? 0) > 1 }
         if !isAnimating {
-            animationTimer?.invalidate()
-            animationTimer = nil
-        } else if animationTimer == nil {
-            animationTimer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.advanceFrames() }
-            }
+            frameLink?.invalidate()
+            frameLink = nil
+        } else if frameLink == nil {
+            // 타이머로 넘기면 화면이 바뀌는 때와 어긋나 장마다 머무는 시간이 들쭉날쭉하다. 화면을 그릴 때마다 그 화면이 보일 시각의 장을 건다.
+            let link = CADisplayLink(target: FrameTicker(self), selector: #selector(FrameTicker.tick(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            link.add(to: .main, forMode: .common)
+            frameLink = link
         }
     }
 
-    private func advanceFrames() {
+    fileprivate func advanceFrames(at time: CFTimeInterval) {
         guard let labels = map?.getLabelManager() else { return }
         for (id, marker) in markers {
             guard let sprite = marker.shown, sprite.frames.count > 1 else { continue }
-            let style = styleID(sprite, key: marker.shownKey, frame: Self.frameIndex(sprite))
+            let style = styleID(sprite, frame: Self.frameIndex(sprite, at: time))
             guard style != marker.style else { continue }
             labels.getLabelLayer(layerID: marker.layerID)?.getPoi(poiID: id)?.changeStyle(styleID: style, enableTransition: false)
             markers[id]?.style = style
@@ -543,8 +540,8 @@ final class NativeMap: NSObject {
 
     private func clearMarkers() {
         stopFollowing()
-        animationTimer?.invalidate()
-        animationTimer = nil
+        frameLink?.invalidate()
+        frameLink = nil
         chains.keys.forEach(cancelChain)
         markers = [:]
         guard let map else { return }
@@ -811,6 +808,21 @@ private extension UIColor {
     convenience init?(hex: String?) {
         guard let hex, hex.count == 7, hex.hasPrefix("#"), let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
         self.init(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
+    }
+}
+
+/// CADisplayLink는 target을 붙잡아 두어서, NativeMap을 약하게 가리키는 대리인을 건다
+@MainActor
+private final class FrameTicker: NSObject {
+    weak var map: NativeMap?
+
+    init(_ map: NativeMap) {
+        self.map = map
+    }
+
+    @objc func tick(_ link: CADisplayLink) {
+        guard let map else { return link.invalidate() }
+        map.advanceFrames(at: link.targetTimestamp)
     }
 }
 
