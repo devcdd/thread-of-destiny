@@ -7,11 +7,13 @@ import { haptic } from "../../haptics";
 import { josa } from "../../josa";
 import { useSchedules } from "../../queries";
 import { navigate } from "../../router";
+import { useCalendarMarks } from "../../settings";
 import { GiftArt } from "../gifts/GiftArt";
 import { PageFooter } from "../PageFooter";
 import { PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
-import { Button, ChevronIcon, cx, smoothScroll } from "../ui";
+import { Button, ChevronIcon, cx, GearIcon, smoothScroll } from "../ui";
+import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "./download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { SubscribeDialog } from "./SubscribeDialog";
@@ -27,7 +29,7 @@ const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.e
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
-type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" };
+type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" };
 
 interface ICalendarPageProps {
   me: IMe;
@@ -42,6 +44,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const [month, setMonth] = useState(monthOf(initialDay ?? today));
   const [dialog, setDialog] = useState<TDialog>();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [marks, setMarks] = useCalendarMarks();
   const calendarRef = useRef<HTMLElement>(null);
   const toast = useToast();
 
@@ -52,6 +55,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = monthQuery.data?.gifts ?? [];
   const holidays = monthQuery.data?.holidays ?? [];
+  const specialDays = marks.specialDays ? (monthQuery.data?.specialDays ?? []) : [];
   const error = monthQuery.error?.message ?? upcomingQuery.error?.message;
 
   const authorOf = (userId: string) =>
@@ -78,11 +82,16 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
 
   const itemsOf = (day: string) => ({
     holidays: holidays.filter(h => h.day === day),
+    specialDays: specialDays.filter(h => h.day === day),
     anniversaries: anniversaries.filter(a => a.day === day),
     schedules: schedules.filter(s => coversDay(s, day)),
     gifts: gifts.filter(g => g.day === day),
   });
   const selectedItems = itemsOf(selected);
+  const selectedMarks = [
+    ...(marks.holidays ? selectedItems.holidays.map(h => ({ name: h.name, isHoliday: true })) : []),
+    ...selectedItems.specialDays.map(h => ({ name: h.name, isHoliday: false })),
+  ];
 
   // 반복하는 일정은 목록이 같은 일정으로 덮이지 않게 가장 가까운 회차 하나만 둔다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다.
   const upcomingSchedules = (upcomingQuery.data?.schedules ?? []).filter(
@@ -147,6 +156,14 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
           >
             오늘
           </Button>
+          <button
+            type="button"
+            aria-label="캘린더 설정"
+            onClick={() => setDialog({ kind: "settings" })}
+            className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60"
+          >
+            <GearIcon />
+          </button>
         </div>
         <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
           {WEEKDAY_LABELS.map((label, index) => (
@@ -162,8 +179,9 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               if (!day) return <span key={`blank-${index}`} />;
               const items = itemsOf(day);
               const labels = [
-                // 공휴일은 일정과 헷갈리지 않게 배경 없이 빨간 글자로만 쓴다.
-                ...items.holidays.map(h => ({ key: `holiday:${h.name}`, text: h.name, color: "var(--color-thread)", background: "transparent" })),
+                // 공휴일과 기념일은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 쉬는 날만 빨갛게 칠한다.
+                ...(marks.holidays ? items.holidays : []).map(h => ({ key: `holiday:${h.name}`, text: h.name, color: "var(--color-thread)", background: "transparent" })),
+                ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent" })),
                 ...items.anniversaries.map(a => ({
                   key: a.key,
                   text: a.title,
@@ -237,8 +255,15 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="flex min-w-0 items-baseline gap-2 font-bold">
             {formatDayLabel(selected)}
-            {selectedItems.holidays.length > 0 && (
-              <span className="truncate text-[0.85rem] font-normal text-thread/80">{selectedItems.holidays.map(h => h.name).join(", ")}</span>
+            {selectedMarks.length > 0 && (
+              <span className="truncate text-[0.85rem] font-normal">
+                {selectedMarks.map((mark, index) => (
+                  <span key={mark.name} className={mark.isHoliday ? "text-thread/80" : "text-muted"}>
+                    {index > 0 && ", "}
+                    {mark.name}
+                  </span>
+                ))}
+              </span>
             )}
           </h2>
           <Button variant="primary" onClick={() => setDialog({ kind: "new", day: selected })}>
@@ -320,6 +345,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
         <ScheduleDialog newDay={dialog.day} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
       {dialog?.kind === "subscribe" && <SubscribeDialog onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "settings" && <CalendarSettingsDialog marks={marks} onChange={setMarks} onClose={() => setDialog(undefined)} />}
       <PageFooter />
     </main>
   );

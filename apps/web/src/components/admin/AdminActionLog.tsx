@@ -13,6 +13,8 @@ const ACTION_LABELS: Record<TAdminActionKind, string> = {
   unlink: "연결 해제",
   "patch-note-save": "패치노트 저장",
   "patch-note-delete": "패치노트 삭제",
+  "special-day-save": "기념일 저장",
+  "special-day-delete": "기념일 삭제",
 };
 
 /** 누가 언제 무엇을 했는지. 지워진 계정은 닉네임 대신 ID만 남는다 */

@@ -19,6 +19,7 @@ import { josa } from "../josa";
 import { queryKeys } from "../queries";
 import { AdminActionLog } from "./admin/AdminActionLog";
 import { AdminPatchNotes } from "./admin/AdminPatchNotes";
+import { AdminSpecialDays } from "./admin/AdminSpecialDays";
 import { AdminStatus } from "./admin/AdminStatus";
 import { AdminTrends } from "./admin/AdminTrends";
 import { ConfirmModal } from "./admin/ConfirmModal";
@@ -42,12 +43,13 @@ const SUMMARY_TILES: { key: keyof IAdminSummary; label: string }[] = [
   { key: "deletedMonth", label: "최근 30일 계정 삭제" },
 ];
 
-type TAdminTab = "overview" | "users" | "patch-notes" | "actions";
+type TAdminTab = "overview" | "users" | "patch-notes" | "special-days" | "actions";
 
 const TABS: { id: TAdminTab; label: string }[] = [
   { id: "overview", label: "현황" },
   { id: "users", label: "유저" },
   { id: "patch-notes", label: "패치노트" },
+  { id: "special-days", label: "기념일" },
   { id: "actions", label: "작업 기록" },
 ];
 
@@ -69,6 +71,7 @@ export const AdminPage = () => {
         {tab === "overview" && <Overview />}
         {tab === "users" && <Users />}
         {tab === "patch-notes" && <AdminPatchNotes />}
+        {tab === "special-days" && <AdminSpecialDays />}
         {tab === "actions" && <AdminActionLog />}
       </div>
     </main>

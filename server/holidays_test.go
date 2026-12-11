@@ -39,7 +39,7 @@ func TestParseHolidays(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := parseHolidays(http.StatusOK, []byte(c.body))
+			got, err := parseSpecialDays(http.StatusOK, []byte(c.body), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,11 +52,11 @@ func TestParseHolidays(t *testing.T) {
 
 func TestParseHolidaysErrors(t *testing.T) {
 	xml := `<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>`
-	if _, err := parseHolidays(http.StatusOK, []byte(xml)); err == nil || !strings.Contains(err.Error(), "SERVICE_KEY_IS_NOT_REGISTERED_ERROR") {
+	if _, err := parseSpecialDays(http.StatusOK, []byte(xml), true); err == nil || !strings.Contains(err.Error(), "SERVICE_KEY_IS_NOT_REGISTERED_ERROR") {
 		t.Fatalf("XML 오류의 메시지를 꺼내야 하는데 %v", err)
 	}
 	failed := `{"response":{"header":{"resultCode":"22","resultMsg":"LIMITED NUMBER OF SERVICE REQUESTS EXCEEDS ERROR."}}}`
-	if _, err := parseHolidays(http.StatusOK, []byte(failed)); err == nil || !strings.Contains(err.Error(), "22") {
+	if _, err := parseSpecialDays(http.StatusOK, []byte(failed), true); err == nil || !strings.Contains(err.Error(), "22") {
 		t.Fatalf("결과 코드가 00이 아니면 오류여야 하는데 %v", err)
 	}
 }
@@ -70,7 +70,7 @@ func TestFetchHolidaysDecodesEncodedKey(t *testing.T) {
 	defer srv.Close()
 	for _, key := range []string{"ab+c/d==", "ab%2Bc%2Fd%3D%3D"} {
 		a := &app{cfg: config{HolidayAPIKey: key}, httpClient: srv.Client(), holidayAPIBase: srv.URL}
-		if _, err := a.fetchHolidays(context.Background(), 2026); err != nil {
+		if _, err := a.fetchSpecialDays(context.Background(), "getRestDeInfo", 2026, true); err != nil {
 			t.Fatal(err)
 		}
 		if gotKey != "ab+c/d==" {

@@ -194,6 +194,9 @@ func main() {
 	if err := a.seedPatchNotes(ctx); err != nil {
 		log.Fatalf("seed patch notes: %v", err)
 	}
+	if err := a.seedSpecialDays(ctx); err != nil {
+		log.Fatalf("seed special days: %v", err)
+	}
 	if err := a.reencodeStoredAvatars(ctx); err != nil {
 		log.Fatalf("reencode avatars: %v", err)
 	}
@@ -373,6 +376,10 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/couples/{id}/unlink", a.requireAdmin(a.handleAdminUnlink))
 	mux.HandleFunc("PUT /api/admin/patch-notes/{day}", a.requireAdmin(a.handleAdminPutPatchNote))
 	mux.HandleFunc("DELETE /api/admin/patch-notes/{day}", a.requireAdmin(a.handleAdminDeletePatchNote))
+	mux.HandleFunc("GET /api/admin/special-days", a.requireAdmin(a.handleAdminListSpecialDays))
+	mux.HandleFunc("POST /api/admin/special-days", a.requireAdmin(a.handleAdminCreateSpecialDay))
+	mux.HandleFunc("PUT /api/admin/special-days/{id}", a.requireAdmin(a.handleAdminUpdateSpecialDay))
+	mux.HandleFunc("DELETE /api/admin/special-days/{id}", a.requireAdmin(a.handleAdminDeleteSpecialDay))
 	mux.HandleFunc("GET /api/admin/users", a.requireAdmin(a.handleAdminUsers))
 	mux.HandleFunc("GET /api/admin/pass-grants", a.requireAdmin(a.handleAdminPassGrants))
 	mux.HandleFunc("POST /api/admin/couples/{id}/passes", a.requireAdmin(a.handleAdminGrantPasses))

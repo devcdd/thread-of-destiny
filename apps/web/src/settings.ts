@@ -24,6 +24,7 @@ const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
 const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 const FOOD_SORT_KEY = "tod.foodSort";
+const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 
 const read = (key: string) => {
   try {
@@ -50,6 +51,29 @@ export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TO
 export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";
 
 export const markLikeHoldHintSeen = () => write(LIKE_HOLD_HINT_KEY, "true");
+
+export interface ICalendarMarks {
+  /** 공휴일 이름을 달력 칸에 쓸지. 꺼도 공휴일 날짜는 빨갛게 칠한다 */
+  holidays: boolean;
+  /** 어드민이 고른 기념일과 잡절을 보여 줄지 */
+  specialDays: boolean;
+}
+
+const readCalendarMarks = (): ICalendarMarks => {
+  try {
+    const stored = JSON.parse(read(CALENDAR_MARKS_KEY) ?? "{}") as Partial<ICalendarMarks>;
+    return { holidays: stored.holidays !== false, specialDays: stored.specialDays === true };
+  } catch {
+    return { holidays: true, specialDays: false };
+  }
+};
+
+/** 캘린더에 무엇을 표시할지. 이 기기에서만 쓰는 취향이다. 처음에는 공휴일만 켠다 */
+export const useCalendarMarks = () => {
+  const [marks, setMarks] = useState(readCalendarMarks);
+  useEffect(() => write(CALENDAR_MARKS_KEY, JSON.stringify(marks)), [marks]);
+  return [marks, setMarks] as const;
+};
 
 /** 먹도감 정렬. 마지막으로 고른 순서를 이 기기에서 기억한다 */
 export const useFoodSort = () => {

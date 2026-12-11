@@ -599,3 +599,23 @@ create table if not exists holidays (
     name text not null,
     primary key (day, name)
 );
+
+-- 천문연 특일 정보의 기념일과 잡절. 공휴일처럼 해마다 통째로 바꾼다. special_days가 이름으로 골라 쓴다.
+create table if not exists observance_dates (
+    day date not null,
+    name text not null,
+    primary key (day, name)
+);
+
+-- 캘린더에 보여 줄 기념일과 잡절. 모든 커플이 같은 목록을 보고 어드민이 고친다(special_days.go).
+-- 매년 날짜가 같으면 month, day를, 음력처럼 해마다 바뀌면 observance_dates의 이름(source_name)을 쓴다.
+create table if not exists special_days (
+    id uuid primary key default gen_random_uuid(),
+    name text not null,
+    month int check (month between 1 and 12),
+    day int check (day between 1 and 31),
+    source_name text,
+    enabled boolean not null default true,
+    created_at timestamptz not null default now(),
+    check ((source_name is null) = (month is not null and day is not null))
+);

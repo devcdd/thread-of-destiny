@@ -1,0 +1,41 @@
+import { haptic } from "../../haptics";
+import type { ICalendarMarks } from "../../settings";
+import { Modal } from "../ui";
+
+const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] = [
+  { key: "holidays", label: "공휴일 표시", caption: "설날, 추석, 크리스마스 같은 공휴일 이름을 보여 줘요. 꺼도 빨간 날은 그대로 빨갛게 보여요." },
+  { key: "specialDays", label: "기념일 표시", caption: "어버이날, 빼빼로데이, 발렌타인데이처럼 챙기면 좋은 날을 보여 줘요." },
+];
+
+/** 달력에 무엇을 같이 보여 줄지 고른다. 이 기기에만 저장한다 */
+export const CalendarSettingsDialog = ({
+  marks,
+  onChange,
+  onClose,
+}: {
+  marks: ICalendarMarks;
+  onChange: (marks: ICalendarMarks) => void;
+  onClose: () => void;
+}) => (
+  <Modal label="캘린더 설정" title="캘린더 설정" onClose={onClose}>
+    <div className="flex flex-col gap-4">
+      {OPTIONS.map(option => (
+        <label key={option.key} className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={marks[option.key]}
+            onChange={event => {
+              haptic("selection");
+              onChange({ ...marks, [option.key]: event.target.checked });
+            }}
+            className="mt-1 size-4 shrink-0 accent-ink"
+          />
+          <span className="min-w-0">
+            <span className="block font-bold">{option.label}</span>
+            <span className="block text-[0.85rem] break-keep text-muted">{option.caption}</span>
+          </span>
+        </label>
+      ))}
+    </div>
+  </Modal>
+);

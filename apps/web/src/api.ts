@@ -545,15 +545,17 @@ export interface IAnniversary {
   key: string;
 }
 
-/** 공휴일. 캘린더 화면에만 보이고 ics 내려받기와 구독에는 들어가지 않는다. 하루에 둘이 겹치면 두 건으로 온다 */
+/** 공휴일이나 어드민이 고른 기념일, 잡절. 캘린더 화면에만 보이고 ics 내려받기와 구독에는 들어가지 않는다. 하루에 둘이 겹치면 두 건으로 온다 */
 export interface IHoliday {
   day: string;
   name: string;
 }
 
-/** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다. holidays는 예전 서버가 보내지 않는다 */
+/** from과 to 사이에 걸친 일정과 기념일. 둘 다 포함한다. holidays와 specialDays는 예전 서버가 보내지 않는다 */
 export const listSchedules = (from: string, to: string) =>
-  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[]; holidays?: IHoliday[] }>(`/api/schedules?from=${from}&to=${to}`);
+  request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[]; holidays?: IHoliday[]; specialDays?: IHoliday[] }>(
+    `/api/schedules?from=${from}&to=${to}`,
+  );
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 
@@ -766,7 +768,7 @@ export interface IAdminStatus {
   startedAt: string;
 }
 
-export type TAdminActionKind = "passes" | "points" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete";
+export type TAdminActionKind = "passes" | "points" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete" | "special-day-save" | "special-day-delete";
 
 export interface IAdminAction {
   id: string;
@@ -802,6 +804,31 @@ export const adminSavePatchNote = (day: string, items: string[]) =>
   request<IPatchNote>(`/api/admin/patch-notes/${day}`, { method: "PUT", body: JSON.stringify({ items }) });
 
 export const adminDeletePatchNote = (day: string) => request<void>(`/api/admin/patch-notes/${day}`, { method: "DELETE" });
+
+/** 모든 커플의 캘린더에 보이는 기념일과 잡절. 날짜가 매년 같으면 month와 day를, 음력처럼 해마다 바뀌면 천문연 이름(sourceName)을 쓴다 */
+export interface IAdminSpecialDay {
+  id: string;
+  name: string;
+  month: number | null;
+  day: number | null;
+  sourceName: string | null;
+  enabled: boolean;
+  /** 오늘부터 가장 가까운 날. 천문연에서 아직 받지 못했으면 null */
+  next: string | null;
+}
+
+export type TSpecialDayInput = Pick<IAdminSpecialDay, "name" | "month" | "day" | "sourceName"> & { enabled?: boolean };
+
+/** sourceNames는 천문연에서 받아 둔 기념일과 잡절 이름이다 */
+export const getAdminSpecialDays = () => request<{ days: IAdminSpecialDay[]; sourceNames: string[] }>("/api/admin/special-days");
+
+export const adminCreateSpecialDay = (input: TSpecialDayInput) =>
+  request<IAdminSpecialDay>("/api/admin/special-days", { method: "POST", body: JSON.stringify(input) });
+
+export const adminUpdateSpecialDay = (id: string, input: TSpecialDayInput) =>
+  request<IAdminSpecialDay>(`/api/admin/special-days/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+export const adminDeleteSpecialDay = (id: string) => request<void>(`/api/admin/special-days/${id}`, { method: "DELETE" });
 
 /** 선물 상점의 한 가지. 가격은 서버가 정한다 */
 export interface IGiftItem {
