@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // 서버 이미지에 시간대 정보가 없어도 Asia/Seoul을 읽게 한다.
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -14,7 +16,9 @@ const (
 	// 끄적끄적 글과 직접 쓰기 답. 화면의 ENTRY_MAX_LENGTH와 맞춘다.
 	entryMaxRunes   = 5000
 	commentMaxRunes = 500
-	dayLayout       = "2006-01-02"
+	// 글 하나에 받는 서식 범위 수. 글자마다 서식을 따로 넣어도 닿기 어려운 수로 잡는다.
+	entryMaxMarks = 2000
+	dayLayout     = "2006-01-02"
 	// 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 화면의 GRACE_DAYS와 맞춘다.
 	graceDays = 2
 )
@@ -131,6 +135,50 @@ func cleanBody(s string, maxRunes int) (string, error) {
 		return "", fmt.Errorf("%d자까지 쓸 수 있습니다", maxRunes)
 	}
 	return s, nil
+}
+
+// mark는 끄적끄적 본문의 한 구간에 건 서식이다. 본문은 평문으로 두고 서식만 따로 저장해서 위젯, 푸시, 글자 수 통계는 서식을 몰라도 된다.
+// Start와 End는 앞뒤 공백을 자른 본문의 글자(rune) 위치이고 End는 구간에 들지 않는다.
+type mark struct {
+	Type  string `json:"type"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+}
+
+var markTypes = []string{"bold", "italic", "underline", "strike"}
+
+// cleanMarks는 raw를 기준으로 받은 서식을 cleanBody가 돌려준 text 기준으로 옮기고, 같은 서식끼리 겹치거나 맞닿은 구간을 합친다.
+// 본문 밖으로 나간 구간은 잘라 내고, 모르는 서식이 있으면 거절한다.
+func cleanMarks(raw, text string, marks []mark) ([]mark, error) {
+	if len(marks) > entryMaxMarks {
+		return nil, errors.New("서식이 너무 많습니다")
+	}
+	lead := utf8.RuneCountInString(raw[:len(raw)-len(strings.TrimLeftFunc(raw, unicode.IsSpace))])
+	length := utf8.RuneCountInString(text)
+	byType := map[string][]mark{}
+	for _, m := range marks {
+		if !slices.Contains(markTypes, m.Type) {
+			return nil, errors.New("알 수 없는 서식입니다")
+		}
+		m.Start, m.End = max(m.Start-lead, 0), min(m.End-lead, length)
+		if m.Start < m.End {
+			byType[m.Type] = append(byType[m.Type], m)
+		}
+	}
+	out := []mark{}
+	for _, kind := range markTypes {
+		spans := byType[kind]
+		slices.SortFunc(spans, func(a, b mark) int { return a.Start - b.Start })
+		for _, m := range spans {
+			if last := len(out) - 1; last >= 0 && out[last].Type == kind && m.Start <= out[last].End {
+				out[last].End = max(out[last].End, m.End)
+				continue
+			}
+			out = append(out, m)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b mark) int { return a.Start - b.Start })
+	return out, nil
 }
 
 // parseMonth는 캘린더가 보여 줄 달의 첫날과 다음 달 첫날을 돌려준다.

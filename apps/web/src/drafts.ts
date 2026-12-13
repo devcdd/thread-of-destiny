@@ -68,6 +68,15 @@ export const peekDraft = (key: string, initial = "") => {
   return value !== undefined && value !== initial ? value : undefined;
 };
 
+/**
+ * useDraft가 처음에 고르는 값. 입력 화면을 열기 전에 쓰던 글을 미리 보여 줄 때 쓴다.
+ * initialAt을 주면 그보다 먼저 남긴 초안은 버리고 처음 값을 쓴다. 다른 기기에서 더 나중에 임시저장한 글을 살리려는 것이다
+ */
+export const pickDraft = (key: string, initial = "", initialAt?: number) => {
+  const stored = readStored(key);
+  return stored && (initialAt === undefined || stored.savedAt > initialAt) ? stored.value : initial;
+};
+
 const prune = () => {
   try {
     for (const key of Object.keys(localStorage)) {
@@ -99,14 +108,10 @@ export const clearAllDrafts = () => {
 
 /**
  * useState처럼 쓰되 값을 key로 브라우저에 남긴다. 처음 값과 같거나 비면 지운다.
- * 보내기에 성공하면 clear를 불러 남은 초안을 지운다.
- * initialAt을 주면 그보다 먼저 남긴 초안은 버리고 처음 값을 쓴다. 다른 기기에서 더 나중에 임시저장한 글을 살리려는 것이다.
+ * 보내기에 성공하면 clear를 불러 남은 초안을 지운다. initialAt은 pickDraft와 같다.
  */
 export const useDraft = (key: string, initial = "", initialAt?: number) => {
-  const [value, setValue] = useState(() => {
-    const stored = readStored(key);
-    return stored && (initialAt === undefined || stored.savedAt > initialAt) ? stored.value : initial;
-  });
+  const [value, setValue] = useState(() => pickDraft(key, initial, initialAt));
   useEffect(() => {
     if (value.trim() && value !== initial) write(key, value);
     else clearDraft(key);

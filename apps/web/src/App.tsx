@@ -402,8 +402,9 @@ const AppBody = () => {
         const day = route.name === "diary" ? route.day : undefined;
         const side = route.name === "diary" ? route.side : undefined;
         const comment = route.name === "diary" ? route.comment : undefined;
+        const write = route.name === "diary" && route.write === true;
         return (
-          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} colors={colors} />
+          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} initialWrite={write} colors={colors} />
         );
       }
     }

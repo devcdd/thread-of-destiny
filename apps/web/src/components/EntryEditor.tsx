@@ -1,0 +1,295 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { deleteEntryDraft, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "../api";
+import { formatDayLabel, formatTime } from "../dates";
+import { useDraftPhotos } from "../draftPhotos";
+import { useDraft } from "../drafts";
+import { haptic } from "../haptics";
+import { decodeRich, encodeRich, lengthOf, sameRich, trimRich, type IRichText, type TMarkType } from "../richText";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { CharCount, ENTRY_MAX_LENGTH } from "./CountedTextarea";
+import { PhotoPicker } from "./Photos";
+import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
+import { useToast } from "./Toast";
+import { Button, CloseIcon, useScrollLock } from "./ui";
+
+const NO_PHOTOS: IPhoto[] = [];
+
+const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+const richOf = (draft: IEntryDraft): IRichText => ({ body: draft.body, marks: draft.marks ?? [] });
+
+// 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
+const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
+
+/**
+ * 끄적끄적 글을 쓰고 고치는 화면. 휴대폰에서는 화면 전체를, PC에서는 가운데 큰 패널을 쓴다.
+ * 새 글은 닫아도 쓰던 내용이 기기에 남고, 고치는 글(onSaveDraft가 없을 때)은 닫으면 고친 내용을 버린다
+ */
+export const EntryEditor = ({
+  draftKey,
+  day,
+  today,
+  initial,
+  photos = NO_PHOTOS,
+  draftPhotos,
+  submitLabel,
+  placeholder,
+  onSubmit,
+  onClose,
+  savedDraft = null,
+  onSaveDraft,
+  onDiscardDraft,
+}: {
+  /** 쓰던 글을 브라우저에 남겨 둘 이름 */
+  draftKey: string;
+  day: string;
+  today: string;
+  /** 고치는 글. 새 글이면 빈 글 */
+  initial: IRichText;
+  /** 고치는 글에 이미 붙은 사진 */
+  photos?: IPhoto[];
+  /** 그날 미리 올려 둔 사진 */
+  draftPhotos: IPhoto[];
+  submitLabel: string;
+  placeholder: string;
+  onSubmit: (text: IRichText, photos: IEntryPhotoChange) => Promise<void>;
+  onClose: () => void;
+  /** 서버에 임시저장해 둔 글. 이 기기에 남은 글이 더 나중 것이면 그쪽을 보여 준다 */
+  savedDraft?: IEntryDraft | null;
+  /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
+  onSaveDraft?: (text: IRichText) => Promise<IEntryDraft>;
+  onDiscardDraft?: () => Promise<void>;
+}) => {
+  useScrollLock();
+  const [encoded, setEncoded, clearLocal] = useDraft(
+    draftKey,
+    encodeRich(savedDraft ? richOf(savedDraft) : initial),
+    savedDraft ? Date.parse(savedDraft.savedAt) : undefined,
+  );
+  const text = useMemo(() => decodeRich(encoded), [encoded]);
+  // 입력칸은 처음 값만 받아서, 불러오기나 비우기처럼 밖에서 내용을 바꿀 때는 새로 만든다.
+  const [inputKey, setInputKey] = useState(0);
+  const replaceText = (next: IRichText) => {
+    setEncoded(encodeRich(next));
+    setInputKey(key => key + 1);
+  };
+  const inputRef = useRef<IRichTextInputHandle>(null);
+  const [active, setActive] = useState<TMarkType[]>([]);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
+  const [saved, setSaved] = useState(savedDraft);
+  // 화면을 열어 둔 사이 다른 기기에서 새로 임시저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
+  const [seenRemoteAt, setSeenRemoteAt] = useState(savedDraft?.savedAt);
+  const [incoming, setIncoming] = useState<IEntryDraft>();
+  if (savedDraft && savedDraft.savedAt !== seenRemoteAt) {
+    setSeenRemoteAt(savedDraft.savedAt);
+    if (sameRich(text, richOf(savedDraft))) {
+      // 이 화면에서 임시저장한 글이 다시 들어온 것이라 안내 없이 저장 시각만 맞춘다.
+      setSaved(savedDraft);
+    } else if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
+      const isUntouched = !text.body.trim() || sameRich(text, saved ? richOf(saved) : initial);
+      if (isUntouched) {
+        replaceText(richOf(savedDraft));
+        setSaved(savedDraft);
+      } else {
+        setIncoming(savedDraft);
+      }
+    }
+  }
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [dialog, setDialog] = useState<"discard-draft" | "discard-edit">();
+  const [error, setError] = useState<string>();
+  const toast = useToast();
+  const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
+  const isUploading = draftPhotoState.tiles.some(tile => tile.status === "uploading");
+  const trimmed = trimRich(text);
+  const isBlank = !trimmed.body;
+  const isTooLong = lengthOf(trimmed.body) > ENTRY_MAX_LENGTH;
+  const isEdit = !onSaveDraft;
+  const isEdited = isEdit && (!sameRich(text, initial) || removedPhotoIds.length > 0 || draftPhotoState.tiles.length > 0);
+
+  const submit = () => {
+    if (draftPhotoState.tiles.some(tile => tile.status === "failed")) {
+      haptic("warning");
+      setError("올리지 못한 사진이 있어요. 다시 올리거나 빼고 남겨 주세요.");
+      return;
+    }
+    setIsSaving(true);
+    setError(undefined);
+    onSubmit(trimmed, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])) })
+      .then(clearLocal)
+      .catch(reason => setError(errorText(reason)))
+      .finally(() => setIsSaving(false));
+  };
+  const saveDraft = () => {
+    if (!onSaveDraft) return;
+    setIsSavingDraft(true);
+    setError(undefined);
+    onSaveDraft(trimmed)
+      .then(next => {
+        setSaved(next);
+        toast("임시저장했어요");
+      })
+      .catch(reason => {
+        haptic("error");
+        setError(errorText(reason));
+      })
+      .finally(() => setIsSavingDraft(false));
+  };
+  const close = () => {
+    if (isSaving) return;
+    if (isEdited) {
+      setDialog("discard-edit");
+      return;
+    }
+    if (isEdit) clearLocal();
+    onClose();
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  const hasDialog = dialog !== undefined;
+  useEffect(() => {
+    // 안쪽 확인 창이 열려 있으면 그 창이 Esc를 받는다.
+    if (hasDialog) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) closeRef.current();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [hasDialog]);
+
+  const label = isEdit ? "글 고치기" : "글쓰기";
+  return (
+    <div
+      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-card sm:bg-black/40 sm:pt-[6dvh] dark:sm:bg-black/60"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal
+        aria-label={label}
+        // 키보드가 올라오면 --kb만큼 줄여서 서식 막대가 키보드 바로 위에 온다.
+        className="flex h-[calc(100dvh-var(--kb,0px))] w-full flex-col bg-card pt-[env(safe-area-inset-top)] sm:h-[min(46rem,calc(88dvh-var(--kb,0px)))] sm:max-w-2xl sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:pt-0 sm:shadow-lg sm:shadow-ink/5"
+      >
+        <header className="flex shrink-0 items-center gap-1 border-b border-line py-1.5 pr-3 pl-1.5">
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={close}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
+          >
+            <CloseIcon />
+          </button>
+          <h2 className="min-w-0 flex-1 truncate font-bold">
+            {formatDayLabel(day, today)}
+            <span className="sr-only"> {label}</span>
+          </h2>
+          {onSaveDraft && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isSaving || isSavingDraft || isBlank || isTooLong || Boolean(saved && sameRich(trimmed, richOf(saved)))}
+              onClick={saveDraft}
+            >
+              {isSavingDraft ? "임시저장하는 중" : "임시저장"}
+            </Button>
+          )}
+          <Button variant="primary" disabled={isSaving || isSavingDraft || isUploading || isBlank || isTooLong} onClick={submit}>
+            {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
+          </Button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-3">
+          <RichTextInput
+            key={inputKey}
+            ref={inputRef}
+            aria-label="끄적끄적"
+            autoFocus
+            initial={text}
+            placeholder={placeholder}
+            onChange={next => setEncoded(encodeRich(next))}
+            onActiveChange={setActive}
+            // 16px보다 작으면 iOS가 입력할 때 화면을 확대한다.
+            className="flex-1 text-[max(1rem,16px)] leading-relaxed"
+          />
+        </div>
+        <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
+          {incoming && (
+            <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
+              <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
+              <button
+                type="button"
+                className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
+                onClick={() => {
+                  replaceText(richOf(incoming));
+                  setSaved(incoming);
+                  setIncoming(undefined);
+                }}
+              >
+                불러오기
+              </button>
+            </p>
+          )}
+          {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+          {isTooLong && <p className="text-[0.85rem] text-thread">{ENTRY_MAX_LENGTH}자까지 남길 수 있어요. 조금 줄여 주세요.</p>}
+          <PhotoPicker
+            existing={photos}
+            removedIds={removedPhotoIds}
+            onRemoveExisting={photoId => setRemovedPhotoIds(current => [...current, photoId])}
+            drafts={draftPhotoState}
+            onError={setError}
+          />
+          {saved && (
+            <p className="flex items-center gap-2 text-[0.8rem] text-muted">
+              <span>{formatTime(saved.savedAt)}에 임시저장함</span>
+              {onDiscardDraft && (
+                <button type="button" onClick={() => setDialog("discard-draft")} className={TEXT_BUTTON}>
+                  지우기
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+        {/* 키보드가 올라와 있으면 홈 막대 여백은 키보드 밑에 가려서 빼 준다. */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line px-2 pt-1 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))] sm:pb-1">
+          <FormatBar active={active} onToggle={type => inputRef.current?.toggle(type)} />
+          <CharCount length={lengthOf(text.body)} className="pr-2" />
+        </div>
+      </div>
+      {dialog === "discard-draft" && onDiscardDraft && (
+        <ConfirmDialog
+          title="임시저장한 글을 지울까요?"
+          description="지금 쓰던 내용과 올려 둔 사진도 함께 비워져요."
+          confirmLabel="삭제"
+          workingLabel="삭제하는 중"
+          onClose={() => setDialog(undefined)}
+          onConfirm={() =>
+            onDiscardDraft().then(() => {
+              draftPhotoState.forget();
+              setSaved(null);
+              replaceText({ body: "", marks: [] });
+              toast("임시저장한 글을 지웠어요");
+            })
+          }
+        />
+      )}
+      {dialog === "discard-edit" && (
+        <ConfirmDialog
+          title="고친 내용을 버릴까요?"
+          description="닫으면 고치던 내용과 새로 올린 사진이 사라져요."
+          confirmLabel="버리기"
+          onClose={() => setDialog(undefined)}
+          onConfirm={() => {
+            clearLocal();
+            if (draftPhotoState.tiles.length > 0) {
+              void deleteEntryDraft(day).catch(() => undefined);
+              draftPhotoState.forget();
+            }
+            onClose();
+          }}
+        />
+      )}
+    </div>
+  );
+};

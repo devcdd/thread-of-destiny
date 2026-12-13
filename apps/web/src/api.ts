@@ -1,4 +1,5 @@
 import { lastLoginMethod } from "./loginMethod";
+import type { IMark, IRichText } from "./richText";
 import type { TTravelerId } from "./travel";
 
 export interface IUser {
@@ -85,6 +86,8 @@ export interface IEntry {
   authorId: string;
   day: string;
   body: string;
+  /** 본문 구간에 건 서식 */
+  marks: IMark[];
   late: boolean;
   createdAt: string;
   updatedAt: string;
@@ -103,6 +106,7 @@ export interface IEntry {
 
 export interface IEntryDraft {
   body: string;
+  marks: IMark[];
   savedAt: string;
 }
 
@@ -438,16 +442,16 @@ export interface IEntryPhotoChange {
 
 export const saveEntry = (
   day: string,
-  body: string,
+  text: IRichText,
   base: { create: true; clientToday: string } | { baseUpdatedAt: string },
   photos: IEntryPhotoChange,
-) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ body, ...base, ...photos }) });
+) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
 
-export const saveEntryDraft = (day: string, body: string) =>
-  request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify({ body }) });
+export const saveEntryDraft = (day: string, text: IRichText) =>
+  request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify(text) });
 
 export const deleteEntryDraft = (day: string) => request<void>(`/api/days/${day}/draft`, { method: "DELETE" });
 

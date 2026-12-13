@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,40 @@ func TestCleanBody(t *testing.T) {
 	}
 	if _, err := cleanBody(strings.Repeat("가", 11), 10); err == nil {
 		t.Fatal("글자 수를 넘으면 막아야 한다")
+	}
+}
+
+func TestCleanMarks(t *testing.T) {
+	raw := " \n오늘은 😀 비가 왔다  "
+	text, err := cleanBody(raw, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := cleanMarks(raw, text, []mark{
+		{Type: "strike", Start: 8, End: 40},
+		{Type: "bold", Start: 4, End: 6},
+		{Type: "bold", Start: 2, End: 4},
+		{Type: "bold", Start: 0, End: 2},
+		{Type: "italic", Start: 6, End: 7},
+		{Type: "italic", Start: 5, End: 5},
+		{Type: "underline", Start: 30, End: 40},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 앞 공백 두 글자만큼 당기고, 맞닿은 굵게는 하나로 합치고, 이모지는 한 글자로 센다.
+	want := []mark{{Type: "bold", Start: 0, End: 4}, {Type: "italic", Start: 4, End: 5}, {Type: "strike", Start: 6, End: 11}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	if got, err := cleanMarks("글", "글", nil); err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("서식이 없으면 빈 목록이어야 한다: %+v, %v", got, err)
+	}
+	if _, err := cleanMarks("글", "글", []mark{{Type: "color", Start: 0, End: 1}}); err == nil {
+		t.Fatal("모르는 서식은 막아야 한다")
+	}
+	if _, err := cleanMarks("글", "글", make([]mark, entryMaxMarks+1)); err == nil {
+		t.Fatal("서식이 너무 많으면 막아야 한다")
 	}
 }
 

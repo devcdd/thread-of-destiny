@@ -7,7 +7,7 @@ struct WriteWidget: Widget {
         StaticConfiguration(kind: "WriteWidget", provider: SummaryProvider()) { entry in
             // 내가 아직 안 썼으면 내 칸을, 썼으면 상대 칸을 연다.
             WriteWidgetView(entry: entry)
-                .widgetCard(opens: entry.content.summary?.diary.mine == true ? "/?side=partner" : "/?side=mine")
+                .widgetCard(opens: entry.content.summary?.diary.mine == true ? "/?side=partner" : "/?side=mine&write=1")
         }
         .configurationDisplayName("오늘의 끄적끄적")
         .description("오늘 누가 썼는지 보고 바로 쓰러 가요.")

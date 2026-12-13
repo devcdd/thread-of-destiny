@@ -19,7 +19,8 @@ const fetchVersion = async () => {
 
 const isTyping = () => {
   const active = document.activeElement;
-  return active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type !== "button");
+  if (active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type !== "button")) return true;
+  return active instanceof HTMLElement && active.isContentEditable;
 };
 
 const check = async () => {

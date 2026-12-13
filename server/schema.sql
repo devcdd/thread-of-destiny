@@ -65,6 +65,9 @@ create table if not exists entries (
     unique (user_id, day)
 );
 
+-- 본문 구간에 건 서식(굵게, 기울임, 밑줄, 취소선) 목록. body는 평문 그대로 둔다.
+alter table entries add column if not exists marks jsonb not null default '[]';
+
 -- 남기기 전에 임시저장한 글. 다른 기기에서 이어 쓰려고 서버에 두고, 상대에게는 보여 주지 않는다.
 create table if not exists entry_drafts (
     user_id uuid not null references users(id) on delete cascade,
@@ -73,6 +76,7 @@ create table if not exists entry_drafts (
     saved_at timestamptz not null default now(),
     primary key (user_id, day)
 );
+alter table entry_drafts add column if not exists marks jsonb not null default '[]';
 
 create table if not exists comments (
     id uuid primary key default gen_random_uuid(),

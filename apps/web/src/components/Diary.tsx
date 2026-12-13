@@ -29,13 +29,15 @@ interface IDiaryProps {
   initialSide?: TDiarySide;
   /** 주소의 ?comment=. 댓글 알림으로 들어오면 그 댓글까지 내려가 잠깐 강조한다 */
   focusComment?: string;
+  /** 주소의 ?write=1. 위젯으로 들어오면 오늘 글쓰기 에디터를 바로 연다 */
+  initialWrite?: boolean;
 }
 
 // 탭을 옮기면 이 화면이 사라졌다가 다시 생겨서, 마지막으로 보던 날짜를 화면 밖에 둔다.
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
-export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDiaryProps) => {
+export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initialWrite = false }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
@@ -82,6 +84,14 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
+  // 주소는 곧 ?day=만 남게 바뀌어서 글쓰기로 들어온 것을 따로 둔다. 내 칸이 에디터를 열면 지운다.
+  const [wantsWrite, setWantsWrite] = useState(false);
+  useEffect(() => {
+    if (!initialWrite) return;
+    setWantsWrite(true);
+    setSide("mine");
+    if (!initialDay) setSelected(me.today);
+  }, [initialWrite]);
   const [profileOpened, setProfileOpened] = useState<IUser>();
   const pet = usePet().data;
   // 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없다.
@@ -309,6 +319,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment }: IDi
                 passesLeft={passes?.left ?? 0}
                 nameOf={nameOf}
                 onChanged={handleChanged}
+                openEditor={wantsWrite}
+                onEditorOpened={() => setWantsWrite(false)}
               />
             </div>
             <div className={side === "partner" ? "min-w-0" : "hidden min-w-0 sm:block"}>

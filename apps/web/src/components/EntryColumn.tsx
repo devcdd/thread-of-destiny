@@ -21,19 +21,22 @@ import {
 } from "../api";
 import { inkOf, tintOf } from "../colors";
 import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "../dates";
-import { useDraftPhotos } from "../draftPhotos";
-import { clearDraft, peekDraft, saveDraft, useDraft } from "../drafts";
+import { clearDraft, peekDraft, pickDraft, saveDraft, useDraft } from "../drafts";
 import { haptic } from "../haptics";
+import { decodeRich, EMPTY_RICH, encodeRich, type IRichText } from "../richText";
 import { navigate } from "../router";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { IS_FINE_POINTER } from "../shell";
 import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeButton";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { CountedTextarea } from "./CountedTextarea";
+import { EntryEditor } from "./EntryEditor";
 import { LikeButton } from "./LikeButton";
 import { queryKeys } from "../queries";
-import { PhotoGrid, PhotoPicker } from "./Photos";
+import { PhotoGrid } from "./Photos";
+import { RichText } from "./RichText";
 import { useToast } from "./Toast";
-import { Avatar, Button, cx, Modal } from "./ui";
+import { Avatar, Button, cx, Modal, useIsOverlayOpen } from "./ui";
 import { CAN_RECORD_VOICE } from "../voice";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
 
@@ -54,6 +57,9 @@ interface IEntryColumnProps {
   passesLeft: number;
   nameOf: (userId: string) => { name: string; color: string };
   onChanged: () => void;
+  /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
+  openEditor?: boolean;
+  onEditorOpened?: () => void;
 }
 
 const TEXTAREA =
@@ -63,226 +69,6 @@ const NO_PHOTOS: IPhoto[] = [];
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
 const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
-
-// 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다.
-const DeleteDialog = ({
-  title,
-  description,
-  onDelete,
-  onClose,
-}: {
-  title: string;
-  description: string;
-  onDelete: () => Promise<void>;
-  onClose: () => void;
-}) => {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string>();
-  const remove = () => {
-    setIsDeleting(true);
-    setError(undefined);
-    onDelete()
-      .then(onClose)
-      .catch(reason => {
-        haptic("error");
-        setError(errorText(reason));
-      })
-      .finally(() => setIsDeleting(false));
-  };
-  return (
-    <Modal label={title} onClose={onClose}>
-      <h2 className="text-[1.1rem] font-bold">{title}</h2>
-      <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
-      {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-      <div className="mt-4 flex justify-end gap-1">
-        <Button variant="ghost" onClick={onClose}>
-          취소
-        </Button>
-        <Button variant="primary" disabled={isDeleting} onClick={remove} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40">
-          {isDeleting ? "삭제하는 중" : "삭제"}
-        </Button>
-      </div>
-    </Modal>
-  );
-};
-
-const Composer = ({
-  draftKey,
-  day,
-  initial,
-  photos = NO_PHOTOS,
-  draftPhotos,
-  submitLabel,
-  placeholder,
-  onSubmit,
-  onCancel,
-  savedDraft = null,
-  onSaveDraft,
-  onDiscardDraft,
-}: {
-  /** 쓰던 글을 브라우저에 남겨 둘 이름 */
-  draftKey: string;
-  day: string;
-  initial: string;
-  /** 고치는 글에 이미 붙은 사진 */
-  photos?: IPhoto[];
-  /** 그날 미리 올려 둔 사진 */
-  draftPhotos: IPhoto[];
-  submitLabel: string;
-  placeholder: string;
-  onSubmit: (body: string, photos: IEntryPhotoChange) => Promise<void>;
-  onCancel?: () => void;
-  /** 서버에 임시저장해 둔 글. 이 기기에 남은 글이 더 나중 것이면 그쪽을 보여 준다 */
-  savedDraft?: IEntryDraft | null;
-  /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
-  onSaveDraft?: (body: string) => Promise<IEntryDraft>;
-  onDiscardDraft?: () => Promise<void>;
-}) => {
-  const [body, setBody, clearBody] = useDraft(draftKey, savedDraft?.body ?? initial, savedDraft ? Date.parse(savedDraft.savedAt) : undefined);
-  const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
-  const [saved, setSaved] = useState(savedDraft);
-  // 화면을 열어 둔 사이 다른 기기에서 새로 임시저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
-  const [seenRemoteAt, setSeenRemoteAt] = useState(savedDraft?.savedAt);
-  const [incoming, setIncoming] = useState<IEntryDraft>();
-  if (savedDraft && savedDraft.savedAt !== seenRemoteAt) {
-    setSeenRemoteAt(savedDraft.savedAt);
-    if (body === savedDraft.body) {
-      // 이 화면에서 임시저장한 글이 다시 들어온 것이라 안내 없이 저장 시각만 맞춘다.
-      setSaved(savedDraft);
-    } else if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
-      const isUntouched = !body.trim() || body === (saved?.body ?? initial);
-      if (isUntouched) {
-        setBody(savedDraft.body);
-        setSaved(savedDraft);
-      } else {
-        setIncoming(savedDraft);
-      }
-    }
-  }
-  const [isSaving, setIsSaving] = useState(false);
-  const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [isDiscarding, setIsDiscarding] = useState(false);
-  const [error, setError] = useState<string>();
-  const toast = useToast();
-  const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
-  const isUploading = draftPhotoState.tiles.some(tile => tile.status === "uploading");
-  const submit = () => {
-    if (draftPhotoState.tiles.some(tile => tile.status === "failed")) {
-      haptic("warning");
-      setError("올리지 못한 사진이 있어요. 다시 올리거나 빼고 남겨 주세요.");
-      return;
-    }
-    setIsSaving(true);
-    setError(undefined);
-    onSubmit(body, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])) })
-      .then(clearBody)
-      .catch(reason => setError(errorText(reason)))
-      .finally(() => setIsSaving(false));
-  };
-  const saveDraft = () => {
-    if (!onSaveDraft) return;
-    setIsSavingDraft(true);
-    setError(undefined);
-    onSaveDraft(body)
-      .then(next => {
-        setSaved(next);
-        toast("임시저장했어요");
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(errorText(reason));
-      })
-      .finally(() => setIsSavingDraft(false));
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <CountedTextarea
-        aria-label="끄적끄적"
-        value={body}
-        rows={6}
-        placeholder={placeholder}
-        onChange={event => setBody(event.target.value)}
-        className={TEXTAREA}
-      />
-      <PhotoPicker
-        existing={photos}
-        removedIds={removedPhotoIds}
-        onRemoveExisting={photoId => setRemovedPhotoIds(current => [...current, photoId])}
-        drafts={draftPhotoState}
-        onError={setError}
-      />
-      {incoming && (
-        <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
-          <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
-          <button
-            type="button"
-            className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
-            onClick={() => {
-              setBody(incoming.body);
-              setSaved(incoming);
-              setIncoming(undefined);
-            }}
-          >
-            불러오기
-          </button>
-        </p>
-      )}
-      {saved && (
-        <p className="flex items-center gap-2 text-[0.8rem] text-muted">
-          <span>{formatTime(saved.savedAt)}에 임시저장함</span>
-          {onDiscardDraft && (
-            <button type="button" onClick={() => setIsDiscarding(true)} className={TEXT_BUTTON}>
-              지우기
-            </button>
-          )}
-        </p>
-      )}
-      {error && <p className="text-[0.85rem] text-thread">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-1">
-        {onCancel && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              // 임시저장이 없는 고치기 화면은 취소하면 쓰던 글을 버려서, 미리 올린 사진도 같이 버린다.
-              if (!onSaveDraft && draftPhotoState.tiles.length > 0) {
-                void deleteEntryDraft(day).catch(() => undefined);
-                draftPhotoState.forget();
-              }
-              onCancel();
-            }}
-          >
-            취소
-          </Button>
-        )}
-        {onSaveDraft && (
-          <Button variant="ghost" disabled={isSaving || isSavingDraft || !body.trim() || body.trim() === saved?.body} onClick={saveDraft}>
-            {isSavingDraft ? "임시저장하는 중" : "임시저장"}
-          </Button>
-        )}
-        <Button variant="primary" disabled={isSaving || isSavingDraft || isUploading || !body.trim()} onClick={submit}>
-          {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
-        </Button>
-      </div>
-      {isDiscarding && onDiscardDraft && (
-        <DeleteDialog
-          title="임시저장한 글을 지울까요?"
-          description="지금 쓰던 내용과 올려 둔 사진도 함께 비워져요."
-          onClose={() => setIsDiscarding(false)}
-          onDelete={() =>
-            onDiscardDraft().then(() => {
-              draftPhotoState.forget();
-              setSaved(null);
-              setBody("");
-              toast("임시저장한 글을 지웠어요");
-            })
-          }
-        />
-      )}
-    </div>
-  );
-};
 
 const COMMENT_INPUT =
   "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -462,11 +248,13 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
       {dialog === "delete" && (
-        <DeleteDialog
+        <ConfirmDialog
           title="댓글을 삭제할까요?"
           description="삭제한 댓글은 되돌릴 수 없어요."
+          confirmLabel="삭제"
+          workingLabel="삭제하는 중"
           onClose={() => setDialog(undefined)}
-          onDelete={() =>
+          onConfirm={() =>
             deleteComment(comment.id).then(() => {
               toast("댓글을 삭제했어요");
               onChanged();
@@ -599,34 +387,44 @@ export const EntryColumn = ({
   passesLeft,
   nameOf,
   onChanged,
+  openEditor = false,
+  onEditorOpened,
 }: IEntryColumnProps) => {
-  // 고치던 글이나 고치면서 올려 둔 사진이 남아 있으면 고치기 화면을 다시 연다. 이제 고칠 수 없는 글이면 그 초안은 버린다.
-  const [isEditing, setIsEditing] = useState(() => {
-    if (!entry) return false;
-    const key = `entry-edit.${entry.id}`;
-    if (!entry.editable) {
-      clearDraft(key);
-      return false;
-    }
-    return Boolean(peekDraft(key, entry.body)) || myDraftPhotos.length > 0;
-  });
-  // 이용권이 드는 날에 임시저장한 글이나 올려 둔 사진이 있으면 쓰던 화면을 바로 연다.
-  const [isUsingPass, setIsUsingPass] = useState(() =>
-    Boolean(isMine && !entry && (myDraft || myDraftPhotos.length > 0) && !isFreeToWrite(day, today)),
-  );
+  const [editor, setEditor] = useState<"new" | "edit">();
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const queryClient = useQueryClient();
   const isToday = day === today;
+  const isFree = isToday || isFreeToWrite(day, today);
+  const entryText: IRichText | undefined = entry ? { body: entry.body, marks: entry.marks ?? [] } : undefined;
+  const editKey = entry ? `entry-edit.${entry.id}` : undefined;
+  // 이제 고칠 수 없는 글이면 고치던 초안은 버린다.
+  if (entry && editKey && !entry.editable) clearDraft(editKey);
+  // 고치던 글이나 고치면서 올려 둔 사진이 남아 있으면 이어서 고칠 수 있게 알린다.
+  const hasEditDraft = Boolean(entry?.editable && editKey && entryText && (peekDraft(editKey, encodeRich(entryText)) || myDraftPhotos.length > 0));
+  // 남기기 전에 쓰던 글. 이 기기에 남은 것과 서버에 임시저장한 것 가운데 나중 것이다.
+  const draftText =
+    isMine && !entry
+      ? decodeRich(
+          pickDraft(`entry.${day}`, myDraft ? encodeRich({ body: myDraft.body, marks: myDraft.marks ?? [] }) : "", myDraft ? Date.parse(myDraft.savedAt) : undefined),
+        )
+      : EMPTY_RICH;
+  const hasDraft = Boolean(draftText.body.trim()) || (isMine && !entry && myDraftPhotos.length > 0);
+
+  const canWriteNow = isMine && !entry && isFree;
+  // 출석 보상처럼 앱을 열 때 뜬 팝업이 있으면 닫힐 때까지 기다렸다가 연다.
+  const isOverlayShown = useIsOverlayOpen();
+  useEffect(() => {
+    if (!openEditor || isOverlayShown) return;
+    onEditorOpened?.();
+    if (canWriteNow) setEditor("new");
+  }, [openEditor, isOverlayShown]);
 
   /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
-  const recoverConflict = async (body: string) => {
+  const recoverConflict = async (text: IRichText) => {
     const fresh = (await getDay(day)).mine;
-    if (fresh) {
-      saveDraft(`entry-edit.${fresh.id}`, body);
-      setIsEditing(true);
-    }
-    setIsUsingPass(false);
+    if (fresh) saveDraft(`entry-edit.${fresh.id}`, encodeRich(text));
+    setEditor(fresh ? "edit" : undefined);
     toast(
       fresh ? "다른 기기에서 먼저 남긴 글을 불러왔어요. 쓰던 글은 고치기 화면에 남겨 두었어요" : "다른 기기에서 글이 지워졌어요",
       "warning",
@@ -634,16 +432,16 @@ export const EntryColumn = ({
     onChanged();
   };
 
-  const save = async (body: string, photos: IEntryPhotoChange) => {
+  const save = async (text: IRichText, photos: IEntryPhotoChange) => {
     let saved;
     try {
-      saved = await saveEntry(day, body, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos);
+      saved = await saveEntry(day, text, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos);
     } catch (reason) {
       // 화면을 켜 둔 채 자정이 지났다. 오늘과 그날 글을 다시 받고, 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
       // 422는 붙이려던 사진이 맞지 않는 경우라 같이 다시 받는다.
       if (reason instanceof ApiError && (reason.status === 412 || reason.status === 422)) onChanged();
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
-      await recoverConflict(body);
+      await recoverConflict(text);
       throw reason;
     }
     // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
@@ -657,28 +455,45 @@ export const EntryColumn = ({
         : `. 실타래 ${saved.pointsEarned}개를 받았어요`;
     }
     toast(message);
-    setIsEditing(false);
-    setIsUsingPass(false);
+    setEditor(undefined);
     onChanged();
   };
 
-  const draftProps = {
-    savedDraft: myDraft,
-    // 탭을 옮겼다 돌아와도 방금 임시저장한 글을 다른 기기의 것으로 보지 않게 캐시에도 넣는다.
-    onSaveDraft: (body: string) =>
-      saveEntryDraft(day, body).then(next => {
-        queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: next } : old));
-        return next;
-      }),
-    onDiscardDraft: () => deleteEntryDraft(day).then(onChanged),
-  };
+  const placeholder = isToday ? "오늘 무슨 일이 있었어?" : "이 날 있었던 일을 적어 봐";
+  // 눌러서 에디터를 여는 자리. 쓰던 글이 있으면 앞부분을 보여 준다.
+  const writeCard = (
+    <button
+      type="button"
+      onClick={() => setEditor("new")}
+      className="flex min-h-28 w-full flex-col gap-2 rounded-2xl border border-line bg-paper/60 px-3 py-2.5 text-left hover:border-ink/40 active:opacity-70"
+    >
+      {draftText.body.trim() ? (
+        <RichText as="span" {...draftText} className="line-clamp-4 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
+      ) : (
+        <span className="leading-relaxed text-muted/70">{placeholder}</span>
+      )}
+      <span className="mt-auto flex w-full flex-wrap items-center justify-end gap-x-2 text-[0.8rem] text-muted">
+        {myDraft && <span>{formatTime(myDraft.savedAt)}에 임시저장함</span>}
+        {myDraftPhotos.length > 0 && <span>사진 {myDraftPhotos.length}장</span>}
+        <span className="font-bold text-ink">{hasDraft ? (isFree ? "이어 쓰기" : "이용권으로 이어 쓰기") : "글쓰기"}</span>
+      </span>
+    </button>
+  );
 
   let content;
-  if (entry && !isEditing) {
+  if (entry && entryText) {
     content = (
       <>
-        <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{entry.body}</p>
+        <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
         <PhotoGrid photos={entry.photos} />
+        {hasEditDraft && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
+            <span>고치던 내용이 남아 있어요</span>
+            <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={() => setEditor("edit")}>
+              이어 고치기
+            </button>
+          </p>
+        )}
         <div className="mt-2 flex items-center justify-between gap-3 text-[0.8rem] text-muted">
           <span>
             <time dateTime={entry.createdAt} className="whitespace-nowrap">
@@ -694,7 +509,7 @@ export const EntryColumn = ({
           <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
               <>
-                <button type="button" onClick={() => setIsEditing(true)} className={TEXT_BUTTON}>
+                <button type="button" onClick={() => setEditor("edit")} className={TEXT_BUTTON}>
                   고치기
                 </button>
                 <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
@@ -707,11 +522,13 @@ export const EntryColumn = ({
         </div>
         <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} onChanged={onChanged} />
         {isDeleting && (
-          <DeleteDialog
+          <ConfirmDialog
             title="이 날 글을 삭제할까요?"
             description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아와요." : ""}`}
+            confirmLabel="삭제"
+            workingLabel="삭제하는 중"
             onClose={() => setIsDeleting(false)}
-            onDelete={() =>
+            onConfirm={() =>
               deleteEntry(day).then(() => {
                 clearDraft(`entry-edit.${entry.id}`);
                 toast("글을 삭제했어요");
@@ -720,54 +537,35 @@ export const EntryColumn = ({
             }
           />
         )}
+        {editor === "edit" && entry.editable && editKey && (
+          <EntryEditor
+            draftKey={editKey}
+            day={day}
+            today={today}
+            initial={entryText}
+            photos={entry.photos}
+            draftPhotos={myDraftPhotos}
+            submitLabel="고치기"
+            placeholder=""
+            onSubmit={save}
+            onClose={() => setEditor(undefined)}
+          />
+        )}
       </>
     );
-  } else if (entry && isEditing) {
-    content = (
-      <Composer
-        draftKey={`entry-edit.${entry.id}`}
-        day={day}
-        initial={entry.body}
-        photos={entry.photos}
-        draftPhotos={myDraftPhotos}
-        submitLabel="고치기"
-        placeholder=""
-        onSubmit={save}
-        onCancel={() => {
-          clearDraft(`entry-edit.${entry.id}`);
-          setIsEditing(false);
-        }}
-      />
-    );
-  } else if (isMine && isToday) {
-    content = <Composer draftKey={`entry.${day}`} day={day} draftPhotos={myDraftPhotos} initial="" submitLabel="남기기" placeholder="오늘 무슨 일이 있었어?" onSubmit={save} {...draftProps} />;
-  } else if (isMine && isFreeToWrite(day, today)) {
+  } else if (isMine && (isFree || hasDraft)) {
     content = (
       <>
-        <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>
-        <Composer draftKey={`entry.${day}`} day={day} draftPhotos={myDraftPhotos} initial="" submitLabel="남기기" placeholder="이 날 있었던 일을 적어 봐" onSubmit={save} {...draftProps} />
+        {!isToday && isFree && <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>}
+        {writeCard}
       </>
-    );
-  } else if (isMine && isUsingPass) {
-    content = (
-      <Composer
-        draftKey={`entry.${day}`}
-        day={day}
-        draftPhotos={myDraftPhotos}
-        initial=""
-        submitLabel="이용권 쓰고 남기기"
-        placeholder="이 날 있었던 일을 적어 봐"
-        onSubmit={save}
-        onCancel={() => setIsUsingPass(false)}
-        {...draftProps}
-      />
     );
   } else if (isMine) {
     content = (
       <div className="flex flex-col items-center gap-3 py-6 text-center text-[0.9rem] text-muted">
         <p>이 날은 비어 있어요</p>
         {passesLeft > 0 ? (
-          <Button onClick={() => setIsUsingPass(true)}>이용권으로 쓰기 ({passesLeft}장 남음)</Button>
+          <Button onClick={() => setEditor("new")}>이용권으로 쓰기 ({passesLeft}장 남음)</Button>
         ) : (
           <>
             <p className="text-[0.8rem] break-keep">지난 날짜 쓰기 이용권이 없어요. 다음 달에 한 장 더 생기고, 실타래로 살 수도 있어요.</p>
@@ -800,6 +598,28 @@ export const EntryColumn = ({
       >
         {content}
       </div>
+      {editor === "new" && isMine && !entry && (
+        <EntryEditor
+          draftKey={`entry.${day}`}
+          day={day}
+          today={today}
+          initial={EMPTY_RICH}
+          draftPhotos={myDraftPhotos}
+          submitLabel={isFree ? "남기기" : "이용권 쓰고 남기기"}
+          placeholder={placeholder}
+          onSubmit={save}
+          onClose={() => setEditor(undefined)}
+          savedDraft={myDraft}
+          // 탭을 옮겼다 돌아와도 방금 임시저장한 글을 다른 기기의 것으로 보지 않게 캐시에도 넣는다.
+          onSaveDraft={text =>
+            saveEntryDraft(day, text).then(next => {
+              queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: next } : old));
+              return next;
+            })
+          }
+          onDiscardDraft={() => deleteEntryDraft(day).then(onChanged)}
+        />
+      )}
     </section>
   );
 };

@@ -53,6 +53,7 @@ type entry struct {
 	AuthorID  string    `json:"authorId"`
 	Day       string    `json:"day"`
 	Body      string    `json:"body"`
+	Marks     []mark    `json:"marks"`
 	Late      bool      `json:"late"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
@@ -69,14 +70,14 @@ type entry struct {
 	FeverTitle *string `json:"feverTitle,omitempty"`
 }
 
-const entryCols = `id::text, user_id::text, day, body, late, created_at, updated_at`
+const entryCols = `id::text, user_id::text, day, body, marks, late, created_at, updated_at`
 
 func (a *app) scanEntry(row pgx.Row, viewerID string) (entry, error) {
 	var (
 		e entry
 		d time.Time
 	)
-	if err := row.Scan(&e.ID, &e.AuthorID, &d, &e.Body, &e.Late, &e.CreatedAt, &e.UpdatedAt); err != nil {
+	if err := row.Scan(&e.ID, &e.AuthorID, &d, &e.Body, &e.Marks, &e.Late, &e.CreatedAt, &e.UpdatedAt); err != nil {
 		return entry{}, err
 	}
 	e.Day = formatDay(d)
@@ -209,6 +210,8 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Body string `json:"body"`
+		// 서식을 모르는 예전 웹은 보내지 않는다. 그러면 서식 없는 글로 저장한다.
+		Marks []mark `json:"marks"`
 		// 다른 기기에서 먼저 쓰거나 고친 글을 모르고 덮어쓰지 않게, 새로 쓰면 create를, 고치면 읽어 둔 updatedAt을 보낸다.
 		// 둘 다 없으면 예전 웹이 보낸 요청이라 따지지 않는다.
 		Create        bool       `json:"create"`
@@ -219,11 +222,16 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		RemovePhotoIDs []string `json:"removePhotoIds"`
 		DraftPhotoIDs  []string `json:"draftPhotoIds"`
 	}
-	if err := readJSON(r, &body, 64<<10); err != nil {
+	if err := readJSON(r, &body, 256<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
 		return
 	}
 	text, err := cleanBody(body.Body, entryMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	marks, err := cleanMarks(body.Body, text, body.Marks)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -274,7 +282,7 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")
 			return
 		}
-		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, updated_at = now() where id = $1 returning `+entryCols, existing.ID, text), u.ID)
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, updated_at = now() where id = $1 returning `+entryCols, existing.ID, text, marks), u.ID)
 	case errors.Is(err, pgx.ErrNoRows):
 		late, checkErr := checkWritableDay(target, dayOf(a.now()), startedOn)
 		if checkErr != nil {
@@ -292,8 +300,8 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, late) values ($1, $2, $3, $4) returning `+entryCols,
-			u.ID, target, text, late), u.ID)
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, marks, late) values ($1, $2, $3, $4, $5) returning `+entryCols,
+			u.ID, target, text, marks, late), u.ID)
 		created = true
 	}
 	if err != nil {
@@ -406,14 +414,15 @@ func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 
 type entryDraft struct {
 	Body    string    `json:"body"`
+	Marks   []mark    `json:"marks"`
 	SavedAt time.Time `json:"savedAt"`
 }
 
-const draftCols = `body, saved_at`
+const draftCols = `body, marks, saved_at`
 
 func scanDraft(row pgx.Row) (entryDraft, error) {
 	var d entryDraft
-	return d, row.Scan(&d.Body, &d.SavedAt)
+	return d, row.Scan(&d.Body, &d.Marks, &d.SavedAt)
 }
 
 // PUT /api/days/{day}/draft — 남기기 전의 글을 임시저장한다. 그날 임시저장은 하나라서 덮어쓴다.
@@ -424,13 +433,19 @@ func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Body string `json:"body"`
+		Body  string `json:"body"`
+		Marks []mark `json:"marks"`
 	}
-	if err := readJSON(r, &body, 64<<10); err != nil {
+	if err := readJSON(r, &body, 256<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
 		return
 	}
 	text, err := cleanBody(body.Body, entryMaxRunes)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	marks, err := cleanMarks(body.Body, text, body.Marks)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -447,9 +462,9 @@ func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := scanDraft(a.db.QueryRow(r.Context(), `
-		insert into entry_drafts (user_id, day, body) values ($1, $2, $3)
-		on conflict (user_id, day) do update set body = excluded.body, saved_at = now()
-		returning `+draftCols, u.ID, target, text))
+		insert into entry_drafts (user_id, day, body, marks) values ($1, $2, $3, $4)
+		on conflict (user_id, day) do update set body = excluded.body, marks = excluded.marks, saved_at = now()
+		returning `+draftCols, u.ID, target, text, marks))
 	if err != nil {
 		a.internalError(w, r, err)
 		return

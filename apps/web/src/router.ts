@@ -12,7 +12,7 @@ export type TDiarySide = "mine" | "partner";
 export type TPolicyPage = "privacy" | "terms" | "support";
 
 export type TRoute =
-  | { name: "diary"; day?: string; side?: TDiarySide; comment?: string }
+  | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true }
   | { name: "calendar"; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
@@ -37,7 +37,8 @@ export type TRoute =
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더는 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
- * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소)
+ * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
+ * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소)
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -74,6 +75,7 @@ export const parseRoute = (url: string): TRoute => {
     ...(validDay ? { day: validDay } : {}),
     ...(side === "mine" || side === "partner" ? { side } : {}),
     ...(comment && /^[0-9a-f-]{36}$/.test(comment) ? { comment } : {}),
+    ...(params.get("write") === "1" ? { write: true as const } : {}),
   };
 };
 

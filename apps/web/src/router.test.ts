@@ -42,6 +42,8 @@ describe("parseRoute", () => {
   it("끄적끄적은 쿼리스트링의 사람 칸을 받는다", () => {
     expect(parseRoute("/?day=2026-11-27&side=partner")).toEqual({ name: "diary", day: "2026-11-27", side: "partner" });
     expect(parseRoute("/?side=mine")).toEqual({ name: "diary", side: "mine" });
+    expect(parseRoute("/?side=mine&write=1")).toEqual({ name: "diary", side: "mine", write: true });
+    expect(parseRoute("/?write=yes")).toEqual({ name: "diary" });
     expect(parseRoute("/?day=2026-11-27&side=nope")).toEqual({ name: "diary", day: "2026-11-27" });
   });
 
