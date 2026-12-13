@@ -12,7 +12,7 @@ import (
 
 const (
 	// 끄적끄적 글과 직접 쓰기 답. 화면의 ENTRY_MAX_LENGTH와 맞춘다.
-	entryMaxRunes   = 2000
+	entryMaxRunes   = 5000
 	commentMaxRunes = 500
 	dayLayout       = "2006-01-02"
 	// 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 화면의 GRACE_DAYS와 맞춘다.

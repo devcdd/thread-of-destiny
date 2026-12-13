@@ -2,7 +2,7 @@ import type { TextareaHTMLAttributes } from "react";
 import { cx } from "./ui";
 
 /** 끄적끄적 글과 직접 쓰기 답의 길이. 서버의 entryMaxRunes와 맞춘다 */
-export const ENTRY_MAX_LENGTH = 2000;
+export const ENTRY_MAX_LENGTH = 5000;
 
 // 끝에 다다르기 전에 미리 알 수 있게 이만큼 남으면 숫자를 붉게 바꾼다.
 const WARN_REMAINING = 50;
