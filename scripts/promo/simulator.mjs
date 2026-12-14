@@ -35,6 +35,12 @@ export const prepareSimulator = async (device, appPath, bundleId) => {
   return sim.udid;
 };
 
+/** 앱을 껐다 켠다. 네이티브 지도는 웹뷰를 다시 읽으면 다시 뜨지 않아서 지도 장마다 새로 켠다 */
+export const relaunchApp = (udid, bundleId) => {
+  spawnSync("xcrun", ["simctl", "terminate", udid, bundleId]);
+  simctl("launch", udid, bundleId);
+};
+
 export const openUrl = (udid, url) => simctl("openurl", udid, url);
 
 /** 실제 화면 모양(둥근 모서리)대로 바깥을 투명하게 잘라 찍는다 */

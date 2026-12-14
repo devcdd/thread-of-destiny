@@ -135,6 +135,8 @@ export const WIDGET_BOARDS = {
     ["pet-medium", 0, 388],
     ["write", 0, 582], ["food", 194, 582],
   ],
+  // 콕 찌르기 가이드에 크게 놓는 위젯 하나
+  poke: [["poke", 0, 0]],
   // 가로가 넉넉한 아이패드와 Duo
   wide: [
     ["map-large", 0, 0], ["poke", 388, 0], ["schedule", 582, 0], ["write", 388, 194], ["pet", 582, 194],
@@ -234,3 +236,220 @@ update pet_item_gifts set seen_at = created_at where seen_at is null;
 update users set pet_gender = 'female' where nickname = '서연';
 update users set pet_gender = 'male' where nickname = '도윤';
 `;
+
+/** 커플인 서연(f)과 도윤(m)의 id와 couple_id(c). 아래 SQL이 with 절로 같이 쓴다 */
+const COUPLE = `select f.couple_id c, f.id f, m.id m from users f join users m on m.couple_id = f.couple_id and m.id <> f.id
+  where f.nickname = '서연' and m.nickname = '도윤'`;
+
+/** 지도 장마다 처음부터 다시 잡는다. 위젯 그림을 그리고 나면 위치가 지워지고, 앞 장의 수단이 남아 있으면 다음 장이 섞인다 */
+const MAP_RESET_SQL = `
+update users set location_label = '서울 마포구', location_lat = 37.5563, location_lng = 126.9236 where nickname = '서연' and couple_id is not null;
+update users set location_label = '부산 해운대구', location_lat = 35.1631, location_lng = 129.1636 where nickname = '도윤' and couple_id is not null;
+delete from map_trips where user_id in (select id from users where nickname in ('서연', '도윤') and couple_id is not null);
+`;
+
+// 알약과 이름표에 "가는 중" 대신 지역 이름이 나오게 지나는 곳을 적어 둔다. 실제 경로를 따진 값은 아니다.
+const REGIONS_TO_BUSAN = `'[{"from":0,"name":"서울 마포구"},{"from":0.2,"name":"경기 용인시"},{"from":0.45,"name":"충북 영동군"},{"from":0.7,"name":"경북 경주시"}]'::jsonb`;
+const REGIONS_TO_SEOUL = `'[{"from":0,"name":"부산 해운대구"},{"from":0.3,"name":"경북 경주시"},{"from":0.55,"name":"충북 영동군"},{"from":0.8,"name":"경기 용인시"}]'::jsonb`;
+
+/** 완주 팝업을 띄울 때 앱이 보내는 마커 탭 이벤트에 넣을 id */
+const ARRIVED_TRIP_ID = "00000000-0000-4000-8000-00000000a001";
+
+/**
+ * 가이드 포스터를 한 번에 뽑을 때 시드 위에 더하는 데이터.
+ * 연인 키우기: 한 달 전 돌봄 경험치로 레벨을 올리고(하루 지난 줄은 게이지에는 안 들어간다), 방금 돌본 기록으로 게이지를 채운다.
+ * 버킷리스트: 시드의 6개에 이룬 것과 못 이룬 것을 더한다.
+ */
+export const GUIDE_SEED_SQL = `
+with u as (${COUPLE})
+insert into pet_cares (from_user_id, to_user_id, action, created_at, xp)
+select u.f, u.m, 'hug', now() - interval '30 days', 17200 from u
+union all select u.m, u.f, 'hug', now() - interval '30 days', 23500 from u;
+
+with u as (${COUPLE})
+insert into pet_cares (from_user_id, to_user_id, action, created_at)
+select u.f, u.m, care.action, now() - care.ago from u, (values
+  ('feed', interval '40 minutes'), ('sleep', interval '3 hours'), ('walk', interval '50 minutes'), ('hug', interval '10 minutes')) care(action, ago)
+union all
+select u.m, u.f, care.action, now() - care.ago from u, (values
+  ('feed', interval '2 hours'), ('walk', interval '30 minutes'), ('hug', interval '5 minutes'), ('love', interval '20 minutes')) care(action, ago);
+
+update users set pet_name = '윤이' where nickname = '도윤' and couple_id is not null;
+update users set pet_name = '연이', pet_mood = 'flutter', pet_mood_at = now() where nickname = '서연' and couple_id is not null;
+
+with u as (${COUPLE})
+insert into bucket_items (couple_id, author_id, title, categories, created_at, done_at, done_by)
+select u.c, case b.a when 'f' then u.f else u.m end, b.t, b.cat::text[], now() - b.ago,
+  case when b.d is null then null else now() - b.ago + interval '3 days' end,
+  case b.d when 'f' then u.f when 'm' then u.m end
+from u, (values
+  ('m', '첫눈 오는 날 남산타워 가기', '{go}', interval '2 days', null),
+  ('f', '커플 사진관에서 사진 찍기', '{do,go}', interval '4 days', null),
+  ('m', '둘이 함께 마라톤 10km 완주', '{do}', interval '6 days', null),
+  ('f', '강릉 바다 보며 커피 마시기', '{go,eat}', interval '25 days', 'm'),
+  ('m', '놀이공원 교복 데이트', '{go,do}', interval '30 days', 'f'),
+  ('f', '같이 쿠키 굽기', '{eat,do}', interval '40 days', 'f')) b(a, t, cat, ago, d);
+
+with u as (${COUPLE})
+insert into poke_totals (user_id, couple_id, total)
+select u.f, u.c, 1284 from u union all select u.m, u.c, 967 from u
+on conflict (user_id, couple_id) do update set total = excluded.total;
+`;
+
+/**
+ * 인스타그램에 기능별로 올리는 가이드 포스터. pnpm promo -- --guide로 뽑고 dist/promo/guide/<시리즈>/에 저장한다.
+ * 시리즈마다 첫 장(cover)은 표지이고, 나머지는 순서대로 기능을 하나씩 보여 준다.
+ * 장마다 shot.sql은 찍기 직전에 넣는다. 만남(5분)과 부스터처럼 금방 지나가는 상태를 시드 때 넣으면 찍을 때쯤 끝나 있다.
+ * shot.relaunch는 찍기 전에 앱을 껐다 켠다(네이티브 지도 장). shot.wait는 화면이 뜬 뒤 찍기까지 기다릴 ms다.
+ * shot.focus가 "bottom"이면 기기를 올려 화면 아래쪽을, "middle"이면 가운데를 보인다. shot.fill과 shot.emit은 webserver.mjs의 장면 설명을 따른다.
+ * widgets를 주면 앱 화면 대신 위젯 그림을 놓고, board와 width, top으로 위젯 자리를 정한다.
+ */
+export const GUIDE = {
+  // 기기는 insta와 같고, 이름표가 들어가는 만큼 글과 기기를 내린다.
+  layout: { copyTop: 30, kickerSize: 14, titleSize: 34, subSize: 16, threadTop: 192, deviceTop: 232, screenWidth: 250, widgets: { board: "tall", width: 306, top: 232 } },
+  series: [
+    {
+      id: "map",
+      title: "지도",
+      pages: [
+        {
+          name: "cover",
+          cover: true,
+          title: "운명의 실 위에서<br><em>만나러</em> 가요",
+          sub: "지도에서 수단을 골라 상대방을 찾아가요",
+          shot: {
+            viewer: "female", path: "/settings/map", relaunch: true, wait: 9000,
+            sql: `${MAP_RESET_SQL}
+with u as (${COUPLE})
+insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, regions)
+select u.c, u.m, 'train', 35.1631, 129.1636, 37.5563, 126.9236, 333, now() - interval '50 minutes', now() + interval '150 minutes', ${REGIONS_TO_SEOUL} from u
+union all
+select u.c, u.f, 'rabbit', 37.5563, 126.9236, 35.1631, 129.1636, 333, now() - interval '70 minutes', now() + interval '287 minutes', ${REGIONS_TO_BUSAN} from u;`,
+          },
+        },
+        {
+          name: "location",
+          title: "먼저 <em>내 위치</em>를<br>등록해요",
+          sub: "둘 사이 운명의 실 길이를 재 줘요",
+          shot: { viewer: "female", path: "/settings", sql: MAP_RESET_SQL, fill: { placeholder: "다른 곳으로 바꾸기", value: "서울숲" }, clickText: "찾기", focus: "middle", wait: 7000 },
+        },
+        {
+          name: "traveler",
+          title: "거북이부터 빛까지<br><em>수단</em>을 골라요",
+          sub: "느릴수록 오래 걸리지만 실타래를 더 받아요",
+          shot: { viewer: "female", path: "/settings/map", sql: MAP_RESET_SQL, clickText: "상대방 찾아가기", focus: "bottom", relaunch: true, wait: 10000 },
+        },
+        {
+          name: "trip",
+          title: "실을 따라<br><em>찾아가는 중</em>",
+          sub: "알약을 누르면 내 수단을 따라가며 봐요",
+          shot: {
+            viewer: "female", path: "/settings/map", clickText: "내 기차", relaunch: true, wait: 11000, focus: "middle",
+            sql: `${MAP_RESET_SQL}
+with u as (${COUPLE})
+insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, regions)
+select u.c, u.f, 'train', 37.5563, 126.9236, 35.1631, 129.1636, 333, now() - interval '80 minutes', now() + interval '119.8 minutes', ${REGIONS_TO_BUSAN} from u;`,
+          },
+        },
+        {
+          name: "meet",
+          title: "가다가 만나면<br>5분 동안 <em>꽁냥꽁냥</em>",
+          sub: "둘 다 찾아가는 중이면 실 위에서 만나요",
+          shot: {
+            viewer: "female", path: "/settings/map", clickText: "만난 곳 보기", relaunch: true, wait: 11000, focus: "middle",
+            // 같은 시각에 출발한 기차 둘이 가운데에서 1분 전에 만났다. sent_at을 채워 두면 서버가 알림과 보상을 건너뛴다.
+            sql: `${MAP_RESET_SQL}
+with p as (select u.*, date_trunc('second', now()) - interval '1 minute' met from (${COUPLE}) u),
+a as (insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions)
+  select c, m, 'train', 35.1631, 129.1636, 37.5563, 126.9236, 333, met - interval '99.9 minutes', met + interval '99.9 minutes 5 seconds', array[met], ${REGIONS_TO_SEOUL} from p returning id),
+b as (insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions)
+  select c, f, 'train', 37.5563, 126.9236, 35.1631, 129.1636, 333, met - interval '99.9 minutes', met + interval '99.9 minutes 5 seconds', array[met], ${REGIONS_TO_BUSAN} from p returning id)
+insert into map_meetings (couple_id, trip_a, trip_b, met_at, at_lat, at_lng, sent_at)
+select p.c, a.id, b.id, p.met, 36.3597, 128.0436, p.met from p, a, b;`,
+          },
+        },
+        {
+          name: "boost",
+          title: "꽁냥이 끝나면<br><em>부스터</em>로 슝",
+          sub: "머문 만큼 빠르게 따라잡아요",
+          shot: {
+            viewer: "female", path: "/settings/map", clickText: "내 기차", relaunch: true, wait: 11000, focus: "middle",
+            // 부스터는 멈춘 시간의 1/60이라 원래 5초뿐이다. 5분씩 12번 멈춘 것으로 두어 1분 동안 켜 둔다. 넣은 뒤 5초 지나 부스터가 켜진다.
+            sql: `${MAP_RESET_SQL}
+with p as (select u.*, date_trunc('second', now()) - interval '59 minutes 55 seconds' met from (${COUPLE}) u),
+ps as (select array(select generate_series(met, met + interval '55 minutes', interval '5 minutes')) arr from p)
+insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions)
+select c, m, 'train', 35.1631, 129.1636, 37.5563, 126.9236, 333, met - interval '99.9 minutes', met + interval '99.9 minutes 60 seconds', arr, ${REGIONS_TO_SEOUL} from p, ps
+union all
+select c, f, 'train', 37.5563, 126.9236, 35.1631, 129.1636, 333, met - interval '99.9 minutes', met + interval '99.9 minutes 60 seconds', arr, ${REGIONS_TO_BUSAN} from p, ps;`,
+          },
+        },
+        {
+          name: "arrive",
+          title: "도착하면<br><em>실타래</em>를 받아요",
+          sub: "수단마다 하루 한 번 완주 보상을 받아요",
+          shot: {
+            viewer: "female", path: "/settings/map", relaunch: true, wait: 11000,
+            emit: { type: "map", payload: { event: "tap", id: `trip:${ARRIVED_TRIP_ID}` }, delay: 3000 },
+            sql: `${MAP_RESET_SQL}
+with u as (${COUPLE})
+insert into map_trips (id, couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, regions)
+select '${ARRIVED_TRIP_ID}', u.c, u.f, 'train', 37.5563, 126.9236, 35.1631, 129.1636, 333, now() - interval '201 minutes', now() - interval '1 minute', ${REGIONS_TO_BUSAN} from u;`,
+          },
+        },
+      ],
+    },
+    {
+      id: "pet",
+      title: "연인 키우기",
+      pages: [
+        { name: "cover", cover: true, title: "서로의 캐릭터를<br><em>키워</em> 줘요", sub: "밥 주고 재우고 산책하며 마음을 전해요", shot: { viewer: "male", path: "/gifts/pet" } },
+        { name: "care", title: "상대 캐릭터를<br><em>돌봐</em> 줘요", sub: "밥, 잠, 산책, 안아 주기로 게이지를 채워요", shot: { viewer: "female", path: "/gifts/pet", focus: "bottom" } },
+        { name: "level", title: "돌볼수록 오르는<br><em>애정 레벨</em>", sub: "레벨이 오를 때마다 실타래를 받아요", shot: { viewer: "female", path: "/gifts/pet", clickText: "Lv." } },
+        { name: "shop", title: "옷과 가구로<br><em>꾸며</em> 줘요", sub: "상점에서 사서 꾸미거나 선물해요", shot: { viewer: "female", path: "/gifts/pet", clickText: "상점", focus: "bottom" } },
+        { name: "mood", title: "오늘 내 <em>기분</em>을<br>알려요", sub: "내 캐릭터 화면에서 기분을 골라 보여 줘요", shot: { viewer: "female", path: "/gifts/pet?view=mine" } },
+      ],
+    },
+    {
+      id: "foods",
+      title: "먹도감",
+      pages: [
+        { name: "cover", cover: true, title: "같이 먹은 음식을<br><em>도감</em>에 모아요", sub: "먹고 싶은 걸 담고, 같이 먹으면 칸을 채워요", shot: { viewer: "female", path: "/gifts/foods", scrollY: 260 } },
+        { name: "dex", title: "먹고 싶은 음식을<br>둘이 <em>담아요</em>", sub: "같이 먹은 음식이 한 칸씩 채워져요", shot: { viewer: "female", path: "/gifts/foods" } },
+        { name: "detail", title: "언제 무엇을 먹었는지<br><em>기록</em>해요", sub: "먹은 날과 메모를 남겨요", shot: { viewer: "female", path: "/gifts/foods", clickText: "붕어빵" } },
+        { name: "pick", title: "오늘 뭐 먹지?<br><em>랜덤 뽑기</em>", sub: "카테고리로 좁혀서 메뉴를 골라요", shot: { viewer: "female", path: "/gifts/foods", clickText: "랜덤 뽑기" } },
+      ],
+    },
+    {
+      id: "bucket",
+      title: "버킷리스트",
+      pages: [
+        { name: "cover", cover: true, title: "둘이 하고 싶은 걸<br><em>버킷리스트</em>에", sub: "담고, 이루고, 하나씩 체크해요", shot: { viewer: "male", path: "/decide/bucket" } },
+        { name: "list", title: "하고 싶은 걸<br>하나씩 <em>이뤄요</em>", sub: "누가 언제 이뤘는지 남아요", shot: { viewer: "female", path: "/decide/bucket", scrollY: 400 } },
+        { name: "new", title: "떠오르면 바로<br><em>새 버킷</em>", sub: "먹기, 가기, 하기로 나눠 담아요", shot: { viewer: "female", path: "/decide/bucket", clickText: "새 버킷" } },
+        { name: "eat", title: "먹고 싶은 건<br><em>먹도감</em>까지", sub: "먹기로 담으면 먹도감에도 담을 수 있어요", shot: { viewer: "female", path: "/decide/bucket", clickText: "먹기" } },
+      ],
+    },
+    {
+      id: "poke",
+      title: "콕 찌르기",
+      pages: [
+        { name: "cover", cover: true, title: "보고 싶을 땐<br><em>콕</em> 찔러요", sub: "버튼 하나로 마음을 바로 전해요", shot: { viewer: "female", path: "/", clickText: "콕 찌르기" } },
+        {
+          name: "back",
+          title: "찔리면 바로<br><em>되찌르기</em>",
+          sub: "많이 찔릴수록 화면이 더 세게 흔들려요",
+          // 찌르기를 본 시각은 기기에 남아서, 서연 장면에서 넣으면 앞 장면이 먼저 알림을 소비한다. 그래서 도윤으로 찍는다.
+          // 넣고 찍기까지 늦어져도 "10분 안에 온 찌르기"로 보이게 한 시간 뒤 시각으로 둔다.
+          shot: {
+            viewer: "male", path: "/", clickText: "찔렀어요",
+            sql: `insert into pokes (from_user_id, count, created_at) select id, 37, now() + interval '1 hour' from users where nickname = '서연' and couple_id is not null
+on conflict (from_user_id) do update set count = excluded.count, created_at = excluded.created_at;`,
+          },
+        },
+        { name: "widget", title: "홈 화면 <em>위젯</em>에서도<br>바로 콕", sub: "앱을 열지 않고 위젯을 눌러 찔러요", widgets: { viewer: "female", board: "poke", width: 250, top: 250 } },
+        { name: "stats", title: "찌른 횟수도<br><em>차곡차곡</em>", sub: "통계에서 둘이 찌른 횟수를 봐요", shot: { viewer: "female", path: "/settings/stats", scrollY: 720, focus: "bottom" } },
+      ],
+    },
+  ],
+};

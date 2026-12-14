@@ -24,6 +24,9 @@
   h1 { font-weight: normal; line-height: 1.22; letter-spacing: 1px; }
   h1 em { font-style: normal; color: var(--thread); }
   p.sub { margin-top: .6em; color: var(--muted); letter-spacing: .3px; }
+  p.kicker { display: inline-block; margin-bottom: .55em; padding: .2em .9em; border-radius: 999px; background: rgba(196, 70, 60, .1); color: var(--thread); letter-spacing: 1px; }
+  .cover p.kicker { background: var(--thread); color: #fff; }
+  .window { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 28px); }
   svg.thread { position: absolute; left: 0; width: 430px; height: 40px; overflow: visible; }
   .device { position: absolute; filter: drop-shadow(0 24px 28px rgba(45, 43, 40, .28)); }
   .board { position: absolute; }
@@ -32,7 +35,7 @@
 </head>
 <body>
   <div class="stage">
-    <div class="copy"><h1 id="title"></h1><p class="sub" id="sub"></p></div>
+    <div class="copy"><p class="kicker" id="kicker" hidden></p><h1 id="title"></h1><p class="sub" id="sub"></p></div>
     <svg class="thread" viewBox="0 0 430 40">
       <defs>
         <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#c4697c" /><stop offset="1" stop-color="#5b7fa6" /></linearGradient>
@@ -72,6 +75,14 @@
     thread.style.top = `${layout.threadTop}px`;
     document.getElementById("title").innerHTML = q.get("title");
     document.getElementById("sub").textContent = q.get("sub");
+    // 가이드 시리즈는 제목 위에 시리즈 이름표를 달고, 표지(cover)는 이름표를 실 색으로 채운다.
+    if (q.get("kicker")) {
+      const kicker = document.getElementById("kicker");
+      kicker.textContent = q.get("kicker");
+      kicker.style.fontSize = `${layout.kickerSize}px`;
+      kicker.hidden = false;
+    }
+    if (q.get("cover")) document.body.classList.add("cover");
 
     const device = document.querySelector(".device");
     // 위젯 포스터는 기기 대신 위젯 그림을 정해 둔 자리에 늘어놓는다. tiles는 { name, url, x, y, width, height }(pt)의 목록이다.
@@ -93,9 +104,20 @@
       Promise.all([...board.querySelectorAll("img")].map(img => img.decode())).then(() => (document.body.dataset.ready = "1"));
     } else buildDevice(device, {
       shot: q.get("shot"), pointScale: Number(q.get("pointScale")), frame, screenWidth: layout.screenWidth, ratio: scale * devicePixelRatio,
-    }).then(({ width }) => {
+    }).then(({ width, height }) => {
       device.style.top = `${layout.deviceTop}px`;
       device.style.left = layout.side ? `${layout.deviceLeft}px` : `${(430 - width) / 2}px`;
+      // 아래쪽이나 가운데에 볼 것이 있는 화면은 기기를 올려서 그 부분을 보이고, 위로 넘친 부분은 흐리게 잘라 낸다.
+      const focus = q.get("focus");
+      if (focus === "bottom" || focus === "middle") {
+        const shown = Number(getComputedStyle(document.querySelector(".stage")).height.replace("px", "")) - layout.deviceTop;
+        const win = document.createElement("div");
+        win.className = "window";
+        win.style.top = `${layout.deviceTop}px`;
+        device.replaceWith(win);
+        win.append(device);
+        device.style.top = `${focus === "bottom" ? shown - height - 18 : (shown - height) / 2 + 10}px`;
+      }
       document.body.dataset.ready = "1";
     });
   </script>

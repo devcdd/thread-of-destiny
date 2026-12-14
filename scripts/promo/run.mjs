@@ -4,15 +4,16 @@
 //   pnpm promo [출력 폴더]              기본 출력은 dist/promo/<기기>/
 //   pnpm promo -- --only 03             파일 이름이 03으로 시작하는 장만 뽑는다
 //   pnpm promo -- --device ipad         한 기기만 뽑는다(iphone, insta, ipad, duo-outer, duo-inner)
+//   pnpm promo -- --guide               인스타그램 기능별 가이드 포스터를 dist/promo/guide/<시리즈>/에 뽑는다. --only map처럼 시리즈를 고를 수 있다
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { DEVICES, EXTRA_SEED_SQL, HEADER, INVITE, POSTERS, WIDGET_BOARDS, WIDGET_SEED_SQL, WIDGET_UNSEED_SQL } from "./config.mjs";
-import { prepareSimulator, screenshot, sleep } from "./simulator.mjs";
+import { DEVICES, EXTRA_SEED_SQL, GUIDE, GUIDE_SEED_SQL, HEADER, INVITE, POSTERS, WIDGET_BOARDS, WIDGET_SEED_SQL, WIDGET_UNSEED_SQL } from "./config.mjs";
+import { prepareSimulator, relaunchApp, screenshot, sleep } from "./simulator.mjs";
 import { startWebServer } from "./webserver.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,7 @@ const takeFlag = name => {
 };
 const only = takeFlag("--only");
 const deviceFilter = takeFlag("--device");
+const guide = args.includes("--guide") && Boolean(args.splice(args.indexOf("--guide"), 1));
 const outDir = path.resolve(args[0] ?? path.join(ROOT, "dist/promo"));
 const work = mkdtempSync(path.join(tmpdir(), "tod-promo-"));
 const children = [];
@@ -106,6 +108,14 @@ const login = async key => {
   return { accessToken: s.accessToken, refreshToken: s.refreshToken, devKey: key };
 };
 
+// 홍보용 서버는 임시 폴더에서 떠서 저장소 루트 .env를 못 읽는다. 주소 검색에 쓰는 카카오 REST 키만 넘긴다.
+const kakaoEnv = () => {
+  const file = path.join(ROOT, ".env");
+  if (!existsSync(file)) return {};
+  const line = readFileSync(file, "utf8").split("\n").find(l => l.startsWith("KAKAO_REST_API_KEY="));
+  return line ? { KAKAO_REST_API_KEY: line.slice(line.indexOf("=") + 1).trim() } : {};
+};
+
 const koreanToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
 
 const prepareData = async () => {
@@ -120,10 +130,11 @@ const prepareData = async () => {
   run("go", ["build", "-o", path.join(work, "server"), "."], { cwd: path.join(ROOT, "server") });
   const server = start(path.join(work, "server"), ["-reset-seed"], {
     cwd: work,
-    env: { ...process.env, DEV_LOGIN: "true", ADDR: `:${API_PORT}`, PHOTO_DIR: path.join(work, "photos"), DATABASE_URL: `postgres://tod:tod@localhost:5440/${DB}?sslmode=disable` },
+    env: { ...process.env, ...kakaoEnv(), DEV_LOGIN: "true", ADDR: `:${API_PORT}`, PHOTO_DIR: path.join(work, "photos"), DATABASE_URL: `postgres://tod:tod@localhost:5440/${DB}?sslmode=disable` },
   });
   await waitFor(`http://localhost:${API_PORT}/api/health`, server);
   psql(DB, EXTRA_SEED_SQL);
+  if (guide) psql(DB, GUIDE_SEED_SQL);
 
   const sessions = { female: await login("female"), male: await login("male"), guest: null };
   // 오늘 출석 보상을 받아 두지 않으면 앱을 열 때 출석 팝업이 화면을 가린다.
@@ -269,20 +280,23 @@ const renderWidgets = async (browser, udid, session, setScene) => {
   }));
 };
 
-const tilesFor = (device, widgets) =>
-  WIDGET_BOARDS[device.layout.widgets.board].map(([name, x, y]) => {
+const tilesFor = (layout, widgets) =>
+  WIDGET_BOARDS[layout.widgets.board].map(([name, x, y]) => {
     const image = widgets.get(name);
     if (!image) throw new Error(`위젯 그림 ${name}이 없습니다`);
     return { name, x, y, ...image };
   });
 
+const layoutFor = (device, poster) => (poster.widgets?.board ? { ...device.layout, widgets: { ...device.layout.widgets, ...poster.widgets } } : device.layout);
+
 const renderPoster = async (browser, device, chrome, poster, shotFile, file, tiles) => {
   const { width, height } = device.output;
   const page = await browser.newPage({ viewport: { width: width / device.scale, height: height / device.scale }, deviceScaleFactor: device.scale });
   const query = new URLSearchParams({
-    title: poster.title, sub: poster.sub, ...(tiles ? { tiles: JSON.stringify(tiles) } : { shot: pathToFileURL(shotFile).href }),
+    title: poster.title, sub: poster.sub, ...(poster.kicker ? { kicker: poster.kicker } : {}), ...(poster.cover ? { cover: "1" } : {}),
+    ...(poster.shot?.focus ? { focus: poster.shot.focus } : {}), ...(tiles ? { tiles: JSON.stringify(tiles) } : { shot: pathToFileURL(shotFile).href }),
     w: String(width / device.scale), h: String(height / device.scale),
-    layout: JSON.stringify(device.layout), pointScale: String(device.pointScale),
+    layout: JSON.stringify(layoutFor(device, poster)), pointScale: String(device.pointScale),
     frame: JSON.stringify({ ...device.frame, ...chrome }),
   });
   await page.goto(`${pathToFileURL(path.join(HERE, "poster.html")).href}?${query}`, { waitUntil: "networkidle" });
@@ -343,9 +357,20 @@ process.on("SIGINT", () => {
   process.exit(130);
 });
 
+/** 가이드 시리즈를 장 목록으로 편다. 파일 이름은 <시리즈>/<순서>-<이름>이고, 표지가 00이다 */
+const guidePosters = () =>
+  GUIDE.series.flatMap(series =>
+    series.pages.map((page, index) => ({
+      ...page,
+      file: `${series.id}/${String(index).padStart(2, "0")}-${page.name}`,
+      kicker: page.cover ? `운명의 실 가이드 · ${series.title}` : `${series.title} · ${index}`,
+    })),
+  );
+
 try {
-  const devices = DEVICES.filter(d => !deviceFilter || d.id === deviceFilter);
-  const posters = POSTERS.filter(p => !only || p.file.startsWith(only));
+  const insta = DEVICES.find(d => d.id === "insta");
+  const devices = guide ? [{ ...insta, id: "guide", layout: GUIDE.layout }] : DEVICES.filter(d => !deviceFilter || d.id === deviceFilter);
+  const posters = (guide ? guidePosters() : POSTERS).filter(p => !only || p.file.startsWith(only));
   const { sessions, ctx } = await prepareData();
   let scene = { id: 0, session: null, path: "/" };
   webServer = await startWebServer({ root: buildWeb(), port: WEB_PORT, apiPort: API_PORT, getScene: () => scene });
@@ -367,27 +392,31 @@ try {
       if (poster.widgets) {
         // 위젯 그림은 기기와 상관없어서 처음 한 번만 그린다.
         widgets ??= await renderWidgets(browser, udid, sessions[poster.widgets.viewer], next => (scene = { id: scene.id + 1, ...next }));
-        await renderPoster(browser, device, chromeFor(device), poster, undefined, path.join(dir, `${poster.file}.png`), tilesFor(device, widgets));
+        mkdirSync(path.dirname(path.join(dir, poster.file)), { recursive: true });
+        await renderPoster(browser, device, chromeFor(device), poster, undefined, path.join(dir, `${poster.file}.png`), tilesFor(layoutFor(device, poster), widgets));
         console.log(`${device.id}/${poster.file}.png`);
         continue;
       }
-      const { viewer, path: target, clickText, scrollY } = poster.shot;
-      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY };
+      const { viewer, path: target, clickText, scrollY, fill, emit, sql, wait, relaunch } = poster.shot;
+      if (sql) psql(DB, sql);
+      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY, fill, emit };
+      if (relaunch) relaunchApp(udid, BUNDLE_ID);
       await waitForScene(scene.id);
-      await sleep(clickText ? 6000 : 4500);
-      const shotFile = path.join(work, `${device.id}-${poster.file}.png`);
+      await sleep(wait ?? (clickText ? 6000 : 4500));
+      const shotFile = path.join(work, `${device.id}-${poster.file.replaceAll("/", "-")}.png`);
       screenshot(udid, device.display, shotFile);
       if (await isBlank(browser, shotFile)) {
         skipped.push(device.id);
         break;
       }
       shots.set(`${device.id}/${poster.file}`, shotFile);
+      mkdirSync(path.dirname(path.join(dir, poster.file)), { recursive: true });
       await renderPoster(browser, device, chromeFor(device), poster, shotFile, path.join(dir, `${poster.file}.png`));
       console.log(`${device.id}/${poster.file}.png`);
     }
   }
   mkdirSync(outDir, { recursive: true });
-  await renderHeader(browser, chromeFor, shots, path.join(outDir, `${HEADER.file}.png`));
+  if (!guide) await renderHeader(browser, chromeFor, shots, path.join(outDir, `${HEADER.file}.png`));
   await browser.close();
   console.log(`홍보 이미지를 ${outDir}에 저장했습니다`);
   for (const id of skipped) {

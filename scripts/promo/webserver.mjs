@@ -11,7 +11,8 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 /**
  * 페이지가 뜰 때 지금 장면(scene)을 동기로 받아 온다. 처음 보는 장면이면 세션을 바꾸고 그 주소로 다시 읽는다.
  * 앱은 웹이 뜬 뒤에는 주소만 바꾸고 페이지를 다시 읽지 않아서, 장면이 바뀌었는지 계속 확인해 직접 다시 읽는다.
- * scene.clickText가 있으면 화면이 뜬 뒤 그 글자가 든 버튼을 누르고, scene.scrollY가 있으면 그만큼 내려 둔다.
+ * scene.fill이 있으면 placeholder로 찾은 입력칸에 글자를 넣고, scene.clickText가 있으면 그 글자나 aria-label이 든 버튼을 누른다.
+ * scene.emit은 앱이 웹에 보내는 이벤트({ type, payload, delay })이고, scene.scrollY가 있으면 그만큼 내려 둔다.
  * 화면에 글자가 보이면 /__promo/ready로 알려서, 막 켠 시뮬레이터처럼 웹이 늦게 뜰 때 빈 화면을 찍지 않게 한다.
  */
 const INJECTION = `<script>
@@ -44,12 +45,36 @@ const INJECTION = `<script>
   // 개발 모드의 남녀 전환 버튼
   style.textContent = ".fixed.right-4.z-40.font-sans { display: none !important; }";
   document.head.append(style);
-  if (scene.clickText) {
+  // 글자 없이 아이콘만 있는 버튼은 aria-label로 찾는다.
+  const findButton = text =>
+    [...document.querySelectorAll("button, [role=button]")].find(b => b.textContent.includes(text) || (b.getAttribute("aria-label") ?? "").includes(text));
+  // React가 관리하는 입력칸은 value만 바꾸면 무시해서, 원래 setter로 넣고 input 이벤트를 보낸다.
+  const fillInput = ({ placeholder, value }) => {
+    const input = [...document.querySelectorAll("input, textarea")].find(el => (el.placeholder ?? "").includes(placeholder));
+    if (!input) return false;
+    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.scrollIntoView({ block: "center" });
+    return true;
+  };
+  if (scene.fill || scene.clickText) {
     let tries = 0;
+    let filled = !scene.fill;
     const timer = setInterval(() => {
-      const button = [...document.querySelectorAll("button")].find(b => b.textContent.includes(scene.clickText));
+      if (!filled) filled = fillInput(scene.fill);
+      const button = filled && scene.clickText ? findButton(scene.clickText) : undefined;
       if (button) button.click();
-      if (button || ++tries > 50) clearInterval(timer);
+      const done = filled && (!scene.clickText || button);
+      if (done || ++tries > 50) clearInterval(timer);
+    }, 200);
+  }
+  // 네이티브 지도 마커처럼 웹에 없는 것을 누른 효과는 앱이 보내는 이벤트를 그대로 흉내 낸다.
+  if (scene.emit) {
+    const emitWhenReady = setInterval(() => {
+      if (!window.todNative) return;
+      clearInterval(emitWhenReady);
+      setTimeout(() => window.todNative.emit(scene.emit.type, scene.emit.payload), scene.emit.delay ?? 2500);
     }, 200);
   }
   setInterval(() => {
@@ -61,7 +86,7 @@ const INJECTION = `<script>
 </script>`;
 
 /**
- * getScene()은 { id, session, path, clickText, scrollY }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다.
+ * getScene()은 { id, session, path, clickText, fill, emit, scrollY }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다.
  * getScene()이 던지면 직전 장면을 내준다. 장면을 파일에서 읽을 때 쓰는 중인 파일을 만나도 서버가 죽지 않는다.
  * 돌려주는 서버의 readyScene()은 앱이 마지막으로 그렸다고 알린 장면의 id다.
  */
