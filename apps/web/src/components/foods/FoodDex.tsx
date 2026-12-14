@@ -96,6 +96,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 <input
                   type="search"
                   value={query}
+                  enterKeyHint="search"
                   placeholder="음식 이름이나 메모로 찾기"
                   onChange={event => setQuery(event.target.value)}
                   className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
@@ -407,6 +408,7 @@ const FoodEditor = ({
               autoFocus={!item}
               value={name}
               maxLength={NAME_MAX}
+              enterKeyHint="done"
               placeholder="예: 마라탕"
               autoComplete="off"
               onChange={event => setName(event.target.value)}
@@ -436,6 +438,7 @@ const FoodEditor = ({
           <input
             value={memo}
             maxLength={MEMO_MAX}
+            enterKeyHint="done"
             placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
             onChange={event => setMemo(event.target.value)}
             className={FIELD}

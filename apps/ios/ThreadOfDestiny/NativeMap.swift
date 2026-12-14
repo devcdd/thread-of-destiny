@@ -870,4 +870,25 @@ final class ShellWebView: WKWebView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         nativeMap?.hitTarget(point, in: self, with: event) ?? super.hitTest(point, with: event)
     }
+
+    /// 입력칸을 누르면 키보드 위에 붙는 이전, 다음, 완료 막대를 없앤다. 키보드는 웹 화면의 버튼으로 내린다.
+    /// WebKit이 막대를 끄는 설정을 주지 않아서, 입력을 받는 내부 뷰(WKContentView)를 inputAccessoryView가 nil인 하위 클래스로 바꾼다
+    func hideInputAccessoryBar() {
+        guard let contentView = scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }),
+              let baseClass = object_getClass(contentView) else { return }
+        let name = "\(NSStringFromClass(baseClass))_NoAccessoryBar"
+        var barlessClass: AnyClass? = NSClassFromString(name)
+        if barlessClass == nil, let created = objc_allocateClassPair(baseClass, name, 0) {
+            let selector = #selector(getter: UIResponder.inputAccessoryView)
+            guard let method = class_getInstanceMethod(NoAccessoryBar.self, selector) else { return }
+            class_addMethod(created, selector, method_getImplementation(method), method_getTypeEncoding(method))
+            objc_registerClassPair(created)
+            barlessClass = created
+        }
+        if let barlessClass { object_setClass(contentView, barlessClass) }
+    }
+}
+
+private final class NoAccessoryBar: UIResponder {
+    override var inputAccessoryView: UIView? { nil }
 }

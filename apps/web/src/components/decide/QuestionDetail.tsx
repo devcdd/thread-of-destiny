@@ -57,6 +57,7 @@ const InlineForm = ({
       <input
         value={text}
         maxLength={maxLength}
+        enterKeyHint="send"
         placeholder={placeholder}
         onChange={event => setText(event.target.value)}
         className="h-10 min-w-0 flex-1 rounded-full border border-line bg-paper/60 px-3 outline-none placeholder:text-muted/70 focus:border-ink/40"

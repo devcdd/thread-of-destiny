@@ -96,6 +96,7 @@ export const LocationSetting = ({
         <input
           value={query}
           maxLength={60}
+          enterKeyHint="search"
           placeholder={label ? "다른 곳으로 바꾸기" : "주소나 장소 이름"}
           onChange={event => setQuery(event.target.value)}
           className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"

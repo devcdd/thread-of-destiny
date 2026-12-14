@@ -4,13 +4,14 @@ import { formatDayLabel, formatTime } from "../dates";
 import { useDraftPhotos } from "../draftPhotos";
 import { useDraft } from "../drafts";
 import { haptic } from "../haptics";
+import { useKeyboardOpen } from "../keyboard";
 import { decodeRich, encodeRich, lengthOf, sameRich, trimRich, type IRichText, type TMarkType } from "../richText";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CharCount, ENTRY_MAX_LENGTH } from "./CountedTextarea";
 import { PhotoPicker } from "./Photos";
 import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
 import { useToast } from "./Toast";
-import { Button, CloseIcon, useScrollLock } from "./ui";
+import { Button, CloseIcon, KeyboardHideIcon, useScrollLock } from "./ui";
 
 const NO_PHOTOS: IPhoto[] = [];
 
@@ -145,6 +146,7 @@ export const EntryEditor = ({
     if (isEdit) clearLocal();
     onClose();
   };
+  const isKeyboardOpen = useKeyboardOpen();
   const closeRef = useRef(close);
   closeRef.current = close;
   const hasDialog = dialog !== undefined;
@@ -176,11 +178,18 @@ export const EntryEditor = ({
         <header className="flex shrink-0 items-center gap-1 border-b border-line py-1.5 pr-3 pl-1.5">
           <button
             type="button"
-            aria-label="닫기"
-            onClick={close}
+            aria-label={isKeyboardOpen ? "키보드 내리기" : "닫기"}
+            // 누르는 순간 입력칸이 포커스를 잃으면 키보드가 먼저 내려가서, 손을 뗄 때 이 버튼이 닫기로 바뀌어 있다.
+            onMouseDown={event => {
+              if (isKeyboardOpen) event.preventDefault();
+            }}
+            onClick={() => {
+              if (!isKeyboardOpen) return close();
+              if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            }}
             className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
           >
-            <CloseIcon />
+            {isKeyboardOpen ? <KeyboardHideIcon /> : <CloseIcon />}
           </button>
           <h2 className="min-w-0 flex-1 truncate font-bold">
             {formatDayLabel(day, today)}

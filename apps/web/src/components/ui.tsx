@@ -277,6 +277,13 @@ export const CloseIcon = () => (
   </Icon>
 );
 
+export const KeyboardHideIcon = () => (
+  <Icon>
+    <rect x="3" y="3.5" width="18" height="11.5" rx="2" />
+    <path d="M7 7.5h.01M10.3 7.5h.01M13.7 7.5h.01M17 7.5h.01M8.5 11h7M9 18.5l3 2.5 3-2.5" />
+  </Icon>
+);
+
 /** 좋아요와 캘린더 기념일이 같이 쓰는 하트 */
 export const HeartIcon = ({ filled, className = "size-[18px]" }: { filled: boolean; className?: string }) => (
   <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" className={className} aria-hidden>

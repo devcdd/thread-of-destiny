@@ -80,6 +80,7 @@ final class WebShell: NSObject {
         super.init()
         nativeMap = NativeMap(webView: webView) { [weak self] type, payload in self?.emit(type, payload) }
         webView.nativeMap = nativeMap
+        webView.hideInputAccessoryBar()
 
         webView.configuration.userContentController.addScriptMessageHandler(
             ScriptBridge(shell: self), contentWorld: .page, name: "tod")

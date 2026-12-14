@@ -4,11 +4,12 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { startVersionWatch } from "./appVersion";
 import "./index.css";
-import { watchKeyboardInset } from "./keyboard";
+import { watchKeyboardDismiss, watchKeyboardInset } from "./keyboard";
 import { queryClient } from "./queries";
 
 startVersionWatch();
 watchKeyboardInset();
+watchKeyboardDismiss();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

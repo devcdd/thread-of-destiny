@@ -31,6 +31,7 @@ export const NicknameSetup = ({ onDone, onSignOut }: { onDone: () => Promise<voi
           value={nickname}
           maxLength={20}
           autoFocus
+          enterKeyHint="done"
           placeholder="닉네임"
           onChange={event => setNickname(event.target.value)}
           className="h-12 rounded-2xl border border-line bg-card px-4 text-center text-[1.1rem] outline-none focus:border-ink/40"

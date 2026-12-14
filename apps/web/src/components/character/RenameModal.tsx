@@ -38,6 +38,7 @@ export const RenameModal = ({
         }}
       >
         <input
+          enterKeyHint="done"
           aria-label="캐릭터 이름"
           value={name}
           maxLength={NAME_MAX}

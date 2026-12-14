@@ -265,6 +265,7 @@ export const SettingsPage = ({
             }}
           >
             <input
+              enterKeyHint="done"
               aria-label="닉네임"
               value={nickname}
               maxLength={20}

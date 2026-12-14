@@ -46,6 +46,7 @@ export const DecideList = ({
         <input
           data-search
           value={query}
+          enterKeyHint="search"
           placeholder="질문이나 선택지로 찾기"
           onChange={event => setQuery(event.target.value)}
           className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"

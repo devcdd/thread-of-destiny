@@ -114,6 +114,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
             <input
               value={text}
               maxLength={500}
+              enterKeyHint="send"
               placeholder="대화 남기기"
               onChange={event => setText(event.target.value)}
               className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"

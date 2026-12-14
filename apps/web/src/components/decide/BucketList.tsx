@@ -226,6 +226,7 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
             autoFocus={!item}
             value={title}
             maxLength={TITLE_MAX}
+            enterKeyHint="done"
             placeholder="예: 성수동 소금빵 먹기"
             onChange={event => setTitle(event.target.value)}
             className="h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
@@ -283,6 +284,7 @@ const BucketEditor = ({ item, onClose }: { item: IBucketItem | null; onClose: ()
                   autoFocus
                   value={foodName}
                   maxLength={FOOD_NAME_MAX}
+                  enterKeyHint="done"
                   placeholder="음식 이름. 예: 소금빵"
                   onChange={event => setFoodName(event.target.value)}
                   className="h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
