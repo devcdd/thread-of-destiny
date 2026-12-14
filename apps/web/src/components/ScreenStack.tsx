@@ -46,15 +46,28 @@ const move = (active: HTMLElement, under: HTMLElement, dx: number, animate: bool
 
 /**
  * 쌓아 둔 화면을 그린다. 맨 끝 화면만 보이고 나머지는 숨긴 채 살아 있다.
- * swipeEnabled면 왼쪽 끝에서 밀어 바로 앞 화면으로 돌아간다. 밀어 넘기면 history.back()을 부르고, 주소가 바뀌면 그 화면이 그대로 남는다
+ * swipeEnabled면 왼쪽 끝에서 밀어 바로 앞 화면으로 돌아간다. 밀어 넘기면 history.back()을 부르고, 주소가 바뀌면 그 화면이 그대로 남는다.
+ * onBackDecided는 손을 떼서 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
-export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScreenEntry[]; swipeEnabled: boolean; render: (path: string) => ReactNode }) => {
+export const ScreenStack = ({
+  screens,
+  swipeEnabled,
+  render,
+  onBackDecided,
+}: {
+  screens: IScreenEntry[];
+  swipeEnabled: boolean;
+  render: (path: string) => ReactNode;
+  onBackDecided?: (path: string) => (() => void) | undefined;
+}) => {
   const nodes = useRef(new Map<number, HTMLElement>());
   const shownIdRef = useRef<number | undefined>(undefined);
   const screensRef = useRef(screens);
   screensRef.current = screens;
   const swipeEnabledRef = useRef(swipeEnabled);
   swipeEnabledRef.current = swipeEnabled;
+  const onBackDecidedRef = useRef(onBackDecided);
+  onBackDecidedRef.current = onBackDecided;
 
   // 보이는 화면이 바뀌면 그리기 전에 붙잡아 둔 것을 풀고, 숨겨 뒀다 다시 보이는 화면은 떠날 때의 스크롤로 되돌린다.
   const drawnIdsRef = useRef(new Set<number>());
@@ -79,7 +92,7 @@ export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScree
 
   useEffect(() => {
     let start: { x: number; y: number; scrollY: number } | undefined;
-    let dragging: { active: HTMLElement; under: HTMLElement; samples: { x: number; t: number }[] } | undefined;
+    let dragging: { active: HTMLElement; under: HTMLElement; underPath: string; samples: { x: number; t: number }[] } | undefined;
     let settling = false;
 
     const elementsOf = () => {
@@ -88,7 +101,7 @@ export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScree
       const under = list.at(-2);
       const activeNode = active && nodes.current.get(active.id);
       const underNode = under && nodes.current.get(under.id);
-      return activeNode && underNode && under ? { active: activeNode, under: underNode, underScrollY: under.scrollY } : undefined;
+      return activeNode && underNode && under ? { active: activeNode, under: underNode, underScrollY: under.scrollY, underPath: under.path } : undefined;
     };
 
     const onStart = (event: TouchEvent) => {
@@ -120,7 +133,7 @@ export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScree
         freeze(found.under, found.underScrollY, 1);
         found.under.dataset.dim = "";
         freeze(found.active, start.scrollY, 2);
-        dragging = { active: found.active, under: found.under, samples: [] };
+        dragging = { active: found.active, under: found.under, underPath: found.underPath, samples: [] };
       }
       event.preventDefault();
       const x = Math.max(0, dx);
@@ -142,6 +155,7 @@ export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScree
       const goesBack = last.x > width * 0.35 || (velocity > 0.4 && last.x > 30);
       settling = true;
       move(current.active, current.under, goesBack ? width : 0, true);
+      const undoBack = goesBack ? onBackDecidedRef.current?.(current.underPath) : undefined;
       window.setTimeout(() => {
         settling = false;
         if (goesBack) {
@@ -149,6 +163,7 @@ export const ScreenStack = ({ screens, swipeEnabled, render }: { screens: IScree
           history.back();
           window.setTimeout(() => {
             if (!current.active.isConnected || current.active.style.position !== "fixed") return;
+            undoBack?.();
             release(current.active);
             release(current.under);
             setSwipingBack(false);

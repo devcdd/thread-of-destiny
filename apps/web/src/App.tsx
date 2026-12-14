@@ -269,6 +269,15 @@ const AppBody = () => {
   const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0) + (unopenedData?.petGifts?.length ?? 0);
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
+  const nativeBarRef = useRef(nativeBar);
+  nativeBarRef.current = nativeBar;
+  // 밀어서 탭 첫 화면으로 돌아갈 때는 화면이 다 빠지기를 기다리지 않고 손을 뗀 순간 탭바를 올려서 두 움직임이 이어지게 한다.
+  // 탭바만 바꿔서 bar만 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
+  const raiseTabBarEarly = useCallback((path: string) => {
+    if (!HAS_NATIVE_BRIDGE || nativeBarRef.current === "shown" || !isTabRoot(parseRoute(path))) return undefined;
+    notifyNative({ type: "state", bar: "shown" });
+    return () => notifyNative({ type: "state", bar: nativeBarRef.current });
+  }, []);
   // 팝업이 열린 그 프레임 안에 앱이 탭바를 숨기도록 화면을 그리기 전에 보낸다.
   useLayoutEffect(() => {
     if (!HAS_NATIVE_BRIDGE || showTabs === undefined) return;
@@ -479,7 +488,12 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id} className={tabSpace}>
           {isStacked ? (
-            <ScreenStack screens={screens} swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard} render={path => renderPage(me, parseRoute(path))} />
+            <ScreenStack
+              screens={screens}
+              swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
+              render={path => renderPage(me, parseRoute(path))}
+              onBackDecided={raiseTabBarEarly}
+            />
           ) : (
             renderPage(me, route)
           )}
