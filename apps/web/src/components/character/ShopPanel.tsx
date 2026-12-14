@@ -90,8 +90,9 @@ export const ShopPanel = ({
 
   return (
     <section>
-      {/* 담다 보면 아래로 내려가도 남은 실타래를 볼 수 있게 이 줄은 패널 위에 붙여 둔다. */}
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-2 flex items-center justify-between gap-2 bg-paper px-4.5 py-2 sm:-mx-6 sm:px-6.5">
+      {/* 담다 보면 아래로 내려가도 남은 실타래를 볼 수 있게 이 줄은 패널 위에 붙여 둔다.
+          스크롤 영역의 pt-4만큼 내려와 붙어서 -top-4로 올린다. */}
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-2 flex items-center justify-between gap-2 bg-paper px-4.5 py-2 sm:-mx-6 sm:px-6.5">
         <p className="min-w-0 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>
         <p aria-label={`내 실타래 ${formatNumber(points)}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
           <YarnIcon className="size-5" />
