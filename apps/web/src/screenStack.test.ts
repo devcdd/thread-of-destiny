@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextScreens, underScreenOf, type IScreenEntry } from "./screenStack";
+import { decidesBack, nextScreens, settleMs, swipeVelocity, underScreenOf, type IScreenEntry } from "./screenStack";
 
 const keepAll = (_path: string) => true;
 const go = (stack: IScreenEntry[], path: string, depth: number, { leavingScrollY = 0, keep = keepAll } = {}) =>
@@ -44,5 +44,45 @@ describe("화면 스택", () => {
   it("쌓아 두지 않은 곳으로 돌아가면 새로 만든다", () => {
     const stack = go(go(go(home, "/settings", 1), "/settings/stats", 2), "/calendar", 0);
     expect(stack.map(entry => [entry.id, entry.path])).toEqual([[4, "/calendar"]]);
+  });
+});
+
+describe("밀어서 뒤로 가기", () => {
+  it("떼기 직전의 움직임으로 속도를 잰다", () => {
+    const samples = [
+      { x: 0, t: 0 },
+      { x: 10, t: 300 },
+      { x: 60, t: 350 },
+      { x: 110, t: 400 },
+    ];
+    expect(swipeVelocity(samples, 400)).toBeCloseTo(1);
+  });
+
+  it("멈췄다가 떼면 속도가 없다", () => {
+    const samples = [
+      { x: 0, t: 0 },
+      { x: 200, t: 100 },
+    ];
+    expect(swipeVelocity(samples, 400)).toBe(0);
+    expect(swipeVelocity([{ x: 200, t: 390 }], 400)).toBe(0);
+  });
+
+  it("빠르게 튕기면 조금만 밀어도 뒤로 가고, 천천히 밀면 폭의 35%를 넘겨야 간다", () => {
+    expect(decidesBack(40, 0.8, 393)).toBe(true);
+    expect(decidesBack(10, 0.8, 393)).toBe(false);
+    expect(decidesBack(130, 0, 393)).toBe(false);
+    expect(decidesBack(150, 0, 393)).toBe(true);
+  });
+
+  it("많이 밀었어도 왼쪽으로 되돌려 튕기면 제자리로 돌아간다", () => {
+    expect(decidesBack(300, -0.6, 393)).toBe(false);
+  });
+
+  it("빠르게 튕길수록 남은 거리를 빨리 가고, 너무 짧거나 길지 않게 자른다", () => {
+    expect(settleMs(200, 2, 393)).toBe(225);
+    expect(settleMs(200, 10, 393)).toBe(160);
+    expect(settleMs(393, 0, 393)).toBe(420);
+    expect(settleMs(393, 0.1, 393)).toBe(420);
+    expect(settleMs(40, -1, 393)).toBeLessThan(230);
   });
 });

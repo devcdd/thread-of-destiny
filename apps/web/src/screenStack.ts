@@ -56,3 +56,42 @@ export const isSwipingBack = () => swiping;
 export const setSwipingBack = (value: boolean) => {
   swiping = value;
 };
+
+export interface ISwipeSample {
+  x: number;
+  t: number;
+}
+
+/** 손을 떼기 직전 이 시간(ms) 안의 움직임만 속도로 친다 */
+export const VELOCITY_WINDOW = 100;
+
+/** 손을 뗄 때의 가로 속도(px/ms). 뗀 시각까지로 나눠서, 멈췄다가 떼면 0에 가깝다 */
+export const swipeVelocity = (samples: ISwipeSample[], endTime: number) => {
+  const recent = samples.filter(sample => endTime - sample.t <= VELOCITY_WINDOW);
+  const first = recent[0];
+  const last = recent.at(-1);
+  if (!first || !last || endTime <= first.t) return 0;
+  return (last.x - first.x) / (endTime - first.t);
+};
+
+/** 손을 뗐을 때 뒤로 갈지. 왼쪽으로 되돌려 튕기면 얼마나 밀었든 제자리로 돌아간다 */
+export const decidesBack = (x: number, velocity: number, width: number) => {
+  if (velocity < -0.25) return false;
+  if (velocity > 0.4) return x > 20;
+  return x > width * 0.35;
+};
+
+/** 버튼으로 화면이 들어오고 나갈 때 걸리는 시간(ms) */
+export const SLIDE_MS = 420;
+/** iOS 화면 전환처럼 빠르게 출발해서 길게 멎는다 */
+export const SLIDE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+// SLIDE_EASING이 출발할 때의 기울기. 걸리는 시간을 남은 거리의 이 배수를 속도로 나눈 값으로 주면 손을 뗀 속도 그대로 이어진다.
+const EASING_START_SLOPE = 0.72 / 0.32;
+const SHORTEST_SETTLE_MS = 160;
+
+/** 손을 뗀 뒤 남은 거리(px)를 가는 시간(ms). speed는 가는 쪽으로 잰 손 속도(px/ms)이고, 반대쪽이면 0 이하다 */
+export const settleMs = (distance: number, speed: number, width: number) => {
+  const longest = 200 + (SLIDE_MS - 200) * Math.min(1, distance / width);
+  if (speed <= 0) return Math.round(longest);
+  return Math.round(Math.min(longest, Math.max(SHORTEST_SETTLE_MS, (EASING_START_SLOPE * distance) / speed)));
+};
