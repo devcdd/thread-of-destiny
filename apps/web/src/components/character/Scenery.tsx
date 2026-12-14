@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { CURTAINS, DEFAULT_HOME, FLOORS, WALLS, type IHome } from "./home";
+import { ZONE_FURNITURE_ART } from "./furnitureArt";
+import { CURTAINS, DEFAULT_HOME, FLOORS, FURNITURE_ZONES, WALLS, type IHome, type TFurnitureZone } from "./home";
 
 export type TScene = "room" | "night" | "park" | "stage" | "love";
 
@@ -181,12 +182,31 @@ const FURNITURE: Record<string, ReactNode> = {
 
 const ROOM_LIFT = 18;
 
+const isFloorZone = (zone: TFurnitureZone) => zone === "left" || zone === "right";
+
+/** 자리가 정해진 가구. 벽 가구는 창문 옆에, 바닥 가구는 처음부터 있던 가구 앞에, 천장 가구는 맨 앞에 그린다 */
+const ZoneFurniture = ({ furniture, layer }: { furniture: string[]; layer: "wall" | "floor" | "ceiling" }) => (
+  <>
+    {furniture
+      .filter(name => {
+        const zone = FURNITURE_ZONES[name];
+        if (!zone) return false;
+        if (layer === "floor") return isFloorZone(zone);
+        return layer === "wall" ? zone === "wall" : zone === "ceiling" || zone === "corner";
+      })
+      .map(name => (
+        <g key={name}>{ZONE_FURNITURE_ART[name]}</g>
+      ))}
+  </>
+);
+
 const Room = ({ home, night = false, hearts = false }: { home: IHome; night?: boolean; hearts?: boolean }) => (
   <>
     <rect x={LEFT} y={-BLEED_Y} width={RIGHT - LEFT} height={230 + BLEED_Y} fill={WALLS[home.wall].color} stroke="none" />
     <WallPattern pattern={home.pattern} />
     {hearts && <Hearts />}
     <Window night={night} curtain={CURTAINS[home.curtain].color} />
+    <ZoneFurniture furniture={home.furniture} layer="wall" />
     {/* 캐릭터를 올린 만큼 벽과 바닥 경계와 가구도 같이 올려서, 가구가 캐릭터 발보다 너무 아래로 보이지 않게 한다. */}
     <g transform={`translate(0 ${-ROOM_LIFT})`}>
       {home.furniture.includes("frame") && FURNITURE.frame}
@@ -198,6 +218,8 @@ const Room = ({ home, night = false, hearts = false }: { home: IHome; night?: bo
       {home.furniture.includes("lamp") && FURNITURE.lamp}
       {home.furniture.includes("plant") && FURNITURE.plant}
     </g>
+    <ZoneFurniture furniture={home.furniture} layer="floor" />
+    <ZoneFurniture furniture={home.furniture} layer="ceiling" />
   </>
 );
 

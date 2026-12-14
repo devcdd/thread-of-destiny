@@ -38,6 +38,52 @@ export const FURNITURE_LABELS: Record<string, string> = {
   rug: "동그란 러그",
   lamp: "스탠드",
   shelf: "책장",
+  clock: "벽시계",
+  mirror: "동그란 거울",
+  calendar: "기념일 달력",
+  photos: "폴라로이드 줄",
+  garland: "가랜드",
+  lights: "알전구",
+  pendant: "펜던트 조명",
+  hanging: "행잉 플랜트",
+  beanbag: "빈백",
+  turntable: "턴테이블",
+  fishbowl: "어항",
+  easel: "이젤",
+  tree: "크리스마스 트리",
+  moon: "달 무드등",
+  sofa: "2인 소파",
+  tea: "티 테이블",
+  teddy: "곰인형",
+  cat: "고양이 방석",
+  guitar: "기타",
+  balloons: "풍선 다발",
+};
+
+/** 가구 자리. 자리가 같은 가구는 겹쳐서 한 번에 하나만 놓는다. 처음부터 있던 가구 다섯 개는 자리가 따로 있어 여기 없다 */
+export type TFurnitureZone = "wall" | "ceiling" | "corner" | "left" | "right";
+
+export const FURNITURE_ZONES: Record<string, TFurnitureZone> = {
+  clock: "wall",
+  mirror: "wall",
+  calendar: "wall",
+  photos: "wall",
+  garland: "ceiling",
+  lights: "ceiling",
+  pendant: "ceiling",
+  hanging: "corner",
+  beanbag: "left",
+  turntable: "left",
+  fishbowl: "left",
+  easel: "left",
+  tree: "left",
+  moon: "left",
+  sofa: "right",
+  tea: "right",
+  teddy: "right",
+  cat: "right",
+  guitar: "right",
+  balloons: "right",
 };
 
 export type TWall = keyof typeof WALLS;
@@ -73,12 +119,23 @@ export const sanitizeHome = (raw: unknown): IHome => {
     pattern: isKey(PATTERNS, r.pattern) ? r.pattern : DEFAULT_HOME.pattern,
     floor: isKey(FLOORS, r.floor) ? r.floor : DEFAULT_HOME.floor,
     curtain: curtainOf(r.curtain),
-    furniture: Array.isArray(r.furniture) ? [...new Set(r.furniture.filter(name => isKey(FURNITURE_LABELS, name)))] : [],
+    furniture: Array.isArray(r.furniture)
+      ? r.furniture.filter((name): name is string => isKey(FURNITURE_LABELS, name)).reduce(withName, [] as string[])
+      : [],
   };
 };
 
+const zoneOf = (name: string) => FURNITURE_ZONES[name];
+
+/** 가구 하나를 더한다. 같은 자리에 놓인 가구가 있으면 그것을 빼고 놓는다 */
+const withName = (furniture: string[], name: string) => {
+  if (furniture.includes(name)) return furniture;
+  const zone = zoneOf(name);
+  return [...furniture.filter(other => !zone || zoneOf(other) !== zone), name];
+};
+
 export const withFurniture = (home: IHome, name: string): IHome =>
-  home.furniture.includes(name) ? home : { ...home, furniture: [...home.furniture, name] };
+  home.furniture.includes(name) ? home : { ...home, furniture: withName(home.furniture, name) };
 
 /** 방 상품 칸. home은 가구다 */
 export type THomeSlot = "wall" | "pattern" | "floor" | "curtain" | "home";

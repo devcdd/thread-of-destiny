@@ -16,7 +16,7 @@ const TABS: { label: string; icon: (props: { className?: string }) => ReactNode;
   },
   { label: "바닥", icon: FloorIcon, fields: [{ slot: "floor", label: "바닥" }] },
   { label: "커튼", icon: CurtainIcon, fields: [{ slot: "curtain", label: "커튼" }] },
-  { label: "가구", icon: LampIcon, fields: [{ slot: "home", label: "가구는 여러 개 놓을 수 있어요" }] },
+  { label: "가구", icon: LampIcon, fields: [{ slot: "home", label: "가구는 여러 개 놓을 수 있어요. 자리가 겹치는 가구는 하나만 놓여요" }] },
 ];
 
 /**
