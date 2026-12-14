@@ -26,6 +26,8 @@
   p.sub { margin-top: .6em; color: var(--muted); letter-spacing: .3px; }
   p.kicker { display: inline-block; margin-bottom: .55em; padding: .2em .9em; border-radius: 999px; background: rgba(196, 70, 60, .1); color: var(--thread); letter-spacing: 1px; }
   .cover p.kicker { background: var(--thread); color: #fff; }
+  .ghost { opacity: .2; filter: none; }
+  svg.shake { position: absolute; overflow: visible; }
   .window { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 28px); }
   svg.thread { position: absolute; left: 0; width: 430px; height: 40px; overflow: visible; }
   .device { position: absolute; filter: drop-shadow(0 24px 28px rgba(45, 43, 40, .28)); }
@@ -117,6 +119,27 @@
         device.replaceWith(win);
         win.append(device);
         device.style.top = `${focus === "bottom" ? shown - height - 18 : (shown - height) / 2 + 10}px`;
+      }
+      // 한 장짜리 사진에서는 화면이 몇 px 움직인 것만으로 흔들림이 안 보여서, 기기를 기울이고 잔상과 떨림 선을 그린다.
+      if (q.get("shake")) {
+        const top = parseFloat(device.style.top);
+        const left = parseFloat(device.style.left);
+        for (const dx of [-14, 14]) {
+          const ghost = device.cloneNode(true);
+          ghost.classList.add("ghost");
+          Object.assign(ghost.style, { left: `${left + dx}px`, transform: `rotate(${dx > 0 ? 3 : -1}deg)` });
+          device.before(ghost);
+        }
+        device.style.transform = "rotate(-3deg)";
+        const marks = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        marks.setAttribute("class", "shake");
+        // 기기를 올려 아래쪽만 보일 때는 기기 위쪽이 잘려 있어서, 떨림 선을 보이는 칸 위쪽에 맞춘다.
+        Object.assign(marks.style, { left: "0px", top: `${Math.max(top, 30)}px`, width: "430px", height: "200px" });
+        const arc = (x, y, flip) => `<path d="M${x} ${y} q ${flip * 10} 14 0 28" fill="none" stroke="#c4463c" stroke-width="3" stroke-linecap="round" />`;
+        const l = left - 24;
+        const r = left + width + 24;
+        marks.innerHTML = [arc(l, 40, -1), arc(l - 12, 80, -1), arc(l, 120, -1), arc(r, 50, 1), arc(r + 12, 90, 1), arc(r, 130, 1)].join("");
+        device.parentElement.append(marks);
       }
       document.body.dataset.ready = "1";
     });

@@ -301,6 +301,7 @@ on conflict (user_id, couple_id) do update set total = excluded.total;
  * 시리즈마다 첫 장(cover)은 표지이고, 나머지는 순서대로 기능을 하나씩 보여 준다.
  * 장마다 shot.sql은 찍기 직전에 넣는다. 만남(5분)과 부스터처럼 금방 지나가는 상태를 시드 때 넣으면 찍을 때쯤 끝나 있다.
  * shot.relaunch는 찍기 전에 앱을 껐다 켠다(네이티브 지도 장). shot.wait는 화면이 뜬 뒤 찍기까지 기다릴 ms다.
+ * shot.hold는 그 글자나 aria-label이 든 버튼을 꾹 누른 채로 찍고, shot.shake는 포스터에서 기기를 흔들리는 모양으로 그린다.
  * shot.focus가 "bottom"이면 기기를 올려 화면 아래쪽을, "middle"이면 가운데를 보인다. shot.fill과 shot.emit은 webserver.mjs의 장면 설명을 따른다.
  * widgets를 주면 앱 화면 대신 위젯 그림을 놓고, board와 width, top으로 위젯 자리를 정한다.
  */
@@ -436,14 +437,30 @@ select '${ARRIVED_TRIP_ID}', u.c, u.f, 'train', 37.5563, 126.9236, 35.1631, 129.
       pages: [
         { name: "cover", cover: true, title: "보고 싶을 땐<br><em>콕</em> 찔러요", sub: "버튼 하나로 마음을 바로 전해요", shot: { viewer: "female", path: "/", clickText: "콕 찌르기" } },
         {
+          name: "hold",
+          title: "꾹 누르면<br><em>연달아</em> 콕콕콕",
+          sub: "누르고 있는 동안 점점 빠르게, 한 번에 200번까지 찔러요",
+          shot: { viewer: "female", path: "/", clickText: "콕 찌르기", hold: "콕 찌르기", wait: 7000 },
+        },
+        {
+          name: "shake",
+          title: "많이 찔릴수록<br>화면이 <em>부르르</em>",
+          sub: "찔린 횟수만큼 더 세게, 더 오래 흔들려요",
+          // 넣고 찍기까지 늦어져도 새로 온 찌르기로 보이게 뒤 시각으로 둔다. 다음 장(back)은 이보다 더 뒤 시각이어야 서버가 새 찌르기로 내준다.
+          // 알림은 화면 아래에 3초쯤 떠 있고 흔들림도 200번이면 3초라서, 아래쪽을 보이고 화면이 뜨자마자 찍는다.
+          shot: {
+            viewer: "male", path: "/gifts", shake: true, focus: "bottom", wait: 1200,
+            sql: `insert into pokes (from_user_id, count, created_at) select id, 200, now() + interval '1 hour' from users where nickname = '서연' and couple_id is not null
+on conflict (from_user_id) do update set count = excluded.count, created_at = excluded.created_at;`,
+          },
+        },
+        {
           name: "back",
           title: "찔리면 바로<br><em>되찌르기</em>",
-          sub: "많이 찔릴수록 화면이 더 세게 흔들려요",
-          // 찌르기를 본 시각은 기기에 남아서, 서연 장면에서 넣으면 앞 장면이 먼저 알림을 소비한다. 그래서 도윤으로 찍는다.
-          // 넣고 찍기까지 늦어져도 "10분 안에 온 찌르기"로 보이게 한 시간 뒤 시각으로 둔다.
+          sub: "알림을 누르면 바로 다시 찌를 수 있어요",
           shot: {
             viewer: "male", path: "/", clickText: "찔렀어요",
-            sql: `insert into pokes (from_user_id, count, created_at) select id, 37, now() + interval '1 hour' from users where nickname = '서연' and couple_id is not null
+            sql: `insert into pokes (from_user_id, count, created_at) select id, 37, now() + interval '2 hours' from users where nickname = '서연' and couple_id is not null
 on conflict (from_user_id) do update set count = excluded.count, created_at = excluded.created_at;`,
           },
         },

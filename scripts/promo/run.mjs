@@ -294,7 +294,7 @@ const renderPoster = async (browser, device, chrome, poster, shotFile, file, til
   const page = await browser.newPage({ viewport: { width: width / device.scale, height: height / device.scale }, deviceScaleFactor: device.scale });
   const query = new URLSearchParams({
     title: poster.title, sub: poster.sub, ...(poster.kicker ? { kicker: poster.kicker } : {}), ...(poster.cover ? { cover: "1" } : {}),
-    ...(poster.shot?.focus ? { focus: poster.shot.focus } : {}), ...(tiles ? { tiles: JSON.stringify(tiles) } : { shot: pathToFileURL(shotFile).href }),
+    ...(poster.shot?.focus ? { focus: poster.shot.focus } : {}), ...(poster.shot?.shake ? { shake: "1" } : {}), ...(tiles ? { tiles: JSON.stringify(tiles) } : { shot: pathToFileURL(shotFile).href }),
     w: String(width / device.scale), h: String(height / device.scale),
     layout: JSON.stringify(layoutFor(device, poster)), pointScale: String(device.pointScale),
     frame: JSON.stringify({ ...device.frame, ...chrome }),
@@ -397,9 +397,9 @@ try {
         console.log(`${device.id}/${poster.file}.png`);
         continue;
       }
-      const { viewer, path: target, clickText, scrollY, fill, emit, sql, wait, relaunch } = poster.shot;
+      const { viewer, path: target, clickText, scrollY, fill, hold, emit, sql, wait, relaunch } = poster.shot;
       if (sql) psql(DB, sql);
-      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY, fill, emit };
+      scene = { id: scene.id + 1, session: sessions[viewer], path: typeof target === "function" ? target(ctx) : target, clickText, scrollY, fill, hold, emit };
       if (relaunch) relaunchApp(udid, BUNDLE_ID);
       await waitForScene(scene.id);
       await sleep(wait ?? (clickText ? 6000 : 4500));

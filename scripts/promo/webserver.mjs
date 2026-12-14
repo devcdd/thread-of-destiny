@@ -12,7 +12,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
  * 페이지가 뜰 때 지금 장면(scene)을 동기로 받아 온다. 처음 보는 장면이면 세션을 바꾸고 그 주소로 다시 읽는다.
  * 앱은 웹이 뜬 뒤에는 주소만 바꾸고 페이지를 다시 읽지 않아서, 장면이 바뀌었는지 계속 확인해 직접 다시 읽는다.
  * scene.fill이 있으면 placeholder로 찾은 입력칸에 글자를 넣고, scene.clickText가 있으면 그 글자나 aria-label이 든 버튼을 누른다.
- * scene.emit은 앱이 웹에 보내는 이벤트({ type, payload, delay })이고, scene.scrollY가 있으면 그만큼 내려 둔다.
+ * scene.hold는 그 글자나 aria-label이 든 버튼을 꾹 누른 채로 두고, scene.emit은 앱이 웹에 보내는 이벤트({ type, payload, delay })이고, scene.scrollY가 있으면 그만큼 내려 둔다.
  * 화면에 글자가 보이면 /__promo/ready로 알려서, 막 켠 시뮬레이터처럼 웹이 늦게 뜰 때 빈 화면을 찍지 않게 한다.
  */
 const INJECTION = `<script>
@@ -29,6 +29,8 @@ const INJECTION = `<script>
     if (scene.session) localStorage.setItem("tod.session", JSON.stringify(scene.session));
     else localStorage.removeItem("tod.session");
     localStorage.setItem("tod.theme", "light");
+    // 찌르기를 본 시각이 앞 장면이나 지난 실행에서 남아 있으면 새로 넣은 찌르기를 알리지 않는다.
+    localStorage.removeItem("tod.pokeSeenAt");
     location.replace(scene.path);
     return;
   }
@@ -69,6 +71,18 @@ const INJECTION = `<script>
       if (done || ++tries > 50) clearInterval(timer);
     }, 200);
   }
+  // 꾹 누르기는 누름 이벤트만 보내고 떼지 않는다. 같은 이름의 버튼이 여럿이면 나중에 뜬 팝업 안의 것을 누른다.
+  if (scene.hold) {
+    let tries = 0;
+    const holdTimer = setInterval(() => {
+      const matches = [...document.querySelectorAll("button, [role=button]")].filter(b => (b.getAttribute("aria-label") ?? b.textContent).includes(scene.hold));
+      const target = matches.length > (scene.clickText ? 1 : 0) ? matches.at(-1) : undefined;
+      if (target) {
+        clearInterval(holdTimer);
+        setTimeout(() => target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, isPrimary: true, pointerType: "touch" })), 600);
+      } else if (++tries > 50) clearInterval(holdTimer);
+    }, 200);
+  }
   // 네이티브 지도 마커처럼 웹에 없는 것을 누른 효과는 앱이 보내는 이벤트를 그대로 흉내 낸다.
   if (scene.emit) {
     const emitWhenReady = setInterval(() => {
@@ -86,7 +100,7 @@ const INJECTION = `<script>
 </script>`;
 
 /**
- * getScene()은 { id, session, path, clickText, fill, emit, scrollY }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다.
+ * getScene()은 { id, session, path, clickText, fill, hold, emit, scrollY }를 돌려준다. id가 바뀌면 앱 화면이 그 장면으로 바뀐다.
  * getScene()이 던지면 직전 장면을 내준다. 장면을 파일에서 읽을 때 쓰는 중인 파일을 만나도 서버가 죽지 않는다.
  * 돌려주는 서버의 readyScene()은 앱이 마지막으로 그렸다고 알린 장면의 id다.
  */
