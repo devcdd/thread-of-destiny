@@ -7,6 +7,7 @@ import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
 import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "./components/calendar/CalendarPage";
+import { NewSchedulePage } from "./components/calendar/NewSchedulePage";
 import { BucketList } from "./components/decide/BucketList";
 import { DecideList } from "./components/decide/DecideList";
 import { FoodDex } from "./components/foods/FoodDex";
@@ -333,6 +334,8 @@ const AppBody = () => {
         return <BucketList partnerName={partner.nickname} colors={colors} />;
       case "calendar":
         return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} />;
+      case "calendar-new":
+        return <NewSchedulePage day={route.day ?? current.today} />;
       case "settings":
         return (
           <SettingsPage

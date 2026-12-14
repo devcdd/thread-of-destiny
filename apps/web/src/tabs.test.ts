@@ -9,6 +9,7 @@ describe("appTabPathOf", () => {
     expect(pathOf("/gifts/pet")).toBe("/gifts/pet");
     expect(pathOf("/gifts/foods")).toBe("/gifts/foods");
     expect(pathOf("/calendar")).toBe("/calendar");
+    expect(pathOf("/calendar/new?day=2026-12-24")).toBe("/calendar/new?day=2026-12-24");
     expect(pathOf("/")).toBe("/");
   });
 

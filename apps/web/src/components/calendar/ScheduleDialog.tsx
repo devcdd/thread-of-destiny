@@ -156,10 +156,26 @@ const toInput = (s: ISchedule): IScheduleInput => ({
 
 const baseOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
 
-const ScheduleForm = ({
+/** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 둔다 */
+export const emptySchedule = (newDay: string): IScheduleInput => ({
+  title: "",
+  startsOn: newDay,
+  endsOn: newDay,
+  startTime: "",
+  endTime: "",
+  location: "",
+  memo: "",
+  together: lastScheduleTogether(),
+  remindMinutes: null,
+  repeat: null,
+});
+
+/** 일정을 새로 만들거나 고치는 폼. 팝업과 새 일정 화면이 같이 쓴다 */
+export const ScheduleForm = ({
   initial,
   ownerLabel,
   ownerName,
+  hasHeading = true,
   onSaved,
   onCancel,
   onDirtyChange,
@@ -169,10 +185,12 @@ const ScheduleForm = ({
   ownerLabel: string;
   /** 함께하는 일정이 아닐 때 알림을 받는 사람. 내 일정이면 "나"다 */
   ownerName: string;
+  /** 폼 위에 "새 일정" 제목을 그릴지. 화면 머리에 제목이 따로 있으면 끈다 */
+  hasHeading?: boolean;
   onSaved: () => void;
   onCancel: () => void;
   /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
-  onDirtyChange: (isDirty: boolean) => void;
+  onDirtyChange?: (isDirty: boolean) => void;
 }) => {
   const [form, setForm] = useState(initial);
   // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
@@ -180,7 +198,7 @@ const ScheduleForm = ({
   const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
   // repeat는 객체라서 내용으로 견준다.
   const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
-  useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
+  useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
@@ -227,7 +245,7 @@ const ScheduleForm = ({
         save();
       }}
     >
-      <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>
+      {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>}
       {initial.id && initial.repeat && <p className="-mt-2 text-[0.8rem] break-keep text-muted">반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
       <input
         autoFocus={!initial.id}
@@ -545,18 +563,6 @@ export const ScheduleDialog = ({
 }) => {
   const [isEditing, setIsEditing] = useState(!schedule);
   const [isDirty, setIsDirty] = useState(false);
-  const empty: IScheduleInput = {
-    title: "",
-    startsOn: newDay ?? "",
-    endsOn: newDay ?? "",
-    startTime: "",
-    endTime: "",
-    location: "",
-    memo: "",
-    together: lastScheduleTogether(),
-    remindMinutes: null,
-    repeat: null,
-  };
   const isOwn = !schedule || schedule.authorId === viewerId;
   const ownerLabel = isOwn ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
   return (
@@ -577,7 +583,7 @@ export const ScheduleDialog = ({
         />
       ) : (
         <ScheduleForm
-          initial={schedule ? { ...toInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : empty}
+          initial={schedule ? { ...toInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
           ownerLabel={ownerLabel}
           ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}

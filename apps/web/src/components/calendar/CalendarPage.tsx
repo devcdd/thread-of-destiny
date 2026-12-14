@@ -45,11 +45,20 @@ interface ICalendarPageProps {
 }
 
 /** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물을 한 달력에 보여 준다 */
+// 이 폭에서는 팝업이 화면을 거의 다 덮어서 새 일정을 화면으로 연다. Tailwind의 sm 미만이다.
+const PHONE_WIDTH = "(max-width: 639px)";
+
 export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(initialDay ?? today);
   const [month, setMonth] = useState(monthOf(initialDay ?? today));
   const [dialog, setDialog] = useState<TDialog>();
+  const openNew = () => {
+    if (!window.matchMedia(PHONE_WIDTH).matches) return setDialog({ kind: "new", day: selected });
+    // 돌아왔을 때 보던 날이 그대로 골라져 있게, 떠나기 전에 주소에 날짜를 남긴다.
+    navigate(`/calendar?day=${selected}`, { replace: true });
+    navigate(`/calendar/new?day=${selected}`);
+  };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();
   const calendarRef = useRef<HTMLElement>(null);
@@ -291,7 +300,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               </span>
             )}
           </h2>
-          <Button variant="primary" onClick={() => setDialog({ kind: "new", day: selected })}>
+          <Button variant="primary" onClick={openNew}>
             일정 추가
           </Button>
         </div>

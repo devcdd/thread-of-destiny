@@ -23,6 +23,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/admin")).toEqual({ name: "admin" });
     expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
+    expect(parseRoute("/calendar/new")).toEqual({ name: "calendar-new" });
+    expect(parseRoute("/calendar/new?day=2026-12-24")).toEqual({ name: "calendar-new", day: "2026-12-24" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });
@@ -80,6 +82,7 @@ describe("isTabRoot", () => {
   it("탭 첫 화면만 true다", () => {
     expect(isTabRoot(parseRoute("/?day=2026-12-01"))).toBe(true);
     expect(isTabRoot(parseRoute("/calendar"))).toBe(true);
+    expect(isTabRoot(parseRoute("/calendar/new"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide?view=archived"))).toBe(true);
     expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
     expect(isTabRoot(parseRoute("/settings"))).toBe(false);
