@@ -8,7 +8,10 @@ const SLOP_PX = 4;
 
 const TEXT_FIELD = "input, textarea, [contenteditable]";
 
-let start: { x: number; y: number } | undefined;
+// 커서를 옮기거나 블록을 잡는 손짓은 길게 누른 뒤에 움직인다. 이보다 빨리 움직이면 화면을 끄는 손짓이다.
+const HOLD_MS = 350;
+
+let start: { x: number; y: number; at: number } | undefined;
 let verdict: "allow" | "block" | undefined;
 
 /** 끄는 쪽으로 더 움직일 수 있는 스크롤 칸이 손가락 밑에 있는지 */
@@ -30,7 +33,7 @@ const canScrollInside = (target: Element, dx: number, dy: number) => {
 
 const handleTouchStart = (event: TouchEvent) => {
   const touch = event.touches[0];
-  start = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+  start = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY, at: event.timeStamp } : undefined;
   verdict = undefined;
 };
 
@@ -41,9 +44,10 @@ const handleTouchMove = (event: TouchEvent) => {
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < SLOP_PX && Math.abs(dy) < SLOP_PX) return;
-    // 쓰고 있는 입력칸에서는 커서를 끌어 옮기거나 블록을 잡는 손짓을 막지 않는다.
+    // 쓰고 있는 입력칸에서 길게 눌러 커서를 옮기거나 블록을 잡는 손짓은 막지 않는다.
     const field = event.target.closest(TEXT_FIELD);
-    verdict = (field && field === document.activeElement) || canScrollInside(event.target, dx, dy) ? "allow" : "block";
+    const isTextGesture = field !== null && field === document.activeElement && event.timeStamp - start.at >= HOLD_MS;
+    verdict = isTextGesture || canScrollInside(event.target, dx, dy) ? "allow" : "block";
   }
   if (verdict === "block" && event.cancelable) event.preventDefault();
 };
