@@ -338,15 +338,6 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
             }}
           />
         )}
-        {pet?.points !== undefined && (
-          <p
-            aria-label={`내 실타래 ${pet.points.toLocaleString("ko-KR")}개`}
-            className="flex h-10 items-center gap-1 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.9rem] font-bold text-[#2d2b28] tabular-nums shadow-sm backdrop-blur"
-          >
-            <YarnIcon className="size-6" />
-            {pet.points.toLocaleString("ko-KR")}
-          </p>
-        )}
       </div>
       {mine && (
         // 이름이 길어 한 줄에 안 들어가면 상대 이름이 줄어든다.
