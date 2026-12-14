@@ -1083,3 +1083,24 @@ body {
     scrollbar-color: var(--color-ink) transparent;
   }
 }
+
+/* 뒤로 갈 때 다시 보여 주려고 숨겨 둔 화면. 밀어서 뒤로 가는 동안은 인라인 display로 꺼낸다. */
+[data-screen="hidden"] {
+  display: none;
+}
+
+/* 밀어서 뒤로 가는 동안 밑에 깔린 앞 화면을 덮는 어둠. ScreenStack이 --screen-dim으로 짙기를 정한다. */
+@property --screen-dim {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+[data-screen][data-dim]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: black;
+  opacity: var(--screen-dim);
+}

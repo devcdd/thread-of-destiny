@@ -5,6 +5,7 @@ import { josa } from "../josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useGifts, useMe } from "../queries";
 import { canGoBack, navigate } from "../router";
+import { isSwipingBack, useIsScreenActive } from "../screenStack";
 import { IS_NATIVE_SHELL } from "../shell";
 import { InboxButton } from "./InboxButton";
 import { PokeDialog } from "./PokeDialog";
@@ -18,19 +19,21 @@ const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 
 const useHeaderCollapse = () => {
   const [isCompact, setIsCompact] = useState(false);
   const stateRef = useRef(startHeaderCollapse(0));
+  // 숨겨 둔 화면의 머리는 지금 화면의 스크롤에 반응하지 않는다. 다시 보일 때 그 화면의 스크롤로 새로 시작한다.
+  const isActive = useIsScreenActive();
   useEffect(() => {
-    if (!IS_NATIVE_SHELL) return;
+    if (!IS_NATIVE_SHELL || !isActive) return;
     stateRef.current = startHeaderCollapse(window.scrollY);
     const handleScroll = () => {
-      // 팝업이 body를 fixed로 붙잡는 동안은 scrollY가 0으로 읽혀서, 맨 위로 올라간 것으로 보지 않게 건너뛴다.
-      if (isOverlayOpen()) return;
+      // 팝업이 body를 붙잡거나 밀어서 뒤로 가느라 화면을 붙잡는 동안은 scrollY가 0으로 읽혀서, 맨 위로 올라간 것으로 보지 않게 건너뛴다.
+      if (isOverlayOpen() || isSwipingBack()) return;
       const maxY = document.documentElement.scrollHeight - window.innerHeight;
       stateRef.current = stepHeaderCollapse(stateRef.current, window.scrollY, maxY, window.innerHeight / 2);
       setIsCompact(stateRef.current.isCompact);
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [isActive]);
   const expand = useCallback(() => {
     stateRef.current = { ...stateRef.current, isCompact: false, travel: 0 };
     setIsCompact(false);

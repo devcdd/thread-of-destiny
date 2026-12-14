@@ -46,7 +46,9 @@ import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
-import { canGoBack, isTabRoot, navigate, openTab, useRoute } from "./router";
+import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useRoute, type TRoute } from "./router";
+import { nextScreens, underScreenOf, type IScreenEntry } from "./screenStack";
+import { ScreenStack } from "./components/ScreenStack";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { clearWidget } from "./widget";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "./shell";
@@ -88,11 +90,33 @@ const Loading = () => {
   );
 };
 
+// 지도와 연인 키우기는 페이지 스크롤을 잠그고, 질문 채팅은 창 스크롤을 직접 내려서 숨겨 둔 채로 두면 다른 화면을 건드린다.
+// 지도는 웹 밑에 네이티브 지도까지 떠 있다. 이 화면들은 떠날 때 버리고 돌아올 때 새로 그린다.
+const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "question-chat", "kakao-callback", "invite"]);
+const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name);
+
+let nextScreenId = 1;
+
+/** 주소가 바뀔 때마다 화면 스택을 맞춘다. 그리기 전에 바로 맞춰서 새 주소와 예전 스택이 한 번도 같이 그려지지 않는다 */
+const useScreens = (path: string) => {
+  const depth = historyDepth();
+  const [screens, setScreens] = useState<IScreenEntry[]>(() => [{ id: nextScreenId++, path, depth, scrollY: 0 }]);
+  const active = screens.at(-1);
+  if (active?.path !== path || active.depth !== depth) {
+    const newId = nextScreenId;
+    const next = nextScreens(screens, { path, depth, leavingScrollY: lastLeavingScrollY(), newId, keep: keepsScreen });
+    if (next.at(-1)?.id === newId) nextScreenId += 1;
+    setScreens(next);
+  }
+  return screens;
+};
+
 const AppBody = () => {
   const [font, setFont] = useFont();
   const [handFont, setHandFont] = useHandFont();
   const [theme, setTheme] = useTheme();
   const route = useRoute();
+  const screens = useScreens(location.pathname + location.search);
   const queryClient = useQueryClient();
   const providersQuery = useProviders();
   const providers = providersQuery.data;
@@ -223,6 +247,10 @@ const AppBody = () => {
 
   const isOverlayOpen = useIsOverlayOpen();
   const topOverlay = useTopOverlay();
+  // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
+  const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
+  // 앱에서는 앞 화면을 쌓아 뒀으면 웹이 직접 밀어서 뒤로 간다. 지도는 웹 밑의 네이티브 지도가 따라오지 않아서 앱의 스와이프를 쓴다.
+  const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && route.name !== "map" && !isTabRoot(route);
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
   // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 1.1.1 이하 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
@@ -253,7 +281,8 @@ const AppBody = () => {
       badge: tabBadgeOf(path, { waiting, unopened }),
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
-    const canSwipeBack = canGoBack() && !isTabRoot(route) && !isOverlayOpen;
+    // 웹이 직접 밀 때는 둘이 같이 움직이지 않게 끈다.
+    const canSwipeBack = !webSwipe && canGoBack() && !isTabRoot(route) && !isOverlayOpen;
     const message = {
       type: "state",
       path: appTabPathOf(route, location.pathname),
@@ -269,7 +298,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen]);
+  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -308,7 +337,7 @@ const AppBody = () => {
     };
   }, []);
 
-  const renderPage = (current: IMe) => {
+  const renderPage = (current: IMe, route: TRoute) => {
     const { user, partner, couple } = current;
     if (route.name === "policy") return <PolicyPage page={route.page} />;
     if (route.name === "admin") return current.isAdmin ? <AdminPage /> : null;
@@ -446,7 +475,11 @@ const AppBody = () => {
       {me && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id} className={tabSpace}>
-          {renderPage(me)}
+          {isStacked ? (
+            <ScreenStack screens={screens} swipeEnabled={webSwipe && !isOverlayOpen} render={path => renderPage(me, parseRoute(path))} />
+          ) : (
+            renderPage(me, route)
+          )}
           {me.partner && me.couple && (
             <PokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
           )}

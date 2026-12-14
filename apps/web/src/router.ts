@@ -87,7 +87,7 @@ export const isSameOriginPath = (path: string) => path.startsWith("/") && !path.
 const listeners = new Set<() => void>();
 
 // history.length는 카카오 로그인처럼 다른 사이트에 다녀온 기록까지 세서, 이 문서 안에서 쌓은 깊이를 state에 따로 적는다.
-const historyDepth = () => {
+export const historyDepth = () => {
   const depth = (history.state as { depth?: unknown } | null)?.depth;
   return typeof depth === "number" ? depth : 0;
 };
@@ -98,12 +98,18 @@ export const canGoBack = () => historyDepth() > 0;
 /** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
 export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "bucket" || route.name === "gifts";
 
+let leavingScrollY = 0;
+
+/** 마지막 navigate가 떠난 화면의 스크롤. navigate가 맨 위로 올리기 전에 적어 둔다 */
+export const lastLeavingScrollY = () => leavingScrollY;
+
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {
   if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
   if (reloadIfUpdated(path)) return;
   const previousPathname = location.pathname;
+  leavingScrollY = window.scrollY;
   const depth = historyDepth();
   if (replace) history.replaceState({ depth }, "", path);
   else history.pushState({ depth: depth + 1 }, "", path);
