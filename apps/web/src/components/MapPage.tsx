@@ -17,7 +17,8 @@ import { NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
 import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
-import { Avatar, BackIcon, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
+import { DoodleButton, DoorIcon } from "./character/PetIcons";
+import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
 const goBack = goBackOr("/settings");
 
@@ -819,22 +820,21 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             )}
           </div>
         )}
-        <button
+        <DoodleButton
           ref={backRef}
           data-map-block
           data-map-logo
-          type="button"
-          aria-label="뒤로"
+          label="나가기"
           onClick={goBack}
-          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10 flex size-10 items-center justify-center rounded-full bg-card text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+          className="absolute! top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10"
         >
-          <BackIcon />
-        </button>
+          <DoorIcon className="size-8" />
+        </DoodleButton>
         {yarn !== undefined && (
           <p
             data-map-block
             aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`}
-            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 flex h-10 items-center gap-1 rounded-full bg-card pr-3.5 pl-2 font-bold text-ink tabular-nums shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
+            className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+0.25rem)] right-3 z-10 flex h-10 items-center gap-1 rounded-full bg-card pr-3.5 pl-2 font-bold text-ink tabular-nums shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
           >
             <YarnIcon className="size-6" />
             {yarn.toLocaleString("ko-KR")}

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 // 캐릭터와 같은 손그림 느낌이 나게 선을 둥글게 끝내고 살짝 흔든다. 색은 parts.js 팔레트에서 골랐다.
 export const INK = "#2d2b28";
@@ -302,6 +302,14 @@ export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string
   <Doodle className={className}>
     <path d="M24 3.6c8.4-.4 16.6 4 19.2 11.6 2.6 7.8.4 17-5.6 22.2-6 5.2-15.8 6.6-23 3.2C7.4 37.2 3.4 29.6 3.8 22 4.2 13.4 9.6 6.2 17 4.4c2.2-.6 4.6-.8 7-.8Z" fill={fill} strokeWidth={2.2} />
   </Doodle>
+);
+
+/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼. 연인 키우기와 지도의 나가기 버튼이 같이 쓴다 */
+export const DoodleButton = ({ label, className = "", children, ...props }: { label: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
+  <button type="button" aria-label={label} className={`relative flex size-12 items-center justify-center drop-shadow-sm active:scale-90 ${className}`} {...props}>
+    <DoodleBlob className="absolute inset-0 size-full" />
+    <span className="relative">{children}</span>
+  </button>
 );
 
 /** 애정 레벨. 반짝이는 분홍 하트에 초록 잎이 하나 돋아 있다. 잎은 경험치 바 색과 같다 */

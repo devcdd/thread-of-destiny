@@ -34,7 +34,7 @@ import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "./gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleBlob, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { MOODS, moodInfoOf, type IMoodInfo } from "./mood";
@@ -1709,10 +1709,3 @@ const ListeningChair = () => (
   </svg>
 );
 
-/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼 */
-const DoodleButton = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
-  <button type="button" aria-label={label} onClick={onClick} className="relative flex size-12 items-center justify-center drop-shadow-sm active:scale-90">
-    <DoodleBlob className="absolute inset-0 size-full" />
-    <span className="relative">{children}</span>
-  </button>
-);
