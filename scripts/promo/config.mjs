@@ -25,6 +25,18 @@ export const DEVICES = [
     frame: { chrome: "phone11", inset: 17, island: { top: 0.035, width: 0.234, height: 0.0905 } },
   },
   {
+    // 인스타그램 4:5 피드용. 기기를 아래로 잘리게 두어 화면 윗부분과 문구를 크게 보인다.
+    // 프로필 격자는 4:5를 3:4로 양옆을 잘라 보여서 문구와 기기를 가운데 폭 안에 둔다.
+    id: "insta",
+    simName: "iPhone 18 Pro",
+    simType: "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+    output: { width: 1080, height: 1350 },
+    scale: 2,
+    pointScale: 3,
+    layout: { copyTop: 38, titleSize: 38, subSize: 17, threadTop: 168, deviceTop: 212, screenWidth: 250, widgets: { board: "wide", width: 372, top: 222 } },
+    frame: { chrome: "phone11", inset: 17, island: { top: 0.035, width: 0.234, height: 0.0905 } },
+  },
+  {
     id: "ipad",
     simName: "iPad Pro 13-inch (M5)",
     simType: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",

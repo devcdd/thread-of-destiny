@@ -3,7 +3,7 @@
 // iOS 앱을 로컬 웹을 여는 Debug로 빌드해 시뮬레이터에서 띄우고 찍는다.
 //   pnpm promo [출력 폴더]              기본 출력은 dist/promo/<기기>/
 //   pnpm promo -- --only 03             파일 이름이 03으로 시작하는 장만 뽑는다
-//   pnpm promo -- --device ipad         한 기기만 뽑는다(iphone, ipad, duo-outer, duo-inner)
+//   pnpm promo -- --device ipad         한 기기만 뽑는다(iphone, insta, ipad, duo-outer, duo-inner)
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
