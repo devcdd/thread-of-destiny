@@ -49,12 +49,39 @@ export const underScreenOf = (stack: IScreenEntry[]) => {
 export const ScreenActiveContext = createContext(true);
 export const useIsScreenActive = () => useContext(ScreenActiveContext);
 
-let swiping = false;
+let held = false;
 
-/** 밀어서 뒤로 가는 중인지. 그동안 화면을 붙잡아 창 스크롤이 0으로 읽힌다 */
-export const isSwipingBack = () => swiping;
-export const setSwipingBack = (value: boolean) => {
-  swiping = value;
+/** 화면을 밀거나 미끄러뜨리느라 붙잡아 둔 동안인지. 그동안은 창 스크롤이 0으로 읽힌다 */
+export const isScreenHeld = () => held;
+export const setScreenHeld = (value: boolean) => {
+  held = value;
+};
+
+interface IStackHandle {
+  /** 지금 화면을 오른쪽으로 빼면서 돌아갈 수 있으면 그렇게 하고 true를 돌려준다 */
+  slideBack: () => boolean;
+  underPath: () => string | undefined;
+}
+
+let handle: IStackHandle | undefined;
+
+/** ScreenStack이 화면을 쌓아 그리는 동안 건다 */
+export const setStackHandle = (next: IStackHandle | undefined) => {
+  handle = next;
+};
+
+/** 앞 화면으로 돌아간다. 앱에서 앞 화면이 쌓여 있으면 밀어서 뒤로 갈 때처럼 지금 화면이 오른쪽으로 빠진다 */
+export const goBack = () => {
+  if (!handle?.slideBack()) history.back();
+};
+
+/** 뒤로 가면 나올 바로 앞 화면의 주소. 쌓아 둔 화면이 없으면 undefined다 */
+export const underPath = () => handle?.underPath();
+
+/** to가 from의 윗 단계 주소인지. 머리의 뒤로 가기 버튼이 윗 단계를 새로 열 때는 화면이 앞으로 들어오는 것처럼 보이면 안 된다 */
+export const isUpward = (from: string, to: string) => {
+  const parent = pathnameOf(to).replace(/\/$/, "");
+  return pathnameOf(from).startsWith(`${parent}/`);
 };
 
 export interface ISwipeSample {

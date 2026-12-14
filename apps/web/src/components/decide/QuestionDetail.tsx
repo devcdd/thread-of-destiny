@@ -10,7 +10,7 @@ import { navigate } from "../../router";
 import { CountedTextarea } from "../CountedTextarea";
 import { useToast } from "../Toast";
 import { PageFooter } from "../PageFooter";
-import { PageHeader } from "../PageHeader";
+import { goUpTo, PageHeader } from "../PageHeader";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "../ui";
 import { QuestionTags } from "./QuestionTags";
 
@@ -118,7 +118,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const backButton = (archived: boolean) => (
     <button
       type="button"
-      onClick={() => navigate(archived ? "/decide?view=archived" : "/decide")}
+      onClick={() => goUpTo(archived ? "/decide?view=archived" : "/decide")}
       className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink"
     >
       <BackIcon />

@@ -5,7 +5,7 @@ import { josa } from "../josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "../pokeQueue";
 import { useGifts, useMe } from "../queries";
 import { canGoBack, navigate } from "../router";
-import { isSwipingBack, useIsScreenActive } from "../screenStack";
+import { goBack, isScreenHeld, underPath, useIsScreenActive } from "../screenStack";
 import { IS_NATIVE_SHELL } from "../shell";
 import { InboxButton } from "./InboxButton";
 import { PokeDialog } from "./PokeDialog";
@@ -25,8 +25,8 @@ const useHeaderCollapse = () => {
     if (!IS_NATIVE_SHELL || !isActive) return;
     stateRef.current = startHeaderCollapse(window.scrollY);
     const handleScroll = () => {
-      // 팝업이 body를 붙잡거나 밀어서 뒤로 가느라 화면을 붙잡는 동안은 scrollY가 0으로 읽혀서, 맨 위로 올라간 것으로 보지 않게 건너뛴다.
-      if (isOverlayOpen() || isSwipingBack()) return;
+      // 팝업이 body를 붙잡거나 화면을 옆으로 움직이느라 붙잡는 동안은 scrollY가 0으로 읽혀서, 맨 위로 올라간 것으로 보지 않게 건너뛴다.
+      if (isOverlayOpen() || isScreenHeld()) return;
       const maxY = document.documentElement.scrollHeight - window.innerHeight;
       stateRef.current = stepHeaderCollapse(stateRef.current, window.scrollY, maxY, window.innerHeight / 2);
       setIsCompact(stateRef.current.isCompact);
@@ -97,7 +97,13 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
 );
 
 /** 앞 화면이 있으면 그리로, 주소로 바로 열었으면 fallback으로 간다 */
-export const goBackOr = (fallback: string) => () => (canGoBack() ? history.back() : navigate(fallback));
+export const goBackOr = (fallback: string) => () => (canGoBack() ? goBack() : navigate(fallback));
+
+/**
+ * 윗 단계 화면인 path로 돌아간다. 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리 그대로 꺼내고,
+ * 알림이나 다른 화면에서 건너왔으면 그 주소를 새로 연다
+ */
+export const goUpTo = (path: string) => (underPath() === path ? goBack() : navigate(path));
 
 const PartnerLeavingNotice = () => {
   const partner = useMe().data?.partner;

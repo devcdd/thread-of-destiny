@@ -6,9 +6,8 @@ import { formatTime } from "../../dates";
 import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
 import { queryKeys, useInvalidate, useQuestion } from "../../queries";
-import { navigate } from "../../router";
 import { IS_NATIVE_SHELL } from "../../shell";
-import { PageHeader } from "../PageHeader";
+import { goUpTo, PageHeader } from "../PageHeader";
 import { BackIcon, Button, cx, smoothScroll } from "../ui";
 
 interface IQuestionChatProps {
@@ -62,7 +61,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
   return (
     <main className={cx("mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6", IS_NATIVE_SHELL ? "pb-24" : "pb-44")}>
       <PageHeader hasActions>
-        <button type="button" onClick={() => navigate(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+        <button type="button" onClick={() => goUpTo(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
           <BackIcon />
           <span className="min-w-0 truncate font-bold text-ink">{question?.title ?? "대화"}</span>
         </button>

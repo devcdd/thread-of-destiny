@@ -261,6 +261,9 @@ const AppBody = () => {
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
   // 앱에서는 앞 화면을 쌓아 뒀으면 웹이 직접 밀어서 뒤로 간다. 지도는 웹 밑의 네이티브 지도가 따라오지 않아서 앱의 스와이프를 쓴다.
   const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && route.name !== "map" && !isTabRoot(route);
+  // 앱에서는 한 단계 들어간 화면이 오른쪽에서 들어온다. 탭 첫 화면은 알림을 눌러 열릴 때 스스로 스크롤을 옮기고,
+  // 남겨 두지 않는 화면은 스크롤을 잠그거나 직접 내려서 붙잡아 둘 수 없다.
+  const webSlideIn = IS_NATIVE_SHELL && !isTabRoot(route) && keepsScreen(location.pathname + location.search);
   // 앱의 자체 탭바가 지금 화면과 배지를 따라가고, 탭을 누르면 새로 고치지 않고 화면만 바꾼다.
   // 탭바는 웹 하단 앱바와 같이 로그인과 연결을 마친 뒤에만 보인다.
   // 1.0.6 이하 앱은 showTabs만 알아서 팝업이 열린 동안 탭바를 숨긴다. 1.1.1 이하 앱은 tabBar와 overlayDim을 보고 탭바에 막을 덮는다.
@@ -280,7 +283,7 @@ const AppBody = () => {
   const lastStateRef = useRef("");
   const nativeBarRef = useRef(nativeBar);
   nativeBarRef.current = nativeBar;
-  // 밀어서 탭 첫 화면으로 돌아갈 때는 화면이 다 빠지기를 기다리지 않고 손을 뗀 순간 탭바를 올려서 두 움직임이 이어지게 한다.
+  // 화면이 옆으로 빠지며 탭 첫 화면으로 돌아갈 때는 다 빠지기를 기다리지 않고 손을 떼거나 뒤로 가기를 누른 순간 탭바를 올려서 두 움직임이 이어지게 한다.
   // 탭바만 바꿔서 bar만 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
   const raiseTabBarEarly = useCallback((path: string) => {
     if (!HAS_NATIVE_BRIDGE || nativeBarRef.current === "shown" || !isTabRoot(parseRoute(path))) return undefined;
@@ -499,6 +502,7 @@ const AppBody = () => {
             <ScreenStack
               screens={screens}
               swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
+              slidesIn={webSlideIn}
               render={path => {
                 const screenRoute = parseRoute(path);
                 return (

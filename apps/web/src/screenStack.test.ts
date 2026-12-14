@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidesBack, nextScreens, settleMs, swipeVelocity, underScreenOf, type IScreenEntry } from "./screenStack";
+import { decidesBack, isUpward, nextScreens, settleMs, swipeVelocity, underScreenOf, type IScreenEntry } from "./screenStack";
 
 const keepAll = (_path: string) => true;
 const go = (stack: IScreenEntry[], path: string, depth: number, { leavingScrollY = 0, keep = keepAll } = {}) =>
@@ -84,5 +84,20 @@ describe("밀어서 뒤로 가기", () => {
     expect(settleMs(393, 0, 393)).toBe(420);
     expect(settleMs(393, 0.1, 393)).toBe(420);
     expect(settleMs(40, -1, 393)).toBeLessThan(230);
+  });
+});
+
+describe("윗 단계 주소", () => {
+  it("주소가 한 단계 위면 윗 단계다", () => {
+    expect(isUpward("/decide/abc/chat", "/decide/abc")).toBe(true);
+    expect(isUpward("/settings/stats/photos?who=mine", "/settings/stats")).toBe(true);
+    expect(isUpward("/decide/abc", "/decide?view=archived")).toBe(true);
+  });
+
+  it("더 들어가거나 옆으로 가는 주소는 윗 단계가 아니다", () => {
+    expect(isUpward("/settings", "/settings/stats")).toBe(false);
+    expect(isUpward("/settings", "/gifts")).toBe(false);
+    expect(isUpward("/settings/stats", "/settings/stats?who=mine")).toBe(false);
+    expect(isUpward("/decided", "/decide")).toBe(false);
   });
 });

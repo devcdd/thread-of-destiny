@@ -7,7 +7,7 @@ import { haptic } from "../../haptics";
 import { navigate } from "../../router";
 import { useToast } from "../Toast";
 import { PageFooter } from "../PageFooter";
-import { PageHeader } from "../PageHeader";
+import { goUpTo, PageHeader } from "../PageHeader";
 import { BackIcon, Button, Segmented } from "../ui";
 import { KIND_LABELS, MODE_LABELS } from "./QuestionTags";
 
@@ -90,7 +90,7 @@ export const NewQuestion = () => {
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader hasActions>
         <h1 className="min-w-0">
-          <button type="button" onClick={() => navigate("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+          <button type="button" onClick={() => goUpTo("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
             <BackIcon />
             <span className="text-[1.2rem] font-bold text-ink">새 질문</span>
           </button>

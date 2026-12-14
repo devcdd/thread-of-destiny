@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   decidesBack,
-  setSwipingBack,
+  isUpward,
+  setScreenHeld,
+  setStackHandle,
   settleMs,
   ScreenActiveContext,
   SLIDE_EASING,
+  SLIDE_MS,
   swipeVelocity,
+  underScreenOf,
   VELOCITY_WINDOW,
   type IScreenEntry,
   type ISwipeSample,
@@ -21,6 +25,8 @@ const EDGE_SHADOW = "-1px 0 0 var(--color-line), -6px 0 24px rgb(0 0 0 / 0.12)";
 
 /** 붙잡아서 가로로 움직이는 두 화면. x는 위 화면이 오른쪽으로 밀린 거리다 */
 interface ISlide {
+  /** in은 새 화면이 들어오는 중, drag는 손으로 끄는 중, out은 손을 뗐거나 버튼을 눌러 마저 움직이는 중 */
+  kind: "in" | "drag" | "out";
   active: HTMLElement;
   under: HTMLElement;
   underPath: string;
@@ -52,6 +58,14 @@ const release = (screen: HTMLElement) => {
   (screen.firstElementChild as HTMLElement | null)?.style.removeProperty("margin-top");
 };
 
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// 입력칸에 초점이 간 화면을 옆에서 들여오면 iOS가 키보드를 올리며 그 칸을 보여 주려고 움직이는 화면을 따라 스크롤한다.
+const hasFocusedField = (screen: HTMLElement) => {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && screen.contains(focused) && focused.matches("input, textarea, select, [contenteditable]");
+};
+
 const place = ({ active, under, width }: ISlide, x: number) => {
   active.style.transform = `translateX(${x}px)`;
   under.style.transform = `translateX(${(x - width) * UNDER_SHIFT}px)`;
@@ -68,16 +82,19 @@ const glide = (slide: ISlide, x: number, ms: number) => {
 /**
  * 쌓아 둔 화면을 그린다. 맨 끝 화면만 보이고 나머지는 숨긴 채 살아 있다.
  * swipeEnabled면 왼쪽 끝에서 밀어 바로 앞 화면으로 돌아간다. 밀어 넘기면 history.back()을 부르고, 주소가 바뀌면 그 화면이 그대로 남는다.
- * onBackDecided는 손을 떼서 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
+ * 그때는 goBack()으로 돌아갈 때도 같은 움직임으로 빠진다. slidesIn이면 지금 화면이 새로 쌓일 때 오른쪽에서 들어온다.
+ * onBackDecided는 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
 export const ScreenStack = ({
   screens,
   swipeEnabled,
+  slidesIn,
   render,
   onBackDecided,
 }: {
   screens: IScreenEntry[];
   swipeEnabled: boolean;
+  slidesIn: boolean;
   render: (path: string) => ReactNode;
   onBackDecided?: (path: string) => (() => void) | undefined;
 }) => {
@@ -85,9 +102,13 @@ export const ScreenStack = ({
   const shownIdRef = useRef<number | undefined>(undefined);
   const screensRef = useRef(screens);
   screensRef.current = screens;
+  const swipeEnabledRef = useRef(swipeEnabled);
+  swipeEnabledRef.current = swipeEnabled;
+  const slidesInRef = useRef(slidesIn);
+  slidesInRef.current = slidesIn;
   const onBackDecidedRef = useRef(onBackDecided);
   onBackDecidedRef.current = onBackDecided;
-  /** 붙잡혀 있는 화면. 있는 동안은 새로 밀지 못한다 */
+  /** 붙잡혀 있는 화면. 들어오는 중이 아니면 그동안 새로 밀지 못한다 */
   const slideRef = useRef<ISlide | undefined>(undefined);
   const timerRef = useRef<number | undefined>(undefined);
 
@@ -96,28 +117,29 @@ export const ScreenStack = ({
     window.clearTimeout(timerRef.current);
     slideRef.current = undefined;
     nodes.current.forEach(release);
-    setSwipingBack(false);
+    setScreenHeld(false);
     if (scrollY !== undefined) window.scrollTo(0, scrollY);
   };
 
-  const hold = (scrollY: number) => {
+  const hold = (kind: ISlide["kind"], scrollY: number) => {
     const list = screensRef.current;
     const active = list.at(-1);
     const under = list.at(-2);
     const activeNode = active && nodes.current.get(active.id);
     const underNode = under && nodes.current.get(under.id);
     if (!activeNode || !underNode) return undefined;
-    setSwipingBack(true);
+    setScreenHeld(true);
     freeze(underNode, under.scrollY, 1);
     freeze(activeNode, scrollY, 2);
     activeNode.style.boxShadow = EDGE_SHADOW;
-    const slide: ISlide = { active: activeNode, under: underNode, underPath: under.path, width: window.innerWidth, scrollY };
+    const slide: ISlide = { kind, active: activeNode, under: underNode, underPath: under.path, width: window.innerWidth, scrollY };
     slideRef.current = slide;
     return slide;
   };
 
   /** 손을 뗀 자리에서 끝까지 보낸다. goesBack이면 다 빠진 뒤 앞 화면으로 돌아가고, 아니면 제자리로 돌아와 푼다 */
   const settle = (slide: ISlide, goesBack: boolean, ms: number) => {
+    slide.kind = "out";
     // 미끄러지는 동안 눌린 버튼이 주소를 바꾸면 뒤이은 history.back()이 엉뚱한 화면으로 간다.
     slide.active.style.pointerEvents = "none";
     glide(slide, goesBack ? slide.width : 0, ms);
@@ -140,18 +162,52 @@ export const ScreenStack = ({
     const drawnIds = drawnIdsRef.current;
     drawnIdsRef.current = new Set(screens.map(entry => entry.id));
     if (!active || shownIdRef.current === active.id) return;
-    const isFirst = shownIdRef.current === undefined;
+    const previousId = shownIdRef.current;
     shownIdRef.current = active.id;
     letGo();
-    if (isFirst) return;
+    if (previousId === undefined) return;
     // 새로 만든 화면은 맨 위에서, 숨겨 뒀던 화면은 떠날 때의 스크롤에서 시작한다.
-    window.scrollTo(0, drawnIds.has(active.id) ? active.scrollY : 0);
+    const isNew = !drawnIds.has(active.id);
+    window.scrollTo(0, isNew ? 0 : active.scrollY);
+    // 방금 보던 화면 위에 새로 쌓인 화면만 오른쪽에서 들어온다. 주소를 바꿔치기했거나 팝업이 떠 있으면 바로 바꾼다.
+    const under = screens.at(-2);
+    if (!isNew || !slidesInRef.current || under?.id !== previousId || isOverlayOpen() || prefersReducedMotion()) return;
+    // 머리의 뒤로 가기 버튼이 윗 단계 화면을 새로 연 것이면 앞으로 들어오는 움직임이 방향과 맞지 않는다.
+    if (isUpward(under.path, active.path)) return;
+    const node = nodes.current.get(active.id);
+    if (!node || hasFocusedField(node)) return;
+    const slide = hold("in", 0);
+    if (!slide) return;
+    place(slide, slide.width);
+    // 여기서 한 번 계산하게 해야 오른쪽 밖에서 출발한다. 안 하면 처음부터 제자리에 그려진다.
+    void node.offsetWidth;
+    glide(slide, 0, SLIDE_MS);
+    timerRef.current = window.setTimeout(() => letGo(), SLIDE_MS);
   }, [screens]);
 
   useEffect(() => {
     // 뒤로 가기에서 브라우저가 스크롤을 따로 되돌리면 위에서 되돌린 값과 다투어서 직접 맡는다.
     history.scrollRestoration = "manual";
-    return () => letGo();
+    setStackHandle({
+      slideBack: () => {
+        const current = slideRef.current;
+        // 이미 빠지는 중에 또 누르면 한 번만 돌아간다.
+        if (current && current.kind !== "in") return true;
+        if (!swipeEnabledRef.current || isOverlayOpen() || prefersReducedMotion()) return false;
+        if (current) letGo();
+        const slide = hold("out", window.scrollY);
+        if (!slide) return false;
+        place(slide, 0);
+        void slide.active.offsetWidth;
+        settle(slide, true, SLIDE_MS);
+        return true;
+      },
+      underPath: () => underScreenOf(screensRef.current)?.path,
+    });
+    return () => {
+      setStackHandle(undefined);
+      letGo();
+    };
   }, []);
 
   // touchmove를 막을 수 있게 들으면 화면 어디를 끌든 스크롤이 이 리스너의 답을 기다렸다가 시작한다. 밀어서 돌아갈 화면이 있을 때만 듣는다.
@@ -162,7 +218,8 @@ export const ScreenStack = ({
 
     const onStart = (event: TouchEvent) => {
       start = undefined;
-      if (slideRef.current || isOverlayOpen() || event.touches.length !== 1) return;
+      const current = slideRef.current;
+      if ((current && current.kind !== "in") || isOverlayOpen() || event.touches.length !== 1) return;
       const touch = event.touches[0]!;
       if (touch.clientX > EDGE) return;
       start = { x: touch.clientX, y: touch.clientY, scrollY: window.scrollY };
@@ -180,7 +237,9 @@ export const ScreenStack = ({
           return;
         }
         if (dx < 8 || dx < dy) return;
-        const slide = hold(start.scrollY);
+        // 화면이 아직 들어오는 중이면 마저 들어온 것으로 치고 거기서부터 민다.
+        if (slideRef.current) letGo();
+        const slide = hold("drag", start.scrollY);
         if (!slide) {
           start = undefined;
           return;
