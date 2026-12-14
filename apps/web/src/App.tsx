@@ -259,8 +259,8 @@ const AppBody = () => {
   const topOverlay = useTopOverlay();
   // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
-  // 앱에서는 앞 화면을 쌓아 뒀으면 웹이 직접 밀어서 뒤로 간다. 지도는 웹 밑의 네이티브 지도가 따라오지 않아서 앱의 스와이프를 쓴다.
-  const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && route.name !== "map" && !isTabRoot(route);
+  // 앱에서는 앞 화면을 쌓아 뒀으면 웹이 직접 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.
+  const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && !isFullScreen && !isTabRoot(route);
   // 앱에서는 한 단계 들어간 화면이 오른쪽에서 들어온다. 탭 첫 화면은 알림을 눌러 열릴 때 스스로 스크롤을 옮기고,
   // 남겨 두지 않는 화면은 스크롤을 잠그거나 직접 내려서 붙잡아 둘 수 없다.
   const webSlideIn = IS_NATIVE_SHELL && !isTabRoot(route) && keepsScreen(location.pathname + location.search);
@@ -304,7 +304,8 @@ const AppBody = () => {
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
     // 웹이 직접 밀 때는 둘이 같이 움직이지 않게 끈다. 쓰던 내용이 있는 화면은 밀어서 나가면 물어볼 틈이 없어서 머리의 뒤로 가기로만 나가게 한다.
-    const canSwipeBack = !webSwipe && canGoBack() && !isTabRoot(route) && !isOverlayOpen && !hasLeaveGuard;
+    // 지도와 연인 키우기는 화면을 끌고 문지르는 손짓이 많아서 가장자리에서 밀다가 뒤로 가 버리지 않게 막는다. 나가기 버튼으로만 나간다.
+    const canSwipeBack = !webSwipe && !isFullScreen && canGoBack() && !isTabRoot(route) && !isOverlayOpen && !hasLeaveGuard;
     const message = {
       type: "state",
       path: appTabPathOf(route, location.pathname),
