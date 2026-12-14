@@ -11,7 +11,25 @@ const SHORTCUTS: Record<string, TMarkType> = { b: "bold", i: "italic", u: "under
 export interface IRichTextInputHandle {
   /** 블록으로 잡은 글자의 서식을 켜거나 끈다. 블록이 없으면 다음에 치는 글자부터 바뀐다 */
   toggle: (type: TMarkType) => void;
+  /** 커서를 글 끝에 두고 입력칸에 초점을 준다 */
+  focusEnd: () => void;
+  /** 커서가 scroller의 보이는 칸 밖에 있으면 보이는 데까지 스크롤한다. 입력칸에 초점이 없으면 아무것도 하지 않는다 */
+  revealCaret: (scroller: HTMLElement) => void;
 }
+
+// 커서 줄이 칸 끝에 딱 붙지 않게 두는 여백
+const CARET_MARGIN = 12;
+
+const caretRect = (root: HTMLElement) => {
+  const selection = document.getSelection();
+  const anchor = selection?.anchorNode;
+  if (!selection || !anchor || !root.contains(anchor) || document.activeElement !== root) return undefined;
+  const rect = selection.rangeCount > 0 ? selection.getRangeAt(0).getClientRects()[0] : undefined;
+  if (rect) return rect;
+  // 빈 줄에 놓인 커서는 자리를 알려 주지 않아서 그 줄의 자리를 쓴다.
+  const line = anchor instanceof HTMLElement ? anchor : anchor.parentElement;
+  return line && line !== root ? line.getBoundingClientRect() : root.getBoundingClientRect();
+};
 
 /**
  * 서식을 넣을 수 있는 입력칸. 처음 값만 받고 그 뒤로는 DOM을 읽기만 한다.
@@ -73,18 +91,30 @@ export const RichTextInput = ({
     // 블록 없이 누르면 DOM이 바뀌지 않아 input 이벤트가 오지 않는다.
     emit();
   };
-  useImperativeHandle(ref, () => ({ toggle }));
+  const focusEnd = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    root.focus({ preventScroll: true });
+    const selection = document.getSelection();
+    selection?.selectAllChildren(root);
+    selection?.collapseToEnd();
+  };
+  const revealCaret = (scroller: HTMLElement) => {
+    const root = rootRef.current;
+    const caret = root && caretRect(root);
+    if (!caret) return;
+    const view = scroller.getBoundingClientRect();
+    if (caret.bottom > view.bottom - CARET_MARGIN) scroller.scrollTop += caret.bottom - view.bottom + CARET_MARGIN;
+    else if (caret.top < view.top + CARET_MARGIN) scroller.scrollTop -= view.top + CARET_MARGIN - caret.top;
+  };
+  useImperativeHandle(ref, () => ({ toggle, focusEnd, revealCaret }));
 
   // 처음 한 번만 채운다. initial이 바뀌어도 쓰던 내용을 덮지 않는다.
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     writeDom(root, initial);
-    if (!autoFocus) return;
-    root.focus({ preventScroll: true });
-    const selection = document.getSelection();
-    selection?.selectAllChildren(root);
-    selection?.collapseToEnd();
+    if (autoFocus) focusEnd();
   }, []);
 
   useEffect(() => {

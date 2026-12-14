@@ -72,7 +72,8 @@ export const watchKeyboardInset = () => {
 /** 화면 키보드가 올라와 있는지. PC처럼 화면 키보드가 없으면 늘 false다 */
 export const useKeyboardOpen = () => useSyncExternalStore(subscribeViewport, () => keyboardInset() > KEYBOARD_MIN_INSET, () => false);
 
-const EDITABLE = "input, textarea, select, label, [contenteditable]";
+// data-keeps-keyboard는 글쓰기 본문의 여백처럼 눌러도 키보드를 내리지 않을 자리에 단다.
+const EDITABLE = "input, textarea, select, label, [contenteditable], [data-keeps-keyboard]";
 
 const isTextField = (element: Element | null): element is HTMLElement =>
   element instanceof HTMLTextAreaElement ||

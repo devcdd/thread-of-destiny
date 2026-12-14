@@ -75,6 +75,20 @@ export const EntryEditor = ({
     setInputKey(key => key + 1);
   };
   const inputRef = useRef<IRichTextInputHandle>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // 키보드가 올라오거나 아래에 안내 줄이 생겨 본문이 줄어들면, 커서가 있던 줄이 가려지지 않게 따라간다.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    let lastHeight = scroller.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const height = scroller.clientHeight;
+      if (height < lastHeight) inputRef.current?.revealCaret(scroller);
+      lastHeight = height;
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
   const [active, setActive] = useState<TMarkType[]>([]);
   const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
   const [saved, setSaved] = useState(savedDraft);
@@ -209,7 +223,14 @@ export const EntryEditor = ({
             {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
           </Button>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-3">
+        <div
+          ref={scrollerRef}
+          data-keeps-keyboard
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-3"
+          onClick={event => {
+            if (event.target === event.currentTarget) inputRef.current?.focusEnd();
+          }}
+        >
           <RichTextInput
             key={inputKey}
             ref={inputRef}
