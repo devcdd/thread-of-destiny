@@ -6,25 +6,25 @@ const KEYBOARD_MIN_INSET = 120;
 /** 팝업이 화면을 잠갔는지. useScrollLock이 body를 fixed로 붙잡아 둔다 */
 const isPageLocked = () => document.body.style.position === "fixed";
 
-// 잠긴 동안 본 가장 큰 화면 높이. 화면을 돌리면 폭이 바뀌어서 다시 잰다.
+// 잠긴 동안의 화면 높이. 화면을 돌리면 폭이 바뀌어서 다시 잰다.
 let lockedHeight = 0;
 let lockedWidth = 0;
+
+/** useScrollLock이 화면을 잠그기 직전에 부른다. 잠기지 않은 화면은 키보드가 올라와도 innerHeight가 줄지 않아서 이때 잰 값이 화면 높이다 */
+export const rememberViewportHeight = () => {
+  lockedHeight = window.innerHeight;
+  lockedWidth = window.innerWidth;
+};
 
 // 핀치로 확대했을 때도 보이는 영역이 줄어드는데, 그건 키보드가 아니라서 0으로 둔다.
 const keyboardInset = () => {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.01) return 0;
-  if (!isPageLocked()) {
-    lockedHeight = 0;
-    return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-  }
-  // 잠긴 화면은 문서가 화면 높이와 같아서, iOS가 키보드를 피하려고 화면을 밀어 올리면 그만큼 innerHeight가 줄어 보이고
-  // 되돌린 뒤에도 한두 박자 늦게 돌아온다. 그래서 잠긴 동안 본 가장 큰 높이를 화면 높이로 쓴다.
-  if (window.innerWidth !== lockedWidth) {
-    lockedWidth = window.innerWidth;
-    lockedHeight = 0;
-  }
-  lockedHeight = Math.max(lockedHeight, window.innerHeight + Math.max(0, window.scrollY));
+  if (!isPageLocked()) return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+  // 잠긴 화면은 iOS가 키보드를 피하려고 밀어 올린 만큼 innerHeight가 줄어 보이고, 되돌린 뒤에도 한두 박자 늦게 돌아온다.
+  // scrollY는 잠근 직후 잠그기 전 스크롤 값을 잠깐 들고 있어서 쓰지 않는다.
+  if (window.innerWidth !== lockedWidth) rememberViewportHeight();
+  lockedHeight = Math.max(lockedHeight, window.innerHeight);
   return Math.max(0, lockedHeight - viewport.height);
 };
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 import { inkOf } from "../colors";
+import { rememberViewportHeight } from "../keyboard";
 import { lockTouchScroll } from "../touchScrollLock";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
@@ -112,6 +113,7 @@ export const useScrollLock = (kind: TOverlayKind = "modal") => {
     const { body } = document;
     if (openOverlays.length === 0) {
       savedScrollY = window.scrollY;
+      rememberViewportHeight();
       Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
       unlockTouchScroll = lockTouchScroll();
     }
