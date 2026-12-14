@@ -43,7 +43,7 @@ import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "
 import { haptic } from "./haptics";
 import { HAS_KAKAO_MAP } from "./kakaoMap";
 import { pendingInvite } from "./kakaoLogin";
-import { nativeApp, onNativeEvent } from "./nativeApp";
+import { nativeApp, onNativeEvent, supports } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useHasLeaveGuard, useRoute, type TRoute } from "./router";
@@ -259,8 +259,12 @@ const AppBody = () => {
   const topOverlay = useTopOverlay();
   // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
-  // 앱에서는 앞 화면을 쌓아 뒀으면 웹이 직접 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.
+  // 앱에서는 앞 화면을 쌓아 뒀으면 WKWebView의 스와이프 대신 그 화면을 밑에 깔고 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.
   const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && !isFullScreen && !isTabRoot(route);
+  // swipeBack을 아는 앱은 지금 화면의 그림을 직접 밀고, 웹은 앞 화면만 깔아 준다. 웹뷰는 웹이 손가락을 따라 옮기는 화면을 60Hz로만 그린다.
+  const [appSlides, setAppSlides] = useState(false);
+  useEffect(() => void supports("swipeBack").then(setAppSlides), []);
+  const slideBack = appSlides && webSwipe && !isOverlayOpen && !hasLeaveGuard;
   // 앱에서는 한 단계 들어간 화면이 오른쪽에서 들어온다. 탭 첫 화면은 알림을 눌러 열릴 때 스스로 스크롤을 옮기고,
   // 남겨 두지 않는 화면은 스크롤을 잠그거나 직접 내려서 붙잡아 둘 수 없다.
   const webSlideIn = IS_NATIVE_SHELL && !isTabRoot(route) && keepsScreen(location.pathname + location.search);
@@ -284,6 +288,7 @@ const AppBody = () => {
   const nativeBarRef = useRef(nativeBar);
   nativeBarRef.current = nativeBar;
   // 화면이 옆으로 빠지며 탭 첫 화면으로 돌아갈 때는 다 빠지기를 기다리지 않고 손을 떼거나 뒤로 가기를 누른 순간 탭바를 올려서 두 움직임이 이어지게 한다.
+  // 앱이 직접 밀 때는 밀기 시작할 때 불러서, 미는 동안 탭바가 앞 화면과 같이 보인다.
   // 탭바만 바꿔서 bar만 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
   const raiseTabBarEarly = useCallback((path: string) => {
     if (!HAS_NATIVE_BRIDGE || nativeBarRef.current === "shown" || !isTabRoot(parseRoute(path))) return undefined;
@@ -316,12 +321,13 @@ const AppBody = () => {
       waiting,
       tabs,
       canSwipeBack,
+      slideBack,
     };
     const key = JSON.stringify(message);
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe, hasLeaveGuard]);
+  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe, hasLeaveGuard, slideBack]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -503,6 +509,7 @@ const AppBody = () => {
             <ScreenStack
               screens={screens}
               swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
+              touchSwipe={!appSlides}
               slidesIn={webSlideIn}
               render={path => {
                 const screenRoute = parseRoute(path);

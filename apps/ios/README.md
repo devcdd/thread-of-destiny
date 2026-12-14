@@ -41,7 +41,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `bar`, `edge`, `tabs`, `canSwipeBack` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. `edge`가 `shown`이면 상태 표시줄 밑을 지나가는 내용을 iOS 26의 가장자리 효과로 흐리게 가린다. 지금 웹은 페이지 머리를 상태 표시줄 밑에 붙여 두고 그 자리를 불투명한 띠로 덮어서 `edge`를 보내지 않는다. 그래서 효과는 꺼져 있다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다 |
+| `state` | `path`, `bar`, `edge`, `tabs`, `canSwipeBack`, `slideBack` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. `edge`가 `shown`이면 상태 표시줄 밑을 지나가는 내용을 iOS 26의 가장자리 효과로 흐리게 가린다. 지금 웹은 페이지 머리를 상태 표시줄 밑에 붙여 두고 그 자리를 불투명한 띠로 덮어서 `edge`를 보내지 않는다. 그래서 효과는 꺼져 있다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
 | `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
 | `appInfo` | 없음 | 앱 버전, 빌드, iOS 버전, `capabilities`, 알림 권한 상태를 돌려준다 |
@@ -61,9 +61,10 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `map` | `action`: `show` `hide` `head` `scene` `trips` `fit` `focus`와 그 값 | 지도 화면의 네이티브 카카오 지도를 다룬다. 아래 "네이티브 지도"를 본다 |
 | `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 
-앱에서 웹으로는 두 가지를 부른다.
+앱에서 웹으로는 세 가지를 부른다.
 
 - `window.todNavigate(path)`: 탭을 누르거나 알림, 링크로 들어왔을 때 웹이 새로 고치지 않고 화면만 바꾼다.
+- `window.todSwipeBack(phase)`: 밀어서 뒤로 가기의 단계를 알리고 답(Promise)을 기다린다. 아래 "밀어서 뒤로 가기"를 본다.
 - `window.todNative.emit(type, payload)`: 앱에서 생긴 일을 알린다. 웹은 `onNative`(`shell.ts`)로 듣는다. 웹이 첫 `state`를 보내기 전에 생긴 이벤트는 모아 두었다가 그때 보낸다.
 
 | 이벤트 | payload | 언제 |
@@ -73,6 +74,16 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `map` | `event`: `ready`, `error`(`message`), `tap`(`id`: `pin:mine` `pin:partner` `trip:<id>`) | 네이티브 지도가 떴거나 못 떴거나 마커를 눌렀다 |
 
 앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
+
+## 밀어서 뒤로 가기
+
+WKWebView는 웹이 손가락을 따라 옮기는 화면을 60Hz로만 그려서, 왼쪽 끝에서 미는 손짓은 앱이 직접 움직인다(`SwipeBack.swift`, 웹은 `ScreenStack.tsx`). 웹은 앞 화면을 지우지 않고 숨겨 두기 때문에 화면마다 웹뷰를 따로 띄우지 않는다.
+
+- 웹은 돌아갈 앞 화면을 쌓아 뒀을 때 `state`의 `slideBack`을 켠다. 탭 첫 화면, 팝업이 열린 동안, 쓰던 내용이 있는 화면, 지도와 연인 키우기에서는 끈다.
+- 밀기 시작하면 앱은 지금 화면을 그림으로 떠서 탭바까지 덮고 `todSwipeBack("begin")`을 부른다. 웹은 그 밑에 앞 화면을 보여 주고, 앞 화면이 탭 첫 화면이면 `bar`를 `shown`으로 보낸다. 미는 동안 앱은 탭바를 움직임 없이 바로 보이고 숨긴다.
+- 앱은 그림을 손가락에 맞춰 밀고, 밑의 웹뷰와 탭바는 30%만큼 덜 움직인다. 손을 떼면 웹과 같은 기준(`SwipeMotion`, 웹 `screenStack.ts`)으로 뒤로 갈지 정한다.
+- 뒤로 가면 `todSwipeBack("back")`으로 웹이 `history.back()`을 하고, 아니면 그림이 제자리로 돌아온 뒤 `todSwipeBack("stay")`로 원래 화면을 다시 보여 준다. 웹이 다시 그렸다고 답한 뒤에 그림을 걷는다.
+- `capabilities`에 `swipeBack`이 없는 예전 앱에서는 웹이 터치를 직접 받아 화면을 민다.
 
 ## 네이티브 지도
 

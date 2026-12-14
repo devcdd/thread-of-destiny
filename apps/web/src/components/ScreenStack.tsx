@@ -25,8 +25,8 @@ const EDGE_SHADOW = "-1px 0 0 var(--color-line), -6px 0 24px rgb(0 0 0 / 0.12)";
 
 /** 붙잡아서 가로로 움직이는 두 화면. x는 위 화면이 오른쪽으로 밀린 거리다 */
 interface ISlide {
-  /** in은 새 화면이 들어오는 중, drag는 손으로 끄는 중, out은 손을 뗐거나 버튼을 눌러 마저 움직이는 중 */
-  kind: "in" | "drag" | "out";
+  /** in은 새 화면이 들어오는 중, drag는 손으로 끄는 중, out은 손을 뗐거나 버튼을 눌러 마저 움직이는 중, peek은 앱이 밀고 있어서 앞 화면만 깔아 둔 동안 */
+  kind: "in" | "drag" | "out" | "peek";
   active: HTMLElement;
   under: HTMLElement;
   underPath: string;
@@ -49,6 +49,7 @@ const freeze = (screen: HTMLElement, scrollY: number, zIndex: number) => {
     background: "var(--color-paper)",
     willChange: "transform",
     transition: "none",
+    opacity: "",
   });
   (screen.firstElementChild as HTMLElement | null)?.style.setProperty("margin-top", `${-scrollY}px`);
 };
@@ -57,6 +58,8 @@ const release = (screen: HTMLElement) => {
   screen.removeAttribute("style");
   (screen.firstElementChild as HTMLElement | null)?.style.removeProperty("margin-top");
 };
+
+const painted = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -83,17 +86,20 @@ const glide = (slide: ISlide, x: number, ms: number) => {
  * 쌓아 둔 화면을 그린다. 맨 끝 화면만 보이고 나머지는 숨긴 채 살아 있다.
  * swipeEnabled면 왼쪽 끝에서 밀어 바로 앞 화면으로 돌아간다. 밀어 넘기면 history.back()을 부르고, 주소가 바뀌면 그 화면이 그대로 남는다.
  * 그때는 goBack()으로 돌아갈 때도 같은 움직임으로 빠진다. slidesIn이면 지금 화면이 새로 쌓일 때 오른쪽에서 들어온다.
+ * touchSwipe가 false면 손짓은 앱이 받아서 지금 화면의 그림을 밀고(apps/ios의 SwipeBack.swift), 여기서는 window.todSwipeBack으로 앞 화면만 깔았다 걷는다.
  * onBackDecided는 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
 export const ScreenStack = ({
   screens,
   swipeEnabled,
+  touchSwipe,
   slidesIn,
   render,
   onBackDecided,
 }: {
   screens: IScreenEntry[];
   swipeEnabled: boolean;
+  touchSwipe: boolean;
   slidesIn: boolean;
   render: (path: string) => ReactNode;
   onBackDecided?: (path: string) => (() => void) | undefined;
@@ -111,10 +117,16 @@ export const ScreenStack = ({
   /** 붙잡혀 있는 화면. 들어오는 중이 아니면 그동안 새로 밀지 못한다 */
   const slideRef = useRef<ISlide | undefined>(undefined);
   const timerRef = useRef<number | undefined>(undefined);
+  /** 밀기 전에 미리 깔아 둔 앞 화면 */
+  const warmRef = useRef<HTMLElement | undefined>(undefined);
+  const coolTimerRef = useRef<number | undefined>(undefined);
+  const peekUndoRef = useRef<(() => void) | undefined>(undefined);
 
   /** 붙잡은 화면을 풀어 원래 흐름으로 돌린다. scrollY를 주면 위 화면의 창 스크롤도 되돌린다 */
   const letGo = (scrollY?: number) => {
     window.clearTimeout(timerRef.current);
+    window.clearTimeout(coolTimerRef.current);
+    warmRef.current = undefined;
     slideRef.current = undefined;
     nodes.current.forEach(release);
     setScreenHeld(false);
@@ -128,6 +140,8 @@ export const ScreenStack = ({
     const activeNode = active && nodes.current.get(active.id);
     const underNode = under && nodes.current.get(under.id);
     if (!activeNode || !underNode) return undefined;
+    window.clearTimeout(coolTimerRef.current);
+    warmRef.current = undefined;
     setScreenHeld(true);
     freeze(underNode, under.scrollY, 1);
     freeze(activeNode, scrollY, 2);
@@ -135,6 +149,26 @@ export const ScreenStack = ({
     const slide: ISlide = { kind, active: activeNode, under: underNode, underPath: under.path, width: window.innerWidth, scrollY };
     slideRef.current = slide;
     return slide;
+  };
+
+  // 숨겨 둔 화면을 꺼내 배치하는 일이 밀기 시작하는 프레임에 몰리면 출발이 걸려서, 왼쪽 끝에 손이 닿을 때 보이지 않게 먼저 깔아 둔다.
+  const warm = () => {
+    const under = underScreenOf(screensRef.current);
+    const node = under && nodes.current.get(under.id);
+    if (!node || slideRef.current) return;
+    window.clearTimeout(coolTimerRef.current);
+    freeze(node, under.scrollY, -1);
+    node.style.opacity = "0";
+    warmRef.current = node;
+  };
+
+  // 앱이 손짓을 가져가면 touchcancel이 앱의 밀기 시작 알림보다 먼저 와서 조금 기다렸다 걷는다.
+  const cool = () => {
+    window.clearTimeout(coolTimerRef.current);
+    coolTimerRef.current = window.setTimeout(() => {
+      if (!slideRef.current && warmRef.current) release(warmRef.current);
+      warmRef.current = undefined;
+    }, 400);
   };
 
   /** 손을 뗀 자리에서 끝까지 보낸다. goesBack이면 다 빠진 뒤 앞 화면으로 돌아가고, 아니면 제자리로 돌아와 푼다 */
@@ -204,13 +238,64 @@ export const ScreenStack = ({
       },
       underPath: () => underScreenOf(screensRef.current)?.path,
     });
+
+    const peek = () => {
+      // 들어오는 중에 뜬 그림에는 덜 들어온 화면이 찍혀 있어서 그동안은 밀지 않는다.
+      if (slideRef.current || !swipeEnabledRef.current || isOverlayOpen()) return false;
+      const slide = hold("peek", window.scrollY);
+      if (!slide) return false;
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && slide.active.contains(focused)) focused.blur();
+      // 지금 화면은 앱이 그림으로 덮어 밀고 있어서 화면 밖으로 치우고, 앞 화면을 제자리에 둔다. 그림자는 앱이 그림에 드리운다.
+      slide.active.style.boxShadow = "none";
+      place(slide, slide.width);
+      peekUndoRef.current = onBackDecidedRef.current?.(slide.underPath);
+      return true;
+    };
+    const unpeek = (goesBack: boolean) =>
+      new Promise<boolean>(resolve => {
+        const slide = slideRef.current;
+        if (!slide || slide.kind !== "peek") return resolve(false);
+        const undo = peekUndoRef.current;
+        peekUndoRef.current = undefined;
+        const stay = () => {
+          undo?.();
+          letGo(slide.scrollY);
+        };
+        if (!goesBack) {
+          stay();
+          return resolve(true);
+        }
+        slide.kind = "out";
+        // 주소가 바뀌면 위 layout effect가 붙잡은 것을 푼다. 바뀌지 않으면 원래 화면으로 되돌린다.
+        const onPop = () => {
+          window.clearTimeout(timerRef.current);
+          resolve(true);
+        };
+        window.addEventListener("popstate", onPop, { once: true });
+        timerRef.current = window.setTimeout(() => {
+          window.removeEventListener("popstate", onPop);
+          stay();
+          resolve(false);
+        }, 1000);
+        history.back();
+      });
+    // 앱(WebShell.swipeBack)이 부른다. 다시 그린 뒤에 답해서, 앱이 덮어 둔 그림을 걷을 때 밑이 이미 맞춰져 있다.
+    const target = window as { todSwipeBack?: (phase: string) => Promise<boolean> };
+    target.todSwipeBack = async phase => {
+      if (phase === "begin") return peek();
+      const done = await unpeek(phase === "back");
+      await painted();
+      return done;
+    };
     return () => {
+      delete target.todSwipeBack;
       setStackHandle(undefined);
       letGo();
     };
   }, []);
 
-  // touchmove를 막을 수 있게 들으면 화면 어디를 끌든 스크롤이 이 리스너의 답을 기다렸다가 시작한다. 밀어서 돌아갈 화면이 있을 때만 듣는다.
+  // touchmove를 막을 수 있게 들으면 화면 어디를 끌든 스크롤이 이 리스너의 답을 기다렸다가 시작한다. 웹이 직접 밀 때만, 밀어서 돌아갈 화면이 있을 때만 듣는다.
   useEffect(() => {
     if (!swipeEnabled) return;
     let start: { x: number; y: number; scrollY: number } | undefined;
@@ -222,7 +307,8 @@ export const ScreenStack = ({
       if ((current && current.kind !== "in") || isOverlayOpen() || event.touches.length !== 1) return;
       const touch = event.touches[0]!;
       if (touch.clientX > EDGE) return;
-      start = { x: touch.clientX, y: touch.clientY, scrollY: window.scrollY };
+      if (!current) warm();
+      if (touchSwipe) start = { x: touch.clientX, y: touch.clientY, scrollY: window.scrollY };
     };
 
     const onMove = (event: TouchEvent) => {
@@ -257,7 +343,7 @@ export const ScreenStack = ({
       const current = drag;
       start = undefined;
       drag = undefined;
-      if (!current) return;
+      if (!current) return cool();
       const { slide, samples } = current;
       const x = samples.at(-1)?.x ?? 0;
       // 시스템이 터치를 가져가면 손을 뗀 것이 아니라서 제자리로 돌려놓는다.
@@ -269,7 +355,7 @@ export const ScreenStack = ({
     const onCancel = (event: TouchEvent) => finish(event, true);
 
     document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: false });
+    if (touchSwipe) document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", onEnd);
     document.addEventListener("touchcancel", onCancel);
     return () => {
@@ -279,8 +365,9 @@ export const ScreenStack = ({
       document.removeEventListener("touchcancel", onCancel);
       // 끌고 있는 중에 팝업이 떠서 밀 수 없게 되면 손을 떼도 알 길이 없어서 바로 제자리로 돌린다.
       if (drag) letGo(drag.slide.scrollY);
+      else if (!slideRef.current && warmRef.current) letGo();
     };
-  }, [swipeEnabled]);
+  }, [swipeEnabled, touchSwipe]);
 
   return (
     <>

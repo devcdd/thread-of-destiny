@@ -41,12 +41,12 @@ enum TabIconImage {
 struct ShellTabBar: UIViewControllerRepresentable {
     let shell: WebShell
 
-    func makeUIViewController(context: Context) -> ShellTabBarController {
-        ShellTabBarController(shell: shell)
+    func makeUIViewController(context: Context) -> SwipeBackController {
+        SwipeBackController(shell: shell)
     }
 
-    func updateUIViewController(_ controller: ShellTabBarController, context: Context) {
-        controller.render(tabs: shell.tabs, selectedPath: shell.selectedTab?.path, showsBar: shell.showsTabBar, showsTopEdge: shell.showsTopEdge)
+    func updateUIViewController(_ controller: SwipeBackController, context: Context) {
+        controller.tabs.render(tabs: shell.tabs, selectedPath: shell.selectedTab?.path, showsBar: shell.showsTabBar, showsTopEdge: shell.showsTopEdge)
     }
 }
 
@@ -71,6 +71,7 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
+        shell.tabBarHost = self
         view.backgroundColor = .paper
         // iOS 18부터 iPad는 탭을 화면 위에 띄워서, iPhone처럼 아래 탭바를 쓰게 좁은 화면으로 알린다.
         traitOverrides.horizontalSizeClass = .compact
@@ -136,7 +137,7 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
             attachWebView(to: page)
             selectedIndex = index
         }
-        setBarShown(showsBar, animated: viewIfLoaded?.window != nil)
+        setBarShown(showsBar, animated: viewIfLoaded?.window != nil && !shell.isSwipingBack)
     }
 
     private static func emptyPage() -> UIViewController {
@@ -145,7 +146,7 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
         return page
     }
 
-    private func setBarShown(_ shown: Bool, animated: Bool) {
+    func setBarShown(_ shown: Bool, animated: Bool) {
         guard shown != isBarShown else { return }
         isBarShown = shown
         if #available(iOS 18, *) {
