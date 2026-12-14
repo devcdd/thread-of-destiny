@@ -3,11 +3,29 @@ import { useSyncExternalStore } from "react";
 // 키보드 말고도 주소창이나 탭 막대 때문에 보이는 높이가 조금 줄 수 있어서, 이보다 크게 가려야 키보드로 본다.
 const KEYBOARD_MIN_INSET = 120;
 
+/** 팝업이 화면을 잠갔는지. useScrollLock이 body를 fixed로 붙잡아 둔다 */
+const isPageLocked = () => document.body.style.position === "fixed";
+
+// 잠긴 동안 본 가장 큰 화면 높이. 화면을 돌리면 폭이 바뀌어서 다시 잰다.
+let lockedHeight = 0;
+let lockedWidth = 0;
+
 // 핀치로 확대했을 때도 보이는 영역이 줄어드는데, 그건 키보드가 아니라서 0으로 둔다.
 const keyboardInset = () => {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.01) return 0;
-  return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+  if (!isPageLocked()) {
+    lockedHeight = 0;
+    return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+  }
+  // 잠긴 화면은 문서가 화면 높이와 같아서, iOS가 키보드를 피하려고 화면을 밀어 올리면 그만큼 innerHeight가 줄어 보이고
+  // 되돌린 뒤에도 한두 박자 늦게 돌아온다. 그래서 잠긴 동안 본 가장 큰 높이를 화면 높이로 쓴다.
+  if (window.innerWidth !== lockedWidth) {
+    lockedWidth = window.innerWidth;
+    lockedHeight = 0;
+  }
+  lockedHeight = Math.max(lockedHeight, window.innerHeight + Math.max(0, window.scrollY));
+  return Math.max(0, lockedHeight - viewport.height);
 };
 
 const subscribeViewport = (onChange: () => void) => {
@@ -28,15 +46,27 @@ export const watchKeyboardInset = () => {
   const viewport = window.visualViewport;
   if (!viewport) return;
   const root = document.documentElement.style;
+  let isTouching = false;
+  // 팝업은 --kb만큼 줄어서 키보드 위에 맞춰지는데, iOS는 키보드를 올리면서 입력칸을 보이려고 잠긴 화면도 위로 밀어 둔다.
+  // 그대로 두면 밀린 만큼 팝업 머리가 잘려서 되돌린다. 손가락이 닿아 있을 때 되돌리면 끄는 손과 싸워서 화면이 떨린다.
+  const settle = () => {
+    if (!isTouching && isPageLocked() && viewport.scale <= 1.01 && (window.scrollY !== 0 || viewport.offsetTop !== 0)) window.scrollTo(0, 0);
+  };
   const update = () => {
     root.setProperty("--kb", `${Math.round(keyboardInset())}px`);
-    // 전체 화면 팝업이 화면을 잠근 동안에는 문서가 스크롤되지 않는데, iOS가 키보드를 올리며 입력칸을 보이려고 화면을 위로 밀어 둔다.
-    // 팝업은 --kb만큼 줄어서 키보드 위에 맞춰지므로 밀린 만큼 머리줄이 잘려서 되돌린다.
-    if (viewport.offsetTop > 0 && viewport.scale <= 1.01 && document.body.style.position === "fixed") window.scrollTo(0, 0);
+    settle();
   };
   update();
   viewport.addEventListener("resize", update);
   viewport.addEventListener("scroll", update);
+  window.addEventListener("touchstart", () => (isTouching = true), { passive: true });
+  const release = (event: TouchEvent) => {
+    if (event.touches.length > 0) return;
+    isTouching = false;
+    settle();
+  };
+  window.addEventListener("touchend", release, { passive: true });
+  window.addEventListener("touchcancel", release, { passive: true });
 };
 
 /** 화면 키보드가 올라와 있는지. PC처럼 화면 키보드가 없으면 늘 false다 */

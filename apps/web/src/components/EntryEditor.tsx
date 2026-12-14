@@ -220,7 +220,8 @@ export const EntryEditor = ({
             onChange={next => setEncoded(encodeRich(next))}
             onActiveChange={setActive}
             // 16px보다 작으면 iOS가 입력할 때 화면을 확대한다.
-            className="flex-1 text-[max(1rem,16px)] leading-relaxed"
+            // 글이 짧아도 본문이 1px은 스크롤되게 해서, 본문을 끌 때 화면 전체가 아니라 본문이 받게 한다.
+            className="min-h-[calc(100%+1px)] shrink-0 text-[max(1rem,16px)] leading-relaxed"
           />
         </div>
         <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "../api";
 import { inkOf } from "../colors";
+import { lockTouchScroll } from "../touchScrollLock";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -93,6 +94,7 @@ export type TOverlayKind = "modal" | "photo";
 // 열린 팝업을 연 순서대로 쌓는다. 마지막이 맨 위 팝업이다.
 const openOverlays: TOverlayKind[] = [];
 let savedScrollY = 0;
+let unlockTouchScroll = () => {};
 const overlayListeners = new Set<() => void>();
 const notifyOverlay = () => overlayListeners.forEach(listener => listener());
 const subscribeOverlay = (listener: () => void) => {
@@ -111,6 +113,7 @@ export const useScrollLock = (kind: TOverlayKind = "modal") => {
     if (openOverlays.length === 0) {
       savedScrollY = window.scrollY;
       Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
+      unlockTouchScroll = lockTouchScroll();
     }
     openOverlays.push(kind);
     notifyOverlay();
@@ -118,6 +121,7 @@ export const useScrollLock = (kind: TOverlayKind = "modal") => {
       openOverlays.splice(openOverlays.lastIndexOf(kind), 1);
       if (openOverlays.length === 0) {
         Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
+        unlockTouchScroll();
         window.scrollTo(0, savedScrollY);
       }
       notifyOverlay();
