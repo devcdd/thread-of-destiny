@@ -141,7 +141,7 @@ const moveStartsOn = (form: IScheduleInput, next: string): Partial<IScheduleInpu
 };
 
 // 반복하는 일정은 회차의 날짜가 아니라 첫 회차의 날짜로 고친다.
-const toInput = (s: ISchedule): IScheduleInput => ({
+export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   title: s.title,
   startsOn: s.repeat?.startsOn ?? s.startsOn,
   endsOn: s.repeat?.endsOn ?? s.endsOn,
@@ -246,7 +246,7 @@ export const ScheduleForm = ({
       }}
     >
       {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>}
-      {initial.id && initial.repeat && <p className="-mt-2 text-[0.8rem] break-keep text-muted">반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
+      {initial.id && initial.repeat && <p className={cx("text-[0.8rem] break-keep text-muted", hasHeading && "-mt-2")}>반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
       <input
         autoFocus={!initial.id}
         value={form.title}
@@ -552,6 +552,7 @@ export const ScheduleDialog = ({
   viewerId,
   togetherColor,
   authorOf,
+  onEditInPage,
   onClose,
 }: {
   schedule?: ISchedule;
@@ -559,6 +560,8 @@ export const ScheduleDialog = ({
   viewerId: string;
   togetherColor: string;
   authorOf: (userId: string) => { name: string; color: string };
+  /** 주면 고치기를 눌렀을 때 팝업 안에서 폼으로 바꾸지 않고 이 함수에 넘긴다 */
+  onEditInPage?: (schedule: ISchedule) => void;
   onClose: () => void;
 }) => {
   const [isEditing, setIsEditing] = useState(!schedule);
@@ -578,12 +581,12 @@ export const ScheduleDialog = ({
           schedule={schedule}
           author={authorOf(schedule.authorId)}
           togetherColor={togetherColor}
-          onEdit={() => setIsEditing(true)}
+          onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}
           onClose={onClose}
         />
       ) : (
         <ScheduleForm
-          initial={schedule ? { ...toInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
+          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
           ownerLabel={ownerLabel}
           ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}

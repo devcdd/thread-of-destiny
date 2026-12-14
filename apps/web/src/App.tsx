@@ -7,7 +7,7 @@ import { clearAllDrafts, setDraftOwner } from "./drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "./components/BottomBar";
 import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "./components/calendar/CalendarPage";
-import { NewSchedulePage } from "./components/calendar/NewSchedulePage";
+import { EditSchedulePage, NewSchedulePage } from "./components/calendar/SchedulePage";
 import { BucketList } from "./components/decide/BucketList";
 import { DecideList } from "./components/decide/DecideList";
 import { FoodDex } from "./components/foods/FoodDex";
@@ -46,7 +46,7 @@ import { pendingInvite } from "./kakaoLogin";
 import { nativeApp, onNativeEvent } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
-import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useRoute, type TRoute } from "./router";
+import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useHasLeaveGuard, useRoute, type TRoute } from "./router";
 import { nextScreens, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "./components/ScreenStack";
 import { useFont, useHandFont, useTheme } from "./settings";
@@ -246,6 +246,7 @@ const AppBody = () => {
   const hidesTabBar = isOnboarding || isFullScreen;
 
   const isOverlayOpen = useIsOverlayOpen();
+  const hasLeaveGuard = useHasLeaveGuard();
   const topOverlay = useTopOverlay();
   // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
@@ -281,8 +282,8 @@ const AppBody = () => {
       badge: tabBadgeOf(path, { waiting, unopened }),
     }));
     // 앱은 이 값으로 가장자리 스와이프 뒤로 가기를 켜고 끈다. 탭 첫 화면에서 밀면 앞 탭이나 로그인 페이지로 가 버린다.
-    // 웹이 직접 밀 때는 둘이 같이 움직이지 않게 끈다.
-    const canSwipeBack = !webSwipe && canGoBack() && !isTabRoot(route) && !isOverlayOpen;
+    // 웹이 직접 밀 때는 둘이 같이 움직이지 않게 끈다. 쓰던 내용이 있는 화면은 밀어서 나가면 물어볼 틈이 없어서 머리의 뒤로 가기로만 나가게 한다.
+    const canSwipeBack = !webSwipe && canGoBack() && !isTabRoot(route) && !isOverlayOpen && !hasLeaveGuard;
     const message = {
       type: "state",
       path: appTabPathOf(route, location.pathname),
@@ -298,7 +299,7 @@ const AppBody = () => {
     if (key === lastStateRef.current) return;
     lastStateRef.current = key;
     notifyNative(message);
-  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe]);
+  }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe, hasLeaveGuard]);
   // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
   const pushUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
@@ -365,6 +366,8 @@ const AppBody = () => {
         return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} />;
       case "calendar-new":
         return <NewSchedulePage day={route.day ?? current.today} />;
+      case "calendar-edit":
+        return <EditSchedulePage key={route.id} id={route.id} day={route.day} me={current} />;
       case "settings":
         return (
           <SettingsPage
@@ -476,7 +479,7 @@ const AppBody = () => {
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id} className={tabSpace}>
           {isStacked ? (
-            <ScreenStack screens={screens} swipeEnabled={webSwipe && !isOverlayOpen} render={path => renderPage(me, parseRoute(path))} />
+            <ScreenStack screens={screens} swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard} render={path => renderPage(me, parseRoute(path))} />
           ) : (
             renderPage(me, route)
           )}

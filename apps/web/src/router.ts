@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TStatsWho } from "./api";
 import { reloadIfUpdated } from "./appVersion";
 import { lastWhisperPath } from "./whisperView";
@@ -15,6 +15,7 @@ export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true }
   | { name: "calendar"; day?: string }
   | { name: "calendar-new"; day?: string }
+  | { name: "calendar-edit"; id: string; day: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
   | { name: "bucket" }
@@ -37,7 +38,8 @@ export type TRoute =
   | { name: "pet"; mine: boolean };
 
 /**
- * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를, 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
+ * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를,
+ * 일정 고치기는 그 일정이 걸친 날을 ?day=로 받고(없으면 캘린더로 간다), 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소)
  */
@@ -48,6 +50,8 @@ export const parseRoute = (url: string): TRoute => {
   const validDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
   if (path === "/calendar" || path === "/calendar/") return validDay ? { name: "calendar", day: validDay } : { name: "calendar" };
   if (path === "/calendar/new") return validDay ? { name: "calendar-new", day: validDay } : { name: "calendar-new" };
+  const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
+  if (schedule) return validDay ? { name: "calendar-edit", id: schedule[1]!, day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket" };
@@ -103,10 +107,40 @@ let leavingScrollY = 0;
 /** 마지막 navigate가 떠난 화면의 스크롤. navigate가 맨 위로 올리기 전에 적어 둔다 */
 export const lastLeavingScrollY = () => leavingScrollY;
 
+type TLeaveGuard = (leave: () => void) => void;
+
+let leaveGuard: TLeaveGuard | undefined;
+const guardListeners = new Set<() => void>();
+const subscribeGuard = (listener: () => void) => {
+  guardListeners.add(listener);
+  return () => void guardListeners.delete(listener);
+};
+
+/**
+ * 쓰던 내용이 있는 화면이 건다. 걸려 있는 동안 navigate와 openTab은 화면을 바꾸지 않고 guard에 넘기고, guard가 leave를 부르면 그때 옮긴다.
+ * undefined를 넘기면 푼다. 브라우저의 뒤로 가기 버튼은 막지 못한다
+ */
+export const setLeaveGuard = (guard: TLeaveGuard | undefined) => {
+  leaveGuard = guard;
+  guardListeners.forEach(listener => listener());
+};
+
+export const useHasLeaveGuard = () => useSyncExternalStore(subscribeGuard, () => leaveGuard !== undefined);
+
+const guarded = (leave: () => void) => {
+  if (!leaveGuard) return false;
+  leaveGuard(() => {
+    setLeaveGuard(undefined);
+    leave();
+  });
+  return true;
+};
+
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
 export const navigate = (path: string, { replace = false } = {}) => {
   if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
+  if (guarded(() => navigate(path, { replace }))) return;
   if (reloadIfUpdated(path)) return;
   const previousPathname = location.pathname;
   leavingScrollY = window.scrollY;
@@ -125,6 +159,7 @@ let pendingTab: string | undefined;
  * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
  */
 export const openTab = (tabPath: string) => {
+  if (guarded(() => openTab(tabPath))) return;
   const path = tabPath === "/decide" ? lastWhisperPath() : tabPath;
   const depth = historyDepth();
   if (depth === 0) return navigate(path, { replace: true });

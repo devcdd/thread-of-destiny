@@ -25,6 +25,12 @@ describe("parseRoute", () => {
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
     expect(parseRoute("/calendar/new")).toEqual({ name: "calendar-new" });
     expect(parseRoute("/calendar/new?day=2026-12-24")).toEqual({ name: "calendar-new", day: "2026-12-24" });
+    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit?day=2026-12-24")).toEqual({
+      name: "calendar-edit",
+      id: "24450450-378a-47c6-b306-acc8e5479e03",
+      day: "2026-12-24",
+    });
+    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit")).toEqual({ name: "calendar" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });

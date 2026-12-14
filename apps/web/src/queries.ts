@@ -51,6 +51,7 @@ export const queryKeys = {
   question: (id: string) => ["question", id] as const,
   invite: (code: string) => ["invite", code] as const,
   schedules: (from: string, to: string) => ["schedules", from, to] as const,
+  schedule: (id: string, day: string) => ["schedules", "one", id, day] as const,
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
   statsPhotos: (who?: TStatsWho) => ["stats", "photos", who ?? "all"] as const,
@@ -109,6 +110,13 @@ export const useQuestions = (q: string, archived: boolean) =>
 
 /** 질문 화면과 대화 화면이 같은 캐시를 쓴다. 상대의 답과 새 메시지는 ChangeWatcher가 알려 줄 때 다시 받는다 */
 export const useQuestion = (id: string) => useQuery({ queryKey: queryKeys.question(id), queryFn: () => getQuestion(id) });
+
+/** 일정 하나. 서버에 하나만 받는 주소가 없어서 그 일정이 걸친 날 하루를 받아 id로 찾는다. 지워졌으면 null이다 */
+export const useSchedule = (id: string, day: string) =>
+  useQuery({
+    queryKey: queryKeys.schedule(id, day),
+    queryFn: () => listSchedules(day, day).then(({ schedules }) => schedules.find(each => each.id === id) ?? null),
+  });
 
 export const useSchedules = (from: string, to: string) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });

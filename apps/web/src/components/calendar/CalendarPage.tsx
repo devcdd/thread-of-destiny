@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import type { IAnniversary, IGift, IMe, ISchedule } from "../../api";
 import { inkOf, tintOf } from "../../colors";
 import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "../../dates";
 import { formatDDay, UPCOMING_DAYS } from "../../dday";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { useSchedules } from "../../queries";
+import { queryKeys, useSchedules } from "../../queries";
 import { navigate } from "../../router";
 import { useCalendarMarks } from "../../settings";
 import { GiftArt } from "../gifts/GiftArt";
@@ -53,11 +54,21 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const [selected, setSelected] = useState(initialDay ?? today);
   const [month, setMonth] = useState(monthOf(initialDay ?? today));
   const [dialog, setDialog] = useState<TDialog>();
-  const openNew = () => {
-    if (!window.matchMedia(PHONE_WIDTH).matches) return setDialog({ kind: "new", day: selected });
-    // 돌아왔을 때 보던 날이 그대로 골라져 있게, 떠나기 전에 주소에 날짜를 남긴다.
-    navigate(`/calendar?day=${selected}`, { replace: true });
-    navigate(`/calendar/new?day=${selected}`);
+  const queryClient = useQueryClient();
+  const isPhone = window.matchMedia(PHONE_WIDTH).matches;
+  const [pagePath, setPagePath] = useState<string>();
+  // 팝업이 화면을 잠근 동안에는 창 스크롤이 0으로 읽혀서, 팝업이 닫혀 잠금이 풀린 뒤에 옮긴다. 그래야 돌아왔을 때 보던 자리가 그대로다.
+  useEffect(() => {
+    if (!pagePath) return;
+    setPagePath(undefined);
+    navigate(pagePath);
+  }, [pagePath]);
+  const openNew = () => (isPhone ? navigate(`/calendar/new?day=${selected}`) : setDialog({ kind: "new", day: selected }));
+  const editInPage = (schedule: ISchedule) => {
+    // 고치기 화면이 다시 받아 오기 전에 바로 그릴 수 있게 넣어 둔다.
+    queryClient.setQueryData(queryKeys.schedule(schedule.id, schedule.startsOn), schedule);
+    setDialog(undefined);
+    setPagePath(`/calendar/${schedule.id}/edit?day=${schedule.startsOn}`);
   };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();
@@ -372,6 +383,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
           viewerId={user.id}
           togetherColor={togetherText}
           authorOf={authorOf}
+          onEditInPage={isPhone ? editInPage : undefined}
           onClose={() => setDialog(undefined)}
         />
       )}

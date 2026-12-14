@@ -1,0 +1,84 @@
+import { useState } from "react";
+import type { IMe, IScheduleInput } from "../../api";
+import { useSchedule } from "../../queries";
+import { setLeaveGuard } from "../../router";
+import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
+import { useLeaveConfirm } from "../useLeaveConfirm";
+import { emptySchedule, ScheduleForm, toScheduleInput } from "./ScheduleDialog";
+
+const goBack = goBackOr("/calendar");
+
+const MAIN = "mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6";
+
+/** 휴대폰에서 일정 폼을 여는 화면. 팝업은 화면을 거의 다 덮는 데다 키보드가 올라오면 폼이 좁은 칸 안에서 스크롤되어서 화면을 따로 둔다 */
+const ScheduleFormPage = ({
+  title,
+  initial,
+  ownerLabel,
+  ownerName,
+}: {
+  title: string;
+  initial: IScheduleInput & { id?: string; updatedAt?: string };
+  ownerLabel: string;
+  ownerName: string;
+}) => {
+  const [isDirty, setIsDirty] = useState(false);
+  const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
+  return (
+    <main className={MAIN}>
+      <PageHeader>
+        <BackTitle title={title} onBack={() => askLeave(goBack)} />
+      </PageHeader>
+      <div className="mt-2 px-1">
+        <ScheduleForm
+          initial={initial}
+          ownerLabel={ownerLabel}
+          ownerName={ownerName}
+          hasHeading={false}
+          onSaved={() => {
+            // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
+            setLeaveGuard(undefined);
+            goBack();
+          }}
+          onCancel={() => askLeave(goBack)}
+          onDirtyChange={setIsDirty}
+        />
+      </div>
+      {leaveDialog}
+    </main>
+  );
+};
+
+export const NewSchedulePage = ({ day }: { day: string }) => {
+  // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
+  const [initial] = useState(() => emptySchedule(day));
+  return <ScheduleFormPage title="새 일정" initial={initial} ownerLabel="내 일정" ownerName="나" />;
+};
+
+/** day는 그 일정이 걸친 날이다. 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
+export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me: IMe }) => {
+  const { data: schedule, isPending, error } = useSchedule(id, day);
+  if (!schedule) {
+    return (
+      <main className={MAIN}>
+        <PageHeader>
+          <BackTitle title="일정 고치기" onBack={goBack} />
+        </PageHeader>
+        <p className="mt-10 text-center break-keep text-muted">
+          {isPending ? "불러오는 중" : (error?.message ?? "일정을 찾지 못했어요. 지워졌을 수 있어요.")}
+        </p>
+      </main>
+    );
+  }
+  const isOwn = schedule.authorId === me.user.id;
+  const partnerName = me.partner?.nickname ?? "상대";
+  return (
+    <ScheduleFormPage
+      key={schedule.id}
+      title="일정 고치기"
+      initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
+      ownerLabel={isOwn ? "내 일정" : `${partnerName}의 일정`}
+      ownerName={isOwn ? "나" : partnerName}
+    />
+  );
+};
