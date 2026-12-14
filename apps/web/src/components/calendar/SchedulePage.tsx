@@ -3,12 +3,16 @@ import type { IMe, IScheduleInput } from "../../api";
 import { useSchedule } from "../../queries";
 import { setLeaveGuard } from "../../router";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
+import { usePinnedScreen } from "../ui";
 import { useLeaveConfirm } from "../useLeaveConfirm";
 import { emptySchedule, ScheduleForm, toScheduleInput } from "./ScheduleDialog";
 
 const goBack = goBackOr("/calendar");
 
 const MAIN = "mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6";
+
+// 화면을 붙잡고 폼만 안에서 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 폼 끝은 키보드 바로 위에 온다.
+const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
 
 /** 휴대폰에서 일정 폼을 여는 화면. 팝업은 화면을 거의 다 덮는 데다 키보드가 올라오면 폼이 좁은 칸 안에서 스크롤되어서 화면을 따로 둔다 */
 const ScheduleFormPage = ({
@@ -24,12 +28,13 @@ const ScheduleFormPage = ({
 }) => {
   const [isDirty, setIsDirty] = useState(false);
   const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
+  usePinnedScreen();
   return (
-    <main className={MAIN}>
+    <main className={PINNED_MAIN}>
       <PageHeader>
         <BackTitle title={title} onBack={() => askLeave(goBack)} />
       </PageHeader>
-      <div className="mt-2 px-1">
+      <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7">
         <ScheduleForm
           initial={initial}
           ownerLabel={ownerLabel}

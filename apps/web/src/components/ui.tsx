@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import type { IUser } from "../api";
 import { inkOf } from "../colors";
 import { rememberViewportHeight } from "../keyboard";
+import { useIsScreenActive } from "../screenStack";
 import { lockTouchScroll } from "../touchScrollLock";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
@@ -94,8 +95,40 @@ export type TOverlayKind = "modal" | "photo";
 
 // 열린 팝업을 연 순서대로 쌓는다. 마지막이 맨 위 팝업이다.
 const openOverlays: TOverlayKind[] = [];
+let bodyLocks = 0;
 let savedScrollY = 0;
 let unlockTouchScroll = () => {};
+
+/**
+ * body를 fixed로 붙잡아 창이 스크롤되지 않게 하고, 푸는 함수를 돌려준다. 여러 곳이 잡아도 마지막 것이 풀 때 푼다.
+ * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 fixed로 고정하고 풀 때 위치를 되돌린다.
+ */
+const lockBody = () => {
+  const { body } = document;
+  if (bodyLocks === 0) {
+    savedScrollY = window.scrollY;
+    rememberViewportHeight();
+    Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
+    unlockTouchScroll = lockTouchScroll();
+  }
+  bodyLocks += 1;
+  return () => {
+    bodyLocks -= 1;
+    if (bodyLocks > 0) return;
+    Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
+    unlockTouchScroll();
+    window.scrollTo(0, savedScrollY);
+  };
+};
+
+/**
+ * 창 대신 안쪽 칸만 스크롤하는 화면이 쓴다. 키보드가 올라오면 iOS가 창 스크롤을 밀어 올려 머리까지 화면 밖으로 나가서, 팝업처럼 화면을 붙잡는다.
+ * 쌓아 두고 숨긴 화면은 잡지 않는다. 화면이 바뀌기 전에 풀어야 앞 화면의 스크롤을 되돌릴 수 있어서 layout effect에서 잡는다
+ */
+export const usePinnedScreen = () => {
+  const isActive = useIsScreenActive();
+  useLayoutEffect(() => (isActive ? lockBody() : undefined), [isActive]);
+};
 const overlayListeners = new Set<() => void>();
 const notifyOverlay = () => overlayListeners.forEach(listener => listener());
 const subscribeOverlay = (listener: () => void) => {
@@ -104,28 +137,17 @@ const subscribeOverlay = (listener: () => void) => {
 };
 
 /**
- * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다. 팝업이 겹쳐 열려도 마지막 것이 닫힐 때 푼다.
- * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 body를 fixed로 고정하고 닫을 때 위치를 되돌린다.
+ * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다.
  * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 바뀌지 않아서 layout effect에서 잠근다.
  */
 export const useScrollLock = (kind: TOverlayKind = "modal") => {
   useLayoutEffect(() => {
-    const { body } = document;
-    if (openOverlays.length === 0) {
-      savedScrollY = window.scrollY;
-      rememberViewportHeight();
-      Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
-      unlockTouchScroll = lockTouchScroll();
-    }
+    const unlock = lockBody();
     openOverlays.push(kind);
     notifyOverlay();
     return () => {
       openOverlays.splice(openOverlays.lastIndexOf(kind), 1);
-      if (openOverlays.length === 0) {
-        Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
-        unlockTouchScroll();
-        window.scrollTo(0, savedScrollY);
-      }
+      unlock();
       notifyOverlay();
     };
   }, [kind]);
