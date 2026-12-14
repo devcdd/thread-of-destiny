@@ -95,6 +95,15 @@ const Loading = () => {
 const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "question-chat", "kakao-callback", "invite"]);
 const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name);
 
+// 연인 키우기와 지도 화면은 화면 전체를 쓴다.
+const isFullScreenRoute = (route: TRoute) => route.name === "pet" || route.name === "map";
+
+/**
+ * 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다.
+ * 바로 밑에 붙는 페이지 머리와 한 덩어리로 보이게 같은 색으로 채운다. iOS 26 앱의 가장자리 효과는 state에 edge를 보내지 않아서 꺼져 있다
+ */
+const StatusBarCover = () => <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper" />;
+
 let nextScreenId = 1;
 
 /** 주소가 바뀔 때마다 화면 스택을 맞춘다. 그리기 전에 바로 맞춰서 새 주소와 예전 스택이 한 번도 같이 그려지지 않는다 */
@@ -242,7 +251,7 @@ const AppBody = () => {
   const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
-  const isFullScreen = route.name === "pet" || route.name === "map";
+  const isFullScreen = isFullScreenRoute(route);
   const hidesTabBar = isOnboarding || isFullScreen;
 
   const isOverlayOpen = useIsOverlayOpen();
@@ -460,10 +469,9 @@ const AppBody = () => {
 
   return (
     <>
-      {/* 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다. */}
-      {/* 바로 밑에 붙는 페이지 머리와 한 덩어리로 보이게 같은 색으로 채운다. iOS 26 앱의 가장자리 효과는 state에 edge를 보내지 않아서 꺼져 있다. */}
       {/* 연인 키우기 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
-      {!isFullScreen && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper" />}
+      {/* 쌓아 둔 화면은 저마다 띠를 따로 둔다. 띠가 화면 밖에 하나만 있으면 밀어서 뒤로 갈 때 띠만 제자리에 남아 화면 가장자리 그림자가 거기서 끊긴다. */}
+      {!isFullScreen && !(me && isStacked) && <StatusBarCover />}
       {error && (
         <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
       )}
@@ -491,7 +499,15 @@ const AppBody = () => {
             <ScreenStack
               screens={screens}
               swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
-              render={path => renderPage(me, parseRoute(path))}
+              render={path => {
+                const screenRoute = parseRoute(path);
+                return (
+                  <>
+                    {!isFullScreenRoute(screenRoute) && <StatusBarCover />}
+                    {renderPage(me, screenRoute)}
+                  </>
+                );
+              }}
               onBackDecided={raiseTabBarEarly}
             />
           ) : (
