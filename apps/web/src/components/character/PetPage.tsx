@@ -364,12 +364,14 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               aria-selected={view === value}
               onClick={() => switchView(value)}
               className={cx(
-                "max-w-24 truncate rounded-full px-3 py-1.5 text-[0.85rem]",
+                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem]",
                 value === "partner" ? "min-w-0" : "shrink-0",
                 view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
               )}
             >
-              {label}
+              {/* 고른 탭만 굵게 바뀌어도 폭이 그대로이게 굵은 글씨 폭을 늘 잡아 둔다. */}
+              <span className="invisible col-start-1 row-start-1 truncate font-bold">{label}</span>
+              <span className="col-start-1 row-start-1 truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -1311,7 +1313,11 @@ const LevelBadge = ({ level, hasReward, isFever, onClick }: { level: number; has
     className="relative flex h-10 items-center gap-0.5 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur active:scale-95"
   >
     <AffectionIcon className="size-8" />
-    <span className="tabular-nums">Lv.{level}</span>
+    {/* 내 캐릭터와 상대 캐릭터의 레벨 자릿수가 달라도 배지 폭이 같게 두 자리 폭을 잡아 둔다. */}
+    <span className="grid place-items-center tabular-nums">
+      <span className="invisible col-start-1 row-start-1">Lv.{"0".repeat(Math.max(2, String(level).length))}</span>
+      <span className="col-start-1 row-start-1">Lv.{level}</span>
+    </span>
     {isFever && <span className="ml-1 rounded-full px-1.5 text-[0.72rem] leading-[1.15rem] text-white" style={{ background: XP_GREEN }}>×2</span>}
     {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
   </button>
