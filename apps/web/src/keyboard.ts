@@ -30,6 +30,9 @@ export const watchKeyboardInset = () => {
   const root = document.documentElement.style;
   const update = () => {
     root.setProperty("--kb", `${Math.round(keyboardInset())}px`);
+    // 전체 화면 팝업이 화면을 잠근 동안에는 문서가 스크롤되지 않는데, iOS가 키보드를 올리며 입력칸을 보이려고 화면을 위로 밀어 둔다.
+    // 팝업은 --kb만큼 줄어서 키보드 위에 맞춰지므로 밀린 만큼 머리줄이 잘려서 되돌린다.
+    if (viewport.offsetTop > 0 && viewport.scale <= 1.01 && document.body.style.position === "fixed") window.scrollTo(0, 0);
   };
   update();
   viewport.addEventListener("resize", update);

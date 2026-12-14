@@ -81,7 +81,7 @@ export const RichTextInput = ({
     if (!root) return;
     writeDom(root, initial);
     if (!autoFocus) return;
-    root.focus();
+    root.focus({ preventScroll: true });
     const selection = document.getSelection();
     selection?.selectAllChildren(root);
     selection?.collapseToEnd();
