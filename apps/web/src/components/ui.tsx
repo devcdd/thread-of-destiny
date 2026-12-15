@@ -319,6 +319,19 @@ export const HeartIcon = ({ filled, className = "size-[18px]" }: { filled: boole
   </svg>
 );
 
+export const CheckIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M5 12.6l4.6 4.6L19 7.6" />
+  </svg>
+);
+
+export const PencilIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M4.5 19.5l1-4.4L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.9 18.5Z" />
+    <path d="M13.8 6.8l3.4 3.4" />
+  </svg>
+);
+
 export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
     <path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z" />

@@ -28,6 +28,7 @@ import { useToast } from "../Toast";
 import { useFoodSort } from "../../settings";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
+import { ConfettiIcon } from "../character/PetIcons";
 import { Button, cx, DateInput, Modal, Segmented } from "../ui";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
@@ -340,7 +341,7 @@ const FoodEditor = ({
       }
       if (isEaten && !item?.eatenOn) {
         haptic("success");
-        toast("먹도감 한 칸을 채웠어요! 🎉", "success");
+        toast("먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
       } else {
         toast(item ? "고쳤어요" : "먹도감에 담았어요");
       }

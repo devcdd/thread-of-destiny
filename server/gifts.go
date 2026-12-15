@@ -357,7 +357,7 @@ func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, r, err)
 		return
 	}
-	a.notifyPartner(u, pushNote{Kind: pushGift, Body: giftMessage(u.Nickname, item.Name) + " 💝", Path: "/gifts", Thread: "gift"})
+	a.notifyPartner(u, pushNote{Kind: pushGift, Body: giftMessage(u.Nickname, item.Name), Path: "/gifts", Thread: "gift"})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"points":    points - item.Price,
 		"gift":      g,

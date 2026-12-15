@@ -342,3 +342,74 @@ export const ClaimedIcon = ({ className }: { className?: string }) => (
     <path d="M15.6 24.4l6 5.8 11-12" stroke="#ffffff" strokeWidth={3.4} />
   </Doodle>
 );
+
+/** 상점 기타: 이름 변경권. 구멍에 끈을 꿴 이름표 */
+export const TagIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M5.6 24 15.4 13.4h25a2 2 0 0 1 2 2v17.2a2 2 0 0 1-2 2h-25Z" fill="#f6cf5f" />
+    <circle cx="15.6" cy="24" r="2.6" fill="#ffffff" />
+    <path d="M23.6 20.6h12.4M23.6 27.4h8.4" strokeWidth={2.2} opacity={0.55} />
+    <path d="M13.4 22.4c-3.6-4.4-7.6-6-10-4.4" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 상점 기타: 성별 교환권. 파랑과 분홍 화살표가 서로 꼬리를 문다 */
+export const SwapIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M10.6 21.4A13.6 13.6 0 0 1 33.6 13.2" strokeWidth={7} />
+    <path d="M10.6 21.4A13.6 13.6 0 0 1 33.6 13.2" stroke="#8fb4e3" strokeWidth={3.6} />
+    <path d="M37.6 7.4 38 18.2 27.8 15.4Z" fill="#8fb4e3" />
+    <path d="M37.4 26.6A13.6 13.6 0 0 1 14.4 34.8" strokeWidth={7} />
+    <path d="M37.4 26.6A13.6 13.6 0 0 1 14.4 34.8" stroke="#f3a6b8" strokeWidth={3.6} />
+    <path d="M10.4 40.6 10 29.8l10.2 2.8Z" fill="#f3a6b8" />
+  </Doodle>
+);
+
+/** 축하 토스트. 터진 폭죽에서 색종이가 날린다 */
+export const ConfettiIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M7.4 41.2 16 17.6 30.8 32.4Z" fill="#f6cf5f" />
+    <path d="M11.6 30.2l6.6 6.6M14 23.8l10.6 10.6" stroke="#e8695a" strokeWidth={2.4} />
+    <path d="M7.4 41.2 16 17.6 30.8 32.4Z" />
+    <path d="M22.6 15.6c.4-3.4 2.6-5.6 6-5.2M31.2 24.8c3-1.6 6-1 7.8 1.4" strokeWidth={2.2} />
+    <circle cx="34.4" cy="10.4" r="2.2" fill="#8fb4e3" strokeWidth={1.8} />
+    <circle cx="40.2" cy="33.4" r="2" fill="#9ccf9a" strokeWidth={1.8} />
+    <path d="M38.2 17.4l3.2-1.2 1 3.2-3.2 1.2Z" fill="#f3a6b8" strokeWidth={1.6} />
+    <path d="M25.6 6.2l1.4-2.6M41 6.4l-1.8 1.8" strokeWidth={2} />
+  </Doodle>
+);
+
+export type TFloatMark = "sparkle" | "sparkleOutline" | "note" | "notes" | "flower" | "heart" | "sleep" | "sleepSmall";
+
+/** 돌보기 반응 때 떠오르는 작은 표시. 글자처럼 색은 currentColor를, 크기는 글자 크기(1em)를 따른다 */
+export const FloatMark = ({ kind }: { kind: TFloatMark }) => (
+  <svg viewBox="0 0 24 24" className="size-[1em]" fill="currentColor" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {kind === "sparkle" && <path d="M12 2.5c.7 5 2.6 8 9.5 9.5-6.9 1.5-8.8 4.5-9.5 9.5-.7-5-2.6-8-9.5-9.5 6.9-1.5 8.8-4.5 9.5-9.5Z" stroke="none" />}
+    {kind === "sparkleOutline" && <path d="M12 3.5c.6 4.4 2.3 7 8.5 8.5-6.2 1.5-7.9 4.1-8.5 8.5-.6-4.4-2.3-7-8.5-8.5 6.2-1.5 7.9-4.1 8.5-8.5Z" fill="none" strokeWidth={2} />}
+    {kind === "note" && (
+      <>
+        <ellipse cx="9.6" cy="17.2" rx="4.2" ry="3.3" transform="rotate(-20 9.6 17.2)" stroke="none" />
+        <path d="M13.4 16.4V3.6c1.4 2.8 5.4 3.6 5 8" fill="none" strokeWidth={2.4} />
+      </>
+    )}
+    {kind === "notes" && (
+      <>
+        <ellipse cx="6.6" cy="18" rx="3.4" ry="2.7" transform="rotate(-20 6.6 18)" stroke="none" />
+        <ellipse cx="17.4" cy="16" rx="3.4" ry="2.7" transform="rotate(-20 17.4 16)" stroke="none" />
+        <path d="M9.6 17.4V6.4l10.8-2v11" fill="none" strokeWidth={2.2} />
+        <path d="M9.6 6.4l10.8-2" fill="none" strokeWidth={3.4} />
+      </>
+    )}
+    {kind === "flower" && (
+      <>
+        {[-90, -18, 54, 126, 198].map(angle => (
+          <circle key={angle} cx={12 + 5.6 * Math.cos((angle * Math.PI) / 180)} cy={12 + 5.6 * Math.sin((angle * Math.PI) / 180)} r="4.2" stroke="none" />
+        ))}
+        <circle cx="12" cy="12" r="2.6" fill="#ffffff" fillOpacity={0.85} stroke="none" />
+      </>
+    )}
+    {kind === "sleep" && <path d="M6 5.5h12L6 18.5h12" fill="none" strokeWidth={2.8} />}
+    {kind === "sleepSmall" && <path d="M8.5 10h7l-7 8h7" fill="none" strokeWidth={2.4} />}
+    {kind === "heart" && <path d="M12 21c-5.4-3.8-9-7.2-9-11.4 0-3 2.2-5.1 4.9-5.1 1.8 0 3.2 1 4.1 2.6.9-1.6 2.3-2.6 4.1-2.6 2.7 0 4.9 2.1 4.9 5.1 0 4.2-3.6 7.6-9 11.4Z" stroke="none" />}
+  </svg>
+);

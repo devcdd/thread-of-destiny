@@ -30,12 +30,12 @@ import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { usePageScrollLock } from "../../pageScrollLock";
 import { useToast } from "../Toast";
-import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
+import { Button, cx, HeartIcon, Modal, PencilIcon, YarnIcon } from "../ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "./gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "./parts.js";
-import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, FloatMark, ShopIcon, SingIcon, WalkIcon, type TFloatMark } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { MOODS, moodInfoOf, type IMoodInfo } from "./mood";
@@ -56,7 +56,7 @@ interface IActionInfo {
   /** 캐릭터에 거는 CSS 애니메이션 */
   motion: string;
   /** 캐릭터 둘레로 떠오르는 것 */
-  floats: string[];
+  floats: TFloatMark[];
   lines: string[];
   ms: number;
   scene?: TScene;
@@ -81,7 +81,7 @@ const ACTIONS: IActionInfo[] = [
       eyes: "smile",
     })),
     motion: "animate-[pet-chomp_0.5s_ease-in-out_4]",
-    floats: ["✦", "✧", "✦"],
+    floats: ["sparkle", "sparkleOutline", "sparkle"],
     lines: ["냠냠, 맛있다!", "배불러~", "이거 최고!", "밥 먹으니 힘난다!", "잘 먹겠습니다!"],
     ms: 2200,
     busy: "아직 배불러요",
@@ -98,7 +98,7 @@ const ACTIONS: IActionInfo[] = [
       eyes: "big",
     })),
     motion: "animate-[pet-chomp_0.4s_ease-in-out_4]",
-    floats: ["✦", "♪", "✦"],
+    floats: ["sparkle", "note", "sparkle"],
     lines: ["와, 간식이다!", "달콤해~", "하나 더 없어?", "바삭바삭!", "이건 비밀 간식이야"],
     ms: 2000,
     busy: "간식은 조금 있다가요",
@@ -120,7 +120,7 @@ const ACTIONS: IActionInfo[] = [
       },
     ],
     motion: "",
-    floats: ["Z", "z", "Z"],
+    floats: ["sleep", "sleepSmall", "sleep"],
     lines: ["쿨쿨…", "음냐음냐…", "잘 자…", "꿈에서 만나…", "드르렁…"],
     ms: 4200,
     scene: "night",
@@ -133,7 +133,7 @@ const ACTIONS: IActionInfo[] = [
     icon: <WalkIcon />,
     poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "open" }],
     motion: "animate-[pet-walk_3.6s_ease-in-out_1]",
-    floats: ["✿", "♪", "✿"],
+    floats: ["flower", "note", "flower"],
     lines: ["바람 시원하다!", "같이 걸으니까 좋아", "저기 꽃 핀 것 좀 봐", "날씨 최고야!", "손 잡고 걷자"],
     ms: 3800,
     scene: "park",
@@ -146,7 +146,7 @@ const ACTIONS: IActionInfo[] = [
     icon: <HugIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "open" }],
     motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
-    floats: ["♥", "♥", "♥", "♥"],
+    floats: ["heart", "heart", "heart", "heart"],
     lines: ["따뜻해!", "나도 꼭!", "보고 싶었어", "조금만 더 안아 줘", "포근해~"],
     ms: 2200,
     busy: "조금만 천천히요",
@@ -158,7 +158,7 @@ const ACTIONS: IActionInfo[] = [
     icon: <PatIcon />,
     poses: [{ eyes: "smile", mouth: "cat" }],
     motion: "animate-[pet-tilt_0.6s_ease-in-out_3]",
-    floats: ["♪", "✧", "♪"],
+    floats: ["note", "sparkleOutline", "note"],
     lines: ["헤헤, 좋아", "더 해 줘!", "기분 좋아~", "간지러워!", "스르르 졸려…"],
     ms: 2000,
     busy: "조금만 천천히요",
@@ -171,7 +171,7 @@ const ACTIONS: IActionInfo[] = [
     // 노래는 내가 부르고 캐릭터는 의자에 앉아 듣는다. 음표는 화면 아래, 부르는 사람 쪽에서 올라온다.
     poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "smile" }],
     motion: "animate-[pet-tilt_1.4s_ease-in-out_2]",
-    floats: ["♪", "♫", "♪", "♫", "♪"],
+    floats: ["note", "notes", "note", "notes", "note"],
     lines: ["노래 좋다~", "목소리 예뻐!", "한 곡 더 불러 줘!", "앙코르! 앙코르!", "이 노래 내 최애야"],
     ms: 3000,
     scene: "stage",
@@ -184,7 +184,7 @@ const ACTIONS: IActionInfo[] = [
     icon: <LoveIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "cat" }],
     motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
-    floats: ["♥", "♥", "♥", "♥", "♥"],
+    floats: ["heart", "heart", "heart", "heart", "heart"],
     lines: ["나도 사랑해!", "헤헤, 알아~", "나도 나도!", "더 많이 사랑해!", "부끄러워…"],
     ms: 2400,
     scene: "love",
@@ -916,7 +916,7 @@ const NameTag = ({ name, placeholder, onClick }: { name?: string | null; placeho
   return (
     <button type="button" aria-label={name ? `이름 ${name}, 눌러서 바꾸기` : placeholder} onClick={onClick} className={cx(className, "active:scale-95")}>
       <span className="truncate">{text}</span>
-      <span aria-hidden>✎</span>
+      <PencilIcon className="size-[0.95em] shrink-0" />
     </button>
   );
 };
@@ -1679,7 +1679,7 @@ const Room = ({
               } as CSSProperties
             }
           >
-            {mark}
+            <FloatMark kind={mark} />
           </span>
         ))}
     </section>

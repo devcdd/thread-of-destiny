@@ -9,6 +9,7 @@ import { josa } from "../../josa";
 import { queryKeys, useBucket, useFoods, useMe } from "../../queries";
 import { PageFooter } from "../PageFooter";
 import { useToast } from "../Toast";
+import { ConfettiIcon } from "../character/PetIcons";
 import { Button, cx, Modal } from "../ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { WhisperHeader } from "./WhisperHeader";
@@ -121,7 +122,7 @@ const BucketRow = ({ item, people, onEdit }: { item: IBucketItem; people: TPeopl
     setBucketDone(item.id, !isDone)
       .then(updated => {
         queryClient.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
-        if (!isDone) toast("버킷리스트 하나를 이뤘어요! 🎉", "success");
+        if (!isDone) toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
         return queryClient.invalidateQueries({ queryKey: queryKeys.bucket });
       })
       .catch(reason => toast(errorText(reason), "error"))

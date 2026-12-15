@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "../../josa";
-import { Button, cx, Modal, YarnIcon } from "../ui";
+import { Button, CheckIcon, cx, Modal, YarnIcon } from "../ui";
 import { Character } from "./Character";
 import { applyHomeItem, homeItemsOf, type IHome } from "./home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "./parts.js";
-import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon } from "./PetIcons";
+import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
 import { Scenery } from "./Scenery";
 import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "./wardrobe";
 
@@ -119,9 +119,7 @@ export const ShopPanel = ({
               onClick={rename.onOpen}
               className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
             >
-              <span aria-hidden className="text-[1.4rem]">
-                🏷️
-              </span>
+              <TagIcon className="size-8 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.9rem] font-bold">이름 변경권</span>
                 <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
@@ -142,9 +140,7 @@ export const ShopPanel = ({
               onClick={() => setIsSwapConfirming(true)}
               className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
             >
-              <span aria-hidden className="text-[1.4rem]">
-                🔄
-              </span>
+              <SwapIcon className="size-8 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.9rem] font-bold">성별 교환권</span>
                 <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
@@ -206,7 +202,7 @@ export const ShopPanel = ({
                   </span>
                   {isPicked && (
                     <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
-                      ✓
+                      <CheckIcon className="size-3.5" />
                     </span>
                   )}
                 </button>

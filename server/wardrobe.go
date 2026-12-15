@@ -303,7 +303,7 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if notify {
-		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요 🎁", Path: "/gifts/pet", Thread: "gift"})
+		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요", Path: "/gifts/pet", Thread: "gift"})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
 }

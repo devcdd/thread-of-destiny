@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { TFoodCategory } from "../../api";
 import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "../../foods";
 import { haptic } from "../../haptics";
-import { Button, cx, Modal } from "../ui";
+import { Button, CheckIcon, cx, Modal } from "../ui";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 
 const CARD = 88;
@@ -253,7 +253,7 @@ const ReelCard = ({ food, isPicked, isDimmed }: { food: INumberedFood; isPicked:
         {food.photo ? (
           <img src={food.photo.thumbUrl} alt="" className="size-full object-cover" />
         ) : (
-          <span className="text-[1.6rem] leading-none font-bold text-muted/30">{isEaten ? "✓" : "?"}</span>
+          <span className="text-[1.6rem] leading-none font-bold text-muted/30">{isEaten ? <CheckIcon className="size-[1em]" /> : "?"}</span>
         )}
       </span>
       <span className="truncate px-0.5 text-center text-[0.85rem] font-bold">{food.name}</span>
