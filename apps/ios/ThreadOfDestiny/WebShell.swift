@@ -51,9 +51,10 @@ final class WebShell: NSObject {
     private(set) var loadError: String?
     /// 웹이 state의 slideBack으로 켠다. 앞 화면을 쌓아 둬서 앱이 직접 밀어 돌아갈 수 있을 때다
     @ObservationIgnored private(set) var allowsSwipeBack = false
-    /// SwipeBackController가 화면을 밀고 있는 동안. 그동안 탭바는 덮여 있어서 움직임 없이 바로 보이고 숨는다
-    @ObservationIgnored var isSwipingBack = false
+    /// ScreenSlideController가 화면을 옮기고 있는 동안. 그동안 탭바는 덮여 있거나 화면 밖에 있어서 움직임 없이 바로 보이고 숨는다
+    @ObservationIgnored var isSliding = false
     @ObservationIgnored weak var tabBarHost: ShellTabBarController?
+    @ObservationIgnored weak var slideHost: ScreenSlideController?
     // 웹이 처음 state를 보내면 todNavigate로 화면만 바꿀 수 있다. 그 전에는 주소를 통째로 연다.
     @ObservationIgnored private var isWebReady = false
     // 탭을 누른 직후 웹이 화면을 바꾸기 전에 보낸 옛 주소가 오면, 선택이 잠깐 앞 탭으로 돌아가 글자 굵기가 깜빡인다.
@@ -123,9 +124,19 @@ final class WebShell: NSObject {
         webView.evaluateJavaScript("window.todNative?.emit(\(jsString(type)), \(json))")
     }
 
-    /// 웹(apps/web/src/screenStack.ts의 todSwipeBack)에 밀기의 단계를 알리고 답을 기다린다.
-    /// begin은 앞 화면을 밑에 깔고, back은 그 화면으로 돌아가고, stay는 원래 화면을 다시 보여 준다. 웹이 제때 답하지 않으면 false다
+    /// 웹(apps/web/src/components/ScreenStack.tsx의 todSwipeBack)에 화면이 빠지는 단계를 알리고 답을 기다린다.
+    /// begin은 앞 화면을 밑에 깔고, back은 그 화면으로 돌아가고, stay는 원래 화면을 다시 보여 준다
     func swipeBack(_ phase: String, timeout: TimeInterval) async -> Bool {
+        await asksWeb("window.todSwipeBack?.(phase)", arguments: ["phase": phase], timeout: timeout)
+    }
+
+    /// 웹(todSlideIn)이 붙잡아 둔 앞 화면을 걷고 새 화면을 그리게 한다
+    func slideIn(timeout: TimeInterval) async -> Bool {
+        await asksWeb("window.todSlideIn?.()", timeout: timeout)
+    }
+
+    /// 웹의 함수를 부르고 true로 답하는지 기다린다. 웹이 제때 답하지 않으면 false다
+    private func asksWeb(_ call: String, arguments: [String: Any] = [:], timeout: TimeInterval) async -> Bool {
         guard isWebReady else { return false }
         return await withCheckedContinuation { continuation in
             var isAnswered = false
@@ -134,9 +145,7 @@ final class WebShell: NSObject {
                 isAnswered = true
                 continuation.resume(returning: value)
             }
-            webView.callAsyncJavaScript(
-                "return (await window.todSwipeBack?.(phase)) === true", arguments: ["phase": phase], in: nil, in: .page
-            ) { result in
+            webView.callAsyncJavaScript("return (await \(call)) === true", arguments: arguments, in: nil, in: .page) { result in
                 answer((try? result.get()) as? Bool ?? false)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { answer(false) }
@@ -237,8 +246,8 @@ final class WebShell: NSObject {
             // bar는 탭 첫 화면에서 팝업이 없을 때만 shown이다. 예전 웹은 bar 없이 tabBar만, 그보다 예전 웹은 showTabs만 보낸다.
             if let bar = message["bar"] as? String {
                 let shows = bar == "shown"
-                // SwiftUI가 다시 그릴 때는 밀기가 끝난 뒤일 수 있어서, 미는 동안에는 여기서 바로 바꾼다.
-                if isSwipingBack { tabBarHost?.setBarShown(shows, animated: false) }
+                // SwiftUI가 다시 그릴 때는 화면이 다 옮겨진 뒤일 수 있어서, 옮기는 동안에는 여기서 바로 바꾼다.
+                if isSliding { tabBarHost?.setBarShown(shows, animated: false) }
                 if shows != showsTabBar { showsTabBar = shows }
             } else if let tabBar = message["tabBar"] as? String {
                 let shows = tabBar == "shown"
@@ -263,6 +272,10 @@ final class WebShell: NSObject {
                 tabs[index].badge = count
             }
             return nil
+        case "slideIn":
+            return await slideHost?.slideIn() ?? false
+        case "slideBack":
+            return await slideHost?.slideBack() ?? false
         case "map":
             return try nativeMap?.handle(message)
         default:

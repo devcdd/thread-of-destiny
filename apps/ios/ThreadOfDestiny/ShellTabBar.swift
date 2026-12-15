@@ -41,11 +41,11 @@ enum TabIconImage {
 struct ShellTabBar: UIViewControllerRepresentable {
     let shell: WebShell
 
-    func makeUIViewController(context: Context) -> SwipeBackController {
-        SwipeBackController(shell: shell)
+    func makeUIViewController(context: Context) -> ScreenSlideController {
+        ScreenSlideController(shell: shell)
     }
 
-    func updateUIViewController(_ controller: SwipeBackController, context: Context) {
+    func updateUIViewController(_ controller: ScreenSlideController, context: Context) {
         controller.tabs.render(tabs: shell.tabs, selectedPath: shell.selectedTab?.path, showsBar: shell.showsTabBar, showsTopEdge: shell.showsTopEdge)
     }
 }
@@ -137,7 +137,7 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
             attachWebView(to: page)
             selectedIndex = index
         }
-        setBarShown(showsBar, animated: viewIfLoaded?.window != nil && !shell.isSwipingBack)
+        setBarShown(showsBar, animated: viewIfLoaded?.window != nil && !shell.isSliding)
     }
 
     private static func emptyPage() -> UIViewController {

@@ -22,8 +22,10 @@ enum NativeFeatures {
             "mapFollow",
             // 지도가 웹이 보낸 빠르기를 hold 동안 이어 가서 소식 사이에도 수단이 움직인다(NativeMap.swift의 glide). 웹은 이 값이 있으면 부스터를 쓰는 동안 소식을 덜 보낸다.
             "mapGlide",
-            // 왼쪽 끝에서 밀어 돌아가는 화면을 앱이 직접 민다(SwipeBack.swift). 웹은 이 값이 있으면 직접 밀지 않고 state의 slideBack으로 켠다.
+            // 왼쪽 끝에서 밀어 돌아가는 화면을 앱이 직접 민다(ScreenSlide.swift). 웹은 이 값이 있으면 직접 밀지 않고 state의 slideBack으로 켠다.
             "swipeBack",
+            // 새 화면이 들어오는 것과 뒤로 가기 버튼으로 나가는 것도 앱이 옮긴다. 웹은 이 값이 있으면 CSS로 움직이지 않고 이 메시지를 보낸다.
+            "slideIn", "slideBack",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }

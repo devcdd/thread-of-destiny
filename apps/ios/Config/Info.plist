@@ -10,6 +10,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>내 위치를 등록하고 두 사람 사이 거리를 알려면 지금 위치가 필요해요.</string>
 	-->
+	<!-- iPhone은 이 값이 없으면 앱이 그리는 움직임을 60Hz까지만 보여 준다(ScreenSlide.swift). -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>kakaokompassauth</string>

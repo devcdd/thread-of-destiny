@@ -14,6 +14,7 @@ import {
   type IScreenEntry,
   type ISwipeSample,
 } from "../screenStack";
+import { callNative } from "../shell";
 import { isOverlayOpen } from "./ui";
 
 /** 왼쪽 끝에서 이만큼 안쪽에서 시작한 터치만 뒤로 가기로 본다 */
@@ -25,8 +26,11 @@ const EDGE_SHADOW = "-1px 0 0 var(--color-line), -6px 0 24px rgb(0 0 0 / 0.12)";
 
 /** 붙잡아서 가로로 움직이는 두 화면. x는 위 화면이 오른쪽으로 밀린 거리다 */
 interface ISlide {
-  /** in은 새 화면이 들어오는 중, drag는 손으로 끄는 중, out은 손을 뗐거나 버튼을 눌러 마저 움직이는 중, peek은 앱이 밀고 있어서 앞 화면만 깔아 둔 동안 */
-  kind: "in" | "drag" | "out" | "peek";
+  /**
+   * in은 새 화면이 들어오는 중, drag는 손으로 끄는 중, out은 손을 뗐거나 버튼을 눌러 마저 움직이는 중이다.
+   * peek은 앱이 지금 화면의 그림을 빼고 있어서 앞 화면만 깔아 둔 동안, staged는 앱이 앞 화면의 그림을 뜰 때까지 새 화면을 가려 둔 동안이다
+   */
+  kind: "in" | "drag" | "out" | "peek" | "staged";
   active: HTMLElement;
   under: HTMLElement;
   underPath: string;
@@ -86,13 +90,15 @@ const glide = (slide: ISlide, x: number, ms: number) => {
  * 쌓아 둔 화면을 그린다. 맨 끝 화면만 보이고 나머지는 숨긴 채 살아 있다.
  * swipeEnabled면 왼쪽 끝에서 밀어 바로 앞 화면으로 돌아간다. 밀어 넘기면 history.back()을 부르고, 주소가 바뀌면 그 화면이 그대로 남는다.
  * 그때는 goBack()으로 돌아갈 때도 같은 움직임으로 빠진다. slidesIn이면 지금 화면이 새로 쌓일 때 오른쪽에서 들어온다.
- * touchSwipe가 false면 손짓은 앱이 받아서 지금 화면의 그림을 밀고(apps/ios의 SwipeBack.swift), 여기서는 window.todSwipeBack으로 앞 화면만 깔았다 걷는다.
+ * touchSwipe가 false면 손짓은 앱이 받아서 지금 화면의 그림을 밀고(apps/ios의 ScreenSlide.swift), 여기서는 window.todSwipeBack으로 앞 화면만 깔았다 걷는다.
+ * appSlides면 들어오는 것과 버튼으로 나가는 것도 앱이 옮긴다. 들어올 때는 앱이 웹뷰를 통째로 밀어 넣어서, 여기서는 움직임 없이 새 화면으로 바꾸기만 한다.
  * onBackDecided는 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
 export const ScreenStack = ({
   screens,
   swipeEnabled,
   touchSwipe,
+  appSlides,
   slidesIn,
   render,
   onBackDecided,
@@ -100,6 +106,7 @@ export const ScreenStack = ({
   screens: IScreenEntry[];
   swipeEnabled: boolean;
   touchSwipe: boolean;
+  appSlides: boolean;
   slidesIn: boolean;
   render: (path: string) => ReactNode;
   onBackDecided?: (path: string) => (() => void) | undefined;
@@ -112,6 +119,8 @@ export const ScreenStack = ({
   swipeEnabledRef.current = swipeEnabled;
   const slidesInRef = useRef(slidesIn);
   slidesInRef.current = slidesIn;
+  const appSlidesRef = useRef(appSlides);
+  appSlidesRef.current = appSlides;
   const onBackDecidedRef = useRef(onBackDecided);
   onBackDecidedRef.current = onBackDecided;
   /** 붙잡혀 있는 화면. 들어오는 중이 아니면 그동안 새로 밀지 못한다 */
@@ -121,6 +130,8 @@ export const ScreenStack = ({
   const warmRef = useRef<HTMLElement | undefined>(undefined);
   const coolTimerRef = useRef<number | undefined>(undefined);
   const peekUndoRef = useRef<(() => void) | undefined>(undefined);
+  /** 앱에 버튼으로 나가는 움직임을 맡기고 답을 기다리는 동안 */
+  const isBackPendingRef = useRef(false);
 
   /** 붙잡은 화면을 풀어 원래 흐름으로 돌린다. scrollY를 주면 위 화면의 창 스크롤도 되돌린다 */
   const letGo = (scrollY?: number) => {
@@ -210,8 +221,23 @@ export const ScreenStack = ({
     if (isUpward(under.path, active.path)) return;
     const node = nodes.current.get(active.id);
     if (!node || hasFocusedField(node)) return;
-    const slide = hold("in", 0);
+    const slide = hold(appSlidesRef.current ? "staged" : "in", 0);
     if (!slide) return;
+    if (slide.kind === "staged") {
+      // 앱이 앞 화면의 그림을 뜨기 전에 새 화면이 보이면 새 화면이 찍힌다. 새 화면은 안 보이게 깔아서 배치만 미리 끝낸다.
+      slide.active.style.opacity = "0";
+      const reveal = () => {
+        if (slideRef.current === slide) letGo();
+      };
+      // 앱은 그림을 뜬 뒤 todSlideIn을 부른다. 맡지 못했거나 부르지 않으면 움직임 없이 새 화면을 보여 준다.
+      timerRef.current = window.setTimeout(reveal, 600);
+      void callNative<boolean>({ type: "slideIn" })
+        .catch(() => false)
+        .then(moved => {
+          if (!moved) reveal();
+        });
+      return;
+    }
     place(slide, slide.width);
     // 여기서 한 번 계산하게 해야 오른쪽 밖에서 출발한다. 안 하면 처음부터 제자리에 그려진다.
     void node.offsetWidth;
@@ -226,9 +252,20 @@ export const ScreenStack = ({
       slideBack: () => {
         const current = slideRef.current;
         // 이미 빠지는 중에 또 누르면 한 번만 돌아간다.
-        if (current && current.kind !== "in") return true;
+        if (isBackPendingRef.current || (current && current.kind !== "in")) return true;
         if (!swipeEnabledRef.current || isOverlayOpen() || prefersReducedMotion()) return false;
         if (current) letGo();
+        if (appSlidesRef.current) {
+          // 앱이 지금 화면의 그림을 빼면서 todSwipeBack으로 앞 화면을 깔고 돌아가게 한다. 앱이 맡지 못하면 움직임 없이 돌아간다.
+          isBackPendingRef.current = true;
+          void callNative<boolean>({ type: "slideBack" })
+            .catch(() => false)
+            .then(moved => {
+              isBackPendingRef.current = false;
+              if (!moved) history.back();
+            });
+          return true;
+        }
         const slide = hold("out", window.scrollY);
         if (!slide) return false;
         place(slide, 0);
@@ -281,15 +318,23 @@ export const ScreenStack = ({
         history.back();
       });
     // 앱(WebShell.swipeBack)이 부른다. 다시 그린 뒤에 답해서, 앱이 덮어 둔 그림을 걷을 때 밑이 이미 맞춰져 있다.
-    const target = window as { todSwipeBack?: (phase: string) => Promise<boolean> };
+    const target = window as { todSwipeBack?: (phase: string) => Promise<boolean>; todSlideIn?: () => Promise<boolean> };
     target.todSwipeBack = async phase => {
       if (phase === "begin") return peek();
       const done = await unpeek(phase === "back");
       await painted();
       return done;
     };
+    // 앱(WebShell.slideIn)이 앞 화면의 그림을 뜨고 웹뷰를 화면 밖으로 옮긴 뒤 부른다. 새 화면을 그린 뒤에 답해야 앱이 밀어 넣을 때 새 화면이 들어온다.
+    target.todSlideIn = async () => {
+      if (slideRef.current?.kind !== "staged") return false;
+      letGo();
+      await painted();
+      return true;
+    };
     return () => {
       delete target.todSwipeBack;
+      delete target.todSlideIn;
       setStackHandle(undefined);
       letGo();
     };

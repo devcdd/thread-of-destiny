@@ -261,10 +261,15 @@ const AppBody = () => {
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
   // 앱에서는 앞 화면을 쌓아 뒀으면 WKWebView의 스와이프 대신 그 화면을 밑에 깔고 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.
   const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && !isFullScreen && !isTabRoot(route);
-  // swipeBack을 아는 앱은 지금 화면의 그림을 직접 밀고, 웹은 앞 화면만 깔아 준다. 웹뷰는 웹이 손가락을 따라 옮기는 화면을 60Hz로만 그린다.
-  const [appSlides, setAppSlides] = useState(false);
-  useEffect(() => void supports("swipeBack").then(setAppSlides), []);
-  const slideBack = appSlides && webSwipe && !isOverlayOpen && !hasLeaveGuard;
+  // 웹뷰는 웹이 옮기는 화면을 60Hz로만 그려서, 할 줄 아는 앱에는 움직임을 맡긴다.
+  // swipeBack을 아는 앱은 왼쪽 끝에서 미는 손짓을 받아 지금 화면의 그림을 직접 밀고, slideIn과 slideBack을 아는 앱은 들어오는 것과 버튼으로 나가는 것도 옮긴다.
+  const [appMoves, setAppMoves] = useState({ swipes: false, slides: false });
+  useEffect(() => {
+    void Promise.all([supports("swipeBack"), supports("slideIn"), supports("slideBack")]).then(([swipes, slidesIn, slidesBack]) =>
+      setAppMoves({ swipes, slides: swipes && slidesIn && slidesBack }),
+    );
+  }, []);
+  const slideBack = appMoves.swipes && webSwipe && !isOverlayOpen && !hasLeaveGuard;
   // 앱에서는 한 단계 들어간 화면이 오른쪽에서 들어온다. 탭 첫 화면은 알림을 눌러 열릴 때 스스로 스크롤을 옮기고,
   // 남겨 두지 않는 화면은 스크롤을 잠그거나 직접 내려서 붙잡아 둘 수 없다.
   const webSlideIn = IS_NATIVE_SHELL && !isTabRoot(route) && keepsScreen(location.pathname + location.search);
@@ -509,7 +514,8 @@ const AppBody = () => {
             <ScreenStack
               screens={screens}
               swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
-              touchSwipe={!appSlides}
+              touchSwipe={!appMoves.swipes}
+              appSlides={appMoves.slides}
               slidesIn={webSlideIn}
               render={path => {
                 const screenRoute = parseRoute(path);
