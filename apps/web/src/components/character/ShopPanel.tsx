@@ -68,17 +68,19 @@ export const ShopPanel = ({
   /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
   genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }) => {
-  const [group, setGroup] = useState<"wear" | "home">("wear");
-  const tabs = GROUPS.find(item => item.key === group)!.tabs;
+  const [group, setGroup] = useState<"wear" | "home" | "etc">("wear");
+  // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
+  const hasEtc = Boolean(rename || genderSwap);
+  const tabs = GROUPS.find(item => item.key === group)?.tabs ?? [];
   const [tabLabel, setTabLabel] = useState("모자");
-  const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0]!;
+  const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0];
   // 확인 팝업을 연 버튼. 구매하기와 선물하기는 사고 입히는 것이 같고 선물하기만 상대에게 알린다.
   const [confirming, setConfirming] = useState<"buy" | "gift" | null>(null);
   const [isSwapConfirming, setIsSwapConfirming] = useState(false);
   const nextGender = genderSwap?.gender === "male" ? "여자" : "남자";
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
   const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
-  const items = shop.filter(item => tab.slots.includes(splitItem(item.id).slot));
+  const items = tab ? shop.filter(item => tab.slots.includes(splitItem(item.id).slot)) : [];
   const picked = shop.filter(item => picks.includes(item.id));
   const total = picked.reduce((sum, item) => sum + item.price, 0);
   const canBuy = picked.every(item => !owned.has(item.id));
@@ -91,51 +93,9 @@ export const ShopPanel = ({
   return (
     <section>
       {/* 남은 실타래는 방 위쪽 나가기 버튼 옆에 늘 떠 있어서 여기서는 안내만 한다. */}
-      <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>
-      {rename && (
-        <button
-          type="button"
-          onClick={rename.onOpen}
-          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
-        >
-          <span aria-hidden className="text-[1.4rem]">
-            🏷️
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[0.9rem] font-bold">이름 변경권</span>
-            <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
-          </span>
-          {rename.price === 0 ? (
-            <span className="text-[0.85rem] font-bold text-thread">처음 한 번 무료</span>
-          ) : (
-            <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
-              <YarnIcon className="size-4" />
-              {formatNumber(rename.price)}
-            </span>
-          )}
-        </button>
-      )}
-      {genderSwap && (
-        <button
-          type="button"
-          onClick={() => setIsSwapConfirming(true)}
-          className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
-        >
-          <span aria-hidden className="text-[1.4rem]">
-            🔄
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[0.9rem] font-bold">성별 교환권</span>
-            <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
-          </span>
-          <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
-            <YarnIcon className="size-4" />
-            {formatNumber(genderSwap.price)}
-          </span>
-        </button>
-      )}
+      {group !== "etc" && <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>}
       <div role="tablist" aria-label="상점 종류" className="mb-2 flex gap-1 rounded-full bg-paper p-1">
-        {GROUPS.map(({ key, label, tabs: groupTabs }) => (
+        {[...GROUPS, ...(hasEtc ? ([{ key: "etc", label: "기타", tabs: [] }] as const) : [])].map(({ key, label, tabs: groupTabs }) => (
           <button
             key={key}
             type="button"
@@ -143,7 +103,7 @@ export const ShopPanel = ({
             aria-selected={group === key}
             onClick={() => {
               setGroup(key);
-              setTabLabel(groupTabs[0]!.label);
+              if (groupTabs[0]) setTabLabel(groupTabs[0].label);
             }}
             className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
           >
@@ -151,61 +111,110 @@ export const ShopPanel = ({
           </button>
         ))}
       </div>
-      <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
-        {tabs.map(({ label }) => {
-          const Icon = TAB_ICONS[label]!;
-          return (
-            <IconTab key={label} label={label} isOn={tab.label === label} onClick={() => setTabLabel(label)}>
-              <Icon className="size-7" />
-            </IconTab>
-          );
-        })}
-      </div>
-
-      <ul className="mt-3 grid grid-cols-3 gap-2">
-        {items.map(item => {
-          const isPicked = picks.includes(item.id);
-          const isOwned = owned.has(item.id);
-          const isGiftOnly = isOwned && !giftOwned.has(item.id);
-          return (
-            <li key={item.id}>
-              {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 상대 옷장에 없으면 선물만 할 수 있다. */}
-              <button
-                type="button"
-                aria-pressed={isPicked}
-                disabled={isOwned && !isGiftOnly}
-                onClick={() => onToggle(item.id)}
-                className={cx(
-                  "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
-                  isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
-                )}
-              >
-                <ItemThumb item={item} spec={spec} home={home} />
-                <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
-                <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
-                  {isGiftOnly ? (
-                    "선물만 가능"
-                  ) : worn.has(item.id) ? (
-                    "장착중"
-                  ) : isOwned ? (
-                    "갖고 있음"
-                  ) : (
-                    <>
-                      <YarnIcon className="size-3.5" />
-                      {formatNumber(item.price)}
-                    </>
-                  )}
+      {group === "etc" ? (
+        <>
+          {rename && (
+            <button
+              type="button"
+              onClick={rename.onOpen}
+              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+            >
+              <span aria-hidden className="text-[1.4rem]">
+                🏷️
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9rem] font-bold">이름 변경권</span>
+                <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
+              </span>
+              {rename.price === 0 ? (
+                <span className="text-[0.85rem] font-bold text-thread">처음 한 번 무료</span>
+              ) : (
+                <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+                  <YarnIcon className="size-4" />
+                  {formatNumber(rename.price)}
                 </span>
-                {isPicked && (
-                  <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
-                    ✓
+              )}
+            </button>
+          )}
+          {genderSwap && (
+            <button
+              type="button"
+              onClick={() => setIsSwapConfirming(true)}
+              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+            >
+              <span aria-hidden className="text-[1.4rem]">
+                🔄
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9rem] font-bold">성별 교환권</span>
+                <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
+              </span>
+              <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+                <YarnIcon className="size-4" />
+                {formatNumber(genderSwap.price)}
+              </span>
+            </button>
+          )}
+        </>
+      ) : (
+        <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+          {tabs.map(({ label }) => {
+            const Icon = TAB_ICONS[label]!;
+            return (
+              <IconTab key={label} label={label} isOn={tab?.label === label} onClick={() => setTabLabel(label)}>
+                <Icon className="size-7" />
+              </IconTab>
+            );
+          })}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <ul className="mt-3 grid grid-cols-3 gap-2">
+          {items.map(item => {
+            const isPicked = picks.includes(item.id);
+            const isOwned = owned.has(item.id);
+            const isGiftOnly = isOwned && !giftOwned.has(item.id);
+            return (
+              <li key={item.id}>
+                {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 상대 옷장에 없으면 선물만 할 수 있다. */}
+                <button
+                  type="button"
+                  aria-pressed={isPicked}
+                  disabled={isOwned && !isGiftOnly}
+                  onClick={() => onToggle(item.id)}
+                  className={cx(
+                    "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
+                    isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
+                  )}
+                >
+                  <ItemThumb item={item} spec={spec} home={home} />
+                  <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
+                  <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
+                    {isGiftOnly ? (
+                      "선물만 가능"
+                    ) : worn.has(item.id) ? (
+                      "장착중"
+                    ) : isOwned ? (
+                      "갖고 있음"
+                    ) : (
+                      <>
+                        <YarnIcon className="size-3.5" />
+                        {formatNumber(item.price)}
+                      </>
+                    )}
                   </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  {isPicked && (
+                    <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {picked.length > 0 && <div aria-hidden className="h-16" />}
       {picked.length > 0 && (
