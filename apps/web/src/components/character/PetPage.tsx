@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   ApiError,
@@ -24,6 +24,7 @@ import {
   type TPetMood,
 } from "../../api";
 import { haptic } from "../../haptics";
+import { startHeaderCollapse, stepHeaderCollapse } from "../../headerCollapse";
 import { josa } from "../../josa";
 import { queryKeys, usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
@@ -321,23 +322,26 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     else setView(value);
   };
 
+  const status = pet && (
+    <StatusCard
+      level={affection?.level}
+      points={pet.points ?? 0}
+      hasReward={hasReward}
+      isFever={!!affection?.fever}
+      onClick={() => {
+        haptic("selection");
+        setIsLevelOpen(true);
+      }}
+    />
+  );
+
   const topBar = (
     <>
       <div className="flex shrink-0 items-center gap-1.5">
         <DoodleButton label="나가기" onClick={goBack}>
           <DoorIcon className="size-8" />
         </DoodleButton>
-        {affection && (
-          <LevelBadge
-            level={affection.level}
-            hasReward={hasReward}
-            isFever={!!affection.fever}
-            onClick={() => {
-              haptic("selection");
-              setIsLevelOpen(true);
-            }}
-          />
-        )}
+        {status}
       </div>
       {mine && (
         // 이름이 길어 한 줄에 안 들어가면 상대 이름이 줄어든다.
@@ -437,6 +441,7 @@ const PetGame = ({
   const walkMate = pet.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined;
   const partnerMood = moodInfoOf(pet.mood?.mood);
   const [mode, setMode] = useState<TMode>("care");
+  const [isTabsCompact, onPanelScroll, expandTabs] = usePanelCollapse();
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -746,13 +751,15 @@ const PetGame = ({
       <AffectionBar affection={pet.affection} />
       <Gauges stats={pet.stats} onDrain={onDrain} />
 
-      <div role="tablist" className="flex shrink-0 gap-1 border-y border-line bg-card px-2 py-1">
+      <div role="tablist" className={cx("flex shrink-0 gap-1 border-y border-line bg-card px-2 transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}>
         {MODES.map(({ mode: value, label, icon: Icon }) => (
           <IconTab
             key={value}
             label={label}
             isOn={mode === value}
+            isCompact={isTabsCompact}
             onClick={() => {
+              expandTabs();
               setMode(value);
               setDraft(saved);
               setHomeDraft(savedHome);
@@ -762,12 +769,12 @@ const PetGame = ({
               setBusyLine(undefined);
             }}
           >
-            <Icon className="size-8" />
+            <Icon className={cx("transition-[width,height] duration-200", isTabsCompact ? "size-6" : "size-8")} />
           </IconTab>
         ))}
       </div>
 
-      <PanelScroll>
+      <PanelScroll onScroll={onPanelScroll}>
         {mode === "care" ? (
           // 패널 여백을 지우고 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
           <ul className="-mx-4 -mt-4 grid grid-cols-4 gap-px border-b border-line bg-line sm:-mx-6">
@@ -1037,8 +1044,41 @@ const GenderSetup = ({ partnerName, topBar }: { partnerName: string; topBar: Rea
 };
 
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
-const PanelScroll = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">
+/** 탭 높이가 바뀌는 동안(transition 200ms) 패널 높이도 같이 바뀌어 스크롤 위치가 저절로 움직인다 */
+const TABS_RESIZE_MS = 250;
+
+/**
+ * 아래 패널을 내리면 모드 탭을 줄여 패널 자리를 넓힌다. 페이지 머리가 창 스크롤로 줄어드는 것과 같은 규칙을 패널 스크롤에 쓴다.
+ * expand는 스크롤과 상관없이 바로 펼친다
+ */
+const usePanelCollapse = () => {
+  const [isCompact, setIsCompact] = useState(false);
+  const stateRef = useRef(startHeaderCollapse(0));
+  const settleUntilRef = useRef(0);
+  const onScroll = (event: UIEvent<HTMLElement>) => {
+    const panel = event.currentTarget;
+    const maxY = panel.scrollHeight - panel.clientHeight;
+    // 탭이 줄거나 커지면서 저절로 움직인 것을 위나 아래로 민 것으로 세면, 맨 아래에서 줄자마자 다시 펼쳐진다.
+    // 맨 아래에서 튕기는 동안은 끝보다 큰 값이 와서, 그대로 두면 튕김이 끝날 때 위로 민 것으로 센다. 끝 안으로 잘라 둔다.
+    if (performance.now() < settleUntilRef.current) {
+      stateRef.current = { ...stateRef.current, y: Math.min(Math.max(panel.scrollTop, 0), Math.max(maxY, 0)), travel: 0 };
+      return;
+    }
+    const next = stepHeaderCollapse(stateRef.current, panel.scrollTop, maxY, panel.clientHeight / 2);
+    if (next.isCompact !== stateRef.current.isCompact) settleUntilRef.current = performance.now() + TABS_RESIZE_MS;
+    stateRef.current = next;
+    setIsCompact(next.isCompact);
+  };
+  const expand = () => {
+    if (stateRef.current.isCompact) settleUntilRef.current = performance.now() + TABS_RESIZE_MS;
+    stateRef.current = { ...stateRef.current, isCompact: false, travel: 0 };
+    setIsCompact(false);
+  };
+  return [isCompact, onScroll, expand] as const;
+};
+
+const PanelScroll = ({ children, onScroll }: { children: ReactNode; onScroll?: (event: UIEvent<HTMLElement>) => void }) => (
+  <div onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6">
     {children}
   </div>
 );
@@ -1295,24 +1335,56 @@ const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
   );
 };
 
-/** 나가기 버튼 오른쪽에 띄우는 애정 레벨. 받을 보상이 있으면 빨간 점을, 기념일이라 경험치가 두 배면 ×2를 단다 */
-const LevelBadge = ({ level, hasReward, isFever, onClick }: { level: number; hasReward: boolean; isFever: boolean; onClick: () => void }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}`}
-    className="relative flex h-10 items-center gap-0.5 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur active:scale-95"
-  >
-    <AffectionIcon className="size-8" />
-    {/* 내 캐릭터와 상대 캐릭터의 레벨 자릿수가 달라도 배지 폭이 같게 두 자리 폭을 잡아 둔다. */}
-    <span className="grid place-items-center tabular-nums">
-      <span className="invisible col-start-1 row-start-1">Lv.{"0".repeat(Math.max(2, String(level).length))}</span>
-      <span className="col-start-1 row-start-1">Lv.{level}</span>
-    </span>
-    {isFever && <span className="ml-1 rounded-full px-1.5 text-[0.72rem] leading-[1.15rem] text-white" style={{ background: XP_GREEN }}>×2</span>}
-    {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
-  </button>
-);
+/**
+ * 나가기 버튼 오른쪽에 붙이는 애정 레벨과 내 실타래. 알약 하나에 가로로 나란히 넣는다.
+ * 실타래는 누구 캐릭터를 보든 내 것이다. 누르면 레벨 팝업을 연다. 받을 보상이 있으면 빨간 점을, 기념일이라 경험치가 두 배면 ×2를 단다
+ */
+const StatusCard = ({
+  level,
+  points,
+  hasReward,
+  isFever,
+  onClick,
+}: {
+  level?: number;
+  points: number;
+  hasReward: boolean;
+  isFever: boolean;
+  onClick: () => void;
+}) => {
+  const yarn = points.toLocaleString("ko-KR");
+  const rows = (
+    <>
+      {level !== undefined && (
+        <>
+          <span className="flex items-center gap-0.5">
+            <AffectionIcon className="size-7 shrink-0" />
+            <span className="tabular-nums">Lv.{level}</span>
+            {isFever && <span className="ml-0.5 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
+          </span>
+          <span className="h-4 w-px shrink-0 bg-[#2d2b28]/15" aria-hidden />
+        </>
+      )}
+      <span className="flex items-center gap-1">
+        <YarnIcon className="size-[18px] shrink-0" />
+        <span className="tabular-nums">{yarn}</span>
+      </span>
+      {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
+    </>
+  );
+  const className = "relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur";
+  if (level === undefined) return <p className={className} aria-label={`내 실타래 ${yarn}개`}>{rows}</p>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}, 내 실타래 ${yarn}개`}
+      className={cx(className, "active:scale-95")}
+    >
+      {rows}
+    </button>
+  );
+};
 
 /** 애정 레벨 팝업. 돌보는 사람(canClaim)은 레벨마다 실타래 보상을 받는다. 받은 보상도 빼지 않고 연하게 남겨서 깬 레벨이 보이게 한다 */
 const AffectionModal = ({
@@ -1445,44 +1517,35 @@ const LevelRewardReceived = ({ points, levels, onClose }: { points: number; leve
   </Modal>
 );
 
-/** 돌보기 칸과 게이지 이름에 같은 색 점을 찍어, 어떤 돌보기가 어느 게이지를 올리는지 색으로 잇는다 */
+/** 돌보기 칸에 게이지 막대와 같은 색 점을 찍어, 어떤 돌보기가 어느 게이지를 올리는지 색으로 잇는다 */
 const GaugeDot = ({ gauge, isHint = false, className }: { gauge: TGaugeKey; isHint?: boolean; className?: string }) => {
   const { label, color } = GAUGES.find(each => each.key === gauge)!;
   const a11y = isHint ? { role: "img", "aria-label": `${label}이 올라요` } : { "aria-hidden": true };
   return <span className={cx("size-2 shrink-0 rounded-full", className)} style={{ background: color }} {...a11y} />;
 };
 
-/** onDrain은 개발 서버에서만 준다. 게이지마다 0으로 내리는 버튼을 단다 */
+/** 이름, 얇은 막대, 숫자를 한 줄에 둬서 방 아래 세로 자리를 적게 쓴다. onDrain은 개발 서버에서만 준다 */
 const Gauges = ({ stats, onDrain }: { stats: IPet["stats"]; onDrain?: (gauge: TGaugeKey) => void }) => (
-  <section className="grid shrink-0 grid-cols-3 gap-4 px-5 py-3.5">
-    {GAUGES.map(({ key, label, color, bottom }) => (
-      <div key={key}>
-        <p className="flex items-baseline justify-between text-[0.8rem]">
-          <span className="flex items-center gap-1 font-bold">
-            <GaugeDot gauge={key} />
-            {label}
-          </span>
-          {stats[key] <= PET_STAT_LOW ? (
-            <span className="rounded-full bg-thread px-1.5 text-[0.72rem] leading-[1.15rem] font-bold text-white">{bottom}</span>
+  <section className="grid shrink-0 grid-cols-3 gap-3 px-4 py-2 text-[0.75rem]">
+    {GAUGES.map(({ key, label, color, bottom }) => {
+      const isLow = stats[key] <= PET_STAT_LOW;
+      return (
+        <div key={key} className="flex min-w-0 items-center gap-1.5">
+          <span className={cx("shrink-0 font-bold whitespace-nowrap", isLow && "text-thread")}>{isLow ? bottom : label}</span>
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
+            {/* 0이어도 색이 조금 보여야 어느 게이지인지 알아서 최소 폭을 둔다. */}
+            <div className={cx("h-full min-w-1.5 rounded-full transition-[width] duration-700", isLow && "bg-thread")} style={{ width: `${stats[key]}%`, background: isLow ? undefined : color }} />
+          </div>
+          {onDrain ? (
+            <button type="button" onClick={() => onDrain(key)} disabled={stats[key] <= 0} aria-label={`${label} 0으로`} className="shrink-0 rounded border border-dashed border-line px-1 text-[0.68rem] tabular-nums disabled:opacity-40">
+              {stats[key]}
+            </button>
           ) : (
-            <span className="text-muted tabular-nums">{stats[key]}</span>
+            <span className={cx("shrink-0 tabular-nums", isLow ? "font-bold text-thread" : "text-muted")}>{stats[key]}</span>
           )}
-        </p>
-        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-paper" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${stats[key]}%`, background: color }} />
         </div>
-        {onDrain && (
-          <button
-            type="button"
-            onClick={() => onDrain(key)}
-            disabled={stats[key] <= 0}
-            className="mt-1.5 w-full rounded-md border border-dashed border-line py-0.5 text-[0.7rem] text-muted disabled:opacity-40"
-          >
-            {label} 0으로
-          </button>
-        )}
-      </div>
-    ))}
+      );
+    })}
   </section>
 );
 
