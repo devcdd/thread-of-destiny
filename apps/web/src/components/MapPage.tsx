@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { claimTrip, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMemo, startTrip, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type TPlantFlag, type IUser } from "../api";
 import { formatDistance } from "../distance";
@@ -339,12 +339,14 @@ interface ITripButtonsProps {
   followedId: string | undefined;
   onFocus: (trip: IMapTrip) => void;
   onFocusMeeting: (spot: TMapSpot) => void;
+  /** 오른쪽 아래 버튼 줄이 차지하는 폭(rem). 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
+  rightInsetRem: number;
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
 const TRIP_PILL_CLASS =
   "absolute bottom-3 left-3 z-10 flex h-12 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
-const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 pr-3 pl-1 text-left active:opacity-60";
+const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 text-left active:opacity-60";
 
 const RING_RADIUS = 17;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
@@ -396,7 +398,10 @@ const TripPillText = ({ title, caption }: { title: string; caption: string }) =>
 /** followedId가 이 값이면 수단 대신 내 위치를 따라간다. 앱도 follow 동작에서 같은 값을 알아본다 */
 const FOLLOW_ME = "me";
 
-const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting }: ITripButtonsProps) => {
+const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting, rightInsetRem }: ITripButtonsProps) => {
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [hostWidth, setHostWidth] = useState(0);
+  const [isCompact, setCompact] = useState(false);
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
     setNow(Date.now() + clockOffset);
@@ -421,35 +426,8 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
       return [{ trip, traveler, ratio, ring }];
     });
 
-  const together = meeting && trips.length === 2 && trips.every(trip => meetsAt(trip, meeting) && isTripPaused(trip, pace, now)) ? meeting : undefined;
-  const mine = trips.find(trip => trip.fromMe);
-  if (together && mine) {
-    // 서버는 만난 자리를 위도와 경도로 따로 나눠 적어서, 그대로 옮기면 먼 거리일수록 지도에 그은 실과 하트에서 비껴 난다.
-    const meetRatio = ratioBetween(mine.from, mine.to, together.at);
-    const place = regionAt(mine.regions, meetRatio);
-    return (
-      <div data-map-block className={TRIP_PILL_CLASS}>
-        <button
-          type="button"
-          aria-label={`${partnerName}님과 만난 곳 보기${place ? `, ${place}` : ""}`}
-          onClick={() => onFocusMeeting({ from: mine.from, to: mine.to, ratio: meetRatio })}
-          className={TRIP_PILL_BUTTON_CLASS}
-        >
-          <span className="flex shrink-0">
-            {items.map((item, index) => (
-              <span key={item.trip.id} className={cx(index > 0 && "-ml-2.5")}>
-                {item.ring}
-              </span>
-            ))}
-          </span>
-          <TripPillText title={`${partnerName}님과 만나는 중`} caption={place ?? "실 위에서 만났어요"} />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div data-map-block className={TRIP_PILL_CLASS}>
+  let renderPill = (compact: boolean) => (
+    <>
       {items.map(({ trip, traveler, ratio, ring }, index) => {
         const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
         const caption = now >= Date.parse(trip.arrivesAt) ? "도착했어요" : (regionAt(trip.regions, ratio) ?? "가는 중");
@@ -462,17 +440,70 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
               aria-label={`${title} 따라가기, ${caption}`}
               aria-pressed={isFollowed}
               onClick={() => onFocus(trip)}
-              className={cx(TRIP_PILL_BUTTON_CLASS, "rounded-full")}
+              className={cx(TRIP_PILL_BUTTON_CLASS, "rounded-full", compact ? "px-1" : "pr-3 pl-1")}
               // 알약 바탕이 늘 밝아서 사람 색 고리가 어두운 테마에서도 보인다.
               style={isFollowed ? { boxShadow: `inset 0 0 0 2.5px ${trip.fromMe ? colors.mine : colors.partner}` } : undefined}
             >
               {ring}
-              <TripPillText title={title} caption={caption} />
+              {!compact && <TripPillText title={title} caption={caption} />}
             </button>
           </Fragment>
         );
       })}
-    </div>
+    </>
+  );
+
+  const together = meeting && trips.length === 2 && trips.every(trip => meetsAt(trip, meeting) && isTripPaused(trip, pace, now)) ? meeting : undefined;
+  const mine = trips.find(trip => trip.fromMe);
+  if (together && mine) {
+    // 서버는 만난 자리를 위도와 경도로 따로 나눠 적어서, 그대로 옮기면 먼 거리일수록 지도에 그은 실과 하트에서 비껴 난다.
+    const meetRatio = ratioBetween(mine.from, mine.to, together.at);
+    const place = regionAt(mine.regions, meetRatio);
+    renderPill = compact => (
+      <button
+        type="button"
+        aria-label={`${partnerName}님과 만난 곳 보기${place ? `, ${place}` : ""}`}
+        onClick={() => onFocusMeeting({ from: mine.from, to: mine.to, ratio: meetRatio })}
+        className={cx(TRIP_PILL_BUTTON_CLASS, compact ? "px-1" : "pr-3 pl-1")}
+      >
+        <span className="flex shrink-0">
+          {items.map((item, index) => (
+            <span key={item.trip.id} className={cx(index > 0 && "-ml-2.5")}>
+              {item.ring}
+            </span>
+          ))}
+        </span>
+        {!compact && <TripPillText title={`${partnerName}님과 만나는 중`} caption={place ?? "실 위에서 만났어요"} />}
+      </button>
+    );
+  }
+
+  useEffect(() => {
+    const host = measureRef.current?.offsetParent;
+    if (!host) return;
+    const observer = new ResizeObserver(() => setHostWidth(host.clientWidth));
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  // 지역 이름이 바뀌면 글씨 폭도 달라져서 그릴 때마다 다시 잰다. 같은 값이면 다시 그리지 않는다.
+  useLayoutEffect(() => {
+    const measure = measureRef.current;
+    if (!measure || !hostWidth) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    setCompact(measure.offsetLeft + measure.offsetWidth > hostWidth - rightInsetRem * rem);
+  });
+
+  return (
+    <>
+      <div data-map-block className={TRIP_PILL_CLASS}>
+        {renderPill(isCompact)}
+      </div>
+      {/* 글씨까지 다 넣었을 때의 폭을 재는 보이지 않는 사본. 아이콘만 둔 동안에도 다시 넓혀도 되는지 알 수 있다. */}
+      <div ref={measureRef} aria-hidden inert className={cx(TRIP_PILL_CLASS, "pointer-events-none invisible w-max max-w-none")}>
+        {renderPill(false)}
+      </div>
+    </>
   );
 };
 
@@ -568,6 +599,8 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 // 오른쪽 아래 버튼 줄. 맨 오른쪽 찾아가기부터 왼쪽으로 깃발, 먹도감 순서로 한 칸(3.5rem)씩 비켜 선다.
 const ADD_SLOTS = ["right-3", "right-[4.25rem]", "right-[7.75rem]"];
+// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다.
+const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3.5 * count : 0.75);
 
 /** 깃발이나 먹도감처럼 지도에 무언가를 더하는 오른쪽 아래 버튼. 귀퉁이의 더하기로 추가하는 버튼인 것을 알린다 */
 const MapAddButton = ({ label, slot, onClick, children }: { label: string; slot: number; onClick: () => void; children: ReactNode }) => (
@@ -724,9 +757,10 @@ export const MapPage = ({
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
+    // 두 사람 사진은 가는 수단과 만남 표시, 깃발, 먹도감보다 늘 위에 그린다.
     const shapes: IKakaoShape[] = pins.map(
       (pin, index) =>
-        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2, clickable: true }),
+        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 10, clickable: true }),
     );
     if (isApart) {
       shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
@@ -1265,6 +1299,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
+            rightInsetRem={rightInsetRemOf((canTravel ? 1 : 0) + (showsFlags ? 1 : 0) + (showsFoods ? 1 : 0))}
           />
         )}
       </div>
