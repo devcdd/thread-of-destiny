@@ -20,17 +20,20 @@ const vibrate = (durationMs: number) => {
   for (let beat = 0; beat < beats; beat++) setTimeout(() => haptic("heavy"), beat * BEAT_MS);
 };
 
-const shakeFrames = (durationMs: number, amp: number) => {
+/** 흔들리는 동안 화면이 고르게 지나갈 자리([x, y] px). 앱이 창을 흔들 때도 이 자리를 그대로 받아 쓴다 */
+export const shakeOffsets = (durationMs: number, amp: number): [number, number][] => {
   const beats = Math.max(2, Math.round(durationMs / BEAT_MS));
-  return Array.from({ length: beats + 1 }, (_, i) => {
-    if (i === 0 || i === beats) return { transform: "translate(0, 0)" };
+  return Array.from({ length: beats + 1 }, (_, i): [number, number] => {
+    if (i === 0 || i === beats) return [0, 0];
     // 마지막 4분의 1 동안 잦아들어서 뚝 끊기지 않게 멈춘다.
     const fade = Math.min(1, ((beats - i) / beats) * 4);
     const x = (i % 2 === 0 ? 1 : -1) * amp * fade * (0.7 + 0.3 * Math.abs(Math.sin(i * 1.7)));
     const y = amp * 0.35 * fade * Math.sin(i * 2.3);
-    return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` };
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
   });
 };
+
+const shakeFrames = (durationMs: number, amp: number) => shakeOffsets(durationMs, amp).map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` }));
 
 // 루트 요소를 직접 움직이면 스크롤한 화면에서 fixed 머리와 토스트가 제자리를 잃는다.
 // 그래서 화면을 통째로 찍어 그 그림을 흔든다. 새 그림은 살아 있어서 그사이 뜨는 토스트도 함께 흔들린다.
@@ -63,8 +66,9 @@ const shakeScreen = (durationMs: number, amp: number) => {
 export const shakeForPoke = async (pokes: number) => {
   const { ms: durationMs, amp } = shakeOf(pokes);
   // 웹이 흔들면 앱이 그리는 탭바는 가만히 있어서, 앱이 shake를 알면 창 전체를 앱이 흔든다.
+  // 흔들리는 모양과 진동 박자를 같이 보내서 웹만 고쳐도 앱이 따라온다. 이 값을 모르는 예전 앱은 제 모양으로 흔든다.
   if (await supports("shake")) {
-    void nativeApp.shake(durationMs, amp);
+    void nativeApp.shake(durationMs, amp, { frames: shakeOffsets(durationMs, amp), beatMs: BEAT_MS });
     return;
   }
   vibrate(durationMs);

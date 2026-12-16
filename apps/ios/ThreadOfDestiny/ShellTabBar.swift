@@ -89,8 +89,18 @@ final class ShellTabBarController: UITabBarController, UITabBarControllerDelegat
             // 상태 표시줄 밑을 지나가는 웹 내용을 시스템이 흐리게 가린다. 웹이 state의 edge로 켜기 전에는 웹의 띠와 겹쳐서 꺼 둔다.
             shell.webView.scrollView.topEdgeEffect.style = .soft
             shell.webView.scrollView.topEdgeEffect.isHidden = true
-            // 웹의 페이지 머리처럼, 아래로 스크롤하면 탭바를 작게 줄이고 위로 올리면 다시 편다.
-            tabBarMinimizeBehavior = .onScrollDown
+        }
+        applyBarMinimize()
+    }
+
+    /// 웹의 페이지 머리처럼, 아래로 스크롤하면 탭바를 작게 줄이고 위로 올리면 다시 편다. 웹이 state의 barMinimize로 바꿀 수 있다
+    func applyBarMinimize() {
+        guard #available(iOS 26, *) else { return }
+        tabBarMinimizeBehavior = switch shell.barMinimize {
+        case "never": .never
+        case "onScrollUp": .onScrollUp
+        case "automatic": .automatic
+        default: .onScrollDown
         }
     }
 

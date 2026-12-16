@@ -48,11 +48,17 @@ export const nativeApp = {
   openExternal: (url: string) => send({ type: "openExternal", url }),
   /** iOS가 횟수를 제한해서 불러도 창이 안 뜰 수 있다 */
   requestReview: () => send({ type: "requestReview" }),
-  setTheme: (theme: "system" | "light" | "dark") => send({ type: "setTheme", theme }),
+  /** colors는 앱이 직접 칠하는 곳(웹이 그려지기 전의 바탕, 탭바 배지, 화면 경계선)의 색이다. 앱이 저장해 두고 다음 실행부터 쓴다 */
+  setTheme: (theme: "system" | "light" | "dark", colors?: Record<"paper" | "thread" | "line", { light: string; dark: string }>) =>
+    send({ type: "setTheme", theme, colors }),
   /** 앱 안에서 열 외부 도메인(하위 도메인 포함). 카카오 도메인은 앱에 이미 들어 있고, 부를 때마다 목록을 통째로 바꾼다 */
   setInAppHosts: (hosts: string[]) => send({ type: "setInAppHosts", hosts }),
-  /** 탭바까지 앱 창 전체를 durationMs 동안 amplitude(pt) 폭으로 흔들고 같은 박자로 진동을 울린다 */
-  shake: (durationMs: number, amplitude: number) => send({ type: "shake", durationMs, amplitude }),
+  /**
+   * 탭바까지 앱 창 전체를 durationMs 동안 흔들고 진동을 울린다. frames는 창이 고르게 지나갈 자리([x, y] pt), beatMs는 진동 간격, intensity는 진동 세기(0~1)다.
+   * 이 값들을 모르는 예전 앱은 amplitude(pt) 폭으로 제 모양대로 흔든다
+   */
+  shake: (durationMs: number, amplitude: number, pattern: { frames?: [number, number][]; beatMs?: number; intensity?: number } = {}) =>
+    send({ type: "shake", durationMs, amplitude, ...pattern }),
   /** 홈 화면 위젯에 넘겨 둔 것. assetsKey는 앱이 가진 그림의 key이고 없으면 빈 문자열이다 */
   widgetState: () => send<{ hasToken: boolean; assetsKey: string }>({ type: "widgetState" }),
   /** 위젯이 서버를 부를 때 쓸 토큰. 앞의 토큰과 다르면 앱이 그림을 지우고, null이면 넘겨 둔 것을 모두 지운다 */

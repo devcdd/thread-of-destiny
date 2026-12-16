@@ -35,7 +35,7 @@ final class WebShell: NSObject {
                       icon: icon, badge: raw["badge"] as? Int ?? 0)
         }
 
-        // 웹이 첫 state를 보내기 전에 잠깐 보이는 탭이다. 웹 apps/web/src/components/BottomBar.tsx의 APP_TABS와 맞춘다.
+        // 웹이 tabs를 보내지 않을 때만 쓰인다. 탭바는 첫 state가 올 때까지 숨겨져 있고 그 state에 tabs가 같이 와서, 웹의 탭이 바뀌어도 여기를 고칠 필요가 없다.
         static let defaults = [
             TabItem(path: "/", title: "끄적끄적", symbol: "book", activeSymbol: "book.fill"),
             TabItem(path: "/calendar", title: "캘린더", symbol: "calendar", activeSymbol: "calendar"),
@@ -49,6 +49,8 @@ final class WebShell: NSObject {
     private(set) var showsTabBar = false
     private(set) var showsTopEdge = false
     private(set) var loadError: String?
+    /// 웹이 state의 barMinimize로 바꾼다. iOS 26에서 스크롤할 때 탭바를 줄이는 방식이다
+    @ObservationIgnored private(set) var barMinimize = "onScrollDown"
     /// 웹이 state의 slideBack으로 켠다. 앞 화면을 쌓아 둬서 앱이 직접 밀어 돌아갈 수 있을 때다
     @ObservationIgnored private(set) var allowsSwipeBack = false
     /// ScreenSlideController가 화면을 옮기고 있는 동안. 그동안 탭바는 덮여 있거나 화면 밖에 있어서 움직임 없이 바로 보이고 숨는다
@@ -269,6 +271,11 @@ final class WebShell: NSObject {
             if let canSwipeBack = message["canSwipeBack"] as? Bool { webView.allowsBackForwardNavigationGestures = canSwipeBack }
             // bar만 보내는 메시지에는 없어서, 들어 있을 때만 바꾼다.
             if let slideBack = message["slideBack"] as? Bool { allowsSwipeBack = slideBack }
+            SlideMotion.apply(message["motion"])
+            if let minimize = message["barMinimize"] as? String, minimize != barMinimize {
+                barMinimize = minimize
+                tabBarHost?.applyBarMinimize()
+            }
             if let raw = message["tabs"] as? [Any] {
                 let parsed = raw.compactMap(TabItem.init)
                 let next = parsed.isEmpty ? TabItem.defaults : parsed
@@ -418,12 +425,7 @@ private final class ScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 extension UIColor {
-    /// 웹 index.css의 --color-paper와 맞춘다.
-    static let paper = UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0x1b / 255, green: 0x1a / 255, blue: 0x18 / 255, alpha: 1)
-            : UIColor(red: 0xf7 / 255, green: 0xf7 / 255, blue: 0xf5 / 255, alpha: 1)
-    }
+    static let paper = ShellColors.dynamic("paper", light: 0xf7f7f5, dark: 0x1b1a18)
 }
 
 struct BridgeError: Error {

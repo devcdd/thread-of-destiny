@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PALETTE } from "./colors";
+import { PALETTE, SHELL_COLORS } from "./colors";
 import { applyHandFont, findHandFont } from "./fonts";
 import type { TMapLayers } from "./components/MapFlags";
 import type { TFoodSort } from "./foods";
@@ -18,8 +18,7 @@ export const THEME_OPTIONS: { id: TTheme; label: string }[] = [
 // index.html의 인라인 스크립트도 이 키를 읽는다.
 const THEME_KEY = "tod.theme";
 
-// index.css의 --color-paper와 맞춘다.
-const PAPER_COLORS = { light: "#f7f7f5", dark: "#1b1a18" };
+const PAPER_COLORS = SHELL_COLORS.paper;
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
@@ -150,7 +149,7 @@ export const useTheme = () => {
       meta.content = PAPER_COLORS[theme === "system" ? scheme : theme];
     });
     // 상태 표시줄과 앱 탭바 색도 같이 바꾼다.
-    void nativeApp.setTheme(theme).catch(() => undefined);
+    void nativeApp.setTheme(theme, SHELL_COLORS).catch(() => undefined);
   }, [theme]);
   return [theme, setTheme] as const;
 };

@@ -25,11 +25,15 @@ final class DeviceLocation: NSObject, CLLocationManagerDelegate {
         if CLLocationManager.headingAvailable() { manager.startUpdatingHeading() }
     }
 
-    /// start는 권한 상태를 돌려준다. prompt가 false면 아직 묻지 않은 사람에게 권한 창을 띄우지 않는다
+    /// start는 권한 상태를 돌려준다. prompt가 false면 아직 묻지 않은 사람에게 권한 창을 띄우지 않는다.
+    /// accuracy(m), distanceFilter(m), headingFilter(도)를 주면 그 정밀도와 간격으로 받는다. 0 이하는 가장 정밀하게, 거르지 않고 받는다는 뜻이다
     func handle(_ message: [String: Any]) -> Any? {
         switch message["action"] as? String {
         case "start":
             isWanted = true
+            if let meters = message["accuracy"] as? Double, meters.isFinite { manager.desiredAccuracy = meters <= 0 ? kCLLocationAccuracyBest : meters }
+            if let meters = message["distanceFilter"] as? Double, meters.isFinite { manager.distanceFilter = meters <= 0 ? kCLDistanceFilterNone : meters }
+            if let degrees = message["headingFilter"] as? Double, degrees.isFinite { manager.headingFilter = degrees <= 0 ? kCLHeadingFilterNone : degrees }
             switch manager.authorizationStatus {
             case .authorizedWhenInUse, .authorizedAlways:
                 startUpdating()

@@ -39,9 +39,6 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
         }
     }
 
-    /// 밑에 깔린 화면이 덜 움직이는 비율. 웹 ScreenStack의 UNDER_SHIFT와 같다
-    private static let underShift: CGFloat = 0.3
-
     init(shell: WebShell) {
         self.shell = shell
         tabs = ShellTabBarController(shell: shell)
@@ -124,7 +121,7 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
         // 웹이 새 화면으로 바꿔 그렸다고 답한 뒤에 밀어 넣는다. 먼저 움직이면 앞 화면이 한 번 더 들어오는 것처럼 보인다.
         _ = await shell.slideIn(timeout: 0.4)
         if !entrance.isDone {
-            await glide([(stage, 0), (under, -width * Self.underShift)], duration: SlideMotion.slide)
+            await glide([(stage, 0), (under, -width * SlideMotion.underShift)], duration: SlideMotion.slide)
         }
         end(entrance)
         return true
@@ -167,7 +164,7 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
 
     private func place(_ exit: Exit, x: CGFloat) {
         exit.cover.transform = CGAffineTransform(translationX: x, y: 0)
-        stage.transform = CGAffineTransform(translationX: (x - view.bounds.width) * Self.underShift, y: 0)
+        stage.transform = CGAffineTransform(translationX: (x - view.bounds.width) * SlideMotion.underShift, y: 0)
     }
 
     @objc private func followFinger() {
@@ -205,7 +202,7 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
         // 화면이 빠지는 동안 웹이 주소를 바꿔 두면, 다 빠졌을 때 앞 화면이 이미 제자리에 있다.
         async let wentBack = goesBack ? shell.swipeBack("back", timeout: 1.2) : false
         if x != target {
-            await glide([(exit.cover, target), (stage, (target - width) * Self.underShift)], duration: duration)
+            await glide([(exit.cover, target), (stage, (target - width) * SlideMotion.underShift)], duration: duration)
         }
         _ = await wentBack
         // 웹이 원래 화면을 다시 그리고 탭바가 내려간 만큼 아래 여백이 돌아올 때까지 그림으로 덮어 둔다.
@@ -256,12 +253,47 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
     }
 }
 
-/// 화면이 옆으로 움직이는 빠르기. 웹 apps/web/src/screenStack.ts의 decidesBack, settleMs, SLIDE_MS, SLIDE_EASING과 같은 값이다
+/// 화면이 옆으로 움직이는 빠르기와 손을 뗐을 때 뒤로 갈지 정하는 기준.
+/// 웹이 state의 motion으로 보낸 값(apps/web/src/screenStack.ts의 SLIDE_MOTION)을 쓰고, 보내지 않는 예전 웹에서는 아래 값을 쓴다
+@MainActor
 enum SlideMotion {
-    static let slide: TimeInterval = 0.42
-    private static let shortest: TimeInterval = 0.16
-    private static let control1 = CGPoint(x: 0.32, y: 0.72)
-    private static let control2 = CGPoint(x: 0, y: 1)
+    private(set) static var slide: TimeInterval = 0.42
+    private static var shortest: TimeInterval = 0.16
+    /// 손을 뗀 자리가 끝에 닿아 있을 때 걸리는 시간. 멀수록 slide에 가까워진다
+    private static var settleBase: TimeInterval = 0.2
+    private static var control1 = CGPoint(x: 0.32, y: 0.72)
+    private static var control2 = CGPoint(x: 0, y: 1)
+    /// 밑에 깔린 화면이 덜 움직이는 비율
+    private(set) static var underShift: CGFloat = 0.3
+    // 속도는 오른쪽으로 잰 pt/ms다. rejectVelocity보다 빠르게 왼쪽으로 튕기면 돌아가지 않고, flingVelocity보다 빠르게 밀면 flingDistance만 넘어도 돌아간다.
+    private static var rejectVelocity: CGFloat = -0.25
+    private static var flingVelocity: CGFloat = 0.4
+    private static var flingDistance: CGFloat = 20
+    private static var distanceRatio: CGFloat = 0.35
+
+    /// 숫자가 아니거나 범위를 벗어난 값은 버리고 앞의 값을 둔다
+    static func apply(_ raw: Any?) {
+        guard let raw = raw as? [String: Any] else { return }
+        func number(_ value: Any?, _ range: ClosedRange<Double>) -> Double? {
+            guard let value = value as? Double, value.isFinite, range.contains(value) else { return nil }
+            return value
+        }
+        if let ms = number(raw["slideMs"], 100...1500) { slide = ms / 1000 }
+        if let ms = number(raw["shortestMs"], 50...1500) { shortest = ms / 1000 }
+        if let ms = number(raw["settleBaseMs"], 50...1500) { settleBase = ms / 1000 }
+        // CSS cubic-bezier처럼 x는 0과 1 사이여야 한다.
+        if let easing = raw["easing"] as? [Double], easing.count == 4, easing.allSatisfy(\.isFinite),
+           (0...1).contains(easing[0]), (0...1).contains(easing[2]) {
+            control1 = CGPoint(x: easing[0], y: easing[1])
+            control2 = CGPoint(x: easing[2], y: easing[3])
+        }
+        if let ratio = number(raw["underShift"], 0...1) { underShift = ratio }
+        let back = raw["back"] as? [String: Any]
+        if let velocity = number(back?["rejectVelocity"], -10...0) { rejectVelocity = velocity }
+        if let velocity = number(back?["flingVelocity"], 0...10) { flingVelocity = velocity }
+        if let distance = number(back?["flingDistance"], 0...500) { flingDistance = distance }
+        if let ratio = number(back?["distanceRatio"], 0.05...0.95) { distanceRatio = ratio }
+    }
 
     static var timing: CAMediaTimingFunction {
         CAMediaTimingFunction(controlPoints: Float(control1.x), Float(control1.y), Float(control2.x), Float(control2.y))
@@ -272,25 +304,21 @@ enum SlideMotion {
 
     /// 왼쪽으로 되돌려 튕기면 얼마나 밀었든 제자리로 돌아간다. velocity는 pt/ms다
     static func decidesBack(x: CGFloat, velocity: CGFloat, width: CGFloat) -> Bool {
-        if velocity < -0.25 { return false }
-        if velocity > 0.4 { return x > 20 }
-        return x > width * 0.35
+        if velocity < rejectVelocity { return false }
+        if velocity > flingVelocity { return x > flingDistance }
+        return x > width * distanceRatio
     }
 
     /// 남은 거리를 가는 시간. 곡선이 출발할 때의 기울기로 나눠서 손을 뗀 속도 그대로 이어진다
     static func settleSeconds(distance: CGFloat, speed: CGFloat, width: CGFloat) -> TimeInterval {
-        let longest = 0.2 + (slide - 0.2) * min(1, max(0, distance / max(width, 1)))
-        guard speed > 0 else { return longest }
+        let base = min(settleBase, slide)
+        let longest = base + (slide - base) * min(1, max(0, distance / max(width, 1)))
+        guard speed > 0, control1.x > 0 else { return longest }
         let matched = TimeInterval(control1.y / control1.x * distance / speed) / 1000
-        return min(longest, max(shortest, matched))
+        return min(longest, max(min(shortest, longest), matched))
     }
 }
 
 extension UIColor {
-    /// 웹 index.css의 --color-line과 맞춘다.
-    static let line = UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0x3a / 255, green: 0x38 / 255, blue: 0x34 / 255, alpha: 1)
-            : UIColor(red: 0xe8 / 255, green: 0xe6 / 255, blue: 0xe1 / 255, alpha: 1)
-    }
+    static let line = ShellColors.dynamic("line", light: 0xe8e6e1, dark: 0x3a3834)
 }

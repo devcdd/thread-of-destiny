@@ -101,24 +101,42 @@ export const swipeVelocity = (samples: ISwipeSample[], endTime: number) => {
   return (last.x - first.x) / (endTime - first.t);
 };
 
-/** 손을 뗐을 때 뒤로 갈지. 왼쪽으로 되돌려 튕기면 얼마나 밀었든 제자리로 돌아간다 */
-export const decidesBack = (x: number, velocity: number, width: number) => {
-  if (velocity < -0.25) return false;
-  if (velocity > 0.4) return x > 20;
-  return x > width * 0.35;
+/**
+ * 화면이 옆으로 움직이는 빠르기와 손을 뗐을 때 뒤로 갈지 정하는 기준. 웹이 직접 옮길 때도 쓰고,
+ * 앱(apps/ios의 ScreenSlide.swift)이 옮길 때도 같은 값으로 움직이게 state의 motion으로 보낸다. 여기만 고치면 앱도 따라온다
+ */
+export const SLIDE_MOTION = {
+  /** 버튼으로 화면이 들어오고 나갈 때 걸리는 시간 */
+  slideMs: 420,
+  /** 손을 뗀 뒤 남은 거리를 가는 시간의 아래쪽 끝. 아무리 세게 밀어도 이보다 빨리 끝나지 않는다 */
+  shortestMs: 160,
+  /** 손을 뗀 자리가 끝에 닿아 있을 때 걸리는 시간. 멀수록 slideMs에 가까워진다 */
+  settleBaseMs: 200,
+  /** cubic-bezier의 네 값. iOS 화면 전환처럼 빠르게 출발해서 길게 멎는다 */
+  easing: [0.32, 0.72, 0, 1],
+  /** 밑에 깔린 앞 화면은 지금 화면보다 덜 움직여서 iOS처럼 뒤에서 따라 나온다 */
+  underShift: 0.3,
+  /** 속도는 오른쪽으로 잰 px/ms다. rejectVelocity보다 빠르게 왼쪽으로 튕기면 돌아가지 않고, flingVelocity보다 빠르게 밀면 flingDistance(px)만 넘어도 돌아간다. 그 밖에는 화면 너비의 distanceRatio를 넘겨야 돌아간다 */
+  back: { rejectVelocity: -0.25, flingVelocity: 0.4, flingDistance: 20, distanceRatio: 0.35 },
 };
 
-/** 버튼으로 화면이 들어오고 나갈 때 걸리는 시간(ms) */
-export const SLIDE_MS = 420;
-/** iOS 화면 전환처럼 빠르게 출발해서 길게 멎는다 */
-export const SLIDE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+/** 손을 뗐을 때 뒤로 갈지. 왼쪽으로 되돌려 튕기면 얼마나 밀었든 제자리로 돌아간다 */
+export const decidesBack = (x: number, velocity: number, width: number) => {
+  const { rejectVelocity, flingVelocity, flingDistance, distanceRatio } = SLIDE_MOTION.back;
+  if (velocity < rejectVelocity) return false;
+  if (velocity > flingVelocity) return x > flingDistance;
+  return x > width * distanceRatio;
+};
+
+export const SLIDE_MS = SLIDE_MOTION.slideMs;
+export const SLIDE_EASING = `cubic-bezier(${SLIDE_MOTION.easing.join(", ")})`;
 // SLIDE_EASING이 출발할 때의 기울기. 걸리는 시간을 남은 거리의 이 배수를 속도로 나눈 값으로 주면 손을 뗀 속도 그대로 이어진다.
-const EASING_START_SLOPE = 0.72 / 0.32;
-const SHORTEST_SETTLE_MS = 160;
+const EASING_START_SLOPE = SLIDE_MOTION.easing[1]! / SLIDE_MOTION.easing[0]!;
 
 /** 손을 뗀 뒤 남은 거리(px)를 가는 시간(ms). speed는 가는 쪽으로 잰 손 속도(px/ms)이고, 반대쪽이면 0 이하다 */
 export const settleMs = (distance: number, speed: number, width: number) => {
-  const longest = 200 + (SLIDE_MS - 200) * Math.min(1, distance / width);
+  const { slideMs, shortestMs, settleBaseMs } = SLIDE_MOTION;
+  const longest = settleBaseMs + (slideMs - settleBaseMs) * Math.min(1, distance / width);
   if (speed <= 0) return Math.round(longest);
-  return Math.round(Math.min(longest, Math.max(SHORTEST_SETTLE_MS, (EASING_START_SLOPE * distance) / speed)));
+  return Math.round(Math.min(longest, Math.max(shortestMs, (EASING_START_SLOPE * distance) / speed)));
 };

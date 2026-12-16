@@ -1,5 +1,18 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES } from "./colors";
+import { inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
+
+describe("SHELL_COLORS", () => {
+  it("앱에 보내는 색이 index.css와 같다", () => {
+    const css = readFileSync(new URL("./index.css", import.meta.url), "utf8");
+    const valueIn = (block: string, name: string) => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`).exec(block)?.[1];
+    const light = css.slice(css.indexOf("@theme"), css.indexOf("@custom-variant"));
+    const dark = css.slice(css.indexOf('html[data-theme="dark"] {'));
+    for (const name of ["paper", "thread", "line"] as const) {
+      expect(SHELL_COLORS[name]).toEqual({ light: valueIn(light, name), dark: valueIn(dark, name) });
+    }
+  });
+});
 
 describe("isHardToRead", () => {
   it("기본 팔레트는 모두 읽힌다", () => PALETTE.forEach(color => expect(isHardToRead(color)).toBe(false)));

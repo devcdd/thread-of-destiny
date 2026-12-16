@@ -7,6 +7,7 @@ import {
   settleMs,
   ScreenActiveContext,
   SLIDE_EASING,
+  SLIDE_MOTION,
   SLIDE_MS,
   swipeVelocity,
   underScreenOf,
@@ -19,8 +20,6 @@ import { isOverlayOpen } from "./ui";
 
 /** 왼쪽 끝에서 이만큼 안쪽에서 시작한 터치만 뒤로 가기로 본다 */
 const EDGE = 24;
-/** 밑에 깔린 앞 화면은 지금 화면보다 덜 움직여서 iOS처럼 뒤에서 따라 나온다 */
-const UNDER_SHIFT = 0.3;
 // 두 화면이 같은 종이 색이라 위 화면 왼쪽에 그림자를 드리워 경계를 낸다. 어두운 테마에서는 그림자가 묻혀서 선도 한 줄 긋는다.
 const EDGE_SHADOW = "-1px 0 0 var(--color-line), -6px 0 24px rgb(0 0 0 / 0.12)";
 
@@ -75,7 +74,7 @@ const hasFocusedField = (screen: HTMLElement) => {
 
 const place = ({ active, under, width }: ISlide, x: number) => {
   active.style.transform = `translateX(${x}px)`;
-  under.style.transform = `translateX(${(x - width) * UNDER_SHIFT}px)`;
+  under.style.transform = `translateX(${(x - width) * SLIDE_MOTION.underShift}px)`;
 };
 
 // transform만 transition으로 움직여서 메인 스레드가 바빠도 끊기지 않는다.

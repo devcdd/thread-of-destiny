@@ -47,7 +47,7 @@ import { nativeApp, onNativeEvent, supports } from "./nativeApp";
 import { registerPush, unregisterPush } from "./push";
 import { queryKeys, useMe, useProviders, useUnseenGifts } from "./queries";
 import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useHasLeaveGuard, useRoute, type TRoute } from "./router";
-import { nextScreens, underScreenOf, type IScreenEntry } from "./screenStack";
+import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "./components/ScreenStack";
 import { useFont, useHandFont, useTheme } from "./settings";
 import { clearWidget } from "./widget";
@@ -327,6 +327,7 @@ const AppBody = () => {
       tabs,
       canSwipeBack,
       slideBack,
+      motion: SLIDE_MOTION,
     };
     const key = JSON.stringify(message);
     if (key === lastStateRef.current) return;

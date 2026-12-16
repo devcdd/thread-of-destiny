@@ -82,12 +82,15 @@ enum NativeFeatures {
             return nil
         case "setTheme":
             Theme.apply(message["theme"] as? String ?? "system")
+            ShellColors.save(message["colors"])
             return nil
         case "setInAppHosts":
             InAppHosts.set(message["hosts"] as? [String] ?? [])
             return nil
         case "shake":
-            ScreenShake.run(durationMs: message["durationMs"] as? Int ?? 300, amplitude: message["amplitude"] as? Double ?? 4)
+            ScreenShake.run(
+                durationMs: message["durationMs"] as? Int ?? 300, amplitude: message["amplitude"] as? Double ?? 4,
+                frames: message["frames"] as? [[Double]], beatMs: message["beatMs"] as? Double, intensity: message["intensity"] as? Double)
             return nil
         case _ where WidgetBridge.messages.contains(type):
             return try WidgetBridge.handle(type, message)
@@ -128,7 +131,11 @@ enum NativeFeatures {
         content.title = title
         content.body = message["body"] as? String ?? ""
         content.sound = .default
-        if let path = message["path"] as? String { content.userInfo = ["path": path] }
+        var userInfo: [String: Any] = [:]
+        if let path = message["path"] as? String { userInfo["path"] = path }
+        // 보고 있는 동안 어떻게 띄울지(PushNotifications.presentation). 없으면 배너와 소리로 알린다.
+        if let present = message["present"] as? [String] { userInfo["present"] = present }
+        content.userInfo = userInfo
         if let thread = message["thread"] as? String { content.threadIdentifier = thread }
 
         let date = Date(timeIntervalSince1970: at / 1000)
@@ -222,6 +229,46 @@ enum Theme {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             scene.windows.forEach { $0.overrideUserInterfaceStyle = style }
         }
+    }
+}
+
+/// 웹이 그려지기 전의 바탕, 탭바 배지, 화면 경계선처럼 앱이 직접 칠하는 색. 웹 index.css의 --color-paper, --color-thread, --color-line과 같아야 한다.
+/// 웹이 setTheme의 colors로 보낸 값을 저장해 두고 다음 실행부터 쓴다. 웹에서 색을 바꾸거나 테마를 더해도 앱을 다시 내지 않으려는 것이다
+enum ShellColors {
+    private static let key = "tod.colors"
+    private static let names = ["paper", "thread", "line"]
+
+    // 색은 그릴 때마다 읽혀서 실행할 때 한 번 읽어 둔다. 그래서 새로 받은 색은 다음 실행부터 보인다.
+    private static let saved: [String: [String: UInt32]] = {
+        let stored = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: String]] ?? [:]
+        return stored.mapValues { $0.compactMapValues(hex) }
+    }()
+
+    /// colors는 이름(paper, thread, line)마다 light와 dark의 #rrggbb를 담는다. 모르는 이름과 읽지 못하는 색은 버린다
+    static func save(_ raw: Any?) {
+        guard let raw = raw as? [String: Any] else { return }
+        var colors: [String: [String: String]] = [:]
+        for name in names {
+            guard let pair = raw[name] as? [String: String] else { continue }
+            let valid = pair.filter { ["light", "dark"].contains($0.key) && hex($0.value) != nil }
+            if !valid.isEmpty { colors[name] = valid }
+        }
+        if !colors.isEmpty { UserDefaults.standard.set(colors, forKey: key) }
+    }
+
+    /// 저장해 둔 색이 없으면 앱에 넣어 둔 light, dark를 쓴다
+    static func dynamic(_ name: String, light: UInt32, dark: UInt32) -> UIColor {
+        let stored = saved[name]
+        let lightValue = stored?["light"] ?? light, darkValue = stored?["dark"] ?? dark
+        return UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? darkValue : lightValue
+            return UIColor(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
+        }
+    }
+
+    private static func hex(_ text: String) -> UInt32? {
+        guard text.count == 7, text.hasPrefix("#") else { return nil }
+        return UInt32(text.dropFirst(), radix: 16)
     }
 }
 

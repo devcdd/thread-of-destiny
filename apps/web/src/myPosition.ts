@@ -16,6 +16,10 @@ const roundHeading = (degrees: number) => (Math.round(degrees / 15) * 15) % 360;
 
 type TSource = "native" | "browser" | "none";
 
+// 앱이 위치를 받는 정밀도(m)와 다시 알리는 간격. 지도에서 건물을 가리킬 만큼이면 충분하고, 더 정밀하게 받으면 배터리만 쓴다.
+// 방향은 지도가 부채꼴을 화면마다 부드럽게 돌려서 1도마다 받는다.
+const NATIVE_PRECISION = { accuracy: 10, distanceFilter: 10, headingFilter: 1 };
+
 const sourceOf = async (): Promise<TSource> => {
   if (HAS_NATIVE_BRIDGE) return (await supports("location")) ? "native" : "none";
   return "geolocation" in navigator ? "browser" : "none";
@@ -61,7 +65,7 @@ export const useMyPosition = () => {
         return;
       }
       if (source === "native") {
-        const result = await callNative<"granted" | "pending" | "denied" | "undetermined">({ type: "location", action: "start", prompt }).catch(() => "denied" as const);
+        const result = await callNative<"granted" | "pending" | "denied" | "undetermined">({ type: "location", action: "start", prompt, ...NATIVE_PRECISION }).catch(() => "denied" as const);
         if (result !== "undetermined") setStatus(result);
         return;
       }

@@ -1,6 +1,14 @@
 import type { IUser } from "./api";
 import type { TDevKey } from "./api";
 
+// index.css의 --color-paper, --color-thread, --color-line과 맞춘다(colors.test.ts가 견준다).
+// 앱은 웹이 그려지기 전의 바탕, 탭바 배지, 화면 경계선을 직접 칠해서 이 색을 받아 둔다. paper는 브라우저 주소창 색으로도 쓴다.
+export const SHELL_COLORS = {
+  paper: { light: "#f7f7f5", dark: "#1b1a18" },
+  thread: { light: "#c4463c", dark: "#e0675c" },
+  line: { light: "#e8e6e1", dark: "#3a3834" },
+};
+
 /** 설정에서 고를 수 있는 내 색. 밝은 화면과 어두운 화면 모두에서 글자로 읽히는 채도로 골랐다 */
 export const PALETTE = ["#5b7fa6", "#c4697c", "#6f9a74", "#c58b4b", "#8a6fb0", "#4f9c9c", "#d0735a", "#7d7a74"];
 

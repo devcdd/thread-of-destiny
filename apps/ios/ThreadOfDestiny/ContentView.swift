@@ -45,12 +45,7 @@ private struct LoadErrorView: View {
 }
 
 extension UIColor {
-    /// 웹 index.css의 --color-thread와 맞춘다.
-    static let thread = UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0xe0 / 255, green: 0x67 / 255, blue: 0x5c / 255, alpha: 1)
-            : UIColor(red: 0xc4 / 255, green: 0x46 / 255, blue: 0x3c / 255, alpha: 1)
-    }
+    static let thread = ShellColors.dynamic("thread", light: 0xc4463c, dark: 0xe0675c)
 }
 
 extension Color {
