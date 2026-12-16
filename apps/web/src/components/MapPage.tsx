@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, plantFlag, removeFlag, setFlagColor, startTrip, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
+import { claimTrip, plantFlag, removeFlag, setFlagColor, startTrip, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -18,13 +18,14 @@ import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FlagCard, FlagDialog, FlagMarker, MAP_LAYERS, MapLayerToggle, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { FoodEditor } from "./foods/FoodDex";
 import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
 import { numberFoods } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -564,6 +565,27 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 };
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
+// 오른쪽 아래 버튼 줄. 맨 오른쪽 찾아가기부터 왼쪽으로 깃발, 먹도감 순서로 한 칸(3.5rem)씩 비켜 선다.
+const ADD_SLOTS = ["right-3", "right-[4.25rem]", "right-[7.75rem]"];
+
+/** 깃발이나 먹도감처럼 지도에 무언가를 더하는 오른쪽 아래 버튼. 귀퉁이의 더하기로 추가하는 버튼인 것을 알린다 */
+const MapAddButton = ({ label, slot, onClick, children }: { label: string; slot: number; onClick: () => void; children: ReactNode }) => (
+  <button
+    data-map-block
+    type="button"
+    aria-label={label}
+    onClick={onClick}
+    // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
+    className={cx(
+      "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+      ADD_SLOTS[slot],
+    )}
+  >
+    {children}
+    <AddBadgeIcon className="absolute -top-1 -right-1 size-5" />
+  </button>
+);
+
 // 앱 지도에는 깃발과 같은 통로로 보내서, 누른 것이 먹도감 음식인지 이 머리말로 가린다.
 const FOOD_MARK = "food-";
 
@@ -601,8 +623,8 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
   // 카드를 띄운 먹도감 음식. 깃발 카드와 같은 자리라 둘 중 하나만 고른다.
   const [selectedFoodId, setSelectedFoodId] = useState<string>();
-  // 먹도감 카드의 수정하기로 띄운 고치기 창의 음식
-  const [editingFoodId, setEditingFoodId] = useState<string>();
+  // 먹도감 고치기 창. undefined면 닫혀 있고, null이면 오른쪽 아래 버튼으로 새로 담고, id면 카드의 수정하기로 그 음식을 고친다.
+  const [editingFoodId, setEditingFoodId] = useState<string | null>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
@@ -872,6 +894,15 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
     setSelectedFlagId(flag.id);
     zoomTo(flag);
   };
+  /** 장소가 있는 음식이면 먹도감을 켜고 그 자리로 확대해 가며 카드를 띄운다 */
+  const showFood = (food: IFoodItem) => {
+    if (!food.place) return;
+    setLayers(previous => ({ ...previous, food: true }));
+    setGuideOpen(false);
+    setSelectedFlagId(undefined);
+    setSelectedFoodId(food.id);
+    zoomTo(food.place);
+  };
   const selectedFood = showsFoods ? placedFoods.find(food => food.id === selectedFoodId) : undefined;
   // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
   const focusedFoodRef = useRef(false);
@@ -880,12 +911,8 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
     const food = placedFoods.find(candidate => candidate.id === focusFoodId);
     if (!food) return;
     focusedFoodRef.current = true;
-    setLayers(previous => ({ ...previous, food: true }));
-    setGuideOpen(false);
-    setSelectedFlagId(undefined);
-    setSelectedFoodId(food.id);
-    zoomTo(food.place);
-    // zoomTo는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
+    showFood(food);
+    // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
   /** 지도의 먹도감 음식을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 것이면 닫는다 */
   const pressFood = (food: TPlacedFood) => {
@@ -1112,20 +1139,21 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
           </>
         )}
         {showsFlags && isMapReady && !notice && (
-          <button
-            data-map-block
-            type="button"
-            aria-label="깃발 꽂기"
-            onClick={() => setFlagDialogOpen(true)}
-            // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-            className={cx(
-              "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              // 찾아가기 버튼과 같이 보이면 그 왼쪽에 둔다.
-              canTravel ? "right-[4.25rem]" : "right-3",
-            )}
-          >
+          <MapAddButton label="깃발 꽂기" slot={canTravel ? 1 : 0} onClick={() => setFlagDialogOpen(true)}>
             <FlagIcon className="size-9" />
-          </button>
+          </MapAddButton>
+        )}
+        {showsFoods && isMapReady && !notice && (
+          <MapAddButton
+            label="먹도감에 담기"
+            slot={(canTravel ? 1 : 0) + (showsFlags ? 1 : 0)}
+            onClick={() => {
+              setSelectedFoodId(undefined);
+              setEditingFoodId(null);
+            }}
+          >
+            <FoodBookIcon className="size-9" />
+          </MapAddButton>
         )}
         {isMapReady && !notice && usesMyPosition && (
           <button
@@ -1293,22 +1321,21 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
           onUnfollow={() => setFollowedId(undefined)}
         />
       )}
-      {editingFood && (
+      {(editingFood || editingFoodId === null) && (
         <FoodEditor
           // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
-          key={editingFood.id}
-          item={editingFood}
+          key={editingFood?.id ?? "new"}
+          item={editingFood ?? null}
           items={numberedFoods}
           today={me.today}
           onOpen={food => setEditingFoodId(food.id)}
           onClose={() => setEditingFoodId(undefined)}
           onShowPlace={food => {
             setEditingFoodId(undefined);
-            if (!food.place) return;
-            setSelectedFlagId(undefined);
-            setSelectedFoodId(food.id);
-            zoomTo(food.place);
+            showFood(food);
           }}
+          // 지도에서 담거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
+          onSaved={showFood}
         />
       )}
       {isFlagDialogOpen && (

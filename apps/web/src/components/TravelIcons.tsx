@@ -321,3 +321,11 @@ export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   rocket: RocketIcon,
   light: LightIcon,
 };
+
+/** 지도 오른쪽 아래 추가 버튼의 귀퉁이에 붙이는 작은 더하기. 삐뚤빼뚤한 초록 동그라미에 손으로 그은 십자다 */
+export const AddBadgeIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24.4 4.6c10.6-.2 19 8 18.8 19-.2 10.6-8.4 19.2-19.2 19C13.4 42.4 5 34 5.2 23.4 5.4 12.8 13.8 4.8 24.4 4.6Z" fill="#7cc576" strokeWidth={3.2} />
+    <path d="M24.6 13.2c-.6 7.4-.4 14.6.2 21.8M13.4 24.6c7.2-.8 14.6-.6 21.4.2" stroke="#ffffff" strokeWidth={5} />
+  </Doodle>
+);

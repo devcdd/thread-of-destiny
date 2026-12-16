@@ -276,6 +276,7 @@ export const FoodEditor = ({
   onOpen,
   onClose,
   onShowPlace = food => navigate(`/settings/map?food=${food.id}`),
+  onSaved,
 }: {
   item: IFoodItem | null;
   items: INumberedFood[];
@@ -283,6 +284,8 @@ export const FoodEditor = ({
   onOpen: (food: INumberedFood) => void;
   onClose: () => void;
   onShowPlace?: (food: IFoodItem) => void;
+  /** 음식과 사진까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
+  onSaved?: (food: IFoodItem) => void;
 }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -355,6 +358,7 @@ export const FoodEditor = ({
       } else {
         toast(item ? "고쳤어요" : "먹도감에 담았어요");
       }
+      onSaved?.(saved);
       onClose();
     } catch (reason) {
       haptic("error");
