@@ -41,6 +41,8 @@ interface INativeMapLayerProps {
   me: ILatLng | undefined;
   /** 바라보는 방향(15도 단위). 모르면 부채꼴 없이 점만 그린다 */
   heading: number | undefined;
+  /** 상대가 공유한 실시간 위치. color는 상대 색이다 */
+  partnerLive: (ILatLng & { heading: number | undefined; color: string }) | undefined;
   trips: IMapTrip[];
   pace: IMeetPace;
   clockOffset: number;
@@ -58,7 +60,7 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
+export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, fitTop };
 
@@ -202,6 +204,14 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, trips, 
     hasMe.current = Boolean(me);
     void nativeApp.map({ action: "me", at: me ? { id: "me", lat: me.lat, lng: me.lng, sprite: myLocationSprite(heading) } : null });
   }, [me?.lat, me?.lng, heading]);
+
+  const hasPartnerLive = useRef(false);
+  useEffect(() => {
+    if (!partnerLive && !hasPartnerLive.current) return;
+    hasPartnerLive.current = Boolean(partnerLive);
+    const at = partnerLive && { id: "partner", lat: partnerLive.lat, lng: partnerLive.lng, sprite: myLocationSprite(partnerLive.heading, partnerLive.color) };
+    void nativeApp.map({ action: "me", id: "partner", at: at ?? null });
+  }, [partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color]);
 
   useEffect(() => {
     if (hasFlagLayer) void nativeApp.map({ action: "flags", items: flagItems() });

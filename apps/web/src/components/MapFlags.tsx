@@ -176,7 +176,7 @@ export const FlagCard = ({
 };
 
 /** 카카오 JavaScript 지도 위의 내 위치 점. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
-export const MyLocationMarker = ({ maps, map, at, heading }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; heading: number | undefined }) => {
+export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; heading: number | undefined; color?: string }) => {
   const [holder] = useState(() => document.createElement("div"));
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
   const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 1 });
@@ -191,7 +191,7 @@ export const MyLocationMarker = ({ maps, map, at, heading }: { maps: IKakaoMaps;
   useEffect(() => {
     overlayRef.current?.setPosition(new maps.LatLng(at.lat, at.lng));
   }, [maps, at.lat, at.lng]);
-  return createPortal(<MyLocationDot heading={heading} />, holder);
+  return createPortal(<MyLocationDot heading={heading} color={color} />, holder);
 };
 
 interface IFlagDialogProps {

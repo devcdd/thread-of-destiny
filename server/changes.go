@@ -64,8 +64,11 @@ type coupleChanges struct {
 
 type changeSub struct {
 	clientID string
+	userID   string
 	// 번호가 바뀌었다는 신호. 밀린 신호는 하나로 합친다.
 	wake chan struct{}
+	// 상대가 보낸 실시간 위치(JSON, 멈췄으면 null). 밀리면 마지막 것만 둔다.
+	live chan []byte
 }
 
 type clientChanges struct {
@@ -120,14 +123,34 @@ func (c *changeLog) coupleOf(coupleID string) *coupleChanges {
 }
 
 // subscribe는 coupleID의 번호가 바뀔 때마다 wake로 알려 줄 자리를 만든다. 커플의 스트림이 이미 꽉 찼으면 nil이다.
-func (c *changeLog) subscribe(coupleID, clientID string) *changeSub {
+// sendLive는 fromUserID의 실시간 위치를 같은 커플의 다른 사람 화면에 바로 보낸다. 번호를 올리지 않아서 지도를 다시 받지 않는다.
+func (c *changeLog) sendLive(coupleID, fromUserID string, data []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	couple := c.couples[coupleID]
+	if couple == nil {
+		return
+	}
+	for sub := range couple.subs {
+		if sub.userID == fromUserID {
+			continue
+		}
+		select {
+		case <-sub.live:
+		default:
+		}
+		sub.live <- data
+	}
+}
+
+func (c *changeLog) subscribe(coupleID, clientID, userID string) *changeSub {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	couple := c.coupleOf(coupleID)
 	if len(couple.subs) >= changeClientMax {
 		return nil
 	}
-	sub := &changeSub{clientID: clientID, wake: make(chan struct{}, 1)}
+	sub := &changeSub{clientID: clientID, userID: userID, wake: make(chan struct{}, 1), live: make(chan []byte, 1)}
 	couple.subs[sub] = struct{}{}
 	return sub
 }
@@ -259,9 +282,10 @@ func (a *app) changesFor(coupleID, clientID string) map[string]any {
 // GET /api/changes/stream — GET /api/changes와 같은 번호를 SSE로 흘려보낸다. 열자마자 한 번, 그 뒤로는 다른 곳에서 바뀔 때마다 보낸다.
 // 매번 번호 전체를 보내서, 화면은 끊겼다 다시 붙어도 놓친 변경을 첫 줄에서 알아챈다.
 func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
-	coupleID, clientID := *currentUser(r).CoupleID, clientIDOf(r)
+	u := currentUser(r)
+	coupleID, clientID := *u.CoupleID, clientIDOf(r)
 	// 번호를 읽기 전에 자리를 잡아야 그 사이의 변경을 놓치지 않는다.
-	sub := a.changes.subscribe(coupleID, clientID)
+	sub := a.changes.subscribe(coupleID, clientID, u.ID)
 	if sub == nil {
 		writeError(w, http.StatusTooManyRequests, "화면을 너무 많이 열어 두었어요")
 		return
@@ -308,6 +332,9 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-sub.wake:
 			err = send()
+		case data := <-sub.live:
+			// data 줄만 읽는 예전 화면이 번호로 잘못 읽지 않게 live라는 다른 줄에 싣는다(apps/web/src/changes.ts의 sseReader).
+			err = write("live: %s\n\n", data)
 		case <-ping.C:
 			err = write(": ping\n\n")
 		}

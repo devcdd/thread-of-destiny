@@ -354,6 +354,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/map", a.requireCouple(a.handleGetMap))
 	mux.HandleFunc("POST /api/map/trips", a.requireCouple(a.touches(a.handleStartTrip, areaMap)))
 	mux.HandleFunc("POST /api/map/trips/{id}/claim", a.requireCouple(a.touches(a.handleClaimTrip, areaMap, areaGifts)))
+	mux.HandleFunc("PUT /api/map/live", a.requireCouple(a.handleShareLive))
+	mux.HandleFunc("DELETE /api/map/live", a.requireCouple(a.touches(a.handleStopLive, areaMap)))
 	mux.HandleFunc("POST /api/map/flags", a.requireCouple(a.touches(a.handlePlantFlag, areaMap)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/color", a.requireCouple(a.touches(a.handleColorFlag, areaMap)))
 	mux.HandleFunc("DELETE /api/map/flags/{id}", a.requireCouple(a.touches(a.handleRemoveFlag, areaMap)))

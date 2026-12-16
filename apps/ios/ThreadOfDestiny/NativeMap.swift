@@ -84,8 +84,9 @@ final class NativeMap: NSObject {
     private var logoTop: CGFloat = 0
     private var scene: Scene?
     private var flags: [Scene.Pin] = []
-    /// 기기 위치로 찍은 내 위치 점. 웹이 위치를 받기 전이거나 권한이 없으면 없다
-    private var me: Scene.Pin?
+    /// 실시간 위치 점. "me"는 이 기기 위치이고 "partner"는 상대가 공유한 위치다. 없으면 그 점을 지운다
+    private var dots: [String: Scene.Pin] = [:]
+    private var me: Scene.Pin? { dots["me"] }
     private var trips: Trips?
     private var markers: [String: Marker] = [:]
     // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 그림의 serial이다.
@@ -125,9 +126,10 @@ final class NativeMap: NSObject {
             flags = (message["items"] as? [Any] ?? []).compactMap(Scene.Pin.init)
             renderFlags()
         case "me":
-            me = message["at"] == nil ? nil : Scene.Pin(message["at"] as Any)
+            let key = message["id"] as? String ?? "me"
+            dots[key] = message["at"] == nil ? nil : Scene.Pin(message["at"] as Any)
             renderFlags()
-            if isFollowingMe { moveToMe(zoom: false) }
+            if key == "me", isFollowingMe { moveToMe(zoom: false) }
         case "fit":
             stopFollowing()
             if let top = message["top"] as? Double { fit(top: top) }
@@ -188,7 +190,7 @@ final class NativeMap: NSObject {
         clearMarkers()
         scene = nil
         flags = []
-        me = nil
+        dots = [:]
         trips = nil
         webView?.backgroundColor = .paper
         webView?.scrollView.backgroundColor = .paper
@@ -271,8 +273,10 @@ final class NativeMap: NSObject {
             placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: 0, at: flag.point)
         }
         removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
-        if let me { placeStill("me", in: "me", sprite: me.sprite, rank: 0, at: me.point, clickable: false) }
-        removeMarkers(in: "me", except: me == nil ? [] : ["me"])
+        for (key, dot) in dots {
+            placeStill("dot:\(key)", in: "me", sprite: dot.sprite, rank: 0, at: dot.point, clickable: false)
+        }
+        removeMarkers(in: "me", except: Set(dots.keys.map { "dot:\($0)" }))
         tidy()
     }
 

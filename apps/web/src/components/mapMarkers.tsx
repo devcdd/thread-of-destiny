@@ -37,21 +37,22 @@ export const FlagMark = ({ name, color, isSelected }: { name: string; color: str
  * 기기 위치로 찍는 내 위치 점. 크기 없는 상자를 좌표에 두고 가운데에 그린다.
  * heading을 알면 그쪽으로 부채꼴을 펼친다. 앱 그림은 한 장으로 뜨니 isStill로 퍼지는 고리를 뺀다
  */
-export const MyLocationDot = ({ heading, isStill = false }: { heading?: number; isStill?: boolean }) => (
+export const MyLocationDot = ({ heading, isStill = false, color = "#3b82f6" }: { heading?: number; isStill?: boolean; color?: string }) => (
   <span className="relative block size-0">
     {heading !== undefined && (
       <svg viewBox="0 0 80 80" className="absolute -top-10 -left-10 size-20" style={{ transform: `rotate(${heading}deg)` }} aria-hidden>
         <defs>
-          <radialGradient id="my-heading" cx="40" cy="40" r="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0.2" stopColor="#3b82f6" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#3b82f6" stopOpacity="0" />
+          {/* 내 점과 상대 점이 한 화면에 같이 있어서 색마다 id를 나눈다. */}
+          <radialGradient id={`heading-${color.slice(1)}`} cx="40" cy="40" r="38" gradientUnits="userSpaceOnUse">
+            <stop offset="0.2" stopColor={color} stopOpacity="0.55" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
           </radialGradient>
         </defs>
-        <path d="M40 40L24 5A38 38 0 0 1 56 5Z" fill="url(#my-heading)" />
+        <path d="M40 40L24 5A38 38 0 0 1 56 5Z" fill={`url(#heading-${color.slice(1)})`} />
       </svg>
     )}
-    {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full bg-[#3b82f6]/30 motion-reduce:hidden" />}
-    <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white bg-[#3b82f6] shadow-[0_1px_4px_rgb(0_0_0/0.4)]" />
+    {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full opacity-30 motion-reduce:hidden" style={{ background: color }} />}
+    <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: color }} />
   </span>
 );
 

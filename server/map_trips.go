@@ -263,6 +263,8 @@ type mapState struct {
 	MeetBoostSeconds int `json:"meetBoostSeconds"`
 	// 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서다.
 	Flags []mapFlag `json:"flags"`
+	// 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다.
+	PartnerLive *liveLocation `json:"partnerLive"`
 }
 
 type mapQueryer interface {
@@ -329,6 +331,9 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 		return state, err
 	}
 	if state.Flags, err = mapFlagsOf(ctx, q, u); err != nil {
+		return state, err
+	}
+	if state.PartnerLive, err = partnerLiveOf(ctx, q, u, now); err != nil {
 		return state, err
 	}
 	locations, err := a.locationsOf(ctx, u)
@@ -613,6 +618,7 @@ func (a *app) runMapMeetings(ctx context.Context) {
 		if err := a.sendMapMeetings(ctx); err != nil {
 			log.Printf("map meetings: %v", err)
 		}
+		a.sweepLiveLocations(ctx)
 		select {
 		case <-ctx.Done():
 			return

@@ -1230,6 +1230,8 @@ export interface IMapState {
   meetBoostSeconds?: number;
   /** 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서이고 예전 서버는 보내지 않는다 */
   flags?: IMapFlag[];
+  /** 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다. 켠 동안에는 변경 스트림으로 바로 바뀐다(changes.ts) */
+  partnerLive?: ILiveLocation | null;
 }
 
 /** 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다 */
@@ -1263,6 +1265,20 @@ export const setFlagColor = (id: string, color: string) =>
 
 /** 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다 */
 export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${id}`, { method: "DELETE" });
+
+export interface ILiveLocation extends ILatLng {
+  /** 바라보는 방향(북쪽에서 시계 방향 도). 모르면 null이다 */
+  heading: number | null;
+  /** 서버가 받은 때(ISO) */
+  at: string;
+}
+
+/** 내 지금 위치를 상대 지도에 보여 준다. 공유를 켠 동안 위치가 바뀌거나 1분이 지날 때마다 보낸다 */
+export const shareLive = (at: ILatLng & { heading?: number }) =>
+  request<void>("/api/map/live", { method: "PUT", body: JSON.stringify({ lat: at.lat, lng: at.lng, heading: at.heading ?? null }) });
+
+/** 위치 공유를 멈춘다. 서버도 2분 넘게 새 위치가 없으면 지운다 */
+export const stopLive = () => request<void>("/api/map/live", { method: "DELETE" });
 
 /** 도착한 내 것을 눌러 완주를 확인한다. reward는 이번에 받은 실타래이고 오늘 그 수단으로 이미 받았으면 0이다 */
 export const claimTrip = (id: string) => request<{ reward: number; points: number; map: IMapState }>(`/api/map/trips/${id}/claim`, { method: "POST" });

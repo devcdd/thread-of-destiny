@@ -189,7 +189,7 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 	a := &app{now: time.Now}
 	couple := "couple"
 	for range changeClientMax {
-		if a.changes.subscribe(couple, "") == nil {
+		if a.changes.subscribe(couple, "", "") == nil {
 			t.Fatal("한도 안에서는 구독돼야 합니다")
 		}
 	}
@@ -199,7 +199,7 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("스트림이 꽉 찼으면 429여야 하는데 %d입니다", rec.Code)
 	}
-	if a.changes.subscribe("other", "") == nil {
+	if a.changes.subscribe("other", "", "") == nil {
 		t.Fatal("다른 커플은 구독돼야 합니다")
 	}
 }
@@ -208,9 +208,9 @@ func TestChangeLogCountsOpenStreams(t *testing.T) {
 	var c changeLog
 	// 스트림을 연 적 없이 쓰기만 한 커플은 세지 않는다.
 	c.bump("quiet", "", time.Now(), areaPet)
-	first := c.subscribe("couple", "phone")
-	c.subscribe("couple", "web")
-	c.subscribe("other", "admin")
+	first := c.subscribe("couple", "phone", "")
+	c.subscribe("couple", "web", "")
+	c.subscribe("other", "admin", "")
 	if got := c.streams(""); got != (streamSnapshot{Streams: 3, Couples: 2}) {
 		t.Fatalf("스트림 3개와 커플 2쌍이어야 합니다: %+v", got)
 	}

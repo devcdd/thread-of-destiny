@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getChanges, openChangesStream, type IChanges } from "./api";
+import { getChanges, openChangesStream, type IChanges, type ILiveLocation, type IMapState } from "./api";
 import { queryKeys } from "./queries";
 
 // 스트림이 붙지 않은 동안 서버의 변경 번호(server/changes.go)를 이 간격으로 묻는다. 창이 가려지면 쿼리가 알아서 멈춘다.
@@ -41,8 +41,11 @@ export const keysOfAreas = (areas: string[]) => areas.flatMap(area => AREA_KEYS[
 
 const startsWith = (queryKey: QueryKey, prefix: QueryKey) => prefix.every((part, index) => queryKey[index] === part);
 
-/** SSE 본문 조각을 받아 이벤트마다 data를 넘긴다. 조각이 이벤트 중간에서 끊겨 와도 이어 붙인다 */
-export const sseReader = (onData: (data: string) => void) => {
+/**
+ * SSE 본문 조각을 받아 이벤트마다 data를 넘긴다. 조각이 이벤트 중간에서 끊겨 와도 이어 붙인다.
+ * 상대의 실시간 위치는 data가 아니라 live 줄로 와서 onLive로 넘긴다. data 줄만 읽던 예전 화면이 번호로 잘못 읽지 않게 서버가 나눠 보낸다
+ */
+export const sseReader = (onData: (data: string) => void, onLive?: (data: string) => void) => {
   let rest = "";
   return (chunk: string) => {
     const events = (rest + chunk).split("\n\n");
@@ -54,6 +57,8 @@ export const sseReader = (onData: (data: string) => void) => {
         .map(line => line.slice(5).trimStart())
         .join("\n");
       if (data) onData(data);
+      const live = event.split("\n").find(line => line.startsWith("live:"));
+      if (live) onLive?.(live.slice(5).trimStart());
     }
   };
 };
@@ -62,10 +67,12 @@ interface IChangeStreamHandlers {
   onChanges: (changes: IChanges) => void;
   /** 번호를 한 번이라도 받은 연결이 살아 있으면 true. 프록시가 줄을 모아 두는 환경에서는 연결만 되고 번호가 오지 않아서, 연결이 아니라 첫 번호를 기준으로 삼는다 */
   onLive: (live: boolean) => void;
+  /** 상대가 보낸 실시간 위치. null이면 상대가 공유를 멈췄다 */
+  onPartnerLive?: (location: ILiveLocation | null) => void;
 }
 
 /** 변경 번호 스트림을 열어 두고, 끊기면 간격을 늘려 가며 다시 연다. 돌려주는 함수를 부르면 그만둔다 */
-export const watchChangeStream = ({ onChanges, onLive }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response> = openChangesStream) => {
+export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response> = openChangesStream) => {
   let stopped = false;
   let abort: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -97,6 +104,8 @@ export const watchChangeStream = ({ onChanges, onLive }: IChangeStreamHandlers, 
           onLive(true);
         }
         onChanges(changes);
+      }, data => {
+        if (!stopped) onPartnerLive?.(JSON.parse(data) as ILiveLocation | null);
       });
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -165,7 +174,12 @@ export const ChangeWatcher = () => {
     // 가려진 창은 연결을 놓는다. 돌아오면 새 연결의 첫 번호로 그동안 바뀐 것을 따라잡는다.
     const sync = () => {
       if (document.visibilityState === "visible") {
-        stop ??= watchChangeStream({ onChanges: apply, onLive: setIsLive });
+        stop ??= watchChangeStream({
+          onChanges: apply,
+          onLive: setIsLive,
+          // 지도를 다시 받지 않고 받아 둔 지도 상태의 상대 위치만 바꾼다. 지도를 아직 안 열었으면 열 때 받는다.
+          onPartnerLive: partnerLive => client.setQueryData<IMapState>(queryKeys.map, state => state && { ...state, partnerLive }),
+        });
         return;
       }
       stop?.();

@@ -14,11 +14,13 @@ import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
 import { useMyPosition } from "../myPosition";
+import { useLiveShare } from "../liveShare";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { FlagCard, FlagDialog, FlagMarker, MapModeToggle, MyLocationMarker, type TMapMode } from "./MapFlags";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -592,6 +594,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
+  // 위치 공유는 지도 화면에 있는 동안만 켜고, 다시 들어오면 꺼진 채로 시작해서 켤 때마다 묻는다.
+  const [isSharing, setSharing] = useState(false);
+  const [isAskingShare, setAskingShare] = useState(false);
+  const shareFailedRef = useRef(false);
+  useLiveShare(isSharing, myPosition, myHeading, error => {
+    // 걷는 동안 실패가 이어져도 한 번만 알린다.
+    if (shareFailedRef.current) return;
+    shareFailedRef.current = true;
+    toast(errorText(error), "error");
+  });
   const queryClient = useQueryClient();
   const toast = useToast();
   const mapQuery = useMapState();
@@ -755,6 +767,16 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (planted) showFlag(planted);
     toast("깃발을 꽂았어요");
+  };
+
+  const partnerLive = mapState?.partnerLive ?? undefined;
+  const toggleShare = () => {
+    if (!isSharing) {
+      setAskingShare(true);
+      return;
+    }
+    setSharing(false);
+    toast("위치 공유를 멈췄어요");
   };
 
   const flagColor = (flag: IMapFlag) => flag.color || (flag.mine ? colors.mine : colors.partner);
@@ -1034,6 +1056,22 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             <LocateIcon className={cx("size-9", isLocating && "animate-pulse")} />
           </button>
         )}
+        {isMapReady && !notice && myPosition && me.partner && (
+          <button
+            data-map-block
+            type="button"
+            aria-label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
+            aria-pressed={isSharing}
+            onClick={toggleShare}
+            className={cx(
+              "absolute left-[4.25rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              isSharing && "ring-[3px] ring-[#3b82f6]",
+              !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
+            )}
+          >
+            <EyeIcon isSlashed={!isSharing} className="size-9" />
+          </button>
+        )}
         {selectedFlag && isMapReady && !notice && (
           <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
         )}
@@ -1056,12 +1094,17 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         {people.map(({ who, user, color, location }) => {
           const pin = pins.find(p => p.who === who);
           const isMine = who === "mine";
+          // 상대가 위치를 공유하는 동안은 등록한 곳 대신 지금 있는 곳으로 간다.
+          const live = isMine ? undefined : partnerLive;
           return (
             <button
               key={who}
               type="button"
-              disabled={!pin || !isMapReady}
-              onClick={() => pin && zoomTo(pin)}
+              disabled={!(live ?? pin) || !isMapReady}
+              onClick={() => {
+                const spot = live ?? pin;
+                if (spot) zoomTo(spot);
+              }}
               className={cx(
                 "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 enabled:active:bg-line disabled:cursor-default",
                 isMine ? "text-left" : "order-2 flex-row-reverse text-right",
@@ -1070,7 +1113,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
               <Avatar user={user} color={color} size={28} />
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
-                <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
+                {live ? (
+                  <span className="block truncate text-[0.8rem] font-bold text-[#3b82f6]">지금 위치 보는 중</span>
+                ) : (
+                  <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
+                )}
               </span>
             </button>
           );
@@ -1110,6 +1157,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
         ))}
       {maps && map && !notice && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
+      {maps && map && !notice && partnerLive && (
+        <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} />
+      )}
       {maps && map && !notice && !hidesPeople && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
@@ -1120,6 +1170,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           flags={flags.map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
           me={myPosition}
           heading={myHeading}
+          partnerLive={partnerLive && { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner }}
           trips={hidesPeople ? [] : trips}
           pace={pace}
           clockOffset={clockOffset}
@@ -1144,6 +1195,19 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             showFlag(flag);
           }}
           onClose={() => setFlagDialogOpen(false)}
+        />
+      )}
+      {isAskingShare && (
+        <ConfirmDialog
+          title="상대방이 내 위치를 볼 수 있어요"
+          description={`지도를 보는 동안 지금 있는 곳과 바라보는 방향이 ${partnerName}님 지도에 실시간으로 보여요. 눈 버튼을 다시 누르거나 지도를 나가면 멈춰요.`}
+          confirmLabel="보여 주기"
+          onConfirm={() => {
+            shareFailedRef.current = false;
+            setSharing(true);
+            haptic("success");
+          }}
+          onClose={() => setAskingShare(false)}
         />
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}

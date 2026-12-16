@@ -35,6 +35,15 @@ export const LocateIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 지도의 위치 공유 버튼. 공유하지 않을 때는 빨간 대각선을 긋는다 */
+export const EyeIcon = ({ className, isSlashed }: { className?: string; isSlashed: boolean }) => (
+  <Doodle className={className}>
+    <path d="M5 24C11 14 17 11 24 11S37 14 43 24C37 34 31 37 24 37S11 34 5 24Z" fill="#fffdf8" />
+    <circle cx="24" cy="24" r="6.4" fill={isSlashed ? "#8a857c" : "#3b82f6"} />
+    {isSlashed && <path d="M9 40L39 8" stroke="#d2453b" strokeWidth={4.4} />}
+  </Doodle>
+);
+
 /** 이것저것 탭의 지도 보기 버튼. 세 겹으로 접힌 종이 지도 위에 두 사람의 점을 빨간 실이 잇는다 */
 export const MapIcon: TIcon = ({ className }) => (
   <Doodle className={className}>

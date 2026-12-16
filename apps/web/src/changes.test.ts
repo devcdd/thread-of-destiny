@@ -44,6 +44,18 @@ describe("sseReader", () => {
     feed("\n");
     expect(seen).toEqual(['{"a":1}', '{"a":2}']);
   });
+
+  it("live 줄은 번호와 따로 넘긴다", () => {
+    const seen: string[] = [];
+    const lives: string[] = [];
+    const feed = sseReader(
+      data => seen.push(data),
+      data => lives.push(data),
+    );
+    feed('live: {"lat":37}\n\ndata: {"a":1}\n\nlive: null\n\n');
+    expect(seen).toEqual(['{"a":1}']);
+    expect(lives).toEqual(['{"lat":37}', "null"]);
+  });
 });
 
 describe("watchChangeStream", () => {

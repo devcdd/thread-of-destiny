@@ -550,6 +550,16 @@ create table if not exists map_flags (
 create index if not exists map_flags_couple on map_flags (couple_id, created_at);
 -- 깃발에서 고른 색(#rrggbb). 비어 있으면 꽂은 사람의 색으로 그린다.
 alter table map_flags add column if not exists color text;
+
+-- 지도에서 위치 공유를 켠 동안의 기기 위치. 사람마다 마지막 한 줄만 두고, 2분 넘게 새 위치가 없으면 서버가 지운다(live_location.go).
+create table if not exists live_locations (
+    user_id uuid primary key references users (id) on delete cascade,
+    couple_id uuid not null references couples (id) on delete cascade,
+    lat double precision not null,
+    lng double precision not null,
+    heading double precision,
+    updated_at timestamptz not null
+);
 -- 상대가 나에게 한 일(콕 찌르기, 선물, 상태, 글과 댓글 같은 것)을 머리줄 종 목록에 보여 준다. 푸시와 같은 문구를 쓰고 사람마다 최근 inboxKept개만 둔다.
 create table if not exists inbox_items (
     id uuid primary key default gen_random_uuid(),
