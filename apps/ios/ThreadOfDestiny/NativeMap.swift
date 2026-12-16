@@ -105,6 +105,8 @@ final class NativeMap: NSObject {
     private var followedTrip: String?
     /// 웹이 follow에 id "me"를 보내면 내 위치 점이 옮겨질 때마다 카메라를 그리로 옮긴다
     private var isFollowingMe = false
+    /// 북쪽으로 돌아가는 중이면 내 위치를 따라 카메라를 옮길 때도 회전을 0으로 줘서 돌던 것이 멈추지 않게 한다
+    private var isTurningNorth = false
     private var isFollowStarted = false
     private var isGlideScheduled = false
     /// 빠르기가 바뀌는 때에 다음 빠르기로 이어 갈 타이머. 마커 ID마다 하나다
@@ -152,6 +154,8 @@ final class NativeMap: NSObject {
             guard let spot = Spot(message["at"]) else { throw BridgeError("at이 필요합니다") }
             stopFollowing()
             focus(spot.mapPoint, zoom: message["zoom"] as? Bool ?? false)
+        case "north":
+            turnNorth()
         case "follow":
             stopFollowing()
             if message["id"] as? String == "me" {
@@ -252,10 +256,8 @@ final class NativeMap: NSObject {
         self.map = map
         map.eventDelegate = self
         map.viewRect = container?.bounds ?? .zero
-        // 웹 지도처럼 돌리거나 기울이지 않는다. 마커가 화면 기준으로 그려져서 지도가 돌면 어색하다.
-        map.setGestureEnable(type: .rotate, enable: false)
+        // 두 손가락으로 돌리는 것만 켠다. 돌려도 마커는 화면 기준으로 서 있고, 두 사람 맞추기와 north 동작이 북쪽을 위로 되돌린다.
         map.setGestureEnable(type: .tilt, enable: false)
-        map.setGestureEnable(type: .rotateZoom, enable: false)
         // 지도의 지명보다 높은 순서에 둬야 핀과 이름표 위에 지명이 겹쳐 그려지지 않는다.
         let labels = map.getLabelManager()
         for (index, id) in Self.layers.enumerated() {
@@ -339,12 +341,13 @@ final class NativeMap: NSObject {
         guard let map, let scene, let first = scene.pins.first else { return }
         let points = scene.pins.map(\.point)
         guard scene.pins.count > 1, scene.thread != nil else {
-            map.moveCamera(CameraUpdate.make(target: first.point, zoomLevel: Self.closestLevel, mapView: map))
+            map.moveCamera(CameraUpdate.make(target: first.point, zoomLevel: Self.closestLevel, rotation: 0, tilt: 0, mapView: map))
             return
         }
         let size = map.viewRect.size
         let area = CGRect(x: Self.edge, y: top, width: size.width - Self.edge * 2, height: size.height - top - Self.edge)
         guard area.width > 0, area.height > 0 else { return }
+        // canShow는 북쪽이 위인 지도로 재서, 돌려 둔 지도도 북쪽으로 되돌리며 맞춘다.
         var level = map.minLevel
         for candidate in stride(from: Self.closestLevel, through: map.minLevel, by: -1)
             where map.canShow(mapPoints: points, atLevel: candidate, inRect: CGRect(origin: .zero, size: area.size)) {
@@ -352,12 +355,12 @@ final class NativeMap: NSObject {
             break
         }
         let middle = MapPoint(longitude: (first.lng + scene.pins[1].lng) / 2, latitude: (first.lat + scene.pins[1].lat) / 2)
-        map.moveCamera(CameraUpdate.make(target: middle, zoomLevel: level, mapView: map)) { [weak self, weak map] in
+        map.moveCamera(CameraUpdate.make(target: middle, zoomLevel: level, rotation: 0, tilt: 0, mapView: map)) { [weak self, weak map] in
             guard let self, let map, self.map === map else { return }
             // 위쪽 여백만큼 두 사람의 가운데가 남은 칸의 가운데로 내려오게 카메라를 반대로 옮긴다.
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let target = map.getPosition(CGPoint(x: center.x * 2 - area.midX, y: center.y * 2 - area.midY))
-            map.moveCamera(CameraUpdate.make(target: target, zoomLevel: level, mapView: map))
+            map.moveCamera(CameraUpdate.make(target: target, zoomLevel: level, rotation: 0, tilt: 0, mapView: map))
         }
     }
 
@@ -393,9 +396,26 @@ final class NativeMap: NSObject {
     /// 내 위치 점은 웹이 위치를 받을 때마다 새로 찍어서, 마커를 붙잡는 대신 카메라를 그때마다 옮긴다
     private func moveToMe(zoom: Bool) {
         guard let map, let me else { return }
+        let level = zoom ? max(map.zoomLevel, Self.focusLevel) : map.zoomLevel
         map.animateCamera(
-            cameraUpdate: CameraUpdate.make(target: me.point, zoomLevel: zoom ? max(map.zoomLevel, Self.focusLevel) : map.zoomLevel, mapView: map),
+            cameraUpdate: isTurningNorth
+                ? CameraUpdate.make(target: me.point, zoomLevel: level, rotation: 0, tilt: 0, mapView: map)
+                : CameraUpdate.make(target: me.point, zoomLevel: level, mapView: map),
             options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300))
+    }
+
+    private func turnNorth() {
+        guard let map else { return }
+        let size = map.viewRect.size
+        let center = map.getPosition(CGPoint(x: size.width / 2, y: size.height / 2))
+        let target = isFollowingMe ? me?.point ?? center : center
+        isTurningNorth = true
+        map.animateCamera(
+            cameraUpdate: CameraUpdate.make(target: target, zoomLevel: map.zoomLevel, rotation: 0, tilt: 0, mapView: map),
+            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300)
+        ) { [weak self] in
+            self?.isTurningNorth = false
+        }
     }
 
     private func stopFollowing() {

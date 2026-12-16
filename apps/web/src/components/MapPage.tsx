@@ -742,6 +742,11 @@ export const MapPage = ({
   useEffect(() => {
     if (isNative) void supports("mapFollow").then(setCanNativeFollow);
   }, [isNative]);
+  // 지도를 돌릴 수 있는 앱이면 내 위치 버튼을 다시 누를 때 따라가기를 멈추지 않고 북쪽으로 되돌린다.
+  const [canNativeNorth, setCanNativeNorth] = useState(false);
+  useEffect(() => {
+    if (isNative) void supports("mapNorth").then(setCanNativeNorth);
+  }, [isNative]);
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1084,10 +1089,11 @@ export const MapPage = ({
     }
     setFollowedId(FOLLOW_ME);
   };
-  /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 멈춘다 */
+  /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 돌려 둔 지도를 북쪽으로 되돌린다. 돌릴 수 없는 지도에서는 따라가기를 멈춘다 */
   const locate = () => {
     if (followed === FOLLOW_ME) {
-      setFollowedId(undefined);
+      if (canNativeNorth) void nativeApp.map({ action: "north" });
+      else setFollowedId(undefined);
       return;
     }
     if (myPosition) {
