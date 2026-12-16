@@ -135,6 +135,9 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
     };
     const text = JSON.stringify(layout);
     if (text === sentLayout.current) return;
+    // 지도를 보던 중에 웹이 새로 뜨면(백그라운드에서 웹뷰가 정리되거나 새 배포로 새로고침) hide를 못 보내서, 앱은 지도가 열려 있는 줄 알고 ready를 다시 보내지 않는다.
+    // 처음 보낼 때 hide부터 보내 앱의 상태를 닫힘으로 맞춘다. 이미 닫혀 있으면 앱이 그냥 넘긴다.
+    if (!sentLayout.current) void nativeApp.map({ action: "hide" });
     sentLayout.current = text;
     void nativeApp.map({ action: "show", ...layout });
   };
