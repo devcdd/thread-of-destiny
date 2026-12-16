@@ -72,6 +72,8 @@ export const FoodPlaceCard = ({ food, today, onEdit, onClose }: { food: TPlacedF
         <span className="block truncate font-bold">{food.name}</span>
         <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{food.place.label}</span>
         <span className="mt-0.5 block text-[0.8rem] text-muted">{food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음"}</span>
+        {/* 줄바꿈이 있는 메모도 truncate가 줄을 이어 붙여 한 줄로 줄인다. */}
+        {food.memo && <span className="mt-0.5 block truncate text-[0.8rem]">{food.memo}</span>}
       </span>
       <button type="button" aria-label="닫기" onClick={onClose} className="-mt-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
         <CloseIcon />
