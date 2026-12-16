@@ -7,13 +7,12 @@ import { continueHeading } from "../heading";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
 import type { TNudge } from "../mapPairs";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { Doodle } from "./character/PetIcons";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import type { ILatLng } from "../api";
 import { FLAG_MARK_ICONS, FlagMark, MyLocationDot } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
-import { FlagIcon, type TIcon } from "./TravelIcons";
+import { FlagIcon, SneakerIcon, type TIcon } from "./TravelIcons";
 import { Button, CheckIcon, CloseIcon, cx, Modal } from "./ui";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
@@ -37,14 +36,7 @@ const LAYERS: { id: TMapLayer; label: string }[] = [
   { id: "food", label: "먹도감" },
 ];
 
-/** 스위치의 찾아가기 쪽 아이콘. 구불구불한 빨간 실 */
-const ThreadIcon = ({ className }: { className?: string }) => (
-  <Doodle className={className}>
-    <path d="M5 27C8 18 12 18 15 24S22 32 25 25 32 16 35 23 41 31 44 21" stroke="#d2453b" strokeWidth={3.6} />
-  </Doodle>
-);
-
-const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: ThreadIcon, flag: FlagIcon, food: FoodBookIcon };
+const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: SneakerIcon, flag: FlagIcon, food: FoodBookIcon };
 
 /** 오른쪽 위 팝오버의 한 줄. 아이콘과 이름 뒤에 켜졌는지를 체크 칸으로 보여 준다 */
 const PopoverCheckRow = ({ Icon, label, isOn, extra, onClick }: { Icon: TIcon; label: string; isOn: boolean; extra?: ReactNode; onClick: () => void }) => (

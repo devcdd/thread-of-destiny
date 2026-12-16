@@ -5,12 +5,14 @@ export type TIcon = ({ className }: { className?: string }) => React.JSX.Element
 
 // 지도 위를 오른쪽으로 달려가게 모두 오른쪽을 보고 있다. 상대가 왼쪽에 있으면 지도 화면이 좌우로 뒤집는다.
 
-/** 지도의 물음표 버튼. 노란 동그라미 위의 물음표 */
-export const QuestionIcon: TIcon = ({ className }) => (
+/** 상대방 찾아가기. 오른쪽을 보고 선 빨간 운동화에 흰 밑창과 끈을 그렸다 */
+export const SneakerIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M24 4.6c10.6-.4 19 7.8 19.2 18.8.2 11-8 19.8-18.8 20-11 .2-19.6-8-19.8-18.8C4.4 13.8 12.8 5 24 4.6Z" fill="#f6cf5f" />
-    <path d="M17.4 18.2c-.2-4.6 3-7.6 7.2-7.6 4.2 0 7 2.8 7 6.2 0 3-1.8 4.6-4.2 6-2 1.2-3.2 2.6-3.2 5v1.4" strokeWidth={3} />
-    <circle cx="24.2" cy="35.4" r="2" fill={INK} stroke="none" />
+    <path d="M6.8 33c-.6-6.4.2-12.4 2.6-17.4 1-2 3.4-2.4 5-1l4 3.8c1.6 1.4 3.8 1.6 5.6.4l1.8-1.2c3.6 4 8.8 6.8 14 8 2.8.6 4.8 3.2 4.8 6Z" fill="#e8695a" />
+    <path d="M5 33.2h38.8c1.6 0 2.6 1.2 2.6 2.8 0 2-1.4 3.8-3.4 3.8H7.4c-1.8 0-3.2-1.6-3.2-3.6 0-1.4.4-3 .8-3Z" fill="#fffdf8" />
+    <path d="M16.8 22.4l3.6-2.8M20.6 25.4l3.6-2.8M24.6 27.8l3.2-2.6" stroke="#fffdf8" strokeWidth={2.6} />
+    <path d="M37 26.6c-1.2 1.8-1.4 4-.8 6.2" />
+    <path d="M9.4 15.6 8 11.4" />
   </Doodle>
 );
 

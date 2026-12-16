@@ -27,7 +27,7 @@ import { numberFoods } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS, type TIcon } from "./TravelIcons";
+import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS, type TIcon } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -1278,9 +1278,10 @@ export const MapPage = ({
                 setAddMenuOpen(false);
                 setGuideOpen(open => !open);
               }}
-              className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-card shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+              // 오른쪽 위 지도 버튼의 찾아가기와 같은 운동화를 쓰고, 다른 지도 버튼처럼 밝은 바탕을 깐다.
+              className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
             >
-              <QuestionIcon className="size-10" />
+              <SneakerIcon className="size-9" />
             </button>
           </>
         )}
