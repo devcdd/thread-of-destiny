@@ -830,10 +830,10 @@ export const MapPage = ({
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
-    // 두 사람 사진은 가는 수단과 만남 표시, 깃발, 먹도감보다 늘 위에 그린다.
+    // 두 사람 사진은 깃발과 먹도감(0~1)보다 위에 그린다. 가는 수단(3)과 만남 표시(4)는 눌러야 해서 사진보다 위에 둔다.
     const shapes: IKakaoShape[] = pins.map(
       (pin, index) =>
-        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 10, clickable: true }),
+        new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2, clickable: true }),
     );
     if (isApart) {
       shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
