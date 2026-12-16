@@ -24,6 +24,9 @@ func flagRequest(t *testing.T, a *app, u user, method, id, body string) (int, ma
 	// 실제 경로는 PUT /api/map/flags/{id}/name이고, 여기서는 색 바꾸기와 가르려고 PATCH로 부른다.
 	case method == http.MethodPatch:
 		a.handleRenameFlag(rec, r)
+	// 실제 경로는 PUT /api/map/flags/{id}/memo다.
+	case method == "MEMO":
+		a.handleMemoFlag(rec, r)
 	default:
 		a.handlePlantFlag(rec, r)
 	}
@@ -65,16 +68,20 @@ func TestMapFlags(t *testing.T) {
 		t.Fatalf("다른 커플의 깃발이 보인다: %+v", strangerState.Flags)
 	}
 
-	code, state = flagRequest(t, a, partner, http.MethodPost, "", `{"name":"한강","lat":37.52,"lng":126.93,"color":"#6F9A74"}`)
-	if code != http.StatusOK || len(state.Flags) != 2 || state.Flags[1].Color != "#6f9a74" {
-		t.Fatalf("꽂을 때 고른 색을 소문자로 맞춰 남겨야 한다: %d %+v", code, state.Flags)
+	code, state = flagRequest(t, a, partner, http.MethodPost, "", `{"name":"한강","lat":37.52,"lng":126.93,"color":"#6F9A74","memo":"  돗자리 챙기기 "}`)
+	if code != http.StatusOK || len(state.Flags) != 2 || state.Flags[1].Color != "#6f9a74" || state.Flags[1].Memo != "돗자리 챙기기" {
+		t.Fatalf("꽂을 때 고른 색은 소문자로, 메모는 다듬어 남겨야 한다: %d %+v", code, state.Flags)
 	}
 	if code, _ := flagRequest(t, a, partner, http.MethodDelete, state.Flags[1].ID, ""); code != http.StatusOK {
 		t.Fatalf("색을 고른 깃발을 뽑지 못했다: %d", code)
 	}
 
+	if state.Flags[0].Memo != "" {
+		t.Fatalf("메모 없이 꽂은 깃발은 빈 메모여야 한다: %q", state.Flags[0].Memo)
+	}
 	for _, body := range []string{
 		`{"name":"색이 이상한 깃발","lat":35,"lng":129,"color":"red"}`,
+		fmt.Sprintf(`{"name":"메모가 긴 깃발","lat":35,"lng":129,"memo":"%s"}`, strings.Repeat("가", flagMemoMaxRunes+1)),
 		`{"name":" ","lat":35,"lng":129}`,
 		fmt.Sprintf(`{"name":"%s","lat":35,"lng":129}`, strings.Repeat("가", flagNameMaxRunes+1)),
 		`{"name":"남극 너머","lat":-91,"lng":129}`,
@@ -109,6 +116,19 @@ func TestMapFlags(t *testing.T) {
 	}
 	if code, _ := flagRequest(t, a, stranger, http.MethodPatch, flag.ID, `{"name":"남의 깃발"}`); code != http.StatusNotFound {
 		t.Fatalf("다른 커플이 깃발 이름을 바꿨다: %d", code)
+	}
+
+	if code, state = flagRequest(t, a, partner, "MEMO", flag.ID, `{"memo":" 창가 자리가 좋아 "}`); code != http.StatusOK || state.Flags[0].Memo != "창가 자리가 좋아" {
+		t.Fatalf("상대가 꽂은 깃발에도 메모를 남길 수 있어야 한다: %d %+v", code, state.Flags)
+	}
+	if code, state = flagRequest(t, a, me, "MEMO", flag.ID, `{"memo":""}`); code != http.StatusOK || state.Flags[0].Memo != "" {
+		t.Fatalf("빈 메모면 메모를 지워야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, "MEMO", flag.ID, fmt.Sprintf(`{"memo":"%s"}`, strings.Repeat("가", flagMemoMaxRunes+1))); code != http.StatusBadRequest {
+		t.Fatalf("긴 메모는 400이어야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, stranger, "MEMO", flag.ID, `{"memo":"남의 메모"}`); code != http.StatusNotFound {
+		t.Fatalf("다른 커플이 깃발 메모를 바꿨다: %d", code)
 	}
 
 	if code, _ := flagRequest(t, a, stranger, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {

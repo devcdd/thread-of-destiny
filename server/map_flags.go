@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -16,6 +17,8 @@ const (
 	mapFlagsMax = 50
 	// 화면의 apps/web/src/components/MapFlags.tsx의 FLAG_NAME_MAX와 같아야 한다.
 	flagNameMaxRunes = 40
+	// 화면의 FLAG_MEMO_MAX와 같아야 한다.
+	flagMemoMaxRunes = 200
 )
 
 var flagColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
@@ -31,16 +34,18 @@ type mapFlag struct {
 	Mine    bool    `json:"mine"`
 	// 깃발을 눌러 고른 색. 고르지 않았으면 빈 문자열이고 화면이 꽂은 사람의 색으로 그린다.
 	Color string `json:"color"`
+	// 두 사람이 남긴 메모. 없으면 빈 문자열이다.
+	Memo string `json:"memo"`
 }
 
 func mapFlagsOf(ctx context.Context, q rowsQueryer, u user) ([]mapFlag, error) {
-	rows, err := q.Query(ctx, `select id::text, name, address, lat, lng, user_id = $2, coalesce(color, '') from map_flags where couple_id = $1 order by created_at, id`, *u.CoupleID, u.ID)
+	rows, err := q.Query(ctx, `select id::text, name, address, lat, lng, user_id = $2, coalesce(color, ''), memo from map_flags where couple_id = $1 order by created_at, id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapFlag, error) {
 		var f mapFlag
-		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color)
+		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo)
 		return f, err
 	})
 }
@@ -63,6 +68,7 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		Lng     float64 `json:"lng"`
 		// 비었거나 없으면 꽂은 사람의 색을 따른다.
 		Color string `json:"color"`
+		Memo  string `json:"memo"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -71,6 +77,11 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 	color, ok := cleanFlagColor(body.Color)
 	if !ok {
 		writeError(w, http.StatusBadRequest, flagColorError)
+		return
+	}
+	memo, ok := cleanFlagMemo(body.Memo)
+	if !ok {
+		writeError(w, http.StatusBadRequest, flagMemoError)
 		return
 	}
 	name, address := strings.TrimSpace(body.Name), strings.TrimSpace(body.Address)
@@ -84,9 +95,9 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 	}
 	u := currentUser(r)
 	var id string
-	err := a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color)
-		select $1, $2, $3, $4, $5, $6, nullif($8, '') where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
-		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax, color).Scan(&id)
+	err := a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo)
+		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9 where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
+		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax, color, memo).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
 		return
@@ -137,6 +148,40 @@ const flagColorError = "색이 올바르지 않습니다"
 func cleanFlagColor(raw string) (string, bool) {
 	color := strings.ToLower(strings.TrimSpace(raw))
 	return color, color == "" || flagColorPattern.MatchString(color)
+}
+
+var flagMemoError = fmt.Sprintf("메모는 %d자까지 쓸 수 있어요", flagMemoMaxRunes)
+
+// cleanFlagMemo는 앞뒤 공백을 다듬는다. 빈 메모는 메모를 지운다는 뜻이다.
+func cleanFlagMemo(raw string) (string, bool) {
+	memo := strings.TrimSpace(raw)
+	return memo, utf8.RuneCountInString(memo) <= flagMemoMaxRunes
+}
+
+// PUT /api/map/flags/{id}/memo — 깃발 메모를 고친다. 빈 문자열이면 지운다. 상대가 꽂은 것도 고칠 수 있다.
+func (a *app) handleMemoFlag(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Memo string `json:"memo"`
+	}
+	if err := readJSON(r, &body, 2<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	memo, ok := cleanFlagMemo(body.Memo)
+	if !ok {
+		writeError(w, http.StatusBadRequest, flagMemoError)
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `update map_flags set memo = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, memo)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
+		return
+	}
+	a.writeMapState(w, r)
 }
 
 // PUT /api/map/flags/{id}/color — 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다.

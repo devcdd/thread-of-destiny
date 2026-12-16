@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { IMapFlag, IPlace } from "../api";
+import type { IMapFlag, IPlace, TPlantFlag } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { continueHeading } from "../heading";
@@ -18,6 +18,9 @@ import { Button, CloseIcon, cx, Modal } from "./ui";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
+// 서버 map_flags.go의 flagMemoMaxRunes와 같아야 한다.
+const FLAG_MEMO_MAX = 200;
+const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-3 py-2 text-[0.9rem] leading-snug outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 /** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식이다 */
 export type TMapLayer = "travel" | "flag" | "food";
@@ -117,6 +120,7 @@ export const FlagCard = ({
   color,
   onColor,
   onRename,
+  onMemo,
   onRemove,
   onClose,
 }: {
@@ -127,6 +131,8 @@ export const FlagCard = ({
   onColor: (flag: IMapFlag, color: string) => Promise<void>;
   /** 이름을 고친다. 실패하면 던져서 카드가 이유를 보여 주게 한다 */
   onRename: (flag: IMapFlag, name: string) => Promise<void>;
+  /** 메모를 고친다. 빈 문자열이면 지운다. 실패하면 던진다 */
+  onMemo: (flag: IMapFlag, memo: string) => Promise<void>;
   onRemove: (flag: IMapFlag) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -135,6 +141,9 @@ export const FlagCard = ({
   const [isRemoving, setRemoving] = useState(false);
   // 고치는 중인 이름. undefined면 이름을 글자로 보여 준다.
   const [draftName, setDraftName] = useState<string>();
+  // 고치는 중인 메모. undefined면 메모를 글자로 보여 준다.
+  const [draftMemo, setDraftMemo] = useState<string>();
+  const memo = flag.memo ?? "";
   const run = async (task: () => Promise<void>) => {
     setIsBusy(true);
     setError(undefined);
@@ -160,6 +169,17 @@ export const FlagCard = ({
     void run(async () => {
       await onRename(flag, name);
       setDraftName(undefined);
+    });
+  };
+  const saveMemo = () => {
+    const next = draftMemo?.trim() ?? "";
+    if (next === memo) {
+      setDraftMemo(undefined);
+      return;
+    }
+    void run(async () => {
+      await onMemo(flag, next);
+      setDraftMemo(undefined);
     });
   };
   return (
@@ -220,6 +240,53 @@ export const FlagCard = ({
             <CloseIcon />
           </button>
         </div>
+        {draftMemo === undefined ? (
+          <button
+            type="button"
+            aria-label={memo ? "메모 고치기" : "메모 남기기"}
+            onClick={() => {
+              setError(undefined);
+              setDraftMemo(memo);
+            }}
+            className={cx(
+              "mt-2.5 block w-full rounded-xl px-3 py-2 text-left text-[0.85rem] leading-snug break-keep whitespace-pre-line active:opacity-60",
+              memo ? "bg-paper text-ink" : "border border-dashed border-line text-muted",
+            )}
+          >
+            {memo || "+ 메모 남기기"}
+          </button>
+        ) : (
+          <form
+            className="mt-2.5 flex flex-col gap-1.5"
+            onSubmit={event => {
+              event.preventDefault();
+              saveMemo();
+            }}
+          >
+            <textarea
+              autoFocus
+              aria-label="깃발 메모"
+              value={draftMemo}
+              rows={3}
+              maxLength={FLAG_MEMO_MAX}
+              disabled={isBusy}
+              placeholder="두 사람 다 볼 수 있어요"
+              onChange={event => setDraftMemo(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Escape") setDraftMemo(undefined);
+              }}
+              className={MEMO_FIELD}
+            />
+            <span className="flex justify-end gap-1.5">
+              <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => setDraftMemo(undefined)}>
+                취소
+              </Button>
+              <Button type="submit" size="sm" variant="primary" disabled={isBusy}>
+                저장
+              </Button>
+            </span>
+          </form>
+        )}
         <div role="radiogroup" aria-label="깃발 색" className="mt-3 flex justify-between px-0.5">
           {PALETTE.map(swatch => (
             <button
@@ -289,7 +356,7 @@ interface IFlagDialogProps {
   /** 꽂을 때 처음 골라 둘 색. 빈 문자열이면 내 색이다 */
   plantColor: string;
   /** 깃발을 꽂는다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
-  onPlant: (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string }) => Promise<void>;
+  onPlant: (flag: TPlantFlag) => Promise<void>;
   onRemove: (flag: IMapFlag) => Promise<void>;
   /** 꽂아 둔 깃발을 골랐다. 지도가 그 자리로 간다 */
   onShow: (flag: IMapFlag) => void;
@@ -306,6 +373,7 @@ export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRem
   const [picked, setPicked] = useState<IPlace>();
   const [name, setName] = useState("");
   const [color, setColor] = useState(plantColor);
+  const [flagMemo, setFlagMemo] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [removing, setRemoving] = useState<IMapFlag>();
@@ -327,7 +395,7 @@ export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRem
     setPicked(place);
     setName(place.label.slice(0, FLAG_NAME_MAX));
   };
-  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color }));
+  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim() }));
   // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
   const swatches = [{ value: "", hex: myColor, label: "내 색" }, ...PALETTE.filter(hex => hex !== myColor).map(hex => ({ value: hex, hex, label: PALETTE_NAMES[hex] }))];
 
@@ -356,6 +424,18 @@ export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRem
             className="mt-1 h-12 w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
           />
           <p className="mt-1.5 text-[0.8rem] break-keep text-muted">우리만의 이름으로 바꿔도 돼요. 꽂은 깃발은 상대 지도에도 보여요.</p>
+          <label className="mt-4 block text-[0.85rem] text-muted" htmlFor="flag-memo">
+            메모 <span className="text-muted/70">안 적어도 돼요</span>
+          </label>
+          <textarea
+            id="flag-memo"
+            value={flagMemo}
+            rows={2}
+            maxLength={FLAG_MEMO_MAX}
+            placeholder="예: 다음에 꼭 같이 가 보기"
+            onChange={event => setFlagMemo(event.target.value)}
+            className={cx("mt-1", MEMO_FIELD)}
+          />
           <p className="mt-4 flex items-center gap-1.5 text-[0.85rem] text-muted">
             깃발 색
             <FlagIcon color={color || myColor} className="size-5" />

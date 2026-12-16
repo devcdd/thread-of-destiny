@@ -1255,6 +1255,8 @@ export interface IMapFlag {
   mine: boolean;
   /** 깃발을 눌러 고른 색(#rrggbb). 고르지 않았으면 빈 문자열이고 꽂은 사람의 색으로 그린다. 예전 서버는 보내지 않는다 */
   color?: string;
+  /** 두 사람이 남긴 메모. 없으면 빈 문자열이고 예전 서버는 보내지 않는다 */
+  memo?: string;
 }
 
 export const getMap = () => request<IMapState>("/api/map");
@@ -1264,13 +1266,19 @@ export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
 
 /** 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다 */
+export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string; memo: string };
+
 /** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다 */
-export const plantFlag = (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string }) =>
+export const plantFlag = (flag: TPlantFlag) =>
   request<IMapState>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
 
 /** 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */
 export const setFlagColor = (id: string, color: string) =>
   request<IMapState>(`/api/map/flags/${id}/color`, { method: "PUT", body: JSON.stringify({ color }) });
+
+/** 깃발 메모를 고친다. 빈 문자열이면 지운다. 상대가 꽂은 것도 고칠 수 있다 */
+export const setFlagMemo = (id: string, memo: string) =>
+  request<IMapState>(`/api/map/flags/${id}/memo`, { method: "PUT", body: JSON.stringify({ memo }) });
 
 /** 깃발 이름을 고친다. 상대가 꽂은 것도 고칠 수 있다 */
 export const renameFlag = (id: string, name: string) =>
