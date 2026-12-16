@@ -830,16 +830,6 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         >
           <DoorIcon className="size-8" />
         </DoodleButton>
-        {yarn !== undefined && (
-          <p
-            data-map-block
-            aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`}
-            className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+0.25rem)] right-3 z-10 flex h-10 items-center gap-1 rounded-full bg-card pr-3.5 pl-2 font-bold text-ink tabular-nums shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
-          >
-            <YarnIcon className="size-6" />
-            {yarn.toLocaleString("ko-KR")}
-          </p>
-        )}
         {canTravel && !notice && (
           <>
             {isGuideOpen && (
@@ -850,6 +840,12 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
               >
                 <div className="flex items-center gap-1 pl-1">
                   <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
+                  {yarn !== undefined && (
+                    <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
+                      <YarnIcon className="size-[18px]" />
+                      {yarn.toLocaleString("ko-KR")}
+                    </p>
+                  )}
                   <button
                     type="button"
                     aria-label="이동 수단 설명"
