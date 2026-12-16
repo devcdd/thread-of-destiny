@@ -45,8 +45,9 @@ export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten:
     {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
     <span
       className={cx(
-        "flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
-        isEaten ? "border-2 border-[#4a9a52]" : "border-2 border-dashed border-ink/40",
+        "flex size-10 items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
+        // 같이 먹은 음식은 먹도감 카드의 완료 표시처럼 초록으로 칠해 한눈에 가린다.
+        isEaten ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "border-2 border-dashed border-ink/40 bg-[#fff6ec]",
       )}
     >
       <FoodBookIcon className="size-7" />
