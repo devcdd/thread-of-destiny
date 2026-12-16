@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FlagMark, FoodMark, HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
-import { FLAG_FOOT, type TIcon } from "./TravelIcons";
+import type { TNudge } from "../mapPairs";
+import type { TIcon } from "./TravelIcons";
 
 // iOS 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 앱이 웹과 같은 CSS로 그려서 그림으로 뜬다(MapSprites.swift).
 // 맨 바깥의 크기 없는 상자가 지도 좌표에 놓이고, 그 안은 카카오 JavaScript 지도의 마커와 같은 자리에 놓는다.
@@ -36,20 +37,17 @@ export const pinSprite = (pin: IPin, xAnchor: number) =>
     </div>,
   );
 
-/** 깃대 밑동이 좌표에 놓이게 상자를 옮긴다. 웹 FlagMarker가 CustomOverlay의 xAnchor와 yAnchor로 옮기는 것과 같다 */
-export const flagSprite = (props: { name: string; color: string; isSelected: boolean }) =>
-  sprite(
-    <div className="absolute top-0 left-0" style={{ transform: `translate(${-FLAG_FOOT.x * 100}%, ${-FLAG_FOOT.y * 100}%)` }}>
-      <FlagMark {...props} />
-    </div>,
-  );
+/** 동그라미 가운데를 좌표에 두고 nudge만큼 비켜 놓는다. 웹 마커가 CustomOverlay 가운데에 두고 버튼을 옮기는 것과 같다 */
+const centered = (node: ReactNode, nudge: TNudge = { x: 0, y: 0 }) => (
+  <div className="absolute top-0 left-0" style={{ transform: `translate(calc(-50% + ${nudge.x}px), calc(-50% + ${nudge.y}px))` }}>
+    {node}
+  </div>
+);
 
-export const foodSprite = (props: { name: string; isEaten: boolean; isSelected: boolean }) =>
-  sprite(
-    <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
-      <FoodMark {...props} />
-    </div>,
-  );
+export const flagSprite = ({ nudge, ...props }: { name: string; color: string; isSelected: boolean; isPaired?: boolean; nudge?: TNudge }) =>
+  sprite(centered(<FlagMark {...props} />, nudge));
+
+export const foodSprite = ({ nudge, ...props }: { name: string; isEaten: boolean; isSelected: boolean; nudge?: TNudge }) => sprite(centered(<FoodMark {...props} />, nudge));
 
 export const myLocationSprite = (heading: number | undefined, color?: string) => sprite(<MyLocationDot heading={heading} color={color} isStill />);
 

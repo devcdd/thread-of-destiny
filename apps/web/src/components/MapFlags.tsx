@@ -5,6 +5,7 @@ import { PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { continueHeading } from "../heading";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
+import type { TNudge } from "../mapPairs";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Doodle } from "./character/PetIcons";
@@ -12,7 +13,7 @@ import type { ILatLng } from "../api";
 import { FlagMark, MyLocationDot } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
-import { FLAG_FOOT, FlagIcon } from "./TravelIcons";
+import { FlagIcon } from "./TravelIcons";
 import { Button, CloseIcon, cx, Modal } from "./ui";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
@@ -76,6 +77,7 @@ export const FlagMarker = ({
   flag,
   color,
   isSelected,
+  nudge,
   onPress,
 }: {
   maps: IKakaoMaps;
@@ -83,18 +85,27 @@ export const FlagMarker = ({
   flag: IMapFlag;
   color: string;
   isSelected: boolean;
+  /** 같은 자리의 먹도감과 묶였을 때 비켜 놓는 거리(px) */
+  nudge: TNudge | undefined;
   onPress: (flag: IMapFlag) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   const { lat, lng } = flag;
   useEffect(() => {
     // 이름을 띄운 깃발은 다른 깃발에 가리지 않게 올린다. 그래도 두 사람 사진과 가는 수단보다는 밑이다.
-    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: FLAG_FOOT.x, yAnchor: FLAG_FOOT.y, zIndex: isSelected ? 1 : 0, clickable: true });
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: isSelected ? 1 : 0, clickable: true });
     return () => overlay.setMap(null);
   }, [maps, map, holder, lat, lng, isSelected]);
   return createPortal(
-    <button type="button" aria-label={`${flag.name} 깃발`} aria-pressed={isSelected} onClick={() => onPress(flag)} className="block active:opacity-60">
-      <FlagMark name={flag.name} color={color} isSelected={isSelected} />
+    <button
+      type="button"
+      aria-label={`${flag.name} 깃발`}
+      aria-pressed={isSelected}
+      onClick={() => onPress(flag)}
+      className="block active:opacity-60"
+      style={nudge && { transform: `translate(${nudge.x}px, ${nudge.y}px)` }}
+    >
+      <FlagMark name={flag.name} color={color} isSelected={isSelected} isPaired={nudge !== undefined} />
     </button>,
     holder,
   );

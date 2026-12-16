@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { IFoodItem } from "../../api";
 import { formatEatenDay } from "../../foods";
 import type { IKakaoMap, IKakaoMaps } from "../../kakaoMap";
+import type { TNudge } from "../../mapPairs";
 import { FoodMark } from "../mapMarkers";
 import { Button, CloseIcon } from "../ui";
 import { FoodBookIcon } from "./FoodBookIcon";
@@ -18,12 +19,15 @@ export const FoodMarker = ({
   map,
   food,
   isSelected,
+  nudge,
   onPress,
 }: {
   maps: IKakaoMaps;
   map: IKakaoMap;
   food: TPlacedFood;
   isSelected: boolean;
+  /** 같은 자리의 깃발과 묶였을 때 비켜 놓는 거리(px) */
+  nudge: TNudge | undefined;
   onPress: (food: TPlacedFood) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
@@ -34,7 +38,14 @@ export const FoodMarker = ({
     return () => overlay.setMap(null);
   }, [maps, map, holder, lat, lng, isSelected]);
   return createPortal(
-    <button type="button" aria-label={`먹도감 ${food.name}`} aria-pressed={isSelected} onClick={() => onPress(food)} className="block active:opacity-60">
+    <button
+      type="button"
+      aria-label={`먹도감 ${food.name}`}
+      aria-pressed={isSelected}
+      onClick={() => onPress(food)}
+      className="block active:opacity-60"
+      style={nudge && { transform: `translate(${nudge.x}px, ${nudge.y}px)` }}
+    >
       <FoodMark name={food.name} isEaten={food.eatenOn !== null} isSelected={isSelected} />
     </button>,
     holder,

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { formatTravelTime } from "../travel";
 import type { IPin, ITripLabel } from "./mapTrip";
-import { BoostFlameIcon, FLAG_FOOT, FlagIcon, type TIcon } from "./TravelIcons";
+import { BoostFlameIcon, FlagIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Avatar, cx, HeartIcon } from "./ui";
 
@@ -18,19 +18,23 @@ export const PinFace = ({ pin }: { pin: IPin }) => (
   </span>
 );
 
-/** 깃발 마커. 상자는 아이콘 크기(40px)이고 깃대 밑동이 지도 좌표에 놓인다. 고른 깃발만 깃대 위에 이름을 띄운다 */
-export const FlagMark = ({ name, color, isSelected }: { name: string; color: string; isSelected: boolean }) => (
-  <span className="relative block size-10">
+/** 깃발 마커. 흰 동그라미(40px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
+ * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(34px)로 그린다 */
+export const FlagMark = ({ name, color, isSelected, isPaired = false }: { name: string; color: string; isSelected: boolean; isPaired?: boolean }) => (
+  <span className={cx("relative block", isPaired ? "size-[34px]" : "size-10")}>
     {isSelected && (
       <span
-        className="absolute bottom-full mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
+        className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
         // 지도가 비치지 않게 투명도 대신 카드 색에 꽂은 사람 색을 조금 섞는다.
-        style={{ left: `${FLAG_FOOT.x * 100}%`, background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
+        style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
       >
         {name}
       </span>
     )}
-    <FlagIcon color={color} className="block size-10 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
+    {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+    <span className="flex size-full items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_1px_4px_rgb(0_0_0/0.35)]">
+      <FlagIcon color={color} className={isPaired ? "size-6" : "size-7"} />
+    </span>
   </span>
 );
 

@@ -285,7 +285,7 @@ final class NativeMap: NSObject {
     private func renderFlags() {
         guard map != nil else { return }
         for flag in flags {
-            placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: 0, at: flag.point)
+            placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: flag.rank, at: flag.point)
         }
         removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
         var placed = Set<String>()
@@ -818,6 +818,8 @@ private struct Scene {
         let lat: Double
         let lng: Double
         let sprite: MapSprites.Ref
+        /// 같은 층에서 겹칠 때 큰 것이 위에 온다. 깃발 층에서 같은 자리의 먹도감을 깃발 앞에 그릴 때 쓴다.
+        let rank: Int
 
         var point: MapPoint { MapPoint(longitude: lng, latitude: lat) }
 
@@ -828,6 +830,7 @@ private struct Scene {
             self.lat = lat
             self.lng = lng
             self.sprite = sprite
+            rank = raw["rank"] as? Int ?? 0
         }
     }
 

@@ -11,6 +11,7 @@ import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState } from "../queries";
 import { useMapLayers } from "../settings";
+import { FLAG_PAIR_NUDGE, FOOD_PAIR_NUDGE, pairFlagsWithFoods } from "../mapPairs";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
@@ -923,6 +924,11 @@ export const MapPage = ({
     zoomTo(food.place);
   };
   const selectedFood = showsFoods ? placedFoods.find(food => food.id === selectedFoodId) : undefined;
+  // 깃발과 먹도감을 둘 다 볼 때만 같은 자리의 둘을 겹쳐 그린다. 하나만 켜면 원래 자리에 그대로 둔다.
+  const flagPairs = useMemo(() => (showsFlags && showsFoods ? pairFlagsWithFoods(flags, placedFoods) : new Map<string, string>()), [showsFlags, showsFoods, flags, placedFoods]);
+  const pairedFoodIds = useMemo(() => new Set(flagPairs.values()), [flagPairs]);
+  const flagNudge = (flag: IMapFlag) => (flagPairs.has(flag.id) ? FLAG_PAIR_NUDGE : undefined);
+  const foodNudge = (food: TPlacedFood) => (pairedFoodIds.has(food.id) ? FOOD_PAIR_NUDGE : undefined);
   // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
   const focusedFoodRef = useRef(false);
   useEffect(() => {
@@ -1315,13 +1321,24 @@ export const MapPage = ({
         !notice &&
         showsFlags &&
         flags.map(flag => (
-          <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
+          <FlagMarker
+            key={flag.id}
+            maps={maps}
+            map={map}
+            flag={flag}
+            color={flagColor(flag)}
+            isSelected={flag.id === selectedFlagId}
+            nudge={flagNudge(flag)}
+            onPress={pressFlag}
+          />
         ))}
       {maps &&
         map &&
         !notice &&
         showsFoods &&
-        placedFoods.map(food => <FoodMarker key={food.id} maps={maps} map={map} food={food} isSelected={food.id === selectedFoodId} onPress={pressFood} />)}
+        placedFoods.map(food => (
+          <FoodMarker key={food.id} maps={maps} map={map} food={food} isSelected={food.id === selectedFoodId} nudge={foodNudge(food)} onPress={pressFood} />
+        ))}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} />
@@ -1334,7 +1351,15 @@ export const MapPage = ({
           containerRef={containerRef}
           pins={hidesPeople ? [] : pins}
           flags={[
-            ...(showsFlags ? flags : []).map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId })),
+            ...(showsFlags ? flags : []).map(flag => ({
+              id: flag.id,
+              lat: flag.lat,
+              lng: flag.lng,
+              name: flag.name,
+              color: flagColor(flag),
+              isSelected: flag.id === selectedFlagId,
+              nudge: flagNudge(flag),
+            })),
             ...(showsFoods ? placedFoods : []).map(food => ({
               id: FOOD_MARK + food.id,
               lat: food.place.lat,
@@ -1343,6 +1368,7 @@ export const MapPage = ({
               color: "",
               isSelected: food.id === selectedFoodId,
               food: { isEaten: food.eatenOn !== null },
+              nudge: foodNudge(food),
             })),
           ]}
           me={usesMyPosition ? myPosition : undefined}
