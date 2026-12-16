@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -150,7 +151,9 @@ type app struct {
 	flagPushes flagPushes
 	// 위젯에서 연달아 누른 콕 찌르기를 모아 둔다(widget.go).
 	pokeBursts pokeBursts
-	startedAt  time.Time
+	// 요청이 끝난 뒤에 뒤에서 도는 알림. 테스트가 스키마를 지우기 전에 기다려서, 종 목록에 쓰는 것과 부딪혀 데드락이 나지 않게 한다.
+	notifying sync.WaitGroup
+	startedAt time.Time
 	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
 	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.

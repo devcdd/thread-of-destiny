@@ -206,7 +206,7 @@ func (a *app) notifyPartner(from user, note pushNote) {
 	if from.CoupleID == nil {
 		return
 	}
-	go func() {
+	a.notifying.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		a.recordInbox(ctx, from, note)
@@ -215,7 +215,7 @@ func (a *app) notifyPartner(from user, note pushNote) {
 		}
 		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
 			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *from.CoupleID, from.ID, note.Kind)
-	}()
+	})
 }
 
 // notifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 일정 알림처럼 요청 밖에서 보낼 때 쓴다.

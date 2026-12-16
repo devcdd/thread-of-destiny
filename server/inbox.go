@@ -35,7 +35,7 @@ func (a *app) recordInbox(ctx context.Context, from user, note pushNote) {
 // notifyFromOperator는 운영자가 한 일을 받는 사람의 종 목록에 보낸 사람 없이 남기고 푸시로도 알린다.
 // 상대가 보낸 것이 아니라서 살금살금 모드와 상관없이 간다.
 func (a *app) notifyFromOperator(userIDs []string, note pushNote) {
-	go func() {
+	a.notifying.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		for _, id := range userIDs {
@@ -48,7 +48,7 @@ func (a *app) notifyFromOperator(userIDs []string, note pushNote) {
 			a.touchUser(ctx, id, areaInbox)
 		}
 		a.notifyUsers(ctx, userIDs, note)
-	}()
+	})
 }
 
 func (a *app) pruneInbox(ctx context.Context, userID string) {

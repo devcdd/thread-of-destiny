@@ -38,7 +38,9 @@ func newDBApp(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a := &app{cfg: config{JWTSecret: []byte("test-secret-test-secret-test-secret")}, db: db, now: time.Now}
 	t.Cleanup(func() {
+		a.notifying.Wait()
 		if _, err := db.Exec(ctx, `drop schema if exists `+schema+` cascade`); err != nil {
 			t.Errorf("drop schema: %v", err)
 		}
@@ -50,7 +52,7 @@ func newDBApp(t *testing.T) *app {
 	if _, err := db.Exec(ctx, schemaSQL); err != nil {
 		t.Fatalf("schema: %v", err)
 	}
-	return &app{cfg: config{JWTSecret: []byte("test-secret-test-secret-test-secret")}, db: db, now: time.Now}
+	return a
 }
 
 func newTestUser(t *testing.T, a *app) user {
