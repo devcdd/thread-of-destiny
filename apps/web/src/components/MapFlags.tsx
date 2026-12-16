@@ -100,11 +100,12 @@ export const FlagMarker = ({
   );
 };
 
-/** 깃발을 누르면 지도 아래쪽에 뜨는 카드. 색을 고르거나 뽑는다 */
+/** 깃발을 누르면 지도 아래쪽에 뜨는 카드. 이름을 눌러 고치고, 색을 고르거나 뽑는다 */
 export const FlagCard = ({
   flag,
   color,
   onColor,
+  onRename,
   onRemove,
   onClose,
 }: {
@@ -113,18 +114,21 @@ export const FlagCard = ({
   color: string;
   /** 색을 바꾼다. 실패하면 던져서 카드가 이유를 보여 주게 한다 */
   onColor: (flag: IMapFlag, color: string) => Promise<void>;
+  /** 이름을 고친다. 실패하면 던져서 카드가 이유를 보여 주게 한다 */
+  onRename: (flag: IMapFlag, name: string) => Promise<void>;
   onRemove: (flag: IMapFlag) => Promise<void>;
   onClose: () => void;
 }) => {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [isRemoving, setRemoving] = useState(false);
-  const pick = async (next: string) => {
-    if (next === color) return;
+  // 고치는 중인 이름. undefined면 이름을 글자로 보여 준다.
+  const [draftName, setDraftName] = useState<string>();
+  const run = async (task: () => Promise<void>) => {
     setIsBusy(true);
     setError(undefined);
     try {
-      await onColor(flag, next);
+      await task();
       haptic("light");
     } catch (reason) {
       haptic("error");
@@ -132,6 +136,20 @@ export const FlagCard = ({
     } finally {
       setIsBusy(false);
     }
+  };
+  const pick = (next: string) => {
+    if (next !== color) void run(() => onColor(flag, next));
+  };
+  const saveName = () => {
+    const name = draftName?.trim();
+    if (!name || name === flag.name) {
+      setDraftName(undefined);
+      return;
+    }
+    void run(async () => {
+      await onRename(flag, name);
+      setDraftName(undefined);
+    });
   };
   return (
     <>
@@ -146,7 +164,45 @@ export const FlagCard = ({
             <FlagIcon color={color} className="size-7" />
           </span>
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">
-            <span className="block truncate font-bold">{flag.name}</span>
+            {draftName === undefined ? (
+              <button
+                type="button"
+                aria-label={`${flag.name} 이름 고치기`}
+                onClick={() => {
+                  setError(undefined);
+                  setDraftName(flag.name);
+                }}
+                // 눌러서 고칠 수 있는 이름인 것을 점선 밑줄로 알린다.
+                className="block max-w-full truncate text-left font-bold underline decoration-ink/30 decoration-dotted underline-offset-4 active:opacity-60"
+              >
+                {flag.name}
+              </button>
+            ) : (
+              <form
+                className="flex items-center gap-1"
+                onSubmit={event => {
+                  event.preventDefault();
+                  saveName();
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label="깃발 이름"
+                  value={draftName}
+                  maxLength={FLAG_NAME_MAX}
+                  enterKeyHint="done"
+                  disabled={isBusy}
+                  onChange={event => setDraftName(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === "Escape") setDraftName(undefined);
+                  }}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 font-bold outline-none focus:border-ink/40"
+                />
+                <Button type="submit" size="sm" variant="primary" disabled={isBusy || !draftName.trim()}>
+                  저장
+                </Button>
+              </form>
+            )}
             {flag.address && flag.address !== flag.name && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{flag.address}</span>}
           </span>
           <button type="button" aria-label="닫기" onClick={onClose} className="-mt-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">

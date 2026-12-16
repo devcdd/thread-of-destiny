@@ -360,6 +360,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/map/live", a.requireCouple(a.touches(a.handleStopLive, areaMap)))
 	mux.HandleFunc("POST /api/map/flags", a.requireCouple(a.touches(a.handlePlantFlag, areaMap)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/color", a.requireCouple(a.touches(a.handleColorFlag, areaMap)))
+	mux.HandleFunc("PUT /api/map/flags/{id}/name", a.requireCouple(a.touches(a.handleRenameFlag, areaMap)))
 	mux.HandleFunc("DELETE /api/map/flags/{id}", a.requireCouple(a.touches(a.handleRemoveFlag, areaMap)))
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))

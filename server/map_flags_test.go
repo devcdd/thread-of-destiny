@@ -21,6 +21,9 @@ func flagRequest(t *testing.T, a *app, u user, method, id, body string) (int, ma
 		a.handleRemoveFlag(rec, r)
 	case method == http.MethodPut:
 		a.handleColorFlag(rec, r)
+	// 실제 경로는 PUT /api/map/flags/{id}/name이고, 여기서는 색 바꾸기와 가르려고 PATCH로 부른다.
+	case method == http.MethodPatch:
+		a.handleRenameFlag(rec, r)
 	default:
 		a.handlePlantFlag(rec, r)
 	}
@@ -87,6 +90,16 @@ func TestMapFlags(t *testing.T) {
 	}
 	if code, state = flagRequest(t, a, me, http.MethodPut, flag.ID, `{"color":""}`); code != http.StatusOK || state.Flags[0].Color != "" {
 		t.Fatalf("빈 색이면 꽂은 사람 색으로 되돌려야 한다: %d %+v", code, state.Flags)
+	}
+
+	if code, state = flagRequest(t, a, partner, http.MethodPatch, flag.ID, `{"name":"  우리 첫 데이트 "}`); code != http.StatusOK || state.Flags[0].Name != "우리 첫 데이트" {
+		t.Fatalf("상대가 꽂은 깃발 이름도 고칠 수 있고 앞뒤 공백은 다듬어야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPatch, flag.ID, `{"name":"  "}`); code != http.StatusBadRequest {
+		t.Fatalf("빈 이름은 400이어야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, stranger, http.MethodPatch, flag.ID, `{"name":"남의 깃발"}`); code != http.StatusNotFound {
+		t.Fatalf("다른 커플이 깃발 이름을 바꿨다: %d", code)
 	}
 
 	if code, _ := flagRequest(t, a, stranger, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {

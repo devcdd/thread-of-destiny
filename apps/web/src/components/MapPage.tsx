@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, plantFlag, removeFlag, setFlagColor, startTrip, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
+import { claimTrip, plantFlag, removeFlag, renameFlag, setFlagColor, startTrip, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -874,6 +874,15 @@ export const MapPage = ({
     }
   };
 
+  const rename = async (flag: IMapFlag, name: string) => {
+    try {
+      saveMapState(await renameFlag(flag.id, name));
+    } catch (error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
+      throw error;
+    }
+  };
+
   const pullOut = async (flag: IMapFlag) => {
     try {
       saveMapState(await removeFlag(flag.id));
@@ -1215,7 +1224,16 @@ export const MapPage = ({
           <FoodPlaceCard food={selectedFood} today={me.today} onEdit={food => setEditingFoodId(food.id)} onClose={() => setSelectedFoodId(undefined)} />
         )}
         {selectedFlag && showsFlags && isMapReady && !notice && (
-          <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
+          <FlagCard
+            // 다른 깃발을 고르면 고치던 이름을 버리고 새로 띄운다.
+            key={selectedFlag.id}
+            flag={selectedFlag}
+            color={flagColor(selectedFlag)}
+            onColor={recolor}
+            onRename={rename}
+            onRemove={pullOut}
+            onClose={() => setSelectedFlagId(undefined)}
+          />
         )}
         {isMapReady && !notice && !hidesPeople && trips.length > 0 && (
           <TripButtons

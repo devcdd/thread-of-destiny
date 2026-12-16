@@ -67,8 +67,8 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, address := strings.TrimSpace(body.Name), strings.TrimSpace(body.Address)
-	if name == "" || utf8.RuneCountInString(name) > flagNameMaxRunes {
-		writeError(w, http.StatusBadRequest, "깃발 이름을 40자 안으로 적어 주세요")
+	if !validFlagName(name) {
+		writeError(w, http.StatusBadRequest, flagNameError)
 		return
 	}
 	if utf8.RuneCountInString(address) > locationLabelMaxRunes || !validCoordinate(body.Lat, body.Lng) {
@@ -89,6 +89,38 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.flagPushes.add(u, id, a.now(), a.sendFlagPush)
+	a.writeMapState(w, r)
+}
+
+const flagNameError = "깃발 이름을 40자 안으로 적어 주세요"
+
+func validFlagName(name string) bool {
+	return name != "" && utf8.RuneCountInString(name) <= flagNameMaxRunes
+}
+
+// PUT /api/map/flags/{id}/name — 깃발 이름을 고친다. 상대가 꽂은 것도 고칠 수 있다.
+func (a *app) handleRenameFlag(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if !validFlagName(name) {
+		writeError(w, http.StatusBadRequest, flagNameError)
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `update map_flags set name = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, name)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
+		return
+	}
 	a.writeMapState(w, r)
 }
 

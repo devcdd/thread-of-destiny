@@ -1271,6 +1271,10 @@ export const plantFlag = (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng
 export const setFlagColor = (id: string, color: string) =>
   request<IMapState>(`/api/map/flags/${id}/color`, { method: "PUT", body: JSON.stringify({ color }) });
 
+/** 깃발 이름을 고친다. 상대가 꽂은 것도 고칠 수 있다 */
+export const renameFlag = (id: string, name: string) =>
+  request<IMapState>(`/api/map/flags/${id}/name`, { method: "PUT", body: JSON.stringify({ name }) });
+
 /** 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다 */
 export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${id}`, { method: "DELETE" });
 
