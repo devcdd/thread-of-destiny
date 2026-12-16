@@ -4,6 +4,7 @@ import type { IPin, ITripLabel } from "./mapTrip";
 import type { TFlagMark } from "../api";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
+import { Character } from "./character/Character";
 import { Avatar, cx, HeartIcon } from "./ui";
 
 // 지도 위 마커의 생김새. 카카오 JavaScript 지도(MapPage)는 이것을 그대로 띄우고,
@@ -13,11 +14,18 @@ export const PIN_SIZE = 48;
 // 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 흔들리며 기우는 아이콘과 그림자에 닿지 않게 가장자리에서 10px 띄운다.
 export const LABEL_GAP = 34;
 
-export const PinFace = ({ pin }: { pin: IPin }) => (
-  <span className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
-    <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
-  </span>
-);
+export const PinFace = ({ pin }: { pin: IPin }) =>
+  pin.character ? (
+    <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
+      {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
+      <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
+      <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} plain className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+    </span>
+  ) : (
+    <span className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
+      <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
+    </span>
+  );
 
 /** 깃발 마커. 흰 동그라미(40px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
  * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(34px)로 그린다 */

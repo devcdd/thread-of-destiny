@@ -1,4 +1,5 @@
 import type { ILatLng, IMapState, IMapTrip, IUser } from "../api";
+import type { ICharacterSpec } from "./character/parts.js";
 import { formatTravelTime, ratioBetween, regionAt, TRAVELERS, tripPaceAt, tripRatio, type IMeetPace } from "../travel";
 
 // 지도 화면의 카카오 JavaScript 지도(MapPage)와 iOS 앱의 네이티브 지도(NativeMapLayer)가 같이 쓰는 계산이다.
@@ -11,6 +12,8 @@ export interface IPin {
   color: string;
   lat: number;
   lng: number;
+  /** 주면 프로필 사진 대신 연인 키우기 캐릭터로 그린다 */
+  character?: ICharacterSpec;
 }
 
 /** 지도 위의 한 곳. 좌표이거나, 두 사람을 이은 실을 따라 ratio(0~1)만큼 간 곳이다. 실 위의 자리는 지도마다 실을 긋는 평면이 달라서 그리는 쪽이 푼다 */

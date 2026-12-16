@@ -188,6 +188,8 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
   const [first, second] = pins;
   const isApart = second !== undefined && first !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
   const sceneKey = JSON.stringify([pins.map(pin => [pin.who, pin.lat, pin.lng, pin.color, pin.user.nickname, pin.user.avatarUrl]), threadColor()]);
+  // 캐릭터로 바꿔 그리는 것은 생김새만 바뀌어서 화면을 다시 맞추지 않고 핀만 다시 보낸다.
+  const lookKey = JSON.stringify(pins.map(pin => pin.character ?? null));
   const fittedScene = useRef("");
   useEffect(() => {
     const isStacked = second !== undefined && !isApart;
@@ -211,8 +213,8 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
       threadColor: threadColor(),
       ...fit,
     });
-    // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey와 legacyFlagsKey로 가린다.
-  }, [sceneKey, legacyFlagsKey]);
+    // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey, lookKey, legacyFlagsKey로 가린다.
+  }, [sceneKey, lookKey, legacyFlagsKey]);
 
   // 방향 부채꼴을 따로 받아 지도에서 돌리는 앱인지. 그런 앱은 내 방향을 나침반에서 바로 받아서 웹이 방향마다 그림을 새로 뜨지 않는다.
   // 앱에 물어보는 동안은 undefined라 점을 보내지 않는다.
