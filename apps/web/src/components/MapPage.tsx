@@ -1306,13 +1306,13 @@ export const MapPage = ({
             aria-busy={isLocating}
             onClick={locate}
             className={cx(
-              "absolute left-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              followed === FOLLOW_ME && "ring-[3px] ring-[#3b82f6]",
+              "absolute left-3 z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              followed === FOLLOW_ME && "ring-[2.5px] ring-[#3b82f6]",
               // 왼쪽 아래 가는 것 알약이 있으면 그 위에 둔다.
               !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
             )}
           >
-            <LocateIcon className={cx("size-9", isLocating && "animate-pulse")} />
+            <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
           </button>
         )}
         {isMapReady && !notice && usesMyPosition && myPosition && me.partner && (
@@ -1323,12 +1323,12 @@ export const MapPage = ({
             aria-pressed={isSharing}
             onClick={toggleShare}
             className={cx(
-              "absolute left-[4.25rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              isSharing && "ring-[3px] ring-[#3b82f6]",
+              "absolute left-[3.75rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              isSharing && "ring-[2.5px] ring-[#3b82f6]",
               !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
             )}
           >
-            <EyeIcon isSlashed={!isSharing} className="size-9" />
+            <EyeIcon isSlashed={!isSharing} className="size-7" />
           </button>
         )}
         {selectedFood && isMapReady && !notice && (
