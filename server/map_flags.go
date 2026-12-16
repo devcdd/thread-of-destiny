@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -36,16 +37,18 @@ type mapFlag struct {
 	Color string `json:"color"`
 	// 두 사람이 남긴 메모. 없으면 빈 문자열이다.
 	Memo string `json:"memo"`
+	// 깃발에 단 표시. flagMarkOrder 순서이고 없으면 빈 배열이다.
+	Marks []string `json:"marks"`
 }
 
 func mapFlagsOf(ctx context.Context, q rowsQueryer, u user) ([]mapFlag, error) {
-	rows, err := q.Query(ctx, `select id::text, name, address, lat, lng, user_id = $2, coalesce(color, ''), memo from map_flags where couple_id = $1 order by created_at, id`, *u.CoupleID, u.ID)
+	rows, err := q.Query(ctx, `select id::text, name, address, lat, lng, user_id = $2, coalesce(color, ''), memo, marks from map_flags where couple_id = $1 order by created_at, id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapFlag, error) {
 		var f mapFlag
-		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo)
+		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks)
 		return f, err
 	})
 }
@@ -173,6 +176,53 @@ func (a *app) handleMemoFlag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tag, err := a.db.Exec(r.Context(), `update map_flags set memo = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, memo)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
+		return
+	}
+	a.writeMapState(w, r)
+}
+
+// 화면이 이 순서로 배지를 그린다. apps/web/src/api.ts의 FLAG_MARKS와 같아야 한다.
+var flagMarkOrder = []string{"visited", "star", "heart"}
+
+// cleanFlagMarks는 겹친 것을 빼고 flagMarkOrder 순서로 맞춘다. 모르는 표시가 섞여 있으면 false다.
+func cleanFlagMarks(raw []string) ([]string, bool) {
+	wanted := map[string]bool{}
+	for _, mark := range raw {
+		if !slices.Contains(flagMarkOrder, mark) {
+			return nil, false
+		}
+		wanted[mark] = true
+	}
+	marks := []string{}
+	for _, mark := range flagMarkOrder {
+		if wanted[mark] {
+			marks = append(marks, mark)
+		}
+	}
+	return marks, true
+}
+
+// PUT /api/map/flags/{id}/marks — 깃발에 단 표시를 통째로 바꾼다. 빈 배열이면 모두 뗀다. 상대가 꽂은 것도 바꿀 수 있다.
+func (a *app) handleMarkFlag(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Marks []string `json:"marks"`
+	}
+	if err := readJSON(r, &body, 1<<10); err != nil {
+		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	marks, ok := cleanFlagMarks(body.Marks)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "표시가 올바르지 않습니다")
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `update map_flags set marks = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, marks)
 	if err != nil {
 		a.internalError(w, r, err)
 		return

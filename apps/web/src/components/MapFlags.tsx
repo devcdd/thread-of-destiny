@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { IMapFlag, IPlace, TPlantFlag } from "../api";
+import { FLAG_MARKS, type IMapFlag, type IPlace, type TFlagMark, type TPlantFlag } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import { continueHeading } from "../heading";
@@ -10,7 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Doodle } from "./character/PetIcons";
 import type { ILatLng } from "../api";
-import { FlagMark, MyLocationDot } from "./mapMarkers";
+import { FLAG_MARK_ICONS, FlagMark, MyLocationDot } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
 import { FlagIcon } from "./TravelIcons";
@@ -73,6 +73,40 @@ export const MapLayerToggle = ({ layers, shown, onToggle }: { layers: TMapLayers
   </div>
 );
 
+export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 곳", star: "가보고 싶은 곳", heart: "좋았던 곳" };
+
+/** 고른 표시 중 하나라도 단 깃발만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
+export const matchesFlagFilter = (flag: IMapFlag, filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => flag.marks?.includes(mark));
+
+/** 지도 오른쪽 위 스위치 밑에서 깃발을 표시로 거른다. 여러 개 고르면 그중 하나라도 단 깃발을 보여 준다 */
+export const FlagMarkFilter = ({ filter, onToggle }: { filter: readonly TFlagMark[]; onToggle: (mark: TFlagMark) => void }) => (
+  <div
+    data-map-block
+    role="group"
+    aria-label="표시로 깃발 거르기"
+    // 스위치(높이 3rem) 밑에 0.5rem 띄워 붙인다.
+    className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 z-10 flex gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
+  >
+    {FLAG_MARKS.map(mark => {
+      const Icon = FLAG_MARK_ICONS[mark];
+      const isOn = filter.includes(mark);
+      return (
+        <button
+          key={mark}
+          type="button"
+          aria-label={`${FLAG_MARK_LABELS[mark]}만 보기`}
+          aria-pressed={isOn}
+          onClick={() => onToggle(mark)}
+          // 별이 노랑이라 켜짐을 스위치처럼 노랑 바탕으로 칠하지 않고 테두리로 알린다.
+          className={cx("flex size-9 items-center justify-center rounded-full transition-colors active:opacity-60", isOn ? "bg-white shadow-[inset_0_0_0_2px_#2d2b28]" : "opacity-55")}
+        >
+          <Icon className="size-6" />
+        </button>
+      );
+    })}
+  </div>
+);
+
 /** 카카오 JavaScript 지도 위의 깃발. 누르면 이름을 띄우거나 감춘다 */
 export const FlagMarker = ({
   maps,
@@ -108,7 +142,7 @@ export const FlagMarker = ({
       className="block active:opacity-60"
       style={nudge && { transform: `translate(${nudge.x}px, ${nudge.y}px)` }}
     >
-      <FlagMark name={flag.name} color={color} isSelected={isSelected} isPaired={nudge !== undefined} />
+      <FlagMark name={flag.name} color={color} marks={flag.marks} isSelected={isSelected} isPaired={nudge !== undefined} />
     </button>,
     holder,
   );
@@ -121,6 +155,7 @@ export const FlagCard = ({
   onColor,
   onRename,
   onMemo,
+  onMarks,
   onRemove,
   onClose,
 }: {
@@ -133,6 +168,8 @@ export const FlagCard = ({
   onRename: (flag: IMapFlag, name: string) => Promise<void>;
   /** 메모를 고친다. 빈 문자열이면 지운다. 실패하면 던진다 */
   onMemo: (flag: IMapFlag, memo: string) => Promise<void>;
+  /** 단 표시를 통째로 바꾼다. 실패하면 던진다 */
+  onMarks: (flag: IMapFlag, marks: TFlagMark[]) => Promise<void>;
   onRemove: (flag: IMapFlag) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -159,6 +196,11 @@ export const FlagCard = ({
   };
   const pick = (next: string) => {
     if (next !== color) void run(() => onColor(flag, next));
+  };
+  const marks = flag.marks ?? [];
+  const toggleMark = (mark: TFlagMark) => {
+    const next = marks.includes(mark) ? marks.filter(candidate => candidate !== mark) : FLAG_MARKS.filter(candidate => candidate === mark || marks.includes(candidate));
+    void run(() => onMarks(flag, next));
   };
   const saveName = () => {
     const name = draftName?.trim();
@@ -287,6 +329,28 @@ export const FlagCard = ({
             </span>
           </form>
         )}
+        <div role="group" aria-label="깃발 표시" className="mt-2.5 grid grid-cols-3 gap-1.5">
+          {FLAG_MARKS.map(mark => {
+            const Icon = FLAG_MARK_ICONS[mark];
+            const isOn = marks.includes(mark);
+            return (
+              <button
+                key={mark}
+                type="button"
+                aria-pressed={isOn}
+                disabled={isBusy}
+                onClick={() => toggleMark(mark)}
+                className={cx(
+                  "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.75rem] font-bold transition-colors active:opacity-60",
+                  isOn ? "bg-paper text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)]" : "text-muted",
+                )}
+              >
+                <Icon className={cx("size-6", !isOn && "opacity-45")} />
+                {FLAG_MARK_LABELS[mark]}
+              </button>
+            );
+          })}
+        </div>
         <div role="radiogroup" aria-label="깃발 색" className="mt-3 flex justify-between px-0.5">
           {PALETTE.map(swatch => (
             <button

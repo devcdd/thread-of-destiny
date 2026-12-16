@@ -319,6 +319,28 @@ export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   light: LightIcon,
 };
 
+/** 갔던 곳 표시. 추가 버튼의 더하기와 같은 초록 동그라미에 손으로 그은 체크다 */
+export const VisitedMarkIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24.4 4.6c10.6-.2 19 8 18.8 19-.2 10.6-8.4 19.2-19.2 19C13.4 42.4 5 34 5.2 23.4 5.4 12.8 13.8 4.8 24.4 4.6Z" fill="#7cc576" strokeWidth={3.2} />
+    <path d="M14.6 24.8l6.8 6.6 12.4-13.8" stroke="#ffffff" strokeWidth={5.4} />
+  </Doodle>
+);
+
+/** 가보고 싶은 곳 표시. 지도 스위치가 켜졌을 때와 같은 노랑의 별이다 */
+export const StarMarkIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 4.8l5.8 12 13 1.6-9.6 9.2 2.6 13L24 34.2l-11.8 6.4 2.6-13-9.6-9.2 13-1.6Z" fill="#f6cf5f" strokeWidth={3} />
+  </Doodle>
+);
+
+/** 좋았던 곳 표시. 애정 레벨과 같은 분홍 하트다 */
+export const HeartMarkIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 42c-9.4-6.2-17.6-12-17.6-20.4 0-5.4 3.8-9.2 8.6-9.2 4 0 7.2 2.6 9 6.6 1.8-4 5-6.6 9-6.6 4.8 0 8.6 3.8 8.6 9.2C41.6 30 33.4 35.8 24 42Z" fill="#f3a6b8" strokeWidth={3} />
+  </Doodle>
+);
+
 /** 지도 오른쪽 아래 추가 버튼의 귀퉁이에 붙이는 작은 더하기. 삐뚤빼뚤한 초록 동그라미에 손으로 그은 십자다 */
 export const AddBadgeIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

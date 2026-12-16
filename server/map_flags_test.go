@@ -27,6 +27,9 @@ func flagRequest(t *testing.T, a *app, u user, method, id, body string) (int, ma
 	// 실제 경로는 PUT /api/map/flags/{id}/memo다.
 	case method == "MEMO":
 		a.handleMemoFlag(rec, r)
+	// 실제 경로는 PUT /api/map/flags/{id}/marks다.
+	case method == "MARKS":
+		a.handleMarkFlag(rec, r)
 	default:
 		a.handlePlantFlag(rec, r)
 	}
@@ -129,6 +132,22 @@ func TestMapFlags(t *testing.T) {
 	}
 	if code, _ := flagRequest(t, a, stranger, "MEMO", flag.ID, `{"memo":"남의 메모"}`); code != http.StatusNotFound {
 		t.Fatalf("다른 커플이 깃발 메모를 바꿨다: %d", code)
+	}
+
+	if len(flag.Marks) != 0 {
+		t.Fatalf("새로 꽂은 깃발은 표시가 없어야 한다: %+v", flag.Marks)
+	}
+	if code, state = flagRequest(t, a, partner, "MARKS", flag.ID, `{"marks":["heart","visited","heart"]}`); code != http.StatusOK || strings.Join(state.Flags[0].Marks, ",") != "visited,heart" {
+		t.Fatalf("상대가 꽂은 깃발에도 표시를 달고, 겹친 것은 빼고 정해진 순서로 남겨야 한다: %d %+v", code, state.Flags)
+	}
+	if code, state = flagRequest(t, a, me, "MARKS", flag.ID, `{"marks":[]}`); code != http.StatusOK || len(state.Flags[0].Marks) != 0 {
+		t.Fatalf("빈 배열이면 표시를 모두 떼야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, "MARKS", flag.ID, `{"marks":["visited","crown"]}`); code != http.StatusBadRequest {
+		t.Fatalf("모르는 표시는 400이어야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, stranger, "MARKS", flag.ID, `{"marks":["star"]}`); code != http.StatusNotFound {
+		t.Fatalf("다른 커플이 깃발 표시를 바꿨다: %d", code)
 	}
 
 	if code, _ := flagRequest(t, a, stranger, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {

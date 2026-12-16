@@ -1257,7 +1257,14 @@ export interface IMapFlag {
   color?: string;
   /** 두 사람이 남긴 메모. 없으면 빈 문자열이고 예전 서버는 보내지 않는다 */
   memo?: string;
+  /** 깃발에 단 표시. FLAG_MARKS 순서이고 예전 서버는 보내지 않는다 */
+  marks?: TFlagMark[];
 }
+
+/** 깃발에 다는 표시. 서버 map_flags.go의 flagMarkOrder와 같은 순서다 */
+export const FLAG_MARKS = ["visited", "star", "heart"] as const;
+
+export type TFlagMark = (typeof FLAG_MARKS)[number];
 
 export const getMap = () => request<IMapState>("/api/map");
 
@@ -1279,6 +1286,10 @@ export const setFlagColor = (id: string, color: string) =>
 /** 깃발 메모를 고친다. 빈 문자열이면 지운다. 상대가 꽂은 것도 고칠 수 있다 */
 export const setFlagMemo = (id: string, memo: string) =>
   request<IMapState>(`/api/map/flags/${id}/memo`, { method: "PUT", body: JSON.stringify({ memo }) });
+
+/** 깃발에 단 표시를 통째로 바꾼다. 빈 배열이면 모두 뗀다. 상대가 꽂은 것도 바꿀 수 있다 */
+export const setFlagMarks = (id: string, marks: TFlagMark[]) =>
+  request<IMapState>(`/api/map/flags/${id}/marks`, { method: "PUT", body: JSON.stringify({ marks }) });
 
 /** 깃발 이름을 고친다. 상대가 꽂은 것도 고칠 수 있다 */
 export const renameFlag = (id: string, name: string) =>

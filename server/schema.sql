@@ -551,6 +551,8 @@ create index if not exists map_flags_couple on map_flags (couple_id, created_at)
 -- 깃발에서 고른 색(#rrggbb). 비어 있으면 꽂은 사람의 색으로 그린다.
 alter table map_flags add column if not exists color text;
 alter table map_flags add column if not exists memo text not null default '';
+-- 깃발에 단 표시. visited(갔던 곳), star(가보고 싶은 곳), heart(좋았던 곳)를 이 순서로 둔다.
+alter table map_flags add column if not exists marks text[] not null default '{}';
 
 -- 지도에서 위치 공유를 켠 동안의 기기 위치. 사람마다 마지막 한 줄만 두고, 2분 넘게 새 위치가 없으면 서버가 지운다(live_location.go).
 create table if not exists live_locations (

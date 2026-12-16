@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { formatTravelTime } from "../travel";
 import type { IPin, ITripLabel } from "./mapTrip";
-import { BoostFlameIcon, FlagIcon, type TIcon } from "./TravelIcons";
+import type { TFlagMark } from "../api";
+import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Avatar, cx, HeartIcon } from "./ui";
 
@@ -20,7 +21,22 @@ export const PinFace = ({ pin }: { pin: IPin }) => (
 
 /** 깃발 마커. 흰 동그라미(40px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
  * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(34px)로 그린다 */
-export const FlagMark = ({ name, color, isSelected, isPaired = false }: { name: string; color: string; isSelected: boolean; isPaired?: boolean }) => (
+export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
+
+export const FlagMark = ({
+  name,
+  color,
+  marks = [],
+  isSelected,
+  isPaired = false,
+}: {
+  name: string;
+  color: string;
+  /** 오른쪽 아래에 겹쳐 다는 표시. 뒤의 것이 앞의 것 위에 온다 */
+  marks?: readonly TFlagMark[];
+  isSelected: boolean;
+  isPaired?: boolean;
+}) => (
   <span className={cx("relative block", isPaired ? "size-[34px]" : "size-10")}>
     {isSelected && (
       <span
@@ -35,6 +51,14 @@ export const FlagMark = ({ name, color, isSelected, isPaired = false }: { name: 
     <span className="flex size-full items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_1px_4px_rgb(0_0_0/0.35)]">
       <FlagIcon color={color} className={isPaired ? "size-6" : "size-7"} />
     </span>
+    {marks.length > 0 && (
+      <span className="absolute -right-1.5 -bottom-1.5 flex">
+        {marks.map((mark, index) => {
+          const Icon = FLAG_MARK_ICONS[mark];
+          return <Icon key={mark} className={cx(isPaired ? "size-4" : "size-[18px]", index > 0 && "-ml-2")} />;
+        })}
+      </span>
+    )}
   </span>
 );
 
