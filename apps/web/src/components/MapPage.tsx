@@ -1002,7 +1002,7 @@ export const MapPage = ({
     if (zoom && map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
     map.panTo(point);
   };
-  // 지도 위 마커는 보던 축척을 두고 옮기기만 하고, 아래 목록과 왼쪽 아래 버튼은 확대까지 한다.
+  // 멀리 보고 있으면 FOCUS_LEVEL까지 확대하고, 이미 가까이 보고 있으면 축척을 그대로 둔다. 따라가는 수단은 보던 축척을 두고 옮기기만 한다.
   const moveTo = (spot: TMapSpot) => focus(spot, { zoom: false });
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
   const showFlag = (flag: IMapFlag) => {
@@ -1059,7 +1059,7 @@ export const MapPage = ({
     setGuideOpen(false);
     setSelectedFlagId(undefined);
     setSelectedFoodId(food.id);
-    moveTo(food.place);
+    zoomTo(food.place);
   };
   /** 지도의 깃발을 누르면 이름과 색 고르기 카드를 띄우며 그리로 옮기고, 이미 고른 깃발이면 닫는다 */
   const pressFlag = (flag: IMapFlag) => {
@@ -1072,7 +1072,7 @@ export const MapPage = ({
     setGuideOpen(false);
     setSelectedFoodId(undefined);
     setSelectedFlagId(flag.id);
-    moveTo(flag);
+    zoomTo(flag);
   };
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
   const followMe = (at: ILatLng) => {
@@ -1175,7 +1175,7 @@ export const MapPage = ({
     }
     if (kind === "pin") {
       const pin = pins.find(candidate => candidate.who === key);
-      if (pin) moveTo(pin);
+      if (pin) zoomTo(pin);
       return;
     }
     const trip = trips.find(candidate => candidate.id === key);
@@ -1414,7 +1414,7 @@ export const MapPage = ({
           </p>
         )}
       </section>
-      {lookedPins.map(pin => createPortal(<Pin pin={pin} onFocus={moveTo} />, holders[pin.who], pin.who))}
+      {lookedPins.map(pin => createPortal(<Pin pin={pin} onFocus={zoomTo} />, holders[pin.who], pin.who))}
       {maps &&
         map &&
         !notice &&
