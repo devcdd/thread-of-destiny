@@ -28,6 +28,8 @@ type place struct {
 	Address string  `json:"address"`
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
+	// 찾는 사람의 기기 위치에서 떨어진 거리(m). 위치를 같이 보내 가게 이름으로 찾은 곳에만 있다.
+	DistanceM *int `json:"distanceM,omitempty"`
 }
 
 // 등록한 위치. 지도에 찍을 수 있게 좌표도 내려 준다. 좌표는 저장할 때 roundCoordinate로 줄인 값이다.
@@ -68,10 +70,25 @@ type kakaoDocument struct {
 	} `json:"road_address"`
 	X string `json:"x"`
 	Y string `json:"y"`
+	// 요청에 x, y를 보냈을 때만 온다. 미터 단위 숫자 문자열이다.
+	Distance string `json:"distance"`
 }
 
-func (a *app) kakaoLocal(ctx context.Context, kind, query string, size int) ([]kakaoDocument, error) {
-	endpoint := fmt.Sprintf("%s/v2/local/search/%s.json?%s", a.kakaoLocalBase, kind, url.Values{"query": {query}, "size": {strconv.Itoa(size)}}.Encode())
+// kakaoNearRadius는 가까운 순으로 찾을 때의 반경(m)이다. 카카오가 받는 가장 큰 값이라, 그 밖의 가게는 가까운 순 결과에 들지 않는다.
+const kakaoNearRadius = 20000
+
+// near가 있으면 결과마다 그 자리에서의 거리가 붙는다. byDistance면 near에서 kakaoNearRadius 안을 가까운 순으로 찾는다. 주소 검색은 near를 쓰지 않는다.
+func (a *app) kakaoLocal(ctx context.Context, kind, query string, size int, near *latLng, byDistance bool) ([]kakaoDocument, error) {
+	params := url.Values{"query": {query}, "size": {strconv.Itoa(size)}}
+	if near != nil {
+		params.Set("x", strconv.FormatFloat(near.Lng, 'f', 6, 64))
+		params.Set("y", strconv.FormatFloat(near.Lat, 'f', 6, 64))
+		if byDistance {
+			params.Set("sort", "distance")
+			params.Set("radius", strconv.Itoa(kakaoNearRadius))
+		}
+	}
+	endpoint := fmt.Sprintf("%s/v2/local/search/%s.json?%s", a.kakaoLocalBase, kind, params.Encode())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -100,45 +117,85 @@ func (a *app) kakaoLocal(ctx context.Context, kind, query string, size int) ([]k
 	return body.Documents, nil
 }
 
+// searchKey는 이름을 견줄 때 쓰는 꼴이다. 띄어쓰기와 대소문자는 보지 않는다.
+func searchKey(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), "")) }
+
 // searchPlaces는 주소로 먼저 찾고, 가게나 건물 이름으로도 찾아 이어 붙인다.
-func (a *app) searchPlaces(ctx context.Context, query string) ([]place, error) {
-	addresses, err := a.kakaoLocal(ctx, "address", query, 5)
+// near가 있으면 이름이 검색어와 똑같은 곳, 이름에 검색어가 든 가까운 가게, 주소, 나머지 이름 검색 결과 순으로 둔다.
+// 카카오의 가까운 순 검색은 검색어와 조금만 겹쳐도 가까우면 앞에 둬서("서울역"에 강남역 가게), 이름에 검색어가 든 곳만 가까운 순으로 쓴다.
+func (a *app) searchPlaces(ctx context.Context, query string, near *latLng) ([]place, error) {
+	addresses, err := a.kakaoLocal(ctx, "address", query, 5, nil, false)
 	if err != nil {
 		return nil, err
 	}
-	keywords, err := a.kakaoLocal(ctx, "keyword", query, placeResultsMax)
+	keywords, err := a.kakaoLocal(ctx, "keyword", query, placeResultsMax, near, false)
 	if err != nil {
 		return nil, err
+	}
+	var nearby []kakaoDocument
+	if near != nil {
+		if nearby, err = a.kakaoLocal(ctx, "keyword", query, placeResultsMax, near, true); err != nil {
+			return nil, err
+		}
 	}
 	seen := map[string]bool{}
 	out := []place{}
-	add := func(label, address, x, y string) {
+	add := func(label, address, x, y, distance string) {
 		lng, errX := strconv.ParseFloat(x, 64)
 		lat, errY := strconv.ParseFloat(y, 64)
 		if label == "" || errX != nil || errY != nil || !validCoordinate(lat, lng) || seen[label] || len(out) >= placeResultsMax {
 			return
 		}
 		seen[label] = true
-		out = append(out, place{Label: label, Address: address, Lat: lat, Lng: lng})
+		p := place{Label: label, Address: address, Lat: lat, Lng: lng}
+		if m, err := strconv.Atoi(distance); err == nil {
+			p.DistanceM = &m
+		}
+		out = append(out, p)
+	}
+	addKeyword := func(d kakaoDocument) {
+		address := d.RoadAddressName
+		if address == "" {
+			address = d.AddressName
+		}
+		add(d.PlaceName, address, d.X, d.Y, d.Distance)
+	}
+	key := searchKey(query)
+	for _, d := range keywords {
+		if near != nil && searchKey(d.PlaceName) == key {
+			addKeyword(d)
+		}
+	}
+	for _, d := range nearby {
+		if strings.Contains(searchKey(d.PlaceName), key) {
+			addKeyword(d)
+		}
 	}
 	for _, d := range addresses {
 		road := ""
 		if d.RoadAddress != nil {
 			road = d.RoadAddress.AddressName
 		}
-		add(d.AddressName, road, d.X, d.Y)
+		add(d.AddressName, road, d.X, d.Y, "")
 	}
 	for _, d := range keywords {
-		address := d.RoadAddressName
-		if address == "" {
-			address = d.AddressName
-		}
-		add(d.PlaceName, address, d.X, d.Y)
+		addKeyword(d)
 	}
 	return out, nil
 }
 
-// GET /api/location/search?q= — 카카오 로컬 API로 주소와 장소를 찾는다. 키는 서버에만 둔다.
+// parseNear는 검색 요청의 lat, lng를 읽는다. 둘 중 하나라도 없거나 틀리면 위치 없이 찾는다.
+func parseNear(q url.Values) *latLng {
+	lat, errLat := strconv.ParseFloat(q.Get("lat"), 64)
+	lng, errLng := strconv.ParseFloat(q.Get("lng"), 64)
+	if errLat != nil || errLng != nil || !validCoordinate(lat, lng) {
+		return nil
+	}
+	return &latLng{Lat: lat, Lng: lng}
+}
+
+// GET /api/location/search?q=&lat=&lng= — 카카오 로컬 API로 주소와 장소를 찾는다. 키는 서버에만 둔다.
+// lat, lng는 찾는 사람의 기기 위치이고 가까운 순으로 고르는 데만 쓰고 남기지 않는다.
 func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" || utf8.RuneCountInString(query) > locationQueryMaxRunes {
@@ -153,7 +210,7 @@ func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
 		tooManyRequests(w, wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
 		return
 	}
-	places, err := a.searchPlaces(r.Context(), query)
+	places, err := a.searchPlaces(r.Context(), query, parseNear(r.URL.Query()))
 	if errors.Is(err, errLocalSearchOff) {
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 		return

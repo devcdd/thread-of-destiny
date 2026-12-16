@@ -620,6 +620,12 @@ begin
     end if;
 end $$;
 
+-- 먹었거나 먹으러 갈 곳. 장소 검색에서 고른 곳이고, place_label이 없으면 장소를 안 고른 음식이다. 지도의 먹도감 표시가 이 좌표를 쓴다.
+alter table food_items add column if not exists place_label text;
+alter table food_items add column if not exists place_address text;
+alter table food_items add column if not exists place_lat double precision;
+alter table food_items add column if not exists place_lng double precision;
+
 -- 공휴일. 서버가 천문연 특일 정보에서 받아 해마다 통째로 바꾼다(holidays.go). 캘린더 화면에만 보이고 ics에는 넣지 않는다.
 -- 어린이날과 부처님오신날처럼 하루에 둘이 겹칠 수 있어서 날짜와 이름을 함께 키로 쓴다.
 create table if not exists holidays (

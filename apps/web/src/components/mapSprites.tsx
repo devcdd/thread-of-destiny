@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FlagMark, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { FlagMark, FoodMark, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
 import { FLAG_FOOT, type TIcon } from "./TravelIcons";
 
@@ -41,6 +41,13 @@ export const flagSprite = (props: { name: string; color: string; isSelected: boo
   sprite(
     <div className="absolute top-0 left-0" style={{ transform: `translate(${-FLAG_FOOT.x * 100}%, ${-FLAG_FOOT.y * 100}%)` }}>
       <FlagMark {...props} />
+    </div>,
+  );
+
+export const foodSprite = (props: { name: string; isEaten: boolean; isSelected: boolean }) =>
+  sprite(
+    <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
+      <FoodMark {...props} />
     </div>,
   );
 

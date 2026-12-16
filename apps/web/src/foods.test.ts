@@ -29,6 +29,7 @@ const food = (name: string, eatenOn: string | null): IFoodItem => ({
   eatenOn,
   photo: null,
   categories: [],
+  place: null,
 });
 
 const foods = [food("마라탕", "2026-12-01"), food("훠궈", null), food("소금빵", "2026-12-05")];

@@ -15,6 +15,9 @@ describe("parseRoute", () => {
     expect(parseRoute("/settings/stats/voices?who=partner")).toEqual({ name: "stats-voices", who: "partner" });
     expect(parseRoute("/settings/stats/voices?who=both")).toEqual({ name: "stats-voices" });
     expect(parseRoute("/settings/map")).toEqual({ name: "map" });
+    expect(parseRoute("/settings/map?food=0f8fad5b-d9cb-469f-a165-70867728950e")).toEqual({ name: "map", food: "0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(parseRoute("/gifts/foods?food=0f8fad5b-d9cb-469f-a165-70867728950e")).toEqual({ name: "foods", food: "0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(parseRoute("/gifts/foods?food=nope")).toEqual({ name: "foods" });
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });

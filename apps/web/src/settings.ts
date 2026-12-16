@@ -84,16 +84,15 @@ export const useFoodSort = () => {
   return [sort, setSort] as const;
 };
 
-/** 지도에 찾아가기와 깃발 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기만 띄운다 */
+/** 지도에 찾아가기, 깃발, 먹도감 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기만 띄운다 */
 export const useMapLayers = () => {
   const [layers, setLayers] = useState<TMapLayers>(() => {
     const saved = read(MAP_LAYERS_KEY)?.split(",") ?? [];
-    const travel = saved.includes("travel");
-    const flag = saved.includes("flag");
-    return travel || flag ? { travel, flag } : { travel: true, flag: false };
+    const layers = { travel: saved.includes("travel"), flag: saved.includes("flag"), food: saved.includes("food") };
+    return layers.travel || layers.flag || layers.food ? layers : { travel: true, flag: false, food: false };
   });
   useEffect(() => {
-    const on = (["travel", "flag"] as const).filter(layer => layers[layer]);
+    const on = (["travel", "flag", "food"] as const).filter(layer => layers[layer]);
     write(MAP_LAYERS_KEY, on.join(","));
   }, [layers]);
   return [layers, setLayers] as const;

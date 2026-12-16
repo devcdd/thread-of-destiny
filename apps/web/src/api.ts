@@ -53,6 +53,8 @@ export interface IPlace {
   address: string;
   lat: number;
   lng: number;
+  /** 찾을 때 보낸 내 위치에서 떨어진 거리(m). 위치를 보내 가게 이름으로 찾은 곳에만 있다 */
+  distanceM?: number;
 }
 
 /** grant는 운영자 지급 알림이라 설정에서 끄는 목록에는 없다 */
@@ -338,8 +340,11 @@ export const pokePartner = (count: number, keepalive = false) =>
 /** 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 찌른 적이 없으면 receivedAt이 null */
 export const getReceivedPoke = () => request<{ receivedAt: string | null; count: number }>("/api/couple/poke");
 
-export const searchPlaces = (q: string) =>
-  request<{ places: IPlace[] }>(`/api/location/search?q=${encodeURIComponent(q)}`).then(({ places }) => places);
+/** near를 주면 가게 이름 검색을 그 자리에서 가까운 순으로 한다. 서버는 이 위치를 남기지 않는다 */
+export const searchPlaces = (q: string, near?: ILatLng) =>
+  request<{ places: IPlace[] }>(
+    `/api/location/search?${new URLSearchParams({ q, ...(near && { lat: near.lat.toFixed(4), lng: near.lng.toFixed(4) }) })}`,
+  ).then(({ places }) => places);
 
 export const setMyLocation = (place: IPlace) => request<ILocation>("/api/me/location", { method: "PUT", body: JSON.stringify(place) });
 
@@ -1129,6 +1134,8 @@ export interface IFoodItem {
   eatenOn: string | null;
   photo: IPhoto | null;
   categories: TFoodCategory[];
+  /** 먹었거나 먹으러 갈 곳. 안 골랐으면 null */
+  place: IPlace | null;
 }
 
 export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "asian" | "dessert";
@@ -1138,6 +1145,7 @@ export interface IFoodInput {
   memo: string;
   eatenOn: string | null;
   categories: TFoodCategory[];
+  place: IPlace | null;
 }
 
 /** 담은 순서대로 온다. 이 순서가 도감 번호다 */

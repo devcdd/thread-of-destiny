@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -32,26 +34,48 @@ type foodItem struct {
 	EatenOn    *string  `json:"eatenOn"`
 	Photo      *photo   `json:"photo"`
 	Categories []string `json:"categories"`
+	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
+	Place *foodPlace `json:"place"`
 }
 
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories`
+// 장소 검색(/api/location/search)에서 고른 곳이다.
+type foodPlace struct {
+	Label   string  `json:"label"`
+	Address string  `json:"address"`
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+}
 
-func foodDest(f *foodItem, photoID **string, width, height **int) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, photoID, width, height, &f.Categories}
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng`
+
+type foodScanned struct {
+	photoID             *string
+	width, height       *int
+	placeLabel, address *string
+	lat, lng            *float64
+}
+
+func foodDest(f *foodItem, x *foodScanned) []any {
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
 func scanFood(row pgx.Row, extra ...any) (foodItem, error) {
 	var (
-		f             foodItem
-		photoID       *string
-		width, height *int
+		f foodItem
+		x foodScanned
 	)
-	if err := row.Scan(append(foodDest(&f, &photoID, &width, &height), extra...)...); err != nil {
+	if err := row.Scan(append(foodDest(&f, &x), extra...)...); err != nil {
 		return f, err
 	}
-	if photoID != nil && width != nil && height != nil {
-		p := photo{ID: *photoID, Width: *width, Height: *height}
+	if x.placeLabel != nil && x.lat != nil && x.lng != nil {
+		f.Place = &foodPlace{Label: *x.placeLabel, Lat: *x.lat, Lng: *x.lng}
+		if x.address != nil {
+			f.Place.Address = *x.address
+		}
+	}
+	if x.photoID != nil && x.width != nil && x.height != nil {
+		p := photo{ID: *x.photoID, Width: *x.width, Height: *x.height}
 		p.URL, p.ThumbURL = photoURLs(p.ID)
 		f.Photo = &p
 	}
@@ -99,6 +123,8 @@ type foodInput struct {
 	EatenOn *string `json:"eatenOn"`
 	// 카테고리를 모르는 예전 화면은 보내지 않는다. 그때 고치면 원래 카테고리를 그대로 둔다.
 	Categories *[]string `json:"categories"`
+	// 장소를 모르는 예전 화면은 보내지 않아서 원래 장소를 둔다. null이면 장소를 뺀다.
+	Place json.RawMessage `json:"place"`
 }
 
 type cleanFood struct {
@@ -106,6 +132,34 @@ type cleanFood struct {
 	eatenOn    *day
 	// nil이면 보내지 않은 것이다.
 	categories []string
+	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
+	placeSent bool
+	place     *foodPlace
+}
+
+// cleanFoodPlace는 보낸 장소 JSON을 읽는다. 없거나 null이면 nil이다.
+func cleanFoodPlace(raw json.RawMessage) (*foodPlace, error) {
+	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, nil
+	}
+	var p foodPlace
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, errors.New("장소를 읽지 못했습니다")
+	}
+	p.Label, p.Address = strings.TrimSpace(p.Label), strings.TrimSpace(p.Address)
+	if p.Label == "" || utf8.RuneCountInString(p.Label) > locationLabelMaxRunes || utf8.RuneCountInString(p.Address) > locationLabelMaxRunes || !validCoordinate(p.Lat, p.Lng) {
+		return nil, errors.New("장소가 올바르지 않습니다")
+	}
+	p.Lat, p.Lng = roundCoordinate(p.Lat), roundCoordinate(p.Lng)
+	return &p, nil
+}
+
+// placeArgs는 장소 네 열에 넣을 값이다. 장소가 없으면 모두 NULL이다.
+func (c cleanFood) placeArgs() []any {
+	if c.place == nil {
+		return []any{nil, nil, nil, nil}
+	}
+	return []any{c.place.Label, c.place.Address, c.place.Lat, c.place.Lng}
 }
 
 func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFood, ok bool) {
@@ -124,6 +178,10 @@ func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFoo
 	}
 	if err == nil && body.Categories != nil {
 		in.categories, err = cleanCategories(*body.Categories, foodCategories)
+	}
+	if err == nil {
+		in.placeSent = len(body.Place) > 0
+		in.place, err = cleanFoodPlace(body.Place)
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -164,8 +222,9 @@ func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) {
 	}
 	name, eatenOn := in.name, in.eatenOn
 	u := currentUser(r)
-	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories)
-		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}')) returning `+foodCols, u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories))
+	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10) returning `+foodCols,
+		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.placeArgs()...)...))
 	if !a.respondFoodError(w, r, err) {
 		return
 	}
@@ -186,10 +245,12 @@ func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) {
 	name := in.name
 	u := currentUser(r)
 	var newlyEaten bool
-	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories)
+	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories),
+			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,
+			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories), &newlyEaten)
+		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.placeArgs()...)...), &newlyEaten)
 	if !a.respondFoodError(w, r, err) {
 		return
 	}

@@ -44,7 +44,7 @@ export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort) 
 export const searchFoods = <T extends IFoodItem>(items: T[], query: string) => {
   const key = query.replace(/\s+/g, "").toLowerCase();
   if (key === "") return items;
-  return items.filter(item => `${item.name}${item.memo}`.replace(/\s+/g, "").toLowerCase().includes(key));
+  return items.filter(item => `${item.name}${item.memo}${item.place?.label ?? ""}`.replace(/\s+/g, "").toLowerCase().includes(key));
 };
 
 export const countFoods = (items: IFoodItem[]) => {

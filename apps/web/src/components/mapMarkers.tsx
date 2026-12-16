@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { formatTravelTime } from "../travel";
 import type { IPin, ITripLabel } from "./mapTrip";
 import { BoostFlameIcon, FLAG_FOOT, FlagIcon, type TIcon } from "./TravelIcons";
+import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Avatar, cx, HeartIcon } from "./ui";
 
 // 지도 위 마커의 생김새. 카카오 JavaScript 지도(MapPage)는 이것을 그대로 띄우고,
@@ -30,6 +31,26 @@ export const FlagMark = ({ name, color, isSelected }: { name: string; color: str
       </span>
     )}
     <FlagIcon color={color} className="block size-10 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
+  </span>
+);
+
+/** 장소를 붙인 먹도감 음식 마커. 상자는 40px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄우고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
+export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten: boolean; isSelected: boolean }) => (
+  <span className="relative block size-10">
+    {isSelected && (
+      <span className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full bg-card px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+        {name}
+      </span>
+    )}
+    {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+    <span
+      className={cx(
+        "flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
+        isEaten ? "border-2 border-[#4a9a52]" : "border-2 border-dashed border-ink/40",
+      )}
+    >
+      <FoodBookIcon className="size-7" />
+    </span>
   </span>
 );
 

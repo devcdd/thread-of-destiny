@@ -1,21 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { searchPlaces, type IMapFlag, type IPlace } from "../api";
+import type { IMapFlag, IPlace } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Doodle } from "./character/PetIcons";
 import type { ILatLng } from "../api";
 import { FlagMark, MyLocationDot } from "./mapMarkers";
+import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
 import { FLAG_FOOT, FlagIcon } from "./TravelIcons";
 import { Button, CloseIcon, cx, Modal } from "./ui";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
 
-/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기다 */
-export type TMapLayer = "travel" | "flag";
+/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식이다 */
+export type TMapLayer = "travel" | "flag" | "food";
+
+export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food"];
 
 export type TMapLayers = Record<TMapLayer, boolean>;
 
@@ -24,6 +28,7 @@ const errorText = (reason: unknown) => (reason instanceof Error ? reason.message
 const LAYERS: { id: TMapLayer; label: string }[] = [
   { id: "travel", label: "상대방 찾아가기" },
   { id: "flag", label: "깃발 꽂기" },
+  { id: "food", label: "먹도감" },
 ];
 
 /** 스위치의 찾아가기 쪽 아이콘. 구불구불한 빨간 실 */
@@ -33,8 +38,10 @@ const ThreadIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 지도 오른쪽 위에서 찾아가기와 깃발 꽂기를 하나씩 켜고 끄는 아이콘 두 개짜리 스위치. 둘 다 켜면 겹쳐 본다 */
-export const MapLayerToggle = ({ layers, onToggle }: { layers: TMapLayers; onToggle: (layer: TMapLayer) => void }) => (
+const LAYER_ICONS: Record<TMapLayer, ({ className }: { className?: string }) => ReactNode> = { travel: ThreadIcon, flag: FlagIcon, food: FoodBookIcon };
+
+/** 지도 오른쪽 위에서 찾아가기, 깃발, 먹도감을 하나씩 켜고 끄는 스위치. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다 */
+export const MapLayerToggle = ({ layers, shown, onToggle }: { layers: TMapLayers; shown: readonly TMapLayer[]; onToggle: (layer: TMapLayer) => void }) => (
   <div
     data-map-block
     role="group"
@@ -42,7 +49,9 @@ export const MapLayerToggle = ({ layers, onToggle }: { layers: TMapLayers; onTog
     // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
     className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 flex gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
   >
-    {LAYERS.map(({ id, label }) => (
+    {LAYERS.filter(({ id }) => shown.includes(id)).map(({ id, label }) => {
+      const Icon = LAYER_ICONS[id];
+      return (
       <button
         key={id}
         type="button"
@@ -51,9 +60,10 @@ export const MapLayerToggle = ({ layers, onToggle }: { layers: TMapLayers; onTog
         onClick={() => onToggle(id)}
         className={cx("flex size-10 items-center justify-center rounded-full transition-colors active:opacity-60", layers[id] ? "bg-[#f6cf5f]" : "opacity-55")}
       >
-        {id === "travel" ? <ThreadIcon className="size-8" /> : <FlagIcon className="size-8" />}
+        <Icon className="size-8" />
       </button>
-    ))}
+      );
+    })}
   </div>
 );
 
@@ -205,12 +215,15 @@ interface IFlagDialogProps {
   /** 꽂아 둔 깃발을 골랐다. 지도가 그 자리로 간다 */
   onShow: (flag: IMapFlag) => void;
   onClose: () => void;
+  near: IPlaceSearchProps["near"];
+  nearStatus: IPlaceSearchProps["nearStatus"];
+  onAskNear: () => void;
 }
 
 /** 깃발 꽂기 팝업. 주소나 장소를 찾아 고르고, 이름을 고쳐서 꽂는다. 꽂아 둔 깃발을 보고 뽑는 것도 여기서 한다 */
-export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose }: IFlagDialogProps) => {
+export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose, near, nearStatus, onAskNear }: IFlagDialogProps) => {
   const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<IPlace[]>();
+  const [memo] = useState<IPlaceSearchMemo>(() => ({ query: "" }));
   const [picked, setPicked] = useState<IPlace>();
   const [name, setName] = useState("");
   const [isBusy, setIsBusy] = useState(false);
@@ -229,7 +242,6 @@ export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose 
       setIsBusy(false);
     }
   };
-  const search = () => run(async () => setPlaces(await searchPlaces(query.trim())));
   const pick = (place: IPlace) => {
     setError(undefined);
     setPicked(place);
@@ -278,65 +290,30 @@ export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose 
   return (
     <>
       <Modal label="깃발 꽂기" title="깃발 꽂기" dismissible={!query} onClose={onClose}>
-        <form
-          className="flex gap-2"
-          onSubmit={event => {
-            event.preventDefault();
-            if (query.trim()) void search();
-          }}
-        >
-          <input
-            value={query}
-            maxLength={60}
-            enterKeyHint="search"
-            placeholder="주소나 장소 이름"
-            onChange={event => setQuery(event.target.value)}
-            className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
-          />
-          <Button type="submit" variant="primary" size="lg" disabled={isBusy || !query.trim()}>
-            찾기
-          </Button>
-        </form>
-        {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-        {places && (
-          <ul className="mt-2 flex flex-col rounded-xl border border-line">
-            {places.length === 0 && <li className="px-4 py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
-            {places.map(place => (
-              <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
-                <button type="button" onClick={() => pick(place)} className="w-full px-4 py-2.5 text-left hover:bg-paper active:bg-paper">
-                  <span className="block truncate">{place.label}</span>
-                  {place.address && place.address !== place.label && <span className="block truncate text-[0.8rem] text-muted">{place.address}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!places && (
-          <>
-            <p className="mt-5 text-[0.85rem] text-muted">{flags.length > 0 ? `꽂아 둔 깃발 ${flags.length}개` : "찾은 곳을 고르면 지도에 깃발을 꽂아요. 꽂은 깃발은 상대 지도에도 보여요."}</p>
-            {flags.length > 0 && (
-              <ul className="mt-1 flex flex-col">
-                {flags.map(flag => (
-                  <li key={flag.id} className="flex items-center gap-1">
-                    <button type="button" onClick={() => onShow(flag)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
-                      {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
-                        <FlagIcon color={colorOf(flag)} className="size-7" />
-                      </span>
-                      <span className="min-w-0 flex-1 leading-tight">
-                        <span className="block truncate font-bold">{flag.name}</span>
-                        {flag.address && flag.address !== flag.name && <span className="block truncate text-[0.8rem] text-muted">{flag.address}</span>}
-                      </span>
-                    </button>
-                    <Button variant="ghost" size="sm" aria-label={`${flag.name} 깃발 뽑기`} onClick={() => setRemoving(flag)}>
-                      뽑기
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        <PlaceSearch near={near} nearStatus={nearStatus} onAskNear={onAskNear} onPick={pick} onQueryChange={setQuery} memo={memo}>
+          <p className="mt-5 text-[0.85rem] text-muted">{flags.length > 0 ? `꽂아 둔 깃발 ${flags.length}개` : "찾은 곳을 고르면 지도에 깃발을 꽂아요. 꽂은 깃발은 상대 지도에도 보여요."}</p>
+          {flags.length > 0 && (
+            <ul className="mt-1 flex flex-col">
+              {flags.map(flag => (
+                <li key={flag.id} className="flex items-center gap-1">
+                  <button type="button" onClick={() => onShow(flag)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
+                    {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+                      <FlagIcon color={colorOf(flag)} className="size-7" />
+                    </span>
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate font-bold">{flag.name}</span>
+                      {flag.address && flag.address !== flag.name && <span className="block truncate text-[0.8rem] text-muted">{flag.address}</span>}
+                    </span>
+                  </button>
+                  <Button variant="ghost" size="sm" aria-label={`${flag.name} 깃발 뽑기`} onClick={() => setRemoving(flag)}>
+                    뽑기
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PlaceSearch>
       </Modal>
       {removing && (
         <ConfirmDialog

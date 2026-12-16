@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import type { ILatLng, IMapTrip } from "../api";
 import { nativeApp, onNativeEvent, supports } from "../nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
-import { flagSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { flagSprite, foodSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 
@@ -28,6 +28,8 @@ export interface INativeFlag {
   name: string;
   color: string;
   isSelected: boolean;
+  /** 먹도감 음식이면 깃발 대신 먹도감 그림으로 그린다. 앱에는 깃발과 같은 통로로 보내서 앱을 고치지 않아도 된다 */
+  food?: { isEaten: boolean };
 }
 
 // 깃발을 따로 받지 못하는 예전 앱에는 깃발을 핀에 섞어 보내고, 누른 것이 깃발인지 이 머리말로 가린다.
@@ -162,7 +164,8 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
   useEffect(() => {
     void supports("mapFlags").then(setHasFlagLayer);
   }, []);
-  const flagItems = () => flags.map(({ id, lat, lng, ...look }) => ({ id, lat, lng, sprite: flagSprite(look) }));
+  const flagItems = () =>
+    flags.map(({ id, lat, lng, food, ...look }) => ({ id, lat, lng, sprite: food ? foodSprite({ name: look.name, isEaten: food.isEaten, isSelected: look.isSelected }) : flagSprite(look) }));
   const flagsKey = JSON.stringify(flags);
   // 예전 앱은 핀을 모두 화면에 넣어 맞춰서, 깃발이 멀리 있으면 처음 화면이 그만큼 넓게 잡힌다.
   const legacyFlagsKey = hasFlagLayer === false ? flagsKey : "";

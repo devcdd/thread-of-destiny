@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodItem, type IMe, type TFoodCategory } from "../../api";
+import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodItem, type IMe, type IPlace, type TFoodCategory } from "../../api";
 import {
   cleanFoodName,
   countFoods,
@@ -19,9 +19,12 @@ import {
 import { haptic } from "../../haptics";
 import { heicToJpeg, isHeicFile } from "../../heic";
 import { josa } from "../../josa";
+import { useMyPosition } from "../../myPosition";
 import { queryKeys, useFoods } from "../../queries";
+import { navigate } from "../../router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "../../resizePhoto";
 import { ImageViewer } from "../ImageViewer";
+import { PlaceSearch } from "../PlaceSearch";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
@@ -44,8 +47,8 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 먹고 싶은 음식을 직접 담고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감 */
-export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
+/** 두 사람이 먹고 싶은 음식을 직접 담고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. openFoodId를 주면 그 음식을 열어 둔다 */
+export const FoodDex = ({ me, colors, openFoodId }: { me: IMe; colors: IColors; openFoodId?: string }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
   const error = foodsQuery.error?.message;
@@ -60,6 +63,14 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const counts = countFoods(items ?? []);
   const filtered = numbered && filterFoods(numbered, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
+  // 지도의 먹도감 카드에서 들어왔으면 목록이 온 뒤에 한 번만 그 음식을 연다.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!openFoodId || openedRef.current || !numbered) return;
+    openedRef.current = true;
+    const food = numbered.find(candidate => candidate.id === openFoodId);
+    if (food) setEditing(food);
+  }, [openFoodId, numbered]);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -281,6 +292,7 @@ const FoodEditor = ({
   const [name, setName] = useState(item?.name ?? "");
   const [memo, setMemo] = useState(item?.memo ?? "");
   const [categories, setCategories] = useState<TFoodCategory[]>(item?.categories ?? []);
+  const [place, setPlace] = useState<IPlace | null>(item?.place ?? null);
   const [status, setStatus] = useState<"wish" | "eaten">(item?.eatenOn ? "eaten" : "wish");
   const [eatenOn, setEatenOn] = useState(item?.eatenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
@@ -327,7 +339,7 @@ const FoodEditor = ({
     if (!canSave) return;
     setIsBusy(true);
     setError(undefined);
-    const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories };
+    const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories, place };
     try {
       const saved = savedId ? await updateFood(savedId, input) : await createFood(input);
       setSavedId(saved.id);
@@ -445,6 +457,13 @@ const FoodEditor = ({
             className={FIELD}
           />
         </label>
+        <FoodPlaceField
+          place={place}
+          isEaten={isEaten}
+          // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
+          onShowOnMap={item?.place && place === item.place ? () => navigate(`/settings/map?food=${item.id}`) : undefined}
+          onChange={setPlace}
+        />
         {!isEaten ? null : photoUrl ? (
           <div className="relative overflow-hidden rounded-2xl bg-line">
             <button type="button" aria-label="사진 크게 보기" onClick={() => setIsViewing(true)} className="block w-full">
@@ -526,5 +545,77 @@ const FoodEditor = ({
         />
       )}
     </Modal>
+  );
+};
+
+/** 먹었거나 먹으러 갈 곳. 처음에는 버튼만 두고, 누르면 그때 장소 검색창을 펴고 기기 위치를 받는다 */
+const FoodPlaceField = ({
+  place,
+  isEaten,
+  onShowOnMap,
+  onChange,
+}: {
+  place: IPlace | null;
+  isEaten: boolean;
+  onShowOnMap: (() => void) | undefined;
+  onChange: (place: IPlace | null) => void;
+}) => {
+  const [isSearching, setIsSearching] = useState(false);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[0.9rem] font-bold">
+        {isEaten ? "먹은 곳" : "먹으러 갈 곳"} <span className="font-normal text-muted">안 골라도 돼요</span>
+      </span>
+      {isSearching ? (
+        <FoodPlaceSearch
+          onPick={next => {
+            haptic("soft");
+            onChange(next);
+            setIsSearching(false);
+          }}
+          onCancel={() => setIsSearching(false)}
+        />
+      ) : place ? (
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-card py-2 pr-2 pl-4">
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate font-bold">{place.label}</span>
+            {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
+          </span>
+          {onShowOnMap && (
+            <Button size="sm" onClick={onShowOnMap}>
+              지도
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setIsSearching(true)}>
+            바꾸기
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+            빼기
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsSearching(true)}
+          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink"
+        >
+          <span className="text-[1.2rem] leading-none">+</span>
+          장소 찾기
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** 검색창을 펼 때만 기기 위치를 받게 따로 둔다. 이미 허락했으면 바로 가까운 순으로 찾는다 */
+const FoodPlaceSearch = ({ onPick, onCancel }: { onPick: (place: IPlace) => void; onCancel: () => void }) => {
+  const { position, status, request } = useMyPosition();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <PlaceSearch autoFocus near={position} nearStatus={status} onAskNear={() => void request()} onPick={onPick} />
+      <Button size="sm" variant="ghost" className="self-end" onClick={onCancel}>
+        그만 찾기
+      </Button>
+    </div>
   );
 };

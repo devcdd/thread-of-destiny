@@ -437,7 +437,7 @@ const AppBody = () => {
       case "stats-voices":
         return <StatsVoicesPage me={current} colors={colors} who={route.who} />;
       case "map":
-        return <MapPage me={current} colors={colors} />;
+        return <MapPage me={current} colors={colors} focusFoodId={route.food} />;
       case "gifts":
         return <GiftsPage me={current} colors={colors} />;
       case "gift-box":
@@ -445,7 +445,7 @@ const AppBody = () => {
       case "gift-shop":
         return <GiftShopPage me={current} colors={colors} />;
       case "foods":
-        return <FoodDex me={current} colors={colors} />;
+        return <FoodDex me={current} colors={colors} openFoodId={route.food} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":

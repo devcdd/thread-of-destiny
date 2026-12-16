@@ -9,7 +9,8 @@ import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from
 import { haptic } from "../haptics";
 import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
-import { queryKeys, useGifts, useMapState } from "../queries";
+import { queryKeys, useFoods, useGifts, useMapState } from "../queries";
+import { navigate } from "../router";
 import { useMapLayers } from "../settings";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -17,7 +18,8 @@ import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho }
 import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FlagCard, FlagDialog, FlagMarker, MapLayerToggle, MyLocationMarker, type TMapLayer } from "./MapFlags";
+import { FlagCard, FlagDialog, FlagMarker, MAP_LAYERS, MapLayerToggle, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
@@ -561,7 +563,11 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 };
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
-export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
+// 앱 지도에는 깃발과 같은 통로로 보내서, 누른 것이 먹도감 음식인지 이 머리말로 가린다.
+const FOOD_MARK = "food-";
+
+/** focusFoodId를 주면 먹도감을 켜고 그 음식 자리로 간다 */
+export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: string; partner: string }; focusFoodId?: string }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
     ...(me.partner ? [{ who: "partner" as const, user: me.partner, color: colors.partner, location: me.partnerLocation }] : []),
@@ -592,6 +598,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
   // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
+  // 카드를 띄운 먹도감 음식. 깃발 카드와 같은 자리라 둘 중 하나만 고른다.
+  const [selectedFoodId, setSelectedFoodId] = useState<string>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
@@ -612,6 +620,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
   const flags = mapState?.flags ?? [];
+  const foodItems = useFoods().data?.items;
+  const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
   const boostMs = (mapState?.meetBoostSeconds ?? 0) * 1000;
   const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
@@ -641,13 +651,21 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const partner = pins.find(pin => pin.who === "partner");
   const distanceKm = me.distanceKm ?? undefined;
   const hasThread = isMapReady && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
-  // 찾아갈 실이 없으면 고를 것이 깃발 꽂기뿐이라 스위치를 숨기고 깃발만 띄운다.
-  const canTravel = hasThread && layers.travel;
-  const showsFlags = !hasThread || layers.flag;
-  // 찾아가기를 끄면 깃발만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없어 깃발뿐이면 내 사진은 둔다.
-  const hidesPeople = hasThread && !layers.travel;
-  // 내 위치와 위치 공유는 깃발을 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
-  const usesMyPosition = showsFlags;
+  // 찾아갈 실이 없으면 스위치에서 찾아가기를 빼고, 그래서 아무것도 안 켜졌으면 깃발을 띄운다.
+  const shownLayers: readonly TMapLayer[] = hasThread ? MAP_LAYERS : MAP_LAYERS.filter(layer => layer !== "travel");
+  const effectiveOf = (wanted: TMapLayers): TMapLayers => {
+    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food };
+    return next.travel || next.flag || next.food ? next : { ...next, flag: true };
+  };
+  const shown = effectiveOf(layers);
+  // hasThread를 앞에 둬야 TypeScript가 distanceKm를 좁혀 준다.
+  const canTravel = hasThread && shown.travel;
+  const showsFlags = shown.flag;
+  const showsFoods = shown.food;
+  // 찾아가기를 끄면 깃발과 먹도감만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없을 때는 내 사진은 둔다.
+  const hidesPeople = hasThread && !canTravel;
+  // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
+  const usesMyPosition = showsFlags || showsFoods;
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 
@@ -782,25 +800,29 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     toast("위치 공유를 멈췄어요");
   };
 
-  /** 스위치의 아이콘을 켜고 끈다. 둘 다 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
+  /** 스위치의 아이콘을 켜고 끈다. 모두 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
   const toggleLayer = (layer: TMapLayer) => {
-    const next = { ...layers, [layer]: !layers[layer] };
-    if (!next.travel && !next.flag) {
+    const wanted = { ...layers, [layer]: !shown[layer] };
+    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food };
+    if (!next.travel && !next.flag && !next.food) {
       haptic("warning");
       return;
     }
-    setLayers(next);
-    if (layer === "flag" && !next.flag) {
+    setLayers(wanted);
+    if (!next.flag) {
       setSelectedFlagId(undefined);
       setFlagDialogOpen(false);
-      // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 깃발을 켜기 전까지 멈출 방법이 없다.
+    }
+    if (!next.food) setSelectedFoodId(undefined);
+    if (!next.travel) setGuideOpen(false);
+    // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 켜기 전까지 멈출 방법이 없다.
+    if (!next.flag && !next.food) {
       if (followedId === FOLLOW_ME) setFollowedId(undefined);
       if (isSharing) {
         setSharing(false);
         toast("위치 공유를 멈췄어요");
       }
     }
-    if (layer === "travel" && !next.travel) setGuideOpen(false);
   };
 
   const flagColor = (flag: IMapFlag) => flag.color || (flag.mine ? colors.mine : colors.partner);
@@ -841,8 +863,35 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const moveTo = (spot: TMapSpot) => focus(spot, { zoom: false });
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
   const showFlag = (flag: IMapFlag) => {
+    setSelectedFoodId(undefined);
     setSelectedFlagId(flag.id);
     zoomTo(flag);
+  };
+  const selectedFood = showsFoods ? placedFoods.find(food => food.id === selectedFoodId) : undefined;
+  // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
+  const focusedFoodRef = useRef(false);
+  useEffect(() => {
+    if (!focusFoodId || focusedFoodRef.current || !isMapReady) return;
+    const food = placedFoods.find(candidate => candidate.id === focusFoodId);
+    if (!food) return;
+    focusedFoodRef.current = true;
+    setLayers(previous => ({ ...previous, food: true }));
+    setGuideOpen(false);
+    setSelectedFlagId(undefined);
+    setSelectedFoodId(food.id);
+    zoomTo(food.place);
+    // zoomTo는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
+  }, [focusFoodId, isMapReady, placedFoods]);
+  /** 지도의 먹도감 음식을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 것이면 닫는다 */
+  const pressFood = (food: TPlacedFood) => {
+    if (food.id === selectedFoodId) {
+      setSelectedFoodId(undefined);
+      return;
+    }
+    setGuideOpen(false);
+    setSelectedFlagId(undefined);
+    setSelectedFoodId(food.id);
+    moveTo(food.place);
   };
   /** 지도의 깃발을 누르면 이름과 색 고르기 카드를 띄우며 그리로 옮기고, 이미 고른 깃발이면 닫는다 */
   const pressFlag = (flag: IMapFlag) => {
@@ -852,6 +901,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     }
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
+    setSelectedFoodId(undefined);
     setSelectedFlagId(flag.id);
     moveTo(flag);
   };
@@ -944,6 +994,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
     const flagId = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
+    if (flagId?.startsWith(FOOD_MARK)) {
+      const food = placedFoods.find(candidate => candidate.id === flagId.slice(FOOD_MARK.length));
+      if (food) pressFood(food);
+      return;
+    }
     if (flagId !== undefined) {
       const flag = flags.find(candidate => candidate.id === flagId);
       if (flag) pressFlag(flag);
@@ -987,7 +1042,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             )}
           </div>
         )}
-        {hasThread && !notice && <MapLayerToggle layers={layers} onToggle={toggleLayer} />}
+        {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} onToggle={toggleLayer} />}
         <DoodleButton
           ref={backRef}
           data-map-block
@@ -1042,6 +1097,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
               aria-controls="travel-guide"
               onClick={() => {
                 setSelectedFlagId(undefined);
+                setSelectedFoodId(undefined);
                 setGuideOpen(open => !open);
               }}
               className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-card shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
@@ -1099,6 +1155,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           >
             <EyeIcon isSlashed={!isSharing} className="size-9" />
           </button>
+        )}
+        {selectedFood && isMapReady && !notice && (
+          <FoodPlaceCard food={selectedFood} today={me.today} onOpen={food => navigate(`/gifts/foods?food=${food.id}`)} onClose={() => setSelectedFoodId(undefined)} />
         )}
         {selectedFlag && showsFlags && isMapReady && !notice && (
           <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
@@ -1185,6 +1244,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         flags.map(flag => (
           <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
         ))}
+      {maps &&
+        map &&
+        !notice &&
+        showsFoods &&
+        placedFoods.map(food => <FoodMarker key={food.id} maps={maps} map={map} food={food} isSelected={food.id === selectedFoodId} onPress={pressFood} />)}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} />
@@ -1196,7 +1260,18 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         <NativeMapLayer
           containerRef={containerRef}
           pins={hidesPeople ? [] : pins}
-          flags={(showsFlags ? flags : []).map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
+          flags={[
+            ...(showsFlags ? flags : []).map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId })),
+            ...(showsFoods ? placedFoods : []).map(food => ({
+              id: FOOD_MARK + food.id,
+              lat: food.place.lat,
+              lng: food.place.lng,
+              name: food.name,
+              color: "",
+              isSelected: food.id === selectedFoodId,
+              food: { isEaten: food.eatenOn !== null },
+            })),
+          ]}
           me={usesMyPosition ? myPosition : undefined}
           heading={myHeading}
           partnerLive={partnerLive && { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner }}
@@ -1224,6 +1299,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             showFlag(flag);
           }}
           onClose={() => setFlagDialogOpen(false)}
+          near={myPosition}
+          nearStatus={positionStatus}
+          onAskNear={() => void requestPosition()}
         />
       )}
       {isAskingShare && (
