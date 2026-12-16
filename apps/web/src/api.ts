@@ -1228,6 +1228,23 @@ export interface IMapState {
   meetPauseSeconds?: number;
   /** 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 시간(초). 예전 서버는 보내지 않는다 */
   meetBoostSeconds?: number;
+  /** 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서이고 예전 서버는 보내지 않는다 */
+  flags?: IMapFlag[];
+}
+
+/** 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다 */
+export interface IMapFlag {
+  id: string;
+  /** 검색 결과의 이름이거나 꽂은 사람이 고쳐 쓴 이름 */
+  name: string;
+  /** 검색 결과의 주소. 없으면 빈 문자열 */
+  address: string;
+  lat: number;
+  lng: number;
+  /** 내가 꽂은 것인지 */
+  mine: boolean;
+  /** 깃발을 눌러 고른 색(#rrggbb). 고르지 않았으면 빈 문자열이고 꽂은 사람의 색으로 그린다. 예전 서버는 보내지 않는다 */
+  color?: string;
 }
 
 export const getMap = () => request<IMapState>("/api/map");
@@ -1235,6 +1252,17 @@ export const getMap = () => request<IMapState>("/api/map");
 /** 고른 수단을 상대에게 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다. 도착한 것을 아직 누르지 않았으면 409가 온다 */
 export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
+
+/** 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다 */
+export const plantFlag = (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng">) =>
+  request<IMapState>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
+
+/** 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */
+export const setFlagColor = (id: string, color: string) =>
+  request<IMapState>(`/api/map/flags/${id}/color`, { method: "PUT", body: JSON.stringify({ color }) });
+
+/** 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다 */
+export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${id}`, { method: "DELETE" });
 
 /** 도착한 내 것을 눌러 완주를 확인한다. reward는 이번에 받은 실타래이고 오늘 그 수단으로 이미 받았으면 0이다 */
 export const claimTrip = (id: string) => request<{ reward: number; points: number; map: IMapState }>(`/api/map/trips/${id}/claim`, { method: "POST" });

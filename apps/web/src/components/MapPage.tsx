@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, startTrip, type IGifts, type ILatLng, type ILocation, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
+import { claimTrip, plantFlag, removeFlag, setFlagColor, startTrip, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -13,10 +13,11 @@ import { queryKeys, useGifts, useMapState } from "../queries";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
-import { NativeMapLayer } from "./NativeMapLayer";
+import { FlagCard, FlagDialog, FlagMarker, MapModeToggle, type TMapMode } from "./MapFlags";
+import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { FlagIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -552,7 +553,7 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
   );
 };
 
-/** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍어 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
+/** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
@@ -580,12 +581,17 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isStarting, setIsStarting] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
+  const [chosenMode, setChosenMode] = useState<TMapMode>("travel");
+  const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
+  // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
+  const [selectedFlagId, setSelectedFlagId] = useState<string>();
   const queryClient = useQueryClient();
   const toast = useToast();
   const mapQuery = useMapState();
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
+  const flags = mapState?.flags ?? [];
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
   const boostMs = (mapState?.meetBoostSeconds ?? 0) * 1000;
   const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
@@ -611,6 +617,17 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     if (isNative === false) load();
   }, [isNative, load]);
   const isMapReady = isNative ? isNativeReady : maps !== undefined;
+  const mine = pins.find(pin => pin.who === "mine");
+  const partner = pins.find(pin => pin.who === "partner");
+  const distanceKm = me.distanceKm ?? undefined;
+  const hasThread = isMapReady && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
+  // 찾아갈 실이 없으면 고를 것이 깃발 꽂기뿐이라 스위치를 숨기고 깃발 꽂기로 둔다.
+  const mode: TMapMode = hasThread ? chosenMode : "flag";
+  const canTravel = hasThread && mode === "travel";
+  // 깃발 모드는 깃발만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없어 깃발 모드뿐이면 내 사진은 둔다.
+  const hidesPeople = hasThread && mode === "flag";
+  // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
+  const fittedSpots = useRef("");
 
   // 상대가 위치를 바꿔서 좌표가 달라졌을 때만 마커를 다시 찍고 화면을 맞춘다.
   const spots = pins.map(pin => `${pin.who}:${pin.lat},${pin.lng}`).join("|");
@@ -621,6 +638,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     const points = pins.map(pin => new maps.LatLng(pin.lat, pin.lng));
     const map = (mapRef.current ??= new maps.Map(container, { center: points[0]!, level: CLOSEST_LEVEL }));
     setMap(map);
+    if (hidesPeople) return;
+    const shouldFit = fittedSpots.current !== spots;
+    fittedSpots.current = spots;
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
@@ -641,16 +661,18 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((first.lat + second.lat) / 2, (first.lng + second.lng) / 2) });
         }
       };
-      fit();
+      if (shouldFit) fit();
       fitRef.current = fit;
     } else {
       fitRef.current = undefined;
-      map.setLevel(CLOSEST_LEVEL);
-      map.setCenter(points[0]!);
+      if (shouldFit) {
+        map.setLevel(CLOSEST_LEVEL);
+        map.setCenter(points[0]!);
+      }
     }
     return () => shapes.forEach(shape => shape.setMap(null));
     // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다.
-  }, [maps, spots, holders]);
+  }, [maps, spots, holders, hidesPeople]);
 
   // 글꼴이 늦게 들어오면 아래 칸 높이가 바뀌면서 지도 칸도 달라져서, 그때 타일을 다시 채운다.
   useEffect(() => {
@@ -661,10 +683,6 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     return () => observer.disconnect();
   }, [maps]);
 
-  const mine = pins.find(pin => pin.who === "mine");
-  const partner = pins.find(pin => pin.who === "partner");
-  const distanceKm = me.distanceKm ?? undefined;
-  const canTravel = isMapReady && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
 
   // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다.
   const partnerTripId = trips.find(trip => !trip.fromMe)?.id;
@@ -722,6 +740,38 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     }
   };
 
+  const plant = async (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng">) => {
+    const next = await plantFlag(flag);
+    saveMapState(next);
+    setFlagDialogOpen(false);
+    // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
+    const planted = next.flags?.findLast(candidate => candidate.mine);
+    if (planted) showFlag(planted);
+    toast("깃발을 꽂았어요");
+  };
+
+  const flagColor = (flag: IMapFlag) => flag.color || (flag.mine ? colors.mine : colors.partner);
+  const selectedFlag = flags.find(flag => flag.id === selectedFlagId);
+
+  const recolor = async (flag: IMapFlag, color: string) => {
+    try {
+      saveMapState(await setFlagColor(flag.id, color));
+    } catch (error) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
+      throw error;
+    }
+  };
+
+  const pullOut = async (flag: IMapFlag) => {
+    try {
+      saveMapState(await removeFlag(flag.id));
+    } catch (error) {
+      // 상대가 먼저 뽑았으면 목록을 새로 받아 그 깃발을 지운다.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
+      throw error;
+    }
+  };
+
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {
     setFollowedId(undefined);
     if (isNative) {
@@ -737,6 +787,21 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   // 지도 위 마커는 보던 축척을 두고 옮기기만 하고, 아래 목록과 왼쪽 아래 버튼은 확대까지 한다.
   const moveTo = (spot: TMapSpot) => focus(spot, { zoom: false });
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
+  const showFlag = (flag: IMapFlag) => {
+    setSelectedFlagId(flag.id);
+    zoomTo(flag);
+  };
+  /** 지도의 깃발을 누르면 이름과 색 고르기 카드를 띄우며 그리로 옮기고, 이미 고른 깃발이면 닫는다 */
+  const pressFlag = (flag: IMapFlag) => {
+    if (flag.id === selectedFlagId) {
+      setSelectedFlagId(undefined);
+      return;
+    }
+    // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
+    setGuideOpen(false);
+    setSelectedFlagId(flag.id);
+    moveTo(flag);
+  };
   const tripSpotNow = (trip: IMapTrip): TMapSpot => ({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
 
@@ -766,7 +831,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   };
 
   // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다.
-  const followed = trips.some(trip => trip.id === followedId) ? followedId : undefined;
+  const followed = !hidesPeople && trips.some(trip => trip.id === followedId) ? followedId : undefined;
   useEffect(() => {
     if (isNative && canNativeFollow) void nativeApp.map({ action: "follow", id: followed ?? null });
   }, [isNative, canNativeFollow, followed]);
@@ -779,9 +844,15 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     return () => maps.event.removeListener(map, "dragstart", stop);
   }, [maps, map]);
 
-  // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
+  // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 이름을 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
+    const flagId = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
+    if (flagId !== undefined) {
+      const flag = flags.find(candidate => candidate.id === flagId);
+      if (flag) pressFlag(flag);
+      return;
+    }
     if (kind === "pin") {
       const pin = pins.find(candidate => candidate.who === key);
       if (pin) moveTo(pin);
@@ -820,6 +891,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             )}
           </div>
         )}
+        {hasThread && !notice && <MapModeToggle mode={mode} onChange={setChosenMode} />}
         <DoodleButton
           ref={backRef}
           data-map-block
@@ -872,14 +944,32 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
               aria-label="상대방 찾아가기"
               aria-expanded={isGuideOpen}
               aria-controls="travel-guide"
-              onClick={() => setGuideOpen(open => !open)}
+              onClick={() => {
+                setSelectedFlagId(undefined);
+                setGuideOpen(open => !open);
+              }}
               className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-card shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
             >
               <QuestionIcon className="size-10" />
             </button>
           </>
         )}
-        {isMapReady && !notice && trips.length > 0 && (
+        {mode === "flag" && isMapReady && !notice && (
+          <button
+            data-map-block
+            type="button"
+            aria-label="깃발 꽂기"
+            onClick={() => setFlagDialogOpen(true)}
+            // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
+            className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+          >
+            <FlagIcon className="size-9" />
+          </button>
+        )}
+        {selectedFlag && isMapReady && !notice && (
+          <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
+        )}
+        {isMapReady && !notice && !hidesPeople && trips.length > 0 && (
           <TripButtons
             trips={trips}
             pace={pace}
@@ -928,6 +1018,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
       {maps &&
         map &&
         !notice &&
+        !hidesPeople &&
         trips.map(trip => (
           <TripMarker
             key={trip.id}
@@ -944,17 +1035,24 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             onFocus={spot => trip.id !== followed && moveTo(spot)}
           />
         ))}
-      {maps && map && !notice && mapState?.meeting && pauseMs > 0 && (
+      {maps &&
+        map &&
+        !notice &&
+        flags.map(flag => (
+          <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
+        ))}
+      {maps && map && !notice && !hidesPeople && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
       {isNative && pins.length > 0 && (
         <NativeMapLayer
           containerRef={containerRef}
-          pins={pins}
-          trips={trips}
+          pins={hidesPeople ? [] : pins}
+          flags={flags.map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
+          trips={hidesPeople ? [] : trips}
           pace={pace}
           clockOffset={clockOffset}
-          meeting={mapState?.meeting ?? null}
+          meeting={hidesPeople ? null : (mapState?.meeting ?? null)}
           colors={colors}
           isBlocked={Boolean(completed ?? switching) || isGuideHelpOpen}
           fitTop={fitTop}
@@ -962,6 +1060,19 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           onError={handleNativeError}
           onTap={handleNativeTap}
           onUnfollow={() => setFollowedId(undefined)}
+        />
+      )}
+      {isFlagDialogOpen && (
+        <FlagDialog
+          flags={flags}
+          colorOf={flagColor}
+          onPlant={plant}
+          onRemove={pullOut}
+          onShow={flag => {
+            setFlagDialogOpen(false);
+            showFlag(flag);
+          }}
+          onClose={() => setFlagDialogOpen(false)}
         />
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}

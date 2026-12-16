@@ -14,7 +14,8 @@ final class NativeMap: NSObject {
     private static let viewName = "map"
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
-    private static let layers = ["pins", "trips", "tripLabels", "meeting"]
+    // 뒤에 있을수록 위에 그린다. 깃발은 두 사람 사진과 가는 수단에 가리게 맨 밑에 둔다.
+    private static let layers = ["flags", "pins", "trips", "tripLabels", "meeting"]
     // moveAt을 다시 걸면 마커가 한 화면 멈춰서 따라가는 카메라까지 튄다. 그래서 빠르기가 바뀌는 때까지, 길면 이만큼(초) 앞까지 한 번에 걸어 두고
     // 남은 시간이 glideRenew초보다 짧아진 뒤에 온 소식에서 늘려 건다.
     private static let glideAhead = 3600.0
@@ -82,6 +83,7 @@ final class NativeMap: NSObject {
     private var isInteractive = false
     private var logoTop: CGFloat = 0
     private var scene: Scene?
+    private var flags: [Scene.Pin] = []
     private var trips: Trips?
     private var markers: [String: Marker] = [:]
     // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 그림의 serial이다.
@@ -115,6 +117,9 @@ final class NativeMap: NSObject {
         case "scene":
             scene = Scene(message)
             renderScene(fitTop: message["fitTop"] as? Double)
+        case "flags":
+            flags = (message["items"] as? [Any] ?? []).compactMap(Scene.Pin.init)
+            renderFlags()
         case "fit":
             stopFollowing()
             if let top = message["top"] as? Double { fit(top: top) }
@@ -169,6 +174,7 @@ final class NativeMap: NSObject {
         // 다시 열 때 지난 화면의 마커가 잠깐 보이지 않게 다 지운다.
         clearMarkers()
         scene = nil
+        flags = []
         trips = nil
         webView?.backgroundColor = .paper
         webView?.scrollView.backgroundColor = .paper
@@ -227,6 +233,7 @@ final class NativeMap: NSObject {
         _ = map.getShapeManager().addShapeLayer(layerID: "thread", zOrder: 10000)
         placeLogo()
         renderScene(fitTop: scene?.fitTop)
+        renderFlags()
         renderTrips()
         emit("map", ["event": "ready"])
     }
@@ -239,7 +246,18 @@ final class NativeMap: NSObject {
     /// 그림을 새로 떴을 때 그 그림을 기다리던 마커를 건다
     private func render() {
         renderScene(fitTop: nil)
+        renderFlags()
         renderTrips()
+    }
+
+    /// 깃발은 화면을 맞출 때 세지 않아서 핀과 따로 둔다
+    private func renderFlags() {
+        guard map != nil else { return }
+        for flag in flags {
+            placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: 0, at: flag.point)
+        }
+        removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
+        tidy()
     }
 
     private func renderScene(fitTop: Double?) {

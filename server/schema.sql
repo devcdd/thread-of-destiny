@@ -536,6 +536,20 @@ create table if not exists map_meetings (
     unique (trip_a, trip_b)
 );
 create index if not exists map_meetings_due on map_meetings (met_at) where sent_at is null;
+-- 지도에 꽂은 깃발. 주소 검색에서 고른 곳을 두 사람이 같이 본다. name은 꽂은 사람이 고쳐 쓸 수 있고 address는 검색 결과의 주소다.
+create table if not exists map_flags (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    name text not null,
+    address text not null default '',
+    lat double precision not null,
+    lng double precision not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists map_flags_couple on map_flags (couple_id, created_at);
+-- 깃발에서 고른 색(#rrggbb). 비어 있으면 꽂은 사람의 색으로 그린다.
+alter table map_flags add column if not exists color text;
 -- 상대가 나에게 한 일(콕 찌르기, 선물, 상태, 글과 댓글 같은 것)을 머리줄 종 목록에 보여 준다. 푸시와 같은 문구를 쓰고 사람마다 최근 inboxKept개만 둔다.
 create table if not exists inbox_items (
     id uuid primary key default gen_random_uuid(),

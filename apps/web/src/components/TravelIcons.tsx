@@ -14,6 +14,18 @@ export const QuestionIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 지도에 꽂는 깃발. 깃대 밑동이 FLAG_FOOT에 있고, 천은 꽂은 사람의 색으로 칠한다 */
+export const FlagIcon = ({ className, color = "#e8695a" }: { className?: string; color?: string }) => (
+  <Doodle className={className}>
+    <path d="M13.2 9.4c4.6-2.6 8.6 1.4 13.4-.2 3.2-1 6.2-1.8 9.6-.6-.4 5.2-.4 10.2 0 15.4-3.4-1.2-6.4-.4-9.6.6-4.8 1.6-8.8-2.4-13.4.2Z" fill={color} />
+    <path d="M13 6.4v36.4" strokeWidth={3} />
+    <path d="M7.6 43h10.8" />
+  </Doodle>
+);
+
+/** FlagIcon 상자 안에서 깃대 밑동이 놓인 자리(0~1). 지도 좌표에 이 점을 맞춘다 */
+export const FLAG_FOOT = { x: 13 / 48, y: 43 / 48 };
+
 /** 이것저것 탭의 지도 보기 버튼. 세 겹으로 접힌 종이 지도 위에 두 사람의 점을 빨간 실이 잇는다 */
 export const MapIcon: TIcon = ({ className }) => (
   <Doodle className={className}>

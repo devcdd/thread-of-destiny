@@ -22,6 +22,8 @@ enum NativeFeatures {
             "mapFollow",
             // 지도가 웹이 보낸 빠르기를 hold 동안 이어 가서 소식 사이에도 수단이 움직인다(NativeMap.swift의 glide). 웹은 이 값이 있으면 부스터를 쓰는 동안 소식을 덜 보낸다.
             "mapGlide",
+            // 지도에 꽂은 깃발을 핀과 따로 받아 그린다(NativeMap.swift의 flags). 웹은 이 값이 없으면 깃발을 핀에 섞어 보내서, 화면을 맞출 때 깃발까지 넣는다.
+            "mapFlags",
             // 왼쪽 끝에서 밀어 돌아가는 화면을 앱이 직접 민다(ScreenSlide.swift). 웹은 이 값이 있으면 직접 밀지 않고 state의 slideBack으로 켠다.
             "swipeBack",
             // 새 화면이 들어오는 것과 뒤로 가기 버튼으로 나가는 것도 앱이 옮긴다. 웹은 이 값이 있으면 CSS로 움직이지 않고 이 메시지를 보낸다.

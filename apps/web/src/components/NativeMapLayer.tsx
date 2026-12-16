@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import type { IMapTrip } from "../api";
 import { nativeApp, onNativeEvent, supports } from "../nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
-import { meetingHeartsSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { flagSprite, meetingHeartsSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 
@@ -20,9 +20,23 @@ const rectOf = (element: Element) => {
   return { x, y, width, height };
 };
 
+/** 지도에 꽂은 깃발 하나. color는 꽂은 사람의 색이다 */
+export interface INativeFlag {
+  id: string;
+  lat: number;
+  lng: number;
+  name: string;
+  color: string;
+  isSelected: boolean;
+}
+
+// 깃발을 따로 받지 못하는 예전 앱에는 깃발을 핀에 섞어 보내고, 누른 것이 깃발인지 이 머리말로 가린다.
+export const LEGACY_FLAG_PIN = "flag-";
+
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
+  flags: INativeFlag[];
   trips: IMapTrip[];
   pace: IMeetPace;
   clockOffset: number;
@@ -39,8 +53,8 @@ interface INativeMapLayerProps {
   onUnfollow: () => void;
 }
 
-/** 네이티브 지도에 핀, 실, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
+/** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
+export const NativeMapLayer = ({ containerRef, pins, flags, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, fitTop };
 
@@ -137,27 +151,50 @@ export const NativeMapLayer = ({ containerRef, pins, trips, pace, clockOffset, m
     };
   }, [containerRef]);
 
+  // 깃발을 따로 받는 앱인지. 앱에 물어보는 동안은 undefined라 깃발을 보내지 않는다.
+  const [hasFlagLayer, setHasFlagLayer] = useState<boolean>();
+  useEffect(() => {
+    void supports("mapFlags").then(setHasFlagLayer);
+  }, []);
+  const flagItems = () => flags.map(({ id, lat, lng, ...look }) => ({ id, lat, lng, sprite: flagSprite(look) }));
+  const flagsKey = JSON.stringify(flags);
+  // 예전 앱은 핀을 모두 화면에 넣어 맞춰서, 깃발이 멀리 있으면 처음 화면이 그만큼 넓게 잡힌다.
+  const legacyFlagsKey = hasFlagLayer === false ? flagsKey : "";
+
   // 좌표가 같을 때만 다시 보내서, 앱이 핀을 다시 찍고 화면을 맞추는 일을 줄인다.
   const [first, second] = pins;
   const isApart = second !== undefined && first !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
   const sceneKey = JSON.stringify([pins.map(pin => [pin.who, pin.lat, pin.lng, pin.color, pin.user.nickname, pin.user.avatarUrl]), threadColor()]);
+  const fittedScene = useRef("");
   useEffect(() => {
     const isStacked = second !== undefined && !isApart;
+    // 깃발만 바뀌었거나 깃발 모드로 핀을 뺐다 넣을 때는 보던 화면을 그대로 두게 fitTop을 빼고 보낸다.
+    const shouldFit = pins.length > 0 && fittedScene.current !== sceneKey;
+    const fit = shouldFit ? { fitTop: handlers.current.fitTop() } : {};
+    if (shouldFit) fittedScene.current = sceneKey;
     void nativeApp.map({
       action: "scene",
-      pins: pins.map((pin, index) => ({
-        id: pin.who,
-        lat: pin.lat,
-        lng: pin.lng,
-        // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
-        sprite: pinSprite(pin, isStacked ? 1 - index : 0.5),
-      })),
+      pins: [
+        ...pins.map((pin, index) => ({
+          id: pin.who,
+          lat: pin.lat,
+          lng: pin.lng,
+          // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
+          sprite: pinSprite(pin, isStacked ? 1 - index : 0.5),
+        })),
+        ...(legacyFlagsKey ? flagItems().map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
+      ],
       thread: isApart ? { from: { lat: first.lat, lng: first.lng }, to: { lat: second.lat, lng: second.lng } } : null,
       threadColor: threadColor(),
-      fitTop: handlers.current.fitTop(),
+      ...fit,
     });
-    // pins는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey로 가린다.
-  }, [sceneKey]);
+    // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey와 legacyFlagsKey로 가린다.
+  }, [sceneKey, legacyFlagsKey]);
+
+  useEffect(() => {
+    if (hasFlagLayer) void nativeApp.map({ action: "flags", items: flagItems() });
+    // flags는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
+  }, [hasFlagLayer, flagsKey]);
 
   // 빠르기를 이어 가지 못하는 예전 앱은 소식마다 수단을 옮겨서, 부스터처럼 빠를 때는 자주 보내야 덜 끊긴다.
   const [canGlide, setCanGlide] = useState(false);

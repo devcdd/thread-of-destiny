@@ -1,0 +1,119 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func flagRequest(t *testing.T, a *app, u user, method, id, body string) (int, mapState) {
+	t.Helper()
+	r := httptest.NewRequest(method, "/api/map/flags/"+id, strings.NewReader(body))
+	r.SetPathValue("id", id)
+	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
+	rec := httptest.NewRecorder()
+	switch {
+	case method == http.MethodDelete:
+		a.handleRemoveFlag(rec, r)
+	case method == http.MethodPut:
+		a.handleColorFlag(rec, r)
+	default:
+		a.handlePlantFlag(rec, r)
+	}
+	var state mapState
+	if rec.Code == http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return rec.Code, state
+}
+
+func TestMapFlags(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+
+	code, state := flagRequest(t, a, me, http.MethodPost, "", `{"name":"  우리 백화점 ","address":"부산 해운대구 센텀남대로 35","lat":35.168912,"lng":129.129544}`)
+	if code != http.StatusOK || len(state.Flags) != 1 {
+		t.Fatalf("깃발을 꽂지 못했다: %d %+v", code, state.Flags)
+	}
+	flag := state.Flags[0]
+	if flag.Name != "우리 백화점" || flag.Address != "부산 해운대구 센텀남대로 35" || flag.Lat != 35.1689 || flag.Lng != 129.1295 || !flag.Mine {
+		t.Fatalf("이름은 다듬고 좌표는 소수 넷째 자리까지 줄여야 한다: %+v", flag)
+	}
+
+	partnerState, err := a.mapStateOf(context.Background(), a.db, partner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(partnerState.Flags) != 1 || partnerState.Flags[0].Mine {
+		t.Fatalf("상대에게는 상대가 꽂은 깃발로 보여야 한다: %+v", partnerState.Flags)
+	}
+	strangerState, err := a.mapStateOf(context.Background(), a.db, stranger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(strangerState.Flags) != 0 {
+		t.Fatalf("다른 커플의 깃발이 보인다: %+v", strangerState.Flags)
+	}
+
+	for _, body := range []string{
+		`{"name":" ","lat":35,"lng":129}`,
+		fmt.Sprintf(`{"name":"%s","lat":35,"lng":129}`, strings.Repeat("가", flagNameMaxRunes+1)),
+		`{"name":"남극 너머","lat":-91,"lng":129}`,
+	} {
+		if code, _ := flagRequest(t, a, me, http.MethodPost, "", body); code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", body, code)
+		}
+	}
+
+	if flag.Color != "" {
+		t.Fatalf("고르지 않은 색은 빈 문자열이어야 한다: %q", flag.Color)
+	}
+	code, state = flagRequest(t, a, partner, http.MethodPut, flag.ID, `{"color":"#C4697C"}`)
+	if code != http.StatusOK || state.Flags[0].Color != "#c4697c" {
+		t.Fatalf("상대가 꽂은 깃발 색도 바꿀 수 있고 소문자로 맞춰야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPut, flag.ID, `{"color":"red"}`); code != http.StatusBadRequest {
+		t.Fatalf("#rrggbb가 아닌 색은 400이어야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, stranger, http.MethodPut, flag.ID, `{"color":"#5b7fa6"}`); code != http.StatusNotFound {
+		t.Fatalf("다른 커플이 깃발 색을 바꿨다: %d", code)
+	}
+	if code, state = flagRequest(t, a, me, http.MethodPut, flag.ID, `{"color":""}`); code != http.StatusOK || state.Flags[0].Color != "" {
+		t.Fatalf("빈 색이면 꽂은 사람 색으로 되돌려야 한다: %d %+v", code, state.Flags)
+	}
+
+	if code, _ := flagRequest(t, a, stranger, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("다른 커플이 깃발을 뽑았다: %d", code)
+	}
+	code, state = flagRequest(t, a, partner, http.MethodDelete, flag.ID, "")
+	if code != http.StatusOK || len(state.Flags) != 0 {
+		t.Fatalf("상대가 꽂은 깃발도 뽑을 수 있어야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("이미 뽑은 깃발은 404여야 한다: %d", code)
+	}
+}
+
+func TestMapFlagsMax(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	for i := range mapFlagsMax {
+		planter := me
+		if i%2 == 1 {
+			planter = partner
+		}
+		if _, err := a.db.Exec(context.Background(), `insert into map_flags (couple_id, user_id, name, lat, lng) values ($1, $2, '깃발', 35, 129)`, *planter.CoupleID, planter.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"하나 더","lat":35,"lng":129}`); code != http.StatusConflict {
+		t.Fatalf("두 사람이 꽂은 것을 합쳐 %d개를 넘으면 409여야 한다: %d", mapFlagsMax, code)
+	}
+}

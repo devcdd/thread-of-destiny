@@ -261,6 +261,8 @@ type mapState struct {
 	MeetPauseSeconds int `json:"meetPauseSeconds"`
 	// 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 데 걸리는 시간.
 	MeetBoostSeconds int `json:"meetBoostSeconds"`
+	// 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서다.
+	Flags []mapFlag `json:"flags"`
 }
 
 type mapQueryer interface {
@@ -288,7 +290,7 @@ func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, t
 func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, error) {
 	now := a.now()
 	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay,
-		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(meetBoost / time.Second)}
+		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(meetBoost / time.Second), Flags: []mapFlag{}}
 	done, err := rewardedTravelersToday(ctx, q, u.ID, dayOf(now))
 	if err != nil {
 		return state, err
@@ -326,6 +328,9 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 	case !errors.Is(err, pgx.ErrNoRows):
 		return state, err
 	}
+	if state.Flags, err = mapFlagsOf(ctx, q, u); err != nil {
+		return state, err
+	}
 	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
 		return state, err
@@ -338,14 +343,9 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 	return state, nil
 }
 
-// GET /api/map — 두 사람이 지도에서 보낸 것, 둘이 만나는 때, 수단마다 받을 완주 보상.
+// GET /api/map — 두 사람이 지도에서 보낸 것, 둘이 만나는 때, 수단마다 받을 완주 보상, 꽂아 둔 깃발.
 func (a *app) handleGetMap(w http.ResponseWriter, r *http.Request) {
-	state, err := a.mapStateOf(r.Context(), a.db, currentUser(r))
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, state)
+	a.writeMapState(w, r)
 }
 
 // endMovingTrips는 coupleID에서 아직 가는 중인 것을 끝내고, 아직 알리지 않은 만남을 지운다. 위치가 바뀌면 실이 달라져서 부른다.

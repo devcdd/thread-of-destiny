@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MeetingHeartsRise, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { FlagMark, MeetingHeartsRise, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
-import type { TIcon } from "./TravelIcons";
+import { FLAG_FOOT, type TIcon } from "./TravelIcons";
 
 // iOS 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 앱이 웹과 같은 CSS로 그려서 그림으로 뜬다(MapSprites.swift).
 // 맨 바깥의 크기 없는 상자가 지도 좌표에 놓이고, 그 안은 카카오 JavaScript 지도의 마커와 같은 자리에 놓는다.
@@ -33,6 +33,14 @@ export const pinSprite = (pin: IPin, xAnchor: number) =>
   sprite(
     <div className="absolute top-0 left-0" style={{ transform: `translate(${-xAnchor * 100}%, -50%)` }}>
       <PinFace pin={pin} />
+    </div>,
+  );
+
+/** 깃대 밑동이 좌표에 놓이게 상자를 옮긴다. 웹 FlagMarker가 CustomOverlay의 xAnchor와 yAnchor로 옮기는 것과 같다 */
+export const flagSprite = (props: { name: string; color: string; isSelected: boolean }) =>
+  sprite(
+    <div className="absolute top-0 left-0" style={{ transform: `translate(${-FLAG_FOOT.x * 100}%, ${-FLAG_FOOT.y * 100}%)` }}>
+      <FlagMark {...props} />
     </div>,
   );
 
