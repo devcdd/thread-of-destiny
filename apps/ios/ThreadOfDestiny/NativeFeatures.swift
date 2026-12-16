@@ -36,6 +36,8 @@ enum NativeFeatures {
             "swipeBack",
             // 새 화면이 들어오는 것과 뒤로 가기 버튼으로 나가는 것도 앱이 옮긴다. 웹은 이 값이 있으면 CSS로 움직이지 않고 이 메시지를 보낸다.
             "slideIn", "slideBack",
+            // 우리 웹이 카메라를 쓸 때 웹뷰가 다시 묻지 않게 허락한다(WebShell.swift). 이 값이 없는 앱은 카메라 요청을 거절해서, 웹은 카메라를 쓰기 전에 이 값을 봐야 한다.
+            "camera",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }

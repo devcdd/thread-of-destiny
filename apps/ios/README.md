@@ -79,6 +79,8 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 앱의 User-Agent에는 `ThreadOfDestinyApp`이 붙어서 웹이 자기 하단 앱바를 숨긴다.
 
+우리 웹의 메인 프레임이 마이크나 카메라를 쓸 때는 웹뷰가 다시 묻지 않고, iOS 권한 창만 처음에 한 번 뜬다. 카메라는 `capabilities`에 `camera`가 있는 앱에서만 된다.
+
 ### 보고 있을 때 온 알림
 
 앱을 보고 있을 때 온 원격 푸시는 배너와 소리 없이 알림 센터에만 남기고, 기기가 예약한 알림은 배너와 소리로 알린다. 알림에 `present`가 실려 있으면 그 목록(`banner` `sound` `list` `badge`)대로 띄운다. 빈 목록이면 아무것도 띄우지 않는다. 원격 푸시는 서버가 payload의 맨 위에 `path`와 나란히 넣고, 예약 알림은 웹이 `scheduleLocal`에 넣는다. 웹이 받는 `push` 이벤트의 payload에도 `present`가 그대로 실린다.
