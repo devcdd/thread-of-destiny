@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FlagMark, MeetingHeartsRise, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { FlagMark, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
 import { FLAG_FOOT, type TIcon } from "./TravelIcons";
 
@@ -43,6 +43,8 @@ export const flagSprite = (props: { name: string; color: string; isSelected: boo
       <FlagMark {...props} />
     </div>,
   );
+
+export const myLocationSprite = (heading: number | undefined) => sprite(<MyLocationDot heading={heading} isStill />);
 
 // 웹 TripMarker의 버튼은 아이콘 크기(48px) 상자이고 가운데가 좌표에 놓인다. 이름표는 그 상자를 기준으로 자리를 잡아서 같은 상자를 깔아 둔다.
 const TripBox = ({ children }: { children: ReactNode }) => (

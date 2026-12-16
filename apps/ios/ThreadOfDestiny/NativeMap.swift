@@ -15,7 +15,7 @@ final class NativeMap: NSObject {
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
     // 뒤에 있을수록 위에 그린다. 깃발은 두 사람 사진과 가는 수단에 가리게 맨 밑에 둔다.
-    private static let layers = ["flags", "pins", "trips", "tripLabels", "meeting"]
+    private static let layers = ["flags", "me", "pins", "trips", "tripLabels", "meeting"]
     // moveAt을 다시 걸면 마커가 한 화면 멈춰서 따라가는 카메라까지 튄다. 그래서 빠르기가 바뀌는 때까지, 길면 이만큼(초) 앞까지 한 번에 걸어 두고
     // 남은 시간이 glideRenew초보다 짧아진 뒤에 온 소식에서 늘려 건다.
     private static let glideAhead = 3600.0
@@ -84,6 +84,8 @@ final class NativeMap: NSObject {
     private var logoTop: CGFloat = 0
     private var scene: Scene?
     private var flags: [Scene.Pin] = []
+    /// 기기 위치로 찍은 내 위치 점. 웹이 위치를 받기 전이거나 권한이 없으면 없다
+    private var me: Scene.Pin?
     private var trips: Trips?
     private var markers: [String: Marker] = [:]
     // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 그림의 serial이다.
@@ -91,6 +93,8 @@ final class NativeMap: NSObject {
     private var frameLink: CADisplayLink?
     /// 웹이 따라가 달라고 한 수단의 trip ID와, 그 수단으로 카메라를 옮기기 시작했는지
     private var followedTrip: String?
+    /// 웹이 follow에 id "me"를 보내면 내 위치 점이 옮겨질 때마다 카메라를 그리로 옮긴다
+    private var isFollowingMe = false
     private var isFollowStarted = false
     private var isGlideScheduled = false
     /// 빠르기가 바뀌는 때에 다음 빠르기로 이어 갈 타이머. 마커 ID마다 하나다
@@ -120,6 +124,10 @@ final class NativeMap: NSObject {
         case "flags":
             flags = (message["items"] as? [Any] ?? []).compactMap(Scene.Pin.init)
             renderFlags()
+        case "me":
+            me = message["at"] == nil ? nil : Scene.Pin(message["at"] as Any)
+            renderFlags()
+            if isFollowingMe { moveToMe(zoom: false) }
         case "fit":
             stopFollowing()
             if let top = message["top"] as? Double { fit(top: top) }
@@ -129,8 +137,13 @@ final class NativeMap: NSObject {
             focus(spot.mapPoint, zoom: message["zoom"] as? Bool ?? false)
         case "follow":
             stopFollowing()
-            followedTrip = message["id"] as? String
-            startFollowing()
+            if message["id"] as? String == "me" {
+                isFollowingMe = true
+                moveToMe(zoom: true)
+            } else {
+                followedTrip = message["id"] as? String
+                startFollowing()
+            }
         case "trips":
             trips = Trips(message)
             renderTrips(isMessage: true)
@@ -175,6 +188,7 @@ final class NativeMap: NSObject {
         clearMarkers()
         scene = nil
         flags = []
+        me = nil
         trips = nil
         webView?.backgroundColor = .paper
         webView?.scrollView.backgroundColor = .paper
@@ -250,13 +264,15 @@ final class NativeMap: NSObject {
         renderTrips()
     }
 
-    /// 깃발은 화면을 맞출 때 세지 않아서 핀과 따로 둔다
+    /// 깃발과 내 위치 점은 화면을 맞출 때 세지 않아서 핀과 따로 둔다
     private func renderFlags() {
         guard map != nil else { return }
         for flag in flags {
             placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: 0, at: flag.point)
         }
         removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
+        if let me { placeStill("me", in: "me", sprite: me.sprite, rank: 0, at: me.point, clickable: false) }
+        removeMarkers(in: "me", except: me == nil ? [] : ["me"])
         tidy()
     }
 
@@ -344,7 +360,16 @@ final class NativeMap: NSObject {
         }
     }
 
+    /// 내 위치 점은 웹이 위치를 받을 때마다 새로 찍어서, 마커를 붙잡는 대신 카메라를 그때마다 옮긴다
+    private func moveToMe(zoom: Bool) {
+        guard let map, let me else { return }
+        map.animateCamera(
+            cameraUpdate: CameraUpdate.make(target: me.point, zoomLevel: zoom ? max(map.zoomLevel, Self.focusLevel) : map.zoomLevel, mapView: map),
+            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300))
+    }
+
     private func stopFollowing() {
+        isFollowingMe = false
         followedTrip = nil
         isFollowStarted = false
         map?.getTrackingManager().stopTracking()
@@ -643,9 +668,9 @@ extension NativeMap: @preconcurrency KakaoMapEventDelegate {
         emit("map", ["event": "tap", "id": id])
     }
 
-    /// 수단을 따라가는 동안 사람이 지도를 끌면 따라가기를 멈추고 웹에 알린다. 확대와 회전은 따라가는 채로 둔다
+    /// 수단이나 내 위치를 따라가는 동안 사람이 지도를 끌면 따라가기를 멈추고 웹에 알린다. 확대와 회전은 따라가는 채로 둔다
     func cameraWillMove(kakaoMap: KakaoMap, by: MoveBy) {
-        guard followedTrip != nil, by == .pan || by == .longTapAndDrag else { return }
+        guard followedTrip != nil || isFollowingMe, by == .pan || by == .longTapAndDrag else { return }
         stopFollowing()
         emit("map", ["event": "unfollow"])
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { searchPlaces, type IMapFlag, type IPlace } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
@@ -6,7 +6,8 @@ import { haptic } from "../haptics";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Doodle } from "./character/PetIcons";
-import { FlagMark } from "./mapMarkers";
+import type { ILatLng } from "../api";
+import { FlagMark, MyLocationDot } from "./mapMarkers";
 import { FLAG_FOOT, FlagIcon } from "./TravelIcons";
 import { Button, CloseIcon, cx, Modal } from "./ui";
 
@@ -172,6 +173,25 @@ export const FlagCard = ({
       )}
     </>
   );
+};
+
+/** 카카오 JavaScript 지도 위의 내 위치 점. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
+export const MyLocationMarker = ({ maps, map, at, heading }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; heading: number | undefined }) => {
+  const [holder] = useState(() => document.createElement("div"));
+  const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
+  const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 1 });
+  const atRef = useRef(at);
+  atRef.current = at;
+  useEffect(() => {
+    const overlay = makeOverlay(atRef.current);
+    overlayRef.current = overlay;
+    return () => overlay.setMap(null);
+    // 지도가 바뀔 때만 새로 만들고, 위치는 아래에서 옮긴다.
+  }, [maps, map, holder]);
+  useEffect(() => {
+    overlayRef.current?.setPosition(new maps.LatLng(at.lat, at.lng));
+  }, [maps, at.lat, at.lng]);
+  return createPortal(<MyLocationDot heading={heading} />, holder);
 };
 
 interface IFlagDialogProps {

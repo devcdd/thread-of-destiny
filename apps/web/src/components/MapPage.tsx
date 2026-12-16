@@ -13,11 +13,12 @@ import { queryKeys, useGifts, useMapState } from "../queries";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
-import { FlagCard, FlagDialog, FlagMarker, MapModeToggle, type TMapMode } from "./MapFlags";
+import { useMyPosition } from "../myPosition";
+import { FlagCard, FlagDialog, FlagMarker, MapModeToggle, MyLocationMarker, type TMapMode } from "./MapFlags";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { FlagIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -384,6 +385,9 @@ const TripPillText = ({ title, caption }: { title: string; caption: string }) =>
  * 지도 왼쪽 아래 알약 하나에 가는 것마다 누가 보낸 무엇이 어디를 지나는지 구분선으로 나눠 보여 주고, 누르면 지도가 그것을 따라간다. 내 것이 왼쪽, 상대 것이 오른쪽이다.
  * 둘이 실 위에서 만나 머무는 동안은 한 칸으로 합친다
  */
+/** followedId가 이 값이면 수단 대신 내 위치를 따라간다. 앱도 follow 동작에서 같은 값을 알아본다 */
+const FOLLOW_ME = "me";
+
 const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting }: ITripButtonsProps) => {
   const [now, setNow] = useState(() => Date.now() + clockOffset);
   useEffect(() => {
@@ -585,6 +589,9 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
   // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
+  const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
+  // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
+  const [isLocating, setLocating] = useState(false);
   const queryClient = useQueryClient();
   const toast = useToast();
   const mapQuery = useMapState();
@@ -802,6 +809,43 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     setSelectedFlagId(flag.id);
     moveTo(flag);
   };
+  /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
+  const followMe = (at: ILatLng) => {
+    if (isNative && !canNativeFollow) zoomTo(at);
+    else if (!isNative && maps && map) {
+      const point = new maps.LatLng(at.lat, at.lng);
+      if (map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
+      map.panTo(point);
+    }
+    setFollowedId(FOLLOW_ME);
+  };
+  /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 멈춘다 */
+  const locate = () => {
+    if (followed === FOLLOW_ME) {
+      setFollowedId(undefined);
+      return;
+    }
+    if (myPosition) {
+      followMe(myPosition);
+      return;
+    }
+    setLocating(true);
+    void requestPosition();
+  };
+  useEffect(() => {
+    if (!isLocating) return;
+    if (myPosition) {
+      setLocating(false);
+      followMe(myPosition);
+    } else if (positionStatus === "denied") {
+      setLocating(false);
+      toast("위치 권한이 꺼져 있어요. 설정에서 위치를 허용해 주세요", "error", undefined, () => void nativeApp.openSettings("app"));
+    } else if (positionStatus === "unsupported") {
+      setLocating(false);
+      toast("앱을 업데이트하면 내 위치를 볼 수 있어요", "error");
+    }
+    // followMe는 그릴 때마다 새로 만들어져서 위치와 권한이 바뀔 때만 본다.
+  }, [isLocating, myPosition, positionStatus]);
   const tripSpotNow = (trip: IMapTrip): TMapSpot => ({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
 
@@ -831,7 +875,13 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   };
 
   // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다.
-  const followed = !hidesPeople && trips.some(trip => trip.id === followedId) ? followedId : undefined;
+  const followed =
+    followedId === FOLLOW_ME ? (myPosition ? FOLLOW_ME : undefined) : !hidesPeople && trips.some(trip => trip.id === followedId) ? followedId : undefined;
+  // 웹 지도는 위치를 받을 때마다 가운데를 옮긴다. 네이티브 지도는 me 동작을 받을 때 앱이 옮긴다.
+  useEffect(() => {
+    if (isNative || followed !== FOLLOW_ME || !maps || !map || !myPosition) return;
+    map.panTo(new maps.LatLng(myPosition.lat, myPosition.lng));
+  }, [isNative, followed, maps, map, myPosition?.lat, myPosition?.lng]);
   useEffect(() => {
     if (isNative && canNativeFollow) void nativeApp.map({ action: "follow", id: followed ?? null });
   }, [isNative, canNativeFollow, followed]);
@@ -966,6 +1016,24 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             <FlagIcon className="size-9" />
           </button>
         )}
+        {isMapReady && !notice && (
+          <button
+            data-map-block
+            type="button"
+            aria-label="내 위치 따라가기"
+            aria-pressed={followed === FOLLOW_ME}
+            aria-busy={isLocating}
+            onClick={locate}
+            className={cx(
+              "absolute left-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              followed === FOLLOW_ME && "ring-[3px] ring-[#3b82f6]",
+              // 왼쪽 아래 가는 것 알약이 있으면 그 위에 둔다.
+              !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
+            )}
+          >
+            <LocateIcon className={cx("size-9", isLocating && "animate-pulse")} />
+          </button>
+        )}
         {selectedFlag && isMapReady && !notice && (
           <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
         )}
@@ -1041,6 +1109,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         flags.map(flag => (
           <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
         ))}
+      {maps && map && !notice && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
       {maps && map && !notice && !hidesPeople && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
@@ -1049,6 +1118,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
           containerRef={containerRef}
           pins={hidesPeople ? [] : pins}
           flags={flags.map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
+          me={myPosition}
+          heading={myHeading}
           trips={hidesPeople ? [] : trips}
           pace={pace}
           clockOffset={clockOffset}

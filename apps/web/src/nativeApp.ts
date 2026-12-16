@@ -77,7 +77,8 @@ export const copyText = async (text: string) => {
  * - push: 앱을 보고 있을 때 푸시가 왔다. payload는 푸시의 userInfo(aps, path 등)다
  * - pushOpened: 사용자가 알림을 눌렀다. path가 있으면 앱이 그 화면도 연다
  * - map: 네이티브 지도가 준비됐거나(event: ready) 못 떴거나(error, message) 마커를 눌렀다(tap, id)
+ * - location: 기기 위치나(update, lat, lng, accuracy) 바라보는 방향이 바뀌었거나(heading, heading) 위치 권한이 바뀌었다(status, status)
  */
-export type TNativeEvent = "push" | "pushOpened" | "map";
+export type TNativeEvent = "push" | "pushOpened" | "map" | "location";
 
 export const onNativeEvent = (type: TNativeEvent, listener: (payload: Record<string, unknown>) => void) => onNative(type, listener);

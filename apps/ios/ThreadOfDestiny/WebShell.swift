@@ -66,6 +66,7 @@ final class WebShell: NSObject {
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
     @ObservationIgnored private var nativeMap: NativeMap?
+    @ObservationIgnored private var deviceLocation: DeviceLocation?
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -86,6 +87,7 @@ final class WebShell: NSObject {
         super.init()
         nativeMap = NativeMap(webView: webView) { [weak self] type, payload in self?.emit(type, payload) }
         webView.nativeMap = nativeMap
+        deviceLocation = DeviceLocation { [weak self] type, payload in self?.emit(type, payload) }
         webView.hideInputAccessoryBar()
 
         webView.configuration.userContentController.addScriptMessageHandler(
@@ -278,6 +280,8 @@ final class WebShell: NSObject {
             return await slideHost?.slideBack() ?? false
         case "map":
             return try nativeMap?.handle(message)
+        case "location":
+            return deviceLocation?.handle(message)
         default:
             return try await NativeFeatures.handle(type, message)
         }

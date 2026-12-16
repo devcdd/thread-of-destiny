@@ -26,6 +26,15 @@ export const FlagIcon = ({ className, color = "#e8695a" }: { className?: string;
 /** FlagIcon 상자 안에서 깃대 밑동이 놓인 자리(0~1). 지도 좌표에 이 점을 맞춘다 */
 export const FLAG_FOOT = { x: 13 / 48, y: 43 / 48 };
 
+/** 지도 왼쪽 아래의 내 위치 버튼. 과녁처럼 가운데를 가리키는 표시 */
+export const LocateIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <circle cx="24" cy="24" r="12.4" fill="#fffdf8" />
+    <path d="M24 5.6v6M24 36.4v6M5.6 24h6M36.4 24h6" strokeWidth={3} />
+    <circle cx="24" cy="24" r="4.6" fill="#3b82f6" />
+  </Doodle>
+);
+
 /** 이것저것 탭의 지도 보기 버튼. 세 겹으로 접힌 종이 지도 위에 두 사람의 점을 빨간 실이 잇는다 */
 export const MapIcon: TIcon = ({ className }) => (
   <Doodle className={className}>

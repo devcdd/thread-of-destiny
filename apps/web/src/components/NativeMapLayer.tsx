@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { IMapTrip } from "../api";
+import type { ILatLng, IMapTrip } from "../api";
 import { nativeApp, onNativeEvent, supports } from "../nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
-import { flagSprite, meetingHeartsSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { flagSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 
@@ -37,6 +37,10 @@ interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
   flags: INativeFlag[];
+  /** 기기 위치로 찍는 내 위치 점. 위치를 받는 앱에서만 생긴다 */
+  me: ILatLng | undefined;
+  /** 바라보는 방향(15도 단위). 모르면 부채꼴 없이 점만 그린다 */
+  heading: number | undefined;
   trips: IMapTrip[];
   pace: IMeetPace;
   clockOffset: number;
@@ -54,7 +58,7 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, flags, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
+export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, fitTop };
 
@@ -190,6 +194,14 @@ export const NativeMapLayer = ({ containerRef, pins, flags, trips, pace, clockOf
     });
     // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey와 legacyFlagsKey로 가린다.
   }, [sceneKey, legacyFlagsKey]);
+
+  // 위치를 받는 앱만 me를 알아서, 점이 생긴 뒤에만 보낸다.
+  const hasMe = useRef(false);
+  useEffect(() => {
+    if (!me && !hasMe.current) return;
+    hasMe.current = Boolean(me);
+    void nativeApp.map({ action: "me", at: me ? { id: "me", lat: me.lat, lng: me.lng, sprite: myLocationSprite(heading) } : null });
+  }, [me?.lat, me?.lng, heading]);
 
   useEffect(() => {
     if (hasFlagLayer) void nativeApp.map({ action: "flags", items: flagItems() });
