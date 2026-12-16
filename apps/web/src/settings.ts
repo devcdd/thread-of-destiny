@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PALETTE } from "./colors";
 import { applyHandFont, findHandFont } from "./fonts";
 import type { TMapLayers } from "./components/MapFlags";
 import type { TFoodSort } from "./foods";
@@ -27,6 +28,7 @@ const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 const MAP_LAYERS_KEY = "tod.mapLayers";
+const FLAG_COLOR_KEY = "tod.flagColor";
 
 const read = (key: string) => {
   try {
@@ -96,6 +98,16 @@ export const useMapLayers = () => {
     write(MAP_LAYERS_KEY, on.join(","));
   }, [layers]);
   return [layers, setLayers] as const;
+};
+
+/** 깃발을 꽂을 때 마지막으로 고른 색. 빈 문자열이면 꽂은 사람의 색을 따른다. 팔레트에서 빠진 색이 남아 있으면 버린다 */
+export const useFlagColor = () => {
+  const [color, setColor] = useState(() => {
+    const saved = read(FLAG_COLOR_KEY) ?? "";
+    return PALETTE.includes(saved) ? saved : "";
+  });
+  useEffect(() => write(FLAG_COLOR_KEY, color), [color]);
+  return [color, setColor] as const;
 };
 
 export type TPokeStyle ="cheek" | "mochi" | "heart";

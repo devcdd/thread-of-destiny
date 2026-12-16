@@ -10,7 +10,7 @@ import { haptic } from "../haptics";
 import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState } from "../queries";
-import { useMapLayers } from "../settings";
+import { useFlagColor, useMapLayers } from "../settings";
 import { FLAG_PAIR_NUDGE, FOOD_PAIR_NUDGE, pairFlagsWithFoods } from "../mapPairs";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -629,6 +629,8 @@ export const MapPage = ({
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
   const [layers, setLayers] = useMapLayers();
+  // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
+  const [plantColor, setPlantColor] = useFlagColor();
   const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
   // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
@@ -818,8 +820,9 @@ export const MapPage = ({
     }
   };
 
-  const plant = async (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng">) => {
+  const plant = async (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string }) => {
     const next = await plantFlag(flag);
+    setPlantColor(flag.color);
     saveMapState(next);
     setFlagDialogOpen(false);
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
@@ -1408,6 +1411,8 @@ export const MapPage = ({
         <FlagDialog
           flags={flags}
           colorOf={flagColor}
+          myColor={colors.mine}
+          plantColor={plantColor}
           onPlant={plant}
           onRemove={pullOut}
           onShow={flag => {

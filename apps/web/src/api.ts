@@ -1264,7 +1264,8 @@ export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
 
 /** 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다 */
-export const plantFlag = (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng">) =>
+/** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다 */
+export const plantFlag = (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string }) =>
   request<IMapState>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
 
 /** 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */

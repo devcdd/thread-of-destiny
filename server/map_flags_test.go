@@ -65,7 +65,16 @@ func TestMapFlags(t *testing.T) {
 		t.Fatalf("다른 커플의 깃발이 보인다: %+v", strangerState.Flags)
 	}
 
+	code, state = flagRequest(t, a, partner, http.MethodPost, "", `{"name":"한강","lat":37.52,"lng":126.93,"color":"#6F9A74"}`)
+	if code != http.StatusOK || len(state.Flags) != 2 || state.Flags[1].Color != "#6f9a74" {
+		t.Fatalf("꽂을 때 고른 색을 소문자로 맞춰 남겨야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, partner, http.MethodDelete, state.Flags[1].ID, ""); code != http.StatusOK {
+		t.Fatalf("색을 고른 깃발을 뽑지 못했다: %d", code)
+	}
+
 	for _, body := range []string{
+		`{"name":"색이 이상한 깃발","lat":35,"lng":129,"color":"red"}`,
 		`{"name":" ","lat":35,"lng":129}`,
 		fmt.Sprintf(`{"name":"%s","lat":35,"lng":129}`, strings.Repeat("가", flagNameMaxRunes+1)),
 		`{"name":"남극 너머","lat":-91,"lng":129}`,

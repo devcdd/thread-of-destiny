@@ -61,9 +61,16 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		Address string  `json:"address"`
 		Lat     float64 `json:"lat"`
 		Lng     float64 `json:"lng"`
+		// 비었거나 없으면 꽂은 사람의 색을 따른다.
+		Color string `json:"color"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return
+	}
+	color, ok := cleanFlagColor(body.Color)
+	if !ok {
+		writeError(w, http.StatusBadRequest, flagColorError)
 		return
 	}
 	name, address := strings.TrimSpace(body.Name), strings.TrimSpace(body.Address)
@@ -77,9 +84,9 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 	}
 	u := currentUser(r)
 	var id string
-	err := a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng)
-		select $1, $2, $3, $4, $5, $6 where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
-		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax).Scan(&id)
+	err := a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color)
+		select $1, $2, $3, $4, $5, $6, nullif($8, '') where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
+		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax, color).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
 		return
@@ -124,6 +131,14 @@ func (a *app) handleRenameFlag(w http.ResponseWriter, r *http.Request) {
 	a.writeMapState(w, r)
 }
 
+const flagColorError = "색이 올바르지 않습니다"
+
+// cleanFlagColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 꽂은 사람의 색을 따른다는 뜻이라 그대로 받는다.
+func cleanFlagColor(raw string) (string, bool) {
+	color := strings.ToLower(strings.TrimSpace(raw))
+	return color, color == "" || flagColorPattern.MatchString(color)
+}
+
 // PUT /api/map/flags/{id}/color — 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다.
 func (a *app) handleColorFlag(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -133,9 +148,9 @@ func (a *app) handleColorFlag(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
 		return
 	}
-	color := strings.ToLower(strings.TrimSpace(body.Color))
-	if color != "" && !flagColorPattern.MatchString(color) {
-		writeError(w, http.StatusBadRequest, "색이 올바르지 않습니다")
+	color, ok := cleanFlagColor(body.Color)
+	if !ok {
+		writeError(w, http.StatusBadRequest, flagColorError)
 		return
 	}
 	tag, err := a.db.Exec(r.Context(), `update map_flags set color = nullif($3, '') where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, color)

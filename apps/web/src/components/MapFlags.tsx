@@ -284,8 +284,12 @@ export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKak
 interface IFlagDialogProps {
   flags: IMapFlag[];
   colorOf: (flag: IMapFlag) => string;
+  /** 내 색. 꽂을 때 색을 고르지 않으면 이 색을 따른다 */
+  myColor: string;
+  /** 꽂을 때 처음 골라 둘 색. 빈 문자열이면 내 색이다 */
+  plantColor: string;
   /** 깃발을 꽂는다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
-  onPlant: (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng">) => Promise<void>;
+  onPlant: (flag: Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string }) => Promise<void>;
   onRemove: (flag: IMapFlag) => Promise<void>;
   /** 꽂아 둔 깃발을 골랐다. 지도가 그 자리로 간다 */
   onShow: (flag: IMapFlag) => void;
@@ -296,11 +300,12 @@ interface IFlagDialogProps {
 }
 
 /** 깃발 꽂기 팝업. 주소나 장소를 찾아 고르고, 이름을 고쳐서 꽂는다. 꽂아 둔 깃발을 보고 뽑는 것도 여기서 한다 */
-export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose, near, nearStatus, onAskNear }: IFlagDialogProps) => {
+export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRemove, onShow, onClose, near, nearStatus, onAskNear }: IFlagDialogProps) => {
   const [query, setQuery] = useState("");
   const [memo] = useState<IPlaceSearchMemo>(() => ({ query: "" }));
   const [picked, setPicked] = useState<IPlace>();
   const [name, setName] = useState("");
+  const [color, setColor] = useState(plantColor);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [removing, setRemoving] = useState<IMapFlag>();
@@ -322,7 +327,9 @@ export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose,
     setPicked(place);
     setName(place.label.slice(0, FLAG_NAME_MAX));
   };
-  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng }));
+  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color }));
+  // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
+  const swatches = [{ value: "", hex: myColor, label: "내 색" }, ...PALETTE.filter(hex => hex !== myColor).map(hex => ({ value: hex, hex, label: PALETTE_NAMES[hex] }))];
 
   if (picked) {
     return (
@@ -349,6 +356,28 @@ export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose,
             className="mt-1 h-12 w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
           />
           <p className="mt-1.5 text-[0.8rem] break-keep text-muted">우리만의 이름으로 바꿔도 돼요. 꽂은 깃발은 상대 지도에도 보여요.</p>
+          <p className="mt-4 flex items-center gap-1.5 text-[0.85rem] text-muted">
+            깃발 색
+            <FlagIcon color={color || myColor} className="size-5" />
+          </p>
+          <div role="radiogroup" aria-label="깃발 색" className="mt-1.5 flex flex-wrap gap-2.5">
+            {swatches.map(swatch => (
+              <button
+                key={swatch.value || "mine"}
+                type="button"
+                role="radio"
+                aria-checked={swatch.value === color}
+                aria-label={swatch.label}
+                disabled={isBusy}
+                onClick={() => setColor(swatch.value)}
+                className={cx(
+                  "size-7 rounded-full transition-transform active:scale-90",
+                  swatch.value === color && "ring-2 ring-ink ring-offset-2 ring-offset-card",
+                )}
+                style={{ background: swatch.hex }}
+              />
+            ))}
+          </div>
           {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <Button disabled={isBusy} onClick={() => setPicked(undefined)}>
