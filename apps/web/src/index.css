@@ -566,6 +566,11 @@ body {
   transform-origin: bottom;
   animation: traveler-flap 0.4s ease-in-out infinite;
 }
+/* 가까운 쪽 날개는 몸 앞에 있어서 접히기만 하면 몸에 붙은 조각처럼 보인다. 뿌리 아래로 뒤집어서 내리친다 */
+.traveler-flap-near {
+  transform-origin: bottom;
+  animation: traveler-flap-near 0.4s ease-in-out infinite;
+}
 .traveler-swing {
   transform-origin: 30% top;
   animation: traveler-swing 0.8s ease-in-out infinite;
@@ -907,6 +912,11 @@ body {
 @keyframes traveler-flap {
   50% {
     transform: scaleY(0.2) skewX(-10deg);
+  }
+}
+@keyframes traveler-flap-near {
+  50% {
+    transform: scaleY(-0.6) skewX(-10deg);
   }
 }
 @keyframes traveler-swing {

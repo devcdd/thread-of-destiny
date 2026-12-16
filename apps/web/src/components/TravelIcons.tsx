@@ -197,14 +197,13 @@ export const SprinterIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+// 새는 옆모습이라 먼 쪽 날개를 몸보다 먼저, 가까운 쪽 날개를 맨 나중에 그려서 양쪽 날개가 몸 앞뒤로 겹쳐 보이게 한다.
+
 /** 비둘기. 빨간 실에 편지를 매달고 날개를 파닥이는 회색 비둘기 */
 export const PigeonIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
     <g className="traveler-part traveler-bob" style={beat(0.4)}>
-      <g className="traveler-part traveler-flap" style={beat(0.4)}>
-        <path d="M14.6 23.6c-.6-7 1.6-13.2 6.4-18.4 4.6 4 7 9.6 6.6 15.6" fill="#8fa0b3" />
-        <path d="M20.6 11.6c.8 3 .8 6 .2 9" strokeWidth={1.8} opacity={0.45} />
-      </g>
+      <path className="traveler-part traveler-flap" style={beat(0.4)} d="M19.8 22.6c-.4-6.6 2-12.4 6.8-17.2 3.8 3.8 5.6 8.6 5.2 13.8" fill="#76879b" />
       <path d="M4 25.4l4.6 1c3-3.6 8.6-5.6 14.6-5.6 2.6 0 4.8-1 6-3.2 1-4 3.6-6.6 7.2-6.6 3.4 0 6 2.6 6 6 0 2.6-1.4 4.6-3.6 5.4-.2 7.6-6 13.6-14.4 14-5.8.2-10.6-1.6-13.6-4.6L4.6 32l2-3.2Z" fill="#c3ccd6" />
       <path d="M41.8 14.8l5.2 2.8-5.4 2.2" fill="#f0a04b" strokeWidth={2.2} />
       <circle cx="38" cy="15.6" r="1.1" fill={INK} stroke="none" />
@@ -213,6 +212,10 @@ export const PigeonIcon: TIcon = ({ className }) => (
         <path d="M29.6 35.6l1.6 3" stroke="#d2453b" strokeWidth={2} />
         <path d="M26.6 38.6h11v7h-11Z" fill="#ffffff" strokeWidth={2} />
         <path d="M26.6 38.6l5.5 3.8 5.5-3.8" strokeWidth={1.8} />
+      </g>
+      <g className="traveler-part traveler-flap-near" style={beat(0.4)}>
+        <path d="M12.2 27.2c-1.4-7.4-.2-14.4 4-20.6 5.4 4.6 8.8 11.4 9.4 19-3.4 4-9.6 4.6-13.4 1.6Z" fill="#8fa0b3" />
+        <path d="M17.2 13.4c1.6 3.6 2.2 7.4 1.8 11.2" strokeWidth={1.8} opacity={0.45} />
       </g>
     </g>
   </Doodle>
@@ -223,13 +226,14 @@ export const EagleIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
     <g className="traveler-part traveler-bob" style={beat(1.1)}>
       <path d="M10.6 25.6l-7.2-1.6 1.2 4.6-1.6 4.4 7.6-.6" fill="#ffffff" />
+      <path className="traveler-part traveler-flap" style={beat(1.1)} d="M20.6 23C18.6 16.6 19 10 22 4.6l2.8 4.2 2.6-4.6 2 5 3.4-3.6c2.4 4.6 3.2 9.6 2.2 14.6" fill="#553422" />
       <path d="M9.8 25.4c6.6-3 14.2-4.2 20.6-3.6l2 8.4c-6.4 4.4-16 5-22.8 2.2Z" fill="#8a5a3c" />
-      <path className="traveler-part traveler-flap" style={beat(1.1)} d="M14.6 24.8C11 18 10.4 11 12.6 4.6l3.4 4.2 2.2-4.6 2.6 5 3-4c3.6 5.2 5.4 11.2 4.6 17" fill="#6f4630" />
       <path d="M29.8 21.6c.2-4.4 3.4-7.6 7.4-7.6 3.4 0 6 2.4 6 5.8 0 4.4-3.4 8-8 8.6l-3.4 1.6Z" fill="#ffffff" />
       <path d="M42.4 17.4c3-.4 4.8 1.4 4.4 5.4-.8-1.2-2-1.8-3.6-1.6" fill="#f6cf5f" strokeWidth={2.2} />
       <circle cx="38.4" cy="19.4" r="1.1" fill={INK} stroke="none" />
       <path d="M36 16.8l4.2 1.4" strokeWidth={1.8} />
       <path d="M18.6 33.8l-1 3.4M24 34.2l.4 3.6" stroke="#e0a400" />
+      <path className="traveler-part traveler-flap-near" style={beat(1.1)} d="M12.6 27.2C8.6 20.6 7.4 13 9 6l3.6 4 1.8-5 3 4.8 2.6-4.4c4.2 5.2 6.2 12 5.6 19-3.4 3.8-9.4 4.8-13 2.8Z" fill="#6f4630" />
     </g>
   </Doodle>
 );
