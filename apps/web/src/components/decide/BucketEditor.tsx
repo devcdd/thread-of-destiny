@@ -95,7 +95,8 @@ export const BucketEditor = ({
     const input = { title: title.trim(), categories };
     if (item) {
       return run(async () => {
-        onSaved?.(await updateBucket(item.id, keptPlace === savedPlace ? input : { ...input, place: keptPlace }));
+        const updated = await updateBucket(item.id, keptPlace === savedPlace ? input : { ...input, place: keptPlace });
+        onSaved?.(updated);
         return "고쳤어요";
       });
     }
