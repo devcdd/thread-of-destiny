@@ -22,7 +22,8 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
       <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} plain className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
     </span>
   ) : (
-    <span className="block rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
+    // Avatar가 inline-flex라 block으로 감싸면 글자 기준선 밑 줄 간격만큼 아래 테두리가 두꺼워진다.
+    <span className="flex rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
       <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
     </span>
   );
