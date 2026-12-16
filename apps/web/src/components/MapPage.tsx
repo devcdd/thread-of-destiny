@@ -1268,6 +1268,7 @@ export const MapPage = ({
   else if (error) notice = error;
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
+  const showsPositionButtons = isMapReady && !notice && usesMyPosition && !isAddMenuOpen && !isGuideOpen && !selectedFood && !(selectedFlag && showsFlags);
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
@@ -1374,7 +1375,8 @@ export const MapPage = ({
             }}
           />
         )}
-        {isMapReady && !notice && usesMyPosition && (
+        {/* 오른쪽 아래 버튼 위에 세로로 쌓는다. 카드나 더하기 메뉴가 같은 자리에 뜨면 그동안 감춘다. */}
+        {showsPositionButtons && (
           <button
             data-map-block
             type="button"
@@ -1383,16 +1385,14 @@ export const MapPage = ({
             aria-busy={isLocating}
             onClick={locate}
             className={cx(
-              "absolute left-3 z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-4 bottom-[4.25rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               followed === FOLLOW_ME && "ring-[2.5px] ring-[#3b82f6]",
-              // 왼쪽 아래 가는 것 알약이 있으면 그 위에 둔다.
-              !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
             )}
           >
             <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
           </button>
         )}
-        {isMapReady && !notice && usesMyPosition && myPosition && me.partner && (
+        {showsPositionButtons && myPosition && me.partner && (
           <button
             data-map-block
             type="button"
@@ -1400,9 +1400,8 @@ export const MapPage = ({
             aria-pressed={isSharing}
             onClick={toggleShare}
             className={cx(
-              "absolute left-[3.75rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-4 bottom-[7.25rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               isSharing && "ring-[2.5px] ring-[#3b82f6]",
-              !hidesPeople && trips.length > 0 ? "bottom-[4.25rem]" : "bottom-3",
             )}
           >
             <EyeIcon isSlashed={!isSharing} className="size-7" />
