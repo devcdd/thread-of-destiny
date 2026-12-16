@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { PALETTE, SHELL_COLORS } from "./colors";
 import { applyHandFont, findHandFont } from "./fonts";
 import type { TMapLayers } from "./components/MapFlags";
-import type { TFoodSort } from "./foods";
+import { FLAG_MARKS, type TFlagMark } from "./api";
+import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "./foods";
 import { nativeApp } from "./nativeApp";
 
 export type TFont = "hand" | "sans";
@@ -28,6 +29,8 @@ const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 const MAP_LAYERS_KEY = "tod.mapLayers";
 const FLAG_COLOR_KEY = "tod.flagColor";
+const FLAG_FILTER_KEY = "tod.flagFilter";
+const FOOD_FILTER_KEY = "tod.foodFilter";
 
 const read = (key: string) => {
   try {
@@ -98,6 +101,19 @@ export const useMapLayers = () => {
   }, [layers]);
   return [layers, setLayers] as const;
 };
+
+/** 쉼표로 이어 저장한 고르기. 이제 없는 값이 남아 있으면 버린다 */
+const useStoredPicks = <T extends string>(key: string, allowed: readonly T[]) => {
+  const [picks, setPicks] = useState<T[]>(() => (read(key)?.split(",") ?? []).filter((value): value is T => (allowed as readonly string[]).includes(value)));
+  useEffect(() => write(key, picks.join(",")), [key, picks]);
+  return [picks, setPicks] as const;
+};
+
+/** 지도에서 어떤 표시를 단 깃발만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
+export const useFlagFilter = () => useStoredPicks<TFlagMark>(FLAG_FILTER_KEY, FLAG_MARKS);
+
+/** 지도에서 먹은 음식과 안 먹은 음식 중 무엇만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
+export const useFoodFilter = () => useStoredPicks<TFoodEatenFilter>(FOOD_FILTER_KEY, FOOD_EATEN_FILTERS);
 
 /** 깃발을 꽂을 때 마지막으로 고른 색. 빈 문자열이면 꽂은 사람의 색을 따른다. 팔레트에서 빠진 색이 남아 있으면 버린다 */
 export const useFlagColor = () => {

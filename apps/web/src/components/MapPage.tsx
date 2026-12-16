@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type TFlagMark, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type TPlantFlag, type IUser } from "../api";
+import { claimTrip, FLAG_MARKS, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type TFlagMark, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type TPlantFlag, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -11,19 +11,19 @@ import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState, usePet } from "../queries";
 import { sanitizeCharacter, withGender } from "./character/Character";
-import { useFlagColor, useMapLayers } from "../settings";
+import { useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "../settings";
 import { FLAG_PAIR_NUDGE, FOOD_PAIR_NUDGE, pairFlagsWithFoods } from "../mapPairs";
 import { HAS_NATIVE_BRIDGE } from "../shell";
-import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
 import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FlagCard, FlagDialog, FlagMarker, FlagMarkFilter, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, MyLocationMarker, useDismiss, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, FlagCard, FlagDialog, FlagMarker, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, useDismiss, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { FoodEditor } from "./foods/FoodDex";
 import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
-import { numberFoods } from "../foods";
+import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
@@ -742,11 +742,13 @@ export const MapPage = ({
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
   const flags = mapState?.flags ?? [];
-  // 지도에 남길 깃발 표시. 비었으면 모든 깃발을 보여 준다.
-  const [flagFilter, setFlagFilter] = useState<TFlagMark[]>([]);
+  // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
+  const [flagFilter, setFlagFilter] = useFlagFilter();
+  const [foodFilter, setFoodFilter] = useFoodFilter();
   const visibleFlags = useMemo(() => flags.filter(flag => matchesFlagFilter(flag, flagFilter)), [flags, flagFilter]);
   const foodItems = useFoods().data?.items;
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
+  const visibleFoods = useMemo(() => placedFoods.filter(food => matchesFoodFilter(food, foodFilter)), [placedFoods, foodFilter]);
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = numberedFoods.find(food => food.id === editingFoodId);
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
@@ -936,6 +938,26 @@ export const MapPage = ({
     toast("위치 공유를 멈췄어요");
   };
 
+  const togglePick = <T extends string>(previous: T[], id: T) => (previous.includes(id) ? previous.filter(other => other !== id) : [...previous, id]);
+  const layerFilters: Partial<Record<TMapLayer, ILayerFilter>> = {
+    ...(flags.length > 0 && {
+      flag: {
+        options: FLAG_MARKS.map(mark => ({ id: mark, Icon: FLAG_MARK_ICONS[mark], label: FLAG_MARK_LABELS[mark], count: flags.filter(flag => flag.marks?.includes(mark)).length })),
+        picked: flagFilter,
+        onToggle: id => setFlagFilter(previous => togglePick(previous, id as TFlagMark)),
+        onClear: () => setFlagFilter([]),
+      },
+    }),
+    ...(placedFoods.length > 0 && {
+      food: {
+        options: FOOD_EATEN_FILTERS.map(id => ({ id, Icon: FOOD_EATEN_ICONS[id], label: FOOD_EATEN_LABELS[id], count: placedFoods.filter(food => matchesFoodFilter(food, [id])).length })),
+        picked: foodFilter,
+        onToggle: id => setFoodFilter(previous => togglePick(previous, id as TFoodEatenFilter)),
+        onClear: () => setFoodFilter([]),
+      },
+    }),
+  };
+
   /** 스위치의 아이콘을 켜고 끈다. 모두 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
   const toggleLayer = (layer: TMapLayer) => {
     const wanted = { ...layers, [layer]: !shown[layer] };
@@ -1035,15 +1057,17 @@ export const MapPage = ({
   /** 장소가 있는 음식이면 먹도감을 켜고 그 자리로 확대해 가며 카드를 띄운다 */
   const showFood = (food: IFoodItem) => {
     if (!food.place) return;
+    // 먹도감에서 고른 음식이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
+    if (!matchesFoodFilter(food, foodFilter)) setFoodFilter([]);
     setLayers(previous => ({ ...previous, food: true }));
     setGuideOpen(false);
     setSelectedFlagId(undefined);
     setSelectedFoodId(food.id);
     zoomTo(food.place);
   };
-  const selectedFood = showsFoods ? placedFoods.find(food => food.id === selectedFoodId) : undefined;
+  const selectedFood = showsFoods ? visibleFoods.find(food => food.id === selectedFoodId) : undefined;
   // 깃발과 먹도감을 둘 다 볼 때만 같은 자리의 둘을 겹쳐 그린다. 하나만 켜면 원래 자리에 그대로 둔다.
-  const flagPairs = useMemo(() => (showsFlags && showsFoods ? pairFlagsWithFoods(visibleFlags, placedFoods) : new Map<string, string>()), [showsFlags, showsFoods, visibleFlags, placedFoods]);
+  const flagPairs = useMemo(() => (showsFlags && showsFoods ? pairFlagsWithFoods(visibleFlags, visibleFoods) : new Map<string, string>()), [showsFlags, showsFoods, visibleFlags, visibleFoods]);
   const pairedFoodIds = useMemo(() => new Set(flagPairs.values()), [flagPairs]);
   const flagNudge = (flag: IMapFlag) => (flagPairs.has(flag.id) ? FLAG_PAIR_NUDGE : undefined);
   const foodNudge = (food: TPlacedFood) => (pairedFoodIds.has(food.id) ? FOOD_PAIR_NUDGE : undefined);
@@ -1260,15 +1284,7 @@ export const MapPage = ({
             )}
           </div>
         )}
-        {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} onToggle={toggleLayer} />}
-        {isMapReady && !notice && showsFlags && flags.length > 0 && (
-          <FlagMarkFilter
-            flags={flags}
-            filter={flagFilter}
-            onClear={() => setFlagFilter([])}
-            onToggle={mark => setFlagFilter(previous => (previous.includes(mark) ? previous.filter(candidate => candidate !== mark) : [...previous, mark]))}
-          />
-        )}
+        {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />}
         <DoodleButton
           ref={backRef}
           data-map-block
@@ -1505,7 +1521,7 @@ export const MapPage = ({
         map &&
         !notice &&
         showsFoods &&
-        placedFoods.map(food => (
+        visibleFoods.map(food => (
           <FoodMarker key={food.id} maps={maps} map={map} food={food} isSelected={food.id === selectedFoodId} nudge={foodNudge(food)} onPress={pressFood} />
         ))}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
@@ -1530,7 +1546,7 @@ export const MapPage = ({
               isSelected: flag.id === selectedFlagId,
               nudge: flagNudge(flag),
             })),
-            ...(showsFoods ? placedFoods : []).map(food => ({
+            ...(showsFoods ? visibleFoods : []).map(food => ({
               id: FOOD_MARK + food.id,
               lat: food.place.lat,
               lng: food.place.lng,

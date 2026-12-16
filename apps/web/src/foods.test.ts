@@ -8,6 +8,7 @@ import {
   formatEatenDay,
   formatFoodNo,
   hasFoodNamed,
+  matchesFoodFilter,
   numberFoods,
   buildReel,
   REEL_LENGTH,
@@ -198,5 +199,20 @@ describe("searchFoods", () => {
     expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "쌀국수"]);
     expect(filterFoodsByCategories(items, ["dessert", "chinese"]).map(item => item.name)).toEqual(["와플", "짜장면"]);
     expect(filterFoodsByCategories(items, ["korean"])).toEqual([]);
+  });
+});
+
+describe("matchesFoodFilter", () => {
+  const eaten = { eatenOn: "2026-12-01" };
+  const uneaten = { eatenOn: null };
+
+  it("아무것도 안 골랐으면 모두 남긴다", () => {
+    expect([eaten, uneaten].filter(food => matchesFoodFilter(food, []))).toEqual([eaten, uneaten]);
+  });
+
+  it("고른 기준에 맞는 음식만 남긴다", () => {
+    expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["eaten"]))).toEqual([eaten]);
+    expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["uneaten"]))).toEqual([uneaten]);
+    expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["eaten", "uneaten"]))).toEqual([eaten, uneaten]);
   });
 });
