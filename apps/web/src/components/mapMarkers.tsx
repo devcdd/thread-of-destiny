@@ -78,7 +78,7 @@ export const FlagMark = ({
   </span>
 );
 
-/** 장소를 붙인 먹도감 음식 마커. 상자는 34px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄우고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
+/** 장소를 붙인 먹도감 음식 마커. 상자는 34px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄운다. 같이 먹은 음식은 갔던 곳 깃발처럼 체크를 달고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
 export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten: boolean; isSelected: boolean }) => (
   <span className="relative block size-[34px]">
     {isSelected && (
@@ -96,6 +96,7 @@ export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten:
     >
       <FoodBookIcon className="size-[26px]" />
     </span>
+    {isEaten && <VisitedMarkIcon className="absolute -right-1 -bottom-1 size-4" />}
   </span>
 );
 
