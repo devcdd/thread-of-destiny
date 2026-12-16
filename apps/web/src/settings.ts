@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { applyHandFont, findHandFont } from "./fonts";
+import type { TMapLayers } from "./components/MapFlags";
 import type { TFoodSort } from "./foods";
 import { nativeApp } from "./nativeApp";
 
@@ -25,6 +26,7 @@ const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
+const MAP_LAYERS_KEY = "tod.mapLayers";
 
 const read = (key: string) => {
   try {
@@ -80,6 +82,21 @@ export const useFoodSort = () => {
   const [sort, setSort] = useState<TFoodSort>(() => (read(FOOD_SORT_KEY) === "newest" ? "newest" : "oldest"));
   useEffect(() => write(FOOD_SORT_KEY, sort), [sort]);
   return [sort, setSort] as const;
+};
+
+/** 지도에 찾아가기와 깃발 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기만 띄운다 */
+export const useMapLayers = () => {
+  const [layers, setLayers] = useState<TMapLayers>(() => {
+    const saved = read(MAP_LAYERS_KEY)?.split(",") ?? [];
+    const travel = saved.includes("travel");
+    const flag = saved.includes("flag");
+    return travel || flag ? { travel, flag } : { travel: true, flag: false };
+  });
+  useEffect(() => {
+    const on = (["travel", "flag"] as const).filter(layer => layers[layer]);
+    write(MAP_LAYERS_KEY, on.join(","));
+  }, [layers]);
+  return [layers, setLayers] as const;
 };
 
 export type TPokeStyle ="cheek" | "mochi" | "heart";

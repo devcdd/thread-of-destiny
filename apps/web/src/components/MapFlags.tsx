@@ -14,12 +14,14 @@ import { Button, CloseIcon, cx, Modal } from "./ui";
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
 
-/** 지도 오른쪽 아래 버튼이 여는 것. travel이면 상대방 찾아가기, flag면 깃발 꽂기다 */
-export type TMapMode = "travel" | "flag";
+/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기다 */
+export type TMapLayer = "travel" | "flag";
+
+export type TMapLayers = Record<TMapLayer, boolean>;
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-const MODES: { id: TMapMode; label: string }[] = [
+const LAYERS: { id: TMapLayer; label: string }[] = [
   { id: "travel", label: "상대방 찾아가기" },
   { id: "flag", label: "깃발 꽂기" },
 ];
@@ -31,23 +33,23 @@ const ThreadIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 지도 오른쪽 위에서 찾아가기와 깃발 꽂기를 오가는 아이콘 두 개짜리 스위치 */
-export const MapModeToggle = ({ mode, onChange }: { mode: TMapMode; onChange: (mode: TMapMode) => void }) => (
+/** 지도 오른쪽 위에서 찾아가기와 깃발 꽂기를 하나씩 켜고 끄는 아이콘 두 개짜리 스위치. 둘 다 켜면 겹쳐 본다 */
+export const MapLayerToggle = ({ layers, onToggle }: { layers: TMapLayers; onToggle: (layer: TMapLayer) => void }) => (
   <div
     data-map-block
     role="group"
-    aria-label="지도 모드"
+    aria-label="지도에 보일 것"
     // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-    className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 flex rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
+    className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 flex gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
   >
-    {MODES.map(({ id, label }) => (
+    {LAYERS.map(({ id, label }) => (
       <button
         key={id}
         type="button"
         aria-label={label}
-        aria-pressed={id === mode}
-        onClick={() => onChange(id)}
-        className={cx("flex size-10 items-center justify-center rounded-full transition-colors active:opacity-60", id === mode ? "bg-[#f6cf5f]" : "opacity-55")}
+        aria-pressed={layers[id]}
+        onClick={() => onToggle(id)}
+        className={cx("flex size-10 items-center justify-center rounded-full transition-colors active:opacity-60", layers[id] ? "bg-[#f6cf5f]" : "opacity-55")}
       >
         {id === "travel" ? <ThreadIcon className="size-8" /> : <FlagIcon className="size-8" />}
       </button>

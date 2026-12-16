@@ -10,13 +10,14 @@ import { haptic } from "../haptics";
 import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useGifts, useMapState } from "../queries";
+import { useMapLayers } from "../settings";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
 import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FlagCard, FlagDialog, FlagMarker, MapModeToggle, MyLocationMarker, type TMapMode } from "./MapFlags";
+import { FlagCard, FlagDialog, FlagMarker, MapLayerToggle, MyLocationMarker, type TMapLayer } from "./MapFlags";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
@@ -587,7 +588,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const [isStarting, setIsStarting] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
-  const [chosenMode, setChosenMode] = useState<TMapMode>("travel");
+  const [layers, setLayers] = useMapLayers();
   const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
   // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
@@ -640,11 +641,13 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
   const partner = pins.find(pin => pin.who === "partner");
   const distanceKm = me.distanceKm ?? undefined;
   const hasThread = isMapReady && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
-  // 찾아갈 실이 없으면 고를 것이 깃발 꽂기뿐이라 스위치를 숨기고 깃발 꽂기로 둔다.
-  const mode: TMapMode = hasThread ? chosenMode : "flag";
-  const canTravel = hasThread && mode === "travel";
-  // 깃발 모드는 깃발만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없어 깃발 모드뿐이면 내 사진은 둔다.
-  const hidesPeople = hasThread && mode === "flag";
+  // 찾아갈 실이 없으면 고를 것이 깃발 꽂기뿐이라 스위치를 숨기고 깃발만 띄운다.
+  const canTravel = hasThread && layers.travel;
+  const showsFlags = !hasThread || layers.flag;
+  // 찾아가기를 끄면 깃발만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없어 깃발뿐이면 내 사진은 둔다.
+  const hidesPeople = hasThread && !layers.travel;
+  // 내 위치와 위치 공유는 깃발을 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
+  const usesMyPosition = showsFlags;
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 
@@ -777,6 +780,27 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
     }
     setSharing(false);
     toast("위치 공유를 멈췄어요");
+  };
+
+  /** 스위치의 아이콘을 켜고 끈다. 둘 다 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
+  const toggleLayer = (layer: TMapLayer) => {
+    const next = { ...layers, [layer]: !layers[layer] };
+    if (!next.travel && !next.flag) {
+      haptic("warning");
+      return;
+    }
+    setLayers(next);
+    if (layer === "flag" && !next.flag) {
+      setSelectedFlagId(undefined);
+      setFlagDialogOpen(false);
+      // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 깃발을 켜기 전까지 멈출 방법이 없다.
+      if (followedId === FOLLOW_ME) setFollowedId(undefined);
+      if (isSharing) {
+        setSharing(false);
+        toast("위치 공유를 멈췄어요");
+      }
+    }
+    if (layer === "travel" && !next.travel) setGuideOpen(false);
   };
 
   const flagColor = (flag: IMapFlag) => flag.color || (flag.mine ? colors.mine : colors.partner);
@@ -963,7 +987,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             )}
           </div>
         )}
-        {hasThread && !notice && <MapModeToggle mode={mode} onChange={setChosenMode} />}
+        {hasThread && !notice && <MapLayerToggle layers={layers} onToggle={toggleLayer} />}
         <DoodleButton
           ref={backRef}
           data-map-block
@@ -1026,19 +1050,23 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             </button>
           </>
         )}
-        {mode === "flag" && isMapReady && !notice && (
+        {showsFlags && isMapReady && !notice && (
           <button
             data-map-block
             type="button"
             aria-label="깃발 꽂기"
             onClick={() => setFlagDialogOpen(true)}
             // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-            className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+            className={cx(
+              "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              // 찾아가기 버튼과 같이 보이면 그 왼쪽에 둔다.
+              canTravel ? "right-[4.25rem]" : "right-3",
+            )}
           >
             <FlagIcon className="size-9" />
           </button>
         )}
-        {isMapReady && !notice && (
+        {isMapReady && !notice && usesMyPosition && (
           <button
             data-map-block
             type="button"
@@ -1056,7 +1084,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             <LocateIcon className={cx("size-9", isLocating && "animate-pulse")} />
           </button>
         )}
-        {isMapReady && !notice && myPosition && me.partner && (
+        {isMapReady && !notice && usesMyPosition && myPosition && me.partner && (
           <button
             data-map-block
             type="button"
@@ -1072,7 +1100,7 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
             <EyeIcon isSlashed={!isSharing} className="size-9" />
           </button>
         )}
-        {selectedFlag && isMapReady && !notice && (
+        {selectedFlag && showsFlags && isMapReady && !notice && (
           <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
         )}
         {isMapReady && !notice && !hidesPeople && trips.length > 0 && (
@@ -1153,10 +1181,11 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
       {maps &&
         map &&
         !notice &&
+        showsFlags &&
         flags.map(flag => (
           <FlagMarker key={flag.id} maps={maps} map={map} flag={flag} color={flagColor(flag)} isSelected={flag.id === selectedFlagId} onPress={pressFlag} />
         ))}
-      {maps && map && !notice && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
+      {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} />
       )}
@@ -1167,8 +1196,8 @@ export const MapPage = ({ me, colors }: { me: IMe; colors: { mine: string; partn
         <NativeMapLayer
           containerRef={containerRef}
           pins={hidesPeople ? [] : pins}
-          flags={flags.map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
-          me={myPosition}
+          flags={(showsFlags ? flags : []).map(flag => ({ id: flag.id, lat: flag.lat, lng: flag.lng, name: flag.name, color: flagColor(flag), isSelected: flag.id === selectedFlagId }))}
+          me={usesMyPosition ? myPosition : undefined}
           heading={myHeading}
           partnerLive={partnerLive && { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner }}
           trips={hidesPeople ? [] : trips}
