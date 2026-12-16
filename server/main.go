@@ -146,6 +146,8 @@ type app struct {
 	activeMarks activeMarks
 	// 커플마다 영역별로 바뀐 횟수. 화면이 다시 받을 영역을 고르는 데 쓴다(changes.go).
 	changes changeLog
+	// 연달아 꽂은 깃발을 상대에게 알림 하나로 보내려고 모아 둔다(flag_push.go).
+	flagPushes flagPushes
 	// 위젯에서 연달아 누른 콕 찌르기를 모아 둔다(widget.go).
 	pokeBursts pokeBursts
 	startedAt  time.Time

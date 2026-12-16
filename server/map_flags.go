@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -75,17 +76,19 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	tag, err := a.db.Exec(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng)
-		select $1, $2, $3, $4, $5, $6 where (select count(*) from map_flags where couple_id = $1) < $7`,
-		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax)
+	var id string
+	err := a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng)
+		select $1, $2, $3, $4, $5, $6 where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
+		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
+		return
+	}
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
-		return
-	}
+	a.flagPushes.add(u, id, a.now(), a.sendFlagPush)
 	a.writeMapState(w, r)
 }
 

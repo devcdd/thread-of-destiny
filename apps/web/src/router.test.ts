@@ -17,6 +17,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/settings/map")).toEqual({ name: "map" });
     expect(parseRoute("/settings/map?food=0f8fad5b-d9cb-469f-a165-70867728950e")).toEqual({ name: "map", food: "0f8fad5b-d9cb-469f-a165-70867728950e" });
     expect(parseRoute("/settings/map?food=nope")).toEqual({ name: "map" });
+    expect(parseRoute("/settings/map?flag=0f8fad5b-d9cb-469f-a165-70867728950e")).toEqual({ name: "map", flag: "0f8fad5b-d9cb-469f-a165-70867728950e" });
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });

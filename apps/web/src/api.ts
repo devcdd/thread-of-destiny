@@ -58,7 +58,7 @@ export interface IPlace {
 }
 
 /** grant는 운영자 지급 알림이라 설정에서 끄는 목록에는 없다 */
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "grant" | "bucket" | "food";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "flag" | "grant" | "bucket" | "food";
 
 export interface IComment {
   id: string;

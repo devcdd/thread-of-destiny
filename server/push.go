@@ -150,12 +150,13 @@ const (
 	pushBucket = "bucket"
 	// 상대가 먹도감에 음식을 새로 담거나 먹은 날을 적었을 때
 	pushFood = "food"
+	pushFlag = "flag"
 )
 
 // 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
 const pushGrant = "grant"
 
-var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap, pushBucket, pushFood}
+var pushKinds = []string{pushPoke, pushQuestion, pushDiary, pushComment, pushSchedule, pushChat, pushReminder, pushAnswer, pushLike, pushGift, pushPet, pushMap, pushFlag, pushBucket, pushFood}
 
 type pushNote struct {
 	Kind  string

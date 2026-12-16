@@ -21,7 +21,13 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   { label: "콕 찌르기", kinds: [{ kind: "poke", label: "콕 찌르기" }] },
   { label: "선물", kinds: [{ kind: "gift", label: "받은 선물" }] },
   { label: "연인 키우기", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
-  { label: "지도", kinds: [{ kind: "map", label: "실 위에서 만났을 때" }] },
+  {
+    label: "지도",
+    kinds: [
+      { kind: "map", label: "실 위에서 만났을 때" },
+      { kind: "flag", label: "깃발을 꽂았을 때" },
+    ],
+  },
   {
     label: "끄적끄적",
     kinds: [

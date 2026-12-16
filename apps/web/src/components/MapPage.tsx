@@ -589,8 +589,18 @@ const MapAddButton = ({ label, slot, onClick, children }: { label: string; slot:
 // 앱 지도에는 깃발과 같은 통로로 보내서, 누른 것이 먹도감 음식인지 이 머리말로 가린다.
 const FOOD_MARK = "food-";
 
-/** focusFoodId를 주면 먹도감을 켜고 그 음식 자리로 간다 */
-export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: string; partner: string }; focusFoodId?: string }) => {
+/** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을 켜고 그 자리로 간다 */
+export const MapPage = ({
+  me,
+  colors,
+  focusFoodId,
+  focusFlagId,
+}: {
+  me: IMe;
+  colors: { mine: string; partner: string };
+  focusFoodId?: string;
+  focusFlagId?: string;
+}) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
     ...(me.partner ? [{ who: "partner" as const, user: me.partner, color: colors.partner, location: me.partnerLocation }] : []),
@@ -914,6 +924,18 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
     showFood(food);
     // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
+  // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 지도만 연다.
+  const focusedFlagRef = useRef(false);
+  useEffect(() => {
+    if (!focusFlagId || focusedFlagRef.current || !isMapReady || !mapState) return;
+    focusedFlagRef.current = true;
+    const flag = flags.find(candidate => candidate.id === focusFlagId);
+    if (!flag) return;
+    setLayers(previous => ({ ...previous, flag: true }));
+    setGuideOpen(false);
+    showFlag(flag);
+    // showFlag는 그릴 때마다 새로 만들어져서 지도 준비와 지도 데이터가 바뀔 때만 본다.
+  }, [focusFlagId, isMapReady, mapState]);
   /** 지도의 먹도감 음식을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 것이면 닫는다 */
   const pressFood = (food: TPlacedFood) => {
     if (food.id === selectedFoodId) {
