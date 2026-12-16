@@ -24,6 +24,7 @@ import { queryKeys, useFoods } from "../../queries";
 import { navigate } from "../../router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "../../resizePhoto";
 import { ImageViewer } from "../ImageViewer";
+import { PlacePreview } from "../PlacePreview";
 import { PlaceSearch } from "../PlaceSearch";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
@@ -47,8 +48,8 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 먹고 싶은 음식을 직접 담고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. openFoodId를 주면 그 음식을 열어 둔다 */
-export const FoodDex = ({ me, colors, openFoodId }: { me: IMe; colors: IColors; openFoodId?: string }) => {
+/** 두 사람이 먹고 싶은 음식을 직접 담고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감 */
+export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
   const error = foodsQuery.error?.message;
@@ -63,14 +64,6 @@ export const FoodDex = ({ me, colors, openFoodId }: { me: IMe; colors: IColors; 
   const counts = countFoods(items ?? []);
   const filtered = numbered && filterFoods(numbered, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
-  // 지도의 먹도감 카드에서 들어왔으면 목록이 온 뒤에 한 번만 그 음식을 연다.
-  const openedRef = useRef(false);
-  useEffect(() => {
-    if (!openFoodId || openedRef.current || !numbered) return;
-    openedRef.current = true;
-    const food = numbered.find(candidate => candidate.id === openFoodId);
-    if (food) setEditing(food);
-  }, [openFoodId, numbered]);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -272,19 +265,24 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
   </ul>
 );
 
-/** item이 null이면 새로 담고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다 */
-const FoodEditor = ({
+/**
+ * item이 null이면 새로 담고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다.
+ * 지도 화면도 먹도감 카드의 수정하기로 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 자리로 간다
+ */
+export const FoodEditor = ({
   item,
   items,
   today,
   onOpen,
   onClose,
+  onShowPlace = food => navigate(`/settings/map?food=${food.id}`),
 }: {
   item: IFoodItem | null;
   items: INumberedFood[];
   today: string;
   onOpen: (food: INumberedFood) => void;
   onClose: () => void;
+  onShowPlace?: (food: IFoodItem) => void;
 }) => {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -461,7 +459,7 @@ const FoodEditor = ({
           place={place}
           isEaten={isEaten}
           // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
-          onShowOnMap={item?.place && place === item.place ? () => navigate(`/settings/map?food=${item.id}`) : undefined}
+          onShowOnMap={item?.place && place === item.place ? () => onShowPlace(item) : undefined}
           onChange={setPlace}
         />
         {!isEaten ? null : photoUrl ? (
@@ -576,22 +574,25 @@ const FoodPlaceField = ({
           onCancel={() => setIsSearching(false)}
         />
       ) : place ? (
-        <div className="flex items-center gap-2 rounded-xl border border-line bg-card py-2 pr-2 pl-4">
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate font-bold">{place.label}</span>
-            {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
-          </span>
-          {onShowOnMap && (
-            <Button size="sm" onClick={onShowOnMap}>
-              지도
+        <div className="rounded-xl border border-line bg-card p-2">
+          <div className="flex items-center gap-2 pl-2">
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate font-bold">{place.label}</span>
+              {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
+            </span>
+            {onShowOnMap && (
+              <Button size="sm" onClick={onShowOnMap}>
+                지도
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setIsSearching(true)}>
+              바꾸기
             </Button>
-          )}
-          <Button size="sm" onClick={() => setIsSearching(true)}>
-            바꾸기
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-            빼기
-          </Button>
+            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+              빼기
+            </Button>
+          </div>
+          <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
         </div>
       ) : (
         <button

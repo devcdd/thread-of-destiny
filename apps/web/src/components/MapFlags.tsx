@@ -10,6 +10,7 @@ import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Doodle } from "./character/PetIcons";
 import type { ILatLng } from "../api";
 import { FlagMark, MyLocationDot } from "./mapMarkers";
+import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
 import { FLAG_FOOT, FlagIcon } from "./TravelIcons";
 import { Button, CloseIcon, cx, Modal } from "./ui";
@@ -267,6 +268,7 @@ export const FlagDialog = ({ flags, colorOf, onPlant, onRemove, onShow, onClose,
         >
           <p className="font-bold break-keep">{picked.label}</p>
           {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
+          <PlacePreview at={picked} label={picked.label} className="mt-2.5" />
           <label className="mt-4 block text-[0.85rem] text-muted" htmlFor="flag-name">
             깃발 이름
           </label>

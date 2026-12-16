@@ -34,7 +34,7 @@ export type TRoute =
   | { name: "gifts" }
   | { name: "gift-box" }
   | { name: "gift-shop" }
-  | { name: "foods"; food?: string }
+  | { name: "foods" }
   | { name: "pet"; mine: boolean };
 
 /**
@@ -42,7 +42,7 @@ export type TRoute =
  * 일정 고치기는 그 일정이 걸친 날을 ?day=로 받고(없으면 캘린더로 간다), 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소)
- * 지도와 먹도감은 ?food=<음식 id>로 그 음식을 받는다. 지도는 그 자리로 가고 먹도감은 그 음식을 연다
+ * 지도는 ?food=<음식 id>로 먹도감 음식을 받아 그 자리로 간다
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -73,7 +73,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };
   if (path === "/gifts/shop") return { name: "gift-shop" };
-  if (path === "/gifts/foods") return { name: "foods", ...validFood };
+  if (path === "/gifts/foods") return { name: "foods" };
   if (path === "/gifts/pet") return { name: "pet", mine: params.get("view") === "mine" };
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };

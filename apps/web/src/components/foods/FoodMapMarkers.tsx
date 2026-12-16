@@ -41,8 +41,8 @@ export const FoodMarker = ({
   );
 };
 
-/** 지도에서 먹도감 음식을 누르면 아래쪽에 뜨는 카드. 먹도감의 그 음식으로 넘어갈 수 있다 */
-export const FoodPlaceCard = ({ food, today, onOpen, onClose }: { food: TPlacedFood; today: string; onOpen: (food: TPlacedFood) => void; onClose: () => void }) => (
+/** 지도에서 먹도감 음식을 누르면 아래쪽에 뜨는 카드. 수정하기로 먹도감의 고치기 창을 지도 위에 띄운다 */
+export const FoodPlaceCard = ({ food, today, onEdit, onClose }: { food: TPlacedFood; today: string; onEdit: (food: TPlacedFood) => void; onClose: () => void }) => (
   <section
     data-map-block
     aria-label={`먹도감 ${food.name}`}
@@ -67,8 +67,8 @@ export const FoodPlaceCard = ({ food, today, onOpen, onClose }: { food: TPlacedF
       </button>
     </div>
     <div className="mt-3 flex justify-end">
-      <Button size="sm" onClick={() => onOpen(food)}>
-        먹도감에서 보기
+      <Button size="sm" onClick={() => onEdit(food)}>
+        수정하기
       </Button>
     </div>
   </section>

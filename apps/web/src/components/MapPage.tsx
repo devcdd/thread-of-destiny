@@ -10,7 +10,6 @@ import { haptic } from "../haptics";
 import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState } from "../queries";
-import { navigate } from "../router";
 import { useMapLayers } from "../settings";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -19,7 +18,9 @@ import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FlagCard, FlagDialog, FlagMarker, MAP_LAYERS, MapLayerToggle, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FoodEditor } from "./foods/FoodDex";
 import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
+import { numberFoods } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
@@ -600,6 +601,8 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
   // 카드를 띄운 먹도감 음식. 깃발 카드와 같은 자리라 둘 중 하나만 고른다.
   const [selectedFoodId, setSelectedFoodId] = useState<string>();
+  // 먹도감 카드의 수정하기로 띄운 고치기 창의 음식
+  const [editingFoodId, setEditingFoodId] = useState<string>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
@@ -622,6 +625,8 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
   const flags = mapState?.flags ?? [];
   const foodItems = useFoods().data?.items;
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
+  const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
+  const editingFood = numberedFoods.find(food => food.id === editingFoodId);
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
   const boostMs = (mapState?.meetBoostSeconds ?? 0) * 1000;
   const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
@@ -1157,7 +1162,7 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
           </button>
         )}
         {selectedFood && isMapReady && !notice && (
-          <FoodPlaceCard food={selectedFood} today={me.today} onOpen={food => navigate(`/gifts/foods?food=${food.id}`)} onClose={() => setSelectedFoodId(undefined)} />
+          <FoodPlaceCard food={selectedFood} today={me.today} onEdit={food => setEditingFoodId(food.id)} onClose={() => setSelectedFoodId(undefined)} />
         )}
         {selectedFlag && showsFlags && isMapReady && !notice && (
           <FlagCard flag={selectedFlag} color={flagColor(selectedFlag)} onColor={recolor} onRemove={pullOut} onClose={() => setSelectedFlagId(undefined)} />
@@ -1286,6 +1291,24 @@ export const MapPage = ({ me, colors, focusFoodId }: { me: IMe; colors: { mine: 
           onError={handleNativeError}
           onTap={handleNativeTap}
           onUnfollow={() => setFollowedId(undefined)}
+        />
+      )}
+      {editingFood && (
+        <FoodEditor
+          // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
+          key={editingFood.id}
+          item={editingFood}
+          items={numberedFoods}
+          today={me.today}
+          onOpen={food => setEditingFoodId(food.id)}
+          onClose={() => setEditingFoodId(undefined)}
+          onShowPlace={food => {
+            setEditingFoodId(undefined);
+            if (!food.place) return;
+            setSelectedFlagId(undefined);
+            setSelectedFoodId(food.id);
+            zoomTo(food.place);
+          }}
         />
       )}
       {isFlagDialogOpen && (

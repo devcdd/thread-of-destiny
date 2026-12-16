@@ -445,7 +445,7 @@ const AppBody = () => {
       case "gift-shop":
         return <GiftShopPage me={current} colors={colors} />;
       case "foods":
-        return <FoodDex me={current} colors={colors} openFoodId={route.food} />;
+        return <FoodDex me={current} colors={colors} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":
