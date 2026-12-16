@@ -463,7 +463,15 @@ export const FoodEditor = ({
           place={place}
           isEaten={isEaten}
           // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
-          onShowOnMap={item?.place && place === item.place ? () => onShowPlace(item) : undefined}
+          onShowOnMap={
+            item?.place && place === item.place
+              ? () => {
+                  // 먹도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
+                  onClose();
+                  onShowPlace(item);
+                }
+              : undefined
+          }
           onChange={setPlace}
         />
         {!isEaten ? null : photoUrl ? (

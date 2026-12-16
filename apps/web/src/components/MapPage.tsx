@@ -1584,10 +1584,7 @@ export const MapPage = ({
           today={me.today}
           onOpen={food => setEditingFoodId(food.id)}
           onClose={() => setEditingFoodId(undefined)}
-          onShowPlace={food => {
-            setEditingFoodId(undefined);
-            showFood(food);
-          }}
+          onShowPlace={showFood}
           // 지도에서 담거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
           onSaved={showFood}
         />
