@@ -50,9 +50,9 @@ export const BucketEditor = ({
   const [isBusy, setIsBusy] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string>();
-  // 먹기를 골랐을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
+  // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
   const [wantsFood, setWantsFood] = useState(false);
-  const addsFood = wantsFood && categories.includes("eat");
+  const addsFood = wantsFood && !item?.food && categories.includes("eat");
   const [foodName, setFoodName] = useState("");
   const foods = useFoods().data?.items ?? [];
   const knownFood = addsFood && foodNameKey(foodName) !== "" ? foods.find(food => foodNameKey(food.name) === foodNameKey(foodName)) : undefined;
@@ -92,24 +92,20 @@ export const BucketEditor = ({
   };
   const save = () => {
     if (!canSave) return;
-    const input = { title: title.trim(), categories };
-    if (item) {
-      return run(async () => {
-        const updated = await updateBucket(item.id, keptPlace === savedPlace ? input : { ...input, place: keptPlace });
-        onSaved?.(updated);
-        return "고쳤어요";
-      });
-    }
+    const input = { title: title.trim(), categories, ...(addsFood && { foodName: cleanFoodName(foodName) }) };
     run(async () => {
-      const created = await createBucket({ ...input, ...(addsFood && { foodName: cleanFoodName(foodName) }), ...(keptPlace && { place: keptPlace }) });
-      onSaved?.(created);
-      const notes = ["버킷리스트에 담았어요."];
-      if (created.foodAdded) notes.push("먹도감에도 담았어요.");
-      else if (created.foodAdded === false) {
-        notes.push(created.food ? `먹도감의 ${josa(created.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
+      const saved = item
+        ? await updateBucket(item.id, keptPlace === savedPlace ? input : { ...input, place: keptPlace })
+        : await createBucket({ ...input, ...(keptPlace && { place: keptPlace }) });
+      onSaved?.(saved);
+      const notes: string[] = [];
+      if (saved.foodAdded) notes.push("먹도감에도 담았어요.");
+      else if (saved.foodAdded === false) {
+        notes.push(saved.food ? `먹도감의 ${josa(saved.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
       }
-      if (created.place) notes.push("지도에 깃발도 꽂았어요.");
-      return notes.join(" ");
+      if (saved.place && saved.place.flagId !== savedPlace?.flagId) notes.push("지도에 깃발도 꽂았어요.");
+      if (item && notes.length === 0) return "고쳤어요";
+      return [item ? "고쳤어요." : "버킷리스트에 담았어요.", ...notes].join(" ");
     });
   };
 
@@ -177,7 +173,7 @@ export const BucketEditor = ({
             }}
           />
         )}
-        {!item && categories.includes("eat") && (
+        {!item?.food && categories.includes("eat") && (
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-2.5 self-start text-[0.95rem]">
               <input

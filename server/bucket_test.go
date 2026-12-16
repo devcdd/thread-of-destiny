@@ -10,13 +10,8 @@ import (
 	"testing"
 )
 
-type bucketCreated struct {
-	bucketItem
-	FoodAdded *bool `json:"foodAdded"`
-}
-
 // bucketRequest는 method로 담기(POST), 고치기(PUT), 체크하기(PATCH), 지우기(DELETE) 핸들러를 부른다. 실제 체크 경로는 PUT /api/bucket/{id}/done이다.
-func bucketRequest(t *testing.T, a *app, u user, method, id, body string) (int, bucketCreated) {
+func bucketRequest(t *testing.T, a *app, u user, method, id, body string) (int, bucketSaved) {
 	t.Helper()
 	r := httptest.NewRequest(method, "/api/bucket/"+id, strings.NewReader(body))
 	r.SetPathValue("id", id)
@@ -32,7 +27,7 @@ func bucketRequest(t *testing.T, a *app, u user, method, id, body string) (int, 
 	default:
 		a.handleDeleteBucket(rec, r)
 	}
-	var item bucketCreated
+	var item bucketSaved
 	if rec.Code == http.StatusOK || rec.Code == http.StatusCreated {
 		if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
 			t.Fatal(err)
@@ -210,5 +205,42 @@ func TestCleanBucketCategories(t *testing.T) {
 func TestPushKindsIncludeBucket(t *testing.T) {
 	if !slices.Contains(pushKinds, pushBucket) {
 		t.Fatal("pushKinds에 bucket이 없습니다")
+	}
+}
+
+func TestBucketUpdateLinksFood(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	_, ramen := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"후쿠오카 라멘 먹기","categories":["eat"]}`)
+	code, kept := bucketRequest(t, a, partner, http.MethodPut, ramen.ID, `{"title":"후쿠오카에서 라멘 먹기","categories":["eat"]}`)
+	if code != http.StatusOK || kept.Title != "후쿠오카에서 라멘 먹기" || kept.Food != nil || kept.FoodAdded != nil {
+		t.Fatalf("foodName 없이 고치면 먹도감을 건드리지 않아야 한다: %d %+v", code, kept)
+	}
+
+	code, linked := bucketRequest(t, a, partner, http.MethodPut, ramen.ID, `{"title":"후쿠오카에서 라멘 먹기","categories":["eat"],"foodName":"라멘"}`)
+	if code != http.StatusOK || linked.FoodAdded == nil || !*linked.FoodAdded || linked.Food == nil || linked.Food.Name != "라멘" {
+		t.Fatalf("고칠 때도 먹도감에 담고 이어야 한다: %d %+v", code, linked)
+	}
+	if foods := listedFoods(t, a, me); len(foods) != 1 || foods[0].Bucket == nil || foods[0].Bucket.ID != ramen.ID {
+		t.Fatalf("먹도감 음식에 이은 버킷리스트가 보여야 한다: %+v", foods)
+	}
+
+	code, again := bucketRequest(t, a, me, http.MethodPut, ramen.ID, `{"title":"후쿠오카에서 라멘 먹기","categories":["eat"],"foodName":"돈코츠 라멘"}`)
+	if code != http.StatusOK || again.FoodAdded != nil || again.Food == nil || again.Food.Name != "라멘" {
+		t.Fatalf("이미 이은 음식은 바꿔 잇지 않아야 한다: %d %+v", code, again)
+	}
+	if foods := listedFoods(t, a, me); len(foods) != 1 {
+		t.Fatalf("이미 이은 버킷리스트는 음식을 새로 담지 않아야 한다: %+v", foods)
+	}
+
+	_, other := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"라멘 맛집 도장깨기","categories":["eat"]}`)
+	code, taken := bucketRequest(t, a, me, http.MethodPut, other.ID, `{"title":"라멘 맛집 도장깨기","categories":["eat"],"foodName":"라멘"}`)
+	if code != http.StatusOK || taken.FoodAdded == nil || *taken.FoodAdded || taken.Food != nil {
+		t.Fatalf("다른 버킷리스트와 이은 음식은 잇지 않아야 한다: %d %+v", code, taken)
+	}
+
+	if code, _ := bucketRequest(t, a, me, http.MethodPut, other.ID, `{"title":"라멘 맛집 도장깨기","categories":["do"],"foodName":"츠케멘"}`); code != http.StatusBadRequest {
+		t.Fatalf("먹기를 끈 버킷리스트는 먹도감에 담지 못해야 한다: %d", code)
 	}
 }

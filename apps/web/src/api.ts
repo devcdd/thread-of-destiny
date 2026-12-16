@@ -1127,12 +1127,18 @@ export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket")
  * 그때 foodAdded가 오고, 먹도감에 이미 있는 음식이면 false다. 그 음식이 다른 버킷리스트와 이어져 있으면 food가 비어 온다.
  * place를 같이 보내면 그 자리에 깃발을 꽂고 잇는다. 깃발이 꽉 찼으면 409가 온다
  */
-export const createBucket = (input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace }) =>
-  request<IBucketItem & { foodAdded?: boolean }>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
+/** foodAdded는 foodName을 보냈을 때만 온다. 먹도감에 새로 담았으면 true, 있던 음식이면 false다 */
+export type TBucketSaved = IBucketItem & { foodAdded?: boolean };
 
-/** place를 안 보내면 붙여 둔 위치를 그대로 두고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다 */
-export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[]; place?: IPlace | null }) =>
-  request<IBucketItem>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
+export const createBucket = (input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace }) =>
+  request<TBucketSaved>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
+
+/**
+ * place를 안 보내면 붙여 둔 위치를 그대로 두고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다.
+ * foodName은 먹도감 음식과 아직 잇지 않은 버킷리스트에만 듣는다
+ */
+export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace | null }) =>
+  request<TBucketSaved>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 export const setBucketDone = (id: string, done: boolean) =>
   request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done }) });
