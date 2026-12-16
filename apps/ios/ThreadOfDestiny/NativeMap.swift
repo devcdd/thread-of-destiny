@@ -15,7 +15,12 @@ final class NativeMap: NSObject {
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
     // 뒤에 있을수록 위에 그린다. 깃발은 두 사람 사진과 가는 수단에 가리게 맨 밑에 둔다.
+    // 층마다 순서를 10씩 띄워서, 웹이 markers로 만드는 층을 z로 그 사이에 끼울 수 있다(flags 0, me 10, pins 20, trips 30, tripLabels 40, meeting 50).
     private static let layers = ["flags", "me", "pins", "trips", "tripLabels", "meeting"]
+    private static let baseZOrder = 10001
+    private static let layerGap = 10
+    /// 웹이 markers로 만든 층의 이름 앞에 붙인다. 앱이 정한 층과 이름이 겹치지 않게 한다
+    private static let webLayerPrefix = "web:"
     // moveAt을 다시 걸면 마커가 한 화면 멈춰서 따라가는 카메라까지 튄다. 그래서 빠르기가 바뀌는 때까지, 길면 이만큼(초) 앞까지 한 번에 걸어 두고
     // 남은 시간이 glideRenew초보다 짧아진 뒤에 온 소식에서 늘려 건다.
     private static let glideAhead = 3600.0
@@ -46,6 +51,38 @@ final class NativeMap: NSObject {
         var leader: String?
         /// 마지막으로 시킨 moveAt. 소식이 와도 이 길이 맞으면 다시 걸지 않는다
         var glide: Glide?
+        /// 처음 걸 때 정한 변환. 지도 SDK는 걸고 나면 바꿀 수 없어서, 웹이 바꾸면 지웠다 다시 건다
+        var transform: PoiTransformType = .default
+    }
+
+    /// 웹이 markers로 보낸 움직이지 않는 마커 하나
+    private struct WebMarker {
+        let id: String
+        let point: MapPoint
+        let sprite: MapSprites.Ref
+        let rank: Int
+        let clickable: Bool
+        let transform: PoiTransformType
+        /// 북쪽에서 시계 방향 도. 0이 아니면 그림을 이만큼 돌린다
+        let rotation: Double
+
+        init?(_ raw: Any) {
+            guard let raw = raw as? [String: Any], let id = raw["id"] as? String, let lat = raw["lat"] as? Double, let lng = raw["lng"] as? Double,
+                  let sprite = MapSprites.Ref(raw["sprite"]) else { return nil }
+            self.id = id
+            point = MapPoint(longitude: lng, latitude: lat)
+            self.sprite = sprite
+            rank = raw["rank"] as? Int ?? 0
+            clickable = raw["clickable"] as? Bool ?? true
+            transform = switch raw["transform"] as? String {
+            case "absoluteRotation": .absoluteRotation
+            case "keepUpright": .keepUpright
+            case "decal": .decal
+            case "absoluteRotationDecal": .absoluteRotationDecal
+            default: .default
+            }
+            rotation = raw["rotation"] as? Double ?? 0
+        }
     }
 
     /// 실 위의 몫으로 적은 moveAt. 지도 SDK의 moveAt은 메르카토르 평면에서 곧게 가서, 실 위의 몫이 시간에 비례해 바뀌는 것과 같다
@@ -84,6 +121,12 @@ final class NativeMap: NSObject {
     private var logoTop: CGFloat = 0
     private var scene: Scene?
     private var flags: [Scene.Pin] = []
+    /// 웹이 markers로 보낸 층마다의 순서(z)와 마커. 앱이 정한 층과 달리 무엇을 그릴지 앱이 모른다
+    private var webLayers: [String: (z: Int, items: [WebMarker])] = [:]
+    /// 지도에 만들어 둔 웹 층. 층의 순서는 처음 만들 때 정해져서 z가 바뀌면 다시 만든다
+    private var createdWebLayers: [String: Int] = [:]
+    /// 웹이 gestures로 켜고 끈 손짓. 지도가 만들어지기 전에 오면 만든 뒤에 건다
+    private var gestures: [GestureType: Bool] = [:]
     /// 실시간 위치 점. "me"는 이 기기 위치이고 "partner"는 상대가 공유한 위치다. 없으면 그 점을 지운다
     private var dots: [String: Scene.Pin] = [:]
     private var me: Scene.Pin? { dots["me"] }
@@ -105,9 +148,11 @@ final class NativeMap: NSObject {
     private var followedTrip: String?
     /// 웹이 follow에 id "me"를 보내면 내 위치 점이 옮겨질 때마다 카메라를 그리로 옮긴다
     private var isFollowingMe = false
-    /// 북쪽으로 돌아가는 중이면 내 위치를 따라 카메라를 옮길 때도 회전을 0으로 줘서 돌던 것이 멈추지 않게 한다
-    private var isTurningNorth = false
+    /// camera로 도는 중이면 내 위치를 따라 카메라를 옮길 때도 그 회전(라디안)을 줘서 돌던 것이 멈추지 않게 한다
+    private var pendingRotation: Double?
     private var isFollowStarted = false
+    /// 따라가기를 걸 때 이 단계까지 확대한다. 웹이 follow에 level을 주면 그 값이다
+    private var followLevel = NativeMap.focusLevel
     private var isGlideScheduled = false
     /// 빠르기가 바뀌는 때에 다음 빠르기로 이어 갈 타이머. 마커 ID마다 하나다
     private var chains: [String: (token: Int, timer: DispatchSourceTimer)] = [:]
@@ -147,6 +192,18 @@ final class NativeMap: NSObject {
             renderFlags()
             startHeadingLink()
             if key == "me", isFollowingMe { moveToMe(zoom: false) }
+        case "markers":
+            guard let layer = message["layer"] as? String else { throw BridgeError("layer가 필요합니다") }
+            let items = (message["items"] as? [Any] ?? []).compactMap(WebMarker.init)
+            webLayers[layer] = (message["z"] as? Int ?? 0, items)
+            renderWebMarkers()
+        case "camera":
+            moveCamera(message)
+        case "gestures":
+            for (name, type) in Self.gestureNames {
+                if let enable = message[name] as? Bool { gestures[type] = enable }
+            }
+            applyGestures()
         case "fit":
             stopFollowing()
             // points를 주면 두 사람 등록 위치 대신 그 좌표들로 맞춘다. 웹이 처음 화면을 내 위치와 상대 위치로 맞출 때 쓴다.
@@ -154,15 +211,16 @@ final class NativeMap: NSObject {
                 guard let raw = raw as? [String: Any], let lat = raw["lat"] as? Double, let lng = raw["lng"] as? Double else { return nil }
                 return MapPoint(longitude: lng, latitude: lat)
             }
-            if let top = message["top"] as? Double { fit(top: top, points: points) }
+            if let top = message["top"] as? Double {
+                fit(top: top, points: points, closest: Self.level(message["level"]) ?? Self.closestLevel, edge: (message["edge"] as? Double).map { CGFloat($0) } ?? Self.edge)
+            }
         case "focus":
             guard let spot = Spot(message["at"]) else { throw BridgeError("at이 필요합니다") }
             stopFollowing()
-            focus(spot.mapPoint, zoom: message["zoom"] as? Bool ?? false)
-        case "north":
-            turnNorth()
+            focus(spot.mapPoint, zoom: message["zoom"] as? Bool ?? false, level: Self.level(message["level"]) ?? Self.focusLevel)
         case "follow":
             stopFollowing()
+            followLevel = Self.level(message["level"]) ?? Self.focusLevel
             if message["id"] as? String == "me" {
                 isFollowingMe = true
                 moveToMe(zoom: true)
@@ -214,6 +272,7 @@ final class NativeMap: NSObject {
         clearMarkers()
         scene = nil
         flags = []
+        webLayers = [:]
         dots = [:]
         trips = nil
         webView?.backgroundColor = .paper
@@ -261,17 +320,19 @@ final class NativeMap: NSObject {
         self.map = map
         map.eventDelegate = self
         map.viewRect = container?.bounds ?? .zero
-        // 두 손가락으로 돌리는 것만 켠다. 돌려도 마커는 화면 기준으로 서 있고, 두 사람 맞추기와 north 동작이 북쪽을 위로 되돌린다.
+        // 웹이 gestures로 따로 정하기 전에는 기울이기만 끈다. 돌려도 마커는 화면 기준으로 서 있다.
         map.setGestureEnable(type: .tilt, enable: false)
+        applyGestures()
         // 지도의 지명보다 높은 순서에 둬야 핀과 이름표 위에 지명이 겹쳐 그려지지 않는다.
         let labels = map.getLabelManager()
         for (index, id) in Self.layers.enumerated() {
-            _ = labels.addLabelLayer(option: LabelLayerOptions(layerID: id, competitionType: .none, competitionUnit: .poi, orderType: .rank, zOrder: 10001 + index))
+            _ = labels.addLabelLayer(option: LabelLayerOptions(layerID: id, competitionType: .none, competitionUnit: .poi, orderType: .rank, zOrder: Self.baseZOrder + index * Self.layerGap))
         }
         _ = map.getShapeManager().addShapeLayer(layerID: "thread", zOrder: 10000)
         placeLogo()
         renderScene(fitTop: scene?.fitTop)
         renderFlags()
+        renderWebMarkers()
         renderTrips()
         emit("map", ["event": "ready"])
     }
@@ -285,7 +346,57 @@ final class NativeMap: NSObject {
     private func render() {
         renderScene(fitTop: nil)
         renderFlags()
+        renderWebMarkers()
         renderTrips()
+    }
+
+    /// 웹이 markers로 보낸 층을 그린다. 보내지 않은 마커는 그 층에서 지운다
+    private func renderWebMarkers() {
+        guard let map else { return }
+        let labels = map.getLabelManager()
+        for (name, created) in createdWebLayers where webLayers[name]?.z != created {
+            removeMarkers(in: Self.webLayerPrefix + name, except: [])
+            labels.removeLabelLayer(layerID: Self.webLayerPrefix + name)
+            createdWebLayers[name] = nil
+        }
+        for (name, layer) in webLayers {
+            let layerID = Self.webLayerPrefix + name
+            if createdWebLayers[name] == nil {
+                _ = labels.addLabelLayer(option: LabelLayerOptions(layerID: layerID, competitionType: .none, competitionUnit: .poi, orderType: .rank, zOrder: Self.baseZOrder + layer.z))
+                createdWebLayers[name] = layer.z
+            }
+            var placed = Set<String>()
+            for item in layer.items {
+                // 누르면 웹에 "층:id"로 알린다. 깃발 층이 flag면 예전 깃발과 같은 ID가 간다.
+                let id = "\(name):\(item.id)"
+                placed.insert(id)
+                if let marker = markers[id], marker.transform != item.transform {
+                    labels.getLabelLayer(layerID: layerID)?.removePoi(poiID: id)
+                    markers[id] = nil
+                }
+                guard let added = place(id, in: layerID, sprite: item.sprite, rank: item.rank, at: item.point, clickable: item.clickable, transform: item.transform) else { continue }
+                if !added.isNew { added.poi.position = item.point }
+                if added.poi.orientation != Self.radians(item.rotation) { added.poi.orientation = Self.radians(item.rotation) }
+            }
+            removeMarkers(in: layerID, except: placed)
+        }
+        tidy()
+    }
+
+    private static let gestureNames: [(String, GestureType)] = [
+        ("pan", .pan), ("zoom", .zoom), ("rotate", .rotate), ("tilt", .tilt), ("rotateZoom", .rotateZoom),
+        ("doubleTapZoomIn", .doubleTapZoomIn), ("twoFingerTapZoomOut", .twoFingerTapZoomOut), ("oneFingerZoom", .oneFingerZoom),
+        ("longTapAndDrag", .longTapAndDrag),
+    ]
+
+    private func applyGestures() {
+        guard let map else { return }
+        for (type, enable) in gestures { map.setGestureEnable(type: type, enable: enable) }
+    }
+
+    /// 웹에서 온 확대 단계. JSON 숫자라 소수로 올 수도 있다
+    private static func level(_ raw: Any?) -> Int? {
+        (raw as? Double).map { Int($0.rounded()) }
     }
 
     /// 깃발과 내 위치 점은 화면을 맞출 때 세지 않아서 핀과 따로 둔다
@@ -341,23 +452,24 @@ final class NativeMap: NSObject {
         tidy()
     }
 
-    /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞춘다. top은 뒤로 가기 버튼 밑까지의 여백이다. points를 안 주면 두 사람 등록 위치로 맞춘다
-    private func fit(top: Double, points given: [MapPoint]? = nil) {
+    /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞추되 closest보다 확대하지 않는다. top은 뒤로 가기 버튼 밑까지의 여백이고 edge는 나머지 세 변의 여백이다.
+    /// points를 안 주면 두 사람 등록 위치로 맞춘다
+    private func fit(top: Double, points given: [MapPoint]? = nil, closest: Int = NativeMap.closestLevel, edge: CGFloat = NativeMap.edge) {
         guard let map else { return }
         // 등록 위치가 같아 실이 없으면 첫 사람에게 맞춘다.
         let points = given ?? scene.map { $0.thread != nil ? $0.pins.map(\.point) : $0.pins.prefix(1).map(\.point) } ?? []
         guard let first = points.first else { return }
         let isApart = points.contains { $0.wgsCoord.latitude != first.wgsCoord.latitude || $0.wgsCoord.longitude != first.wgsCoord.longitude }
         guard isApart else {
-            map.moveCamera(CameraUpdate.make(target: first, zoomLevel: Self.closestLevel, rotation: 0, tilt: 0, mapView: map))
+            map.moveCamera(CameraUpdate.make(target: first, zoomLevel: closest, rotation: 0, tilt: 0, mapView: map))
             return
         }
         let size = map.viewRect.size
-        let area = CGRect(x: Self.edge, y: top, width: size.width - Self.edge * 2, height: size.height - top - Self.edge)
+        let area = CGRect(x: edge, y: top, width: size.width - edge * 2, height: size.height - top - edge)
         guard area.width > 0, area.height > 0 else { return }
         // canShow는 북쪽이 위인 지도로 재서, 돌려 둔 지도도 북쪽으로 되돌리며 맞춘다.
         var level = map.minLevel
-        for candidate in stride(from: Self.closestLevel, through: map.minLevel, by: -1)
+        for candidate in stride(from: closest, through: map.minLevel, by: -1)
             where map.canShow(mapPoints: points, atLevel: candidate, inRect: CGRect(origin: .zero, size: area.size)) {
             level = candidate
             break
@@ -373,9 +485,9 @@ final class NativeMap: NSObject {
         }
     }
 
-    private func focus(_ point: MapPoint, zoom: Bool) {
+    private func focus(_ point: MapPoint, zoom: Bool, level focusLevel: Int) {
         guard let map else { return }
-        let level = zoom ? max(map.zoomLevel, Self.focusLevel) : map.zoomLevel
+        let level = zoom ? max(map.zoomLevel, focusLevel) : map.zoomLevel
         map.animateCamera(
             cameraUpdate: CameraUpdate.make(target: point, zoomLevel: level, mapView: map),
             options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300))
@@ -394,7 +506,7 @@ final class NativeMap: NSObject {
             target = item.spot(ratio: item.ratio(of: poi.position) + item.ratio(after: elapsed + lead) - item.ratio(after: elapsed))
         }
         map.animateCamera(
-            cameraUpdate: CameraUpdate.make(target: target, zoomLevel: max(map.zoomLevel, Self.focusLevel), mapView: map),
+            cameraUpdate: CameraUpdate.make(target: target, zoomLevel: max(map.zoomLevel, followLevel), mapView: map),
             options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: UInt(Self.followMove * 1000))
         ) { [weak self] in
             guard let self, self.followedTrip == id, let poi = self.existingPoi("trip:\(id)") else { return }
@@ -405,25 +517,37 @@ final class NativeMap: NSObject {
     /// 내 위치 점은 웹이 위치를 받을 때마다 새로 찍어서, 마커를 붙잡는 대신 카메라를 그때마다 옮긴다
     private func moveToMe(zoom: Bool) {
         guard let map, let me else { return }
-        let level = zoom ? max(map.zoomLevel, Self.focusLevel) : map.zoomLevel
+        let level = zoom ? max(map.zoomLevel, followLevel) : map.zoomLevel
         map.animateCamera(
-            cameraUpdate: isTurningNorth
-                ? CameraUpdate.make(target: me.point, zoomLevel: level, rotation: 0, tilt: 0, mapView: map)
-                : CameraUpdate.make(target: me.point, zoomLevel: level, mapView: map),
+            cameraUpdate: pendingRotation.map { CameraUpdate.make(target: me.point, zoomLevel: level, rotation: $0, tilt: map.tiltAngle, mapView: map) }
+                ?? CameraUpdate.make(target: me.point, zoomLevel: level, mapView: map),
             options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300))
     }
 
-    private func turnNorth() {
+    /// 웹이 camera로 보낸 대로 카메라를 옮긴다. 빠진 값은 지금 값을 둔다.
+    /// at을 주면 따라가기를 멈추고, 주지 않으면 따라가는 채로 확대 단계와 회전만 바꾼다
+    private func moveCamera(_ message: [String: Any]) {
         guard let map else { return }
+        let spot = Spot(message["at"])
+        if spot != nil { stopFollowing() }
         let size = map.viewRect.size
         let center = map.getPosition(CGPoint(x: size.width / 2, y: size.height / 2))
-        let target = isFollowingMe ? me?.point ?? center : center
-        isTurningNorth = true
-        map.animateCamera(
-            cameraUpdate: CameraUpdate.make(target: target, zoomLevel: map.zoomLevel, rotation: 0, tilt: 0, mapView: map),
-            options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: 300)
-        ) { [weak self] in
-            self?.isTurningNorth = false
+        let target = spot?.mapPoint ?? (isFollowingMe ? me?.point : nil) ?? center
+        let rotation = (message["rotation"] as? Double).map(Self.radians)
+        let update = CameraUpdate.make(
+            target: target,
+            zoomLevel: Self.level(message["level"]) ?? map.zoomLevel,
+            rotation: rotation ?? map.rotationAngle,
+            tilt: (message["tilt"] as? Double).map(Self.radians) ?? map.tiltAngle,
+            mapView: map)
+        let duration = message["durationMs"] as? Double ?? 300
+        guard duration > 0 else {
+            map.moveCamera(update)
+            return
+        }
+        pendingRotation = rotation
+        map.animateCamera(cameraUpdate: update, options: CameraAnimationOptions(autoElevation: false, consecutive: false, durationInMillis: UInt(duration))) { [weak self] in
+            self?.pendingRotation = nil
         }
     }
 
@@ -504,6 +628,7 @@ final class NativeMap: NSObject {
         guard let added = layer.addPoi(option: options, at: position) else { return nil }
         added.show()
         marker.style = style
+        marker.transform = transform
         marker.leader = nil
         marker.glide = nil
         return (added, true)
@@ -736,6 +861,7 @@ final class NativeMap: NSObject {
         guard let map else { return }
         let labels = map.getLabelManager()
         for id in Self.layers { labels.getLabelLayer(layerID: id)?.clearAllItems() }
+        for name in createdWebLayers.keys { labels.getLabelLayer(layerID: Self.webLayerPrefix + name)?.clearAllItems() }
         map.getShapeManager().getShapeLayer(layerID: "thread")?.clearAllShapes()
         styles.values.joined().forEach { labels.removePoiStyle($0) }
         styles = [:]
@@ -785,6 +911,26 @@ extension NativeMap: @preconcurrency KakaoMapEventDelegate {
         guard followedTrip != nil || isFollowingMe, by == .pan || by == .longTapAndDrag else { return }
         stopFollowing()
         emit("map", ["event": "unfollow"])
+    }
+
+    /// 카메라가 멈출 때마다 지금 자리와 확대 단계, 회전(북쪽에서 시계 방향 도)을 알려서, 웹이 지도가 돌았는지 보고 버튼을 바꿀 수 있게 한다
+    func cameraDidStopped(kakaoMap: KakaoMap, by: MoveBy) {
+        let size = kakaoMap.viewRect.size
+        let center = kakaoMap.getPosition(CGPoint(x: size.width / 2, y: size.height / 2)).wgsCoord
+        let degrees = (kakaoMap.rotationAngle * 180 / .pi).truncatingRemainder(dividingBy: 360)
+        emit("map", [
+            "event": "camera", "lat": center.latitude, "lng": center.longitude, "level": kakaoMap.zoomLevel,
+            "rotation": degrees < 0 ? degrees + 360 : degrees, "byUser": by != .notUserAction,
+        ])
+    }
+
+    /// 마커가 없는 곳을 누르거나 길게 누른 자리. 웹이 그 자리에 무엇을 할지 정한다
+    func terrainDidTapped(kakaoMap: KakaoMap, position: MapPoint) {
+        emit("map", ["event": "press", "kind": "tap", "lat": position.wgsCoord.latitude, "lng": position.wgsCoord.longitude])
+    }
+
+    func terrainDidLongPressed(kakaoMap: KakaoMap, position: MapPoint) {
+        emit("map", ["event": "press", "kind": "long", "lat": position.wgsCoord.latitude, "lng": position.wgsCoord.longitude])
     }
 }
 

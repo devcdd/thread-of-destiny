@@ -40,6 +40,24 @@ export interface INativeFlag {
 // 깃발을 따로 받지 못하는 예전 앱에는 깃발을 핀에 섞어 보내고, 누른 것이 깃발인지 이 머리말로 가린다.
 export const LEGACY_FLAG_PIN = "flag-";
 
+/** markers로 만드는 층의 그리는 순서. 클수록 위다. 앱이 정한 층은 me 10, pins 20, trips 30, tripLabels 40, meeting 50이라 그 사이에 끼울 수 있다 */
+const MARKER_Z = { flag: 0 } as const;
+
+/** 앱이 카메라가 멈출 때마다 알리는 지금 화면. rotation은 북쪽에서 시계 방향 도다 */
+export interface INativeCamera {
+  lat: number;
+  lng: number;
+  level: number;
+  rotation: number;
+  byUser: boolean;
+}
+
+const cameraOf = (payload: Record<string, unknown>): INativeCamera | undefined => {
+  const { lat, lng, level, rotation, byUser } = payload;
+  if (typeof lat !== "number" || typeof lng !== "number" || typeof level !== "number" || typeof rotation !== "number") return undefined;
+  return { lat, lng, level, rotation, byUser: byUser === true };
+};
+
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
@@ -64,12 +82,14 @@ interface INativeMapLayerProps {
   onTap: (id: string) => void;
   /** 사람이 지도를 끌어서 앱이 수단 따라가기를 멈췄다 */
   onUnfollow: () => void;
+  /** 카메라가 멈췄다. mapCamera를 아는 앱만 보낸다 */
+  onCamera: (camera: INativeCamera) => void;
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow }: INativeMapLayerProps) => {
-  const handlers = useRef({ onReady, onError, onTap, onUnfollow, fitTop });
-  handlers.current = { onReady, onError, onTap, onUnfollow, fitTop };
+export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
+  const handlers = useRef({ onReady, onError, onTap, onUnfollow, onCamera, fitTop });
+  handlers.current = { onReady, onError, onTap, onUnfollow, onCamera, fitTop };
 
   // 다시 들어오면 앱이 show를 받자마자 ready를 보내서, show를 보내는 아래 layout effect보다 먼저 듣는다.
   useLayoutEffect(
@@ -79,6 +99,10 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
         else if (payload.event === "error") handlers.current.onError(String(payload.message ?? "지도를 불러오지 못했어요"));
         else if (payload.event === "tap" && typeof payload.id === "string") handlers.current.onTap(payload.id);
         else if (payload.event === "unfollow") handlers.current.onUnfollow();
+        else if (payload.event === "camera") {
+          const camera = cameraOf(payload);
+          if (camera) handlers.current.onCamera(camera);
+        }
       }),
     [],
   );
@@ -167,10 +191,20 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
     };
   }, [containerRef]);
 
-  // 깃발을 따로 받는 앱인지. 앱에 물어보는 동안은 undefined라 깃발을 보내지 않는다.
-  const [hasFlagLayer, setHasFlagLayer] = useState<boolean>();
+  // 두 손가락으로 돌리는 것은 켜고 기울이는 것은 끈다. gestures를 모르는 예전 앱은 앱에 정해 둔 대로 둔다.
   useEffect(() => {
-    void supports("mapFlags").then(setHasFlagLayer);
+    void supports("mapCamera").then(hasCamera => {
+      if (hasCamera) void nativeApp.map({ action: "gestures", rotate: true, rotateZoom: true, tilt: false });
+    });
+  }, []);
+
+  // 깃발을 어떻게 보낼지. markers를 아는 앱은 웹이 정한 층으로, 그보다 예전 앱은 flags로, 그보다 더 예전 앱은 핀에 섞어 보낸다.
+  // 앱에 물어보는 동안은 undefined라 깃발을 보내지 않는다.
+  const [flagChannel, setFlagChannel] = useState<"markers" | "flags" | "pins">();
+  useEffect(() => {
+    void Promise.all([supports("mapMarkers"), supports("mapFlags")]).then(([hasMarkers, hasFlags]) =>
+      setFlagChannel(hasMarkers ? "markers" : hasFlags ? "flags" : "pins"),
+    );
   }, []);
   const flagItems = () =>
     flags.map(({ id, lat, lng, food, nudge, ...look }) => ({
@@ -185,7 +219,7 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
     }));
   const flagsKey = JSON.stringify(flags);
   // 예전 앱은 핀을 모두 화면에 넣어 맞춰서, 깃발이 멀리 있으면 처음 화면이 그만큼 넓게 잡힌다.
-  const legacyFlagsKey = hasFlagLayer === false ? flagsKey : "";
+  const legacyFlagsKey = flagChannel === "pins" ? flagsKey : "";
 
   // 좌표가 같을 때만 다시 보내서, 앱이 핀을 다시 찍고 화면을 맞추는 일을 줄인다.
   const [first, second] = pins;
@@ -247,9 +281,11 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
   }, [hasHeadingLayer, partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color]);
 
   useEffect(() => {
-    if (hasFlagLayer) void nativeApp.map({ action: "flags", items: flagItems() });
+    // markers 층의 이름이 flag라서 앱이 누른 깃발을 예전 flags와 같은 "flag:id"로 알린다.
+    if (flagChannel === "markers") void nativeApp.map({ action: "markers", layer: "flag", z: MARKER_Z.flag, items: flagItems() });
+    else if (flagChannel === "flags") void nativeApp.map({ action: "flags", items: flagItems() });
     // flags는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
-  }, [hasFlagLayer, flagsKey]);
+  }, [flagChannel, flagsKey]);
 
   // 빠르기를 이어 가지 못하는 예전 앱은 소식마다 수단을 옮겨서, 부스터처럼 빠를 때는 자주 보내야 덜 끊긴다.
   const [canGlide, setCanGlide] = useState(false);

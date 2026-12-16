@@ -419,6 +419,8 @@ const TripPillText = ({ title, caption }: { title: string; caption: string }) =>
  */
 /** followedId가 이 값이면 수단 대신 내 위치를 따라간다. 앱도 follow 동작에서 같은 값을 알아본다 */
 const FOLLOW_ME = "me";
+/** 지도가 이 각도(도) 안쪽으로만 돌아가 있으면 북쪽이 위라고 본다. 손으로 북쪽에 맞추면 조금씩 어긋난다 */
+const NORTH_TOLERANCE = 1;
 
 const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting, rightInsetRem }: ITripButtonsProps) => {
   const measureRef = useRef<HTMLDivElement>(null);
@@ -763,11 +765,13 @@ export const MapPage = ({
   useEffect(() => {
     if (isNative) void supports("mapFollow").then(setCanNativeFollow);
   }, [isNative]);
-  // 지도를 돌릴 수 있는 앱이면 내 위치 버튼을 다시 누를 때 따라가기를 멈추지 않고 북쪽으로 되돌린다.
-  const [canNativeNorth, setCanNativeNorth] = useState(false);
+  // 카메라를 웹이 돌릴 수 있는 앱이면, 지도가 돌아가 있을 때 내 위치 버튼을 다시 누르면 따라가기를 멈추지 않고 북쪽으로 되돌린다.
+  const [canNativeCamera, setCanNativeCamera] = useState(false);
   useEffect(() => {
-    if (isNative) void supports("mapNorth").then(setCanNativeNorth);
+    if (isNative) void supports("mapCamera").then(setCanNativeCamera);
   }, [isNative]);
+  /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
+  const mapRotation = useRef(0);
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1100,10 +1104,11 @@ export const MapPage = ({
     }
     setFollowedId(FOLLOW_ME);
   };
-  /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 돌려 둔 지도를 북쪽으로 되돌린다. 돌릴 수 없는 지도에서는 따라가기를 멈춘다 */
+  /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 돌려 둔 지도를 북쪽으로 되돌린다. 북쪽이 이미 위면 따라가기를 멈춘다 */
   const locate = () => {
     if (followed === FOLLOW_ME) {
-      if (canNativeNorth) void nativeApp.map({ action: "north" });
+      const isTurned = Math.min(mapRotation.current, 360 - mapRotation.current) > NORTH_TOLERANCE;
+      if (canNativeCamera && isTurned) void nativeApp.map({ action: "camera", rotation: 0 });
       else setFollowedId(undefined);
       return;
     }
@@ -1550,6 +1555,9 @@ export const MapPage = ({
           onError={handleNativeError}
           onTap={handleNativeTap}
           onUnfollow={() => setFollowedId(undefined)}
+          onCamera={camera => {
+            mapRotation.current = camera.rotation;
+          }}
         />
       )}
       {(editingFood || editingFoodId === null) && (
