@@ -8,7 +8,7 @@ export const FLAG_PAIR_NUDGE = { x: -9, y: -5 } as const;
 export const FOOD_PAIR_NUDGE = { x: 8, y: 3 } as const;
 export type TNudge = { x: number; y: number };
 
-const metersBetween = (a: ILatLng, b: ILatLng) => {
+export const metersBetween = (a: ILatLng, b: ILatLng) => {
   const toRad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * toRad;
   const dLng = (b.lng - a.lng) * toRad * Math.cos(((a.lat + b.lat) / 2) * toRad);
