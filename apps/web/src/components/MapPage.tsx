@@ -18,7 +18,7 @@ import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho }
 import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FlagCard, FlagDialog, FlagMarker, FlagMarkFilter, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FlagCard, FlagDialog, FlagMarker, FlagMarkFilter, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, MyLocationMarker, useDismiss, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { FoodEditor } from "./foods/FoodDex";
 import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
@@ -26,7 +26,7 @@ import { numberFoods } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, QuestionIcon, TRAVELER_ICONS, type TIcon } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -597,28 +597,54 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 };
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
-// 오른쪽 아래 버튼 줄. 맨 오른쪽 찾아가기부터 왼쪽으로 깃발, 먹도감 순서로 한 칸(3.5rem)씩 비켜 선다.
-const ADD_SLOTS = ["right-3", "right-[4.25rem]", "right-[7.75rem]"];
-// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다.
+// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3.5rem)씩 비켜 선다.
 const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3.5 * count : 0.75);
 
-/** 깃발이나 먹도감처럼 지도에 무언가를 더하는 오른쪽 아래 버튼. 귀퉁이의 더하기로 추가하는 버튼인 것을 알린다 */
-const MapAddButton = ({ label, slot, onClick, children }: { label: string; slot: number; onClick: () => void; children: ReactNode }) => (
-  <button
-    data-map-block
-    type="button"
-    aria-label={label}
-    onClick={onClick}
-    // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-    className={cx(
-      "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-      ADD_SLOTS[slot],
-    )}
-  >
-    {children}
-    <AddBadgeIcon className="absolute -top-1 -right-1 size-5" />
-  </button>
-);
+type TAddKind = "flag" | "food";
+
+const ADD_CHOICES: { kind: TAddKind; label: string; Icon: TIcon }[] = [
+  { kind: "flag", label: "깃발 꽂기", Icon: FlagIcon },
+  { kind: "food", label: "먹도감에 담기", Icon: FoodBookIcon },
+];
+
+/** 오른쪽 아래 더하기 버튼. 누르면 위로 메뉴를 펼쳐 깃발 꽂기와 먹도감에 담기 중 하나를 고른다. 찾아가기 버튼이 있으면 그 왼쪽에 선다 */
+const MapAddMenu = ({ isBesideTravel, isOpen, onOpen, onClose, onPick }: { isBesideTravel: boolean; isOpen: boolean; onOpen: () => void; onClose: () => void; onPick: (kind: TAddKind) => void }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, isOpen, onClose);
+  return (
+    <div ref={ref} data-map-block className={cx("absolute bottom-3 z-10 flex flex-col items-end gap-2", isBesideTravel ? "right-[4.25rem]" : "right-3")}>
+      {isOpen && (
+        <div role="menu" aria-label="지도에 더하기" className="flex flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
+          {ADD_CHOICES.map(({ kind, label, Icon }) => (
+            <button
+              key={kind}
+              type="button"
+              role="menuitem"
+              onClick={() => onPick(kind)}
+              className="flex items-center gap-2.5 rounded-xl py-1.5 pr-4 pl-1.5 text-left font-bold whitespace-nowrap active:bg-paper"
+            >
+              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+              <span className="flex size-9 items-center justify-center rounded-full bg-[#fff6ec]">
+                <Icon className="size-7" />
+              </span>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label="지도에 더하기"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={isOpen ? onClose : onOpen}
+        className="flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
+      >
+        <AddBadgeIcon className={cx("size-10 transition-transform", isOpen && "rotate-45")} />
+      </button>
+    </div>
+  );
+};
 
 // 앱 지도에는 깃발과 같은 통로로 보내서, 누른 것이 먹도감 음식인지 이 머리말로 가린다.
 const FOOD_MARK = "food-";
@@ -665,6 +691,7 @@ export const MapPage = ({
   // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
   const [plantColor, setPlantColor] = useFlagColor();
   const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
+  const [isAddMenuOpen, setAddMenuOpen] = useState(false);
   // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [selectedFlagId, setSelectedFlagId] = useState<string>();
   // 카드를 띄운 먹도감 음식. 깃발 카드와 같은 자리라 둘 중 하나만 고른다.
@@ -1013,6 +1040,7 @@ export const MapPage = ({
   }, [focusFlagId, isMapReady, mapState]);
   /** 지도의 먹도감 음식을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 것이면 닫는다 */
   const pressFood = (food: TPlacedFood) => {
+    setAddMenuOpen(false);
     if (food.id === selectedFoodId) {
       setSelectedFoodId(undefined);
       return;
@@ -1024,6 +1052,7 @@ export const MapPage = ({
   };
   /** 지도의 깃발을 누르면 이름과 색 고르기 카드를 띄우며 그리로 옮기고, 이미 고른 깃발이면 닫는다 */
   const pressFlag = (flag: IMapFlag) => {
+    setAddMenuOpen(false);
     if (flag.id === selectedFlagId) {
       setSelectedFlagId(undefined);
       return;
@@ -1174,7 +1203,9 @@ export const MapPage = ({
         {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} onToggle={toggleLayer} />}
         {isMapReady && !notice && showsFlags && flags.length > 0 && (
           <FlagMarkFilter
+            flags={flags}
             filter={flagFilter}
+            onClear={() => setFlagFilter([])}
             onToggle={mark => setFlagFilter(previous => (previous.includes(mark) ? previous.filter(candidate => candidate !== mark) : [...previous, mark]))}
           />
         )}
@@ -1233,6 +1264,7 @@ export const MapPage = ({
               onClick={() => {
                 setSelectedFlagId(undefined);
                 setSelectedFoodId(undefined);
+                setAddMenuOpen(false);
                 setGuideOpen(open => !open);
               }}
               className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-card shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
@@ -1241,22 +1273,29 @@ export const MapPage = ({
             </button>
           </>
         )}
-        {showsFlags && isMapReady && !notice && (
-          <MapAddButton label="깃발 꽂기" slot={canTravel ? 1 : 0} onClick={() => setFlagDialogOpen(true)}>
-            <FlagIcon className="size-9" />
-          </MapAddButton>
-        )}
-        {showsFoods && isMapReady && !notice && (
-          <MapAddButton
-            label="먹도감에 담기"
-            slot={(canTravel ? 1 : 0) + (showsFlags ? 1 : 0)}
-            onClick={() => {
+        {(showsFlags || showsFoods) && isMapReady && !notice && (
+          <MapAddMenu
+            isBesideTravel={canTravel}
+            isOpen={isAddMenuOpen}
+            onOpen={() => {
+              setGuideOpen(false);
+              setSelectedFlagId(undefined);
+              setSelectedFoodId(undefined);
+              setAddMenuOpen(true);
+            }}
+            onClose={() => setAddMenuOpen(false)}
+            onPick={kind => {
+              setAddMenuOpen(false);
+              // 꺼 둔 쪽을 골랐으면 더한 것이 지도에 보이게 켠다.
+              setLayers(previous => ({ ...previous, [kind]: true }));
+              if (kind === "flag") {
+                setFlagDialogOpen(true);
+                return;
+              }
               setSelectedFoodId(undefined);
               setEditingFoodId(null);
             }}
-          >
-            <FoodBookIcon className="size-9" />
-          </MapAddButton>
+          />
         )}
         {isMapReady && !notice && usesMyPosition && (
           <button
@@ -1320,7 +1359,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
-            rightInsetRem={rightInsetRemOf((canTravel ? 1 : 0) + (showsFlags ? 1 : 0) + (showsFoods ? 1 : 0))}
+            rightInsetRem={rightInsetRemOf((canTravel ? 1 : 0) + (showsFlags || showsFoods ? 1 : 0))}
           />
         )}
       </div>

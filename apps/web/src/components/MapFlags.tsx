@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { FLAG_MARKS, type IMapFlag, type IPlace, type TFlagMark, type TPlantFlag } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
@@ -13,8 +13,8 @@ import type { ILatLng } from "../api";
 import { FLAG_MARK_ICONS, FlagMark, MyLocationDot } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
-import { FlagIcon } from "./TravelIcons";
-import { Button, CloseIcon, cx, Modal } from "./ui";
+import { FlagIcon, type TIcon } from "./TravelIcons";
+import { Button, CheckIcon, CloseIcon, cx, Modal } from "./ui";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
@@ -73,39 +73,108 @@ export const MapLayerToggle = ({ layers, shown, onToggle }: { layers: TMapLayers
   </div>
 );
 
+// 갔던 곳은 먹도감의 같이 먹은 음식처럼 초록 테두리로 칠한다(mapMarkers의 FlagMark와 같다).
+const VISITED_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
+
 export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 곳", star: "가보고 싶은 곳", heart: "좋았던 곳" };
 
 /** 고른 표시 중 하나라도 단 깃발만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
 export const matchesFlagFilter = (flag: IMapFlag, filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => flag.marks?.includes(mark));
 
-/** 지도 오른쪽 위 스위치 밑에서 깃발을 표시로 거른다. 여러 개 고르면 그중 하나라도 단 깃발을 보여 준다 */
-export const FlagMarkFilter = ({ filter, onToggle }: { filter: readonly TFlagMark[]; onToggle: (mark: TFlagMark) => void }) => (
-  <div
-    data-map-block
-    role="group"
-    aria-label="표시로 깃발 거르기"
-    // 스위치(높이 3rem) 밑에 0.5rem 띄워 붙인다.
-    className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 z-10 flex gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
-  >
-    {FLAG_MARKS.map(mark => {
-      const Icon = FLAG_MARK_ICONS[mark];
-      const isOn = filter.includes(mark);
-      return (
-        <button
-          key={mark}
-          type="button"
-          aria-label={`${FLAG_MARK_LABELS[mark]}만 보기`}
-          aria-pressed={isOn}
-          onClick={() => onToggle(mark)}
-          // 별이 노랑이라 켜짐을 스위치처럼 노랑 바탕으로 칠하지 않고 테두리로 알린다.
-          className={cx("flex size-9 items-center justify-center rounded-full transition-colors active:opacity-60", isOn ? "bg-white shadow-[inset_0_0_0_2px_#2d2b28]" : "opacity-55")}
-        >
-          <Icon className="size-6" />
-        </button>
-      );
-    })}
-  </div>
-);
+/** 열려 있는 동안 ref 바깥을 누르면 닫는다 */
+export const useDismiss = (ref: RefObject<HTMLElement | null>, isOpen: boolean, onClose: () => void) => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!isOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) closeRef.current();
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [ref, isOpen]);
+};
+
+/**
+ * 지도 오른쪽 위 스위치 밑의 동그란 거르기 버튼. 안에 체크, 별, 하트를 작게 박아 두고, 누르면 아래로 팝오버를 펼쳐 표시를 고른다.
+ * 여러 개 고르면 그중 하나라도 단 깃발을 보여 준다
+ */
+export const FlagMarkFilter = ({
+  flags,
+  filter,
+  onToggle,
+  onClear,
+}: {
+  flags: readonly IMapFlag[];
+  filter: readonly TFlagMark[];
+  onToggle: (mark: TFlagMark) => void;
+  onClear: () => void;
+}) => {
+  const [isOpen, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, isOpen, () => setOpen(false));
+  const isFiltering = filter.length > 0;
+  // 고른 표시만 또렷하게 두어서 닫혀 있어도 무엇으로 거르는지 보인다.
+  const isDim = (mark: TFlagMark) => isFiltering && !filter.includes(mark);
+  const [Visited, Star, Heart] = FLAG_MARKS.map(mark => FLAG_MARK_ICONS[mark]) as [TIcon, TIcon, TIcon];
+  return (
+    <div
+      ref={ref}
+      data-map-block
+      // 스위치(높이 3rem) 밑에 0.5rem 띄워 붙인다.
+      className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 z-10 flex flex-col items-end gap-2"
+    >
+      <button
+        type="button"
+        aria-label={isFiltering ? `깃발 거르기, ${filter.map(mark => FLAG_MARK_LABELS[mark]).join(", ")}만 보는 중` : "깃발 거르기"}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => setOpen(open => !open)}
+        className={cx(
+          "relative size-12 rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+          isFiltering && "ring-2 ring-[#2d2b28] ring-inset",
+        )}
+      >
+        <Visited className={cx("absolute top-[7px] left-1/2 size-[18px] -translate-x-1/2", isDim("visited") && "opacity-35")} />
+        <Star className={cx("absolute bottom-[7px] left-[8px] size-[18px]", isDim("star") && "opacity-35")} />
+        <Heart className={cx("absolute right-[8px] bottom-[7px] size-[18px]", isDim("heart") && "opacity-35")} />
+      </button>
+      {isOpen && (
+        <div role="dialog" aria-label="표시로 깃발 거르기" className="w-48 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
+          {FLAG_MARKS.map(mark => {
+            const Icon = FLAG_MARK_ICONS[mark];
+            const isOn = filter.includes(mark);
+            const count = flags.filter(flag => flag.marks?.includes(mark)).length;
+            return (
+              <button
+                key={mark}
+                type="button"
+                aria-pressed={isOn}
+                onClick={() => onToggle(mark)}
+                className={cx("flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[0.9rem] font-bold active:opacity-60", isOn && "bg-paper")}
+              >
+                <Icon className="size-6 shrink-0" />
+                <span className="min-w-0 flex-1">{FLAG_MARK_LABELS[mark]}</span>
+                <span className="text-[0.8rem] font-normal text-muted tabular-nums">{count}</span>
+                <span aria-hidden className={cx("flex size-5 shrink-0 items-center justify-center rounded-md border-2", isOn ? "border-ink bg-ink text-card" : "border-line")}>
+                  {isOn && <CheckIcon className="size-3.5" />}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={!isFiltering}
+            onClick={onClear}
+            className="mt-1 w-full rounded-xl py-1.5 text-[0.85rem] text-muted active:opacity-60 disabled:opacity-40"
+          >
+            모두 보기
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /** 카카오 JavaScript 지도 위의 깃발. 누르면 이름을 띄우거나 감춘다 */
 export const FlagMarker = ({
@@ -233,7 +302,7 @@ export const FlagCard = ({
       >
         <div className="flex items-start gap-2.5">
           {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+          <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-full", marks.includes("visited") ? VISITED_RING : "bg-[#fff6ec]")}>
             <FlagIcon color={color} className="size-7" />
           </span>
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">

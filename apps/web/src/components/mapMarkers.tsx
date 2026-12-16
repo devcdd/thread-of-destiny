@@ -48,7 +48,13 @@ export const FlagMark = ({
       </span>
     )}
     {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
-    <span className="flex size-full items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_1px_4px_rgb(0_0_0/0.35)]">
+    <span
+      className={cx(
+        "flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
+        // 갔던 곳은 먹도감의 같이 먹은 음식처럼 초록 테두리로 칠해 한눈에 가린다.
+        marks.includes("visited") ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
+      )}
+    >
       <FlagIcon color={color} className={isPaired ? "size-6" : "size-7"} />
     </span>
     {marks.length > 0 && (
