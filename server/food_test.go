@@ -31,19 +31,19 @@ func TestCleanFoodMemo(t *testing.T) {
 	}
 }
 
-func TestCleanFoodPlace(t *testing.T) {
+func TestCleanPickedPlace(t *testing.T) {
 	for _, raw := range []string{"", "null", " null "} {
-		if p, err := cleanFoodPlace([]byte(raw)); err != nil || p != nil {
-			t.Fatalf("cleanFoodPlace(%q) = %v, %v; 장소 없음이어야 합니다", raw, p, err)
+		if p, err := cleanPickedPlace([]byte(raw)); err != nil || p != nil {
+			t.Fatalf("cleanPickedPlace(%q) = %v, %v; 장소 없음이어야 합니다", raw, p, err)
 		}
 	}
-	p, err := cleanFoodPlace([]byte(`{"label":" 을지면옥 ","address":"서울 중구","lat":37.566712345,"lng":126.99123456}`))
+	p, err := cleanPickedPlace([]byte(`{"label":" 을지면옥 ","address":"서울 중구","lat":37.566712345,"lng":126.99123456}`))
 	if err != nil || p.Label != "을지면옥" || p.Lat != 37.5667 || p.Lng != 126.9912 {
-		t.Fatalf("cleanFoodPlace = %+v, %v", p, err)
+		t.Fatalf("cleanPickedPlace = %+v, %v", p, err)
 	}
 	for _, raw := range []string{`{"label":"","lat":37.5,"lng":127}`, `{"label":"어딘가","lat":91,"lng":127}`, `{"label":"어딘가","lat":"37"}`, `[]`} {
-		if _, err := cleanFoodPlace([]byte(raw)); err == nil {
-			t.Fatalf("cleanFoodPlace(%s)가 잘못된 장소를 받아들였습니다", raw)
+		if _, err := cleanPickedPlace([]byte(raw)); err == nil {
+			t.Fatalf("cleanPickedPlace(%s)가 잘못된 장소를 받아들였습니다", raw)
 		}
 	}
 }

@@ -19,17 +19,17 @@ import {
 import { haptic } from "../../haptics";
 import { heicToJpeg, isHeicFile } from "../../heic";
 import { josa } from "../../josa";
-import { useMyPosition } from "../../myPosition";
 import { queryKeys, useFoods } from "../../queries";
 import { navigate } from "../../router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "../../resizePhoto";
 import { ImageViewer } from "../ImageViewer";
-import { PlacePreview } from "../PlacePreview";
-import { PlaceSearch } from "../PlaceSearch";
+import { LinkedNote } from "../LinkedNote";
+import { PlaceField } from "../PlaceField";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "../Photos";
 import { useToast } from "../Toast";
 import { useFoodSort } from "../../settings";
+import { BucketIcon } from "../decide/BucketIcon";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
 import { ConfettiIcon } from "../character/PetIcons";
@@ -218,7 +218,16 @@ const FoodCard = ({
       )}
     >
       <span className="flex items-center justify-between px-1 pb-1">
-        <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
+        <span className="flex items-center gap-1">
+          <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
+          {food.bucket && (
+            // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
+            <span className="flex size-[1.15rem] items-center justify-center rounded-full bg-[#fff6ec]">
+              <BucketIcon className="size-[0.95rem]" />
+              <span className="sr-only">버킷리스트 {food.bucket.title}</span>
+            </span>
+          )}
+        </span>
         <span aria-hidden className="size-1.5 rounded-full" style={{ background: authorColor }} />
         <span className="sr-only">{authorLabel}</span>
       </span>
@@ -396,6 +405,17 @@ export const FoodEditor = ({
           void save();
         }}
       >
+        {item?.bucket && (
+          <LinkedNote
+            icon={<BucketIcon className="size-[1.15rem]" />}
+            kind="버킷리스트"
+            name={item.bucket.title}
+            onOpen={() => {
+              onClose();
+              navigate("/decide/bucket");
+            }}
+          />
+        )}
         <div className="flex flex-col gap-2">
           <Segmented
             options={[
@@ -459,9 +479,9 @@ export const FoodEditor = ({
             className={FIELD}
           />
         </label>
-        <FoodPlaceField
+        <PlaceField
+          label={isEaten ? "먹은 곳" : "먹으러 갈 곳"}
           place={place}
-          isEaten={isEaten}
           // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
           onShowOnMap={
             item?.place && place === item.place
@@ -555,80 +575,5 @@ export const FoodEditor = ({
         />
       )}
     </Modal>
-  );
-};
-
-/** 먹었거나 먹으러 갈 곳. 처음에는 버튼만 두고, 누르면 그때 장소 검색창을 펴고 기기 위치를 받는다 */
-const FoodPlaceField = ({
-  place,
-  isEaten,
-  onShowOnMap,
-  onChange,
-}: {
-  place: IPlace | null;
-  isEaten: boolean;
-  onShowOnMap: (() => void) | undefined;
-  onChange: (place: IPlace | null) => void;
-}) => {
-  const [isSearching, setIsSearching] = useState(false);
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[0.9rem] font-bold">
-        {isEaten ? "먹은 곳" : "먹으러 갈 곳"} <span className="font-normal text-muted">안 골라도 돼요</span>
-      </span>
-      {isSearching ? (
-        <FoodPlaceSearch
-          onPick={next => {
-            haptic("soft");
-            onChange(next);
-            setIsSearching(false);
-          }}
-          onCancel={() => setIsSearching(false)}
-        />
-      ) : place ? (
-        <div className="rounded-xl border border-line bg-card p-2">
-          <div className="flex items-center gap-2 pl-2">
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-bold">{place.label}</span>
-              {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
-            </span>
-            {onShowOnMap && (
-              <Button size="sm" onClick={onShowOnMap}>
-                지도
-              </Button>
-            )}
-            <Button size="sm" onClick={() => setIsSearching(true)}>
-              바꾸기
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-              빼기
-            </Button>
-          </div>
-          <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setIsSearching(true)}
-          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink"
-        >
-          <span className="text-[1.2rem] leading-none">+</span>
-          장소 찾기
-        </button>
-      )}
-    </div>
-  );
-};
-
-/** 검색창을 펼 때만 기기 위치를 받게 따로 둔다. 이미 허락했으면 바로 가까운 순으로 찾는다 */
-const FoodPlaceSearch = ({ onPick, onCancel }: { onPick: (place: IPlace) => void; onCancel: () => void }) => {
-  const { position, status, request } = useMyPosition();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <PlaceSearch autoFocus near={position} nearStatus={status} onAskNear={() => void request()} onPick={onPick} />
-      <Button size="sm" variant="ghost" className="self-end" onClick={onCancel}>
-        그만 찾기
-      </Button>
-    </div>
   );
 };

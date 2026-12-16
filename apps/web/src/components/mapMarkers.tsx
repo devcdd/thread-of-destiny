@@ -3,6 +3,7 @@ import { formatTravelTime } from "../travel";
 import type { IPin, ITripLabel } from "./mapTrip";
 import type { TFlagMark } from "../api";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { BucketIcon } from "./decide/BucketIcon";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { Character } from "./character/Character";
 import { Avatar, cx, HeartIcon } from "./ui";
@@ -37,6 +38,7 @@ export const FlagMark = ({
   name,
   color,
   marks = [],
+  hasBucket = false,
   isSelected,
   isPaired = false,
 }: {
@@ -44,6 +46,8 @@ export const FlagMark = ({
   color: string;
   /** 오른쪽 아래에 겹쳐 다는 표시. 뒤의 것이 앞의 것 위에 온다 */
   marks?: readonly TFlagMark[];
+  /** 버킷리스트와 이은 깃발이면 표시들 맨 앞에 버킷리스트 아이콘을 단다 */
+  hasBucket?: boolean;
   isSelected: boolean;
   isPaired?: boolean;
 }) => (
@@ -67,12 +71,13 @@ export const FlagMark = ({
     >
       <FlagIcon color={color} className={isPaired ? "size-[22px]" : "size-[26px]"} />
     </span>
-    {marks.length > 0 && (
+    {(marks.length > 0 || hasBucket) && (
       <span className="absolute -right-1 -bottom-1 flex">
         {marks.map((mark, index) => {
           const Icon = FLAG_MARK_ICONS[mark];
           return <Icon key={mark} className={cx(isPaired ? "size-3.5" : "size-4", index > 0 && "-ml-1.5")} />;
         })}
+        {hasBucket && <BucketIcon className={cx(isPaired ? "size-3.5" : "size-4", marks.length > 0 && "-ml-1.5")} />}
       </span>
     )}
   </span>

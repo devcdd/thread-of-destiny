@@ -35,28 +35,39 @@ type foodItem struct {
 	Photo      *photo   `json:"photo"`
 	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
-	Place *foodPlace `json:"place"`
+	Place *pickedPlace `json:"place"`
+	// 이 음식과 이은 버킷리스트. 없으면 null
+	Bucket *linkedBucket `json:"bucket"`
+}
+
+// 먹도감 음식이나 깃발과 이은 버킷리스트. 체크는 버킷리스트가 따로 들고 있어서 이름만 준다.
+type linkedBucket struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 // 장소 검색(/api/location/search)에서 고른 곳이다.
-type foodPlace struct {
+type pickedPlace struct {
 	Label   string  `json:"label"`
 	Address string  `json:"address"`
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
 }
 
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng`
+// 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng,
+	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id)`
 
 type foodScanned struct {
 	photoID             *string
 	width, height       *int
 	placeLabel, address *string
 	lat, lng            *float64
+	bucketID, bucket    *string
 }
 
 func foodDest(f *foodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &x.bucketID, &x.bucket}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -69,10 +80,13 @@ func scanFood(row pgx.Row, extra ...any) (foodItem, error) {
 		return f, err
 	}
 	if x.placeLabel != nil && x.lat != nil && x.lng != nil {
-		f.Place = &foodPlace{Label: *x.placeLabel, Lat: *x.lat, Lng: *x.lng}
+		f.Place = &pickedPlace{Label: *x.placeLabel, Lat: *x.lat, Lng: *x.lng}
 		if x.address != nil {
 			f.Place.Address = *x.address
 		}
+	}
+	if x.bucketID != nil && x.bucket != nil {
+		f.Bucket = &linkedBucket{ID: *x.bucketID, Title: *x.bucket}
 	}
 	if x.photoID != nil && x.width != nil && x.height != nil {
 		p := photo{ID: *x.photoID, Width: *x.width, Height: *x.height}
@@ -134,15 +148,15 @@ type cleanFood struct {
 	categories []string
 	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
 	placeSent bool
-	place     *foodPlace
+	place     *pickedPlace
 }
 
-// cleanFoodPlace는 보낸 장소 JSON을 읽는다. 없거나 null이면 nil이다.
-func cleanFoodPlace(raw json.RawMessage) (*foodPlace, error) {
+// cleanPickedPlace는 보낸 장소 JSON을 읽는다. 없거나 null이면 nil이다.
+func cleanPickedPlace(raw json.RawMessage) (*pickedPlace, error) {
 	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, nil
 	}
-	var p foodPlace
+	var p pickedPlace
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, errors.New("장소를 읽지 못했습니다")
 	}
@@ -181,7 +195,7 @@ func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFoo
 	}
 	if err == nil {
 		in.placeSent = len(body.Place) > 0
-		in.place, err = cleanFoodPlace(body.Place)
+		in.place, err = cleanPickedPlace(body.Place)
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())

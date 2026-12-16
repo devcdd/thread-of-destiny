@@ -45,7 +45,7 @@ const centered = (node: ReactNode, nudge: TNudge = { x: 0, y: 0 }) => (
   </div>
 );
 
-export const flagSprite = ({ nudge, ...props }: { name: string; color: string; marks?: TFlagMark[]; isSelected: boolean; isPaired?: boolean; nudge?: TNudge }) =>
+export const flagSprite = ({ nudge, ...props }: { name: string; color: string; marks?: TFlagMark[]; hasBucket?: boolean; isSelected: boolean; isPaired?: boolean; nudge?: TNudge }) =>
   sprite(centered(<FlagMark {...props} />, nudge));
 
 export const foodSprite = ({ nudge, ...props }: { name: string; isEaten: boolean; isSelected: boolean; nudge?: TNudge }) => sprite(centered(<FoodMark {...props} />, nudge));

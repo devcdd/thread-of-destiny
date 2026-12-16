@@ -4,6 +4,9 @@ import type { IFoodItem } from "../../api";
 import { formatEatenDay } from "../../foods";
 import type { IKakaoMap, IKakaoMaps } from "../../kakaoMap";
 import type { TNudge } from "../../mapPairs";
+import { navigate } from "../../router";
+import { LinkedNote } from "../LinkedNote";
+import { BucketIcon } from "../decide/BucketIcon";
 import { FoodMark } from "../mapMarkers";
 import { Button, CloseIcon } from "../ui";
 import { FoodBookIcon } from "./FoodBookIcon";
@@ -79,6 +82,7 @@ export const FoodPlaceCard = ({ food, today, onEdit, onClose }: { food: TPlacedF
         <CloseIcon />
       </button>
     </div>
+    {food.bucket && <LinkedNote icon={<BucketIcon className="size-[1.15rem]" />} kind="버킷리스트" name={food.bucket.title} className="mt-2.5" onOpen={() => navigate("/decide/bucket")} />}
     <div className="mt-3 flex justify-end">
       <Button size="sm" onClick={() => onEdit(food)}>
         수정하기

@@ -22,6 +22,8 @@ const (
 	flagMemoMaxRunes = 200
 )
 
+var errFlagsFull = errors.New("깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
+
 var flagColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다.
@@ -39,16 +41,25 @@ type mapFlag struct {
 	Memo string `json:"memo"`
 	// 깃발에 단 표시. flagMarkOrder 순서이고 없으면 빈 배열이다.
 	Marks []string `json:"marks"`
+	// 이 깃발과 이은 버킷리스트. 없으면 null
+	Bucket *linkedBucket `json:"bucket"`
 }
 
 func mapFlagsOf(ctx context.Context, q rowsQueryer, u user) ([]mapFlag, error) {
-	rows, err := q.Query(ctx, `select id::text, name, address, lat, lng, user_id = $2, coalesce(color, ''), memo, marks from map_flags where couple_id = $1 order by created_at, id`, *u.CoupleID, u.ID)
+	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, coalesce(g.color, ''), g.memo, g.marks, b.id::text, b.title
+		from map_flags g left join bucket_items b on b.flag_id = g.id where g.couple_id = $1 order by g.created_at, g.id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (mapFlag, error) {
-		var f mapFlag
-		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks)
+		var (
+			f               mapFlag
+			bucketID, title *string
+		)
+		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks, &bucketID, &title)
+		if bucketID != nil && title != nil {
+			f.Bucket = &linkedBucket{ID: *bucketID, Title: *title}
+		}
 		return f, err
 	})
 }
@@ -102,7 +113,7 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9 where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
 		*u.CoupleID, u.ID, name, address, roundCoordinate(body.Lat), roundCoordinate(body.Lng), mapFlagsMax, color, memo).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
+		writeError(w, http.StatusConflict, errFlagsFull.Error())
 		return
 	}
 	if err != nil {

@@ -320,15 +320,15 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/questions/{id}/archived", a.requireCouple(a.touches(a.handleArchiveQuestion, areaDecide)))
 
 	mux.HandleFunc("GET /api/bucket", a.requireCouple(a.handleListBucket))
-	mux.HandleFunc("POST /api/bucket", a.requireCouple(a.touches(a.handleCreateBucket, areaBucket, areaFood)))
-	mux.HandleFunc("PUT /api/bucket/{id}", a.requireCouple(a.touches(a.handleUpdateBucket, areaBucket)))
+	mux.HandleFunc("POST /api/bucket", a.requireCouple(a.touches(a.handleCreateBucket, areaBucket, areaFood, areaMap)))
+	mux.HandleFunc("PUT /api/bucket/{id}", a.requireCouple(a.touches(a.handleUpdateBucket, areaBucket, areaFood, areaMap)))
 	mux.HandleFunc("PUT /api/bucket/{id}/done", a.requireCouple(a.touches(a.handleDoneBucket, areaBucket)))
-	mux.HandleFunc("DELETE /api/bucket/{id}", a.requireCouple(a.touches(a.handleDeleteBucket, areaBucket)))
+	mux.HandleFunc("DELETE /api/bucket/{id}", a.requireCouple(a.touches(a.handleDeleteBucket, areaBucket, areaFood, areaMap)))
 
 	mux.HandleFunc("GET /api/foods", a.requireCouple(a.handleListFoods))
 	mux.HandleFunc("POST /api/foods", a.requireCouple(a.touches(a.handleCreateFood, areaFood)))
-	mux.HandleFunc("PUT /api/foods/{id}", a.requireCouple(a.touches(a.handleUpdateFood, areaFood)))
-	mux.HandleFunc("DELETE /api/foods/{id}", a.requireCouple(a.touches(a.handleDeleteFood, areaFood)))
+	mux.HandleFunc("PUT /api/foods/{id}", a.requireCouple(a.touches(a.handleUpdateFood, areaFood, areaBucket)))
+	mux.HandleFunc("DELETE /api/foods/{id}", a.requireCouple(a.touches(a.handleDeleteFood, areaFood, areaBucket)))
 	mux.HandleFunc("POST /api/foods/{id}/photo", a.requireCouple(a.touches(a.handlePutFoodPhoto, areaFood)))
 	mux.HandleFunc("DELETE /api/foods/{id}/photo", a.requireCouple(a.touches(a.handleDeleteFoodPhoto, areaFood)))
 
@@ -360,10 +360,10 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/map/live", a.requireCouple(a.touches(a.handleStopLive, areaMap)))
 	mux.HandleFunc("POST /api/map/flags", a.requireCouple(a.touches(a.handlePlantFlag, areaMap)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/color", a.requireCouple(a.touches(a.handleColorFlag, areaMap)))
-	mux.HandleFunc("PUT /api/map/flags/{id}/name", a.requireCouple(a.touches(a.handleRenameFlag, areaMap)))
+	mux.HandleFunc("PUT /api/map/flags/{id}/name", a.requireCouple(a.touches(a.handleRenameFlag, areaMap, areaBucket)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/memo", a.requireCouple(a.touches(a.handleMemoFlag, areaMap)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/marks", a.requireCouple(a.touches(a.handleMarkFlag, areaMap)))
-	mux.HandleFunc("DELETE /api/map/flags/{id}", a.requireCouple(a.touches(a.handleRemoveFlag, areaMap)))
+	mux.HandleFunc("DELETE /api/map/flags/{id}", a.requireCouple(a.touches(a.handleRemoveFlag, areaMap, areaBucket)))
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))
 	mux.HandleFunc("GET /api/changes/stream", a.requireCouple(a.handleChangesStream))

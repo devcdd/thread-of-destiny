@@ -6,7 +6,10 @@ import { haptic } from "../haptics";
 import { continueHeading } from "../heading";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
 import type { TNudge } from "../mapPairs";
+import { navigate } from "../router";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { LinkedNote } from "./LinkedNote";
+import { BucketIcon } from "./decide/BucketIcon";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
 import type { ILatLng } from "../api";
 import { FLAG_MARK_ICONS, FlagMark, MyLocationDot } from "./mapMarkers";
@@ -263,7 +266,7 @@ export const FlagMarker = ({
       className="block active:opacity-60"
       style={nudge && { transform: `translate(${nudge.x}px, ${nudge.y}px)` }}
     >
-      <FlagMark name={flag.name} color={color} marks={flag.marks} isSelected={isSelected} isPaired={nudge !== undefined} />
+      <FlagMark name={flag.name} color={color} marks={flag.marks} hasBucket={Boolean(flag.bucket)} isSelected={isSelected} isPaired={nudge !== undefined} />
     </button>,
     holder,
   );
@@ -450,6 +453,9 @@ export const FlagCard = ({
             </span>
           </form>
         )}
+        {flag.bucket && (
+          <LinkedNote icon={<BucketIcon className="size-[1.15rem]" />} kind="버킷리스트" name={flag.bucket.title} className="mt-2.5" onOpen={() => navigate("/decide/bucket")} />
+        )}
         <div role="group" aria-label="깃발 표시" className="mt-2.5 grid grid-cols-3 gap-1.5">
           {FLAG_MARKS.map(mark => {
             const Icon = FLAG_MARK_ICONS[mark];
@@ -497,7 +503,7 @@ export const FlagCard = ({
       {isRemoving && (
         <ConfirmDialog
           title="깃발을 뽑을까요?"
-          description={`"${flag.name}" 깃발이 두 사람의 지도에서 사라져요.`}
+          description={`"${flag.name}" 깃발이 두 사람의 지도에서 사라져요.${flag.bucket ? " 버킷리스트에 붙인 위치도 같이 빠져요." : ""}`}
           confirmLabel="뽑기"
           workingLabel="뽑는 중"
           onConfirm={() => onRemove(flag)}
@@ -668,8 +674,9 @@ export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRem
                 <li key={flag.id} className="flex items-center gap-1">
                   <button type="button" onClick={() => onShow(flag)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
                     {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+                    <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
                       <FlagIcon color={colorOf(flag)} className="size-7" />
+                      {flag.bucket && <BucketIcon className="absolute -right-1 -bottom-1 size-[1.15rem]" />}
                     </span>
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate font-bold">{flag.name}</span>
@@ -688,7 +695,7 @@ export const FlagDialog = ({ flags, colorOf, myColor, plantColor, onPlant, onRem
       {removing && (
         <ConfirmDialog
           title="깃발을 뽑을까요?"
-          description={`"${removing.name}" 깃발이 두 사람의 지도에서 사라져요.`}
+          description={`"${removing.name}" 깃발이 두 사람의 지도에서 사라져요.${removing.bucket ? " 버킷리스트에 붙인 위치도 같이 빠져요." : ""}`}
           confirmLabel="뽑기"
           workingLabel="뽑는 중"
           onConfirm={() => onRemove(removing)}

@@ -30,6 +30,8 @@ export interface INativeFlag {
   color: string;
   /** 깃발에 단 표시. 먹도감 음식에는 없다 */
   marks?: TFlagMark[];
+  /** 버킷리스트와 이은 깃발인지 */
+  hasBucket?: boolean;
   isSelected: boolean;
   /** 먹도감 음식이면 깃발 대신 먹도감 그림으로 그린다. 앱에는 깃발과 같은 통로로 보내서 앱을 고치지 않아도 된다 */
   food?: { isEaten: boolean };
