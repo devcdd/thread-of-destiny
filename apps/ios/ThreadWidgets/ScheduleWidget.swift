@@ -5,7 +5,7 @@ import WidgetKit
 struct ScheduleWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ScheduleWidget", provider: SummaryProvider()) { entry in
-            ScheduleWidgetView(entry: entry).widgetCard(opens: "/calendar")
+            ScheduleWidgetView(entry: entry).widgetCard(opens: entry.content.link("schedule", "/calendar"))
         }
         .configurationDisplayName("다가오는 일정")
         .description("가장 가까운 일정과 남은 날을 보여 줘요.")
@@ -22,19 +22,19 @@ struct ScheduleWidgetView: View {
             if let schedule = summary.schedule {
                 found(schedule, summary)
             } else {
-                empty
+                empty(summary)
             }
         } else {
             WidgetNotice(content: entry.content, title: "다가오는 일정")
         }
     }
 
-    private var empty: some View {
+    private func empty(_ summary: WidgetSummary) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetLabel(text: "다가오는 일정", symbol: "calendar")
+            WidgetLabel(text: summary.text("schedule.title", "다가오는 일정"), symbol: "calendar")
             Spacer(minLength: 0)
-            Text("다가오는 일정이 없어요").font(.hand(16)).foregroundStyle(Color.ink)
-            Text("캘린더에서 일정을 남겨 보세요").font(.hand(12.5)).foregroundStyle(Color.muted).padding(.top, 2)
+            Text(summary.text("schedule.none", "다가오는 일정이 없어요")).font(.hand(16)).foregroundStyle(Color.ink)
+            Text(summary.text("schedule.hint", "캘린더에서 일정을 남겨 보세요")).font(.hand(12.5)).foregroundStyle(Color.muted).padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(WidgetInsets.content)
@@ -45,11 +45,11 @@ struct ScheduleWidgetView: View {
         let left = Day.daysLeft(until: schedule.startsOn, at: entry.date)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                WidgetLabel(text: "다가오는 일정", symbol: "calendar")
+                WidgetLabel(text: summary.text("schedule.title", "다가오는 일정"), symbol: "calendar")
                 Spacer(minLength: 4)
                 owners(schedule.owner, summary).padding(.top, -3)
             }
-            Text(left == 0 ? "오늘" : "D-\(left)")
+            Text(left == 0 ? summary.text("schedule.today", "오늘") : summary.text("schedule.dday", "D-{days}", ["days": "\(left)"]))
                 .font(.hand(left == 0 ? 44 : 50))
                 .foregroundStyle(Color.thread)
                 .minimumScaleFactor(0.6)
@@ -88,10 +88,10 @@ struct ScheduleWidgetView: View {
 
     private func ownerLabel(_ owner: String, _ summary: WidgetSummary) -> String {
         switch owner {
-        case "both": "함께하는 일정"
-        case "me": "\(summary.me?.nickname ?? "내") 일정"
-        case "partner": "\(summary.partner?.nickname ?? "상대") 일정"
-        default: "기념일"
+        case "both": summary.text("schedule.owner.both", "함께하는 일정")
+        case "me": summary.text("schedule.owner.me", "{me} 일정", ["me": summary.me?.nickname ?? "내"])
+        case "partner": summary.text("schedule.owner.partner", "{partner} 일정", ["partner": summary.partner?.nickname ?? "상대"])
+        default: summary.text("schedule.owner.anniversary", "기념일")
         }
     }
 

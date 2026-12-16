@@ -84,7 +84,7 @@ struct PokeProvider: TimelineProvider {
 struct PokeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "PokeWidget", provider: PokeProvider()) { entry in
-            PokeWidgetView(entry: entry).widgetCard(opens: "/")
+            PokeWidgetView(entry: entry).widgetCard(opens: entry.content.link("poke", "/"))
         }
         .configurationDisplayName("콕 찌르기")
         .description("누를 때마다 상대를 한 번씩 콕 찔러요.")
@@ -101,7 +101,7 @@ struct PokeWidgetView: View {
             Button(intent: PokeIntent()) {
                 ZStack(alignment: .topLeading) {
                     art
-                    WidgetLabel(text: "\(summary.partner?.nickname ?? "상대") 콕 찌르기").padding(WidgetInsets.content)
+                    WidgetLabel(text: summary.text("poke.title", "{partner} 콕 찌르기", ["partner": summary.partner?.nickname ?? "상대"])).padding(WidgetInsets.content)
                     footer.padding(WidgetInsets.content).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
             }
@@ -133,9 +133,9 @@ struct PokeWidgetView: View {
     @ViewBuilder
     private var footer: some View {
         if entry.hits > 0 {
-            Text(entry.hits > 1 ? "콕! \(entry.hits)번" : "콕!").font(.hand(15)).foregroundStyle(Color.thread)
+            Text(entry.hits > 1 ? entry.content.text("poke.hits", "콕! {count}번", ["count": "\(entry.hits)"]) : entry.content.text("poke.hit", "콕!")).font(.hand(15)).foregroundStyle(Color.thread)
         } else {
-            Text(entry.total > 0 ? "지금까지 \(entry.total)번 찔렀어요" : "눌러서 콕 찔러 보세요")
+            Text(entry.total > 0 ? entry.content.text("poke.total", "지금까지 {count}번 찔렀어요", ["count": "\(entry.total)"]) : entry.content.text("poke.hint", "눌러서 콕 찔러 보세요"))
                 .font(.hand(13))
                 .foregroundStyle(Color.muted)
                 .lineLimit(1)

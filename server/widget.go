@@ -26,6 +26,16 @@ const (
 	widgetUpcomingDays = 100
 	// 위젯에 보이는 상대 글은 앞부분만 보낸다.
 	widgetDiaryRunes = 80
+	// 위젯이 요약을 다시 받는 간격(초). 위젯은 5분보다 자주 받지 않는다.
+	widgetRefreshSeconds = 15 * 60
+)
+
+// 위젯은 문구와 누르면 열 주소를 제 코드에 갖고 있고, 여기 적은 것만 바꿔 쓴다. 앱을 다시 내지 않고 고치려고 둔다.
+// 열쇠와 원래 값은 apps/ios/ThreadWidgets에서 text("…")와 link("…")로 찾는다. 문구의 {이름} 자리는 위젯이 채운다.
+// 화면에 음식 카테고리를 더하면 widgetTexts에 "food.category.<id>"로 이름을 넣는다.
+var (
+	widgetTexts = map[string]string{}
+	widgetLinks = map[string]string{}
 )
 
 // 색을 고르지 않은 사람에게 주는 기본 색. 화면의 colorsOf와 같이 id가 앞선 사람이 파랑이다.
@@ -201,13 +211,17 @@ type widgetSummary struct {
 	Diary widgetDiary          `json:"diary"`
 	Map   widgetMap            `json:"map"`
 	Foods widgetFoods          `json:"foods"`
+	// 위젯이 제 것 대신 쓸 문구와 주소. 예전 앱은 읽지 않는다.
+	Texts          map[string]string `json:"texts"`
+	Links          map[string]string `json:"links"`
+	RefreshSeconds int               `json:"refreshSeconds"`
 }
 
 // GET /api/widget — 위젯들이 그릴 것을 한 번에 준다.
 func (a *app) handleWidgetSummary(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	now := a.now()
-	res := widgetSummary{Now: now, Today: formatDay(dayOf(now))}
+	res := widgetSummary{Now: now, Today: formatDay(dayOf(now)), Texts: widgetTexts, Links: widgetLinks, RefreshSeconds: widgetRefreshSeconds}
 	if u.CoupleID == nil {
 		writeJSON(w, http.StatusOK, res)
 		return

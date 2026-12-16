@@ -113,25 +113,26 @@ struct MapProvider: TimelineProvider {
             let content = await WidgetAPI.content()
             let scene = await Self.scene(content, size, family)
             let done = WidgetRefresh.doneUntil(at: now)
-            var dates = Self.redrawDates(content.summary?.map.trips ?? [], from: now)
+            let refresh = SummaryProvider.refreshSeconds(content)
+            var dates = Self.redrawDates(content.summary?.map.trips ?? [], from: now, refresh: refresh)
             if let done { dates.insert(done) }
             let entries = dates.sorted().map { date in
                 MapEntry(date: date, content: content, scene: scene, refreshed: done.map { date < $0 } ?? false)
             }
-            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(SummaryProvider.refreshSeconds))))
+            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(refresh))))
         }
     }
 
     /// 받아 둔 요약으로 지도를 다시 그릴 때들. iOS가 새로 받기를 미루기도 해서 새로 받을 때의 두 배까지 잡아 둔다
-    static func redrawDates(_ trips: [WidgetSummary.Trip], from now: Date) -> Set<Date> {
+    static func redrawDates(_ trips: [WidgetSummary.Trip], from now: Date, refresh: TimeInterval) -> Set<Date> {
         var dates: Set<Date> = [now]
         guard !trips.isEmpty else { return dates }
-        let end = now.addingTimeInterval(SummaryProvider.refreshSeconds * 2)
+        let end = now.addingTimeInterval(refresh * 2)
         func add(_ date: Date) {
             if date > now, date < end { dates.insert(date) }
         }
         // 가는 중인 것이 있으면 5분마다 한 칸씩 옮겨 그린다.
-        for minutes in stride(from: 5.0, to: SummaryProvider.refreshSeconds * 2 / 60, by: 5) { add(now.addingTimeInterval(minutes * 60)) }
+        for minutes in stride(from: 5.0, to: refresh * 2 / 60, by: 5) { add(now.addingTimeInterval(minutes * 60)) }
         for trip in trips {
             let track = trip.track ?? []
             for (a, b) in zip(track, track.dropFirst()) {
@@ -160,7 +161,7 @@ struct MapProvider: TimelineProvider {
 struct MapWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MapWidget", provider: MapProvider()) { entry in
-            MapWidgetView(entry: entry).widgetCard(opens: "/settings/map")
+            MapWidgetView(entry: entry).widgetCard(opens: entry.content.link("map", "/settings/map"))
         }
         .configurationDisplayName("운명의 실 지도")
         .description("두 사람 자리와 거리, 가는 중인 것을 보여 줘요.")
@@ -183,13 +184,13 @@ struct MapWidgetView: View {
                 map(summary, me, partner, scene, image)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    WidgetLabel(text: "운명의 실 지도", symbol: "map")
+                    WidgetLabel(text: text("map.title", "운명의 실 지도"), symbol: "map")
                     Spacer(minLength: 0)
-                    Text(summary.map.mine == nil || summary.map.partner == nil ? "두 사람이 위치를 등록하면 지도가 보여요" : "지도를 불러오지 못했어요")
+                    Text(summary.map.mine == nil || summary.map.partner == nil ? text("map.noLocation", "두 사람이 위치를 등록하면 지도가 보여요") : text("map.failed", "지도를 불러오지 못했어요"))
                         .font(.hand(16))
                         .foregroundStyle(Color.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("설정의 내 위치에서 등록해요").font(.hand(12.5)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(text("map.register", "설정의 내 위치에서 등록해요")).font(.hand(12.5)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(WidgetInsets.content)
@@ -200,6 +201,10 @@ struct MapWidgetView: View {
         } else {
             WidgetNotice(content: entry.content, title: "운명의 실 지도")
         }
+    }
+
+    private func text(_ key: String, _ fallback: String, _ values: [String: String] = [:]) -> String {
+        entry.content.text(key, fallback, values)
     }
 
     private func map(_ summary: WidgetSummary, _ me: WidgetSummary.Person, _ partner: WidgetSummary.Person, _ scene: MapScene, _ image: UIImage) -> some View {
@@ -244,7 +249,7 @@ struct MapWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("운명의 실").font(.hand(11.5)).foregroundStyle(Color.muted)
+                    Text(text("map.thread", "운명의 실")).font(.hand(11.5)).foregroundStyle(Color.muted)
                     if let km = summary.map.distanceKm {
                         Text(Self.distance(km)).font(.hand(23)).foregroundStyle(Color.thread)
                     }
@@ -289,10 +294,11 @@ struct MapWidgetView: View {
 
     private func remaining(until: Date) -> String {
         let minutes = Int((until.timeIntervalSince(entry.date) / 60).rounded(.up))
-        if minutes <= 0 { return "도착" }
-        if minutes >= 60 * 24 { return "\(minutes / 1440)일 \(minutes % 1440 / 60)시간" }
-        if minutes >= 60 { return minutes % 60 == 0 ? "\(minutes / 60)시간" : "\(minutes / 60)시간 \(minutes % 60)분" }
-        return "\(minutes)분"
+        if minutes <= 0 { return text("time.arrived", "도착") }
+        let values = ["days": "\(minutes / 1440)", "hours": "\(minutes % 1440 / 60)", "minutes": "\(minutes % 60)"]
+        if minutes >= 60 * 24 { return text("time.days", "{days}일 {hours}시간", values) }
+        if minutes >= 60 { return minutes % 60 == 0 ? text("time.hours", "{hours}시간", values) : text("time.hoursMinutes", "{hours}시간 {minutes}분", values) }
+        return text("time.minutes", "{minutes}분", values)
     }
 
     @ViewBuilder
@@ -347,7 +353,7 @@ struct MapWidgetView: View {
                     .shadow(color: .white.opacity(0.9), radius: 0.6)
                     .position(x: point.x + heart.x, y: point.y - icon * heart.y)
             }
-            Text("꽁냥꽁냥 · \(remaining(until: until)) 뒤 출발")
+            Text(text("map.cuddle", "꽁냥꽁냥 · {time} 뒤 출발", ["time": remaining(until: until)]))
                 .font(.hand(isSmall ? 10.5 : 11.5))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -372,8 +378,9 @@ struct MapWidgetView: View {
                     ForEach(Array(trips.enumerated()), id: \.offset) { index, trip in
                         if index > 0 { Rectangle().fill(Color.line).frame(height: 1) }
                         let arrived = trip.arrivesAt <= entry.date
-                        row(dot: trip.fromMe ? mine : yours, text: "\((trip.fromMe ? me : partner).nickname)의 \(trip.name)",
-                            trailing: arrived ? "도착했어요" : trip.restsUntil(at: entry.date) != nil ? "꽁냥꽁냥 중" : "\(remaining(trip)) 남음") {
+                        row(dot: trip.fromMe ? mine : yours, text: text("map.trip", "{name}의 {traveler}", ["name": (trip.fromMe ? me : partner).nickname, "traveler": trip.name]),
+                            trailing: arrived ? text("map.trip.arrived", "도착했어요") : trip.restsUntil(at: entry.date) != nil
+                                ? text("map.trip.resting", "꽁냥꽁냥 중") : text("map.trip.left", "{time} 남음", ["time": remaining(trip)])) {
                             travelerIcon(trip, size: 24).padding(2).darkBackdrop()
                         }
                     }

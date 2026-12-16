@@ -66,7 +66,7 @@ struct PetProvider: AppIntentTimelineProvider {
         let done = WidgetRefresh.doneUntil(at: now)
         var entries = [PetEntry(date: now, content: content, choice: choice, refreshed: done != nil)]
         if let done { entries.append(PetEntry(date: done, content: content, choice: choice)) }
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(SummaryProvider.refreshSeconds)))
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(SummaryProvider.refreshSeconds(content))))
     }
 }
 
@@ -74,7 +74,7 @@ struct PetProvider: AppIntentTimelineProvider {
 struct PetWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PetWidget", intent: PetWidgetIntent.self, provider: PetProvider()) { entry in
-            PetWidgetView(entry: entry).widgetCard(opens: PetWidgetView.path(entry.choice))
+            PetWidgetView(entry: entry).widgetCard(opens: PetWidgetView.path(entry.choice, entry.content))
         }
         .configurationDisplayName("연인 키우기")
         .description("캐릭터의 배부름, 기운, 기분을 보여 줘요.")
@@ -87,8 +87,8 @@ struct PetWidgetView: View {
     @Family private var family
     let entry: PetEntry
 
-    static func path(_ who: String) -> String {
-        who == "mine" ? "/gifts/pet?view=mine" : "/gifts/pet"
+    static func path(_ who: String, _ content: WidgetContent) -> String {
+        who == "mine" ? content.link("pet.mine", "/gifts/pet?view=mine") : content.link("pet.partner", "/gifts/pet")
     }
 
     var body: some View {
@@ -99,14 +99,14 @@ struct PetWidgetView: View {
                         // 앱처럼 내 것을 왼쪽에, 상대 것을 오른쪽에 둔다.
                         ForEach(["mine", "partner"], id: \.self) { who in
                             if who == "partner" { Rectangle().fill(Color.line).frame(width: 1).padding(.vertical, 6) }
-                            Link(destination: appLink(Self.path(who))) {
-                                PetHalf(who: who, pet: pets[who], caption: caption(who, summary))
+                            Link(destination: appLink(Self.path(who, entry.content))) {
+                                PetHalf(who: who, pet: pets[who], caption: caption(who, summary), summary: summary)
                             }
                         }
                     }
                     .padding(EdgeInsets(top: 11, leading: 16, bottom: 12, trailing: 16))
                 } else {
-                    PetHalf(who: entry.choice, pet: pets[entry.choice], caption: caption(entry.choice, summary))
+                    PetHalf(who: entry.choice, pet: pets[entry.choice], caption: caption(entry.choice, summary), summary: summary)
                         .padding(EdgeInsets(top: 11, leading: 14, bottom: 12, trailing: 14))
                 }
             }
@@ -117,7 +117,9 @@ struct PetWidgetView: View {
     }
 
     private func caption(_ who: String, _ summary: WidgetSummary) -> String {
-        who == "mine" ? "\(josa(summary.partner?.nickname ?? "상대", "이", "가")) 돌봐요" : "내가 돌봐요"
+        who == "mine"
+            ? summary.text("pet.caption.mine", "{partner:이/가} 돌봐요", ["partner": summary.partner?.nickname ?? "상대"])
+            : summary.text("pet.caption.partner", "내가 돌봐요")
     }
 }
 
@@ -125,12 +127,13 @@ private struct PetHalf: View {
     let who: String
     let pet: WidgetSummary.Pet?
     let caption: String
+    let summary: WidgetSummary
 
-    // 화면 PetPage의 GAUGES와 같은 순서와 색이다.
-    private static let gauges: [(label: String, low: String, color: UInt32, variant: String, value: KeyPath<WidgetSummary.Stats, Int>)] = [
-        ("배부름", "배고픔", 0xf5a55a, "hungry", \.fullness),
-        ("기운", "수면부족", 0x8fb4e3, "sleepy", \.energy),
-        ("기분", "삐짐", 0xf3a6b8, "sulky", \.happiness),
+    // 화면 PetPage의 GAUGES와 같은 순서와 색이다. key는 서버가 문구를 바꿀 때 쓰는 이름이다(pet.gauge.<key>, pet.gauge.<key>.low).
+    private static let gauges: [(key: String, label: String, low: String, color: UInt32, variant: String, value: KeyPath<WidgetSummary.Stats, Int>)] = [
+        ("fullness", "배부름", "배고픔", 0xf5a55a, "hungry", \.fullness),
+        ("energy", "기운", "수면부족", 0x8fb4e3, "sleepy", \.energy),
+        ("happiness", "기분", "삐짐", 0xf3a6b8, "sulky", \.happiness),
     ]
     private static let lowAt = 10
 
@@ -150,18 +153,19 @@ private struct PetHalf: View {
                 }
                 .frame(height: 78)
                 VStack(spacing: 0) {
-                    ForEach(Self.gauges, id: \.label) { gauge in
-                        row(gauge.label, gauge.low, Color(uiColor: UIColor(hex: gauge.color)), pet.stats[keyPath: gauge.value])
+                    ForEach(Self.gauges, id: \.key) { gauge in
+                        row(summary.text("pet.gauge.\(gauge.key)", gauge.label), summary.text("pet.gauge.\(gauge.key).low", gauge.low),
+                            Color(uiColor: UIColor(hex: gauge.color)), pet.stats[keyPath: gauge.value])
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                WidgetLabel(text: "연인 키우기")
+                WidgetLabel(text: summary.text("pet.title", "연인 키우기"))
                 Spacer(minLength: 0)
-                Text("아직 캐릭터가 없어요").font(.hand(15)).foregroundStyle(Color.ink)
-                Text("앱에서 캐릭터를 만들어 주세요").font(.hand(12)).foregroundStyle(Color.muted)
+                Text(summary.text("pet.none", "아직 캐릭터가 없어요")).font(.hand(15)).foregroundStyle(Color.ink)
+                Text(summary.text("pet.create", "앱에서 캐릭터를 만들어 주세요")).font(.hand(12)).foregroundStyle(Color.muted)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }

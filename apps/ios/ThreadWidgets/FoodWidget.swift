@@ -36,7 +36,7 @@ struct FoodProvider: AppIntentTimelineProvider {
     func timeline(for configuration: FoodWidgetIntent, in context: Context) async -> Timeline<FoodEntry> {
         let style = configuration.style
         let content = await WidgetAPI.content()
-        let plan = SummaryProvider.plan(from: Date())
+        let plan = SummaryProvider.plan(from: Date(), refresh: SummaryProvider.refreshSeconds(content))
         return Timeline(entries: plan.dates.map { FoodEntry(date: $0, content: content, style: style) }, policy: .after(plan.reload))
     }
 }
@@ -45,7 +45,7 @@ struct FoodProvider: AppIntentTimelineProvider {
 struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "FoodWidget", intent: FoodWidgetIntent.self, provider: FoodProvider()) { entry in
-            FoodWidgetView(entry: entry).widgetCard(opens: "/gifts/foods")
+            FoodWidgetView(entry: entry).widgetCard(opens: entry.content.link("food", "/gifts/foods"))
         }
         .configurationDisplayName("먹도감")
         .description("담은 음식 가운데 몇 개를 먹었는지와 오늘의 메뉴를 보여 줘요.")
@@ -58,7 +58,7 @@ struct FoodWidgetView: View {
     @Family private var family
     let entry: FoodEntry
 
-    // 화면의 FOOD_CATEGORIES와 같다.
+    // 화면의 FOOD_CATEGORIES와 같다. 화면에 더한 카테고리는 서버가 food.category.<id>로 이름을 보낸다.
     private static let categories = ["korean": "한식", "western": "양식", "chinese": "중식", "japanese": "일식", "asian": "아시안", "dessert": "디저트"]
     private static let green = Color(uiColor: UIColor(hex: 0x6f9a74))
 
@@ -101,8 +101,16 @@ struct FoodWidgetView: View {
         return total == 0 ? 0 : Double(foods.done) / Double(total)
     }
 
+    private func text(_ key: String, _ fallback: String, _ values: [String: String] = [:]) -> String {
+        entry.content.text(key, fallback, values)
+    }
+
+    private func emptyText(_ foods: WidgetSummary.Foods) -> String {
+        foods.done > 0 ? text("food.allDone", "담은 음식을 다 먹었어요") : text("food.empty", "먹고 싶은 음식을 담아 보세요")
+    }
+
     private func emptyLine(_ foods: WidgetSummary.Foods) -> some View {
-        Text(foods.done > 0 ? "담은 음식을 다 먹었어요" : "먹고 싶은 음식을 담아 보세요")
+        Text(emptyText(foods))
             .font(.hand(12.5))
             .foregroundStyle(Color.muted)
             .lineLimit(1)
@@ -112,7 +120,7 @@ struct FoodWidgetView: View {
     private func barCard(_ foods: WidgetSummary.Foods) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                WidgetLabel(text: "먹도감")
+                WidgetLabel(text: text("food.title", "먹도감"))
                 Spacer(minLength: 0)
                 book(32).padding(EdgeInsets(top: -6, leading: 0, bottom: 0, trailing: -5))
             }
@@ -126,7 +134,7 @@ struct FoodWidgetView: View {
             GaugeBar(value: ratio(foods), color: Self.green, height: 8).padding(.top, 2)
             Spacer(minLength: 0)
             if let food = foods.today {
-                Text("오늘의 메뉴").font(.hand(11.5)).foregroundStyle(Color.muted)
+                Text(text("food.today", "오늘의 메뉴")).font(.hand(11.5)).foregroundStyle(Color.muted)
                 Text(food.name).font(.hand(16)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
             } else {
                 emptyLine(foods)
@@ -136,7 +144,7 @@ struct FoodWidgetView: View {
 
     private func ringCard(_ foods: WidgetSummary.Foods) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetLabel(text: "먹도감")
+            WidgetLabel(text: text("food.title", "먹도감"))
             Spacer(minLength: 0)
             GaugeRing(value: ratio(foods), color: Self.green, line: 9.5)
                 .frame(width: 86, height: 86)
@@ -153,7 +161,7 @@ struct FoodWidgetView: View {
             Spacer(minLength: 0)
             if let food = foods.today {
                 HStack(spacing: 5) {
-                    Text("오늘의 메뉴")
+                    Text(text("food.today", "오늘의 메뉴"))
                         .font(.hand(11))
                         .foregroundStyle(Color.muted)
                         .padding(.horizontal, 6)
@@ -170,7 +178,7 @@ struct FoodWidgetView: View {
 
     private func menu(_ foods: WidgetSummary.Foods) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetLabel(text: "오늘의 메뉴")
+            WidgetLabel(text: text("food.today", "오늘의 메뉴"))
             Spacer(minLength: 0)
             if let food = foods.today {
                 Text("No.\(food.no)").font(.hand(13)).foregroundStyle(Color.muted)
@@ -181,7 +189,7 @@ struct FoodWidgetView: View {
                     .minimumScaleFactor(0.5)
                 HStack(spacing: 4) {
                     ForEach(food.categories.prefix(3), id: \.self) { category in
-                        Text(Self.categories[category] ?? category)
+                        Text(text("food.category.\(category)", Self.categories[category] ?? category))
                             .font(.hand(11.5))
                             .foregroundStyle(Color.muted)
                             .padding(.horizontal, 8)
@@ -191,7 +199,7 @@ struct FoodWidgetView: View {
                 }
                 .padding(.top, 5)
             } else {
-                Text(foods.done > 0 ? "담은 음식을 다 먹었어요" : "먹고 싶은 음식을 담아 보세요")
+                Text(emptyText(foods))
                     .font(.hand(17))
                     .foregroundStyle(Color.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -209,10 +217,10 @@ struct FoodWidgetView: View {
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text("\(foods.done)").font(.hand(26)).foregroundStyle(Color.ink)
-                Text("/ \(foods.todo + foods.done)칸").font(.hand(13)).foregroundStyle(Color.muted)
+                Text(text("food.slots", "/ {count}칸", ["count": "\(foods.todo + foods.done)"])).font(.hand(13)).foregroundStyle(Color.muted)
             }
             GaugeBar(value: ratio(foods), color: Self.green).padding(.vertical, 5)
-            Text(foods.todo > 0 ? "먹을 음식 \(foods.todo)개 남았어요" : "먹을 음식을 더 담아 보세요")
+            Text(foods.todo > 0 ? text("food.left", "먹을 음식 {count}개 남았어요", ["count": "\(foods.todo)"]) : text("food.more", "먹을 음식을 더 담아 보세요"))
                 .font(.hand(12))
                 .foregroundStyle(Color.muted)
                 .lineLimit(1)

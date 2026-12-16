@@ -120,6 +120,10 @@ iPhone은 `Info.plist`의 `CADisableMinimumFrameDurationOnPhone`이 있어야 �
 - 캐릭터는 웹의 `parts.js`가 SVG로 그려서 위젯이 직접 그리지 못한다. 웹이 PNG로 만들어 `widgetAssets`로 넘기고(`apps/web/src/widgetAssets.tsx`), 위젯은 그 파일을 읽는다. 캐릭터 모습이 바뀔 때만 다시 보낸다.
 - 그림 이름은 `mine-full-normal`, `partner-head`, `poke-idle`, `traveler-rabbit`, `icon-foodbook` 같은 꼴이다. `mine`은 상대가 돌보는 내 캐릭터, `partner`는 내가 돌보는 상대 캐릭터다. 웹에서 이름이나 크기를 바꾸면 위젯의 `WidgetAssets.image("…")` 쪽도 같이 고친다.
 - 위젯마다 서버를 따로 부르지 않게, 20초 안에 받은 요약은 App Group의 파일에서 읽는다. 연결이 끊기면 마지막으로 받은 요약을 그린다.
+- 문구와 누르면 열 주소는 위젯 코드에 있고, 서버가 요약의 `texts`와 `links`에 같은 key로 보낸 것이 있으면 그것을 쓴다(`WidgetCopy.swift`, 서버 `widget.go`의 `widgetTexts`와 `widgetLinks`). 문구나 주소만 바꿀 때는 서버만 배포한다. key와 원래 값은 위젯 코드에서 `text("`와 `link("`로 찾는다. 문구의 `{count}` 같은 자리는 위젯이 채우고, `{partner:이/가}`는 값 뒤에 받침에 맞는 조사를 붙인다.
+- 화면에 음식 카테고리를 더하면 서버 `widgetTexts`에 `food.category.<id>`로 이름을 넣는다. 넣지 않으면 위젯에 id가 그대로 보인다.
+- 위젯 고르기 화면의 이름과 설명, 요약을 못 받았을 때의 안내(`WidgetNotice`)는 서버가 바꿀 수 없다.
+- 요약을 다시 받는 간격은 서버가 `refreshSeconds`로 정한다. 위젯은 5분에서 6시간 사이의 값만 따르고, 값이 없으면 15분이다.
 - 위젯 타깃은 App Group capability가 필요하다. 자동 서명이 App ID `kr.co.cdd.threadofdestiny.widgets`와 App Group을 만들어 준다.
 - 글꼴은 `ThreadWidgets/KyoboHand.otf`다. 글꼴 가족 이름이 없는 파일은 iOS가 등록하지 않아서 이름을 채운 파일을 쓴다.
 

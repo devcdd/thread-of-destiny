@@ -114,6 +114,11 @@ struct WidgetSummary: Codable, Sendable {
     let diary: Diary
     let map: MapInfo
     let foods: Foods
+    /// 코드의 문구와 주소 대신 쓸 것(WidgetCopy.swift). 예전 서버는 주지 않는다
+    var texts: [String: String]?
+    var links: [String: String]?
+    /// 요약을 다시 받는 간격(초). 예전 서버는 주지 않는다
+    var refreshSeconds: Double?
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()

@@ -188,6 +188,9 @@ func TestWidgetToken(t *testing.T) {
 func TestWidgetSummary(t *testing.T) {
 	a := newDBApp(t)
 	ctx := context.Background()
+	texts, links := widgetTexts, widgetLinks
+	widgetTexts, widgetLinks = map[string]string{"write.go": "쓰러 가 볼까요"}, map[string]string{"write.todo": "/?side=mine"}
+	t.Cleanup(func() { widgetTexts, widgetLinks = texts, links })
 	me, partner := newTestCouple(t, a)
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -243,6 +246,9 @@ func TestWidgetSummary(t *testing.T) {
 	}
 	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 2 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
 		t.Errorf("먹도감: %+v %+v", res.Foods, res.Foods.Today)
+	}
+	if res.Texts["write.go"] != "쓰러 가 볼까요" || res.Links["write.todo"] != "/?side=mine" || res.RefreshSeconds != widgetRefreshSeconds {
+		t.Errorf("바꿔 쓸 문구와 주소: %+v %+v %d", res.Texts, res.Links, res.RefreshSeconds)
 	}
 }
 
