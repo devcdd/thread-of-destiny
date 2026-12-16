@@ -4,8 +4,8 @@ import type { ILatLng } from "./api";
 export const PAIR_METERS = 15;
 
 /** 묶였을 때 두 동그라미를 좌표에서 비켜 놓는 거리(px). 깃발은 왼쪽 위 뒤에, 먹도감은 오른쪽 아래 앞에 겹친다 */
-export const FLAG_PAIR_NUDGE = { x: -11, y: -6 } as const;
-export const FOOD_PAIR_NUDGE = { x: 9, y: 4 } as const;
+export const FLAG_PAIR_NUDGE = { x: -9, y: -5 } as const;
+export const FOOD_PAIR_NUDGE = { x: 8, y: 3 } as const;
 export type TNudge = { x: number; y: number };
 
 const metersBetween = (a: ILatLng, b: ILatLng) => {

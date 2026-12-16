@@ -28,9 +28,10 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
     </span>
   );
 
-/** 깃발 마커. 흰 동그라미(40px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
- * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(34px)로 그린다 */
 export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
+
+/** 깃발 마커. 흰 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
+ * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(30px)로 그린다 */
 
 export const FlagMark = ({
   name,
@@ -46,7 +47,7 @@ export const FlagMark = ({
   isSelected: boolean;
   isPaired?: boolean;
 }) => (
-  <span className={cx("relative block", isPaired ? "size-[34px]" : "size-10")}>
+  <span className={cx("relative block", isPaired ? "size-[30px]" : "size-[34px]")}>
     {isSelected && (
       <span
         className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
@@ -64,22 +65,22 @@ export const FlagMark = ({
         marks.includes("visited") ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
       )}
     >
-      <FlagIcon color={color} className={isPaired ? "size-6" : "size-7"} />
+      <FlagIcon color={color} className={isPaired ? "size-[22px]" : "size-[26px]"} />
     </span>
     {marks.length > 0 && (
-      <span className="absolute -right-1.5 -bottom-1.5 flex">
+      <span className="absolute -right-1 -bottom-1 flex">
         {marks.map((mark, index) => {
           const Icon = FLAG_MARK_ICONS[mark];
-          return <Icon key={mark} className={cx(isPaired ? "size-4" : "size-[18px]", index > 0 && "-ml-2")} />;
+          return <Icon key={mark} className={cx(isPaired ? "size-3.5" : "size-4", index > 0 && "-ml-1.5")} />;
         })}
       </span>
     )}
   </span>
 );
 
-/** 장소를 붙인 먹도감 음식 마커. 상자는 40px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄우고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
+/** 장소를 붙인 먹도감 음식 마커. 상자는 34px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄우고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
 export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten: boolean; isSelected: boolean }) => (
-  <span className="relative block size-10">
+  <span className="relative block size-[34px]">
     {isSelected && (
       <span className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full bg-card px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
         {name}
@@ -88,12 +89,12 @@ export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten:
     {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
     <span
       className={cx(
-        "flex size-10 items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
+        "flex size-[34px] items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
         // 같이 먹은 음식은 먹도감 카드의 완료 표시처럼 초록으로 칠해 한눈에 가린다.
         isEaten ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "border-2 border-dashed border-ink/40 bg-[#fff6ec]",
       )}
     >
-      <FoodBookIcon className="size-7" />
+      <FoodBookIcon className="size-[26px]" />
     </span>
   </span>
 );
