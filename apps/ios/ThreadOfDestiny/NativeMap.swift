@@ -149,7 +149,12 @@ final class NativeMap: NSObject {
             if key == "me", isFollowingMe { moveToMe(zoom: false) }
         case "fit":
             stopFollowing()
-            if let top = message["top"] as? Double { fit(top: top) }
+            // points를 주면 두 사람 등록 위치 대신 그 좌표들로 맞춘다. 웹이 처음 화면을 내 위치와 상대 위치로 맞출 때 쓴다.
+            let points = (message["points"] as? [Any])?.compactMap { raw -> MapPoint? in
+                guard let raw = raw as? [String: Any], let lat = raw["lat"] as? Double, let lng = raw["lng"] as? Double else { return nil }
+                return MapPoint(longitude: lng, latitude: lat)
+            }
+            if let top = message["top"] as? Double { fit(top: top, points: points) }
         case "focus":
             guard let spot = Spot(message["at"]) else { throw BridgeError("at이 필요합니다") }
             stopFollowing()
@@ -336,12 +341,15 @@ final class NativeMap: NSObject {
         tidy()
     }
 
-    /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞춘다. top은 뒤로 가기 버튼 밑까지의 여백이다
-    private func fit(top: Double) {
-        guard let map, let scene, let first = scene.pins.first else { return }
-        let points = scene.pins.map(\.point)
-        guard scene.pins.count > 1, scene.thread != nil else {
-            map.moveCamera(CameraUpdate.make(target: first.point, zoomLevel: Self.closestLevel, rotation: 0, tilt: 0, mapView: map))
+    /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞춘다. top은 뒤로 가기 버튼 밑까지의 여백이다. points를 안 주면 두 사람 등록 위치로 맞춘다
+    private func fit(top: Double, points given: [MapPoint]? = nil) {
+        guard let map else { return }
+        // 등록 위치가 같아 실이 없으면 첫 사람에게 맞춘다.
+        let points = given ?? scene.map { $0.thread != nil ? $0.pins.map(\.point) : $0.pins.prefix(1).map(\.point) } ?? []
+        guard let first = points.first else { return }
+        let isApart = points.contains { $0.wgsCoord.latitude != first.wgsCoord.latitude || $0.wgsCoord.longitude != first.wgsCoord.longitude }
+        guard isApart else {
+            map.moveCamera(CameraUpdate.make(target: first, zoomLevel: Self.closestLevel, rotation: 0, tilt: 0, mapView: map))
             return
         }
         let size = map.viewRect.size
@@ -354,7 +362,8 @@ final class NativeMap: NSObject {
             level = candidate
             break
         }
-        let middle = MapPoint(longitude: (first.lng + scene.pins[1].lng) / 2, latitude: (first.lat + scene.pins[1].lat) / 2)
+        let lats = points.map(\.wgsCoord.latitude), lngs = points.map(\.wgsCoord.longitude)
+        let middle = MapPoint(longitude: (lngs.min()! + lngs.max()!) / 2, latitude: (lats.min()! + lats.max()!) / 2)
         map.moveCamera(CameraUpdate.make(target: middle, zoomLevel: level, rotation: 0, tilt: 0, mapView: map)) { [weak self, weak map] in
             guard let self, let map, self.map === map else { return }
             // 위쪽 여백만큼 두 사람의 가운데가 남은 칸의 가운데로 내려오게 카메라를 반대로 옮긴다.

@@ -37,8 +37,29 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
+/** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
+const START_POSITION_WAIT = 3000;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
 const EDGE = PIN_SIZE / 2 + 24;
+/** 좌표들이 top 아래 칸에 다 들어오는 가장 큰 확대 단계로 맞춘다. 좌표가 한 곳이면 CLOSEST_LEVEL로 그 자리를 가운데에 둔다 */
+const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], top: number) => {
+  const [first] = spots;
+  if (!first) return;
+  if (spots.every(spot => spot.lat === first.lat && spot.lng === first.lng)) {
+    map.setLevel(CLOSEST_LEVEL);
+    map.setCenter(new maps.LatLng(first.lat, first.lng));
+    return;
+  }
+  const bounds = new maps.LatLngBounds();
+  spots.forEach(spot => bounds.extend(new maps.LatLng(spot.lat, spot.lng)));
+  map.setBounds(bounds, top, EDGE, EDGE, EDGE);
+  // 가운데를 붙잡고 줄여야 위쪽 여백 때문에 올려 둔 중심이 밀리지 않는다.
+  if (map.getLevel() < CLOSEST_LEVEL) {
+    const lats = spots.map(spot => spot.lat);
+    const lngs = spots.map(spot => spot.lng);
+    map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2) });
+  }
+};
 const FALLBACK_THREAD = "#c4463c";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -810,17 +831,7 @@ export const MapPage = ({
     );
     if (isApart) {
       shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
-      const bounds = new maps.LatLngBounds();
-      points.forEach(point => bounds.extend(point));
-      const fit = () => {
-        const top = fitTop();
-        // 두 사람 사이 거리에 맞춰 둘 다 보이는 확대 단계를 고른다.
-        map.setBounds(bounds, top, EDGE, EDGE, EDGE);
-        // 가운데를 붙잡고 줄여야 위쪽 여백 때문에 올려 둔 중심이 밀리지 않는다.
-        if (map.getLevel() < CLOSEST_LEVEL) {
-          map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((first.lat + second.lat) / 2, (first.lng + second.lng) / 2) });
-        }
-      };
+      const fit = () => fitSpots(maps, map, pins, fitTop());
       if (shouldFit) fit();
       fitRef.current = fit;
     } else {
@@ -1117,7 +1128,34 @@ export const MapPage = ({
     }
     // followMe는 그릴 때마다 새로 만들어져서 위치와 권한이 바뀔 때만 본다.
   }, [isLocating, myPosition, positionStatus]);
-  const tripSpotNow = (trip: IMapTrip): TMapSpot => ({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
+  // 처음 화면은 나와 상대가 한 화면에 들어오게 맞춘다. 나는 GPS 위치를, 상대는 위치 공유 중인 실제 위치를 먼저 쓰고, 없으면 등록 위치를 쓴다.
+  // 위치는 화면을 연 뒤에야 들어와서, 잠깐 안에 새로 들어오면 그 좌표로 한 번 더 맞춘다. 그 뒤에 들어오거나 지도를 끌었으면 보던 화면을 그대로 둔다.
+  // 알림이나 먹도감에서 고른 곳으로 들어왔으면 맞추지 않는다.
+  const startedAt = useRef<number>(undefined);
+  const startSpots = [myPosition ?? pins.find(pin => pin.who === "mine"), partnerLive ?? pins.find(pin => pin.who === "partner")].flatMap(spot =>
+    spot ? [{ lat: spot.lat, lng: spot.lng }] : [],
+  );
+  const startKey = `${myPosition ? "gps" : "pin"},${partnerLive ? "live" : "pin"},${startSpots.length}`;
+  useEffect(() => {
+    if (!isMapReady || focusFoodId || focusFlagId || startSpots.length === 0) return;
+    if (startedAt.current === undefined) startedAt.current = Date.now();
+    else if (Date.now() - startedAt.current > START_POSITION_WAIT) return;
+    if (isNative) {
+      void nativeApp.map({ action: "fit", top: fitTop(), points: startSpots });
+      return;
+    }
+    const map = mapRef.current;
+    if (maps && map) fitSpots(maps, map, startSpots, fitTop());
+    // 좌표를 받는 곳이 바뀐 때만 본다. 위치가 조금씩 움직일 때마다 다시 맞추지 않는다.
+  }, [isMapReady, startKey]);
+  // 지도를 끌면 이후에 들어오는 위치로는 다시 맞추지 않는다.
+  useEffect(() => {
+    if (!maps || !map) return;
+    const stop = () => (startedAt.current = 0);
+    maps.event.addListener(map, "dragstart", stop);
+    return () => maps.event.removeListener(map, "dragstart", stop);
+  }, [maps, map]);
+  const tripSpotNow = (trip: IMapTrip): TMapSpot =>({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
 
   /** 처음 열었을 때처럼 두 사람이 다 보이게 줄인다 */
