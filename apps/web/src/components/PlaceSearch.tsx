@@ -43,6 +43,11 @@ export const PlaceSearch = ({ near, nearStatus, onAskNear, onPick, onQueryChange
   }, [memo, query, places]);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const listRef = useRef<HTMLUListElement>(null);
+  // 다시 찾으면 굴려 둔 자리가 남지 않게 맨 위로 올린다.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [places]);
   const searchedRef = useRef<string>(memo?.places ? memo.query.trim() : undefined);
   const nearRef = useRef(near);
   nearRef.current = near;
@@ -117,7 +122,8 @@ export const PlaceSearch = ({ near, nearStatus, onAskNear, onPick, onQueryChange
       )}
       {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
       {places ? (
-        <ul className="mt-2 flex flex-col rounded-xl border border-line">
+        // 결과가 많아도 검색창과 버튼이 밀려나지 않게 목록 안에서 굴린다.
+        <ul ref={listRef} className="mt-2 flex max-h-60 flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable] rounded-xl border border-line">
           {places.length === 0 && <li className="px-4 py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
           {places.map(place => (
             <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
