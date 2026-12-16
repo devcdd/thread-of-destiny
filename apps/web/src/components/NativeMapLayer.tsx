@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import type { ILatLng, IMapTrip } from "../api";
 import { nativeApp, onNativeEvent, supports } from "../nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
-import { flagSprite, foodSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { flagSprite, foodSprite, headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 
@@ -200,21 +200,32 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
     // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey와 legacyFlagsKey로 가린다.
   }, [sceneKey, legacyFlagsKey]);
 
+  // 방향 부채꼴을 따로 받아 지도에서 돌리는 앱인지. 그런 앱은 내 방향을 나침반에서 바로 받아서 웹이 방향마다 그림을 새로 뜨지 않는다.
+  // 앱에 물어보는 동안은 undefined라 점을 보내지 않는다.
+  const [hasHeadingLayer, setHasHeadingLayer] = useState<boolean>();
+  useEffect(() => {
+    void supports("mapHeading").then(setHasHeadingLayer);
+  }, []);
+  const dotOf = (id: string, at: ILatLng, heading: number | undefined, color?: string) =>
+    hasHeadingLayer
+      ? { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(undefined, color), cone: headingConeSprite(color), ...(heading !== undefined && { heading }) }
+      : { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(heading, color) };
+
   // 위치를 받는 앱만 me를 알아서, 점이 생긴 뒤에만 보낸다.
   const hasMe = useRef(false);
+  const meHeading = hasHeadingLayer ? undefined : heading;
   useEffect(() => {
-    if (!me && !hasMe.current) return;
+    if (hasHeadingLayer === undefined || (!me && !hasMe.current)) return;
     hasMe.current = Boolean(me);
-    void nativeApp.map({ action: "me", at: me ? { id: "me", lat: me.lat, lng: me.lng, sprite: myLocationSprite(heading) } : null });
-  }, [me?.lat, me?.lng, heading]);
+    void nativeApp.map({ action: "me", at: me ? dotOf("me", me, meHeading) : null });
+  }, [hasHeadingLayer, me?.lat, me?.lng, meHeading]);
 
   const hasPartnerLive = useRef(false);
   useEffect(() => {
-    if (!partnerLive && !hasPartnerLive.current) return;
+    if (hasHeadingLayer === undefined || (!partnerLive && !hasPartnerLive.current)) return;
     hasPartnerLive.current = Boolean(partnerLive);
-    const at = partnerLive && { id: "partner", lat: partnerLive.lat, lng: partnerLive.lng, sprite: myLocationSprite(partnerLive.heading, partnerLive.color) };
-    void nativeApp.map({ action: "me", id: "partner", at: at ?? null });
-  }, [partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color]);
+    void nativeApp.map({ action: "me", id: "partner", at: partnerLive ? dotOf("partner", partnerLive, partnerLive.heading, partnerLive.color) : null });
+  }, [hasHeadingLayer, partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color]);
 
   useEffect(() => {
     if (hasFlagLayer) void nativeApp.map({ action: "flags", items: flagItems() });

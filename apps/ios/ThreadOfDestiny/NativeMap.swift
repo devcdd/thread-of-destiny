@@ -87,6 +87,15 @@ final class NativeMap: NSObject {
     /// 실시간 위치 점. "me"는 이 기기 위치이고 "partner"는 상대가 공유한 위치다. 없으면 그 점을 지운다
     private var dots: [String: Scene.Pin] = [:]
     private var me: Scene.Pin? { dots["me"] }
+    /// 점마다 북쪽을 가리키게 뜬 방향 부채꼴 그림. 웹이 cone을 보낸 점만 있다
+    private var cones: [String: MapSprites.Ref] = [:]
+    /// 부채꼴이 가리켜야 할 방향(도). "me"는 나침반에서, "partner"는 웹이 보낸 값에서 온다
+    private var headingTargets: [String: Double] = [:]
+    /// 지금 그려 둔 방향(도). 목표로 화면마다 조금씩 돌려서 매끄럽게 따라간다
+    private var shownHeadings: [String: Double] = [:]
+    private var deviceHeading: Double?
+    private var headingLink: CADisplayLink?
+    private var lastHeadingTick: CFTimeInterval?
     private var trips: Trips?
     private var markers: [String: Marker] = [:]
     // 그림마다 지도 SDK에 올린 장별 스타일 이름. 키는 그림의 serial이다.
@@ -127,8 +136,14 @@ final class NativeMap: NSObject {
             renderFlags()
         case "me":
             let key = message["id"] as? String ?? "me"
-            dots[key] = message["at"] == nil ? nil : Scene.Pin(message["at"] as Any)
+            let at = message["at"] as? [String: Any]
+            dots[key] = at.flatMap(Scene.Pin.init)
+            cones[key] = at.flatMap { MapSprites.Ref($0["cone"]) }
+            // 내 방향은 나침반에서 바로 받고, 나침반이 없는 기기만 웹이 보낸 방향을 쓴다.
+            headingTargets[key] = cones[key] == nil ? nil : (key == "me" ? deviceHeading : nil) ?? (at?["heading"] as? Double)
+            if headingTargets[key] == nil { shownHeadings[key] = nil }
             renderFlags()
+            startHeadingLink()
             if key == "me", isFollowingMe { moveToMe(zoom: false) }
         case "fit":
             stopFollowing()
@@ -273,10 +288,21 @@ final class NativeMap: NSObject {
             placeStill("flag:\(flag.id)", in: "flags", sprite: flag.sprite, rank: 0, at: flag.point)
         }
         removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
+        var placed = Set<String>()
         for (key, dot) in dots {
-            placeStill("dot:\(key)", in: "me", sprite: dot.sprite, rank: 0, at: dot.point, clickable: false)
+            placeStill("dot:\(key)", in: "me", sprite: dot.sprite, rank: 1, at: dot.point, clickable: false)
+            placed.insert("dot:\(key)")
+            // 부채꼴은 점 밑에 깔고, 방향을 모르면 그리지 않는다.
+            guard let cone = cones[key], let target = headingTargets[key] else { continue }
+            let shown = shownHeadings[key] ?? target
+            shownHeadings[key] = shown
+            if let added = place("cone:\(key)", in: "me", sprite: cone, rank: 0, at: dot.point, clickable: false, transform: .absoluteRotation) {
+                if !added.isNew { added.poi.position = dot.point }
+                added.poi.orientation = Self.radians(shown)
+            }
+            placed.insert("cone:\(key)")
         }
-        removeMarkers(in: "me", except: Set(dots.keys.map { "dot:\($0)" }))
+        removeMarkers(in: "me", except: placed)
         tidy()
     }
 
@@ -417,7 +443,7 @@ final class NativeMap: NSObject {
     }
 
     /// 마커가 없으면 position에 만들고, 있으면 그림만 바꾼다. 그림을 아직 뜨는 중이면 앞의 그림을 두고, 처음 그림을 기다리는 동안은 nil을 준다
-    private func place(_ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, clickable: Bool = true) -> (poi: Poi, isNew: Bool)? {
+    private func place(_ id: String, in layerID: String, sprite ref: MapSprites.Ref, rank: Int, at position: MapPoint, clickable: Bool = true, transform: PoiTransformType = .default) -> (poi: Poi, isNew: Bool)? {
         guard let layer = map?.getLabelManager().getLabelLayer(layerID: layerID) else { return nil }
         var marker = markers[id] ?? Marker(layerID: layerID, wanted: ref.key)
         marker.wanted = ref.key
@@ -445,6 +471,7 @@ final class NativeMap: NSObject {
         let options = PoiOptions(styleID: style, poiID: id)
         options.rank = rank
         options.clickable = clickable
+        options.transformType = transform
         guard let added = layer.addPoi(option: options, at: position) else { return nil }
         added.show()
         marker.style = style
@@ -608,6 +635,56 @@ final class NativeMap: NSObject {
         }
     }
 
+    /// 나침반이 알려 준 기기 방향(북쪽에서 시계 방향 도). 웹을 거치지 않고 내 위치 부채꼴을 바로 돌린다
+    func setDeviceHeading(_ degrees: Double) {
+        deviceHeading = degrees
+        guard cones["me"] != nil, dots["me"] != nil else { return }
+        let isFirst = headingTargets["me"] == nil
+        headingTargets["me"] = degrees
+        // 처음 방향을 알게 됐으면 부채꼴부터 건다.
+        if isFirst { renderFlags() }
+        startHeadingLink()
+    }
+
+    private static func radians(_ degrees: Double) -> Double { degrees * .pi / 180 }
+
+    /// 목표 방향과 그려 둔 방향이 다르면 화면마다 돌리고, 다 맞으면 멈춘다
+    private func startHeadingLink() {
+        guard headingLink == nil, headingTargets.contains(where: { shownHeadings[$0.key] != $0.value }) else { return }
+        let link = CADisplayLink(target: FrameTicker(self), selector: #selector(FrameTicker.turn(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        headingLink = link
+        lastHeadingTick = nil
+    }
+
+    private func stopHeadingLink() {
+        headingLink?.invalidate()
+        headingLink = nil
+    }
+
+    // 목표까지 남은 각도를 1초에 이 비율의 지수로 줄인다. 나침반이 흔들려도 부채꼴이 떨지 않고, 크게 돌 때도 0.2초쯤이면 따라간다.
+    private static let headingEase = 14.0
+
+    fileprivate func turnHeadings(at time: CFTimeInterval) {
+        let elapsed = lastHeadingTick.map { min(time - $0, 0.1) } ?? 1.0 / 60
+        lastHeadingTick = time
+        let step = 1 - exp(-Self.headingEase * elapsed)
+        let layer = map?.getLabelManager().getLabelLayer(layerID: "me")
+        var isSettled = true
+        for (key, target) in headingTargets {
+            let shown = shownHeadings[key] ?? target
+            // 359도에서 1도로 갈 때 거꾸로 한 바퀴 돌지 않게 가까운 쪽으로 잰다.
+            let turn = (target - shown + 540).truncatingRemainder(dividingBy: 360) - 180
+            let next = abs(turn) < 0.2 ? target : shown + turn * step
+            if next != target { isSettled = false }
+            let normalized = (next.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+            shownHeadings[key] = normalized == target ? target : normalized
+            layer?.getPoi(poiID: "cone:\(key)")?.orientation = Self.radians(normalized)
+        }
+        if isSettled { stopHeadingLink() }
+    }
+
     fileprivate func advanceFrames(at time: CFTimeInterval) {
         guard let labels = map?.getLabelManager() else { return }
         for (id, marker) in markers {
@@ -621,6 +698,8 @@ final class NativeMap: NSObject {
 
     private func clearMarkers() {
         stopFollowing()
+        stopHeadingLink()
+        shownHeadings = [:]
         frameLink?.invalidate()
         frameLink = nil
         chains.keys.forEach(cancelChain)
@@ -907,6 +986,11 @@ private final class FrameTicker: NSObject {
     @objc func tick(_ link: CADisplayLink) {
         guard let map else { return link.invalidate() }
         map.advanceFrames(at: link.targetTimestamp)
+    }
+
+    @objc func turn(_ link: CADisplayLink) {
+        guard let map else { return link.invalidate() }
+        map.turnHeadings(at: link.targetTimestamp)
     }
 }
 

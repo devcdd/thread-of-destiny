@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { IMapFlag, IPlace } from "../api";
 import { PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
+import { continueHeading } from "../heading";
 import type { IKakaoMap, IKakaoMaps } from "../kakaoMap";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FoodBookIcon } from "./foods/FoodBookIcon";
@@ -203,7 +204,13 @@ export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKak
   useEffect(() => {
     overlayRef.current?.setPosition(new maps.LatLng(at.lat, at.lng));
   }, [maps, at.lat, at.lng]);
-  return createPortal(<MyLocationDot heading={heading} color={color} />, holder);
+  // 359도에서 1도로 넘어갈 때 부채꼴이 거꾸로 한 바퀴 돌지 않게 앞 각도에 이어 붙인다.
+  const turnedRef = useRef<number>(undefined);
+  const turned = heading === undefined ? undefined : continueHeading(turnedRef.current, heading);
+  useEffect(() => {
+    turnedRef.current = turned;
+  }, [turned]);
+  return createPortal(<MyLocationDot heading={turned} color={color} />, holder);
 };
 
 interface IFlagDialogProps {

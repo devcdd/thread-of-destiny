@@ -54,24 +54,30 @@ export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten:
   </span>
 );
 
+/** 내 위치 점 둘레에 펼치는 방향 부채꼴. 크기 없는 상자의 가운데를 축으로 heading만큼 돌린다 */
+export const HeadingCone = ({ heading, color, className }: { heading: number; color: string; className?: string }) => (
+  <svg viewBox="0 0 80 80" className={cx("absolute -top-10 -left-10 size-20", className)} style={{ transform: `rotate(${heading}deg)` }} aria-hidden>
+    <defs>
+      {/* 내 점과 상대 점이 한 화면에 같이 있어서 색마다 id를 나눈다. */}
+      <radialGradient id={`heading-${color.slice(1)}`} cx="40" cy="40" r="38" gradientUnits="userSpaceOnUse">
+        <stop offset="0.2" stopColor={color} stopOpacity="0.55" />
+        <stop offset="1" stopColor={color} stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <path d="M40 40L24 5A38 38 0 0 1 56 5Z" fill={`url(#heading-${color.slice(1)})`} />
+  </svg>
+);
+
+export const LOCATION_BLUE = "#3b82f6";
+
 /**
  * 기기 위치로 찍는 내 위치 점. 크기 없는 상자를 좌표에 두고 가운데에 그린다.
  * heading을 알면 그쪽으로 부채꼴을 펼친다. 앱 그림은 한 장으로 뜨니 isStill로 퍼지는 고리를 뺀다
  */
-export const MyLocationDot = ({ heading, isStill = false, color = "#3b82f6" }: { heading?: number; isStill?: boolean; color?: string }) => (
+export const MyLocationDot = ({ heading, isStill = false, color = LOCATION_BLUE }: { heading?: number; isStill?: boolean; color?: string }) => (
   <span className="relative block size-0">
-    {heading !== undefined && (
-      <svg viewBox="0 0 80 80" className="absolute -top-10 -left-10 size-20" style={{ transform: `rotate(${heading}deg)` }} aria-hidden>
-        <defs>
-          {/* 내 점과 상대 점이 한 화면에 같이 있어서 색마다 id를 나눈다. */}
-          <radialGradient id={`heading-${color.slice(1)}`} cx="40" cy="40" r="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0.2" stopColor={color} stopOpacity="0.55" />
-            <stop offset="1" stopColor={color} stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <path d="M40 40L24 5A38 38 0 0 1 56 5Z" fill={`url(#heading-${color.slice(1)})`} />
-      </svg>
-    )}
+    {/* 웹 지도는 방향이 바뀔 때 부채꼴을 돌려 옮긴다. heading은 MyLocationMarker가 가까운 쪽으로 이어 붙인 값이라 한 바퀴 거꾸로 돌지 않는다. */}
+    {heading !== undefined && <HeadingCone heading={heading} color={color} className={isStill ? undefined : "transition-transform duration-300 ease-out"} />}
     {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full opacity-30 motion-reduce:hidden" style={{ background: color }} />}
     <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: color }} />
   </span>

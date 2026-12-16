@@ -87,7 +87,13 @@ final class WebShell: NSObject {
         super.init()
         nativeMap = NativeMap(webView: webView) { [weak self] type, payload in self?.emit(type, payload) }
         webView.nativeMap = nativeMap
-        deviceLocation = DeviceLocation { [weak self] type, payload in self?.emit(type, payload) }
+        deviceLocation = DeviceLocation { [weak self] type, payload in
+            // 지도의 내 위치 부채꼴은 웹을 거치면 늦고 뚝뚝 끊겨서 나침반 값을 지도에 바로 넘긴다.
+            if type == "location", payload["event"] as? String == "heading", let heading = payload["heading"] as? Double {
+                self?.nativeMap?.setDeviceHeading(heading)
+            }
+            self?.emit(type, payload)
+        }
         webView.hideInputAccessoryBar()
 
         webView.configuration.userContentController.addScriptMessageHandler(

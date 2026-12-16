@@ -16,7 +16,8 @@ final class DeviceLocation: NSObject, CLLocationManagerDelegate {
         // 지도에서 건물을 가리킬 만큼이면 충분하고, 그보다 정밀하게 받으면 배터리만 쓴다.
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.distanceFilter = 10
-        manager.headingFilter = 5
+        // 지도가 부채꼴을 화면마다 부드럽게 돌려서, 촘촘히 받아야 손에 붙어 돌아간다.
+        manager.headingFilter = 1
     }
 
     private func startUpdating() {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FlagMark, FoodMark, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { FlagMark, FoodMark, HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
 import { FLAG_FOOT, type TIcon } from "./TravelIcons";
 
@@ -52,6 +52,9 @@ export const foodSprite = (props: { name: string; isEaten: boolean; isSelected: 
   );
 
 export const myLocationSprite = (heading: number | undefined, color?: string) => sprite(<MyLocationDot heading={heading} color={color} isStill />);
+
+/** 북쪽을 가리키는 방향 부채꼴만 뜬 그림. 방향을 받는 앱은 이 그림을 한 번만 뜨고 지도에서 돌린다 */
+export const headingConeSprite = (color = LOCATION_BLUE) => sprite(<HeadingCone heading={0} color={color} />);
 
 // 웹 TripMarker의 버튼은 아이콘 크기(48px) 상자이고 가운데가 좌표에 놓인다. 이름표는 그 상자를 기준으로 자리를 잡아서 같은 상자를 깔아 둔다.
 const TripBox = ({ children }: { children: ReactNode }) => (

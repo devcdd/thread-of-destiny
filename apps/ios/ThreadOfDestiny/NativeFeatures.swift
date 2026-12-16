@@ -24,6 +24,8 @@ enum NativeFeatures {
             "mapGlide",
             // 지도에 꽂은 깃발을 핀과 따로 받아 그린다(NativeMap.swift의 flags). 웹은 이 값이 없으면 깃발을 핀에 섞어 보내서, 화면을 맞출 때 깃발까지 넣는다.
             "mapFlags",
+            // 내 위치 점과 방향 부채꼴을 따로 받아, 부채꼴을 나침반 값으로 지도에서 매끄럽게 돌린다(NativeMap.swift의 setDeviceHeading). 웹은 이 값이 없으면 방향마다 그림을 새로 떠서 보낸다.
+            "mapHeading",
             // 지도 화면이 켜 둔 동안 기기 위치를 받아 알린다(DeviceLocation.swift). 지도는 내 위치와 상대가 공유한 위치 점을 me 동작으로 받는다.
             "location",
             // 왼쪽 끝에서 밀어 돌아가는 화면을 앱이 직접 민다(ScreenSlide.swift). 웹은 이 값이 있으면 직접 밀지 않고 state의 slideBack으로 켠다.
