@@ -23,7 +23,7 @@ import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal, PencilIcon, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
@@ -672,7 +672,8 @@ const PetGame = ({
         spec={shown}
         walkMate={walkMate}
         badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
-        nameTag={canRename ? <NameTag name={pet.name} placeholder="이름 지어 주기" onClick={openRename} /> : undefined}
+        // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
+        nameTag={pet.name ? <NameTag name={pet.name} /> : undefined}
         home={home}
         weatherOf="partner"
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
@@ -833,27 +834,11 @@ const PetGame = ({
 };
 
 /** 캐릭터 머리 위의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
-const NameTag = ({ name, placeholder, onClick }: { name?: string | null; placeholder?: string; onClick?: () => void }) => {
-  const text = name || placeholder;
-  if (!text) return null;
-  const className = cx(
-    "flex h-6 max-w-40 items-center gap-1 rounded-full border border-ink/10 bg-white/85 px-2.5 text-[0.78rem] whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur",
-    name ? "font-bold" : "text-[#2d2b28]/60",
-  );
-  if (!onClick) {
-    return (
-      <p className={className}>
-        <span className="truncate">{text}</span>
-      </p>
-    );
-  }
-  return (
-    <button type="button" aria-label={name ? `이름 ${name}, 눌러서 바꾸기` : placeholder} onClick={onClick} className={cx(className, "active:scale-95")}>
-      <span className="truncate">{text}</span>
-      <PencilIcon className="size-[0.95em] shrink-0" />
-    </button>
-  );
-};
+const NameTag = ({ name }: { name: string }) => (
+  <p className="flex h-6 max-w-40 items-center rounded-full border border-ink/10 bg-white/85 px-2.5 text-[0.78rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur">
+    <span className="truncate">{name}</span>
+  </p>
+);
 
 /** 행동마다 지금까지 한 횟수와 마지막으로 한 때. 한 번도 안 한 행동도 0번으로 보여 준다 */
 const HistoryList = ({ history }: { history?: IPetHistory[] }) => {
