@@ -304,10 +304,13 @@ export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string
   </Doodle>
 );
 
-/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼. 연인 키우기와 지도의 나가기 버튼이 같이 쓴다 */
-export const DoodleButton = ({ label, className = "", children, ...props }: { label: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
+/** DoodleButton 옆에 놓는 알약 모양. 동그라미처럼 흰 바탕에 검은 손그림 선과 옅은 그림자를 쓴다 */
+export const DOODLE_PILL_CLASS = "rounded-full border-2 border-[#2d2b28] bg-white drop-shadow-sm";
+
+/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼. 연인 키우기와 지도 위 동그라미 버튼이 같이 쓴다. fill로 켜진 상태를 칠한다 */
+export const DoodleButton = ({ label, fill, className = "", children, ...props }: { label: string; fill?: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
   <button type="button" aria-label={label} className={`relative flex size-12 items-center justify-center drop-shadow-sm active:scale-90 ${className}`} {...props}>
-    <DoodleBlob className="absolute inset-0 size-full" />
+    <DoodleBlob className="absolute inset-0 size-full" fill={fill} />
     <span className="relative">{children}</span>
   </button>
 );

@@ -9,6 +9,7 @@ import { MyLocationDot } from "./mapMarkers";
 import { FilterIcon, FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
+import { DoodleButton, DOODLE_PILL_CLASS } from "@/features/pet/components/PetIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
@@ -41,8 +42,6 @@ const ChevronDownIcon = ({ className }: { className?: string }) => (
 );
 
 const POPOVER_CLASS = "w-48 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]";
-// 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-const ROUND_BUTTON_CLASS = "relative size-10 rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60";
 
 export interface ILayerFilterOption {
   id: string;
@@ -90,20 +89,19 @@ export const MapLayerToggle = ({
   };
   return (
     <div ref={ref} data-map-block className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 flex flex-col items-end gap-2">
-      <button
-        type="button"
-        aria-label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
+      <DoodleButton
+        label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => (isOpen ? setOpen(false) : open())}
-        className={cx(ROUND_BUTTON_CLASS, "flex items-center justify-center")}
+        className="size-10!"
       >
-        <FilterIcon className="size-7" />
-      </button>
+        <FilterIcon className="size-6" />
+      </DoodleButton>
       {!isOpen && onLabels.length > 0 && (
         // 버튼 이름에 켜 둔 것이 이미 들어 있어서 화면 읽기에서는 뺀다. 눌러도 팝오버가 열리게 버튼으로 둔다.
         <button type="button" aria-hidden tabIndex={-1} onClick={open} className="flex w-10 justify-center active:opacity-60">
-          <span className="flex flex-col items-center gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]">
+          <span className={cx("flex flex-col items-center gap-0.5 p-1", DOODLE_PILL_CLASS)}>
             {items
               .filter(({ id }) => layers[id])
               .map(({ id }) => {

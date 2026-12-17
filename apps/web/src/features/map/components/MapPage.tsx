@@ -38,7 +38,7 @@ import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, TRAVELER_ICONS } from "./TravelIcons";
-import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
+import { DoodleButton, DOODLE_PILL_CLASS, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -52,6 +52,8 @@ const CLOSEST_LEVEL = 4;
 const FOCUS_LEVEL = 3;
 /** 찾아가기 말풍선을 띄울 때 내 캐릭터를 둘 화면 높이의 비율. 가운데보다 아래에 둬서 위로 말풍선이 들어갈 자리를 만든다 */
 const GUIDE_AT = 0.7;
+// 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
+const PRESSED_FILL = "#dbe7fd";
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
 const START_POSITION_WAIT = 3000;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
@@ -368,8 +370,7 @@ interface ITripButtonsProps {
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
-const TRIP_PILL_CLASS =
-  "absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
+const TRIP_PILL_CLASS = cx("absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden text-[#2d2b28]", DOODLE_PILL_CLASS);
 const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 text-left active:opacity-60";
 
 const RING_RADIUS = 17;
@@ -1346,35 +1347,29 @@ export const MapPage = ({
         )}
         {/* 오른쪽 아래에 세로로 쌓는다. 카드가 같은 자리에 뜨면 그동안 감춘다. */}
         {showsPositionButtons && (
-          <button
+          <DoodleButton
             data-map-block
-            type="button"
-            aria-label="내 위치 따라가기"
+            label="내 위치 따라가기"
             aria-pressed={followed === FOLLOW_ME}
             aria-busy={isLocating}
             onClick={locate}
-            className={cx(
-              "absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              followed === FOLLOW_ME && "ring-[2.5px] ring-[#3b82f6]",
-            )}
+            fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
+            className="absolute! right-3 bottom-3 z-10 size-10!"
           >
             <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
-          </button>
+          </DoodleButton>
         )}
         {showsPositionButtons && myPosition && me.partner && (
-          <button
+          <DoodleButton
             data-map-block
-            type="button"
-            aria-label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
+            label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
             aria-pressed={isSharing}
             onClick={toggleShare}
-            className={cx(
-              "absolute right-3 bottom-[3.75rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              isSharing && "ring-[2.5px] ring-[#3b82f6]",
-            )}
+            fill={isSharing ? PRESSED_FILL : undefined}
+            className="absolute! right-3 bottom-[3.75rem] z-10 size-10!"
           >
             <EyeIcon isSlashed={!isSharing} className="size-7" />
-          </button>
+          </DoodleButton>
         )}
         {selectedPlace && picked && isMapReady && !notice && (
           <PlaceCard
