@@ -709,21 +709,22 @@ const PetGame = ({
         ))}
       </div>
 
-      <PanelScroll onScroll={onPanelScroll}>
-        {mode === "care" ? (
-          // 패널 여백을 지우고 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
-          <ul className="-mx-4 -mt-4 grid grid-cols-4 gap-px border-b border-line bg-line sm:-mx-6">
+      {mode === "care" ? (
+        // 돌보기 칸은 스크롤하지 않는다. 앱은 위아래 안전 영역만큼 패널이 낮아져서 남은 높이에 맞춰 두 줄을 늘이거나 줄이고, 큰 화면에서는 16rem까지만 늘린다.
+        // 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다.
+        <div className="flex min-h-0 flex-1 flex-col pb-[env(safe-area-inset-bottom)]">
+          <ul className="grid max-h-[16rem] min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-px overflow-hidden border-b border-line bg-line">
             {ACTIONS.map(info => {
               const wait = waitOf(info.action);
               const isBlocked = reaction !== undefined && reaction.info.action !== info.action;
               return (
-                <li key={info.action} className="bg-card">
+                <li key={info.action} className="min-h-0 bg-card">
                   <button
                     type="button"
                     disabled={isBlocked}
                     onClick={() => void care(info)}
                     className={cx(
-                      "relative flex w-full flex-col items-center px-1 pt-3.5 pb-3 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-35",
+                      "relative flex size-full flex-col items-center justify-center px-1 pt-2 pb-1.5 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-35",
                       wait > 0 && "opacity-55",
                     )}
                   >
@@ -738,81 +739,85 @@ const PetGame = ({
               );
             })}
           </ul>
-        ) : mode === "shop" ? (
-          <ShopPanel
-            spec={saved}
-            home={savedHome}
-            shop={pet.shop ?? []}
-            owned={owned}
-            giftOwned={giftOwned}
-            points={pet.points ?? 0}
-            picks={picks}
-            isBusy={isSaving}
-            onToggle={togglePick}
-            onBuy={buyPicks}
-            rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
-            genderSwap={
-              pet.gender && pet.genderSwapPrice
-                ? {
-                    gender: pet.gender,
-                    price: pet.genderSwapPrice,
-                    onSwap: swapGender,
-                  }
-                : undefined
-            }
-          />
-        ) : mode === "home" ? (
-          <section>
-            <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
-            {pet.shop && (
-              <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
-                <HangerIcon className="size-4" />
-                상점에서 사면 여기에 생겨요
-              </p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
-                되돌리기
-              </Button>
-              <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
-                {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
-              </Button>
-            </div>
-          </section>
-        ) : (
-          <section>
-            <CharacterEditor
-              spec={draft}
-              onChange={setDraft}
-              canWear={canWear}
-              hasBackHair={pet.gender !== "male"}
-              unlock={
-                pet.shop
+        </div>
+      ) : (
+        <PanelScroll onScroll={onPanelScroll}>
+          {mode === "shop" ? (
+            <ShopPanel
+              spec={saved}
+              home={savedHome}
+              shop={pet.shop ?? []}
+              owned={owned}
+              giftOwned={giftOwned}
+              points={pet.points ?? 0}
+              picks={picks}
+              isBusy={isSaving}
+              onToggle={togglePick}
+              onBuy={buyPicks}
+              rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
+              genderSwap={
+                pet.gender && pet.genderSwapPrice
                   ? {
-                      points: pet.points ?? 0,
-                      priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
-                      onUnlock: unlockColor,
+                      gender: pet.gender,
+                      price: pet.genderSwapPrice,
+                      onSwap: swapGender,
                     }
                   : undefined
               }
             />
-            {pet.shop && (
-              <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
-                <HangerIcon className="size-4" />
-                상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
-              </p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <Button onClick={() => setDraft(saved)} className="flex-1">
-                되돌리기
-              </Button>
-              <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
-                {isSaving ? "저장하는 중" : "저장하기"}
-              </Button>
-            </div>
-          </section>
-        )}
-      </PanelScroll>
+          ) : mode === "home" ? (
+            <section>
+              <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
+              {pet.shop && (
+                <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+                  <HangerIcon className="size-4" />
+                  상점에서 사면 여기에 생겨요
+                </p>
+              )}
+              <div className="mt-4 flex gap-2">
+                <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
+                  되돌리기
+                </Button>
+                <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
+                  {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
+                </Button>
+              </div>
+            </section>
+          ) : (
+            <section>
+              <CharacterEditor
+                spec={draft}
+                onChange={setDraft}
+                canWear={canWear}
+                hasBackHair={pet.gender !== "male"}
+                unlock={
+                  pet.shop
+                    ? {
+                        points: pet.points ?? 0,
+                        priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
+                        onUnlock: unlockColor,
+                      }
+                    : undefined
+                }
+              />
+              {pet.shop && (
+                <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
+                  <HangerIcon className="size-4" />
+                  상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
+                </p>
+              )}
+              <div className="mt-4 flex gap-2">
+                <Button onClick={() => setDraft(saved)} className="flex-1">
+                  되돌리기
+                </Button>
+                <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
+                  {isSaving ? "저장하는 중" : "저장하기"}
+                </Button>
+              </div>
+            </section>
+          )}
+        </PanelScroll>
+      )}
       {isRenaming && (
         <RenameModal
           current={pet.name}
