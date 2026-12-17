@@ -775,8 +775,8 @@ export const MapPage = ({
   const canTravel = hasThread && shown.travel;
   const showsFlags = shown.flag;
   const showsFoods = shown.food;
-  // 찾아가기를 끄면 깃발과 먹도감만 보게 두 사람 사진과 실, 가는 수단을 지도에서 뺀다. 실이 없을 때는 내 사진은 둔다.
-  const hidesPeople = hasThread && !canTravel;
+  // 찾아가기를 끄면 깃발과 먹도감을 보기 좋게 실과 가는 수단, 만남 표시를 지도에서 뺀다. 두 사람은 연인 키우기 캐릭터로 남긴다.
+  const hidesTravel = hasThread && !canTravel;
   // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
   const usesMyPosition = showsFlags || showsFoods;
   const pet = usePet().data;
@@ -786,7 +786,7 @@ export const MapPage = ({
     const owner = who === "mine" ? pet?.mine : pet;
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
   };
-  const showsCharacters = usesMyPosition && myPosition !== undefined;
+  const showsCharacters = (usesMyPosition && myPosition !== undefined) || hidesTravel;
   const lookedPins: IPin[] = showsCharacters ? pins.map(pin => ({ ...pin, character: characterOf(pin.who) })) : pins;
   const pinLookKey = lookedPins.map(pin => (pin.character ? "character" : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
@@ -801,9 +801,9 @@ export const MapPage = ({
     const points = pins.map(pin => new maps.LatLng(pin.lat, pin.lng));
     const map = (mapRef.current ??= new maps.Map(container, { center: points[0]!, level: CLOSEST_LEVEL }));
     setMap(map);
-    if (hidesPeople) return;
-    const shouldFit = fittedSpots.current !== spots;
-    fittedSpots.current = spots;
+    // 찾아가기를 끈 동안은 맞춘 좌표를 기억하지 않아서, 그사이 위치가 바뀌었으면 다시 켤 때 화면을 맞춘다.
+    const shouldFit = !hidesTravel && fittedSpots.current !== spots;
+    if (!hidesTravel) fittedSpots.current = spots;
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
     // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
     const isStacked = second !== undefined && !isApart;
@@ -812,7 +812,9 @@ export const MapPage = ({
       (pin, index) =>
         new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2, clickable: true }),
     );
-    if (isApart) {
+    if (hidesTravel) {
+      fitRef.current = undefined;
+    } else if (isApart) {
       shapes.push(drawThreadLine(maps, map, container, points[0]!, points[1]!, first.color, second.color));
       const fit = () => fitSpots(maps, map, pins, fitTop());
       if (shouldFit) fit();
@@ -825,8 +827,8 @@ export const MapPage = ({
       }
     }
     return () => shapes.forEach(shape => shape.setMap(null));
-    // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다. 사진과 캐릭터는 크기가 달라서 바뀌면 오버레이를 다시 단다.
-  }, [maps, spots, holders, hidesPeople, pinLookKey]);
+    // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다. 찾아가기를 끄면 실과 화면 맞추기만 빼고 캐릭터는 그대로 단다. 사진과 캐릭터는 크기가 달라서 바뀌면 오버레이를 다시 단다.
+  }, [maps, spots, holders, hidesTravel, pinLookKey]);
 
   // 글꼴이 늦게 들어오면 아래 칸 높이가 바뀌면서 지도 칸도 달라져서, 그때 타일을 다시 채운다.
   useEffect(() => {
@@ -1181,7 +1183,7 @@ export const MapPage = ({
 
   // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다.
   const followed =
-    followedId === FOLLOW_ME ? (myPosition ? FOLLOW_ME : undefined) : !hidesPeople && trips.some(trip => trip.id === followedId) ? followedId : undefined;
+    followedId === FOLLOW_ME ? (myPosition ? FOLLOW_ME : undefined) : !hidesTravel && trips.some(trip => trip.id === followedId) ? followedId : undefined;
   // 웹 지도는 위치를 받을 때마다 가운데를 옮긴다. 네이티브 지도는 me 동작을 받을 때 앱이 옮긴다.
   useEffect(() => {
     if (isNative || followed !== FOLLOW_ME || !maps || !map || !myPosition) return;
@@ -1405,7 +1407,7 @@ export const MapPage = ({
             onClose={() => setPicked(undefined)}
           />
         )}
-        {isMapReady && !notice && !hidesPeople && trips.length > 0 && (
+        {isMapReady && !notice && !hidesTravel && trips.length > 0 && (
           <TripButtons
             trips={trips}
             pace={pace}
@@ -1468,7 +1470,7 @@ export const MapPage = ({
       {maps &&
         map &&
         !notice &&
-        !hidesPeople &&
+        !hidesTravel &&
         trips.map(trip => (
           <TripMarker
             key={trip.id}
@@ -1495,13 +1497,14 @@ export const MapPage = ({
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} />
       )}
-      {maps && map && !notice && !hidesPeople && mapState?.meeting && pauseMs > 0 && (
+      {maps && map && !notice && !hidesTravel && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
       {isNative && pins.length > 0 && (
         <NativeMapLayer
           containerRef={containerRef}
-          pins={hidesPeople ? [] : lookedPins}
+          pins={lookedPins}
+          hidesThread={hidesTravel}
           places={visiblePlaces.map(place => ({
             id: place.key,
             lat: place.lat,
@@ -1516,10 +1519,10 @@ export const MapPage = ({
           me={usesMyPosition && myPosition ? { ...myPosition, user: me.user, color: colors.mine } : undefined}
           heading={myHeading}
           partnerLive={partnerLive && me.partner ? { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner, user: me.partner } : undefined}
-          trips={hidesPeople ? [] : trips}
+          trips={hidesTravel ? [] : trips}
           pace={pace}
           clockOffset={clockOffset}
-          meeting={hidesPeople ? null : (mapState?.meeting ?? null)}
+          meeting={hidesTravel ? null : (mapState?.meeting ?? null)}
           colors={colors}
           isBlocked={Boolean(completed ?? switching) || isGuideHelpOpen}
           fitTop={fitTop}

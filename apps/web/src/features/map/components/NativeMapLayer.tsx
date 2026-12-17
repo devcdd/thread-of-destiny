@@ -64,6 +64,8 @@ type IProfile = Pick<IUser, "nickname" | "avatarUrl">;
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
+  /** 찾아가기를 꺼서 두 사람 사이 실을 긋지 않고, 두 사람에 맞춰 화면을 옮기지도 않는다 */
+  hidesThread: boolean;
   places: INativePlace[];
   /** 기기 위치에 그리는 내 프로필. 위치를 받는 앱에서만 생긴다 */
   me: (ILatLng & { user: IProfile; color: string }) | undefined;
@@ -90,7 +92,7 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
+export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, onCamera, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, onCamera, fitTop };
 
@@ -217,14 +219,15 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
   // 좌표가 같을 때만 다시 보내서, 앱이 핀을 다시 찍고 화면을 맞추는 일을 줄인다.
   const [first, second] = pins;
   const isApart = second !== undefined && first !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
-  const sceneKey = JSON.stringify([pins.map(pin => [pin.who, pin.lat, pin.lng, pin.color, pin.user.nickname, pin.user.avatarUrl]), threadColor()]);
+  const hasThread = isApart && !hidesThread;
+  const sceneKey = JSON.stringify([pins.map(pin => [pin.who, pin.lat, pin.lng, pin.color, pin.user.nickname, pin.user.avatarUrl]), threadColor(), hidesThread]);
   // 캐릭터로 바꿔 그리는 것은 생김새만 바뀌어서 화면을 다시 맞추지 않고 핀만 다시 보낸다.
   const lookKey = JSON.stringify(pins.map(pin => pin.character ?? null));
   const fittedScene = useRef("");
   useEffect(() => {
     const isStacked = second !== undefined && !isApart;
     // 깃발만 바뀌었거나 깃발 모드로 핀을 뺐다 넣을 때는 보던 화면을 그대로 두게 fitTop을 빼고 보낸다.
-    const shouldFit = pins.length > 0 && fittedScene.current !== sceneKey;
+    const shouldFit = pins.length > 0 && !hidesThread && fittedScene.current !== sceneKey;
     const fit = shouldFit ? { fitTop: handlers.current.fitTop() } : {};
     if (shouldFit) fittedScene.current = sceneKey;
     void nativeApp.map({
@@ -239,10 +242,10 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
         })),
         ...(legacyFlagsKey ? flagItems().map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
       ],
-      thread: isApart ? { from: { lat: first.lat, lng: first.lng }, to: { lat: second.lat, lng: second.lng } } : null,
+      thread: hasThread ? { from: { lat: first.lat, lng: first.lng }, to: { lat: second.lat, lng: second.lng } } : null,
       threadColor: threadColor(),
       // 앱은 실을 내 색에서 상대 색으로 이어 칠한다. 예전 앱은 threadColor 하나로 긋는다.
-      ...(isApart && { threadFrom: first.color, threadTo: second.color }),
+      ...(hasThread && { threadFrom: first.color, threadTo: second.color }),
       ...fit,
     });
     // pins와 places는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey, lookKey, legacyFlagsKey로 가린다.
