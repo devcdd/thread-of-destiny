@@ -79,7 +79,7 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
   }
 };
 const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
-  <button type="button" aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
+  <button type="button" data-guide-pin aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
     <PinFace pin={pin} />
   </button>
 );
@@ -1248,6 +1248,19 @@ export const MapPage = ({
       maps.event.removeListener(map, "zoom_changed", close);
     };
   }, [maps, map, isGuideOpen]);
+
+  // 말풍선 밖의 다른 버튼을 누르면 닫는다. 캐릭터 핀은 pressPin이 열고 닫기를 맡아서 뺀다.
+  useEffect(() => {
+    if (!isGuideOpen) return;
+    const closeOnOtherButton = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : undefined;
+      const control = target?.closest("button, a, input, select, textarea, [role=button]");
+      if (!control || control.closest("#travel-guide, [data-guide-pin]")) return;
+      setGuideOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOtherButton, true);
+    return () => document.removeEventListener("pointerdown", closeOnOtherButton, true);
+  }, [isGuideOpen]);
 
   // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
