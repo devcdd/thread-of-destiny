@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDismiss } from "@/shared/hooks/useDismiss";
 import { createPortal } from "react-dom";
 import { FLAG_MARKS, type TFlagMark, type TPlantFlag } from "@/features/map/api";
 import { type IPlace } from "@/shared/api/types";
@@ -17,7 +18,7 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { formatDayLabel } from "@/shared/lib/dates";
-import { Button, ChevronIcon, CloseIcon, cx, Modal } from "@/shared/ui/ui";
+import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버 server/internal/geo/map_flags.go의 FlagNameMaxRunes와 같아야 한다.
@@ -75,17 +76,17 @@ export const PlaceMarker = ({
   );
 };
 
-/** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다 */
-export const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => {
+/** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다 */
+export const PlaceBadge = ({ place, color, isSmall = false }: { place: IMapPlace; color: string; isSmall?: boolean }) => {
   const icons = placeBadgeIcons({ hasFood: place.foods.length > 0, hasSchedule: place.schedules.length > 0, hasBucket: place.buckets.length > 0 });
   return (
     // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
-    <span className={cx("relative flex size-10 shrink-0 items-center justify-center rounded-full", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
-      <FlagIcon color={color} className="size-7" />
+    <span className={cx("relative flex shrink-0 items-center justify-center rounded-full", isSmall ? "size-8" : "size-10", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
+      <FlagIcon color={color} className={isSmall ? "size-6" : "size-7"} />
       {icons.length > 0 && (
         <span className="absolute -right-1.5 -bottom-1 flex">
           {icons.map((Icon, index) => (
-            <Icon key={index} className={cx("size-[1.15rem]", index > 0 && "-ml-2")} />
+            <Icon key={index} className={cx(isSmall ? "size-4" : "size-[1.15rem]", index > 0 && "-ml-2")} />
           ))}
         </span>
       )}
@@ -146,24 +147,27 @@ const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.sc
 const linkedKinds = (place: IMapPlace) =>
   [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
 
-/**
- * 지도의 깃발을 누르면 아래쪽에 뜨는 카드. 그 자리의 깃발과 먹도감 음식, 버킷리스트를 한데 보여 주고, 아직 없는 것만 더 담는다.
- * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
- */
-export const PlaceCard = ({
-  place,
-  color,
-  today,
-  onColor,
-  onRename,
-  onMemo,
-  onMarks,
-  onRemove,
-  onOpenFood,
-  onAddFood,
-  onAddBucket,
-  onClose,
-}: {
+// 작은 카드와 깃발 색 팝오버, 고치기 팝업이 같이 쓰는 저장 흐름. 실패하면 이유를 남긴다.
+const useSaving = () => {
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const run = async (task: () => Promise<void>) => {
+    setIsBusy(true);
+    setError(undefined);
+    try {
+      await task();
+      haptic("light");
+    } catch (reason) {
+      haptic("error");
+      setError(errorText(reason));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+  return { isBusy, error, setError, run };
+};
+
+interface IPlaceCardProps {
   place: IMapPlace;
   /** 지금 그려지는 색. 고른 색이 없으면 꽂은 사람의 색이다 */
   color: string;
@@ -181,10 +185,84 @@ export const PlaceCard = ({
   onAddFood: (place: IMapPlace) => void;
   onAddBucket: (place: IMapPlace) => void;
   onClose: () => void;
-}) => {
+  /** 넓은 화면이면 찾아가기 알약을 두고 오른쪽 아래에 뜬다 */
+  isWide?: boolean;
+}
+
+// 넓은 화면에서 오른쪽 아래에 둘 때의 최대 폭(rem). 찾아가기 알약이 이만큼 비켜 선다.
+export const PLACE_CARD_MAX_REM = 19;
+
+/**
+ * 지도의 깃발을 누르면 왼쪽 아래 찾아가기 알약 자리에 대신 뜨는 작은 카드. 넓은 화면에서는 알약을 두고 오른쪽 아래에 뜬다. 지도를 덜 가리게 깃발과 이름만 보여 준다.
+ * 깃발을 누르면 색을 바로 고르고, 연필을 누르면 이름, 메모, 표시와 붙은 것들을 팝업에서 고친다.
+ * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
+ */
+export const PlaceCard = (props: IPlaceCardProps) => {
+  const { place, color, onColor, onClose, isWide = false } = props;
+  const [isEditing, setEditing] = useState(false);
+  const [isColorOpen, setColorOpen] = useState(false);
+  const colorRef = useRef<HTMLDivElement>(null);
+  const { isBusy, error, run } = useSaving();
+  useDismiss(colorRef, isColorOpen, () => setColorOpen(false), { escape: true });
+  const name = placeName(place);
+  return (
+    <>
+      <section
+        data-map-block
+        aria-label={`${name} 깃발`}
+        className={cx(
+          "absolute bottom-3 z-10 flex h-10 max-w-[min(19rem,calc(100%-1.5rem))] items-center gap-0.5 rounded-full bg-card px-1 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
+          isWide ? "right-3" : "left-3",
+        )}
+      >
+        <div ref={colorRef} className="relative shrink-0">
+          <button type="button" aria-label="깃발 색 고르기" aria-haspopup="true" aria-expanded={isColorOpen} onClick={() => setColorOpen(open => !open)} className="block rounded-full active:opacity-60">
+            <PlaceBadge place={place} color={color} isSmall />
+          </button>
+          {isColorOpen && (
+            <div className="absolute bottom-full left-0 mb-2 w-max rounded-2xl bg-card p-2.5 shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
+              <div role="radiogroup" aria-label="깃발 색" className="grid grid-cols-4 gap-2.5">
+                {PALETTE.map(swatch => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    role="radio"
+                    aria-checked={swatch === color}
+                    aria-label={PALETTE_NAMES[swatch]}
+                    disabled={isBusy}
+                    onClick={() => {
+                      if (swatch === color) return;
+                      void run(async () => {
+                        await onColor(place, swatch);
+                        setColorOpen(false);
+                      });
+                    }}
+                    className={cx("size-7 rounded-full transition-transform active:scale-90", swatch === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
+                    style={{ background: swatch }}
+                  />
+                ))}
+              </div>
+              {error && <p className="mt-2 w-[8.5rem] text-[0.8rem] leading-snug text-thread">{error}</p>}
+            </div>
+          )}
+        </div>
+        <span className="min-w-0 flex-1 truncate px-1 text-[0.9rem] font-bold">{name}</span>
+        <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
+          <PencilIcon className="size-[1.15rem]" />
+        </button>
+        <button type="button" aria-label="닫기" onClick={onClose} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
+          <CloseIcon />
+        </button>
+      </section>
+      {isEditing && <PlaceEditor {...props} onClose={() => setEditing(false)} />}
+    </>
+  );
+};
+
+/** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시를 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
+const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
   // 고치는 중인 이름과 메모. undefined면 글자로 보여 준다.
   const [draftName, setDraftName] = useState<string>();
@@ -193,19 +271,6 @@ export const PlaceCard = ({
   const address = placeAddress(place);
   const memo = flag?.memo ?? "";
   const marks = flag?.marks ?? [];
-  const run = async (task: () => Promise<void>) => {
-    setIsBusy(true);
-    setError(undefined);
-    try {
-      await task();
-      haptic("light");
-    } catch (reason) {
-      haptic("error");
-      setError(errorText(reason));
-    } finally {
-      setIsBusy(false);
-    }
-  };
   const toggleMark = (mark: TFlagMark) => {
     const next = marks.includes(mark) ? marks.filter(candidate => candidate !== mark) : FLAG_MARKS.filter(candidate => candidate === mark || marks.includes(candidate));
     void run(() => onMarks(place, next));
@@ -238,12 +303,7 @@ export const PlaceCard = ({
   const canAddFood = place.foods.length === 0;
   return (
     <>
-      <section
-        data-map-block
-        aria-label={`${name} 깃발`}
-        // 음식이 여럿이라 길어지면 위쪽 버튼을 덮지 않게 카드 안에서 굴린다.
-        className="absolute right-3 bottom-[3.75rem] z-10 max-h-[calc(100%-8rem)] w-[min(19rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
-      >
+      <Modal label={`${name} 고치기`} title="깃발 고치기" onClose={onClose}>
         <div className="flex items-start gap-2.5">
           <PlaceBadge place={place} color={color} />
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">
@@ -288,9 +348,6 @@ export const PlaceCard = ({
             )}
             {address && address !== name && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{address}</span>}
           </span>
-          <button type="button" aria-label="닫기" onClick={onClose} className="-mt-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
-            <CloseIcon />
-          </button>
         </div>
         {draftMemo === undefined ? (
           <button
@@ -384,23 +441,6 @@ export const PlaceCard = ({
             );
           })}
         </div>
-        <div role="radiogroup" aria-label="깃발 색" className="mt-3 flex justify-between px-0.5">
-          {PALETTE.map(swatch => (
-            <button
-              key={swatch}
-              type="button"
-              role="radio"
-              aria-checked={swatch === color}
-              aria-label={PALETTE_NAMES[swatch]}
-              disabled={isBusy}
-              onClick={() => {
-                if (swatch !== color) void run(() => onColor(place, swatch));
-              }}
-              className={cx("size-7 rounded-full transition-transform active:scale-90", swatch === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-              style={{ background: swatch }}
-            />
-          ))}
-        </div>
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
           <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 담기" : "이미 먹도감에 담은 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
@@ -413,7 +453,7 @@ export const PlaceCard = ({
             깃발 뽑기
           </Button>
         </div>
-      </section>
+      </Modal>
       {isRemoving && (
         <ConfirmDialog
           title="깃발을 뽑을까요?"

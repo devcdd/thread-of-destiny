@@ -31,7 +31,8 @@ import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
-import { PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
+import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
@@ -694,6 +695,8 @@ export const MapPage = ({
   const [searchQuery, setSearchQuery] = useState("");
   // 검색에서 고른 곳. 고르면 그 자리에 무엇을 더할지 고르는 팝업을 띄운다.
   const [searchPicked, setSearchPicked] = useState<IPlace>();
+  // 이 폭부터는 깃발 카드를 찾아가기 알약 옆에 같이 둘 자리가 있다.
+  const isWide = useMediaQuery("(min-width: 640px)");
   // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [picked, setPicked] = useState<TPlacePick>();
   // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 담고, id면 카드에서 고른 음식을 고친다.
@@ -1349,7 +1352,8 @@ export const MapPage = ({
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
   const showsPositionButtons = isMapReady && !notice && usesMyPosition;
-  const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen;
+  // 깃발 카드를 띄운 동안은 신발 버튼을 감춘다. 좁은 화면에서는 찾아가기 알약도 감추고 그 자리에 카드를 띄운다.
+  const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen && !selectedPlace;
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
@@ -1465,9 +1469,10 @@ export const MapPage = ({
             onAddFood={place => setFoodDraft({ place: placeOf(place) })}
             onAddBucket={place => setBucketPlace({ place: placeOf(place), hasFood: place.foods.length > 0 })}
             onClose={() => setPicked(undefined)}
+            isWide={isWide}
           />
         )}
-        {isMapReady && !notice && !hidesTravel && trips.length > 0 && (
+        {isMapReady && !notice && !hidesTravel && (isWide || !selectedPlace) && trips.length > 0 && (
           <TripButtons
             trips={trips}
             pace={pace}
@@ -1478,7 +1483,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
-            rightInsetRem={rightInsetRemOf(showsTravelButton ? 1 : 0)}
+            rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : rightInsetRemOf(showsTravelButton ? 1 : 0)}
           />
         )}
       </div>
