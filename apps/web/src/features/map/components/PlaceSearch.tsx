@@ -41,7 +41,7 @@ export interface IPlaceSearchProps {
 const MARK_CHIP = "inline-flex min-w-0 items-center gap-0.5 rounded-full bg-[#fff6ec] py-px pr-1.5 pl-0.5 text-[0.7rem] leading-tight text-[#5c554b]";
 
 /** 찾은 곳에 이미 꽂아 둔 깃발, 담아 둔 먹도감 음식, 그것들과 이은 버킷리스트를 작게 알린다 */
-const PlaceMarkChips = ({ marks }: { marks: IPlaceMarks }) => (
+export const PlaceMarkChips = ({ marks }: { marks: IPlaceMarks }) => (
   <span className="mt-1 flex flex-wrap gap-1">
     {marks.flag && (
       <span className={MARK_CHIP}>

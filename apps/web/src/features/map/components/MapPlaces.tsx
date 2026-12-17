@@ -12,7 +12,6 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
-import { PlaceSearch, type IPlaceSearchMemo, type IPlaceSearchProps } from "./PlaceSearch";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -60,7 +59,7 @@ export const PlaceMarker = ({
 };
 
 /** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다 */
-const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => (
+export const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => (
   // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
   <span className={cx("relative flex size-10 shrink-0 items-center justify-center rounded-full", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
     <FlagIcon color={color} className="size-7" />
@@ -414,34 +413,24 @@ interface IPlaceDialogProps {
   /** 고른 장소를 채운 버킷리스트 창을 연다 */
   /** hasFood는 고른 자리에 먹도감 음식이 이미 있는지다 */
   onAddBucket: (place: IPlace, hasFood: boolean) => void;
-  /** 등록해 둔 자리를 골랐다. 지도가 그 자리로 간다 */
+  /** 고른 곳이 이미 등록한 자리라서 그 자리로 간다 */
   onShow: (place: IMapPlace) => void;
+  /** 검색 화면으로 돌아가 다른 곳을 찾는다 */
+  onSearchAgain: () => void;
   onClose: () => void;
-  near: IPlaceSearchProps["near"];
-  nearStatus: IPlaceSearchProps["nearStatus"];
-  onAskNear: () => void;
+  /** 지도 위 검색에서 고른 곳 */
+  picked: IPlace;
 }
 
-/**
- * 지도에 더하기 팝업. 장소부터 찾아 고른 뒤에 깃발을 꽂을지, 먹도감이나 버킷리스트에 담을지 고른다.
- * 아직 찾지 않았을 때는 등록해 둔 자리를 보여 주고, 고르면 지도가 그리로 간다
- */
-export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onClose, near, nearStatus, onAskNear }: IPlaceDialogProps) => {
-  const [query, setQuery] = useState("");
-  const [memo] = useState<IPlaceSearchMemo>(() => ({ query: "" }));
-  const [picked, setPicked] = useState<IPlace>();
+/** 지도에 더하기 팝업. 검색에서 고른 곳에 깃발을 꽂을지, 먹도감이나 버킷리스트에 담을지 고른다 */
+export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
   const [color, setColor] = useState(plantColor);
   const [flagMemo, setFlagMemo] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const pick = (place: IPlace) => {
-    setError(undefined);
-    setPicked(place);
-    setName(place.label.slice(0, FLAG_NAME_MAX));
-  };
   const plant = async (place: IPlace) => {
     setIsBusy(true);
     setError(undefined);
@@ -455,7 +444,7 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
     }
   };
 
-  if (picked && isPlanting) {
+  if (isPlanting) {
     // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
     const swatches = [{ value: "", hex: myColor, label: "내 색" }, ...PALETTE.filter(hex => hex !== myColor).map(hex => ({ value: hex, hex, label: PALETTE_NAMES[hex] }))];
     return (
@@ -526,84 +515,53 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
     );
   }
 
-  if (picked) {
-    // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
-    const here = places
-      .map(place => ({ place, meters: metersBetween(picked, place) }))
-      .filter(({ meters }) => meters <= PAIR_METERS)
-      .sort((a, b) => a.meters - b.meters)[0]?.place;
-    const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "bucket" ? !here?.flag?.bucket : !here?.foods.length));
-    const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
-      if (kind === "flag") setPlanting(true);
-      else if (kind === "food") onAddFood(picked);
-      // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발과 잇는다.
-      else onAddBucket(here?.flag ? placeOf(here) : picked, Boolean(here?.foods.length));
-    };
-    return (
-      <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
-        <p className="font-bold break-keep">{picked.label}</p>
-        {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
-        <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-36" />
-        {here && (
-          <button type="button" onClick={() => onShow(here)} className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-paper py-2 pr-2 pl-2 text-left active:opacity-60">
-            <PlaceBadge place={here} color={colorOf(here)} />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block text-[0.8rem] text-muted">이미 등록한 곳이에요</span>
-              <span className="block truncate font-bold">{placeName(here)}</span>
-            </span>
-            <span className="shrink-0 text-[0.85rem] text-muted">지도에서 보기</span>
-          </button>
-        )}
-        <div className="mt-3 flex flex-col gap-1">
-          {choices.map(({ kind, label, hint, Icon }) => (
-            <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">
-              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
-                <Icon className="size-7" />
-              </span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block font-bold">{label}</span>
-                <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{hint}</span>
-              </span>
-              <span className="shrink-0 text-muted">
-                <ChevronIcon direction="right" />
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 flex justify-end">
-          <Button onClick={() => setPicked(undefined)}>다시 찾기</Button>
-        </div>
-      </Modal>
-    );
-  }
-
+  // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
+  const here = places
+    .map(place => ({ place, meters: metersBetween(picked, place) }))
+    .filter(({ meters }) => meters <= PAIR_METERS)
+    .sort((a, b) => a.meters - b.meters)[0]?.place;
+  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "bucket" ? !here?.flag?.bucket : !here?.foods.length));
+  const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
+    if (kind === "flag") setPlanting(true);
+    else if (kind === "food") onAddFood(picked);
+    // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발과 잇는다.
+    else onAddBucket(here?.flag ? placeOf(here) : picked, Boolean(here?.foods.length));
+  };
   return (
-    <Modal label="지도에 더하기" title="지도에 더하기" dismissible={!query} onClose={onClose}>
-      <PlaceSearch near={near} nearStatus={nearStatus} onAskNear={onAskNear} onPick={pick} onQueryChange={setQuery} memo={memo}>
-        <p className="mt-5 text-[0.85rem] break-keep text-muted">
-          {places.length > 0 ? `등록한 곳 ${places.length}곳` : "찾은 곳을 고르면 깃발을 꽂거나 먹도감, 버킷리스트에 담을 수 있어요. 등록한 곳은 상대 지도에도 보여요."}
-        </p>
-        {places.length > 0 && (
-          <ul className="mt-1 flex max-h-[min(24rem,45dvh)] flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
-            {places.map(place => {
-              const address = placeAddress(place);
-              const title = placeName(place);
-              return (
-                <li key={place.key}>
-                  <button type="button" onClick={() => onShow(place)} className="flex w-full min-w-0 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
-                    <PlaceBadge place={place} color={colorOf(place)} />
-                    <span className="min-w-0 flex-1 leading-tight">
-                      <span className="block truncate font-bold">{title}</span>
-                      {address && address !== title && <span className="block truncate text-[0.8rem] text-muted">{address}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </PlaceSearch>
+    <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
+      <p className="font-bold break-keep">{picked.label}</p>
+      {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
+      <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-36" />
+      {here && (
+        <button type="button" onClick={() => onShow(here)} className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-paper py-2 pr-2 pl-2 text-left active:opacity-60">
+          <PlaceBadge place={here} color={colorOf(here)} />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[0.8rem] text-muted">이미 등록한 곳이에요</span>
+            <span className="block truncate font-bold">{placeName(here)}</span>
+          </span>
+          <span className="shrink-0 text-[0.85rem] text-muted">지도에서 보기</span>
+        </button>
+      )}
+      <div className="mt-3 flex flex-col gap-1">
+        {choices.map(({ kind, label, hint, Icon }) => (
+          <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">
+            {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+              <Icon className="size-7" />
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block font-bold">{label}</span>
+              <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{hint}</span>
+            </span>
+            <span className="shrink-0 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-end">
+        <Button onClick={onSearchAgain}>다시 찾기</Button>
+      </div>
     </Modal>
   );
 };

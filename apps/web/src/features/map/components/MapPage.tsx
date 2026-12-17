@@ -30,13 +30,14 @@ import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
+import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { AddBadgeIcon, EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -643,7 +644,8 @@ export const MapPage = ({
 
   usePageScrollLock();
   const containerRef = useRef<HTMLDivElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<IKakaoMap>(undefined);
   const [maps, setMaps] = useState<IKakaoMaps>();
   const [error, setError] = useState<string>();
@@ -661,7 +663,10 @@ export const MapPage = ({
   const [layers, setLayers] = useMapLayers();
   // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
   const [plantColor, setPlantColor] = useFlagColor();
-  const [isAddOpen, setAddOpen] = useState(false);
+  const [isSearchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  // 검색에서 고른 곳. 고르면 그 자리에 무엇을 더할지 고르는 팝업을 띄운다.
+  const [searchPicked, setSearchPicked] = useState<IPlace>();
   // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [picked, setPicked] = useState<TPlacePick>();
   // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 담고, id면 카드에서 고른 음식을 고친다.
@@ -864,7 +869,7 @@ export const MapPage = ({
   const plant = async (flag: TPlantFlag) => {
     const next = await plantFlagMutation.mutateAsync(flag);
     setPlantColor(flag.color);
-    setAddOpen(false);
+    setSearchPicked(undefined);
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (planted) showFlag(planted);
@@ -1021,9 +1026,13 @@ export const MapPage = ({
     setPicked({ foodId: food.id });
     zoomTo(food.place);
   };
-  /** 더하기 팝업의 등록한 곳 목록에서 고른 자리로 간다 */
+  const openSearch = () => {
+    setGuideOpen(false);
+    setSearchOpen(true);
+  };
+  /** 검색 화면이나 지도에 더하기 팝업에서 고른 등록한 자리로 간다 */
   const showPlace = (place: IMapPlace) => {
-    setAddOpen(false);
+    setSearchPicked(undefined);
     if (place.flag) showFlag(place.flag);
     else if (place.foods[0]) showFood(place.foods[0]);
   };
@@ -1220,16 +1229,35 @@ export const MapPage = ({
           </div>
         )}
         {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />}
-        <DoodleButton
-          ref={backRef}
-          data-map-block
-          data-map-logo
-          label="나가기"
-          onClick={goBack}
-          className="absolute! top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10"
-        >
-          <DoorIcon className="size-8" />
-        </DoodleButton>
+        {isMapReady && !notice ? (
+          <MapSearch
+            isOpen={isSearchOpen}
+            onOpen={openSearch}
+            onClose={() => setSearchOpen(false)}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            inputRef={searchInputRef}
+            barRef={backRef}
+            places={places}
+            colorOf={placeColor}
+            onShow={showPlace}
+            onPick={place => {
+              setPicked(undefined);
+              setSearchPicked(place);
+              zoomTo(place);
+            }}
+            onBack={goBack}
+            near={myPosition}
+            nearStatus={positionStatus}
+            onAskNear={() => void requestPosition()}
+          />
+        ) : (
+          <div ref={backRef} data-map-block data-map-logo className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10">
+            <DoodleButton label="나가기" onClick={goBack}>
+              <DoorIcon className="size-8" />
+            </DoodleButton>
+          </div>
+        )}
         {canTravel && !notice && (
           <>
             {isGuideOpen && (
@@ -1283,25 +1311,6 @@ export const MapPage = ({
             </button>
           </>
         )}
-        {(showsFlags || showsFoods) && isMapReady && !notice && (
-          <button
-            data-map-block
-            type="button"
-            aria-label="지도에 더하기"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setGuideOpen(false);
-              setAddOpen(true);
-            }}
-            // 찾아가기 버튼이 있으면 그 왼쪽에 선다.
-            className={cx(
-              "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
-              canTravel ? "right-[4.25rem]" : "right-3",
-            )}
-          >
-            <AddBadgeIcon className="size-10" />
-          </button>
-        )}
         {/* 오른쪽 아래 버튼 위에 세로로 쌓는다. 카드가 같은 자리에 뜨면 그동안 감춘다. */}
         {showsPositionButtons && (
           <button
@@ -1312,11 +1321,11 @@ export const MapPage = ({
             aria-busy={isLocating}
             onClick={locate}
             className={cx(
-              "absolute right-4 bottom-[4.25rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-3 bottom-[4.25rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               followed === FOLLOW_ME && "ring-[2.5px] ring-[#3b82f6]",
             )}
           >
-            <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
+            <LocateIcon className={cx("size-8", isLocating && "animate-pulse")} />
           </button>
         )}
         {showsPositionButtons && myPosition && me.partner && (
@@ -1327,11 +1336,11 @@ export const MapPage = ({
             aria-pressed={isSharing}
             onClick={toggleShare}
             className={cx(
-              "absolute right-4 bottom-[7.25rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-3 bottom-[7.75rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               isSharing && "ring-[2.5px] ring-[#3b82f6]",
             )}
           >
-            <EyeIcon isSlashed={!isSharing} className="size-7" />
+            <EyeIcon isSlashed={!isSharing} className="size-8" />
           </button>
         )}
         {selectedPlace && picked && isMapReady && !notice && (
@@ -1363,7 +1372,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
-            rightInsetRem={rightInsetRemOf((canTravel ? 1 : 0) + (showsFlags || showsFoods ? 1 : 0))}
+            rightInsetRem={rightInsetRemOf(canTravel ? 1 : 0)}
           />
         )}
       </div>
@@ -1501,26 +1510,29 @@ export const MapPage = ({
           onSaved={saved => void showBucketFlag(saved)}
         />
       )}
-      {isAddOpen && (
+      {searchPicked && (
         <PlaceDialog
+          key={`${searchPicked.lat}-${searchPicked.lng}`}
+          picked={searchPicked}
           places={places}
           colorOf={placeColor}
           myColor={colors.mine}
           plantColor={plantColor}
           onPlant={plant}
           onAddFood={place => {
-            setAddOpen(false);
+            setSearchPicked(undefined);
             setFoodDraft({ place });
           }}
           onAddBucket={(place, hasFood) => {
-            setAddOpen(false);
+            setSearchPicked(undefined);
             setBucketPlace({ place, hasFood });
           }}
           onShow={showPlace}
-          onClose={() => setAddOpen(false)}
-          near={myPosition}
-          nearStatus={positionStatus}
-          onAskNear={() => void requestPosition()}
+          onSearchAgain={() => {
+            setSearchPicked(undefined);
+            openSearch();
+          }}
+          onClose={() => setSearchPicked(undefined)}
         />
       )}
       {shareStep === "confirm" && (

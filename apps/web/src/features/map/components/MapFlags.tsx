@@ -6,7 +6,7 @@ import { continueHeading } from "@/features/map/heading";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
 import type { TFoodEatenFilter } from "@/features/foods/foods";
 import { MyLocationDot } from "./mapMarkers";
-import { FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { FilterIcon, FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -60,7 +60,7 @@ export interface ILayerFilter {
 }
 
 /**
- * 지도 오른쪽 위의 동그란 버튼. 안에 찾아가기, 깃발, 먹도감 아이콘을 작게 박아 두고, 누르면 아래로 팝오버를 펼쳐 하나씩 켜고 끈다.
+ * 지도 검색창 오른쪽 아래의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감을 하나씩 켜고 끈다.
  * 거르기가 있는 줄은 오른쪽 화살표로 그 밑을 펼쳐 고른다. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다
  */
 export const MapLayerToggle = ({
@@ -81,6 +81,8 @@ export const MapLayerToggle = ({
   const items = LAYERS.filter(({ id }) => shown.includes(id));
   const onLabels = items.filter(({ id }) => layers[id]).map(({ label }) => label);
   const isFiltering = (id: TMapLayer) => layers[id] && (filters[id]?.picked.length ?? 0) > 0;
+  // 꺼 둔 것이 있거나 거르는 중이면 지도에 다 보이지 않는다는 것을 버튼에 점으로 알린다.
+  const isNarrowed = items.some(({ id }) => !layers[id] || isFiltering(id));
   const hasFilterRow = items.some(({ id }) => filters[id]);
   const open = () => {
     // 거르는 중인 줄은 펼친 채로 열어서 무엇으로 거르는지 바로 보이게 한다.
@@ -88,22 +90,17 @@ export const MapLayerToggle = ({
     setOpen(true);
   };
   return (
-    <div ref={ref} data-map-block className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 flex flex-col items-end gap-2">
+    <div ref={ref} data-map-block className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 z-20 flex flex-col items-end gap-2">
       <button
         type="button"
         aria-label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => (isOpen ? setOpen(false) : open())}
-        className={cx(ROUND_BUTTON_CLASS, "flex items-center justify-center", items.some(({ id }) => isFiltering(id)) && "ring-2 ring-[#2d2b28] ring-inset")}
+        className={cx(ROUND_BUTTON_CLASS, "flex items-center justify-center")}
       >
-        {/* 셋이면 위에 둘, 아래에 하나로 놓인다. 꺼 둔 것은 흐리게 둬서 닫혀 있어도 무엇을 보는지 보인다. */}
-        <span className="flex w-[38px] flex-wrap justify-center">
-          {items.map(({ id }) => {
-            const Icon = LAYER_ICONS[id];
-            return <Icon key={id} className={cx("size-[19px]", !layers[id] && "opacity-35")} />;
-          })}
-        </span>
+        <FilterIcon className="size-8" />
+        {isNarrowed && <span aria-hidden className="absolute top-1 right-1 size-2.5 rounded-full border-2 border-[#fff6ec] bg-thread" />}
       </button>
       {isOpen && (
         <div role="dialog" aria-label="지도에 보일 것" className={cx(POPOVER_CLASS, "w-60 origin-top-right animate-[popover-in_180ms_ease-out] motion-reduce:animate-none")}>

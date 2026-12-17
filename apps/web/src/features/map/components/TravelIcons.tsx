@@ -325,7 +325,7 @@ export const TRAVELER_ICONS: Record<TTravelerId, TIcon> = {
   light: LightIcon,
 };
 
-/** 갔던 곳 표시. 추가 버튼의 더하기와 같은 초록 동그라미에 손으로 그은 체크다 */
+/** 갔던 곳 표시. 삐뚤빼뚤한 초록 동그라미에 손으로 그은 체크다 */
 export const VisitedMarkIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M24.4 4.6c10.6-.2 19 8 18.8 19-.2 10.6-8.4 19.2-19.2 19C13.4 42.4 5 34 5.2 23.4 5.4 12.8 13.8 4.8 24.4 4.6Z" fill="#7cc576" strokeWidth={3.2} />
@@ -347,10 +347,10 @@ export const HeartMarkIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 지도 오른쪽 아래 추가 버튼의 귀퉁이에 붙이는 작은 더하기. 삐뚤빼뚤한 초록 동그라미에 손으로 그은 십자다 */
-export const AddBadgeIcon = ({ className }: { className?: string }) => (
+/** 지도 검색창 아래의 거르기 버튼. 위가 넓고 아래로 좁아지는 깔때기 */
+export const FilterIcon: TIcon = ({ className }) => (
   <Doodle className={className}>
-    <path d="M24.4 4.6c10.6-.2 19 8 18.8 19-.2 10.6-8.4 19.2-19.2 19C13.4 42.4 5 34 5.2 23.4 5.4 12.8 13.8 4.8 24.4 4.6Z" fill="#7cc576" strokeWidth={3.2} />
-    <path d="M24.6 13.2c-.6 7.4-.4 14.6.2 21.8M13.4 24.6c7.2-.8 14.6-.6 21.4.2" stroke="#ffffff" strokeWidth={5} />
+    <path d="M7.4 10.2c11-1 22.2-1 33.2 0L28 25.2v11.6l-8 4.4V25.2Z" fill="#f6cf5f" />
+    <path d="M12.6 14.2c7.6-.6 15.2-.6 22.8 0" stroke="#fffdf8" strokeWidth={2.2} />
   </Doodle>
 );

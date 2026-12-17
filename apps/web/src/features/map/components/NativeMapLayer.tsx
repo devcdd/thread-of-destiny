@@ -157,7 +157,8 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
       blocks: [...(container.parentElement?.querySelectorAll("[data-map-block]") ?? [])].map(rectOf),
       // 다른 화면이 띄운 팝업도 지도를 덮어서 문서 전체에서 찾는다.
       interactive: !isBlockedRef.current && !document.querySelector("[aria-modal]"),
-      logoTop: back ? back.getBoundingClientRect().top + 10 : 12,
+      // 맨 위 검색창 줄 바로 아래 가운데에 카카오 로고를 둔다.
+      logoTop: back ? back.getBoundingClientRect().bottom + 8 : 12,
     };
     const text = JSON.stringify(layout);
     if (text === sentLayout.current) return;

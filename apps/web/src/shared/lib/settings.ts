@@ -28,6 +28,7 @@ const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
+const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
 const FLAG_COLOR_KEY = "tod.flagColor";
 const FLAG_FILTER_KEY = "tod.flagFilter";
@@ -108,6 +109,24 @@ export const useFlagFilter = () => useStoredPicks<TFlagMark>(FLAG_FILTER_KEY, FL
 
 /** 지도에서 먹은 음식과 안 먹은 음식 중 무엇만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
 export const useFoodFilter = () => useStoredPicks<TFoodEatenFilter>(FOOD_FILTER_KEY, FOOD_EATEN_FILTERS);
+
+const RECENT_SEARCHES_MAX = 10;
+
+/** 지도 위 검색창에서 찾은 말. 최근 것이 앞에 오고 이 기기에서만 기억한다 */
+export const useRecentPlaceSearches = () => {
+  const [searches, setSearches] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(read(MAP_RECENT_SEARCHES_KEY) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string").slice(0, RECENT_SEARCHES_MAX) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => write(MAP_RECENT_SEARCHES_KEY, JSON.stringify(searches)), [searches]);
+  const remember = (text: string) => setSearches(previous => [text, ...previous.filter(other => other !== text)].slice(0, RECENT_SEARCHES_MAX));
+  const forget = (text: string) => setSearches(previous => previous.filter(other => other !== text));
+  return { searches, remember, forget, clear: () => setSearches([]) };
+};
 
 /** 깃발을 꽂을 때 마지막으로 고른 색. 빈 문자열이면 꽂은 사람의 색을 따른다. 팔레트에서 빠진 색이 남아 있으면 버린다 */
 export const useFlagColor = () => {
