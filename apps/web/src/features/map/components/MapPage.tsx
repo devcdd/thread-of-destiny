@@ -39,7 +39,7 @@ import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
-import { DoodleButton, DOODLE_PILL_CLASS, DoorIcon } from "@/features/pet/components/PetIcons";
+import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -371,7 +371,8 @@ interface ITripButtonsProps {
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
-const TRIP_PILL_CLASS = cx("absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden text-[#2d2b28]", DOODLE_PILL_CLASS);
+const TRIP_PILL_CLASS =
+  "absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
 const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 text-left active:opacity-60";
 
 const RING_RADIUS = 17;
