@@ -111,7 +111,7 @@ export const MapLayerChips = ({
       <div
         data-map-block
         onScroll={() => setOpened(undefined)}
-        className="-mx-3 flex w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-3 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map(({ id, label }) => {
           const Icon = LAYER_ICONS[id];
@@ -131,15 +131,15 @@ export const MapLayerChips = ({
               onClick={event => press(id, event.currentTarget)}
               // 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다.
               className={cx(
-                "flex h-9 shrink-0 items-center gap-1 rounded-full border-[1.5px] pr-3 pl-1.5 text-[0.8rem] font-bold whitespace-nowrap shadow-[0_1px_3px_rgb(0_0_0/0.18)] active:scale-95",
+                "flex h-7 shrink-0 items-center gap-0.5 rounded-full border-[1.5px] pr-2.5 pl-1 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_2px_rgb(0_0_0/0.18)] active:scale-95",
                 isOn ? "border-[#2d2b28] text-[#2d2b28]" : "border-dashed border-[#8a857c] bg-white/70 text-[#5f5b55]",
                 isOn && (isFiltering ? "bg-[#dbe7fd]" : "bg-white"),
-                opensList && "pr-2",
+                opensList && "pr-1.5",
               )}
             >
-              <Icon className={cx("size-5 shrink-0", !isOn && "opacity-45")} />
+              <Icon className={cx("size-4 shrink-0", !isOn && "opacity-45")} />
               {name}
-              {opensList && <ChevronDownIcon className={cx("size-3 transition-transform duration-200 motion-reduce:transition-none", opened?.id === id && "rotate-180")} />}
+              {opensList && <ChevronDownIcon className={cx("size-2.5 transition-transform duration-200 motion-reduce:transition-none", opened?.id === id && "rotate-180")} />}
             </button>
           );
         })}
