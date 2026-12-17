@@ -18,6 +18,7 @@ import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { Button, ChevronIcon, CloseIcon, cx, Modal } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 // 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
@@ -26,8 +27,6 @@ const FLAG_MEMO_MAX = 200;
 const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-3 py-2 text-[0.9rem] leading-snug outline-none placeholder:text-muted/70 focus:border-ink/40";
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄우거나 닫는다 */
 export const PlaceMarker = ({

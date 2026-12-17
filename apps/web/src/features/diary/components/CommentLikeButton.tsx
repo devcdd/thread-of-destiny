@@ -3,6 +3,8 @@ import { setCommentLike, type IComment } from "@/features/diary/api";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, HeartIcon } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
 // 켰다 껐다를 빠르게 반복하면 마지막 상태만 보낸다.
 const FLUSH_MS = 400;
@@ -16,19 +18,9 @@ export const useCommentLike = (comment: IComment) => {
   const toast = useToast();
   const likedRef = useRef(comment.liked);
   const savedRef = useRef(comment.liked);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // 댓글을 다시 받으면 서버 값을 따르되, 보내려고 기다리는 동안에는 누른 상태를 지킨다.
-  useEffect(() => {
-    savedRef.current = comment.liked;
-    if (timerRef.current !== undefined) return;
-    likedRef.current = comment.liked;
-    setLiked(comment.liked);
-  }, [comment.liked]);
-
-  const flush = (keepalive = false) => {
-    clearTimeout(timerRef.current);
-    timerRef.current = undefined;
+  // 다른 날짜로 넘기거나 화면을 떠나도 마지막으로 누른 상태를 버리지 않는다.
+  const { schedule, isScheduled } = useDebouncedFlush(keepalive => {
     const want = likedRef.current;
     if (want === savedRef.current) return;
     void setCommentLike(comment.id, want, keepalive)
@@ -38,13 +30,17 @@ export const useCommentLike = (comment: IComment) => {
       .catch((reason: unknown) => {
         likedRef.current = savedRef.current;
         setLiked(savedRef.current);
-        toast(reason instanceof Error ? reason.message : String(reason), "error");
+        toast(errorText(reason), "error");
       });
-  };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  // 다른 날짜로 넘기거나 화면을 떠나도 마지막으로 누른 상태를 버리지 않는다.
-  useEffect(() => () => flushRef.current(true), []);
+  }, FLUSH_MS);
+
+  // 댓글을 다시 받으면 서버 값을 따르되, 보내려고 기다리는 동안에는 누른 상태를 지킨다.
+  useEffect(() => {
+    savedRef.current = comment.liked;
+    if (isScheduled()) return;
+    likedRef.current = comment.liked;
+    setLiked(comment.liked);
+  }, [comment.liked]);
 
   const set = (next: boolean) => {
     haptic("light");
@@ -52,8 +48,7 @@ export const useCommentLike = (comment: IComment) => {
     if (next === likedRef.current) return;
     likedRef.current = next;
     setLiked(next);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => flushRef.current(), FLUSH_MS);
+    schedule();
   };
 
   return { liked, bump, toggle: () => set(!likedRef.current), like: () => set(true) };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { addLikes, type IEntry } from "@/features/diary/api";
 import { formatCount } from "@/features/diary/count";
 import { haptic } from "@/shared/lib/haptics";
@@ -7,6 +7,8 @@ import { useMe } from "@/features/account/queries";
 import { hasSeenLikeHoldHint, markLikeHoldHintSeen } from "@/shared/lib/settings";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, HeartIcon } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
 // 연타가 끝나고 이만큼 지나면 모은 수를 한 번에 보낸다.
 const FLUSH_MS = 600;
@@ -27,10 +29,9 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
   const partnerName = useMe().data?.partner?.nickname ?? "상대";
   const toast = useToast();
   const pendingRef = useRef(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const flush = (keepalive = false) => {
-    clearTimeout(timerRef.current);
+  // 다른 날짜로 넘기거나 화면을 떠나도 모아 둔 수를 버리지 않는다.
+  const { schedule, flushNow } = useDebouncedFlush(keepalive => {
     const count = pendingRef.current;
     if (count === 0) return;
     pendingRef.current = 0;
@@ -47,13 +48,9 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
           </span>
         ));
       })
-      .catch((reason: unknown) => toast(reason instanceof Error ? reason.message : String(reason), "error"))
+      .catch((reason: unknown) => toast(errorText(reason), "error"))
       .finally(() => setPending(value => Math.max(0, value - count)));
-  };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  // 다른 날짜로 넘기거나 화면을 떠나도 모아 둔 수를 버리지 않는다.
-  useEffect(() => () => flushRef.current(true), []);
+  }, FLUSH_MS);
 
   const addOne = () => {
     haptic("light");
@@ -63,9 +60,8 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
     const id = Date.now() + Math.random();
     setFloats(list => [...list.slice(-5), { id, drift: DRIFTS[Math.floor(id) % DRIFTS.length]! }]);
     setTimeout(() => setFloats(list => list.filter(item => item.id !== id)), FLOAT_MS);
-    clearTimeout(timerRef.current);
-    if (pendingRef.current >= BATCH_MAX) flush();
-    else timerRef.current = setTimeout(() => flushRef.current(), FLUSH_MS);
+    if (pendingRef.current >= BATCH_MAX) flushNow();
+    else schedule();
   };
   const hold = useHoldRepeat(addOne);
 

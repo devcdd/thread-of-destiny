@@ -23,6 +23,7 @@ import { downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { SubscribeDialog } from "./SubscribeDialog";
+import { errorText } from "@/shared/lib/errorText";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
@@ -157,7 +158,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const download = () => {
     setIsDownloading(true);
     downloadICS()
-      .catch(reason => toast(reason instanceof Error ? reason.message : String(reason), "error"))
+      .catch(reason => toast(errorText(reason), "error"))
       .finally(() => setIsDownloading(false));
   };
 

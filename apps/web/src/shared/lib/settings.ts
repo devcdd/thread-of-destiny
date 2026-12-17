@@ -5,6 +5,7 @@ import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "@/features/foods/foods";
 import { nativeApp } from "./nativeApp";
+import { storage } from "@/shared/lib/storage";
 
 export type TFont = "hand" | "sans";
 
@@ -32,21 +33,8 @@ const FLAG_COLOR_KEY = "tod.flagColor";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
 
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const write = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // 저장하지 못해도 지금 화면에는 적용된다.
-  }
-};
+const read = storage.get;
+const write = storage.set;
 
 /** 새 일정을 함께하는 일정으로 시작할지. 마지막으로 등록한 일정을 따르고, 아직 등록한 적이 없으면 함께하는 일정으로 시작한다 */
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";

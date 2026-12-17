@@ -17,6 +17,7 @@ import {
 } from "@/app/screenStack";
 import { callNative } from "@/shared/lib/shell";
 import { isOverlayOpen } from "@/shared/ui/ui";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 /** 왼쪽 끝에서 이만큼 안쪽에서 시작한 터치만 뒤로 가기로 본다 */
 const EDGE = 24;
@@ -112,16 +113,11 @@ export const ScreenStack = ({
 }) => {
   const nodes = useRef(new Map<number, HTMLElement>());
   const shownIdRef = useRef<number | undefined>(undefined);
-  const screensRef = useRef(screens);
-  screensRef.current = screens;
-  const swipeEnabledRef = useRef(swipeEnabled);
-  swipeEnabledRef.current = swipeEnabled;
-  const slidesInRef = useRef(slidesIn);
-  slidesInRef.current = slidesIn;
-  const appSlidesRef = useRef(appSlides);
-  appSlidesRef.current = appSlides;
-  const onBackDecidedRef = useRef(onBackDecided);
-  onBackDecidedRef.current = onBackDecided;
+  const screensRef = useLatestRef(screens);
+  const swipeEnabledRef = useLatestRef(swipeEnabled);
+  const slidesInRef = useLatestRef(slidesIn);
+  const appSlidesRef = useLatestRef(appSlides);
+  const onBackDecidedRef = useLatestRef(onBackDecided);
   /** 붙잡혀 있는 화면. 들어오는 중이 아니면 그동안 새로 밀지 못한다 */
   const slideRef = useRef<ISlide | undefined>(undefined);
   const timerRef = useRef<number | undefined>(undefined);

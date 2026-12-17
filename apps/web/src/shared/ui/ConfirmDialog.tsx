@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { Button, Modal } from "./ui";
+import { errorText } from "@/shared/lib/errorText";
 
 /** 지우거나 버리기 전에 한 번 더 묻는 창. 앱 웹뷰는 window.confirm 창을 띄우지 못해서 직접 그린다 */
 export const ConfirmDialog = ({
@@ -30,7 +31,7 @@ export const ConfirmDialog = ({
       .then(onClose)
       .catch(reason => {
         haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
+        setError(errorText(reason));
       })
       .finally(() => setIsWorking(false));
   };

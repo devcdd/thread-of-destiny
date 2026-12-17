@@ -35,14 +35,13 @@ import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
 const NAME_MAX = 30;
 const MEMO_MAX = 100;
 
 const goBack = goBackOr("/gifts");
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 interface IColors {
   mine: string;

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { deleteDraftPhoto, uploadDraftPhoto, type IDay, type IPhoto } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
+import { errorText } from "@/shared/lib/errorText";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 /** 글쓰기에서 고르자마자 미리 올리는 사진 한 장 */
 export interface IDraftPhotoTile {
@@ -21,8 +23,6 @@ interface ITile extends IDraftPhotoTile {
 
 const tileOf = (photo: IPhoto): ITile => ({ key: photo.id, previewUrl: photo.thumbUrl, status: "done", photo });
 
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
-
 /**
  * 그날 글에 붙일 사진을 고르는 대로 서버에 올려 둔다. 남길 때는 올려 둔 사진 id만 보내면 돼서 사진을 기다리지 않는다.
  * saved는 서버가 알려 준 이미 올려 둔 사진이다. 화면을 나갔다 와도 그대로 보인다
@@ -37,8 +37,7 @@ export const useDraftPhotos = (day: string, saved: IPhoto[], onError: (message: 
   const queueRef = useRef(Promise.resolve());
   const sequenceRef = useRef(0);
   const urlsRef = useRef(new Set<string>());
-  const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+  const onErrorRef = useLatestRef(onError);
 
   useEffect(() => {
     const urls = urlsRef.current;

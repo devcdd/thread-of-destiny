@@ -6,6 +6,7 @@ import { pokeMessage } from "@/features/poke/pokeMessage";
 import { DEV_POKE_EVENT, shakeForPoke } from "@/features/poke/pokeShake";
 import { PokeDialog } from "./PokeDialog";
 import { useToast } from "@/shared/ui/Toast";
+import { storage } from "@/shared/lib/storage";
 
 // 오래 자리를 비웠다 돌아왔을 때 몇 시간 전 찌르기를 지금 온 것처럼 알리지 않는다.
 const FRESH_MS = 10 * 60_000;
@@ -13,21 +14,9 @@ const FRESH_MS = 10 * 60_000;
 const SHAKE_MS = 30_000;
 const SEEN_KEY = "tod.pokeSeenAt";
 
-const readSeen = () => {
-  try {
-    return Number(localStorage.getItem(SEEN_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-};
+const readSeen = () => Number(storage.get(SEEN_KEY)) || 0;
 
-const writeSeen = (at: number) => {
-  try {
-    localStorage.setItem(SEEN_KEY, String(at));
-  } catch {
-    // 저장하지 못하면 같은 찌르기를 한 번 더 알릴 뿐이다.
-  }
-};
+const writeSeen = (at: number) => storage.set(SEEN_KEY, String(at));
 
 /**
  * 화면을 보고 있는 동안 상대가 찌르면 토스트를 띄우고, 찌른 횟수만큼 화면을 흔들고 진동을 울린다. 찔렀다는 것은 ChangeWatcher가 알려 준다.

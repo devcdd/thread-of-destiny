@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { MARK_TYPES, type IRichText, type TMarkType } from "@/features/diary/richText";
 import { readDom, writeDom } from "@/features/diary/richTextDom";
 import { cx } from "@/shared/ui/ui";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 // 브라우저에 서식을 맡기는 명령 이름. execCommand는 폐기 예정이지만 대신할 API가 없고 모든 브라우저가 지원한다.
 const COMMANDS: Record<TMarkType, string> = { bold: "bold", italic: "italic", underline: "underline", strike: "strikeThrough" };
@@ -57,10 +58,8 @@ export const RichTextInput = ({
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [isEmpty, setIsEmpty] = useState(!initial.body);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const onActiveChangeRef = useRef(onActiveChange);
-  onActiveChangeRef.current = onActiveChange;
+  const onChangeRef = useLatestRef(onChange);
+  const onActiveChangeRef = useLatestRef(onActiveChange);
   const lastActiveRef = useRef("");
 
   const reportActive = () => {

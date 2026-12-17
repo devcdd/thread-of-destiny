@@ -5,6 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { startKakaoLogin } from "@/features/auth/kakaoLogin";
 import { lastLoginMethod, type TLoginMethod } from "@/features/auth/loginMethod";
 import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
+import { errorText } from "@/shared/lib/errorText";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
 // 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
@@ -131,7 +132,7 @@ const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: 
           })
           .catch((reason: unknown) => {
             haptic("error");
-            setError(reason instanceof Error ? reason.message : String(reason));
+            setError(errorText(reason));
           })
           .finally(() => setIsSigningIn(false));
       }}
@@ -204,7 +205,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
         return;
       }
       haptic("error");
-      setNotice(reason instanceof Error ? reason.message : String(reason));
+      setNotice(errorText(reason));
     } finally {
       setIsSigningIn(false);
     }
@@ -224,7 +225,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
         return;
       }
       haptic("error");
-      setNotice(reason instanceof Error ? reason.message : String(reason));
+      setNotice(errorText(reason));
     } finally {
       setIsSigningIn(false);
     }

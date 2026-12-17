@@ -36,6 +36,8 @@ import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel } from "./ShopPanel";
 import { applyItem, isHomeSlot, splitItem } from "@/features/pet/wardrobe";
+import { useNow } from "@/shared/hooks/useNow";
+import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
 const goBack = goBackOr("/gifts");
 
@@ -439,15 +441,10 @@ const PetGame = ({
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
   const [reaction, setReaction] = useState<IReaction>();
   const [busyLine, setBusyLine] = useState<string>();
-  const [now, setNow] = useState(() => Date.now());
+  const now = useNow();
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pendingRef = useRef<{ action: TPetAction; count: number }>(undefined);
-  const flushTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const carePetMutation = useCarePetMutation({
@@ -458,17 +455,13 @@ const PetGame = ({
   });
   const sendCare = (action: TPetAction, count = 1) => carePetMutation.mutateAsync({ action, count });
 
-  const flushRapid = () => {
-    clearTimeout(flushTimerRef.current);
+  // 연타를 모으는 중에 화면을 떠나도 센 만큼은 보낸다.
+  const { schedule: scheduleRapid, flushNow: flushRapid } = useDebouncedFlush(() => {
     const pending = pendingRef.current;
     pendingRef.current = undefined;
     if (!pending) return;
     sendCare(pending.action, pending.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
-  };
-  const flushRapidRef = useRef(flushRapid);
-  flushRapidRef.current = flushRapid;
-  // 연타를 모으는 중에 화면을 떠나도 센 만큼은 보낸다.
-  useEffect(() => () => flushRapidRef.current(), []);
+  }, RAPID_DEBOUNCE_MS);
 
   const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - Math.floor((now - loadedAt) / 1000));
 
@@ -499,10 +492,7 @@ const PetGame = ({
         count: (pendingRef.current?.count ?? 0) + 1,
       };
       if (pendingRef.current.count >= RAPID_MAX) flushRapid();
-      else {
-        clearTimeout(flushTimerRef.current);
-        flushTimerRef.current = setTimeout(flushRapid, RAPID_DEBOUNCE_MS);
-      }
+      else scheduleRapid();
       return;
     }
     if (reaction) return;

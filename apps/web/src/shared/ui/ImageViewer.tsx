@@ -5,6 +5,8 @@ import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "@/shared/lib/zoom";
 import { useToast } from "./Toast";
 import { ChevronIcon, cx, useScrollLock } from "./ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 export interface IViewerImage {
   id: string;
@@ -79,8 +81,7 @@ export const ImageViewer = ({
   const [zoom, setZoom] = useState<IZoom>(NO_ZOOM);
   // 손을 뗀 뒤 제자리로 돌아가거나 두 번 탭으로 확대할 때만 부드럽게 움직인다.
   const [isSettling, setIsSettling] = useState(false);
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  const zoomRef = useLatestRef(zoom);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const gestureRef = useRef<TGesture>(undefined);
@@ -96,8 +97,7 @@ export const ImageViewer = ({
     setZoom(NO_ZOOM);
     onIndexChange?.((index + step + images.length) % images.length);
   };
-  const goRef = useRef(go);
-  goRef.current = go;
+  const goRef = useLatestRef(go);
   useScrollLock("photo");
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
@@ -107,7 +107,7 @@ export const ImageViewer = ({
     saveImage(images[index]!)
       .then(done => toast(done))
       .catch((reason: unknown) => {
-        const message = reason instanceof Error ? reason.message : String(reason);
+        const message = errorText(reason);
         if (message === "denied") {
           setIsDenied(true);
           toast("사진 보관함 접근이 꺼져 있어요. 설정에서 사진 접근을 허용해 주세요", "warning");

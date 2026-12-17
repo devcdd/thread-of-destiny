@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
 import { FOOD_CATEGORIES, toggleFoodCategory } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
+import { useDismiss } from "@/shared/hooks/useDismiss";
 
 const MIN_ROWS = 3;
 // 목록은 칸 아래 mt-1(4px)에서 시작한다.
@@ -49,14 +50,7 @@ export const FoodCategorySelect = ({
   const selected = FOOD_CATEGORIES.filter(each => value.includes(each.id));
   const open = isOpen && !disabled;
 
-  useEffect(() => {
-    if (!open) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [open]);
+  useDismiss(rootRef, open, () => setIsOpen(false));
 
   useLayoutEffect(() => {
     if (!open) return;

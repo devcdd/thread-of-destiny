@@ -13,10 +13,10 @@ import { PhotoPicker } from "./Photos";
 import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, CloseIcon, KeyboardHideIcon, useScrollLock } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 const NO_PHOTOS: IPhoto[] = [];
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 const richOf = (draft: IEntryDraft): IRichText => ({ body: draft.body, marks: draft.marks ?? [] });
 
@@ -163,18 +163,9 @@ export const EntryEditor = ({
     onClose();
   };
   const isKeyboardOpen = useKeyboardOpen();
-  const closeRef = useRef(close);
-  closeRef.current = close;
   const hasDialog = dialog !== undefined;
-  useEffect(() => {
-    // 안쪽 확인 창이 열려 있으면 그 창이 Esc를 받는다.
-    if (hasDialog) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing) closeRef.current();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [hasDialog]);
+  // 안쪽 확인 창이 열려 있으면 그 창이 Esc를 받는다.
+  useEscapeKey(close, !hasDialog);
 
   const label = isEdit ? "글 고치기" : "글쓰기";
   return (

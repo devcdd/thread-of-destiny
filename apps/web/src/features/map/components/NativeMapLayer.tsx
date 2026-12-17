@@ -6,6 +6,7 @@ import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetP
 import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "@/features/map/mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 // iOS 앱의 네이티브 카카오 지도(apps/ios/ThreadOfDestiny/NativeMap.swift)에 무엇을 어디에 그릴지 보낸다.
 // 지도는 웹뷰 밑에 깔려서, 이 화면의 지도 칸과 문서 배경이 투명한 동안 비쳐 보인다. 마커의 생김새는 mapSprites가 웹 컴포넌트로 만든다.
@@ -141,8 +142,7 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
   }, []);
 
   // 지도 칸의 자리와 그 위에 뜬 웹 버튼(data-map-block)의 자리. 버튼이 없는 곳을 누르면 앱이 지도로 넘긴다.
-  const isBlockedRef = useRef(isBlocked);
-  isBlockedRef.current = isBlocked;
+  const isBlockedRef = useLatestRef(isBlocked);
   const sentLayout = useRef("");
   const syncLayout = useRef(() => {});
   syncLayout.current = () => {

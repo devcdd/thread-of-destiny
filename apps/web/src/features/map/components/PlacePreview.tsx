@@ -3,11 +3,10 @@ import { createPortal } from "react-dom";
 import type { ILatLng } from "@/shared/api/types";
 import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps } from "@/shared/lib/kakaoMap";
 import { cx } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 // 웹 카카오 지도의 확대 단계 3(축척 50m쯤). 골목과 건물 이름이 보여서 고른 곳이 맞는지 알아볼 수 있다.
 const PREVIEW_LEVEL = 3;
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /** 고른 곳을 찍은 바늘 모양 표시. 바늘 끝이 좌표에 놓인다 */
 const PreviewPin = () => (

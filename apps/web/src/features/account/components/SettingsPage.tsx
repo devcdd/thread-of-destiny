@@ -12,6 +12,7 @@ import { NotificationRow, QuietModeRow } from "./NotificationRow";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 interface ISettingsPageProps {
   user: IUser;
@@ -143,7 +144,7 @@ export const SettingsPage = ({
     setDeleteError(undefined);
     onDeleteAccount().catch(reason => {
       haptic("error");
-      setDeleteError(reason instanceof Error ? reason.message : String(reason));
+      setDeleteError(errorText(reason));
       setIsDeleting(false);
     });
   };

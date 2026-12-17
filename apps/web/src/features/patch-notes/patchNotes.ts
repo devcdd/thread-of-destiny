@@ -1,4 +1,5 @@
 import type { IPatchNote } from "./api";
+import { storage } from "@/shared/lib/storage";
 
 const SEEN_KEY = "tod.patchNotesSeen";
 
@@ -8,20 +9,10 @@ export const hasUnseenPatch = (seenDay: string | null, notes: IPatchNote[]) => {
   return latest !== undefined && (seenDay === null || seenDay < latest);
 };
 
-export const readPatchNotesSeen = () => {
-  try {
-    return localStorage.getItem(SEEN_KEY);
-  } catch {
-    return null;
-  }
-};
+export const readPatchNotesSeen = () => storage.get(SEEN_KEY);
 
 export const markPatchNotesSeen = (notes: IPatchNote[]) => {
   const latest = notes[0]?.day;
   if (latest === undefined) return;
-  try {
-    localStorage.setItem(SEEN_KEY, latest);
-  } catch {
-    // 저장하지 못하면 다음에 점이 한 번 더 보일 뿐이다.
-  }
+  storage.set(SEEN_KEY, latest);
 };

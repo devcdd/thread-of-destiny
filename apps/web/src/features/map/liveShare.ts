@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { shareLive, stopLive } from "./api";
 import { type ILatLng } from "@/shared/api/types";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 // 상대 화면이 자연스럽게 따라오면서도 걸을 때마다 요청이 몰리지 않게, 위치가 바뀌어도 이 간격보다 자주 보내지 않는다.
 const SEND_GAP_MS = 3_000;
@@ -26,8 +27,7 @@ export const useLiveShare = (isSharing: boolean, position: ILatLng | undefined, 
   latestRef.current = position && { lat: position.lat, lng: position.lng, heading };
   const sentRef = useRef<TLive & { at: number }>(undefined);
   const trailingRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+  const onErrorRef = useLatestRef(onError);
 
   const sendRef = useRef((force: boolean) => {
     const latest = latestRef.current;

@@ -6,11 +6,10 @@ import { haptic } from "@/shared/lib/haptics";
 import { useClearMyLocationMutation, useSetMyLocationMutation } from "@/features/account/mutations";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { Button, cx } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 // 두 줄의 장소 이름이 같은 자리에서 시작하게 이름 칸의 폭을 맞춘다.
 const WHO = "w-14 shrink-0 truncate text-[0.85rem] text-muted";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /** 설정의 내 위치 칸. 주소나 장소를 찾아 고르면 지도로 미리 보여 주고 확인하면 저장하며, 상대가 등록한 위치와 두 사람 사이 거리를 같이 보여 준다 */
 export const LocationSetting = ({

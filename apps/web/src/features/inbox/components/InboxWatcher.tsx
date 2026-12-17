@@ -1,31 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { TPushKind } from "@/shared/api/types";
 import { inboxToastMessage, itemsToToast, openInboxItem } from "@/features/inbox/inboxToast";
-import { getAppInfo, type IAppInfo } from "@/shared/lib/nativeApp";
+import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useInbox } from "@/features/inbox/queries";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
 import { useToast } from "@/shared/ui/Toast";
-
-/** 알림 권한은 앱 밖 설정에서 바뀌어서 화면으로 돌아올 때마다 다시 묻는다 */
-const useAppInfo = () => {
-  const [info, setInfo] = useState<IAppInfo>();
-  useEffect(() => {
-    let isCurrent = true;
-    const sync = () => {
-      if (document.visibilityState !== "visible") return;
-      void getAppInfo({ fresh: true }).then(info => {
-        if (isCurrent) setInfo(info);
-      });
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      isCurrent = false;
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, []);
-  return info;
-};
 
 /**
  * 화면을 보는 동안 모아보기에 새 소식이 들어오면 토스트로 알린다. 새 소식은 ChangeWatcher가 inbox 영역으로 알려 준다.
@@ -34,7 +13,7 @@ const useAppInfo = () => {
 export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: readonly TPushKind[] }) => {
   const toast = useToast();
   const { data } = useInbox();
-  const appInfo = useAppInfo();
+  const appInfo = useAppInfo().info;
   const pushPermission = appInfo?.pushPermission;
   const quietPush = appInfo?.capabilities.includes("quietPush") ?? false;
   const [isPokeOpen, setIsPokeOpen] = useState(false);

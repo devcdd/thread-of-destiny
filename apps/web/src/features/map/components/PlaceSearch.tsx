@@ -10,10 +10,10 @@ import { FlagIcon, LocateIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { Button } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 const QUERY_MAX = 60;
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 export const formatPlaceDistance = (meters: number) => (meters < 1000 ? `${meters}m` : `${(meters / 1000).toFixed(meters < 10_000 ? 1 : 0)}km`);
 
@@ -86,8 +86,7 @@ export const PlaceSearch = ({ near, nearStatus, onAskNear, onPick, onQueryChange
     listRef.current?.scrollTo({ top: 0 });
   }, [places]);
   const searchedRef = useRef<string>(memo?.places ? memo.query.trim() : undefined);
-  const nearRef = useRef(near);
-  nearRef.current = near;
+  const nearRef = useLatestRef(near);
 
   const search = async (text: string) => {
     setIsBusy(true);

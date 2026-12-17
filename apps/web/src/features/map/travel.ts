@@ -1,3 +1,4 @@
+import { storage } from "@/shared/lib/storage";
 export type TTravelerId = "turtle" | "rabbit" | "bolt" | "pigeon" | "eagle" | "train" | "plane" | "rocket" | "light";
 
 export interface ITraveler {
@@ -172,21 +173,9 @@ export const labelAway = (from: IPoint, to: IPoint, ratio: number, otherRatio: n
 const seenTripKey = (userId: string) => `tod.mapSeenTrip.${userId}`;
 
 /** 상대가 보낸 것을 지도에서 봤다고 기기에 남긴다. 이것저것 탭의 지도 보기 버튼이 빨간 점을 끈다 */
-export const markTripSeen = (userId: string, tripId: string) => {
-  try {
-    localStorage.setItem(seenTripKey(userId), tripId);
-  } catch {
-    // 저장소가 막힌 브라우저에서는 점이 남아 있을 뿐이다.
-  }
-};
+export const markTripSeen = (userId: string, tripId: string) => storage.set(seenTripKey(userId), tripId);
 
-const seenTripOf = (userId: string) => {
-  try {
-    return localStorage.getItem(seenTripKey(userId));
-  } catch {
-    return null;
-  }
-};
+const seenTripOf = (userId: string) => storage.get(seenTripKey(userId));
 
 /** 상대가 보낸 것이 아직 가는 중이고 내가 지도에서 보지 않았는지 */
 export const isPartnerTripUnseen = (

@@ -38,6 +38,9 @@ import { useToast } from "@/shared/ui/Toast";
 import { AddBadgeIcon, EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
+import { useNow } from "@/shared/hooks/useNow";
 
 const goBack = goBackOr("/settings");
 
@@ -69,8 +72,6 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
   }
 };
 const FALLBACK_THREAD = "#c4463c";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 // 폴리라인은 #xxxxxx 꼴의 색만 받아서 테마의 실 색을 계산된 값으로 읽는다.
 const threadColor = () => {
@@ -221,18 +222,15 @@ const TripMarker = ({
   const { arrived, isPaused, isBoosting, isOtherAhead } = shown;
   const { startedAt, arrivesAt, from, to } = trip;
   // 마커를 옮길 때마다 읽기만 해서, 바뀌어도 마커를 다시 만들지 않게 ref로 넘긴다.
-  const regionsRef = useRef(trip.regions);
-  regionsRef.current = trip.regions;
-  const otherRef = useRef(other);
-  otherRef.current = other;
+  const regionsRef = useLatestRef(trip.regions);
+  const otherRef = useLatestRef(other);
   const otherKey = other ? [other.id, other.startedAt, other.arrivesAt, ...(other.pauses ?? [])].join(",") : "";
   // 배열은 받을 때마다 새로 만들어져서, 내용이 같으면 마커를 다시 만들지 않게 글자로 비교한다.
   const pausesKey = (trip.pauses ?? []).join(",");
   const metAt = meeting?.metAt;
   const metLat = meeting?.at.lat;
   const metLng = meeting?.at.lng;
-  const followedRef = useRef(isFollowed);
-  followedRef.current = isFollowed;
+  const followedRef = useLatestRef(isFollowed);
   const wakeRef = useRef<() => void>(undefined);
 
   useEffect(() => {
@@ -434,13 +432,8 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
   const measureRef = useRef<HTMLDivElement>(null);
   const [hostWidth, setHostWidth] = useState(0);
   const [isCompact, setCompact] = useState(false);
-  const [now, setNow] = useState(() => Date.now() + clockOffset);
-  useEffect(() => {
-    setNow(Date.now() + clockOffset);
-    // 지역과 테두리는 천천히 바뀌어서 1초마다 다시 봐도 충분하다.
-    const timer = window.setInterval(() => setNow(Date.now() + clockOffset), 1000);
-    return () => clearInterval(timer);
-  }, [clockOffset]);
+  // 지역과 테두리는 천천히 바뀌어서 1초마다 다시 봐도 충분하다.
+  const now = useNow(1000, clockOffset);
 
   const items = [...trips]
     .sort((a, b) => Number(b.fromMe) - Number(a.fromMe))
@@ -827,7 +820,6 @@ export const MapPage = ({
     observer.observe(container);
     return () => observer.disconnect();
   }, [maps]);
-
 
   // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다.
   const partnerTripId = trips.find(trip => !trip.fromMe)?.id;

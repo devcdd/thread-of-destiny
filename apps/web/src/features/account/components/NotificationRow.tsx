@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { type TPushKind } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { useSetPushMutedMutation, useSetQuietModeMutation } from "@/features/account/mutations";
-import { getAppInfo, nativeApp, supports, type IAppInfo } from "@/shared/lib/nativeApp";
+import { nativeApp, supports, type IAppInfo } from "@/shared/lib/nativeApp";
+import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { registerPush } from "@/features/account/push";
 import { useMe } from "@/features/account/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
@@ -145,21 +146,14 @@ const ToggleGroup = ({
 /** 앱에서는 기기 알림 권한도 보여 준다. 웹은 브라우저 푸시가 없어서 종류별 설정만 있고, 콕 찌르기 토스트가 이 값을 따른다 */
 export const NotificationRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
   const me = useMe().data;
-  const [info, setInfo] = useState<IAppInfo>();
+  // 설정 앱에 다녀오면 바뀐 권한을 다시 읽는다.
+  const { info, refresh } = useAppInfo();
   const [canOpenSettings, setCanOpenSettings] = useState(false);
   const pushMuted = useSetPushMutedMutation();
   const isSaving = pushMuted.isPending;
 
   useEffect(() => {
-    const refresh = () => void getAppInfo({ fresh: true }).then(setInfo);
-    refresh();
     void supports("openSettings").then(setCanOpenSettings);
-    // 설정 앱에 다녀오면 바뀐 권한을 다시 읽는다.
-    const handleVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    document.addEventListener("visibilitychange", handleVisible);
-    return () => document.removeEventListener("visibilitychange", handleVisible);
   }, []);
 
   if (!me?.couple) return null;
@@ -178,7 +172,7 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
         <div className="mb-3">
           <p className="mb-2 text-[0.9rem]">{PERMISSION_LABELS[info.pushPermission]}</p>
           {info.pushPermission === "notDetermined" ? (
-            <Button onClick={() => void registerPush().then(() => getAppInfo({ fresh: true }).then(setInfo))}>알림 켜기</Button>
+            <Button onClick={() => void registerPush().then(refresh)}>알림 켜기</Button>
           ) : (
             <button
               type="button"

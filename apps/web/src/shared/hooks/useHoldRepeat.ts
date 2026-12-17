@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { HOLD_DELAY_MS, HOLD_MAX, startHoldRepeat } from "@/shared/lib/holdRepeat";
+import { useLatestRef } from "./useLatestRef";
 
 /**
  * 버튼을 꾹 누르고 있으면 onStep을 점점 빠르게 되풀이한다. 돌려준 핸들러를 버튼에 펼쳐 붙인다.
@@ -9,8 +10,7 @@ import { HOLD_DELAY_MS, HOLD_MAX, startHoldRepeat } from "@/shared/lib/holdRepea
  * 스크롤되는 화면에 놓인 버튼에는 ref도 붙인다. 꾹 누르는 중에 손가락이 움직여도 스크롤로 넘어가 끊기지 않게 한다
  */
 export const useHoldRepeat = (onStep: () => void, firstStep = 0, max = HOLD_MAX) => {
-  const onStepRef = useRef(onStep);
-  onStepRef.current = onStep;
+  const onStepRef = useLatestRef(onStep);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stopRepeatRef = useRef<() => void>(undefined);
   const repeatedRef = useRef(false);

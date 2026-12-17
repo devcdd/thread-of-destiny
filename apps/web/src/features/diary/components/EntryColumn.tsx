@@ -31,6 +31,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, cx, Modal, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
+import { useDismiss } from "@/shared/hooks/useDismiss";
 
 interface IEntryColumnProps {
   owner: IUser;
@@ -148,21 +149,7 @@ const MENU_ITEM = "px-4 py-2 text-left text-[0.9rem] hover:bg-ink/5";
 const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setIsOpen(false);
-    };
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
+  useDismiss(ref, isOpen, () => setIsOpen(false), { escape: true });
   const pick = (action: () => void) => () => {
     setIsOpen(false);
     action();

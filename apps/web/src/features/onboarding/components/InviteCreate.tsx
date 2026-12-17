@@ -10,6 +10,8 @@ import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, DateInput } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
 import { OpenInApp } from "./OpenInApp";
+import { errorText } from "@/shared/lib/errorText";
+import { useNow } from "@/shared/hooks/useNow";
 
 const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
 
@@ -24,7 +26,7 @@ const remainingText = (expiresAt: string, now: number) => {
 /** 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다 */
 export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () => void }) => {
   const [invite, setInvite] = useState<IInvite>();
-  const [now, setNow] = useState(Date.now());
+  const now = useNow();
   const [error, setError] = useState<string>();
   const createInvite = useCreateInviteMutation();
   const [startedOn, setStartedOn] = useState("");
@@ -56,11 +58,6 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
         setStartedOn(current => current || (mine.startedOn ?? ""));
       })
       .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
   }, []);
 
   const isExpired = invite ? Date.parse(invite.expiresAt) <= now : false;
@@ -112,7 +109,7 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
               type="button"
               onClick={() =>
                 void shareInviteToKakao(url, user.nickname).catch(reason =>
-                  setError(reason instanceof Error ? reason.message : String(reason)),
+                  setError(errorText(reason)),
                 )
               }
               className={KAKAO_BUTTON}

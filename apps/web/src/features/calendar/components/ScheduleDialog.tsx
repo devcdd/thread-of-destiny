@@ -10,8 +10,7 @@ import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
 import { downloadICS } from "@/features/calendar/download";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+import { errorText } from "@/shared/lib/errorText";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {

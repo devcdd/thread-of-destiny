@@ -6,8 +6,7 @@ import { useCalendarFeed } from "@/features/calendar/queries";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, Modal } from "@/shared/ui/ui";
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+import { errorText } from "@/shared/lib/errorText";
 
 const webcalOf = (url: string) => url.replace(/^https?:/, "webcal:");
 

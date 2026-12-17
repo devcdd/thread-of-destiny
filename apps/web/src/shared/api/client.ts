@@ -1,3 +1,4 @@
+import { storage } from "@/shared/lib/storage";
 /** 개발 모드 테스트 계정. solo1, solo2는 상대가 없는 새 사람이라 닉네임 설정과 초대를 시험한다 */
 export type TDevKey = "male" | "female" | "solo1" | "solo2";
 
@@ -10,23 +11,10 @@ export interface ISession {
 
 const SESSION_KEY = "tod.session";
 
-export const loadSession = (): ISession | undefined => {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as ISession) : undefined;
-  } catch {
-    return undefined;
-  }
-};
+export const loadSession = () => storage.getJson<ISession>(SESSION_KEY);
 
-export const saveSession = (session: ISession | undefined) => {
-  try {
-    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch {
-    // 저장소를 못 쓰는 환경에서는 새로 고치면 다시 로그인한다.
-  }
-};
+// 저장소를 못 쓰는 환경에서는 새로 고치면 다시 로그인한다.
+export const saveSession = (session: ISession | undefined) => storage.setJson(SESSION_KEY, session);
 
 export class ApiError extends Error {
   constructor(

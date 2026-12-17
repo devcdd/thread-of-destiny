@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ILatLng } from "@/shared/api/types";
 import type { IMapFlag, TFlagMark } from "@/features/map/api";
@@ -9,6 +9,8 @@ import { MyLocationDot } from "./mapMarkers";
 import { FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
+import { useDismiss } from "@/shared/hooks/useDismiss";
 
 /** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식이다 */
 export type TMapLayer = "travel" | "flag" | "food";
@@ -197,27 +199,12 @@ export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 �
 /** 고른 표시 중 하나라도 단 깃발만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
 export const matchesFlagFilter = (flag: IMapFlag, filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => flag.marks?.includes(mark));
 
-/** 열려 있는 동안 ref 바깥을 누르면 닫는다 */
-export const useDismiss = (ref: RefObject<HTMLElement | null>, isOpen: boolean, onClose: () => void) => {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!isOpen) return;
-    const dismiss = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) closeRef.current();
-    };
-    document.addEventListener("pointerdown", dismiss, true);
-    return () => document.removeEventListener("pointerdown", dismiss, true);
-  }, [ref, isOpen]);
-};
-
 /** 카카오 JavaScript 지도 위의 내 위치 점. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
 export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; heading: number | undefined; color?: string }) => {
   const [holder] = useState(() => document.createElement("div"));
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
   const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 1 });
-  const atRef = useRef(at);
-  atRef.current = at;
+  const atRef = useLatestRef(at);
   useEffect(() => {
     const overlay = makeOverlay(atRef.current);
     overlayRef.current = overlay;

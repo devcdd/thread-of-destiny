@@ -3,6 +3,7 @@ import { completeKakaoLogin } from "@/features/auth/kakaoLogin";
 import { navigate } from "@/app/router";
 import { Button } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
+import { errorText } from "@/shared/lib/errorText";
 
 /** /auth/kakao — 카카오 로그인을 마치고 돌아온 화면. code를 세션으로 바꾸고 보던 곳으로 돌아간다 */
 export const KakaoCallback = ({ onSignedIn }: { onSignedIn: () => Promise<void> }) => {
@@ -17,7 +18,7 @@ export const KakaoCallback = ({ onSignedIn }: { onSignedIn: () => Promise<void> 
         await onSignedIn();
         navigate(returnTo, { replace: true });
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+      .catch(reason => setError(errorText(reason)));
   }, [onSignedIn]);
 
   return (

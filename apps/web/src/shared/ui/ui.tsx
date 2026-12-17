@@ -4,6 +4,7 @@ import { inkOf } from "@/shared/lib/colors";
 import { rememberViewportHeight } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
 import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -192,13 +193,7 @@ export const Modal = ({
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dismissible) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, dismissible]);
+  useEscapeKey(onClose, dismissible);
   return (
     <div
       className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"

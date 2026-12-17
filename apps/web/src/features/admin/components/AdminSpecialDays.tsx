@@ -7,6 +7,7 @@ import { queryKeys } from "@/shared/api/queryClient";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Segmented } from "@/shared/ui/ui";
 import { ConfirmModal } from "./ConfirmModal";
+import { errorText } from "@/shared/lib/errorText";
 
 const specialDaysKey = [...queryKeys.admin, "special-days"] as const;
 
@@ -18,8 +19,6 @@ const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 const daysIn = (month: number) => new Date(2024, month, 0).getDate();
 
 const whenOf = (day: IAdminSpecialDay) => (day.sourceName !== null ? `천문연 '${day.sourceName}'` : `매년 ${day.month}월 ${day.day}일`);
-
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /** 모든 커플의 캘린더에 보이는 기념일과 잡절. 사용자가 캘린더 설정에서 기념일 표시를 켜야 보인다 */
 export const AdminSpecialDays = () => {

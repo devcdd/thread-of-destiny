@@ -15,6 +15,7 @@ import {
   type IRecording,
 } from "@/features/diary/voice";
 import { CloseIcon, cx } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
 
 export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
@@ -337,7 +338,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
             ? { kind: "denied" }
             : {
                 kind: "failed",
-                message: reason instanceof Error ? reason.message : String(reason),
+                message: errorText(reason),
               },
         );
       });
@@ -386,7 +387,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
       .catch(reason =>
         setState({
           kind: "failed",
-          message: reason instanceof Error ? reason.message : String(reason),
+          message: errorText(reason),
         }),
       );
   };
@@ -399,7 +400,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
     onSend(state.recording)
       .catch(reason => {
         haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
+        setError(errorText(reason));
       })
       .finally(() => setIsSending(false));
   };

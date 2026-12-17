@@ -61,6 +61,8 @@ import { useFont, useHandFont, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
+import { errorText } from "@/shared/lib/errorText";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 // 매번 새 빈 배열을 넘기면 InboxWatcher가 받을 때마다 다시 견준다.
 const NO_MUTED: TPushKind[] = [];
@@ -197,7 +199,7 @@ const AppBody = () => {
       clearAllDrafts();
       await resetAll();
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : String(reason));
+      setActionError(errorText(reason));
     }
   };
 
@@ -225,7 +227,7 @@ const AppBody = () => {
       })
       .catch(reason => {
         joinedByMeRef.current = false;
-        setJoinError(reason instanceof Error ? reason.message : String(reason));
+        setJoinError(errorText(reason));
       });
   }, [pendingCode]);
 
@@ -292,8 +294,7 @@ const AppBody = () => {
   const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0) + (unopenedData?.petGifts?.length ?? 0);
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
-  const nativeBarRef = useRef(nativeBar);
-  nativeBarRef.current = nativeBar;
+  const nativeBarRef = useLatestRef(nativeBar);
   // 화면이 옆으로 빠지며 탭 첫 화면으로 돌아갈 때는 다 빠지기를 기다리지 않고 손을 떼거나 뒤로 가기를 누른 순간 탭바를 올려서 두 움직임이 이어지게 한다.
   // 앱이 직접 밀 때는 밀기 시작할 때 불러서, 미는 동안 탭바가 앞 화면과 같이 보인다.
   // 탭바만 바꿔서 bar만 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
