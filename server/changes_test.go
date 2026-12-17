@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -224,5 +225,34 @@ func TestChangeLogCountsOpenStreams(t *testing.T) {
 	c.unsubscribe("couple", first)
 	if got := c.streams("admin"); got != (streamSnapshot{Streams: 1, Couples: 1}) {
 		t.Fatalf("닫은 스트림은 빼야 합니다: %+v", got)
+	}
+}
+
+func TestChangesStreamEndsWhenServerStops(t *testing.T) {
+	a := &app{now: time.Now, stopping: make(chan struct{})}
+	couple := "couple"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler(a.handleChangesStream).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	first := make([]byte, 5)
+	if _, err := io.ReadFull(res.Body, first); err != nil || string(first) != "data:" {
+		t.Fatalf("열자마자 번호를 보내야 합니다: %q %v", first, err)
+	}
+	close(a.stopping)
+	if _, err := io.Copy(io.Discard, res.Body); err != nil {
+		t.Fatalf("서버를 끄면 스트림이 제 발로 끝나야 합니다: %v", err)
 	}
 }

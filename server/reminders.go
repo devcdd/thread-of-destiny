@@ -15,22 +15,7 @@ const (
 	reminderGrace = 30 * time.Minute
 )
 
-// runScheduleReminders는 알릴 때가 된 일정을 찾아 일정 주인에게 알린다. 서버가 꺼질 때까지 돈다.
-func (a *app) runScheduleReminders(ctx context.Context) {
-	ticker := time.NewTicker(reminderTick)
-	defer ticker.Stop()
-	for {
-		if err := a.sendDueReminders(ctx); err != nil {
-			log.Printf("reminders: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
+// sendDueReminders는 알릴 때가 된 일정을 찾아 일정 주인에게 알린다.
 func (a *app) sendDueReminders(ctx context.Context) error {
 	// 보낸 것으로 먼저 표시하고 그 행만 보낸다. 서버가 여러 대여도 같은 알림이 두 번 가지 않는다.
 	rows, err := a.db.Query(ctx, `

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -47,22 +46,7 @@ func petLowGaugesOf(cares []petCare, now time.Time) map[string]time.Time {
 	return low
 }
 
-// runPetAlerts는 성별을 골라 키우기 시작한 캐릭터의 게이지를 보고, 떨어진 게이지를 상대에게 알린다. 서버가 꺼질 때까지 돈다.
-func (a *app) runPetAlerts(ctx context.Context) {
-	ticker := time.NewTicker(petAlertTick)
-	defer ticker.Stop()
-	for {
-		if err := a.sendPetAlerts(ctx); err != nil {
-			log.Printf("pet alerts: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
+// sendPetAlerts는 성별을 골라 키우기 시작한 캐릭터의 게이지를 보고, 떨어진 게이지를 상대에게 알린다.
 func (a *app) sendPetAlerts(ctx context.Context) error {
 	rows, err := a.db.Query(ctx, `select u.id::text, u.nickname, p.id::text from users u
 		join users p on p.couple_id = u.couple_id and p.id <> u.id

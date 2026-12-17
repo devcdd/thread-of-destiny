@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -30,21 +29,6 @@ var holidayDisplayNames = strings.NewReplacer("1월1일", "신정", "기독탄�
 type holiday struct {
 	Day  string `json:"day"`
 	Name string `json:"name"`
-}
-
-func (a *app) runHolidayRefresh(ctx context.Context) {
-	ticker := time.NewTicker(holidayRefreshTick)
-	defer ticker.Stop()
-	for {
-		if err := a.refreshHolidays(ctx); err != nil {
-			log.Printf("공휴일 받기: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
 }
 
 // refreshHolidays는 작년부터 내년까지 공휴일과, 기념일과 잡절을 받아 해마다 통째로 바꾼다.

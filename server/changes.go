@@ -328,6 +328,8 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) error 
 		select {
 		case <-r.Context().Done():
 			return nil
+		case <-a.stopping:
+			return nil
 		case <-end.C:
 			return nil
 		case <-sub.wake:

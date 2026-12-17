@@ -235,37 +235,19 @@ func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, u)
 }
 
-// runAccountPurge는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다. 서버가 꺼질 때까지 돈다.
-// 오래된 접속일 기록과 refresh token도 같은 주기로 지운다.
-func (a *app) runAccountPurge(ctx context.Context) {
-	ticker := time.NewTicker(time.Hour)
-	defer ticker.Stop()
-	for {
-		rows, err := a.db.Query(ctx, `select id::text from users where deletion_requested_at <= now() - make_interval(days => $1)`, accountGraceDays)
-		if err == nil {
-			var ids []string
-			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
-			for _, id := range ids {
-				if _, err := a.purgeUser(ctx, id, false); err != nil {
-					log.Printf("purge %s: %v", id, err)
-				}
-			}
-		}
-		if err != nil {
-			log.Printf("purge: %v", err)
-		}
-		if err := a.pruneActiveDays(ctx); err != nil {
-			log.Printf("prune active days: %v", err)
-		}
-		if err := a.pruneRefreshTokens(ctx); err != nil {
-			log.Printf("prune refresh tokens: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
+// purgeLeftAccounts는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다.
+func (a *app) purgeLeftAccounts(ctx context.Context) error {
+	rows, err := a.db.Query(ctx, `select id::text from users where deletion_requested_at <= now() - make_interval(days => $1)`, accountGraceDays)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, id := range ids {
+		if _, err := a.purgeUser(ctx, id, false); err != nil {
+			log.Printf("purge %s: %v", id, err)
 		}
 	}
+	return err
 }
 
 // purgeUser는 탈퇴를 신청한 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.

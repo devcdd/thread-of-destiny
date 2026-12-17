@@ -192,16 +192,14 @@ func (a *app) discardDraftPhotos(ctx context.Context, userID string, d day) erro
 }
 
 // expireDraftPhotos는 올려 두고 남기지 않은 지 오래된 사진을 지운다.
-func (a *app) expireDraftPhotos(ctx context.Context) {
+func (a *app) expireDraftPhotos(ctx context.Context) error {
 	rows, err := a.db.Query(ctx, `delete from draft_photos where created_at < $1 returning id::text`, a.now().Add(-draftPhotoTTL))
 	if err != nil {
-		log.Printf("draft photo expire: %v", err)
-		return
+		return err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		log.Printf("draft photo expire: %v", err)
-		return
+		return err
 	}
 	for _, id := range ids {
 		a.removePhotoFiles(id)
@@ -209,4 +207,5 @@ func (a *app) expireDraftPhotos(ctx context.Context) {
 	if len(ids) > 0 {
 		log.Printf("draft photo expire: 남기지 않은 사진 %d장을 지웠습니다", len(ids))
 	}
+	return nil
 }

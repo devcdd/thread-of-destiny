@@ -46,6 +46,8 @@ type app struct {
 	// 요청이 끝난 뒤에 뒤에서 도는 알림. 테스트가 스키마를 지우기 전에 기다려서, 종 목록에 쓰는 것과 부딪혀 데드락이 나지 않게 한다.
 	notifying sync.WaitGroup
 	startedAt time.Time
+	// 서버를 끄기 시작하면 닫힌다. SSE처럼 스스로 끝나지 않는 연결이 보고 물러난다. nil이면 닫히지 않는다.
+	stopping chan struct{}
 	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
 	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
@@ -63,6 +65,7 @@ func newApp(cfg config, db *pgxpool.Pool) *app {
 		httpClient:         &http.Client{Timeout: 10 * time.Second},
 		now:                time.Now,
 		startedAt:          time.Now(),
+		stopping:           make(chan struct{}),
 		photoSlots:         make(chan struct{}, 2),
 		uploadSlots:        make(chan struct{}, 6),
 		searchLimiter:      newRateLimiter(30, time.Minute),
@@ -101,17 +104,4 @@ func (a *app) prepare(ctx context.Context, resetSeed bool) error {
 		log.Print("더미 데이터를 다시 넣었습니다")
 	}
 	return nil
-}
-
-// jobs는 서버가 켜져 있는 동안 뒤에서 도는 주기 작업이다.
-func (a *app) jobs() []func(context.Context) {
-	return []func(context.Context){
-		a.runScheduleReminders,
-		a.runPetAlerts,
-		a.runMapMeetings,
-		a.runTripRegionFill,
-		a.runHolidayRefresh,
-		a.runAccountPurge,
-		a.runPhotoSweep,
-	}
 }

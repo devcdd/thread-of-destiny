@@ -34,7 +34,7 @@ func TestSweepPhotoDir(t *testing.T) {
 		}
 	}
 	var asked []string
-	removed, err := sweepPhotoDir(dir, now, func(ids []string) (map[string]bool, error) {
+	removed, err := sweepDir(dir, photoFileOnDisk, now, func(ids []string) (map[string]bool, error) {
 		asked = ids
 		return map[string]bool{kept: true}, nil
 	})

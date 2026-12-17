@@ -244,46 +244,31 @@ var photoFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 // 이보다 새 파일은 지우지 않는다. 업로드는 파일을 먼저 쓰고 DB에 커밋해서, 막 쓴 파일은 아직 DB에 없을 수 있다.
 const orphanPhotoMinAge = time.Hour
 
-// 사진이나 음성 댓글 행을 지운 뒤 파일 삭제가 실패하거나 그 사이 서버가 꺼지면 파일만 남는다. runPhotoSweep은 하루에 한 번 이런 파일을 지운다.
-func (a *app) runPhotoSweep(ctx context.Context) {
-	ticker := time.NewTicker(24 * time.Hour)
-	defer ticker.Stop()
-	for {
-		a.expireDraftPhotos(ctx)
-		removed, err := sweepPhotoDir(a.cfg.PhotoDir, a.now(), func(ids []string) (map[string]bool, error) {
-			rows, err := a.db.Query(ctx, `select id::text from entry_photos where id = any($1::uuid[])
-				union all select id::text from draft_photos where id = any($1::uuid[])
-				union all select photo_id::text from food_items where photo_id = any($1::uuid[])`, ids)
-			if err != nil {
-				return nil, err
-			}
-			found, err := pgx.CollectRows(rows, pgx.RowTo[string])
-			known := make(map[string]bool, len(found))
-			for _, id := range found {
-				known[id] = true
-			}
-			return known, err
-		})
-		if err != nil {
-			log.Printf("photo sweep: %v", err)
-		} else if removed > 0 {
-			log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
-		}
-		if removed, err := a.sweepVoices(ctx); err != nil {
-			log.Printf("voice sweep: %v", err)
-		} else if removed > 0 {
-			log.Printf("voice sweep: DB에 없는 녹음 파일 %d개를 지웠습니다", removed)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
+// sweepPhotos는 DB에 없는 사진 파일을 지운다. 사진 행을 지운 뒤 파일 삭제가 실패하거나 그 사이 서버가 꺼지면 파일만 남는다.
+func (a *app) sweepPhotos(ctx context.Context) error {
+	removed, err := sweepDir(a.cfg.PhotoDir, photoFileOnDisk, a.now(), a.idsIn(ctx, `select id::text from entry_photos where id = any($1::uuid[])
+		union all select id::text from draft_photos where id = any($1::uuid[])
+		union all select photo_id::text from food_items where photo_id = any($1::uuid[])`))
+	if removed > 0 {
+		log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
 	}
+	return err
 }
 
-func sweepPhotoDir(dir string, now time.Time, known func(ids []string) (map[string]bool, error)) (int, error) {
-	return sweepDir(dir, photoFileOnDisk, now, known)
+// idsIn은 sweepDir에 넘길 known을 만든다. query는 $1(uuid[])에 든 id 가운데 DB에 있는 것을 고른다.
+func (a *app) idsIn(ctx context.Context, query string) func(ids []string) (map[string]bool, error) {
+	return func(ids []string) (map[string]bool, error) {
+		rows, err := a.db.Query(ctx, query, ids)
+		if err != nil {
+			return nil, err
+		}
+		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		known := make(map[string]bool, len(found))
+		for _, id := range found {
+			known[id] = true
+		}
+		return known, err
+	}
 }
 
 // sweepDir는 dir에서 pattern 꼴이고 orphanPhotoMinAge보다 오래됐는데 known이 모르는 id의 파일을 지운다. pattern의 첫 묶음이 id다.

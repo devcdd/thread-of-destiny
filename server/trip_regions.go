@@ -179,21 +179,6 @@ func (a *app) tripRegionsFor(ctx context.Context, q queryer, coupleID string, fr
 // 출발할 때 구간을 못 구했거나 이 기능보다 먼저 출발한 것을 이 간격마다 다시 채운다.
 const tripRegionFillTick = 10 * time.Minute
 
-func (a *app) runTripRegionFill(ctx context.Context) {
-	ticker := time.NewTicker(tripRegionFillTick)
-	defer ticker.Stop()
-	for {
-		if err := a.fillTripRegions(ctx); err != nil {
-			log.Printf("찾아가기 지역 채우기: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
 // fillTripRegions는 가는 중인데 구간이 빈 찾아가기에 구간을 채우고, 두 사람 화면이 지도를 다시 받게 알린다.
 func (a *app) fillTripRegions(ctx context.Context) error {
 	if a.cfg.KakaoRESTAPIKey == "" {

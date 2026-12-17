@@ -116,12 +116,11 @@ func (a *app) handleStopLive(w http.ResponseWriter, r *http.Request) error {
 }
 
 // sweepLiveLocations는 오래 새 위치가 오지 않은 공유를 지우고, 상대 화면에서도 사라지게 그 커플에 알린다.
-func (a *app) sweepLiveLocations(ctx context.Context) {
+func (a *app) sweepLiveLocations(ctx context.Context) error {
 	now := a.now()
 	rows, err := a.db.Query(ctx, `delete from live_locations where updated_at <= $1 returning couple_id::text, user_id::text`, now.Add(-liveLocationStale))
 	if err != nil {
-		log.Printf("sweep live locations: %v", err)
-		return
+		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -131,4 +130,5 @@ func (a *app) sweepLiveLocations(ctx context.Context) {
 			a.changes.bump(coupleID, "", now, areaMap)
 		}
 	}
+	return nil
 }

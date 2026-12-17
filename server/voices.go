@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -188,17 +189,11 @@ func (a *app) handleGetVoice(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (a *app) sweepVoices(ctx context.Context) (int, error) {
-	return sweepDir(a.voiceDir(), voiceFileOnDisk, a.now(), func(ids []string) (map[string]bool, error) {
-		rows, err := a.db.Query(ctx, `select voice_id::text from comments where voice_id = any($1::uuid[])`, ids)
-		if err != nil {
-			return nil, err
-		}
-		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		known := make(map[string]bool, len(found))
-		for _, id := range found {
-			known[id] = true
-		}
-		return known, err
-	})
+// sweepVoices는 DB에 없는 녹음 파일을 지운다.
+func (a *app) sweepVoices(ctx context.Context) error {
+	removed, err := sweepDir(a.voiceDir(), voiceFileOnDisk, a.now(), a.idsIn(ctx, `select voice_id::text from comments where voice_id = any($1::uuid[])`))
+	if removed > 0 {
+		log.Printf("voice sweep: DB에 없는 녹음 파일 %d개를 지웠습니다", removed)
+	}
+	return err
 }

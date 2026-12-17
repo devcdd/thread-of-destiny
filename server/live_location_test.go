@@ -75,7 +75,9 @@ func TestLiveLocation(t *testing.T) {
 	if state, _ := a.mapStateOf(context.Background(), a.db, partner); state.PartnerLive != nil {
 		t.Fatalf("오래된 위치는 보이면 안 된다: %+v", state.PartnerLive)
 	}
-	a.sweepLiveLocations(context.Background())
+	if err := a.sweepLiveLocations(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if data := <-partnerSub.live; string(data) != "null" {
 		t.Fatalf("지운 공유는 null로 알려야 한다: %s", data)
 	}

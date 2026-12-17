@@ -2,13 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRedactPath(t *testing.T) {
@@ -85,5 +89,71 @@ func TestLoadConfigWarnsShortSecret(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "JWT_SECRET") {
 		t.Fatal("짧은 키는 경고를 남겨야 한다")
+	}
+}
+
+func TestRunServesUntilCanceled(t *testing.T) {
+	a := newDBApp(t)
+	var schema string
+	if err := a.db.QueryRow(context.Background(), `select current_schema()`).Scan(&schema); err != nil {
+		t.Fatal(err)
+	}
+	dsn, err := url.Parse(os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := dsn.Query()
+	q.Set("search_path", schema)
+	dsn.RawQuery = q.Encode()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	listener.Close()
+	for key, value := range map[string]string{
+		"DATABASE_URL": dsn.String(), "ADDR": addr, "PHOTO_DIR": t.TempDir(), "DEV_LOGIN": "false", "PUBLIC_ORIGIN": "",
+		"JWT_SECRET": "test-secret-test-secret-test-secret", "APNS_KEY": "", "APPLE_SIGN_IN_KEY": "", "HOLIDAY_API_KEY": "", "KAKAO_REST_API_KEY": "",
+	} {
+		t.Setenv(key, value)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, nil, strings.NewReader("")) }()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		res, err := http.Get("http://" + addr + "/api/health")
+		if err == nil {
+			res.Body.Close()
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("health: %d", res.StatusCode)
+			}
+			break
+		}
+		select {
+		case err := <-stopped:
+			t.Fatalf("서버가 켜지지 못했습니다: %v", err)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("서버가 켜지지 않았습니다: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	cancel()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatalf("끄는 신호를 받으면 오류 없이 끝나야 합니다: %v", err)
+		}
+	case <-time.After(shutdownTimeout):
+		t.Fatal("끄는 신호를 받고도 끝나지 않았습니다")
+	}
+	if _, err := http.Get("http://" + addr + "/api/health"); err == nil {
+		t.Fatal("끈 뒤에는 요청을 받지 않아야 합니다")
 	}
 }

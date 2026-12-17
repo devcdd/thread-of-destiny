@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"slices"
@@ -580,23 +579,6 @@ func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, map[string]any{"reward": reward, "points": points, "map": state})
 }
 
-// runMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다. 서버가 꺼질 때까지 돈다.
-func (a *app) runMapMeetings(ctx context.Context) {
-	ticker := time.NewTicker(mapMeetingTick)
-	defer ticker.Stop()
-	for {
-		if err := a.sendMapMeetings(ctx); err != nil {
-			log.Printf("map meetings: %v", err)
-		}
-		a.sweepLiveLocations(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
 func meetMessage(rewarded bool) string {
 	if rewarded {
 		return fmt.Sprintf("운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요. 실타래 %d개를 받았어요", meetPoints)
@@ -604,6 +586,7 @@ func meetMessage(rewarded bool) string {
 	return "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요"
 }
 
+// sendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다.
 func (a *app) sendMapMeetings(ctx context.Context) error {
 	now := a.now()
 	rows, err := a.db.Query(ctx, `select m.id::text, m.couple_id::text, ta.user_id::text, tb.user_id::text
