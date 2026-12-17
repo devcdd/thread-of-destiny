@@ -20,14 +20,21 @@ type TLive = ILatLng & { heading?: number };
 
 /**
  * isSharing인 동안 내 위치를 상대에게 보낸다. 끄거나 화면을 떠나면 멈추고 서버의 위치를 지운다.
- * 보내기에 실패하면 onError를 부른다. 다음 위치나 1분 뒤에 다시 보낸다
+ * 서버가 받으면 보낸 위치로 onSent를, 실패하면 onError를 부른다. 실패하면 다음 위치나 1분 뒤에 다시 보낸다
  */
-export const useLiveShare = (isSharing: boolean, position: ILatLng | undefined, heading: number | undefined, onError: (error: unknown) => void) => {
+export const useLiveShare = (
+  isSharing: boolean,
+  position: ILatLng | undefined,
+  heading: number | undefined,
+  onError: (error: unknown) => void,
+  onSent?: (at: ILatLng) => void,
+) => {
   const latestRef = useRef<TLive>(undefined);
   latestRef.current = position && { lat: position.lat, lng: position.lng, heading };
   const sentRef = useRef<TLive & { at: number }>(undefined);
   const trailingRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onErrorRef = useLatestRef(onError);
+  const onSentRef = useLatestRef(onSent);
 
   const sendRef = useRef((force: boolean) => {
     const latest = latestRef.current;
@@ -47,7 +54,10 @@ export const useLiveShare = (isSharing: boolean, position: ILatLng | undefined, 
       }
     }
     sentRef.current = { ...latest, at: now };
-    shareLive(latest).catch(error => onErrorRef.current(error));
+    shareLive(latest).then(
+      () => onSentRef.current?.(latest),
+      error => onErrorRef.current(error),
+    );
   });
 
   useEffect(() => {

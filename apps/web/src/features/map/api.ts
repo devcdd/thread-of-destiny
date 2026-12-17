@@ -99,7 +99,8 @@ export interface ICoupleWeather {
   partner: IWeather | null;
 }
 
-export const getWeather = () => request<ICoupleWeather>("/api/map/weather");
+/** mineLive면 내 날씨를 서버에 올린 공유 위치로 본다. 상대가 공유 중이면 상대 날씨는 늘 공유 위치로 본다 */
+export const getWeather = (mineLive: boolean) => request<ICoupleWeather>(`/api/map/weather${mineLive ? "?mine=live" : ""}`);
 
 /** 고른 수단을 상대에게 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다. 도착한 것을 아직 누르지 않았으면 409가 온다 */
 export const startTrip = (traveler: TTravelerId) =>

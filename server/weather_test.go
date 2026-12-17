@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -134,5 +135,58 @@ func TestForecastAtCachesPerIssue(t *testing.T) {
 	}
 	if got := a.forecastAt(ctx, grid, at("2026-12-17T18:50:00+09:00")); got != nil {
 		t.Fatalf("3시간 넘게 지난 예보는 버려야 하는데 %+v", *got)
+	}
+}
+
+func TestHandleGetWeatherUsesLiveLocation(t *testing.T) {
+	a := newDBApp(t)
+	now := time.Now()
+	a.now = func() time.Time { return now }
+	// 격자의 nx를 기온으로 돌려줘서 어느 자리의 날씨인지 기온만 보고 안다.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		nx := r.URL.Query().Get("nx")
+		w.Write([]byte(`{"response":{"header":{"resultCode":"00"},"body":{"items":{"item":[
+			{"category":"SKY","fcstDate":"20261217","fcstTime":"1500","fcstValue":"1"},
+			{"category":"PTY","fcstDate":"20261217","fcstTime":"1500","fcstValue":"0"},
+			{"category":"T1H","fcstDate":"20261217","fcstTime":"1500","fcstValue":"` + nx + `"}]}}}}`))
+	}))
+	defer srv.Close()
+	a.cfg.WeatherAPIKey = "key"
+	a.weatherAPIBase = srv.URL
+	a.httpClient = srv.Client()
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	for _, u := range []user{me, partner} {
+		if _, err := a.db.Exec(ctx, `update users set location_label = '서울', location_lat = 37.5665, location_lng = 126.978 where id = $1`, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(query string) coupleWeather {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, "/api/map/weather"+query, nil)
+		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, me))
+		rec := httptest.NewRecorder()
+		a.handleGetWeather(rec, r)
+		var res coupleWeather
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Mine == nil || res.Partner == nil {
+			t.Fatalf("응답 %d %s", rec.Code, rec.Body)
+		}
+		return res
+	}
+	if res := get(""); res.Mine.TempC != 60 || res.Partner.TempC != 60 {
+		t.Fatalf("공유 전에는 둘 다 등록 위치(서울)여야 한다: %+v %+v", *res.Mine, *res.Partner)
+	}
+
+	busan := `{"lat":35.1796,"lng":129.0756}`
+	for _, u := range []user{me, partner} {
+		if code := liveRequest(t, a, u, http.MethodPut, busan); code != http.StatusNoContent {
+			t.Fatalf("위치를 공유하지 못했다: %d", code)
+		}
+	}
+	if res := get(""); res.Mine.TempC != 60 || res.Partner.TempC != 98 {
+		t.Fatalf("상대는 공유 위치(부산), 나는 mine=live 없이는 등록 위치여야 한다: %+v %+v", *res.Mine, *res.Partner)
+	}
+	if res := get("?mine=live"); res.Mine.TempC != 98 {
+		t.Fatalf("mine=live면 내 공유 위치(부산)여야 한다: %+v", *res.Mine)
 	}
 }

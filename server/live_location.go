@@ -24,6 +24,20 @@ type liveLocation struct {
 	At      time.Time `json:"at"`
 }
 
+// myLiveOf는 내가 공유 중인 위치다. 공유를 켜지 않았거나 끊긴 지 오래면 nil이다.
+func myLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*liveLocation, error) {
+	var l liveLocation
+	err := q.QueryRow(ctx, `select lat, lng, heading, updated_at from live_locations
+		where user_id = $1 and updated_at > $2`, u.ID, now.Add(-liveLocationStale)).Scan(&l.Lat, &l.Lng, &l.Heading, &l.At)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
 func partnerLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*liveLocation, error) {
 	var l liveLocation
 	err := q.QueryRow(ctx, `select lat, lng, heading, updated_at from live_locations

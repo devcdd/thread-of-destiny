@@ -15,7 +15,7 @@ import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFoods } from "@/features/foods/queries";
 import { useGifts } from "@/features/gifts/queries";
-import { useMapState, useMapWeather } from "@/features/map/queries";
+import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
@@ -685,12 +685,22 @@ export const MapPage = ({
   const [isSharing, setSharing] = useState(false);
   const [shareStep, setShareStep] = useState<"confirm" | "scope">();
   const shareFailedRef = useRef(false);
-  useLiveShare(isSharing, myPosition, myHeading, error => {
-    // 걷는 동안 실패가 이어져도 한 번만 알린다.
-    if (shareFailedRef.current) return;
-    shareFailedRef.current = true;
-    toast(errorText(error), "error");
-  });
+  // 서버가 받은 마지막 공유 위치의 weatherSpotKey. 날씨는 위치가 서버에 올라간 뒤에 다시 받아야 등록 위치 날씨에 머물지 않는다.
+  const [sharedSpotKey, setSharedSpotKey] = useState<string>();
+  // 껐다 켜면 서버의 공유 위치가 지워졌다가 다시 올라가서, 새로 올라갈 때까지는 등록 위치로 본다.
+  useEffect(() => setSharedSpotKey(undefined), [isSharing]);
+  useLiveShare(
+    isSharing,
+    myPosition,
+    myHeading,
+    error => {
+      // 걷는 동안 실패가 이어져도 한 번만 알린다.
+      if (shareFailedRef.current) return;
+      shareFailedRef.current = true;
+      toast(errorText(error), "error");
+    },
+    at => setSharedSpotKey(weatherSpotKey(at)),
+  );
   const queryClient = useQueryClient();
   const startTripMutation = useStartTripMutation();
   const claimTripMutation = useClaimTripMutation();
@@ -702,7 +712,6 @@ export const MapPage = ({
   const removeFlagMutation = useRemoveFlagMutation();
   const toast = useToast();
   const mapQuery = useMapState();
-  const weather = useMapWeather().data;
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
@@ -895,6 +904,7 @@ export const MapPage = ({
   };
 
   const partnerLive = mapState?.partnerLive ?? undefined;
+  const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive).data;
   const startShare = (whileMap: boolean) => {
     rememberLiveShareAllowed(whileMap);
     shareFailedRef.current = false;
@@ -1433,7 +1443,7 @@ export const MapPage = ({
             >
               {/* 딱지를 겹쳐 띄우지 않고 쌓아서, 사진과 딱지를 합친 덩어리가 줄 가운데에 오고 딱지 넓이만큼 옆 글자를 민다. */}
               <span className="flex shrink-0 flex-col items-center">
-                <Avatar user={user} color={color} size={28} />
+                <Avatar user={user} color={color} size={34} />
                 {weather?.[who] && <WeatherBadge weather={weather[who]} />}
               </span>
               <span className="min-w-0 leading-tight">

@@ -66,25 +66,55 @@ type weatherCache struct {
 	entries map[weatherGrid]weatherCacheEntry
 }
 
+// GET /api/map/weather — 두 사람이 있는 곳의 지금 날씨. 위치 공유를 켠 사람은 공유 중인 위치로, 아니면 등록 위치로 본다.
+// 내 공유 위치는 mine=live일 때만 쓴다. 공유를 끄는 요청과 엇갈려 지워지기 전의 위치를 쓰지 않게 화면이 정한다.
 func (a *app) handleGetWeather(w http.ResponseWriter, r *http.Request) {
-	locations, err := a.locationsOf(r.Context(), currentUser(r))
+	ctx := r.Context()
+	u := currentUser(r)
+	now := a.now()
+	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	now := a.now()
-	writeJSON(w, http.StatusOK, coupleWeather{
-		Mine:    a.weatherAt(r.Context(), locations.Mine, now),
-		Partner: a.weatherAt(r.Context(), locations.Partner, now),
-	})
+	mine := spotOf(locations.Mine)
+	if r.URL.Query().Get("mine") == "live" {
+		live, err := myLiveOf(ctx, a.db, u, now)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		if live != nil {
+			mine = &weatherSpot{live.Lat, live.Lng}
+		}
+	}
+	partner := spotOf(locations.Partner)
+	live, err := partnerLiveOf(ctx, a.db, u, now)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if live != nil {
+		partner = &weatherSpot{live.Lat, live.Lng}
+	}
+	writeJSON(w, http.StatusOK, coupleWeather{Mine: a.weatherAt(ctx, mine, now), Partner: a.weatherAt(ctx, partner, now)})
 }
 
-// weatherAt은 등록 위치의 지금 날씨다. 위치가 없거나 기상청 격자 밖(해외)이거나 받지 못하면 nil이다.
-func (a *app) weatherAt(ctx context.Context, loc *userLocation, now time.Time) *weather {
-	if loc == nil || a.cfg.WeatherAPIKey == "" {
+type weatherSpot struct{ lat, lng float64 }
+
+func spotOf(loc *userLocation) *weatherSpot {
+	if loc == nil {
 		return nil
 	}
-	grid, ok := toWeatherGrid(loc.Lat, loc.Lng)
+	return &weatherSpot{loc.Lat, loc.Lng}
+}
+
+// weatherAt은 그 자리의 지금 날씨다. 자리가 없거나 기상청 격자 밖(해외)이거나 받지 못하면 nil이다.
+func (a *app) weatherAt(ctx context.Context, spot *weatherSpot, now time.Time) *weather {
+	if spot == nil || a.cfg.WeatherAPIKey == "" {
+		return nil
+	}
+	grid, ok := toWeatherGrid(spot.lat, spot.lng)
 	if !ok {
 		return nil
 	}
@@ -93,7 +123,7 @@ func (a *app) weatherAt(ctx context.Context, loc *userLocation, now time.Time) *
 		return nil
 	}
 	res := *forecast
-	res.Night = sunAltitude(now, loc.Lat, loc.Lng) < -0.833
+	res.Night = sunAltitude(now, spot.lat, spot.lng) < -0.833
 	return &res
 }
 
