@@ -6,6 +6,7 @@ import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useDeleteBucketMutation, useSaveBucketMutation } from "@/features/bucket/mutations";
+import { useShowFlagMutation } from "@/features/map/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
@@ -53,9 +54,10 @@ export const BucketEditor = ({
   const savedPlace = item?.place ?? null;
   const [place, setPlace] = useState<IPlace | null>(savedPlace ?? initialPlace ?? null);
   const saveMutation = useSaveBucketMutation();
+  const showFlagMutation = useShowFlagMutation();
   const deleteMutation = useDeleteBucketMutation();
   const isBusy = saveMutation.isPending || deleteMutation.isPending;
-  const error = (saveMutation.error ?? deleteMutation.error)?.message;
+  const error = (saveMutation.error ?? deleteMutation.error ?? showFlagMutation.error)?.message;
   const [isConfirming, setIsConfirming] = useState(false);
   // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
   const [wantsFood, setWantsFood] = useState(false);
@@ -219,6 +221,18 @@ export const BucketEditor = ({
             label="갈 곳"
             place={place}
             hint={placeHint}
+            replant={
+              savedPlace?.hidden && place === savedPlace && !showFlagMutation.isSuccess
+                ? {
+                    isPending: showFlagMutation.isPending,
+                    onClick: () =>
+                      showFlagMutation.mutate(savedPlace.flagId, {
+                        onSuccess: () => toast("지도에 다시 꽂았어요"),
+                        onError: fail,
+                      }),
+                  }
+                : undefined
+            }
             // 저장한 위치만 지도에 깃발로 있어서, 고치는 중인 위치는 저장해야 지도에서 볼 수 있다.
             onShowOnMap={
               savedPlace && place === savedPlace

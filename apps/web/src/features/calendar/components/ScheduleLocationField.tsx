@@ -6,7 +6,7 @@ import { FlagIcon } from "@/features/map/components/TravelIcons";
 import type { ILatLng, IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { errorText } from "@/shared/lib/errorText";
-import { cx } from "@/shared/ui/ui";
+import { Button, cx } from "@/shared/ui/ui";
 
 /** 장소 칸을 만진 뒤에만 기기 위치를 받게 따로 둔다. 이미 허락한 기기에서만 조용히 받는다 */
 const NearPosition = ({ onPosition }: { onPosition: (position: ILatLng | undefined) => void }) => {
@@ -24,12 +24,15 @@ const NearPosition = ({ onPosition }: { onPosition: (position: ILatLng | undefin
 export const ScheduleLocationField = ({
   value,
   place,
+  replant,
   maxLength,
   className,
   onChange,
 }: {
   value: string;
   place: IPlace | null;
+  /** 지도에서 뽑은 장소면 준다. 지도에 보인다는 안내 대신 다시 꽂기 버튼을 둔다 */
+  replant?: { onClick: () => void; isPending: boolean };
   maxLength: number;
   className: string;
   onChange: (value: string, place: IPlace | null) => void;
@@ -77,12 +80,21 @@ export const ScheduleLocationField = ({
         }}
         className={cx(className, "[&::-webkit-search-cancel-button]:hidden")}
       />
-      {place && (
-        <p className="flex items-center gap-1 px-1 text-[0.8rem] text-muted">
-          <FlagIcon className="size-4 shrink-0" />
-          <span className="min-w-0 truncate">지도에도 이 자리에 보여요{place.address && ` · ${place.address}`}</span>
-        </p>
-      )}
+      {place &&
+        (replant ? (
+          <p className="flex items-center gap-1 px-1 text-[0.8rem] text-muted">
+            <FlagIcon className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">지도에서 뽑은 장소라 지도에는 안 보여요</span>
+            <Button size="sm" disabled={replant.isPending} onClick={replant.onClick}>
+              다시 꽂기
+            </Button>
+          </p>
+        ) : (
+          <p className="flex items-center gap-1 px-1 text-[0.8rem] text-muted">
+            <FlagIcon className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">지도에도 이 자리에 보여요{place.address && ` · ${place.address}`}</span>
+          </p>
+        ))}
       {isTouched && <NearPosition onPosition={position => (nearRef.current = position)} />}
       {isBusy && <p className="px-1 text-[0.85rem] text-muted">찾는 중이에요</p>}
       {error && <p className="px-1 text-[0.85rem] text-thread">{error}</p>}

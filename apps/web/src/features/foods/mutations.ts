@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodInput } from "./api";
+import { createFood, deleteFood, deleteFoodPhoto, showFoodOnMap, updateFood, uploadFoodPhoto, type IFoodInput } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 const useRefreshFoods = () => {
@@ -32,4 +32,9 @@ export const useUploadFoodPhotoMutation = () => {
 export const useDeleteFoodPhotoMutation = () => {
   const refresh = useRefreshFoods();
   return useMutation({ mutationFn: deleteFoodPhoto, onSettled: refresh });
+};
+
+export const useShowFoodOnMapMutation = () => {
+  const refresh = useRefreshFoods();
+  return useMutation({ mutationFn: showFoodOnMap, onSettled: refresh });
 };

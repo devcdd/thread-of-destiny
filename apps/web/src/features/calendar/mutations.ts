@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import { createSchedule, deleteCalendarFeed, deleteSchedule, renewCalendarFeed, updateSchedule, type IScheduleInput } from "./api";
+import { createSchedule, deleteCalendarFeed, deleteSchedule, renewCalendarFeed, showScheduleOnMap, updateSchedule, type IScheduleInput } from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 
 /** id가 있으면 고치고, 없으면 새로 등록한다 */
@@ -20,6 +20,11 @@ export const useSaveScheduleMutation = () => {
 export const useDeleteScheduleMutation = () => {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (id: string) => deleteSchedule(id), onSuccess: () => void invalidate.schedules() });
+};
+
+export const useShowScheduleOnMapMutation = () => {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: showScheduleOnMap, onSettled: () => void invalidate.schedules() });
 };
 
 const useCalendarFeedMutation = (mutationFn: () => Promise<{ url: string | null }>) => {

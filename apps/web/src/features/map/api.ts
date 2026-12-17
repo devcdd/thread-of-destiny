@@ -74,7 +74,12 @@ export interface IMapFlag {
   marks?: TFlagMark[];
   /** 이 깃발과 이은 버킷리스트. 예전 서버는 보내지 않는다 */
   bucket?: IBucketLink | null;
+  /** 지도에서 뽑았지만 버킷리스트의 위치라 남겨 둔 깃발. 지도에는 띄우지 않는다 */
+  hidden?: boolean;
 }
+
+/** 지도에 띄울 깃발. 뽑아서 숨긴 깃발은 뺀다 */
+export const shownFlags = (flags: readonly IMapFlag[] | undefined) => flags?.filter(flag => !flag.hidden) ?? [];
 
 /** 깃발에 다는 표시. 서버 map_flags.go의 flagMarkOrder와 같은 순서다 */
 export const FLAG_MARKS = ["visited", "star", "heart"] as const;
@@ -131,6 +136,16 @@ export const renameFlag = (id: string, name: string) =>
 
 /** 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다 */
 export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${id}`, { method: "DELETE" });
+
+/**
+ * 지도의 한 자리를 뽑는다. 버킷리스트의 위치인 깃발은 숨기고 나머지 깃발은 지운다.
+ * 먹도감 음식과 일정은 장소를 그대로 둔 채 지도에서만 빠지고, 각 편집 창에서 다시 꽂을 수 있다
+ */
+export const pullPlace = (input: { flagId?: string; foodIds: string[]; scheduleIds: string[] }) =>
+  request<IMapState>("/api/map/pull", { method: "POST", body: JSON.stringify(input) });
+
+/** 버킷리스트 때문에 숨겨 둔 깃발을 다시 꽂는다 */
+export const showFlag = (id: string) => request<void>(`/api/map/flags/${id}/shown`, { method: "PUT" });
 
 export interface ILiveLocation extends ILatLng {
   /** 바라보는 방향(북쪽에서 시계 방향 도). 모르면 null이다 */

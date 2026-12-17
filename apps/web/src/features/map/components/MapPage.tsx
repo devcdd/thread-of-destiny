@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FLAG_MARKS, type TFlagMark, type IMapFlag, type IMapState, type IMapTrip, type TPlantFlag } from "@/features/map/api";
+import { FLAG_MARKS, shownFlags, type TFlagMark, type IMapFlag, type IMapState, type IMapTrip, type TPlantFlag } from "@/features/map/api";
 import { type IBucketItem } from "@/features/bucket/api";
 import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
@@ -18,7 +18,7 @@ import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
-import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
+import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterPlaces, LABEL_LEVEL, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
@@ -728,21 +728,22 @@ export const MapPage = ({
   const setFlagMarksMutation = useSetFlagMarksMutation();
   const setFlagMemoMutation = useSetFlagMemoMutation();
   const renameFlagMutation = useRenameFlagMutation();
-  const removeFlagMutation = useRemoveFlagMutation();
+  const pullPlaceMutation = usePullPlaceMutation();
   const toast = useToast();
   const mapQuery = useMapState();
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
-  const flags = mapState?.flags ?? [];
+  // 뽑아서 숨긴 깃발과 음식, 일정은 지도 어디에도 띄우지 않는다.
+  const flags = useMemo(() => shownFlags(mapState?.flags), [mapState?.flags]);
   // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
   const [flagFilter, setFlagFilter] = useFlagFilter();
   const [foodFilter, setFoodFilter] = useFoodFilter();
   const foodItems = useFoods().data?.items;
-  const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
+  const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood).filter(food => !food.mapHidden) ?? [], [foodItems]);
   // 켜 둔 것과 거르기에 상관없이 먼저 묶어야, 감춘 깃발 자리에 깃발을 또 꽂지 않고 자리의 key도 그대로다.
   const scheduleItems = useSchedulePlaces(true).data;
-  const placedSchedules = useMemo(() => scheduleItems?.filter(isPlacedSchedule) ?? [], [scheduleItems]);
+  const placedSchedules = useMemo(() => scheduleItems?.filter(isPlacedSchedule).filter(schedule => !schedule.mapHidden) ?? [], [scheduleItems]);
   const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules), [flags, placedFoods, placedSchedules]);
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
@@ -1042,12 +1043,13 @@ export const MapPage = ({
   const remark = async (place: IMapPlace, marks: TFlagMark[]) => void (await setFlagMarksMutation.mutateAsync({ id: (await flagOf(place)).id, marks }));
   const rememo = async (place: IMapPlace, memo: string) => void (await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo }));
   const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
-  const pullOut = async (flag: IMapFlag) => {
-    const place = places.find(candidate => candidate.flag?.id === flag.id);
-    const left = place && pickOf({ ...place, flag: undefined });
-    await removeFlagMutation.mutateAsync(flag.id);
-    // 음식이나 일정이 남는 자리는 깃발을 뽑아도 카드를 그대로 둔다.
-    if (left && picked && "flagId" in picked && picked.flagId === flag.id) setPicked(left);
+  const pullOut = async (place: IMapPlace) => {
+    await pullPlaceMutation.mutateAsync({
+      flagId: place.flag?.id,
+      foodIds: place.foods.map(food => food.id),
+      scheduleIds: place.schedules.map(schedule => schedule.id),
+    });
+    setPicked(undefined);
   };
 
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {

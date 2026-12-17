@@ -47,6 +47,8 @@ export interface ISchedule {
   location: string;
   /** 예전 서버는 보내지 않는다 */
   place?: IPlace | null;
+  /** 지도에서 뽑은 일정. 장소는 남아 있고 지도에만 안 보인다. 예전 서버는 보내지 않는다 */
+  mapHidden?: boolean;
   memo: string;
   together: boolean;
   remindMinutes: number | null;
@@ -86,6 +88,9 @@ export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/ap
 /** baseUpdatedAt은 고치기 시작할 때의 값이다. 그 사이 상대가 고쳤으면 서버가 409로 막는다 */
 export const updateSchedule = (id: string, input: IScheduleInput, baseUpdatedAt?: string) =>
   request<ISchedule>(`/api/schedules/${id}`, { method: "PUT", body: JSON.stringify({ ...input, baseUpdatedAt }) });
+
+/** 지도에서 뽑은 일정을 다시 띄운다 */
+export const showScheduleOnMap = (id: string) => request<void>(`/api/schedules/${id}/shown`, { method: "PUT" });
 
 export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
 

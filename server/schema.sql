@@ -132,6 +132,8 @@ alter table schedules add column if not exists place_label text;
 alter table schedules add column if not exists place_address text;
 alter table schedules add column if not exists place_lat double precision;
 alter table schedules add column if not exists place_lng double precision;
+-- 지도에서 뽑은 일정. 먹도감의 map_hidden과 같다.
+alter table schedules add column if not exists map_hidden boolean not null default false;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
@@ -558,6 +560,8 @@ alter table map_flags add column if not exists color text;
 alter table map_flags add column if not exists memo text not null default '';
 -- 깃발에 단 표시. visited(갔던 곳), star(가보고 싶은 곳), heart(좋았던 곳)를 이 순서로 둔다.
 alter table map_flags add column if not exists marks text[] not null default '{}';
+-- 지도에서 뽑은 깃발. 버킷리스트가 이 깃발을 위치로 쓰고 있으면 지우지 않고 숨겨서, 버킷리스트에서 다시 꽂을 수 있다.
+alter table map_flags add column if not exists hidden boolean not null default false;
 
 -- 지도에서 위치 공유를 켠 동안의 기기 위치. 사람마다 마지막 한 줄만 두고, 2분 넘게 새 위치가 없으면 서버가 지운다(live_location.go).
 create table if not exists live_locations (
@@ -635,6 +639,8 @@ alter table food_items add column if not exists place_label text;
 alter table food_items add column if not exists place_address text;
 alter table food_items add column if not exists place_lat double precision;
 alter table food_items add column if not exists place_lng double precision;
+-- 지도에서 뽑은 음식. 장소는 그대로 두고 지도에만 띄우지 않는다. 장소를 바꾸거나 다시 꽂으면 false가 된다.
+alter table food_items add column if not exists map_hidden boolean not null default false;
 
 -- 버킷리스트와 이은 먹도감 음식과 깃발. 음식 하나, 깃발 하나에는 버킷리스트 하나만 잇는다.
 -- 이어도 버킷리스트 체크와 먹은 날, 깃발 표시는 서로 따로 둔다. 음식이나 깃발을 지우면 버킷리스트는 남고 이은 것만 풀린다.

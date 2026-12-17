@@ -19,7 +19,7 @@ import {
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
-import { useDeleteFoodMutation, useDeleteFoodPhotoMutation, useSaveFoodMutation, useUploadFoodPhotoMutation } from "@/features/foods/mutations";
+import { useDeleteFoodMutation, useDeleteFoodPhotoMutation, useSaveFoodMutation, useShowFoodOnMapMutation, useUploadFoodPhotoMutation } from "@/features/foods/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
@@ -312,6 +312,7 @@ export const FoodEditor = ({
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 담지 않고 그 음식을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   const saveMutation = useSaveFoodMutation();
+  const showOnMapMutation = useShowFoodOnMapMutation();
   const uploadPhotoMutation = useUploadFoodPhotoMutation();
   const deletePhotoMutation = useDeleteFoodPhotoMutation();
   const deleteMutation = useDeleteFoodMutation();
@@ -480,6 +481,18 @@ export const FoodEditor = ({
         <PlaceField
           label={isEaten ? "먹은 곳" : "먹으러 갈 곳"}
           place={place}
+          replant={
+            item?.mapHidden && place === item.place && !showOnMapMutation.isSuccess
+              ? {
+                  isPending: showOnMapMutation.isPending,
+                  onClick: () =>
+                    showOnMapMutation.mutate(item.id, {
+                      onSuccess: () => toast("지도에 다시 꽂았어요"),
+                      onError: reason => setError(errorText(reason)),
+                    }),
+                }
+              : undefined
+          }
           // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
           onShowOnMap={
             item?.place && place === item.place

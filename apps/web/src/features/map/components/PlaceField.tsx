@@ -11,6 +11,7 @@ export const PlaceField = ({
   label,
   place,
   hint,
+  replant,
   onShowOnMap,
   onChange,
 }: {
@@ -18,6 +19,8 @@ export const PlaceField = ({
   place: IPlace | null;
   /** 고른 장소 밑에 덧붙이는 안내 */
   hint?: string;
+  /** 지도에서 뽑은 장소면 준다. 지도 버튼 대신 다시 꽂기 버튼을 둔다 */
+  replant?: { onClick: () => void; isPending: boolean };
   onShowOnMap: (() => void) | undefined;
   onChange: (place: IPlace | null) => void;
 }) => {
@@ -43,10 +46,16 @@ export const PlaceField = ({
               <span className="block truncate font-bold">{place.label}</span>
               {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
             </span>
-            {onShowOnMap && (
-              <Button size="sm" onClick={onShowOnMap}>
-                지도
+            {replant ? (
+              <Button size="sm" disabled={replant.isPending} onClick={replant.onClick}>
+                다시 꽂기
               </Button>
+            ) : (
+              onShowOnMap && (
+                <Button size="sm" onClick={onShowOnMap}>
+                  지도
+                </Button>
+              )
             )}
             <Button size="sm" onClick={() => setIsSearching(true)}>
               바꾸기
@@ -55,6 +64,7 @@ export const PlaceField = ({
               빼기
             </Button>
           </div>
+          {replant && <p className="mt-1 pl-2 text-[0.8rem] text-muted">지도에서 뽑은 장소라 지도에는 안 보여요</p>}
           <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
         </div>
       ) : (

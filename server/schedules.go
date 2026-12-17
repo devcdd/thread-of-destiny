@@ -27,9 +27,11 @@ type schedule struct {
 	EndTime   *string `json:"endTime"`
 	Location  string  `json:"location"`
 	// 장소 칸에서 장소 검색으로 고른 곳. 글로만 적었으면 null이다.
-	Place    *pickedPlace `json:"place"`
-	Memo     string       `json:"memo"`
-	Together bool         `json:"together"`
+	Place *pickedPlace `json:"place"`
+	// 지도에서 뽑은 일정이면 true다. 장소는 그대로 있다.
+	MapHidden bool   `json:"mapHidden"`
+	Memo      string `json:"memo"`
+	Together  bool   `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	RemindMinutes *int `json:"remindMinutes"`
 	// 반복하지 않으면 null이다. 반복하는 일정을 목록으로 줄 때는 회차마다 한 건씩, startsOn과 endsOn을 그 회차의 날짜로 바꿔 준다.
@@ -40,7 +42,7 @@ type schedule struct {
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until, place_label, place_address, place_lat, place_lng`
+	repeat_unit, repeat_weekdays, repeat_until, place_label, place_address, place_lat, place_lng, map_hidden`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -57,7 +59,7 @@ type scheduleRow struct {
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
 		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until,
-		&r.placeLabel, &r.address, &r.lat, &r.lng}
+		&r.placeLabel, &r.address, &r.lat, &r.lng, &r.s.MapHidden}
 }
 
 func (r *scheduleRow) schedule() schedule {
@@ -302,7 +304,8 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 			location = $8, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16,
 			place_label = case when $17 then $18 else place_label end, place_address = case when $17 then $19 else place_address end,
-			place_lat = case when $17 then $20 else place_lat end, place_lng = case when $17 then $21 else place_lng end, updated_at = now()
+			place_lat = case when $17 then $20 else place_lat end, place_lng = case when $17 then $21 else place_lng end,
+			map_hidden = case when $17 then false else map_hidden end, updated_at = now()
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		append([]any{r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
 			f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlaceSent}, f.placeArgs()...)...))

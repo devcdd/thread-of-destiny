@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { searchPlaces } from "@/features/map/api";
+import { searchPlaces, shownFlags } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
@@ -123,7 +123,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const recent = useRecentPlaceSearches();
-  const flags = useMapState().data?.flags ?? [];
+  const flags = shownFlags(useMapState().data?.flags);
   const foods = useFoods().data?.items ?? [];
   const nearRef = useLatestRef(near);
   const listRef = useRef<HTMLDivElement>(null);

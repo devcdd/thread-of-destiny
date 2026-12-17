@@ -4,7 +4,7 @@ import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useDeleteScheduleMutation, useSaveScheduleMutation } from "@/features/calendar/mutations";
+import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowScheduleOnMapMutation } from "@/features/calendar/mutations";
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
@@ -175,7 +175,7 @@ export const ScheduleForm = ({
   onCancel,
   onDirtyChange,
 }: {
-  initial: IScheduleInput & { id?: string; updatedAt?: string };
+  initial: IScheduleInput & { id?: string; updatedAt?: string; mapHidden?: boolean };
   /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
   ownerLabel: string;
   /** 함께하는 일정이 아닐 때 알림을 받는 사람. 내 일정이면 "나"다 */
@@ -195,8 +195,9 @@ export const ScheduleForm = ({
   const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const saveMutation = useSaveScheduleMutation();
+  const showOnMapMutation = useShowScheduleOnMapMutation();
   const isSaving = saveMutation.isPending;
-  const error = saveMutation.error?.message;
+  const error = (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(!initial.startTime);
@@ -408,7 +409,18 @@ export const ScheduleForm = ({
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
         </p>
       )}
-      <ScheduleLocationField value={form.location} place={form.place} maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={(location, place) => set({ location, place })} />
+      <ScheduleLocationField
+        value={form.location}
+        place={form.place}
+        replant={
+          initial.id && initial.mapHidden && form.place === initial.place && !showOnMapMutation.isSuccess
+            ? {
+                isPending: showOnMapMutation.isPending,
+                onClick: () => showOnMapMutation.mutate(initial.id ?? "", { onSuccess: () => toast("지도에 다시 꽂았어요"), onError: () => haptic("error") }),
+              }
+            : undefined
+        }
+        maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={(location, place) => set({ location, place })} />
       <textarea
         value={form.memo}
         maxLength={1000}
@@ -579,7 +591,7 @@ export const ScheduleDialog = ({
         />
       ) : (
         <ScheduleForm
-          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
+          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt, mapHidden: schedule.mapHidden } : emptySchedule(newDay ?? "")}
           ownerLabel={ownerLabel}
           ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { claimTrip, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type IMapState, type TFlagMark } from "./api";
+import { claimTrip, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type IMapState, type TFlagMark } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -47,3 +47,29 @@ export const useSetFlagMemoMutation = () => useFlagChangeMutation(({ id, memo }:
 export const useRenameFlagMutation = () => useFlagChangeMutation(({ id, name }: { id: string; name: string }) => renameFlag(id, name));
 
 export const useRemoveFlagMutation = () => useFlagChangeMutation(removeFlag);
+
+/** 뽑은 자리의 음식과 일정, 버킷리스트도 지도에서 빠져서 같이 다시 받는다 */
+export const usePullPlaceMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: pullPlace,
+    onSuccess: next => saveMapState(client, next),
+    onSettled: () => {
+      refetchMap(client);
+      void client.invalidateQueries({ queryKey: queryKeys.foods });
+      void client.invalidateQueries({ queryKey: ["schedules"] });
+      void client.invalidateQueries({ queryKey: queryKeys.bucket });
+    },
+  });
+};
+
+export const useShowFlagMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: showFlag,
+    onSettled: () => {
+      refetchMap(client);
+      void client.invalidateQueries({ queryKey: queryKeys.bucket });
+    },
+  });
+};

@@ -375,6 +375,10 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/map/flags/{id}/memo", a.requireCouple(a.touches(a.handleMemoFlag, areaMap)))
 	mux.HandleFunc("PUT /api/map/flags/{id}/marks", a.requireCouple(a.touches(a.handleMarkFlag, areaMap)))
 	mux.HandleFunc("DELETE /api/map/flags/{id}", a.requireCouple(a.touches(a.handleRemoveFlag, areaMap, areaBucket)))
+	mux.HandleFunc("PUT /api/map/flags/{id}/shown", a.requireCouple(a.touches(a.handleShowFlag, areaMap, areaBucket)))
+	mux.HandleFunc("POST /api/map/pull", a.requireCouple(a.touches(a.handlePullPlace, areaMap, areaBucket, areaFood, areaSchedules)))
+	mux.HandleFunc("PUT /api/foods/{id}/shown", a.requireCouple(a.touches(a.handleShowFood, areaFood)))
+	mux.HandleFunc("PUT /api/schedules/{id}/shown", a.requireCouple(a.touches(a.handleShowSchedule, areaSchedules)))
 
 	mux.HandleFunc("GET /api/changes", a.requireCouple(a.handleChanges))
 	mux.HandleFunc("GET /api/changes/stream", a.requireCouple(a.handleChangesStream))

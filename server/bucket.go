@@ -44,10 +44,12 @@ type bucketPlace struct {
 	Address string  `json:"address"`
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
+	// 지도에서 뽑은 깃발이면 true다. 버킷리스트에서 다시 꽂을 수 있다.
+	Hidden bool `json:"hidden"`
 }
 
 const (
-	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, f.id::text, f.name, g.id::text, g.name, g.address, g.lat, g.lng`
+	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, f.id::text, f.name, g.id::text, g.name, g.address, g.lat, g.lng, g.hidden`
 	bucketLinks = ` left join food_items f on f.id = b.food_id left join map_flags g on g.id = b.flag_id`
 )
 
@@ -63,13 +65,14 @@ func scanBucket(row pgx.Row) (bucketItem, error) {
 		flagID, label    *string
 		address          *string
 		lat, lng         *float64
+		hidden           *bool
 	)
-	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &foodID, &foodName, &flagID, &label, &address, &lat, &lng)
+	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &foodID, &foodName, &flagID, &label, &address, &lat, &lng, &hidden)
 	if foodID != nil && foodName != nil {
 		b.Food = &bucketFood{ID: *foodID, Name: *foodName}
 	}
 	if flagID != nil && label != nil && address != nil && lat != nil && lng != nil {
-		b.Place = &bucketPlace{FlagID: *flagID, Label: *label, Address: *address, Lat: *lat, Lng: *lng}
+		b.Place = &bucketPlace{FlagID: *flagID, Label: *label, Address: *address, Lat: *lat, Lng: *lng, Hidden: hidden != nil && *hidden}
 	}
 	return b, err
 }
@@ -195,7 +198,7 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u user, p pickedPlace) (string
 		name = string(runes[:flagNameMaxRunes])
 	}
 	err = tx.QueryRow(ctx, `insert into map_flags (couple_id, user_id, name, address, lat, lng, marks)
-		select $1, $2, $3, $4, $5, $6, array['star'] where (select count(*) from map_flags where couple_id = $1) < $7 returning id::text`,
+		select $1, $2, $3, $4, $5, $6, array['star'] where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
 		u.CoupleID, u.ID, name, p.Address, p.Lat, p.Lng, mapFlagsMax).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", errFlagsFull
@@ -319,6 +322,9 @@ func (a *app) handleUpdateBucket(w http.ResponseWriter, r *http.Request) {
 			flag_id = case when $5 then $6::uuid else flag_id end, food_id = coalesce($7::uuid, food_id)
 		where id::text = $1 and couple_id = $2 returning *`), r.PathValue("id"), u.CoupleID, in.Title, in.Categories, in.placeSent, flagID, foodID))
 	if err == nil {
+		err = dropOrphanFlags(ctx, tx, *u.CoupleID)
+	}
+	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
@@ -391,6 +397,10 @@ func (a *app) handleDeleteBucket(w http.ResponseWriter, r *http.Request) {
 	}
 	if tag.RowsAffected() == 0 {
 		writeError(w, http.StatusNotFound, errBucketNotFound.Error())
+		return
+	}
+	if err := dropOrphanFlags(r.Context(), a.db, *currentUser(r).CoupleID); err != nil {
+		a.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -13,6 +13,8 @@ export interface IBucketLink {
 /** 버킷리스트의 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있어서 label은 그 깃발의 이름이다 */
 export interface IBucketPlace extends IPlace {
   flagId: string;
+  /** 지도에서 뽑은 깃발이면 true다. 예전 서버는 보내지 않는다 */
+  hidden?: boolean;
 }
 
 export interface IBucketItem {

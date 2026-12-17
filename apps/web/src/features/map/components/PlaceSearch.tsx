@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { searchPlaces } from "@/features/map/api";
+import { searchPlaces, shownFlags } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import type { TPositionStatus } from "@/features/map/myPosition";
@@ -78,7 +78,7 @@ export const PlaceSearch = ({ near, nearStatus, onAskNear, onPick, onQueryChange
   }, [memo, query, places]);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const flags = useMapState().data?.flags ?? [];
+  const flags = shownFlags(useMapState().data?.flags);
   const foods = useFoods().data?.items ?? [];
   const listRef = useRef<HTMLUListElement>(null);
   // 다시 찾으면 굴려 둔 자리가 남지 않게 맨 위로 올린다.

@@ -17,6 +17,8 @@ export interface IFoodItem {
   categories: TFoodCategory[];
   /** 먹었거나 먹으러 갈 곳. 안 골랐으면 null */
   place: IPlace | null;
+  /** 지도에서 뽑은 음식. 장소는 남아 있고 지도에만 안 보인다. 예전 서버는 보내지 않는다 */
+  mapHidden?: boolean;
   /** 이 음식과 이은 버킷리스트. 예전 서버는 보내지 않는다 */
   bucket?: IBucketLink | null;
 }
@@ -39,6 +41,9 @@ export const createFood = (input: IFoodInput) => request<IFoodItem>("/api/foods"
 export const updateFood = (id: string, input: IFoodInput) => request<IFoodItem>(`/api/foods/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 export const deleteFood = (id: string) => request<void>(`/api/foods/${id}`, { method: "DELETE" });
+
+/** 지도에서 뽑은 음식을 다시 띄운다 */
+export const showFoodOnMap = (id: string) => request<void>(`/api/foods/${id}/shown`, { method: "PUT" });
 
 /** 사진은 한 장이라 이미 있으면 바뀐다. 원본을 그대로 보내면 서버가 줄여서 저장한다 */
 export const uploadFoodPhoto = (id: string, file: File) =>

@@ -36,6 +36,8 @@ type foodItem struct {
 	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
 	Place *pickedPlace `json:"place"`
+	// 지도에서 뽑은 음식이면 true다. 장소는 그대로 있다.
+	MapHidden bool `json:"mapHidden"`
 	// 이 음식과 이은 버킷리스트. 없으면 null
 	Bucket *linkedBucket `json:"bucket"`
 }
@@ -55,7 +57,7 @@ type pickedPlace struct {
 }
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng,
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id)`
 
 type foodScanned struct {
@@ -67,7 +69,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *foodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &x.bucketID, &x.bucket}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -261,7 +263,8 @@ func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) {
 	var newlyEaten bool
 	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories),
 			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,
-			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end
+			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end,
+			map_hidden = case when $7 then false else f.map_hidden end
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
 		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.placeArgs()...)...), &newlyEaten)

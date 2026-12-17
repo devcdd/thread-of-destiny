@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FLAG_MARKS, type IMapFlag, type TFlagMark, type TPlantFlag } from "@/features/map/api";
+import { FLAG_MARKS, type TFlagMark, type TPlantFlag } from "@/features/map/api";
 import { type IPlace } from "@/shared/api/types";
 import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
@@ -140,6 +140,12 @@ const ScheduleRow = ({ schedule }: { schedule: TPlacedSchedule }) => (
   />
 );
 
+const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.schedules.length > 0 || place.buckets.length > 0;
+
+/** "먹도감, 일정"처럼 이 자리에 장소를 붙인 것들 */
+const linkedKinds = (place: IMapPlace) =>
+  [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
+
 /**
  * 지도의 깃발을 누르면 아래쪽에 뜨는 카드. 그 자리의 깃발과 먹도감 음식, 버킷리스트를 한데 보여 주고, 아직 없는 것만 더 담는다.
  * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
@@ -169,7 +175,8 @@ export const PlaceCard = ({
   onMemo: (place: IMapPlace, memo: string) => Promise<void>;
   /** 단 표시를 통째로 바꾼다 */
   onMarks: (place: IMapPlace, marks: TFlagMark[]) => Promise<void>;
-  onRemove: (flag: IMapFlag) => Promise<void>;
+  /** 깃발은 빼고 붙은 음식, 일정, 버킷리스트는 장소를 둔 채 지도에서만 뺀다 */
+  onRemove: (place: IMapPlace) => Promise<void>;
   onOpenFood: (food: TPlacedFood) => void;
   onAddFood: (place: IMapPlace) => void;
   onAddBucket: (place: IMapPlace) => void;
@@ -402,26 +409,23 @@ export const PlaceCard = ({
           <Button size="sm" aria-label={canAddBucket ? "이 자리를 버킷리스트에 담기" : "이미 버킷리스트에 담은 자리예요"} disabled={isBusy || !canAddBucket} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
             + 버킷리스트
           </Button>
-          {flag && (
-            <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
-              깃발 뽑기
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
+            깃발 뽑기
+          </Button>
         </div>
       </section>
-      {isRemoving && flag && (
+      {isRemoving && (
         <ConfirmDialog
           title="깃발을 뽑을까요?"
           description={[
-            `"${flag.name}" 깃발이 두 사람의 지도에서 사라져요.`,
-            flag.bucket && "버킷리스트에 붙인 위치도 같이 빠져요.",
-            place.foods.length > 0 && "먹도감 음식은 이 자리에 그대로 남아요.",
+            `"${name}" 깃발이 두 사람의 지도에서 사라져요.`,
+            hasLinkedPlaces(place) && `${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`,
           ]
             .filter(Boolean)
             .join(" ")}
           confirmLabel="뽑기"
           workingLabel="뽑는 중"
-          onConfirm={() => onRemove(flag)}
+          onConfirm={() => onRemove(place)}
           onClose={() => setRemoving(false)}
         />
       )}
