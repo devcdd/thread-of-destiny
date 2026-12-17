@@ -231,7 +231,7 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
   const hasThread = isApart && !hidesThread;
   const sceneKey = JSON.stringify([pins.map(pin => [pin.who, pin.lat, pin.lng, pin.color, pin.user.nickname, pin.user.avatarUrl]), threadColor(), hidesThread]);
   // 원이나 캐릭터로 바꿔 그리거나 비와 눈이 오는 것은 생김새만 바뀌어서 화면을 다시 맞추지 않고 핀만 다시 보낸다.
-  const lookKey = JSON.stringify(pins.map(pin => [pin.isDot ?? false, pin.character ?? null, pin.falling ?? null]));
+  const lookKey = JSON.stringify(pins.map(pin => [pin.isHome ?? false, pin.character ?? null, pin.falling ?? null]));
   const fittedScene = useRef("");
   useEffect(() => {
     const isStacked = second !== undefined && !isApart;
@@ -248,6 +248,8 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
           lng: pin.lng,
           // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
           sprite: pinSprite(pin, isStacked ? 1 - index : 0.5),
+          // 집은 눌러도 아무 일이 없어서, 겹친 깃발이나 먹도감이 눌리게 한다.
+          clickable: !pin.isHome,
         })),
         ...(legacyFlagsKey ? flagItems().map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
       ],

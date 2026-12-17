@@ -25,6 +25,16 @@ export const FlagIcon = ({ className, color = "#e8695a" }: { className?: string;
   </Doodle>
 );
 
+/** 지도에 두 사람이 등록한 곳. 벽은 흰색이고 지붕과 문만 그 사람 색으로 칠한다 */
+export const HomeIcon = ({ className, color }: { className?: string; color: string }) => (
+  <Doodle className={className}>
+    <path d="M31.5 9.5v7.5l5 4.2V9.5Z" fill="#fffdf8" />
+    <path d="M11 22.5V40c0 1.4.8 2.2 2.2 2.2h21.6c1.4 0 2.2-.8 2.2-2.2V22.5" fill="#fffdf8" />
+    <path d="M5.4 24.4 24 8.2l18.6 16.2Z" fill={color} />
+    <path d="M20.2 42.2v-8.4c0-2.2 1.6-3.6 3.8-3.6s3.8 1.4 3.8 3.6v8.4" fill={color} />
+  </Doodle>
+);
+
 /** 지도 왼쪽 아래의 내 위치 버튼. 과녁처럼 가운데를 가리키는 표시 */
 export const LocateIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

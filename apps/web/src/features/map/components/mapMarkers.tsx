@@ -3,7 +3,7 @@ import { formatTravelTime } from "@/features/map/travel";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import type { IUser } from "@/shared/api/types";
-import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { BoostFlameIcon, FlagIcon, HeartMarkIcon, HomeIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
@@ -18,10 +18,9 @@ export const PIN_SIZE = 48;
 export const LABEL_GAP = 34;
 
 export const PinFace = ({ pin }: { pin: IPin }) =>
-  pin.isDot ? (
-    // 점이 작아서 누르기 쉽게 둘레를 띄운다.
-    <span className="block p-1.5">
-      <span className="block size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: pin.color }} />
+  pin.isHome ? (
+    <span className="block p-0.5">
+      <HomeIcon color={pin.color} className="size-9 drop-shadow-[0_2px_2px_rgb(0_0_0/0.3)]" />
     </span>
   ) : pin.character ? (
     <span className="relative block" style={{ width: PIN_SIZE + 8 }}>

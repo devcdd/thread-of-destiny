@@ -436,9 +436,9 @@ final class NativeMap: NSObject {
     private func renderScene(fitTop: Double?) {
         guard let map, let scene else { return }
         for pin in scene.pins {
-            placeStill("pin:\(pin.id)", in: "pins", sprite: pin.sprite, rank: 1, at: pin.point)
+            placeStill(pin.poiID, in: "pins", sprite: pin.sprite, rank: 1, at: pin.point, clickable: pin.clickable)
         }
-        removeMarkers(in: "pins", except: Set(scene.pins.map { "pin:\($0.id)" }))
+        removeMarkers(in: "pins", except: Set(scene.pins.map(\.poiID)))
 
         let routes = map.getRouteManager()
         let layer = routes.getRouteLayer(layerID: "thread")
@@ -1031,8 +1031,12 @@ private struct Scene {
         let sprite: MapSprites.Ref
         /// 같은 층에서 겹칠 때 큰 것이 위에 온다. 깃발 층에서 같은 자리의 먹도감을 깃발 앞에 그릴 때 쓴다.
         let rank: Int
+        /// 등록한 곳을 집으로 그릴 때는 눌러도 아무 일이 없어서, 겹친 다른 마커가 눌리게 끈다
+        let clickable: Bool
 
         var point: MapPoint { MapPoint(longitude: lng, latitude: lat) }
+        /// 걸어 둔 마커의 clickable은 바꿀 수 없어서, 누를 수 없는 핀은 다른 ID로 새로 건다
+        var poiID: String { clickable ? "pin:\(id)" : "pin:\(id):still" }
 
         init?(_ raw: Any) {
             guard let raw = raw as? [String: Any], let id = raw["id"] as? String, let lat = raw["lat"] as? Double, let lng = raw["lng"] as? Double,
@@ -1042,6 +1046,7 @@ private struct Scene {
             self.lng = lng
             self.sprite = sprite
             rank = raw["rank"] as? Int ?? 0
+            clickable = raw["clickable"] as? Bool ?? true
         }
     }
 
