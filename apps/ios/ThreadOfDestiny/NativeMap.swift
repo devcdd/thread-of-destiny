@@ -417,7 +417,7 @@ final class NativeMap: NSObject {
         removeMarkers(in: "flags", except: Set(flags.map { "flag:\($0.id)" }))
         var placed = Set<String>()
         for (key, dot) in dots {
-            placeStill("dot:\(key)", in: "me", sprite: dot.sprite, rank: 1, at: dot.point, clickable: false)
+            placeStill("dot:\(key)", in: "me", sprite: dot.sprite, rank: 1, at: dot.point)
             placed.insert("dot:\(key)")
             // 부채꼴은 점 밑에 깔고, 방향을 모르면 그리지 않는다.
             guard let cone = cones[key], let target = headingTargets[key] else { continue }

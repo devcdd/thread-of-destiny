@@ -21,8 +21,8 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { centerBelow, clusterPlaces, LABEL_LEVEL, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
-import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { centerBelow, clusterPlaces, LABEL_LEVEL, metersPerPixel, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
+import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, metersBetween, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -55,6 +55,8 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
+// 사람이나 집 마커를 누르면 둘레가 보이게 이 단계(축척 500m쯤)까지만 확대한다.
+const PIN_LEVEL = 6;
 // 장소 카드를 띄우며 그 자리로 갈 때는 이 단계(축척 250m쯤)까지만 확대한다. FOCUS_LEVEL은 둘레가 안 보일 만큼 가깝다.
 const PLACE_LEVEL = 5;
 // 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
@@ -82,17 +84,16 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
     map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2) });
   }
 };
-const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) =>
-  // 집은 눌러도 아무 일이 없어서, 겹친 깃발이나 먹도감이 눌리게 손짓을 흘려보낸다.
-  pin.isHome ? (
-    <span className="pointer-events-none block">
-      <PinFace pin={pin} />
-    </span>
-  ) : (
-    <button type="button" aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
-      <PinFace pin={pin} />
-    </button>
-  );
+const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
+  <button
+    type="button"
+    aria-label={pin.isHome ? `${pin.user.nickname}의 집으로 옮기기` : `${pin.user.nickname} 위치로 옮기기`}
+    onClick={() => onFocus(pin)}
+    className="block rounded-full active:opacity-60"
+  >
+    <PinFace pin={pin} />
+  </button>
+);
 
 interface ITravelerListProps {
   distanceKm: number;
@@ -435,6 +436,9 @@ const TripPillText = ({ title, caption }: { title: string; caption: string }) =>
  */
 /** followedId가 이 값이면 수단 대신 내 위치를 따라간다. 앱도 follow 동작에서 같은 값을 알아본다 */
 const FOLLOW_ME = "me";
+const FOLLOW_PARTNER = "partner";
+// 상대를 따라가는 동안 사람이 지도를 이만큼(px) 넘게 끌어 가운데가 상대에게서 벗어나면 따라가기를 멈춘다. 확대만 했을 때는 그대로 둔다.
+const PARTNER_DRIFT_PX = 40;
 /** 지도가 이 각도(도) 안쪽으로만 돌아가 있으면 북쪽이 위라고 본다. 손으로 북쪽에 맞추면 조금씩 어긋난다 */
 const NORTH_TOLERANCE = 1;
 
@@ -782,6 +786,8 @@ export const MapPage = ({
   }, [isNative]);
   /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
   const mapRotation = useRef(0);
+  // 내 위치를 따라갈 때 확대할 단계. 위치 버튼은 FOCUS_LEVEL, 지도의 내 위치를 누르면 PIN_LEVEL이다.
+  const followLevel = useRef(FOCUS_LEVEL);
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1191,11 +1197,12 @@ export const MapPage = ({
     map.panTo(point);
   };
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
-  const followMe = (at: ILatLng) => {
+  const followMe = (at: ILatLng, level = FOCUS_LEVEL) => {
+    followLevel.current = level;
     if (isNative && !canNativeFollow) zoomTo(at);
     else if (!isNative && maps && map) {
       const point = new maps.LatLng(at.lat, at.lng);
-      if (map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
+      if (map.getLevel() > level) map.setLevel(level, { anchor: point });
       map.panTo(point);
     }
     setFollowedId(FOLLOW_ME);
@@ -1284,16 +1291,34 @@ export const MapPage = ({
     setFollowedId(trip.id);
   };
 
-  // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다.
+  // 도착한 것을 받아서 목록에서 빠지면 따라가기도 끝난다. 상대가 위치 공유를 멈춰도 끝난다.
   const followed =
-    followedId === FOLLOW_ME ? (myPosition ? FOLLOW_ME : undefined) : !hidesTravel && trips.some(trip => trip.id === followedId) ? followedId : undefined;
+    followedId === FOLLOW_ME
+      ? myPosition
+        ? FOLLOW_ME
+        : undefined
+      : followedId === FOLLOW_PARTNER
+        ? partnerLive
+          ? FOLLOW_PARTNER
+          : undefined
+        : !hidesTravel && trips.some(trip => trip.id === followedId)
+          ? followedId
+          : undefined;
   // 웹 지도는 위치를 받을 때마다 가운데를 옮긴다. 네이티브 지도는 me 동작을 받을 때 앱이 옮긴다.
   useEffect(() => {
     if (isNative || followed !== FOLLOW_ME || !maps || !map || !myPosition) return;
     map.panTo(new maps.LatLng(myPosition.lat, myPosition.lng));
   }, [isNative, followed, maps, map, myPosition?.lat, myPosition?.lng]);
+  // 앱은 나와 수단만 따라갈 줄 알아서, 상대는 위치를 받을 때마다 웹이 가운데를 옮긴다.
   useEffect(() => {
-    if (isNative && canNativeFollow) void nativeApp.map({ action: "follow", id: followed ?? null });
+    if (followed !== FOLLOW_PARTNER || !partnerLive) return;
+    if (isNative) void nativeApp.map({ action: "focus", at: { lat: partnerLive.lat, lng: partnerLive.lng }, zoom: false });
+    else if (maps && map) map.panTo(new maps.LatLng(partnerLive.lat, partnerLive.lng));
+  }, [isNative, followed, maps, map, partnerLive?.lat, partnerLive?.lng]);
+  useEffect(() => {
+    if (!isNative || !canNativeFollow) return;
+    const id = followed === FOLLOW_PARTNER ? null : (followed ?? null);
+    void nativeApp.map({ action: "follow", id, ...(id === FOLLOW_ME && { level: nativeLevelOfWeb(followLevel.current) }) });
   }, [isNative, canNativeFollow, followed]);
 
   // 지도를 직접 끌어서 다른 곳을 보면 따라가기를 멈춘다.
@@ -1311,15 +1336,30 @@ export const MapPage = ({
   };
 
   /** 나나 상대 캐릭터를 누르면 지도 가운데에 찾아가기 팝업을 띄운다. 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
-  const pressPin = (pin: IPin) => {
-    if (!canTravel) {
-      zoomTo(pin);
-      return;
+  /** 사람이나 집, 지금 위치를 누르면 그리로 간다. 이미 PIN_LEVEL보다 가까이 보고 있으면 축척을 두고 옮기기만 한다. 찾아가기는 오른쪽 아래 신발 버튼으로만 연다 */
+  const pressPin = ({ lat, lng }: ILatLng) => {
+    setFollowedId(undefined);
+    const at = { lat, lng };
+    if (isNative) void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(PIN_LEVEL) });
+    else if (maps && map) {
+      const point = new maps.LatLng(at.lat, at.lng);
+      if (map.getLevel() > PIN_LEVEL) map.setLevel(PIN_LEVEL, { anchor: point });
+      map.panTo(point);
     }
-    openGuide();
   };
 
-  // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
+  /** 지금 위치를 누르면 그리로 확대해 가서, 위치가 바뀌는 대로 따라간다 */
+  const pressLive = (who: "me" | "partner") => {
+    if (who === "me") {
+      if (myPosition) followMe(myPosition, Math.min(mapLevel ?? PIN_LEVEL, PIN_LEVEL));
+      return;
+    }
+    if (!partnerLive) return;
+    pressPin(partnerLive);
+    setFollowedId(FOLLOW_PARTNER);
+  };
+
+  // 네이티브 지도에서 누른 마커. 핀이면 그 사람이나 집으로 가고, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
     const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
@@ -1329,9 +1369,12 @@ export const MapPage = ({
       return;
     }
     if (kind === "pin") {
-      // clickable을 모르는 예전 앱은 집도 눌린 것으로 알려 와서 여기서 거른다.
       const pin = lookedPins.find(candidate => candidate.who === key);
-      if (pin && !pin.isHome) pressPin(pin);
+      if (pin) pressPin(pin);
+      return;
+    }
+    if (kind === "dot") {
+      if (key === "me" || key === "partner") pressLive(key);
       return;
     }
     const trip = trips.find(candidate => candidate.id === key);
@@ -1600,9 +1643,9 @@ export const MapPage = ({
             onPress={() => pressCluster(cluster)}
           />
         ))}
-      {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} />}
+      {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} onPress={() => pressLive("me")} />}
       {maps && map && !notice && partnerLive && (
-        <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} />
+        <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} onPress={() => pressLive("partner")} />
       )}
       {maps && map && !notice && !hidesTravel && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
@@ -1645,6 +1688,10 @@ export const MapPage = ({
           onCamera={camera => {
             mapRotation.current = camera.rotation;
             setMapLevel(webLevelOfNative(camera.level));
+            if (followedId === FOLLOW_PARTNER && camera.byUser && partnerLive) {
+              const drift = metersBetween(camera, partnerLive) / metersPerPixel(webLevelOfNative(camera.level), partnerLive.lat);
+              if (drift > PARTNER_DRIFT_PX) setFollowedId(undefined);
+            }
           }}
         />
       )}

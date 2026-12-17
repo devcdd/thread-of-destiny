@@ -248,8 +248,6 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
           lng: pin.lng,
           // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
           sprite: pinSprite(pin, isStacked ? 1 - index : 0.5),
-          // 집은 눌러도 아무 일이 없어서, 겹친 깃발이나 먹도감이 눌리게 한다.
-          clickable: !pin.isHome,
         })),
         ...(legacyFlagsKey ? flagItems().map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
       ],

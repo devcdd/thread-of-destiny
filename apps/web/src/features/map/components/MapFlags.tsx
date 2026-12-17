@@ -215,6 +215,7 @@ export const MyLocationMarker = ({
   heading,
   color,
   user,
+  onPress,
 }: {
   maps: IKakaoMaps;
   map: IKakaoMap;
@@ -222,11 +223,12 @@ export const MyLocationMarker = ({
   heading: number | undefined;
   color?: string;
   user?: Pick<IUser, "nickname" | "avatarUrl">;
+  onPress: () => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
   // GPS 위치는 지금 그 사람이 있는 곳이라 핀, 수단, 만남 표시(zIndex 4)보다 위에 둔다.
-  const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 5 });
+  const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 5, clickable: true });
   const atRef = useLatestRef(at);
   useEffect(() => {
     const overlay = makeOverlay(atRef.current);
@@ -243,5 +245,11 @@ export const MyLocationMarker = ({
   useEffect(() => {
     turnedRef.current = turned;
   }, [turned]);
-  return createPortal(<MyLocationDot heading={turned} color={color} user={user} />, holder);
+  return createPortal(
+    // 점은 크기가 0이고 그림이 밖으로 삐져나와 있어도, 그림을 누르면 버튼이 눌린다.
+    <button type="button" aria-label={user ? `${user.nickname}의 지금 위치로 옮기기` : "지금 위치로 옮기기"} onClick={onPress} className="block active:opacity-60">
+      <MyLocationDot heading={turned} color={color} user={user} />
+    </button>,
+    holder,
+  );
 };
