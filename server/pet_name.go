@@ -56,7 +56,7 @@ func (a *app) handleRenamePet(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer tx.Rollback(ctx)
 	// 성별 교환권과 같이 산 사람 행을 잠가서 두 번 눌러도 실타래를 겹쳐 쓰지 않게 한다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
 	partner, err := a.partnerID(ctx, tx, u)
@@ -75,12 +75,9 @@ func (a *app) handleRenamePet(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	price := renamePriceOf(renames)
-	points, err := pointsOf(ctx, tx, u.ID)
+	points, err := pointsFor(ctx, tx, u.ID, price)
 	if err != nil {
 		return err
-	}
-	if points < price {
-		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	if _, err := tx.Exec(ctx, `update users set pet_name = $2 where id = $1`, partner, name); err != nil {
 		return err

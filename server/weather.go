@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"math"
 	"net/http"
@@ -183,56 +181,34 @@ func (a *app) fetchUltraShortForecast(ctx context.Context, grid weatherGrid, iss
 	if base == "" {
 		base = weatherAPIBase
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/getUltraSrtFcst?"+q.Encode(), nil)
+	status, body, err := a.dataPortalGet(ctx, base+"/getUltraSrtFcst", q)
 	if err != nil {
 		return nil, err
 	}
-	res, err := a.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return nil, err
-	}
-	return parseUltraShortForecast(res.StatusCode, body)
+	return parseUltraShortForecast(status, body)
 }
 
 // parseUltraShortForecast는 앞으로 6시간 예보 가운데 가장 이른 시각 것을 지금 날씨로 쓴다.
 func parseUltraShortForecast(status int, body []byte) (*weather, error) {
-	if trimmed := bytes.TrimSpace(body); len(trimmed) > 0 && trimmed[0] == '<' {
-		return nil, fmt.Errorf("오류 응답(%d): %s", status, xmlText(trimmed, "returnAuthMsg", "resultMsg"))
+	raw, err := dataPortalItems(status, body)
+	if err != nil {
+		return nil, err
 	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("응답 %d", status)
+	var items struct {
+		Item []struct {
+			Category  string `json:"category"`
+			FcstDate  string `json:"fcstDate"`
+			FcstTime  string `json:"fcstTime"`
+			FcstValue string `json:"fcstValue"`
+		} `json:"item"`
 	}
-	var payload struct {
-		Response struct {
-			Header struct {
-				ResultCode string `json:"resultCode"`
-				ResultMsg  string `json:"resultMsg"`
-			} `json:"header"`
-			Body struct {
-				Items struct {
-					Item []struct {
-						Category  string `json:"category"`
-						FcstDate  string `json:"fcstDate"`
-						FcstTime  string `json:"fcstTime"`
-						FcstValue string `json:"fcstValue"`
-					} `json:"item"`
-				} `json:"items"`
-			} `json:"body"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("응답 읽기: %w", err)
-	}
-	if code := payload.Response.Header.ResultCode; code != "00" {
-		return nil, fmt.Errorf("결과 %s %s", code, payload.Response.Header.ResultMsg)
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, fmt.Errorf("items 읽기: %w", err)
+		}
 	}
 	values := map[string]map[string]string{}
-	for _, it := range payload.Response.Body.Items.Item {
+	for _, it := range items.Item {
 		at := it.FcstDate + it.FcstTime
 		if values[at] == nil {
 			values[at] = map[string]string{}
@@ -271,14 +247,6 @@ func weatherKindOf(sky, pty string) weatherKind {
 		return weatherPartly
 	}
 	return weatherCloudy
-}
-
-// dataPortalKey는 포털이 주는 Encoding 키와 Decoding 키 중 어느 쪽을 넣어도 한 번만 인코딩되게 푼다.
-func dataPortalKey(key string) string {
-	if decoded, err := url.QueryUnescape(key); err == nil && strings.Contains(key, "%") {
-		return decoded
-	}
-	return key
 }
 
 // toWeatherGrid는 위경도를 기상청 동네예보 5km 격자(람베르트 정각원추도법)로 바꾼다. 상수와 식은 기상청 API 활용가이드를 따른다.

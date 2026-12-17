@@ -93,7 +93,7 @@ func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) error 
 	}
 	defer tx.Rollback(ctx)
 	// 여러 장을 동시에 올려도 정한 수를 넘지 않게 사용자 행을 잠그고 다시 센다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
 	if full, err := draftPhotoRoom(ctx, tx, u.ID, target); err != nil {
@@ -103,7 +103,7 @@ func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) error 
 	}
 	p := photo{Width: processed.width, Height: processed.height}
 	if err := tx.QueryRow(ctx, `insert into draft_photos (user_id, day, width, height, bytes) values ($1, $2, $3, $4, $5) returning id::text`,
-		u.ID, target, processed.width, processed.height, len(processed.full)+len(processed.thumb)).Scan(&p.ID); err != nil {
+		u.ID, target, processed.width, processed.height, processed.size()).Scan(&p.ID); err != nil {
 		return err
 	}
 	if err := a.writePhotoFiles(p.ID, processed); err != nil {

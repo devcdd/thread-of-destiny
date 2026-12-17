@@ -93,11 +93,7 @@ func (a *app) issueSession(ctx context.Context, u user, prevHash []byte) (sessio
 	if err != nil {
 		return sessionResponse{}, err
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return sessionResponse{}, err
-	}
-	refresh := base64.RawURLEncoding.EncodeToString(raw)
+	refresh := randomToken(32)
 	if _, err := a.db.Exec(ctx, `insert into refresh_tokens (token_hash, user_id, expires_at, prev_hash) values ($1, $2, $3, $4)`,
 		hashToken(refresh), u.ID, a.now().Add(refreshTokenTTL), prevHash); err != nil {
 		return sessionResponse{}, err
@@ -160,11 +156,13 @@ func (a *app) authenticate(next handler, allowLeaving bool) handler {
 	}
 }
 
+var errNoPartner = httpError(http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
+
 // requireCouple은 상대와 연결된 사용자만 들인다. 연결 화면은 아직 없어서 더미 사용자만 지나간다.
 func (a *app) requireCouple(next handler) handler {
 	return a.requireAuth(func(w http.ResponseWriter, r *http.Request) error {
 		if currentUser(r).CoupleID == nil {
-			return httpError(http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
+			return errNoPartner
 		}
 		return next(w, r)
 	})
@@ -370,16 +368,16 @@ func (a *app) kakaoReady() error {
 
 const kakaoStateCookie = "tod_kakao_state"
 
-func randomToken() (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
+// randomToken은 n바이트짜리 무작위 값을 base64url로 적는다.
+func randomToken(n int) string {
+	raw := make([]byte, n)
+	_, _ = rand.Read(raw) // 실패하면 오류를 돌려주지 않고 프로그램이 죽는다
+	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
-func stateBinding(cookie string) string {
-	sum := sha256.Sum256([]byte(cookie))
+// s256은 PKCE의 S256처럼 sha256을 base64url로 적는다. 카카오 웹 로그인 state를 쿠키에 묶을 때도 쓴다.
+func s256(s string) string {
+	sum := sha256.Sum256([]byte(s))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
@@ -421,11 +419,8 @@ func (a *app) handleKakaoStart(w http.ResponseWriter, r *http.Request) error {
 	}
 	claims := serverClaims{RedirectTo: redirectTo, CodeChallenge: challenge}
 	if a.sameCookieHost(r) {
-		nonce, err := randomToken()
-		if err != nil {
-			return err
-		}
-		claims.StateBinding = stateBinding(nonce)
+		nonce := randomToken(32)
+		claims.StateBinding = s256(nonce)
 		http.SetCookie(w, &http.Cookie{
 			Name:     kakaoStateCookie,
 			Value:    nonce,
@@ -466,7 +461,7 @@ func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) error 
 	if state.StateBinding != "" {
 		cookie, err := r.Cookie(kakaoStateCookie)
 		http.SetCookie(w, &http.Cookie{Name: kakaoStateCookie, Path: "/api/auth/kakao", MaxAge: -1, HttpOnly: true, Secure: a.secureRequest(r), SameSite: http.SameSiteLaxMode})
-		if err != nil || stateBinding(cookie.Value) != state.StateBinding {
+		if err != nil || s256(cookie.Value) != state.StateBinding {
 			back(url.Values{"error": {"state_mismatch"}})
 			return nil
 		}
@@ -485,12 +480,7 @@ func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) error 
 		back(url.Values{"error": {"server_error"}})
 		return nil
 	}
-	jti, err := randomToken()
-	if err != nil {
-		back(url.Values{"error": {"server_error"}})
-		return nil
-	}
-	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge, ID: jti})
+	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge, ID: randomToken(32)})
 	if err != nil {
 		back(url.Values{"error": {"server_error"}})
 		return nil
@@ -553,8 +543,7 @@ func (a *app) consumeAuthCode(code, verifier string) (string, error) {
 	if err != nil || claims.ID == "" || claims.ExpiresAt == nil {
 		return "", errors.New("invalid code")
 	}
-	sum := sha256.Sum256([]byte(verifier))
-	if base64.RawURLEncoding.EncodeToString(sum[:]) != claims.CodeChallenge {
+	if s256(verifier) != claims.CodeChallenge {
 		return "", errors.New("code_verifier mismatch")
 	}
 	if !a.usedAuthCodes.use(claims.ID, claims.ExpiresAt.Time, a.now()) {

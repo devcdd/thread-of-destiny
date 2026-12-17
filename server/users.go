@@ -43,8 +43,7 @@ func scanUser(row pgx.Row) (user, error) {
 	)
 	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday)
 	if requestedAt != nil {
-		leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
-		u.LeavingOn = &leavingOn
+		u.LeavingOn = new(leavingOn(*requestedAt))
 	}
 	if partnerLeft != nil {
 		leftOn := formatDay(*partnerLeft)
@@ -103,8 +102,13 @@ func (a *app) passesOf(ctx context.Context, q queryer, userID string, startedOn 
 		(select coalesce(sum(amount), 0) from pass_grants where user_id = $1)`, userID).Scan(&used, &extra); err != nil {
 		return passInfo{}, err
 	}
-	granted := passesGranted(startedOn, dayOf(a.now())) + extra
-	return passInfo{Granted: granted, Used: used, Left: max(granted-used, 0)}, nil
+	return passInfoOf(startedOn, dayOf(a.now()), used, extra), nil
+}
+
+// passInfoOf는 사귄 날로 받은 이용권에 따로 받은 extra를 더하고 쓴 것을 뺀다.
+func passInfoOf(startedOn, today day, used, extra int) passInfo {
+	granted := passesGranted(startedOn, today) + extra
+	return passInfo{Granted: granted, Used: used, Left: max(granted-used, 0)}
 }
 
 func (a *app) startedOn(ctx context.Context, coupleID string) (day, error) {
@@ -190,6 +194,11 @@ func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) error {
 // 탈퇴를 신청하고 이만큼 지나면 계정과 기록을 완전히 지운다. 그 전에는 다시 로그인해서 되돌릴 수 있다.
 const accountGraceDays = 30
 
+// leavingOn은 탈퇴를 신청한 계정이 지워지는 날이다.
+func leavingOn(requestedAt time.Time) string {
+	return formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
+}
+
 // DELETE /api/me — 탈퇴 신청. 바로 지우지 않고 신청한 때만 남기고, 이 기기는 로그아웃시킨다.
 // 신청한 계정은 되돌리기 전까지 다른 API를 쓰지 못하고(requireAuth), 푸시도 받지 않는다.
 func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) error {
@@ -211,19 +220,14 @@ func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) error {
 
 // requestDeletion은 탈퇴 신청 시각을 남기고 모든 기기를 로그아웃시킨다. 쓰지 않은 초대 링크도 지운다.
 func requestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
-	steps := []string{
-		`update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id::text = $1`,
-		`delete from refresh_tokens where user_id::text = $1`,
-		`delete from device_tokens where user_id::text = $1`,
-		`delete from widget_tokens where user_id::text = $1`,
-		`delete from invites where inviter_id::text = $1 and used_at is null`,
+	if _, err := tx.Exec(ctx, `update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id::text = $1`, userID); err != nil {
+		return err
 	}
-	for _, step := range steps {
-		if _, err := tx.Exec(ctx, step, userID); err != nil {
-			return err
-		}
+	if err := signOutEverywhere(ctx, tx, userID); err != nil {
+		return err
 	}
-	return nil
+	_, err := tx.Exec(ctx, `delete from invites where inviter_id::text = $1 and used_at is null`, userID)
+	return err
 }
 
 // POST /api/me/restore — 탈퇴 신청을 되돌린다.

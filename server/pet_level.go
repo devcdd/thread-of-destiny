@@ -81,12 +81,7 @@ type petAffection struct {
 	Rewards []petLevelRewardItem `json:"rewards,omitempty"`
 }
 
-type petQueryer interface {
-	queryer
-	rowsQueryer
-}
-
-func petAffectionOf(ctx context.Context, q petQueryer, petID string, withRewards bool) (petAffection, error) {
+func petAffectionOf(ctx context.Context, q reader, petID string, withRewards bool) (petAffection, error) {
 	var xp int
 	// 돌보기로 쌓인 경험치에, 캐릭터 주인이 보낸 선물을 상대가 써서 쌓인 경험치를 더한다.
 	if err := q.QueryRow(ctx, `select (coalesce((select sum(xp) from pet_cares where to_user_id = $1), 0)
@@ -140,7 +135,7 @@ func (a *app) handleClaimPetLevelReward(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 	// 두 기기에서 동시에 눌러도 같은 보상을 두 번 받지 않게 캐릭터 주인 행을 잠근다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, partner); err != nil {
+	if err := lockUser(ctx, tx, partner); err != nil {
 		return err
 	}
 	affection, err := petAffectionOf(ctx, tx, partner, true)

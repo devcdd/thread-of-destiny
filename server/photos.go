@@ -87,7 +87,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 	if n, err := a.photoCount(ctx, a.db, entryID); err != nil {
 		return err
 	} else if n >= photosPerEntry {
-		return httpError(http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
+		return httpError(http.StatusConflict, errTooManyPhotos.Error())
 	}
 
 	processed, err := a.receivePhoto(w, r, photoFullSide)
@@ -108,11 +108,11 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 	if n, err := a.photoCount(ctx, tx, entryID); err != nil {
 		return err
 	} else if n >= photosPerEntry {
-		return httpError(http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
+		return httpError(http.StatusConflict, errTooManyPhotos.Error())
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,
-		entryID, processed.width, processed.height, len(processed.full)+len(processed.thumb)).Scan(&id); err != nil {
+		entryID, processed.width, processed.height, processed.size()).Scan(&id); err != nil {
 		return err
 	}
 	if err := a.writePhotoFiles(id, processed); err != nil {
@@ -216,18 +216,20 @@ func (a *app) photoPath(name string) string { return filepath.Join(a.cfg.PhotoDi
 
 func (a *app) writePhotoFiles(id string, p processedPhoto) error {
 	for name, data := range map[string][]byte{id + ".jpg": p.full, id + "_thumb.jpg": p.thumb} {
-		path := a.photoPath(name)
-		temp := path + ".tmp"
-		if err := os.WriteFile(temp, data, 0o644); err != nil {
-			a.removePhotoFiles(id)
-			return err
-		}
-		if err := os.Rename(temp, path); err != nil {
+		if err := writeFile(a.photoPath(name), data); err != nil {
 			a.removePhotoFiles(id)
 			return err
 		}
 	}
 	return nil
+}
+
+// writeFile은 path.tmp에 다 쓴 뒤 이름을 바꿔서 쓰다 만 파일이 path로 보이지 않게 한다. 실패했을 때 남은 .tmp는 부른 쪽이 지운다.
+func writeFile(path string, data []byte) error {
+	if err := os.WriteFile(path+".tmp", data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
 }
 
 func (a *app) removePhotoFiles(id string) {
@@ -236,10 +238,12 @@ func (a *app) removePhotoFiles(id string) {
 	}
 }
 
-var photoFileName = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(_thumb)?\.jpg$`)
+const uuidPattern = `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`
+
+var photoFileName = regexp.MustCompile(`^` + uuidPattern + `(_thumb)?\.jpg$`)
 
 // 서버가 만드는 사진 파일 이름. 쓰다 만 .tmp까지 포함한다. 첫 묶음이 사진 id다.
-var photoFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(_thumb)?\.jpg(\.tmp)?$`)
+var photoFileOnDisk = regexp.MustCompile(`^(` + uuidPattern + `)(_thumb)?\.jpg(\.tmp)?$`)
 
 // 이보다 새 파일은 지우지 않는다. 업로드는 파일을 먼저 쓰고 DB에 커밋해서, 막 쓴 파일은 아직 DB에 없을 수 있다.
 const orphanPhotoMinAge = time.Hour
@@ -317,6 +321,9 @@ func sweepDir(dir string, pattern *regexp.Regexp, now time.Time, known func(ids 
 	return removed, nil
 }
 
+// 한 번 만들면 바뀌지 않는 파일에 쓴다. 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 오래 둔다.
+const immutableCache = "private, max-age=31536000, immutable"
+
 // GET /api/photos/{file} — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
 // 파일은 한 번 만들면 바뀌지 않아서 오래 캐시하되, 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 둔다.
 func (a *app) handleGetPhoto(w http.ResponseWriter, r *http.Request) error {
@@ -325,7 +332,7 @@ func (a *app) handleGetPhoto(w http.ResponseWriter, r *http.Request) error {
 		http.NotFound(w, r)
 		return nil
 	}
-	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("Cache-Control", immutableCache)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeFile(w, r, a.photoPath(name))
 	return nil

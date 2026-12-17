@@ -85,14 +85,6 @@ func (f scheduleFields) remindAtOn(start day) time.Time {
 	return anchor.Add(-time.Duration(*f.RemindMinutes) * time.Minute)
 }
 
-// placeArgs는 장소 네 열에 넣을 값이다. 장소가 없으면 모두 NULL이다.
-func (f scheduleFields) placeArgs() []any {
-	if f.Place == nil {
-		return []any{nil, nil, nil, nil}
-	}
-	return []any{f.Place.Label, f.Place.Address, f.Place.Lat, f.Place.Lng}
-}
-
 // stripControl은 줄바꿈과 탭을 뺀 제어 문자를 지운다. 일정은 ics로도 나가서 \r 같은 문자가 줄을 끊을 수 있다.
 func stripControl(s string) string {
 	return strings.Map(func(r rune) rune {

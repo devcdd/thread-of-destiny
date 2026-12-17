@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -24,8 +22,6 @@ const (
 )
 
 var errFlagsFull = httpError(http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
-
-var flagColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다.
 type mapFlag struct {
@@ -168,7 +164,7 @@ const flagColorError = "색이 올바르지 않습니다"
 // cleanFlagColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 꽂은 사람의 색을 따른다는 뜻이라 그대로 받는다.
 func cleanFlagColor(raw string) (string, bool) {
 	color := strings.ToLower(strings.TrimSpace(raw))
-	return color, color == "" || flagColorPattern.MatchString(color)
+	return color, color == "" || hexColor.MatchString(color)
 }
 
 var flagMemoError = fmt.Sprintf("메모는 %d자까지 쓸 수 있어요", flagMemoMaxRunes)
@@ -255,10 +251,6 @@ func (a *app) handleRemoveFlag(w http.ResponseWriter, r *http.Request) error {
 		return httpError(http.StatusNotFound, flagGone)
 	}
 	return a.writeMapState(w, r)
-}
-
-type execer interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
 // pullFlag는 깃발을 지도에서 뺀다. 버킷리스트가 위치로 쓰는 깃발은 숨기기만 하고, 아니면 지운다. 이미 뽑았으면 found가 false다.

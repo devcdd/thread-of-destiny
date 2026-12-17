@@ -110,7 +110,7 @@ func TestKakaoStateBoundToBrowser(t *testing.T) {
 		t.Fatalf("쿠키 속성이 다르다: %+v", cookie)
 	}
 	claims, err := a.parseServerToken(state, "kakao_state")
-	if err != nil || claims.StateBinding != stateBinding(cookie.Value) || strings.Contains(state, cookie.Value) {
+	if err != nil || claims.StateBinding != s256(cookie.Value) || strings.Contains(state, cookie.Value) {
 		t.Fatalf("state에는 쿠키 값이 아니라 그 해시가 들어가야 한다: %v", err)
 	}
 

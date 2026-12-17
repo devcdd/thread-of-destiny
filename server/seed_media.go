@@ -70,7 +70,7 @@ func (a *app) seedMedia(ctx context.Context, tx pgx.Tx, ids map[string]string) e
 		}
 		var id string
 		if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes, created_at) values ($1, $2, $3, $4, now() - $5 * interval '1 minute') returning id::text`,
-			entryID, processed.width, processed.height, len(processed.full)+len(processed.thumb), i).Scan(&id); err != nil {
+			entryID, processed.width, processed.height, processed.size(), i).Scan(&id); err != nil {
 			return err
 		}
 		if err := a.writePhotoFiles(id, processed); err != nil {

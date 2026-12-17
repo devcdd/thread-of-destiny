@@ -25,7 +25,7 @@ type liveLocation struct {
 }
 
 // myLiveOf는 내가 공유 중인 위치다. 공유를 켜지 않았거나 끊긴 지 오래면 nil이다.
-func myLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*liveLocation, error) {
+func myLiveOf(ctx context.Context, q reader, u user, now time.Time) (*liveLocation, error) {
 	var l liveLocation
 	err := q.QueryRow(ctx, `select lat, lng, heading, updated_at from live_locations
 		where user_id = $1 and updated_at > $2`, u.ID, now.Add(-liveLocationStale)).Scan(&l.Lat, &l.Lng, &l.Heading, &l.At)
@@ -38,7 +38,7 @@ func myLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*liveLo
 	return &l, nil
 }
 
-func partnerLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*liveLocation, error) {
+func partnerLiveOf(ctx context.Context, q reader, u user, now time.Time) (*liveLocation, error) {
 	var l liveLocation
 	err := q.QueryRow(ctx, `select lat, lng, heading, updated_at from live_locations
 		where couple_id = $1 and user_id <> $2 and updated_at > $3`, *u.CoupleID, u.ID, now.Add(-liveLocationStale)).Scan(&l.Lat, &l.Lng, &l.Heading, &l.At)

@@ -56,6 +56,26 @@ type pickedPlace struct {
 	Lng     float64 `json:"lng"`
 }
 
+// args는 장소 네 열(place_label, place_address, place_lat, place_lng)에 넣을 값이다. 장소가 없으면 모두 NULL이다.
+func (p *pickedPlace) args() []any {
+	if p == nil {
+		return []any{nil, nil, nil, nil}
+	}
+	return []any{p.Label, p.Address, p.Lat, p.Lng}
+}
+
+// pickedPlaceOf는 읽어 온 장소 네 열로 장소를 만든다. 이름이나 좌표가 비었으면 장소가 없는 것이다.
+func pickedPlaceOf(label, address *string, lat, lng *float64) *pickedPlace {
+	if label == nil || lat == nil || lng == nil {
+		return nil
+	}
+	p := &pickedPlace{Label: *label, Lat: *lat, Lng: *lng}
+	if address != nil {
+		p.Address = *address
+	}
+	return p
+}
+
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
 const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id)`
@@ -81,12 +101,7 @@ func scanFood(row pgx.Row, extra ...any) (foodItem, error) {
 	if err := row.Scan(append(foodDest(&f, &x), extra...)...); err != nil {
 		return f, err
 	}
-	if x.placeLabel != nil && x.lat != nil && x.lng != nil {
-		f.Place = &pickedPlace{Label: *x.placeLabel, Lat: *x.lat, Lng: *x.lng}
-		if x.address != nil {
-			f.Place.Address = *x.address
-		}
-	}
+	f.Place = pickedPlaceOf(x.placeLabel, x.address, x.lat, x.lng)
 	if x.bucketID != nil && x.bucket != nil {
 		f.Bucket = &linkedBucket{ID: *x.bucketID, Title: *x.bucket}
 	}
@@ -170,14 +185,6 @@ func cleanPickedPlace(raw json.RawMessage) (*pickedPlace, error) {
 	return &p, nil
 }
 
-// placeArgs는 장소 네 열에 넣을 값이다. 장소가 없으면 모두 NULL이다.
-func (c cleanFood) placeArgs() []any {
-	if c.place == nil {
-		return []any{nil, nil, nil, nil}
-	}
-	return []any{c.place.Label, c.place.Address, c.place.Lat, c.place.Lng}
-}
-
 func (a *app) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	var body foodInput
 	if err := readJSON(r, &body, 4<<10); err != nil {
@@ -235,7 +242,7 @@ func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10) returning `+foodCols,
-		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.placeArgs()...)...))
+		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.place.args()...)...))
 	if err != nil {
 		return foodError(err)
 	}
@@ -262,7 +269,7 @@ func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) error {
 			map_hidden = case when $7 then false else f.map_hidden end
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.placeArgs()...)...), &newlyEaten)
+		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.place.args()...)...), &newlyEaten)
 	if err != nil {
 		return foodError(err)
 	}
@@ -322,7 +329,7 @@ func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`,
-		id, coupleID, processed.width, processed.height, len(processed.full)+len(processed.thumb)), &oldPhotoID)
+		id, coupleID, processed.width, processed.height, processed.size()), &oldPhotoID)
 	if err != nil {
 		return foodError(err)
 	}

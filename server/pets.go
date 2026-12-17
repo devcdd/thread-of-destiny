@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"sort"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // 연인 키우기 돌보기. 내 캐릭터는 상대가 돌보고, 나는 상대 캐릭터를 돌본다.
@@ -165,10 +163,6 @@ func petWaitOf(cares []petCare, action string, now time.Time) time.Duration {
 }
 
 // rowsQueryer는 트랜잭션 안팎에서 여러 행 조회를 같이 쓰려고 둔다.
-type rowsQueryer interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
-
 func (a *app) petCares(ctx context.Context, q rowsQueryer, petID string) ([]petCare, error) {
 	rows, err := q.Query(ctx, `select action, created_at from pet_cares where to_user_id = $1 and created_at > $2`, petID, a.now().Add(-24*time.Hour))
 	if err != nil {
@@ -348,7 +342,7 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// 두 기기에서 동시에 눌러도 쿨다운을 한 번만 통과하게 캐릭터 주인 행을 잠근다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, partner); err != nil {
+	if err := lockUser(ctx, tx, partner); err != nil {
 		return err
 	}
 	cares, err := a.petCares(ctx, tx, partner)

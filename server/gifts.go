@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -173,21 +174,37 @@ func scanGift(row pgx.CollectableRow) (gift, error) {
 	return g, nil
 }
 
-// queryer는 트랜잭션 안팎에서 같은 조회를 쓰려고 둔다.
-type queryer interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+// pointsExpr는 userID(자리 번호나 열 이름)가 지금 쓸 수 있는 실타래를 세는 SQL 식이다.
+// 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값을 뺀다.
+func pointsExpr(userID string) string {
+	return strings.ReplaceAll(`(coalesce((select sum(amount) from point_grants where user_id = @), 0)::int
+		- coalesce((select sum(price) from gifts where from_user_id = @), 0)::int
+		- coalesce((select sum(price) from character_items where bought_by = @), 0)::int
+		- coalesce((select sum(price) from pet_gender_swaps where bought_by = @), 0)::int
+		- coalesce((select sum(price) from pet_renames where renamed_by = @), 0)::int)`, "@", userID)
 }
 
-// pointsOf는 지금 쓸 수 있는 실타래다. 쌓이거나 빠진 실타래에서 보낸 선물 값과 연인 키우기 옷값을 뺀다.
 func pointsOf(ctx context.Context, q queryer, userID string) (int, error) {
 	var points int
-	err := q.QueryRow(ctx, `select
-		coalesce((select sum(amount) from point_grants where user_id = $1), 0)::int
-		- coalesce((select sum(price) from gifts where from_user_id = $1), 0)::int
-		- coalesce((select sum(price) from character_items where bought_by = $1), 0)::int
-		- coalesce((select sum(price) from pet_gender_swaps where bought_by = $1), 0)::int
-		- coalesce((select sum(price) from pet_renames where renamed_by = $1), 0)::int`, userID).Scan(&points)
+	err := q.QueryRow(ctx, `select `+pointsExpr("$1"), userID).Scan(&points)
 	return points, err
+}
+
+var errNotEnoughPoints = httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
+
+// pointsFor는 userID가 가진 실타래를 준다. price보다 모자라면 errNotEnoughPoints다.
+func pointsFor(ctx context.Context, q queryer, userID string, price int) (int, error) {
+	points, err := pointsOf(ctx, q, userID)
+	if err == nil && points < price {
+		err = errNotEnoughPoints
+	}
+	return points, err
+}
+
+// lockUser는 트랜잭션이 끝날 때까지 userID의 행을 잠근다. 같은 사람의 요청이 겹쳐도 차례로 처리된다.
+func lockUser(ctx context.Context, tx pgx.Tx, userID string) error {
+	_, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, userID)
+	return err
 }
 
 // feverOf는 그날이 기념일이면 그 기념일을 돌려준다. 사귄 날 기념일(1일, 100일 단위, n주년)이 생일보다 앞이다.
@@ -308,15 +325,12 @@ func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer tx.Rollback(ctx)
 	// 두 번 눌러 같은 실타래를 겹쳐 쓰지 않게 사용자 행을 잠그고 남은 포인트를 센다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
-	points, err := pointsOf(ctx, tx, u.ID)
+	points, err := pointsFor(ctx, tx, u.ID, item.Price)
 	if err != nil {
 		return err
-	}
-	if points < item.Price {
-		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {
@@ -594,13 +608,10 @@ func (a *app) handleBuyPasses(w http.ResponseWriter, r *http.Request) error {
 		Scan(&startedOn); err != nil {
 		return err
 	}
-	points, err := pointsOf(ctx, tx, u.ID)
+	cost := passPrice * body.Count
+	points, err := pointsFor(ctx, tx, u.ID, cost)
 	if err != nil {
 		return err
-	}
-	cost := passPrice * body.Count
-	if points < cost {
-		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note) values ($1, $2, 'pass', $3)`,
 		u.ID, -cost, fmt.Sprintf("이용권 %d장", body.Count)); err != nil {

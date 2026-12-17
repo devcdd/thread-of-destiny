@@ -39,6 +39,9 @@ type processedPhoto struct {
 	width, height int
 }
 
+// size는 디스크에 쓰는 바이트 수다. 사진 행의 bytes 열에 넣는다.
+func (p processedPhoto) size() int { return len(p.full) + len(p.thumb) }
+
 // processPhoto는 원본을 디코딩해서 바로 세우고, 긴 변이 fullSide를 넘지 않는 사진과 썸네일 두 크기로 줄인다.
 func processPhoto(data []byte, fullSide int) (processedPhoto, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))

@@ -266,11 +266,6 @@ type mapState struct {
 	PartnerLive *liveLocation `json:"partnerLive"`
 }
 
-type mapQueryer interface {
-	queryer
-	rowsQueryer
-}
-
 // rewardedTravelersToday는 userID가 오늘 완주 보상을 받은 수단이다.
 func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, today day) (map[string]bool, error) {
 	rows, err := q.Query(ctx, `select traveler from map_trips where user_id = $1 and reward_day = $2 and reward > 0`, userID, today)
@@ -288,7 +283,7 @@ func rewardedTravelersToday(ctx context.Context, q rowsQueryer, userID string, t
 	return done, nil
 }
 
-func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, error) {
+func (a *app) mapStateOf(ctx context.Context, q reader, u user) (mapState, error) {
 	now := a.now()
 	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay,
 		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(meetBoost / time.Second), Flags: []mapFlag{}}
@@ -442,7 +437,7 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer tx.Rollback(ctx)
 	// 두 기기에서 동시에 보내도 가는 것이 하나만 남게 내 행을 잠근다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
 	now := a.now()
@@ -525,7 +520,7 @@ func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
 	now := a.now()

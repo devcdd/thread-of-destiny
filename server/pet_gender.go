@@ -47,15 +47,12 @@ func (a *app) handleSwapPetGender(w http.ResponseWriter, r *http.Request) error 
 	}
 	defer tx.Rollback(ctx)
 	// 옷 사기와 같이 산 사람 행을 잠가서 두 번 눌러도 같은 실타래를 겹쳐 쓰지 않게 한다.
-	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
+	if err := lockUser(ctx, tx, u.ID); err != nil {
 		return err
 	}
-	points, err := pointsOf(ctx, tx, u.ID)
+	points, err := pointsFor(ctx, tx, u.ID, petGenderSwapPrice)
 	if err != nil {
 		return err
-	}
-	if points < petGenderSwapPrice {
-		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {

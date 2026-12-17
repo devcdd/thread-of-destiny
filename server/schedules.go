@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -65,12 +63,7 @@ func (r *scheduleRow) dest() []any {
 func (r *scheduleRow) schedule() schedule {
 	s := r.s
 	s.StartsOn, s.EndsOn = formatDay(r.start), formatDay(r.end)
-	if r.placeLabel != nil && r.lat != nil && r.lng != nil {
-		s.Place = &pickedPlace{Label: *r.placeLabel, Lat: *r.lat, Lng: *r.lng}
-		if r.address != nil {
-			s.Place.Address = *r.address
-		}
-	}
+	s.Place = pickedPlaceOf(r.placeLabel, r.address, r.lat, r.lng)
 	if r.unit != nil {
 		s.Repeat = &scheduleRepeat{Unit: *r.unit, Weekdays: make([]int, len(r.weekdays)), StartsOn: s.StartsOn, EndsOn: s.EndsOn}
 		for i, w := range r.weekdays {
@@ -252,7 +245,7 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) error
 			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, $16, $17, $18, $19) returning `+scheduleCols,
 		append([]any{u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes,
-			f.nextRemindAt(a.now()), unit, weekdays, until}, f.placeArgs()...)...))
+			f.nextRemindAt(a.now()), unit, weekdays, until}, f.Place.args()...)...))
 	if err != nil {
 		return err
 	}
@@ -297,7 +290,7 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) error
 			map_hidden = case when $17 then false else map_hidden end, updated_at = now()
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		append([]any{r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
-			f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlaceSent}, f.placeArgs()...)...))
+			f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlaceSent}, f.Place.args()...)...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
 		if err := a.db.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).
@@ -438,14 +431,6 @@ func writeICS(w http.ResponseWriter, body []byte, name, disposition string) erro
 	return nil
 }
 
-func newFeedToken() (string, error) {
-	raw := make([]byte, 24)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
-}
-
 func (a *app) feedURL(r *http.Request, token *string) *string {
 	if token == nil {
 		return nil
@@ -465,10 +450,7 @@ func (a *app) handleGetFeed(w http.ResponseWriter, r *http.Request) error {
 
 // POST /api/schedules/feed — 구독 주소를 새로 만든다. 있던 주소는 더 이상 열리지 않는다.
 func (a *app) handleRenewFeed(w http.ResponseWriter, r *http.Request) error {
-	token, err := newFeedToken()
-	if err != nil {
-		return err
-	}
+	token := randomToken(24)
 	if _, err := a.db.Exec(r.Context(), `update couples set calendar_token = $2 where id = $1`, currentUser(r).CoupleID, token); err != nil {
 		return err
 	}

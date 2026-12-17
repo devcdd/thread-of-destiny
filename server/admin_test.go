@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -77,5 +80,39 @@ func TestPatchNotesSeedParses(t *testing.T) {
 		if _, err := cleanPatchNoteItems(n.Items); err != nil {
 			t.Errorf("%s: %v", n.Day, err)
 		}
+	}
+}
+
+func TestAdminUsersShowsSamePointsAsUser(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	giver, other := newTestUser(t, a), newTestUser(t, a)
+	if _, err := a.db.Exec(ctx, `insert into point_grants (user_id, amount, reason) values ($1, 500, 'admin'), ($2, 70, 'admin')`, giver.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `insert into gifts (from_user_id, to_user_id, kind, price) values ($1, $2, 'flower', 120)`, giver.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	handler(a.handleAdminUsers).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/admin/users", nil))
+	var users []adminUser
+	if err := json.Unmarshal(rec.Body.Bytes(), &users); err != nil {
+		t.Fatalf("%d %s: %v", rec.Code, rec.Body, err)
+	}
+	got := map[string]int{}
+	for _, u := range users {
+		got[u.ID] = u.Points
+	}
+	for _, u := range []user{giver, other} {
+		want, err := pointsOf(ctx, a.db, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got[u.ID] != want {
+			t.Fatalf("어드민 목록의 실타래(%d)가 본인이 보는 실타래(%d)와 달라요", got[u.ID], want)
+		}
+	}
+	if got[giver.ID] != 380 || got[other.ID] != 70 {
+		t.Fatalf("실타래는 380개와 70개여야 합니다: %v", got)
 	}
 }

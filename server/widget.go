@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"hash/fnv"
 	"log"
@@ -45,11 +43,7 @@ const widgetColorFirst, widgetColorSecond = "#5b7fa6", "#c4697c"
 func (a *app) handleCreateWidgetToken(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return err
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
+	token := randomToken(32)
 	if _, err := a.db.Exec(ctx, `insert into widget_tokens (token_hash, user_id) values ($1, $2)`, hashToken(token), u.ID); err != nil {
 		return err
 	}
@@ -460,7 +454,7 @@ func (b *pokeBursts) take(userID string) int {
 func (a *app) handleWidgetPoke(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	if u.CoupleID == nil {
-		return httpError(http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
+		return errNoPartner
 	}
 	if a.pokeBursts.add(u.ID) {
 		time.AfterFunc(pokeMinInterval, func() { a.flushWidgetPokes(u.ID) })

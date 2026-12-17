@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -97,46 +95,17 @@ func (a *app) fetchSpecialDays(ctx context.Context, op string, year int, restOnl
 	if base == "" {
 		base = holidayAPIBase
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+op+"?"+q.Encode(), nil)
+	status, body, err := a.dataPortalGet(ctx, base+"/"+op, q)
 	if err != nil {
 		return nil, err
 	}
-	res, err := a.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return nil, err
-	}
-	return parseSpecialDays(res.StatusCode, body, restOnly)
+	return parseSpecialDays(status, body, restOnly)
 }
 
 func parseSpecialDays(status int, body []byte, restOnly bool) ([]holiday, error) {
-	// 키가 틀리거나 등록 전이면 _type=json을 줘도 XML 오류가 온다.
-	if trimmed := bytes.TrimSpace(body); len(trimmed) > 0 && trimmed[0] == '<' {
-		return nil, fmt.Errorf("오류 응답(%d): %s", status, xmlText(trimmed, "returnAuthMsg", "resultMsg"))
-	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("응답 %d", status)
-	}
-	var payload struct {
-		Response struct {
-			Header struct {
-				ResultCode string `json:"resultCode"`
-				ResultMsg  string `json:"resultMsg"`
-			} `json:"header"`
-			Body struct {
-				Items json.RawMessage `json:"items"`
-			} `json:"body"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("응답 읽기: %w", err)
-	}
-	if code := payload.Response.Header.ResultCode; code != "00" {
-		return nil, fmt.Errorf("결과 %s %s", code, payload.Response.Header.ResultMsg)
+	raw, err := dataPortalItems(status, body)
+	if err != nil {
+		return nil, err
 	}
 	type item struct {
 		Locdate   int    `json:"locdate"`
@@ -145,7 +114,7 @@ func parseSpecialDays(status int, body []byte, restOnly bool) ([]holiday, error)
 	}
 	var items []item
 	// 없으면 items가 빈 문자열로, 하나면 item이 배열이 아닌 객체로 온다.
-	if raw := bytes.TrimSpace(payload.Response.Body.Items); len(raw) > 0 && raw[0] == '{' {
+	if len(raw) > 0 && raw[0] == '{' {
 		var wrapper struct {
 			Item json.RawMessage `json:"item"`
 		}
@@ -178,22 +147,6 @@ func parseSpecialDays(status int, body []byte, restOnly bool) ([]holiday, error)
 		list = append(list, holiday{Day: formatDay(d), Name: name})
 	}
 	return list, nil
-}
-
-// xmlText는 오류 XML에서 처음 찾은 태그의 글을 꺼낸다. 못 찾으면 앞부분을 그대로 준다.
-func xmlText(body []byte, tags ...string) string {
-	s := string(body)
-	for _, tag := range tags {
-		start := strings.Index(s, "<"+tag+">")
-		end := strings.Index(s, "</"+tag+">")
-		if start >= 0 && end > start {
-			return s[start+len(tag)+2 : end]
-		}
-	}
-	if len(s) > 200 {
-		s = s[:200]
-	}
-	return s
 }
 
 func (a *app) holidaysBetween(ctx context.Context, from, to day) ([]holiday, error) {

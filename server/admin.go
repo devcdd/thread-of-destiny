@@ -116,11 +116,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) error {
 			(select count(*) from comments cm where cm.user_id = u.id),
 			(select count(*) from questions q where q.author_id = u.id),
 			(select count(*) from schedules s where s.author_id = u.id),
-			coalesce((select sum(amount) from point_grants g where g.user_id = u.id), 0)::int
-				- coalesce((select sum(price) from gifts gf where gf.from_user_id = u.id), 0)::int
-				- coalesce((select sum(price) from character_items ci where ci.bought_by = u.id), 0)::int
-				- coalesce((select sum(price) from pet_gender_swaps gs where gs.bought_by = u.id), 0)::int
-				- coalesce((select sum(price) from pet_renames pr where pr.renamed_by = u.id), 0)::int
+			`+pointsExpr("u.id")+`
 		from users u
 		left join couples c on c.id = u.couple_id
 		left join users p on p.couple_id = u.couple_id and p.id <> u.id
@@ -146,13 +142,11 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) error {
 		if startedOn != nil {
 			started := formatDay(*startedOn)
 			u.StartedOn = &started
-			granted := passesGranted(*startedOn, today) + u.ExtraPasses
-			u.Passes = &passInfo{Granted: granted, Used: used, Left: max(granted-used, 0)}
+			u.Passes = new(passInfoOf(*startedOn, today, used, u.ExtraPasses))
 		}
 		if requestedAt != nil {
 			u.LeavingRequestedAt = requestedAt
-			leavingOn := formatDay(dayOf(requestedAt.Add(accountGraceDays * 24 * time.Hour)))
-			u.LeavingOn = &leavingOn
+			u.LeavingOn = new(leavingOn(*requestedAt))
 		}
 		users = append(users, u)
 	}
@@ -465,10 +459,8 @@ func (a *app) handleAdminSignOutAll(w http.ResponseWriter, r *http.Request) erro
 	if !exists {
 		return httpError(http.StatusNotFound, "사용자를 찾지 못했습니다")
 	}
-	for _, sql := range []string{`delete from refresh_tokens where user_id::text = $1`, `delete from device_tokens where user_id::text = $1`, `delete from widget_tokens where user_id::text = $1`} {
-		if _, err := tx.Exec(ctx, sql, id); err != nil {
-			return err
-		}
+	if err := signOutEverywhere(ctx, tx, id); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err

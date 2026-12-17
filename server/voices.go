@@ -147,12 +147,7 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) erro
 	}
 	// 파일을 다 쓴 뒤에 커밋한다. 커밋이 실패하면 파일은 지우고, 그 사이 서버가 꺼져 남은 파일은 정리 작업이 지운다.
 	id := c.voiceID
-	path := a.voicePath(id, ext)
-	if err := os.WriteFile(path+".tmp", buf.Bytes(), 0o644); err != nil {
-		a.removeVoiceFile(id, ext)
-		return err
-	}
-	if err := os.Rename(path+".tmp", path); err != nil {
+	if err := writeFile(a.voicePath(id, ext), buf.Bytes()); err != nil {
 		a.removeVoiceFile(id, ext)
 		return err
 	}
@@ -164,10 +159,10 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) erro
 	return writeJSON(w, http.StatusCreated, c)
 }
 
-var voiceFileName = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(m4a|webm)$`)
+var voiceFileName = regexp.MustCompile(`^` + uuidPattern + `\.(m4a|webm)$`)
 
 // 서버가 만드는 녹음 파일 이름. 쓰다 만 .tmp까지 포함한다. 첫 묶음이 녹음 id다.
-var voiceFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(?:m4a|webm)(?:\.tmp)?$`)
+var voiceFileOnDisk = regexp.MustCompile(`^(` + uuidPattern + `)\.(?:m4a|webm)(?:\.tmp)?$`)
 
 // GET /api/voices/{file} — <audio>로 부르는 주소라 토큰 없이 연다. 사진처럼 주소의 uuid가 열쇠다.
 // ServeFile이 Range 요청을 받아 줘야 Safari가 길이를 읽고 재생한다.
@@ -183,7 +178,7 @@ func (a *app) handleGetVoice(w http.ResponseWriter, r *http.Request) error {
 		contentType = "audio/webm"
 	}
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("Cache-Control", immutableCache)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeFile(w, r, filepath.Join(a.voiceDir(), name))
 	return nil

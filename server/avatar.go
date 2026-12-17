@@ -211,7 +211,7 @@ func (a *app) handleGetAvatar(w http.ResponseWriter, r *http.Request) error {
 	h.Set("X-Content-Type-Options", "nosniff")
 	// v가 없는 주소는 이미지가 바뀌어도 그대로라 오래 캐시하면 옛 사진이 남는다.
 	if r.URL.Query().Has("v") {
-		h.Set("Cache-Control", "private, max-age=31536000, immutable")
+		h.Set("Cache-Control", immutableCache)
 	} else {
 		h.Set("Cache-Control", "private, max-age=300")
 	}
