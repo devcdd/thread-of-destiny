@@ -1122,12 +1122,32 @@ body {
 .scenery-snow-sway {
   animation: scenery-sway 2.4s ease-in-out infinite alternate;
 }
+/* 창밖 해는 햇살이 천천히 돌고, 구름은 좌우로 떠다니고, 밤에는 별이 반짝인다. */
+.scenery-sun-rays {
+  animation: scenery-spin 24s linear infinite;
+}
+.scenery-drift {
+  animation: scenery-drift 7s ease-in-out infinite alternate;
+}
+.scenery-drift-slow {
+  animation: scenery-drift 10s ease-in-out infinite alternate-reverse;
+}
+.scenery-twinkle {
+  animation: scenery-twinkle 2.6s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .scenery-rain,
   .scenery-snow,
-  .scenery-snow-sway {
+  .scenery-snow-sway,
+  .scenery-sun-rays,
+  .scenery-drift,
+  .scenery-drift-slow,
+  .scenery-twinkle {
     animation: none;
   }
+}
+.scenery-still * {
+  animation: none;
 }
 @keyframes scenery-fall {
   from {
@@ -1143,5 +1163,29 @@ body {
   }
   to {
     transform: translateX(3px);
+  }
+}
+@keyframes scenery-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes scenery-drift {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+@keyframes scenery-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
   }
 }

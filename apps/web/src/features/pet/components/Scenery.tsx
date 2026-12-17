@@ -69,8 +69,8 @@ export const Scenery = ({
           <g filter={`url(#${id})`}>
             <RoomBack home={home} sky={sky} hearts={scene === "love"} />
           </g>
-          {/* 비와 눈은 흔들림 필터 밖에 그린다. 필터 안에서 움직이면 매 프레임 방 전체에 필터를 다시 계산한다. */}
-          {sky.falling && <Falling kind={sky.falling} night={sky.night} clipId={`${id}glass`} />}
+          {/* 창밖의 해, 구름, 비와 눈은 움직여서 흔들림 필터 밖에 그린다. 필터 안에서 움직이면 매 프레임 방 전체에 필터를 다시 계산한다. */}
+          <SkyLayer sky={sky} clipId={`${id}glass`} isStill={weather === undefined} />
           <g filter={`url(#${id})`}>
             <RoomFront home={home} />
           </g>
@@ -112,11 +112,33 @@ interface ISky {
   falling?: TFalling;
 }
 
-const sun = <circle cx="104" cy="90" r="12" fill="#ffd36b" strokeWidth={2.4} />;
+const SUN_RAYS = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i * Math.PI) / 4;
+  const at = (r: number) => `${(104 + Math.cos(angle) * r).toFixed(1)} ${(90 + Math.sin(angle) * r).toFixed(1)}`;
+  return `M${at(16)} L${at(20)}`;
+}).join(" ");
+
+const sun = (
+  <>
+    <g className="scenery-sun-rays" style={{ transformOrigin: "104px 90px" }} stroke="#e8a63a" strokeWidth={2.2}>
+      <path d={SUN_RAYS} />
+    </g>
+    <circle cx="104" cy="90" r="12" fill="#ffd36b" strokeWidth={2.4} />
+  </>
+);
 const moon = <path d="M100 84 c-9 2-14 10-12 19 2 8 10 13 19 11-6 5-17 4-23-3-6-8-4-20 4-26 4-2 8-3 12-1Z" fill="#f6e7a8" strokeWidth={2.4} />;
-const stars = <path d="M54 88 l1.4 3 3 .4-2.2 2 .6 3-2.8-1.4-2.8 1.4.6-3-2.2-2 3-.4Z M70 120 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3Z" fill="#fff6ec" strokeWidth={1.6} />;
-const cloud = (x: number, y: number, fill: string, k = 1) => (
-  <path d="M0 0 c0-6 8-8 12-4 2-6 12-6 14 0 6-1 8 6 4 8 H2 c-3 0-4-2-2-4Z" transform={`translate(${x} ${y}) scale(${k})`} fill={fill} strokeWidth={2.4 / k} />
+const stars = (
+  <g fill="#fff6ec" strokeWidth={1.6}>
+    <path className="scenery-twinkle" style={{ transformOrigin: "55px 92px" }} d="M54 88 l1.4 3 3 .4-2.2 2 .6 3-2.8-1.4-2.8 1.4.6-3-2.2-2 3-.4Z" />
+    <path className="scenery-twinkle" style={{ transformOrigin: "70px 123px", animationDelay: "-1.3s" }} d="M70 120 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3Z" />
+  </g>
+);
+
+/** 구름은 좌우로 천천히 떠다닌다. slow는 다른 구름과 속도와 방향을 달리해서 둘이 같이 움직이지 않게 한다 */
+const cloud = (x: number, y: number, fill: string, k = 1, slow = false) => (
+  <g className={slow ? "scenery-drift-slow" : "scenery-drift"}>
+    <path d="M0 0 c0-6 8-8 12-4 2-6 12-6 14 0 6-1 8 6 4 8 H2 c-3 0-4-2-2-4Z" transform={`translate(${x} ${y}) scale(${k})`} fill={fill} strokeWidth={2.4 / k} />
+  </g>
 );
 
 /** 창밖 하늘. 날씨를 모르면 맑음으로 본다 */
@@ -124,28 +146,23 @@ const skyOf = (night: boolean, kind: IWeather["kind"] = "clear"): ISky => {
   if (kind === "partly")
     return night
       ? { night, color: "#34406b", scenery: <>{moon}{cloud(56, 112, "#7b84a6", 1.3)}</> }
-      : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(84, 98, "#ffffff", 1.2)}{cloud(46, 128, "#ffffff")}</> };
+      : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(84, 98, "#ffffff", 1.2)}{cloud(46, 128, "#ffffff", 1, true)}</> };
   if (kind === "cloudy")
     return night
-      ? { night, color: "#3b4256", scenery: <>{cloud(44, 92, "#6b7490", 1.4)}{cloud(78, 126, "#6b7490", 1.2)}</> }
-      : { night, color: "#d5dde6", scenery: <>{cloud(44, 92, "#eef1f5", 1.4)}{cloud(78, 126, "#eef1f5", 1.2)}</> };
+      ? { night, color: "#3b4256", scenery: <>{cloud(44, 92, "#6b7490", 1.4)}{cloud(78, 126, "#6b7490", 1.2, true)}</> }
+      : { night, color: "#d5dde6", scenery: <>{cloud(44, 92, "#eef1f5", 1.4)}{cloud(78, 126, "#eef1f5", 1.2, true)}</> };
   if (kind === "rain" || kind === "snow")
     return {
       night,
       color: night ? "#39404f" : kind === "rain" ? "#b9c4d0" : "#dfe6ee",
-      scenery: <>{cloud(40, 80, night ? "#5d6680" : "#9aa5b3", 1.5)}{cloud(84, 84, night ? "#5d6680" : "#aeb8c4", 1.2)}</>,
+      scenery: <>{cloud(40, 80, night ? "#5d6680" : "#9aa5b3", 1.5)}{cloud(84, 84, night ? "#5d6680" : "#aeb8c4", 1.2, true)}</>,
       falling: kind,
     };
   return night ? { night, color: "#34406b", scenery: <>{moon}{stars}</> } : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(48, 126, "#ffffff")}</> };
 };
 
-/** 창 유리와 그 너머 하늘. 창틀과 커튼은 비나 눈 위에 덮게 WindowFrame으로 따로 그린다 */
-const WindowGlass = ({ sky }: { sky: ISky }) => (
-  <>
-    <path d={GLASS} fill={sky.color} strokeWidth={4} />
-    {sky.scenery}
-  </>
-);
+/** 창 유리. 그 너머 하늘은 SkyLayer가, 창틀과 커튼은 그 위에 덮게 WindowFrame이 따로 그린다 */
+const WindowGlass = ({ sky }: { sky: ISky }) => <path d={GLASS} fill={sky.color} strokeWidth={4} />;
 
 const WindowFrame = ({ curtain }: { curtain: string }) => (
   <>
@@ -166,8 +183,11 @@ const SNOW_FLAKES: [number, number, number][] = [
   [42, 10, 2.4], [62, 40, 1.8], [80, 72, 2.6], [98, 20, 2], [116, 54, 2.4], [52, 86, 2], [108, 90, 1.8], [72, 8, 2], [126, 30, 2.2], [88, 50, 1.6],
 ];
 
-/** 창 유리 안에서만 비나 눈이 내린다. 움직임 줄이기를 켜면 index.css가 멈춰 둔다 */
-const Falling = ({ kind, night, clipId }: { kind: TFalling; night: boolean; clipId: string }) => (
+/**
+ * 창 유리 안에서만 보이는 하늘. 해와 구름이 움직이고 비나 눈이 내린다. 움직임 줄이기를 켜면 index.css가 멈춰 둔다.
+ * isStill이면 멈춘 그림이다. 상점과 집 꾸미기의 작은 미리보기가 여러 개 한꺼번에 움직이지 않게 한다
+ */
+const SkyLayer = ({ sky, clipId, isStill }: { sky: ISky; clipId: string; isStill: boolean }) => (
   <>
     <defs>
       {/* 흔들림 필터로 유리 가장자리가 조금씩 들쭉날쭉해서 안쪽으로 줄여 테두리를 넘지 않게 한다. */}
@@ -175,16 +195,18 @@ const Falling = ({ kind, night, clipId }: { kind: TFalling; night: boolean; clip
         <path d={GLASS} transform="translate(81 108) scale(0.94) translate(-81 -108)" />
       </clipPath>
     </defs>
-    <g clipPath={`url(#${clipId})`}>
-      {kind === "rain" ? (
-        <g className="scenery-rain" stroke={night ? "#a9c8ef" : "#5b7fa6"} strokeWidth={2}>
+    <g clipPath={`url(#${clipId})`} className={isStill ? "scenery-still" : undefined}>
+      {sky.scenery}
+      {sky.falling === "rain" && (
+        <g className="scenery-rain" stroke={sky.night ? "#a9c8ef" : "#5b7fa6"} strokeWidth={2}>
           {[0, -FALL].map(dy => (
             <path key={dy} d={RAIN_DROPS.map(([x, y]) => `M${x} ${y + 60 + dy} l-2 7`).join(" ")} />
           ))}
         </g>
-      ) : (
+      )}
+      {sky.falling === "snow" && (
         <g className="scenery-snow-sway">
-          <g className="scenery-snow" fill="#ffffff" stroke={night ? "#9aa5c4" : "#8a96a8"} strokeWidth={1}>
+          <g className="scenery-snow" fill="#ffffff" stroke={sky.night ? "#9aa5c4" : "#8a96a8"} strokeWidth={1}>
             {[0, -FALL].flatMap(dy => SNOW_FLAKES.map(([x, y, r]) => <circle key={`${dy}-${x}-${y}`} cx={x} cy={y + 60 + dy} r={r} />))}
           </g>
         </g>
