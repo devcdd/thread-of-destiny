@@ -51,8 +51,6 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
-/** 찾아가기 말풍선을 띄울 때 누른 캐릭터를 둘 화면 높이의 비율. 가운데보다 아래에 둬서 위로 말풍선이 들어갈 자리를 만든다 */
-const GUIDE_AT = 0.7;
 // 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
 const PRESSED_FILL = "#dbe7fd";
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
@@ -79,7 +77,7 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
   }
 };
 const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
-  <button type="button" data-guide-pin aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
+  <button type="button" aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
     <PinFace pin={pin} />
   </button>
 );
@@ -748,9 +746,6 @@ export const MapPage = ({
   }, [isNative]);
   /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
   const mapRotation = useRef(0);
-  const nativeLevel = useRef<number>(undefined);
-  // 찾아가기 말풍선이 가리키는 캐릭터
-  const guideWho = useRef<TWho>("mine");
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1206,61 +1201,16 @@ export const MapPage = ({
     return () => maps.event.removeListener(map, "dragstart", stop);
   }, [maps, map]);
 
-  /** 이 좌표가 지도 칸 높이의 GUIDE_AT 자리, 가로 가운데에 오게 지도를 옮긴다. 확대 단계는 그대로 둔다 */
-  const placeAtGuide = (point: ILatLng) => {
-    const height = containerRef.current?.getBoundingClientRect().height ?? 0;
-    const below = height * (GUIDE_AT - 0.5);
-    if (isNative) {
-      // 앱의 fit은 좌표들의 가운데를 위쪽 여백(top) 아래 남은 칸의 가운데에 둔다. 한 점이면 여백 없이 가운데에 둬서 거의 같은 점을 하나 더 넘긴다.
-      void nativeApp.map({ action: "fit", top: below * 2, edge: 0, points: [point, { lat: point.lat + 1e-6, lng: point.lng }], level: nativeLevel.current });
-      return;
-    }
-    const map = mapRef.current;
-    if (!maps || !map) return;
-    const projection = map.getProjection();
-    const pxPerDegree = (projection.containerPointFromCoords(new maps.LatLng(point.lat, point.lng)).y - projection.containerPointFromCoords(new maps.LatLng(point.lat + 0.001, point.lng)).y) / 0.001;
-    map.panTo(new maps.LatLng(point.lat + (pxPerDegree > 0 ? below / pxPerDegree : 0), point.lng));
-  };
-  /** 나나 상대 캐릭터를 누르면 그 캐릭터 위에 찾아가기 말풍선을 띄우고, 같은 캐릭터를 다시 누르면 닫는다. 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
+  /** 나나 상대 캐릭터를 누르면 지도 가운데에 찾아가기 팝업을 띄운다. 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
   const pressPin = (pin: IPin) => {
     if (!canTravel) {
       zoomTo(pin);
       return;
     }
-    if (isGuideOpen && guideWho.current === pin.who) {
-      setGuideOpen(false);
-      return;
-    }
-    guideWho.current = pin.who;
     setPicked(undefined);
     setFollowedId(undefined);
-    placeAtGuide(pin);
     setGuideOpen(true);
   };
-  // 웹 지도도 끌거나 줄이면 말풍선을 닫는다.
-  useEffect(() => {
-    if (!maps || !map || !isGuideOpen) return;
-    const close = () => setGuideOpen(false);
-    maps.event.addListener(map, "dragstart", close);
-    maps.event.addListener(map, "zoom_changed", close);
-    return () => {
-      maps.event.removeListener(map, "dragstart", close);
-      maps.event.removeListener(map, "zoom_changed", close);
-    };
-  }, [maps, map, isGuideOpen]);
-
-  // 말풍선 밖의 다른 버튼을 누르면 닫는다. 캐릭터 핀은 pressPin이 열고 닫기를 맡아서 뺀다.
-  useEffect(() => {
-    if (!isGuideOpen) return;
-    const closeOnOtherButton = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : undefined;
-      const control = target?.closest("button, a, input, select, textarea, [role=button]");
-      if (!control || control.closest("#travel-guide, [data-guide-pin]")) return;
-      setGuideOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOtherButton, true);
-    return () => document.removeEventListener("pointerdown", closeOnOtherButton, true);
-  }, [isGuideOpen]);
 
   // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
@@ -1342,36 +1292,42 @@ export const MapPage = ({
           </div>
         )}
         {canTravel && !notice && isGuideOpen && (
-          // 누른 캐릭터를 화면 높이의 GUIDE_AT 자리로 옮겨 두고, 그 위에 꼬리가 캐릭터를 가리키는 말풍선으로 띄운다. 필터 뱃지보다 위에 그린다.
-          <section
-            data-map-block
-            id="travel-guide"
-            style={{ bottom: `calc(${(1 - GUIDE_AT) * 100}% + ${PIN_SIZE / 2 + 12}px)` }}
-            className="absolute left-1/2 z-30 flex max-h-[calc(70%-6rem-max(0.75rem,env(safe-area-inset-top)))] w-[min(19rem,calc(100%-1.5rem))] -translate-x-1/2 animate-[popover-in_180ms_ease-out] flex-col rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
+          // 지도 칸 가운데에 띄우고, 바깥을 누르면 닫는다. aria-modal이라 그동안 앱 지도는 손을 받지 않는다.
+          <div
+            role="dialog"
+            aria-modal
+            aria-label="상대방 찾아가기"
+            onClick={event => event.target === event.currentTarget && setGuideOpen(false)}
+            onKeyDown={event => event.key === "Escape" && setGuideOpen(false)}
+            className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 p-3"
           >
-            <div className="flex shrink-0 items-center gap-1 pl-1">
-              <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
-              {yarn !== undefined && (
-                <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
-                  <YarnIcon className="size-[18px]" />
-                  {yarn.toLocaleString("ko-KR")}
-                </p>
-              )}
-              <button
-                type="button"
-                aria-label="이동 수단 설명"
-                onClick={() => setGuideHelpOpen(true)}
-                className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
-              >
-                <HelpCircleIcon />
-              </button>
-              <button type="button" aria-label="찾아가기 닫기" onClick={() => setGuideOpen(false)} className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60">
-                <CloseIcon />
-              </button>
-            </div>
-            <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
-            <span aria-hidden className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-card" />
-          </section>
+            <section
+              id="travel-guide"
+              className="flex max-h-[min(30rem,calc(100%-2rem))] w-[min(19rem,100%)] animate-[popover-in_180ms_ease-out] flex-col rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
+            >
+              <div className="flex shrink-0 items-center gap-1 pl-1">
+                <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
+                {yarn !== undefined && (
+                  <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
+                    <YarnIcon className="size-[18px]" />
+                    {yarn.toLocaleString("ko-KR")}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  aria-label="이동 수단 설명"
+                  onClick={() => setGuideHelpOpen(true)}
+                  className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
+                >
+                  <HelpCircleIcon />
+                </button>
+                <button type="button" aria-label="찾아가기 닫기" onClick={() => setGuideOpen(false)} className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60">
+                  <CloseIcon />
+                </button>
+              </div>
+              <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
+            </section>
+          </div>
         )}
         {isGuideHelpOpen && distanceKm !== undefined && (
           <Modal label="이동 수단 설명" title="이동 수단 설명" onClose={() => setGuideHelpOpen(false)}>
@@ -1550,9 +1506,6 @@ export const MapPage = ({
           onUnfollow={() => setFollowedId(undefined)}
           onCamera={camera => {
             mapRotation.current = camera.rotation;
-            nativeLevel.current = camera.level;
-            // 지도를 끌거나 줄이면 캐릭터가 말풍선 꼬리에서 벗어나서 닫는다.
-            if (camera.byUser) setGuideOpen(false);
           }}
         />
       )}
