@@ -57,16 +57,19 @@ const shapes: Record<TWeatherKind, { day: ReactNode; night?: ReactNode }> = {
 
 const labels: Record<TWeatherKind, string> = { clear: "맑음", partly: "구름 조금", cloudy: "흐림", rain: "비", snow: "눈" };
 
-/** 프로필 사진 아래에 겹쳐 붙이는 날씨 딱지. 감싸는 쪽이 relative여야 한다 */
+/** 프로필 사진 아래에 겹쳐 붙이는 날씨 딱지. 사진과 함께 세로로 쌓으면 위로 끌어 올려 사진 아래쪽을 덮는다 */
 export const WeatherBadge = ({ weather }: { weather: IWeather }) => {
   const shape = shapes[weather.kind];
   return (
-    <span className="absolute -bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-px rounded-full border-[1.5px] border-ink bg-card px-1 text-[0.65rem] leading-[1.15] font-bold whitespace-nowrap text-ink">
-      <svg viewBox="0 0 24 24" fill="none" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" className="size-[0.7rem]" aria-hidden>
+    <span className="relative -mt-1.5 inline-flex items-center gap-0.5 rounded-full border-[1.5px] border-ink bg-card py-px pr-1.5 pl-1 text-[0.75rem] leading-none font-bold whitespace-nowrap text-ink">
+      <svg viewBox="0 0 24 24" fill="none" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="size-[0.85rem]" aria-hidden>
         {(weather.night && shape.night) || shape.day}
       </svg>
       <span className="sr-only">{labels[weather.kind]}</span>
-      {weather.tempC}°
+      <span>
+        {weather.tempC}
+        <span className="ml-px">°</span>
+      </span>
     </span>
   );
 };

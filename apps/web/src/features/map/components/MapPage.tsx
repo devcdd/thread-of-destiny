@@ -1431,7 +1431,8 @@ export const MapPage = ({
                 isMine ? "text-left" : "order-2 flex-row-reverse text-right",
               )}
             >
-              <span className="relative shrink-0">
+              {/* 딱지를 겹쳐 띄우지 않고 쌓아서, 사진과 딱지를 합친 덩어리가 줄 가운데에 오고 딱지 넓이만큼 옆 글자를 민다. */}
+              <span className="flex shrink-0 flex-col items-center">
                 <Avatar user={user} color={color} size={28} />
                 {weather?.[who] && <WeatherBadge weather={weather[who]} />}
               </span>
