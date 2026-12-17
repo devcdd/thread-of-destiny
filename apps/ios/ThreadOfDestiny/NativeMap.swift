@@ -14,9 +14,9 @@ final class NativeMap: NSObject {
     private static let viewName = "map"
     // 웹 MapPage의 EDGE와 같다. 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백이다.
     private static let edge: CGFloat = 48 / 2 + 24
-    // 뒤에 있을수록 위에 그린다. 깃발은 두 사람 사진과 가는 수단에 가리게 맨 밑에 둔다.
-    // 층마다 순서를 10씩 띄워서, 웹이 markers로 만드는 층을 z로 그 사이에 끼울 수 있다(flags 0, me 10, pins 20, trips 30, tripLabels 40, meeting 50).
-    private static let layers = ["flags", "me", "pins", "trips", "tripLabels", "meeting"]
+    // 뒤에 있을수록 위에 그린다. 깃발은 두 사람 사진과 가는 수단에 가리게 맨 밑에 두고, GPS 위치(me)는 지금 그 사람이 있는 곳이라 맨 위에 둔다.
+    // 층마다 순서를 10씩 띄워서, 웹이 markers로 만드는 층을 z로 그 사이에 끼울 수 있다(flags 0, pins 10, trips 20, tripLabels 30, meeting 40, me 50).
+    private static let layers = ["flags", "pins", "trips", "tripLabels", "meeting", "me"]
     private static let baseZOrder = 10001
     private static let threadPoints = 64
     /// 실을 몇 구간으로 나눠 색을 바꿀지. threadPoints를 나눠떨어지게 둔다

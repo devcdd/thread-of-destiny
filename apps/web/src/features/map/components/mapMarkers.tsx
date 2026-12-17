@@ -18,7 +18,12 @@ export const PIN_SIZE = 48;
 export const LABEL_GAP = 34;
 
 export const PinFace = ({ pin }: { pin: IPin }) =>
-  pin.character ? (
+  pin.isDot ? (
+    // 점이 작아서 누르기 쉽게 둘레를 띄운다.
+    <span className="block p-1.5">
+      <span className="block size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: pin.color }} />
+    </span>
+  ) : pin.character ? (
     <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
       {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
       <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />

@@ -234,7 +234,8 @@ export const MyLocationMarker = ({
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
-  const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 1 });
+  // GPS 위치는 지금 그 사람이 있는 곳이라 핀, 수단, 만남 표시(zIndex 4)보다 위에 둔다.
+  const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 5 });
   const atRef = useLatestRef(at);
   useEffect(() => {
     const overlay = makeOverlay(atRef.current);

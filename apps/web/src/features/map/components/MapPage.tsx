@@ -800,13 +800,14 @@ export const MapPage = ({
   // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
   const usesMyPosition = showsFlags || showsFoods || showsSchedules;
   const pet = usePet().data;
-  // 내 위치를 잡고 있으면 실제 자리는 위치 점이 보여 주니, 등록한 위치는 사진 대신 연인 키우기 캐릭터로 그려 둘을 가린다.
-  // 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
+  // 내 위치를 잡고 있으면 실제 자리는 프로필 마커가 보여 주니, 등록한 위치는 그 사람 색의 작은 원으로 줄여 둘을 가린다.
+  // 찾아가기를 끄면 두 사람을 연인 키우기 캐릭터로 그린다. 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
   const characterOf = (who: TWho) => {
     const owner = who === "mine" ? pet?.mine : pet;
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
   };
-  const showsCharacters = (usesMyPosition && myPosition !== undefined) || hidesTravel;
+  const showsDots = usesMyPosition && myPosition !== undefined;
+  const showsCharacters = !showsDots && hidesTravel;
   const partnerLive = mapState?.partnerLive ?? undefined;
   const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
   // 캐릭터로 그릴 때만 그 사람 자리에 비나 눈이 오면 캐릭터 위로 내리게 한다.
@@ -814,8 +815,12 @@ export const MapPage = ({
     const kind = weather?.[who]?.kind;
     return kind === "rain" || kind === "snow" ? kind : undefined;
   };
-  const lookedPins: IPin[] = showsCharacters ? pins.map(pin => ({ ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) })) : pins;
-  const pinLookKey = lookedPins.map(pin => (pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
+  const lookedPins: IPin[] = showsDots
+    ? pins.map(pin => ({ ...pin, isDot: true }))
+    : showsCharacters
+      ? pins.map(pin => ({ ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) }))
+      : pins;
+  const pinLookKey = lookedPins.map(pin => (pin.isDot ? "dot" : pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 

@@ -17,6 +17,8 @@ export interface IPin {
   character?: ICharacterSpec;
   /** 캐릭터 위로 내리는 비나 눈. 캐릭터로 그릴 때만 쓴다 */
   falling?: "rain" | "snow";
+  /** 사진이나 캐릭터 대신 그 사람 색의 작은 원으로 그린다 */
+  isDot?: boolean;
 }
 
 /** 지도 위의 한 곳. 좌표이거나, 두 사람을 이은 실을 따라 ratio(0~1)만큼 간 곳이다. 실 위의 자리는 지도마다 실을 긋는 평면이 달라서 그리는 쪽이 푼다 */
