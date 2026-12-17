@@ -6,15 +6,17 @@ import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
+import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
-import { FLAG_MARK_ICONS, PlaceMark } from "./mapMarkers";
+import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
+import { formatDayLabel } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -52,25 +54,38 @@ export const PlaceMarker = ({
   const name = placeName(place);
   return createPortal(
     <button type="button" aria-label={`${name} 깃발`} aria-pressed={isSelected} onClick={() => onPress(place)} className="block active:opacity-60">
-      <PlaceMark name={name} color={color} isDone={isPlaceDone(place)} hasFood={place.foods.length > 0} hasBucket={place.buckets.length > 0} isSelected={isSelected} />
+      <PlaceMark
+        name={name}
+        color={color}
+        isDone={isPlaceDone(place)}
+        hasFood={place.foods.length > 0}
+        hasSchedule={place.schedules.length > 0}
+        hasBucket={place.buckets.length > 0}
+        marks={place.flag?.marks}
+        isSelected={isSelected}
+      />
     </button>,
     holder,
   );
 };
 
 /** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다 */
-export const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => (
-  // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
-  <span className={cx("relative flex size-10 shrink-0 items-center justify-center rounded-full", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
-    <FlagIcon color={color} className="size-7" />
-    {(place.foods.length > 0 || place.buckets.length > 0) && (
-      <span className="absolute -right-1.5 -bottom-1 flex">
-        {place.foods.length > 0 && <FoodBookIcon className="size-[1.15rem]" />}
-        {place.buckets.length > 0 && <BucketIcon className={cx("size-[1.15rem]", place.foods.length > 0 && "-ml-2")} />}
-      </span>
-    )}
-  </span>
-);
+export const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => {
+  const icons = placeBadgeIcons({ hasFood: place.foods.length > 0, hasSchedule: place.schedules.length > 0, hasBucket: place.buckets.length > 0 });
+  return (
+    // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
+    <span className={cx("relative flex size-10 shrink-0 items-center justify-center rounded-full", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
+      <FlagIcon color={color} className="size-7" />
+      {icons.length > 0 && (
+        <span className="absolute -right-1.5 -bottom-1 flex">
+          {icons.map((Icon, index) => (
+            <Icon key={index} className={cx("size-[1.15rem]", index > 0 && "-ml-2")} />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+};
 
 /** 깃발 카드에 붙은 먹도감 음식과 버킷리스트 한 줄. 둘이 나란히 놓여서 높이와 아이콘 자리를 같은 틀로 맞춘다 */
 const PlaceLinkRow = ({ thumb, title, detail, onOpen }: { thumb: ReactNode; title: string; detail: string; onOpen: () => void }) => (
@@ -106,9 +121,22 @@ const FoodRow = ({ food, today, onOpen }: { food: TPlacedFood; today: string; on
   />
 );
 
+const ScheduleRow = ({ schedule }: { schedule: TPlacedSchedule }) => (
+  <PlaceLinkRow
+    thumb={
+      <LinkIcon>
+        <ScheduleDoodleIcon className="size-7" />
+      </LinkIcon>
+    }
+    title={schedule.title}
+    detail={`${formatDayLabel(schedule.startsOn)} 일정${schedule.repeat ? " · 반복" : ""}`}
+    onOpen={() => navigate(`/calendar?day=${schedule.startsOn}`)}
+  />
+);
+
 /**
  * 지도의 깃발을 누르면 아래쪽에 뜨는 카드. 그 자리의 깃발과 먹도감 음식, 버킷리스트를 한데 보여 주고, 아직 없는 것만 더 담는다.
- * 음식에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
+ * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = ({
   place,
@@ -298,10 +326,13 @@ export const PlaceCard = ({
             </span>
           </form>
         )}
-        {(place.foods.length > 0 || place.buckets.length > 0) && (
+        {(place.foods.length > 0 || place.schedules.length > 0 || place.buckets.length > 0) && (
           <div className="mt-2.5 flex flex-col gap-1.5">
             {place.foods.map(food => (
               <FoodRow key={food.id} food={food} today={today} onOpen={() => onOpenFood(food)} />
+            ))}
+            {place.schedules.map(schedule => (
+              <ScheduleRow key={schedule.id} schedule={schedule} />
             ))}
             {place.buckets.map(bucket => (
               <PlaceLinkRow

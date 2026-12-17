@@ -312,6 +312,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/schedules/{id}", a.requireCouple(a.touches(a.handleUpdateSchedule, areaSchedules)))
 	mux.HandleFunc("DELETE /api/schedules/{id}", a.requireCouple(a.touches(a.handleDeleteSchedule, areaSchedules)))
 	mux.HandleFunc("POST /api/schedules/download-link", a.requireCouple(a.handleScheduleDownloadLink))
+	mux.HandleFunc("GET /api/schedules/places", a.requireCouple(a.handleListSchedulePlaces))
 	mux.HandleFunc("GET /api/schedules/feed", a.requireCouple(a.handleGetFeed))
 	mux.HandleFunc("POST /api/schedules/feed", a.requireCouple(a.touches(a.handleRenewFeed, areaSchedules)))
 	mux.HandleFunc("DELETE /api/schedules/feed", a.requireCouple(a.touches(a.handleDeleteFeed, areaSchedules)))

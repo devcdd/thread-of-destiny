@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -31,7 +32,9 @@ type scheduleInput struct {
 	StartTime string `json:"startTime"`
 	EndTime   string `json:"endTime"`
 	Location  string `json:"location"`
-	Memo      string `json:"memo"`
+	// 장소 검색에서 고른 곳. null이면 장소를 빼고, 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
+	Place json.RawMessage `json:"place"`
+	Memo  string          `json:"memo"`
 	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
 	Together bool `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
@@ -50,6 +53,9 @@ type scheduleFields struct {
 	StartTime *string
 	EndTime   *string
 	Location  string
+	// PlaceSent가 false면 고칠 때 원래 장소를 그대로 두고, true인데 Place가 nil이면 장소를 뺀다.
+	PlaceSent bool
+	Place     *pickedPlace
 	Memo      string
 	Together  bool
 	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하로 그날 안의 시각을 뜻한다.
@@ -77,6 +83,14 @@ func (f scheduleFields) remindAtOn(start day) time.Time {
 		anchor = clockOn(start, *f.StartTime)
 	}
 	return anchor.Add(-time.Duration(*f.RemindMinutes) * time.Minute)
+}
+
+// placeArgs는 장소 네 열에 넣을 값이다. 장소가 없으면 모두 NULL이다.
+func (f scheduleFields) placeArgs() []any {
+	if f.Place == nil {
+		return []any{nil, nil, nil, nil}
+	}
+	return []any{f.Place.Label, f.Place.Address, f.Place.Lat, f.Place.Lng}
 }
 
 // stripControl은 줄바꿈과 탭을 뺀 제어 문자를 지운다. 일정은 ics로도 나가서 \r 같은 문자가 줄을 끊을 수 있다.
@@ -127,6 +141,10 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 		return f, err
 	}
 	if f.Memo, err = limitRunes(in.Memo, scheduleMemoMaxRunes, "메모는"); err != nil {
+		return f, err
+	}
+	f.PlaceSent = len(in.Place) > 0
+	if f.Place, err = cleanPickedPlace(in.Place); err != nil {
 		return f, err
 	}
 

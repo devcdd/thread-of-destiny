@@ -1,5 +1,6 @@
 import { request } from "@/shared/api/client";
 import type { IGift } from "@/features/gifts/api";
+import type { IPlace } from "@/shared/api/types";
 
 export type TRepeatUnit = "day" | "week" | "month" | "year";
 
@@ -21,6 +22,8 @@ export interface IScheduleInput {
   startTime: string;
   endTime: string;
   location: string;
+  /** 장소 칸에서 장소 검색으로 고른 곳. 글로만 적었으면 null이고, 지도가 이 자리에 일정을 띄운다 */
+  place: IPlace | null;
   memo: string;
   /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 등록한 사람의 일정이다 */
   together: boolean;
@@ -42,6 +45,8 @@ export interface ISchedule {
   startTime: string | null;
   endTime: string | null;
   location: string;
+  /** 예전 서버는 보내지 않는다 */
+  place?: IPlace | null;
   memo: string;
   together: boolean;
   remindMinutes: number | null;
@@ -72,6 +77,9 @@ export const listSchedules = (from: string, to: string) =>
   request<{ schedules: ISchedule[]; anniversaries: IAnniversary[]; gifts?: IGift[]; holidays?: IHoliday[]; specialDays?: IHoliday[] }>(
     `/api/schedules?from=${from}&to=${to}`,
   );
+
+/** 장소 검색으로 장소를 고른 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
+export const listSchedulePlaces = () => request<{ schedules: ISchedule[] }>("/api/schedules/places");
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 

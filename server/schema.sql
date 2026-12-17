@@ -127,6 +127,11 @@ create index if not exists idx_schedules_remind_at on schedules (remind_at) wher
 alter table schedules add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
 alter table schedules add column if not exists repeat_weekdays smallint[] not null default '{}';
 alter table schedules add column if not exists repeat_until date;
+-- 장소 칸에서 장소 검색으로 고른 곳. place_label이 없으면 글로만 적은 장소다. 지도가 이 좌표에 일정을 띄운다.
+alter table schedules add column if not exists place_label text;
+alter table schedules add column if not exists place_address text;
+alter table schedules add column if not exists place_lat double precision;
+alter table schedules add column if not exists place_lng double precision;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 

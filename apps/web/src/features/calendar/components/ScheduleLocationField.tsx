@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { searchPlaces } from "@/features/map/api";
 import { useMyPosition } from "@/features/map/myPosition";
 import { formatPlaceDistance } from "@/features/map/components/PlaceSearch";
+import { FlagIcon } from "@/features/map/components/TravelIcons";
 import type { ILatLng, IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { errorText } from "@/shared/lib/errorText";
@@ -18,9 +19,21 @@ const NearPosition = ({ onPosition }: { onPosition: (position: ILatLng | undefin
 
 /**
  * 일정의 장소 칸. 글로 적어도 되고, 엔터를 누르면 지도 검색처럼 주소와 장소를 찾아 아래에 보여 준다.
- * 고르면 그 이름을 칸에 채운다. 일정에는 좌표 없이 이름만 남는다
+ * 고르면 그 이름을 칸에 채우고 좌표도 같이 남겨서 지도에 일정이 뜬다. 그 뒤 글을 고치면 고른 곳과 달라져서 좌표를 뺀다
  */
-export const ScheduleLocationField = ({ value, maxLength, className, onChange }: { value: string; maxLength: number; className: string; onChange: (value: string) => void }) => {
+export const ScheduleLocationField = ({
+  value,
+  place,
+  maxLength,
+  className,
+  onChange,
+}: {
+  value: string;
+  place: IPlace | null;
+  maxLength: number;
+  className: string;
+  onChange: (value: string, place: IPlace | null) => void;
+}) => {
   const [isTouched, setTouched] = useState(false);
   const [results, setResults] = useState<IPlace[]>();
   const [searched, setSearched] = useState<string>();
@@ -55,7 +68,7 @@ export const ScheduleLocationField = ({ value, maxLength, className, onChange }:
         enterKeyHint="search"
         placeholder="장소"
         onFocus={() => setTouched(true)}
-        onChange={event => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value, null)}
         onKeyDown={event => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
           // 일정 폼이 엔터로 저장되지 않게 막고 장소를 찾는다.
@@ -64,28 +77,34 @@ export const ScheduleLocationField = ({ value, maxLength, className, onChange }:
         }}
         className={cx(className, "[&::-webkit-search-cancel-button]:hidden")}
       />
+      {place && (
+        <p className="flex items-center gap-1 px-1 text-[0.8rem] text-muted">
+          <FlagIcon className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">지도에도 이 자리에 보여요{place.address && ` · ${place.address}`}</span>
+        </p>
+      )}
       {isTouched && <NearPosition onPosition={position => (nearRef.current = position)} />}
       {isBusy && <p className="px-1 text-[0.85rem] text-muted">찾는 중이에요</p>}
       {error && <p className="px-1 text-[0.85rem] text-thread">{error}</p>}
       {shownResults && (
         <ul className="flex max-h-[min(20rem,40dvh)] flex-col overflow-y-auto overscroll-contain rounded-xl border border-line bg-card">
           {shownResults.length === 0 && <li className="px-4 py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
-          {shownResults.map(place => (
-            <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
+          {shownResults.map(found => (
+            <li key={`${found.label}-${found.lat}-${found.lng}`} className="border-b border-line last:border-b-0">
               <button
                 type="button"
                 onClick={() => {
                   haptic("soft");
-                  onChange(place.label.slice(0, maxLength));
+                  onChange(found.label.slice(0, maxLength), { label: found.label, address: found.address, lat: found.lat, lng: found.lng });
                   setResults(undefined);
                 }}
                 className="flex w-full items-center gap-2 px-4 py-2.5 text-left hover:bg-paper active:bg-paper"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{place.label}</span>
-                  {place.address && place.address !== place.label && <span className="block truncate text-[0.8rem] text-muted">{place.address}</span>}
+                  <span className="block truncate">{found.label}</span>
+                  {found.address && found.address !== found.label && <span className="block truncate text-[0.8rem] text-muted">{found.address}</span>}
                 </span>
-                {place.distanceM !== undefined && <span className="shrink-0 text-[0.8rem] text-muted tabular-nums">{formatPlaceDistance(place.distanceM)}</span>}
+                {found.distanceM !== undefined && <span className="shrink-0 text-[0.8rem] text-muted tabular-nums">{formatPlaceDistance(found.distanceM)}</span>}
               </button>
             </li>
           ))}

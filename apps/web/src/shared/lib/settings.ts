@@ -30,6 +30,8 @@ const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
+// 일정은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
+const MAP_SCHEDULE_LAYER_KEY = "tod.mapScheduleLayer";
 const FLAG_COLOR_KEY = "tod.flagColor";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
@@ -83,16 +85,17 @@ export const useFoodSort = () => {
   return [sort, setSort] as const;
 };
 
-/** 지도에 찾아가기, 깃발, 먹도감 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기만 띄운다 */
+/** 지도에 찾아가기, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기와 일정을 띄운다 */
 export const useMapLayers = () => {
   const [layers, setLayers] = useState<TMapLayers>(() => {
     const saved = read(MAP_LAYERS_KEY)?.split(",") ?? [];
-    const layers = { travel: saved.includes("travel"), flag: saved.includes("flag"), food: saved.includes("food") };
-    return layers.travel || layers.flag || layers.food ? layers : { travel: true, flag: false, food: false };
+    const layers = { travel: saved.includes("travel"), flag: saved.includes("flag"), food: saved.includes("food"), schedule: read(MAP_SCHEDULE_LAYER_KEY) !== "off" };
+    return layers.travel || layers.flag || layers.food ? layers : { ...layers, travel: true };
   });
   useEffect(() => {
     const on = (["travel", "flag", "food"] as const).filter(layer => layers[layer]);
     write(MAP_LAYERS_KEY, on.join(","));
+    write(MAP_SCHEDULE_LAYER_KEY, layers.schedule ? "on" : "off");
   }, [layers]);
   return [layers, setLayers] as const;
 };

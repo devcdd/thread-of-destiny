@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag } from "./api";
-import { groupMapPlaces, isPlaceDone, placeName, placeOf, type TPlacedFood } from "./mapPlaces";
+import { groupMapPlaces, isPlaceDone, placeName, placeOf, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -17,7 +17,31 @@ const food = (id: string, lat: number, lng: number, extra: Partial<TPlacedFood> 
   ...extra,
 });
 
+const schedule = (id: string, lat: number, lng: number): TPlacedSchedule => ({
+  id,
+  authorId: "me",
+  title: id,
+  startsOn: "2026-12-24",
+  endsOn: "2026-12-24",
+  startTime: null,
+  endTime: null,
+  location: `${id} 장소`,
+  place: { label: `${id} 장소`, address: "어딘가", lat, lng },
+  memo: "",
+  together: true,
+  remindMinutes: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+});
+
 describe("groupMapPlaces", () => {
+  it("일정은 같은 자리의 깃발에 붙고, 붙을 자리가 없으면 일정만의 자리가 된다", () => {
+    const places = groupMapPlaces([flag("f1", 37.5665, 126.978)], [], [schedule("저녁", 37.5665, 126.978), schedule("여행", 35.1689, 129.1295)]);
+    expect(places.map(place => place.key)).toEqual(["flag-f1", "schedule-여행"]);
+    expect(places[0]?.schedules.map(each => each.id)).toEqual(["저녁"]);
+    expect(placeName(places[1]!)).toBe("여행 장소");
+  });
+
   it("같은 자리의 깃발과 음식들을 한 자리로 묶는다", () => {
     const places = groupMapPlaces([flag("f1", 37.5665, 126.978)], [food("스시", 37.5665, 126.978), food("우동", 37.56651, 126.978)]);
     expect(places).toHaveLength(1);

@@ -1,3 +1,4 @@
+import type { TFlagMark } from "@/features/map/api";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ILatLng } from "@/shared/api/types";
 import type { IMapTrip } from "@/features/map/api";
@@ -34,7 +35,10 @@ export interface INativePlace {
   /** 갔던 곳이거나 같이 먹은 음식이 있는 자리인지 */
   isDone: boolean;
   hasFood: boolean;
+  hasSchedule: boolean;
   hasBucket: boolean;
+  /** 깃발에 단 표시 */
+  marks: readonly TFlagMark[];
   isSelected: boolean;
 }
 

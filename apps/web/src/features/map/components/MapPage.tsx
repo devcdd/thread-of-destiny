@@ -14,13 +14,14 @@ import { nativeApp, supports } from "@/shared/lib/nativeApp";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFoods } from "@/features/foods/queries";
+import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { groupMapPlaces, isPlaceDone, isPlacedFood, placeName, placeOf, type IMapPlace } from "@/features/map/mapPlaces";
+import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -623,8 +624,20 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 // 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3rem)씩 비켜 선다.
 const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3 * count : 0.75);
 
-/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식의 id로 든다 */
-type TPlacePick = { flagId: string } | { foodId: string };
+/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정의 id로 든다 */
+type TPlacePick = { flagId: string } | { foodId: string } | { scheduleId: string };
+
+const pickOf = (place: IMapPlace): TPlacePick | undefined =>
+  place.flag ? { flagId: place.flag.id } : place.foods[0] ? { foodId: place.foods[0].id } : place.schedules[0] && { scheduleId: place.schedules[0].id };
+
+const pickKey = (pick: TPlacePick) => ("flagId" in pick ? pick.flagId : "foodId" in pick ? pick.foodId : pick.scheduleId);
+
+const isPickOf = (place: IMapPlace, pick: TPlacePick) =>
+  "flagId" in pick
+    ? place.flag?.id === pick.flagId
+    : "foodId" in pick
+      ? place.foods.some(food => food.id === pick.foodId)
+      : place.schedules.some(schedule => schedule.id === pick.scheduleId);
 
 /** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을 켜고 그 자리로 간다 */
 export const MapPage = ({
@@ -727,7 +740,9 @@ export const MapPage = ({
   const foodItems = useFoods().data?.items;
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
   // 켜 둔 것과 거르기에 상관없이 먼저 묶어야, 감춘 깃발 자리에 깃발을 또 꽂지 않고 자리의 key도 그대로다.
-  const places = useMemo(() => groupMapPlaces(flags, placedFoods), [flags, placedFoods]);
+  const scheduleItems = useSchedulePlaces(true).data;
+  const placedSchedules = useMemo(() => scheduleItems?.filter(isPlacedSchedule) ?? [], [scheduleItems]);
+  const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules), [flags, placedFoods, placedSchedules]);
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
@@ -769,18 +784,19 @@ export const MapPage = ({
   // 찾아갈 실이 없으면 스위치에서 찾아가기를 빼고, 그래서 아무것도 안 켜졌으면 깃발을 띄운다.
   const shownLayers: readonly TMapLayer[] = hasThread ? MAP_LAYERS : MAP_LAYERS.filter(layer => layer !== "travel");
   const effectiveOf = (wanted: TMapLayers): TMapLayers => {
-    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food };
-    return next.travel || next.flag || next.food ? next : { ...next, flag: true };
+    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
+    return next.travel || next.flag || next.food || next.schedule ? next : { ...next, flag: true };
   };
   const shown = effectiveOf(layers);
   // hasThread를 앞에 둬야 TypeScript가 distanceKm를 좁혀 준다.
   const canTravel = hasThread && shown.travel;
   const showsFlags = shown.flag;
   const showsFoods = shown.food;
+  const showsSchedules = shown.schedule;
   // 찾아가기를 끄면 깃발과 먹도감을 보기 좋게 실과 가는 수단, 만남 표시를 지도에서 뺀다. 두 사람은 연인 키우기 캐릭터로 남긴다.
   const hidesTravel = hasThread && !canTravel;
   // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
-  const usesMyPosition = showsFlags || showsFoods;
+  const usesMyPosition = showsFlags || showsFoods || showsSchedules;
   const pet = usePet().data;
   // 내 위치를 잡고 있으면 실제 자리는 위치 점이 보여 주니, 등록한 위치는 사진 대신 연인 키우기 캐릭터로 그려 둘을 가린다.
   // 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
@@ -965,15 +981,15 @@ export const MapPage = ({
   /** 스위치의 아이콘을 켜고 끈다. 모두 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
   const toggleLayer = (layer: TMapLayer) => {
     const wanted = { ...layers, [layer]: !shown[layer] };
-    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food };
-    if (!next.travel && !next.flag && !next.food) {
+    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
+    if (!next.travel && !next.flag && !next.food && !next.schedule) {
       haptic("warning");
       return;
     }
     setLayers(wanted);
     if (!next.travel) setGuideOpen(false);
     // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 켜기 전까지 멈출 방법이 없다.
-    if (!next.flag && !next.food) {
+    if (!next.flag && !next.food && !next.schedule) {
       if (followedId === FOLLOW_ME) setFollowedId(undefined);
       if (isSharing) {
         setSharing(false);
@@ -982,9 +998,9 @@ export const MapPage = ({
     }
   };
 
-  /** 깃발이 없는 자리는 첫 음식을 담은 사람의 색으로 그린다 */
+  /** 깃발이 없는 자리는 첫 음식을 담은 사람, 음식도 없으면 첫 일정을 등록한 사람의 색으로 그린다 */
   const placeColor = (place: IMapPlace) => {
-    const isMine = place.flag ? place.flag.mine : place.foods[0]?.authorId === me.user.id;
+    const isMine = place.flag ? place.flag.mine : (place.foods[0] ?? place.schedules[0])?.authorId === me.user.id;
     return place.flag?.color || (isMine ? colors.mine : colors.partner);
   };
   // 깃발을 켰으면 깃발이 꽂힌 자리를, 먹도감을 켰으면 음식이 붙은 자리를 보여 준다. 보이는 자리는 붙은 것을 다 단 채로 그린다.
@@ -993,12 +1009,12 @@ export const MapPage = ({
       places.filter(
         place =>
           (showsFlags && place.flag !== undefined && matchesFlagFilter(place.flag, flagFilter)) ||
-          (showsFoods && place.foods.some(food => matchesFoodFilter(food, foodFilter))),
+          (showsFoods && place.foods.some(food => matchesFoodFilter(food, foodFilter))) ||
+          (showsSchedules && place.schedules.length > 0),
       ),
-    [places, showsFlags, showsFoods, flagFilter, foodFilter],
+    [places, showsFlags, showsFoods, showsSchedules, flagFilter, foodFilter],
   );
-  const isPicked = (place: IMapPlace) =>
-    picked !== undefined && ("flagId" in picked ? place.flag?.id === picked.flagId : place.foods.some(food => food.id === picked.foodId));
+  const isPicked = (place: IMapPlace) => picked !== undefined && isPickOf(place, picked);
   const selectedPlace = visiblePlaces.find(isPicked);
 
   /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
@@ -1015,10 +1031,11 @@ export const MapPage = ({
   const rememo = async (place: IMapPlace, memo: string) => void (await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo }));
   const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
   const pullOut = async (flag: IMapFlag) => {
-    const [food] = places.find(place => place.flag?.id === flag.id)?.foods ?? [];
+    const place = places.find(candidate => candidate.flag?.id === flag.id);
+    const left = place && pickOf({ ...place, flag: undefined });
     await removeFlagMutation.mutateAsync(flag.id);
-    // 음식이 남는 자리는 깃발을 뽑아도 카드를 그대로 둔다.
-    if (food && picked && "flagId" in picked && picked.flagId === flag.id) setPicked({ foodId: food.id });
+    // 음식이나 일정이 남는 자리는 깃발을 뽑아도 카드를 그대로 둔다.
+    if (left && picked && "flagId" in picked && picked.flagId === flag.id) setPicked(left);
   };
 
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {
@@ -1054,6 +1071,12 @@ export const MapPage = ({
     setPicked({ foodId: food.id });
     zoomTo(food.place);
   };
+  const showSchedule = (schedule: TPlacedSchedule) => {
+    setLayers(previous => ({ ...previous, schedule: true }));
+    setGuideOpen(false);
+    setPicked({ scheduleId: schedule.id });
+    zoomTo(schedule.place);
+  };
   const openSearch = () => {
     setGuideOpen(false);
     setSearchOpen(true);
@@ -1063,6 +1086,7 @@ export const MapPage = ({
     setSearchPicked(undefined);
     if (place.flag) showFlag(place.flag);
     else if (place.foods[0]) showFood(place.foods[0]);
+    else if (place.schedules[0]) showSchedule(place.schedules[0]);
   };
   // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
   const focusedFoodRef = useRef(false);
@@ -1091,7 +1115,7 @@ export const MapPage = ({
     }
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
-    setPicked(place.flag ? { flagId: place.flag.id } : place.foods[0] && { foodId: place.foods[0].id });
+    setPicked(pickOf(place));
     zoomTo(place);
   };
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
@@ -1373,7 +1397,7 @@ export const MapPage = ({
         {selectedPlace && picked && isMapReady && !notice && (
           <PlaceCard
             // 다른 자리를 고르면 고치던 이름과 메모를 버리고 새로 띄운다. 같은 자리에 깃발이 꽂혀도 카드는 그대로 둔다.
-            key={"flagId" in picked ? picked.flagId : picked.foodId}
+            key={pickKey(picked)}
             place={selectedPlace}
             color={placeColor(selectedPlace)}
             today={me.today}
@@ -1494,7 +1518,9 @@ export const MapPage = ({
             color: placeColor(place),
             isDone: isPlaceDone(place),
             hasFood: place.foods.length > 0,
+            hasSchedule: place.schedules.length > 0,
             hasBucket: place.buckets.length > 0,
+            marks: place.flag?.marks ?? [],
             isSelected: place.key === selectedPlace?.key,
           }))}
           me={usesMyPosition && myPosition ? { ...myPosition, user: me.user, color: colors.mine } : undefined}

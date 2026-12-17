@@ -8,16 +8,17 @@ import type { TFoodEatenFilter } from "@/features/foods/foods";
 import { MyLocationDot } from "./mapMarkers";
 import { FilterIcon, FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { DoodleButton } from "@/features/pet/components/PetIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
 
-/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식이다 */
-export type TMapLayer = "travel" | "flag" | "food";
+/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식, schedule은 장소를 고른 일정이다 */
+export type TMapLayer = "travel" | "flag" | "food" | "schedule";
 
-export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food"];
+export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "schedule"];
 
 export type TMapLayers = Record<TMapLayer, boolean>;
 
@@ -25,9 +26,10 @@ const LAYERS: { id: TMapLayer; label: string }[] = [
   { id: "travel", label: "상대방 찾아가기" },
   { id: "flag", label: "깃발 꽂기" },
   { id: "food", label: "먹도감" },
+  { id: "schedule", label: "일정" },
 ];
 
-const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: SneakerIcon, flag: FlagIcon, food: FoodBookIcon };
+const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: SneakerIcon, flag: FlagIcon, food: FoodBookIcon, schedule: ScheduleDoodleIcon };
 
 const CheckBox = ({ isOn }: { isOn: boolean }) => (
   <span aria-hidden className={cx("flex size-5 shrink-0 items-center justify-center rounded-md border-2", isOn ? "border-ink bg-ink text-card" : "border-line")}>
@@ -59,7 +61,7 @@ export interface ILayerFilter {
 }
 
 /**
- * 지도 검색창 오른쪽의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감을 하나씩 켜고 끈다.
+ * 지도 검색창 오른쪽의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감, 일정을 하나씩 켜고 끈다.
  * 버튼 아래 가장자리에 켜 둔 것의 아이콘을 뱃지로 겹쳐 달아서 지금 무엇을 보는지 보여 준다.
  * 거르기가 있는 줄은 오른쪽 화살표로 그 밑을 펼쳐 고른다. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다
  */

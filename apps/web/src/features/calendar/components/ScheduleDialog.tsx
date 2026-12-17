@@ -141,6 +141,7 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   startTime: s.startTime ?? "",
   endTime: s.endTime ?? "",
   location: s.location,
+  place: s.place ?? null,
   memo: s.memo,
   together: s.together,
   remindMinutes: s.remindMinutes,
@@ -157,6 +158,7 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
   startTime: "",
   endTime: "",
   location: "",
+  place: null,
   memo: "",
   together: lastScheduleTogether(),
   remindMinutes: null,
@@ -406,7 +408,7 @@ export const ScheduleForm = ({
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
         </p>
       )}
-      <ScheduleLocationField value={form.location} maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={location => set({ location })} />
+      <ScheduleLocationField value={form.location} place={form.place} maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={(location, place) => set({ location, place })} />
       <textarea
         value={form.memo}
         maxLength={1000}

@@ -26,8 +26,10 @@ type schedule struct {
 	StartTime *string `json:"startTime"`
 	EndTime   *string `json:"endTime"`
 	Location  string  `json:"location"`
-	Memo      string  `json:"memo"`
-	Together  bool    `json:"together"`
+	// 장소 칸에서 장소 검색으로 고른 곳. 글로만 적었으면 null이다.
+	Place    *pickedPlace `json:"place"`
+	Memo     string       `json:"memo"`
+	Together bool         `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	RemindMinutes *int `json:"remindMinutes"`
 	// 반복하지 않으면 null이다. 반복하는 일정을 목록으로 줄 때는 회차마다 한 건씩, startsOn과 endsOn을 그 회차의 날짜로 바꿔 준다.
@@ -38,7 +40,7 @@ type schedule struct {
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until`
+	repeat_unit, repeat_weekdays, repeat_until, place_label, place_address, place_lat, place_lng`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -47,16 +49,26 @@ type scheduleRow struct {
 	unit       *string
 	weekdays   []int16
 	until      *time.Time
+	placeLabel *string
+	address    *string
+	lat, lng   *float64
 }
 
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
-		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until}
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until,
+		&r.placeLabel, &r.address, &r.lat, &r.lng}
 }
 
 func (r *scheduleRow) schedule() schedule {
 	s := r.s
 	s.StartsOn, s.EndsOn = formatDay(r.start), formatDay(r.end)
+	if r.placeLabel != nil && r.lat != nil && r.lng != nil {
+		s.Place = &pickedPlace{Label: *r.placeLabel, Lat: *r.lat, Lng: *r.lng}
+		if r.address != nil {
+			s.Place.Address = *r.address
+		}
+	}
 	if r.unit != nil {
 		s.Repeat = &scheduleRepeat{Unit: *r.unit, Weekdays: make([]int, len(r.weekdays)), StartsOn: s.StartsOn, EndsOn: s.EndsOn}
 		for i, w := range r.weekdays {
@@ -245,10 +257,10 @@ func (a *app) handleCreateSchedule(w http.ResponseWriter, r *http.Request) {
 	unit, weekdays, until := f.repeatArgs()
 	s, err := scanSchedule(a.db.QueryRow(r.Context(), `
 		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15) returning `+scheduleCols,
-		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes,
-		f.nextRemindAt(a.now()), unit, weekdays, until))
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, $16, $17, $18, $19) returning `+scheduleCols,
+		append([]any{u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together, f.RemindMinutes,
+			f.nextRemindAt(a.now()), unit, weekdays, until}, f.placeArgs()...)...))
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -288,10 +300,12 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 	s, err := scanSchedule(a.db.QueryRow(ctx, `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = $8, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
-			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now()
+			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16,
+			place_label = case when $17 then $18 else place_label end, place_address = case when $17 then $19 else place_address end,
+			place_lat = case when $17 then $20 else place_lat end, place_lng = case when $17 then $21 else place_lng end, updated_at = now()
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
-		r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
-		f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until))
+		append([]any{r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, f.Location, f.Memo, f.Together,
+			f.RemindMinutes, f.nextRemindAt(a.now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlaceSent}, f.placeArgs()...)...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
 		if err := a.db.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).
@@ -311,6 +325,26 @@ func (a *app) handleUpdateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+// GET /api/schedules/places — 장소 검색으로 장소를 고른 일정을 모두 준다. 지도가 그 자리에 일정을 띄운다.
+// 반복하는 일정도 한 건이고 날짜는 첫 회차다.
+func (a *app) handleListSchedulePlaces(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `select `+scheduleCols+` from schedules
+		where couple_id = $1 and place_lat is not null order by starts_on desc, start_time nulls first, created_at`, currentUser(r).CoupleID)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	if list == nil {
+		list = []schedule{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"schedules": list})
 }
 
 // DELETE /api/schedules/{id} — 둘 중 누구나 지운다.

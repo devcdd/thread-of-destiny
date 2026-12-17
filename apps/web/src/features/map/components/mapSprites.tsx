@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, PlaceMark, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
@@ -38,7 +38,7 @@ export const pinSprite = (pin: IPin, xAnchor: number) =>
   );
 
 /** 동그라미 가운데를 좌표에 둔다. 웹 마커가 CustomOverlay 가운데에 두는 것과 같다 */
-export const placeSprite = (props: { name: string; color: string; isDone: boolean; hasFood: boolean; hasBucket: boolean; isSelected: boolean }) =>
+export const placeSprite = (props: ComponentProps<typeof PlaceMark>) =>
   sprite(
     <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
       <PlaceMark {...props} />

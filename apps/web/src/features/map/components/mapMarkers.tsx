@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
 import { formatTravelTime } from "@/features/map/travel";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
-import type { TFlagMark } from "@/features/map/api";
+import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import type { IUser } from "@/shared/api/types";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Character } from "@/features/pet/components/Character";
 import { Avatar, cx, HeartIcon } from "@/shared/ui/ui";
 
@@ -56,16 +57,32 @@ const PinFalling = ({ kind }: { kind: "rain" | "snow" }) => (
 
 export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
 
+/** 마커 오른쪽 아래에 다는 붙은 것들. 여럿이면 조금씩 겹쳐 놓는다 */
+const PlaceMarkBadges = ({ icons, className }: { icons: TIcon[]; className: string }) =>
+  icons.length > 0 && (
+    <span className="absolute -right-1.5 -bottom-1.5 flex">
+      {icons.map((Icon, index) => (
+        <Icon key={index} className={cx(className, index > 0 && "-ml-2")} />
+      ))}
+    </span>
+  );
+
+/** 붙은 먹도감 음식, 일정, 버킷리스트 아이콘을 마커와 카드가 같은 순서로 단다 */
+export const placeBadgeIcons = ({ hasFood, hasSchedule, hasBucket }: { hasFood: boolean; hasSchedule: boolean; hasBucket: boolean }): TIcon[] =>
+  [hasFood && FoodBookIcon, hasSchedule && ScheduleDoodleIcon, hasBucket && BucketIcon].filter((Icon): Icon is TIcon => Boolean(Icon));
+
 /**
  * 지도의 한 자리를 그리는 깃발 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다.
- * 그 자리에 먹도감 음식이나 버킷리스트가 붙어 있으면 오른쪽 아래에 그 아이콘을 단다
+ * 깃발에 단 표시는 동그라미 위 가장자리에 작게 얹고, 먹도감 음식이나 일정, 버킷리스트가 붙어 있으면 오른쪽 아래에 그 아이콘을 단다
  */
 export const PlaceMark = ({
   name,
   color,
   isDone = false,
   hasFood = false,
+  hasSchedule = false,
   hasBucket = false,
+  marks = [],
   isSelected,
 }: {
   name: string;
@@ -73,13 +90,19 @@ export const PlaceMark = ({
   /** 갔던 곳이거나 거기서 같이 먹은 음식이 있으면 초록 테두리로 칠해 한눈에 가린다 */
   isDone?: boolean;
   hasFood?: boolean;
+  hasSchedule?: boolean;
   hasBucket?: boolean;
+  marks?: readonly TFlagMark[];
   isSelected: boolean;
 }) => (
   <span className="relative block size-[34px]">
     {isSelected && (
       <span
-        className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
+        className={cx(
+          "absolute bottom-full left-1/2 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+          // 표시 아이콘이 동그라미 위로 삐져나와서 그만큼 이름표를 더 띄운다.
+          marks.length > 0 ? "mb-2.5" : "mb-0.5",
+        )}
         // 지도가 비치지 않게 투명도 대신 카드 색에 깃발 색을 조금 섞는다.
         style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
       >
@@ -90,12 +113,15 @@ export const PlaceMark = ({
     <span className={cx("flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]", isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]")}>
       <FlagIcon color={color} className="size-[26px]" />
     </span>
-    {(hasFood || hasBucket) && (
-      <span className="absolute -right-1.5 -bottom-1.5 flex">
-        {hasFood && <FoodBookIcon className="size-[18px]" />}
-        {hasBucket && <BucketIcon className={cx("size-[18px]", hasFood && "-ml-2")} />}
+    {marks.length > 0 && (
+      <span className="absolute -top-2.5 left-1/2 flex -translate-x-1/2">
+        {FLAG_MARKS.filter(mark => marks.includes(mark)).map(mark => {
+          const Icon = FLAG_MARK_ICONS[mark];
+          return <Icon key={mark} className="-mx-px size-[14px]" />;
+        })}
       </span>
     )}
+    <PlaceMarkBadges icons={placeBadgeIcons({ hasFood, hasSchedule, hasBucket })} className="size-[18px]" />
   </span>
 );
 
