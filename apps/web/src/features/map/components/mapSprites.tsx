@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, PlaceMark, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
 import type { TIcon } from "./TravelIcons";
+import type { IUser } from "@/shared/api/types";
 
 // iOS 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 앱이 웹과 같은 CSS로 그려서 그림으로 뜬다(MapSprites.swift).
 // 맨 바깥의 크기 없는 상자가 지도 좌표에 놓이고, 그 안은 카카오 JavaScript 지도의 마커와 같은 자리에 놓는다.
@@ -44,7 +45,8 @@ export const placeSprite = (props: { name: string; color: string; isDone: boolea
     </div>,
   );
 
-export const myLocationSprite = (heading: number | undefined, color?: string) => sprite(<MyLocationDot heading={heading} color={color} isStill />);
+export const myLocationSprite = (heading: number | undefined, color?: string, user?: Pick<IUser, "nickname" | "avatarUrl">) =>
+  sprite(<MyLocationDot heading={heading} color={color} user={user} isStill />);
 
 /** 북쪽을 가리키는 방향 부채꼴만 뜬 그림. 방향을 받는 앱은 이 그림을 한 번만 뜨고 지도에서 돌린다 */
 export const headingConeSprite = (color = LOCATION_BLUE) => sprite(<HeadingCone heading={0} color={color} />);

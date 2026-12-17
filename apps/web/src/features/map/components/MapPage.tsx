@@ -1422,9 +1422,9 @@ export const MapPage = ({
         visiblePlaces.map(place => (
           <PlaceMarker key={place.key} maps={maps} map={map} place={place} color={placeColor(place)} isSelected={place.key === selectedPlace?.key} onPress={pressPlace} />
         ))}
-      {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
+      {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} />}
       {maps && map && !notice && partnerLive && (
-        <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} />
+        <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} />
       )}
       {maps && map && !notice && !hidesPeople && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
@@ -1444,9 +1444,9 @@ export const MapPage = ({
             hasBucket: place.buckets.length > 0,
             isSelected: place.key === selectedPlace?.key,
           }))}
-          me={usesMyPosition ? myPosition : undefined}
+          me={usesMyPosition && myPosition ? { ...myPosition, user: me.user, color: colors.mine } : undefined}
           heading={myHeading}
-          partnerLive={partnerLive && { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner }}
+          partnerLive={partnerLive && me.partner ? { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner, user: me.partner } : undefined}
           trips={hidesPeople ? [] : trips}
           pace={pace}
           clockOffset={clockOffset}

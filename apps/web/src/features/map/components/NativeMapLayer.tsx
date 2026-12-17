@@ -7,6 +7,7 @@ import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSp
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "@/features/map/mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
+import type { IUser } from "@/shared/api/types";
 
 // iOS 앱의 네이티브 카카오 지도(apps/ios/ThreadOfDestiny/NativeMap.swift)에 무엇을 어디에 그릴지 보낸다.
 // 지도는 웹뷰 밑에 깔려서, 이 화면의 지도 칸과 문서 배경이 투명한 동안 비쳐 보인다. 마커의 생김새는 mapSprites가 웹 컴포넌트로 만든다.
@@ -58,16 +59,18 @@ const cameraOf = (payload: Record<string, unknown>): INativeCamera | undefined =
   return { lat, lng, level, rotation, byUser: byUser === true };
 };
 
+type IProfile = Pick<IUser, "nickname" | "avatarUrl">;
+
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
   places: INativePlace[];
-  /** 기기 위치로 찍는 내 위치 점. 위치를 받는 앱에서만 생긴다 */
-  me: ILatLng | undefined;
+  /** 기기 위치에 그리는 내 프로필. 위치를 받는 앱에서만 생긴다 */
+  me: (ILatLng & { user: IProfile; color: string }) | undefined;
   /** 바라보는 방향(15도 단위). 모르면 부채꼴 없이 점만 그린다 */
   heading: number | undefined;
-  /** 상대가 공유한 실시간 위치. color는 상대 색이다 */
-  partnerLive: (ILatLng & { heading: number | undefined; color: string }) | undefined;
+  /** 상대가 공유한 실시간 위치. 상대 프로필로 그리고, color는 상대 색이다 */
+  partnerLive: (ILatLng & { heading: number | undefined; color: string; user: IProfile }) | undefined;
   trips: IMapTrip[];
   pace: IMeetPace;
   clockOffset: number;
@@ -248,10 +251,10 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
   useEffect(() => {
     void supports("mapHeading").then(setHasHeadingLayer);
   }, []);
-  const dotOf = (id: string, at: ILatLng, heading: number | undefined, color?: string) =>
+  const dotOf = (id: string, at: ILatLng & { color: string; user: IProfile }, heading: number | undefined) =>
     hasHeadingLayer
-      ? { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(undefined, color), cone: headingConeSprite(color), ...(heading !== undefined && { heading }) }
-      : { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(heading, color) };
+      ? { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(undefined, at.color, at.user), cone: headingConeSprite(at.color), ...(heading !== undefined && { heading }) }
+      : { id, lat: at.lat, lng: at.lng, sprite: myLocationSprite(heading, at.color, at.user) };
 
   // 위치를 받는 앱만 me를 알아서, 점이 생긴 뒤에만 보낸다.
   const hasMe = useRef(false);
@@ -260,14 +263,14 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
     if (hasHeadingLayer === undefined || (!me && !hasMe.current)) return;
     hasMe.current = Boolean(me);
     void nativeApp.map({ action: "me", at: me ? dotOf("me", me, meHeading) : null });
-  }, [hasHeadingLayer, me?.lat, me?.lng, meHeading]);
+  }, [hasHeadingLayer, me?.lat, me?.lng, meHeading, me?.color, me?.user.nickname, me?.user.avatarUrl]);
 
   const hasPartnerLive = useRef(false);
   useEffect(() => {
     if (hasHeadingLayer === undefined || (!partnerLive && !hasPartnerLive.current)) return;
     hasPartnerLive.current = Boolean(partnerLive);
-    void nativeApp.map({ action: "me", id: "partner", at: partnerLive ? dotOf("partner", partnerLive, partnerLive.heading, partnerLive.color) : null });
-  }, [hasHeadingLayer, partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color]);
+    void nativeApp.map({ action: "me", id: "partner", at: partnerLive ? dotOf("partner", partnerLive, partnerLive.heading) : null });
+  }, [hasHeadingLayer, partnerLive?.lat, partnerLive?.lng, partnerLive?.heading, partnerLive?.color, partnerLive?.user.nickname, partnerLive?.user.avatarUrl]);
 
   useEffect(() => {
     // markers 층의 이름이 flag라서 앱이 누른 깃발을 예전 flags와 같은 "flag:id"로 알린다.

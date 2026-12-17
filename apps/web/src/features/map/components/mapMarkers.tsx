@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { formatTravelTime } from "@/features/map/travel";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
 import type { TFlagMark } from "@/features/map/api";
+import type { IUser } from "@/shared/api/types";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -90,16 +91,40 @@ export const HeadingCone = ({ heading, color, className }: { heading: number; co
 
 export const LOCATION_BLUE = "#3b82f6";
 
+// 기기 위치에 그리는 프로필은 등록 위치 핀(PIN_SIZE)보다 작게 그려서 둘레의 방향 부채꼴이 보이게 한다.
+const LIVE_AVATAR_SIZE = 40;
+
 /**
- * 기기 위치로 찍는 내 위치 점. 크기 없는 상자를 좌표에 두고 가운데에 그린다.
+ * 기기 위치로 찍는 위치 점. 크기 없는 상자를 좌표에 두고 가운데에 그린다. user를 주면 점 대신 그 사람 프로필을 그린다.
  * heading을 알면 그쪽으로 부채꼴을 펼친다. 앱 그림은 한 장으로 뜨니 isStill로 퍼지는 고리를 뺀다
  */
-export const MyLocationDot = ({ heading, isStill = false, color = LOCATION_BLUE }: { heading?: number; isStill?: boolean; color?: string }) => (
+export const MyLocationDot = ({
+  heading,
+  isStill = false,
+  color = LOCATION_BLUE,
+  user,
+}: {
+  heading?: number;
+  isStill?: boolean;
+  color?: string;
+  user?: Pick<IUser, "nickname" | "avatarUrl">;
+}) => (
   <span className="relative block size-0">
     {/* 웹 지도는 방향이 바뀔 때 부채꼴을 돌려 옮긴다. heading은 MyLocationMarker가 가까운 쪽으로 이어 붙인 값이라 한 바퀴 거꾸로 돌지 않는다. */}
     {heading !== undefined && <HeadingCone heading={heading} color={color} className={isStill ? undefined : "transition-transform duration-300 ease-out"} />}
-    {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full opacity-30 motion-reduce:hidden" style={{ background: color }} />}
-    <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: color }} />
+    {user ? (
+      <span
+        className="absolute flex rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]"
+        style={{ background: color, top: -(LIVE_AVATAR_SIZE / 2 + 2), left: -(LIVE_AVATAR_SIZE / 2 + 2) }}
+      >
+        <Avatar user={user} color={color} size={LIVE_AVATAR_SIZE} />
+      </span>
+    ) : (
+      <>
+        {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full opacity-30 motion-reduce:hidden" style={{ background: color }} />}
+        <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: color }} />
+      </>
+    )}
   </span>
 );
 

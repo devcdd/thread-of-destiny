@@ -11,6 +11,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
+import type { IUser } from "@/shared/api/types";
 
 /** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식이다 */
 export type TMapLayer = "travel" | "flag" | "food";
@@ -199,8 +200,22 @@ export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 �
 /** 고른 표시 중 하나라도 단 깃발만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
 export const matchesFlagFilter = (flag: IMapFlag, filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => flag.marks?.includes(mark));
 
-/** 카카오 JavaScript 지도 위의 내 위치 점. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
-export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; heading: number | undefined; color?: string }) => {
+/** 카카오 JavaScript 지도 위의 기기 위치 마커. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
+export const MyLocationMarker = ({
+  maps,
+  map,
+  at,
+  heading,
+  color,
+  user,
+}: {
+  maps: IKakaoMaps;
+  map: IKakaoMap;
+  at: ILatLng;
+  heading: number | undefined;
+  color?: string;
+  user?: Pick<IUser, "nickname" | "avatarUrl">;
+}) => {
   const [holder] = useState(() => document.createElement("div"));
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
   const makeOverlay = (point: ILatLng) => new maps.CustomOverlay({ map, position: new maps.LatLng(point.lat, point.lng), content: holder, zIndex: 1 });
@@ -220,5 +235,5 @@ export const MyLocationMarker = ({ maps, map, at, heading, color }: { maps: IKak
   useEffect(() => {
     turnedRef.current = turned;
   }, [turned]);
-  return createPortal(<MyLocationDot heading={turned} color={color} />, holder);
+  return createPortal(<MyLocationDot heading={turned} color={color} user={user} />, holder);
 };
