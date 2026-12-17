@@ -509,7 +509,7 @@ func (a *app) handleKakaoCallback(w http.ResponseWriter, r *http.Request) {
 		back(url.Values{"error": {"server_error"}})
 		return
 	}
-	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge, RegisteredClaims: jwt.RegisteredClaims{ID: jti}})
+	code, err := a.signServerToken("auth_code", u.ID, authCodeTTL, serverClaims{CodeChallenge: state.CodeChallenge, ID: jti})
 	if err != nil {
 		back(url.Values{"error": {"server_error"}})
 		return

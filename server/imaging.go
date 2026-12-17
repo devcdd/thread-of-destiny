@@ -210,12 +210,12 @@ func parseSOF(sof []byte, progressive bool) (float64, int, bool, bool) {
 		return 0, 0, false, false
 	}
 	hMax, vMax := 1, 1
-	for c := 0; c < n; c++ {
+	for c := range n {
 		hv := sof[6+3*c+1]
 		hMax, vMax = max(hMax, int(hv>>4)), max(vMax, int(hv&0x0F))
 	}
 	samples := 0.0
-	for c := 0; c < n; c++ {
+	for c := range n {
 		hv := sof[6+3*c+1]
 		samples += float64(int(hv>>4)*int(hv&0x0F)) / float64(hMax*vMax)
 	}
@@ -269,7 +269,7 @@ func tiffOrientation(tiff []byte) int {
 		return 1
 	}
 	count := int(order.Uint16(tiff[ifd:]))
-	for n := 0; n < count; n++ {
+	for n := range count {
 		entry := ifd + 2 + n*12
 		if entry+12 > len(tiff) {
 			return 1
@@ -295,8 +295,8 @@ func orient(src *image.RGBA, orientation int) *image.RGBA {
 		dw, dh = h, w
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			var dx, dy int
 			switch orientation {
 			case 2:

@@ -11,23 +11,23 @@ func utcDay(y, m, d int) day { return time.Date(y, time.Month(m), d, 0, 0, 0, 0,
 
 func TestSpecialDayInputClean(t *testing.T) {
 	bad := []specialDayInput{
-		{Name: "  ", Month: intPtr(1), Day: intPtr(1)},
+		{Name: "  ", Month: new(1), Day: new(1)},
 		{Name: "이름"},
-		{Name: "이름", Month: intPtr(2), Day: intPtr(30)},
-		{Name: "이름", Month: intPtr(13), Day: intPtr(1)},
-		{Name: "이름", SourceName: strPtr(" ")},
-		{Name: "스물한 글자가 넘는 아주 긴 기념일 이름이에요", Month: intPtr(1), Day: intPtr(1)},
+		{Name: "이름", Month: new(2), Day: new(30)},
+		{Name: "이름", Month: new(13), Day: new(1)},
+		{Name: "이름", SourceName: new(" ")},
+		{Name: "스물한 글자가 넘는 아주 긴 기념일 이름이에요", Month: new(1), Day: new(1)},
 	}
 	for _, in := range bad {
 		if err := in.clean(); err == nil {
 			t.Errorf("%+v는 거절해야 한다", in)
 		}
 	}
-	leap := specialDayInput{Name: " 윤일 ", Month: intPtr(2), Day: intPtr(29)}
+	leap := specialDayInput{Name: " 윤일 ", Month: new(2), Day: new(29)}
 	if err := leap.clean(); err != nil || leap.Name != "윤일" {
 		t.Errorf("2월 29일은 받아야 한다: %v %q", err, leap.Name)
 	}
-	sourced := specialDayInput{Name: "칠석", Month: intPtr(1), Day: intPtr(1), SourceName: strPtr("칠석")}
+	sourced := specialDayInput{Name: "칠석", Month: new(1), Day: new(1), SourceName: new("칠석")}
 	if err := sourced.clean(); err != nil || sourced.Month != nil || sourced.Day != nil {
 		t.Errorf("천문연 이름을 고르면 날짜는 버려야 한다: %v %+v", err, sourced)
 	}

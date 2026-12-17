@@ -51,7 +51,7 @@ func TestProcessAvatar(t *testing.T) {
 	}
 	// 가운데만 빨갛게 칠한 원본을 자르면 결과 전체가 빨개야 한다. 왼쪽 위부터 자르면 검은 부분이 섞인다.
 	src := image.NewRGBA(image.Rect(0, 0, 3600, 1200))
-	for y := 0; y < 1200; y++ {
+	for y := range 1200 {
 		for x := 1200; x < 2400; x++ {
 			src.Set(x, y, color.RGBA{R: 255, A: 255})
 		}

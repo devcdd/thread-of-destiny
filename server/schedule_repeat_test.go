@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-func strPtr(s string) *string { return &s }
-
 func startsOf(t *testing.T, f scheduleFields, from, to string) string {
 	t.Helper()
 	var days []string
@@ -32,7 +30,7 @@ func TestCleanRepeat(t *testing.T) {
 	if got := f.Repeat.Weekdays; len(got) != 3 || got[0] != time.Monday || got[1] != time.Thursday || got[2] != time.Saturday {
 		t.Errorf("요일: %v", got)
 	}
-	if f := mustSchedule(t, scheduleInput{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatMonth, Weekdays: []int{1}, Until: strPtr(" ")}}); f.Repeat.Weekdays != nil || f.Repeat.Until != nil {
+	if f := mustSchedule(t, scheduleInput{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatMonth, Weekdays: []int{1}, Until: new(" ")}}); f.Repeat.Weekdays != nil || f.Repeat.Until != nil {
 		t.Errorf("매주가 아니면 요일을 버리고, 빈 종료일은 끝없는 반복이다: %+v", f.Repeat)
 	}
 	// 월요일과 수요일에 반복하면 다음 회차가 이틀 뒤라서 이틀짜리 일정까지 된다.
@@ -41,7 +39,7 @@ func TestCleanRepeat(t *testing.T) {
 	for _, in := range []scheduleInput{
 		{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: "hour"}},
 		{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatWeek, Weekdays: []int{7}}},
-		{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatDay, Until: strPtr("2026-12-23")}},
+		{Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatDay, Until: new("2026-12-23")}},
 		{Title: "a", StartsOn: "2026-12-24", EndsOn: "2026-12-25", Repeat: &repeatInput{Unit: repeatDay}},
 		{Title: "a", StartsOn: "2026-12-21", EndsOn: "2026-12-23", Repeat: &repeatInput{Unit: repeatWeek, Weekdays: []int{3}}},
 		{Title: "a", StartsOn: "2026-12-01", EndsOn: "2026-12-29", Repeat: &repeatInput{Unit: repeatMonth}},
@@ -61,7 +59,7 @@ func TestStartsBetween(t *testing.T) {
 		t.Errorf("끝난 일정: %q", got)
 	}
 
-	daily := mustSchedule(t, scheduleInput{Title: "약", StartsOn: "2026-12-30", Repeat: &repeatInput{Unit: repeatDay, Until: strPtr("2027-01-02")}})
+	daily := mustSchedule(t, scheduleInput{Title: "약", StartsOn: "2026-12-30", Repeat: &repeatInput{Unit: repeatDay, Until: new("2027-01-02")}})
 	if got := startsOf(t, daily, "2026-12-01", "2027-01-31"); got != "2026-12-30 2026-12-31 2027-01-01 2027-01-02" {
 		t.Errorf("매일: %q", got)
 	}
@@ -95,7 +93,7 @@ func TestStartsBetween(t *testing.T) {
 func TestOccurrencesKeepFirstStart(t *testing.T) {
 	f := mustSchedule(t, scheduleInput{Title: "당직", StartsOn: "2026-12-04", EndsOn: "2026-12-05", Repeat: &repeatInput{Unit: repeatWeek}})
 	_, weekdays, _ := f.repeatArgs()
-	stored := (&scheduleRow{s: schedule{ID: "s1", Title: f.Title}, start: f.StartsOn, end: f.EndsOn, unit: strPtr(repeatWeek), weekdays: weekdays}).schedule()
+	stored := (&scheduleRow{s: schedule{ID: "s1", Title: f.Title}, start: f.StartsOn, end: f.EndsOn, unit: new(repeatWeek), weekdays: weekdays}).schedule()
 	list := stored.occurrencesBetween(mustDay(t, "2026-12-10"), mustDay(t, "2026-12-20"))
 	if len(list) != 2 || list[1].StartsOn != "2026-12-18" || list[1].EndsOn != "2026-12-19" {
 		t.Fatalf("회차: %+v", list)
@@ -114,8 +112,8 @@ func TestNextRemindAt(t *testing.T) {
 		return v
 	}
 	// 2026-12-24는 목요일이다. 매주 목요일 19시 일정을 하루 전에 알린다.
-	weekly := mustSchedule(t, scheduleInput{Title: "운동", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: intPtr(24 * 60),
-		Repeat: &repeatInput{Unit: repeatWeek, Until: strPtr("2027-01-07")}})
+	weekly := mustSchedule(t, scheduleInput{Title: "운동", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: new(24 * 60),
+		Repeat: &repeatInput{Unit: repeatWeek, Until: new("2027-01-07")}})
 	for after, want := range map[string]string{
 		"2026-12-01 00:00": "2026-12-23 19:00",
 		"2026-12-23 19:00": "2026-12-30 19:00",
@@ -130,7 +128,7 @@ func TestNextRemindAt(t *testing.T) {
 	}
 
 	// 종일 일정을 그날 오전 9시에 알린다.
-	daily := mustSchedule(t, scheduleInput{Title: "약", StartsOn: "2026-12-24", RemindMinutes: intPtr(-9 * 60), Repeat: &repeatInput{Unit: repeatDay}})
+	daily := mustSchedule(t, scheduleInput{Title: "약", StartsOn: "2026-12-24", RemindMinutes: new(-9 * 60), Repeat: &repeatInput{Unit: repeatDay}})
 	if got := daily.nextRemindAt(at("2026-12-25 08:59")); got == nil || !got.Equal(at("2026-12-25 09:00")) {
 		t.Errorf("오늘 알림이 남았다: %v", got)
 	}
@@ -145,7 +143,7 @@ func TestNextRemindAt(t *testing.T) {
 	}
 
 	// 반복하지 않는 일정은 지났어도 그 한 번의 시각을 준다. 지난 알림은 저장할 때 보낸 것으로 친다.
-	once := mustSchedule(t, scheduleInput{Title: "저녁", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: intPtr(0)})
+	once := mustSchedule(t, scheduleInput{Title: "저녁", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: new(0)})
 	if got := once.nextRemindAt(at("2027-01-01 00:00")); got == nil || !got.Equal(at("2026-12-24 19:00")) {
 		t.Errorf("한 번뿐인 일정: %v", got)
 	}
@@ -154,14 +152,14 @@ func TestNextRemindAt(t *testing.T) {
 func TestRepeatICS(t *testing.T) {
 	rule := func(in scheduleInput) string { return rruleOf(mustSchedule(t, in)) }
 	for want, in := range map[string]scheduleInput{
-		"FREQ=DAILY;UNTIL=20270102":                          {Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatDay, Until: strPtr("2027-01-02")}},
+		"FREQ=DAILY;UNTIL=20270102":                          {Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatDay, Until: new("2027-01-02")}},
 		"FREQ=WEEKLY;BYDAY=MO,TH":                            {Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatWeek, Weekdays: []int{1}}},
 		"FREQ=MONTHLY":                                       {Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatMonth}},
 		"FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1":       {Title: "a", StartsOn: "2026-12-30", Repeat: &repeatInput{Unit: repeatMonth}},
 		"FREQ=YEARLY":                                        {Title: "a", StartsOn: "2026-12-24", Repeat: &repeatInput{Unit: repeatYear}},
 		"FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1": {Title: "a", StartsOn: "2024-02-29", Repeat: &repeatInput{Unit: repeatYear}},
 		// 한국 시간 1월 2일의 마지막 초는 UTC 14시 59분 59초다.
-		"FREQ=DAILY;UNTIL=20270102T145959Z": {Title: "a", StartsOn: "2026-12-24", StartTime: "08:00", Repeat: &repeatInput{Unit: repeatDay, Until: strPtr("2027-01-02")}},
+		"FREQ=DAILY;UNTIL=20270102T145959Z": {Title: "a", StartsOn: "2026-12-24", StartTime: "08:00", Repeat: &repeatInput{Unit: repeatDay, Until: new("2027-01-02")}},
 	} {
 		if got := rule(in); got != want {
 			t.Errorf("got %q, want %q", got, want)

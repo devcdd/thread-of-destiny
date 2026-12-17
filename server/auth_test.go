@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/golang-jwt/jwt/v5"
 )
 
 // 네이티브 카카오 로그인은 DB까지 가기 전에 토큰을 발급한 앱이 우리 앱인지부터 막는다.
@@ -146,7 +144,7 @@ func TestAuthCodeUsedOnce(t *testing.T) {
 	verifier := strings.Repeat("v", 50)
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
-	code, err := a.signServerToken("auth_code", "user-1", authCodeTTL, serverClaims{CodeChallenge: challenge, RegisteredClaims: jwt.RegisteredClaims{ID: "jti-1"}})
+	code, err := a.signServerToken("auth_code", "user-1", authCodeTTL, serverClaims{CodeChallenge: challenge, ID: "jti-1"})
 	if err != nil {
 		t.Fatal(err)
 	}

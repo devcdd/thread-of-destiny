@@ -10,7 +10,7 @@ import (
 func TestRateLimiter(t *testing.T) {
 	l := newRateLimiter(2, time.Minute)
 	start := time.Date(2026, 12, 1, 12, 0, 0, 0, kst)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if _, ok := l.allow("me", start.Add(time.Duration(i)*time.Second)); !ok {
 			t.Fatalf("%d번째는 허락해야 한다", i+1)
 		}

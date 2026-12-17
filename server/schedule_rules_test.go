@@ -122,7 +122,7 @@ func TestBuildICS(t *testing.T) {
 			t.Errorf("빠진 줄 %q\n%s", want, out)
 		}
 	}
-	for _, line := range strings.Split(out, "\r\n") {
+	for line := range strings.SplitSeq(out, "\r\n") {
 		if len(line) > 75 {
 			t.Errorf("75바이트를 넘는 줄: %q", line)
 		}
@@ -139,10 +139,8 @@ func TestFoldLineKeepsRunes(t *testing.T) {
 	}
 }
 
-func intPtr(n int) *int { return &n }
-
 func TestScheduleReminder(t *testing.T) {
-	timed, err := cleanSchedule(scheduleInput{Title: "저녁", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: intPtr(30)})
+	timed, err := cleanSchedule(scheduleInput{Title: "저녁", StartsOn: "2026-12-24", StartTime: "19:00", RemindMinutes: new(30)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +148,7 @@ func TestScheduleReminder(t *testing.T) {
 	if at := timed.remindAt(); at == nil || !at.Equal(time.Date(2026, 12, 24, 9, 30, 0, 0, time.UTC)) {
 		t.Errorf("시간 일정 알림 시각: %v", at)
 	}
-	allDay, err := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-24", RemindMinutes: intPtr(0)})
+	allDay, err := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-24", RemindMinutes: new(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +158,7 @@ func TestScheduleReminder(t *testing.T) {
 	if none, _ := cleanSchedule(scheduleInput{Title: "a", StartsOn: "2026-12-24"}); none.remindAt() != nil {
 		t.Error("알림을 고르지 않으면 보내지 않는다")
 	}
-	nine, err := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-24", RemindMinutes: intPtr(-9 * 60)})
+	nine, err := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-24", RemindMinutes: new(-9 * 60)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,10 +166,10 @@ func TestScheduleReminder(t *testing.T) {
 		t.Errorf("종일 일정 오전 9시 알림은 UTC 0시: %v", at)
 	}
 	for _, in := range []scheduleInput{
-		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: intPtr(60)},
-		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: intPtr(-24 * 60)},
-		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: intPtr(15)},
-		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: intPtr(-10)},
+		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: new(60)},
+		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: new(-24 * 60)},
+		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: new(15)},
+		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: new(-10)},
 	} {
 		if _, err := cleanSchedule(in); err == nil {
 			t.Errorf("막아야 하는 알림: %+v", in)
@@ -180,7 +178,7 @@ func TestScheduleReminder(t *testing.T) {
 
 	for minutes, want := range map[int]string{0: "지금 · 저녁", 10: "10분 뒤 · 저녁", 60: "1시간 뒤 · 저녁", 1440: "내일 오후 7:00 · 저녁"} {
 		f := timed
-		f.RemindMinutes = intPtr(minutes)
+		f.RemindMinutes = new(minutes)
 		if got := reminderBody(f); got != want {
 			t.Errorf("%d분 전: got %q, want %q", minutes, got, want)
 		}

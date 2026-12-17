@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -107,12 +108,12 @@ func regionsAlong(names []string) []tripRegion {
 // reversedRegions는 마주 오는 길의 구간이다. 상대가 같은 두 곳 사이를 반대로 보냈을 때 카카오 API를 다시 부르지 않으려고 쓴다.
 func reversedRegions(regions []tripRegion) []tripRegion {
 	out := make([]tripRegion, 0, len(regions))
-	for i := len(regions) - 1; i >= 0; i-- {
+	for i, region := range slices.Backward(regions) {
 		end := 1.0
 		if i+1 < len(regions) {
 			end = regions[i+1].From
 		}
-		out = append(out, tripRegion{From: 1 - end, Name: regions[i].Name})
+		out = append(out, tripRegion{From: 1 - end, Name: region.Name})
 	}
 	if len(out) > 0 {
 		out[0].From = 0

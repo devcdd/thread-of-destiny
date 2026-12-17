@@ -116,8 +116,7 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
 
 	var buf bytes.Buffer
 	_, err = buf.ReadFrom(http.MaxBytesReader(w, r.Body, voiceMaxBytes))
-	var tooBig *http.MaxBytesError
-	if errors.As(err, &tooBig) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("음성 댓글은 %dMB까지 올릴 수 있습니다", voiceMaxBytes>>20))
 		return
 	}

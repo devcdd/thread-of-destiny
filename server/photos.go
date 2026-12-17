@@ -215,8 +215,7 @@ func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		buf.Grow(int(n) + bytes.MinRead)
 	}
 	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, photoMaxBytes))
-	var tooBig *http.MaxBytesError
-	if errors.As(err, &tooBig) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
 		return nil, false
 	}

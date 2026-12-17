@@ -68,7 +68,7 @@ func TestDailyPick(t *testing.T) {
 		t.Fatalf("같은 날 같은 커플이면 같은 값이어야 합니다: %d", first)
 	}
 	seen := map[int]bool{}
-	for i := 0; i < 30; i++ {
+	for i := range 30 {
 		seen[dailyPick("couple", today.AddDate(0, 0, i), 37)] = true
 	}
 	if len(seen) < 10 {
@@ -118,7 +118,7 @@ func TestPokeBursts(t *testing.T) {
 	if !b.add("a") {
 		t.Fatal("꺼낸 뒤에는 다시 모으기 시작해야 합니다")
 	}
-	for i := 0; i < pokesPerRequestMax+10; i++ {
+	for range pokesPerRequestMax + 10 {
 		b.add("c")
 	}
 	if got := b.take("c"); got != pokesPerRequestMax {
@@ -177,7 +177,7 @@ func TestWidgetToken(t *testing.T) {
 	if _, err := a.db.Exec(context.Background(), `update widget_tokens set created_at = now() - interval '1 hour' where token_hash = $1`, hashToken(first)); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < widgetTokensPerUser; i++ {
+	for range widgetTokensPerUser {
 		issueWidgetToken(t, a, u)
 	}
 	if rec := widgetRequest(a, http.MethodGet, "/api/widget", first, summary); rec.Code != http.StatusUnauthorized {
@@ -257,7 +257,7 @@ func TestFlushWidgetPokes(t *testing.T) {
 	me, _ := newTestCouple(t, a)
 	poke := a.requireWidget(a.handleWidgetPoke)
 	token := issueWidgetToken(t, a, me)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if rec := widgetRequest(a, http.MethodPost, "/api/widget/poke", token, poke); rec.Code != http.StatusAccepted {
 			t.Fatalf("찌르기를 받지 않았습니다: %d", rec.Code)
 		}

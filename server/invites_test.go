@@ -9,7 +9,7 @@ import (
 
 func TestNewInviteCode(t *testing.T) {
 	seen := map[string]bool{}
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		code, err := newInviteCode()
 		if err != nil {
 			t.Fatal(err)

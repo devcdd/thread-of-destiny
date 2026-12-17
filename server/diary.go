@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -605,12 +606,12 @@ func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func prefixed(prefix, cols string) string {
-	out := ""
+	var out strings.Builder
 	for i, col := range splitList(cols) {
 		if i > 0 {
-			out += ", "
+			out.WriteString(", ")
 		}
-		out += prefix + col
+		out.WriteString(prefix + col)
 	}
-	return out
+	return out.String()
 }

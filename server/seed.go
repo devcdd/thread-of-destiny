@@ -234,13 +234,11 @@ type seedSchedule struct {
 	together   bool
 }
 
-func clockPtr(s string) *string { return &s }
-
 var seedSchedules = []seedSchedule{
-	{inDays: 2, days: 1, author: "male", title: "영상 통화", start: clockPtr("22:00"), end: clockPtr("23:00"), together: true},
-	{inDays: 6, days: 1, author: "female", title: "크리스마스 선물 고르기", start: clockPtr("14:00"), location: "성수동"},
+	{inDays: 2, days: 1, author: "male", title: "영상 통화", start: new("22:00"), end: new("23:00"), together: true},
+	{inDays: 6, days: 1, author: "female", title: "크리스마스 선물 고르기", start: new("14:00"), location: "성수동"},
 	{inDays: 12, days: 3, author: "male", title: "강릉 여행", location: "강릉", memo: "KTX 9시 출발, 숙소는 바다 쪽으로", together: true},
-	{inDays: -3, days: 1, author: "female", title: "서연 친구 결혼식", start: clockPtr("12:30"), location: "더채플 앳 청담"},
+	{inDays: -3, days: 1, author: "female", title: "서연 친구 결혼식", start: new("12:30"), location: "더채플 앳 청담"},
 }
 
 type seedAnswer struct {
