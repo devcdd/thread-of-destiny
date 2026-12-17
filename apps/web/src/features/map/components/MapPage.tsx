@@ -191,12 +191,6 @@ const threadOf = (maps: IKakaoMaps, from: ILatLng, to: ILatLng) => {
   return (t: number) => new maps.Coords(a.getX() + (b.getX() - a.getX()) * t, a.getY() + (b.getY() - a.getY()) * t).toLatLng();
 };
 
-/** 서버 시계로 now(ms)일 때 지도에 그은 실 위의 자리 */
-const tripSpot = (maps: IKakaoMaps, trip: IMapTrip, pace: IMeetPace, now: number, meeting: IMapState["meeting"]): ILatLng => {
-  const point = threadOf(maps, trip.from, trip.to)(tripRatio(trip, pace, now, meeting));
-  return { lat: point.getLat(), lng: point.getLng() };
-};
-
 /** 만난 자리를 지도에 그은 실 위로 옮긴다. 서버는 위도와 경도를 따로 나눠 적어서 그대로 두면 실 옆에 놓인다 */
 const meetingSpot = (maps: IKakaoMaps, trips: IMapTrip[], meeting: NonNullable<IMapState["meeting"]>): ILatLng => {
   const trip = trips.find(candidate => meetsAt(candidate, meeting));
@@ -220,7 +214,6 @@ const TripMarker = ({
   color,
   isFollowed,
   onClaim,
-  onFocus,
 }: {
   maps: IKakaoMaps;
   map: IKakaoMap;
@@ -237,7 +230,6 @@ const TripMarker = ({
   /** 지도가 이 수단을 따라가는지. 따라가는 동안은 매 프레임 옮기고 지도 가운데를 맞춘다 */
   isFollowed: boolean;
   onClaim: (trip: IMapTrip) => void;
-  onFocus: (point: ILatLng) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   // 매 프레임 바뀌는 비율과 초는 빼고 화면에 보이는 값만 들고 있어서, 보이는 것이 그대로인 프레임에는 마커를 다시 그리지 않는다.
@@ -308,6 +300,12 @@ const TripMarker = ({
     if (isFollowed) wakeRef.current?.();
   }, [isFollowed]);
 
+  // 가는 중인 수단은 눌러도 아무 일이 없어서, 밑에 깔린 깃발이나 사람이 눌리게 상자째 손짓을 흘려보낸다. 따라가기는 왼쪽 아래 알약으로 한다.
+  const isClaimable = arrived && trip.fromMe;
+  useEffect(() => {
+    holder.style.pointerEvents = isClaimable ? "" : "none";
+  }, [holder, isClaimable]);
+
   const traveler = travelerOf(trip);
   if (!traveler) return null;
   const Icon = TRAVELER_ICONS[traveler.id];
@@ -327,14 +325,7 @@ const TripMarker = ({
         {body}
       </button>
     ) : (
-      <button
-        type="button"
-        aria-label={`${traveler.name} 있는 곳으로 옮기기`}
-        onClick={() => onFocus(tripSpot(maps, trip, pace, Date.now() + clockOffset, meeting))}
-        className="relative block active:opacity-60"
-      >
-        {body}
-      </button>
+      <span className="relative block">{body}</span>
     ),
     holder,
   );
@@ -1111,8 +1102,7 @@ export const MapPage = ({
     if (zoom && map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
     map.panTo(point);
   };
-  // 멀리 보고 있으면 FOCUS_LEVEL까지 확대하고, 이미 가까이 보고 있으면 축척을 그대로 둔다. 따라가는 수단은 보던 축척을 두고 옮기기만 한다.
-  const moveTo = (spot: TMapSpot) => focus(spot, { zoom: false });
+  // 멀리 보고 있으면 FOCUS_LEVEL까지 확대하고, 이미 가까이 보고 있으면 축척을 그대로 둔다.
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
   /** 장소를 골라 그 자리를 화면 가운데에 두고 간다. keepsLevel이면 축척은 두고 옮기기만 하고, 아니면 PLACE_LEVEL까지만 확대한다 */
   const focusPlace = (at: ILatLng, { keepsLevel }: { keepsLevel: boolean }) => {
@@ -1376,7 +1366,7 @@ export const MapPage = ({
     setFollowedId(FOLLOW_PARTNER);
   };
 
-  // 네이티브 지도에서 누른 마커. 핀이면 그 사람이나 집으로 가고, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
+  // 네이티브 지도에서 누른 마커. 핀이면 그 사람이나 집으로 가고, 깃발이면 카드를 띄우고, 이동 수단이면 내 것이 도착했을 때만 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
     const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
@@ -1394,10 +1384,9 @@ export const MapPage = ({
       if (key === "me" || key === "partner") pressLive(key);
       return;
     }
+    // 수단은 내 것이 도착했을 때만 눌러서 완주를 확인한다. 가는 중인 것은 앱이 눌린 것으로 알려 와도 아무 일도 하지 않는다.
     const trip = trips.find(candidate => candidate.id === key);
-    if (!trip) return;
-    if (trip.fromMe && Date.now() + clockOffset >= Date.parse(trip.arrivesAt)) void claim(trip);
-    else if (trip.id !== followed) moveTo(tripSpotNow(trip));
+    if (trip?.fromMe && Date.now() + clockOffset >= Date.parse(trip.arrivesAt)) void claim(trip);
   };
 
   // 앱의 지도가 못 뜨면 카카오 JavaScript 지도로 다시 연다.
@@ -1656,7 +1645,6 @@ export const MapPage = ({
             color={trip.fromMe ? colors.mine : colors.partner}
             isFollowed={trip.id === followed}
             onClaim={claim}
-            onFocus={spot => trip.id !== followed && moveTo(spot)}
           />
         ))}
       {maps &&
