@@ -58,6 +58,8 @@ type config struct {
 
 	// 공공데이터포털 한국천문연구원 특일 정보의 인증키. 비우면 캘린더에 공휴일을 보여 주지 않는다.
 	HolidayAPIKey string
+	// 공공데이터포털 서비스키는 계정마다 하나라서 따로 넣지 않으면 공휴일 키를 쓴다.
+	WeatherAPIKey string
 }
 
 // HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
@@ -86,6 +88,7 @@ func loadConfig() (config, error) {
 		AppleSignInKey:    envOr("APPLE_SIGN_IN_KEY", os.Getenv("APNS_KEY")),
 		AdminUserIDs:      splitList(os.Getenv("ADMIN_USER_IDS")),
 		HolidayAPIKey:     os.Getenv("HOLIDAY_API_KEY"),
+		WeatherAPIKey:     envOr("WEATHER_API_KEY", os.Getenv("HOLIDAY_API_KEY")),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {
@@ -134,6 +137,9 @@ type app struct {
 	kakaoLocalBase string
 	// 비우면 holidayAPIBase를 쓴다. 테스트가 가짜 API로 바꿔 끼운다.
 	holidayAPIBase string
+	// 비우면 weatherAPIBase를 쓴다. 테스트가 가짜 API로 바꿔 끼운다.
+	weatherAPIBase string
+	weather        weatherCache
 	usedAuthCodes  usedCodes
 	// 사진 변환을 동시에 몇 개까지 돌릴지. 서버 메모리가 1.8GB라 작게 둔다.
 	photoSlots chan struct{}
@@ -357,6 +363,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/attendance", a.requireCouple(a.handleGetAttendance))
 	mux.HandleFunc("POST /api/attendance", a.requireCouple(a.touches(a.handleClaimAttendance, areaGifts)))
 	mux.HandleFunc("GET /api/map", a.requireCouple(a.handleGetMap))
+	mux.HandleFunc("GET /api/map/weather", a.requireCouple(a.handleGetWeather))
 	mux.HandleFunc("POST /api/map/trips", a.requireCouple(a.touches(a.handleStartTrip, areaMap)))
 	mux.HandleFunc("POST /api/map/trips/{id}/claim", a.requireCouple(a.touches(a.handleClaimTrip, areaMap, areaGifts)))
 	mux.HandleFunc("PUT /api/map/live", a.requireCouple(a.handleShareLive))

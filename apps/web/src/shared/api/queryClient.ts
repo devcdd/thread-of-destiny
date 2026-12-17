@@ -39,6 +39,8 @@ export const queryKeys = {
   receivedPoke: ["received-poke"] as const,
   changes: ["changes"] as const,
   map: ["map"] as const,
+  /** map 아래에 둬서 위치가 바뀌어 지도를 다시 받을 때 같이 다시 받는다 */
+  mapWeather: ["map", "weather"] as const,
   attendance: ["attendance"] as const,
   inbox: ["inbox"] as const,
   bucket: ["bucket"] as const,

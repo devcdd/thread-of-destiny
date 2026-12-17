@@ -83,6 +83,24 @@ export type TFlagMark = (typeof FLAG_MARKS)[number];
 
 export const getMap = () => request<IMapState>("/api/map");
 
+export type TWeatherKind = "clear" | "partly" | "cloudy" | "rain" | "snow";
+
+/** 등록 위치의 지금 날씨. 서버 weather.go의 weather와 같다 */
+export interface IWeather {
+  kind: TWeatherKind;
+  tempC: number;
+  /** 해가 진 뒤인지 */
+  night: boolean;
+}
+
+/** 위치가 없거나 해외이거나 기상청에서 받지 못하면 null이다 */
+export interface ICoupleWeather {
+  mine: IWeather | null;
+  partner: IWeather | null;
+}
+
+export const getWeather = () => request<ICoupleWeather>("/api/map/weather");
+
 /** 고른 수단을 상대에게 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다. 도착한 것을 아직 누르지 않았으면 409가 온다 */
 export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });

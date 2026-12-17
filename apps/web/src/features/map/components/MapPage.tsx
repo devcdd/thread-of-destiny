@@ -15,7 +15,7 @@ import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFoods } from "@/features/foods/queries";
 import { useGifts } from "@/features/gifts/queries";
-import { useMapState } from "@/features/map/queries";
+import { useMapState, useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
@@ -38,6 +38,7 @@ import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { WeatherBadge } from "./WeatherBadge";
 import { DoodleButton, DOODLE_PILL_CLASS, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -700,6 +701,7 @@ export const MapPage = ({
   const removeFlagMutation = useRemoveFlagMutation();
   const toast = useToast();
   const mapQuery = useMapState();
+  const weather = useMapWeather().data;
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
@@ -1425,7 +1427,10 @@ export const MapPage = ({
                 isMine ? "text-left" : "order-2 flex-row-reverse text-right",
               )}
             >
-              <Avatar user={user} color={color} size={28} />
+              <span className="relative shrink-0">
+                <Avatar user={user} color={color} size={28} />
+                {weather?.[who] && <WeatherBadge weather={weather[who]} />}
+              </span>
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
                 {live ? (

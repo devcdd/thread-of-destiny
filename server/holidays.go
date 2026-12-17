@@ -108,12 +108,7 @@ func (a *app) replaceYear(ctx context.Context, table string, year int, list []ho
 
 // fetchSpecialDays는 특일 정보의 한 목록(op)에서 그해 날짜를 받는다. restOnly면 쉬는 날만 남긴다.
 func (a *app) fetchSpecialDays(ctx context.Context, op string, year int, restOnly bool) ([]holiday, error) {
-	key := a.cfg.HolidayAPIKey
-	// 포털이 주는 일반 인증키는 Encoding과 Decoding 두 가지다. 어느 쪽을 넣어도 한 번만 인코딩되게 푼다.
-	if decoded, err := url.QueryUnescape(key); err == nil && strings.Contains(key, "%") {
-		key = decoded
-	}
-	q := url.Values{"solYear": {strconv.Itoa(year)}, "numOfRows": {"300"}, "_type": {"json"}, "ServiceKey": {key}}
+	q := url.Values{"solYear": {strconv.Itoa(year)}, "numOfRows": {"300"}, "_type": {"json"}, "ServiceKey": {dataPortalKey(a.cfg.HolidayAPIKey)}}
 	base := a.holidayAPIBase
 	if base == "" {
 		base = holidayAPIBase
