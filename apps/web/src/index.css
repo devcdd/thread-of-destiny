@@ -1111,3 +1111,37 @@ body {
     transform: none;
   }
 }
+
+/* 연인 키우기 방 창밖에 내리는 비와 눈. 같은 무늬를 두 벌 두어 96만큼 내리면 처음과 같아진다(Scenery.tsx의 FALL). */
+.scenery-rain {
+  animation: scenery-fall 0.55s linear infinite;
+}
+.scenery-snow {
+  animation: scenery-fall 5s linear infinite;
+}
+.scenery-snow-sway {
+  animation: scenery-sway 2.4s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenery-rain,
+  .scenery-snow,
+  .scenery-snow-sway {
+    animation: none;
+  }
+}
+@keyframes scenery-fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(96px);
+  }
+}
+@keyframes scenery-sway {
+  from {
+    transform: translateX(-3px);
+  }
+  to {
+    transform: translateX(3px);
+  }
+}

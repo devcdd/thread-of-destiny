@@ -18,6 +18,7 @@ import {
   useSetPetMoodMutation,
   useSwapPetGenderMutation,
 } from "@/features/pet/mutations";
+import { useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
@@ -673,6 +674,7 @@ const PetGame = ({
         badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
         nameTag={canRename ? <NameTag name={pet.name} placeholder="이름 지어 주기" onClick={openRename} /> : undefined}
         home={home}
+        weatherOf="partner"
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
         bubble={bubble}
         reaction={reaction}
@@ -1054,7 +1056,7 @@ const MyPetStatus = ({
   if (isEmpty) {
     return (
       <>
-        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} label="내 캐릭터" tapLabel="내 캐릭터" isEmpty />
+        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} weatherOf="mine" label="내 캐릭터" tapLabel="내 캐릭터" isEmpty />
         <PanelScroll>
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(partnerName, "이", "가")} 아직 내 캐릭터의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
@@ -1069,6 +1071,7 @@ const MyPetStatus = ({
         topBar={topBar}
         spec={{ ...character, ...moodFaceOf(stats, moodInfo) }}
         home={sanitizeHome(home)}
+        weatherOf="mine"
         label={petName ? `내 캐릭터 ${petName}` : "내 캐릭터"}
         nameTag={petName ? <NameTag name={petName} /> : undefined}
         bubble={line}
@@ -1485,7 +1488,10 @@ const Room = ({
   badge,
   nameTag,
   isEmpty = false,
+  weatherOf,
 }: {
+  /** 창밖에 누구 날씨를 보일지. 각자 캐릭터 방은 그 사람이 있는 곳의 날씨다 */
+  weatherOf?: "mine" | "partner";
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
   /** 방 오른쪽 아래에 띄우는 버튼 */
@@ -1510,6 +1516,7 @@ const Room = ({
   const isSleeping = reaction?.info.action === "sleep";
   const isListening = reaction?.info.action === "sing";
   const scene: TScene = reaction?.info.scene ?? "room";
+  const weather = useMapWeather(undefined, undefined).data;
   const mate = reaction?.info.action === "walk" && !isEmpty ? walkMate : undefined;
   // 둘이 걸을 때는 캐릭터를 왼쪽으로 비켜 세우고 오른쪽에 같이 걷는 캐릭터를 둔다.
   const centerX = mate ? "left-[calc(50%-58px)]" : "left-1/2";
@@ -1522,7 +1529,7 @@ const Room = ({
       )}
       style={{ background: sceneFillOf(scene, home) }}
     >
-      <Scenery scene={scene} home={home} bleed className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
+      <Scenery scene={scene} home={home} weather={weatherOf && weather?.[weatherOf]} bleed className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
       {isListening && <ListeningChair />}
       {/* 캐릭터 그림판 아래 여백만큼 올려서 그림자 가운데가 신발 바닥에 오게 한다. */}
       {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[31px] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}

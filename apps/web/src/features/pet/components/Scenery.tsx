@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { ZONE_FURNITURE_ART } from "./furnitureArt";
 import { CURTAINS, DEFAULT_HOME, FLOORS, FURNITURE_ZONES, WALLS, type IHome, type TFurnitureZone } from "@/features/pet/home";
+import type { IWeather } from "@/features/map/api";
 
 export type TScene = "room" | "night" | "park" | "stage" | "love";
 
@@ -27,17 +28,22 @@ const RIGHT = 360 + BLEED_X;
 export const Scenery = ({
   scene,
   home = DEFAULT_HOME,
+  weather,
   width = 360,
   bleed = false,
   className,
 }: {
   scene: TScene;
   home?: IHome;
+  /** 방 창밖에 보일 날씨. 없으면 맑은 낮이다 */
+  weather?: IWeather | null;
   width?: number;
   bleed?: boolean;
   className?: string;
 }) => {
   const id = `scene${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const isRoom = scene !== "park" && scene !== "stage";
+  const sky = skyOf(scene === "night" || !!weather?.night, weather?.kind);
   return (
     <svg
       viewBox="0 0 360 330"
@@ -58,7 +64,20 @@ export const Scenery = ({
           <feDisplacementMap in="SourceGraphic" in2="n" scale={3.4} xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </defs>
-      <g filter={`url(#${id})`}>{sceneOf(scene, home)}</g>
+      {isRoom ? (
+        <>
+          <g filter={`url(#${id})`}>
+            <RoomBack home={home} sky={sky} hearts={scene === "love"} />
+          </g>
+          {/* 비와 눈은 흔들림 필터 밖에 그린다. 필터 안에서 움직이면 매 프레임 방 전체에 필터를 다시 계산한다. */}
+          {sky.falling && <Falling kind={sky.falling} night={sky.night} clipId={`${id}glass`} />}
+          <g filter={`url(#${id})`}>
+            <RoomFront home={home} />
+          </g>
+        </>
+      ) : (
+        <g filter={`url(#${id})`}>{SCENES[scene]}</g>
+      )}
     </svg>
   );
 };
@@ -81,26 +100,96 @@ const rows = (dy: number, last: number) => range(Math.floor(-BLEED_Y / dy) - 1, 
 const cells = (dx: number, dy: number, lastRow: number) => rows(dy, lastRow).flatMap(row => cols(dx).map(col => ({ col, row })));
 const isOddRow = (row: number) => Math.abs(row) % 2 === 1;
 
-/** 커튼 달린 창문. sky에 따라 낮이나 밤이 된다 */
-const Window = ({ night = false, curtain }: { night?: boolean; curtain: string }) => (
+const GLASS = "M34 66 C60 62 104 63 128 67 C131 92 130 124 127 150 C100 153 62 152 36 149 C32 120 32 92 34 66 Z";
+
+type TFalling = "rain" | "snow";
+
+interface ISky {
+  night: boolean;
+  color: string;
+  /** 창 안에 그릴 해, 달, 구름 */
+  scenery: ReactNode;
+  falling?: TFalling;
+}
+
+const sun = <circle cx="104" cy="90" r="12" fill="#ffd36b" strokeWidth={2.4} />;
+const moon = <path d="M100 84 c-9 2-14 10-12 19 2 8 10 13 19 11-6 5-17 4-23-3-6-8-4-20 4-26 4-2 8-3 12-1Z" fill="#f6e7a8" strokeWidth={2.4} />;
+const stars = <path d="M54 88 l1.4 3 3 .4-2.2 2 .6 3-2.8-1.4-2.8 1.4.6-3-2.2-2 3-.4Z M70 120 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3Z" fill="#fff6ec" strokeWidth={1.6} />;
+const cloud = (x: number, y: number, fill: string, k = 1) => (
+  <path d="M0 0 c0-6 8-8 12-4 2-6 12-6 14 0 6-1 8 6 4 8 H2 c-3 0-4-2-2-4Z" transform={`translate(${x} ${y}) scale(${k})`} fill={fill} strokeWidth={2.4 / k} />
+);
+
+/** 창밖 하늘. 날씨를 모르면 맑음으로 본다 */
+const skyOf = (night: boolean, kind: IWeather["kind"] = "clear"): ISky => {
+  if (kind === "partly")
+    return night
+      ? { night, color: "#34406b", scenery: <>{moon}{cloud(56, 112, "#7b84a6", 1.3)}</> }
+      : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(84, 98, "#ffffff", 1.2)}{cloud(46, 128, "#ffffff")}</> };
+  if (kind === "cloudy")
+    return night
+      ? { night, color: "#3b4256", scenery: <>{cloud(44, 92, "#6b7490", 1.4)}{cloud(78, 126, "#6b7490", 1.2)}</> }
+      : { night, color: "#d5dde6", scenery: <>{cloud(44, 92, "#eef1f5", 1.4)}{cloud(78, 126, "#eef1f5", 1.2)}</> };
+  if (kind === "rain" || kind === "snow")
+    return {
+      night,
+      color: night ? "#39404f" : kind === "rain" ? "#b9c4d0" : "#dfe6ee",
+      scenery: <>{cloud(40, 80, night ? "#5d6680" : "#9aa5b3", 1.5)}{cloud(84, 84, night ? "#5d6680" : "#aeb8c4", 1.2)}</>,
+      falling: kind,
+    };
+  return night ? { night, color: "#34406b", scenery: <>{moon}{stars}</> } : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(48, 126, "#ffffff")}</> };
+};
+
+/** 창 유리와 그 너머 하늘. 창틀과 커튼은 비나 눈 위에 덮게 WindowFrame으로 따로 그린다 */
+const WindowGlass = ({ sky }: { sky: ISky }) => (
   <>
-    <path d="M34 66 C60 62 104 63 128 67 C131 92 130 124 127 150 C100 153 62 152 36 149 C32 120 32 92 34 66 Z" fill={night ? "#34406b" : "#cfe6f7"} strokeWidth={4} />
-    {night ? (
-      <>
-        <path d="M100 84 c-9 2-14 10-12 19 2 8 10 13 19 11-6 5-17 4-23-3-6-8-4-20 4-26 4-2 8-3 12-1Z" fill="#f6e7a8" strokeWidth={2.4} />
-        <path d="M54 88 l1.4 3 3 .4-2.2 2 .6 3-2.8-1.4-2.8 1.4.6-3-2.2-2 3-.4Z M70 120 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3Z" fill="#fff6ec" strokeWidth={1.6} />
-      </>
-    ) : (
-      <>
-        <circle cx="104" cy="90" r="12" fill="#ffd36b" strokeWidth={2.4} />
-        <path d="M48 126 c0-6 8-8 12-4 2-6 12-6 14 0 6-1 8 6 4 8 H50 c-3 0-4-2-2-4Z" fill="#ffffff" strokeWidth={2.4} />
-      </>
-    )}
+    <path d={GLASS} fill={sky.color} strokeWidth={4} />
+    {sky.scenery}
+  </>
+);
+
+const WindowFrame = ({ curtain }: { curtain: string }) => (
+  <>
     <path d="M81 65 C82 92 80 125 82 151 M35 108 C66 106 98 110 129 107" strokeWidth={4} />
     <path d="M26 58 C44 66 42 96 40 120 C38 140 30 150 22 156 C20 120 22 86 26 58 Z" fill={curtain} />
     <path d="M136 58 C118 66 120 96 122 120 C124 140 132 150 140 156 C142 120 140 86 136 58 Z" fill={curtain} />
     <path d="M18 56 C60 52 104 52 144 56" strokeWidth={4} />
     <path d="M30 154 C64 158 100 157 132 154" strokeWidth={4} />
+  </>
+);
+
+// 한 번 내려가는 높이. 같은 무늬를 위아래로 두 벌 두고 이만큼 내리면 처음과 똑같아져서 끊김 없이 되풀이된다.
+const FALL = 96;
+const RAIN_DROPS: [number, number][] = [
+  [40, 6], [58, 30], [72, 70], [92, 16], [110, 52], [124, 84], [48, 60], [100, 88], [66, 4], [118, 22], [84, 44], [36, 90],
+];
+const SNOW_FLAKES: [number, number, number][] = [
+  [42, 10, 2.4], [62, 40, 1.8], [80, 72, 2.6], [98, 20, 2], [116, 54, 2.4], [52, 86, 2], [108, 90, 1.8], [72, 8, 2], [126, 30, 2.2], [88, 50, 1.6],
+];
+
+/** 창 유리 안에서만 비나 눈이 내린다. 움직임 줄이기를 켜면 index.css가 멈춰 둔다 */
+const Falling = ({ kind, night, clipId }: { kind: TFalling; night: boolean; clipId: string }) => (
+  <>
+    <defs>
+      {/* 흔들림 필터로 유리 가장자리가 조금씩 들쭉날쭉해서 안쪽으로 줄여 테두리를 넘지 않게 한다. */}
+      <clipPath id={clipId}>
+        <path d={GLASS} transform="translate(81 108) scale(0.94) translate(-81 -108)" />
+      </clipPath>
+    </defs>
+    <g clipPath={`url(#${clipId})`}>
+      {kind === "rain" ? (
+        <g className="scenery-rain" stroke={night ? "#a9c8ef" : "#5b7fa6"} strokeWidth={2}>
+          {[0, -FALL].map(dy => (
+            <path key={dy} d={RAIN_DROPS.map(([x, y]) => `M${x} ${y + 60 + dy} l-2 7`).join(" ")} />
+          ))}
+        </g>
+      ) : (
+        <g className="scenery-snow-sway">
+          <g className="scenery-snow" fill="#ffffff" stroke={night ? "#9aa5c4" : "#8a96a8"} strokeWidth={1}>
+            {[0, -FALL].flatMap(dy => SNOW_FLAKES.map(([x, y, r]) => <circle key={`${dy}-${x}-${y}`} cx={x} cy={y + 60 + dy} r={r} />))}
+          </g>
+        </g>
+      )}
+    </g>
   </>
 );
 
@@ -200,12 +289,18 @@ const ZoneFurniture = ({ furniture, layer }: { furniture: string[]; layer: "wall
   </>
 );
 
-const Room = ({ home, night = false, hearts = false }: { home: IHome; night?: boolean; hearts?: boolean }) => (
+const RoomBack = ({ home, sky, hearts }: { home: IHome; sky: ISky; hearts: boolean }) => (
   <>
     <rect x={LEFT} y={-BLEED_Y} width={RIGHT - LEFT} height={230 + BLEED_Y} fill={WALLS[home.wall].color} stroke="none" />
     <WallPattern pattern={home.pattern} />
     {hearts && <Hearts />}
-    <Window night={night} curtain={CURTAINS[home.curtain].color} />
+    <WindowGlass sky={sky} />
+  </>
+);
+
+const RoomFront = ({ home }: { home: IHome }) => (
+  <>
+    <WindowFrame curtain={CURTAINS[home.curtain].color} />
     <ZoneFurniture furniture={home.furniture} layer="wall" />
     {/* 캐릭터를 올린 만큼 벽과 바닥 경계와 가구도 같이 올려서, 가구가 캐릭터 발보다 너무 아래로 보이지 않게 한다. */}
     <g transform={`translate(0 ${-ROOM_LIFT})`}>
@@ -262,12 +357,7 @@ const Flower = ({ x, y, color }: { x: number; y: number; color: string }) => (
   </g>
 );
 
-const sceneOf = (scene: TScene, home: IHome): ReactNode => {
-  if (scene === "park" || scene === "stage") return SCENES[scene];
-  return <Room home={home} night={scene === "night"} hearts={scene === "love"} />;
-};
-
-const SCENES = {
+const SCENES: Record<"park" | "stage", ReactNode> = {
   park: (
     <>
       <circle cx="300" cy="58" r="20" fill="#ffd36b" />
