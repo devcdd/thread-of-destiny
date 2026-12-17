@@ -11,6 +11,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
+import { ScheduleLocationField } from "./ScheduleLocationField";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -77,6 +78,8 @@ const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
   return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
 
+// 서버 schedule_rules.go의 scheduleLocationMaxRunes와 같아야 한다.
+const LOCATION_MAX = 100;
 const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
@@ -403,7 +406,7 @@ export const ScheduleForm = ({
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
         </p>
       )}
-      <input value={form.location} maxLength={100} placeholder="장소" onChange={event => set({ location: event.target.value })} className={cx(FIELD, "h-12")} />
+      <ScheduleLocationField value={form.location} maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={location => set({ location })} />
       <textarea
         value={form.memo}
         maxLength={1000}
