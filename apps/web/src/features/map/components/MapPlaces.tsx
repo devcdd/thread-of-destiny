@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FLAG_MARKS, type IMapFlag, type TFlagMark, type TPlantFlag } from "@/features/map/api";
 import { type IPlace } from "@/shared/api/types";
@@ -9,7 +9,6 @@ import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
 import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
@@ -74,23 +73,38 @@ const PlaceBadge = ({ place, color }: { place: IMapPlace; color: string }) => (
   </span>
 );
 
-const FoodRow = ({ food, today, onOpen }: { food: TPlacedFood; today: string; onOpen: () => void }) => (
+/** 깃발 카드에 붙은 먹도감 음식과 버킷리스트 한 줄. 둘이 나란히 놓여서 높이와 아이콘 자리를 같은 틀로 맞춘다 */
+const PlaceLinkRow = ({ thumb, title, detail, onOpen }: { thumb: ReactNode; title: string; detail: string; onOpen: () => void }) => (
   <button type="button" onClick={onOpen} className="flex w-full items-center gap-2 rounded-xl bg-paper py-1.5 pr-1.5 pl-1.5 text-left text-[0.85rem] active:opacity-60">
-    {food.photo ? (
-      <img src={food.photo.thumbUrl} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
-    ) : (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fff6ec]">
-        <FoodBookIcon className="size-7" />
-      </span>
-    )}
+    {thumb}
     <span className="min-w-0 flex-1 leading-tight">
-      <span className="block truncate font-bold">{food.name}</span>
-      <span className="mt-0.5 block truncate text-[0.75rem] text-muted">{food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음"}</span>
+      <span className="block truncate font-bold">{title}</span>
+      <span className="mt-0.5 block truncate text-[0.75rem] text-muted">{detail}</span>
     </span>
     <span className="shrink-0 text-muted">
       <ChevronIcon direction="right" />
     </span>
   </button>
+);
+
+// 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
+const LinkIcon = ({ children }: { children: ReactNode }) => <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fff6ec]">{children}</span>;
+
+const FoodRow = ({ food, today, onOpen }: { food: TPlacedFood; today: string; onOpen: () => void }) => (
+  <PlaceLinkRow
+    thumb={
+      food.photo ? (
+        <img src={food.photo.thumbUrl} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
+      ) : (
+        <LinkIcon>
+          <FoodBookIcon className="size-7" />
+        </LinkIcon>
+      )
+    }
+    title={food.name}
+    detail={food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음"}
+    onOpen={onOpen}
+  />
 );
 
 /**
@@ -291,7 +305,17 @@ export const PlaceCard = ({
               <FoodRow key={food.id} food={food} today={today} onOpen={() => onOpenFood(food)} />
             ))}
             {place.buckets.map(bucket => (
-              <LinkedNote key={bucket.id} icon={<BucketIcon className="size-[1.15rem]" />} kind="버킷리스트" name={bucket.title} onOpen={() => navigate("/decide/bucket")} />
+              <PlaceLinkRow
+                key={bucket.id}
+                thumb={
+                  <LinkIcon>
+                    <BucketIcon className="size-7" />
+                  </LinkIcon>
+                }
+                title={bucket.title}
+                detail="버킷리스트"
+                onOpen={() => navigate("/decide/bucket")}
+              />
             ))}
           </div>
         )}
