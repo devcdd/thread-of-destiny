@@ -199,6 +199,7 @@ export const PLACE_CARD_MAX_REM = 19;
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
   const { place, color, onColor, onClose, isWide = false } = props;
+  const memo = place.flag?.memo?.trim();
   const [isEditing, setEditing] = useState(false);
   const [isColorOpen, setColorOpen] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
@@ -211,8 +212,9 @@ export const PlaceCard = (props: IPlaceCardProps) => {
         data-map-block
         aria-label={`${name} 깃발`}
         className={cx(
-          "absolute bottom-3 z-10 flex h-10 max-w-[min(19rem,calc(100%-1.5rem))] items-center gap-0.5 rounded-full bg-card px-1 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
-          isWide ? "right-3" : "left-3",
+          "absolute bottom-3 z-10 flex h-10 items-center gap-0.5 rounded-full bg-card px-1 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
+          // 좁은 화면에서는 카드를 띄운 동안 알약과 신발 버튼이 사라져서 가로를 다 쓴다.
+          isWide ? "right-3 max-w-[min(19rem,calc(100%-1.5rem))]" : "right-3 left-3",
         )}
       >
         <div ref={colorRef} className="relative shrink-0">
@@ -246,7 +248,11 @@ export const PlaceCard = (props: IPlaceCardProps) => {
             </div>
           )}
         </div>
-        <span className="min-w-0 flex-1 truncate px-1 text-[0.9rem] font-bold">{name}</span>
+        <span className="min-w-0 flex-1 px-1 leading-tight">
+          <span className="block truncate text-[0.9rem] font-bold">{name}</span>
+          {/* 메모는 여러 줄일 수 있어도 카드 높이를 지키게 한 줄로 이어 붙여 자른다. 다 보려면 연필을 누른다. */}
+          {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+        </span>
         <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
           <PencilIcon className="size-[1.15rem]" />
         </button>
