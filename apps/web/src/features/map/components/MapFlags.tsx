@@ -42,7 +42,7 @@ const ChevronDownIcon = ({ className }: { className?: string }) => (
 
 const POPOVER_CLASS = "w-48 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]";
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-const ROUND_BUTTON_CLASS = "relative size-12 rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60";
+const ROUND_BUTTON_CLASS = "relative size-10 rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60";
 
 export interface ILayerFilterOption {
   id: string;
@@ -60,7 +60,8 @@ export interface ILayerFilter {
 }
 
 /**
- * 지도 검색창 오른쪽 아래의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감을 하나씩 켜고 끈다.
+ * 지도 검색창 오른쪽의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감을 하나씩 켜고 끈다.
+ * 닫혀 있을 때는 버튼 밑에 켜 둔 것의 아이콘을 세로로 달아서 지금 무엇을 보는지 보여 준다.
  * 거르기가 있는 줄은 오른쪽 화살표로 그 밑을 펼쳐 고른다. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다
  */
 export const MapLayerToggle = ({
@@ -81,8 +82,6 @@ export const MapLayerToggle = ({
   const items = LAYERS.filter(({ id }) => shown.includes(id));
   const onLabels = items.filter(({ id }) => layers[id]).map(({ label }) => label);
   const isFiltering = (id: TMapLayer) => layers[id] && (filters[id]?.picked.length ?? 0) > 0;
-  // 꺼 둔 것이 있거나 거르는 중이면 지도에 다 보이지 않는다는 것을 버튼에 점으로 알린다.
-  const isNarrowed = items.some(({ id }) => !layers[id] || isFiltering(id));
   const hasFilterRow = items.some(({ id }) => filters[id]);
   const open = () => {
     // 거르는 중인 줄은 펼친 채로 열어서 무엇으로 거르는지 바로 보이게 한다.
@@ -90,7 +89,7 @@ export const MapLayerToggle = ({
     setOpen(true);
   };
   return (
-    <div ref={ref} data-map-block className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] right-3 z-20 flex flex-col items-end gap-2">
+    <div ref={ref} data-map-block className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 flex flex-col items-end gap-2">
       <button
         type="button"
         aria-label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
@@ -99,9 +98,26 @@ export const MapLayerToggle = ({
         onClick={() => (isOpen ? setOpen(false) : open())}
         className={cx(ROUND_BUTTON_CLASS, "flex items-center justify-center")}
       >
-        <FilterIcon className="size-8" />
-        {isNarrowed && <span aria-hidden className="absolute top-1 right-1 size-2.5 rounded-full border-2 border-[#fff6ec] bg-thread" />}
+        <FilterIcon className="size-7" />
       </button>
+      {!isOpen && onLabels.length > 0 && (
+        // 버튼 이름에 켜 둔 것이 이미 들어 있어서 화면 읽기에서는 뺀다. 눌러도 팝오버가 열리게 버튼으로 둔다.
+        <button type="button" aria-hidden tabIndex={-1} onClick={open} className="flex w-10 justify-center active:opacity-60">
+          <span className="flex flex-col items-center gap-0.5 rounded-full bg-[#fff6ec] p-1 shadow-[0_2px_8px_rgb(0_0_0/0.25)]">
+            {items
+              .filter(({ id }) => layers[id])
+              .map(({ id }) => {
+                const Icon = LAYER_ICONS[id];
+                return (
+                  <span key={id} className="relative">
+                    <Icon className="size-5" />
+                    {isFiltering(id) && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-[#fff6ec] bg-[#2d2b28]" />}
+                  </span>
+                );
+              })}
+          </span>
+        </button>
+      )}
       {isOpen && (
         <div role="dialog" aria-label="지도에 보일 것" className={cx(POPOVER_CLASS, "w-60 origin-top-right animate-[popover-in_180ms_ease-out] motion-reduce:animate-none")}>
           {items.map(({ id, label }) => {

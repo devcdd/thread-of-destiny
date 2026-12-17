@@ -37,9 +37,9 @@ import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilt
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { EyeIcon, LocateIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
-import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useNow } from "@/shared/hooks/useNow";
@@ -50,6 +50,8 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
+/** 찾아가기 말풍선을 띄울 때 내 캐릭터를 둘 화면 높이의 비율. 가운데보다 아래에 둬서 위로 말풍선이 들어갈 자리를 만든다 */
+const GUIDE_AT = 0.7;
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
 const START_POSITION_WAIT = 3000;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
@@ -97,7 +99,7 @@ const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerList
       ref={measure}
       onScroll={event => measure(event.currentTarget)}
       // iOS는 넘길 때만 스크롤바를 보여 줘서, 아래에 더 있는 동안은 끝을 흐리게 해서 알린다. 스크롤바는 카드 여백에 놓는다.
-      className={cx("mt-2 -mr-2 flex max-h-[min(29.25rem,55dvh)] flex-col overflow-y-auto overscroll-contain pr-2", !isAtEnd && "mask-b-from-[calc(100%-2.5rem)]")}
+      className={cx("mt-2 -mr-2 flex max-h-[min(29.25rem,55dvh)] min-h-0 flex-col overflow-y-auto overscroll-contain pr-2", !isAtEnd && "mask-b-from-[calc(100%-2.5rem)]")}
     >
       {TRAVELERS.map(traveler => {
         const Icon = TRAVELER_ICONS[traveler.id];
@@ -367,7 +369,7 @@ interface ITripButtonsProps {
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
 const TRIP_PILL_CLASS =
-  "absolute bottom-3 left-3 z-10 flex h-12 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
+  "absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
 const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 text-left active:opacity-60";
 
 const RING_RADIUS = 17;
@@ -616,8 +618,8 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 };
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
-// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3.5rem)씩 비켜 선다.
-const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3.5 * count : 0.75);
+// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3rem)씩 비켜 선다.
+const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3 * count : 0.75);
 
 /** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식의 id로 든다 */
 type TPlacePick = { flagId: string } | { foodId: string };
@@ -733,6 +735,7 @@ export const MapPage = ({
   }, [isNative]);
   /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
   const mapRotation = useRef(0);
+  const nativeLevel = useRef<number>(undefined);
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1180,6 +1183,48 @@ export const MapPage = ({
     return () => maps.event.removeListener(map, "dragstart", stop);
   }, [maps, map]);
 
+  /** 이 좌표가 지도 칸 높이의 GUIDE_AT 자리, 가로 가운데에 오게 지도를 옮긴다. 확대 단계는 그대로 둔다 */
+  const placeAtGuide = (point: ILatLng) => {
+    const height = containerRef.current?.getBoundingClientRect().height ?? 0;
+    const below = height * (GUIDE_AT - 0.5);
+    if (isNative) {
+      // 앱의 fit은 좌표들의 가운데를 위쪽 여백(top) 아래 남은 칸의 가운데에 둔다. 한 점이면 여백 없이 가운데에 둬서 거의 같은 점을 하나 더 넘긴다.
+      void nativeApp.map({ action: "fit", top: below * 2, edge: 0, points: [point, { lat: point.lat + 1e-6, lng: point.lng }], level: nativeLevel.current });
+      return;
+    }
+    const map = mapRef.current;
+    if (!maps || !map) return;
+    const projection = map.getProjection();
+    const pxPerDegree = (projection.containerPointFromCoords(new maps.LatLng(point.lat, point.lng)).y - projection.containerPointFromCoords(new maps.LatLng(point.lat + 0.001, point.lng)).y) / 0.001;
+    map.panTo(new maps.LatLng(point.lat + (pxPerDegree > 0 ? below / pxPerDegree : 0), point.lng));
+  };
+  /** 내 캐릭터를 누르면 찾아가기 말풍선을 띄우고, 이미 떠 있으면 닫는다. 상대나 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
+  const pressPin = (pin: IPin) => {
+    if (pin.who !== "mine" || !canTravel) {
+      zoomTo(pin);
+      return;
+    }
+    if (isGuideOpen) {
+      setGuideOpen(false);
+      return;
+    }
+    setPicked(undefined);
+    setFollowedId(undefined);
+    placeAtGuide(pin);
+    setGuideOpen(true);
+  };
+  // 웹 지도도 끌거나 줄이면 말풍선을 닫는다.
+  useEffect(() => {
+    if (!maps || !map || !isGuideOpen) return;
+    const close = () => setGuideOpen(false);
+    maps.event.addListener(map, "dragstart", close);
+    maps.event.addListener(map, "zoom_changed", close);
+    return () => {
+      maps.event.removeListener(map, "dragstart", close);
+      maps.event.removeListener(map, "zoom_changed", close);
+    };
+  }, [maps, map, isGuideOpen]);
+
   // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
@@ -1191,7 +1236,7 @@ export const MapPage = ({
     }
     if (kind === "pin") {
       const pin = pins.find(candidate => candidate.who === key);
-      if (pin) zoomTo(pin);
+      if (pin) pressPin(pin);
       return;
     }
     const trip = trips.find(candidate => candidate.id === key);
@@ -1232,6 +1277,7 @@ export const MapPage = ({
         {isMapReady && !notice ? (
           <MapSearch
             isOpen={isSearchOpen}
+            hasFilter
             onOpen={openSearch}
             onClose={() => setSearchOpen(false)}
             query={searchQuery}
@@ -1253,65 +1299,52 @@ export const MapPage = ({
           />
         ) : (
           <div ref={backRef} data-map-block data-map-logo className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10">
-            <DoodleButton label="나가기" onClick={goBack}>
-              <DoorIcon className="size-8" />
+            <DoodleButton label="나가기" onClick={goBack} className="size-10!">
+              <DoorIcon className="size-7" />
             </DoodleButton>
           </div>
         )}
-        {canTravel && !notice && (
-          <>
-            {isGuideOpen && (
-              <section
-                data-map-block
-                id="travel-guide"
-                className="absolute right-3 bottom-[4.25rem] z-10 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
-              >
-                <div className="flex items-center gap-1 pl-1">
-                  <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
-                  {yarn !== undefined && (
-                    <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
-                      <YarnIcon className="size-[18px]" />
-                      {yarn.toLocaleString("ko-KR")}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="이동 수단 설명"
-                    onClick={() => setGuideHelpOpen(true)}
-                    className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
-                  >
-                    <HelpCircleIcon />
-                  </button>
-                </div>
-                <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
-              </section>
-            )}
-            {isGuideHelpOpen && (
-              <Modal label="이동 수단 설명" title="이동 수단 설명" onClose={() => setGuideHelpOpen(false)}>
-                <p className="text-[0.95rem] break-keep text-muted">
-                  직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서
-                  만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
+        {canTravel && !notice && isGuideOpen && (
+          // 내 캐릭터를 화면 높이의 GUIDE_AT 자리로 옮겨 두고, 그 위에 꼬리가 캐릭터를 가리키는 말풍선으로 띄운다. 필터 밑 아이콘 줄보다 위에 그린다.
+          <section
+            data-map-block
+            id="travel-guide"
+            style={{ bottom: `calc(${(1 - GUIDE_AT) * 100}% + ${PIN_SIZE / 2 + 12}px)` }}
+            className="absolute left-1/2 z-30 flex max-h-[calc(70%-6rem-max(0.75rem,env(safe-area-inset-top)))] w-[min(19rem,calc(100%-1.5rem))] -translate-x-1/2 animate-[popover-in_180ms_ease-out] flex-col rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
+          >
+            <div className="flex shrink-0 items-center gap-1 pl-1">
+              <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
+              {yarn !== undefined && (
+                <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
+                  <YarnIcon className="size-[18px]" />
+                  {yarn.toLocaleString("ko-KR")}
                 </p>
-              </Modal>
-            )}
-            <button
-              data-map-block
-              type="button"
-              aria-label="상대방 찾아가기"
-              aria-expanded={isGuideOpen}
-              aria-controls="travel-guide"
-              onClick={() => {
-                setPicked(undefined);
-                setGuideOpen(open => !open);
-              }}
-              // 오른쪽 위 지도 버튼의 찾아가기와 같은 운동화를 쓰고, 다른 지도 버튼처럼 밝은 바탕을 깐다.
-              className="absolute right-3 bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
-            >
-              <SneakerIcon className="size-9" />
-            </button>
-          </>
+              )}
+              <button
+                type="button"
+                aria-label="이동 수단 설명"
+                onClick={() => setGuideHelpOpen(true)}
+                className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
+              >
+                <HelpCircleIcon />
+              </button>
+              <button type="button" aria-label="찾아가기 닫기" onClick={() => setGuideOpen(false)} className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60">
+                <CloseIcon />
+              </button>
+            </div>
+            <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
+            <span aria-hidden className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-card" />
+          </section>
         )}
-        {/* 오른쪽 아래 버튼 위에 세로로 쌓는다. 카드가 같은 자리에 뜨면 그동안 감춘다. */}
+        {isGuideHelpOpen && distanceKm !== undefined && (
+          <Modal label="이동 수단 설명" title="이동 수단 설명" onClose={() => setGuideHelpOpen(false)}>
+            <p className="text-[0.95rem] break-keep text-muted">
+              직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서
+              만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
+            </p>
+          </Modal>
+        )}
+        {/* 오른쪽 아래에 세로로 쌓는다. 카드가 같은 자리에 뜨면 그동안 감춘다. */}
         {showsPositionButtons && (
           <button
             data-map-block
@@ -1321,11 +1354,11 @@ export const MapPage = ({
             aria-busy={isLocating}
             onClick={locate}
             className={cx(
-              "absolute right-3 bottom-[4.25rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               followed === FOLLOW_ME && "ring-[2.5px] ring-[#3b82f6]",
             )}
           >
-            <LocateIcon className={cx("size-8", isLocating && "animate-pulse")} />
+            <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
           </button>
         )}
         {showsPositionButtons && myPosition && me.partner && (
@@ -1336,11 +1369,11 @@ export const MapPage = ({
             aria-pressed={isSharing}
             onClick={toggleShare}
             className={cx(
-              "absolute right-3 bottom-[7.75rem] z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              "absolute right-3 bottom-[3.75rem] z-10 flex size-10 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
               isSharing && "ring-[2.5px] ring-[#3b82f6]",
             )}
           >
-            <EyeIcon isSlashed={!isSharing} className="size-8" />
+            <EyeIcon isSlashed={!isSharing} className="size-7" />
           </button>
         )}
         {selectedPlace && picked && isMapReady && !notice && (
@@ -1372,7 +1405,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
-            rightInsetRem={rightInsetRemOf(canTravel ? 1 : 0)}
+            rightInsetRem={rightInsetRemOf(showsPositionButtons ? 1 : 0)}
           />
         )}
       </div>
@@ -1416,7 +1449,7 @@ export const MapPage = ({
           </p>
         )}
       </section>
-      {lookedPins.map(pin => createPortal(<Pin pin={pin} onFocus={zoomTo} />, holders[pin.who], pin.who))}
+      {lookedPins.map(pin => createPortal(<Pin pin={pin} onFocus={() => pressPin(pin)} />, holders[pin.who], pin.who))}
       {maps &&
         map &&
         !notice &&
@@ -1481,6 +1514,9 @@ export const MapPage = ({
           onUnfollow={() => setFollowedId(undefined)}
           onCamera={camera => {
             mapRotation.current = camera.rotation;
+            nativeLevel.current = camera.level;
+            // 지도를 끌거나 줄이면 캐릭터가 말풍선 꼬리에서 벗어나서 닫는다.
+            if (camera.byUser) setGuideOpen(false);
           }}
         />
       )}

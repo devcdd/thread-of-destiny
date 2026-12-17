@@ -201,7 +201,7 @@ export const PlaceCard = ({
         data-map-block
         aria-label={`${name} 깃발`}
         // 음식이 여럿이라 길어지면 위쪽 버튼을 덮지 않게 카드 안에서 굴린다.
-        className="absolute right-3 bottom-[4.25rem] z-10 max-h-[calc(100%-9rem)] w-[min(19rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
+        className="absolute right-3 bottom-[3.75rem] z-10 max-h-[calc(100%-8rem)] w-[min(19rem,calc(100%-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
       >
         <div className="flex items-start gap-2.5">
           <PlaceBadge place={place} color={color} />

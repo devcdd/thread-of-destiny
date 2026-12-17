@@ -21,22 +21,22 @@ const QUERY_MAX = 60;
 const TOP = "top-[max(0.75rem,env(safe-area-inset-top))]";
 
 const SearchIcon = () => (
-  <Doodle className="size-7">
+  <Doodle className="size-6">
     <circle cx="20.6" cy="20.4" r="11" fill="#fffdf8" strokeWidth={3} />
     <path d="M28.8 29l9.4 9.6" strokeWidth={4.4} />
   </Doodle>
 );
 
 const ClearIcon = () => (
-  <Doodle className="size-6">
+  <Doodle className="size-5">
     <path d="M14.6 14.2c6.4 6.2 12.6 12.8 18.8 19.4M33.6 14.6c-6.6 6-12.8 12.4-19 19" strokeWidth={4} />
   </Doodle>
 );
 
-// 나가기 버튼의 DoodleBlob이 48칸 안에서 위아래로 3.6쯤 비우고 그려져서, 검색창도 같은 자리에 선을 그어야 두 테두리 위아래가 맞는다.
-const BAR_HEIGHT = 48;
-const BAR_TOP = 3.6;
-const BAR_BOTTOM = 43.4;
+// 나가기 버튼의 DoodleBlob이 칸 높이의 7.5%쯤을 위아래로 비우고 그려져서, 검색창도 같은 자리에 선을 그어야 두 테두리 위아래가 맞는다.
+const BAR_HEIGHT = 40;
+const BAR_TOP = 3;
+const BAR_BOTTOM = 36.2;
 
 /** 폭에 맞춰 삐뚤빼뚤한 알약 테두리를 그린다. 늘려 그리면 선 굵기와 흔들림이 같이 늘어나서 폭마다 길을 새로 만든다 */
 const pillPath = (width: number) => {
@@ -79,7 +79,7 @@ const DoodlePill = () => {
           <feDisplacementMap in="SourceGraphic" in2="n" scale={1.6} xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </defs>
-      {width > 0 && <path d={pillPath(width)} fill="#ffffff" stroke={INK} strokeWidth={2.2} strokeLinejoin="round" filter={`url(#${id})`} />}
+      {width > 0 && <path d={pillPath(width)} fill="#ffffff" stroke={INK} strokeWidth={1.9} strokeLinejoin="round" filter={`url(#${id})`} />}
     </svg>
   );
 };
@@ -109,13 +109,15 @@ export interface IMapSearchProps {
   near: ILatLng | undefined;
   nearStatus: TPositionStatus;
   onAskNear: () => void;
+  /** 오른쪽에 필터 버튼이 붙어 있다. 검색 화면을 열면 버튼이 가려져서 그때는 끝까지 늘린다 */
+  hasFilter: boolean;
 }
 
 /**
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
-export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear }: IMapSearchProps) => {
+export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, hasFilter }: IMapSearchProps) => {
   const [results, setResults] = useState<IPlace[]>();
   const [searched, setSearched] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
@@ -177,12 +179,12 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
 
   return (
     <>
-      <div ref={barRef} data-map-block data-map-logo className={cx("absolute inset-x-3 z-40 flex items-center gap-2", TOP)}>
-        <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="shrink-0">
-          {isOpen ? <BackIcon /> : <DoorIcon className="size-8" />}
+      <div ref={barRef} data-map-block data-map-logo className={cx("absolute left-3 z-40 flex items-center gap-2", TOP, hasFilter && !isOpen ? "right-[3.75rem]" : "right-3")}>
+        <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0">
+          {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
         </DoodleButton>
         {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
-        <div className="relative flex h-12 min-w-0 flex-1 items-center pr-2 pl-5 text-[#2d2b28] drop-shadow-sm">
+        <div className="relative flex h-10 min-w-0 flex-1 items-center pr-1.5 pl-4 text-[#2d2b28] drop-shadow-sm">
           <DoodlePill />
           <input
             ref={inputRef}
@@ -213,12 +215,12 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                 setResults(undefined);
                 if (isOpen) inputRef.current?.focus();
               }}
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-full active:scale-90"
+              className="relative flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
             >
               <ClearIcon />
             </button>
           ) : (
-            <span aria-hidden className="relative flex size-9 shrink-0 items-center justify-center">
+            <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center">
               <SearchIcon />
             </span>
           )}
@@ -231,7 +233,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
           role="dialog"
           aria-modal
           aria-label="장소 찾기"
-          className="absolute inset-0 z-30 flex flex-col bg-paper pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]"
+          className="absolute inset-0 z-30 flex flex-col bg-paper pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
         >
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
             {hasNear ? (
