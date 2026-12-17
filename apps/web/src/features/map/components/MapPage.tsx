@@ -374,8 +374,8 @@ interface ITripButtonsProps {
   followedId: string | undefined;
   onFocus: (trip: IMapTrip) => void;
   onFocusMeeting: (spot: TMapSpot) => void;
-  /** 지도 칸 폭과 rem(px)을 받아 아래 버튼들이 차지하는 오른쪽 몫(px)을 준다. 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
-  reservedRight: (hostWidth: number, rem: number) => number;
+  /** 오른쪽 아래 버튼 줄이 차지하는 폭(rem). 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
+  rightInsetRem: number;
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
@@ -435,7 +435,7 @@ const FOLLOW_ME = "me";
 /** 지도가 이 각도(도) 안쪽으로만 돌아가 있으면 북쪽이 위라고 본다. 손으로 북쪽에 맞추면 조금씩 어긋난다 */
 const NORTH_TOLERANCE = 1;
 
-const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting, reservedRight }: ITripButtonsProps) => {
+const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting, rightInsetRem }: ITripButtonsProps) => {
   const measureRef = useRef<HTMLDivElement>(null);
   const [hostWidth, setHostWidth] = useState(0);
   const [isCompact, setCompact] = useState(false);
@@ -523,7 +523,7 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
     const measure = measureRef.current;
     if (!measure || !hostWidth) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    setCompact(measure.offsetLeft + measure.offsetWidth > hostWidth - reservedRight(hostWidth, rem));
+    setCompact(measure.offsetLeft + measure.offsetWidth > hostWidth - rightInsetRem * rem);
   });
 
   return (
@@ -630,12 +630,7 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 
 /** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
 // 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3rem)씩 비켜 선다.
-/**
- * 왼쪽 아래 찾아가기 알약이 넘지 말아야 할 오른쪽 몫(px). 가운데 버튼 두 개가 있으면 그 왼쪽 끝까지,
- * 오른쪽 아래 신발 버튼만 있으면 그 버튼 앞까지 쓴다. 버튼 한 개는 2.5rem, 버튼과 사이는 0.5rem이다
- */
-const reservedRightOf = (hasCenterButtons: boolean, hasRightButton: boolean) => (hostWidth: number, rem: number) =>
-  hasCenterButtons ? hostWidth / 2 + 3.25 * rem : (hasRightButton ? 3.75 : 0.75) * rem;
+const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3 * count : 0.75);
 
 /** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정의 id로 든다 */
 type TPlacePick = { flagId: string } | { foodId: string } | { scheduleId: string };
@@ -1328,7 +1323,7 @@ export const MapPage = ({
   else if (error) notice = error;
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
-  const showsPositionButtons = isMapReady && !notice && usesMyPosition && !isGuideOpen && !selectedPlace;
+  const showsPositionButtons = isMapReady && !notice && usesMyPosition;
   const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen;
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
@@ -1424,34 +1419,6 @@ export const MapPage = ({
             </p>
           </Modal>
         )}
-        {/* 아래 가운데에 눈과 내 위치 버튼을 나란히 둔다. 오른쪽 아래 카드가 뜨면 그동안 감춘다. */}
-        {showsPositionButtons && (
-          <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-2">
-            {myPosition && me.partner && (
-              <DoodleButton
-                data-map-block
-                label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
-                aria-pressed={isSharing}
-                onClick={toggleShare}
-                fill={isSharing ? PRESSED_FILL : undefined}
-                className="size-10!"
-              >
-                <EyeIcon isSlashed={!isSharing} className="size-7" />
-              </DoodleButton>
-            )}
-            <DoodleButton
-              data-map-block
-              label="내 위치 따라가기"
-              aria-pressed={followed === FOLLOW_ME}
-              aria-busy={isLocating}
-              onClick={locate}
-              fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
-              className="size-10!"
-            >
-              <LocateIcon className={cx("size-7", isLocating && "animate-pulse")} />
-            </DoodleButton>
-          </div>
-        )}
         {showsTravelButton && (
           <DoodleButton data-map-block label="상대방 찾아가기" aria-haspopup="dialog" onClick={openGuide} className="absolute! right-3 bottom-3 z-10 size-10!">
             <SneakerIcon className="size-7" />
@@ -1486,7 +1453,7 @@ export const MapPage = ({
             followedId={followed}
             onFocus={toggleFollow}
             onFocusMeeting={zoomTo}
-            reservedRight={reservedRightOf(showsPositionButtons, showsTravelButton)}
+            rightInsetRem={rightInsetRemOf(showsTravelButton ? 1 : 0)}
           />
         )}
       </div>
@@ -1527,11 +1494,40 @@ export const MapPage = ({
             </button>
           );
         })}
-        {me.distanceKm != null && (
-          <p className="order-1 shrink-0 px-1 text-center leading-tight">
-            <span className="block text-[0.7rem] text-muted">운명의 실</span>
-            <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
-          </p>
+        {(me.distanceKm != null || showsPositionButtons) && (
+          <div className="order-1 flex shrink-0 flex-col items-center gap-1 px-1">
+            {me.distanceKm != null && (
+              <p className="text-center leading-tight">
+                <span className="block text-[0.7rem] text-muted">운명의 실</span>
+                <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+              </p>
+            )}
+            {showsPositionButtons && (
+              <div className="flex gap-1.5">
+                {myPosition && me.partner && (
+                  <DoodleButton
+                    label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
+                    aria-pressed={isSharing}
+                    onClick={toggleShare}
+                    fill={isSharing ? PRESSED_FILL : undefined}
+                    className="size-8!"
+                  >
+                    <EyeIcon isSlashed={!isSharing} className="size-6" />
+                  </DoodleButton>
+                )}
+                <DoodleButton
+                  label="내 위치 따라가기"
+                  aria-pressed={followed === FOLLOW_ME}
+                  aria-busy={isLocating}
+                  onClick={locate}
+                  fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
+                  className="size-8!"
+                >
+                  <LocateIcon className={cx("size-6", isLocating && "animate-pulse")} />
+                </DoodleButton>
+              </div>
+            )}
+          </div>
         )}
       </section>
       {lookedPins.map(pin => createPortal(<Pin pin={pin} onFocus={() => pressPin(pin)} />, holders[pin.who], pin.who))}
