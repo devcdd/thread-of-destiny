@@ -1457,76 +1457,79 @@ export const MapPage = ({
           />
         )}
       </div>
-      {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. */}
-      <section className="flex shrink-0 items-center gap-1 border-t border-line bg-paper px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
-        {people.map(({ who, user, color, location }) => {
-          const pin = pins.find(p => p.who === who);
-          const isMine = who === "mine";
-          // 상대가 위치를 공유하는 동안은 등록한 곳 대신 지금 있는 곳으로 간다.
-          const live = isMine ? undefined : partnerLive;
-          return (
-            <button
-              key={who}
-              type="button"
-              disabled={!(live ?? pin) || !isMapReady}
-              onClick={() => {
-                const spot = live ?? pin;
-                if (spot) zoomTo(spot);
-              }}
-              className={cx(
-                "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 enabled:active:bg-line disabled:cursor-default",
-                isMine ? "text-left" : "order-2 flex-row-reverse text-right",
-              )}
+      {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. 눈과 내 위치 버튼은 그 밑 홈 인디케이터 여백을 나눠 쓰되, 인디케이터와 겹치지 않게 그 위로 띄운다. */}
+      <section
+        className={cx(
+          "flex shrink-0 flex-col border-t border-line bg-paper px-2 pt-1.5",
+          showsPositionButtons ? "pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-1.25rem))]" : "pb-[calc(0.375rem+env(safe-area-inset-bottom))]",
+        )}
+      >
+        <div className="flex items-center gap-1">
+          {people.map(({ who, user, color, location }) => {
+            const pin = pins.find(p => p.who === who);
+            const isMine = who === "mine";
+            // 상대가 위치를 공유하는 동안은 등록한 곳 대신 지금 있는 곳으로 간다.
+            const live = isMine ? undefined : partnerLive;
+            return (
+              <button
+                key={who}
+                type="button"
+                disabled={!(live ?? pin) || !isMapReady}
+                onClick={() => {
+                  const spot = live ?? pin;
+                  if (spot) zoomTo(spot);
+                }}
+                className={cx(
+                  "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 enabled:active:bg-line disabled:cursor-default",
+                  isMine ? "text-left" : "order-2 flex-row-reverse text-right",
+                )}
+              >
+                {/* 딱지를 겹쳐 띄우지 않고 쌓아서, 사진과 딱지를 합친 덩어리가 줄 가운데에 오고 딱지 넓이만큼 옆 글자를 민다. */}
+                <span className="flex shrink-0 flex-col items-center">
+                  <Avatar user={user} color={color} size={34} />
+                  {weather?.[who] && <WeatherBadge weather={weather[who]} />}
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
+                  {live ? (
+                    <span className="block truncate text-[0.8rem] font-bold text-[#3b82f6]">지금 위치 보는 중</span>
+                  ) : (
+                    <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+          {me.distanceKm != null && (
+            <p className="order-1 shrink-0 px-1 text-center leading-tight">
+              <span className="block text-[0.7rem] text-muted">운명의 실</span>
+              <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
+            </p>
+          )}
+        </div>
+        {showsPositionButtons && (
+          <div className="flex justify-center gap-1.5 pt-1">
+            {myPosition && me.partner && (
+              <DoodleButton
+                label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
+                aria-pressed={isSharing}
+                onClick={toggleShare}
+                fill={isSharing ? PRESSED_FILL : undefined}
+                className="size-8!"
+              >
+                <EyeIcon isSlashed={!isSharing} className="size-6" />
+              </DoodleButton>
+            )}
+            <DoodleButton
+              label="내 위치 따라가기"
+              aria-pressed={followed === FOLLOW_ME}
+              aria-busy={isLocating}
+              onClick={locate}
+              fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
+              className="size-8!"
             >
-              {/* 딱지를 겹쳐 띄우지 않고 쌓아서, 사진과 딱지를 합친 덩어리가 줄 가운데에 오고 딱지 넓이만큼 옆 글자를 민다. */}
-              <span className="flex shrink-0 flex-col items-center">
-                <Avatar user={user} color={color} size={34} />
-                {weather?.[who] && <WeatherBadge weather={weather[who]} />}
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
-                {live ? (
-                  <span className="block truncate text-[0.8rem] font-bold text-[#3b82f6]">지금 위치 보는 중</span>
-                ) : (
-                  <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-        {(me.distanceKm != null || showsPositionButtons) && (
-          <div className="order-1 flex shrink-0 flex-col items-center gap-1 px-1">
-            {me.distanceKm != null && (
-              <p className="text-center leading-tight">
-                <span className="block text-[0.7rem] text-muted">운명의 실</span>
-                <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
-              </p>
-            )}
-            {showsPositionButtons && (
-              <div className="flex gap-1.5">
-                {myPosition && me.partner && (
-                  <DoodleButton
-                    label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
-                    aria-pressed={isSharing}
-                    onClick={toggleShare}
-                    fill={isSharing ? PRESSED_FILL : undefined}
-                    className="size-8!"
-                  >
-                    <EyeIcon isSlashed={!isSharing} className="size-6" />
-                  </DoodleButton>
-                )}
-                <DoodleButton
-                  label="내 위치 따라가기"
-                  aria-pressed={followed === FOLLOW_ME}
-                  aria-busy={isLocating}
-                  onClick={locate}
-                  fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
-                  className="size-8!"
-                >
-                  <LocateIcon className={cx("size-6", isLocating && "animate-pulse")} />
-                </DoodleButton>
-              </div>
-            )}
+              <LocateIcon className={cx("size-6", isLocating && "animate-pulse")} />
+            </DoodleButton>
           </div>
         )}
       </section>
