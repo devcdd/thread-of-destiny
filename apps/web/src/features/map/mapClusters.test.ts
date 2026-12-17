@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusterPlaces, metersPerPixel } from "./mapClusters";
+import { centerBelow, clusterPlaces, metersPerPixel } from "./mapClusters";
 import type { IMapPlace } from "./mapPlaces";
 
 const place = (key: string, lat: number, lng: number, hasFlag = false): IMapPlace => ({
@@ -40,5 +40,26 @@ describe("clusterPlaces", () => {
   it("단계가 하나 멀어질 때마다 1px의 거리가 두 배가 된다", () => {
     expect(metersPerPixel(4, 37.5) / metersPerPixel(3, 37.5)).toBeCloseTo(2);
     expect(metersPerPixel(3, 0)).toBeCloseTo(1.19, 1);
+  });
+});
+
+describe("centerBelow", () => {
+  const at = { lat: 37.5, lng: 127 };
+
+  it("북쪽이 위면 가운데를 남쪽으로 옮긴다", () => {
+    const center = centerBelow(at, 5, 100);
+    expect(center.lat).toBeLessThan(at.lat);
+    expect(center.lng).toBeCloseTo(at.lng, 9);
+  });
+
+  it("동쪽이 위면 가운데를 서쪽으로 옮긴다", () => {
+    const center = centerBelow(at, 5, 100, 90);
+    expect(center.lng).toBeLessThan(at.lng);
+    expect(center.lat).toBeCloseTo(at.lat, 9);
+  });
+
+  it("옮긴 거리는 화면 px에 그 축척의 m를 곱한 만큼이다", () => {
+    const center = centerBelow(at, 5, 100);
+    expect((at.lat - center.lat) * 111_320).toBeCloseTo(100 * metersPerPixel(5, at.lat), 3);
   });
 });

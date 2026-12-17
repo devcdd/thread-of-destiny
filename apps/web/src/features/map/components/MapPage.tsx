@@ -21,7 +21,7 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { clusterPlaces, LABEL_LEVEL, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
+import { centerBelow, clusterPlaces, LABEL_LEVEL, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -54,6 +54,8 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
+// 장소 카드를 띄우며 그 자리로 갈 때는 이 단계(축척 250m쯤)까지만 확대한다. FOCUS_LEVEL은 둘레가 안 보일 만큼 가깝다.
+const PLACE_LEVEL = 5;
 // 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
 const PRESSED_FILL = "#dbe7fd";
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
@@ -1079,15 +1081,34 @@ export const MapPage = ({
   // 멀리 보고 있으면 FOCUS_LEVEL까지 확대하고, 이미 가까이 보고 있으면 축척을 그대로 둔다. 따라가는 수단은 보던 축척을 두고 옮기기만 한다.
   const moveTo = (spot: TMapSpot) => focus(spot, { zoom: false });
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
+  /** 장소 카드가 아래쪽을 가려서, 그 자리를 화면 위에서 1/3쯤에 두고 간다. keepsLevel이면 축척은 두고 옮기기만 한다 */
+  const focusCard = (at: ILatLng, { keepsLevel }: { keepsLevel: boolean }) => {
+    setFollowedId(undefined);
+    const offset = (containerRef.current?.clientHeight ?? 0) / 6;
+    if (isNative) {
+      const current = mapLevel ?? CLOSEST_LEVEL;
+      const level = keepsLevel ? current : Math.min(current, PLACE_LEVEL);
+      void nativeApp.map({ action: "focus", at: centerBelow(at, level, offset, mapRotation.current), zoom: !keepsLevel, level: nativeLevelOfWeb(level) });
+      return;
+    }
+    const map = mapRef.current;
+    if (!maps || !map) return;
+    const point = new maps.LatLng(at.lat, at.lng);
+    if (!keepsLevel && map.getLevel() > PLACE_LEVEL) map.setLevel(PLACE_LEVEL, { anchor: point });
+    // 웹 지도는 돌지 않지만 위도 1도가 몇 px인지는 축척과 위도마다 달라서, 바꾼 축척에서 위도를 조금 옮겨 잰다.
+    const projection = map.getProjection();
+    const pxPerDegree = (projection.containerPointFromCoords(point).y - projection.containerPointFromCoords(new maps.LatLng(at.lat + 0.01, at.lng)).y) / 0.01;
+    map.panTo(pxPerDegree > 0 ? new maps.LatLng(at.lat - offset / pxPerDegree, at.lng) : point);
+  };
   const showFlag = (flag: IMapFlag) => {
     // 목록이나 알림에서 고른 깃발이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
     if (!matchesFlagFilter(flag, flagFilter)) setFlagFilter([]);
     setLayers(previous => ({ ...previous, flag: true }));
     setGuideOpen(false);
     setPicked({ flagId: flag.id });
-    zoomTo(flag);
+    focusCard(flag, { keepsLevel: false });
   };
-  /** 장소가 있는 음식이면 먹도감을 켜고 그 자리로 확대해 가며 카드를 띄운다 */
+  /** 장소가 있는 음식이면 먹도감을 켜고 그 자리로 가며 카드를 띄운다 */
   const showFood = (food: IFoodItem) => {
     if (!food.place) return;
     // 먹도감에서 고른 음식이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
@@ -1095,13 +1116,13 @@ export const MapPage = ({
     setLayers(previous => ({ ...previous, food: true }));
     setGuideOpen(false);
     setPicked({ foodId: food.id });
-    zoomTo(food.place);
+    focusCard(food.place, { keepsLevel: false });
   };
   const showSchedule = (schedule: TPlacedSchedule) => {
     setLayers(previous => ({ ...previous, schedule: true }));
     setGuideOpen(false);
     setPicked({ scheduleId: schedule.id });
-    zoomTo(schedule.place);
+    focusCard(schedule.place, { keepsLevel: false });
   };
   const openSearch = () => {
     setGuideOpen(false);
@@ -1142,7 +1163,8 @@ export const MapPage = ({
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
     setPicked(pickOf(place));
-    zoomTo(place);
+    // 카드를 띄운 채 다른 마커로 옮겨 갈 때는 보던 축척을 그대로 둔다.
+    focusCard(place, { keepsLevel: selectedPlace !== undefined });
   };
   /** 묶인 마커를 누르면 그 자리로 두 단계 확대해서 풀어 보인다 */
   const pressCluster = ({ lead, others }: IPlaceCluster) => {
