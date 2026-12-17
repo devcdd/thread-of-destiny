@@ -1,5 +1,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { TDevKey } from "@/shared/api/client";
+import type { IWeather, TWeatherKind } from "@/features/map/api";
+import { setDevWeather, useDevWeather } from "@/features/map/devWeather";
 import { DEV_POKE_EVENT } from "@/features/poke/pokeShake";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
 import { cx } from "@/shared/ui/ui";
@@ -61,7 +63,7 @@ const ReceivePokeButton = () => {
         hold.consumeClick();
         if (event.detail === 0) receivePoke(1);
       }}
-      className="flex h-11 touch-none items-center rounded-full border border-line bg-card px-4 text-[13px] font-semibold text-ink tabular-nums shadow-lg shadow-ink/10 select-none [-webkit-touch-callout:none]"
+      className="flex h-9 shrink-0 touch-none items-center rounded-xl px-3 tabular-nums select-none hover:bg-paper active:bg-paper [-webkit-touch-callout:none]"
     >
       {count > 0 ? `${count}번 찔리는 중` : "찌르기 받기"}
     </button>
@@ -69,8 +71,68 @@ const ReceivePokeButton = () => {
 };
 
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
+const CHIP = "h-8 rounded-full border px-2.5 text-[12px]";
+const chipClass = (isOn: boolean) => cx(CHIP, isOn ? "border-ink bg-ink font-semibold text-paper" : "border-line hover:bg-paper");
 
-/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고, 상대가 있으면 찌르기를 받아 본다 */
+const WEATHER_KINDS: { kind: TWeatherKind; label: string; tempC: number }[] = [
+  { kind: "clear", label: "맑음", tempC: 18 },
+  { kind: "partly", label: "구름 조금", tempC: 15 },
+  { kind: "cloudy", label: "흐림", tempC: 10 },
+  { kind: "rain", label: "비", tempC: 8 },
+  { kind: "snow", label: "눈", tempC: -3 },
+];
+
+/** 지도 날씨 딱지와 연인 키우기 창밖에 보일 날씨를 고른다. 실제 날씨를 고르면 서버 날씨로 돌아간다 */
+const WeatherPicker = () => {
+  const weather = useDevWeather();
+  const update = (patch: Partial<IWeather>) => weather && setDevWeather({ ...weather, ...patch });
+  return (
+    <>
+      <p className={SECTION_TITLE}>날씨</p>
+      <div className="flex flex-wrap gap-1 px-1.5 pb-1">
+        <button type="button" onClick={() => setDevWeather(undefined)} className={chipClass(!weather)}>
+          실제 날씨
+        </button>
+        {WEATHER_KINDS.map(({ kind, label, tempC }) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => setDevWeather({ kind, tempC: weather?.tempC ?? tempC, night: weather?.night ?? false })}
+            className={chipClass(weather?.kind === kind)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {weather && (
+        <>
+          <div className="flex gap-1 px-1.5 pb-1">
+            <button type="button" onClick={() => update({ night: false })} className={chipClass(!weather.night)}>
+              낮
+            </button>
+            <button type="button" onClick={() => update({ night: true })} className={chipClass(weather.night)}>
+              밤
+            </button>
+          </div>
+          <label className="flex h-9 shrink-0 items-center gap-2 px-2 text-[12px]">
+            기온
+            <input
+              type="range"
+              min={-20}
+              max={35}
+              value={weather.tempC}
+              onChange={event => update({ tempC: Number(event.target.value) })}
+              className="min-w-0 flex-1 accent-ink"
+            />
+            <span className="w-8 text-right tabular-nums">{weather.tempC}°</span>
+          </label>
+        </>
+      )}
+    </>
+  );
+};
+
+/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고, 상대가 있으면 찌르기를 받아 보거나 날씨를 바꿔 본다 */
 export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
@@ -106,9 +168,15 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
               {label}
             </button>
           ))}
+          {(current === "male" || current === "female") && (
+            <>
+              <p className={SECTION_TITLE}>상대가 한 일</p>
+              <ReceivePokeButton />
+              <WeatherPicker />
+            </>
+          )}
         </div>
       )}
-      {(current === "male" || current === "female") && <ReceivePokeButton />}
       <button
         type="button"
         aria-expanded={isOpen}

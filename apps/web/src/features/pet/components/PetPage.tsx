@@ -1506,7 +1506,7 @@ const Room = ({
   const isSleeping = reaction?.info.action === "sleep";
   const isListening = reaction?.info.action === "sing";
   const scene: TScene = reaction?.info.scene ?? "room";
-  const weather = useMapWeather(undefined, undefined).data;
+  const weather = useMapWeather(undefined, undefined);
   const mate = reaction?.info.action === "walk" && !isEmpty ? walkMate : undefined;
   // 둘이 걸을 때는 캐릭터를 왼쪽으로 비켜 세우고 오른쪽에 같이 걷는 캐릭터를 둔다.
   const centerX = mate ? "left-[calc(50%-58px)]" : "left-1/2";

@@ -904,7 +904,7 @@ export const MapPage = ({
   };
 
   const partnerLive = mapState?.partnerLive ?? undefined;
-  const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive).data;
+  const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
   const startShare = (whileMap: boolean) => {
     rememberLiveShareAllowed(whileMap);
     shareFailedRef.current = false;
