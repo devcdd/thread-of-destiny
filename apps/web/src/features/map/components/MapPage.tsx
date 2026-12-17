@@ -1508,7 +1508,7 @@ export const MapPage = ({
           )}
         </div>
         {showsPositionButtons && (
-          <div className="flex justify-center gap-1.5 pt-1">
+          <div className="-mt-1 flex justify-center gap-1.5">
             {myPosition && me.partner && (
               <DoodleButton
                 label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
