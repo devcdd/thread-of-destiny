@@ -34,7 +34,8 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - run: go vet ./... && go test ./...
+      # 끄는 처리와 주기 작업이 고루틴으로 같이 돌아서 경합 검사를 켠다.
+      - run: go vet ./... && go test -race ./...
         working-directory: server
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
