@@ -10,7 +10,9 @@ import { cx } from "@/shared/ui/ui";
 /** 장소 칸을 만진 뒤에만 기기 위치를 받게 따로 둔다. 이미 허락한 기기에서만 조용히 받는다 */
 const NearPosition = ({ onPosition }: { onPosition: (position: ILatLng | undefined) => void }) => {
   const { position } = useMyPosition();
-  useEffect(() => onPosition(position), [position?.lat, position?.lng]);
+  useEffect(() => {
+    onPosition(position);
+  }, [position?.lat, position?.lng]);
   return null;
 };
 
