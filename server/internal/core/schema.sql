@@ -457,7 +457,7 @@ create unique index if not exists point_grants_attendance_day on point_grants (u
 -- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 attendance가 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%attendance%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%attendance%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
         alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance'));
     end if;
@@ -627,7 +627,7 @@ alter table food_items add column if not exists categories text[] not null defau
 -- 열을 먼저 만든 DB에는 asian이 없는 제약이 걸려 있어서, asian이 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%asian%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'food_items'::regclass and conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%asian%') then
         alter table food_items drop constraint if exists food_items_categories_check;
         alter table food_items add constraint food_items_categories_check
             check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'asian', 'dessert']);
