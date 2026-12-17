@@ -9,7 +9,7 @@ import { MyLocationDot } from "./mapMarkers";
 import { FilterIcon, FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
-import { DoodleButton, DOODLE_PILL_CLASS } from "@/features/pet/components/PetIcons";
+import { DoodleButton } from "@/features/pet/components/PetIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
@@ -60,7 +60,7 @@ export interface ILayerFilter {
 
 /**
  * 지도 검색창 오른쪽의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감을 하나씩 켜고 끈다.
- * 닫혀 있을 때는 버튼 밑에 켜 둔 것의 아이콘을 세로로 달아서 지금 무엇을 보는지 보여 준다.
+ * 버튼 아래 가장자리에 켜 둔 것의 아이콘을 뱃지로 겹쳐 달아서 지금 무엇을 보는지 보여 준다.
  * 거르기가 있는 줄은 오른쪽 화살표로 그 밑을 펼쳐 고른다. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다
  */
 export const MapLayerToggle = ({
@@ -89,33 +89,36 @@ export const MapLayerToggle = ({
   };
   return (
     <div ref={ref} data-map-block className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 flex flex-col items-end gap-2">
-      <DoodleButton
-        label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={() => (isOpen ? setOpen(false) : open())}
-        className="size-10!"
-      >
-        <FilterIcon className="size-6" />
-      </DoodleButton>
-      {!isOpen && onLabels.length > 0 && (
-        // 버튼 이름에 켜 둔 것이 이미 들어 있어서 화면 읽기에서는 뺀다. 눌러도 팝오버가 열리게 버튼으로 둔다.
-        <button type="button" aria-hidden tabIndex={-1} onClick={open} className="flex w-10 justify-center active:opacity-60">
-          <span className={cx("flex flex-col items-center gap-0.5 p-1", DOODLE_PILL_CLASS)}>
+      <div className="relative">
+        <DoodleButton
+          label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={() => (isOpen ? setOpen(false) : open())}
+          className="size-10!"
+        >
+          <FilterIcon className="size-6" />
+        </DoodleButton>
+        {onLabels.length > 0 && (
+          // 버튼 이름에 켜 둔 것이 이미 들어 있어서 화면 읽기에서는 뺀다. 누르는 것은 아래 버튼이 받는다.
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-px rounded-full border-[1.5px] border-[#2d2b28] bg-white px-0.5 py-px"
+          >
             {items
               .filter(({ id }) => layers[id])
               .map(({ id }) => {
                 const Icon = LAYER_ICONS[id];
                 return (
                   <span key={id} className="relative">
-                    <Icon className="size-5" />
-                    {isFiltering(id) && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-[#fff6ec] bg-[#2d2b28]" />}
+                    <Icon className="size-3.5" />
+                    {isFiltering(id) && <span className="absolute -top-px -right-px size-1.5 rounded-full bg-[#2d2b28]" />}
                   </span>
                 );
               })}
           </span>
-        </button>
-      )}
+        )}
+      </div>
       {isOpen && (
         <div role="dialog" aria-label="지도에 보일 것" className={cx(POPOVER_CLASS, "w-60 origin-top-right animate-[popover-in_180ms_ease-out] motion-reduce:animate-none")}>
           {items.map(({ id, label }) => {
