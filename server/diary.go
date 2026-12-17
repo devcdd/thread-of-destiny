@@ -102,11 +102,10 @@ func (a *app) loadComments(ctx context.Context, e *entry) error {
 }
 
 // GET /api/calendar?month=YYYY-MM — 캘린더가 날짜마다 누가 썼는지 표시하는 데 쓴다.
-func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) error {
 	from, to, err := parseMonth(r.URL.Query().Get("month"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	u := currentUser(r)
 	rows, err := a.db.Query(r.Context(), `
@@ -115,8 +114,7 @@ func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		where u.couple_id = $1 and e.day >= $3 and e.day < $4
 		group by e.day order by e.day`, u.CoupleID, u.ID, from, to)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	type calendarDay struct {
 		Day     string `json:"day"`
@@ -133,18 +131,16 @@ func (a *app) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		return c, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days": days})
+	return writeJSON(w, http.StatusOK, map[string]any{"days": days})
 }
 
 // GET /api/days/{day} — 그날 내 글과 상대 글을 댓글과 함께 돌려준다. 안 쓴 쪽은 null이다.
-func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) error {
 	d, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	ctx := r.Context()
 	u := currentUser(r)
@@ -152,13 +148,11 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 		select `+prefixed("e.", entryCols)+` from entries e join users u on u.id = e.user_id
 		where u.couple_id = $1 and e.day = $2`, u.CoupleID, d)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (entry, error) { return a.scanEntry(row, u.ID) })
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	res := struct {
 		Day     string      `json:"day"`
@@ -169,29 +163,24 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 		MyDraftPhotos []photo `json:"myDraftPhotos"`
 	}{Day: formatDay(d)}
 	if res.MyDraftPhotos, err = loadDraftPhotos(ctx, a.db, u.ID, d); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	draft, err := scanDraft(a.db.QueryRow(ctx, `select `+draftCols+` from entry_drafts where user_id = $1 and day = $2`, u.ID, d))
 	switch {
 	case err == nil:
 		res.MyDraft = &draft
 	case !errors.Is(err, pgx.ErrNoRows):
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	for i := range list {
 		if err := a.loadComments(ctx, &list[i]); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if err := a.loadPhotos(ctx, &list[i]); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if err := a.loadLikes(ctx, &list[i], u.ID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if list[i].AuthorID == u.ID {
 			res.Mine = &list[i]
@@ -199,15 +188,14 @@ func (a *app) handleGetDay(w http.ResponseWriter, r *http.Request) {
 			res.Partner = &list[i]
 		}
 	}
-	writeJSON(w, http.StatusOK, res)
+	return writeJSON(w, http.StatusOK, res)
 }
 
 // PUT /api/days/{day} — 그날 내 글을 쓰거나 고친다. 지난 날짜에 새로 쓰면 이용권을 하나 쓴다.
-func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	var body struct {
 		Body string `json:"body"`
@@ -224,29 +212,24 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		DraftPhotoIDs  []string `json:"draftPhotoIds"`
 	}
 	if err := readJSON(r, &body, 256<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	text, err := cleanBody(body.Body, entryMaxRunes)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	marks, err := cleanMarks(body.Body, text, body.Marks)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	if body.Create {
 		changed, err := dayChanged(body.ClientToday, dayOf(a.now()))
 		if err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return badRequest(err)
 		}
 		// 409는 화면이 다른 기기와 겹친 것으로 읽어서 따로 412를 쓴다.
 		if changed {
-			writeError(w, http.StatusPreconditionFailed, "날짜가 바뀌었어요. 화면을 새로 불러왔으니 다시 확인하고 남겨 주세요")
-			return
+			return httpError(http.StatusPreconditionFailed, "날짜가 바뀌었어요. 화면을 새로 불러왔으니 다시 확인하고 남겨 주세요")
 		}
 	}
 
@@ -254,51 +237,42 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 같은 사람이 동시에 두 번 올려서 이용권을 겹쳐 쓰지 않게 사용자 행을 잠근다.
 	var startedOn time.Time
 	if err := tx.QueryRow(ctx, `select c.started_on from users u join couples c on c.id = u.couple_id where u.id = $1 for update of u`, u.ID).
 		Scan(&startedOn); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2`, u.ID, target), u.ID)
 	created := false
 	switch {
 	case err == nil && body.Create:
-		writeError(w, http.StatusConflict, "다른 기기에서 이 날 글을 먼저 남겼어요")
-		return
+		return httpError(http.StatusConflict, "다른 기기에서 이 날 글을 먼저 남겼어요")
 	case err == nil && body.BaseUpdatedAt != nil && !existing.UpdatedAt.Equal(*body.BaseUpdatedAt):
-		writeError(w, http.StatusConflict, "다른 기기에서 이 글을 먼저 고쳤어요")
-		return
+		return httpError(http.StatusConflict, "다른 기기에서 이 글을 먼저 고쳤어요")
 	case errors.Is(err, pgx.ErrNoRows) && body.BaseUpdatedAt != nil:
-		writeError(w, http.StatusConflict, "고치던 글이 다른 기기에서 지워졌어요")
-		return
+		return httpError(http.StatusConflict, "고치던 글이 다른 기기에서 지워졌어요")
 	case err == nil:
 		if !existing.Editable {
-			writeError(w, http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")
-			return
+			return httpError(http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, updated_at = now() where id = $1 returning `+entryCols, existing.ID, text, marks), u.ID)
 	case errors.Is(err, pgx.ErrNoRows):
 		late, checkErr := checkWritableDay(target, dayOf(a.now()), startedOn)
 		if checkErr != nil {
-			writeError(w, http.StatusBadRequest, checkErr.Error())
-			return
+			return badRequest(checkErr)
 		}
 		if late {
 			passes, passErr := a.passesOf(ctx, tx, u.ID, startedOn)
 			if passErr != nil {
-				a.internalError(w, r, passErr)
-				return
+				return passErr
 			}
 			if passes.Left == 0 {
-				writeError(w, http.StatusForbidden, "지난 날짜 쓰기 이용권이 없습니다")
-				return
+				return httpError(http.StatusForbidden, "지난 날짜 쓰기 이용권이 없습니다")
 			}
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, marks, late) values ($1, $2, $3, $4, $5) returning `+entryCols,
@@ -306,40 +280,33 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 		created = true
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := tx.Exec(ctx, `delete from entry_drafts where user_id = $1 and day = $2`, u.ID, target); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	removedPhotos, err := attachDraftPhotos(ctx, tx, existing.ID, u.ID, target, body.RemovePhotoIDs, body.DraftPhotoIDs)
 	// 409는 화면이 다른 기기와 겹친 것으로 읽어서 사진 문제는 422로 알린다.
 	if errors.Is(err, errTooManyPhotos) || errors.Is(err, errDraftPhotoGone) {
-		writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
+		return httpError(http.StatusUnprocessableEntity, err.Error())
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	earned := 0
 	var fever *anniversary
 	if created {
 		birthdays, bErr := a.coupleBirthdays(ctx, *u.CoupleID)
 		if bErr != nil {
-			a.internalError(w, r, bErr)
-			return
+			return bErr
 		}
 		fever = feverOf(startedOn, birthdays, target)
 		if earned, err = grantEntryPoints(ctx, tx, u.ID, target, entryPoints(fever)); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	for _, id := range removedPhotos {
 		a.removePhotoFiles(id)
@@ -351,66 +318,53 @@ func (a *app) handlePutEntry(w http.ResponseWriter, r *http.Request) {
 	if created {
 		a.notifyPartner(u, pushNote{Kind: pushDiary, Title: u.Nickname, Body: entryNoteBody(target, dayOf(a.now())), Path: diaryPath(target, "partner"), Thread: "diary"})
 	}
-	a.respondEntry(w, r, existing)
+	return a.respondEntry(w, r, existing)
 }
 
 // DELETE /api/days/{day} — 그날 내 글을 지운다. 고치기처럼 쓴 날에만 된다.
 // 댓글, 사진, 좋아요는 함께 지워지고, 이용권으로 쓴 글이면 이용권 수가 돌아온다.
-func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteEntry(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2 for update`, u.ID, target), u.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "글을 찾지 못했습니다")
 	}
 	if !existing.Editable {
-		writeError(w, http.StatusForbidden, "글은 쓴 날에만 지울 수 있습니다")
-		return
+		return httpError(http.StatusForbidden, "글은 쓴 날에만 지울 수 있습니다")
 	}
 	rows, err := tx.Query(ctx, `select id::text from entry_photos where entry_id = $1`, existing.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	photoIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	voices, err := collectVoiceFiles(tx.Query(ctx, `select voice_id::text, voice_ext from comments where entry_id = $1 and voice_id is not null`, existing.ID))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := tx.Exec(ctx, `delete from entries where id = $1`, existing.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	for _, id := range photoIDs {
 		a.removePhotoFiles(id)
 	}
 	a.removeVoiceFiles(voices)
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 type entryDraft struct {
@@ -427,68 +381,58 @@ func scanDraft(row pgx.Row) (entryDraft, error) {
 }
 
 // PUT /api/days/{day}/draft — 남기기 전의 글을 임시저장한다. 그날 임시저장은 하나라서 덮어쓴다.
-func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutDraft(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	var body struct {
 		Body  string `json:"body"`
 		Marks []mark `json:"marks"`
 	}
 	if err := readJSON(r, &body, 256<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	text, err := cleanBody(body.Body, entryMaxRunes)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	marks, err := cleanMarks(body.Body, text, body.Marks)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	u := currentUser(r)
 	// 글을 쓸 수 없는 날짜(미래, 사귀기 전)에는 임시저장도 받지 않는다. 아무 날짜에나 행을 쌓지 못하게 한다.
 	startedOn, err := a.startedOn(r.Context(), *u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := checkWritableDay(target, dayOf(a.now()), startedOn); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	d, err := scanDraft(a.db.QueryRow(r.Context(), `
 		insert into entry_drafts (user_id, day, body, marks) values ($1, $2, $3, $4)
 		on conflict (user_id, day) do update set body = excluded.body, marks = excluded.marks, saved_at = now()
 		returning `+draftCols, u.ID, target, text, marks))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, d)
+	return writeJSON(w, http.StatusOK, d)
 }
 
 // DELETE /api/days/{day}/draft — 임시저장한 글과 그날 미리 올려 둔 사진을 지운다. 없어도 성공으로 본다.
-func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteDraft(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from entry_drafts where user_id = $1 and day = $2`, currentUser(r).ID, target); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := a.discardDraftPhotos(r.Context(), currentUser(r).ID, target); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // diaryPath는 끄적끄적 알림을 눌렀을 때 열 주소다. side는 받는 사람 기준으로 mine(내 글)이나 partner(상대 글)다.
@@ -518,18 +462,16 @@ func entryNoteBody(target, today day) string {
 }
 
 // POST /api/entries/{id}/comments — 두 사람 다 어느 글에든 댓글을 달 수 있다.
-func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Body string `json:"body"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	text, err := cleanBody(body.Body, commentMaxRunes)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	u := currentUser(r)
 	var (
@@ -545,64 +487,47 @@ func (a *app) handleAddComment(w http.ResponseWriter, r *http.Request) {
 			(select e.day from entries e where e.id = comments.entry_id), (select e.user_id::text from entries e where e.id = comments.entry_id)`,
 		r.PathValue("id"), u.CoupleID, u.ID, text)
 	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "글을 찾지 못했습니다")
 	}
 	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: clip(text), Path: commentPath(entryDay, commentSide(entryAuthorID, u.ID), c.ID), Thread: "diary"})
-	writeJSON(w, http.StatusCreated, c)
+	return writeJSON(w, http.StatusCreated, c)
 }
 
 // PUT /api/comments/{id} — 내 댓글만 고친다. 내용이 그대로면 고친 때를 남기지 않는다.
-func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUpdateComment(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Body string `json:"body"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	text, err := cleanBody(body.Body, commentMaxRunes)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	c, err := scanComment(a.db.QueryRow(r.Context(), `
 		update comments set body = $3, edited_at = case when body = $3 then edited_at else now() end
 		where id::text = $1 and user_id = $2 and voice_id is null
 		returning `+commentCols, r.PathValue("id"), currentUser(r).ID, text))
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "댓글을 찾지 못했습니다")
 	}
-	writeJSON(w, http.StatusOK, c)
+	return writeJSON(w, http.StatusOK, c)
 }
 
 // DELETE /api/comments/{id} — 내 댓글만 지운다.
-func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteComment(w http.ResponseWriter, r *http.Request) error {
 	var voiceID, voiceExt *string
 	err := a.db.QueryRow(r.Context(), `delete from comments where id::text = $1 and user_id = $2 returning voice_id::text, voice_ext`,
 		r.PathValue("id"), currentUser(r).ID).Scan(&voiceID, &voiceExt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "댓글을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "댓글을 찾지 못했습니다")
 	}
 	if voiceID != nil && voiceExt != nil {
 		a.removeVoiceFile(*voiceID, *voiceExt)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 func prefixed(prefix, cols string) string {

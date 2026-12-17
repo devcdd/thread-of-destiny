@@ -59,17 +59,16 @@ func attendanceOf(ctx context.Context, q rowsQueryer, userID string, today day) 
 }
 
 // GET /api/attendance — 이번 주 출석과 오늘 받을 실타래. 화면은 오늘 받지 않았으면 앱을 열 때 팝업을 띄운다.
-func (a *app) handleGetAttendance(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetAttendance(w http.ResponseWriter, r *http.Request) error {
 	state, err := attendanceOf(r.Context(), a.db, currentUser(r).ID, dayOf(a.now()))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, state)
+	return writeJSON(w, http.StatusOK, state)
 }
 
 // POST /api/attendance — 오늘 출석 보상을 받는다. 이미 받았으면 409다.
-func (a *app) handleClaimAttendance(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleClaimAttendance(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	today := dayOf(a.now())
@@ -77,22 +76,18 @@ func (a *app) handleClaimAttendance(w http.ResponseWriter, r *http.Request) {
 	tag, err := a.db.Exec(ctx, `insert into point_grants (user_id, amount, reason, day, note) values ($1, $2, 'attendance', $3, '출석 보상')
 		on conflict (user_id, day) where reason = 'attendance' do nothing`, u.ID, amount, today)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusConflict, "오늘 출석 보상은 이미 받았어요")
-		return
+		return httpError(http.StatusConflict, "오늘 출석 보상은 이미 받았어요")
 	}
 	state, err := attendanceOf(ctx, a.db, u.ID, today)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"attendance": state, "claimed": amount, "points": points})
+	return writeJSON(w, http.StatusOK, map[string]any{"attendance": state, "claimed": amount, "points": points})
 }

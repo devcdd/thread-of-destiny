@@ -64,14 +64,18 @@ func TestTouchesBumpsAfterSuccess(t *testing.T) {
 	a := &app{now: time.Now}
 	couple := "couple"
 	call := func(u user, status int) {
-		h := a.touches(func(w http.ResponseWriter, _ *http.Request) {
+		h := a.touches(func(w http.ResponseWriter, _ *http.Request) error {
+			if status >= http.StatusBadRequest {
+				return httpError(status, "실패")
+			}
 			if status != 0 {
 				w.WriteHeader(status)
 			}
+			return nil
 		}, areaPet)
 		r := httptest.NewRequest(http.MethodPost, "/api/pet/care", nil)
 		r.Header.Set("X-Client-Id", "phone")
-		h(httptest.NewRecorder(), r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+		h.ServeHTTP(httptest.NewRecorder(), r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	}
 	pet := func() int64 { return a.changes.revsFor(couple, "web", a.now())[areaPet] }
 
@@ -98,7 +102,7 @@ func TestHandleChanges(t *testing.T) {
 
 	r := httptest.NewRequest(http.MethodGet, "/api/changes", nil)
 	rec := httptest.NewRecorder()
-	a.handleChanges(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+	handler(a.handleChanges).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
 
 	var res struct {
 		Boot int64            `json:"boot"`
@@ -116,7 +120,7 @@ func TestChangesStreamPushesOthersWrites(t *testing.T) {
 	a := &app{now: time.Now, startedAt: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
 	couple := "couple"
 	srv := httptest.NewServer(logMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		a.handleChangesStream(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+		handler(a.handleChangesStream).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
 	})))
 	defer srv.Close()
 
@@ -195,7 +199,7 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 	}
 	r := httptest.NewRequest(http.MethodGet, "/api/changes/stream", nil)
 	rec := httptest.NewRecorder()
-	a.handleChangesStream(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
+	handler(a.handleChangesStream).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user{ID: "u1", CoupleID: &couple})))
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("스트림이 꽉 찼으면 429여야 하는데 %d입니다", rec.Code)
 	}

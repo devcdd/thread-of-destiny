@@ -33,7 +33,7 @@ type personStats struct {
 }
 
 // GET /api/stats — 두 사람이 지금까지 남긴 기록 수를 사람별로 돌려준다. 상대가 탈퇴해 떠났으면 partner는 0으로 채운다.
-func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleStats(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	rows, err := a.db.Query(ctx, `
@@ -53,8 +53,7 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 			(select min(e.day) from entries e where e.user_id = u.id)
 		from users u where u.couple_id = $1`, u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var mine, partner personStats
 	for rows.Next() {
@@ -65,8 +64,7 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 		)
 		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Voices, &s.Photos, &s.Chars, &s.LikesReceived, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
 			rows.Close()
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if firstDay != nil {
 			f := formatDay(*firstDay)
@@ -79,8 +77,7 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var bothDays int
 	if err := a.db.QueryRow(ctx, `
@@ -88,10 +85,9 @@ func (a *app) handleStats(w http.ResponseWriter, r *http.Request) {
 			select e.day from entries e join users u on u.id = e.user_id
 			where u.couple_id = $1 group by e.day having count(*) > 1
 		) t`, u.CoupleID).Scan(&bothDays); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"mine": mine, "partner": partner, "bothDays": bothDays})
+	return writeJSON(w, http.StatusOK, map[string]any{"mine": mine, "partner": partner, "bothDays": bothDays})
 }
 
 type galleryPhoto struct {
@@ -103,14 +99,14 @@ type galleryPhoto struct {
 
 // GET /api/stats/photos?offset=N&who=mine|partner — 두 사람이 올린 사진을 끄적끄적 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
 // 사진은 하루에 사람마다 두 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
-func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) {
-	offset, ok := readOffset(w, r)
-	if !ok {
-		return
+func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) error {
+	offset, err := readOffset(r)
+	if err != nil {
+		return err
 	}
-	who, ok := readWho(w, r)
-	if !ok {
-		return
+	who, err := readWho(r)
+	if err != nil {
+		return err
 	}
 	u := currentUser(r)
 	// 한 장 더 받아서 다음 쪽이 있는지 본다.
@@ -121,8 +117,7 @@ func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) {
 		order by e.day desc, p.created_at desc, p.id
 		limit $2 offset $3`, u.CoupleID, statsPhotosPage+1, offset, who, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (galleryPhoto, error) {
 		var (
@@ -135,8 +130,7 @@ func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) {
 		return p, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var next *int
 	if len(list) > statsPhotosPage {
@@ -144,31 +138,29 @@ func (a *app) handleStatsPhotos(w http.ResponseWriter, r *http.Request) {
 		n := offset + statsPhotosPage
 		next = &n
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"photos": list, "nextOffset": next})
+	return writeJSON(w, http.StatusOK, map[string]any{"photos": list, "nextOffset": next})
 }
 
-// readWho는 ?who=를 읽는다. 내 것만이면 mine, 상대 것만이면 partner이고 없으면 둘 다다. 잘못됐으면 답을 쓰고 false를 돌려준다.
-func readWho(w http.ResponseWriter, r *http.Request) (string, bool) {
+// readWho는 ?who=를 읽는다. 내 것만이면 mine, 상대 것만이면 partner이고 없으면 둘 다다. 잘못됐으면 400이다.
+func readWho(r *http.Request) (string, error) {
 	switch who := r.URL.Query().Get("who"); who {
 	case "", "mine", "partner":
-		return who, true
+		return who, nil
 	}
-	writeError(w, http.StatusBadRequest, "who는 mine이나 partner여야 합니다")
-	return "", false
+	return "", httpError(http.StatusBadRequest, "who는 mine이나 partner여야 합니다")
 }
 
-// readOffset은 ?offset=을 읽는다. 없으면 0이고, 잘못됐으면 답을 쓰고 false를 돌려준다.
-func readOffset(w http.ResponseWriter, r *http.Request) (int, bool) {
+// readOffset은 ?offset=을 읽는다. 없으면 0이고, 잘못됐으면 400이다.
+func readOffset(r *http.Request) (int, error) {
 	raw := r.URL.Query().Get("offset")
 	if raw == "" {
-		return 0, true
+		return 0, nil
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 0 {
-		writeError(w, http.StatusBadRequest, "offset은 0 이상의 정수여야 합니다")
-		return 0, false
+		return 0, httpError(http.StatusBadRequest, "offset은 0 이상의 정수여야 합니다")
 	}
-	return n, true
+	return n, nil
 }
 
 type galleryVoice struct {
@@ -184,14 +176,14 @@ type galleryVoice struct {
 
 // GET /api/stats/voices?offset=N&who=mine|partner — 누가 녹음했는지로 거른다. 두 사람의 끄적끄적에 남긴 음성 댓글을 끄적끄적 날짜가 최근인 것부터 statsVoicesPage개씩 돌려준다.
 // 화면이 사진 모아보기처럼 끄적끄적 날짜의 달로 묶어서, 같은 날 안에서만 남긴 순서로 늘어놓는다.
-func (a *app) handleStatsVoices(w http.ResponseWriter, r *http.Request) {
-	offset, ok := readOffset(w, r)
-	if !ok {
-		return
+func (a *app) handleStatsVoices(w http.ResponseWriter, r *http.Request) error {
+	offset, err := readOffset(r)
+	if err != nil {
+		return err
 	}
-	who, ok := readWho(w, r)
-	if !ok {
-		return
+	who, err := readWho(r)
+	if err != nil {
+		return err
 	}
 	u := currentUser(r)
 	// 하나 더 받아서 다음 쪽이 있는지 본다.
@@ -203,8 +195,7 @@ func (a *app) handleStatsVoices(w http.ResponseWriter, r *http.Request) {
 		order by e.day desc, c.created_at desc, c.id
 		limit $2 offset $3`, u.CoupleID, statsVoicesPage+1, offset, who, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (galleryVoice, error) {
 		var (
@@ -219,8 +210,7 @@ func (a *app) handleStatsVoices(w http.ResponseWriter, r *http.Request) {
 		return v, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var next *int
 	if len(list) > statsVoicesPage {
@@ -228,5 +218,5 @@ func (a *app) handleStatsVoices(w http.ResponseWriter, r *http.Request) {
 		n := offset + statsVoicesPage
 		next = &n
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"voices": list, "nextOffset": next})
+	return writeJSON(w, http.StatusOK, map[string]any{"voices": list, "nextOffset": next})
 }

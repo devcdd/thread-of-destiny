@@ -240,47 +240,41 @@ func (a *app) partnerID(ctx context.Context, q queryer, u user) (string, error) 
 }
 
 // GET /api/gifts — 내 실타래, 선물 상점, 두 사람이 주고받은 선물(최근 것부터).
-func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	points, err := pointsOf(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	partner, err := a.partnerID(ctx, a.db, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	rows, err := a.db.Query(ctx, `select `+giftCols+` from gifts
 		where (from_user_id = $1 and to_user_id = $2) or (from_user_id = $2 and to_user_id = $1)
 		order by created_at desc limit $3`, u.ID, partner, giftListMax)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	gifts, err := pgx.CollectRows(rows, scanGift)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var myCharacter, partnerCharacter json.RawMessage
 	if err := a.db.QueryRow(ctx, `select (select character from users where id = $1), (select character from users where id = $2)`,
 		u.ID, partner).Scan(&myCharacter, &partnerCharacter); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	fever, err := a.feverToday(ctx, *u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var feverTitle *string
 	if fever != nil {
 		feverTitle = &fever.Title
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	return writeJSON(w, http.StatusOK, map[string]any{
 		"points":         points,
 		"pointsPerEntry": pointsPerEntry,
 		"pointsPerFever": pointsPerFeverEntry,
@@ -295,70 +289,56 @@ func (a *app) handleListGifts(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/gifts — 실타래로 선물을 사서 상대에게 보낸다. delivered는 상대 기기에 푸시를 보냈는지다.
-func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleSendGift(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Kind string `json:"kind"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	item, ok := findGift(body.Kind)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "모르는 선물입니다")
-		return
+		return httpError(http.StatusBadRequest, "모르는 선물입니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 두 번 눌러 같은 실타래를 겹쳐 쓰지 않게 사용자 행을 잠그고 남은 포인트를 센다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, tx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if points < item.Price {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
-		return
+		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	partner, err := a.partnerID(ctx, tx, u)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, "선물을 받을 상대가 없습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return noRows(err, http.StatusConflict, "선물을 받을 상대가 없습니다")
 	}
 	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true, Keepsake: item.Keepsake}
 	if err := tx.QueryRow(ctx, `insert into gifts (from_user_id, to_user_id, kind, price) values ($1, $2, $3, $4) returning id::text, created_at`,
 		u.ID, partner, item.Kind, item.Price).Scan(&g.ID, &g.CreatedAt); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	g.Day = formatDay(dayOf(g.CreatedAt))
 	var devices int
 	if err := tx.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
 		where p.id = $1 and not ($2 = any(p.push_muted))
 			and not exists (select 1 from users s where s.id = $3 and s.quiet_mode)`, partner, pushGift, u.ID).Scan(&devices); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.notifyPartner(u, pushNote{Kind: pushGift, Body: giftMessage(u.Nickname, item.Name), Path: "/gifts", Thread: "gift"})
-	writeJSON(w, http.StatusOK, map[string]any{
+	return writeJSON(w, http.StatusOK, map[string]any{
 		"points":    points - item.Price,
 		"gift":      g,
 		"delivered": a.apns != nil && devices > 0,
@@ -374,68 +354,60 @@ type pointGift struct {
 }
 
 // GET /api/gifts/unseen — 받았지만 아직 화면에서 열어 보지 않은 선물과 관리자가 준 실타래. 웹은 앱을 열 때와 그 뒤로 가끔 보고 팝업을 띄운다.
-func (a *app) handleUnseenGifts(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUnseenGifts(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	partner, err := a.partnerID(ctx, a.db, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	rows, err := a.db.Query(ctx, `select `+giftCols+` from gifts
 		where to_user_id = $1 and from_user_id = $2 and seen_at is null and exchanged_at is null order by created_at limit 20`, u.ID, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	gifts, err := pgx.CollectRows(rows, scanGift)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 거둔 실타래(음수)는 알리지 않는다.
 	rows, err = a.db.Query(ctx, `select id::text, amount, coalesce(note, ''), created_at from point_grants
 		where user_id = $1 and reason = 'admin' and amount > 0 and seen_at is null order by created_at limit 20`, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	grants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pointGift, error) {
 		var g pointGift
 		return g, row.Scan(&g.ID, &g.Amount, &g.Note, &g.CreatedAt)
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	rows, err = a.db.Query(ctx, `select id::text, item, created_at from pet_item_gifts
 		where to_user_id = $1 and from_user_id = $2 and seen_at is null order by created_at limit 20`, u.ID, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	petGifts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (petItemGift, error) {
 		var g petItemGift
 		return g, row.Scan(&g.ID, &g.Item, &g.CreatedAt)
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "grants": grants, "petGifts": petGifts})
+	return writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "grants": grants, "petGifts": petGifts})
 }
 
 // POST /api/gifts/seen — 받은 선물(ids), 관리자가 준 실타래(grantIds), 연인 키우기 선물(petGiftIds)을 열어 봤다고 적는다.
 // 셋 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다.
-func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		IDs        []string `json:"ids"`
 		GrantIDs   []string `json:"grantIds"`
 		PetGiftIDs []string `json:"petGiftIds"`
 	}
 	if err := readJSON(r, &body, 8<<10); err != nil || len(body.IDs) > 50 || len(body.GrantIDs) > 50 || len(body.PetGiftIDs) > 50 {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "요청을 읽지 못했습니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
@@ -453,10 +425,9 @@ func (a *app) handleSeenGifts(w http.ResponseWriter, r *http.Request) {
 		_, err = a.db.Exec(ctx, `update pet_item_gifts set seen_at = now() where to_user_id = $1 and seen_at is null and id::text = any($2)`, u.ID, body.PetGiftIDs)
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // checkPointGrant는 어드민이 주거나 거둘 실타래 수와 사유를 확인한다.
@@ -472,88 +443,73 @@ func checkPointGrant(amount int, reason string) (string, error) {
 }
 
 // POST /api/admin/users/{id}/points — 한 사람에게 실타래를 amount개 준다. 음수면 거두고, 남은 실타래보다 많이 거두지는 않는다.
-func (a *app) handleAdminGrantPoints(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminGrantPoints(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Amount int    `json:"amount"`
 		Reason string `json:"reason"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	reason, err := checkPointGrant(body.Amount, body.Reason)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	ctx := r.Context()
 	id := r.PathValue("id")
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var userID string
 	err = tx.QueryRow(ctx, `select id::text from users where id::text = $1 for update`, id).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "사용자를 찾지 못했습니다")
 	}
 	points, err := pointsOf(ctx, tx, userID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if points+body.Amount < 0 {
-		writeError(w, http.StatusConflict, fmt.Sprintf("남은 실타래(%d개)보다 많이 거둘 수 없습니다", points))
-		return
+		return httpError(http.StatusConflict, fmt.Sprintf("남은 실타래(%d개)보다 많이 거둘 수 없습니다", points))
 	}
 	if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, granted_by) values ($1, $2, 'admin', $3, $4)`,
 		userID, body.Amount, reason, currentUser(r).ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.logAdminAction(r, "points", userID, fmt.Sprintf("실타래 %+d개 · %s", body.Amount, reason))
 	a.touchUser(ctx, userID, areaGifts)
 	if body.Amount > 0 {
 		a.notifyFromOperator([]string{userID}, pushNote{Kind: pushGrant, Title: reason, Body: pointsGrantMessage(body.Amount), Path: "/gifts", Thread: "grant"})
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"points": points + body.Amount})
+	return writeJSON(w, http.StatusOK, map[string]int{"points": points + body.Amount})
 }
 
 // 선물함에 한 번에 내려 주는 받은 선물 수
 const receivedGiftsMax = 500
 
 // GET /api/gifts/received — 지금 상대에게 받은 선물 가운데 쓰지 않은 것을 모두(최근 것부터). 선물함이 종류별로 모아 보여 준다.
-func (a *app) handleReceivedGifts(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleReceivedGifts(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	partner, err := a.partnerID(ctx, a.db, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	rows, err := a.db.Query(ctx, `select `+giftCols+` from gifts
 		where to_user_id = $1 and from_user_id = $2 and exchanged_at is null order by created_at desc limit $3`, u.ID, partner, receivedGiftsMax)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	gifts, err := pgx.CollectRows(rows, scanGift)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts})
+	return writeJSON(w, http.StatusOK, map[string]any{"gifts": gifts})
 }
 
 // giftsBetween은 두 사람이 from과 to 사이(한국 날짜, 둘 다 포함)에 주고받은 선물이다. 캘린더가 날짜 칸에 그림을 넣는다.
@@ -576,20 +532,18 @@ func (a *app) giftsBetween(ctx context.Context, u user, from, to day) ([]gift, e
 }
 
 // POST /api/gifts/{id}/use — 받은 선물을 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 보낸 사람에게는 알리지 않는다.
-func (a *app) handleUseGift(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUseGift(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	id := r.PathValue("id")
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 두 번 눌러도 한 번만 쌓이게 선물 행을 잠그고 아직 쓰지 않았는지 본다.
 	var (
@@ -598,87 +552,69 @@ func (a *app) handleUseGift(w http.ResponseWriter, r *http.Request) {
 	)
 	err = tx.QueryRow(ctx, `select kind, price from gifts
 		where id::text = $1 and to_user_id = $2 and from_user_id = $3 and exchanged_at is null for update`, id, u.ID, partner).Scan(&kind, &price)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, "쓸 수 있는 선물이 아니에요. 이미 쓴 선물일 수 있어요")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return noRows(err, http.StatusConflict, "쓸 수 있는 선물이 아니에요. 이미 쓴 선물일 수 있어요")
 	}
 	xp := giftUseXP(kind, price)
 	if xp == 0 {
-		writeError(w, http.StatusConflict, "이 선물은 쓸 수 없어요. 선물함에 간직해 둬요")
-		return
+		return httpError(http.StatusConflict, "이 선물은 쓸 수 없어요. 선물함에 간직해 둬요")
 	}
 	// 열어 보지 않은 선물이면 열어 본 것으로도 둔다.
 	if _, err := tx.Exec(ctx, `update gifts set exchanged_at = now(), seen_at = coalesce(seen_at, now()), xp = $2 where id::text = $1`, id, xp); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	affection, err := petAffectionOf(ctx, tx, partner, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"xp": xp, "affection": affection})
+	return writeJSON(w, http.StatusOK, map[string]any{"xp": xp, "affection": affection})
 }
 
 // POST /api/passes/buy — 실타래로 지난 날짜 쓰기 이용권을 count장 산다.
-func (a *app) handleBuyPasses(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleBuyPasses(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Count int `json:"count"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > passBuyMax {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("이용권은 한 번에 1장부터 %d장까지 살 수 있어요", passBuyMax))
-		return
+		return httpError(http.StatusBadRequest, fmt.Sprintf("이용권은 한 번에 1장부터 %d장까지 살 수 있어요", passBuyMax))
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 두 번 눌러 같은 실타래를 겹쳐 쓰지 않게 사용자 행을 잠근다.
 	var startedOn time.Time
 	if err := tx.QueryRow(ctx, `select c.started_on from users u join couples c on c.id = u.couple_id where u.id = $1 for update of u`, u.ID).
 		Scan(&startedOn); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, tx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	cost := passPrice * body.Count
 	if points < cost {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
-		return
+		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note) values ($1, $2, 'pass', $3)`,
 		u.ID, -cost, fmt.Sprintf("이용권 %d장", body.Count)); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := tx.Exec(ctx, `insert into pass_grants (user_id, amount, reason) values ($1, $2, $3)`, u.ID, body.Count, passBuyReason); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	passes, err := a.passesOf(ctx, tx, u.ID, startedOn)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"points": points - cost, "passes": passes})
+	return writeJSON(w, http.StatusOK, map[string]any{"points": points - cost, "passes": passes})
 }

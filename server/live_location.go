@@ -56,7 +56,7 @@ var errLiveTakenOver = errors.New("다른 기기에서 위치 공유를 켰습�
 // PUT /api/map/live — 내 지금 위치를 상대에게 보여 준다. 앱이 지도 화면에서 공유를 켠 동안 보낸다.
 // 공유를 켠 뒤 처음 보내는 위치는 start를 붙여 이 화면이 공유를 가져간다. 그 뒤로는 가져간 화면의 위치만 받고, 다른 화면이 가져갔으면 409를 돌려준다.
 // 상대 화면에는 변경 스트림으로 좌표를 바로 보낸다. 스트림이 없는 화면을 위해 공유를 처음 켤 때만 지도 번호를 올린다.
-func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Lat     float64  `json:"lat"`
 		Lng     float64  `json:"lng"`
@@ -64,12 +64,10 @@ func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) {
 		Start   bool     `json:"start"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	if !validCoordinate(body.Lat, body.Lng) {
-		writeError(w, http.StatusBadRequest, "위치가 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "위치가 올바르지 않습니다")
 	}
 	if body.Heading != nil {
 		if math.IsNaN(*body.Heading) || *body.Heading < 0 || *body.Heading >= 360 {
@@ -84,19 +82,14 @@ func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) {
 		where $8 or live_locations.device_id = excluded.device_id
 		returning xmax = 0`,
 		u.ID, *u.CoupleID, body.Lat, body.Lng, body.Heading, now, clientIDOf(r), body.Start).Scan(&isNew)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, errLiveTakenOver.Error())
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return noRows(err, http.StatusConflict, errLiveTakenOver.Error())
 	}
 	a.sendLive(*u.CoupleID, u.ID, &liveLocation{Lat: body.Lat, Lng: body.Lng, Heading: body.Heading, At: now})
 	if isNew {
 		a.changes.bump(*u.CoupleID, clientIDOf(r), now, areaMap)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // sendLive는 상대 화면에 실시간 위치를 보낸다. l이 nil이면 공유를 멈췄다고 알린다.
@@ -110,17 +103,16 @@ func (a *app) sendLive(coupleID, fromUserID string, l *liveLocation) {
 }
 
 // DELETE /api/map/live — 위치 공유를 멈추고 남은 위치를 지운다. 다른 기기가 가져간 공유는 그대로 둔다.
-func (a *app) handleStopLive(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleStopLive(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	tag, err := a.db.Exec(r.Context(), `delete from live_locations where user_id = $1 and device_id = $2`, u.ID, clientIDOf(r))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if tag.RowsAffected() > 0 {
 		a.sendLive(*u.CoupleID, u.ID, nil)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // sweepLiveLocations는 오래 새 위치가 오지 않은 공유를 지우고, 상대 화면에서도 사라지게 그 커플에 알린다.

@@ -121,36 +121,31 @@ func petAffectionOf(ctx context.Context, q petQueryer, petID string, withRewards
 }
 
 // POST /api/pet/level-rewards — 내가 키우는 상대 캐릭터의 애정 레벨 보상을 받는다. level이 0이면 받을 수 있는 것을 모두 받는다.
-func (a *app) handleClaimPetLevelReward(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleClaimPetLevelReward(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Level int `json:"level"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 두 기기에서 동시에 눌러도 같은 보상을 두 번 받지 않게 캐릭터 주인 행을 잠근다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, partner); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	affection, err := petAffectionOf(ctx, tx, partner, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	total := 0
 	for _, reward := range affection.Rewards {
@@ -160,33 +155,27 @@ func (a *app) handleClaimPetLevelReward(w http.ResponseWriter, r *http.Request) 
 		var grantID string
 		if err := tx.QueryRow(ctx, `insert into point_grants (user_id, amount, reason, note) values ($1, $2, 'level', $3) returning id::text`,
 			u.ID, reward.Points, fmt.Sprintf("애정 레벨 %d 보상", reward.Level)).Scan(&grantID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if _, err := tx.Exec(ctx, `insert into pet_level_rewards (pet_id, level, claimed_by, grant_id) values ($1, $2, $3, $4)`,
 			partner, reward.Level, u.ID, grantID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		total += reward.Points
 	}
 	if total == 0 {
-		writeError(w, http.StatusConflict, "받을 수 있는 보상이 없어요")
-		return
+		return httpError(http.StatusConflict, "받을 수 있는 보상이 없어요")
 	}
 	affection, err = petAffectionOf(ctx, tx, partner, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, tx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"affection": affection, "points": points, "claimed": total})
+	return writeJSON(w, http.StatusOK, map[string]any{"affection": affection, "points": points, "claimed": total})
 }

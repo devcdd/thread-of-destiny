@@ -166,7 +166,7 @@ func TestHandleGetWeatherUsesLiveLocation(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/api/map/weather"+query, nil)
 		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, me))
 		rec := httptest.NewRecorder()
-		a.handleGetWeather(rec, r)
+		handler(a.handleGetWeather).ServeHTTP(rec, r)
 		var res coupleWeather
 		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Mine == nil || res.Partner == nil {
 			t.Fatalf("응답 %d %s", rec.Code, rec.Body)

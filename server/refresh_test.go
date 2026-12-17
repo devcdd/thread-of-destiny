@@ -19,10 +19,10 @@ func signInForTest(t *testing.T, a *app) string {
 	return session.RefreshToken
 }
 
-func postToken(a *app, handler http.HandlerFunc, ctx context.Context, token string) *httptest.ResponseRecorder {
+func postToken(a *app, h handler, ctx context.Context, token string) *httptest.ResponseRecorder {
 	body, _ := json.Marshal(map[string]string{"refreshToken": token})
 	rec := httptest.NewRecorder()
-	handler(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(body))).WithContext(ctx))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(body))).WithContext(ctx))
 	return rec
 }
 

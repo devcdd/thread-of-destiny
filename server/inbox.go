@@ -69,7 +69,7 @@ type inboxItem struct {
 }
 
 // GET /api/inbox — 지금 상대와 운영자가 나에게 한 일을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
-func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	rows, err := a.db.Query(r.Context(), `select i.id::text, i.kind, i.title, i.body, i.path, i.created_at,
 			i.created_at > coalesce(me.inbox_read_at, '-infinity')
@@ -79,8 +79,7 @@ func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) {
 		where i.user_id = $1 and (i.from_user_id is null or f.couple_id = me.couple_id)
 		order by i.created_at desc limit $2`, u.ID, inboxKept)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (inboxItem, error) {
 		var item inboxItem
@@ -88,8 +87,7 @@ func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) {
 		return item, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	unread := 0
 	for _, item := range items {
@@ -97,24 +95,22 @@ func (a *app) handleGetInbox(w http.ResponseWriter, r *http.Request) {
 			unread++
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "unread": unread})
+	return writeJSON(w, http.StatusOK, map[string]any{"items": items, "unread": unread})
 }
 
 // POST /api/inbox/read — 종 목록을 열어 본 것으로 둔다. 내 다른 기기의 빨간 점도 같이 꺼진다.
-func (a *app) handleReadInbox(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleReadInbox(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	if _, err := a.db.Exec(r.Context(), `update users set inbox_read_at = now() where id = $1`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // DELETE /api/inbox/{id} — 종 목록에서 하나를 지운다. 이미 지워졌으면 그대로 둔다.
-func (a *app) handleDeleteInbox(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteInbox(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.db.Exec(r.Context(), `delete from inbox_items where id::text = $1 and user_id = $2`, r.PathValue("id"), currentUser(r).ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

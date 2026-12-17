@@ -97,9 +97,7 @@ type meResponse struct {
 	DistanceKm *float64 `json:"distanceKm"`
 }
 
-func (a *app) passesOf(ctx context.Context, q interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, userID string, startedOn day) (passInfo, error) {
+func (a *app) passesOf(ctx context.Context, q queryer, userID string, startedOn day) (passInfo, error) {
 	var used, extra int
 	if err := q.QueryRow(ctx, `select (select count(*) from entries where user_id = $1 and late),
 		(select coalesce(sum(amount), 0) from pass_grants where user_id = $1)`, userID).Scan(&used, &extra); err != nil {
@@ -116,69 +114,61 @@ func (a *app) startedOn(ctx context.Context, coupleID string) (day, error) {
 }
 
 // GET /api/me
-func (a *app) handleMe(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleMe(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	res := meResponse{User: u, Today: formatDay(dayOf(a.now()))}
 	if err := a.db.QueryRow(ctx, `select push_muted, quiet_mode from users where id = $1`, u.ID).Scan(&res.PushMuted, &res.QuietMode); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	res.IsAdmin = a.isAdmin(u)
 	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	res.Location, res.PartnerLocation, res.DistanceKm = locations.Mine, locations.Partner, locations.DistanceKm
 	if u.CoupleID != nil {
 		partner, err := a.partnerOf(ctx, u)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if err == nil {
 			res.Partner = &partner
 		}
 		started, err := a.startedOn(ctx, *u.CoupleID)
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		passes, err := a.passesOf(ctx, a.db, u.ID, started)
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		waiting, err := a.waitingQuestions(ctx, u)
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		res.Couple = &coupleInfo{StartedOn: formatDay(started)}
 		res.Passes = &passes
 		res.WaitingQuestions = waiting
 	}
-	writeJSON(w, http.StatusOK, res)
+	return writeJSON(w, http.StatusOK, res)
 }
 
 // PATCH /api/me — 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다.
-func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Nickname *string `json:"nickname"`
 		Color    *string `json:"color"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	u := currentUser(r)
 	nickname := u.Nickname
 	if body.Nickname != nil {
 		cleaned, err := cleanBody(*body.Nickname, 20)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "닉네임은 "+err.Error())
-			return
+			return httpError(http.StatusBadRequest, "닉네임은 "+err.Error())
 		}
 		nickname = cleaned
 	}
@@ -186,17 +176,15 @@ func (a *app) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	if body.Color != nil {
 		cleaned, err := cleanColor(*body.Color)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return badRequest(err)
 		}
 		color = cleaned
 	}
 	u, err := scanUser(a.db.QueryRow(r.Context(), `update users set nickname = $2, color = $3 where id = $1 returning `+userCols, u.ID, nickname, color))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, u)
+	return writeJSON(w, http.StatusOK, u)
 }
 
 // 탈퇴를 신청하고 이만큼 지나면 계정과 기록을 완전히 지운다. 그 전에는 다시 로그인해서 되돌릴 수 있다.
@@ -204,24 +192,21 @@ const accountGraceDays = 30
 
 // DELETE /api/me — 탈퇴 신청. 바로 지우지 않고 신청한 때만 남기고, 이 기기는 로그아웃시킨다.
 // 신청한 계정은 되돌리기 전까지 다른 API를 쓰지 못하고(requireAuth), 푸시도 받지 않는다.
-func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteMe(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	if err := requestDeletion(ctx, tx, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // requestDeletion은 탈퇴 신청 시각을 남기고 모든 기기를 로그아웃시킨다. 쓰지 않은 초대 링크도 지운다.
@@ -242,13 +227,12 @@ func requestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
 }
 
 // POST /api/me/restore — 탈퇴 신청을 되돌린다.
-func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleRestoreMe(w http.ResponseWriter, r *http.Request) error {
 	u, err := scanUser(a.db.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+userCols, currentUser(r).ID))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, u)
+	return writeJSON(w, http.StatusOK, u)
 }
 
 // runAccountPurge는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다. 서버가 꺼질 때까지 돈다.
@@ -418,36 +402,31 @@ func (a *app) removeCoupleFiles(files coupleFiles) {
 
 // PUT /api/couple/started-on — 두 사람 중 누구나 사귄 날을 고친다.
 // 이미 쓴 기록보다 늦은 날이나, 이미 쓴 이용권보다 받을 이용권이 적어지는 날로는 바꾸지 않는다.
-func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	var body struct {
 		StartedOn string `json:"startedOn"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.StartedOn == "" {
-		writeError(w, http.StatusBadRequest, "사귄 날을 골라 주세요")
-		return
+		return httpError(http.StatusBadRequest, "사귄 날을 골라 주세요")
 	}
 	startedOn, err := parseDay(body.StartedOn)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	today := dayOf(a.now())
 	if err := checkStartedOn(startedOn, today); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 글쓰기와 겹치지 않게 커플 행을 잠근다.
 	if _, err := tx.Exec(ctx, `select 1 from couples where id = $1 for update`, *u.CoupleID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var (
 		earliest *time.Time
@@ -461,61 +440,48 @@ func (a *app) handleUpdateStartedOn(w http.ResponseWriter, r *http.Request) {
 		left join (select user_id, count(*) n from entries where late group by user_id) used on used.user_id = m.id
 		left join (select user_id, sum(amount) n from pass_grants group by user_id) extra on extra.user_id = m.id
 		where m.couple_id = $1`, *u.CoupleID).Scan(&earliest, &maxUsed); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if earliest != nil && startedOn.After(*earliest) {
-		writeError(w, http.StatusConflict, fmt.Sprintf("%d년 %d월 %d일에 쓴 기록이 있어서 그보다 늦은 날로는 바꿀 수 없어요",
+		return httpError(http.StatusConflict, fmt.Sprintf("%d년 %d월 %d일에 쓴 기록이 있어서 그보다 늦은 날로는 바꿀 수 없어요",
 			earliest.Year(), earliest.Month(), earliest.Day()))
-		return
 	}
 	if granted := passesGranted(startedOn, today); maxUsed > granted {
-		writeError(w, http.StatusConflict, fmt.Sprintf("이미 이용권을 %d장 써서, 이 날로 바꾸면 받을 이용권(%d장)보다 많아져요", maxUsed, granted))
-		return
+		return httpError(http.StatusConflict, fmt.Sprintf("이미 이용권을 %d장 써서, 이 날로 바꾸면 받을 이용권(%d장)보다 많아져요", maxUsed, granted))
 	}
 	if _, err := tx.Exec(ctx, `update couples set started_on = $1 where id = $2`, startedOn, *u.CoupleID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // PUT /api/couple/birthday — 두 사람 중 누구나 둘의 생일을 고친다. birthday를 빈 문자열로 보내면 지운다.
-func (a *app) handlePutBirthday(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutBirthday(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	var body struct {
 		UserID   string `json:"userId"`
 		Birthday string `json:"birthday"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.UserID == "" {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "요청을 읽지 못했습니다")
 	}
 	var birthday *day
 	if body.Birthday != "" {
 		d, err := parseDay(body.Birthday)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return badRequest(err)
 		}
 		if err := checkBirthday(d, dayOf(a.now())); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return badRequest(err)
 		}
 		birthday = &d
 	}
 	tag, err := a.db.Exec(r.Context(), `update users set birthday = $1 where id::text = $2 and couple_id = $3`, birthday, body.UserID, *u.CoupleID)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
+	if err := affected(tag, err, "생일을 바꿀 사람을 찾지 못했습니다"); err != nil {
+		return err
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "생일을 바꿀 사람을 찾지 못했습니다")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

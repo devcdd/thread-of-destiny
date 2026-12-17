@@ -57,42 +57,36 @@ func freshPetMood(mood *string, at *time.Time, now time.Time) *petMood {
 }
 
 // POST /api/pet/mood — 내 지금 기분을 고른다. mood가 빈 문자열이면 지운다. 기분이 바뀌면 상대에게 알린다.
-func (a *app) handlePetMood(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePetMood(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Mood string `json:"mood"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	if body.Mood == "" {
 		if _, err := a.db.Exec(ctx, `update users set pet_mood = null, pet_mood_at = null where id = $1`, u.ID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"mood": nil})
-		return
+		return writeJSON(w, http.StatusOK, map[string]any{"mood": nil})
 	}
 	name, ok := petMoods[body.Mood]
 	if !ok {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("모르는 상태입니다: %q", body.Mood))
-		return
+		return httpError(http.StatusBadRequest, fmt.Sprintf("모르는 상태입니다: %q", body.Mood))
 	}
 	now := a.now()
 	previous, err := a.petMoodOf(ctx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := a.db.Exec(ctx, `update users set pet_mood = $2, pet_mood_at = $3 where id = $1`, u.ID, body.Mood, now); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 같은 기분을 다시 고르면 시각만 새로 하고 알림은 다시 보내지 않는다.
 	if previous == nil || previous.Mood != body.Mood {
 		a.notifyPartner(u, pushNote{Kind: pushPet, Body: fmt.Sprintf("%s님의 지금 상태는 '%s'이에요", u.Nickname, name), Path: "/gifts/pet", Thread: "pet"})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"mood": petMood{Mood: body.Mood, At: now}})
+	return writeJSON(w, http.StatusOK, map[string]any{"mood": petMood{Mood: body.Mood, At: now}})
 }

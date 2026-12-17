@@ -196,60 +196,51 @@ func parseNear(q url.Values) *latLng {
 
 // GET /api/location/search?q=&lat=&lng= — 카카오 로컬 API로 주소와 장소를 찾는다. 키는 서버에만 둔다.
 // lat, lng는 찾는 사람의 기기 위치이고 가까운 순으로 고르는 데만 쓰고 남기지 않는다.
-func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) error {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" || utf8.RuneCountInString(query) > locationQueryMaxRunes {
-		writeError(w, http.StatusBadRequest, "찾을 주소나 장소를 적어 주세요")
-		return
+		return httpError(http.StatusBadRequest, "찾을 주소나 장소를 적어 주세요")
 	}
 	if a.cfg.KakaoRESTAPIKey == "" {
-		writeError(w, http.StatusServiceUnavailable, errLocalSearchOff.Error())
-		return
+		return httpError(http.StatusServiceUnavailable, errLocalSearchOff.Error())
 	}
 	if wait, ok := a.searchLimiter.allow(currentUser(r).ID, time.Now()); !ok {
-		tooManyRequests(w, wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
-		return
+		return tooManyRequests(wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
 	}
 	places, err := a.searchPlaces(r.Context(), query, parseNear(r.URL.Query()))
 	if errors.Is(err, errLocalSearchOff) {
-		writeError(w, http.StatusServiceUnavailable, err.Error())
-		return
+		return httpError(http.StatusServiceUnavailable, err.Error())
 	}
 	if err != nil {
 		log.Printf("location search: %v", err)
-		writeError(w, http.StatusBadGateway, errLocalSearchOff.Error())
-		return
+		return httpError(http.StatusBadGateway, errLocalSearchOff.Error())
 	}
-	writeJSON(w, http.StatusOK, map[string][]place{"places": places})
+	return writeJSON(w, http.StatusOK, map[string][]place{"places": places})
 }
 
 // PUT /api/me/location — 검색에서 고른 곳을 내 위치로 둔다.
-func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutLocation(w http.ResponseWriter, r *http.Request) error {
 	var body place
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	body.Label = strings.TrimSpace(body.Label)
 	if body.Label == "" || utf8.RuneCountInString(body.Label) > locationLabelMaxRunes || !validCoordinate(body.Lat, body.Lng) {
-		writeError(w, http.StatusBadRequest, "위치가 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "위치가 올바르지 않습니다")
 	}
 	saved := userLocation{Label: body.Label, Lat: roundCoordinate(body.Lat), Lng: roundCoordinate(body.Lng)}
 	if err := a.saveLocation(r.Context(), currentUser(r), &saved); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, saved)
+	return writeJSON(w, http.StatusOK, saved)
 }
 
 // DELETE /api/me/location
-func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteLocation(w http.ResponseWriter, r *http.Request) error {
 	if err := a.saveLocation(r.Context(), currentUser(r), nil); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 func sameCoordinate(a, b *float64) bool {

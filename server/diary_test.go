@@ -17,12 +17,12 @@ func TestEntryMarks(t *testing.T) {
 	if _, err := a.db.Exec(context.Background(), `update couples set started_on = $2 where id = $1`, *me.CoupleID, today.AddDate(0, 0, -10)); err != nil {
 		t.Fatal(err)
 	}
-	call := func(handler http.HandlerFunc, method, day, body string) *httptest.ResponseRecorder {
+	call := func(h handler, method, day, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, "/api/days/"+day, strings.NewReader(body))
 		req.SetPathValue("day", day)
 		rec := httptest.NewRecorder()
-		handler(rec, req.WithContext(context.WithValue(req.Context(), ctxKey{}, me)))
+		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), ctxKey{}, me)))
 		return rec
 	}
 	day := formatDay(today)

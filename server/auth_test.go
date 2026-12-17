@@ -37,7 +37,7 @@ func TestKakaoNativeRejectsOtherApps(t *testing.T) {
 	}
 	for _, c := range cases {
 		rec := httptest.NewRecorder()
-		a.handleKakaoNative(rec, httptest.NewRequest(http.MethodPost, "/api/auth/kakao/native", strings.NewReader(c.body)))
+		handler(a.handleKakaoNative).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/kakao/native", strings.NewReader(c.body)))
 		if rec.Code != c.want {
 			t.Errorf("%s: got %d, want %d (%s)", c.name, rec.Code, c.want, rec.Body.String())
 		}
@@ -45,7 +45,7 @@ func TestKakaoNativeRejectsOtherApps(t *testing.T) {
 
 	off := &app{cfg: config{}}
 	rec := httptest.NewRecorder()
-	off.handleKakaoNative(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"accessToken":"x"}`)))
+	handler(off.handleKakaoNative).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"accessToken":"x"}`)))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("앱 ID가 없으면 503이어야 한다: %d", rec.Code)
 	}
@@ -77,7 +77,7 @@ func startKakao(t *testing.T, a *app, host string) (*http.Cookie, string) {
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/kakao/start?"+q.Encode(), nil)
 	req.Host = host
 	rec := httptest.NewRecorder()
-	a.handleKakaoStart(rec, req)
+	handler(a.handleKakaoStart).ServeHTTP(rec, req)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("start: %d %s", rec.Code, rec.Body.String())
 	}
@@ -97,7 +97,7 @@ func callbackKakao(a *app, state string, cookie *http.Cookie) *url.URL {
 		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
 	}
 	rec := httptest.NewRecorder()
-	a.handleKakaoCallback(rec, req)
+	handler(a.handleKakaoCallback).ServeHTTP(rec, req)
 	location, _ := url.Parse(rec.Header().Get("Location"))
 	return location
 }

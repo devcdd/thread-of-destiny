@@ -50,136 +50,113 @@ func (a *app) loadPhotos(ctx context.Context, e *entry) error {
 
 // myEditableEntry는 내 글이고 아직 고칠 수 있는 날(쓴 날)인지 확인한다. 사진도 글과 같은 기간에만 더하고 뺀다.
 // adding이면 글을 남긴 직후 자정이 지나도 사진을 올릴 수 있게 canAddPhoto로 본다.
-func (a *app) myEditableEntry(ctx context.Context, q interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, entryID string, u user, lock, adding bool) (entry, int, error) {
+func (a *app) myEditableEntry(ctx context.Context, q queryer, entryID string, u user, lock, adding bool) (entry, error) {
 	query := `select ` + entryCols + ` from entries where id::text = $1 and user_id = $2`
 	if lock {
 		query += ` for update`
 	}
 	e, err := a.scanEntry(q.QueryRow(ctx, query, entryID, u.ID), u.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return e, http.StatusNotFound, errors.New("내 글을 찾지 못했습니다")
-	}
 	if err != nil {
-		return e, http.StatusInternalServerError, err
+		return e, notFound(err, "내 글을 찾지 못했습니다")
 	}
 	allowed := e.Editable
 	if adding {
 		allowed = canAddPhoto(e.CreatedAt, a.now())
 	}
 	if !allowed {
-		return e, http.StatusForbidden, errors.New("사진은 글을 쓴 날에만 더하거나 뺄 수 있습니다")
+		return e, httpError(http.StatusForbidden, "사진은 글을 쓴 날에만 더하거나 뺄 수 있습니다")
 	}
-	return e, 0, nil
+	return e, nil
 }
 
-func (a *app) photoCount(ctx context.Context, q interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, entryID string) (int, error) {
+func (a *app) photoCount(ctx context.Context, q queryer, entryID string) (int, error) {
 	var n int
 	err := q.QueryRow(ctx, `select count(*) from entry_photos where entry_id = $1`, entryID).Scan(&n)
 	return n, err
 }
 
 // POST /api/entries/{id}/photos — 본문은 사진 원본 바이트 그대로다(최대 20MB). 서버가 줄여서 저장하고 바뀐 글을 돌려준다.
-func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	entryID := r.PathValue("id")
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 자리가 있는지 먼저 본다.
-	if _, status, err := a.myEditableEntry(ctx, a.db, entryID, u, false, true); err != nil {
-		a.statusError(w, r, status, err)
-		return
+	if _, err := a.myEditableEntry(ctx, a.db, entryID, u, false, true); err != nil {
+		return err
 	}
 	if n, err := a.photoCount(ctx, a.db, entryID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	} else if n >= photosPerEntry {
-		writeError(w, http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
-		return
+		return httpError(http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
 	}
 
-	processed, ok := a.receivePhoto(w, r, photoFullSide)
-	if !ok {
-		return
+	processed, err := a.receivePhoto(w, r, photoFullSide)
+	if err != nil {
+		return err
 	}
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 두 장을 동시에 올려도 세 장이 되지 않게 글을 잠그고 다시 센다.
-	e, status, err := a.myEditableEntry(ctx, tx, entryID, u, true, true)
+	e, err := a.myEditableEntry(ctx, tx, entryID, u, true, true)
 	if err != nil {
-		a.statusError(w, r, status, err)
-		return
+		return err
 	}
 	if n, err := a.photoCount(ctx, tx, entryID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	} else if n >= photosPerEntry {
-		writeError(w, http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
-		return
+		return httpError(http.StatusConflict, fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있습니다", photosPerEntry))
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,
 		entryID, processed.width, processed.height, len(processed.full)+len(processed.thumb)).Scan(&id); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := a.writePhotoFiles(id, processed); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.removePhotoFiles(id)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	a.respondEntry(w, r, e)
+	return a.respondEntry(w, r, e)
 }
 
 // DELETE /api/entries/{id}/photos/{photoId}
-func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
-	e, status, err := a.myEditableEntry(ctx, a.db, r.PathValue("id"), u, false, false)
+	e, err := a.myEditableEntry(ctx, a.db, r.PathValue("id"), u, false, false)
 	if err != nil {
-		a.statusError(w, r, status, err)
-		return
+		return err
 	}
 	var id string
 	err = a.db.QueryRow(ctx, `delete from entry_photos where id::text = $1 and entry_id = $2 returning id::text`, r.PathValue("photoId"), e.ID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "사진을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "사진을 찾지 못했습니다")
 	}
 	a.removePhotoFiles(id)
-	a.respondEntry(w, r, e)
+	return a.respondEntry(w, r, e)
 }
 
-// receivePhoto는 본문으로 온 사진 원본을 받아 긴 변 fullSide와 썸네일 두 크기로 줄인다. 실패하면 답을 쓰고 false를 돌려준다.
-func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (processedPhoto, bool) {
+// receivePhoto는 본문으로 온 사진 원본을 받아 긴 변 fullSide와 썸네일 두 크기로 줄인다.
+func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (processedPhoto, error) {
 	ctx := r.Context()
-	releaseUpload, ok := acquire(ctx, a.uploadSlots)
-	if !ok {
-		return processedPhoto{}, false
+	releaseUpload, err := acquire(ctx, a.uploadSlots)
+	if err != nil {
+		return processedPhoto{}, err
 	}
 	defer releaseUpload()
-	data, ok := readUpload(w, r)
-	if !ok {
-		return processedPhoto{}, false
+	data, err := readUpload(w, r)
+	if err != nil {
+		return processedPhoto{}, err
 	}
-	releasePhoto, ok := acquire(ctx, a.photoSlots)
-	if !ok {
-		return processedPhoto{}, false
+	releasePhoto, err := acquire(ctx, a.photoSlots)
+	if err != nil {
+		return processedPhoto{}, err
 	}
 	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
 	processed, err := func() (processedPhoto, error) {
@@ -187,59 +164,52 @@ func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int)
 		return processPhoto(data, fullSide)
 	}()
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return processedPhoto{}, false
+		return processedPhoto{}, badRequest(err)
 	}
-	return processed, true
+	return processed, nil
 }
 
-// acquire는 slots에서 자리 하나를 기다려 잡는다. 기다리는 동안 요청이 끊기면 false다. slots가 nil이면 바로 지나간다.
-func acquire(ctx context.Context, slots chan struct{}) (release func(), ok bool) {
+// acquire는 slots에서 자리 하나를 기다려 잡는다. 기다리는 동안 요청이 끊기면 errGone이다. slots가 nil이면 바로 지나간다.
+func acquire(ctx context.Context, slots chan struct{}) (release func(), err error) {
 	if slots == nil {
-		return func() {}, true
+		return func() {}, nil
 	}
 	select {
 	case slots <- struct{}{}:
 	case <-ctx.Done():
-		return nil, false
+		return nil, errGone
 	}
 	var once sync.Once
-	return func() { once.Do(func() { <-slots }) }, true
+	return func() { once.Do(func() { <-slots }) }, nil
 }
 
 // readUpload는 사진 원본 본문을 읽는다. Content-Length만큼 미리 잡아서 io.ReadAll처럼 버퍼를 두 배씩 늘리지 않는다.
-// 실패하면 답을 쓰고 false를 돌려준다.
-func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	var buf bytes.Buffer
 	if n := r.ContentLength; n > 0 && n <= photoMaxBytes {
 		buf.Grow(int(n) + bytes.MinRead)
 	}
 	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, photoMaxBytes))
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
-		return nil, false
+		return nil, httpError(http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "사진을 받지 못했습니다. 다시 올려 주세요")
-		return nil, false
+		return nil, httpError(http.StatusBadRequest, "사진을 받지 못했습니다. 다시 올려 주세요")
 	}
-	return buf.Bytes(), true
+	return buf.Bytes(), nil
 }
 
-func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) {
+func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) error {
 	if err := a.loadComments(r.Context(), &e); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := a.loadPhotos(r.Context(), &e); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := a.loadLikes(r.Context(), &e, currentUser(r).ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, e)
+	return writeJSON(w, http.StatusOK, e)
 }
 
 func (a *app) photoPath(name string) string { return filepath.Join(a.cfg.PhotoDir, name) }
@@ -364,13 +334,14 @@ func sweepDir(dir string, pattern *regexp.Regexp, now time.Time, known func(ids 
 
 // GET /api/photos/{file} — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
 // 파일은 한 번 만들면 바뀌지 않아서 오래 캐시하되, 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 둔다.
-func (a *app) handleGetPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetPhoto(w http.ResponseWriter, r *http.Request) error {
 	name := r.PathValue("file")
 	if !photoFileName.MatchString(name) {
 		http.NotFound(w, r)
-		return
+		return nil
 	}
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeFile(w, r, a.photoPath(name))
+	return nil
 }

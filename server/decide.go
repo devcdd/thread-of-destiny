@@ -80,7 +80,7 @@ func likePattern(q string) string {
 
 // GET /api/questions?q=&archived=true — 질문 제목이나 선택지로 찾는다.
 // 기본은 보관하지 않은 질문을 고정한 것부터, 그다음 최근에 만든 것부터 준다. archived=true면 보관함을 최근에 보관한 것부터 준다.
-func (a *app) handleListQuestions(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleListQuestions(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	archived := r.URL.Query().Get("archived") == "true"
@@ -90,19 +90,17 @@ func (a *app) handleListQuestions(w http.ResponseWriter, r *http.Request) {
 			select 1 from question_options o where o.question_id = q.id and o.label ilike $4))
 		order by q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc limit 200`, u.ID, u.CoupleID, q, likePattern(q), archived)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionSummary, error) { return scanSummary(row) })
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"questions": list})
+	return writeJSON(w, http.StatusOK, map[string]any{"questions": list})
 }
 
 // POST /api/questions
-func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Title   string   `json:"title"`
 		Kind    string   `json:"kind"`
@@ -110,27 +108,22 @@ func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		Options []string `json:"options"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	title, err := cleanBody(body.Title, questionTitleMaxRunes)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "질문을 적어 주세요")
-		return
+		return httpError(http.StatusBadRequest, "질문을 적어 주세요")
 	}
 	if !validKind(body.Kind) || !validMode(body.Mode) {
-		writeError(w, http.StatusBadRequest, "질문 종류나 답하는 방식이 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "질문 종류나 답하는 방식이 올바르지 않습니다")
 	}
 	var options []string
 	if body.Kind == "choice" {
 		if options, err = cleanOptions(body.Options); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
+			return badRequest(err)
 		}
 		if len(options) < 2 {
-			writeError(w, http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
-			return
+			return httpError(http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
 		}
 	}
 
@@ -138,31 +131,27 @@ func (a *app) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var id string
 	if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode) values ($1, $2, $3, $4, $5) returning id::text`,
 		u.CoupleID, u.ID, title, body.Kind, body.Mode).Scan(&id); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	for _, label := range options {
 		if _, err := tx.Exec(ctx, `insert into question_options (question_id, author_id, label) values ($1, $2, $3)`, id, u.ID, label); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.notifyPartner(u, pushNote{Kind: pushQuestion, Title: u.Nickname + "님의 새 질문", Body: clip(title), Path: "/decide/" + id, Thread: "decide"})
-	a.respondQuestion(w, r, id, http.StatusCreated)
+	return a.respondQuestion(w, r, id, http.StatusCreated)
 }
 
-var errQuestionNotFound = errors.New("질문을 찾지 못했습니다")
+var errQuestionNotFound = httpError(http.StatusNotFound, "질문을 찾지 못했습니다")
 
 func (a *app) loadQuestion(ctx context.Context, id string, u user) (questionDetail, error) {
 	var d questionDetail
@@ -228,57 +217,44 @@ func (a *app) loadQuestion(ctx context.Context, id string, u user) (questionDeta
 	return d, err
 }
 
-func (a *app) respondQuestion(w http.ResponseWriter, r *http.Request, id string, status int) {
+func (a *app) respondQuestion(w http.ResponseWriter, r *http.Request, id string, status int) error {
 	d, err := a.loadQuestion(r.Context(), id, currentUser(r))
-	if errors.Is(err, errQuestionNotFound) {
-		writeError(w, http.StatusNotFound, err.Error())
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, status, d)
+	return writeJSON(w, status, d)
 }
 
 // GET /api/questions/{id}
-func (a *app) handleGetQuestion(w http.ResponseWriter, r *http.Request) {
-	a.respondQuestion(w, r, r.PathValue("id"), http.StatusOK)
+func (a *app) handleGetQuestion(w http.ResponseWriter, r *http.Request) error {
+	return a.respondQuestion(w, r, r.PathValue("id"), http.StatusOK)
 }
 
 // withQuestion은 질문이 이 커플의 것인지 확인한 뒤 next를 부르고, 끝나면 바뀐 질문을 돌려준다.
-func (a *app) withQuestion(w http.ResponseWriter, r *http.Request, next func(d questionDetail) (int, error)) {
-	u := currentUser(r)
-	d, err := a.loadQuestion(r.Context(), r.PathValue("id"), u)
-	if errors.Is(err, errQuestionNotFound) {
-		writeError(w, http.StatusNotFound, err.Error())
-		return
-	}
+func (a *app) withQuestion(w http.ResponseWriter, r *http.Request, next func(d questionDetail) error) error {
+	d, err := a.loadQuestion(r.Context(), r.PathValue("id"), currentUser(r))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	if status, err := next(d); err != nil {
-		a.statusError(w, r, status, err)
-		return
+	if err := next(d); err != nil {
+		return err
 	}
-	a.respondQuestion(w, r, d.ID, http.StatusOK)
+	return a.respondQuestion(w, r, d.ID, http.StatusOK)
 }
 
 // PUT /api/questions/{id}/answer — 선택형은 optionId를, 서술형은 body를 보낸다.
-func (a *app) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		OptionID string `json:"optionId"`
 		Body     string `json:"body"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	u := currentUser(r)
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		if !d.CanChange {
-			return http.StatusForbidden, errors.New("서로 답을 확인한 뒤에는 바꿀 수 없어요")
+			return httpError(http.StatusForbidden, "서로 답을 확인한 뒤에는 바꿀 수 없어요")
 		}
 		var (
 			optionID *string
@@ -290,13 +266,13 @@ func (a *app) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) {
 				found = found || o.ID == body.OptionID
 			}
 			if !found {
-				return http.StatusBadRequest, errors.New("선택지를 골라 주세요")
+				return httpError(http.StatusBadRequest, "선택지를 골라 주세요")
 			}
 			optionID = &body.OptionID
 		} else {
 			cleaned, err := cleanBody(body.Body, entryMaxRunes)
 			if err != nil {
-				return http.StatusBadRequest, err
+				return badRequest(err)
 			}
 			text = &cleaned
 		}
@@ -308,16 +284,16 @@ func (a *app) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) {
 			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now()
 			returning xmax = 0`,
 			d.ID, u.ID, optionID, text).Scan(&first); err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
 		// 답했으니 상대가 나를 찌른 표시는 지운다.
 		if _, err := a.db.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
 		if first {
 			a.notifyPartner(u, pushNote{Kind: pushAnswer, Title: u.Nickname + " · " + clip(d.Title), Body: answerNoteBody(d, optionID, text), Path: "/decide/" + d.ID, Thread: "decide"})
 		}
-		return 0, nil
+		return nil
 	})
 }
 
@@ -341,119 +317,115 @@ func answerNoteBody(d questionDetail, optionID, text *string) string {
 }
 
 // POST /api/questions/{id}/options — 답하는 사람도 선택지를 더할 수 있다.
-func (a *app) handleAddOption(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddOption(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Label string `json:"label"`
 	}
 	if err := readJSON(r, &body, 4<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	u := currentUser(r)
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		if d.Kind != "choice" {
-			return http.StatusBadRequest, errors.New("선택형 질문에만 선택지를 더할 수 있어요")
+			return httpError(http.StatusBadRequest, "선택형 질문에만 선택지를 더할 수 있어요")
 		}
 		labels, err := cleanOptions([]string{body.Label})
 		if err != nil {
-			return http.StatusBadRequest, err
+			return badRequest(err)
 		}
 		if len(labels) == 0 {
-			return http.StatusBadRequest, errors.New("선택지를 적어 주세요")
+			return httpError(http.StatusBadRequest, "선택지를 적어 주세요")
 		}
 		if len(d.Options) >= optionMaxCount {
-			return http.StatusBadRequest, errors.New("선택지는 10개까지 둘 수 있어요")
+			return httpError(http.StatusBadRequest, "선택지는 10개까지 둘 수 있어요")
 		}
 		_, err = a.db.Exec(r.Context(), `insert into question_options (question_id, author_id, label) values ($1, $2, $3) on conflict do nothing`,
 			d.ID, u.ID, labels[0])
-		return http.StatusInternalServerError, err
+		return err
 	})
 }
 
 // POST /api/questions/{id}/messages — 같이 정하기 질문 안의 채팅이다. 일반 채팅은 두지 않는다.
-func (a *app) handleAddQuestionMessage(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Body string `json:"body"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	u := currentUser(r)
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		if d.Mode != "together" {
-			return http.StatusBadRequest, errors.New("같이 정하기 질문에서만 대화할 수 있어요")
+			return httpError(http.StatusBadRequest, "같이 정하기 질문에서만 대화할 수 있어요")
 		}
 		text, err := cleanBody(body.Body, messageMaxRunes)
 		if err != nil {
-			return http.StatusBadRequest, err
+			return badRequest(err)
 		}
 		if _, err = a.db.Exec(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, d.ID, u.ID, text); err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
 		a.notifyPartner(u, pushNote{Kind: pushChat, Title: u.Nickname + " · " + clip(d.Title), Body: clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
-		return 0, nil
+		return nil
 	})
 }
 
 // POST /api/questions/{id}/poke — 답하지 않은 상대를 콕 찌른다.
-func (a *app) handlePoke(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		if err := checkPoke(d.PartnerAnswered, d.MyPokeAt, a.now()); err != nil {
-			return http.StatusConflict, err
+			return httpError(http.StatusConflict, err.Error())
 		}
 		_, err := a.db.Exec(r.Context(), `
 			insert into question_pokes (question_id, from_user_id) values ($1, $2)
 			on conflict (question_id, from_user_id) do update set created_at = now()`, d.ID, u.ID)
 		if err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
 		a.notifyPartner(u, pushNote{Kind: pushPoke, Title: u.Nickname, Body: "콕 찔렀어요. 답을 기다리고 있어요: " + clip(d.Title), Path: "/decide/" + d.ID, Thread: "decide"})
-		return 0, nil
+		return nil
 	})
 }
 
 // PUT /api/questions/{id}/pinned — 질문을 목록 맨 위에 고정하거나 푼다. 보관한 질문은 고정하지 않는다.
-func (a *app) handlePinQuestion(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePinQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Pinned bool `json:"pinned"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		if body.Pinned && d.ArchivedAt != nil {
-			return http.StatusBadRequest, errors.New("보관한 질문은 고정할 수 없습니다")
+			return httpError(http.StatusBadRequest, "보관한 질문은 고정할 수 없습니다")
 		}
 		// 이미 고정한 질문을 다시 고정해도 순서를 바꾸지 않는다.
 		_, err := a.db.Exec(r.Context(), `update questions set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id::text = $1`, d.ID, body.Pinned)
 		if err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
-		return 0, nil
+		return nil
 	})
 }
 
 // PUT /api/questions/{id}/archived — 질문을 보관함으로 옮기거나 꺼낸다. 보관하면 고정이 풀린다.
-func (a *app) handleArchiveQuestion(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleArchiveQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Archived bool `json:"archived"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
-	a.withQuestion(w, r, func(d questionDetail) (int, error) {
+	return a.withQuestion(w, r, func(d questionDetail) error {
 		_, err := a.db.Exec(r.Context(), `update questions
 			set archived_at = case when $2 then coalesce(archived_at, now()) end,
 				pinned_at = case when $2 then null else pinned_at end
 			where id::text = $1`, d.ID, body.Archived)
 		if err != nil {
-			return http.StatusInternalServerError, err
+			return err
 		}
-		return 0, nil
+		return nil
 	})
 }
 

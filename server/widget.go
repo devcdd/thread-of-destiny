@@ -42,69 +42,56 @@ var (
 const widgetColorFirst, widgetColorSecond = "#5b7fa6", "#c4697c"
 
 // POST /api/widget/token — 이 기기의 위젯이 쓸 토큰을 새로 준다. 토큰은 해시만 저장해서 다시 볼 수 없다.
-func (a *app) handleCreateWidgetToken(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleCreateWidgetToken(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	if _, err := a.db.Exec(ctx, `insert into widget_tokens (token_hash, user_id) values ($1, $2)`, hashToken(token), u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := a.db.Exec(ctx, `delete from widget_tokens where user_id = $1 and token_hash not in (
 		select token_hash from widget_tokens where user_id = $1 order by created_at desc limit $2)`, u.ID, widgetTokensPerUser); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"token": token})
+	return writeJSON(w, http.StatusOK, map[string]string{"token": token})
 }
 
 // DELETE /api/widget/token — Authorization에 실린 위젯 토큰을 지운다. 로그아웃할 때 화면이 부른다.
-func (a *app) handleDeleteWidgetToken(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteWidgetToken(w http.ResponseWriter, r *http.Request) error {
 	token, err := bearerToken(r.Header.Get("Authorization"))
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, err.Error())
-		return
+		return httpError(http.StatusUnauthorized, err.Error())
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from widget_tokens where token_hash = $1`, hashToken(token)); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // requireWidget은 위젯 토큰으로 들어온 요청을 들인다. 위젯이 주기적으로 부르는 것이라 접속 기록(markActive)에는 넣지 않는다.
-func (a *app) requireWidget(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func (a *app) requireWidget(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		token, err := bearerToken(r.Header.Get("Authorization"))
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, err.Error())
-			return
+			return httpError(http.StatusUnauthorized, err.Error())
 		}
 		var userID string
 		err = a.db.QueryRow(r.Context(), `select user_id::text from widget_tokens where token_hash = $1`, hashToken(token)).Scan(&userID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusUnauthorized, "위젯 토큰이 올바르지 않습니다")
-			return
-		}
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return noRows(err, http.StatusUnauthorized, "위젯 토큰이 올바르지 않습니다")
 		}
 		u, err := a.getUser(r.Context(), userID)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "사용자를 찾지 못했습니다")
-			return
+			return httpError(http.StatusUnauthorized, "사용자를 찾지 못했습니다")
 		}
 		if u.LeavingOn != nil {
-			writeError(w, http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")
-			return
+			return httpError(http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+		return next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	}
 }
 
@@ -218,23 +205,20 @@ type widgetSummary struct {
 }
 
 // GET /api/widget — 위젯들이 그릴 것을 한 번에 준다.
-func (a *app) handleWidgetSummary(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleWidgetSummary(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	now := a.now()
 	res := widgetSummary{Now: now, Today: formatDay(dayOf(now)), Texts: widgetTexts, Links: widgetLinks, RefreshSeconds: widgetRefreshSeconds}
 	if u.CoupleID == nil {
-		writeJSON(w, http.StatusOK, res)
-		return
+		return writeJSON(w, http.StatusOK, res)
 	}
 	ctx := r.Context()
 	partner, err := a.partnerOf(ctx, u)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeJSON(w, http.StatusOK, res)
-		return
+		return writeJSON(w, http.StatusOK, res)
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	res.Linked = true
 	mine, yours := widgetColorFirst, widgetColorSecond
@@ -259,11 +243,10 @@ func (a *app) handleWidgetSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
-	writeJSON(w, http.StatusOK, res)
+	return writeJSON(w, http.StatusOK, res)
 }
 
 func colorOr(color *string, fallback string) string {
@@ -474,16 +457,16 @@ func (b *pokeBursts) take(userID string) int {
 }
 
 // POST /api/widget/poke — 위젯의 콕 찌르기 버튼. 한 번 누른 것을 모아 두었다가 pokeMinInterval 뒤에 한꺼번에 찌른다.
-func (a *app) handleWidgetPoke(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleWidgetPoke(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	if u.CoupleID == nil {
-		writeError(w, http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
-		return
+		return httpError(http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
 	}
 	if a.pokeBursts.add(u.ID) {
 		time.AfterFunc(pokeMinInterval, func() { a.flushWidgetPokes(u.ID) })
 	}
 	w.WriteHeader(http.StatusAccepted)
+	return nil
 }
 
 // flushWidgetPokes는 모아 둔 찌르기를 한 번에 보낸다. 앱에서 방금 찔러서 거절되면 모은 것은 버린다.

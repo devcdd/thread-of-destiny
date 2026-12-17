@@ -220,89 +220,74 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
 // 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨(mine).
-func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	partner, err := a.partnerID(ctx, a.db, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var character, home json.RawMessage
 	var gender, name *string
 	var renames int
 	if err := a.db.QueryRow(ctx, `select character, home, pet_gender, pet_name, (select count(*) from pet_renames where user_id = users.id)
 		from users where id = $1`, partner).Scan(&character, &home, &gender, &name, &renames); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	cares, err := a.petCares(ctx, a.db, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	owned, err := ownedItemsOf(ctx, a.db, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 상대가 키우는 내 캐릭터의 옷장. 선물은 여기로 가서, 여기 없는 것만 선물할 수 있다.
 	myOwned, err := ownedItemsOf(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 내 캐릭터는 상대가 돌봐서 나는 게이지만 본다.
 	var myCharacter, myHome json.RawMessage
 	var myGender, myName *string
 	if err := a.db.QueryRow(ctx, `select character, home, pet_gender, pet_name from users where id = $1`, u.ID).Scan(&myCharacter, &myHome, &myGender, &myName); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	myCares, err := a.petCares(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	history, err := petHistoryOf(ctx, a.db, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	myHistory, err := petHistoryOf(ctx, a.db, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	partnerMood, err := a.petMoodOf(ctx, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	myMood, err := a.petMoodOf(ctx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	affection, err := petAffectionOf(ctx, a.db, partner, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	myAffection, err := petAffectionOf(ctx, a.db, u.ID, false)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	fever, err := a.feverToday(ctx, *u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if fever != nil {
 		affection.Fever, myAffection.Fever = fever.Title, fever.Title
@@ -328,22 +313,20 @@ func (a *app) handleGetPet(w http.ResponseWriter, r *http.Request) {
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.cfg.DevLogin
-	writeJSON(w, http.StatusOK, state)
+	return writeJSON(w, http.StatusOK, state)
 }
 
 // POST /api/pet/care — 상대 캐릭터를 돌본다. action은 petActions의 키다(밥 feed, 간식 snack, 재우기 sleep, 산책 walk, 노래 sing, 안아주기 hug, 쓰다듬기 pat, 사랑해 love).
-func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Action string `json:"action"`
 		Count  int    `json:"count"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	if _, ok := petActions[body.Action]; !ok {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("모르는 돌보기입니다: %q", body.Action))
-		return
+		return httpError(http.StatusBadRequest, fmt.Sprintf("모르는 돌보기입니다: %q", body.Action))
 	}
 	count := min(max(body.Count, 1), maxCareCount)
 	if petActions[body.Action] > 0 {
@@ -353,35 +336,29 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	fever, err := a.feverToday(ctx, *u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 두 기기에서 동시에 눌러도 쿨다운을 한 번만 통과하게 캐릭터 주인 행을 잠근다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, partner); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	cares, err := a.petCares(ctx, tx, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	now := a.now()
 	// 개발 모드에서는 반응과 배경을 바로 다시 보려고 대기 시간을 건너뛴다.
 	if !a.cfg.DevLogin && petWaitOf(cares, body.Action, now) > 0 {
-		writeError(w, http.StatusConflict, petBusyMessages[body.Action])
-		return
+		return httpError(http.StatusConflict, petBusyMessages[body.Action])
 	}
 	before := petStatsOf(cares, now)
 	for range count {
@@ -394,51 +371,45 @@ func (a *app) handlePetCare(w http.ResponseWriter, r *http.Request) {
 	if _, err := tx.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at, xp)
 		select $1, $2, $3, $4, case when g = 1 then $6 else 0 end from generate_series(1, $5) g`,
 		u.ID, partner, body.Action, now, count, xp); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	history, err := petHistoryOf(ctx, tx, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	affection, err := petAffectionOf(ctx, tx, partner, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if fever != nil {
 		affection.Fever = fever.Title
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	state := petStateOf(cares, now)
 	state["history"] = history
 	state["affection"] = affection
-	writeJSON(w, http.StatusOK, state)
+	return writeJSON(w, http.StatusOK, state)
 }
 
 // POST /api/pet/dev/drain — 개발 서버에서만 연다. 상대(whose=partner)나 내(mine) 캐릭터의 게이지 하나를
 // 0으로 내린다. 그 게이지를 올린 최근 하루의 돌봄 기록을 하루 전으로 옮겨서, 통계의 횟수는 그대로 둔다.
-func (a *app) handleDevDrainPet(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDevDrainPet(w http.ResponseWriter, r *http.Request) error {
 	if !a.cfg.DevLogin {
 		http.NotFound(w, r)
-		return
+		return nil
 	}
 	var body struct {
 		Whose string `json:"whose"`
 		Gauge string `json:"gauge"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	actions, ok := petGaugeActions[body.Gauge]
 	if !ok || (body.Whose != "partner" && body.Whose != "mine") {
-		writeError(w, http.StatusBadRequest, "whose는 partner나 mine, gauge는 fullness, energy, happiness 가운데 하나여야 합니다")
-		return
+		return httpError(http.StatusBadRequest, "whose는 partner나 mine, gauge는 fullness, energy, happiness 가운데 하나여야 합니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
@@ -446,15 +417,13 @@ func (a *app) handleDevDrainPet(w http.ResponseWriter, r *http.Request) {
 	if body.Whose == "partner" {
 		partner, err := a.partnerID(ctx, a.db, u)
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		target = partner
 	}
 	if _, err := a.db.Exec(ctx, `update pet_cares set created_at = created_at - interval '24 hours'
 		where to_user_id = $1 and action = any($2) and created_at > $3`, target, actions, a.now().Add(-24*time.Hour)); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

@@ -21,38 +21,33 @@ func isCharacterObject(raw json.RawMessage) bool {
 
 // PUT /api/couple/partner-character — 상대의 캐릭터를 꾸민다. 내 캐릭터는 상대가 꾸며 준다.
 // 상점 옷은 상대 캐릭터의 옷장에 있는 것만 입힐 수 있다.
-func (a *app) handlePutPartnerCharacter(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutPartnerCharacter(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Character json.RawMessage `json:"character"`
 	}
 	if err := readJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Character) {
-		writeError(w, http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	partner, err := a.partnerID(ctx, a.db, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	worn, err := wornItemsOf(body.Character)
 	colors, colorErr := wornColorsOf(body.Character)
 	if err != nil || colorErr != nil {
-		writeError(w, http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
 	}
 	worn = append(worn, colors...)
 	owned, err := ownedItemsOf(ctx, a.db, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 색을 상점에서 팔기 전부터 입던 색은 사지 않아도 계속 입게 둔다. 다른 곳만 고쳐 저장해도 막히지 않는다.
 	var current json.RawMessage
 	if err := a.db.QueryRow(ctx, `select character from users where id = $1`, partner).Scan(&current); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if current != nil {
 		if keep, err := wornColorsOf(current); err == nil {
@@ -62,12 +57,10 @@ func (a *app) handlePutPartnerCharacter(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if missing := missingItemsOf(worn, owned); len(missing) > 0 {
-		writeError(w, http.StatusConflict, "아직 사지 않은 옷이 있어요. 상점에서 먼저 사 주세요")
-		return
+		return httpError(http.StatusConflict, "아직 사지 않은 옷이 있어요. 상점에서 먼저 사 주세요")
 	}
 	if _, err := a.db.Exec(ctx, `update users set character = $2 where id = $1`, partner, []byte(body.Character)); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]json.RawMessage{"character": body.Character})
+	return writeJSON(w, http.StatusOK, map[string]json.RawMessage{"character": body.Character})
 }

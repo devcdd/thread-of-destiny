@@ -21,9 +21,9 @@ func liveRequestFrom(t *testing.T, a *app, u user, device, method, body string) 
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
 	if method == http.MethodDelete {
-		a.handleStopLive(rec, r)
+		handler(a.handleStopLive).ServeHTTP(rec, r)
 	} else {
-		a.handleShareLive(rec, r)
+		handler(a.handleShareLive).ServeHTTP(rec, r)
 	}
 	return rec.Code
 }

@@ -50,11 +50,10 @@ func (a *app) seedPatchNotes(ctx context.Context) error {
 }
 
 // GET /api/patch-notes — 로그인 없이 연다. 새것이 앞에 온다.
-func (a *app) handleListPatchNotes(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleListPatchNotes(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.db.Query(r.Context(), `select day, items from patch_notes order by day desc`)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	notes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (patchNote, error) {
 		var (
@@ -66,13 +65,12 @@ func (a *app) handleListPatchNotes(w http.ResponseWriter, r *http.Request) {
 		return n, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if notes == nil {
 		notes = []patchNote{}
 	}
-	writeJSON(w, http.StatusOK, notes)
+	return writeJSON(w, http.StatusOK, notes)
 }
 
 const (
@@ -103,49 +101,39 @@ func cleanPatchNoteItems(items []string) ([]string, error) {
 }
 
 // PUT /api/admin/patch-notes/{day} — 그날 패치노트를 새로 쓰거나 통째로 바꾼다.
-func (a *app) handleAdminPutPatchNote(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminPutPatchNote(w http.ResponseWriter, r *http.Request) error {
 	d, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	var body struct {
 		Items []string `json:"items"`
 	}
 	if err := readJSON(r, &body, 64<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	items, err := cleanPatchNoteItems(body.Items)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	if _, err := a.db.Exec(r.Context(), `insert into patch_notes (day, items) values ($1, $2)
 		on conflict (day) do update set items = excluded.items, updated_at = now()`, d, items); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.logAdminAction(r, "patch-note-save", "", formatDay(d))
-	writeJSON(w, http.StatusOK, patchNote{Day: formatDay(d), Items: items})
+	return writeJSON(w, http.StatusOK, patchNote{Day: formatDay(d), Items: items})
 }
 
 // DELETE /api/admin/patch-notes/{day}
-func (a *app) handleAdminDeletePatchNote(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminDeletePatchNote(w http.ResponseWriter, r *http.Request) error {
 	d, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	tag, err := a.db.Exec(r.Context(), `delete from patch_notes where day = $1`, d)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "그날 패치노트가 없습니다")
-		return
+	if err := affected(tag, err, "그날 패치노트가 없습니다"); err != nil {
+		return err
 	}
 	a.logAdminAction(r, "patch-note-delete", "", formatDay(d))
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

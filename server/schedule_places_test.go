@@ -16,9 +16,9 @@ func scheduleRequest(t *testing.T, a *app, u user, method, id, body string) (int
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
 	if method == http.MethodPut {
-		a.handleUpdateSchedule(rec, r)
+		handler(a.handleUpdateSchedule).ServeHTTP(rec, r)
 	} else {
-		a.handleCreateSchedule(rec, r)
+		handler(a.handleCreateSchedule).ServeHTTP(rec, r)
 	}
 	var s schedule
 	if rec.Code < 300 {
@@ -34,7 +34,7 @@ func schedulePlaces(t *testing.T, a *app, u user) []schedule {
 	r := httptest.NewRequest(http.MethodGet, "/api/schedules/places", nil)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
-	a.handleListSchedulePlaces(rec, r)
+	handler(a.handleListSchedulePlaces).ServeHTTP(rec, r)
 	var body struct{ Schedules []schedule }
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("장소 일정 목록: %d %s", rec.Code, rec.Body)

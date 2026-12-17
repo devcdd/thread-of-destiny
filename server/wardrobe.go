@@ -220,46 +220,39 @@ func ownedList(owned map[string]bool) []string {
 
 // POST /api/pet/items — 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다.
 // gift가 참이면 상대가 키우는 내 캐릭터의 옷장에 넣고 입히지는 않는다. 상대에게 선물 팝업과 푸시가 간다. owned는 어느 쪽이든 내가 키우는 상대 캐릭터의 옷장이다.
-func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		ID   string `json:"id"`
 		Gift bool   `json:"gift"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	item, ok := findShopItem(body.ID)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "상점에 없는 옷입니다")
-		return
+		return httpError(http.StatusBadRequest, "상점에 없는 옷입니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 선물 사기와 같이 산 사람 행을 잠가서 두 번 눌러도 같은 실타래를 겹쳐 쓰지 않게 한다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, tx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if points < item.Price {
-		writeError(w, http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
-		return
+		return httpError(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
 	}
 	partner, err := a.partnerID(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	// 구매하기는 내가 키우는 상대 캐릭터의 옷장에 넣는다. 선물하기는 상대가 키우는 내 캐릭터의 옷장에 넣어서, 상대가 골라 입히게 한다.
 	owner := partner
@@ -269,43 +262,36 @@ func (a *app) handleBuyCharacterItem(w http.ResponseWriter, r *http.Request) {
 	tag, err := tx.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, $3, $4) on conflict (user_id, item) do nothing`,
 		owner, u.ID, item.ID, item.Price)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if tag.RowsAffected() == 0 {
 		if body.Gift {
-			writeError(w, http.StatusConflict, "이미 받은 적이 있는 거라 선물할 수 없어요")
-		} else {
-			writeError(w, http.StatusConflict, "이미 옷장에 있는 옷이에요")
+			return httpError(http.StatusConflict, "이미 받은 적이 있는 거라 선물할 수 없어요")
 		}
-		return
+		return httpError(http.StatusConflict, "이미 옷장에 있는 옷이에요")
 	}
 	// 담은 것을 하나씩 사므로, 받은 사람이 아직 열지 않은 선물이 이미 있으면 푸시는 다시 보내지 않는다.
 	notify := false
 	if body.Gift {
 		if err := tx.QueryRow(ctx, `select not exists (select 1 from pet_item_gifts where from_user_id = $1 and to_user_id = $2 and seen_at is null)`,
 			u.ID, partner).Scan(&notify); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if _, err := tx.Exec(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, $3)`, u.ID, partner, item.ID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	owned, err := ownedItemsOf(ctx, tx, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if notify {
 		a.notifyPartner(u, pushNote{Kind: pushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요", Path: "/gifts/pet", Thread: "gift"})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
+	return writeJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
 }
 
 // homeItemsOf는 방 꾸미기 값에서 쓰고 있는 상품 id(벽지, 무늬, 바닥, 커튼, 가구)를 뽑는다. 비어 있는 칸은 기본값이라 건너뛴다.
@@ -334,39 +320,33 @@ func homeItemsOf(raw json.RawMessage) ([]string, error) {
 
 // PUT /api/couple/partner-home — 상대 캐릭터의 방을 꾸민다. 벽지, 바닥, 커튼, 가구 모두 무료이거나 상대 옷장에 있는 것만 쓴다.
 // 벽지와 바닥 같은 값은 화면이 그릴 때 다시 거른다.
-func (a *app) handlePutPartnerHome(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutPartnerHome(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Home json.RawMessage `json:"home"`
 	}
 	if err := readJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Home) {
-		writeError(w, http.StatusBadRequest, "방을 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "방을 읽지 못했습니다")
 	}
 	placed, err := homeItemsOf(body.Home)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "방을 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "방을 읽지 못했습니다")
 	}
 	ctx := r.Context()
 	partner, err := a.partnerID(ctx, a.db, currentUser(r))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	owned, err := ownedItemsOf(ctx, a.db, partner)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if missing := missingItemsOf(placed, owned); len(missing) > 0 {
-		writeError(w, http.StatusConflict, "아직 사지 않은 꾸미기가 있어요. 상점에서 먼저 사 주세요")
-		return
+		return httpError(http.StatusConflict, "아직 사지 않은 꾸미기가 있어요. 상점에서 먼저 사 주세요")
 	}
 	if _, err := a.db.Exec(ctx, `update users set home = $2 where id = $1`, partner, []byte(body.Home)); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
+	return writeJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
 }
 
 // 받은 사람이 아직 열어 보지 않은 연인 키우기 선물 하나. item은 상품 id(예: hat:catears)다.

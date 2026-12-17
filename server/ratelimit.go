@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net/http"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -48,10 +46,4 @@ func (l *rateLimiter) allow(key string, now time.Time) (time.Duration, bool) {
 		}
 	}
 	return 0, true
-}
-
-// tooManyRequests는 Retry-After(초)를 붙여 429로 답한다.
-func tooManyRequests(w http.ResponseWriter, wait time.Duration, message string) {
-	w.Header().Set("Retry-After", strconv.Itoa(max(1, int((wait+time.Second-1)/time.Second))))
-	writeError(w, http.StatusTooManyRequests, message)
 }

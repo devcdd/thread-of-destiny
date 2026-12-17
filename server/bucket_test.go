@@ -19,13 +19,13 @@ func bucketRequest(t *testing.T, a *app, u user, method, id, body string) (int, 
 	rec := httptest.NewRecorder()
 	switch method {
 	case http.MethodPost:
-		a.handleCreateBucket(rec, r)
+		handler(a.handleCreateBucket).ServeHTTP(rec, r)
 	case http.MethodPut:
-		a.handleUpdateBucket(rec, r)
+		handler(a.handleUpdateBucket).ServeHTTP(rec, r)
 	case http.MethodPatch:
-		a.handleDoneBucket(rec, r)
+		handler(a.handleDoneBucket).ServeHTTP(rec, r)
 	default:
-		a.handleDeleteBucket(rec, r)
+		handler(a.handleDeleteBucket).ServeHTTP(rec, r)
 	}
 	var item bucketSaved
 	if rec.Code == http.StatusOK || rec.Code == http.StatusCreated {
@@ -41,7 +41,7 @@ func listedFoods(t *testing.T, a *app, u user) []foodItem {
 	r := httptest.NewRequest(http.MethodGet, "/api/foods", nil)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
-	a.handleListFoods(rec, r)
+	handler(a.handleListFoods).ServeHTTP(rec, r)
 	var body struct {
 		Items []foodItem `json:"items"`
 	}

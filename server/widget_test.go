@@ -126,13 +126,13 @@ func TestPokeBursts(t *testing.T) {
 	}
 }
 
-func widgetRequest(a *app, method, path, token string, h http.HandlerFunc) *httptest.ResponseRecorder {
+func widgetRequest(a *app, method, path, token string, h handler) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, nil)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	rec := httptest.NewRecorder()
-	h(rec, req)
+	h.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -140,7 +140,7 @@ func issueWidgetToken(t *testing.T, a *app, u user) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/widget/token", nil)
 	rec := httptest.NewRecorder()
-	a.handleCreateWidgetToken(rec, req.WithContext(context.WithValue(req.Context(), ctxKey{}, u)))
+	handler(a.handleCreateWidgetToken).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), ctxKey{}, u)))
 	var body struct {
 		Token string `json:"token"`
 	}

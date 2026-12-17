@@ -19,7 +19,7 @@ const (
 	foodMemoMaxRunes = 100
 )
 
-var errFoodNotFound = errors.New("음식을 찾지 못했습니다")
+const foodNotFound = "음식을 찾지 못했습니다"
 
 // 편집 화면에 보이는 순서. apps/web/src/features/foods/foods.ts의 FOOD_CATEGORIES와 같다.
 var foodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
@@ -178,13 +178,11 @@ func (c cleanFood) placeArgs() []any {
 	return []any{c.place.Label, c.place.Address, c.place.Lat, c.place.Lng}
 }
 
-func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFood, ok bool) {
+func (a *app) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	var body foodInput
 	if err := readJSON(r, &body, 4<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return in, false
+		return in, err
 	}
-	var err error
 	in.name, err = cleanFoodName(body.Name)
 	if err == nil {
 		in.memo, err = cleanFoodMemo(body.Memo)
@@ -200,10 +198,9 @@ func (a *app) readFoodInput(w http.ResponseWriter, r *http.Request) (in cleanFoo
 		in.place, err = cleanPickedPlace(body.Place)
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return in, false
+		return in, badRequest(err)
 	}
-	return in, true
+	return in, nil
 }
 
 func isUniqueViolation(err error) bool {
@@ -216,47 +213,45 @@ func foodEatenNote(u user, name string) pushNote {
 }
 
 // GET /api/foods — 담은 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
-func (a *app) handleListFoods(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleListFoods(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.db.Query(r.Context(), `select `+foodCols+` from food_items f where f.couple_id = $1 order by f.created_at, f.id`, currentUser(r).CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (foodItem, error) { return scanFood(row) })
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 // POST /api/foods — 먹은 날을 같이 보내면 이미 먹은 음식으로 담는다.
-func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) {
-	in, ok := a.readFoodInput(w, r)
-	if !ok {
-		return
+func (a *app) handleCreateFood(w http.ResponseWriter, r *http.Request) error {
+	in, err := a.readFoodInput(r)
+	if err != nil {
+		return err
 	}
 	name, eatenOn := in.name, in.eatenOn
 	u := currentUser(r)
 	item, err := scanFood(a.db.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10) returning `+foodCols,
 		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.placeArgs()...)...))
-	if !a.respondFoodError(w, r, err) {
-		return
+	if err != nil {
+		return foodError(err)
 	}
 	note := pushNote{Kind: pushFood, Title: u.Nickname + "님이 먹고 싶은 음식을 담았어요", Body: clip(name), Path: "/gifts/foods", Thread: "food"}
 	if eatenOn != nil {
 		note = foodEatenNote(u, name)
 	}
 	a.notifyPartner(u, note)
-	writeJSON(w, http.StatusCreated, item)
+	return writeJSON(w, http.StatusCreated, item)
 }
 
 // PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 안 먹은 음식에 먹은 날을 처음 적을 때만 상대에게 알린다.
-func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) {
-	in, ok := a.readFoodInput(w, r)
-	if !ok {
-		return
+func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) error {
+	in, err := a.readFoodInput(r)
+	if err != nil {
+		return err
 	}
 	name := in.name
 	u := currentUser(r)
@@ -268,73 +263,59 @@ func (a *app) handleUpdateFood(w http.ResponseWriter, r *http.Request) {
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
 		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.placeArgs()...)...), &newlyEaten)
-	if !a.respondFoodError(w, r, err) {
-		return
+	if err != nil {
+		return foodError(err)
 	}
 	if newlyEaten {
 		a.notifyPartner(u, foodEatenNote(u, name))
 	}
-	writeJSON(w, http.StatusOK, item)
+	return writeJSON(w, http.StatusOK, item)
 }
 
-// respondFoodError는 err가 있으면 답을 쓰고 false를 돌려준다.
-func (a *app) respondFoodError(w http.ResponseWriter, r *http.Request, err error) bool {
-	switch {
-	case err == nil:
-		return true
-	case errors.Is(err, pgx.ErrNoRows):
-		writeError(w, http.StatusNotFound, errFoodNotFound.Error())
-	case isUniqueViolation(err):
-		writeError(w, http.StatusConflict, "이미 먹도감에 있는 음식입니다")
-	default:
-		a.internalError(w, r, err)
+// foodError는 음식을 쓰다 난 오류를 화면에 보여 줄 답으로 바꾼다.
+func foodError(err error) error {
+	if isUniqueViolation(err) {
+		return httpError(http.StatusConflict, "이미 먹도감에 있는 음식입니다")
 	}
-	return false
+	return notFound(err, foodNotFound)
 }
 
 // DELETE /api/foods/{id}
-func (a *app) handleDeleteFood(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteFood(w http.ResponseWriter, r *http.Request) error {
 	var photoID *string
 	err := a.db.QueryRow(r.Context(), `delete from food_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
 		r.PathValue("id"), currentUser(r).CoupleID).Scan(&photoID)
-	if !a.respondFoodError(w, r, err) {
-		return
+	if err != nil {
+		return foodError(err)
 	}
 	if photoID != nil {
 		a.removePhotoFiles(*photoID)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // POST /api/foods/{id}/photo — 본문은 사진 원본 바이트 그대로다. 사진은 한 장이라 이미 있으면 바꾼다.
-func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	id, coupleID := r.PathValue("id"), currentUser(r).CoupleID
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 음식이 있는지와 먹었는지 먼저 본다.
 	var eaten bool
 	err := a.db.QueryRow(ctx, `select eaten_on is not null from food_items where id::text = $1 and couple_id = $2`, id, coupleID).Scan(&eaten)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, errFoodNotFound.Error())
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, foodNotFound)
 	}
 	// 사진은 같이 먹은 기록이라 아직 안 먹은 음식에는 넣지 않는다.
 	if !eaten {
-		writeError(w, http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있습니다")
-		return
+		return httpError(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있습니다")
 	}
-	processed, ok := a.receivePhoto(w, r, foodPhotoSide)
-	if !ok {
-		return
+	processed, err := a.receivePhoto(w, r, foodPhotoSide)
+	if err != nil {
+		return err
 	}
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var oldPhotoID *string
@@ -342,35 +323,33 @@ func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) {
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`,
 		id, coupleID, processed.width, processed.height, len(processed.full)+len(processed.thumb)), &oldPhotoID)
-	if !a.respondFoodError(w, r, err) {
-		return
+	if err != nil {
+		return foodError(err)
 	}
 	if err := a.writePhotoFiles(item.Photo.ID, processed); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.removePhotoFiles(item.Photo.ID)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if oldPhotoID != nil {
 		a.removePhotoFiles(*oldPhotoID)
 	}
-	writeJSON(w, http.StatusOK, item)
+	return writeJSON(w, http.StatusOK, item)
 }
 
 // DELETE /api/foods/{id}/photo
-func (a *app) handleDeleteFoodPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	var oldPhotoID *string
 	item, err := scanFood(a.db.QueryRow(r.Context(), `update food_items f set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`, r.PathValue("id"), currentUser(r).CoupleID), &oldPhotoID)
-	if !a.respondFoodError(w, r, err) {
-		return
+	if err != nil {
+		return foodError(err)
 	}
 	if oldPhotoID != nil {
 		a.removePhotoFiles(*oldPhotoID)
 	}
-	writeJSON(w, http.StatusOK, item)
+	return writeJSON(w, http.StatusOK, item)
 }

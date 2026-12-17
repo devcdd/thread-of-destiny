@@ -110,7 +110,7 @@ func TestGetVoiceServesOnlyVoiceFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/voices/{file}", a.handleGetVoice)
+	mux.Handle("GET /api/voices/{file}", handler(a.handleGetVoice))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/voices/"+id+".m4a", nil)

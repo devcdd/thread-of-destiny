@@ -182,27 +182,24 @@ func (a *app) fillNext(ctx context.Context, s *specialDay, today day) error {
 }
 
 // GET /api/admin/special-days — 기념일 목록과, 천문연에서 받아 둔 이름 목록. 이름 목록에서 골라 음력 날을 넣는다.
-func (a *app) handleAdminListSpecialDays(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminListSpecialDays(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	list, err := a.loadSpecialDays(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	rows, err := a.db.Query(ctx, `select distinct name from observance_dates order by name`)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if names == nil {
 		names = []string{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days": list, "sourceNames": names})
+	return writeJSON(w, http.StatusOK, map[string]any{"days": list, "sourceNames": names})
 }
 
 type specialDayInput struct {
@@ -239,88 +236,72 @@ func (in *specialDayInput) clean() error {
 	return nil
 }
 
-func readSpecialDayInput(w http.ResponseWriter, r *http.Request) (specialDayInput, bool) {
+const specialDayNotFound = "기념일을 찾지 못했습니다"
+
+func readSpecialDayInput(r *http.Request) (specialDayInput, error) {
 	var in specialDayInput
 	if err := readJSON(r, &in, 4<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return in, false
+		return in, err
 	}
 	if err := in.clean(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return in, false
+		return in, badRequest(err)
 	}
-	return in, true
+	return in, nil
 }
 
-func (a *app) writeSpecialDay(w http.ResponseWriter, r *http.Request, status int, id string) {
+func (a *app) writeSpecialDay(w http.ResponseWriter, r *http.Request, status int, id string) error {
 	ctx := r.Context()
 	var s specialDay
 	err := a.db.QueryRow(ctx, `select `+specialDayCols+` from special_days where id::text = $1`, id).Scan(&s.ID, &s.Name, &s.Month, &s.Day, &s.SourceName, &s.Enabled)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "기념일을 찾지 못했습니다")
-		return
-	}
 	if err == nil {
 		err = a.fillNext(ctx, &s, dayOf(a.now()))
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, specialDayNotFound)
 	}
-	writeJSON(w, status, s)
+	return writeJSON(w, status, s)
 }
 
 // POST /api/admin/special-days
-func (a *app) handleAdminCreateSpecialDay(w http.ResponseWriter, r *http.Request) {
-	in, ok := readSpecialDayInput(w, r)
-	if !ok {
-		return
+func (a *app) handleAdminCreateSpecialDay(w http.ResponseWriter, r *http.Request) error {
+	in, err := readSpecialDayInput(r)
+	if err != nil {
+		return err
 	}
 	enabled := in.Enabled == nil || *in.Enabled
 	var id string
 	if err := a.db.QueryRow(r.Context(), `insert into special_days (name, month, day, source_name, enabled) values ($1, $2, $3, $4, $5) returning id::text`,
 		in.Name, in.Month, in.Day, in.SourceName, enabled).Scan(&id); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.logAdminAction(r, "special-day-save", "", in.Name)
-	a.writeSpecialDay(w, r, http.StatusCreated, id)
+	return a.writeSpecialDay(w, r, http.StatusCreated, id)
 }
 
 // PUT /api/admin/special-days/{id} — 이름, 날짜, 켜고 끄기를 통째로 바꾼다. enabled를 빼면 그대로 둔다.
-func (a *app) handleAdminUpdateSpecialDay(w http.ResponseWriter, r *http.Request) {
-	in, ok := readSpecialDayInput(w, r)
-	if !ok {
-		return
+func (a *app) handleAdminUpdateSpecialDay(w http.ResponseWriter, r *http.Request) error {
+	in, err := readSpecialDayInput(r)
+	if err != nil {
+		return err
 	}
 	id := r.PathValue("id")
 	tag, err := a.db.Exec(r.Context(), `update special_days set name = $2, month = $3, day = $4, source_name = $5, enabled = coalesce($6, enabled)
 		where id::text = $1`, id, in.Name, in.Month, in.Day, in.SourceName, in.Enabled)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "기념일을 찾지 못했습니다")
-		return
+	if err := affected(tag, err, specialDayNotFound); err != nil {
+		return err
 	}
 	a.logAdminAction(r, "special-day-save", "", in.Name)
-	a.writeSpecialDay(w, r, http.StatusOK, id)
+	return a.writeSpecialDay(w, r, http.StatusOK, id)
 }
 
 // DELETE /api/admin/special-days/{id}
-func (a *app) handleAdminDeleteSpecialDay(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminDeleteSpecialDay(w http.ResponseWriter, r *http.Request) error {
 	id := r.PathValue("id")
 	var name string
 	err := a.db.QueryRow(r.Context(), `delete from special_days where id::text = $1 returning name`, id).Scan(&name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "기념일을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, specialDayNotFound)
 	}
 	a.logAdminAction(r, "special-day-delete", "", name)
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

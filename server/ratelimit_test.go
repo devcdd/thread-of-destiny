@@ -33,7 +33,7 @@ func TestRateLimiter(t *testing.T) {
 
 func TestTooManyRequests(t *testing.T) {
 	rec := httptest.NewRecorder()
-	tooManyRequests(rec, 1500*time.Millisecond, "잠시 뒤에")
+	respondError(rec, httptest.NewRequest(http.MethodGet, "/", nil), tooManyRequests(1500*time.Millisecond, "잠시 뒤에"))
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "2" {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Retry-After"))
 	}

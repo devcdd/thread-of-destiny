@@ -68,21 +68,19 @@ type weatherCache struct {
 
 // GET /api/map/weather — 두 사람이 있는 곳의 지금 날씨. 위치 공유를 켠 사람은 공유 중인 위치로, 아니면 등록 위치로 본다.
 // 내 공유 위치는 mine=live일 때만 쓴다. 공유를 끄는 요청과 엇갈려 지워지기 전의 위치를 쓰지 않게 화면이 정한다.
-func (a *app) handleGetWeather(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetWeather(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	now := a.now()
 	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	mine := spotOf(locations.Mine)
 	if r.URL.Query().Get("mine") == "live" {
 		live, err := myLiveOf(ctx, a.db, u, now)
 		if err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if live != nil {
 			mine = &weatherSpot{live.Lat, live.Lng}
@@ -91,13 +89,12 @@ func (a *app) handleGetWeather(w http.ResponseWriter, r *http.Request) {
 	partner := spotOf(locations.Partner)
 	live, err := partnerLiveOf(ctx, a.db, u, now)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if live != nil {
 		partner = &weatherSpot{live.Lat, live.Lng}
 	}
-	writeJSON(w, http.StatusOK, coupleWeather{Mine: a.weatherAt(ctx, mine, now), Partner: a.weatherAt(ctx, partner, now)})
+	return writeJSON(w, http.StatusOK, coupleWeather{Mine: a.weatherAt(ctx, mine, now), Partner: a.weatherAt(ctx, partner, now)})
 }
 
 type weatherSpot struct{ lat, lng float64 }

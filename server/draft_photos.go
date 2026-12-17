@@ -62,93 +62,75 @@ func draftPhotoRoom(ctx context.Context, q queryer, userID string, d day) (strin
 
 // POST /api/days/{day}/draft/photos — 그날 글에 붙일 사진을 미리 올려 둔다. 본문은 사진 원본 바이트 그대로다.
 // 올려 둔 사진은 나만 보고, 글을 남기거나 고칠 때 글에 붙는다.
-func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	startedOn, err := a.startedOn(ctx, *u.CoupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := checkWritableDay(target, dayOf(a.now()), startedOn); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 자리가 있는지 먼저 본다.
 	if full, err := draftPhotoRoom(ctx, a.db, u.ID, target); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	} else if full != "" {
-		writeError(w, http.StatusConflict, full)
-		return
+		return httpError(http.StatusConflict, full)
 	}
-	processed, ok := a.receivePhoto(w, r, photoFullSide)
-	if !ok {
-		return
+	processed, err := a.receivePhoto(w, r, photoFullSide)
+	if err != nil {
+		return err
 	}
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 여러 장을 동시에 올려도 정한 수를 넘지 않게 사용자 행을 잠그고 다시 센다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if full, err := draftPhotoRoom(ctx, tx, u.ID, target); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	} else if full != "" {
-		writeError(w, http.StatusConflict, full)
-		return
+		return httpError(http.StatusConflict, full)
 	}
 	p := photo{Width: processed.width, Height: processed.height}
 	if err := tx.QueryRow(ctx, `insert into draft_photos (user_id, day, width, height, bytes) values ($1, $2, $3, $4, $5) returning id::text`,
 		u.ID, target, processed.width, processed.height, len(processed.full)+len(processed.thumb)).Scan(&p.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := a.writePhotoFiles(p.ID, processed); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.removePhotoFiles(p.ID)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	p.URL, p.ThumbURL = photoURLs(p.ID)
-	writeJSON(w, http.StatusOK, p)
+	return writeJSON(w, http.StatusOK, p)
 }
 
 // DELETE /api/days/{day}/draft/photos/{photoId} — 미리 올려 둔 사진을 뺀다.
-func (a *app) handleDeleteDraftPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteDraftPhoto(w http.ResponseWriter, r *http.Request) error {
 	target, err := parseDay(r.PathValue("day"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	var id string
 	err = a.db.QueryRow(r.Context(), `delete from draft_photos where id::text = $1 and user_id = $2 and day = $3 returning id::text`,
 		r.PathValue("photoId"), currentUser(r).ID, target).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "사진을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "사진을 찾지 못했습니다")
 	}
 	a.removePhotoFiles(id)
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // attachDraftPhotos는 글을 남기거나 고칠 때 removeIDs의 사진을 글에서 빼고, 미리 올려 둔 사진 가운데 draftIDs만 글에 붙인다.

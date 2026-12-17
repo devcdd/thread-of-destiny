@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func pullRequest(t *testing.T, a *app, u user, path, id, body string, handler func(http.ResponseWriter, *http.Request)) int {
+func pullRequest(t *testing.T, a *app, u user, path, id, body string, h handler) int {
 	t.Helper()
 	if path == "" {
 		path = "/"
@@ -17,7 +17,7 @@ func pullRequest(t *testing.T, a *app, u user, path, id, body string, handler fu
 	r.SetPathValue("id", id)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
-	handler(rec, r)
+	h.ServeHTTP(rec, r)
 	return rec.Code
 }
 

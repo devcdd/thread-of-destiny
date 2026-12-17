@@ -89,51 +89,43 @@ func (a *app) removeVoiceFiles(files []voiceFile) {
 }
 
 // POST /api/entries/{id}/comments/voice?ms=12345&wave=... — 본문은 녹음 파일 그대로다. ms는 화면이 잰 녹음 길이고 wave는 음량 막대다.
-func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	ms, err := strconv.Atoi(r.URL.Query().Get("ms"))
 	if err != nil || ms <= 0 || ms > voiceMaxMs {
-		writeError(w, http.StatusBadRequest, "녹음 길이가 맞지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "녹음 길이가 맞지 않습니다")
 	}
 	wave, err := parseVoiceWave(r.URL.Query().Get("wave"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "녹음 파형이 맞지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "녹음 파형이 맞지 않습니다")
 	}
 	// 2MB를 다 받은 뒤에 막으면 아까워서, 우리 둘의 글인지 먼저 본다.
 	var exists bool
 	if err := a.db.QueryRow(ctx, `select exists (select 1 from entries e join users w on w.id = e.user_id where e.id::text = $1 and w.couple_id = $2)`,
 		r.PathValue("id"), u.CoupleID).Scan(&exists); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !exists {
-		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
-		return
+		return httpError(http.StatusNotFound, "글을 찾지 못했습니다")
 	}
 
 	var buf bytes.Buffer
 	_, err = buf.ReadFrom(http.MaxBytesReader(w, r.Body, voiceMaxBytes))
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("음성 댓글은 %dMB까지 올릴 수 있습니다", voiceMaxBytes>>20))
-		return
+		return httpError(http.StatusRequestEntityTooLarge, fmt.Sprintf("음성 댓글은 %dMB까지 올릴 수 있습니다", voiceMaxBytes>>20))
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "녹음을 받지 못했습니다. 다시 보내 주세요")
-		return
+		return httpError(http.StatusBadRequest, "녹음을 받지 못했습니다. 다시 보내 주세요")
 	}
 	ext, ok := sniffVoice(buf.Bytes())
 	if !ok {
-		writeError(w, http.StatusUnsupportedMediaType, "이 형식의 녹음은 올릴 수 없습니다")
-		return
+		return httpError(http.StatusUnsupportedMediaType, "이 형식의 녹음은 올릴 수 없습니다")
 	}
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var (
@@ -149,34 +141,26 @@ func (a *app) handleAddVoiceComment(w http.ResponseWriter, r *http.Request) {
 			(select e.day from entries e where e.id = comments.entry_id), (select e.user_id::text from entries e where e.id = comments.entry_id)`,
 		r.PathValue("id"), u.CoupleID, u.ID, ms, ext, wave)
 	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "글을 찾지 못했습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "글을 찾지 못했습니다")
 	}
 	// 파일을 다 쓴 뒤에 커밋한다. 커밋이 실패하면 파일은 지우고, 그 사이 서버가 꺼져 남은 파일은 정리 작업이 지운다.
 	id := c.voiceID
 	path := a.voicePath(id, ext)
 	if err := os.WriteFile(path+".tmp", buf.Bytes(), 0o644); err != nil {
 		a.removeVoiceFile(id, ext)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := os.Rename(path+".tmp", path); err != nil {
 		a.removeVoiceFile(id, ext)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		a.removeVoiceFile(id, ext)
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.notifyPartner(u, pushNote{Kind: pushComment, Title: u.Nickname + "님의 댓글", Body: "음성 댓글을 남겼어요", Path: commentPath(entryDay, commentSide(entryAuthorID, u.ID), c.ID), Thread: "diary"})
-	writeJSON(w, http.StatusCreated, c)
+	return writeJSON(w, http.StatusCreated, c)
 }
 
 var voiceFileName = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(m4a|webm)$`)
@@ -186,12 +170,12 @@ var voiceFileOnDisk = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 // GET /api/voices/{file} — <audio>로 부르는 주소라 토큰 없이 연다. 사진처럼 주소의 uuid가 열쇠다.
 // ServeFile이 Range 요청을 받아 줘야 Safari가 길이를 읽고 재생한다.
-func (a *app) handleGetVoice(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetVoice(w http.ResponseWriter, r *http.Request) error {
 	name := r.PathValue("file")
 	m := voiceFileName.FindStringSubmatch(name)
 	if m == nil {
 		http.NotFound(w, r)
-		return
+		return nil
 	}
 	contentType := "audio/mp4"
 	if m[1] == "webm" {
@@ -201,6 +185,7 @@ func (a *app) handleGetVoice(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeFile(w, r, filepath.Join(a.voiceDir(), name))
+	return nil
 }
 
 func (a *app) sweepVoices(ctx context.Context) (int, error) {

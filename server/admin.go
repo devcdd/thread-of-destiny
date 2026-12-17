@@ -21,13 +21,12 @@ func (a *app) isAdmin(u user) bool {
 }
 
 // requireAdmin은 관리자가 아니면 주소가 없는 것처럼 404로 답한다.
-func (a *app) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
-	return a.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+func (a *app) requireAdmin(next handler) handler {
+	return a.requireAuth(func(w http.ResponseWriter, r *http.Request) error {
 		if !a.isAdmin(currentUser(r)) {
-			writeError(w, http.StatusNotFound, "찾지 못했습니다")
-			return
+			return httpError(http.StatusNotFound, "찾지 못했습니다")
 		}
-		next(w, r)
+		return next(w, r)
 	})
 }
 
@@ -46,7 +45,7 @@ type adminSummary struct {
 }
 
 // GET /api/admin/summary
-func (a *app) handleAdminSummary(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminSummary(w http.ResponseWriter, r *http.Request) error {
 	var s adminSummary
 	err := a.db.QueryRow(r.Context(), `
 		select count(*),
@@ -59,10 +58,9 @@ func (a *app) handleAdminSummary(w http.ResponseWriter, r *http.Request) {
 			(select count(*) from account_deletions where deleted_at > now() - interval '30 days')
 		from users u`).Scan(&s.Users, &s.Couples, &s.SignedUpWeek, &s.ActiveWeek, &s.ActiveToday, &s.Leaving, &s.WaitingPartner, &s.DeletedMonth)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, s)
+	return writeJSON(w, http.StatusOK, s)
 }
 
 type adminActivity struct {
@@ -97,7 +95,7 @@ type adminUser struct {
 }
 
 // GET /api/admin/users — 최근 가입한 순서로 모두 돌려준다. 사용자가 적어서 검색과 정렬은 화면이 한다.
-func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
 		select u.id::text, u.nickname,
@@ -128,8 +126,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		left join users p on p.couple_id = u.couple_id and p.id <> u.id
 		order by u.created_at desc`)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer rows.Close()
 	today := dayOf(a.now())
@@ -144,8 +141,7 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.Providers, &u.CreatedAt, &u.LastActive,
 			&u.CoupleID, &startedOn, &u.Partner, &requestedAt, &used, &u.ExtraPasses,
 			&u.Activity.Entries, &u.Activity.Photos, &u.Activity.Comments, &u.Activity.Questions, &u.Activity.Schedules, &u.Points); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		if startedOn != nil {
 			started := formatDay(*startedOn)
@@ -161,10 +157,9 @@ func (a *app) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		users = append(users, u)
 	}
 	if err := rows.Err(); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, users)
+	return writeJSON(w, http.StatusOK, users)
 }
 
 type adminPassGrant struct {
@@ -177,7 +172,7 @@ type adminPassGrant struct {
 }
 
 // GET /api/admin/pass-grants — 최근 이용권 부여 내역 100건
-func (a *app) handleAdminPassGrants(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminPassGrants(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.db.Query(r.Context(), `
 		select g.id::text, u.nickname, g.amount, g.reason, b.nickname, g.created_at
 		from pass_grants g
@@ -186,24 +181,21 @@ func (a *app) handleAdminPassGrants(w http.ResponseWriter, r *http.Request) {
 		order by g.created_at desc
 		limit 100`)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer rows.Close()
 	grants := []adminPassGrant{}
 	for rows.Next() {
 		var g adminPassGrant
 		if err := rows.Scan(&g.ID, &g.Nickname, &g.Amount, &g.Reason, &g.GrantedBy, &g.CreatedAt); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		grants = append(grants, g)
 	}
 	if err := rows.Err(); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, grants)
+	return writeJSON(w, http.StatusOK, grants)
 }
 
 // 한 번에 주거나 거둘 수 있는 이용권 수. 잘못 눌러 수천 장이 쌓이는 것을 막는다.
@@ -223,43 +215,38 @@ func checkPassGrant(amount int, reason string) (string, error) {
 }
 
 // POST /api/admin/couples/{id}/passes — 커플의 두 사람에게 각각 amount장을 준다. 음수면 거둔다.
-func (a *app) handleAdminGrantPasses(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminGrantPasses(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Amount int    `json:"amount"`
 		Reason string `json:"reason"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	reason, err := checkPassGrant(body.Amount, body.Reason)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	rows, err := a.db.Query(r.Context(), `
 		insert into pass_grants (user_id, amount, reason, granted_by)
 		select id, $2, $3, $4 from users where couple_id::text = $1
 		returning user_id::text`, r.PathValue("id"), body.Amount, reason, currentUser(r).ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	userIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if len(userIDs) == 0 {
-		writeError(w, http.StatusNotFound, "커플을 찾지 못했습니다")
-		return
+		return httpError(http.StatusNotFound, "커플을 찾지 못했습니다")
 	}
 	a.logAdminAction(r, "passes", r.PathValue("id"), fmt.Sprintf("%+d장 · %s", body.Amount, reason))
 	a.changes.bump(r.PathValue("id"), "", a.now(), areaMe)
 	if body.Amount > 0 {
 		a.notifyFromOperator(userIDs, pushNote{Kind: pushGrant, Title: reason, Body: passGrantMessage(body.Amount), Path: "/gifts", Thread: "grant"})
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"granted": len(userIDs)})
+	return writeJSON(w, http.StatusOK, map[string]int{"granted": len(userIDs)})
 }
 
 func passGrantMessage(count int) string {
@@ -289,7 +276,7 @@ type adminTrendDay struct {
 }
 
 // GET /api/admin/trends — 최근 30일의 날마다 가입, 접속, 계정 삭제 수. 가입 수는 지금 남아 있는 계정만 센다.
-func (a *app) handleAdminTrends(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminTrends(w http.ResponseWriter, r *http.Request) error {
 	today := dayOf(a.now())
 	rows, err := a.db.Query(r.Context(), `
 		select d::date,
@@ -299,8 +286,7 @@ func (a *app) handleAdminTrends(w http.ResponseWriter, r *http.Request) {
 		from generate_series($1::date, $2::date, interval '1 day') d
 		order by d`, today.AddDate(0, 0, -(adminTrendDays-1)), today)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (adminTrendDay, error) {
 		var (
@@ -312,10 +298,9 @@ func (a *app) handleAdminTrends(w http.ResponseWriter, r *http.Request) {
 		return t, err
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, days)
+	return writeJSON(w, http.StatusOK, days)
 }
 
 type adminStatus struct {
@@ -331,30 +316,26 @@ type adminStatus struct {
 }
 
 // GET /api/admin/status — 저장 용량, 지금 접속한 화면 수, 서버를 켠 뒤의 알림 전송 결과
-func (a *app) handleAdminStatus(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminStatus(w http.ResponseWriter, r *http.Request) error {
 	s := adminStatus{Push: a.pushStats.snapshot(), Live: a.changes.streams(clientIDOf(r)), StartedAt: a.startedAt}
 	if err := a.db.QueryRow(r.Context(), `select pg_database_size(current_database())`).Scan(&s.DBBytes); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	total, err := dirBytes(a.cfg.PhotoDir)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if s.VoiceBytes, err = dirBytes(a.voiceDir()); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	s.PhotoBytes = total - s.VoiceBytes
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(a.cfg.PhotoDir, &st); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	s.DiskFree = st.Bavail * uint64(st.Bsize)
 	s.DiskTotal = st.Blocks * uint64(st.Bsize)
-	writeJSON(w, http.StatusOK, s)
+	return writeJSON(w, http.StatusOK, s)
 }
 
 func dirBytes(root string) (int64, error) {
@@ -384,7 +365,7 @@ type adminAction struct {
 }
 
 // GET /api/admin/actions — 최근 어드민 작업 100건. 대상이 지워졌으면 target은 null이다.
-func (a *app) handleAdminActions(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminActions(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.db.Query(r.Context(), `
 		select x.id::text, x.action, adm.nickname, x.target_id, t.nickname, x.detail, x.created_at
 		from admin_actions x
@@ -393,163 +374,139 @@ func (a *app) handleAdminActions(w http.ResponseWriter, r *http.Request) {
 		order by x.created_at desc
 		limit 100`)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	actions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (adminAction, error) {
 		var x adminAction
 		return x, row.Scan(&x.ID, &x.Action, &x.Admin, &x.TargetID, &x.Target, &x.Detail, &x.CreatedAt)
 	})
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if actions == nil {
 		actions = []adminAction{}
 	}
-	writeJSON(w, http.StatusOK, actions)
+	return writeJSON(w, http.StatusOK, actions)
 }
 
 // POST /api/admin/users/{id}/restore — 탈퇴 신청을 되돌린다. 신청할 때 로그아웃됐으니 다시 로그인해야 한다.
-func (a *app) handleAdminRestore(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminRestore(w http.ResponseWriter, r *http.Request) error {
 	id := r.PathValue("id")
 	tag, err := a.db.Exec(r.Context(), `update users set deletion_requested_at = null where id::text = $1 and deletion_requested_at is not null`, id)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusConflict, "탈퇴를 신청한 계정이 아닙니다")
-		return
+		return httpError(http.StatusConflict, "탈퇴를 신청한 계정이 아닙니다")
 	}
 	a.logAdminAction(r, "restore", id, "")
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // POST /api/admin/users/{id}/withdraw — 본인이 탈퇴를 신청한 것과 똑같이 처리한다. 유예 기간 동안은 되돌릴 수 있다.
-func (a *app) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	if id == currentUser(r).ID {
-		writeError(w, http.StatusConflict, "내 계정은 설정에서 탈퇴해 주세요")
-		return
+		return httpError(http.StatusConflict, "내 계정은 설정에서 탈퇴해 주세요")
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var leaving *time.Time
 	if err := tx.QueryRow(ctx, `select deletion_requested_at from users where id::text = $1 for update`, id).Scan(&leaving); errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
-		return
+		return httpError(http.StatusNotFound, "사용자를 찾지 못했습니다")
 	} else if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if leaving != nil {
-		writeError(w, http.StatusConflict, "이미 탈퇴를 신청한 계정입니다")
-		return
+		return httpError(http.StatusConflict, "이미 탈퇴를 신청한 계정입니다")
 	}
 	if err := requestDeletion(ctx, tx, id); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.logAdminAction(r, "withdraw", id, "")
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // POST /api/admin/users/{id}/purge — 탈퇴를 신청한 계정을 유예 기간 없이 지금 지운다.
-func (a *app) handleAdminPurge(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminPurge(w http.ResponseWriter, r *http.Request) error {
 	id := r.PathValue("id")
 	purged, err := a.purgeUser(r.Context(), id, true)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !purged {
-		writeError(w, http.StatusConflict, "탈퇴를 신청한 계정만 바로 지울 수 있습니다")
-		return
+		return httpError(http.StatusConflict, "탈퇴를 신청한 계정만 바로 지울 수 있습니다")
 	}
 	a.logAdminAction(r, "purge", id, "")
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // POST /api/admin/users/{id}/sign-out — 모든 기기의 로그인 유지 토큰과 알림 토큰을 지운다.
 // 이미 받은 access token은 만료될 때까지 쓸 수 있어서, 길어야 그 시간 뒤에 모든 기기가 로그아웃된다.
-func (a *app) handleAdminSignOutAll(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminSignOutAll(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	var exists bool
 	if err := tx.QueryRow(ctx, `select exists (select 1 from users where id::text = $1)`, id).Scan(&exists); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !exists {
-		writeError(w, http.StatusNotFound, "사용자를 찾지 못했습니다")
-		return
+		return httpError(http.StatusNotFound, "사용자를 찾지 못했습니다")
 	}
 	for _, sql := range []string{`delete from refresh_tokens where user_id::text = $1`, `delete from device_tokens where user_id::text = $1`, `delete from widget_tokens where user_id::text = $1`} {
 		if _, err := tx.Exec(ctx, sql, id); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.logAdminAction(r, "sign-out", id, "")
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // POST /api/admin/couples/{id}/unlink — 연결을 끊고 두 사람이 함께 쌓은 기록을 탈퇴할 때처럼 모두 지운다. 두 계정은 남는다.
-func (a *app) handleAdminUnlink(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleAdminUnlink(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	coupleID := r.PathValue("id")
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	rows, err := tx.Query(ctx, `select id::text from users where couple_id::text = $1 for update`, coupleID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	members, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if len(members) == 0 {
-		writeError(w, http.StatusNotFound, "커플을 찾지 못했습니다")
-		return
+		return httpError(http.StatusNotFound, "커플을 찾지 못했습니다")
 	}
 	files, err := a.deleteCoupleRecords(ctx, tx, &coupleID, members, members)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.removeCoupleFiles(files)
 	for _, id := range members {
 		a.logAdminAction(r, "unlink", id, "")
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }

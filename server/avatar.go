@@ -29,9 +29,9 @@ const (
 // prepareAvatar는 원본을 processAvatar로 줄여 저장할 바이트와 Content-Type을 정한다.
 func (a *app) prepareAvatar(r *http.Request, data []byte) ([]byte, string, error) {
 	// 서버 메모리가 작아서 끄적끄적 사진과 같은 자리를 나눠 쓴다.
-	release, ok := acquire(r.Context(), a.photoSlots)
-	if !ok {
-		return nil, "", r.Context().Err()
+	release, err := acquire(r.Context(), a.photoSlots)
+	if err != nil {
+		return nil, "", err
 	}
 	defer release()
 	return processAvatar(data)
@@ -132,29 +132,27 @@ func (a *app) reencodeStoredAvatars(ctx context.Context) error {
 }
 
 // PUT /api/me/avatar — 본문은 이미지 바이트 그대로다(최대 20MB). 성공하면 바뀐 사용자를 돌려준다.
-func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) {
-	releaseUpload, ok := acquire(r.Context(), a.uploadSlots)
-	if !ok {
-		return
+func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) error {
+	releaseUpload, err := acquire(r.Context(), a.uploadSlots)
+	if err != nil {
+		return err
 	}
 	defer releaseUpload()
-	data, ok := readUpload(w, r)
-	if !ok {
-		return
+	data, err := readUpload(w, r)
+	if err != nil {
+		return err
 	}
 	data, contentType, err := a.prepareAvatar(r, data)
 	if r.Context().Err() != nil {
-		return
+		return nil
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	id := currentUser(r).ID
@@ -162,62 +160,50 @@ func (a *app) handlePutAvatar(w http.ResponseWriter, r *http.Request) {
 		insert into user_avatars (user_id, data, content_type) values ($1, $2, $3)
 		on conflict (user_id) do update set data = excluded.data, content_type = excluded.content_type`,
 		id, data, contentType); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	u, err := scanUser(tx.QueryRow(ctx, `update users set avatar_updated_at = now() where id = $1 returning `+userCols, id))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, u)
+	return writeJSON(w, http.StatusOK, u)
 }
 
 // DELETE /api/me/avatar — 이미지를 지우고 바뀐 사용자를 돌려준다. 이미지가 없어도 200이다.
-func (a *app) handleDeleteAvatar(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteAvatar(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	id := currentUser(r).ID
 	if _, err := tx.Exec(ctx, `delete from user_avatars where user_id = $1`, id); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	u, err := scanUser(tx.QueryRow(ctx, `update users set avatar_updated_at = null where id = $1 returning `+userCols, id))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, u)
+	return writeJSON(w, http.StatusOK, u)
 }
 
 // GET /api/users/{id}/avatar — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
-func (a *app) handleGetAvatar(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetAvatar(w http.ResponseWriter, r *http.Request) error {
 	var (
 		data        []byte
 		contentType string
 	)
 	err := a.db.QueryRow(r.Context(), `select data, content_type from user_avatars where user_id::text = $1`, r.PathValue("id")).
 		Scan(&data, &contentType)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "프로필 이미지가 없습니다")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "프로필 이미지가 없습니다")
 	}
 	h := w.Header()
 	h.Set("Content-Type", contentType)
@@ -230,4 +216,5 @@ func (a *app) handleGetAvatar(w http.ResponseWriter, r *http.Request) {
 		h.Set("Cache-Control", "private, max-age=300")
 	}
 	_, _ = w.Write(data)
+	return nil
 }

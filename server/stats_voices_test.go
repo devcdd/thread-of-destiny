@@ -48,7 +48,7 @@ func getStatsVoices(t *testing.T, a *app, u user, query string) (ids []string, n
 	t.Helper()
 	r := httptest.NewRequest(http.MethodGet, "/api/stats/voices?offset="+query, nil)
 	rec := httptest.NewRecorder()
-	a.handleStatsVoices(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+	handler(a.handleStatsVoices).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
@@ -93,7 +93,7 @@ func TestStatsVoicesListsOwnCoupleNewestFirst(t *testing.T) {
 	}
 	r := httptest.NewRequest(http.MethodGet, "/api/stats/voices?who=both", nil)
 	rec := httptest.NewRecorder()
-	a.handleStatsVoices(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
+	handler(a.handleStatsVoices).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("who=both = %d, want 400", rec.Code)
 	}
@@ -116,7 +116,7 @@ func TestStatsVoicesPages(t *testing.T) {
 	}
 	r := httptest.NewRequest(http.MethodGet, "/api/stats/voices?offset=-1", nil)
 	rec := httptest.NewRecorder()
-	a.handleStatsVoices(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
+	handler(a.handleStatsVoices).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("offset=-1 = %d, want 400", rec.Code)
 	}
@@ -138,7 +138,7 @@ func TestStatsPhotosFiltersByAuthor(t *testing.T) {
 	for who, want := range map[string][]string{"": {mine, theirs}, "mine": {mine}, "partner": {theirs}} {
 		r := httptest.NewRequest(http.MethodGet, "/api/stats/photos?who="+who, nil)
 		rec := httptest.NewRecorder()
-		a.handleStatsPhotos(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
+		handler(a.handleStatsPhotos).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), ctxKey{}, me)))
 		var body struct {
 			Photos []galleryPhoto `json:"photos"`
 		}

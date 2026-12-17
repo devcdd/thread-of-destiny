@@ -259,43 +259,38 @@ func (a *app) pushTo(ctx context.Context, note pushNote, query string, args ...a
 
 // PUT /api/me/device-token — 앱이 받은 APNs 기기 토큰을 지금 사용자에게 묶는다.
 // 같은 기기로 다른 계정에 들어오면 토큰이 새 계정으로 옮겨 간다.
-func (a *app) handlePutDeviceToken(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutDeviceToken(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Token       string `json:"token"`
 		Environment string `json:"environment"`
 	}
 	if err := readJSON(r, &body, 4<<10); err != nil || !validDeviceToken(body.Token) {
-		writeError(w, http.StatusBadRequest, "기기 토큰이 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "기기 토큰이 올바르지 않습니다")
 	}
 	if body.Environment != "production" && body.Environment != "sandbox" {
-		writeError(w, http.StatusBadRequest, "environment는 production이나 sandbox여야 합니다")
-		return
+		return httpError(http.StatusBadRequest, "environment는 production이나 sandbox여야 합니다")
 	}
 	_, err := a.db.Exec(r.Context(), `insert into device_tokens (token, user_id, environment) values ($1, $2, $3)
 		on conflict (token) do update set user_id = excluded.user_id, environment = excluded.environment, updated_at = now()`,
 		body.Token, currentUser(r).ID, body.Environment)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 // DELETE /api/me/device-token — 로그아웃하기 전에 부른다. 이 기기로는 더 알리지 않는다.
-func (a *app) handleDeleteDeviceToken(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleDeleteDeviceToken(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Token string `json:"token"`
 	}
 	if err := readJSON(r, &body, 4<<10); err != nil || body.Token == "" {
-		writeError(w, http.StatusBadRequest, "기기 토큰이 필요합니다")
-		return
+		return httpError(http.StatusBadRequest, "기기 토큰이 필요합니다")
 	}
 	if _, err := a.db.Exec(r.Context(), `delete from device_tokens where token = $1 and user_id = $2`, body.Token, currentUser(r).ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
 
 func validDeviceToken(s string) bool {
@@ -312,24 +307,21 @@ func validDeviceToken(s string) bool {
 
 // POST /api/couple/poke — 질문과 상관없이 상대를 count번 콕 찌른다. delivered는 상대 기기에 푸시를 보냈는지다.
 // 화면이 연타를 모아 한 번에 보내서 알림도 한 번만 간다. 보내지 못해도 상대가 웹 화면을 보고 있으면 GET으로 알아챈다.
-func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleCouplePoke(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Count int `json:"count"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > pokesPerRequestMax {
-		writeError(w, http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
 	}
 	accepted, delivered, err := a.pokePartner(r.Context(), currentUser(r), body.Count)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !accepted {
-		tooManyRequests(w, pokeMinInterval, "너무 자주 찔렀어요. 잠시 뒤에 다시 찔러 주세요")
-		return
+		return tooManyRequests(pokeMinInterval, "너무 자주 찔렀어요. 잠시 뒤에 다시 찔러 주세요")
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"delivered": delivered})
+	return writeJSON(w, http.StatusOK, map[string]bool{"delivered": delivered})
 }
 
 // pokePartner는 count번 찌른 것을 남기고 상대에게 알린다. delivered는 상대 기기에 푸시를 보냈는지다.
@@ -366,7 +358,7 @@ func pokeMessage(name string, count int) string {
 }
 
 // GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 웹은 이 값을 주기적으로 보고 토스트를 띄운다.
-func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	var res struct {
 		ReceivedAt *time.Time `json:"receivedAt"`
@@ -375,31 +367,27 @@ func (a *app) handleGetPoke(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `select p.created_at, p.count from pokes p join users f on f.id = p.from_user_id
 		where f.couple_id = $1 and f.id <> $2`, *u.CoupleID, u.ID).Scan(&res.ReceivedAt, &res.Count)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, res)
+	return writeJSON(w, http.StatusOK, res)
 }
 
 // PUT /api/me/push-muted — 받지 않을 알림 종류를 통째로 바꾼다. 웹의 콕 찌르기 토스트도 이 값을 따른다.
-func (a *app) handlePutPushMuted(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutPushMuted(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Muted []string `json:"muted"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	muted, err := cleanPushKinds(body.Muted)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+		return badRequest(err)
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set push_muted = $2 where id = $1`, currentUser(r).ID, muted); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string][]string{"muted": muted})
+	return writeJSON(w, http.StatusOK, map[string][]string{"muted": muted})
 }
 
 // cleanPushKinds는 모르는 종류를 막고 중복을 없앤다. 순서는 pushKinds를 따른다.
@@ -438,17 +426,15 @@ func parseP8Key(name, rawKey string) (*ecdsa.PrivateKey, error) {
 }
 
 // PUT /api/me/quiet-mode — 살금살금 모드를 켜거나 끈다. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
-func (a *app) handlePutQuietMode(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePutQuietMode(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		On *bool `json:"on"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.On == nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return httpError(http.StatusBadRequest, "요청을 읽지 못했습니다")
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set quiet_mode = $2 where id = $1`, currentUser(r).ID, *body.On); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"on": *body.On})
+	return writeJSON(w, http.StatusOK, map[string]bool{"on": *body.On})
 }

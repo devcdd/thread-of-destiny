@@ -18,20 +18,20 @@ func flagRequest(t *testing.T, a *app, u user, method, id, body string) (int, ma
 	rec := httptest.NewRecorder()
 	switch {
 	case method == http.MethodDelete:
-		a.handleRemoveFlag(rec, r)
+		handler(a.handleRemoveFlag).ServeHTTP(rec, r)
 	case method == http.MethodPut:
-		a.handleColorFlag(rec, r)
+		handler(a.handleColorFlag).ServeHTTP(rec, r)
 	// 실제 경로는 PUT /api/map/flags/{id}/name이고, 여기서는 색 바꾸기와 가르려고 PATCH로 부른다.
 	case method == http.MethodPatch:
-		a.handleRenameFlag(rec, r)
+		handler(a.handleRenameFlag).ServeHTTP(rec, r)
 	// 실제 경로는 PUT /api/map/flags/{id}/memo다.
 	case method == "MEMO":
-		a.handleMemoFlag(rec, r)
+		handler(a.handleMemoFlag).ServeHTTP(rec, r)
 	// 실제 경로는 PUT /api/map/flags/{id}/marks다.
 	case method == "MARKS":
-		a.handleMarkFlag(rec, r)
+		handler(a.handleMarkFlag).ServeHTTP(rec, r)
 	default:
-		a.handlePlantFlag(rec, r)
+		handler(a.handlePlantFlag).ServeHTTP(rec, r)
 	}
 	var state mapState
 	if rec.Code == http.StatusOK {

@@ -241,15 +241,16 @@ func clientIDOf(r *http.Request) string {
 
 // touches는 h가 성공하면 요청한 사람의 커플에서 areas가 바뀌었다고 적는다.
 // 번호를 본 화면이 커밋 전 데이터를 받아 가지 않게, h가 답을 다 쓴 뒤에 적는다.
-func (a *app) touches(h http.HandlerFunc, areas ...string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func (a *app) touches(h handler, areas ...string) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		rec := &statusRecorder{ResponseWriter: w}
-		h(rec, r)
-		u := currentUser(r)
-		if u.CoupleID == nil || rec.status >= http.StatusMultipleChoices {
-			return
+		if err := h(rec, r); err != nil {
+			return err
 		}
-		a.changes.bump(*u.CoupleID, clientIDOf(r), a.now(), areas...)
+		if u := currentUser(r); u.CoupleID != nil && rec.status < http.StatusMultipleChoices {
+			a.changes.bump(*u.CoupleID, clientIDOf(r), a.now(), areas...)
+		}
+		return nil
 	}
 }
 
@@ -267,9 +268,9 @@ func (a *app) touchUser(ctx context.Context, userID string, areas ...string) {
 
 // GET /api/changes — 이 화면 말고 다른 곳에서 우리 커플의 무엇이 바뀌었는지 영역별 번호로 알려 준다.
 // 화면은 지난번에 받은 번호와 다른 영역만 다시 받는다.
-func (a *app) handleChanges(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleChanges(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
-	writeJSON(w, http.StatusOK, a.changesFor(*u.CoupleID, clientIDOf(r)))
+	return writeJSON(w, http.StatusOK, a.changesFor(*u.CoupleID, clientIDOf(r)))
 }
 
 func (a *app) changesFor(coupleID, clientID string) map[string]any {
@@ -281,14 +282,13 @@ func (a *app) changesFor(coupleID, clientID string) map[string]any {
 
 // GET /api/changes/stream — GET /api/changes와 같은 번호를 SSE로 흘려보낸다. 열자마자 한 번, 그 뒤로는 다른 곳에서 바뀔 때마다 보낸다.
 // 매번 번호 전체를 보내서, 화면은 끊겼다 다시 붙어도 놓친 변경을 첫 줄에서 알아챈다.
-func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) error {
 	u := currentUser(r)
 	coupleID, clientID := *u.CoupleID, clientIDOf(r)
 	// 번호를 읽기 전에 자리를 잡아야 그 사이의 변경을 놓치지 않는다.
 	sub := a.changes.subscribe(coupleID, clientID, u.ID)
 	if sub == nil {
-		writeError(w, http.StatusTooManyRequests, "화면을 너무 많이 열어 두었어요")
-		return
+		return httpError(http.StatusTooManyRequests, "화면을 너무 많이 열어 두었어요")
 	}
 	defer a.changes.unsubscribe(coupleID, sub)
 
@@ -316,7 +316,7 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
 	// nginx가 줄을 모아 두지 않고 바로 넘기게 한다.
 	h.Set("X-Accel-Buffering", "no")
 	if send() != nil {
-		return
+		return nil
 	}
 
 	ping := time.NewTicker(changeStreamPing)
@@ -327,9 +327,9 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
 		var err error
 		select {
 		case <-r.Context().Done():
-			return
+			return nil
 		case <-end.C:
-			return
+			return nil
 		case <-sub.wake:
 			err = send()
 		case data := <-sub.live:
@@ -339,7 +339,7 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
 			err = write(": ping\n\n")
 		}
 		if err != nil {
-			return
+			return nil
 		}
 	}
 }

@@ -30,9 +30,8 @@ func TestInternalErrorHidesDetail(t *testing.T) {
 	log.SetOutput(&logs)
 	defer log.SetOutput(os.Stderr)
 
-	a := &app{}
 	rec := httptest.NewRecorder()
-	a.internalError(rec, httptest.NewRequest(http.MethodGet, "/api/me", nil), errors.New(`relation "users" does not exist`))
+	respondError(rec, httptest.NewRequest(http.MethodGet, "/api/me", nil), errors.New(`relation "users" does not exist`))
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "relation") || !strings.Contains(rec.Body.String(), internalErrorMessage) {
 		t.Fatalf("화면에는 고정 문구만 가야 한다: %d %s", rec.Code, rec.Body.String())
 	}
@@ -41,9 +40,9 @@ func TestInternalErrorHidesDetail(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	a.statusError(rec, httptest.NewRequest(http.MethodGet, "/", nil), http.StatusForbidden, errors.New("내 글이 아닙니다"))
+	respondError(rec, httptest.NewRequest(http.MethodGet, "/", nil), httpError(http.StatusForbidden, "내 글이 아닙니다"))
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "내 글이 아닙니다") {
-		t.Fatalf("4xx는 문구를 그대로 보여 준다: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("상태가 정해진 오류는 문구를 그대로 보여 준다: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

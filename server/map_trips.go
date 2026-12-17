@@ -349,8 +349,8 @@ func (a *app) mapStateOf(ctx context.Context, q mapQueryer, u user) (mapState, e
 }
 
 // GET /api/map — 두 사람이 지도에서 보낸 것, 둘이 만나는 때, 수단마다 받을 완주 보상, 꽂아 둔 깃발.
-func (a *app) handleGetMap(w http.ResponseWriter, r *http.Request) {
-	a.writeMapState(w, r)
+func (a *app) handleGetMap(w http.ResponseWriter, r *http.Request) error {
+	return a.writeMapState(w, r)
 }
 
 // endMovingTrips는 coupleID에서 아직 가는 중인 것을 끝내고, 아직 알리지 않은 만남을 지운다. 위치가 바뀌면 실이 달라져서 부른다.
@@ -413,29 +413,25 @@ func pausesOf(p tripPath) []time.Time {
 // POST /api/map/trips — 고른 수단을 내 위치에서 상대 위치로 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다.
 // 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물다 부스터로 따라잡게 도착을 고친다.
 // 상대가 보낸 것은 내가 새로 보낼 때마다 다시 만나서 여러 번 멈출 수 있다.
-func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Traveler string `json:"traveler"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	spec, ok := findTraveler(body.Traveler)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "모르는 이동 수단입니다")
-		return
+		return httpError(http.StatusBadRequest, "모르는 이동 수단입니다")
 	}
 	ctx := r.Context()
 	u := currentUser(r)
 	locations, err := a.locationsOf(ctx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if locations.DistanceKm == nil || *locations.DistanceKm <= 0 {
-		writeError(w, http.StatusConflict, "두 사람이 서로 다른 곳에 위치를 등록해야 보낼 수 있어요")
-		return
+		return httpError(http.StatusConflict, "두 사람이 서로 다른 곳에 위치를 등록해야 보낼 수 있어요")
 	}
 	from := latLng{Lat: locations.Mine.Lat, Lng: locations.Mine.Lng}
 	to := latLng{Lat: locations.Partner.Lat, Lng: locations.Partner.Lng}
@@ -443,33 +439,27 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 	regions := a.tripRegionsFor(ctx, a.db, *u.CoupleID, from, to, *locations.DistanceKm)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	// 두 기기에서 동시에 보내도 가는 것이 하나만 남게 내 행을 잠근다.
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	now := a.now()
 	var arrived bool
 	err = tx.QueryRow(ctx, `select arrives_at <= $2 from map_trips where user_id = $1 and ended_at is null and claimed_at is null`, u.ID, now).Scan(&arrived)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if arrived {
-		writeError(w, http.StatusConflict, "도착한 것을 먼저 눌러 완주를 확인해 주세요")
-		return
+		return httpError(http.StatusConflict, "도착한 것을 먼저 눌러 완주를 확인해 주세요")
 	}
 	if _, err := tx.Exec(ctx, `update map_trips set ended_at = $2 where user_id = $1 and ended_at is null and claimed_at is null`, u.ID, now); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := deleteStaleMeetings(ctx, tx, *u.CoupleID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	mine := tripPath{
 		From:      from,
@@ -486,8 +476,7 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		where couple_id = $1 and user_id <> $2 and ended_at is null and claimed_at is null and arrives_at > $3`, *u.CoupleID, u.ID, now).
 		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partner.Pauses)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	var (
 		metAt  time.Time
@@ -503,49 +492,42 @@ func (a *app) handleStartTrip(w http.ResponseWriter, r *http.Request) {
 		mine = mine.withPauses([]time.Time{metAt})
 		partner = partner.withPauses(append(slices.Clone(partner.Pauses), metAt))
 		if _, err := tx.Exec(ctx, `update map_trips set arrives_at = $2, pauses = $3 where id::text = $1`, partnerTripID, partner.ArrivesAt, partner.Pauses); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	var tripID string
 	if err := tx.QueryRow(ctx, `insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses, regions)
 		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id::text`,
 		*u.CoupleID, u.ID, spec.ID, mine.From.Lat, mine.From.Lng, mine.To.Lat, mine.To.Lng, mine.Km, mine.StartedAt, mine.ArrivesAt, pausesOf(mine), regions).Scan(&tripID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if meets {
 		if _, err := tx.Exec(ctx, `insert into map_meetings (couple_id, trip_a, trip_b, met_at, at_lat, at_lng) values ($1, $2, $3, $4, $5, $6)`,
 			*u.CoupleID, partnerTripID, tripID, metAt, meetAt.Lat, meetAt.Lng); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	state, err := a.mapStateOf(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, state)
+	return writeJSON(w, http.StatusOK, state)
 }
 
 // POST /api/map/trips/{id}/claim — 내가 보낸 것이 닿았으면 완주를 확인하고 보상을 받는다. 오늘 이 수단으로 이미 받았으면 reward가 0이다.
-func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := currentUser(r)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, u.ID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	now := a.now()
 	var (
@@ -555,24 +537,17 @@ func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) {
 	)
 	err = tx.QueryRow(ctx, `select traveler, distance_km, arrives_at from map_trips
 		where id::text = $1 and user_id = $2 and ended_at is null and claimed_at is null`, r.PathValue("id"), u.ID).Scan(&traveler, &km, &arrivesAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "이미 끝난 길이에요")
-		return
-	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return notFound(err, "이미 끝난 길이에요")
 	}
 	if arrivesAt.After(now) {
-		writeError(w, http.StatusConflict, "아직 가는 중이에요")
-		return
+		return httpError(http.StatusConflict, "아직 가는 중이에요")
 	}
 	spec, _ := findTraveler(traveler)
 	today := dayOf(now)
 	done, err := rewardedTravelersToday(ctx, tx, u.ID, today)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	reward := 0
 	if !done[traveler] {
@@ -583,31 +558,26 @@ func (a *app) handleClaimTrip(w http.ResponseWriter, r *http.Request) {
 		var id string
 		if err := tx.QueryRow(ctx, `insert into point_grants (user_id, amount, reason, day, note) values ($1, $2, 'trip', $3, $4) returning id::text`,
 			u.ID, reward, today, spec.Name+" 완주").Scan(&id); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 		grantID = &id
 	}
 	if _, err := tx.Exec(ctx, `update map_trips set claimed_at = $2, reward = $3, reward_day = $4, grant_id = $5 where id::text = $1`,
 		r.PathValue("id"), now, reward, today, grantID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	points, err := pointsOf(ctx, tx, u.ID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	state, err := a.mapStateOf(ctx, tx, u)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"reward": reward, "points": points, "map": state})
+	return writeJSON(w, http.StatusOK, map[string]any{"reward": reward, "points": points, "map": state})
 }
 
 // runMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다. 서버가 꺼질 때까지 돈다.

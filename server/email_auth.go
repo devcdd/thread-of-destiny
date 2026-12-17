@@ -79,20 +79,18 @@ var dummyPasswordHash = sync.OnceValue(func() string {
 })
 
 // POST /api/auth/email — 이메일과 비밀번호로 들어간다.
-func (a *app) handleEmailSignIn(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleEmailSignIn(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil || body.Email == "" || body.Password == "" || len(body.Password) > passwordMaxLength {
-		writeError(w, http.StatusBadRequest, "이메일과 비밀번호를 넣어 주세요")
-		return
+		return httpError(http.StatusBadRequest, "이메일과 비밀번호를 넣어 주세요")
 	}
 	email := normalizeEmail(body.Email)
 	// 한 계정의 비밀번호를 계속 넣어 보는 것을 막는다. IP마다 막는 일은 nginx가 한다.
 	if wait, ok := a.emailSignInLimiter.allow(email, a.now()); !ok {
-		tooManyRequests(w, wait, "로그인을 너무 많이 시도했습니다. 잠시 뒤 다시 해 주세요")
-		return
+		return tooManyRequests(wait, "로그인을 너무 많이 시도했습니다. 잠시 뒤 다시 해 주세요")
 	}
 	var (
 		userID string
@@ -101,27 +99,22 @@ func (a *app) handleEmailSignIn(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `select user_id::text, password_hash from email_accounts where email = $1`, email).Scan(&userID, &stored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		verifyPassword(body.Password, dummyPasswordHash())
-		writeError(w, http.StatusUnauthorized, emailSignInFailed)
-		return
+		return httpError(http.StatusUnauthorized, emailSignInFailed)
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !verifyPassword(body.Password, stored) {
-		writeError(w, http.StatusUnauthorized, emailSignInFailed)
-		return
+		return httpError(http.StatusUnauthorized, emailSignInFailed)
 	}
 	if _, err := a.db.Exec(r.Context(), `update users set last_sign_in_at = now() where id = $1`, userID); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	u, err := a.getUser(r.Context(), userID)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	a.respondSession(w, r, u)
+	return a.respondSession(w, r, u)
 }
 
 type emailAccountInput struct {

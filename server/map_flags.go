@@ -23,7 +23,7 @@ const (
 	flagMemoMaxRunes = 200
 )
 
-var errFlagsFull = errors.New("깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
+var errFlagsFull = httpError(http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
 
 var flagColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
@@ -67,17 +67,27 @@ func mapFlagsOf(ctx context.Context, q rowsQueryer, u user) ([]mapFlag, error) {
 	})
 }
 
-func (a *app) writeMapState(w http.ResponseWriter, r *http.Request) {
+func (a *app) writeMapState(w http.ResponseWriter, r *http.Request) error {
 	state, err := a.mapStateOf(r.Context(), a.db, currentUser(r))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	writeJSON(w, http.StatusOK, state)
+	return writeJSON(w, http.StatusOK, state)
+}
+
+const flagGone = "이미 뽑은 깃발이에요"
+
+// updateFlag는 깃발 한 줄을 set대로 고치고 바뀐 지도를 돌려준다. set의 $3이 value다. 상대가 꽂은 것도 고칠 수 있다.
+func (a *app) updateFlag(w http.ResponseWriter, r *http.Request, set string, value any) error {
+	tag, err := a.db.Exec(r.Context(), `update map_flags set `+set+` where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, value)
+	if err := affected(tag, err, flagGone); err != nil {
+		return err
+	}
+	return a.writeMapState(w, r)
 }
 
 // POST /api/map/flags — 주소 검색에서 고른 곳에 깃발을 꽂는다. name은 검색 결과의 이름을 고쳐 쓴 것일 수 있다.
-func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Name    string  `json:"name"`
 		Address string  `json:"address"`
@@ -88,27 +98,22 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		Memo  string `json:"memo"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	color, ok := cleanFlagColor(body.Color)
 	if !ok {
-		writeError(w, http.StatusBadRequest, flagColorError)
-		return
+		return httpError(http.StatusBadRequest, flagColorError)
 	}
 	memo, ok := cleanFlagMemo(body.Memo)
 	if !ok {
-		writeError(w, http.StatusBadRequest, flagMemoError)
-		return
+		return httpError(http.StatusBadRequest, flagMemoError)
 	}
 	name, address := strings.TrimSpace(body.Name), strings.TrimSpace(body.Address)
 	if !validFlagName(name) {
-		writeError(w, http.StatusBadRequest, flagNameError)
-		return
+		return httpError(http.StatusBadRequest, flagNameError)
 	}
 	if utf8.RuneCountInString(address) > locationLabelMaxRunes || !validCoordinate(body.Lat, body.Lng) {
-		writeError(w, http.StatusBadRequest, "위치가 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "위치가 올바르지 않습니다")
 	}
 	u := currentUser(r)
 	lat, lng := roundCoordinate(body.Lat), roundCoordinate(body.Lng)
@@ -118,27 +123,23 @@ func (a *app) handlePlantFlag(w http.ResponseWriter, r *http.Request) {
 		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $2 and lng = $3 order by created_at limit 1)`,
 		*u.CoupleID, lat, lng, name, address, color, memo)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if tag.RowsAffected() > 0 {
-		a.writeMapState(w, r)
-		return
+		return a.writeMapState(w, r)
 	}
 	var id string
 	err = a.db.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo)
 		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9 where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
 		*u.CoupleID, u.ID, name, address, lat, lng, mapFlagsMax, color, memo).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, errFlagsFull.Error())
-		return
+		return errFlagsFull
 	}
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	a.flagPushes.add(u, id, a.now(), a.sendFlagPush)
-	a.writeMapState(w, r)
+	return a.writeMapState(w, r)
 }
 
 const flagNameError = "깃발 이름을 40자 안으로 적어 주세요"
@@ -148,29 +149,18 @@ func validFlagName(name string) bool {
 }
 
 // PUT /api/map/flags/{id}/name — 깃발 이름을 고친다. 상대가 꽂은 것도 고칠 수 있다.
-func (a *app) handleRenameFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleRenameFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Name string `json:"name"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	name := strings.TrimSpace(body.Name)
 	if !validFlagName(name) {
-		writeError(w, http.StatusBadRequest, flagNameError)
-		return
+		return httpError(http.StatusBadRequest, flagNameError)
 	}
-	tag, err := a.db.Exec(r.Context(), `update map_flags set name = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, name)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
-		return
-	}
-	a.writeMapState(w, r)
+	return a.updateFlag(w, r, `name = $3`, name)
 }
 
 const flagColorError = "색이 올바르지 않습니다"
@@ -190,29 +180,18 @@ func cleanFlagMemo(raw string) (string, bool) {
 }
 
 // PUT /api/map/flags/{id}/memo — 깃발 메모를 고친다. 빈 문자열이면 지운다. 상대가 꽂은 것도 고칠 수 있다.
-func (a *app) handleMemoFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleMemoFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Memo string `json:"memo"`
 	}
 	if err := readJSON(r, &body, 2<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	memo, ok := cleanFlagMemo(body.Memo)
 	if !ok {
-		writeError(w, http.StatusBadRequest, flagMemoError)
-		return
+		return httpError(http.StatusBadRequest, flagMemoError)
 	}
-	tag, err := a.db.Exec(r.Context(), `update map_flags set memo = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, memo)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
-		return
-	}
-	a.writeMapState(w, r)
+	return a.updateFlag(w, r, `memo = $3`, memo)
 }
 
 // 화면이 이 순서로 배지를 그린다. apps/web/src/features/map/api.ts의 FLAG_MARKS와 같아야 한다.
@@ -237,69 +216,45 @@ func cleanFlagMarks(raw []string) ([]string, bool) {
 }
 
 // PUT /api/map/flags/{id}/marks — 깃발에 단 표시를 통째로 바꾼다. 빈 배열이면 모두 뗀다. 상대가 꽂은 것도 바꿀 수 있다.
-func (a *app) handleMarkFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleMarkFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Marks []string `json:"marks"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	marks, ok := cleanFlagMarks(body.Marks)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "표시가 올바르지 않습니다")
-		return
+		return httpError(http.StatusBadRequest, "표시가 올바르지 않습니다")
 	}
-	tag, err := a.db.Exec(r.Context(), `update map_flags set marks = $3 where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, marks)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
-		return
-	}
-	a.writeMapState(w, r)
+	return a.updateFlag(w, r, `marks = $3`, marks)
 }
 
 // PUT /api/map/flags/{id}/color — 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다.
-func (a *app) handleColorFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleColorFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Color string `json:"color"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	color, ok := cleanFlagColor(body.Color)
 	if !ok {
-		writeError(w, http.StatusBadRequest, flagColorError)
-		return
+		return httpError(http.StatusBadRequest, flagColorError)
 	}
-	tag, err := a.db.Exec(r.Context(), `update map_flags set color = nullif($3, '') where id::text = $1 and couple_id = $2`, r.PathValue("id"), currentUser(r).CoupleID, color)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
-		return
-	}
-	a.writeMapState(w, r)
+	return a.updateFlag(w, r, `color = nullif($3, '')`, color)
 }
 
 // DELETE /api/map/flags/{id} — 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다.
-func (a *app) handleRemoveFlag(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleRemoveFlag(w http.ResponseWriter, r *http.Request) error {
 	found, err := pullFlag(r.Context(), a.db, *currentUser(r).CoupleID, r.PathValue("id"))
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if !found {
-		writeError(w, http.StatusNotFound, "이미 뽑은 깃발이에요")
-		return
+		return httpError(http.StatusNotFound, flagGone)
 	}
-	a.writeMapState(w, r)
+	return a.writeMapState(w, r)
 }
 
 type execer interface {
@@ -324,69 +279,58 @@ func dropOrphanFlags(ctx context.Context, q execer, coupleID string) error {
 }
 
 // POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발은 pullFlag대로 빼고, 그 자리의 먹도감 음식과 일정은 장소를 그대로 둔 채 지도에서만 뺀다.
-func (a *app) handlePullPlace(w http.ResponseWriter, r *http.Request) {
+func (a *app) handlePullPlace(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		FlagID      string   `json:"flagId"`
 		FoodIDs     []string `json:"foodIds"`
 		ScheduleIDs []string `json:"scheduleIds"`
 	}
 	if err := readJSON(r, &body, 16<<10); err != nil {
-		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
-		return
+		return err
 	}
 	ctx := r.Context()
 	coupleID := *currentUser(r).CoupleID
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	defer tx.Rollback(ctx)
 	if body.FlagID != "" {
 		if _, err := pullFlag(ctx, tx, coupleID, body.FlagID); err != nil {
-			a.internalError(w, r, err)
-			return
+			return err
 		}
 	}
 	if _, err := tx.Exec(ctx, `update food_items set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.FoodIDs); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if _, err := tx.Exec(ctx, `update schedules set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.ScheduleIDs); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.internalError(w, r, err)
-		return
+		return err
 	}
-	a.writeMapState(w, r)
+	return a.writeMapState(w, r)
 }
 
 // PUT /api/map/flags/{id}/shown — 버킷리스트 때문에 숨겨 둔 깃발을 지도에 다시 꽂는다.
-func (a *app) handleShowFlag(w http.ResponseWriter, r *http.Request) {
-	a.showOnMap(w, r, `update map_flags set hidden = false where id::text = $1 and couple_id = $2`)
+func (a *app) handleShowFlag(w http.ResponseWriter, r *http.Request) error {
+	return a.showOnMap(w, r, `update map_flags set hidden = false where id::text = $1 and couple_id = $2`)
 }
 
 // PUT /api/foods/{id}/shown — 지도에서 뽑은 음식을 다시 띄운다.
-func (a *app) handleShowFood(w http.ResponseWriter, r *http.Request) {
-	a.showOnMap(w, r, `update food_items set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
+func (a *app) handleShowFood(w http.ResponseWriter, r *http.Request) error {
+	return a.showOnMap(w, r, `update food_items set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
 }
 
 // PUT /api/schedules/{id}/shown — 지도에서 뽑은 일정을 다시 띄운다.
-func (a *app) handleShowSchedule(w http.ResponseWriter, r *http.Request) {
-	a.showOnMap(w, r, `update schedules set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
+func (a *app) handleShowSchedule(w http.ResponseWriter, r *http.Request) error {
+	return a.showOnMap(w, r, `update schedules set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
 }
 
-func (a *app) showOnMap(w http.ResponseWriter, r *http.Request, update string) {
+func (a *app) showOnMap(w http.ResponseWriter, r *http.Request, update string) error {
 	tag, err := a.db.Exec(r.Context(), update, r.PathValue("id"), currentUser(r).CoupleID)
-	if err != nil {
-		a.internalError(w, r, err)
-		return
+	if err := affected(tag, err, "지도에 다시 꽂을 장소를 찾지 못했어요"); err != nil {
+		return err
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "지도에 다시 꽂을 장소를 찾지 못했어요")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return noContent(w)
 }
