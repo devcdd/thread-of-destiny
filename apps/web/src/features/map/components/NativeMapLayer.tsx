@@ -81,6 +81,8 @@ interface INativeMapLayerProps {
   /** 상대가 공유한 실시간 위치. 상대 프로필로 그리고, color는 상대 색이다 */
   partnerLive: (ILatLng & { heading: number | undefined; color: string; user: IProfile }) | undefined;
   trips: IMapTrip[];
+  /** 왼쪽 아래 알약으로 따라가는 찾아가기. 이것만 가는 동안 이름표를 단다 */
+  followedTripId: string | undefined;
   pace: IMeetPace;
   clockOffset: number;
   meeting: TMeeting;
@@ -99,7 +101,7 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
+export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, heading, partnerLive, trips, followedTripId, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, onCamera, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, onCamera, fitTop };
 
@@ -344,7 +346,8 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
           hold: Math.max(0, legEnd - now),
           next: upcoming ? { velocity: (upcoming.rate * 1000) / moving, hold: Math.min(upcoming.until, arrivesAt) - legEnd } : null,
           icon: iconOf({ isPaused: frame.isPaused, arrived: frame.arrived, isBoosting: frame.isBoosting }),
-          label: frame.isPaused ? null : tripLabelSprite({ parts: tripLabel(trip.fromMe, traveler.name, frame), color, away, isClaim: frame.arrived && trip.fromMe }),
+          // 가는 동안의 이름표는 지도를 가려서, 왼쪽 아래 알약으로 따라갈 때만 단다.
+          label: frame.isPaused || !(frame.arrived || trip.id === followedTripId) ? null : tripLabelSprite({ parts: tripLabel(trip.fromMe, traveler.name, frame), color, away, isClaim: frame.arrived && trip.fromMe }),
         };
       });
       let hearts: { at: TMapSpot; label: ISprite; hearts: ISprite } | null = null;
@@ -370,7 +373,7 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
     };
     tick();
     return () => clearTimeout(timer);
-  }, [trips, pace, clockOffset, meeting, colors.mine, colors.partner, canGlide]);
+  }, [trips, followedTripId, pace, clockOffset, meeting, colors.mine, colors.partner, canGlide]);
 
   return null;
 };

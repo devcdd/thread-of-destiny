@@ -282,7 +282,8 @@ const TripMarker = ({
   const body = (
     <>
       {/* 상자의 크기는 아이콘만으로 정해서, 아이콘 한가운데가 실 위의 좌표에 놓이게 한다. */}
-      {!isPaused && <TripLabel parts={parts} color={color} away={away} isClaim={arrived && trip.fromMe} />}
+      {/* 가는 동안의 이름표는 지도를 가려서, 왼쪽 아래 알약으로 따라갈 때만 단다. */}
+      {!isPaused && (arrived || isFollowed) && <TripLabel parts={parts} color={color} away={away} isClaim={arrived && trip.fromMe} />}
       <TripIcon Icon={Icon} isFlipped={to.lng < from.lng} isPaused={isPaused} arrived={arrived} isBoosting={isBoosting} />
     </>
   );
@@ -1576,6 +1577,7 @@ export const MapPage = ({
           heading={myHeading}
           partnerLive={partnerLive && me.partner ? { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner, user: me.partner } : undefined}
           trips={hidesTravel ? [] : trips}
+          followedTripId={followed}
           pace={pace}
           clockOffset={clockOffset}
           meeting={hidesTravel ? null : (mapState?.meeting ?? null)}
