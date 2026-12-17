@@ -1362,13 +1362,14 @@ export const MapPage = ({
         )}
         {canTravel && !notice && isGuideOpen && (
           // 지도 칸 가운데에 띄우고, 바깥을 누르면 닫는다. aria-modal이라 그동안 앱 지도는 손을 받지 않는다.
+          // 검색창 줄(z-30)까지 덮고, 앱 전체 모달(z-[45])보다는 아래에 둔다.
           <div
             role="dialog"
             aria-modal
             aria-label="상대방 찾아가기"
             onClick={event => event.target === event.currentTarget && setGuideOpen(false)}
             onKeyDown={event => event.key === "Escape" && setGuideOpen(false)}
-            className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 p-3"
+            className="absolute inset-0 z-40 flex items-center justify-center bg-black/30 p-3"
           >
             <section
               id="travel-guide"

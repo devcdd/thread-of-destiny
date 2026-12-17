@@ -180,7 +180,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
   return (
     <>
       {/* 아래 줄까지 감싸서, 앱의 지도 로고와 지도 맞추기가 아래 줄 밑을 쓴다. */}
-      <div ref={barRef} data-map-logo className={cx("absolute right-3 left-3 z-40 flex flex-col gap-1", TOP)}>
+      <div ref={barRef} data-map-logo className={cx("absolute right-3 left-3 z-30 flex flex-col gap-1", TOP)}>
         <div data-map-block className="flex items-center gap-2">
           <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0">
             {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
@@ -237,7 +237,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
           role="dialog"
           aria-modal
           aria-label="장소 찾기"
-          className="absolute inset-0 z-30 flex flex-col bg-paper pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
+          className="absolute inset-0 z-20 flex flex-col bg-paper pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
         >
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
             {hasNear ? (
