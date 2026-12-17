@@ -19,14 +19,21 @@
 
 ## 서버 폴더 구조
 
-`server/`는 Go 모듈 하나이고 실행 파일도 하나다. 앱 코드는 `package main`에 평평하게 두고, `*app`과 DB를 몰라도 되는 부품만 `internal/`에 둔다.
+`server/`는 Go 모듈 하나이고 실행 파일도 하나다. 루트 `main.go`는 `server.Run`만 부르고, 코드는 `internal/` 아래 패키지에 있다.
 
-- `main.go`는 `run`만 부른다. 설정은 `config.go`, 의존성과 켤 때 할 일은 `app.go`, 라우트는 `routes.go`, 주기 작업은 `jobs.go`에 있다.
-- 기능 하나는 파일 하나다. 핸들러는 `func (a *app) handleX(w, r) error` 꼴로 쓰고 `routes.go`에 등록한다.
-- 핸들러는 오류 응답을 직접 쓰지 않고 오류를 돌려준다. 사용자에게 보일 문구는 `httpError(상태, 문구)`로 만든다. 그 밖의 오류는 그대로 돌려주면 `respondError`가 로그를 남기고 500으로 답한다.
-  못 찾은 행은 `notFound`, 한 행도 못 고친 수정은 `affected`로 404를 만든다.
-- 주기적으로 도는 일은 `jobs()` 표에 한 줄을 더한다. ticker 루프를 따로 만들지 않는다.
-- 트랜잭션 안팎에서 같이 쓰는 질의 함수는 `db.go`의 `queryer`, `reader`, `execer`를 받는다.
+- 아래 패키지는 위 패키지를 import하지 않는다. 순서는 `httpx` < `core` < `media` < 기능 패키지 < `admin`, `widget`, `seed` < `server`다.
+  - `httpx`: 핸들러 형(`Handler`), `Error`, `ReadJSON`, `WriteJSON`, 로그 미들웨어
+  - `core`: 여러 기능이 같이 쓰는 것. `App`(DB, 설정, 알림, 변경 알림), 인증 미들웨어, 사용자와 커플, 실타래, 기념일, 장소 값, 날짜 규칙, `schema.sql`
+  - `media`: 사진과 녹음 파일 저장, 내려 주기, 정리
+  - 기능 패키지: `account`(로그인, 초대, 내 정보, 탈퇴), `diary`(끄적끄적, 댓글, 사진, 녹음 댓글, 통계), `pet`(연인 키우기, 옷장), `gifts`(선물, 이용권, 출석), `geo`(지도, 찾아가기, 깃발, 위치, 날씨), `schedule`(일정, 기념일, 공휴일), `bucket`(버킷리스트), `food`(먹도감), `decide`(정하기)
+  - `admin`, `widget`, `seed`는 여러 기능을 가로질러 읽는다. `server`는 기능을 조립하고 라우트(`routes.go`)와 주기 작업(`jobs.go`)을 둔다.
+  - `imaging`, `ratelimit`, `dotenv`는 `core`도 모르는 부품이다.
+- 기능 패키지마다 `service.go`에 `Service`가 있다. `*core.App`을 끼워 넣어서 `a.DB`, `a.NotifyPartner`처럼 바로 쓰고, 다른 기능은 `a.Media.RemovePhotoFiles`처럼 필드로 받는다. 필드는 `server/app.go`의 `newServices`가 채운다.
+- 기능 하나만 쓰는 상태(날씨 캐시, 깃발 알림 묶음, 외부 API 주소)는 `core.App`이 아니라 그 기능의 `Service`에 둔다.
+- 두 기능이 같이 쓰게 된 것은 위 패키지끼리 서로 부르게 하지 말고 `core`로 내린다.
+- 핸들러는 `func (a *Service) HandleX(w, r) error` 꼴로 쓰고 `server/routes.go`에 등록한다. 오류 응답을 직접 쓰지 않고 오류를 돌려준다. 사용자에게 보일 문구는 `httpx.Error(상태, 문구)`로 만들고, 못 찾은 행은 `httpx.NotFound`, 한 행도 못 고친 수정은 `httpx.Affected`로 404를 만든다. 그 밖의 오류는 그대로 돌려주면 로그를 남기고 500으로 답한다.
+- 주기적으로 도는 일은 `server/jobs.go`의 `jobs()` 표에 한 줄을 더한다.
+- 테스트는 패키지마다 `helpers_test.go`의 `newDBApp`, `newTestCouple`로 DB에 붙은 `Service`를 만든다.
 - 고친 뒤에는 `server`에서 `gofmt -l .`, `go vet ./...`, `go test ./...`를 돌린다. `TEST_DATABASE_URL`이 없으면 DB를 쓰는 테스트는 건너뛰니 꼭 넣는다.
 
 ## 패치노트
@@ -34,7 +41,7 @@
 패치노트는 운영 DB의 `patch_notes` 테이블에 있고, 화면은 `/api/patch-notes`로 읽는다. 코드에는 패치노트가 없다.
 
 - `apps/web/src/features/patch-notes/patchNotes.ts`에 목록을 다시 만들지 않는다.
-- `server/patch_notes_seed.json`은 DB가 비어 있을 때 한 번만 들어간 시드라서, 고쳐도 어디에도 반영되지 않는다.
+- `server/internal/admin/patch_notes_seed.json`은 DB가 비어 있을 때 한 번만 들어간 시드라서, 고쳐도 어디에도 반영되지 않는다.
 - 배포 워크플로는 패치노트를 건드리지 않는다. 배포한다고 패치노트가 생기지 않는다.
 
 ### 무엇을 적나

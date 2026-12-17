@@ -1,6 +1,6 @@
 import type { IBucketItem, TBucketCategory } from "./api";
 
-/** 칩을 보여 주는 순서. server/bucket.go의 bucketCategories와 같다 */
+/** 칩을 보여 주는 순서. server/internal/bucket/bucket.go의 bucketCategories와 같다 */
 export const BUCKET_CATEGORIES: { id: TBucketCategory; label: string }[] = [
   { id: "eat", label: "먹기" },
   { id: "go", label: "가기" },

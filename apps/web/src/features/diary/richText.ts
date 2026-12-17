@@ -1,5 +1,5 @@
 // 끄적끄적 본문의 서식. 본문은 평문으로 두고 서식만 구간 목록으로 따로 들고 다닌다.
-// 구간의 위치는 서버(server/rules.go의 mark)와 같이 유니코드 글자 수로 센다. JS 문자열 길이는 이모지를 2로 세서 그대로 쓰면 어긋난다.
+// 구간의 위치는 서버(server/internal/core/rules.go의 Mark)와 같이 유니코드 글자 수로 센다. JS 문자열 길이는 이모지를 2로 세서 그대로 쓰면 어긋난다.
 
 export type TMarkType = "bold" | "italic" | "underline" | "strike";
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 위젯의 문구와 누르면 열 주소는 코드에 있고, 서버(server/widget.go의 widgetTexts, widgetLinks)가 같은 key로 보낸 것이 있으면 그것을 쓴다.
+/// 위젯의 문구와 누르면 열 주소는 코드에 있고, 서버(server/internal/widget/widget.go의 widgetTexts, widgetLinks)가 같은 key로 보낸 것이 있으면 그것을 쓴다.
 /// 문구나 주소만 바꿀 때 앱을 다시 내지 않으려는 것이다. 요약을 못 받았을 때의 안내(WidgetNotice)는 서버 값이 없어서 코드의 것만 쓴다
 enum WidgetCopy {
     /// 문구 안의 {이름}을 values의 값으로 바꾼다. {이름:이/가}는 값 뒤에 받침에 맞는 조사를 붙인다. values에 없는 이름은 그대로 둔다

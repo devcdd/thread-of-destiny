@@ -98,7 +98,7 @@ const nativeCredential = async (hashedNonce: string): Promise<{ idToken: string;
 
 /**
  * 애플에서 id_token과 authorization code를 받는다. code는 서버가 탈퇴할 때 애플 토큰을 철회하려고 받아 둔다. 애플에는 nonce의 sha256(hex)만 넘기고, 원문은 서버에 보내서
- * 서버가 다시 해시해 토큰 안의 값과 맞춰 본다(server/auth.go verifyAppleIDToken).
+ * 서버가 다시 해시해 토큰 안의 값과 맞춰 본다(server/internal/account/auth.go verifyAppleIDToken).
  * 웹은 팝업 차단을 피하려고 클릭 핸들러 안에서 await 없이 바로 불러야 한다.
  */
 export const requestAppleCredential = async (): Promise<{ idToken: string; code?: string; nonce: string }> => {

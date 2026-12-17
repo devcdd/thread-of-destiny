@@ -1,0 +1,390 @@
+package account
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/geo"
+	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/media"
+)
+
+type coupleInfo struct {
+	StartedOn string `json:"startedOn"`
+}
+
+type meResponse struct {
+	User    core.User      `json:"user"`
+	Partner *core.User     `json:"partner"`
+	Couple  *coupleInfo    `json:"couple"`
+	Passes  *core.PassInfo `json:"passes"`
+	// 내가 아직 답하지 않은 정하자 질문 수
+	WaitingQuestions int `json:"waitingQuestions"`
+	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
+	Today string `json:"today"`
+	// 어드민 화면을 열 수 있는 계정인지. 화면은 이 값으로 설정에 어드민 메뉴를 띄운다.
+	IsAdmin bool `json:"isAdmin"`
+	// 설정에서 끈 알림 종류. pushKinds 가운데 고른다.
+	PushMuted []string `json:"pushMuted"`
+	// 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
+	QuietMode bool `json:"quietMode"`
+	// 내 위치와 상대 위치. 등록하지 않았으면 null이다.
+	Location        *geo.UserLocation `json:"location"`
+	PartnerLocation *geo.UserLocation `json:"partnerLocation"`
+	// 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km)
+	DistanceKm *float64 `json:"distanceKm"`
+}
+
+// GET /api/me
+func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	res := meResponse{User: u, Today: core.FormatDay(core.DayOf(a.Now()))}
+	if err := a.DB.QueryRow(ctx, `select push_muted, quiet_mode from users where id = $1`, u.ID).Scan(&res.PushMuted, &res.QuietMode); err != nil {
+		return err
+	}
+	res.IsAdmin = a.IsAdmin(u)
+	locations, err := a.Geo.LocationsOf(ctx, u)
+	if err != nil {
+		return err
+	}
+	res.Location, res.PartnerLocation, res.DistanceKm = locations.Mine, locations.Partner, locations.DistanceKm
+	if u.CoupleID != nil {
+		partner, err := a.PartnerOf(ctx, u)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err == nil {
+			res.Partner = &partner
+		}
+		started, err := a.StartedOn(ctx, *u.CoupleID)
+		if err != nil {
+			return err
+		}
+		passes, err := a.PassesOf(ctx, a.DB, u.ID, started)
+		if err != nil {
+			return err
+		}
+		waiting, err := a.Decide.WaitingQuestions(ctx, u)
+		if err != nil {
+			return err
+		}
+		res.Couple = &coupleInfo{StartedOn: core.FormatDay(started)}
+		res.Passes = &passes
+		res.WaitingQuestions = waiting
+	}
+	return httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// PATCH /api/me — 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다.
+func (a *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Nickname *string `json:"nickname"`
+		Color    *string `json:"color"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
+		return err
+	}
+	u := core.CurrentUser(r)
+	nickname := u.Nickname
+	if body.Nickname != nil {
+		cleaned, err := core.CleanBody(*body.Nickname, 20)
+		if err != nil {
+			return httpx.Error(http.StatusBadRequest, "닉네임은 "+err.Error())
+		}
+		nickname = cleaned
+	}
+	color := u.Color
+	if body.Color != nil {
+		cleaned, err := core.CleanColor(*body.Color)
+		if err != nil {
+			return httpx.BadRequest(err)
+		}
+		color = cleaned
+	}
+	u, err := core.ScanUser(a.DB.QueryRow(r.Context(), `update users set nickname = $2, color = $3 where id = $1 returning `+core.UserCols, u.ID, nickname, color))
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, u)
+}
+
+// DELETE /api/me — 탈퇴 신청. 바로 지우지 않고 신청한 때만 남기고, 이 기기는 로그아웃시킨다.
+// 신청한 계정은 되돌리기 전까지 다른 API를 쓰지 못하고(RequireAuth), 푸시도 받지 않는다.
+func (a *Service) HandleDeleteMe(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := RequestDeletion(ctx, tx, u.ID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
+}
+
+// RequestDeletion은 탈퇴 신청 시각을 남기고 모든 기기를 로그아웃시킨다. 쓰지 않은 초대 링크도 지운다.
+func RequestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
+	if _, err := tx.Exec(ctx, `update users set deletion_requested_at = coalesce(deletion_requested_at, now()) where id::text = $1`, userID); err != nil {
+		return err
+	}
+	if err := core.SignOutEverywhere(ctx, tx, userID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `delete from invites where inviter_id::text = $1 and used_at is null`, userID)
+	return err
+}
+
+// POST /api/me/restore — 탈퇴 신청을 되돌린다.
+func (a *Service) HandleRestoreMe(w http.ResponseWriter, r *http.Request) error {
+	u, err := core.ScanUser(a.DB.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+core.UserCols, core.CurrentUser(r).ID))
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, u)
+}
+
+// PurgeLeftAccounts는 유예 기간이 지난 탈퇴 신청을 찾아 완전히 지운다.
+func (a *Service) PurgeLeftAccounts(ctx context.Context) error {
+	rows, err := a.DB.Query(ctx, `select id::text from users where deletion_requested_at <= now() - make_interval(days => $1)`, core.AccountGraceDays)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, id := range ids {
+		if _, err := a.PurgeUser(ctx, id, false); err != nil {
+			log.Printf("purge %s: %v", id, err)
+		}
+	}
+	return err
+}
+
+// PurgeUser는 탈퇴를 신청한 계정을 지우고, 커플이었으면 두 사람이 함께 쌓은 글, 댓글, 사진, 질문, 일정도 지운다.
+// 상대 계정은 남기고 연결만 풀어서 새 사람을 초대할 수 있게 한다.
+// immediately면 유예 기간을 기다리지 않는다(어드민의 즉시 삭제). 신청하지 않았거나 아직 지울 때가 아니면 false를 돌려준다.
+func (a *Service) PurgeUser(ctx context.Context, id string, immediately bool) (bool, error) {
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx)
+
+	// 대상을 고른 뒤 지우기 전에 되돌렸을 수 있어서, 행을 잠그고 아직 지울 때인지 다시 본다.
+	var (
+		coupleID    *string
+		requestedAt *time.Time
+	)
+	err = tx.QueryRow(ctx, `select couple_id::text, deletion_requested_at from users where id::text = $1 for update`, id).Scan(&coupleID, &requestedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if requestedAt == nil || (!immediately && a.Now().Before(requestedAt.Add(core.AccountGraceDays*24*time.Hour))) {
+		return false, nil
+	}
+
+	owners := []string{id}
+	var partners []string
+	if coupleID != nil {
+		rows, err := tx.Query(ctx, `select id::text from users where couple_id = $1 and id::text <> $2 for update`, *coupleID, id)
+		if err != nil {
+			return false, err
+		}
+		if partners, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return false, err
+		}
+		owners = append(owners, partners...)
+	}
+	files, err := a.DeleteCoupleRecords(ctx, tx, coupleID, owners, partners)
+	if err != nil {
+		return false, err
+	}
+	// identities는 users와 함께 지워지므로 철회할 애플 토큰을 먼저 읽어 둔다.
+	rows, err := tx.Query(ctx, `select apple_client_id, apple_refresh_token from identities
+		where user_id::text = $1 and provider = 'apple' and apple_refresh_token is not null and apple_client_id is not null`, id)
+	if err != nil {
+		return false, err
+	}
+	appleGrants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (appleGrant, error) {
+		var g appleGrant
+		return g, row.Scan(&g.clientID, &g.refreshToken)
+	})
+	if err != nil {
+		return false, err
+	}
+	via := "expired"
+	if immediately {
+		via = "admin"
+	}
+	if _, err := tx.Exec(ctx, `delete from users where id::text = $1`, id); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `insert into account_deletions (requested_at, via) values ($1, $2)`, requestedAt, via); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	a.RemoveCoupleFiles(files)
+	a.revokeAppleGrants(ctx, appleGrants)
+	return true, nil
+}
+
+// coupleFiles는 DB 밖에 있어서 커밋한 뒤에 지울 사진과 녹음 파일이다.
+type coupleFiles struct {
+	photoIDs []string
+	voices   []media.VoiceFile
+}
+
+// DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
+// left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
+func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
+	var files coupleFiles
+	// 글을 먼저 잠가서 그 사이 상대가 사진을 더하지 못하게 한다.
+	if _, err := tx.Exec(ctx, `select id from entries where user_id::text = any($1) for update`, owners); err != nil {
+		return files, err
+	}
+	rows, err := tx.Query(ctx, `delete from entry_photos p using entries e where p.entry_id = e.id and e.user_id::text = any($1) returning p.id::text`, owners)
+	if err != nil {
+		return files, err
+	}
+	if files.photoIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return files, err
+	}
+	// 먹도감은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
+	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null`, coupleID)
+	if err != nil {
+		return files, err
+	}
+	foodPhotoIDs, err := pgx.CollectRows(foodRows, pgx.RowTo[string])
+	if err != nil {
+		return files, err
+	}
+	files.photoIDs = append(files.photoIDs, foodPhotoIDs...)
+	files.voices, err = media.CollectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
+		where e.user_id::text = any($1) and c.voice_id is not null`, owners))
+	if err != nil {
+		return files, err
+	}
+	steps := []struct {
+		sql  string
+		args []any
+	}{
+		{`delete from entries where user_id::text = any($1)`, []any{owners}},
+		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
+		{`delete from couples where id = $1`, []any{coupleID}},
+	}
+	for _, step := range steps {
+		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+			return files, err
+		}
+	}
+	return files, nil
+}
+
+func (a *Service) RemoveCoupleFiles(files coupleFiles) {
+	for _, photoID := range files.photoIDs {
+		a.Media.RemovePhotoFiles(photoID)
+	}
+	a.Media.RemoveVoiceFiles(files.voices)
+}
+
+// PUT /api/couple/started-on — 두 사람 중 누구나 사귄 날을 고친다.
+// 이미 쓴 기록보다 늦은 날이나, 이미 쓴 이용권보다 받을 이용권이 적어지는 날로는 바꾸지 않는다.
+func (a *Service) HandleUpdateStartedOn(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	var body struct {
+		StartedOn string `json:"startedOn"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.StartedOn == "" {
+		return httpx.Error(http.StatusBadRequest, "사귄 날을 골라 주세요")
+	}
+	startedOn, err := core.ParseDay(body.StartedOn)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
+	today := core.DayOf(a.Now())
+	if err := core.CheckStartedOn(startedOn, today); err != nil {
+		return httpx.BadRequest(err)
+	}
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// 글쓰기와 겹치지 않게 커플 행을 잠근다.
+	if _, err := tx.Exec(ctx, `select 1 from couples where id = $1 for update`, *u.CoupleID); err != nil {
+		return err
+	}
+	var (
+		earliest *time.Time
+		maxUsed  int
+	)
+	// 관리자가 더 준 이용권은 사귄 날과 상관없어서, 쓴 수에서 먼저 빼고 달마다 받는 수와 견준다.
+	if err := tx.QueryRow(ctx, `
+		select min(e.day), coalesce(max(greatest(coalesce(used.n, 0) - coalesce(extra.n, 0), 0)), 0)
+		from users m
+		left join entries e on e.user_id = m.id
+		left join (select user_id, count(*) n from entries where late group by user_id) used on used.user_id = m.id
+		left join (select user_id, sum(amount) n from pass_grants group by user_id) extra on extra.user_id = m.id
+		where m.couple_id = $1`, *u.CoupleID).Scan(&earliest, &maxUsed); err != nil {
+		return err
+	}
+	if earliest != nil && startedOn.After(*earliest) {
+		return httpx.Error(http.StatusConflict, fmt.Sprintf("%d년 %d월 %d일에 쓴 기록이 있어서 그보다 늦은 날로는 바꿀 수 없어요",
+			earliest.Year(), earliest.Month(), earliest.Day()))
+	}
+	if granted := core.PassesGranted(startedOn, today); maxUsed > granted {
+		return httpx.Error(http.StatusConflict, fmt.Sprintf("이미 이용권을 %d장 써서, 이 날로 바꾸면 받을 이용권(%d장)보다 많아져요", maxUsed, granted))
+	}
+	if _, err := tx.Exec(ctx, `update couples set started_on = $1 where id = $2`, startedOn, *u.CoupleID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
+}
+
+// PUT /api/couple/birthday — 두 사람 중 누구나 둘의 생일을 고친다. birthday를 빈 문자열로 보내면 지운다.
+func (a *Service) HandlePutBirthday(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	var body struct {
+		UserID   string `json:"userId"`
+		Birthday string `json:"birthday"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.UserID == "" {
+		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했습니다")
+	}
+	var birthday *core.Day
+	if body.Birthday != "" {
+		d, err := core.ParseDay(body.Birthday)
+		if err != nil {
+			return httpx.BadRequest(err)
+		}
+		if err := core.CheckBirthday(d, core.DayOf(a.Now())); err != nil {
+			return httpx.BadRequest(err)
+		}
+		birthday = &d
+	}
+	tag, err := a.DB.Exec(r.Context(), `update users set birthday = $1 where id::text = $2 and couple_id = $3`, birthday, body.UserID, *u.CoupleID)
+	if err := httpx.Affected(tag, err, "생일을 바꿀 사람을 찾지 못했습니다"); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
+}

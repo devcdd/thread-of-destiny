@@ -4,15 +4,15 @@ import { getChanges, openChangesStream, type IChanges } from "./changesApi";
 import { type ILiveLocation, type IMapState } from "@/features/map/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
-// 스트림이 붙지 않은 동안 서버의 변경 번호(server/changes.go)를 이 간격으로 묻는다. 창이 가려지면 쿼리가 알아서 멈춘다.
+// 스트림이 붙지 않은 동안 서버의 변경 번호(server/internal/core/changes.go)를 이 간격으로 묻는다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const CHANGES_MS = 5000;
 
-// 서버는 25초마다 빈 줄을 보낸다(server/changes.go의 changeStreamPing). 두 번 넘게 거르면 연결이 죽은 것으로 본다.
+// 서버는 25초마다 빈 줄을 보낸다(server/internal/core/changes.go의 changeStreamPing). 두 번 넘게 거르면 연결이 죽은 것으로 본다.
 const STREAM_SILENCE_MS = 60_000;
 const STREAM_RETRY_MIN_MS = 1000;
 const STREAM_RETRY_MAX_MS = 30_000;
 
-/** 영역의 번호가 달라지면 다시 받을 쿼리. 영역 이름은 server/changes.go와 같다 */
+/** 영역의 번호가 달라지면 다시 받을 쿼리. 영역 이름은 server/internal/core/changes.go와 같다 */
 const AREA_KEYS: Record<string, QueryKey[]> = {
   me: [queryKeys.me],
   // 글과 함께 캘린더 점, 통계, 이용권 수가 바뀐다.

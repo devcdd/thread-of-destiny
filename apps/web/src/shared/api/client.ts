@@ -81,7 +81,7 @@ const refreshSession = () => {
   return refreshing;
 };
 
-// 이 화면(탭이나 앱 창 하나)의 이름. 서버가 이 화면에서 쓴 변경을 이 화면에는 다시 알리지 않는 데 쓴다(server/changes.go).
+// 이 화면(탭이나 앱 창 하나)의 이름. 서버가 이 화면에서 쓴 변경을 이 화면에는 다시 알리지 않는 데 쓴다(server/internal/core/changes.go).
 const CLIENT_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
 
 export const authorized = async (path: string, init: RequestInit = {}): Promise<Response> => {

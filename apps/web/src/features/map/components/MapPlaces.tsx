@@ -20,7 +20,7 @@ import { formatDayLabel } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
-// 서버 server/map_flags.go의 flagNameMaxRunes와 같아야 한다.
+// 서버 server/internal/geo/map_flags.go의 FlagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
 // 서버 map_flags.go의 flagMemoMaxRunes와 같아야 한다.
 const FLAG_MEMO_MAX = 200;

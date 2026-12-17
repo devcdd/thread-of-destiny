@@ -8,7 +8,7 @@ export interface ITraveler {
   kmh: number;
 }
 
-// 빠르기는 서버 server/map_trips.go의 travelerSpecs와 같아야 목록에 보이는 시간과 실제로 가는 시간이 맞는다.
+// 빠르기는 서버 server/internal/geo/map_trips.go의 travelerSpecs와 같아야 목록에 보이는 시간과 실제로 가는 시간이 맞는다.
 // 거북이는 육지 거북이 걷는 빠르기, 토끼는 산토끼가 가장 빨리 달릴 때, 볼트는 100m 세계 기록 9.58초의 평균 빠르기다.
 // 비둘기는 경주 비둘기가 먼 길을 날 때의 평균 빠르기, 독수리는 흰머리수리가 먹이를 보고 내리꽂을 때의 빠르기다.
 // 로켓은 2026년 9월 처음 궤도에 오른 스타십 14번째 시험 비행의 고도(약 275km)에서 궤도를 도는 빠르기다.
@@ -67,7 +67,7 @@ interface ITripLeg {
   rate: number;
 }
 
-// 서버 server/map_trips.go의 legs와 똑같이 끊어야 두 사람 화면과 서버가 같은 자리를 본다.
+// 서버 server/internal/geo/map_trips.go의 TripPath.Legs와 똑같이 끊어야 두 사람 화면과 서버가 같은 자리를 본다.
 // 멈춘 동안 또 만나면 마지막에 만난 때부터 다시 세고, 부스터를 쓰다가 또 만나면 못 따라잡은 길을 다음 부스터로 넘긴다.
 const legsOf = (trip: ITripTiming, pace: IMeetPace): ITripLeg[] => {
   const boostRate = pace.pauseMs > 0 && pace.boostMs > 0 ? pace.pauseMs / pace.boostMs : 1;

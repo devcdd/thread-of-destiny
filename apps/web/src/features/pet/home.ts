@@ -1,6 +1,6 @@
 /**
  * 연인 키우기 방 꾸미기. 벽지 색, 무늬, 바닥, 커튼, 가구 모두 상점 상품이고 기본값만 무료다.
- * 표의 키는 상점 상품 id의 파츠(wall:pink, floor:mint, home:plant)와 같다. 서버 server/wardrobe.go와 맞춘다
+ * 표의 키는 상점 상품 id의 파츠(wall:pink, floor:mint, home:plant)와 같다. 서버 server/internal/pet/wardrobe.go와 맞춘다
  */
 
 export const WALLS = {

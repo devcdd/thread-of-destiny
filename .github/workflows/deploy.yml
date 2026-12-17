@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # DB까지 가는 서버 테스트(server/testdb_test.go)가 붙는다. 운영과 같은 이미지를 쓴다.
+    # DB까지 가는 서버 테스트(server/internal/testutil/testdb.go)가 붙는다. 운영과 같은 이미지를 쓴다.
     services:
       postgres:
         image: postgres:19-alpine

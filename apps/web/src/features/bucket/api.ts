@@ -1,7 +1,7 @@
 import type { IPlace } from "@/shared/api/types";
 import { request } from "@/shared/api/client";
 
-/** eat은 먹기, go는 가기, do는 하기. 이름은 server/bucket.go와 같다 */
+/** eat은 먹기, go는 가기, do는 하기. 이름은 server/internal/bucket/bucket.go와 같다 */
 export type TBucketCategory = "eat" | "go" | "do";
 
 /** 먹도감 음식이나 깃발과 이은 버킷리스트. 체크는 버킷리스트가 따로 들고 있다 */

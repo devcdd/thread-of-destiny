@@ -14,7 +14,7 @@ export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((i
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
 
-/** 편집 화면에 보이는 순서. server/food.go의 foodCategories와 같다 */
+/** 편집 화면에 보이는 순서. server/internal/food/food.go의 FoodCategories와 같다 */
 export const FOOD_CATEGORIES: { id: TFoodCategory; label: string }[] = [
   { id: "korean", label: "한식" },
   { id: "western", label: "양식" },

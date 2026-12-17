@@ -112,7 +112,7 @@ export const TOPS_WITHOUT_BOTTOM = new Set(["dress", "raincoat"]);
 /** 모자를 머리에 쓰는 상의. 앞머리와 뒷머리를 덮어서 머리 모양 아이콘에서는 벗겨 보여 준다 */
 export const TOPS_COVERING_HAIR = new Set(["hoodie"]);
 
-/** 머리 색 팔레트. 키는 색 상품 id(예: haircolor:brown)에 쓰는 이름이고 server/wardrobe.go의 hairColors와 같다 */
+/** 머리 색 팔레트. 키는 색 상품 id(예: haircolor:brown)에 쓰는 이름이고 server/internal/pet/wardrobe.go의 hairColors와 같다 */
 export const HAIR_COLOR_HEX: Record<string, string> = {
   black: "#3a312b",
   brown: "#7a5238",
@@ -134,7 +134,7 @@ export const HAIR_COLOR_LABELS: Record<string, string> = {
   gray: "회색",
   navy: "남색",
 };
-/** 옷 색 팔레트. 키는 색 상품 id(예: shoes:red)에 쓰는 이름이고 server/wardrobe.go의 clothColors와 같다 */
+/** 옷 색 팔레트. 키는 색 상품 id(예: shoes:red)에 쓰는 이름이고 server/internal/pet/wardrobe.go의 clothColors와 같다 */
 export const CLOTH_COLOR_HEX: Record<string, string> = {
   white: "#ffffff",
   ivory: "#fff6ec",

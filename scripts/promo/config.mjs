@@ -199,7 +199,7 @@ export const HEADER = {
 export const INVITE = { nickname: "서연", startedOn: "2026-10-01" };
 
 /**
- * 서버 개발 시드(server/seed.go) 위에 더하는 데이터. 시드는 오늘을 기준으로 날짜를 잡아서
+ * 서버 개발 시드(server/internal/seed/seed.go) 위에 더하는 데이터. 시드는 오늘을 기준으로 날짜를 잡아서
  * 여기서도 한국 날짜와 now()로 상대 시간을 맞춘다. 댓글 시간이 "14분 전", "방금"으로 나온다.
  */
 export const EXTRA_SEED_SQL = `

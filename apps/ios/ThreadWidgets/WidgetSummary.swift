@@ -1,6 +1,6 @@
 import Foundation
 
-/// 서버 GET /api/widget의 답. server/widget.go의 widgetSummary와 맞춘다.
+/// 서버 GET /api/widget의 답. server/internal/widget/widget.go의 widgetSummary와 맞춘다.
 struct WidgetSummary: Codable, Sendable {
     struct Person: Codable, Sendable {
         let id: String
