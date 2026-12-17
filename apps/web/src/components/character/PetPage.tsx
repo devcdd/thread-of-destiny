@@ -1,32 +1,32 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   ApiError,
-  buyCharacterItem,
-  carePet,
-  claimPetLevelReward,
-  drainPetGauge,
-  pickPetGender,
-  putPartnerCharacter,
-  renamePet,
-  setPetMood,
-  swapPetGender,
   type TPetGender,
-  putPartnerHome,
   type IMe,
   type IPet,
   type IPetAffection,
   type IPetHistory,
   type IPetMood,
-  type IPetState,
   type TPetAction,
   type TPetMood,
 } from "../../api";
 import { haptic } from "../../haptics";
 import { startHeaderCollapse, stepHeaderCollapse } from "../../headerCollapse";
 import { josa } from "../../josa";
-import { queryKeys, usePet } from "../../queries";
+import {
+  useBuyCharacterItemMutation,
+  useCarePetMutation,
+  useClaimPetLevelRewardMutation,
+  useDrainPetGaugeMutation,
+  usePickPetGenderMutation,
+  usePutPartnerCharacterMutation,
+  usePutPartnerHomeMutation,
+  useRenamePetMutation,
+  useSetPetMoodMutation,
+  useSwapPetGenderMutation,
+} from "../../mutations/pet";
+import { usePet } from "../../queries";
 import { goBackOr } from "../PageHeader";
 import { usePageScrollLock } from "../../pageScrollLock";
 import { useToast } from "../Toast";
@@ -283,12 +283,11 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
 
-  const queryClient = useQueryClient();
   const toast = useToast();
+  const drainGauge = useDrainPetGaugeMutation();
   const drain = async (whose: "partner" | "mine", gauge: TGaugeKey) => {
     try {
-      await drainPetGauge(whose, gauge);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.pet });
+      await drainGauge.mutateAsync({ whose, gauge });
     } catch (error) {
       toast(error instanceof Error ? error.message : "게이지를 내리지 못했어요", "error");
     }
@@ -300,15 +299,14 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const canClaim = view === "partner";
   const hasReward = canClaim && !!affection?.rewards?.some(reward => !reward.claimed && reward.level <= affection.level);
   /** 받은 실타래 수를 돌려준다. 받지 못했으면 알림을 띄우고 0이다 */
+  const claimLevelReward = useClaimPetLevelRewardMutation();
   const claimReward = async (level?: number) => {
     try {
-      const result = await claimPetLevelReward(level);
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, affection: result.affection, points: result.points } : prev));
+      const result = await claimLevelReward.mutateAsync(level);
       haptic("success");
       return result.claimed;
     } catch (error) {
       toast(error instanceof Error ? error.message : "보상을 받지 못했어요", "error");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
       return 0;
     }
   };
@@ -407,7 +405,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
       )}
       {isLevelOpen && affection && (
-        <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} onClose={() => setIsLevelOpen(false)} />
+        <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} isClaiming={claimLevelReward.isPending} onClose={() => setIsLevelOpen(false)} />
       )}
     </main>
   );
@@ -434,7 +432,6 @@ const PetGame = ({
   topBar: ReactNode;
   onDrain?: (gauge: TGaugeKey) => void;
 }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
   // 상대가 키우는 내 캐릭터. 산책 갈 때 옆에서 같이 걷는다. 아직 성별을 고르지 않았으면 혼자 간다.
@@ -450,7 +447,6 @@ const PetGame = ({
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
   const [reaction, setReaction] = useState<IReaction>();
   const [busyLine, setBusyLine] = useState<string>();
-  const [isSaving, setIsSaving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pendingRef = useRef<{ action: TPetAction; count: number }>(undefined);
@@ -462,19 +458,13 @@ const PetGame = ({
   }, []);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  const sendCare = async (action: TPetAction, count = 1) => {
-    const next: IPetState = await carePet(action, count);
-    // 돌보는 사이에 시작된 다시 받기는 돌보기 전 값을 들고 와서 방금 돌본 결과를 덮을 수 있다. 버리고 아래에서 새로 받는다.
-    const wasFetching = queryClient.isFetching({ queryKey: queryKeys.pet }) > 0;
-    if (wasFetching) await queryClient.cancelQueries({ queryKey: queryKeys.pet });
-    const before = queryClient.getQueryData<IPet>(queryKeys.pet)?.affection?.level;
-    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
-    if (before && next.affection && next.affection.level > before) {
+  const carePetMutation = useCarePetMutation({
+    onLevelUp: level => {
       haptic("success");
-      toast(`애정 레벨 Lv.${next.affection.level} 달성! 레벨을 눌러 실타래를 받아 보세요`, "success");
-    }
-    if (wasFetching) void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
-  };
+      toast(`애정 레벨 Lv.${level} 달성! 레벨을 눌러 실타래를 받아 보세요`, "success");
+    },
+  });
+  const sendCare = (action: TPetAction, count = 1) => carePetMutation.mutateAsync({ action, count });
 
   const flushRapid = () => {
     clearTimeout(flushTimerRef.current);
@@ -556,59 +546,40 @@ const PetGame = ({
   const giftOwned = new Set(pet.mine?.owned ?? []);
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
 
-  const placeHome = async (home: IHome) => {
-    const result = await putPartnerHome(home);
-    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, home: result.home } : prev));
-  };
+  const putHome = usePutPartnerHomeMutation();
+  const putCharacter = usePutPartnerCharacterMutation();
+  const swapGenderMutation = useSwapPetGenderMutation();
+  const renameMutation = useRenamePetMutation();
+  const buyItem = useBuyCharacterItemMutation();
+  // 색 열기는 외형 저장 버튼을 막지 않아서 따로 둔다.
+  const unlockItem = useBuyCharacterItemMutation();
+  const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || buyItem.isPending;
 
   const saveHome = async () => {
-    setIsSaving(true);
     try {
-      await placeHome(homeDraft);
+      await putHome.mutateAsync(homeDraft);
       haptic("success");
       toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
-    } finally {
-      setIsSaving(false);
     }
   };
 
-  const wear = async (spec: ICharacterSpec) => {
-    const { character } = await putPartnerCharacter(spec);
-    queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, character } : prev));
-    void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-  };
-
   const save = async () => {
-    setIsSaving(true);
     try {
-      await wear(draft);
+      await putCharacter.mutateAsync(draft);
       haptic("success");
       toast(`${partnerName}님을 꾸며 줬어요`, "success");
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
-    } finally {
-      setIsSaving(false);
     }
   };
 
   const swapGender = async () => {
-    setIsSaving(true);
     try {
-      const result = await swapPetGender();
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
-        prev
-          ? {
-              ...prev,
-              gender: result.gender,
-              character: result.character,
-              points: result.points,
-            }
-          : prev,
-      );
+      const result = await swapGenderMutation.mutateAsync();
       setDraft(withGender(sanitizeCharacter(result.character), result.gender));
       setPicks([]);
       haptic("success");
@@ -617,26 +588,18 @@ const PetGame = ({
     } catch (error) {
       toast(error instanceof Error ? error.message : "바꾸지 못했어요", "error");
       return false;
-    } finally {
-      setIsSaving(false);
     }
   };
 
   const rename = async (name: string) => {
-    setIsSaving(true);
     try {
-      const result = await renamePet(name);
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
-        prev ? { ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice } : prev,
-      );
+      const result = await renameMutation.mutateAsync(name);
       haptic("success");
       toast(`“${result.name}” 이름을 지어 줬어요`, "success");
       return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : "이름을 바꾸지 못했어요", "error");
       return false;
-    } finally {
-      setIsSaving(false);
     }
   };
   // 예전 서버는 renamePrice를 보내지 않아서 그때는 이름 짓기를 숨긴다.
@@ -657,8 +620,7 @@ const PetGame = ({
   // 외형에서 잠긴 색을 연다. 입히는 것은 외형 저장 때 같이 한다.
   const unlockColor = async (id: string) => {
     try {
-      const result = await buyCharacterItem(id);
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
+      await unlockItem.mutateAsync({ id });
       haptic("success");
       return true;
     } catch (error) {
@@ -668,16 +630,9 @@ const PetGame = ({
   };
 
   const buyPicks = async (gift: boolean) => {
-    setIsSaving(true);
     try {
-      // 선물은 상대가 키우는 내 캐릭터의 옷장으로 가서, 내가 키우는 캐릭터의 옷장과 차림은 그대로 둔다.
       if (gift) {
-        for (const id of picks) {
-          const result = await buyCharacterItem(id, true);
-          queryClient.setQueryData<IPet>(queryKeys.pet, prev =>
-            prev ? { ...prev, points: result.points, mine: prev.mine && { ...prev.mine, owned: [...(prev.mine.owned ?? []), id] } } : prev,
-          );
-        }
+        for (const id of picks) await buyItem.mutateAsync({ id, gift: true });
         haptic("success");
         toast(`${partnerName}님에게 ${picks.length}개를 선물했어요`, "success");
         setPicks([]);
@@ -685,14 +640,11 @@ const PetGame = ({
       }
       // 상점은 이미 산 것을 담지 못하게 막지만, 다른 기기에서 먼저 산 경우를 걸러 둔다.
       const toBuy = picks.filter(id => !owned.has(id));
-      for (const id of toBuy) {
-        const result = await buyCharacterItem(id, gift);
-        queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, points: result.points, owned: result.owned } : prev));
-      }
+      for (const id of toBuy) await buyItem.mutateAsync({ id });
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
       const homeItems = picks.filter(id => isHomeSlot(splitItem(id).slot));
-      if (clothes.length > 0) await wear(clothes.reduce(applyItem, saved));
-      if (homeItems.length > 0) await placeHome(homeItems.reduce(withHomeItem, savedHome));
+      if (clothes.length > 0) await putCharacter.mutateAsync(clothes.reduce(applyItem, saved));
+      if (homeItems.length > 0) await putHome.mutateAsync(homeItems.reduce(withHomeItem, savedHome));
       haptic("success");
       toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
       setPicks([]);
@@ -700,8 +652,6 @@ const PetGame = ({
     } catch (error) {
       toast(error instanceof Error ? error.message : "사지 못했어요", "error");
       return false;
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -988,24 +938,16 @@ const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
 
 /** 상대 캐릭터를 처음 키울 때 성별을 고른다. 한 번 고르면 성별 교환권으로만 바꿀 수 있다 */
 const GenderSetup = ({ partnerName, topBar }: { partnerName: string; topBar: ReactNode }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const [gender, setGender] = useState<TPetGender>();
-  const [isSaving, setIsSaving] = useState(false);
-  const start = async () => {
+  const pickGender = usePickPetGenderMutation();
+  const isSaving = pickGender.isPending;
+  const start = () => {
     if (!gender) return;
-    setIsSaving(true);
-    try {
-      const result = await pickPetGender(gender);
-      haptic("success");
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, gender: result.gender, character: result.character } : prev));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "고르지 못했어요", "error");
-      // 다른 기기에서 먼저 골랐으면 그 성별로 다시 받는다.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
-    } finally {
-      setIsSaving(false);
-    }
+    pickGender.mutate(gender, {
+      onSuccess: () => haptic("success"),
+      onError: error => toast(error instanceof Error ? error.message : "고르지 못했어요", "error"),
+    });
   };
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-paper px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -1112,15 +1054,14 @@ const MyPetStatus = ({
   onDrain?: (gauge: TGaugeKey) => void;
   isEmpty: boolean;
 }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const [isPickingMood, setIsPickingMood] = useState(false);
+  const setMood = useSetPetMoodMutation();
   const moodInfo = moodInfoOf(mood?.mood);
   const [line] = useBriefly(idleLineOf(stats, moodInfo));
   const pickMood = async (next: TPetMood | null) => {
     try {
-      const result = await setPetMood(next);
-      queryClient.setQueryData<IPet>(queryKeys.pet, prev => (prev?.mine ? { ...prev, mine: { ...prev.mine, mood: result.mood } } : prev));
+      await setMood.mutateAsync(next);
       haptic("success");
       toast(next ? `${partnerName}에게 지금 상태를 알려 줬어요` : "상태를 지웠어요", "success");
       setIsPickingMood(false);
@@ -1167,7 +1108,7 @@ const MyPetStatus = ({
         <HistoryList history={history} />
       </PanelScroll>
       {isPickingMood && (
-        <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} onPick={pickMood} onClose={() => setIsPickingMood(false)} />
+        <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} onPick={pickMood} isSaving={setMood.isPending} onClose={() => setIsPickingMood(false)} />
       )}
     </>
   );
@@ -1182,20 +1123,19 @@ const MoodPicker = ({
   current,
   partnerName,
   onPick,
+  isSaving,
   onClose,
 }: {
   character: ICharacterSpec;
   current?: TPetMood;
   partnerName: string;
   onPick: (mood: TPetMood | null) => Promise<void>;
+  isSaving: boolean;
   onClose: () => void;
 }) => {
-  const [isSaving, setIsSaving] = useState(false);
-  const pick = async (mood: TPetMood | null) => {
+  const pick = (mood: TPetMood | null) => {
     haptic("selection");
-    setIsSaving(true);
-    await onPick(mood);
-    setIsSaving(false);
+    void onPick(mood);
   };
   return (
     <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose}>
@@ -1392,15 +1332,16 @@ const AffectionModal = ({
   partnerName,
   canClaim,
   onClaim,
+  isClaiming,
   onClose,
 }: {
   affection: IPetAffection;
   partnerName: string;
   canClaim: boolean;
   onClaim: (level?: number) => Promise<number>;
+  isClaiming: boolean;
   onClose: () => void;
 }) => {
-  const [isClaiming, setIsClaiming] = useState(false);
   const [received, setReceived] = useState<{ points: number; levels: number[] }>();
   const listRef = useRef<HTMLDivElement>(null);
   // 받은 보상이 쌓이면 목록이 길어져서, 열 때 아직 받지 않은 첫 보상이 위에 오게 내려 둔다.
@@ -1414,9 +1355,7 @@ const AffectionModal = ({
   const firstOpenLevel = rewards.find(reward => !reward.claimed)?.level;
   const claim = async (level?: number) => {
     const levels = level ? [level] : claimable.map(reward => reward.level);
-    setIsClaiming(true);
     const points = await onClaim(level);
-    setIsClaiming(false);
     if (points > 0) setReceived({ points, levels });
   };
   const format = (n: number) => n.toLocaleString("ko-KR");

@@ -1,21 +1,23 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  adminPurgeUser,
-  adminRestoreUser,
-  adminSignOutUser,
-  adminWithdrawUser,
-  adminUnlinkCouple,
   getAdminPassGrants,
   getAdminSummary,
   getAdminUsers,
-  grantCouplePasses,
-  grantUserPoints,
   type IAdminSummary,
   type IAdminUser,
   type TAdminProvider,
 } from "../api";
 import { josa } from "../josa";
+import {
+  useAdminPurgeUserMutation,
+  useAdminRestoreUserMutation,
+  useAdminSignOutUserMutation,
+  useAdminUnlinkCoupleMutation,
+  useAdminWithdrawUserMutation,
+  useGrantCouplePassesMutation,
+  useGrantUserPointsMutation,
+} from "../mutations/admin";
 import { queryKeys } from "../queries";
 import { AdminActionLog } from "./admin/AdminActionLog";
 import { AdminPatchNotes } from "./admin/AdminPatchNotes";
@@ -179,12 +181,12 @@ const nameOf = (user: IAdminUser) => user.nickname || "(닉네임 없음)";
 
 /** 고객 요청 처리 확인 창. 되돌릴 수 없는 즉시 삭제와 연결 해제는 낱말을 직접 입력해야 한다 */
 const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
-  const finish = async (message: string) => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.admin });
-    toast(message);
-  };
+  const unlinkCouple = useAdminUnlinkCoupleMutation();
+  const withdrawUser = useAdminWithdrawUserMutation();
+  const restoreUser = useAdminRestoreUserMutation();
+  const purgeUser = useAdminPurgeUserMutation();
+  const signOutUser = useAdminSignOutUserMutation();
   if (task.kind === "unlink") {
     const names = task.members.map(nameOf).join(", ");
     return (
@@ -194,8 +196,8 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
         confirmWord="해제"
         onClose={onClose}
         onConfirm={async () => {
-          await adminUnlinkCouple(task.members[0]!.coupleId!);
-          await finish(`${names}의 연결을 끊었어요`);
+          await unlinkCouple.mutateAsync(task.members[0]!.coupleId!);
+          toast(`${names}의 연결을 끊었어요`);
         }}
       >
         {names}의 연결을 끊고, 두 사람이 함께 쌓은 글, 사진, 댓글, 질문, 일정을 모두 지웁니다. 두 계정은 남고, 다음에 들어오면 연결이 끊겼다는
@@ -213,8 +215,8 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
         confirmWord="탈퇴"
         onClose={onClose}
         onConfirm={async () => {
-          await adminWithdrawUser(user.id);
-          await finish(`${josa(name, "을", "를")} 탈퇴 처리했어요`);
+          await withdrawUser.mutateAsync(user.id);
+          toast(`${josa(name, "을", "를")} 탈퇴 처리했어요`);
         }}
       >
         {josa(name, "이", "가")} 직접 탈퇴를 신청한 것처럼 처리합니다. 모든 기기에서 로그아웃되고, 30일 뒤에 계정과 기록이 지워집니다.
@@ -229,8 +231,8 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
         confirmLabel="탈퇴 취소"
         onClose={onClose}
         onConfirm={async () => {
-          await adminRestoreUser(user.id);
-          await finish(`${name}의 탈퇴 신청을 취소했어요`);
+          await restoreUser.mutateAsync(user.id);
+          toast(`${name}의 탈퇴 신청을 취소했어요`);
         }}
       >
         {name}의 탈퇴 신청을 취소합니다. 신청할 때 모든 기기에서 로그아웃됐으니, 다시 로그인하면 그대로 쓸 수 있습니다.
@@ -245,8 +247,8 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
         confirmWord="삭제"
         onClose={onClose}
         onConfirm={async () => {
-          await adminPurgeUser(user.id);
-          await finish(`${name} 계정을 지웠어요`);
+          await purgeUser.mutateAsync(user.id);
+          toast(`${name} 계정을 지웠어요`);
         }}
       >
         {name} 계정을 {user.leavingOn}까지 기다리지 않고 지금 지웁니다.
@@ -260,8 +262,8 @@ const UserTaskModal = ({ task, onClose }: { task: TUserTask; onClose: () => void
       confirmLabel="로그아웃"
       onClose={onClose}
       onConfirm={async () => {
-        await adminSignOutUser(user.id);
-        await finish(`${name}의 모든 기기를 로그아웃했어요`);
+        await signOutUser.mutateAsync(user.id);
+        toast(`${name}의 모든 기기를 로그아웃했어요`);
       }}
     >
       {name}의 로그인 유지 정보와 알림 기기를 모두 지웁니다. 이미 열린 화면은 길어야 한 시간쯤 뒤에 로그인 화면으로 바뀝니다.
@@ -389,30 +391,24 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
 };
 
 const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members: IAdminUser[]; onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
+  const grantPasses = useGrantCouplePassesMutation();
   const [amount, setAmount] = useState("1");
   const [reason, setReason] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
   const parsed = Number(amount);
   const isValid = Number.isInteger(parsed) && parsed !== 0 && reason.trim() !== "";
   const names = members.map(member => member.nickname).join(", ");
 
-  const submit = async () => {
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      await grantCouplePasses(coupleId, parsed, reason.trim());
-      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.admin }), queryClient.invalidateQueries({ queryKey: queryKeys.me })]);
-      toast(parsed > 0 ? `${names}에게 각각 ${parsed}장을 줬어요` : `${names}에게서 각각 ${-parsed}장을 거뒀어요`);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const submit = () =>
+    grantPasses.mutate(
+      { coupleId, amount: parsed, reason: reason.trim() },
+      {
+        onSuccess: () => {
+          toast(parsed > 0 ? `${names}에게 각각 ${parsed}장을 줬어요` : `${names}에게서 각각 ${-parsed}장을 거뒀어요`);
+          onClose();
+        },
+      },
+    );
 
   return (
     <Modal label="이용권 주기" title="이용권 주기" onClose={onClose}>
@@ -444,11 +440,11 @@ const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members:
           className="mt-1 block h-12 w-full rounded-xl border border-line bg-card px-4 text-ink outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
       </label>
-      {error && <p className="mt-3 text-[0.85rem] text-thread">{error}</p>}
+      {grantPasses.error && <p className="mt-3 text-[0.85rem] text-thread">{grantPasses.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={!isValid || isSaving} onClick={() => void submit()}>
-          {isSaving ? "주는 중" : "주기"}
+        <Button variant="primary" disabled={!isValid || grantPasses.isPending} onClick={submit}>
+          {grantPasses.isPending ? "주는 중" : "주기"}
         </Button>
       </div>
     </Modal>
@@ -458,34 +454,28 @@ const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members:
 
 /** 한 사람에게 실타래를 주거나(음수면) 거둔다. 남은 것보다 많이 거두면 서버가 막는다 */
 const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
+  const grantPoints = useGrantUserPointsMutation();
   const [amount, setAmount] = useState("100");
   const [reason, setReason] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
   const parsed = Number(amount);
   const isValid = Number.isInteger(parsed) && parsed !== 0 && reason.trim() !== "";
   const name = nameOf(user);
 
-  const submit = async () => {
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      const result = await grantUserPoints(user.id, parsed, reason.trim());
-      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.admin }), queryClient.invalidateQueries({ queryKey: queryKeys.gifts })]);
-      toast(
-        parsed > 0
-          ? `${name}에게 실타래 ${parsed}개를 줬어요. 이제 ${result.points}개예요. 다음에 앱을 열면 팝업으로 알려요`
-          : `${name}에게서 실타래 ${-parsed}개를 거뒀어요. 이제 ${result.points}개예요`,
-      );
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const submit = () =>
+    grantPoints.mutate(
+      { userId: user.id, amount: parsed, reason: reason.trim() },
+      {
+        onSuccess: result => {
+          toast(
+            parsed > 0
+              ? `${name}에게 실타래 ${parsed}개를 줬어요. 이제 ${result.points}개예요. 다음에 앱을 열면 팝업으로 알려요`
+              : `${name}에게서 실타래 ${-parsed}개를 거뒀어요. 이제 ${result.points}개예요`,
+          );
+          onClose();
+        },
+      },
+    );
 
   return (
     <Modal label="실타래 주기" title="실타래 주기" onClose={onClose}>
@@ -513,11 +503,11 @@ const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void 
           className="mt-1 block h-12 w-full rounded-xl border border-line bg-card px-4 text-ink outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
       </label>
-      {error && <p className="mt-3 text-[0.85rem] text-thread">{error}</p>}
+      {grantPoints.error && <p className="mt-3 text-[0.85rem] text-thread">{grantPoints.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={!isValid || isSaving} onClick={() => void submit()}>
-          {isSaving ? "주는 중" : parsed < 0 ? "거두기" : "주기"}
+        <Button variant="primary" disabled={!isValid || grantPoints.isPending} onClick={submit}>
+          {grantPoints.isPending ? "주는 중" : parsed < 0 ? "거두기" : "주기"}
         </Button>
       </div>
     </Modal>

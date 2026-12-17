@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Button, Modal } from "../ui";
 
@@ -21,22 +22,11 @@ export const ConfirmModal = ({
   onClose: () => void;
 }) => {
   const [typed, setTyped] = useState("");
-  const [isRunning, setIsRunning] = useState(false);
-  const [error, setError] = useState<string>();
+  const confirm = useMutation({ mutationFn: onConfirm });
+  const isRunning = confirm.isPending;
   const isTyped = confirmWord === undefined || typed.trim() === confirmWord;
 
-  const run = async () => {
-    setIsRunning(true);
-    setError(undefined);
-    try {
-      await onConfirm();
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsRunning(false);
-    }
-  };
+  const run = () => confirm.mutate(undefined, { onSuccess: onClose });
 
   return (
     <Modal label={title} title={title} onClose={onClose} dismissible={!isRunning}>
@@ -52,12 +42,12 @@ export const ConfirmModal = ({
           />
         </label>
       )}
-      {error && <p className="mt-3 text-[0.85rem] text-thread">{error}</p>}
+      {confirm.error && <p className="mt-3 text-[0.85rem] text-thread">{confirm.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose} disabled={isRunning}>
           취소
         </Button>
-        <Button variant="primary" disabled={!isTyped || isRunning} onClick={() => void run()}>
+        <Button variant="primary" disabled={!isTyped || isRunning} onClick={run}>
           {isRunning ? "하는 중" : confirmLabel}
         </Button>
       </div>

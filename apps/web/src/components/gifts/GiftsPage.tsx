@@ -1,9 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { buyPasses, type IGiftItem, type IGifts, type IMe } from "../../api";
+import { type IGiftItem, type IMe } from "../../api";
 import { hasUnseenPartnerTrip } from "../../travel";
 import { HAS_KAKAO_MAP } from "../../kakaoMap";
-import { queryKeys, useGifts, useMapState } from "../../queries";
+import { useBuyPassesMutation } from "../../mutations/gifts";
+import { useGifts, useMapState } from "../../queries";
 import { navigate } from "../../router";
 import { Character, CharacterPlaceholder } from "../character/Character";
 import { FoodBookIcon } from "../foods/FoodBookIcon";
@@ -223,30 +223,19 @@ const PassShop = ({ passPrice, points, passesLeft }: { passPrice: number; points
 };
 
 const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: number; points: number; passesLeft: number; onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
+  const buyPasses = useBuyPassesMutation();
   const affordable = Math.max(1, Math.min(PASS_BUY_MAX, Math.floor(points / passPrice)));
   const [count, setCount] = useState(1);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
   const cost = passPrice * count;
 
-  const buy = async () => {
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      const result = await buyPasses(count);
-      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
-      // 이용권 수는 내 정보에 있다.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
-      toast(`이용권 ${count}장을 샀어요. 이제 ${result.passes.left}장 있어요`);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const buy = () =>
+    buyPasses.mutate(count, {
+      onSuccess: result => {
+        toast(`이용권 ${count}장을 샀어요. 이제 ${result.passes.left}장 있어요`);
+        onClose();
+      },
+    });
 
   return (
     <Modal label="이용권 사기" title="지난 날짜 쓰기 이용권 사기" onClose={onClose}>
@@ -266,11 +255,11 @@ const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: n
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
         사고 나면 이용권 {passesLeft + count}장, 실타래 {formatNumber(points - cost)}개가 남아요
       </p>
-      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      {buyPasses.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{buyPasses.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={points < cost || isSaving} onClick={() => void buy()}>
-          {isSaving ? "사는 중" : "사기"}
+        <Button variant="primary" disabled={points < cost || buyPasses.isPending} onClick={buy}>
+          {buyPasses.isPending ? "사는 중" : "사기"}
         </Button>
       </div>
     </Modal>

@@ -1,8 +1,15 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type UseMutationResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { addQuestionOption, answerQuestion, ApiError, archiveQuestion, pinQuestion, pokeQuestion, type IQuestion, type IUser } from "../../api";
+import { type IQuestion, type IUser } from "../../api";
 import { ANSWERED_BORDER_WIDTH, inkOf, onColorOf, strokeOf, tintOf } from "../../colors";
-import { queryKeys, useInvalidate, useQuestion } from "../../queries";
+import {
+  useAddQuestionOptionMutation,
+  useAnswerQuestionMutation,
+  useArchiveQuestionMutation,
+  usePinQuestionMutation,
+  usePokeQuestionMutation,
+} from "../../mutations/questions";
+import { useQuestion } from "../../queries";
 import { useDraft } from "../../drafts";
 import { haptic, type THaptic } from "../../haptics";
 import { josa } from "../../josa";
@@ -23,8 +30,6 @@ interface IQuestionDetailProps {
   colors: { mine: string; partner: string };
 }
 
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
-
 /** 답이 들어온 칸은 답한 사람 색으로 테두리를 두르고 배경에 그 색을 섞는다. 공개 전이어도 답했으면 칠한다 */
 const answeredStyle = (color: string, isAnswered: boolean) =>
   isAnswered ? { borderWidth: ANSWERED_BORDER_WIDTH, borderColor: strokeOf(color), backgroundColor: tintOf(color) } : undefined;
@@ -33,25 +38,23 @@ const InlineForm = ({
   placeholder,
   submitLabel,
   maxLength,
+  isSending,
   onSubmit,
 }: {
   placeholder: string;
   submitLabel: string;
   maxLength: number;
+  isSending: boolean;
   onSubmit: (text: string) => Promise<void>;
 }) => {
   const [text, setText] = useState("");
-  const [isSending, setIsSending] = useState(false);
   return (
     <form
       className="flex gap-1.5"
       onSubmit={event => {
         event.preventDefault();
         if (!text.trim()) return;
-        setIsSending(true);
-        onSubmit(text)
-          .then(() => setText(""))
-          .finally(() => setIsSending(false));
+        void onSubmit(text).then(() => setText(""));
       }}
     >
       <input
@@ -72,14 +75,17 @@ const InlineForm = ({
 export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
-  const queryClient = useQueryClient();
-  const invalidate = useInvalidate();
-  const [actionError, setError] = useState<string>();
-  const error = actionError ?? questionQuery.error?.message;
+  const answerMutation = useAnswerQuestionMutation();
+  const optionMutation = useAddQuestionOptionMutation();
+  const pokeMutation = usePokeQuestionMutation();
+  const pinMutation = usePinQuestionMutation();
+  const archiveMutation = useArchiveQuestionMutation();
+  const actions = [answerMutation, optionMutation, pokeMutation, pinMutation, archiveMutation];
+  const isBusy = actions.some(action => action.isPending);
+  const error = actions.find(action => action.error)?.error?.message ?? questionQuery.error?.message;
   const [isEditing, setIsEditing] = useState(false);
   // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
   const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
-  const [isBusy, setIsBusy] = useState(false);
   // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
   const [pendingOptionId, setPendingOptionId] = useState<string>();
   const toast = useToast();
@@ -92,26 +98,16 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     haptic("heavy");
   }, [question?.pokedAt]);
 
-  /** 서버가 바뀐 질문을 돌려주면 캐시에 그대로 넣고, 목록과 앱바 배지를 다시 받는다 */
-  const act = async (task: () => Promise<IQuestion>, done?: string | ((next: IQuestion) => string), feel?: THaptic) => {
-    setIsBusy(true);
-    setError(undefined);
+  /** 오류는 마지막에 한 동작 것만 보여서, 하나를 시작하면 다른 동작의 오류는 지운다 */
+  const act = async <T,>(mutation: UseMutationResult<IQuestion, Error, T>, variables: T, done?: string | ((next: IQuestion) => string), feel?: THaptic) => {
+    for (const action of actions) if (action !== mutation) action.reset();
     try {
-      const next = await task();
-      queryClient.setQueryData(queryKeys.question(id), next);
+      const next = await mutation.mutateAsync(variables);
       const message = typeof done === "function" ? done(next) : done;
       if (message) toast(message, feel);
-      void invalidate.questions();
     } catch (reason) {
       haptic("error");
-      setError(errorText(reason));
-      // 상대가 먼저 바꿔서 막힌 것이라 지금 상태를 다시 받는다.
-      if (reason instanceof ApiError && (reason.status === 409 || reason.status === 403)) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.question(id) });
-      }
       throw reason;
-    } finally {
-      setIsBusy(false);
     }
   };
 
@@ -144,7 +140,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       setPendingOptionId(optionId);
       return;
     }
-    void act(() => answerQuestion(q.id, { optionId }), "답을 골랐어요", "medium").catch(() => undefined);
+    void act(answerMutation, { id: q.id, answer: { optionId } }, "답을 골랐어요", "medium").catch(() => undefined);
   };
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
@@ -227,7 +223,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   variant="primary"
                   disabled={isBusy}
                   onClick={() =>
-                    void act(() => answerQuestion(q.id, { optionId: pendingOption.id }), "답을 골랐어요", "medium")
+                    void act(answerMutation, { id: q.id, answer: { optionId: pendingOption.id } }, "답을 골랐어요", "medium")
                       .then(() => setPendingOptionId(undefined))
                       .catch(() => undefined)
                   }
@@ -242,9 +238,11 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   placeholder="다른 선택지 더하기"
                   submitLabel="더하기"
                   maxLength={30}
+                  isSending={optionMutation.isPending}
                   onSubmit={label =>
                     act(
-                      () => addQuestionOption(q.id, label),
+                      optionMutation,
+                      { id: q.id, label },
                       next => (next.options.length > q.options.length ? "선택지를 더했어요" : "이미 있는 선택지예요"),
                     )
                   }
@@ -279,7 +277,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   className="flex flex-col gap-2"
                   onSubmit={event => {
                     event.preventDefault();
-                    void act(() => answerQuestion(q.id, { body: draft }), q.mine ? "답을 고쳤어요" : "답을 남겼어요")
+                    void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 고쳤어요" : "답을 남겼어요")
                       .then(() => {
                         setIsEditing(false);
                         setDraft("");
@@ -333,7 +331,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             {!q.partnerAnswered && (
               <Button
                 disabled={isPokeCooling || isBusy}
-                onClick={() => void act(() => pokeQuestion(q.id), `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
+                onClick={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
               >
                 {isPokeCooling ? "콕 찔렀어요" : "콕 찌르기"}
               </Button>
@@ -349,7 +347,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             variant="ghost"
             disabled={isBusy}
             onClick={() =>
-              void act(() => pinQuestion(q.id, !q.pinnedAt), q.pinnedAt ? "고정을 풀었어요" : "목록 맨 위에 고정했어요").catch(() => undefined)
+              void act(pinMutation, { id: q.id, pinned: !q.pinnedAt }, q.pinnedAt ? "고정을 풀었어요" : "목록 맨 위에 고정했어요").catch(() => undefined)
             }
           >
             {q.pinnedAt ? "고정 풀기" : "고정"}
@@ -359,7 +357,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           variant="ghost"
           disabled={isBusy}
           onClick={() =>
-            void act(() => archiveQuestion(q.id, !q.archivedAt), q.archivedAt ? "보관함에서 꺼냈어요" : "보관함으로 옮겼어요").catch(() => undefined)
+            void act(archiveMutation, { id: q.id, archived: !q.archivedAt }, q.archivedAt ? "보관함에서 꺼냈어요" : "보관함으로 옮겼어요").catch(() => undefined)
           }
         >
           {q.archivedAt ? "보관함에서 꺼내기" : "보관"}

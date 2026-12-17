@@ -1,11 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { setBucketDone, type IBucketItem, type TBucketCategory } from "../../api";
+import { type IBucketItem, type TBucketCategory } from "../../api";
 import { BUCKET_CATEGORIES, filterBucket, type TBucketFilter } from "../../bucket";
 import { formatRelativeTime } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { queryKeys, useBucket, useMe } from "../../queries";
+import { useSetBucketDoneMutation } from "../../mutations/bucket";
+import { useBucket, useMe } from "../../queries";
 import { PageFooter } from "../PageFooter";
 import { useToast } from "../Toast";
 import { ConfettiIcon } from "../character/PetIcons";
@@ -14,7 +14,6 @@ import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketEditor } from "./BucketEditor";
 import { WhisperHeader } from "./WhisperHeader";
 
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 type TPeople = { myId: string; partnerName: string; colors: { mine: string; partner: string } };
 
@@ -105,24 +104,23 @@ const CategoryChips = ({ categories }: { categories: TBucketCategory[] }) => (
 );
 
 const BucketRow = ({ item, people, onEdit }: { item: IBucketItem; people: TPeople; onEdit: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
-  const [isBusy, setIsBusy] = useState(false);
+  const doneMutation = useSetBucketDoneMutation();
   const isDone = Boolean(item.doneAt);
   const authorColor = item.authorId === people.myId ? people.colors.mine : people.colors.partner;
   const doneByName = item.doneBy === people.myId ? "내가" : josa(people.partnerName, "이", "가");
 
   const toggle = () => {
-    setIsBusy(true);
     haptic(isDone ? "light" : "success");
-    setBucketDone(item.id, !isDone)
-      .then(updated => {
-        queryClient.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
-        if (!isDone) toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
-        return queryClient.invalidateQueries({ queryKey: queryKeys.bucket });
-      })
-      .catch(reason => toast(errorText(reason), "error"))
-      .finally(() => setIsBusy(false));
+    doneMutation.mutate(
+      { id: item.id, done: !isDone },
+      {
+        onSuccess: () => {
+          if (!isDone) toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
+        },
+        onError: reason => toast(reason.message, "error"),
+      },
+    );
   };
 
   return (
@@ -132,7 +130,7 @@ const BucketRow = ({ item, people, onEdit }: { item: IBucketItem; people: TPeopl
         role="checkbox"
         aria-checked={isDone}
         aria-label={isDone ? `${item.title} 이룬 것 되돌리기` : `${item.title} 이뤘어요`}
-        disabled={isBusy}
+        disabled={doneMutation.isPending}
         onClick={toggle}
         className={cx(
           "relative flex size-5 shrink-0 items-center justify-center rounded-full border-2 after:absolute after:-inset-3 active:opacity-60",

@@ -1,14 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  adminCreateSpecialDay,
-  adminDeleteSpecialDay,
-  adminUpdateSpecialDay,
-  getAdminSpecialDays,
-  type IAdminSpecialDay,
-  type TSpecialDayInput,
-} from "../../api";
+import { getAdminSpecialDays, type IAdminSpecialDay, type TSpecialDayInput } from "../../api";
 import { josa } from "../../josa";
+import { useDeleteSpecialDayMutation, useSaveSpecialDayMutation } from "../../mutations/admin";
 import { queryKeys } from "../../queries";
 import { useToast } from "../Toast";
 import { Button, cx, Segmented } from "../ui";
@@ -33,24 +27,20 @@ export const AdminSpecialDays = () => {
   // undefined는 닫힘, null은 새로 추가, id는 그 기념일 고치기
   const [editing, setEditing] = useState<string | null>();
   const [deleting, setDeleting] = useState<IAdminSpecialDay>();
-  const [busyId, setBusyId] = useState<string>();
-  const queryClient = useQueryClient();
+  const toggleDay = useSaveSpecialDayMutation();
+  const busyId = toggleDay.isPending ? toggleDay.variables.id : undefined;
+  const deleteDay = useDeleteSpecialDayMutation();
   const toast = useToast();
-  // 사용자 캘린더도 바로 바뀌게 일정 목록을 다시 받는다.
-  const refresh = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.admin }), queryClient.invalidateQueries({ queryKey: ["schedules"] })]);
 
   if (query.isPending) return <p className="text-muted">불러오는 중</p>;
   if (query.isError) return <p className="text-[0.9rem] text-thread">{query.error.message}</p>;
   const { days, sourceNames } = query.data;
 
-  const toggle = (day: IAdminSpecialDay) => {
-    setBusyId(day.id);
-    adminUpdateSpecialDay(day.id, { name: day.name, month: day.month, day: day.day, sourceName: day.sourceName, enabled: !day.enabled })
-      .then(refresh)
-      .catch(reason => toast(errorText(reason), "error"))
-      .finally(() => setBusyId(undefined));
-  };
+  const toggle = (day: IAdminSpecialDay) =>
+    toggleDay.mutate(
+      { id: day.id, input: { name: day.name, month: day.month, day: day.day, sourceName: day.sourceName, enabled: !day.enabled } },
+      { onError: reason => toast(errorText(reason), "error") },
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -58,7 +48,7 @@ export const AdminSpecialDays = () => {
         모든 커플의 캘린더에 같이 보여요. 사용자가 캘린더 설정에서 기념일 표시를 켜야 보이고, 처음에는 꺼져 있어요.
       </p>
       {editing === null ? (
-        <SpecialDayEditor sourceNames={sourceNames} onDone={() => setEditing(undefined)} onSaved={refresh} />
+        <SpecialDayEditor sourceNames={sourceNames} onDone={() => setEditing(undefined)} />
       ) : (
         <Button className="self-start" onClick={() => setEditing(null)}>
           기념일 추가
@@ -68,7 +58,7 @@ export const AdminSpecialDays = () => {
         {days.map(day =>
           editing === day.id ? (
             <li key={day.id}>
-              <SpecialDayEditor day={day} sourceNames={sourceNames} onDone={() => setEditing(undefined)} onSaved={refresh} />
+              <SpecialDayEditor day={day} sourceNames={sourceNames} onDone={() => setEditing(undefined)} />
             </li>
           ) : (
             <li key={day.id} className={cx("flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3", !day.enabled && "opacity-60")}>
@@ -102,8 +92,7 @@ export const AdminSpecialDays = () => {
           confirmLabel="지우기"
           onClose={() => setDeleting(undefined)}
           onConfirm={async () => {
-            await adminDeleteSpecialDay(deleting.id);
-            await refresh();
+            await deleteDay.mutateAsync(deleting.id);
             toast(`${josa(deleting.name, "을", "를")} 지웠어요`);
           }}
         >
@@ -120,12 +109,10 @@ const SpecialDayEditor = ({
   day,
   sourceNames,
   onDone,
-  onSaved,
 }: {
   day?: IAdminSpecialDay;
   sourceNames: string[];
   onDone: () => void;
-  onSaved: () => Promise<unknown>;
 }) => {
   const toast = useToast();
   const [name, setName] = useState(day?.name ?? "");
@@ -133,26 +120,22 @@ const SpecialDayEditor = ({
   const [month, setMonth] = useState(day?.month ?? 1);
   const [date, setDate] = useState(day?.day ?? 1);
   const [sourceName, setSourceName] = useState(day?.sourceName ?? "");
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const saveDay = useSaveSpecialDayMutation();
+  const isSaving = saveDay.isPending;
 
   const input: TSpecialDayInput =
     kind === "fixed" ? { name, month, day: Math.min(date, daysIn(month)), sourceName: null } : { name, month: null, day: null, sourceName };
 
-  const save = async () => {
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      await (day ? adminUpdateSpecialDay(day.id, input) : adminCreateSpecialDay(input));
-      await onSaved();
-      toast(`${josa(name.trim(), "을", "를")} 저장했어요`);
-      onDone();
-    } catch (caught) {
-      setError(errorText(caught));
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const save = () =>
+    saveDay.mutate(
+      { id: day?.id, input },
+      {
+        onSuccess: () => {
+          toast(`${josa(name.trim(), "을", "를")} 저장했어요`);
+          onDone();
+        },
+      },
+    );
 
   return (
     <article className="flex flex-col gap-3 rounded-2xl border border-ink/40 bg-card px-4 py-3">
@@ -208,12 +191,12 @@ const SpecialDayEditor = ({
           {sourceNames.length === 0 && <span className="mt-1 block text-[0.8rem] text-thread">천문연 목록을 아직 받지 못했어요. 서버의 HOLIDAY_API_KEY를 확인해 주세요.</span>}
         </label>
       )}
-      {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+      {saveDay.error && <p className="text-[0.85rem] text-thread">{saveDay.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button onClick={onDone} disabled={isSaving}>
           취소
         </Button>
-        <Button variant="primary" disabled={isSaving || !name.trim() || (kind === "source" && !sourceName)} onClick={() => void save()}>
+        <Button variant="primary" disabled={isSaving || !name.trim() || (kind === "source" && !sourceName)} onClick={save}>
           {isSaving ? "저장하는 중" : "저장"}
         </Button>
       </div>

@@ -1,18 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   ApiError,
-  addComment,
-  addVoiceComment,
-  deleteComment,
-  deleteEntry,
-  deleteEntryDraft,
   getDay,
-  saveEntry,
-  saveEntryDraft,
-  updateComment,
   type IComment,
-  type IDay,
   type IEntry,
   type IEntryDraft,
   type IEntryPhotoChange,
@@ -32,7 +22,16 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CountedTextarea } from "./CountedTextarea";
 import { EntryEditor } from "./EntryEditor";
 import { LikeButton } from "./LikeButton";
-import { queryKeys } from "../queries";
+import {
+  useAddCommentMutation,
+  useAddVoiceCommentMutation,
+  useDeleteCommentMutation,
+  useDeleteEntryDraftMutation,
+  useDeleteEntryMutation,
+  useSaveEntryDraftMutation,
+  useSaveEntryMutation,
+  useUpdateCommentMutation,
+} from "../mutations/entries";
 import { PhotoGrid } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "./Toast";
@@ -56,6 +55,7 @@ interface IEntryColumnProps {
   /** 지난 날짜 쓰기 이용권 */
   passesLeft: number;
   nameOf: (userId: string) => { name: string; color: string };
+  /** 다른 기기에서 먼저 쓰거나 지운 글과 부딪혀 그날 글을 다시 받아야 할 때 */
   onChanged: () => void;
   /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
   openEditor?: boolean;
@@ -80,30 +80,28 @@ const isSubmitEnter = (event: KeyboardEvent) =>
 // 서버 commentMaxRunes와 맞춘다.
 const COMMENT_MAX_LENGTH = 500;
 
-const CommentEditDialog = ({ comment, onClose, onSaved }: { comment: IComment; onClose: () => void; onSaved: () => void }) => {
+const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: string; onClose: () => void }) => {
   const toast = useToast();
   const [draft, setDraft] = useState(comment.body);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const update = useUpdateCommentMutation(day);
+  const isSaving = update.isPending;
+  const error = update.error?.message;
   const save = () => {
     if (!draft.trim() || isSaving) return;
     if (draft === comment.body) {
       onClose();
       return;
     }
-    setIsSaving(true);
-    setError(undefined);
-    updateComment(comment.id, draft)
-      .then(() => {
-        toast("댓글을 수정했어요");
-        onSaved();
-        onClose();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSaving(false));
+    update.mutate(
+      { id: comment.id, body: draft },
+      {
+        onSuccess: () => {
+          toast("댓글을 수정했어요");
+          onClose();
+        },
+        onError: () => haptic("error"),
+      },
+    );
   };
   return (
     <Modal label="댓글 수정" onClose={onClose} dismissible={draft === comment.body}>
@@ -207,10 +205,11 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
 
 export const commentElementId = (id: string) => `comment-${id}`;
 
-const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment; isMine: boolean; nameOf: IEntryColumnProps["nameOf"]; onChanged: () => void }) => {
+const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day: string; isMine: boolean; nameOf: IEntryColumnProps["nameOf"] }) => {
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
   const toast = useToast();
+  const remove = useDeleteCommentMutation(day);
   const like = useCommentLike(comment);
   const doubleTap = useDoubleTap(like.like);
 
@@ -246,7 +245,7 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
         </div>
         <CommentLikeButton like={like} canLike={!isMine} />
       </div>
-      {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} onSaved={onChanged} />}
+      {dialog === "edit" && <CommentEditDialog comment={comment} day={day} onClose={() => setDialog(undefined)} />}
       {dialog === "delete" && (
         <ConfirmDialog
           title="댓글을 삭제할까요?"
@@ -255,9 +254,8 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
           workingLabel="삭제하는 중"
           onClose={() => setDialog(undefined)}
           onConfirm={() =>
-            deleteComment(comment.id).then(() => {
+            remove.mutateAsync(comment.id).then(() => {
               toast("댓글을 삭제했어요");
-              onChanged();
             })
           }
         />
@@ -266,45 +264,34 @@ const CommentItem = ({ comment, isMine, nameOf, onChanged }: { comment: IComment
   );
 };
 
-const Comments = ({
-  entry,
-  viewerId,
-  nameOf,
-  onChanged,
-}: {
-  entry: IEntry;
-  viewerId: string;
-  nameOf: IEntryColumnProps["nameOf"];
-  onChanged: () => void;
-}) => {
+const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string; nameOf: IEntryColumnProps["nameOf"] }) => {
   const [body, setBody, clearBody] = useDraft(`comment.${entry.id}`);
   const [isRecording, setIsRecording] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string>();
+  const add = useAddCommentMutation(entry.day);
+  const addVoice = useAddVoiceCommentMutation(entry.day);
+  const isSending = add.isPending;
+  const error = add.error?.message;
   const toast = useToast();
   const send = () => {
     if (!body.trim()) return;
-    setIsSending(true);
-    setError(undefined);
-    addComment(entry.id, body)
-      .then(() => {
-        setBody("");
-        clearBody();
-        toast("댓글을 남겼어요");
-        onChanged();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSending(false));
+    add.mutate(
+      { entryId: entry.id, body },
+      {
+        onSuccess: () => {
+          setBody("");
+          clearBody();
+          toast("댓글을 남겼어요");
+        },
+        onError: () => haptic("error"),
+      },
+    );
   };
   return (
     <div className="mt-3 border-t border-dashed border-line pt-3">
       {entry.comments.length > 0 && (
         <ul className="mb-3 flex flex-col gap-2.5">
           {entry.comments.map(comment => (
-            <CommentItem key={comment.id} comment={comment} isMine={comment.authorId === viewerId} nameOf={nameOf} onChanged={onChanged} />
+            <CommentItem key={comment.id} comment={comment} day={entry.day} isMine={comment.authorId === viewerId} nameOf={nameOf} />
           ))}
         </ul>
       )}
@@ -312,10 +299,9 @@ const Comments = ({
         <VoiceComposer
           onCancel={() => setIsRecording(false)}
           onSend={recording =>
-            addVoiceComment(entry.id, recording.blob, recording.durationMs, recording.wave).then(() => {
+            addVoice.mutateAsync({ entryId: entry.id, blob: recording.blob, durationMs: recording.durationMs, wave: recording.wave }).then(() => {
               setIsRecording(false);
               toast("음성 댓글을 남겼어요");
-              onChanged();
             })
           }
         />
@@ -347,7 +333,7 @@ const Comments = ({
               aria-label="음성 댓글 녹음"
               disabled={isSending}
               onClick={() => {
-                setError(undefined);
+                add.reset();
                 setIsRecording(true);
               }}
               className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
@@ -393,7 +379,10 @@ export const EntryColumn = ({
   const [editor, setEditor] = useState<"new" | "edit">();
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
-  const queryClient = useQueryClient();
+  const saveEntry = useSaveEntryMutation(day);
+  const deleteEntry = useDeleteEntryMutation(day);
+  const saveServerDraft = useSaveEntryDraftMutation(day);
+  const deleteServerDraft = useDeleteEntryDraftMutation(day);
   const isToday = day === today;
   const isFree = isToday || isFreeToWrite(day, today);
   const entryText: IRichText | undefined = entry ? { body: entry.body, marks: entry.marks ?? [] } : undefined;
@@ -435,19 +424,13 @@ export const EntryColumn = ({
   const save = async (text: IRichText, photos: IEntryPhotoChange) => {
     let saved;
     try {
-      saved = await saveEntry(day, text, entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos);
+      saved = await saveEntry.mutateAsync({ text, base: entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos });
     } catch (reason) {
-      // 화면을 켜 둔 채 자정이 지났다. 오늘과 그날 글을 다시 받고, 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
-      // 422는 붙이려던 사진이 맞지 않는 경우라 같이 다시 받는다.
-      if (reason instanceof ApiError && (reason.status === 412 || reason.status === 422)) onChanged();
+      // 412와 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
       await recoverConflict(text);
       throw reason;
     }
-    // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
-    queryClient.setQueryData<IDay>(queryKeys.day(day), old =>
-      old ? { ...old, myDraftPhotos: (old.myDraftPhotos ?? []).filter(photo => !photos.draftPhotoIds.includes(photo.id)) } : old,
-    );
     let message = entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
     if (saved.pointsEarned) {
       message += saved.feverTitle
@@ -456,7 +439,6 @@ export const EntryColumn = ({
     }
     toast(message);
     setEditor(undefined);
-    onChanged();
   };
 
   const placeholder = isToday ? "오늘 무슨 일이 있었어?" : "이 날 있었던 일을 적어 봐";
@@ -520,7 +502,7 @@ export const EntryColumn = ({
             <LikeButton entry={entry} canLike={!isMine} />
           </span>
         </div>
-        <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} onChanged={onChanged} />
+        <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} />
         {isDeleting && (
           <ConfirmDialog
             title="이 날 글을 삭제할까요?"
@@ -529,10 +511,9 @@ export const EntryColumn = ({
             workingLabel="삭제하는 중"
             onClose={() => setIsDeleting(false)}
             onConfirm={() =>
-              deleteEntry(day).then(() => {
+              deleteEntry.mutateAsync().then(() => {
                 clearDraft(`entry-edit.${entry.id}`);
                 toast("글을 삭제했어요");
-                onChanged();
               })
             }
           />
@@ -610,14 +591,8 @@ export const EntryColumn = ({
           onSubmit={save}
           onClose={() => setEditor(undefined)}
           savedDraft={myDraft}
-          // 탭을 옮겼다 돌아와도 방금 임시저장한 글을 다른 기기의 것으로 보지 않게 캐시에도 넣는다.
-          onSaveDraft={text =>
-            saveEntryDraft(day, text).then(next => {
-              queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: next } : old));
-              return next;
-            })
-          }
-          onDiscardDraft={() => deleteEntryDraft(day).then(onChanged)}
+          onSaveDraft={saveServerDraft.mutateAsync}
+          onDiscardDraft={deleteServerDraft.mutateAsync}
         />
       )}
     </section>

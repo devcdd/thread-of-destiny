@@ -1,8 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { claimAttendance, type IAttendance, type IGifts } from "../../api";
 import { haptic } from "../../haptics";
-import { queryKeys, useAttendance, useUnseenGifts } from "../../queries";
+import { useClaimAttendanceMutation } from "../../mutations/gifts";
+import { useAttendance, useUnseenGifts } from "../../queries";
 import { ClaimedIcon } from "../character/PetIcons";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
 
@@ -11,37 +9,23 @@ import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
  * 열어 볼 선물 팝업(GiftWatcher)과 겹치지 않게 그것을 다 열어 본 뒤에 띄운다
  */
 export const AttendanceWatcher = () => {
-  const queryClient = useQueryClient();
   const { data } = useAttendance();
   const { data: unseen } = useUnseenGifts(true);
-  // 받은 뒤에도 고마워요를 누를 때까지 팝업을 남겨 받은 실타래를 보여 준다.
-  const [received, setReceived] = useState<number>();
-  const [isClaiming, setIsClaiming] = useState(false);
-  const [error, setError] = useState<string>();
+  const claimAttendance = useClaimAttendanceMutation();
+  // 받은 뒤에도 고마워요를 누를 때까지 팝업을 남겨 받은 실타래를 보여 준다. 고마워요를 누르면 reset으로 비운다.
+  const received = claimAttendance.data?.claimed;
+  const close = () => claimAttendance.reset();
 
   const hasUnopened = !unseen || unseen.gifts.length + (unseen.grants?.length ?? 0) + (unseen.petGifts?.length ?? 0) > 0;
-  if (!data || (data.claimedToday && received === undefined) || (hasUnopened && received === undefined)) return null;
+  // 받는 동안 출석 캐시가 먼저 받은 것으로 바뀌어도 팝업이 닫히지 않게 isPending도 본다.
+  const isWaiting = received === undefined && !claimAttendance.isPending;
+  if (!data || (data.claimedToday && isWaiting) || (hasUnopened && isWaiting)) return null;
 
-  const claim = async () => {
-    setIsClaiming(true);
-    setError(undefined);
-    try {
-      const result = await claimAttendance();
-      haptic("success");
-      setReceived(result.claimed);
-      queryClient.setQueryData<IAttendance>(queryKeys.attendance, result.attendance);
-      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.attendance });
-    } finally {
-      setIsClaiming(false);
-    }
-  };
+  const claim = () => claimAttendance.mutate(undefined, { onSuccess: () => haptic("success") });
 
   return (
     // 제목을 Modal에 넘기면 받기 전에도 닫기 버튼이 생겨서 본문에 직접 둔다.
-    <Modal label="출석 보상" dismissible={received !== undefined} onClose={() => setReceived(undefined)}>
+    <Modal label="출석 보상" dismissible={received !== undefined} onClose={close}>
       <h2 className="mb-3 text-center text-[1.1rem] font-bold">출석 보상</h2>
       <ol className="grid grid-cols-7 gap-1">
         {data.week.map(day => (
@@ -72,14 +56,14 @@ export const AttendanceWatcher = () => {
         </p>
         <p className="mt-1.5 text-[0.85rem] break-keep text-muted">하루에 한 번, 요일마다 정한 만큼 받아요. 주말에는 더 많이 받아요.</p>
       </div>
-      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      {claimAttendance.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{claimAttendance.error.message}</p>}
       <div className="mt-5 flex justify-center">
         {received === undefined ? (
-          <Button variant="primary" disabled={isClaiming} onClick={() => void claim()}>
-            {isClaiming ? "받는 중" : "보상받기"}
+          <Button variant="primary" disabled={claimAttendance.isPending} onClick={claim}>
+            {claimAttendance.isPending ? "받는 중" : "보상받기"}
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => setReceived(undefined)}>
+          <Button variant="primary" onClick={close}>
             고마워요
           </Button>
         )}

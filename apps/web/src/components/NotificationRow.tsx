@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { setPushMuted, setQuietMode, type IMe, type TPushKind } from "../api";
+import { type TPushKind } from "../api";
 import { haptic } from "../haptics";
+import { useSetPushMutedMutation, useSetQuietModeMutation } from "../mutations/me";
 import { getAppInfo, nativeApp, supports, type IAppInfo } from "../nativeApp";
 import { registerPush } from "../push";
-import { queryKeys, useMe } from "../queries";
+import { useMe } from "../queries";
 import { IS_NATIVE_SHELL } from "../shell";
 import { Button, ChevronIcon, cx } from "./ui";
 
@@ -145,11 +145,10 @@ const ToggleGroup = ({
 /** 앱에서는 기기 알림 권한도 보여 준다. 웹은 브라우저 푸시가 없어서 종류별 설정만 있고, 콕 찌르기 토스트가 이 값을 따른다 */
 export const NotificationRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
   const me = useMe().data;
-  const queryClient = useQueryClient();
   const [info, setInfo] = useState<IAppInfo>();
   const [canOpenSettings, setCanOpenSettings] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const pushMuted = useSetPushMutedMutation();
+  const isSaving = pushMuted.isPending;
 
   useEffect(() => {
     const refresh = () => void getAppInfo({ fresh: true }).then(setInfo);
@@ -169,17 +168,8 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
   const toggle = (kinds: TPushKind[], on: boolean) => {
     const rest = muted.filter(each => !kinds.includes(each));
     const next = on ? rest : [...rest, ...kinds];
-    const previous = me;
     haptic("selection");
-    setError(undefined);
-    setIsSaving(true);
-    queryClient.setQueryData<IMe>(queryKeys.me, { ...me, pushMuted: next });
-    setPushMuted(next)
-      .catch(reason => {
-        queryClient.setQueryData(queryKeys.me, previous);
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSaving(false));
+    pushMuted.mutate(next);
   };
 
   return (
@@ -217,7 +207,7 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
           );
         })}
       </div>
-      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+      {pushMuted.error && <p className="mt-1 text-[0.85rem] text-thread">{pushMuted.error.message}</p>}
     </Row>
   );
 };
@@ -228,33 +218,22 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
  */
 export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
   const me = useMe().data;
-  const queryClient = useQueryClient();
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const quietMode = useSetQuietModeMutation();
   if (!me?.couple) return null;
   const isOn = me.quietMode ?? false;
 
   const toggle = () => {
-    const previous = me;
     haptic("selection");
-    setError(undefined);
-    setIsSaving(true);
-    queryClient.setQueryData<IMe>(queryKeys.me, { ...me, quietMode: !isOn });
-    setQuietMode(!isOn)
-      .catch(reason => {
-        queryClient.setQueryData(queryKeys.me, previous);
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSaving(false));
+    quietMode.mutate(!isOn);
   };
 
   return (
     <Row label="살금살금 모드">
-      <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={isSaving} onChange={toggle} />
+      <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={quietMode.isPending} onChange={toggle} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
         내가 하는 모든 행위에 대한 알림이 가지 않아요.
       </p>
-      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+      {quietMode.error && <p className="mt-1 text-[0.85rem] text-thread">{quietMode.error.message}</p>}
     </Row>
   );
 };

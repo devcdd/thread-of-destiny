@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { deleteAvatar, updateBirthday, updateMe, updateStartedOn, uploadAvatar, type IUser } from "../api";
+import { type IUser } from "../api";
 import { isHardToRead, PALETTE, PALETTE_NAMES } from "../colors";
 import { haptic } from "../haptics";
-import { avatarUploadBody } from "../resizeAvatar";
 import { HAND_FONTS } from "../fonts";
 import { POLICY_LINKS } from "../links";
+import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "../mutations/me";
 import { navigate } from "../router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "../settings";
 import { LocationSetting } from "./LocationSetting";
@@ -24,16 +24,12 @@ interface ISettingsPageProps {
   onHandFontChange: (id: string) => void;
   theme: TTheme;
   onThemeChange: (theme: TTheme) => void;
-  onUserChange: (user: IUser) => void;
   /** 상대와 연결됐을 때만 있다. 있으면 사귄 날을 고칠 수 있다 */
   startedOn?: string;
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
-  onStartedOnChange: () => void;
   /** 상대와 연결됐을 때만 있다. 있으면 두 사람의 생일을 고칠 수 있다 */
   partner?: IUser;
-  /** 생일이 캘린더 기념일로 계산돼서 일정도 다시 받아야 한다 */
-  onBirthdayChange: () => void;
   /** 내 위치와 상대 위치의 이름. 등록하지 않았으면 없다 */
   location?: string;
   partnerLocation?: string;
@@ -43,7 +39,6 @@ interface ISettingsPageProps {
   distanceKm?: number | null;
   /** 상대와 연결됐을 때만 있다 */
   partnerName?: string;
-  onLocationChange: () => void;
   onSignOut: () => void;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
@@ -60,29 +55,23 @@ const Row = ({ label, action, children }: { label: string; action?: ReactNode; c
   </div>
 );
 
-type TBusy = "avatar" | "nickname" | "color";
-
-const BirthdayField = ({ label, user, today, onSaved }: { label: string; user: IUser; today: string; onSaved: () => void }) => {
+const BirthdayField = ({ label, user, today }: { label: string; user: IUser; today: string }) => {
   const toast = useToast();
   const saved = user.birthday ?? "";
   const [draft, setDraft] = useState(saved);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const save = (value: string) => {
-    setIsSaving(true);
-    setError(undefined);
-    updateBirthday(user.id, value)
-      .then(() => {
-        toast(value ? `${label === "나" ? "내" : `${label}의`} 생일을 저장했어요` : "생일을 지웠어요");
-        setDraft(value);
-        onSaved();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSaving(false));
-  };
+  const birthday = useUpdateBirthdayMutation();
+  const isSaving = birthday.isPending;
+  const save = (value: string) =>
+    birthday.mutate(
+      { userId: user.id, birthday: value },
+      {
+        onSuccess: () => {
+          toast(value ? `${label === "나" ? "내" : `${label}의`} 생일을 저장했어요` : "생일을 지웠어요");
+          setDraft(value);
+        },
+        onError: () => haptic("error"),
+      },
+    );
   return (
     <div>
       <div className="flex items-center gap-2">
@@ -100,7 +89,7 @@ const BirthdayField = ({ label, user, today, onSaved }: { label: string; user: I
           )
         )}
       </div>
-      {error && <p className="mt-1 text-[0.85rem] text-thread">{error}</p>}
+      {birthday.error && <p className="mt-1 text-[0.85rem] text-thread">{birthday.error.message}</p>}
     </div>
   );
 };
@@ -123,43 +112,29 @@ export const SettingsPage = ({
   onHandFontChange,
   theme,
   onThemeChange,
-  onUserChange,
   startedOn,
   today,
-  onStartedOnChange,
   partner,
-  onBirthdayChange,
   location,
   partnerLocation,
   hasMap,
   distanceKm,
   partnerName,
-  onLocationChange,
   onSignOut,
   onDeleteAccount,
   isAdmin,
 }: ISettingsPageProps) => {
   const toast = useToast();
   const [nickname, setNickname] = useState(user.nickname);
-  const [busy, setBusy] = useState<TBusy>();
-  const [error, setError] = useState<string>();
+  const profile = useSaveProfileMutation();
+  const busy = profile.isPending ? profile.variables.kind : undefined;
   const [startedOnDraft, setStartedOnDraft] = useState(startedOn ?? "");
-  const [isSavingStartedOn, setIsSavingStartedOn] = useState(false);
-  const [startedOnError, setStartedOnError] = useState<string>();
-  const saveStartedOn = () => {
-    setIsSavingStartedOn(true);
-    setStartedOnError(undefined);
-    updateStartedOn(startedOnDraft)
-      .then(() => {
-        toast("사귄 날을 바꿨어요");
-        onStartedOnChange();
-      })
-      .catch(reason => {
-        haptic("error");
-        setStartedOnError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSavingStartedOn(false));
-  };
+  const startedOnMutation = useUpdateStartedOnMutation();
+  const saveStartedOn = () =>
+    startedOnMutation.mutate(startedOnDraft, {
+      onSuccess: () => toast("사귄 날을 바꿨어요"),
+      onError: () => haptic("error"),
+    });
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
@@ -174,20 +149,12 @@ export const SettingsPage = ({
   };
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const run = (kind: TBusy, task: () => Promise<IUser>, done: string) => {
-    setBusy(kind);
-    setError(undefined);
-    return task()
-      .then(user => {
-        toast(done);
-        onUserChange(user);
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setBusy(undefined));
-  };
+  const save = (change: TProfileChange, done: string, onSettled?: () => void) =>
+    profile.mutate(change, {
+      onSuccess: () => toast(done),
+      onError: () => haptic("error"),
+      onSettled,
+    });
 
   const [customDraft, setCustomDraft] = useState<string>();
   const customTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -204,7 +171,7 @@ export const SettingsPage = ({
         return;
       }
       // 저장이 끝나 color가 바뀐 뒤에 지워야 예전 색으로 잠깐 돌아가지 않는다.
-      void run("color", () => updateMe({ color: value }), "내 색을 바꿨어요").finally(() => setCustomDraft(undefined));
+      save({ kind: "color", color: value }, "내 색을 바꿨어요", () => setCustomDraft(undefined));
     }, CUSTOM_COLOR_SAVE_MS);
   };
 
@@ -240,7 +207,7 @@ export const SettingsPage = ({
                 {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
               </Button>
               {user.avatarUrl && (
-                <Button variant="ghost" disabled={busy !== undefined} onClick={() => run("avatar", deleteAvatar, "프로필 사진을 지웠어요")}>
+                <Button variant="ghost" disabled={busy !== undefined} onClick={() => save({ kind: "avatar", file: null }, "프로필 사진을 지웠어요")}>
                   지우기
                 </Button>
               )}
@@ -253,7 +220,7 @@ export const SettingsPage = ({
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) run("avatar", async () => uploadAvatar(await avatarUploadBody(file)), "프로필 사진을 바꿨어요");
+                if (file) save({ kind: "avatar", file }, "프로필 사진을 바꿨어요");
               }}
             />
           </div>
@@ -261,7 +228,7 @@ export const SettingsPage = ({
             className="mt-3 flex gap-1.5"
             onSubmit={event => {
               event.preventDefault();
-              run("nickname", () => updateMe({ nickname }), "닉네임을 바꿨어요");
+              save({ kind: "nickname", nickname }, "닉네임을 바꿨어요");
             }}
           >
             <input
@@ -276,7 +243,7 @@ export const SettingsPage = ({
               {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
             </Button>
           </form>
-          {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+          {profile.error && <p className="mt-2 text-[0.85rem] text-thread">{profile.error.message}</p>}
         </Row>
         <Row label="내 색">
           <div className="flex flex-wrap items-center gap-2">
@@ -289,7 +256,7 @@ export const SettingsPage = ({
                   aria-label={PALETTE_NAMES[swatch] ?? swatch}
                   aria-pressed={isSelected}
                   disabled={busy !== undefined}
-                  onClick={() => run("color", () => updateMe({ color: swatch }), "내 색을 바꿨어요")}
+                  onClick={() => save({ kind: "color", color: swatch }, "내 색을 바꿨어요")}
                   className={cx("size-8 rounded-full border-2 transition-transform", isSelected ? "scale-110 border-ink" : "border-transparent hover:scale-105")}
                   style={{ background: swatch }}
                 />
@@ -313,7 +280,7 @@ export const SettingsPage = ({
               />
             </label>
             {user.color && (
-              <Button variant="ghost" size="sm" disabled={busy !== undefined} onClick={() => run("color", () => updateMe({ color: "" }), "기본 색으로 돌렸어요")}>
+              <Button variant="ghost" size="sm" disabled={busy !== undefined} onClick={() => save({ kind: "color", color: "" }, "기본 색으로 돌렸어요")}>
                 기본 색
               </Button>
             )}
@@ -373,20 +340,20 @@ export const SettingsPage = ({
             <div className="flex items-center gap-2">
               <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
               {startedOnDraft && startedOnDraft !== startedOn && (
-                <Button variant="primary" size="lg" disabled={isSavingStartedOn} onClick={saveStartedOn}>
-                  {isSavingStartedOn ? "저장 중" : "저장"}
+                <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
+                  {startedOnMutation.isPending ? "저장 중" : "저장"}
                 </Button>
               )}
             </div>
             <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
-            {startedOnError && <p className="mt-2 text-[0.85rem] text-thread">{startedOnError}</p>}
+            {startedOnMutation.error && <p className="mt-2 text-[0.85rem] text-thread">{startedOnMutation.error.message}</p>}
           </Row>
         )}
         {partner && (
           <Row label="생일">
             <div className="space-y-2">
-              <BirthdayField label="나" user={user} today={today} onSaved={onBirthdayChange} />
-              <BirthdayField label={partner.nickname} user={partner} today={today} onSaved={onBirthdayChange} />
+              <BirthdayField label="나" user={user} today={today} />
+              <BirthdayField label={partner.nickname} user={partner} today={today} />
             </div>
             <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
           </Row>
@@ -414,7 +381,6 @@ export const SettingsPage = ({
             partnerLabel={partnerLocation}
             distanceKm={distanceKm}
             partnerName={partnerName}
-            onChange={onLocationChange}
           />
         </Row>
         <div className="border-b border-line py-4">

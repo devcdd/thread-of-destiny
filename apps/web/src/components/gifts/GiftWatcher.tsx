@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { markGiftsSeen, type IGift, type IPetItemGift, type IPointGrant } from "../../api";
+import { type IGift, type IPetItemGift, type IPointGrant } from "../../api";
 import { giftMessage } from "../../giftMessage";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { queryKeys, usePet, useUnseenGifts } from "../../queries";
+import { useMarkGiftsSeenMutation } from "../../mutations/gifts";
+import { usePet, useUnseenGifts } from "../../queries";
 import { navigate, useRoute } from "../../router";
 import { Button, HeartIcon, Modal, YarnIcon } from "../ui";
 import { sanitizeCharacter } from "../character/Character";
@@ -24,8 +24,8 @@ type TUnopened =
  * 하나를 닫으면 그것만 열어 본 것으로 적고 다음 것을 연다. 열어 보는 동안 새로 온 것은 줄 끝에 붙는다
  */
 export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string; partnerColor: string }) => {
-  const queryClient = useQueryClient();
   const { data } = useUnseenGifts(true);
+  const markGiftsSeen = useMarkGiftsSeenMutation();
   // 서버에 열어 봤다고 적는 동안 다시 받아 온 목록이 같은 것을 또 띄우지 않게 닫은 것을 기억한다.
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   // 상점에서 여러 개를 한 번에 선물해도 한 장으로 연다.
@@ -52,14 +52,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
     if (!current) return;
     const ids = current.type === "pet" ? current.items.map(gift => gift.id) : [current.item.id];
     setClosedIds(previous => new Set([...previous, ...ids]));
-    void (current.type === "gift" ? markGiftsSeen(ids) : current.type === "grant" ? markGiftsSeen([], ids) : markGiftsSeen([], [], ids))
-      .catch(() => undefined)
-      .finally(() => {
-        // 선물 화면, 선물함, 캘린더가 모두 gifts나 schedules 키 아래에 있다.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-        void queryClient.invalidateQueries({ queryKey: ["schedules"] });
-      });
-    if (current.type === "pet") void queryClient.invalidateQueries({ queryKey: queryKeys.pet });
+    markGiftsSeen.mutate(current.type === "gift" ? { giftIds: ids } : current.type === "grant" ? { grantIds: ids } : { petGiftIds: ids });
     if (goToShop) navigate("/gifts/shop");
     else if (goToGifts && !isGiftsRoute) navigate("/gifts");
   };

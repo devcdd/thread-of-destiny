@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { applyGift, type IGift, type IMe, type TGiftKind } from "../../api";
+import { type IGift, type IMe, type TGiftKind } from "../../api";
 import { formatDayLabel, formatRelativeTime } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { queryKeys, useGifts, useReceivedGifts } from "../../queries";
+import { useApplyGiftMutation } from "../../mutations/gifts";
+import { useGifts, useReceivedGifts } from "../../queries";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, cx, HeartIcon, Modal } from "../ui";
@@ -143,29 +143,18 @@ const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: str
 );
 
 const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partnerName: string; accent: string; onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const applyGift = useApplyGiftMutation();
   const xp = gift.useXp ?? 0;
 
-  const use = async () => {
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      const result = await applyGift(gift.id);
-      haptic("success");
-      // 선물함 목록과 주고받은 기록, 연인 키우기의 애정 레벨을 다시 받는다.
-      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.gifts }), queryClient.invalidateQueries({ queryKey: queryKeys.pet })]);
-      toast(`${josa(gift.name, "을", "를")} 써서 애정 경험치가 ${result.xp.toLocaleString("ko-KR")} 올랐어요. 이제 ${result.affection.level}레벨이에요`);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const use = () =>
+    applyGift.mutate(gift.id, {
+      onSuccess: result => {
+        haptic("success");
+        toast(`${josa(gift.name, "을", "를")} 써서 애정 경험치가 ${result.xp.toLocaleString("ko-KR")} 올랐어요. 이제 ${result.affection.level}레벨이에요`);
+        onClose();
+      },
+    });
 
   if (gift.keepsake) {
     return (
@@ -191,11 +180,11 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted">
         {partnerName}님 캐릭터에 쌓여요. 쓴 선물은 선물함에서 사라지고 되돌릴 수 없어요. {partnerName}님에게는 알리지 않아요.
       </p>
-      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      {applyGift.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{applyGift.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={xp <= 0 || isSaving} onClick={() => void use()}>
-          {isSaving ? "쓰는 중" : "쓰기"}
+        <Button variant="primary" disabled={xp <= 0 || applyGift.isPending} onClick={use}>
+          {applyGift.isPending ? "쓰는 중" : "쓰기"}
         </Button>
       </div>
     </Modal>

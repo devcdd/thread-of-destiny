@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { createInvite, getMyInvite, type IInvite, type IUser } from "../../api";
+import { useEffect, useState } from "react";
+import { getMyInvite, type IInvite, type IUser } from "../../api";
 import { formatDayLabel, koreanToday } from "../../dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "../../kakaoShare";
+import { useCreateInviteMutation } from "../../mutations/invite";
 import { copyText } from "../../nativeApp";
 import { KAKAO_BUTTON } from "../LoginScreen";
 import { useToast } from "../Toast";
@@ -24,27 +25,26 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
   const [invite, setInvite] = useState<IInvite>();
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string>();
-  const [isCreating, setIsCreating] = useState(false);
+  const createInvite = useCreateInviteMutation();
   const [startedOn, setStartedOn] = useState("");
   const [isConfirmingRenew, setIsConfirmingRenew] = useState(false);
   const toast = useToast();
   const today = koreanToday();
 
-  const make = useCallback(() => {
+  const make = () => {
     if (!startedOn) {
       setError("사귄 날을 먼저 골라 주세요.");
       return;
     }
-    setIsCreating(true);
     setError(undefined);
-    createInvite(startedOn)
-      .then(next => {
+    createInvite.mutate(startedOn, {
+      onSuccess: next => {
         setInvite(next);
         setIsConfirmingRenew(false);
-      })
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
-      .finally(() => setIsCreating(false));
-  }, [startedOn]);
+      },
+      onError: reason => setError(reason.message),
+    });
+  };
 
   // 카카오톡에 다녀오는 사이 화면이 새로 불러와져도 보낸 링크를 다시 보여 준다. 새로 만들면 보낸 링크가 지워진다.
   useEffect(() => {
@@ -94,8 +94,8 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
       </label>
 
       {!invite || isExpired ? (
-        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={isCreating || !startedOn} onClick={make}>
-          {isCreating ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
+        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={createInvite.isPending || !startedOn} onClick={make}>
+          {createInvite.isPending ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
         </Button>
       ) : (
         <div className="mt-6 flex w-full flex-col gap-3">
@@ -128,8 +128,8 @@ export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () =
               <Button variant="ghost" onClick={() => setIsConfirmingRenew(false)}>
                 취소
               </Button>
-              <Button variant="primary" disabled={isCreating} onClick={make}>
-                {isCreating ? "만드는 중" : "바꾸기"}
+              <Button variant="primary" disabled={createInvite.isPending} onClick={make}>
+                {createInvite.isPending ? "만드는 중" : "바꾸기"}
               </Button>
             </div>
           ) : (

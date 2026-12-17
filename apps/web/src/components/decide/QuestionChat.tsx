@@ -1,11 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { addQuestionMessage, type IUser } from "../../api";
+import { useEffect, useRef } from "react";
+import { type IUser } from "../../api";
 import { onColorOf } from "../../colors";
 import { formatTime } from "../../dates";
 import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
-import { queryKeys, useInvalidate, useQuestion } from "../../queries";
+import { useAddQuestionMessageMutation } from "../../mutations/questions";
+import { useQuestion } from "../../queries";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { goUpTo, PageHeader } from "../PageHeader";
 import { BackIcon, Button, cx, smoothScroll } from "../ui";
@@ -21,12 +21,9 @@ interface IQuestionChatProps {
 export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
-  const queryClient = useQueryClient();
-  const invalidate = useInvalidate();
-  const [sendError, setError] = useState<string>();
-  const error = sendError ?? questionQuery.error?.message;
+  const sendMutation = useAddQuestionMessageMutation();
+  const error = sendMutation.error?.message ?? questionQuery.error?.message;
   const [text, setText] = useDraft(`chat.${id}`);
-  const [isSending, setIsSending] = useState(false);
   const lastCountRef = useRef(0);
 
   // 새 메시지가 오면 맨 아래로 내린다. 처음 열 때는 바로, 그 뒤에는 부드럽게 내린다.
@@ -39,21 +36,16 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
 
   const send = () => {
     if (!text.trim()) return;
-    setIsSending(true);
-    addQuestionMessage(id, text)
-      .then(next => {
-        haptic("light");
-        queryClient.setQueryData(queryKeys.question(id), next);
-        // 목록의 대화 수가 같이 바뀐다.
-        void invalidate.questions();
-        setError(undefined);
-        setText("");
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSending(false));
+    sendMutation.mutate(
+      { id, body: text },
+      {
+        onSuccess: () => {
+          haptic("light");
+          setText("");
+        },
+        onError: () => haptic("error"),
+      },
+    );
   };
 
   const colorOf = (authorId: string) => (authorId === user.id ? colors.mine : colors.partner);
@@ -118,7 +110,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
               onChange={event => setText(event.target.value)}
               className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
             />
-            <Button type="submit" variant="primary" className="h-11 shrink-0" disabled={isSending || !text.trim()}>
+            <Button type="submit" variant="primary" className="h-11 shrink-0" disabled={sendMutation.isPending || !text.trim()}>
               보내기
             </Button>
           </div>

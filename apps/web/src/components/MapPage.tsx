@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, FLAG_MARKS, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type TFlagMark, type IBucketItem, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IPlace, type TPlantFlag, type IUser } from "../api";
+import { FLAG_MARKS, type TFlagMark, type IBucketItem, type IFoodItem, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IPlace, type TPlantFlag, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -10,6 +10,7 @@ import { haptic } from "../haptics";
 import { nativeApp, supports } from "../nativeApp";
 import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState, usePet } from "../queries";
+import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "../mutations/map";
 import { sanitizeCharacter, withGender } from "./character/Character";
 import { useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "../settings";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, placeName, placeOf, type IMapPlace } from "../mapPlaces";
@@ -662,7 +663,6 @@ export const MapPage = ({
   const [followedId, setFollowedId] = useState<string>();
   const [isGuideOpen, setGuideOpen] = useState(false);
   const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
   const [layers, setLayers] = useMapLayers();
@@ -689,6 +689,14 @@ export const MapPage = ({
     toast(errorText(error), "error");
   });
   const queryClient = useQueryClient();
+  const startTripMutation = useStartTripMutation();
+  const claimTripMutation = useClaimTripMutation();
+  const plantFlagMutation = usePlantFlagMutation();
+  const setFlagColorMutation = useSetFlagColorMutation();
+  const setFlagMarksMutation = useSetFlagMarksMutation();
+  const setFlagMemoMutation = useSetFlagMemoMutation();
+  const renameFlagMutation = useRenameFlagMutation();
+  const removeFlagMutation = useRemoveFlagMutation();
   const toast = useToast();
   const mapQuery = useMapState();
   const mapState = mapQuery.data;
@@ -830,8 +838,6 @@ export const MapPage = ({
     return () => clearTimeout(timer);
   }, [meeting, clockOffset, toast]);
 
-  const saveMapState = (next: IMapState) => queryClient.setQueryData(queryKeys.map, next);
-
   const pick = (next: ITraveler) => {
     const moving = trips.find(trip => trip.fromMe && Date.parse(trip.arrivesAt) > Date.now() + clockOffset);
     const current = moving && travelerOf(moving);
@@ -840,40 +846,32 @@ export const MapPage = ({
   };
 
   const send = async (traveler: ITraveler) => {
-    setIsStarting(true);
     try {
-      saveMapState(await startTrip(traveler.id));
+      await startTripMutation.mutateAsync(traveler.id);
       setGuideOpen(false);
       if (isNative) void nativeApp.map({ action: "fit", top: fitTop() });
       else fitRef.current?.();
     } catch (error) {
       toast(errorText(error), "error");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-    } finally {
-      setIsStarting(false);
     }
   };
 
   const claim = async (trip: IMapTrip) => {
     const traveler = travelerOf(trip);
     try {
-      const result = await claimTrip(trip.id);
-      saveMapState(result.map);
-      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
+      const result = await claimTripMutation.mutateAsync(trip.id);
       if (!traveler) return;
       haptic("success");
       const isRewardless = mapState?.rewards.find(reward => reward.traveler === trip.traveler)?.points === 0;
       setCompleted({ traveler, distanceKm: trip.distanceKm, reward: result.reward, isRewardless });
     } catch (error) {
       toast(errorText(error), "error");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
     }
   };
 
   const plant = async (flag: TPlantFlag) => {
-    const next = await plantFlag(flag);
+    const next = await plantFlagMutation.mutateAsync(flag);
     setPlantColor(flag.color);
-    saveMapState(next);
     setAddOpen(false);
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
@@ -959,32 +957,22 @@ export const MapPage = ({
     picked !== undefined && ("flagId" in picked ? place.flag?.id === picked.flagId : place.foods.some(food => food.id === picked.foodId));
   const selectedPlace = visiblePlaces.find(isPicked);
 
-  /** 깃발을 고치는 요청을 보내고 지도 데이터를 바꾼다. 실패하면 상대가 먼저 뽑았을 수 있어서 목록을 새로 받는다 */
-  const changeFlag = async (request: Promise<IMapState>) => {
-    try {
-      saveMapState(await request);
-    } catch (error) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-      throw error;
-    }
-  };
   /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
   const flagOf = async (place: IMapPlace) => {
     if (place.flag) return place.flag;
-    const next = await plantFlag({ ...placeOf(place), name: placeName(place), color: "", memo: "" });
-    saveMapState(next);
+    const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "" });
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (!planted) throw new Error("깃발을 꽂지 못했어요. 다시 해 주세요");
     return planted;
   };
-  const recolor = async (place: IMapPlace, color: string) => changeFlag(setFlagColor((await flagOf(place)).id, color));
-  const remark = async (place: IMapPlace, marks: TFlagMark[]) => changeFlag(setFlagMarks((await flagOf(place)).id, marks));
-  const rememo = async (place: IMapPlace, memo: string) => changeFlag(setFlagMemo((await flagOf(place)).id, memo));
-  const rename = async (place: IMapPlace, name: string) => changeFlag(renameFlag((await flagOf(place)).id, name));
+  const recolor = async (place: IMapPlace, color: string) => void (await setFlagColorMutation.mutateAsync({ id: (await flagOf(place)).id, color }));
+  const remark = async (place: IMapPlace, marks: TFlagMark[]) => void (await setFlagMarksMutation.mutateAsync({ id: (await flagOf(place)).id, marks }));
+  const rememo = async (place: IMapPlace, memo: string) => void (await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo }));
+  const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
   const pullOut = async (flag: IMapFlag) => {
     const [food] = places.find(place => place.flag?.id === flag.id)?.foods ?? [];
-    await changeFlag(removeFlag(flag.id));
+    await removeFlagMutation.mutateAsync(flag.id);
     // 음식이 남는 자리는 깃발을 뽑아도 카드를 그대로 둔다.
     if (food && picked && "flagId" in picked && picked.flagId === flag.id) setPicked({ foodId: food.id });
   };
@@ -1256,7 +1244,7 @@ export const MapPage = ({
                     <HelpCircleIcon />
                   </button>
                 </div>
-                <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={isStarting} onPick={pick} />
+                <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
               </section>
             )}
             {isGuideHelpOpen && (

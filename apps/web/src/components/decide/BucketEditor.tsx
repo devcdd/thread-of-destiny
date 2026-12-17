@@ -1,11 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createBucket, deleteBucket, updateBucket, type IBucketItem, type IBucketPlace, type IPlace, type TBucketCategory } from "../../api";
+import { type IBucketItem, type IBucketPlace, type IPlace, type TBucketCategory } from "../../api";
 import { BUCKET_CATEGORIES, toggleCategory } from "../../bucket";
 import { cleanFoodName, foodNameKey, suggestFoods } from "../../foods";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { queryKeys, useFoods } from "../../queries";
+import { useDeleteBucketMutation, useSaveBucketMutation } from "../../mutations/bucket";
+import { useFoods } from "../../queries";
 import { navigate } from "../../router";
 import { LinkedNote } from "../LinkedNote";
 import { PlaceField } from "../PlaceField";
@@ -20,7 +20,6 @@ const FOOD_NAME_MAX = 30;
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /**
  * item이 null이면 새로 만들고, 있으면 고치거나 지운다. 먹기는 먹도감 음식과, 가기는 지도의 깃발과 이을 수 있다.
@@ -44,15 +43,16 @@ export const BucketEditor = ({
   onSaved?: (item: IBucketItem) => void;
   onShowPlace?: (place: IBucketPlace) => void;
 }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const [title, setTitle] = useState(item?.title ?? "");
   const [categories, setCategories] = useState<TBucketCategory[]>(item?.categories ?? initialCategories);
   const savedPlace = item?.place ?? null;
   const [place, setPlace] = useState<IPlace | null>(savedPlace ?? initialPlace ?? null);
-  const [isBusy, setIsBusy] = useState(false);
+  const saveMutation = useSaveBucketMutation();
+  const deleteMutation = useDeleteBucketMutation();
+  const isBusy = saveMutation.isPending || deleteMutation.isPending;
+  const error = (saveMutation.error ?? deleteMutation.error)?.message;
   const [isConfirming, setIsConfirming] = useState(false);
-  const [error, setError] = useState<string>();
   // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
   const [wantsFood, setWantsFood] = useState(false);
   const addsFood = wantsFood && !item?.food && categories.includes("eat");
@@ -70,45 +70,39 @@ export const BucketEditor = ({
         ? "저장하면 지도에 가보고 싶은 곳 깃발로 꽂혀요. 그 자리에 깃발이 있으면 그 깃발과 이어요."
         : "위치를 빼도 꽂아 둔 깃발은 지도에 남아요.";
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.bucket });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.foods });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-  };
-  // task가 돌려준 글을 토스트로 띄운다.
-  const run = (task: () => Promise<string>) => {
-    setIsBusy(true);
-    setError(undefined);
-    task()
-      .then(note => {
-        toast(note);
-        onClose();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(errorText(reason));
-      })
-      .finally(() => {
-        refresh();
-        setIsBusy(false);
-      });
-  };
+  const fail = () => haptic("error");
   const save = () => {
     if (!canSave) return;
     const input = { title: title.trim(), categories, ...(addsFood && { foodName: cleanFoodName(foodName) }) };
-    run(async () => {
-      const saved = item
-        ? await updateBucket(item.id, keptPlace === savedPlace ? input : { ...input, place: keptPlace })
-        : await createBucket({ ...input, ...(keptPlace && { place: keptPlace }) });
-      onSaved?.(saved);
-      const notes: string[] = [];
-      if (saved.foodAdded) notes.push("먹도감에도 담았어요.");
-      else if (saved.foodAdded === false) {
-        notes.push(saved.food ? `먹도감의 ${josa(saved.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
-      }
-      if (saved.place && saved.place.flagId !== savedPlace?.flagId) notes.push("지도에 깃발도 꽂았어요.");
-      if (item && notes.length === 0) return "고쳤어요";
-      return [item ? "고쳤어요." : "버킷리스트에 담았어요.", ...notes].join(" ");
+    deleteMutation.reset();
+    saveMutation.mutate(
+      item
+        ? { id: item.id, input: keptPlace === savedPlace ? input : { ...input, place: keptPlace } }
+        : { input: { ...input, ...(keptPlace && { place: keptPlace }) } },
+      {
+        onSuccess: saved => {
+          onSaved?.(saved);
+          const notes: string[] = [];
+          if (saved.foodAdded) notes.push("먹도감에도 담았어요.");
+          else if (saved.foodAdded === false) {
+            notes.push(saved.food ? `먹도감의 ${josa(saved.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
+          }
+          if (saved.place && saved.place.flagId !== savedPlace?.flagId) notes.push("지도에 깃발도 꽂았어요.");
+          toast(item && notes.length === 0 ? "고쳤어요" : [item ? "고쳤어요." : "버킷리스트에 담았어요.", ...notes].join(" "));
+          onClose();
+        },
+        onError: fail,
+      },
+    );
+  };
+  const remove = (id: string) => {
+    saveMutation.reset();
+    deleteMutation.mutate(id, {
+      onSuccess: () => {
+        toast("지웠어요");
+        onClose();
+      },
+      onError: fail,
     });
   };
 
@@ -243,12 +237,7 @@ export const BucketEditor = ({
               variant="primary"
               disabled={isBusy}
               className="bg-thread hover:bg-thread/85 disabled:bg-thread/40"
-              onClick={() =>
-                run(async () => {
-                  await deleteBucket(item.id);
-                  return "지웠어요";
-                })
-              }
+              onClick={() => remove(item.id)}
             >
               {isBusy ? "지우는 중" : "지우기"}
             </Button>

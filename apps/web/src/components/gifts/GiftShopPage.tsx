@@ -1,9 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sendGift, type IGiftItem, type IGifts, type IMe } from "../../api";
+import { type IGiftItem, type IMe } from "../../api";
 import { groupGifts } from "../../giftGroups";
 import { josa } from "../../josa";
-import { queryKeys, useGifts } from "../../queries";
+import { useSendGiftMutation } from "../../mutations/gifts";
+import { useGifts } from "../../queries";
 import { BackTitle, goBackOr, PageHeader } from "../PageHeader";
 import { useToast } from "../Toast";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "../ui";
@@ -103,33 +103,19 @@ const SendModal = ({
   isQuiet: boolean;
   onClose: () => void;
 }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
-  const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string>();
+  const sendGift = useSendGiftMutation();
   const left = points - item.price;
 
-  const send = async () => {
-    setIsSending(true);
-    setError(undefined);
-    try {
-      const result = await sendGift(item.kind);
-      queryClient.setQueryData<IGifts>(queryKeys.gifts, previous =>
-        previous ? { ...previous, points: result.points, gifts: [result.gift, ...previous.gifts] } : previous,
-      );
-      // 캘린더 칸에도 오늘 보낸 선물 그림이 들어간다.
-      void queryClient.invalidateQueries({ queryKey: ["schedules"] });
-      const did = `${partnerName}님에게 ${josa(item.name, "을", "를")} 보냈어요`;
-      const note = isQuiet ? `${did}. 살금살금 모드라 알림 없이, 다음에 앱을 열면 바로 보여요` : result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`;
-      toast(note, "success", <HeartIcon filled className="size-4 text-thread" />);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
-    } finally {
-      setIsSending(false);
-    }
-  };
+  const send = () =>
+    sendGift.mutate(item.kind, {
+      onSuccess: result => {
+        const did = `${partnerName}님에게 ${josa(item.name, "을", "를")} 보냈어요`;
+        const note = isQuiet ? `${did}. 살금살금 모드라 알림 없이, 다음에 앱을 열면 바로 보여요` : result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`;
+        toast(note, "success", <HeartIcon filled className="size-4 text-thread" />);
+        onClose();
+      },
+    });
 
   return (
     <Modal label={`${item.name} 선물하기`} title={`${partnerName}님에게 ${item.name} 보내기`} onClose={onClose}>
@@ -146,11 +132,11 @@ const SendModal = ({
           ? `쓸 수 없고 ${partnerName}님 선물함에 간직되는 선물이에요`
           : `${partnerName}님이 쓰면 애정 경험치가 ${formatNumber(item.xp ?? 0)} 쌓여요`}
       </p>
-      {error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{error}</p>}
+      {sendGift.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{sendGift.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>취소</Button>
-        <Button variant="primary" disabled={left < 0 || isSending} onClick={() => void send()}>
-          {isSending ? "보내는 중" : "선물 보내기"}
+        <Button variant="primary" disabled={left < 0 || sendGift.isPending} onClick={send}>
+          {sendGift.isPending ? "보내는 중" : "선물 보내기"}
         </Button>
       </div>
     </Modal>

@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFood, deleteFood, deleteFoodPhoto, updateFood, uploadFoodPhoto, type IFoodItem, type IMe, type IPlace, type TFoodCategory } from "../../api";
+import { type IFoodItem, type IMe, type IPlace, type TFoodCategory } from "../../api";
 import {
   cleanFoodName,
   countFoods,
@@ -19,7 +18,8 @@ import {
 import { haptic } from "../../haptics";
 import { heicToJpeg, isHeicFile } from "../../heic";
 import { josa } from "../../josa";
-import { queryKeys, useFoods } from "../../queries";
+import { useDeleteFoodMutation, useDeleteFoodPhotoMutation, useSaveFoodMutation, useUploadFoodPhotoMutation } from "../../mutations/foods";
+import { useFoods } from "../../queries";
 import { navigate } from "../../router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "../../resizePhoto";
 import { ImageViewer } from "../ImageViewer";
@@ -299,7 +299,6 @@ export const FoodEditor = ({
   /** 음식과 사진까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (food: IFoodItem) => void;
 }) => {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(item?.name ?? "");
@@ -312,7 +311,11 @@ export const FoodEditor = ({
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 담지 않고 그 음식을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
-  const [isBusy, setIsBusy] = useState(false);
+  const saveMutation = useSaveFoodMutation();
+  const uploadPhotoMutation = useUploadFoodPhotoMutation();
+  const deletePhotoMutation = useDeleteFoodPhotoMutation();
+  const deleteMutation = useDeleteFoodMutation();
+  const isBusy = saveMutation.isPending || uploadPhotoMutation.isPending || deletePhotoMutation.isPending || deleteMutation.isPending;
   const [isConverting, setIsConverting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
@@ -350,17 +353,16 @@ export const FoodEditor = ({
 
   const save = async () => {
     if (!canSave) return;
-    setIsBusy(true);
     setError(undefined);
     const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories, place };
     try {
-      const saved = savedId ? await updateFood(savedId, input) : await createFood(input);
+      const saved = await saveMutation.mutateAsync({ id: savedId, input });
       setSavedId(saved.id);
       // 사진은 같이 먹은 기록이라, 먹을 음식으로 저장하면 있던 사진도 뺀다.
       const uploads = isEaten && picked;
       try {
-        if (uploads) await uploadFoodPhoto(saved.id, picked.file);
-        else if ((isPhotoRemoved || !isEaten) && saved.photo) await deleteFoodPhoto(saved.id);
+        if (uploads) await uploadPhotoMutation.mutateAsync({ id: saved.id, file: picked.file });
+        else if ((isPhotoRemoved || !isEaten) && saved.photo) await deletePhotoMutation.mutateAsync(saved.id);
       } catch (reason) {
         throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
@@ -375,26 +377,19 @@ export const FoodEditor = ({
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.foods });
-      setIsBusy(false);
     }
   };
 
   const remove = async () => {
     if (!item) return;
-    setIsBusy(true);
     setError(undefined);
     try {
-      await deleteFood(item.id);
+      await deleteMutation.mutateAsync(item.id);
       toast("지웠어요");
       onClose();
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.foods });
-      setIsBusy(false);
     }
   };
 

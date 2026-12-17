@@ -1,7 +1,6 @@
-import { useState, type SetStateAction } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { createQuestion, type TQuestionKind, type TQuestionMode } from "../../api";
-import { queryKeys, useInvalidate } from "../../queries";
+import { type SetStateAction } from "react";
+import { type TQuestionKind, type TQuestionMode } from "../../api";
+import { useCreateQuestionMutation } from "../../mutations/questions";
 import { useDraft } from "../../drafts";
 import { haptic } from "../../haptics";
 import { navigate } from "../../router";
@@ -44,8 +43,6 @@ const INPUT =
   "h-10 w-full rounded-2xl border border-line bg-card px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 export const NewQuestion = () => {
-  const queryClient = useQueryClient();
-  const invalidate = useInvalidate();
   const [title, setTitle, clearTitle] = useDraft("new-question");
   // 제목 말고 고른 방식과 선택지도 남겨서, 앱이 새로 불러와져도 쓰던 질문이 그대로 남는다.
   const [formJson, setFormJson, clearForm] = useDraft("new-question.form", EMPTY_FORM_JSON);
@@ -59,31 +56,26 @@ export const NewQuestion = () => {
   const setMode = (next: TQuestionMode) => updateForm(() => ({ mode: next }));
   const setOptions = (next: SetStateAction<string[]>) =>
     updateForm(form => ({ options: typeof next === "function" ? next(form.options) : next }));
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const createMutation = useCreateQuestionMutation();
   const toast = useToast();
 
   const filled = options.filter(option => option.trim());
   const canSubmit = title.trim() && (kind === "text" || filled.length >= 2);
 
   const submit = () => {
-    setIsSaving(true);
-    setError(undefined);
-    createQuestion({ title, kind, mode, options: kind === "choice" ? filled : [] })
-      .then(question => {
-        clearTitle();
-        clearForm();
-        toast("질문을 보냈어요");
-        // 방금 만든 질문은 캐시에 넣어 두고 바로 그 화면으로 간다. 목록과 앱바 배지는 다시 받는다.
-        queryClient.setQueryData(queryKeys.question(question.id), question);
-        void invalidate.questions();
-        navigate(`/decide/${question.id}`, { replace: true });
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => setIsSaving(false));
+    createMutation.mutate(
+      { title, kind, mode, options: kind === "choice" ? filled : [] },
+      {
+        onSuccess: question => {
+          clearTitle();
+          clearForm();
+          toast("질문을 보냈어요");
+          // 방금 만든 질문은 캐시에 들어가 있어서 바로 그 화면으로 간다.
+          navigate(`/decide/${question.id}`, { replace: true });
+        },
+        onError: () => haptic("error"),
+      },
+    );
   };
 
   return (
@@ -142,9 +134,9 @@ export const NewQuestion = () => {
             )}
           </div>
         )}
-        {error && <p className="text-thread">{error}</p>}
-        <Button type="submit" variant="primary" className="h-11" disabled={!canSubmit || isSaving}>
-          {isSaving ? "보내는 중" : "질문 보내기"}
+        {createMutation.error && <p className="text-thread">{createMutation.error.message}</p>}
+        <Button type="submit" variant="primary" className="h-11" disabled={!canSubmit || createMutation.isPending}>
+          {createMutation.isPending ? "보내는 중" : "질문 보내기"}
         </Button>
       </form>
       <PageFooter />

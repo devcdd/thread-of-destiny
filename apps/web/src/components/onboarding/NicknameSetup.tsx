@@ -1,21 +1,14 @@
 import { useState } from "react";
-import { updateMe } from "../../api";
+import { useSaveProfileMutation } from "../../mutations/me";
 import { Button } from "../ui";
 import { Centered } from "./Centered";
 
 /** 첫 로그인 뒤 한 번. 상대 화면과 초대 카드에 이 이름이 나온다 */
-export const NicknameSetup = ({ onDone, onSignOut }: { onDone: () => Promise<void>; onSignOut: () => void }) => {
+export const NicknameSetup = ({ onSignOut }: { onSignOut: () => void }) => {
   const [nickname, setNickname] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const submit = () => {
-    setIsSaving(true);
-    setError(undefined);
-    updateMe({ nickname })
-      .then(onDone)
-      .catch(reason => setError(reason instanceof Error ? reason.message : String(reason)))
-      .finally(() => setIsSaving(false));
-  };
+  const profile = useSaveProfileMutation();
+  const isSaving = profile.isPending;
+  const submit = () => profile.mutate({ kind: "nickname", nickname });
   return (
     <Centered onSignOut={onSignOut}>
       <h1 className="text-[1.3rem] font-bold">뭐라고 불러 드릴까요?</h1>
@@ -36,7 +29,7 @@ export const NicknameSetup = ({ onDone, onSignOut }: { onDone: () => Promise<voi
           onChange={event => setNickname(event.target.value)}
           className="h-12 rounded-2xl border border-line bg-card px-4 text-center text-[1.1rem] outline-none focus:border-ink/40"
         />
-        {error && <p className="text-center text-[0.9rem] text-thread">{error}</p>}
+        {profile.error && <p className="text-center text-[0.9rem] text-thread">{profile.error.message}</p>}
         <Button type="submit" variant="primary" className="h-12" disabled={isSaving || !nickname.trim()}>
           {isSaving ? "저장하는 중" : "이 이름으로 할게요"}
         </Button>

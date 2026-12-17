@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { deleteInboxItem, markInboxRead, type IInboxItem, type TPushKind } from "../api";
+import { type IInboxItem, type TPushKind } from "../api";
 import { formatDateTime, formatRelativeTime } from "../dates";
 import { josa } from "../josa";
 import { openInboxItem } from "../inboxToast";
+import { useDeleteInboxItemMutation, useMarkInboxReadMutation } from "../mutations/inbox";
 import { queryKeys, useInbox, useMe } from "../queries";
 import { PokeDialog } from "./PokeDialog";
 import { BellIcon, CloseIcon, cx, Modal } from "./ui";
@@ -33,6 +34,8 @@ export const InboxButton = ({ className }: { className: string }) => {
   const partner = me?.partner;
   const inbox = useInbox().data;
   const queryClient = useQueryClient();
+  const markInboxRead = useMarkInboxReadMutation();
+  const deleteInboxItem = useDeleteInboxItemMutation();
   const [isOpen, setIsOpen] = useState(false);
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   // 열자마자 읽음으로 바꾸므로, 이번에 새로 온 줄을 표시하려고 연 순간의 안 읽은 줄을 따로 기억한다.
@@ -40,10 +43,7 @@ export const InboxButton = ({ className }: { className: string }) => {
   if (!partner) return null;
 
   const unread = inbox?.unread ?? 0;
-  const markRead = () => {
-    queryClient.setQueryData<TInbox>(queryKeys.inbox, old => old && { unread: 0, items: old.items.map(item => ({ ...item, unread: false })) });
-    void markInboxRead().catch(() => queryClient.invalidateQueries({ queryKey: queryKeys.inbox }));
-  };
+  const markRead = () => markInboxRead.mutate();
   const open = () => {
     setFreshIds(new Set(inbox?.items.filter(item => item.unread).map(item => item.id)));
     setIsOpen(true);
@@ -54,14 +54,7 @@ export const InboxButton = ({ className }: { className: string }) => {
     setIsOpen(false);
     if ((queryClient.getQueryData<TInbox>(queryKeys.inbox)?.unread ?? 0) > 0) markRead();
   };
-  const remove = (id: string) => {
-    queryClient.setQueryData<TInbox>(queryKeys.inbox, old => {
-      if (!old) return old;
-      const items = old.items.filter(item => item.id !== id);
-      return { items, unread: items.filter(item => item.unread).length };
-    });
-    void deleteInboxItem(id).catch(() => queryClient.invalidateQueries({ queryKey: queryKeys.inbox }));
-  };
+  const remove = (id: string) => deleteInboxItem.mutate(id);
 
   return (
     <>

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { clearMyLocation, searchPlaces, setMyLocation, type IPlace } from "../api";
+import { searchPlaces, type IPlace } from "../api";
 import { formatDistance } from "../distance";
 import { haptic } from "../haptics";
+import { useClearMyLocationMutation, useSetMyLocationMutation } from "../mutations/me";
 import { PlacePreview } from "./PlacePreview";
 import { Button, cx } from "./ui";
 
@@ -16,52 +17,55 @@ export const LocationSetting = ({
   partnerLabel,
   distanceKm,
   partnerName,
-  onChange,
 }: {
   label: string | undefined;
   partnerLabel: string | undefined;
   distanceKm: number | null | undefined;
   partnerName: string | undefined;
-  onChange: () => void;
 }) => {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<IPlace[]>();
   // 목록에서 눌러 미리 보는 곳. 등록을 눌러야 저장한다.
   const [picked, setPicked] = useState<IPlace>();
-  const [isBusy, setIsBusy] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  // 찾기 실패와 저장 실패를 한 자리에 보여 준다.
   const [error, setError] = useState<string>();
+  const setLocation = useSetMyLocationMutation();
+  const clearLocation = useClearMyLocationMutation();
+  const isBusy = isSearching || setLocation.isPending || clearLocation.isPending;
 
-  const run = async (task: () => Promise<void>) => {
-    setIsBusy(true);
+  const fail = (reason: unknown) => {
+    haptic("error");
+    setError(errorText(reason));
+  };
+  const search = async () => {
+    setIsSearching(true);
     setError(undefined);
     try {
-      await task();
-    } catch (reason) {
-      haptic("error");
-      setError(errorText(reason));
-    } finally {
-      setIsBusy(false);
-    }
-  };
-  const search = () =>
-    run(async () => {
       setPicked(undefined);
       setPlaces(await searchPlaces(query.trim()));
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+  const save = (place: IPlace) => {
+    setError(undefined);
+    setLocation.mutate(place, {
+      onSuccess: () => {
+        haptic("success");
+        setQuery("");
+        setPlaces(undefined);
+        setPicked(undefined);
+      },
+      onError: fail,
     });
-  const save = (place: IPlace) =>
-    run(async () => {
-      await setMyLocation(place);
-      haptic("success");
-      setQuery("");
-      setPlaces(undefined);
-      setPicked(undefined);
-      onChange();
-    });
-  const clear = () =>
-    run(async () => {
-      await clearMyLocation();
-      onChange();
-    });
+  };
+  const clear = () => {
+    setError(undefined);
+    clearLocation.mutate(undefined, { onError: fail });
+  };
 
   return (
     <>
@@ -72,7 +76,7 @@ export const LocationSetting = ({
         <div className="mt-3 flex items-center gap-2">
           {partnerName && <span className={WHO}>나</span>}
           <p className="min-w-0 flex-1 truncate font-bold">{label}</p>
-          <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => void clear()}>
+          <Button variant="ghost" size="sm" disabled={isBusy} onClick={clear}>
             지우기
           </Button>
         </div>
@@ -123,7 +127,7 @@ export const LocationSetting = ({
             <Button disabled={isBusy} onClick={() => setPicked(undefined)}>
               다시 고르기
             </Button>
-            <Button variant="primary" disabled={isBusy} onClick={() => void save(picked)}>
+            <Button variant="primary" disabled={isBusy} onClick={() => save(picked)}>
               이 위치로 등록
             </Button>
           </div>

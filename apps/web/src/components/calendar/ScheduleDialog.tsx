@@ -1,19 +1,10 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import {
-  ApiError,
-  createSchedule,
-  deleteSchedule,
-  updateSchedule,
-  type ISchedule,
-  type IScheduleInput,
-  type IScheduleRepeat,
-  type TRepeatUnit,
-} from "../../api";
+import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "../../api";
 import { inkOf } from "../../colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "../../dates";
 import { haptic } from "../../haptics";
 import { josa } from "../../josa";
-import { useInvalidate } from "../../queries";
+import { useDeleteScheduleMutation, useSaveScheduleMutation } from "../../mutations/schedules";
 import { lastScheduleTogether, rememberScheduleTogether } from "../../settings";
 import { IS_NATIVE_SHELL } from "../../shell";
 import { useToast } from "../Toast";
@@ -199,42 +190,37 @@ export const ScheduleForm = ({
   // repeat는 객체라서 내용으로 견준다.
   const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const saveMutation = useSaveScheduleMutation();
+  const isSaving = saveMutation.isPending;
+  const error = saveMutation.error?.message;
   const toast = useToast();
-  const invalidate = useInvalidate();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(!initial.startTime);
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
 
   const save = () => {
-    setIsSaving(true);
-    setError(undefined);
     const start = baseOf(initial);
     const remindAt = reminderAt(form.startsOn, isAllDay ? "" : form.startTime, form.remindMinutes);
     // 손대지 않은 지난 일정의 알림까지 매번 알리지 않게, 새 일정이거나 언제와 알림을 바꿨을 때만 본다.
     const isRemindTouched = !initial.id || start !== baseOf(form) || initial.remindMinutes !== form.remindMinutes;
     // 반복하는 일정은 첫 회차의 알림이 지났어도 다음 회차부터 알림이 간다.
     const isRemindPast = !form.repeat && isRemindTouched && remindAt !== undefined && remindAt <= Date.now();
-    (initial.id ? updateSchedule(initial.id, form, baseUpdatedAtRef.current) : createSchedule(form))
-      .then(() => {
-        haptic("success");
-        // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
-        if (!initial.id) rememberScheduleTogether(form.together);
-        const done = initial.id ? "일정을 고쳤어요" : "일정을 등록했어요";
-        if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
-        else toast(done);
-        void invalidate.schedules();
-        onSaved();
-      })
-      .catch(reason => {
-        haptic("error");
-        setError(errorText(reason));
-        // 상대가 먼저 고쳤거나 지웠으면 최신 내용을 받아 둔다. 취소하면 상세에 바뀐 내용이 보인다.
-        if (reason instanceof ApiError && (reason.status === 409 || reason.status === 404)) void invalidate.schedules();
-      })
-      .finally(() => setIsSaving(false));
+    saveMutation.mutate(
+      { id: initial.id, input: form, baseUpdatedAt: baseUpdatedAtRef.current },
+      {
+        onSuccess: () => {
+          haptic("success");
+          // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
+          if (!initial.id) rememberScheduleTogether(form.together);
+          const done = initial.id ? "일정을 고쳤어요" : "일정을 등록했어요";
+          if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
+          else toast(done);
+          onSaved();
+        },
+        onError: () => haptic("error"),
+      },
+    );
   };
 
   return (
@@ -460,19 +446,21 @@ const ScheduleView = ({
   onClose: () => void;
 }) => {
   const [isConfirming, setIsConfirming] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
-  const invalidate = useInvalidate();
-  const run = (task: () => Promise<unknown>) => {
-    setIsBusy(true);
+  const remove = useDeleteScheduleMutation();
+  const isBusy = isDownloading || remove.isPending;
+  const fail = (reason: unknown) => {
+    haptic("error");
+    setError(errorText(reason));
+  };
+  const download = () => {
+    setIsDownloading(true);
     setError(undefined);
-    task()
-      .catch(reason => {
-        haptic("error");
-        setError(errorText(reason));
-      })
-      .finally(() => setIsBusy(false));
+    downloadICS(schedule.id)
+      .catch(fail)
+      .finally(() => setIsDownloading(false));
   };
 
   return (
@@ -517,22 +505,23 @@ const ScheduleView = ({
             variant="primary"
             disabled={isBusy}
             className="bg-thread hover:bg-thread/85 disabled:bg-thread/40"
-            onClick={() =>
-              run(() =>
-                deleteSchedule(schedule.id).then(() => {
+            onClick={() => {
+              setError(undefined);
+              remove.mutate(schedule.id, {
+                onSuccess: () => {
                   toast("일정을 삭제했어요");
-                  void invalidate.schedules();
                   onClose();
-                }),
-              )
-            }
+                },
+                onError: fail,
+              });
+            }}
           >
             {isBusy ? "삭제하는 중" : "삭제"}
           </Button>
         </div>
       ) : (
         <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" className="mr-auto" disabled={isBusy} onClick={() => run(() => downloadICS(schedule.id))}>
+          <Button variant="ghost" className="mr-auto" disabled={isBusy} onClick={download}>
             내 캘린더에 추가
           </Button>
           <Button variant="ghost" onClick={() => setIsConfirming(true)}>

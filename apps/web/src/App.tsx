@@ -200,12 +200,6 @@ const AppBody = () => {
   useEffect(() => {
     if (isAdminRoute && isMeLoaded && !isAdmin) navigate("/", { replace: true });
   }, [isAdminRoute, isMeLoaded, isAdmin]);
-  const refreshMe = () => void reloadMe();
-  // 기념일이 사귄 날과 생일에서 계산돼서 일정 쿼리도 같이 다시 받는다.
-  const handleStartedOnChange = () => {
-    void reloadMe();
-    void queryClient.invalidateQueries({ queryKey: ["schedules"] });
-  };
 
   // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
   const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
@@ -379,8 +373,8 @@ const AppBody = () => {
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
-    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} onRestored={reloadMe} onSignOut={handleSignOut} />;
-    if (!user.nickname.trim()) return <NicknameSetup onDone={reloadMe} onSignOut={handleSignOut} />;
+    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} onSignOut={handleSignOut} />;
+    if (!user.nickname.trim()) return <NicknameSetup onSignOut={handleSignOut} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
       return (
@@ -414,18 +408,14 @@ const AppBody = () => {
             onHandFontChange={setHandFont}
             theme={theme}
             onThemeChange={setTheme}
-            onUserChange={refreshMe}
             startedOn={couple.startedOn}
             today={current.today}
-            onStartedOnChange={handleStartedOnChange}
             partner={partner}
-            onBirthdayChange={handleStartedOnChange}
             location={current.location?.label}
             partnerLocation={current.partnerLocation?.label}
             hasMap={HAS_KAKAO_MAP && Boolean(current.location ?? current.partnerLocation)}
             distanceKm={current.distanceKm}
             partnerName={partner.nickname}
-            onLocationChange={refreshMe}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
             isAdmin={current.isAdmin === true}

@@ -1,9 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { deleteCalendarFeed, renewCalendarFeed } from "../../api";
 import { haptic } from "../../haptics";
+import { useDeleteCalendarFeedMutation, useRenewCalendarFeedMutation } from "../../mutations/schedules";
 import { copyText, nativeApp } from "../../nativeApp";
-import { queryKeys, useCalendarFeed } from "../../queries";
+import { useCalendarFeed } from "../../queries";
 import { HAS_NATIVE_BRIDGE } from "../../shell";
 import { useToast } from "../Toast";
 import { Button, Modal } from "../ui";
@@ -16,26 +15,26 @@ const webcalOf = (url: string) => url.replace(/^https?:/, "webcal:");
 export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
   const feed = useCalendarFeed(true);
   const url = feed.data?.url ?? null;
-  const queryClient = useQueryClient();
   const toast = useToast();
-  const [isBusy, setIsBusy] = useState(false);
+  const renew = useRenewCalendarFeedMutation();
+  const remove = useDeleteCalendarFeedMutation();
+  const isBusy = renew.isPending || remove.isPending;
+  // 복사 실패도 같은 자리에 보여서 상태로 둔다.
   const [error, setError] = useState<string>();
   const [confirming, setConfirming] = useState<"renew" | "delete">();
 
-  const run = (task: () => Promise<{ url: string | null }>, done: string) => {
-    setIsBusy(true);
+  const run = (mutation: typeof renew | typeof remove, done: string) => {
     setError(undefined);
-    task()
-      .then(next => {
-        queryClient.setQueryData(queryKeys.calendarFeed, next);
+    mutation.mutate(undefined, {
+      onSuccess: () => {
         setConfirming(undefined);
         toast(done);
-      })
-      .catch(reason => {
+      },
+      onError: reason => {
         haptic("error");
         setError(errorText(reason));
-      })
-      .finally(() => setIsBusy(false));
+      },
+    });
   };
 
   const copy = (text: string) => {
@@ -91,11 +90,11 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
                 취소
               </Button>
               {confirming === "renew" ? (
-                <Button variant="primary" disabled={isBusy} onClick={() => run(renewCalendarFeed, "구독 주소를 새로 만들었어요")}>
+                <Button variant="primary" disabled={isBusy} onClick={() => run(renew, "구독 주소를 새로 만들었어요")}>
                   새로 만들기
                 </Button>
               ) : (
-                <Button variant="primary" disabled={isBusy} onClick={() => run(deleteCalendarFeed, "구독 주소를 없앴어요")}>
+                <Button variant="primary" disabled={isBusy} onClick={() => run(remove, "구독 주소를 없앴어요")}>
                   구독 끄기
                 </Button>
               )}
@@ -113,7 +112,7 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
         </div>
       ) : (
         <div className="mt-4 flex justify-end">
-          <Button variant="primary" disabled={isBusy} onClick={() => run(renewCalendarFeed, "구독 주소를 만들었어요")}>
+          <Button variant="primary" disabled={isBusy} onClick={() => run(renew, "구독 주소를 만들었어요")}>
             {isBusy ? "만드는 중" : "구독 주소 만들기"}
           </Button>
         </div>

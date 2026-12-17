@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteEntryDraft, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "../api";
+import { type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "../api";
 import { formatDayLabel, formatTime } from "../dates";
 import { useDraftPhotos } from "../draftPhotos";
 import { useDraft } from "../drafts";
 import { haptic } from "../haptics";
 import { useKeyboardOpen } from "../keyboard";
+import { useDeleteEntryDraftMutation } from "../mutations/entries";
 import { decodeRich, encodeRich, lengthOf, sameRich, trimRich, type IRichText, type TMarkType } from "../richText";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CharCount, ENTRY_MAX_LENGTH } from "./CountedTextarea";
@@ -113,6 +114,7 @@ export const EntryEditor = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [dialog, setDialog] = useState<"discard-draft" | "discard-edit">();
+  const deleteDraft = useDeleteEntryDraftMutation(day);
   const [error, setError] = useState<string>();
   const toast = useToast();
   const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
@@ -314,7 +316,7 @@ export const EntryEditor = ({
           onConfirm={() => {
             clearLocal();
             if (draftPhotoState.tiles.length > 0) {
-              void deleteEntryDraft(day).catch(() => undefined);
+              deleteDraft.mutate();
               draftPhotoState.forget();
             }
             onClose();
