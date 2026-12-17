@@ -21,6 +21,7 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
+import { clusterPlaces, LABEL_LEVEL, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -1016,6 +1017,17 @@ export const MapPage = ({
   );
   const isPicked = (place: IMapPlace) => picked !== undefined && isPickOf(place, picked);
   const selectedPlace = visiblePlaces.find(isPicked);
+  // 카카오 JavaScript 지도 단위의 지금 확대 단계. 앱 지도는 카메라가 멈출 때 알려 준다.
+  const [mapLevel, setMapLevel] = useState<number>();
+  useEffect(() => {
+    if (!maps || !map) return;
+    const update = () => setMapLevel(map.getLevel());
+    update();
+    maps.event.addListener(map, "zoom_changed", update);
+    return () => maps.event.removeListener(map, "zoom_changed", update);
+  }, [maps, map]);
+  const clusters = useMemo(() => clusterPlaces(visiblePlaces, mapLevel, selectedPlace?.key), [visiblePlaces, mapLevel, selectedPlace?.key]);
+  const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
   /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
   const flagOf = async (place: IMapPlace) => {
@@ -1117,6 +1129,24 @@ export const MapPage = ({
     setGuideOpen(false);
     setPicked(pickOf(place));
     zoomTo(place);
+  };
+  /** 묶인 마커를 누르면 그 자리로 두 단계 확대해서 풀어 보인다 */
+  const pressCluster = ({ lead, others }: IPlaceCluster) => {
+    if (others.length === 0) {
+      pressPlace(lead);
+      return;
+    }
+    const level = Math.max(1, (mapLevel ?? CLOSEST_LEVEL) - 2);
+    const at = { lat: lead.lat, lng: lead.lng };
+    setFollowedId(undefined);
+    if (isNative) {
+      void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(level) });
+      return;
+    }
+    if (!maps || !map) return;
+    const point = new maps.LatLng(at.lat, at.lng);
+    map.setLevel(level, { anchor: point });
+    map.panTo(point);
   };
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
   const followMe = (at: ILatLng) => {
@@ -1248,8 +1278,8 @@ export const MapPage = ({
     const [kind, key] = id.split(":");
     const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
     if (placeKey !== undefined) {
-      const place = visiblePlaces.find(candidate => candidate.key === placeKey);
-      if (place) pressPlace(place);
+      const cluster = clusters.find(candidate => candidate.lead.key === placeKey);
+      if (cluster) pressCluster(cluster);
       return;
     }
     if (kind === "pin") {
@@ -1495,8 +1525,18 @@ export const MapPage = ({
       {maps &&
         map &&
         !notice &&
-        visiblePlaces.map(place => (
-          <PlaceMarker key={place.key} maps={maps} map={map} place={place} color={placeColor(place)} isSelected={place.key === selectedPlace?.key} onPress={pressPlace} />
+        clusters.map(cluster => (
+          <PlaceMarker
+            key={cluster.lead.key}
+            maps={maps}
+            map={map}
+            place={cluster.lead}
+            color={placeColor(cluster.lead)}
+            count={cluster.others.length}
+            showsName={showsNames}
+            isSelected={cluster.lead.key === selectedPlace?.key}
+            onPress={() => pressCluster(cluster)}
+          />
         ))}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} />}
       {maps && map && !notice && partnerLive && (
@@ -1510,7 +1550,7 @@ export const MapPage = ({
           containerRef={containerRef}
           pins={lookedPins}
           hidesThread={hidesTravel}
-          places={visiblePlaces.map(place => ({
+          places={clusters.map(({ lead: place, others }) => ({
             id: place.key,
             lat: place.lat,
             lng: place.lng,
@@ -1521,6 +1561,8 @@ export const MapPage = ({
             hasSchedule: place.schedules.length > 0,
             hasBucket: place.buckets.length > 0,
             marks: place.flag?.marks ?? [],
+            count: others.length,
+            showsName: showsNames,
             isSelected: place.key === selectedPlace?.key,
           }))}
           me={usesMyPosition && myPosition ? { ...myPosition, user: me.user, color: colors.mine } : undefined}
@@ -1539,6 +1581,7 @@ export const MapPage = ({
           onUnfollow={() => setFollowedId(undefined)}
           onCamera={camera => {
             mapRotation.current = camera.rotation;
+            setMapLevel(webLevelOfNative(camera.level));
           }}
         />
       )}

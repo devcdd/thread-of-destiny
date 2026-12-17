@@ -39,6 +39,9 @@ export interface INativePlace {
   hasBucket: boolean;
   /** 깃발에 단 표시 */
   marks: readonly TFlagMark[];
+  /** 가까이 붙어서 이 마커로 묶어 그린 다른 자리의 수 */
+  count: number;
+  showsName: boolean;
   isSelected: boolean;
 }
 

@@ -28,12 +28,14 @@ const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
 
-/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄우거나 닫는다 */
+/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄우거나 닫는다. count가 있으면 가까운 자리를 묶어 그린 것이다 */
 export const PlaceMarker = ({
   maps,
   map,
   place,
   color,
+  count,
+  showsName,
   isSelected,
   onPress,
 }: {
@@ -41,6 +43,8 @@ export const PlaceMarker = ({
   map: IKakaoMap;
   place: IMapPlace;
   color: string;
+  count: number;
+  showsName: boolean;
   isSelected: boolean;
   onPress: (place: IMapPlace) => void;
 }) => {
@@ -53,7 +57,7 @@ export const PlaceMarker = ({
   }, [maps, map, holder, lat, lng, isSelected]);
   const name = placeName(place);
   return createPortal(
-    <button type="button" aria-label={`${name} 깃발`} aria-pressed={isSelected} onClick={() => onPress(place)} className="block active:opacity-60">
+    <button type="button" aria-label={count > 0 ? `${name} 외 ${count}곳` : `${name} 깃발`} aria-pressed={isSelected} onClick={() => onPress(place)} className="block active:opacity-60">
       <PlaceMark
         name={name}
         color={color}
@@ -62,6 +66,8 @@ export const PlaceMarker = ({
         hasSchedule={place.schedules.length > 0}
         hasBucket={place.buckets.length > 0}
         marks={place.flag?.marks}
+        count={count}
+        showsName={showsName}
         isSelected={isSelected}
       />
     </button>,

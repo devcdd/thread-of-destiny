@@ -83,6 +83,8 @@ export const PlaceMark = ({
   hasSchedule = false,
   hasBucket = false,
   marks = [],
+  count = 0,
+  showsName = false,
   isSelected,
 }: {
   name: string;
@@ -93,13 +95,19 @@ export const PlaceMark = ({
   hasSchedule?: boolean;
   hasBucket?: boolean;
   marks?: readonly TFlagMark[];
+  /** 가까이 붙어서 이 마커 하나로 묶어 그린 다른 자리의 수 */
+  count?: number;
+  /** 고르지 않아도 이름을 띄운다. 많이 확대했을 때 쓴다 */
+  showsName?: boolean;
   isSelected: boolean;
 }) => (
   <span className="relative block size-[34px]">
-    {isSelected && (
+    {(isSelected || showsName) && (
       <span
         className={cx(
-          "absolute bottom-full left-1/2 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+          "absolute bottom-full left-1/2 -translate-x-1/2 truncate",
+          isSelected ? "max-w-48" : "max-w-32",
+          "rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
           // 표시 아이콘이 동그라미 위로 삐져나와서 그만큼 이름표를 더 띄운다.
           marks.length > 0 ? "mb-2.5" : "mb-0.5",
         )}
@@ -122,6 +130,11 @@ export const PlaceMark = ({
       </span>
     )}
     <PlaceMarkBadges icons={placeBadgeIcons({ hasFood, hasSchedule, hasBucket })} className="size-[18px]" />
+    {count > 0 && (
+      <span className="absolute top-1 left-full -ml-1.5 rounded-full bg-ink px-1.5 text-[0.7rem] leading-4 font-bold whitespace-nowrap text-card shadow-[0_1px_3px_rgb(0_0_0/0.35)]">
+        +{count}
+      </span>
+    )}
   </span>
 );
 
