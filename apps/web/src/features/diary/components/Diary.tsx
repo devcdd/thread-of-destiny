@@ -17,6 +17,7 @@ import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
+import { MapIcon } from "@/features/map/components/TravelIcons";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { navigate, type TDiarySide } from "@/app/router";
@@ -260,8 +261,9 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 haptic("selection");
                 navigate("/settings/map");
               }}
-              className="rounded-full px-2 py-1 text-[0.8rem] text-muted select-none active:opacity-60"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[0.8rem] text-muted select-none active:opacity-60"
             >
+              <MapIcon className="size-4 shrink-0" />
               운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
             </button>
           </p>
