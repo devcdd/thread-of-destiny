@@ -240,6 +240,8 @@ export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partne
       ],
       thread: isApart ? { from: { lat: first.lat, lng: first.lng }, to: { lat: second.lat, lng: second.lng } } : null,
       threadColor: threadColor(),
+      // 앱은 실을 내 색에서 상대 색으로 이어 칠한다. 예전 앱은 threadColor 하나로 긋는다.
+      ...(isApart && { threadFrom: first.color, threadTo: second.color }),
       ...fit,
     });
     // pins와 places는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey, lookKey, legacyFlagsKey로 가린다.

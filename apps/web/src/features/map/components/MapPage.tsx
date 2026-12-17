@@ -26,6 +26,7 @@ import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, Tri
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
 import { useMyPosition } from "@/features/map/myPosition";
 import { useLiveShare } from "@/features/map/liveShare";
+import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
@@ -71,14 +72,6 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
     map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2) });
   }
 };
-const FALLBACK_THREAD = "#c4463c";
-
-// 폴리라인은 #xxxxxx 꼴의 색만 받아서 테마의 실 색을 계산된 값으로 읽는다.
-const threadColor = () => {
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--color-thread").trim();
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : FALLBACK_THREAD;
-};
-
 const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
   <button type="button" aria-label={`${pin.user.nickname} 위치로 옮기기`} onClick={() => onFocus(pin)} className="block rounded-full active:opacity-60">
     <PinFace pin={pin} />
@@ -797,7 +790,7 @@ export const MapPage = ({
         new maps.CustomOverlay({ map, position: points[index]!, content: holders[pin.who], xAnchor: isStacked ? 1 - index : 0.5, yAnchor: 0.5, zIndex: 2, clickable: true }),
     );
     if (isApart) {
-      shapes.push(new maps.Polyline({ map, path: points, strokeWeight: 3, strokeColor: threadColor(), strokeOpacity: 0.9, strokeStyle: "solid" }));
+      shapes.push(drawThreadLine(maps, map, container, points[0]!, points[1]!, first.color, second.color));
       const fit = () => fitSpots(maps, map, pins, fitTop());
       if (shouldFit) fit();
       fitRef.current = fit;

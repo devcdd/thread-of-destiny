@@ -26,6 +26,8 @@ export interface IKakaoMap {
   relayout: () => void;
   /** 주어진 영역이 다 보이게 중심과 확대 단계를 맞춘다. 여백은 px이다 */
   setBounds: (bounds: IKakaoBounds, top?: number, right?: number, bottom?: number, left?: number) => void;
+  getCenter: () => IKakaoLatLng;
+  getProjection: () => { containerPointFromCoords: (point: IKakaoLatLng) => { x: number; y: number } };
 }
 
 interface IKakaoBounds {
@@ -48,8 +50,8 @@ export interface IKakaoMaps {
   Coords: new (x: number, y: number) => IKakaoCoords;
   LatLngBounds: new () => IKakaoBounds;
   event: {
-    addListener: (target: IKakaoMap, type: "dragstart", handler: () => void) => void;
-    removeListener: (target: IKakaoMap, type: "dragstart", handler: () => void) => void;
+    addListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle", handler: () => void) => void;
+    removeListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle", handler: () => void) => void;
   };
   Map: new (container: HTMLElement, options: { center: IKakaoLatLng; level: number }) => IKakaoMap;
   CustomOverlay: new (options: {
@@ -63,15 +65,6 @@ export interface IKakaoMaps {
     /** true면 내용을 누를 때 지도가 끌리거나 눌리지 않는다 */
     clickable?: boolean;
   }) => IKakaoOverlay;
-  Polyline: new (options: {
-    map: IKakaoMap;
-    path: IKakaoLatLng[];
-    strokeWeight: number;
-    /** #xxxxxx 꼴만 받는다 */
-    strokeColor: string;
-    strokeOpacity: number;
-    strokeStyle: "solid" | "shortdash" | "dash";
-  }) => IKakaoShape;
 }
 
 declare global {

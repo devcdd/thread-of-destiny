@@ -18,6 +18,11 @@ final class NativeMap: NSObject {
     // 층마다 순서를 10씩 띄워서, 웹이 markers로 만드는 층을 z로 그 사이에 끼울 수 있다(flags 0, me 10, pins 20, trips 30, tripLabels 40, meeting 50).
     private static let layers = ["flags", "me", "pins", "trips", "tripLabels", "meeting"]
     private static let baseZOrder = 10001
+    private static let threadPoints = 64
+    /// 실을 몇 구간으로 나눠 색을 바꿀지. threadPoints를 나눠떨어지게 둔다
+    private static let threadSteps = 8
+    private static let stitchWidth: UInt = 6
+    private static let stitchGap: Float = 6
     private static let layerGap = 10
     /// 웹이 markers로 만든 층의 이름 앞에 붙인다. 앱이 정한 층과 이름이 겹치지 않게 한다
     private static let webLayerPrefix = "web:"
@@ -328,7 +333,7 @@ final class NativeMap: NSObject {
         for (index, id) in Self.layers.enumerated() {
             _ = labels.addLabelLayer(option: LabelLayerOptions(layerID: id, competitionType: .none, competitionUnit: .poi, orderType: .rank, zOrder: Self.baseZOrder + index * Self.layerGap))
         }
-        _ = map.getShapeManager().addShapeLayer(layerID: "thread", zOrder: 10000)
+        _ = map.getRouteManager().addRouteLayer(layerID: "thread", zOrder: 10000)
         placeLogo()
         renderScene(fitTop: scene?.fitTop)
         renderFlags()
@@ -431,25 +436,45 @@ final class NativeMap: NSObject {
         }
         removeMarkers(in: "pins", except: Set(scene.pins.map { "pin:\($0.id)" }))
 
-        let shapes = map.getShapeManager()
-        let layer = shapes.getShapeLayer(layerID: "thread")
+        let routes = map.getRouteManager()
+        let layer = routes.getRouteLayer(layerID: "thread")
         let styleID = "thread-\(scene.threadKey)"
-        if layer?.getMapPolylineShape(shapeID: styleID) == nil {
-            layer?.clearAllShapes()
+        if layer?.getRoute(routeID: styleID) == nil {
+            layer?.clearAllRoutes()
             if let thread = scene.thread {
-                let color = (UIColor(hex: scene.threadColor) ?? .thread).withAlphaComponent(0.9)
-                shapes.addPolylineStyleSet(PolylineStyleSet(
-                    styleSetID: styleID,
-                    styles: [PolylineStyle(styles: [PerLevelPolylineStyle(bodyColor: color, bodyWidth: 3, strokeColor: color, strokeWidth: 1, level: 0)])],
-                    capType: .round))
-                let options = MapPolylineShapeOptions(shapeID: styleID, styleID: styleID, zOrder: 0)
+                // 도형 선은 점선을 못 그려서 길 안내 선의 무늬로 땀을 찍는다. 구간마다 색을 달리해 두 사람 색을 잇는다.
+                let from = UIColor(hex: scene.threadColors.from) ?? .thread
+                let to = UIColor(hex: scene.threadColors.to) ?? .thread
+                let styleSet = RouteStyleSet(styleID: styleID)
+                for step in 0..<Self.threadSteps {
+                    let color = from.mixed(with: to, ratio: Double(step) / Double(Self.threadSteps - 1))
+                    styleSet.addPattern(RoutePattern(pattern: Self.stitch(color), distance: Self.stitchGap, symbol: nil, pinStart: false, pinEnd: false))
+                    styleSet.addStyle(RouteStyle(styles: [PerLevelRouteStyle(width: Self.stitchWidth, color: .clear, strokeWidth: 0, strokeColor: .clear, level: 0, patternIndex: step)]))
+                }
+                routes.addRouteStyleSet(styleSet)
                 // 수단이 가는 자리와 같은 계산으로 점을 촘촘히 찍어서, 먼 거리에서도 마커가 실 위에 놓인다.
-                options.polylines = [MapPolyline(line: (0...64).map { Spot.along(thread.from, thread.to, Double($0) / 64) }, styleIndex: 0)]
-                layer?.addMapPolylineShape(options)?.show()
+                let points = (0...Self.threadPoints).map { Spot.along(thread.from, thread.to, Double($0) / Double(Self.threadPoints)) }
+                let perStep = Self.threadPoints / Self.threadSteps
+                let options = RouteOptions(routeID: styleID, styleID: styleID, zOrder: 0)
+                options.segments = (0..<Self.threadSteps).map { step in
+                    RouteSegment(points: Array(points[(step * perStep)...((step + 1) * perStep)]), styleIndex: UInt(step))
+                }
+                layer?.addRoute(option: options)?.show()
             }
         }
         if let fitTop { fit(top: fitTop) }
         tidy()
+    }
+
+    /// 실의 땀 하나. 흰 테두리를 둘러 길과 지하철 선 위에서도 보이게 한다
+    private static func stitch(_ color: UIColor) -> UIImage {
+        let size = CGSize(width: 14, height: 6)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.white.withAlphaComponent(0.85).setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 2).fill()
+            color.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5), cornerRadius: (size.height - 3) / 2).fill()
+        }
     }
 
     /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞추되 closest보다 확대하지 않는다. top은 뒤로 가기 버튼 밑까지의 여백이고 edge는 나머지 세 변의 여백이다.
@@ -862,7 +887,7 @@ final class NativeMap: NSObject {
         let labels = map.getLabelManager()
         for id in Self.layers { labels.getLabelLayer(layerID: id)?.clearAllItems() }
         for name in createdWebLayers.keys { labels.getLabelLayer(layerID: Self.webLayerPrefix + name)?.clearAllItems() }
-        map.getShapeManager().getShapeLayer(layerID: "thread")?.clearAllShapes()
+        map.getRouteManager().getRouteLayer(layerID: "thread")?.clearAllRoutes()
         styles.values.joined().forEach { labels.removePoiStyle($0) }
         styles = [:]
         sprites.retain([])
@@ -1012,12 +1037,14 @@ private struct Scene {
     let pins: [Pin]
     let thread: (from: Geo, to: Geo)?
     let threadColor: String?
+    /// 실의 처음(내 자리)과 끝(상대 자리) 색. 예전 웹이 보내지 않으면 실 색 하나로 긋는다
+    let threadColors: (from: String?, to: String?)
     let fitTop: Double?
 
     /// 실이 그대로면 다시 긋지 않는다
     var threadKey: String {
         guard let thread else { return "none" }
-        return "\(thread.from.lat),\(thread.from.lng),\(thread.to.lat),\(thread.to.lng),\(threadColor ?? "")"
+        return "\(thread.from.lat),\(thread.from.lng),\(thread.to.lat),\(thread.to.lng),\(threadColors.from ?? ""),\(threadColors.to ?? "")"
     }
 
     init(_ raw: [String: Any]) {
@@ -1025,6 +1052,7 @@ private struct Scene {
         let thread = raw["thread"] as? [String: Any]
         if let from = Geo(thread?["from"]), let to = Geo(thread?["to"]) { self.thread = (from, to) } else { self.thread = nil }
         threadColor = raw["threadColor"] as? String
+        threadColors = (raw["threadFrom"] as? String ?? threadColor, raw["threadTo"] as? String ?? threadColor)
         fitTop = raw["fitTop"] as? Double
     }
 }
@@ -1149,6 +1177,15 @@ private extension UIColor {
     convenience init?(hex: String?) {
         guard let hex, hex.count == 7, hex.hasPrefix("#"), let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
         self.init(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
+    }
+
+    func mixed(with other: UIColor, ratio: Double) -> UIColor {
+        var a: (r: CGFloat, g: CGFloat, b: CGFloat, alpha: CGFloat) = (0, 0, 0, 0)
+        var b = a
+        getRed(&a.r, green: &a.g, blue: &a.b, alpha: &a.alpha)
+        other.getRed(&b.r, green: &b.g, blue: &b.b, alpha: &b.alpha)
+        let t = CGFloat(ratio)
+        return UIColor(red: a.r + (b.r - a.r) * t, green: a.g + (b.g - a.g) * t, blue: a.b + (b.b - a.b) * t, alpha: 1)
     }
 }
 
