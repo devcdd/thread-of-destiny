@@ -1,4 +1,5 @@
-import type { TPetMood } from "./api";
+import type { IPet, TPetMood } from "./api";
+import { GAUGES, PET_STAT_LOW } from "./gauges";
 import type { ICharacterSpec } from "./parts.js";
 
 export interface IMoodInfo {
@@ -31,3 +32,23 @@ export const MOODS: IMoodInfo[] = [
 
 /** 예전 화면이 모르는 새 기분이 오면 undefined라서 고르지 않은 것처럼 그린다 */
 export const moodInfoOf = (mood: TPetMood | undefined) => MOODS.find(info => info.mood === mood);
+
+/** 10 이하로 떨어진 게이지. 여럿이면 GAUGES 순서로 먼저인 것 */
+export const bottomedGaugeOf = (stats: IPet["stats"]) => GAUGES.find(gauge => stats[gauge.key] <= PET_STAT_LOW);
+
+/** 세 게이지가 모두 0이면 눈물 웅덩이에 엎어진다. 돌보기 반응 동안에는 일어나서 반응한다 */
+export const isCollapsed = (stats: IPet["stats"]) => stats.fullness <= 0 && stats.energy <= 0 && stats.happiness <= 0;
+
+/** 가장 모자란 게이지가 60 밑이면 그 상태의 표정을 짓는다. idleLineOf와 같은 기준이다 */
+export const moodFaceOf = (stats: IPet["stats"], mood?: IMoodInfo): Partial<ICharacterSpec> => {
+  if (isCollapsed(stats)) return { collapsed: true };
+  // 주인이 직접 고른 기분이라 바닥난 게이지 표정보다 먼저 보여 준다. 바닥난 게이지는 게이지 칸의 배고픔, 삐짐 표시로 알 수 있다.
+  if (mood) return mood.face;
+  const bottomed = bottomedGaugeOf(stats);
+  if (bottomed) return bottomed.face;
+  const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
+  if (lowest >= 60) return {};
+  if (lowest === stats.fullness) return { eyes: "big", mouth: "drool" };
+  if (lowest === stats.energy) return { eyes: "sleepy", mouth: "yawn" };
+  return { eyes: "sad", mouth: "frown" };
+};

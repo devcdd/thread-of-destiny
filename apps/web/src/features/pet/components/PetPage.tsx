@@ -31,7 +31,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, FloatMark, ShopIcon, SingIcon, WalkIcon, type TFloatMark } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
-import { MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
+import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { applyHomeItem, sanitizeHome, type IHome } from "@/features/pet/home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { RenameModal } from "./RenameModal";
@@ -210,12 +210,6 @@ const pickPose = (info: IActionInfo) => {
   return pose;
 };
 
-/** 10 이하로 떨어진 게이지. 여럿이면 GAUGES 순서로 먼저인 것 */
-const bottomedGaugeOf = (stats: IPet["stats"]) => GAUGES.find(gauge => stats[gauge.key] <= PET_STAT_LOW);
-
-/** 세 게이지가 모두 0이면 눈물 웅덩이에 엎어진다. 돌보기 반응 동안에는 일어나서 반응한다 */
-const isCollapsed = (stats: IPet["stats"]) => stats.fullness <= 0 && stats.energy <= 0 && stats.happiness <= 0;
-
 /** 가장 모자란 게이지로 평소 한마디를 고른다. 주인이 고른 기분이 있으면 엎어졌을 때 말고는 그 기분의 말을 한다 */
 const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
   if (isCollapsed(stats)) return "흑흑… 아무도 안 돌봐 줘";
@@ -229,19 +223,7 @@ const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
   return "심심해…";
 };
 
-/** 가장 모자란 게이지가 60 밑이면 그 상태의 표정을 짓는다. idleLineOf와 같은 기준이다 */
-const moodFaceOf = (stats: IPet["stats"], mood?: IMoodInfo): Partial<ICharacterSpec> => {
-  if (isCollapsed(stats)) return { collapsed: true };
-  // 주인이 직접 고른 기분이라 바닥난 게이지 표정보다 먼저 보여 준다. 바닥난 게이지는 게이지 칸의 배고픔, 삐짐 표시로 알 수 있다.
-  if (mood) return mood.face;
-  const bottomed = bottomedGaugeOf(stats);
-  if (bottomed) return bottomed.face;
-  const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
-  if (lowest >= 60) return {};
-  if (lowest === stats.fullness) return { eyes: "big", mouth: "drool" };
-  if (lowest === stats.energy) return { eyes: "sleepy", mouth: "yawn" };
-  return { eyes: "sad", mouth: "frown" };
-};
+
 
 // 말풍선이 모자를 가려서, 돌보기 반응이 아닌 평소 말은 잠깐만 보여 준다.
 const AMBIENT_BUBBLE_MS = 3000;

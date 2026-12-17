@@ -7,7 +7,10 @@ import { useBuyPassesMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState } from "@/features/map/queries";
 import { navigate } from "@/app/router";
-import { Character, CharacterPlaceholder } from "@/features/pet/components/Character";
+import { Character, CharacterPlaceholder, sanitizeCharacter } from "@/features/pet/components/Character";
+import type { IPet } from "@/features/pet/api";
+import { moodFaceOf, moodInfoOf } from "@/features/pet/mood";
+import { usePet } from "@/features/pet/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon } from "@/features/map/components/TravelIcons";
@@ -28,6 +31,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const data = giftsQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
   const mapQuery = useMapState();
+  const petQuery = usePet();
   const hasNewTrip = HAS_KAKAO_MAP && !!mapQuery.data && hasUnseenPartnerTrip(me.user.id, mapQuery.data.trips);
 
   return (
@@ -40,7 +44,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
       ) : (
         <>
           {data.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
-          <CharacterStage spec={data.characters?.partner} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
+          <CharacterStage spec={data.characters?.partner} pet={petQuery.data} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
           <div className={cx("mt-3 grid gap-2.5", HAS_KAKAO_MAP && "grid-cols-2")}>
             {HAS_KAKAO_MAP && (
               <ShortcutButton
@@ -170,27 +174,36 @@ const ShortcutButton = ({
   </button>
 );
 
-/** 상대의 캐릭터. 누르면 돌보고 꾸미는 화면으로 간다 */
-const CharacterStage = ({ spec, partnerName, onOpen }: { spec: unknown; partnerName: string; onOpen: () => void }) => (
-  <button
-    type="button"
-    onClick={onOpen}
-    className="mt-2 flex w-full flex-col items-center rounded-3xl border border-line bg-card px-4 pt-4 pb-3.5 hover:border-ink/30 active:opacity-80"
-  >
-    <span className="flex w-full items-center justify-between px-1">
-      <span className="font-bold">{partnerName} 키우기</span>
-      <span className="flex items-center text-[0.85rem] text-muted">
-        돌보러 가기
-        <ChevronIcon direction="right" />
+/** 상대의 캐릭터. 연인 키우기 화면처럼 고른 상태나 배고픔, 졸림을 표정에 담는다. 누르면 돌보고 꾸미는 화면으로 간다 */
+const CharacterStage = ({ spec, pet, partnerName, onOpen }: { spec: unknown; pet: IPet | undefined; partnerName: string; onOpen: () => void }) => {
+  const { collapsed = false, ...face } = pet ? moodFaceOf(pet.stats, moodInfoOf(pet.mood?.mood)) : {};
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="mt-2 flex w-full flex-col items-center rounded-3xl border border-line bg-card px-4 pt-4 pb-3.5 hover:border-ink/30 active:opacity-80"
+    >
+      <span className="flex w-full items-center justify-between px-1">
+        <span className="font-bold">{partnerName} 키우기</span>
+        <span className="flex items-center text-[0.85rem] text-muted">
+          돌보러 가기
+          <ChevronIcon direction="right" />
+        </span>
       </span>
-    </span>
-    {spec == null ? (
-      <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={150} className="-mt-9" />
-    ) : (
-      <Character spec={spec} label={`${partnerName}의 캐릭터`} size={150} className="-mt-9 origin-bottom animate-[character-bob_2.4s_ease-in-out_infinite]" />
-    )}
-  </button>
-);
+      {spec == null ? (
+        <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={150} className="-mt-9" />
+      ) : (
+        <Character
+          spec={{ ...sanitizeCharacter(spec), ...face }}
+          label={`${partnerName}의 캐릭터`}
+          size={150}
+          collapsed={collapsed}
+          className={cx("-mt-9 origin-bottom", !collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
+        />
+      )}
+    </button>
+  );
+};
 
 const FeverBanner = ({ title, points }: { title: string; points: number }) => (
   <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
