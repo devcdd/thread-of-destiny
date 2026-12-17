@@ -1,4 +1,3 @@
-import type { ILatLng } from "@/shared/api/types";
 import { metersBetween, type IMapPlace } from "./mapPlaces";
 
 // 앱 지도는 확대 단계를 거꾸로 센다. 앱의 16이 카카오 JavaScript 지도의 4다.
@@ -45,9 +44,3 @@ export const clusterPlaces = (places: readonly IMapPlace[], level: number | unde
   }
   return clusters;
 };
-
-/** 북쪽이 위인 지도에서 at을 화면 가운데보다 offsetPx 위에 두려면 둘 지도 가운데 */
-export const centerBelow = (at: ILatLng, level: number, offsetPx: number): ILatLng => ({
-  lat: at.lat - (offsetPx * metersPerPixel(level, at.lat)) / 111_320,
-  lng: at.lng,
-});
