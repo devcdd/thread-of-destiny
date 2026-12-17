@@ -125,6 +125,10 @@ final class NativeMap: NSObject {
     private var isInteractive = false
     private var logoTop: CGFloat = 0
     private var scene: Scene?
+    // 지도 SDK는 실을 비동기로 지워서, 지우는 중인 실도 getRoute로 잡힌다. 그은 실은 SDK에 묻지 않고 여기서 기억한다.
+    private var drawnThreadKey: String?
+    private var threadSerial = 0
+    private var threadStyles: Set<String> = []
     private var flags: [Scene.Pin] = []
     /// 웹이 markers로 보낸 층마다의 순서(z)와 마커. 앱이 정한 층과 달리 무엇을 그릴지 앱이 모른다
     private var webLayers: [String: (z: Int, items: [WebMarker])] = [:]
@@ -439,8 +443,9 @@ final class NativeMap: NSObject {
         let routes = map.getRouteManager()
         let layer = routes.getRouteLayer(layerID: "thread")
         let styleID = "thread-\(scene.threadKey)"
-        if layer?.getRoute(routeID: styleID) == nil {
-            layer?.clearAllRoutes()
+        if let layer, drawnThreadKey != scene.threadKey {
+            layer.clearAllRoutes()
+            drawnThreadKey = scene.thread == nil ? scene.threadKey : nil
             if let thread = scene.thread {
                 // 도형 선은 점선을 못 그려서 길 안내 선의 무늬로 땀을 찍는다. 구간마다 색을 달리해 두 사람 색을 잇는다.
                 let from = UIColor(hex: scene.threadColors.from) ?? .thread
@@ -451,15 +456,20 @@ final class NativeMap: NSObject {
                     styleSet.addPattern(RoutePattern(pattern: Self.stitch(color), distance: Self.stitchGap, symbol: nil, pinStart: false, pinEnd: false))
                     styleSet.addStyle(RouteStyle(styles: [PerLevelRouteStyle(width: Self.stitchWidth, color: .clear, strokeWidth: 0, strokeColor: .clear, level: 0, patternIndex: step)]))
                 }
-                routes.addRouteStyleSet(styleSet)
+                if threadStyles.insert(styleID).inserted { routes.addRouteStyleSet(styleSet) }
                 // 수단이 가는 자리와 같은 계산으로 점을 촘촘히 찍어서, 먼 거리에서도 마커가 실 위에 놓인다.
                 let points = (0...Self.threadPoints).map { Spot.along(thread.from, thread.to, Double($0) / Double(Self.threadPoints)) }
                 let perStep = Self.threadPoints / Self.threadSteps
-                let options = RouteOptions(routeID: styleID, styleID: styleID, zOrder: 0)
+                // 지우는 중인 실과 ID가 겹치지 않게 그을 때마다 새 ID를 쓴다.
+                threadSerial += 1
+                let options = RouteOptions(routeID: "thread-\(threadSerial)", styleID: styleID, zOrder: 0)
                 options.segments = (0..<Self.threadSteps).map { step in
                     RouteSegment(points: Array(points[(step * perStep)...((step + 1) * perStep)]), styleIndex: UInt(step))
                 }
-                layer?.addRoute(option: options)?.show()
+                if let route = layer.addRoute(option: options) {
+                    route.show()
+                    drawnThreadKey = scene.threadKey
+                }
             }
         }
         if let fitTop { fit(top: fitTop) }
@@ -888,6 +898,7 @@ final class NativeMap: NSObject {
         for id in Self.layers { labels.getLabelLayer(layerID: id)?.clearAllItems() }
         for name in createdWebLayers.keys { labels.getLabelLayer(layerID: Self.webLayerPrefix + name)?.clearAllItems() }
         map.getRouteManager().getRouteLayer(layerID: "thread")?.clearAllRoutes()
+        drawnThreadKey = nil
         styles.values.joined().forEach { labels.removePoiStyle($0) }
         styles = [:]
         sprites.retain([])
