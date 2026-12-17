@@ -46,16 +46,8 @@ export const clusterPlaces = (places: readonly IMapPlace[], level: number | unde
   return clusters;
 };
 
-/**
- * at을 화면 가운데보다 offsetPx 위에 두려면 둘 지도 가운데. 앱 지도처럼 돌아갈 수 있는 지도에서 쓴다.
- * rotation은 화면 위가 가리키는 방위(북쪽에서 시계 방향 도)라서, 가운데는 화면 아래쪽 방위로 옮긴다
- */
-export const centerBelow = (at: ILatLng, level: number, offsetPx: number, rotation = 0): ILatLng => {
-  const meters = offsetPx * metersPerPixel(level, at.lat);
-  const bearing = ((rotation + 180) * Math.PI) / 180;
-  const metersPerDegree = 111_320;
-  return {
-    lat: at.lat + (meters * Math.cos(bearing)) / metersPerDegree,
-    lng: at.lng + (meters * Math.sin(bearing)) / (metersPerDegree * Math.cos((at.lat * Math.PI) / 180)),
-  };
-};
+/** 북쪽이 위인 지도에서 at을 화면 가운데보다 offsetPx 위에 두려면 둘 지도 가운데 */
+export const centerBelow = (at: ILatLng, level: number, offsetPx: number): ILatLng => ({
+  lat: at.lat - (offsetPx * metersPerPixel(level, at.lat)) / 111_320,
+  lng: at.lng,
+});

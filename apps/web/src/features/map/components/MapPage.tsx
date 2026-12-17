@@ -1088,7 +1088,10 @@ export const MapPage = ({
     if (isNative) {
       const current = mapLevel ?? CLOSEST_LEVEL;
       const level = keepsLevel ? current : Math.min(current, PLACE_LEVEL);
-      void nativeApp.map({ action: "focus", at: centerBelow(at, level, offset, mapRotation.current), zoom: !keepsLevel, level: nativeLevelOfWeb(level) });
+      // 돌린 지도에서 가운데를 어느 쪽으로 옮길지는 앱이 알리는 회전 방향에 달려서 틀리기 쉽다. 북쪽을 위로 되돌리고 남쪽으로만 옮긴다.
+      const isTurned = Math.min(mapRotation.current, 360 - mapRotation.current) > NORTH_TOLERANCE;
+      if (isTurned && canNativeCamera) void nativeApp.map({ action: "camera", at: centerBelow(at, level, offset), level: nativeLevelOfWeb(level), rotation: 0 });
+      else void nativeApp.map({ action: "focus", at: isTurned ? at : centerBelow(at, level, offset), zoom: !keepsLevel, level: nativeLevelOfWeb(level) });
       return;
     }
     const map = mapRef.current;

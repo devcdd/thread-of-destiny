@@ -46,16 +46,10 @@ describe("clusterPlaces", () => {
 describe("centerBelow", () => {
   const at = { lat: 37.5, lng: 127 };
 
-  it("북쪽이 위면 가운데를 남쪽으로 옮긴다", () => {
+  it("가운데를 남쪽으로만 옮긴다", () => {
     const center = centerBelow(at, 5, 100);
     expect(center.lat).toBeLessThan(at.lat);
     expect(center.lng).toBeCloseTo(at.lng, 9);
-  });
-
-  it("동쪽이 위면 가운데를 서쪽으로 옮긴다", () => {
-    const center = centerBelow(at, 5, 100, 90);
-    expect(center.lng).toBeLessThan(at.lng);
-    expect(center.lat).toBeCloseTo(at.lat, 9);
   });
 
   it("옮긴 거리는 화면 px에 그 축척의 m를 곱한 만큼이다", () => {
