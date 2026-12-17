@@ -1,0 +1,119 @@
+import { request } from "@/shared/api/client";
+
+/** 상대의 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
+export const putPartnerCharacter = (character: unknown) =>
+  request<{ character: unknown }>("/api/couple/partner-character", { method: "PUT", body: JSON.stringify({ character }) });
+
+export type TPetAction = "feed" | "snack" | "sleep" | "walk" | "hug" | "pat" | "sing" | "love";
+
+export interface IPetState {
+  /** 배부름, 기운, 기분. 0~100이다. 10 이하면 배고픔, 수면부족, 삐짐 상태이고 셋 다 0이면 뒤돌아 앉는다 */
+  stats: { fullness: number; energy: number; happiness: number };
+  /** 돌보기마다 다시 할 수 있을 때까지 남은 초. 지금 할 수 있으면 0 */
+  waitSeconds: Record<TPetAction, number>;
+  /** 행동마다 지금까지 한 횟수와 마지막 시각. 한 번도 안 한 행동은 없다. 예전 서버는 보내지 않는다 */
+  history?: IPetHistory[];
+  /** 상대 캐릭터의 애정 레벨과 보상. 예전 서버는 보내지 않는다 */
+  affection?: IPetAffection;
+}
+
+/** 애정 레벨. 게이지를 실제로 채운 양이 경험치(xp)로 쌓인다 */
+export interface IPetAffection {
+  level: number;
+  /** 누적 경험치 */
+  xp: number;
+  /** 지금 레벨이 시작된 누적 경험치 */
+  levelXp: number;
+  /** 다음 레벨이 되는 누적 경험치 */
+  nextXp: number;
+  /** 오늘이 기념일이나 생일이면 그 이름(예: 100일). 이날은 경험치가 두 배로 쌓인다 */
+  fever?: string;
+  /** 2레벨부터 40레벨까지의 실타래 보상이고, 레벨이 35를 넘으면 지금 레벨보다 5레벨 앞까지 늘어난다. 돌보는 사람에게만 온다. bonus면 5의 배수 레벨이라 3배다 */
+  rewards?: { level: number; points: number; claimed: boolean; bonus?: boolean }[];
+}
+
+export interface IPetHistory {
+  action: TPetAction;
+  count: number;
+  lastAt: string;
+}
+
+export type TPetGender = "male" | "female";
+
+/** 캐릭터 주인이 고른 지금 기분. 키는 서버 petMoods와 같다 */
+export type TPetMood = "calm" | "happy" | "flutter" | "excited" | "cheer" | "anxious" | "sad" | "gloomy" | "sick" | "tired" | "angry" | "rage" | "miss" | "wistful" | "sob" | "busy";
+
+/** 고른 기분과 고른 때. 서버는 고른 지 4시간이 지나면 보내지 않는다 */
+export interface IPetMood {
+  mood: TPetMood;
+  at: string;
+}
+
+export interface IPet extends IPetState {
+  /** 상대 캐릭터의 파츠 조합. 고르지 않았으면 null */
+  character: unknown;
+  /** 상대 캐릭터의 성별. null이면 아직 고르지 않아서 고르는 화면부터 보여 준다. 예전 서버는 보내지 않는다 */
+  gender?: TPetGender | null;
+  /** 성별 교환권 값(실타래) */
+  genderSwapPrice?: number;
+  /** 상대 캐릭터의 이름. 짓지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  name?: string | null;
+  /** 지금 이름을 바꾸는 값(실타래). 처음 한 번은 0이다 */
+  renamePrice?: number;
+  /** 의상 상점. id는 "칸:파츠"(예: top:hoodie)다. 예전 서버는 보내지 않는다 */
+  shop?: { id: string; price: number }[];
+  /** 사지 않아도 입힐 수 있는 기본 옷 id */
+  free?: string[];
+  /** 상대 캐릭터의 옷장에 있는 옷 id */
+  owned?: string[];
+  /** 옷을 살 내 실타래 */
+  points?: number;
+  /** 개발 서버면 true. 남은 시간이 있어도 돌보기를 막지 않는다 */
+  devMode?: boolean;
+  /** 상대 캐릭터의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
+  home?: unknown;
+  /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  mood?: IPetMood | null;
+  /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
+  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; name?: string | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection; owned?: string[] };
+}
+
+/** 상대 캐릭터의 모습과 게이지 */
+export const getPet = () => request<IPet>("/api/pet");
+
+/** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
+export const putPartnerHome = (home: unknown) =>
+  request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
+
+/** 상대 캐릭터에게 입힐 옷을 산다. 값은 내 실타래에서 빠진다 */
+/** gift면 상대에게 선물 팝업과 푸시가 간다. 사고 입히는 것은 같다 */
+export const buyCharacterItem = (id: string, gift = false) =>
+  request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id, gift }) });
+
+/** 상대 캐릭터를 돌본다. count는 기다림 없는 돌보기(안아주기, 쓰다듬기, 사랑해)를 연타한 수이고 서버가 30까지 센다. 아직 할 수 없으면 409와 함께 이유가 온다 */
+export const carePet = (action: TPetAction, count = 1) =>
+  request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
+
+/** 상대 캐릭터의 성별을 처음 한 번 고른다. 꾸민 적이 없으면 그 성별의 기본 모습을 입혀서 돌려준다 */
+export const pickPetGender = (gender: TPetGender) =>
+  request<{ gender: TPetGender; character: unknown }>("/api/pet/gender", { method: "POST", body: JSON.stringify({ gender }) });
+
+/** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
+export const swapPetGender = () =>
+  request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST" });
+
+/** 이름 변경권을 사서 상대 캐릭터의 이름을 바꾼다. 처음 한 번은 무료이고, renamePrice는 다음에 바꿀 값이다 */
+export const renamePet = (name: string) =>
+  request<{ name: string; points: number; renamePrice: number }>("/api/pet/name", { method: "POST", body: JSON.stringify({ name }) });
+
+/** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
+export const setPetMood = (mood: TPetMood | null) =>
+  request<{ mood: IPetMood | null }>("/api/pet/mood", { method: "POST", body: JSON.stringify({ mood: mood ?? "" }) });
+
+/** 애정 레벨 보상을 받는다. level을 빼면 받을 수 있는 것을 모두 받는다. 받을 게 없으면 409가 온다 */
+export const claimPetLevelReward = (level = 0) =>
+  request<{ affection: IPetAffection; points: number; claimed: number }>("/api/pet/level-rewards", { method: "POST", body: JSON.stringify({ level }) });
+
+/** 개발 서버에서만 된다. 상대나 내 캐릭터의 게이지 하나를 0으로 내린다 */
+export const drainPetGauge = (whose: "partner" | "mine", gauge: keyof IPetState["stats"]) =>
+  request<void>("/api/pet/dev/drain", { method: "POST", body: JSON.stringify({ whose, gauge }) });

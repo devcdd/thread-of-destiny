@@ -7,8 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { BOYS, GIRLS } from "./cast.mjs";
-import { MOODS } from "../../apps/web/src/components/character/mood.ts";
-import { character, INK, svgOf } from "../../apps/web/src/components/character/parts.js";
+import { MOODS } from "../../apps/web/src/features/pet/mood.ts";
+import { character, INK, svgOf } from "../../apps/web/src/features/pet/parts.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);

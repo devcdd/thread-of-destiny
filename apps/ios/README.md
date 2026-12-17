@@ -29,13 +29,13 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 ## 앱에서 열기
 
-웹의 "앱에서 열기" 버튼(초대 확인 화면, 초대 보내는 화면)은 `threadofdestiny://open?path=<우리 주소>`로 앱을 연다. 주소 스킴은 `Config/Info.plist`의 `CFBundleURLTypes`에 있고, `WebShell.open(url:)`이 path를 앱 안에서 연다. 앱이 없어서 1.6초 안에 화면이 넘어가지 않으면 웹이 App Store로 보낸다(`apps/web/src/appLink.ts`). 1.0.6 이하 앱은 이 스킴을 몰라서 App Store 페이지가 열린다.
+웹의 "앱에서 열기" 버튼(초대 확인 화면, 초대 보내는 화면)은 `threadofdestiny://open?path=<우리 주소>`로 앱을 연다. 주소 스킴은 `Config/Info.plist`의 `CFBundleURLTypes`에 있고, `WebShell.open(url:)`이 path를 앱 안에서 연다. 앱이 없어서 1.6초 안에 화면이 넘어가지 않으면 웹이 App Store로 보낸다(`apps/web/src/features/onboarding/appLink.ts`). 1.0.6 이하 앱은 이 스킴을 몰라서 App Store 페이지가 열린다.
 
 ## 웹과 주고받는 메시지
 
-웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다. 메인 프레임이면서 출처(scheme, host, port)가 `TOD_BASE_URL`과 같은 메시지만 받는다. 앱 안에서 연 카카오 페이지나 iframe이 보낸 메시지는 오류로 reject한다.
+웹은 `window.webkit.messageHandlers.tod.postMessage({ type, ... })`로 부르고, 답은 Promise로 받는다(`apps/web/src/shared/lib/shell.ts`). 앱에서는 `WebShell.handle`이 받고, 아래 표에 없는 것은 `NativeFeatures.handle`이 받는다. 메인 프레임이면서 출처(scheme, host, port)가 `TOD_BASE_URL`과 같은 메시지만 받는다. 앱 안에서 연 카카오 페이지나 iframe이 보낸 메시지는 오류로 reject한다.
 
-앱 버전마다 되는 기능이 달라서 웹은 `appInfo`의 `capabilities`에 있는 메시지만 보낸다(`apps/web/src/nativeApp.ts`). 앱을 다시 내지 않고 웹 배포만으로 기능을 붙이려고 범용 기능을 미리 열어 둔다.
+앱 버전마다 되는 기능이 달라서 웹은 `appInfo`의 `capabilities`에 있는 메시지만 보낸다(`apps/web/src/shared/lib/nativeApp.ts`). 앱을 다시 내지 않고 웹 배포만으로 기능을 붙이려고 범용 기능을 미리 열어 둔다.
 
 | type | 보내는 값 | 앱이 하는 일 |
 | --- | --- | --- |
@@ -124,8 +124,8 @@ iPhone은 `Info.plist`의 `CADisableMinimumFrameDurationOnPhone`이 있어야 �
 
 위젯은 `ThreadWidgetsExtension` 타깃(`ThreadWidgets/`)에 있고, 앱과는 App Group `group.kr.co.cdd.threadofdestiny`로 토큰과 그림을 나눈다. 둘이 같이 쓰는 코드는 `Shared/`에 둔다.
 
-- 위젯은 웹뷰의 로그인 정보를 못 읽는다. 그래서 웹이 서버에서 위젯 토큰을 따로 받아 `widgetSession`으로 앱에 넘긴다(`apps/web/src/widget.ts`). 이 토큰으로는 `GET /api/widget`의 요약 읽기와 `POST /api/widget/poke`만 된다.
-- 캐릭터는 웹의 `parts.js`가 SVG로 그려서 위젯이 직접 그리지 못한다. 웹이 PNG로 만들어 `widgetAssets`로 넘기고(`apps/web/src/widgetAssets.tsx`), 위젯은 그 파일을 읽는다. 캐릭터 모습이 바뀔 때만 다시 보낸다.
+- 위젯은 웹뷰의 로그인 정보를 못 읽는다. 그래서 웹이 서버에서 위젯 토큰을 따로 받아 `widgetSession`으로 앱에 넘긴다(`apps/web/src/features/widget/widget.ts`). 이 토큰으로는 `GET /api/widget`의 요약 읽기와 `POST /api/widget/poke`만 된다.
+- 캐릭터는 웹의 `parts.js`가 SVG로 그려서 위젯이 직접 그리지 못한다. 웹이 PNG로 만들어 `widgetAssets`로 넘기고(`apps/web/src/features/widget/components/widgetAssets.tsx`), 위젯은 그 파일을 읽는다. 캐릭터 모습이 바뀔 때만 다시 보낸다.
 - 그림 이름은 `mine-full-normal`, `partner-head`, `poke-idle`, `traveler-rabbit`, `icon-foodbook` 같은 꼴이다. `mine`은 상대가 돌보는 내 캐릭터, `partner`는 내가 돌보는 상대 캐릭터다. 웹에서 이름이나 크기를 바꾸면 위젯의 `WidgetAssets.image("…")` 쪽도 같이 고친다.
 - 위젯마다 서버를 따로 부르지 않게, 20초 안에 받은 요약은 App Group의 파일에서 읽는다. 연결이 끊기면 마지막으로 받은 요약을 그린다.
 - 문구와 누르면 열 주소는 위젯 코드에 있고, 서버가 요약의 `texts`와 `links`에 같은 key로 보낸 것이 있으면 그것을 쓴다(`WidgetCopy.swift`, 서버 `widget.go`의 `widgetTexts`와 `widgetLinks`). 문구나 주소만 바꿀 때는 서버만 배포한다. key와 원래 값은 위젯 코드에서 `text("`와 `link("`로 찾는다. 문구의 `{count}` 같은 자리는 위젯이 채우고, `{partner:이/가}`는 값 뒤에 받침에 맞는 조사를 붙인다.

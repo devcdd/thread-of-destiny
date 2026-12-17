@@ -111,7 +111,7 @@ struct PokeWidgetView: View {
         }
     }
 
-    /// 그림은 양 끝이 위젯 끝에 닿게 그려져 있어서, 찌르는 팔이 위젯 밖에서 들어오는 것처럼 보인다(apps/web/src/widgetAssets.tsx의 POKE)
+    /// 그림은 양 끝이 위젯 끝에 닿게 그려져 있어서, 찌르는 팔이 위젯 밖에서 들어오는 것처럼 보인다(apps/web/src/features/widget/components/widgetAssets.tsx의 POKE)
     private var art: some View {
         GeometryReader { geometry in
             let width = geometry.size.width

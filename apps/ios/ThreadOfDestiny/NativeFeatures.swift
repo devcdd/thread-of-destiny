@@ -5,7 +5,7 @@ import UIKit
 import UserNotifications
 
 /// 웹이 언제 쓸지 정하는 범용 기능. 앱을 다시 배포하지 않고 웹 배포만으로 새 기능을 붙이려고 미리 열어 둔다.
-/// 메시지 형식은 apps/web/src/shell.ts의 nativeApp과 맞춘다.
+/// 메시지 형식은 apps/web/src/shared/lib/shell.ts의 nativeApp과 맞춘다.
 @MainActor
 enum NativeFeatures {
     /// appInfo가 웹에 알려 주는 목록. 웹은 이 목록에 있는 메시지만 보낸다.

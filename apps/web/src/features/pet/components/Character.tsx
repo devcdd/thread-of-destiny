@@ -1,0 +1,144 @@
+import { useId, useMemo, type CSSProperties } from "react";
+import { cx } from "@/shared/ui/ui";
+import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
+
+/** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
+export const DEFAULT_CHARACTER: ICharacterSpec = {
+  hair: ["bowl", "#3a312b"],
+  top: ["tee", "#ffffff"],
+  bottom: ["shorts", "#7f9ccb"],
+};
+
+const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const isKeyOf = (table: Record<string, unknown>, v: unknown): v is string => typeof v === "string" && Object.hasOwn(table, v);
+
+// 파츠는 SVG 문자열에 그대로 끼워 넣어 innerHTML로 그린다. 서버 값이 표에 없는 이름이거나 색이 아니면 그 파츠를 버린다.
+const partOf = (table: Record<string, unknown>, v: unknown): TPart | undefined => {
+  if (!Array.isArray(v) || !isKeyOf(table, v[0])) return undefined;
+  const [name, color, accent] = v as unknown[];
+  return [name as string, isColor(color) ? color : undefined, isColor(accent) ? accent : null];
+};
+
+export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
+  if (typeof raw !== "object" || raw === null) return DEFAULT_CHARACTER;
+  const r = raw as Record<string, unknown>;
+  const hair = partOf(HAIR_FRONT, r.hair);
+  const top = partOf(TOP, r.top);
+  const bottom = partOf(BOTTOM, r.bottom) ?? ["none"];
+  if (!hair?.[1] || !top?.[1]) return DEFAULT_CHARACTER;
+  return {
+    hair,
+    top,
+    bottom,
+    back: partOf(HAIR_BACK, r.back),
+    hat: partOf(HAT, r.hat),
+    left: partOf(HELD, r.left),
+    right: partOf(HELD, r.right) ?? partOf(FOOD, r.right),
+    both: partOf(FRONT, r.both),
+    skin: isColor(r.skin) ? r.skin : undefined,
+    shoes: isColor(r.shoes) ? r.shoes : undefined,
+    eyes: isKeyOf(FACE.eyes, r.eyes) ? r.eyes : undefined,
+    mouth: isKeyOf(FACE.mouth, r.mouth) ? r.mouth : undefined,
+    lashes: r.lashes === true,
+    lash: r.lash === "short" ? "short" : undefined,
+    glasses: r.glasses === true,
+    effect: isKeyOf(EFFECT, r.effect) ? r.effect : undefined,
+  };
+};
+
+// 상점 썸네일처럼 여러 명을 한꺼번에 그릴 때 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
+export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264") => {
+  const [, , w = 220, h = 264] = crop.split(" ").map(Number);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
+};
+
+// 캐릭터마다 다른 id로 깜빡임 시작을 0~4.5초 사이로 흩어 둔다.
+const blinkOffsetOf = (id: string) => ([...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 46) / 10;
+
+/** 연인 키우기 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
+export const Character = ({
+  spec,
+  label,
+  size = 140,
+  plain = false,
+  crop,
+  className,
+  style,
+  collapsed = false,
+}: {
+  spec: unknown;
+  label: string;
+  size?: number;
+  /** 흔들림 필터 없이 그린다 */
+  plain?: boolean;
+  /** plain일 때 그림판에서 잘라 보일 영역(SVG viewBox). 꾸미기 아이콘이 머리나 몸만 크게 보여 줄 때 쓴다 */
+  crop?: string;
+  className?: string;
+  style?: CSSProperties;
+  /** 엎어진 모습으로 그린다. 저장된 캐릭터 값이 아니라서 sanitizeCharacter를 거치지 않고 따로 받는다 */
+  collapsed?: boolean;
+}) => {
+  const filterId = `ch${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  // 그림판 기본 이름(name)은 SVG aria-label에 들어가서, 사용자 닉네임 대신 빈 값을 넣고 바깥 요소에 라벨을 단다.
+  const html = useMemo(() => {
+    const safe = { ...sanitizeCharacter(spec), name: "", collapsed };
+    // 상점 썸네일처럼 plain으로 여러 명을 그릴 때는 깜빡이지 않는다.
+    return plain ? plainSvgOf(safe, size, crop) : svgOf({ ...safe, blink: blinkOffsetOf(filterId) }, size, filterId);
+  }, [spec, size, plain, crop, filterId, collapsed]);
+  return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
+};
+
+/** 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다 */
+export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | null | undefined): ICharacterSpec =>
+  gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
+
+/** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 점선 실루엣. 크기는 Character와 같게 잡힌다 */
+export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => (
+  <svg
+    viewBox="-10 -44 220 264"
+    width={size}
+    height={Math.round((size * 264) / 220)}
+    role="img"
+    aria-label={label}
+    className={cx("text-ink/35", className)}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={4}
+    strokeDasharray="9 8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <ellipse cx="100" cy="88" rx="64" ry="60" />
+    <path d="M70 176c0-12 8-20 20-20h20c12 0 20 8 20 20v22H70Z" />
+    <ellipse cx="54" cy="178" rx="9" ry="11" />
+    <ellipse cx="146" cy="178" rx="9" ry="11" />
+    <ellipse cx="84" cy="212" rx="15" ry="8" />
+    <ellipse cx="116" cy="212" rx="15" ry="8" />
+    <text x="100" y="112" textAnchor="middle" fontSize="72" fontWeight="700" fill="currentColor" stroke="none" fontFamily="inherit">
+      ?
+    </text>
+  </svg>
+);
+
+// 머리를 가운데 둔 정사각형. 모자와 머리 장식이 잘리지 않을 만큼 위를 남긴다.
+const FACE_CROP = "20 5 160 160";
+
+/** 캐릭터 얼굴만 동그랗게 잘라 그린다. character가 없으면 아직 만들기 전이라 색 없는 점선 동그라미에 물음표를 둔다 */
+export const CharacterFace = ({ character, label, color, size = 28 }: { character?: ICharacterSpec; label: string; color: string; size?: number }) =>
+  character ? (
+    <span
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card"
+      style={{ width: size, height: size, borderColor: color }}
+    >
+      <Character spec={character} label={label} size={size} plain crop={FACE_CROP} />
+    </span>
+  ) : (
+    <span
+      role="img"
+      aria-label={label}
+      className="inline-flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-ink/35 font-bold text-ink/45"
+      style={{ width: size, height: size, fontSize: size * 0.45 }}
+    >
+      ?
+    </span>
+  );

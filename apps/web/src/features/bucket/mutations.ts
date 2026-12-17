@@ -1,0 +1,43 @@
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { createBucket, deleteBucket, setBucketDone, updateBucket, type IBucketItem } from "./api";
+import { queryKeys } from "@/shared/api/queryClient";
+
+// 버킷리스트는 먹도감 음식과 지도 깃발을 같이 만들거나 이어서, 성공해도 실패해도 셋을 다 다시 받는다.
+const refreshBucket = (client: QueryClient) => {
+  void client.invalidateQueries({ queryKey: queryKeys.bucket });
+  void client.invalidateQueries({ queryKey: queryKeys.foods });
+  void client.invalidateQueries({ queryKey: queryKeys.map });
+};
+
+type TSaveBucket =
+  | { id?: undefined; input: Parameters<typeof createBucket>[0] }
+  | { id: string; input: Parameters<typeof updateBucket>[1] };
+
+/** id가 있으면 고치고 없으면 새로 담는다 */
+export const useSaveBucketMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: TSaveBucket) =>
+      variables.id === undefined ? createBucket(variables.input) : updateBucket(variables.id, variables.input),
+    onSettled: () => refreshBucket(client),
+  });
+};
+
+export const useDeleteBucketMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteBucket,
+    onSettled: () => refreshBucket(client),
+  });
+};
+
+export const useSetBucketDoneMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, done }: { id: string; done: boolean }) => setBucketDone(id, done),
+    onSuccess: updated => {
+      client.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
+      void client.invalidateQueries({ queryKey: queryKeys.bucket });
+    },
+  });
+};

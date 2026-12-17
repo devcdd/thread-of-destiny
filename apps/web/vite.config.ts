@@ -16,6 +16,7 @@ const versionFile = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), versionFile()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(APP_VERSION) },
   // 설정은 저장소 루트 .env 하나로 모은다. 웹은 그중 VITE_로 시작하는 값만 읽는다.
   envDir: fileURLToPath(new URL("../..", import.meta.url)),

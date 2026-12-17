@@ -2,7 +2,7 @@ import Observation
 import UIKit
 import WebKit
 
-/// 웹 화면 하나를 띄우고, 웹과 주고받는 메시지(apps/web/src/shell.ts의 callNative, notifyNative)를 처리한다.
+/// 웹 화면 하나를 띄우고, 웹과 주고받는 메시지(apps/web/src/shared/lib/shell.ts의 callNative, notifyNative)를 처리한다.
 @MainActor
 @Observable
 final class WebShell: NSObject {
@@ -117,7 +117,7 @@ final class WebShell: NSObject {
         PushNotifications.shared.emit = { [weak self] type, json in self?.emit(type, json: json) }
     }
 
-    /// 앱에서 생긴 일을 웹(apps/web/src/shell.ts의 onNative)에 알린다. payload는 JSON으로 바꿀 수 있어야 한다
+    /// 앱에서 생긴 일을 웹(apps/web/src/shared/lib/shell.ts의 onNative)에 알린다. payload는 JSON으로 바꿀 수 있어야 한다
     func emit(_ type: String, _ payload: [String: Any] = [:]) {
         guard JSONSerialization.isValidJSONObject(payload),
               let data = try? JSONSerialization.data(withJSONObject: payload),
@@ -134,7 +134,7 @@ final class WebShell: NSObject {
         webView.evaluateJavaScript("window.todNative?.emit(\(jsString(type)), \(json))")
     }
 
-    /// 웹(apps/web/src/components/ScreenStack.tsx의 todSwipeBack)에 화면이 빠지는 단계를 알리고 답을 기다린다.
+    /// 웹(apps/web/src/app/components/ScreenStack.tsx의 todSwipeBack)에 화면이 빠지는 단계를 알리고 답을 기다린다.
     /// begin은 앞 화면을 밑에 깔고, back은 그 화면으로 돌아가고, stay는 원래 화면을 다시 보여 준다
     func swipeBack(_ phase: String, timeout: TimeInterval) async -> Bool {
         await asksWeb("window.todSwipeBack?.(phase)", arguments: ["phase": phase], timeout: timeout)

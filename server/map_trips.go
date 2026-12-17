@@ -14,7 +14,7 @@ import (
 )
 
 // 지도에서 상대에게 보내는 이동 수단. 두 사람이 같은 마커를 본다.
-// kmh는 화면의 apps/web/src/travel.ts와 같아야 목록의 걸리는 시간과 실제로 가는 시간이 맞는다.
+// kmh는 화면의 apps/web/src/features/map/travel.ts와 같아야 목록의 걸리는 시간과 실제로 가는 시간이 맞는다.
 // 완주 보상은 거리(km)에 pointsPerKm을 곱하고 maxPoints에서 자른다. 느린 것일수록 오래 걸려서 km당 많이 준다.
 type travelerSpec struct {
 	ID          string

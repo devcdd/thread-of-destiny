@@ -1,0 +1,72 @@
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import type { TStatsWho } from "@/features/stats/api";
+import { ApiError, onSessionCleared } from "./client";
+
+// 쿼리 키는 여기 한곳에 둔다. 읽기는 각 기능의 queries.ts, 쓰기는 mutations.ts에 있고, 쓰기를 마치면 아래 키로 관련 쿼리를 다시 받는다.
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // 두 사람이 함께 쓰는 앱이라 창으로 돌아오면 상대가 바꾼 것을 다시 받는다.
+      staleTime: 15_000,
+      refetchOnWindowFocus: true,
+      // 4xx는 다시 해 봐야 같아서 바로 실패로 본다. 연결 실패(0)와 서버 오류는 한 번만 다시 해 본다.
+      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
+    },
+  },
+});
+
+export const queryKeys = {
+  me: ["me"] as const,
+  providers: ["providers"] as const,
+  day: (day: string) => ["day", day] as const,
+  calendar: (month: string) => ["calendar", month] as const,
+  questions: (q: string, archived = false) => ["questions", q, archived] as const,
+  question: (id: string) => ["question", id] as const,
+  invite: (code: string) => ["invite", code] as const,
+  schedules: (from: string, to: string) => ["schedules", from, to] as const,
+  schedule: (id: string, day: string) => ["schedules", "one", id, day] as const,
+  calendarFeed: ["calendar-feed"] as const,
+  stats: ["stats"] as const,
+  statsPhotos: (who?: TStatsWho) => ["stats", "photos", who ?? "all"] as const,
+  statsVoices: (who?: TStatsWho) => ["stats", "voices", who ?? "all"] as const,
+  admin: ["admin"] as const,
+  patchNotes: ["patch-notes"] as const,
+  gifts: ["gifts"] as const,
+  unseenGifts: ["gifts", "unseen"] as const,
+  receivedGifts: ["gifts", "received"] as const,
+  pet: ["pet"] as const,
+  receivedPoke: ["received-poke"] as const,
+  changes: ["changes"] as const,
+  map: ["map"] as const,
+  attendance: ["attendance"] as const,
+  inbox: ["inbox"] as const,
+  bucket: ["bucket"] as const,
+  foods: ["foods"] as const,
+};
+
+// refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.
+onSessionCleared(() => void queryClient.invalidateQueries({ queryKey: queryKeys.me }));
+
+/** 쓰기를 마친 뒤 부른다. 어떤 쿼리를 다시 받을지 이름으로 고른다 */
+export const useInvalidate = () => {
+  const client = useQueryClient();
+  return {
+    me: () => client.invalidateQueries({ queryKey: queryKeys.me }),
+    /** 그날 글과 캘린더 점, 이용권 수가 같이 바뀐다 */
+    day: (day: string) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.day(day) }),
+        client.invalidateQueries({ queryKey: queryKeys.calendar(day.slice(0, 7)) }),
+        client.invalidateQueries({ queryKey: queryKeys.me }),
+      ]),
+    /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 준다 */
+    schedules: () => client.invalidateQueries({ queryKey: ["schedules"] }),
+    /** 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다 */
+    questions: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["questions"] }),
+        client.invalidateQueries({ queryKey: queryKeys.me }),
+      ]),
+  };
+};

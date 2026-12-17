@@ -7,11 +7,21 @@
 - 수단: 찾아가기에서 고르는 거북이, 토끼, 로켓 같은 것 하나하나다. 코드에서는 traveler(`TTravelerId`)다.
 - 깃발 꽂기: 지도에서 주소나 장소를 찾아 그 자리에 깃발을 꽂는 기능이다. 꽂은 것 하나는 깃발이고 코드에서는 flag(`map_flags`)다. 지우는 것은 뽑기라고 한다.
 
+## 웹 폴더 구조
+
+`apps/web/src`는 기능별로 나눈다. import는 `@/`로 시작하는 절대 경로로 쓰고, 같은 폴더만 `./`로 쓴다.
+
+- `app/`: 앱 뼈대다. `App.tsx`, 라우터, 탭, 화면 스택, 변경 알림 연결(`changes.ts`)이 있다.
+- `features/<기능>/`: 기능 하나에 딸린 것을 모은다. 서버 요청과 타입은 `api.ts`, 읽기 훅은 `queries.ts`, 쓰기 훅은 `mutations.ts`에 둔다.
+  화면 컴포넌트는 `components/`에 두고, 그 밖의 로직과 테스트는 기능 폴더 바로 아래에 둔다.
+- `shared/`: 여러 기능이 같이 쓰는 것이다. `api/`는 요청 클라이언트와 쿼리 키, `ui/`는 공용 컴포넌트, `hooks/`는 공용 훅, `lib/`는 그 밖의 유틸이다.
+- 화면에서 쓰기 API를 직접 부르지 않는다. `mutations.ts`에 `use<동작>Mutation` 훅을 만들고, 캐시 갱신은 훅 정의에 둔다. 진행 중 상태는 `useState`로 따로 들지 않고 `isPending`을 쓴다.
+
 ## 패치노트
 
 패치노트는 운영 DB의 `patch_notes` 테이블에 있고, 화면은 `/api/patch-notes`로 읽는다. 코드에는 패치노트가 없다.
 
-- `apps/web/src/patchNotes.ts`에 목록을 다시 만들지 않는다.
+- `apps/web/src/features/patch-notes/patchNotes.ts`에 목록을 다시 만들지 않는다.
 - `server/patch_notes_seed.json`은 DB가 비어 있을 때 한 번만 들어간 시드라서, 고쳐도 어디에도 반영되지 않는다.
 - 배포 워크플로는 패치노트를 건드리지 않는다. 배포한다고 패치노트가 생기지 않는다.
 

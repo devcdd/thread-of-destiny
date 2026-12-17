@@ -1,0 +1,451 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type IUser } from "@/shared/api/types";
+import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
+import { haptic } from "@/shared/lib/haptics";
+import { HAND_FONTS } from "@/shared/lib/fonts";
+import { POLICY_LINKS } from "@/shared/lib/links";
+import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
+import { navigate } from "@/app/router";
+import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
+import { LocationSetting } from "./LocationSetting";
+import { NotificationRow, QuietModeRow } from "./NotificationRow";
+import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
+import { useToast } from "@/shared/ui/Toast";
+import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "@/shared/ui/ui";
+
+interface ISettingsPageProps {
+  user: IUser;
+  color: string;
+  /** 상대와 연결됐을 때만 있다. 내 색이 같으면 알린다 */
+  partnerColor?: string;
+  font: TFont;
+  onFontChange: (font: TFont) => void;
+  handFontId: string;
+  onHandFontChange: (id: string) => void;
+  theme: TTheme;
+  onThemeChange: (theme: TTheme) => void;
+  /** 상대와 연결됐을 때만 있다. 있으면 사귄 날을 고칠 수 있다 */
+  startedOn?: string;
+  /** 한국 시간 기준 오늘(YYYY-MM-DD) */
+  today: string;
+  /** 상대와 연결됐을 때만 있다. 있으면 두 사람의 생일을 고칠 수 있다 */
+  partner?: IUser;
+  /** 내 위치와 상대 위치의 이름. 등록하지 않았으면 없다 */
+  location?: string;
+  partnerLocation?: string;
+  /** 지도에 찍을 위치가 있고 이 빌드가 지도를 쓸 수 있는지 */
+  hasMap: boolean;
+  /** 두 사람 모두 위치를 등록했을 때만 있다 */
+  distanceKm?: number | null;
+  /** 상대와 연결됐을 때만 있다 */
+  partnerName?: string;
+  onSignOut: () => void;
+  /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
+  onDeleteAccount: () => Promise<void>;
+  isAdmin: boolean;
+}
+
+const Row = ({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) => (
+  <div className="border-b border-line py-4 last:border-b-0">
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <p className="text-[0.85rem] text-muted">{label}</p>
+      {action}
+    </div>
+    {children}
+  </div>
+);
+
+const BirthdayField = ({ label, user, today }: { label: string; user: IUser; today: string }) => {
+  const toast = useToast();
+  const saved = user.birthday ?? "";
+  const [draft, setDraft] = useState(saved);
+  const birthday = useUpdateBirthdayMutation();
+  const isSaving = birthday.isPending;
+  const save = (value: string) =>
+    birthday.mutate(
+      { userId: user.id, birthday: value },
+      {
+        onSuccess: () => {
+          toast(value ? `${label === "나" ? "내" : `${label}의`} 생일을 저장했어요` : "생일을 지웠어요");
+          setDraft(value);
+        },
+        onError: () => haptic("error"),
+      },
+    );
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <span className="w-16 shrink-0 truncate text-[0.9rem]">{label}</span>
+        <DateInput aria-label={`${label} 생일`} value={draft} max={today} onChange={event => setDraft(event.target.value)} />
+        {draft && draft !== saved ? (
+          <Button variant="primary" size="lg" disabled={isSaving} onClick={() => save(draft)}>
+            {isSaving ? "저장 중" : "저장"}
+          </Button>
+        ) : (
+          saved && (
+            <Button variant="ghost" size="lg" disabled={isSaving} onClick={() => save("")}>
+              지우기
+            </Button>
+          )
+        )}
+      </div>
+      {birthday.error && <p className="mt-1 text-[0.85rem] text-thread">{birthday.error.message}</p>}
+    </div>
+  );
+};
+
+// 직접 고르기 동그라미. 아직 고르지 않았을 때 무지개로 "아무 색이나"를 보여 준다.
+const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e05aa8, #e05a5a)";
+// 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
+const CUSTOM_COLOR_SAVE_MS = 600;
+
+// 설정은 어디서 열었든 이것저것 탭으로 돌아간다.
+const goBack = () => goUpTo("/gifts");
+
+export const SettingsPage = ({
+  user,
+  color,
+  partnerColor,
+  font,
+  onFontChange,
+  handFontId,
+  onHandFontChange,
+  theme,
+  onThemeChange,
+  startedOn,
+  today,
+  partner,
+  location,
+  partnerLocation,
+  hasMap,
+  distanceKm,
+  partnerName,
+  onSignOut,
+  onDeleteAccount,
+  isAdmin,
+}: ISettingsPageProps) => {
+  const toast = useToast();
+  const [nickname, setNickname] = useState(user.nickname);
+  const profile = useSaveProfileMutation();
+  const busy = profile.isPending ? profile.variables.kind : undefined;
+  const [startedOnDraft, setStartedOnDraft] = useState(startedOn ?? "");
+  const startedOnMutation = useUpdateStartedOnMutation();
+  const saveStartedOn = () =>
+    startedOnMutation.mutate(startedOnDraft, {
+      onSuccess: () => toast("사귄 날을 바꿨어요"),
+      onError: () => haptic("error"),
+    });
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  const deleteAccount = () => {
+    setIsDeleting(true);
+    setDeleteError(undefined);
+    onDeleteAccount().catch(reason => {
+      haptic("error");
+      setDeleteError(reason instanceof Error ? reason.message : String(reason));
+      setIsDeleting(false);
+    });
+  };
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const save = (change: TProfileChange, done: string, onSettled?: () => void) =>
+    profile.mutate(change, {
+      onSuccess: () => toast(done),
+      onError: () => haptic("error"),
+      onSettled,
+    });
+
+  const [customDraft, setCustomDraft] = useState<string>();
+  const customTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(customTimerRef.current), []);
+  const shownColor = customDraft ?? color;
+  const isCustom = customDraft !== undefined || !PALETTE.includes(color);
+  const pickCustom = (value: string) => {
+    setCustomDraft(value);
+    clearTimeout(customTimerRef.current);
+    customTimerRef.current = setTimeout(() => {
+      // 서버는 형식만 보므로 읽기 어려운 색은 여기서 막는다. 고른 색은 아래 안내와 함께 그대로 보여 준다.
+      if (isHardToRead(value)) {
+        haptic("warning");
+        return;
+      }
+      // 저장이 끝나 color가 바뀐 뒤에 지워야 예전 색으로 잠깐 돌아가지 않는다.
+      save({ kind: "color", color: value }, "내 색을 바꿨어요", () => setCustomDraft(undefined));
+    }, CUSTOM_COLOR_SAVE_MS);
+  };
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader>
+        <BackTitle title="설정" onBack={goBack} />
+      </PageHeader>
+      {partner && (
+        <button
+          type="button"
+          onClick={() => {
+            haptic("selection");
+            navigate("/settings/stats");
+          }}
+          className="mt-2 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/40 active:opacity-60"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">통계 보기</span>
+            <span className="mt-0.5 block text-[0.85rem] text-muted">지금까지 쓴 글과 댓글 수, 올린 사진을 모아 봐요</span>
+          </span>
+          <span className="text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      )}
+      <div className="mt-3 rounded-3xl border border-line bg-card px-5">
+        <Row label="내 프로필">
+          <div className="flex items-center gap-3">
+            <Avatar user={user} color={color} size={56} />
+            <div className="flex flex-wrap gap-1.5">
+              <Button disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
+                {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
+              </Button>
+              {user.avatarUrl && (
+                <Button variant="ghost" disabled={busy !== undefined} onClick={() => save({ kind: "avatar", file: null }, "프로필 사진을 지웠어요")}>
+                  지우기
+                </Button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) save({ kind: "avatar", file }, "프로필 사진을 바꿨어요");
+              }}
+            />
+          </div>
+          <form
+            className="mt-3 flex gap-1.5"
+            onSubmit={event => {
+              event.preventDefault();
+              save({ kind: "nickname", nickname }, "닉네임을 바꿨어요");
+            }}
+          >
+            <input
+              enterKeyHint="done"
+              aria-label="닉네임"
+              value={nickname}
+              maxLength={20}
+              onChange={event => setNickname(event.target.value)}
+              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none focus:border-ink/40"
+            />
+            <Button type="submit" size="lg" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
+              {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
+            </Button>
+          </form>
+          {profile.error && <p className="mt-2 text-[0.85rem] text-thread">{profile.error.message}</p>}
+        </Row>
+        <Row label="내 색">
+          <div className="flex flex-wrap items-center gap-2">
+            {PALETTE.map(swatch => {
+              const isSelected = swatch === color && customDraft === undefined;
+              return (
+                <button
+                  key={swatch}
+                  type="button"
+                  aria-label={PALETTE_NAMES[swatch] ?? swatch}
+                  aria-pressed={isSelected}
+                  disabled={busy !== undefined}
+                  onClick={() => save({ kind: "color", color: swatch }, "내 색을 바꿨어요")}
+                  className={cx("size-8 rounded-full border-2 transition-transform", isSelected ? "scale-110 border-ink" : "border-transparent hover:scale-105")}
+                  style={{ background: swatch }}
+                />
+              );
+            })}
+            <label
+              title="직접 고르기"
+              className={cx(
+                "relative size-8 rounded-full border-2 transition-transform",
+                isCustom ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+              )}
+              style={{ background: isCustom ? shownColor : RAINBOW }}
+            >
+              <input
+                type="color"
+                aria-label="색 직접 고르기"
+                value={shownColor}
+                disabled={busy !== undefined}
+                onChange={event => pickCustom(event.target.value)}
+                className="absolute inset-0 size-full opacity-0"
+              />
+            </label>
+            {user.color && (
+              <Button variant="ghost" size="sm" disabled={busy !== undefined} onClick={() => save({ kind: "color", color: "" }, "기본 색으로 돌렸어요")}>
+                기본 색
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-[0.8rem] text-muted">상대 화면에서도 내 글과 댓글이 이 색으로 보여요.</p>
+          {isCustom && isHardToRead(shownColor) && (
+            <p className="mt-1 text-[0.8rem] text-thread">
+              {customDraft === undefined
+                ? "이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보일 수 있어요."
+                : "이 색은 밝은 화면이나 어두운 화면에서 글자가 잘 안 보여서 저장하지 않았어요. 조금 더 진하거나 연한 색을 골라 주세요."}
+            </p>
+          )}
+          {partnerColor && shownColor.toLowerCase() === partnerColor.toLowerCase() && (
+            <p className="mt-1 text-[0.8rem] text-thread">상대 색과 같아서 누가 쓴 글인지 알아보기 어려워요.</p>
+          )}
+        </Row>
+        <NotificationRow Row={Row} />
+        <QuietModeRow Row={Row} />
+        <Row label="화면 모드">
+          <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
+        </Row>
+        <Row label="글꼴">
+          <div className="relative">
+            <select
+              aria-label="글꼴"
+              value={font === "sans" ? "sans" : handFontId}
+              onChange={event => {
+                const id = event.target.value;
+                if (id === "sans") return onFontChange("sans");
+                onHandFontChange(id);
+                onFontChange("hand");
+              }}
+              className="block h-12 w-full appearance-none rounded-xl border border-line bg-card pr-10 pl-4 text-ink outline-none focus:border-ink/40"
+            >
+              <optgroup label="손글씨">
+                {HAND_FONTS.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="기본">
+                <option value="sans">프리텐다드</option>
+              </optgroup>
+            </select>
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 fill-none stroke-muted stroke-2"
+            >
+              <path d="M6 9.5l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        </Row>
+        {startedOn && (
+          <Row label="사귄 날">
+            <div className="flex items-center gap-2">
+              <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
+              {startedOnDraft && startedOnDraft !== startedOn && (
+                <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
+                  {startedOnMutation.isPending ? "저장 중" : "저장"}
+                </Button>
+              )}
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
+            {startedOnMutation.error && <p className="mt-2 text-[0.85rem] text-thread">{startedOnMutation.error.message}</p>}
+          </Row>
+        )}
+        {partner && (
+          <Row label="생일">
+            <div className="space-y-2">
+              <BirthdayField label="나" user={user} today={today} />
+              <BirthdayField label={partner.nickname} user={partner} today={today} />
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
+          </Row>
+        )}
+        <Row
+          label="내 위치"
+          action={
+            hasMap && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("selection");
+                  navigate("/settings/map");
+                }}
+                className="-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60"
+              >
+                지도 보기
+                <ChevronIcon direction="right" />
+              </button>
+            )
+          }
+        >
+          <LocationSetting
+            label={location}
+            partnerLabel={partnerLocation}
+            distanceKm={distanceKm}
+            partnerName={partnerName}
+          />
+        </Row>
+        <div className="border-b border-line py-4">
+          {isConfirmingDelete ? (
+            <>
+              <p className="text-[0.9rem] text-thread">
+                30일 뒤에 내 계정과 우리 둘의 글, 댓글, 사진, 질문, 일정이 모두 지워지고 상대와의 연결도 끊겨요. 그 전에 다시
+                로그인하면 되돌릴 수 있어요.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
+                  그만두기
+                </Button>
+                <Button className="border-thread text-thread" disabled={isDeleting} onClick={deleteAccount}>
+                  {isDeleting ? "신청하는 중" : "탈퇴 신청하기"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="-my-2 px-1 py-2 text-[0.9rem] font-bold text-thread active:opacity-60"
+              onClick={() => {
+                haptic("warning");
+                setIsConfirmingDelete(true);
+              }}
+            >
+              연결 끊기 (회원 탈퇴)
+            </button>
+          )}
+          {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
+        </div>
+        <div className="py-4">
+          <button type="button" onClick={onSignOut} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
+            로그아웃
+          </button>
+        </div>
+      </div>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => navigate("/admin")}
+          className="mt-3 flex w-full items-center justify-between rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] hover:border-ink/40 active:opacity-60"
+        >
+          어드민
+          <span className="text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      )}
+      <nav aria-label="정책과 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
+        {POLICY_LINKS.map(({ label, path }) => (
+          <button
+            key={path}
+            type="button"
+            onClick={() => navigate(path)}
+            className="flex w-full items-center justify-between border-b border-line py-4 text-[0.9rem] last:border-b-0 hover:text-ink active:opacity-60"
+          >
+            {label}
+            <span className="text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+        ))}
+      </nav>
+    </main>
+  );
+};

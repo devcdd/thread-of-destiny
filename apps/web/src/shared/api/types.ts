@@ -1,0 +1,62 @@
+export interface IUser {
+  id: string;
+  nickname: string;
+  /** 서버 기준 경로다. 이미지가 없으면 null */
+  avatarUrl: string | null;
+  /** #rrggbb. 고르지 않았으면 null */
+  color: string | null;
+  /** 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  leavingOn?: string | null;
+  /** 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  partnerLeftOn?: string | null;
+  /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
+  birthday?: string | null;
+}
+
+/** 등록한 위치. 좌표는 서버가 소수 넷째 자리(약 11m)까지 줄여 둔 값이고, 예전 서버는 보내지 않는다 */
+export interface ILocation {
+  label: string;
+  lat?: number;
+  lng?: number;
+}
+
+export interface IMe {
+  user: IUser;
+  partner: IUser | null;
+  couple: { startedOn: string } | null;
+  passes: { granted: number; used: number; left: number } | null;
+  /** 한국 시간 기준 오늘(YYYY-MM-DD) */
+  today: string;
+  /** 내가 아직 답하지 않은 정하자 질문 수 */
+  waitingQuestions: number;
+  /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
+  pushMuted?: TPushKind[];
+  /** 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 예전 서버는 보내지 않는다 */
+  quietMode?: boolean;
+  /** 내 위치와 상대 위치. 등록하지 않았거나 예전 서버면 없다 */
+  location?: ILocation | null;
+  partnerLocation?: ILocation | null;
+  /** 두 사람 모두 위치를 등록했을 때만 있는 둘 사이 거리(km) */
+  distanceKm?: number | null;
+  /** 어드민 화면을 열 수 있는 계정인지. 예전 서버는 보내지 않는다 */
+  isAdmin?: boolean;
+}
+
+/** 주소 검색 결과 한 곳 */
+export interface IPlace {
+  label: string;
+  /** 도로명 주소. 없으면 빈 문자열 */
+  address: string;
+  lat: number;
+  lng: number;
+  /** 찾을 때 보낸 내 위치에서 떨어진 거리(m). 위치를 보내 가게 이름으로 찾은 곳에만 있다 */
+  distanceM?: number;
+}
+
+/** grant는 운영자 지급 알림이라 설정에서 끄는 목록에는 없다 */
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "gift" | "pet" | "map" | "flag" | "grant" | "bucket" | "food";
+
+export interface ILatLng {
+  lat: number;
+  lng: number;
+}

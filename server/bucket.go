@@ -13,7 +13,7 @@ import (
 
 const bucketTitleMaxRunes = 60
 
-// 화면이 이 순서로 칩을 보여 준다. 이름은 apps/web/src/bucket.ts와 같다.
+// 화면이 이 순서로 칩을 보여 준다. 이름은 apps/web/src/features/bucket/bucket.ts와 같다.
 var bucketCategories = []string{"eat", "go", "do"}
 
 var errBucketNotFound = errors.New("버킷리스트를 찾지 못했습니다")

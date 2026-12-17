@@ -1,7 +1,7 @@
 import Foundation
 import WidgetKit
 
-/// 웹이 위젯에 넘기는 것을 받는다. 메시지 형식은 apps/web/src/widget.ts와 맞춘다.
+/// 웹이 위젯에 넘기는 것을 받는다. 메시지 형식은 apps/web/src/features/widget/widget.ts와 맞춘다.
 @MainActor
 enum WidgetBridge {
     static let messages = ["widgetState", "widgetSession", "widgetAssets"]

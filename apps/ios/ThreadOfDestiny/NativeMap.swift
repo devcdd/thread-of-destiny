@@ -2,7 +2,7 @@
 import UIKit
 import WebKit
 
-/// 지도 화면(apps/web/src/components/MapPage.tsx)의 카카오 지도를 네이티브 SDK로 그린다.
+/// 지도 화면(apps/web/src/features/map/components/MapPage.tsx)의 카카오 지도를 네이티브 SDK로 그린다.
 /// 웹뷰 안 맨 아래에 깔아서 웹의 지도 칸이 투명한 동안 비쳐 보이고, 웹 버튼이 없는 곳의 터치는 ShellWebView가 지도로 넘긴다.
 /// 무엇을 어디에 그릴지는 웹이 map 메시지로 정하고, 마커의 생김새는 웹이 보낸 HTML을 MapSprites가 그림으로 떠서 쓴다.
 /// 준비가 끝난 것과 실패, 누른 마커는 map 이벤트로 웹에 알린다.

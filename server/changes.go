@@ -13,7 +13,7 @@ import (
 // 변경 번호. 커플마다 영역별로 바뀐 횟수를 세어 두고, 화면은 번호가 달라진 영역만 다시 받는다.
 // 화면은 GET /api/changes/stream을 열어 두고 번호가 바뀔 때마다 받는다. 스트림이 붙지 않는 동안에는 GET /api/changes를 자주 묻는다.
 // 서버가 한 대라 메모리에만 둔다. 서버를 다시 켜면 0부터 세므로, 화면은 boot가 달라지면 모두 다시 받는다.
-// 영역 이름은 화면의 apps/web/src/changes.ts와 같다.
+// 영역 이름은 화면의 apps/web/src/app/changes.ts와 같다.
 const (
 	areaMe        = "me"
 	areaDiary     = "diary"
@@ -333,7 +333,7 @@ func (a *app) handleChangesStream(w http.ResponseWriter, r *http.Request) {
 		case <-sub.wake:
 			err = send()
 		case data := <-sub.live:
-			// data 줄만 읽는 예전 화면이 번호로 잘못 읽지 않게 live라는 다른 줄에 싣는다(apps/web/src/changes.ts의 sseReader).
+			// data 줄만 읽는 예전 화면이 번호로 잘못 읽지 않게 live라는 다른 줄에 싣는다(apps/web/src/app/changes.ts의 sseReader).
 			err = write("live: %s\n\n", data)
 		case <-ping.C:
 			err = write(": ping\n\n")

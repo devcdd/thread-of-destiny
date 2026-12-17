@@ -254,7 +254,7 @@ final class ScreenSlideController: UIViewController, UIGestureRecognizerDelegate
 }
 
 /// 화면이 옆으로 움직이는 빠르기와 손을 뗐을 때 뒤로 갈지 정하는 기준.
-/// 웹이 state의 motion으로 보낸 값(apps/web/src/screenStack.ts의 SLIDE_MOTION)을 쓰고, 보내지 않는 예전 웹에서는 아래 값을 쓴다
+/// 웹이 state의 motion으로 보낸 값(apps/web/src/app/screenStack.ts의 SLIDE_MOTION)을 쓰고, 보내지 않는 예전 웹에서는 아래 값을 쓴다
 @MainActor
 enum SlideMotion {
     private(set) static var slide: TimeInterval = 0.42

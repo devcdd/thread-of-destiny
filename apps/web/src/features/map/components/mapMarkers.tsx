@@ -1,0 +1,212 @@
+import type { CSSProperties } from "react";
+import { formatTravelTime } from "@/features/map/travel";
+import type { IPin, ITripLabel } from "@/features/map/mapTrip";
+import type { TFlagMark } from "@/features/map/api";
+import { BoostFlameIcon, FlagIcon, HeartMarkIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { BucketIcon } from "@/features/bucket/components/BucketIcon";
+import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { Character } from "@/features/pet/components/Character";
+import { Avatar, cx, HeartIcon } from "@/shared/ui/ui";
+
+// 지도 위 마커의 생김새. 카카오 JavaScript 지도(MapPage)는 이것을 그대로 띄우고,
+// iOS 앱의 네이티브 지도(NativeMapLayer)는 같은 것을 그림으로 떠서 쓴다. 생김새를 바꾸면 두 지도에 같이 반영된다.
+
+export const PIN_SIZE = 48;
+// 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 흔들리며 기우는 아이콘과 그림자에 닿지 않게 가장자리에서 10px 띄운다.
+export const LABEL_GAP = 34;
+
+export const PinFace = ({ pin }: { pin: IPin }) =>
+  pin.character ? (
+    <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
+      {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
+      <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
+      <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} plain className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+    </span>
+  ) : (
+    // Avatar가 inline-flex라 block으로 감싸면 글자 기준선 밑 줄 간격만큼 아래 테두리가 두꺼워진다.
+    <span className="flex rounded-full p-0.5 shadow-[0_2px_8px_rgb(0_0_0/0.35)]" style={{ background: pin.color }}>
+      <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
+    </span>
+  );
+
+export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
+
+/**
+ * 지도의 한 자리를 그리는 깃발 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다.
+ * 그 자리에 먹도감 음식이나 버킷리스트가 붙어 있으면 오른쪽 아래에 그 아이콘을 단다
+ */
+export const PlaceMark = ({
+  name,
+  color,
+  isDone = false,
+  hasFood = false,
+  hasBucket = false,
+  isSelected,
+}: {
+  name: string;
+  color: string;
+  /** 갔던 곳이거나 거기서 같이 먹은 음식이 있으면 초록 테두리로 칠해 한눈에 가린다 */
+  isDone?: boolean;
+  hasFood?: boolean;
+  hasBucket?: boolean;
+  isSelected: boolean;
+}) => (
+  <span className="relative block size-[34px]">
+    {isSelected && (
+      <span
+        className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
+        // 지도가 비치지 않게 투명도 대신 카드 색에 깃발 색을 조금 섞는다.
+        style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
+      >
+        {name}
+      </span>
+    )}
+    {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+    <span className={cx("flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]", isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]")}>
+      <FlagIcon color={color} className="size-[26px]" />
+    </span>
+    {(hasFood || hasBucket) && (
+      <span className="absolute -right-1.5 -bottom-1.5 flex">
+        {hasFood && <FoodBookIcon className="size-[18px]" />}
+        {hasBucket && <BucketIcon className={cx("size-[18px]", hasFood && "-ml-2")} />}
+      </span>
+    )}
+  </span>
+);
+
+/** 내 위치 점 둘레에 펼치는 방향 부채꼴. 크기 없는 상자의 가운데를 축으로 heading만큼 돌린다 */
+export const HeadingCone = ({ heading, color, className }: { heading: number; color: string; className?: string }) => (
+  <svg viewBox="0 0 80 80" className={cx("absolute -top-10 -left-10 size-20", className)} style={{ transform: `rotate(${heading}deg)` }} aria-hidden>
+    <defs>
+      {/* 내 점과 상대 점이 한 화면에 같이 있어서 색마다 id를 나눈다. */}
+      <radialGradient id={`heading-${color.slice(1)}`} cx="40" cy="40" r="38" gradientUnits="userSpaceOnUse">
+        <stop offset="0.2" stopColor={color} stopOpacity="0.55" />
+        <stop offset="1" stopColor={color} stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <path d="M40 40L24 5A38 38 0 0 1 56 5Z" fill={`url(#heading-${color.slice(1)})`} />
+  </svg>
+);
+
+export const LOCATION_BLUE = "#3b82f6";
+
+/**
+ * 기기 위치로 찍는 내 위치 점. 크기 없는 상자를 좌표에 두고 가운데에 그린다.
+ * heading을 알면 그쪽으로 부채꼴을 펼친다. 앱 그림은 한 장으로 뜨니 isStill로 퍼지는 고리를 뺀다
+ */
+export const MyLocationDot = ({ heading, isStill = false, color = LOCATION_BLUE }: { heading?: number; isStill?: boolean; color?: string }) => (
+  <span className="relative block size-0">
+    {/* 웹 지도는 방향이 바뀔 때 부채꼴을 돌려 옮긴다. heading은 MyLocationMarker가 가까운 쪽으로 이어 붙인 값이라 한 바퀴 거꾸로 돌지 않는다. */}
+    {heading !== undefined && <HeadingCone heading={heading} color={color} className={isStill ? undefined : "transition-transform duration-300 ease-out"} />}
+    {!isStill && <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full opacity-30 motion-reduce:hidden" style={{ background: color }} />}
+    <span className="absolute -top-2.5 -left-2.5 size-5 rounded-full border-[3px] border-white shadow-[0_1px_4px_rgb(0_0_0/0.4)]" style={{ background: color }} />
+  </span>
+);
+
+// 부스터 불꽃에서 뒤로 튀는 불똥. 아이콘 상자 위에서부터의 높이(px)와 튀기 시작하는 때(초)다.
+const BOOST_SPARKS = [
+  { top: 13, delay: 0 },
+  { top: 24, delay: 0.17 },
+  { top: 32, delay: 0.34 },
+];
+
+/** 실 위를 가는 수단 아이콘. 상자는 아이콘 크기(48px)라서 가운데가 실 위의 좌표에 놓인다 */
+export const TripIcon = ({ Icon, isFlipped, isPaused, arrived, isBoosting }: { Icon: TIcon; isFlipped: boolean; isPaused: boolean; arrived: boolean; isBoosting: boolean }) => (
+  // 뒤집기와 갸우뚱을 한 요소에 주면 transform이 서로 덮어써서 감싸는 요소에 따로 준다.
+  // 만나서 멈춘 동안은 온 쪽으로 반 칸 비켜 서서 둘이 나란히 마주 보고, 서로에게 기대듯 기운다.
+  <span className={cx("block transition-transform duration-500", isPaused && (isFlipped ? "translate-x-5" : "-translate-x-5"))}>
+    <span
+      className={cx("block", isPaused ? "animate-[meet-lean_1.4s_ease-in-out_infinite]" : !arrived && !isBoosting && "animate-[travel-wobble_0.7s_ease-in-out_infinite]")}
+      style={isPaused ? ({ "--lean": isFlipped ? "-7deg" : "7deg" } as CSSProperties) : undefined}
+    >
+      {/* 불꽃이 꼬리 쪽에 붙게 아이콘과 함께 뒤집는다. */}
+      <span className={cx("relative block", isFlipped && "-scale-x-100")}>
+        {/* 만나서 머문 뒤 밀린 길을 따라잡는 동안은 꼬리에서 불꽃을 뿜고 잘게 떤다. */}
+        {isBoosting && (
+          <>
+            <BoostFlameIcon className="absolute top-1.5 right-[38px] size-9 origin-right animate-[boost-flame_0.13s_ease-in-out_infinite_alternate]" />
+            {BOOST_SPARKS.map(spark => (
+              <span
+                key={spark.top}
+                aria-hidden
+                className="absolute right-[66px] size-[5px] animate-[boost-spark_0.5s_linear_infinite] rounded-full border-[1.5px] border-[#2d2b28] bg-[#f6cf5f]"
+                style={{ top: spark.top, animationDelay: `${spark.delay}s` }}
+              />
+            ))}
+          </>
+        )}
+        <span className={cx("relative block", isBoosting && "animate-[boost-shake_0.09s_linear_infinite]", (isPaused || arrived) && "traveler-still")}>
+          <Icon className="block size-12 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
+        </span>
+      </span>
+    </span>
+  </span>
+);
+
+/**
+ * 수단 머리 위의 이름표. 아이콘 상자 안에 넣어서 그 상자를 기준으로 자리를 잡는다.
+ * away가 있으면 상대 쪽 것과 함께 가는 것이라 아이콘 가운데에서 반대쪽으로 비켜난 곳에 이름표의 가까운 모서리를 붙인다
+ */
+export const TripLabel = ({ parts, color, away, isClaim }: { parts: ITripLabel; color: string; away: { x: number; y: number } | undefined; isClaim: boolean }) => {
+  // 아이콘은 네모라서 방향을 원 대신 네모 둘레로 늘린다. 원으로 재면 대각선에서 이름표 모서리가 아이콘 상자 안으로 들어온다.
+  const edge = away && { x: away.x / Math.max(Math.abs(away.x), Math.abs(away.y)), y: away.y / Math.max(Math.abs(away.x), Math.abs(away.y)) };
+  const awayStyle: CSSProperties | undefined = edge && {
+    left: `calc(50% + ${edge.x * LABEL_GAP}px)`,
+    top: `calc(50% + ${edge.y * LABEL_GAP}px)`,
+    transform: `translate(${-50 + edge.x * 50}%, ${-50 + edge.y * 50}%)`,
+  };
+  return (
+    <span
+      className={cx(
+        "absolute px-2 py-0.5 text-center text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
+        !awayStyle && "bottom-full left-1/2 mb-1.5 -translate-x-1/2",
+        parts.caption ? "rounded-xl" : "rounded-full",
+        isClaim ? "bg-thread text-white" : "text-ink",
+      )}
+      // 지도가 비치지 않게 투명도 대신 카드 색에 보낸 사람 색을 조금 섞는다.
+      style={{ ...awayStyle, ...(isClaim ? undefined : { background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }) }}
+    >
+      <span className="block">
+        {parts.claim ? (
+          parts.suffix
+        ) : (
+          <>
+            <span style={{ color }}>{parts.name}</span>
+            {parts.suffix}
+          </>
+        )}
+      </span>
+      {parts.caption && <span className="block text-[0.7rem] font-medium text-muted">{parts.caption}</span>}
+    </span>
+  );
+};
+
+const HEARTS = [
+  { left: -14, drift: -10, delay: 0, size: "size-4" },
+  { left: 4, drift: 8, delay: 0.5, size: "size-5" },
+  { left: -4, drift: -4, delay: 1, size: "size-3.5" },
+  { left: 12, drift: 12, delay: 1.5, size: "size-4" },
+  { left: -18, drift: -14, delay: 2, size: "size-3.5" },
+];
+
+/** 둘이 만난 자리 위로 피어오르는 하트. 크기 없는 상자를 만난 좌표에 두고 거기서부터 잰다 */
+export const MeetingHeartsRise = () => (
+  <div aria-hidden className="absolute bottom-0 left-1/2 h-14 w-10 -translate-x-1/2">
+    {HEARTS.map(heart => (
+      <span
+        key={heart.delay}
+        className="absolute bottom-0 animate-[meet-heart_2.5s_ease-out_infinite] text-thread opacity-0"
+        style={{ left: `calc(50% + ${heart.left}px)`, animationDelay: `${heart.delay}s`, "--drift": `${heart.drift}px` } as CSSProperties}
+      >
+        <HeartIcon filled className={heart.size} />
+      </span>
+    ))}
+  </div>
+);
+
+/** 만나 멈춘 동안 아이콘 밑에 띄우는 다시 출발할 때까지 남은 시간 */
+export const MeetingPill = ({ leftSeconds }: { leftSeconds: number }) => (
+  <span className="absolute top-7 left-1/2 -translate-x-1/2 rounded-full bg-thread px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-white shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+    꽁냥꽁냥 · {formatTravelTime(Math.ceil(leftSeconds))} 뒤 출발
+  </span>
+);

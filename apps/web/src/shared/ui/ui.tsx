@@ -1,0 +1,375 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import type { IUser } from "@/shared/api/types";
+import { inkOf } from "@/shared/lib/colors";
+import { rememberViewportHeight } from "@/shared/lib/keyboard";
+import { useIsScreenActive } from "@/app/screenStack";
+import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
+
+export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
+
+/** 움직임 줄이기를 켠 기기에서는 스크롤을 부드럽게 옮기지 않고 바로 옮긴다 */
+export const smoothScroll = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+/**
+ * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
+ * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(h-12에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.
+ * h-12는 글꼴 설정에 따라 바뀌는 rem이라 줄 높이도 rem으로 맞춘다.
+ */
+export const DateInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
+  <input
+    type="date"
+    className={cx(
+      "block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] text-ink [&::-webkit-date-and-time-value]:text-left",
+      className,
+    )}
+    {...props}
+  />
+);
+
+type TButtonVariant = "primary" | "ghost" | "line";
+
+const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
+  primary: "bg-ink text-paper hover:bg-ink/85 disabled:bg-ink/30",
+  line: "border border-line bg-card hover:border-ink/40 disabled:text-muted",
+  ghost: "text-muted hover:text-ink disabled:text-muted/50",
+};
+
+type TButtonSize = "sm" | "md" | "lg";
+
+// cx는 클래스를 이어 붙이기만 해서 className으로 h-8, px-2를 덧붙이면 기본 h-9, px-4에 진다. 높이와 좌우 여백은 size로 고른다.
+const BUTTON_SIZES: Record<TButtonSize, string> = {
+  sm: "h-8 px-2.5",
+  md: "h-9 px-4",
+  lg: "h-12 px-5",
+};
+
+export const Button = ({
+  variant = "line",
+  size = "md",
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: TButtonVariant; size?: TButtonSize }) => (
+  <button
+    type="button"
+    className={cx(
+      "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.9rem] whitespace-nowrap transition-[color,background-color,border-color,opacity] enabled:active:opacity-60 disabled:cursor-not-allowed",
+      BUTTON_SIZES[size],
+      BUTTON_VARIANTS[variant],
+      className,
+    )}
+    {...props}
+  />
+);
+
+export const Segmented = <T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) => (
+  // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
+  <div className="inline-flex max-w-full self-start rounded-full border border-line bg-paper p-0.5">
+    {options.map(({ id, label }) => (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={id === value}
+        onClick={() => onChange(id)}
+        // 좁은 화면에서는 최소 폭을 풀어 글자 폭만큼만 차지한다. 80px씩 고집하면 팝업처럼 좁은 칸에서 버튼이 밖으로 밀려난다.
+        className={cx(
+          "h-8 min-w-20 truncate rounded-full px-3 text-[0.9rem] transition-colors max-[400px]:min-w-0",
+          id === value ? "bg-ink text-paper" : "text-muted hover:text-ink",
+        )}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+);
+
+/** 팝업의 뒤 배경 종류. 앱이 탭바에 같은 농도의 막을 덮는 데 쓴다 */
+export type TOverlayKind = "modal" | "photo";
+
+// 열린 팝업을 연 순서대로 쌓는다. 마지막이 맨 위 팝업이다.
+const openOverlays: TOverlayKind[] = [];
+let bodyLocks = 0;
+let savedScrollY = 0;
+let unlockTouchScroll = () => {};
+
+/**
+ * body를 fixed로 붙잡아 창이 스크롤되지 않게 하고, 푸는 함수를 돌려준다. 여러 곳이 잡아도 마지막 것이 풀 때 푼다.
+ * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 fixed로 고정하고 풀 때 위치를 되돌린다.
+ */
+const lockBody = () => {
+  const { body } = document;
+  if (bodyLocks === 0) {
+    savedScrollY = window.scrollY;
+    rememberViewportHeight();
+    Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
+    unlockTouchScroll = lockTouchScroll();
+  }
+  bodyLocks += 1;
+  return () => {
+    bodyLocks -= 1;
+    if (bodyLocks > 0) return;
+    Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
+    unlockTouchScroll();
+    window.scrollTo(0, savedScrollY);
+  };
+};
+
+/**
+ * 창 대신 안쪽 칸만 스크롤하는 화면이 쓴다. 키보드가 올라오면 iOS가 창 스크롤을 밀어 올려 머리까지 화면 밖으로 나가서, 팝업처럼 화면을 붙잡는다.
+ * 쌓아 두고 숨긴 화면은 잡지 않는다. 화면이 바뀌기 전에 풀어야 앞 화면의 스크롤을 되돌릴 수 있어서 layout effect에서 잡는다
+ */
+export const usePinnedScreen = () => {
+  const isActive = useIsScreenActive();
+  useLayoutEffect(() => (isActive ? lockBody() : undefined), [isActive]);
+};
+const overlayListeners = new Set<() => void>();
+const notifyOverlay = () => overlayListeners.forEach(listener => listener());
+const subscribeOverlay = (listener: () => void) => {
+  overlayListeners.add(listener);
+  return () => overlayListeners.delete(listener);
+};
+
+/**
+ * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다.
+ * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 바뀌지 않아서 layout effect에서 잠근다.
+ */
+export const useScrollLock = (kind: TOverlayKind = "modal") => {
+  useLayoutEffect(() => {
+    const unlock = lockBody();
+    openOverlays.push(kind);
+    notifyOverlay();
+    return () => {
+      openOverlays.splice(openOverlays.lastIndexOf(kind), 1);
+      unlock();
+      notifyOverlay();
+    };
+  }, [kind]);
+};
+
+/** 이벤트 처리 중에 팝업이 열려 있는지 볼 때 쓴다 */
+export const isOverlayOpen = () => openOverlays.length > 0;
+
+/** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바를 숨기는 데 쓴다 */
+export const useIsOverlayOpen = () => useSyncExternalStore(subscribeOverlay, isOverlayOpen);
+
+/** 맨 위 팝업의 종류. 열린 팝업이 없으면 undefined다 */
+export const useTopOverlay = () => useSyncExternalStore(subscribeOverlay, () => openOverlays.at(-1));
+
+/**
+ * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
+ * 입력 중인 창은 dismissible을 false로 넘겨서 바깥 탭이나 Esc로 쓰던 내용이 사라지지 않게 한다
+ */
+export const Modal = ({
+  label,
+  title,
+  onClose,
+  dismissible = true,
+  children,
+  className,
+}: {
+  label: string;
+  title?: ReactNode;
+  onClose: () => void;
+  dismissible?: boolean;
+  children: ReactNode;
+  className?: string;
+}) => {
+  useScrollLock();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // 렌더 중에 잡아야 안쪽 입력칸의 autoFocus가 초점을 가져가기 전의 요소를 기억한다.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && dismissible) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, dismissible]);
+  return (
+    <div
+      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && dismissible) onClose();
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal
+        aria-label={label}
+        tabIndex={-1}
+        className={cx(
+          // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다. 폭은 화면에 비례해서 넓히고 PC에서만 상한을 둔다.
+          "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
+          className,
+        )}
+      >
+        {title !== undefined && (
+          <div className="flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5">
+            <h2 className="min-w-0 flex-1 pt-2 text-[1.1rem] leading-snug font-bold break-keep">{title}</h2>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={onClose}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        )}
+        <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5", title !== undefined && "pt-2")}>{children}</div>
+      </div>
+    </div>
+  );
+};
+
+export const Avatar = ({
+  user,
+  color,
+  size = 36,
+  className,
+}: {
+  user: Pick<IUser, "nickname" | "avatarUrl">;
+  color: string;
+  size?: number;
+  className?: string;
+}) => (
+  <span
+    className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card font-bold", className)}
+    style={{ width: size, height: size, borderColor: color, color: inkOf(color) }}
+  >
+    {user.avatarUrl ? (
+      <img src={user.avatarUrl} alt="" className="size-full object-cover" />
+    ) : (
+      <span style={{ fontSize: size * 0.45 }}>{[...user.nickname][0] ?? "?"}</span>
+    )}
+  </span>
+);
+
+const Icon = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+    {children}
+  </svg>
+);
+
+export const InstagramIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+    <circle cx="12" cy="12" r="3.8" />
+    <circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" />
+  </svg>
+);
+
+export const CalendarIcon = () => (
+  <Icon>
+    <rect x="3.5" y="5" width="17" height="15" rx="3" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Icon>
+);
+
+export const GearIcon = () => (
+  <Icon>
+    <path d="M10.3 4.3a1.7 1.7 0 0 1 3.4 0l.2.9a1.7 1.7 0 0 0 2.5 1l.8-.5a1.7 1.7 0 0 1 2.4 2.4l-.5.8a1.7 1.7 0 0 0 1 2.5l.9.2a1.7 1.7 0 0 1 0 3.4l-.9.2a1.7 1.7 0 0 0-1 2.5l.5.8a1.7 1.7 0 0 1-2.4 2.4l-.8-.5a1.7 1.7 0 0 0-2.5 1l-.2.9a1.7 1.7 0 0 1-3.4 0l-.2-.9a1.7 1.7 0 0 0-2.5-1l-.8.5a1.7 1.7 0 0 1-2.4-2.4l.5-.8a1.7 1.7 0 0 0-1-2.5l-.9-.2a1.7 1.7 0 0 1 0-3.4l.9-.2a1.7 1.7 0 0 0 1-2.5l-.5-.8a1.7 1.7 0 0 1 2.4-2.4l.8.5a1.7 1.7 0 0 0 2.5-1z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+
+/** 누가 남겼는지 보여 주는 작은 점. 나, 상대 순서로 남긴 사람만 찍는다. 달력과 질문 목록이 같이 쓴다 */
+export const PersonDots = ({ mine, partner, className }: { mine?: string; partner?: string; className?: string }) => (
+  <span className={cx("flex h-1.5 gap-0.5", className)}>
+    {mine && <span aria-hidden className="size-1.5 rounded-full" style={{ background: mine }} />}
+    {partner && <span aria-hidden className="size-1.5 rounded-full" style={{ background: partner }} />}
+    {(mine || partner) && <span className="sr-only">{mine && partner ? "둘 다 남김" : mine ? "나 남김" : "상대 남김"}</span>}
+  </span>
+);
+
+export const BackIcon = () => <ChevronIcon direction="left" />;
+
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+  </Icon>
+);
+
+export const KeyboardHideIcon = () => (
+  <Icon>
+    <rect x="3" y="3.5" width="18" height="11.5" rx="2" />
+    <path d="M7 7.5h.01M10.3 7.5h.01M13.7 7.5h.01M17 7.5h.01M8.5 11h7M9 18.5l3 2.5 3-2.5" />
+  </Icon>
+);
+
+/** 좋아요와 캘린더 기념일이 같이 쓰는 하트 */
+export const HeartIcon = ({ filled, className = "size-[18px]" }: { filled: boolean; className?: string }) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M12 21C6 16.5 2.5 13 2.5 8.8 2.5 6 4.6 4 7.2 4c2.4 0 4.4 2.6 4.8 7 .4-4.4 2.4-7 4.8-7 2.6 0 4.7 2 4.7 4.8 0 4.2-3.5 7.7-9.5 12.2Z" />
+  </svg>
+);
+
+export const CheckIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M5 12.6l4.6 4.6L19 7.6" />
+  </svg>
+);
+
+export const PencilIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M4.5 19.5l1-4.4L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.9 18.5Z" />
+    <path d="M13.8 6.8l3.4 3.4" />
+  </svg>
+);
+
+export const PinIcon = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z" />
+    <path d="M12 14v6.5" />
+  </svg>
+);
+
+export const PokeIcon = () => (
+  <Icon>
+    <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />
+    <path d="M10 10V9a2 2 0 0 1 4 0v1M14 10a2 2 0 0 1 4 0v1" />
+    <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15" />
+  </Icon>
+);
+
+export const BellIcon = () => (
+  <Icon>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </Icon>
+);
+
+/** 실타래. 선물을 사는 재화라서 개수 옆에 붙인다. 실 색으로 칠하고 감긴 실은 밝게 긋는다 */
+export const YarnIcon = ({ className = "size-[18px]" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0", className)} aria-hidden>
+    <path d="M16.4 16.6c1.4 1.3 1.6 3 3.3 3.6 1 .4 1.9 0 2.3-.6" stroke="var(--color-thread)" strokeWidth={1.7} />
+    <circle cx="10.5" cy="10.5" r="8" fill="var(--color-thread)" />
+    <path
+      d="M3.6 7.4c3.3 1.6 9.4 1.4 13.4-1.4M2.8 11.6c3.6 2.3 11 2.1 15.6-2.2M5 16.4c2.9-4.6 7.8-9.6 12.2-11.2M8.6 18.3c1.3-4.9 4.6-10.1 8.9-12.1"
+      stroke="var(--color-paper)"
+      strokeOpacity={0.7}
+      strokeWidth={1.2}
+    />
+  </svg>
+);
+
+export const ChevronIcon = ({ direction }: { direction: "left" | "right" }) => (
+  <Icon>
+    <path d={direction === "left" ? "M14.5 6l-6 6 6 6" : "M9.5 6l6 6-6 6"} />
+  </Icon>
+);

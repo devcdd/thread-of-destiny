@@ -1,0 +1,135 @@
+import { request } from "@/shared/api/client";
+import type { IMark, IRichText } from "./richText";
+
+export interface IComment {
+  id: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  /** 고친 적이 없으면 null */
+  editedAt: string | null;
+  /** 음성 댓글이면 있고 body는 비어 있다. 음성 댓글은 고칠 수 없다. wave는 재생 줄에 그릴 파형이고 voice.ts의 decodeWave로 푼다 */
+  voice: { url: string; durationMs: number; wave?: string } | null;
+  /** 댓글 쓴 사람의 상대가 하트를 눌렀는지. 내 댓글에는 누를 수 없다 */
+  liked: boolean;
+}
+
+export interface IPhoto {
+  id: string;
+  /** 긴 변 1600px */
+  url: string;
+  /** 긴 변 480px */
+  thumbUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface IEntry {
+  id: string;
+  authorId: string;
+  day: string;
+  body: string;
+  /** 본문 구간에 건 서식 */
+  marks: IMark[];
+  late: boolean;
+  createdAt: string;
+  updatedAt: string;
+  editable: boolean;
+  comments: IComment[];
+  photos: IPhoto[];
+  /** 두 사람이 누른 좋아요를 더한 수 */
+  likes: number;
+  /** 그중 내가 누른 수 */
+  myLikes: number;
+  /** 글을 그날 처음 남겨서 새로 받은 실타래. 저장 응답에만 있다 */
+  pointsEarned?: number;
+  /** 기념일 피버타임으로 실타래를 더 받았으면 그 기념일 이름(예: 300일) */
+  feverTitle?: string;
+}
+
+export interface IEntryDraft {
+  body: string;
+  marks: IMark[];
+  savedAt: string;
+}
+
+export interface IDay {
+  day: string;
+  mine: IEntry | null;
+  partner: IEntry | null;
+  /** 남기기 전에 임시저장한 내 글. 상대에게는 오지 않는다 */
+  myDraft: IEntryDraft | null;
+  /** 글에 붙이려고 미리 올려 둔 내 사진. 예전 서버면 없다 */
+  myDraftPhotos?: IPhoto[];
+}
+
+export interface ICalendarDay {
+  day: string;
+  mine: boolean;
+  partner: boolean;
+}
+
+export const getCalendar = (month: string) =>
+  request<{ days: ICalendarDay[] }>(`/api/calendar?month=${month}`).then(({ days }) => days);
+
+export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
+
+/**
+ * 새로 쓰면 create와 화면이 아는 오늘을, 고치면 읽어 둔 글의 updatedAt을 준다.
+ * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다.
+ * 화면을 켜 둔 채 자정이 지나 clientToday가 서버의 오늘과 다르면 412로 막는다
+ */
+/** 글과 함께 바꿀 사진. 고치면서 뺀 사진과, 미리 올려 둔 사진 가운데 글에 붙일 사진이다 */
+export interface IEntryPhotoChange {
+  removePhotoIds: string[];
+  draftPhotoIds: string[];
+}
+
+export const saveEntry = (
+  day: string,
+  text: IRichText,
+  base: { create: true; clientToday: string } | { baseUpdatedAt: string },
+  photos: IEntryPhotoChange,
+) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos }) });
+
+/** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
+export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
+
+export const saveEntryDraft = (day: string, text: IRichText) =>
+  request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify(text) });
+
+export const deleteEntryDraft = (day: string) => request<void>(`/api/days/${day}/draft`, { method: "DELETE" });
+
+/** 글을 남기기 전에 사진을 미리 올려 둔다. 원본을 그대로 보내면 서버가 줄여서 저장한다. 글을 남길 때 saveEntry에 id를 보내야 글에 붙는다 */
+export const uploadDraftPhoto = (day: string, file: File) =>
+  request<IPhoto>(`/api/days/${day}/draft/photos`, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+  });
+
+export const deleteDraftPhoto = (day: string, photoId: string) => request<void>(`/api/days/${day}/draft/photos/${photoId}`, { method: "DELETE" });
+
+/** 연타를 모아 보낸다. 화면을 떠나는 중에도 요청이 끝나게 keepalive를 켤 수 있다 */
+export const addLikes = (entryId: string, count: number, keepalive = false) =>
+  request<{ likes: number; myLikes: number }>(`/api/entries/${entryId}/likes`, { method: "POST", body: JSON.stringify({ count }), keepalive });
+
+export const addComment = (entryId: string, body: string) =>
+  request<IComment>(`/api/entries/${entryId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const addVoiceComment = (entryId: string, blob: Blob, durationMs: number, wave?: string) =>
+  request<IComment>(`/api/entries/${entryId}/comments/voice?${new URLSearchParams({ ms: String(Math.round(durationMs)), ...(wave && { wave }) })}`, {
+    method: "POST",
+    body: blob,
+    headers: { "Content-Type": blob.type || "application/octet-stream" },
+  });
+
+/** 내 댓글만 고칠 수 있다 */
+export const updateComment = (id: string, body: string) =>
+  request<IComment>(`/api/comments/${id}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 내 댓글만 지울 수 있다 */
+export const deleteComment = (id: string) => request<void>(`/api/comments/${id}`, { method: "DELETE" });
+
+export const setCommentLike = (id: string, liked: boolean, keepalive = false) =>
+  request<{ liked: boolean }>(`/api/comments/${id}/like`, { method: liked ? "PUT" : "DELETE", keepalive });

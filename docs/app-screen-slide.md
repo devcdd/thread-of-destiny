@@ -440,7 +440,7 @@ Apple 문서 [Optimizing iPhone and iPad apps to support ProMotion displays](htt
 | `apps/ios/ThreadOfDestiny/WebShell.swift` | 웹과 주고받는 메시지, `asksWeb` |
 | `apps/ios/ThreadOfDestiny/ShellTabBar.swift` | 탭바와 웹뷰를 담는 컨트롤러, `setBarShown` |
 | `apps/ios/Config/Info.plist` | `CADisableMinimumFrameDurationOnPhone` |
-| `apps/web/src/components/ScreenStack.tsx` | 화면을 붙잡고 푸는 일, `todSwipeBack`, `todSlideIn` |
-| `apps/web/src/screenStack.ts` | 화면 스택, 뒤로 가는 기준과 시간 |
-| `apps/web/src/App.tsx` | capability를 보고 방식을 고르는 곳, `state` 메시지 |
+| `apps/web/src/app/components/ScreenStack.tsx` | 화면을 붙잡고 푸는 일, `todSwipeBack`, `todSlideIn` |
+| `apps/web/src/app/screenStack.ts` | 화면 스택, 뒤로 가는 기준과 시간 |
+| `apps/web/src/app/App.tsx` | capability를 보고 방식을 고르는 곳, `state` 메시지 |
 | `apps/ios/README.md` | 메시지 표와 "화면이 들어오고 나가는 움직임" 절 |

@@ -224,7 +224,7 @@ const prepareChromes = devices => {
 };
 
 /**
- * 브라우저를 앱인 것처럼 꾸며서 웹이 앱에 넘기는 위젯 토큰과 캐릭터 그림을 받아 낸다(apps/web/src/widget.ts, widgetAssets.tsx).
+ * 브라우저를 앱인 것처럼 꾸며서 웹이 앱에 넘기는 위젯 토큰과 캐릭터 그림을 받아 낸다(apps/web/src/features/widget/widget.ts, widgetAssets.tsx).
  * 앱에 실제로 넘어가는 것과 같은 그림을 쓰려고 웹의 코드를 그대로 돌린다.
  */
 const FAKE_APP = () => {

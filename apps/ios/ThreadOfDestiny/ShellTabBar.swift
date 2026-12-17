@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 웹이 state의 tabs[].icon으로 보낸 아이콘 선 하나. 웹 apps/web/src/tabIcons.ts의 ITabIconStroke와 같다
+/// 웹이 state의 tabs[].icon으로 보낸 아이콘 선 하나. 웹 apps/web/src/app/tabIcons.ts의 ITabIconStroke와 같다
 struct TabIconStroke: Equatable {
     let d: String
     let width: CGFloat

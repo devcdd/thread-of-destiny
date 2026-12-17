@@ -1,6 +1,6 @@
 import UIKit
 
-/// 웹의 haptic(kind)(apps/web/src/haptics.ts)이 보낸 이름을 iOS 햅틱으로 울린다.
+/// 웹의 haptic(kind)(apps/web/src/shared/lib/haptics.ts)이 보낸 이름을 iOS 햅틱으로 울린다.
 @MainActor
 enum Haptics {
     private static let notification = UINotificationFeedbackGenerator()
@@ -24,7 +24,7 @@ enum Haptics {
     }
 }
 
-/// 웹의 shakeForPoke(apps/web/src/pokeShake.ts)가 부른다. 웹이 흔들면 앱이 그리는 탭바는 가만히 있어서, 창을 통째로 흔들고 진동도 같은 박자로 울린다.
+/// 웹의 shakeForPoke(apps/web/src/features/poke/pokeShake.ts)가 부른다. 웹이 흔들면 앱이 그리는 탭바는 가만히 있어서, 창을 통째로 흔들고 진동도 같은 박자로 울린다.
 @MainActor
 enum ScreenShake {
     private static let beat: TimeInterval = 0.045

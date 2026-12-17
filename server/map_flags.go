@@ -16,7 +16,7 @@ import (
 const (
 	// 커플마다 꽂아 둘 수 있는 깃발 수. 지도가 깃발로 덮이지 않게 막는다.
 	mapFlagsMax = 50
-	// 화면의 apps/web/src/components/MapFlags.tsx의 FLAG_NAME_MAX와 같아야 한다.
+	// 화면의 apps/web/src/features/map/components/MapFlags.tsx의 FLAG_NAME_MAX와 같아야 한다.
 	flagNameMaxRunes = 40
 	// 화면의 FLAG_MEMO_MAX와 같아야 한다.
 	flagMemoMaxRunes = 200
@@ -198,7 +198,7 @@ func (a *app) handleMemoFlag(w http.ResponseWriter, r *http.Request) {
 	a.writeMapState(w, r)
 }
 
-// 화면이 이 순서로 배지를 그린다. apps/web/src/api.ts의 FLAG_MARKS와 같아야 한다.
+// 화면이 이 순서로 배지를 그린다. apps/web/src/features/map/api.ts의 FLAG_MARKS와 같아야 한다.
 var flagMarkOrder = []string{"visited", "star", "heart"}
 
 // cleanFlagMarks는 겹친 것을 빼고 flagMarkOrder 순서로 맞춘다. 모르는 표시가 섞여 있으면 false다.

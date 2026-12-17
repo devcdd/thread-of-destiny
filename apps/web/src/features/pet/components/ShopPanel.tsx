@@ -1,0 +1,336 @@
+import { useState, type ReactNode } from "react";
+import { josa } from "@/shared/lib/josa";
+import { Button, CheckIcon, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Character } from "./Character";
+import { applyHomeItem, homeItemsOf, type IHome } from "@/features/pet/home";
+import { IconTab } from "./IconTab";
+import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
+import { Scenery } from "./Scenery";
+import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "@/features/pet/wardrobe";
+
+const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
+  모자: CapIcon,
+  상의: ShirtIcon,
+  하의: ShortsIcon,
+  소품: HandIcon,
+  벽지: RollerIcon,
+  바닥: FloorIcon,
+  커튼: CurtainIcon,
+  가구: LampIcon,
+};
+
+const GROUPS = [
+  { key: "wear", label: "옷", tabs: WEAR_TABS },
+  { key: "home", label: "집", tabs: HOME_TABS },
+] as const;
+
+const formatNumber = (n: number) => n.toLocaleString("ko-KR");
+
+export interface IShopItem {
+  id: string;
+  price: number;
+}
+
+/**
+ * 의상과 가구 상점. 누른 것은 picks에 담기고 위쪽 방에서 한꺼번에 미리 입어 보거나 놓아 본다.
+ * 하단 버튼으로 담은 것을 확인 팝업에 모아 보여 주고, 한 번 더 눌러야 산다.
+ * 이미 산 것은 다시 사지 못하고, 상대 옷장(giftOwned)에 없을 때만 선물하려고 담을 수 있다
+ */
+export const ShopPanel = ({
+  spec,
+  home,
+  shop,
+  owned,
+  giftOwned,
+  points,
+  picks,
+  isBusy,
+  onToggle,
+  onBuy,
+  rename,
+  genderSwap,
+}: {
+  spec: ICharacterSpec;
+  home: IHome;
+  shop: IShopItem[];
+  owned: Set<string>;
+  /** 상대가 키우는 내 캐릭터의 옷장. 선물은 여기로 간다 */
+  giftOwned: Set<string>;
+  points: number;
+  picks: string[];
+  isBusy: boolean;
+  onToggle: (id: string) => void;
+  /** 담은 것을 사서 입히거나 놓는다. gift면 상대 옷장에 넣고 선물로 알린다. 끝나면 true */
+  onBuy: (gift: boolean) => Promise<boolean>;
+  /** 이름 변경권. price가 0이면 처음 한 번이라 무료다. 누르면 onOpen이 이름 짓는 창을 연다 */
+  rename?: { price: number; onOpen: () => void };
+  /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
+  genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
+}) => {
+  const [group, setGroup] = useState<"wear" | "home" | "etc">("wear");
+  // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
+  const hasEtc = Boolean(rename || genderSwap);
+  const tabs = GROUPS.find(item => item.key === group)?.tabs ?? [];
+  const [tabLabel, setTabLabel] = useState("모자");
+  const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0];
+  // 확인 팝업을 연 버튼. 구매하기와 선물하기는 사고 입히는 것이 같고 선물하기만 상대에게 알린다.
+  const [confirming, setConfirming] = useState<"buy" | "gift" | null>(null);
+  const [isSwapConfirming, setIsSwapConfirming] = useState(false);
+  const nextGender = genderSwap?.gender === "male" ? "여자" : "남자";
+  // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
+  const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
+  const items = tab ? shop.filter(item => tab.slots.includes(splitItem(item.id).slot)) : [];
+  const picked = shop.filter(item => picks.includes(item.id));
+  const total = picked.reduce((sum, item) => sum + item.price, 0);
+  const canBuy = picked.every(item => !owned.has(item.id));
+  const canGift = picked.every(item => !giftOwned.has(item.id));
+
+  const buy = async (gift = false) => {
+    if (await onBuy(gift)) setConfirming(null);
+  };
+
+  return (
+    <section>
+      {/* 남은 실타래는 방 위쪽 나가기 버튼 옆에 늘 떠 있어서 여기서는 안내만 한다. */}
+      {group !== "etc" && <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>}
+      <div role="tablist" aria-label="상점 종류" className="mb-2 flex gap-1 rounded-full bg-paper p-1">
+        {[...GROUPS, ...(hasEtc ? ([{ key: "etc", label: "기타", tabs: [] }] as const) : [])].map(({ key, label, tabs: groupTabs }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={group === key}
+            onClick={() => {
+              setGroup(key);
+              if (groupTabs[0]) setTabLabel(groupTabs[0].label);
+            }}
+            className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {group === "etc" ? (
+        <>
+          {rename && (
+            <button
+              type="button"
+              onClick={rename.onOpen}
+              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+            >
+              <TagIcon className="size-8 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9rem] font-bold">이름 변경권</span>
+                <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
+              </span>
+              {rename.price === 0 ? (
+                <span className="text-[0.85rem] font-bold text-thread">처음 한 번 무료</span>
+              ) : (
+                <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+                  <YarnIcon className="size-4" />
+                  {formatNumber(rename.price)}
+                </span>
+              )}
+            </button>
+          )}
+          {genderSwap && (
+            <button
+              type="button"
+              onClick={() => setIsSwapConfirming(true)}
+              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+            >
+              <SwapIcon className="size-8 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9rem] font-bold">성별 교환권</span>
+                <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
+              </span>
+              <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
+                <YarnIcon className="size-4" />
+                {formatNumber(genderSwap.price)}
+              </span>
+            </button>
+          )}
+        </>
+      ) : (
+        <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+          {tabs.map(({ label }) => {
+            const Icon = TAB_ICONS[label]!;
+            return (
+              <IconTab key={label} label={label} isOn={tab?.label === label} onClick={() => setTabLabel(label)}>
+                <Icon className="size-7" />
+              </IconTab>
+            );
+          })}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <ul className="mt-3 grid grid-cols-3 gap-2">
+          {items.map(item => {
+            const isPicked = picks.includes(item.id);
+            const isOwned = owned.has(item.id);
+            const isGiftOnly = isOwned && !giftOwned.has(item.id);
+            return (
+              <li key={item.id}>
+                {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 상대 옷장에 없으면 선물만 할 수 있다. */}
+                <button
+                  type="button"
+                  aria-pressed={isPicked}
+                  disabled={isOwned && !isGiftOnly}
+                  onClick={() => onToggle(item.id)}
+                  className={cx(
+                    "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
+                    isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
+                  )}
+                >
+                  <ItemThumb item={item} spec={spec} home={home} />
+                  <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
+                  <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
+                    {isGiftOnly ? (
+                      "선물만 가능"
+                    ) : worn.has(item.id) ? (
+                      "장착중"
+                    ) : isOwned ? (
+                      "갖고 있음"
+                    ) : (
+                      <>
+                        <YarnIcon className="size-3.5" />
+                        {formatNumber(item.price)}
+                      </>
+                    )}
+                  </span>
+                  {isPicked && (
+                    <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
+                      <CheckIcon className="size-3.5" />
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {picked.length > 0 && <div aria-hidden className="h-16" />}
+      {picked.length > 0 && (
+        // 화면 아래에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
+        <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-3xl gap-2 px-3 sm:px-6">
+          {canGift && (
+            <Button
+              variant={canBuy ? undefined : "primary"}
+              disabled={isBusy}
+              onClick={() => setConfirming("gift")}
+              className={cx("h-13 shadow-lg shadow-ink/20", canBuy ? "shrink-0 bg-card px-5" : "flex-1")}
+            >
+              <GiftIcon className="size-6" />
+              {canBuy ? "선물하기" : `${picked.length}개 선물하기`}
+            </Button>
+          )}
+          {canBuy && (
+            <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
+              {picked.length}개 구매하기
+              <span className="flex items-center gap-0.5 font-normal opacity-80">
+                <YarnIcon className="size-4" />
+                {formatNumber(total)}
+              </span>
+            </Button>
+          )}
+          {!canGift && !canBuy && (
+            <Button disabled className="h-13 flex-1 bg-card shadow-lg shadow-ink/20">
+              선물할 것과 살 것을 따로 골라 주세요
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isSwapConfirming && genderSwap && (
+        <Modal label="성별 교환권" title={`${nextGender}로 바꿀까요?`} onClose={() => !isBusy && setIsSwapConfirming(false)}>
+          <p className="text-[0.9rem] break-keep text-muted">지금 입은 옷은 벗고 {nextGender} 기본 모습으로 바뀌어요. 사 둔 옷은 옷장에 그대로 남아요.</p>
+          <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
+            <Row label="성별 교환권" value={genderSwap.price} isBold />
+            <Row label="지금 실타래" value={points} />
+            <Row label="사고 남는 실타래" value={points - genderSwap.price} />
+          </dl>
+          <Button
+            variant="primary"
+            disabled={isBusy || points < genderSwap.price}
+            onClick={() => void genderSwap.onSwap().then(done => done && setIsSwapConfirming(false))}
+            className="mt-4 h-12 w-full"
+          >
+            {points < genderSwap.price ? `실타래가 ${formatNumber(genderSwap.price - points)}개 모자라요` : isBusy ? "바꾸는 중" : `${nextGender}로 바꾸기`}
+          </Button>
+        </Modal>
+      )}
+
+      {confirming && picked.length > 0 && (confirming === "gift" ? canGift : canBuy) && (
+        <Modal
+          label={confirming === "gift" ? "선물할 목록" : "구매할 목록"}
+          title={confirming === "gift" ? `${picked.length}개를 선물할까요?` : `${picked.length}개를 살까요?`}
+          onClose={() => !isBusy && setConfirming(null)}
+        >
+          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 캐릭터의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
+          <ul className="divide-y divide-line">
+            {picked.map(item => (
+              <li key={item.id} className="flex items-center gap-3 py-2">
+                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
+                  <ItemThumb item={item} spec={spec} home={home} size={44} />
+                </span>
+                <span className="min-w-0 flex-1 truncate font-bold">{itemLabelOf(item.id)}</span>
+                <span className="flex items-center gap-0.5 tabular-nums">
+                  <YarnIcon className="size-4" />
+                  {formatNumber(item.price)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`${itemLabelOf(item.id)} 빼기`}
+                  disabled={isBusy}
+                  onClick={() => onToggle(item.id)}
+                  className="rounded-full px-2 py-1 text-[0.8rem] text-muted hover:bg-paper active:opacity-60"
+                >
+                  빼기
+                </button>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
+            <Row label="합계" value={total} isBold />
+            <Row label="지금 실타래" value={points} />
+            <Row label="사고 남는 실타래" value={points - total} />
+          </dl>
+          <Button variant="primary" disabled={isBusy || points < total} onClick={() => void buy(confirming === "gift")} className="mt-4 h-12 w-full">
+            {points < total
+              ? `실타래가 ${formatNumber(total - points)}개 모자라요`
+              : isBusy
+                ? confirming === "gift"
+                  ? "선물하는 중"
+                  : "사는 중"
+                : `${josa(`${picked.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
+          </Button>
+        </Modal>
+      )}
+    </section>
+  );
+};
+
+export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
+  const { slot, part } = splitItem(item.id);
+  if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain />;
+  // 가구는 그 가구만 놓인 방으로, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
+  const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
+  return (
+    <span className="flex items-center overflow-hidden rounded-xl" style={{ height: Math.round((size * 101) / 84) }}>
+      <Scenery scene="room" home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
+    </span>
+  );
+};
+
+const Row = ({ label, value, isBold = false }: { label: string; value: number; isBold?: boolean }) => (
+  <div className={cx("flex items-center justify-between", isBold ? "font-bold" : value < 0 ? "text-thread" : "text-muted")}>
+    <dt>{label}</dt>
+    <dd className="flex items-center gap-0.5">
+      <YarnIcon className="size-4" />
+      {formatNumber(value)}
+    </dd>
+  </div>
+);
