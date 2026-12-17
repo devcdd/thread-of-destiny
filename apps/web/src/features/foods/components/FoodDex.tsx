@@ -289,7 +289,7 @@ export const FoodEditor = ({
   onSaved,
 }: {
   item: IFoodItem | null;
-  /** 새로 담을 때 채워 둘 장소. 지도에서 장소를 먼저 고르고 담을 때 쓴다 */
+  /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 담을 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
   initialPlace?: IPlace;
   items: INumberedFood[];
   today: string;
@@ -304,7 +304,7 @@ export const FoodEditor = ({
   const [name, setName] = useState(item?.name ?? "");
   const [memo, setMemo] = useState(item?.memo ?? "");
   const [categories, setCategories] = useState<TFoodCategory[]>(item?.categories ?? []);
-  const [place, setPlace] = useState<IPlace | null>(item?.place ?? initialPlace ?? null);
+  const [place, setPlace] = useState<IPlace | null>(initialPlace ?? item?.place ?? null);
   const [status, setStatus] = useState<"wish" | "eaten">(item?.eatenOn ? "eaten" : "wish");
   const [eatenOn, setEatenOn] = useState(item?.eatenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
