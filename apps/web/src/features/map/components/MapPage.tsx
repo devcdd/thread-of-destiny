@@ -51,7 +51,7 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
-/** 찾아가기 말풍선을 띄울 때 내 캐릭터를 둘 화면 높이의 비율. 가운데보다 아래에 둬서 위로 말풍선이 들어갈 자리를 만든다 */
+/** 찾아가기 말풍선을 띄울 때 누른 캐릭터를 둘 화면 높이의 비율. 가운데보다 아래에 둬서 위로 말풍선이 들어갈 자리를 만든다 */
 const GUIDE_AT = 0.7;
 // 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
 const PRESSED_FILL = "#dbe7fd";
@@ -739,6 +739,8 @@ export const MapPage = ({
   /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
   const mapRotation = useRef(0);
   const nativeLevel = useRef<number>(undefined);
+  // 찾아가기 말풍선이 가리키는 캐릭터
+  const guideWho = useRef<TWho>("mine");
 
   const load = useCallback(() => {
     setError(undefined);
@@ -1201,16 +1203,17 @@ export const MapPage = ({
     const pxPerDegree = (projection.containerPointFromCoords(new maps.LatLng(point.lat, point.lng)).y - projection.containerPointFromCoords(new maps.LatLng(point.lat + 0.001, point.lng)).y) / 0.001;
     map.panTo(new maps.LatLng(point.lat + (pxPerDegree > 0 ? below / pxPerDegree : 0), point.lng));
   };
-  /** 내 캐릭터를 누르면 찾아가기 말풍선을 띄우고, 이미 떠 있으면 닫는다. 상대나 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
+  /** 나나 상대 캐릭터를 누르면 그 캐릭터 위에 찾아가기 말풍선을 띄우고, 같은 캐릭터를 다시 누르면 닫는다. 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
   const pressPin = (pin: IPin) => {
-    if (pin.who !== "mine" || !canTravel) {
+    if (!canTravel) {
       zoomTo(pin);
       return;
     }
-    if (isGuideOpen) {
+    if (isGuideOpen && guideWho.current === pin.who) {
       setGuideOpen(false);
       return;
     }
+    guideWho.current = pin.who;
     setPicked(undefined);
     setFollowedId(undefined);
     placeAtGuide(pin);
@@ -1308,7 +1311,7 @@ export const MapPage = ({
           </div>
         )}
         {canTravel && !notice && isGuideOpen && (
-          // 내 캐릭터를 화면 높이의 GUIDE_AT 자리로 옮겨 두고, 그 위에 꼬리가 캐릭터를 가리키는 말풍선으로 띄운다. 필터 밑 아이콘 줄보다 위에 그린다.
+          // 누른 캐릭터를 화면 높이의 GUIDE_AT 자리로 옮겨 두고, 그 위에 꼬리가 캐릭터를 가리키는 말풍선으로 띄운다. 필터 뱃지보다 위에 그린다.
           <section
             data-map-block
             id="travel-guide"
