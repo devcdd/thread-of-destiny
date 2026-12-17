@@ -17,6 +17,18 @@
 - `shared/`: 여러 기능이 같이 쓰는 것이다. `api/`는 요청 클라이언트와 쿼리 키, `ui/`는 공용 컴포넌트, `hooks/`는 공용 훅, `lib/`는 그 밖의 유틸이다.
 - 화면에서 쓰기 API를 직접 부르지 않는다. `mutations.ts`에 `use<동작>Mutation` 훅을 만들고, 캐시 갱신은 훅 정의에 둔다. 진행 중 상태는 `useState`로 따로 들지 않고 `isPending`을 쓴다.
 
+## 서버 폴더 구조
+
+`server/`는 Go 모듈 하나이고 실행 파일도 하나다. 앱 코드는 `package main`에 평평하게 두고, `*app`과 DB를 몰라도 되는 부품만 `internal/`에 둔다.
+
+- `main.go`는 `run`만 부른다. 설정은 `config.go`, 의존성과 켤 때 할 일은 `app.go`, 라우트는 `routes.go`, 주기 작업은 `jobs.go`에 있다.
+- 기능 하나는 파일 하나다. 핸들러는 `func (a *app) handleX(w, r) error` 꼴로 쓰고 `routes.go`에 등록한다.
+- 핸들러는 오류 응답을 직접 쓰지 않고 오류를 돌려준다. 사용자에게 보일 문구는 `httpError(상태, 문구)`로 만든다. 그 밖의 오류는 그대로 돌려주면 `respondError`가 로그를 남기고 500으로 답한다.
+  못 찾은 행은 `notFound`, 한 행도 못 고친 수정은 `affected`로 404를 만든다.
+- 주기적으로 도는 일은 `jobs()` 표에 한 줄을 더한다. ticker 루프를 따로 만들지 않는다.
+- 트랜잭션 안팎에서 같이 쓰는 질의 함수는 `db.go`의 `queryer`, `reader`, `execer`를 받는다.
+- 고친 뒤에는 `server`에서 `gofmt -l .`, `go vet ./...`, `go test ./...`를 돌린다. `TEST_DATABASE_URL`이 없으면 DB를 쓰는 테스트는 건너뛰니 꼭 넣는다.
+
 ## 패치노트
 
 패치노트는 운영 DB의 `patch_notes` 테이블에 있고, 화면은 `/api/patch-notes`로 읽는다. 코드에는 패치노트가 없다.
