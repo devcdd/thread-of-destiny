@@ -30,6 +30,7 @@ export const BucketEditor = ({
   item,
   initialCategories = [],
   initialPlace,
+  canAddFood = true,
   onClose,
   onSaved,
   onShowPlace = place => navigate(`/settings/map?flag=${place.flagId}`),
@@ -39,6 +40,8 @@ export const BucketEditor = ({
   initialCategories?: TBucketCategory[];
   /** 새로 만들 때 채워 둘 갈 곳. 지도에서 장소를 먼저 고르고 담을 때 쓴다 */
   initialPlace?: IPlace;
+  /** false면 먹도감에 추가를 숨긴다. 지도에서 먹도감 음식이 이미 있는 자리에 담을 때 쓴다 */
+  canAddFood?: boolean;
   onClose: () => void;
   /** 담거나 고친 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (item: IBucketItem) => void;
@@ -56,7 +59,8 @@ export const BucketEditor = ({
   const [isConfirming, setIsConfirming] = useState(false);
   // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
   const [wantsFood, setWantsFood] = useState(false);
-  const addsFood = wantsFood && !item?.food && categories.includes("eat");
+  const offersFood = canAddFood && !item?.food && categories.includes("eat");
+  const addsFood = wantsFood && offersFood;
   const [foodName, setFoodName] = useState("");
   const foods = useFoods().data?.items ?? [];
   const knownFood = addsFood && foodNameKey(foodName) !== "" ? foods.find(food => foodNameKey(food.name) === foodNameKey(foodName)) : undefined;
@@ -171,7 +175,7 @@ export const BucketEditor = ({
             }}
           />
         )}
-        {!item?.food && categories.includes("eat") && (
+        {offersFood && (
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-2.5 self-start text-[0.95rem]">
               <input

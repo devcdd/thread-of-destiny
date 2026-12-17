@@ -85,7 +85,7 @@ interface ITravelerListProps {
   onPick: (traveler: ITraveler) => void;
 }
 
-/** 수단마다 걸리는 시간과 완주 보상을 보여 주는 목록. 한 줄이 3.25rem이라 일곱 줄까지만 보이고 나머지는 안에서 넘긴다 */
+/** 수단마다 걸리는 시간과 완주 보상을 보여 주는 목록. 한 줄이 3.25rem이라 아홉 줄까지 보이고 나머지는 안에서 넘긴다. 낮은 화면에서는 화면 높이의 55%까지만 쓴다 */
 const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerListProps) => {
   const [isAtEnd, setAtEnd] = useState(false);
   const measure = useCallback((list: HTMLUListElement | null) => {
@@ -96,7 +96,7 @@ const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerList
       ref={measure}
       onScroll={event => measure(event.currentTarget)}
       // iOS는 넘길 때만 스크롤바를 보여 줘서, 아래에 더 있는 동안은 끝을 흐리게 해서 알린다. 스크롤바는 카드 여백에 놓는다.
-      className={cx("mt-2 -mr-2 flex max-h-[22.75rem] flex-col overflow-y-auto overscroll-contain pr-2", !isAtEnd && "mask-b-from-[calc(100%-2.5rem)]")}
+      className={cx("mt-2 -mr-2 flex max-h-[min(29.25rem,55dvh)] flex-col overflow-y-auto overscroll-contain pr-2", !isAtEnd && "mask-b-from-[calc(100%-2.5rem)]")}
     >
       {TRAVELERS.map(traveler => {
         const Icon = TRAVELER_ICONS[traveler.id];
@@ -667,7 +667,7 @@ export const MapPage = ({
   // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 담고, id면 카드에서 고른 음식을 고친다.
   const [foodDraft, setFoodDraft] = useState<{ id: string } | { place: IPlace }>();
   // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
-  const [bucketPlace, setBucketPlace] = useState<IPlace>();
+  const [bucketPlace, setBucketPlace] = useState<{ place: IPlace; hasFood: boolean }>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
@@ -1348,7 +1348,7 @@ export const MapPage = ({
             onRemove={pullOut}
             onOpenFood={food => setFoodDraft({ id: food.id })}
             onAddFood={place => setFoodDraft({ place: placeOf(place) })}
-            onAddBucket={place => setBucketPlace(placeOf(place))}
+            onAddBucket={place => setBucketPlace({ place: placeOf(place), hasFood: place.foods.length > 0 })}
             onClose={() => setPicked(undefined)}
           />
         )}
@@ -1495,7 +1495,8 @@ export const MapPage = ({
           item={null}
           // 지도에서 담는 것은 갈 곳을 고른 것이라 가기를 켜고 그 장소를 채워 둔다.
           initialCategories={["go"]}
-          initialPlace={bucketPlace}
+          initialPlace={bucketPlace.place}
+          canAddFood={!bucketPlace.hasFood}
           onClose={() => setBucketPlace(undefined)}
           onSaved={saved => void showBucketFlag(saved)}
         />
@@ -1511,9 +1512,9 @@ export const MapPage = ({
             setAddOpen(false);
             setFoodDraft({ place });
           }}
-          onAddBucket={place => {
+          onAddBucket={(place, hasFood) => {
             setAddOpen(false);
-            setBucketPlace(place);
+            setBucketPlace({ place, hasFood });
           }}
           onShow={showPlace}
           onClose={() => setAddOpen(false)}

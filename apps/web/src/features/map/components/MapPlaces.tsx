@@ -94,7 +94,7 @@ const FoodRow = ({ food, today, onOpen }: { food: TPlacedFood; today: string; on
 );
 
 /**
- * 지도의 깃발을 누르면 아래쪽에 뜨는 카드. 그 자리의 깃발과 먹도감 음식, 버킷리스트를 한데 보여 주고, 음식과 버킷리스트를 더 담는다.
+ * 지도의 깃발을 누르면 아래쪽에 뜨는 카드. 그 자리의 깃발과 먹도감 음식, 버킷리스트를 한데 보여 주고, 아직 없는 것만 더 담는다.
  * 음식에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = ({
@@ -180,6 +180,8 @@ export const PlaceCard = ({
   };
   // 서버는 깃발 하나에 버킷리스트 하나만 이어서, 이미 이은 깃발에 또 담으면 같은 자리에 깃발이 하나 더 꽂힌다.
   const canAddBucket = !flag?.bucket;
+  // 이미 담은 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
+  const canAddFood = place.foods.length === 0;
   return (
     <>
       <section
@@ -334,14 +336,12 @@ export const PlaceCard = ({
         </div>
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
-          <Button size="sm" aria-label="이 자리의 음식을 먹도감에 담기" disabled={isBusy} onClick={() => onAddFood(place)}>
+          <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 담기" : "이미 먹도감에 담은 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
             + 먹도감
           </Button>
-          {canAddBucket && (
-            <Button size="sm" aria-label="이 자리를 버킷리스트에 담기" disabled={isBusy} onClick={() => onAddBucket(place)}>
-              + 버킷리스트
-            </Button>
-          )}
+          <Button size="sm" aria-label={canAddBucket ? "이 자리를 버킷리스트에 담기" : "이미 버킷리스트에 담은 자리예요"} disabled={isBusy || !canAddBucket} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
+            + 버킷리스트
+          </Button>
           {flag && (
             <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
               깃발 뽑기
@@ -388,7 +388,8 @@ interface IPlaceDialogProps {
   /** 고른 장소를 채운 먹도감 창을 연다 */
   onAddFood: (place: IPlace) => void;
   /** 고른 장소를 채운 버킷리스트 창을 연다 */
-  onAddBucket: (place: IPlace) => void;
+  /** hasFood는 고른 자리에 먹도감 음식이 이미 있는지다 */
+  onAddBucket: (place: IPlace, hasFood: boolean) => void;
   /** 등록해 둔 자리를 골랐다. 지도가 그 자리로 간다 */
   onShow: (place: IMapPlace) => void;
   onClose: () => void;
@@ -507,12 +508,12 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
       .map(place => ({ place, meters: metersBetween(picked, place) }))
       .filter(({ meters }) => meters <= PAIR_METERS)
       .sort((a, b) => a.meters - b.meters)[0]?.place;
-    const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "bucket" ? !here?.flag?.bucket : true));
+    const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "bucket" ? !here?.flag?.bucket : !here?.foods.length));
     const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
       if (kind === "flag") setPlanting(true);
       else if (kind === "food") onAddFood(picked);
       // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발과 잇는다.
-      else onAddBucket(here?.flag ? placeOf(here) : picked);
+      else onAddBucket(here?.flag ? placeOf(here) : picked, Boolean(here?.foods.length));
     };
     return (
       <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
@@ -560,7 +561,7 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
           {places.length > 0 ? `등록한 곳 ${places.length}곳` : "찾은 곳을 고르면 깃발을 꽂거나 먹도감, 버킷리스트에 담을 수 있어요. 등록한 곳은 상대 지도에도 보여요."}
         </p>
         {places.length > 0 && (
-          <ul className="mt-1 flex flex-col">
+          <ul className="mt-1 flex max-h-[min(24rem,45dvh)] flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
             {places.map(place => {
               const address = placeAddress(place);
               const title = placeName(place);
