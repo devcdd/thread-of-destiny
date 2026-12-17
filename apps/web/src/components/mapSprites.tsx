@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
-import type { TFlagMark } from "../api";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FlagMark, FoodMark, HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, TripIcon, TripLabel } from "./mapMarkers";
+import { HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, PlaceMark, TripIcon, TripLabel } from "./mapMarkers";
 import type { IPin, ITripLabel } from "./mapTrip";
-import type { TNudge } from "../mapPairs";
 import type { TIcon } from "./TravelIcons";
 
 // iOS 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 앱이 웹과 같은 CSS로 그려서 그림으로 뜬다(MapSprites.swift).
@@ -38,17 +36,13 @@ export const pinSprite = (pin: IPin, xAnchor: number) =>
     </div>,
   );
 
-/** 동그라미 가운데를 좌표에 두고 nudge만큼 비켜 놓는다. 웹 마커가 CustomOverlay 가운데에 두고 버튼을 옮기는 것과 같다 */
-const centered = (node: ReactNode, nudge: TNudge = { x: 0, y: 0 }) => (
-  <div className="absolute top-0 left-0" style={{ transform: `translate(calc(-50% + ${nudge.x}px), calc(-50% + ${nudge.y}px))` }}>
-    {node}
-  </div>
-);
-
-export const flagSprite = ({ nudge, ...props }: { name: string; color: string; marks?: TFlagMark[]; hasBucket?: boolean; isSelected: boolean; isPaired?: boolean; nudge?: TNudge }) =>
-  sprite(centered(<FlagMark {...props} />, nudge));
-
-export const foodSprite = ({ nudge, ...props }: { name: string; isEaten: boolean; isSelected: boolean; nudge?: TNudge }) => sprite(centered(<FoodMark {...props} />, nudge));
+/** 동그라미 가운데를 좌표에 둔다. 웹 마커가 CustomOverlay 가운데에 두는 것과 같다 */
+export const placeSprite = (props: { name: string; color: string; isDone: boolean; hasFood: boolean; hasBucket: boolean; isSelected: boolean }) =>
+  sprite(
+    <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
+      <PlaceMark {...props} />
+    </div>,
+  );
 
 export const myLocationSprite = (heading: number | undefined, color?: string) => sprite(<MyLocationDot heading={heading} color={color} isStill />);
 

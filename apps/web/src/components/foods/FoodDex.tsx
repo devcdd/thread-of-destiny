@@ -276,10 +276,11 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
 
 /**
  * item이 null이면 새로 담고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다.
- * 지도 화면도 먹도감 카드의 수정하기로 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 자리로 간다
+ * 지도 화면도 깃발 카드와 더하기 팝업에서 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 자리로 간다
  */
 export const FoodEditor = ({
   item,
+  initialPlace,
   items,
   today,
   onOpen,
@@ -288,6 +289,8 @@ export const FoodEditor = ({
   onSaved,
 }: {
   item: IFoodItem | null;
+  /** 새로 담을 때 채워 둘 장소. 지도에서 장소를 먼저 고르고 담을 때 쓴다 */
+  initialPlace?: IPlace;
   items: INumberedFood[];
   today: string;
   onOpen: (food: INumberedFood) => void;
@@ -302,7 +305,7 @@ export const FoodEditor = ({
   const [name, setName] = useState(item?.name ?? "");
   const [memo, setMemo] = useState(item?.memo ?? "");
   const [categories, setCategories] = useState<TFoodCategory[]>(item?.categories ?? []);
-  const [place, setPlace] = useState<IPlace | null>(item?.place ?? null);
+  const [place, setPlace] = useState<IPlace | null>(item?.place ?? initialPlace ?? null);
   const [status, setStatus] = useState<"wish" | "eaten">(item?.eatenOn ? "eaten" : "wish");
   const [eatenOn, setEatenOn] = useState(item?.eatenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();

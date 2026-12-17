@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import type { IMapFlag } from "./api";
+import { groupMapPlaces, isPlaceDone, placeName, placeOf, type TPlacedFood } from "./mapPlaces";
+
+const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
+
+const food = (id: string, lat: number, lng: number, extra: Partial<TPlacedFood> = {}): TPlacedFood => ({
+  id,
+  authorId: "me",
+  name: id,
+  memo: "",
+  createdAt: "2026-12-01T00:00:00Z",
+  eatenOn: null,
+  photo: null,
+  categories: [],
+  place: { label: `${id} 가게`, address: "어딘가", lat, lng },
+  ...extra,
+});
+
+describe("groupMapPlaces", () => {
+  it("같은 자리의 깃발과 음식들을 한 자리로 묶는다", () => {
+    const places = groupMapPlaces([flag("f1", 37.5665, 126.978)], [food("스시", 37.5665, 126.978), food("우동", 37.56651, 126.978)]);
+    expect(places).toHaveLength(1);
+    expect(places[0]?.key).toBe("flag-f1");
+    expect(places[0]?.foods.map(each => each.id)).toEqual(["스시", "우동"]);
+  });
+
+  it("옆 가게만큼 떨어지면 따로 둔다", () => {
+    // 위도 0.0003도는 33m쯤이다.
+    const places = groupMapPlaces([flag("f1", 37.5665, 126.978)], [food("스시", 37.5668, 126.978)]);
+    expect(places.map(place => place.key)).toEqual(["flag-f1", "food-스시"]);
+  });
+
+  it("깃발이 여럿이면 음식을 가장 가까운 깃발에 붙인다", () => {
+    const places = groupMapPlaces([flag("far", 37.5666, 126.978), flag("near", 37.5665, 126.978)], [food("스시", 37.5665, 126.978)]);
+    expect(places.find(place => place.key === "flag-near")?.foods).toHaveLength(1);
+    expect(places.find(place => place.key === "flag-far")?.foods).toHaveLength(0);
+  });
+
+  it("깃발 없이 같은 가게에 담은 음식들은 첫 음식의 자리에 모인다", () => {
+    const places = groupMapPlaces([], [food("스시", 37.5665, 126.978), food("우동", 37.5665, 126.978)]);
+    expect(places).toHaveLength(1);
+    expect(places[0]?.key).toBe("food-스시");
+    expect(placeName(places[0]!)).toBe("스시 가게");
+    expect(placeOf(places[0]!)).toEqual({ label: "스시 가게", address: "어딘가", lat: 37.5665, lng: 126.978 });
+  });
+
+  it("깃발과 음식에 이은 버킷리스트를 겹치지 않게 모은다", () => {
+    const link = { id: "b1", title: "소금빵 먹기" };
+    const [place] = groupMapPlaces([flag("f1", 37.5665, 126.978, { bucket: link })], [food("소금빵", 37.5665, 126.978, { bucket: link }), food("라떼", 37.5665, 126.978, { bucket: { id: "b2", title: "라떼 마시기" } })]);
+    expect(place?.buckets.map(bucket => bucket.id)).toEqual(["b1", "b2"]);
+  });
+});
+
+describe("isPlaceDone", () => {
+  it("갔던 곳 깃발이거나 같이 먹은 음식이 있으면 다녀온 자리다", () => {
+    const [visited] = groupMapPlaces([flag("f1", 37.5665, 126.978, { marks: ["visited"] })], []);
+    const [eaten] = groupMapPlaces([], [food("스시", 37.5665, 126.978, { eatenOn: "2026-12-01" })]);
+    const [wished] = groupMapPlaces([flag("f2", 37.5665, 126.978, { marks: ["star"] })], [food("우동", 37.5665, 126.978)]);
+    expect(isPlaceDone(visited!)).toBe(true);
+    expect(isPlaceDone(eaten!)).toBe(true);
+    expect(isPlaceDone(wished!)).toBe(false);
+  });
+});

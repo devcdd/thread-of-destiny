@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { claimTrip, FLAG_MARKS, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type TFlagMark, type IBucketItem, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type TPlantFlag, type IUser } from "../api";
+import { claimTrip, FLAG_MARKS, plantFlag, removeFlag, renameFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type TFlagMark, type IBucketItem, type IFoodItem, type IGifts, type ILatLng, type ILocation, type IMapFlag, type IMapState, type IMapTrip, type IMe, type IPlace, type TPlantFlag, type IUser } from "../api";
 import { formatDistance } from "../distance";
 import { josa } from "../josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "../travel";
@@ -12,24 +12,22 @@ import { usePageScrollLock } from "../pageScrollLock";
 import { queryKeys, useFoods, useGifts, useMapState, usePet } from "../queries";
 import { sanitizeCharacter, withGender } from "./character/Character";
 import { useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "../settings";
-import { FLAG_PAIR_NUDGE, FOOD_PAIR_NUDGE, pairFlagsWithFoods } from "../mapPairs";
+import { groupMapPlaces, isPlaceDone, isPlacedFood, placeName, placeOf, type IMapPlace } from "../mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "../shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "./mapTrip";
 import { useMyPosition } from "../myPosition";
 import { useLiveShare } from "../liveShare";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, FlagCard, FlagDialog, FlagMarker, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, useDismiss, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
 import { BucketEditor } from "./decide/BucketEditor";
-import { BucketIcon } from "./decide/BucketIcon";
-import { FoodBookIcon } from "./foods/FoodBookIcon";
 import { FoodEditor } from "./foods/FoodDex";
-import { FoodMarker, FoodPlaceCard, isPlacedFood, type TPlacedFood } from "./foods/FoodMapMarkers";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "../foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
 import { goBackOr } from "./PageHeader";
 import { useToast } from "./Toast";
-import { AddBadgeIcon, EyeIcon, FlagIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS, type TIcon } from "./TravelIcons";
+import { AddBadgeIcon, EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { DoodleButton, DoorIcon } from "./character/PetIcons";
 import { Avatar, Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "./ui";
 
@@ -626,55 +624,8 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 // 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3.5rem)씩 비켜 선다.
 const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3.5 * count : 0.75);
 
-type TAddKind = "flag" | "food" | "bucket";
-
-const ADD_CHOICES: { kind: TAddKind; label: string; Icon: TIcon }[] = [
-  { kind: "flag", label: "깃발 꽂기", Icon: FlagIcon },
-  { kind: "food", label: "먹도감에 담기", Icon: FoodBookIcon },
-  { kind: "bucket", label: "버킷리스트에 담기", Icon: BucketIcon },
-];
-
-/** 오른쪽 아래 더하기 버튼. 누르면 위로 메뉴를 펼쳐 깃발 꽂기, 먹도감에 담기, 버킷리스트에 담기 중 하나를 고른다. 찾아가기 버튼이 있으면 그 왼쪽에 선다 */
-const MapAddMenu = ({ isBesideTravel, isOpen, onOpen, onClose, onPick }: { isBesideTravel: boolean; isOpen: boolean; onOpen: () => void; onClose: () => void; onPick: (kind: TAddKind) => void }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, isOpen, onClose);
-  return (
-    <div ref={ref} data-map-block className={cx("absolute bottom-3 z-10 flex flex-col items-end gap-2", isBesideTravel ? "right-[4.25rem]" : "right-3")}>
-      {isOpen && (
-        <div role="menu" aria-label="지도에 더하기" className="flex flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
-          {ADD_CHOICES.map(({ kind, label, Icon }) => (
-            <button
-              key={kind}
-              type="button"
-              role="menuitem"
-              onClick={() => onPick(kind)}
-              className="flex items-center gap-2.5 rounded-xl py-1.5 pr-4 pl-1.5 text-left font-bold whitespace-nowrap active:bg-paper"
-            >
-              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-              <span className="flex size-9 items-center justify-center rounded-full bg-[#fff6ec]">
-                <Icon className="size-7" />
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <button
-        type="button"
-        aria-label="지도에 더하기"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        onClick={isOpen ? onClose : onOpen}
-        className="flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60"
-      >
-        <AddBadgeIcon className={cx("size-10 transition-transform", isOpen && "rotate-45")} />
-      </button>
-    </div>
-  );
-};
-
-// 앱 지도에는 깃발과 같은 통로로 보내서, 누른 것이 먹도감 음식인지 이 머리말로 가린다.
-const FOOD_MARK = "food-";
+/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식의 id로 든다 */
+type TPlacePick = { flagId: string } | { foodId: string };
 
 /** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을 켜고 그 자리로 간다 */
 export const MapPage = ({
@@ -717,15 +668,13 @@ export const MapPage = ({
   const [layers, setLayers] = useMapLayers();
   // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
   const [plantColor, setPlantColor] = useFlagColor();
-  const [isFlagDialogOpen, setFlagDialogOpen] = useState(false);
-  const [isAddMenuOpen, setAddMenuOpen] = useState(false);
-  // 이름을 띄운 깃발. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
-  const [selectedFlagId, setSelectedFlagId] = useState<string>();
-  // 카드를 띄운 먹도감 음식. 깃발 카드와 같은 자리라 둘 중 하나만 고른다.
-  const [selectedFoodId, setSelectedFoodId] = useState<string>();
-  // 먹도감 고치기 창. undefined면 닫혀 있고, null이면 오른쪽 아래 버튼으로 새로 담고, id면 카드의 수정하기로 그 음식을 고친다.
-  const [editingFoodId, setEditingFoodId] = useState<string | null>();
-  const [isAddingBucket, setAddingBucket] = useState(false);
+  const [isAddOpen, setAddOpen] = useState(false);
+  // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
+  const [picked, setPicked] = useState<TPlacePick>();
+  // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 담고, id면 카드에서 고른 음식을 고친다.
+  const [foodDraft, setFoodDraft] = useState<{ id: string } | { place: IPlace }>();
+  // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
+  const [bucketPlace, setBucketPlace] = useState<IPlace>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
@@ -749,12 +698,12 @@ export const MapPage = ({
   // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
   const [flagFilter, setFlagFilter] = useFlagFilter();
   const [foodFilter, setFoodFilter] = useFoodFilter();
-  const visibleFlags = useMemo(() => flags.filter(flag => matchesFlagFilter(flag, flagFilter)), [flags, flagFilter]);
   const foodItems = useFoods().data?.items;
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood) ?? [], [foodItems]);
-  const visibleFoods = useMemo(() => placedFoods.filter(food => matchesFoodFilter(food, foodFilter)), [placedFoods, foodFilter]);
+  // 켜 둔 것과 거르기에 상관없이 먼저 묶어야, 감춘 깃발 자리에 깃발을 또 꽂지 않고 자리의 key도 그대로다.
+  const places = useMemo(() => groupMapPlaces(flags, placedFoods), [flags, placedFoods]);
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
-  const editingFood = numberedFoods.find(food => food.id === editingFoodId);
+  const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
   const boostMs = (mapState?.meetBoostSeconds ?? 0) * 1000;
   const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
@@ -925,7 +874,7 @@ export const MapPage = ({
     const next = await plantFlag(flag);
     setPlantColor(flag.color);
     saveMapState(next);
-    setFlagDialogOpen(false);
+    setAddOpen(false);
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (planted) showFlag(planted);
@@ -980,11 +929,6 @@ export const MapPage = ({
       return;
     }
     setLayers(wanted);
-    if (!next.flag) {
-      setSelectedFlagId(undefined);
-      setFlagDialogOpen(false);
-    }
-    if (!next.food) setSelectedFoodId(undefined);
     if (!next.travel) setGuideOpen(false);
     // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 켜기 전까지 멈출 방법이 없다.
     if (!next.flag && !next.food) {
@@ -996,53 +940,53 @@ export const MapPage = ({
     }
   };
 
-  const flagColor = (flag: IMapFlag) => flag.color || (flag.mine ? colors.mine : colors.partner);
-  const selectedFlag = flags.find(flag => flag.id === selectedFlagId);
+  /** 깃발이 없는 자리는 첫 음식을 담은 사람의 색으로 그린다 */
+  const placeColor = (place: IMapPlace) => {
+    const isMine = place.flag ? place.flag.mine : place.foods[0]?.authorId === me.user.id;
+    return place.flag?.color || (isMine ? colors.mine : colors.partner);
+  };
+  // 깃발을 켰으면 깃발이 꽂힌 자리를, 먹도감을 켰으면 음식이 붙은 자리를 보여 준다. 보이는 자리는 붙은 것을 다 단 채로 그린다.
+  const visiblePlaces = useMemo(
+    () =>
+      places.filter(
+        place =>
+          (showsFlags && place.flag !== undefined && matchesFlagFilter(place.flag, flagFilter)) ||
+          (showsFoods && place.foods.some(food => matchesFoodFilter(food, foodFilter))),
+      ),
+    [places, showsFlags, showsFoods, flagFilter, foodFilter],
+  );
+  const isPicked = (place: IMapPlace) =>
+    picked !== undefined && ("flagId" in picked ? place.flag?.id === picked.flagId : place.foods.some(food => food.id === picked.foodId));
+  const selectedPlace = visiblePlaces.find(isPicked);
 
-  const recolor = async (flag: IMapFlag, color: string) => {
+  /** 깃발을 고치는 요청을 보내고 지도 데이터를 바꾼다. 실패하면 상대가 먼저 뽑았을 수 있어서 목록을 새로 받는다 */
+  const changeFlag = async (request: Promise<IMapState>) => {
     try {
-      saveMapState(await setFlagColor(flag.id, color));
+      saveMapState(await request);
     } catch (error) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.map });
       throw error;
     }
   };
-
-  const remark = async (flag: IMapFlag, marks: TFlagMark[]) => {
-    try {
-      saveMapState(await setFlagMarks(flag.id, marks));
-    } catch (error) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-      throw error;
-    }
+  /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
+  const flagOf = async (place: IMapPlace) => {
+    if (place.flag) return place.flag;
+    const next = await plantFlag({ ...placeOf(place), name: placeName(place), color: "", memo: "" });
+    saveMapState(next);
+    // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
+    const planted = next.flags?.findLast(candidate => candidate.mine);
+    if (!planted) throw new Error("깃발을 꽂지 못했어요. 다시 해 주세요");
+    return planted;
   };
-
-  const rememo = async (flag: IMapFlag, memo: string) => {
-    try {
-      saveMapState(await setFlagMemo(flag.id, memo));
-    } catch (error) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-      throw error;
-    }
-  };
-
-  const rename = async (flag: IMapFlag, name: string) => {
-    try {
-      saveMapState(await renameFlag(flag.id, name));
-    } catch (error) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-      throw error;
-    }
-  };
-
+  const recolor = async (place: IMapPlace, color: string) => changeFlag(setFlagColor((await flagOf(place)).id, color));
+  const remark = async (place: IMapPlace, marks: TFlagMark[]) => changeFlag(setFlagMarks((await flagOf(place)).id, marks));
+  const rememo = async (place: IMapPlace, memo: string) => changeFlag(setFlagMemo((await flagOf(place)).id, memo));
+  const rename = async (place: IMapPlace, name: string) => changeFlag(renameFlag((await flagOf(place)).id, name));
   const pullOut = async (flag: IMapFlag) => {
-    try {
-      saveMapState(await removeFlag(flag.id));
-    } catch (error) {
-      // 상대가 먼저 뽑았으면 목록을 새로 받아 그 깃발을 지운다.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.map });
-      throw error;
-    }
+    const [food] = places.find(place => place.flag?.id === flag.id)?.foods ?? [];
+    await changeFlag(removeFlag(flag.id));
+    // 음식이 남는 자리는 깃발을 뽑아도 카드를 그대로 둔다.
+    if (food && picked && "flagId" in picked && picked.flagId === flag.id) setPicked({ foodId: food.id });
   };
 
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {
@@ -1063,8 +1007,9 @@ export const MapPage = ({
   const showFlag = (flag: IMapFlag) => {
     // 목록이나 알림에서 고른 깃발이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
     if (!matchesFlagFilter(flag, flagFilter)) setFlagFilter([]);
-    setSelectedFoodId(undefined);
-    setSelectedFlagId(flag.id);
+    setLayers(previous => ({ ...previous, flag: true }));
+    setGuideOpen(false);
+    setPicked({ flagId: flag.id });
     zoomTo(flag);
   };
   /** 장소가 있는 음식이면 먹도감을 켜고 그 자리로 확대해 가며 카드를 띄운다 */
@@ -1074,16 +1019,15 @@ export const MapPage = ({
     if (!matchesFoodFilter(food, foodFilter)) setFoodFilter([]);
     setLayers(previous => ({ ...previous, food: true }));
     setGuideOpen(false);
-    setSelectedFlagId(undefined);
-    setSelectedFoodId(food.id);
+    setPicked({ foodId: food.id });
     zoomTo(food.place);
   };
-  const selectedFood = showsFoods ? visibleFoods.find(food => food.id === selectedFoodId) : undefined;
-  // 깃발과 먹도감을 둘 다 볼 때만 같은 자리의 둘을 겹쳐 그린다. 하나만 켜면 원래 자리에 그대로 둔다.
-  const flagPairs = useMemo(() => (showsFlags && showsFoods ? pairFlagsWithFoods(visibleFlags, visibleFoods) : new Map<string, string>()), [showsFlags, showsFoods, visibleFlags, visibleFoods]);
-  const pairedFoodIds = useMemo(() => new Set(flagPairs.values()), [flagPairs]);
-  const flagNudge = (flag: IMapFlag) => (flagPairs.has(flag.id) ? FLAG_PAIR_NUDGE : undefined);
-  const foodNudge = (food: TPlacedFood) => (pairedFoodIds.has(food.id) ? FOOD_PAIR_NUDGE : undefined);
+  /** 더하기 팝업의 등록한 곳 목록에서 고른 자리로 간다 */
+  const showPlace = (place: IMapPlace) => {
+    setAddOpen(false);
+    if (place.flag) showFlag(place.flag);
+    else if (place.foods[0]) showFood(place.foods[0]);
+  };
   // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
   const focusedFoodRef = useRef(false);
   useEffect(() => {
@@ -1100,36 +1044,19 @@ export const MapPage = ({
     if (!focusFlagId || focusedFlagRef.current || !isMapReady || !mapState) return;
     focusedFlagRef.current = true;
     const flag = flags.find(candidate => candidate.id === focusFlagId);
-    if (!flag) return;
-    setLayers(previous => ({ ...previous, flag: true }));
-    setGuideOpen(false);
-    showFlag(flag);
+    if (flag) showFlag(flag);
     // showFlag는 그릴 때마다 새로 만들어져서 지도 준비와 지도 데이터가 바뀔 때만 본다.
   }, [focusFlagId, isMapReady, mapState]);
-  /** 지도의 먹도감 음식을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 것이면 닫는다 */
-  const pressFood = (food: TPlacedFood) => {
-    setAddMenuOpen(false);
-    if (food.id === selectedFoodId) {
-      setSelectedFoodId(undefined);
-      return;
-    }
-    setGuideOpen(false);
-    setSelectedFlagId(undefined);
-    setSelectedFoodId(food.id);
-    zoomTo(food.place);
-  };
-  /** 지도의 깃발을 누르면 이름과 색 고르기 카드를 띄우며 그리로 옮기고, 이미 고른 깃발이면 닫는다 */
-  const pressFlag = (flag: IMapFlag) => {
-    setAddMenuOpen(false);
-    if (flag.id === selectedFlagId) {
-      setSelectedFlagId(undefined);
+  /** 지도의 깃발을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 자리면 닫는다 */
+  const pressPlace = (place: IMapPlace) => {
+    if (place.key === selectedPlace?.key) {
+      setPicked(undefined);
       return;
     }
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
-    setSelectedFoodId(undefined);
-    setSelectedFlagId(flag.id);
-    zoomTo(flag);
+    setPicked(place.flag ? { flagId: place.flag.id } : place.foods[0] && { foodId: place.foods[0].id });
+    zoomTo(place);
   };
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
   const followMe = (at: ILatLng) => {
@@ -1245,18 +1172,13 @@ export const MapPage = ({
     return () => maps.event.removeListener(map, "dragstart", stop);
   }, [maps, map]);
 
-  // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 이름을 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
+  // 네이티브 지도에서 누른 마커. 핀이면 그 사람에게, 깃발이면 카드를 띄우고, 이동 수단이면 그 자리로 옮기고 내 것이 도착했으면 완주를 확인한다.
   const handleNativeTap = (id: string) => {
     const [kind, key] = id.split(":");
-    const flagId = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
-    if (flagId?.startsWith(FOOD_MARK)) {
-      const food = placedFoods.find(candidate => candidate.id === flagId.slice(FOOD_MARK.length));
-      if (food) pressFood(food);
-      return;
-    }
-    if (flagId !== undefined) {
-      const flag = flags.find(candidate => candidate.id === flagId);
-      if (flag) pressFlag(flag);
+    const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
+    if (placeKey !== undefined) {
+      const place = visiblePlaces.find(candidate => candidate.key === placeKey);
+      if (place) pressPlace(place);
       return;
     }
     if (kind === "pin") {
@@ -1281,7 +1203,7 @@ export const MapPage = ({
   else if (error) notice = error;
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
-  const showsPositionButtons = isMapReady && !notice && usesMyPosition && !isAddMenuOpen && !isGuideOpen && !selectedFood && !(selectedFlag && showsFlags);
+  const showsPositionButtons = isMapReady && !notice && usesMyPosition && !isGuideOpen && !selectedPlace;
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
@@ -1352,9 +1274,7 @@ export const MapPage = ({
               aria-expanded={isGuideOpen}
               aria-controls="travel-guide"
               onClick={() => {
-                setSelectedFlagId(undefined);
-                setSelectedFoodId(undefined);
-                setAddMenuOpen(false);
+                setPicked(undefined);
                 setGuideOpen(open => !open);
               }}
               // 오른쪽 위 지도 버튼의 찾아가기와 같은 운동화를 쓰고, 다른 지도 버튼처럼 밝은 바탕을 깐다.
@@ -1365,34 +1285,25 @@ export const MapPage = ({
           </>
         )}
         {(showsFlags || showsFoods) && isMapReady && !notice && (
-          <MapAddMenu
-            isBesideTravel={canTravel}
-            isOpen={isAddMenuOpen}
-            onOpen={() => {
+          <button
+            data-map-block
+            type="button"
+            aria-label="지도에 더하기"
+            aria-haspopup="dialog"
+            onClick={() => {
               setGuideOpen(false);
-              setSelectedFlagId(undefined);
-              setSelectedFoodId(undefined);
-              setAddMenuOpen(true);
+              setAddOpen(true);
             }}
-            onClose={() => setAddMenuOpen(false)}
-            onPick={kind => {
-              setAddMenuOpen(false);
-              // 꺼 둔 쪽을 골랐으면 더한 것이 지도에 보이게 켠다. 버킷리스트에 붙인 위치는 깃발로 꽂힌다.
-              setLayers(previous => ({ ...previous, [kind === "food" ? "food" : "flag"]: true }));
-              if (kind === "flag") {
-                setFlagDialogOpen(true);
-                return;
-              }
-              if (kind === "bucket") {
-                setAddingBucket(true);
-                return;
-              }
-              setSelectedFoodId(undefined);
-              setEditingFoodId(null);
-            }}
-          />
+            // 찾아가기 버튼이 있으면 그 왼쪽에 선다.
+            className={cx(
+              "absolute bottom-3 z-10 flex size-12 items-center justify-center rounded-full bg-[#fff6ec] shadow-[0_2px_8px_rgb(0_0_0/0.25)] active:opacity-60",
+              canTravel ? "right-[4.25rem]" : "right-3",
+            )}
+          >
+            <AddBadgeIcon className="size-10" />
+          </button>
         )}
-        {/* 오른쪽 아래 버튼 위에 세로로 쌓는다. 카드나 더하기 메뉴가 같은 자리에 뜨면 그동안 감춘다. */}
+        {/* 오른쪽 아래 버튼 위에 세로로 쌓는다. 카드가 같은 자리에 뜨면 그동안 감춘다. */}
         {showsPositionButtons && (
           <button
             data-map-block
@@ -1424,21 +1335,22 @@ export const MapPage = ({
             <EyeIcon isSlashed={!isSharing} className="size-7" />
           </button>
         )}
-        {selectedFood && isMapReady && !notice && (
-          <FoodPlaceCard food={selectedFood} today={me.today} onEdit={food => setEditingFoodId(food.id)} onClose={() => setSelectedFoodId(undefined)} />
-        )}
-        {selectedFlag && showsFlags && isMapReady && !notice && (
-          <FlagCard
-            // 다른 깃발을 고르면 고치던 이름을 버리고 새로 띄운다.
-            key={selectedFlag.id}
-            flag={selectedFlag}
-            color={flagColor(selectedFlag)}
+        {selectedPlace && picked && isMapReady && !notice && (
+          <PlaceCard
+            // 다른 자리를 고르면 고치던 이름과 메모를 버리고 새로 띄운다. 같은 자리에 깃발이 꽂혀도 카드는 그대로 둔다.
+            key={"flagId" in picked ? picked.flagId : picked.foodId}
+            place={selectedPlace}
+            color={placeColor(selectedPlace)}
+            today={me.today}
             onColor={recolor}
             onRename={rename}
             onMemo={rememo}
             onMarks={remark}
             onRemove={pullOut}
-            onClose={() => setSelectedFlagId(undefined)}
+            onOpenFood={food => setFoodDraft({ id: food.id })}
+            onAddFood={place => setFoodDraft({ place: placeOf(place) })}
+            onAddBucket={place => setBucketPlace(placeOf(place))}
+            onClose={() => setPicked(undefined)}
           />
         )}
         {isMapReady && !notice && !hidesPeople && trips.length > 0 && (
@@ -1520,25 +1432,8 @@ export const MapPage = ({
       {maps &&
         map &&
         !notice &&
-        showsFlags &&
-        visibleFlags.map(flag => (
-          <FlagMarker
-            key={flag.id}
-            maps={maps}
-            map={map}
-            flag={flag}
-            color={flagColor(flag)}
-            isSelected={flag.id === selectedFlagId}
-            nudge={flagNudge(flag)}
-            onPress={pressFlag}
-          />
-        ))}
-      {maps &&
-        map &&
-        !notice &&
-        showsFoods &&
-        visibleFoods.map(food => (
-          <FoodMarker key={food.id} maps={maps} map={map} food={food} isSelected={food.id === selectedFoodId} nudge={foodNudge(food)} onPress={pressFood} />
+        visiblePlaces.map(place => (
+          <PlaceMarker key={place.key} maps={maps} map={map} place={place} color={placeColor(place)} isSelected={place.key === selectedPlace?.key} onPress={pressPlace} />
         ))}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} />}
       {maps && map && !notice && partnerLive && (
@@ -1551,29 +1446,17 @@ export const MapPage = ({
         <NativeMapLayer
           containerRef={containerRef}
           pins={hidesPeople ? [] : lookedPins}
-          flags={[
-            ...(showsFlags ? visibleFlags : []).map(flag => ({
-              id: flag.id,
-              lat: flag.lat,
-              lng: flag.lng,
-              name: flag.name,
-              color: flagColor(flag),
-              marks: flag.marks,
-              hasBucket: Boolean(flag.bucket),
-              isSelected: flag.id === selectedFlagId,
-              nudge: flagNudge(flag),
-            })),
-            ...(showsFoods ? visibleFoods : []).map(food => ({
-              id: FOOD_MARK + food.id,
-              lat: food.place.lat,
-              lng: food.place.lng,
-              name: food.name,
-              color: "",
-              isSelected: food.id === selectedFoodId,
-              food: { isEaten: food.eatenOn !== null },
-              nudge: foodNudge(food),
-            })),
-          ]}
+          places={visiblePlaces.map(place => ({
+            id: place.key,
+            lat: place.lat,
+            lng: place.lng,
+            name: placeName(place),
+            color: placeColor(place),
+            isDone: isPlaceDone(place),
+            hasFood: place.foods.length > 0,
+            hasBucket: place.buckets.length > 0,
+            isSelected: place.key === selectedPlace?.key,
+          }))}
           me={usesMyPosition ? myPosition : undefined}
           heading={myHeading}
           partnerLive={partnerLive && { lat: partnerLive.lat, lng: partnerLive.lng, heading: partnerLive.heading ?? undefined, color: colors.partner }}
@@ -1593,42 +1476,48 @@ export const MapPage = ({
           }}
         />
       )}
-      {(editingFood || editingFoodId === null) && (
+      {foodDraft && (editingFood || "place" in foodDraft) && (
         <FoodEditor
           // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
           key={editingFood?.id ?? "new"}
           item={editingFood ?? null}
+          initialPlace={"place" in foodDraft ? foodDraft.place : undefined}
           items={numberedFoods}
           today={me.today}
-          onOpen={food => setEditingFoodId(food.id)}
-          onClose={() => setEditingFoodId(undefined)}
+          onOpen={food => setFoodDraft({ id: food.id })}
+          onClose={() => setFoodDraft(undefined)}
           onShowPlace={showFood}
           // 지도에서 담거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
           onSaved={showFood}
         />
       )}
-      {isAddingBucket && (
+      {bucketPlace && (
         <BucketEditor
           item={null}
-          // 지도에서 담는 것은 갈 곳을 고르려는 것이라 가기를 켜 둔다.
+          // 지도에서 담는 것은 갈 곳을 고른 것이라 가기를 켜고 그 장소를 채워 둔다.
           initialCategories={["go"]}
-          onClose={() => setAddingBucket(false)}
+          initialPlace={bucketPlace}
+          onClose={() => setBucketPlace(undefined)}
           onSaved={saved => void showBucketFlag(saved)}
         />
       )}
-      {isFlagDialogOpen && (
-        <FlagDialog
-          flags={flags}
-          colorOf={flagColor}
+      {isAddOpen && (
+        <PlaceDialog
+          places={places}
+          colorOf={placeColor}
           myColor={colors.mine}
           plantColor={plantColor}
           onPlant={plant}
-          onRemove={pullOut}
-          onShow={flag => {
-            setFlagDialogOpen(false);
-            showFlag(flag);
+          onAddFood={place => {
+            setAddOpen(false);
+            setFoodDraft({ place });
           }}
-          onClose={() => setFlagDialogOpen(false)}
+          onAddBucket={place => {
+            setAddOpen(false);
+            setBucketPlace(place);
+          }}
+          onShow={showPlace}
+          onClose={() => setAddOpen(false)}
           near={myPosition}
           nearStatus={positionStatus}
           onAskNear={() => void requestPosition()}

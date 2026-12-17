@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { ILatLng, IMapTrip, TFlagMark } from "../api";
-import type { TNudge } from "../mapPairs";
+import type { ILatLng, IMapTrip } from "../api";
 import { nativeApp, onNativeEvent, supports } from "../nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "../travel";
-import { flagSprite, foodSprite, headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "./mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 
@@ -21,22 +20,19 @@ const rectOf = (element: Element) => {
   return { x, y, width, height };
 };
 
-/** 지도에 꽂은 깃발 하나. color는 꽂은 사람의 색이다 */
-export interface INativeFlag {
+/** 지도의 한 자리에 그릴 깃발 마커. 깃발과 먹도감 음식이 한자리에 있어도 하나만 보낸다 */
+export interface INativePlace {
+  /** 누르면 앱이 이 값을 돌려준다 */
   id: string;
   lat: number;
   lng: number;
   name: string;
   color: string;
-  /** 깃발에 단 표시. 먹도감 음식에는 없다 */
-  marks?: TFlagMark[];
-  /** 버킷리스트와 이은 깃발인지 */
-  hasBucket?: boolean;
+  /** 갔던 곳이거나 같이 먹은 음식이 있는 자리인지 */
+  isDone: boolean;
+  hasFood: boolean;
+  hasBucket: boolean;
   isSelected: boolean;
-  /** 먹도감 음식이면 깃발 대신 먹도감 그림으로 그린다. 앱에는 깃발과 같은 통로로 보내서 앱을 고치지 않아도 된다 */
-  food?: { isEaten: boolean };
-  /** 같은 자리의 깃발이나 먹도감과 묶였을 때 비켜 놓는 거리(px) */
-  nudge?: TNudge;
 }
 
 // 깃발을 따로 받지 못하는 예전 앱에는 깃발을 핀에 섞어 보내고, 누른 것이 깃발인지 이 머리말로 가린다.
@@ -63,7 +59,7 @@ const cameraOf = (payload: Record<string, unknown>): INativeCamera | undefined =
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
-  flags: INativeFlag[];
+  places: INativePlace[];
   /** 기기 위치로 찍는 내 위치 점. 위치를 받는 앱에서만 생긴다 */
   me: ILatLng | undefined;
   /** 바라보는 방향(15도 단위). 모르면 부채꼴 없이 점만 그린다 */
@@ -89,7 +85,7 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
+export const NativeMapLayer = ({ containerRef, pins, places, me, heading, partnerLive, trips, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onUnfollow, onCamera }: INativeMapLayerProps) => {
   const handlers = useRef({ onReady, onError, onTap, onUnfollow, onCamera, fitTop });
   handlers.current = { onReady, onError, onTap, onUnfollow, onCamera, fitTop };
 
@@ -208,18 +204,8 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
       setFlagChannel(hasMarkers ? "markers" : hasFlags ? "flags" : "pins"),
     );
   }, []);
-  const flagItems = () =>
-    flags.map(({ id, lat, lng, food, nudge, ...look }) => ({
-      id,
-      lat,
-      lng,
-      // 묶인 먹도감이 깃발 앞에 오게 먹도감을 한 단 올린다. rank를 모르는 예전 앱은 둘을 같은 높이에 그린다.
-      rank: food ? 1 : 0,
-      sprite: food
-        ? foodSprite({ name: look.name, isEaten: food.isEaten, isSelected: look.isSelected, nudge })
-        : flagSprite({ ...look, isPaired: nudge !== undefined, nudge }),
-    }));
-  const flagsKey = JSON.stringify(flags);
+  const flagItems = () => places.map(({ id, lat, lng, ...look }) => ({ id, lat, lng, rank: 0, sprite: placeSprite(look) }));
+  const flagsKey = JSON.stringify(places);
   // 예전 앱은 핀을 모두 화면에 넣어 맞춰서, 깃발이 멀리 있으면 처음 화면이 그만큼 넓게 잡힌다.
   const legacyFlagsKey = flagChannel === "pins" ? flagsKey : "";
 
@@ -252,7 +238,7 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
       threadColor: threadColor(),
       ...fit,
     });
-    // pins와 flags는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey, lookKey, legacyFlagsKey로 가린다.
+    // pins와 places는 그릴 때마다 새 배열이라 바뀐 때를 sceneKey, lookKey, legacyFlagsKey로 가린다.
   }, [sceneKey, lookKey, legacyFlagsKey]);
 
   // 방향 부채꼴을 따로 받아 지도에서 돌리는 앱인지. 그런 앱은 내 방향을 나침반에서 바로 받아서 웹이 방향마다 그림을 새로 뜨지 않는다.
@@ -286,7 +272,7 @@ export const NativeMapLayer = ({ containerRef, pins, flags, me, heading, partner
     // markers 층의 이름이 flag라서 앱이 누른 깃발을 예전 flags와 같은 "flag:id"로 알린다.
     if (flagChannel === "markers") void nativeApp.map({ action: "markers", layer: "flag", z: MARKER_Z.flag, items: flagItems() });
     else if (flagChannel === "flags") void nativeApp.map({ action: "flags", items: flagItems() });
-    // flags는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
+    // places는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
   }, [flagChannel, flagsKey]);
 
   // 빠르기를 이어 가지 못하는 예전 앱은 소식마다 수단을 옮겨서, 부스터처럼 빠를 때는 자주 보내야 덜 끊긴다.

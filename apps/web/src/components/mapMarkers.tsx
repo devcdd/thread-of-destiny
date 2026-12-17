@@ -31,77 +31,46 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
 
 export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
 
-/** 깃발 마커. 흰 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 깃발만 위에 이름을 띄운다.
- * 먹도감과 같은 자리에 묶이면 뒤로 물러나는 작은 동그라미(30px)로 그린다 */
-
-export const FlagMark = ({
+/**
+ * 지도의 한 자리를 그리는 깃발 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다.
+ * 그 자리에 먹도감 음식이나 버킷리스트가 붙어 있으면 오른쪽 아래에 그 아이콘을 단다
+ */
+export const PlaceMark = ({
   name,
   color,
-  marks = [],
+  isDone = false,
+  hasFood = false,
   hasBucket = false,
   isSelected,
-  isPaired = false,
 }: {
   name: string;
   color: string;
-  /** 오른쪽 아래에 겹쳐 다는 표시. 뒤의 것이 앞의 것 위에 온다 */
-  marks?: readonly TFlagMark[];
-  /** 버킷리스트와 이은 깃발이면 표시들 맨 앞에 버킷리스트 아이콘을 단다 */
+  /** 갔던 곳이거나 거기서 같이 먹은 음식이 있으면 초록 테두리로 칠해 한눈에 가린다 */
+  isDone?: boolean;
+  hasFood?: boolean;
   hasBucket?: boolean;
   isSelected: boolean;
-  isPaired?: boolean;
 }) => (
-  <span className={cx("relative block", isPaired ? "size-[30px]" : "size-[34px]")}>
+  <span className="relative block size-[34px]">
     {isSelected && (
       <span
         className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]"
-        // 지도가 비치지 않게 투명도 대신 카드 색에 꽂은 사람 색을 조금 섞는다.
+        // 지도가 비치지 않게 투명도 대신 카드 색에 깃발 색을 조금 섞는다.
         style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
       >
         {name}
       </span>
     )}
     {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
-    <span
-      className={cx(
-        "flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
-        // 갔던 곳은 먹도감의 같이 먹은 음식처럼 초록 테두리로 칠해 한눈에 가린다.
-        marks.includes("visited") ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
-      )}
-    >
-      <FlagIcon color={color} className={isPaired ? "size-[22px]" : "size-[26px]"} />
+    <span className={cx("flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]", isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]")}>
+      <FlagIcon color={color} className="size-[26px]" />
     </span>
-    {(marks.length > 0 || hasBucket) && (
-      <span className="absolute -right-1 -bottom-1 flex">
-        {marks.map((mark, index) => {
-          const Icon = FLAG_MARK_ICONS[mark];
-          return <Icon key={mark} className={cx(isPaired ? "size-3.5" : "size-4", index > 0 && "-ml-1.5")} />;
-        })}
-        {hasBucket && <BucketIcon className={cx(isPaired ? "size-3.5" : "size-4", marks.length > 0 && "-ml-1.5")} />}
+    {(hasFood || hasBucket) && (
+      <span className="absolute -right-1.5 -bottom-1.5 flex">
+        {hasFood && <FoodBookIcon className="size-[18px]" />}
+        {hasBucket && <BucketIcon className={cx("size-[18px]", hasFood && "-ml-2")} />}
       </span>
     )}
-  </span>
-);
-
-/** 장소를 붙인 먹도감 음식 마커. 상자는 34px이고 가운데가 좌표에 놓인다. 고른 것만 위에 이름을 띄운다. 같이 먹은 음식은 갔던 곳 깃발처럼 체크를 달고, 아직 안 먹은 음식은 점선 테두리로 그린다 */
-export const FoodMark = ({ name, isEaten, isSelected }: { name: string; isEaten: boolean; isSelected: boolean }) => (
-  <span className="relative block size-[34px]">
-    {isSelected && (
-      <span className="absolute bottom-full left-1/2 mb-0.5 max-w-48 -translate-x-1/2 truncate rounded-full bg-card px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
-        {name}
-      </span>
-    )}
-    {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
-    <span
-      className={cx(
-        "flex size-[34px] items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
-        // 같이 먹은 음식은 먹도감 카드의 완료 표시처럼 초록으로 칠해 한눈에 가린다.
-        isEaten ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "border-2 border-dashed border-ink/40 bg-[#fff6ec]",
-      )}
-    >
-      <FoodBookIcon className="size-[26px]" />
-    </span>
-    {isEaten && <VisitedMarkIcon className="absolute -right-1 -bottom-1 size-4" />}
   </span>
 );
 

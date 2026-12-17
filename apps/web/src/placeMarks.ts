@@ -1,5 +1,5 @@
 import type { IBucketLink, IFoodItem, ILatLng, IMapFlag } from "./api";
-import { metersBetween, PAIR_METERS } from "./mapPairs";
+import { metersBetween, PAIR_METERS } from "./mapPlaces";
 
 export interface IPlaceMarks {
   /** 그 자리에 꽂아 둔 깃발 가운데 가장 가까운 것 */

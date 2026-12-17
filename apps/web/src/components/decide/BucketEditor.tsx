@@ -24,11 +24,12 @@ const errorText = (reason: unknown) => (reason instanceof Error ? reason.message
 
 /**
  * item이 null이면 새로 만들고, 있으면 고치거나 지운다. 먹기는 먹도감 음식과, 가기는 지도의 깃발과 이을 수 있다.
- * 지도 화면도 더하기 메뉴에서 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 깃발로 간다
+ * 지도 화면도 깃발 카드와 더하기 팝업에서 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 깃발로 간다
  */
 export const BucketEditor = ({
   item,
   initialCategories = [],
+  initialPlace,
   onClose,
   onSaved,
   onShowPlace = place => navigate(`/settings/map?flag=${place.flagId}`),
@@ -36,6 +37,8 @@ export const BucketEditor = ({
   item: IBucketItem | null;
   /** 새로 만들 때 골라 둘 카테고리 */
   initialCategories?: TBucketCategory[];
+  /** 새로 만들 때 채워 둘 갈 곳. 지도에서 장소를 먼저 고르고 담을 때 쓴다 */
+  initialPlace?: IPlace;
   onClose: () => void;
   /** 담거나 고친 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (item: IBucketItem) => void;
@@ -46,7 +49,7 @@ export const BucketEditor = ({
   const [title, setTitle] = useState(item?.title ?? "");
   const [categories, setCategories] = useState<TBucketCategory[]>(item?.categories ?? initialCategories);
   const savedPlace = item?.place ?? null;
-  const [place, setPlace] = useState<IPlace | null>(savedPlace);
+  const [place, setPlace] = useState<IPlace | null>(savedPlace ?? initialPlace ?? null);
   const [isBusy, setIsBusy] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string>();
