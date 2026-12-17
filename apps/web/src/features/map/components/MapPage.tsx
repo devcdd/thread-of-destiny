@@ -84,6 +84,30 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
     map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2) });
   }
 };
+/** 아래 정보 줄의 이름 옆 점. GPS로 지금 위치를 알고 있다는 표시라 옅은 테두리를 둘러 살아 있는 느낌을 준다 */
+const LiveDot = ({ color, label }: { color: string; label: string }) => (
+  <span role="img" aria-label={label} className="relative block size-3 shrink-0">
+    <span className="absolute inset-0 rounded-full opacity-25" style={{ background: color }} />
+    <span className="absolute inset-[3px] rounded-full" style={{ background: color }} />
+  </span>
+);
+
+const LineHomeIcon = ({ className, label }: { className?: string; label: string }) => (
+  <svg role="img" aria-label={label} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M4 11 12 4l8 7" />
+    <path d="M6 10v9h12v-9" />
+    <path d="M10 19v-5h4v5" />
+  </svg>
+);
+
+const LineLocateIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className={className} aria-hidden>
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" fill="currentColor" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </svg>
+);
+
 const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void }) => (
   <button
     type="button"
@@ -1541,16 +1565,17 @@ export const MapPage = ({
           {people.map(({ who, user, color, location }) => {
             const pin = pins.find(p => p.who === who);
             const isMine = who === "mine";
-            // 상대가 위치를 공유하는 동안은 등록한 곳 대신 지금 있는 곳으로 간다.
-            const live = isMine ? undefined : partnerLive;
+            // GPS로 지금 위치를 아는 동안은 등록한 곳 대신 지금 있는 곳으로 가서 따라간다.
+            const live = isMine ? myPosition : partnerLive;
+            const isFollowing = followed === (isMine ? FOLLOW_ME : FOLLOW_PARTNER);
             return (
               <button
                 key={who}
                 type="button"
                 disabled={!(live ?? pin) || !isMapReady}
                 onClick={() => {
-                  const spot = live ?? pin;
-                  if (spot) zoomTo(spot);
+                  if (live) pressLive(isMine ? "me" : "partner");
+                  else if (pin) pressPin(pin);
                 }}
                 className={cx(
                   "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 enabled:active:bg-line disabled:cursor-default",
@@ -1563,9 +1588,23 @@ export const MapPage = ({
                   {weather?.[who] && <WeatherBadge weather={weather[who]} />}
                 </span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
-                  {live ? (
-                    <span className="block truncate text-[0.8rem] font-bold text-[#3b82f6]">지금 위치 보는 중</span>
+                  <span className={cx("flex items-center gap-1", !isMine && "justify-end")}>
+                    <span className="truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
+                    {live ? (
+                      <LiveDot color={color} label="GPS 켜짐" />
+                    ) : (
+                      location && <LineHomeIcon className="size-[0.8rem] shrink-0 text-muted" label="등록한 위치" />
+                    )}
+                  </span>
+                  {isFollowing ? (
+                    <span className={cx("flex items-center gap-0.5 text-[0.8rem] font-bold", !isMine && "justify-end")} style={{ color }}>
+                      <LineLocateIcon className="size-3 shrink-0" />
+                      따라가는 중
+                    </span>
+                  ) : !isMine && live ? (
+                    <span className="block truncate text-[0.8rem] font-bold" style={{ color }}>
+                      지금 위치 보는 중
+                    </span>
                   ) : (
                     <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
                   )}
