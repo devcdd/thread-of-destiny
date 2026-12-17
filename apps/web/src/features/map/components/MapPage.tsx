@@ -787,8 +787,15 @@ export const MapPage = ({
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
   };
   const showsCharacters = (usesMyPosition && myPosition !== undefined) || hidesTravel;
-  const lookedPins: IPin[] = showsCharacters ? pins.map(pin => ({ ...pin, character: characterOf(pin.who) })) : pins;
-  const pinLookKey = lookedPins.map(pin => (pin.character ? "character" : "photo")).join(",");
+  const partnerLive = mapState?.partnerLive ?? undefined;
+  const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
+  // 캐릭터로 그릴 때만 그 사람 자리에 비나 눈이 오면 캐릭터 위로 내리게 한다.
+  const fallingOf = (who: TWho) => {
+    const kind = weather?.[who]?.kind;
+    return kind === "rain" || kind === "snow" ? kind : undefined;
+  };
+  const lookedPins: IPin[] = showsCharacters ? pins.map(pin => ({ ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) })) : pins;
+  const pinLookKey = lookedPins.map(pin => (pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 
@@ -905,8 +912,6 @@ export const MapPage = ({
     if (planted) showFlag(planted);
   };
 
-  const partnerLive = mapState?.partnerLive ?? undefined;
-  const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
   const startShare = (whileMap: boolean) => {
     rememberLiveShareAllowed(whileMap);
     shareFailedRef.current = false;

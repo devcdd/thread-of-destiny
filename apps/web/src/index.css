@@ -1189,3 +1189,37 @@ body {
     transform: scale(0.7);
   }
 }
+
+/* 지도 캐릭터 마커 위로 내리는 비와 눈(mapMarkers.tsx의 PinFalling). 배경 무늬 한 칸(비 24px, 눈 28px)만큼 내리면 처음과 같아진다.
+   앱 지도는 한 바퀴를 4초까지만 여러 장으로 떠서 눈도 그 안에 들게 한다. */
+.pin-rain {
+  animation: pin-rain 0.6s linear infinite;
+}
+.pin-snow {
+  animation: pin-snow 2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-rain,
+  .pin-snow {
+    animation: none;
+  }
+}
+@keyframes pin-rain {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 24px;
+  }
+}
+@keyframes pin-snow {
+  0% {
+    background-position: 0 0;
+  }
+  50% {
+    background-position: 3px 14px;
+  }
+  100% {
+    background-position: 0 28px;
+  }
+}

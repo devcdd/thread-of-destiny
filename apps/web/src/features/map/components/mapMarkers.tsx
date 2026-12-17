@@ -22,6 +22,7 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
       {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
       <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
       <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} plain className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+      {pin.falling && <PinFalling kind={pin.falling} />}
     </span>
   ) : (
     // Avatar가 inline-flex라 block으로 감싸면 글자 기준선 밑 줄 간격만큼 아래 테두리가 두꺼워진다.
@@ -29,6 +30,29 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
       <Avatar user={pin.user} color={pin.color} size={PIN_SIZE} />
     </span>
   );
+
+// 무늬 한 칸. 배경 위치를 한 칸 높이만큼 내리면 처음과 같아져서 끊김 없이 되풀이된다(index.css의 pin-rain, pin-snow).
+const svgTile = (body: string, size: number) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>${body}</svg>`)}")`;
+const FALLING_TILES = {
+  rain: svgTile("<path d='M7 2l-1.6 6M19 13l-1.6 6' stroke='#4a73a3' stroke-width='1.8' stroke-linecap='round'/>", 24),
+  snow: svgTile("<g fill='#fff' stroke='#8a96a8' stroke-width='0.8'><circle cx='6' cy='6' r='2'/><circle cx='20' cy='18' r='1.6'/></g>", 28),
+};
+
+/**
+ * 캐릭터 상자 안에서만 내리는 비나 눈. 무늬를 배경으로 깔고 배경 위치만 옮겨서 마커 크기가 그대로다.
+ * 앱 지도는 이 움직임을 여러 장으로 떠서 돌리는데 한 바퀴를 4초까지만 떠서 빠르기를 그 안에 맞춘다
+ */
+const PinFalling = ({ kind }: { kind: "rain" | "snow" }) => (
+  <span
+    aria-hidden
+    className={cx(
+      "absolute inset-x-0 top-0 bottom-2 [mask-image:radial-gradient(closest-side,#000_65%,transparent)]",
+      kind === "rain" ? "pin-rain" : "pin-snow",
+    )}
+    style={{ backgroundImage: FALLING_TILES[kind] }}
+  />
+);
 
 export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
 
