@@ -346,11 +346,3 @@ export const HeartMarkIcon = ({ className }: { className?: string }) => (
     <path d="M24 42c-9.4-6.2-17.6-12-17.6-20.4 0-5.4 3.8-9.2 8.6-9.2 4 0 7.2 2.6 9 6.6 1.8-4 5-6.6 9-6.6 4.8 0 8.6 3.8 8.6 9.2C41.6 30 33.4 35.8 24 42Z" fill="#f3a6b8" strokeWidth={3} />
   </Doodle>
 );
-
-/** 지도 검색창 아래의 거르기 버튼. 위가 넓고 아래로 좁아지는 깔때기 */
-export const FilterIcon: TIcon = ({ className }) => (
-  <Doodle className={className}>
-    <path d="M7.4 10.2c11-1 22.2-1 33.2 0L28 25.2v11.6l-8 4.4V25.2Z" fill="#f6cf5f" />
-    <path d="M12.6 14.2c7.6-.6 15.2-.6 22.8 0" stroke="#fffdf8" strokeWidth={2.2} />
-  </Doodle>
-);

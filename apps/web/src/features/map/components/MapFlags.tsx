@@ -6,11 +6,10 @@ import { continueHeading } from "@/features/map/heading";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
 import type { TFoodEatenFilter } from "@/features/foods/foods";
 import { MyLocationDot } from "./mapMarkers";
-import { FilterIcon, FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { CheckIcon, cx } from "@/shared/ui/ui";
-import { DoodleButton } from "@/features/pet/components/PetIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
@@ -23,19 +22,13 @@ export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "sche
 export type TMapLayers = Record<TMapLayer, boolean>;
 
 const LAYERS: { id: TMapLayer; label: string }[] = [
-  { id: "travel", label: "상대방 찾아가기" },
-  { id: "flag", label: "깃발 꽂기" },
+  { id: "travel", label: "찾아가기" },
+  { id: "flag", label: "깃발" },
   { id: "food", label: "먹도감" },
   { id: "schedule", label: "일정" },
 ];
 
 const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: SneakerIcon, flag: FlagIcon, food: FoodBookIcon, schedule: ScheduleDoodleIcon };
-
-const CheckBox = ({ isOn }: { isOn: boolean }) => (
-  <span aria-hidden className={cx("flex size-5 shrink-0 items-center justify-center rounded-md border-2", isOn ? "border-ink bg-ink text-card" : "border-line")}>
-    {isOn && <CheckIcon className="size-3.5" />}
-  </span>
-);
 
 const ChevronDownIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 12 12" aria-hidden className={className}>
@@ -43,7 +36,14 @@ const ChevronDownIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const POPOVER_CLASS = "w-48 rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]";
+const HideIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden className={className}>
+    <path d="M3 12c3-5 6-7 9-7s6 2 9 7c-3 5-6 7-9 7s-6-2-9-7Z" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" />
+    <path d="M4.5 19.5 19.5 4.5" stroke="#e8695a" strokeWidth={2} strokeLinecap="round" />
+  </svg>
+);
+
+const POPOVER_WIDTH = 208;
 
 export interface ILayerFilterOption {
   id: string;
@@ -52,7 +52,7 @@ export interface ILayerFilterOption {
   count: number;
 }
 
-/** 레이어 한 줄 밑에 펼쳐 고르는 거르기. 고른 것 중 하나라도 맞는 것만 보여 주고, 아무것도 안 골랐으면 모두 보여 준다 */
+/** 칩을 눌러 여는 거르기. 고른 것 중 하나라도 맞는 것만 보여 주고, 아무것도 안 골랐으면 모두 보여 준다 */
 export interface ILayerFilter {
   options: readonly ILayerFilterOption[];
   picked: readonly string[];
@@ -60,12 +60,18 @@ export interface ILayerFilter {
   onClear: () => void;
 }
 
+/** 거르는 중이면 칩 이름을 고른 것으로 바꾼다. 하나면 그 이름, 여럿이면 레이어 이름 뒤에 개수를 붙인다 */
+const chipLabel = (label: string, filter: ILayerFilter | undefined) => {
+  const picked = filter?.picked ?? [];
+  if (picked.length === 1) return filter?.options.find(option => option.id === picked[0])?.label ?? label;
+  return picked.length > 1 ? `${label} ${picked.length}` : label;
+};
+
 /**
- * 지도 검색창 오른쪽의 거르기 버튼. 누르면 아래로 팝오버를 펼쳐 찾아가기, 깃발, 먹도감, 일정을 하나씩 켜고 끈다.
- * 버튼 아래 가장자리에 켜 둔 것의 아이콘을 뱃지로 겹쳐 달아서 지금 무엇을 보는지 보여 준다.
- * 거르기가 있는 줄은 오른쪽 화살표로 그 밑을 펼쳐 고른다. 여러 개 켜면 겹쳐 본다. 실이 없으면 찾아가기는 빼고 보여 준다
+ * 지도 검색창 아래에 늘어놓는 찾아가기, 깃발, 먹도감, 일정 칩. 꺼진 칩은 누르면 켜고, 켜진 칩은 누르면 끈다.
+ * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 실이 없으면 찾아가기는 빼고 보여 준다
  */
-export const MapLayerToggle = ({
+export const MapLayerChips = ({
   layers,
   shown,
   filters,
@@ -76,128 +82,113 @@ export const MapLayerToggle = ({
   filters: Partial<Record<TMapLayer, ILayerFilter>>;
   onToggle: (layer: TMapLayer) => void;
 }) => {
-  const [isOpen, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState<readonly TMapLayer[]>([]);
+  const [opened, setOpened] = useState<{ id: TMapLayer; left: number }>();
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, isOpen, () => setOpen(false));
+  useDismiss(ref, opened !== undefined, () => setOpened(undefined), { escape: true });
   const items = LAYERS.filter(({ id }) => shown.includes(id));
-  const onLabels = items.filter(({ id }) => layers[id]).map(({ label }) => label);
-  const isFiltering = (id: TMapLayer) => layers[id] && (filters[id]?.picked.length ?? 0) > 0;
-  const hasFilterRow = items.some(({ id }) => filters[id]);
-  const open = () => {
-    // 거르는 중인 줄은 펼친 채로 열어서 무엇으로 거르는지 바로 보이게 한다.
-    setExpanded(items.filter(({ id }) => isFiltering(id)).map(({ id }) => id));
-    setOpen(true);
+  const openedFilter = opened && layers[opened.id] ? filters[opened.id] : undefined;
+  const openedLabel = LAYERS.find(({ id }) => id === opened?.id)?.label;
+
+  const press = (id: TMapLayer, chip: HTMLElement) => {
+    if (layers[id] && filters[id]) {
+      if (opened?.id === id) {
+        setOpened(undefined);
+        return;
+      }
+      // 칩 줄은 옆으로 넘어가서 목록이 잘리지 않게 줄 밖에 두고, 칩 왼쪽에 맞추되 오른쪽 끝은 넘지 않게 한다.
+      const box = ref.current?.getBoundingClientRect();
+      const rect = chip.getBoundingClientRect();
+      const left = box ? Math.max(0, Math.min(rect.left - box.left, box.width - POPOVER_WIDTH)) : 0;
+      setOpened({ id, left });
+      return;
+    }
+    setOpened(undefined);
+    onToggle(id);
   };
+
   return (
-    <div ref={ref} data-map-block className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 flex flex-col items-end gap-2">
-      <div className="relative">
-        <DoodleButton
-          label={`지도에 보일 것, ${onLabels.join(", ")} 켜짐${items.some(({ id }) => isFiltering(id)) ? ", 거르는 중" : ""}`}
-          aria-haspopup="dialog"
-          aria-expanded={isOpen}
-          onClick={() => (isOpen ? setOpen(false) : open())}
-          className="size-10!"
-        >
-          <FilterIcon className="size-6" />
-        </DoodleButton>
-        {onLabels.length > 0 && (
-          // 버튼 이름에 켜 둔 것이 이미 들어 있어서 화면 읽기에서는 뺀다. 누르는 것은 아래 버튼이 받는다.
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-px rounded-full border-[1.5px] border-[#2d2b28] bg-white px-0.5 py-px"
-          >
-            {items
-              .filter(({ id }) => layers[id])
-              .map(({ id }) => {
-                const Icon = LAYER_ICONS[id];
-                return (
-                  <span key={id} className="relative">
-                    <Icon className="size-3.5" />
-                    {isFiltering(id) && <span className="absolute -top-px -right-px size-1.5 rounded-full bg-[#2d2b28]" />}
-                  </span>
-                );
-              })}
-          </span>
-        )}
+    <div ref={ref} className="relative">
+      <div
+        data-map-block
+        onScroll={() => setOpened(undefined)}
+        className="-mx-3 flex w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map(({ id, label }) => {
+          const Icon = LAYER_ICONS[id];
+          const filter = filters[id];
+          const isOn = layers[id];
+          const isFiltering = isOn && (filter?.picked.length ?? 0) > 0;
+          const opensList = isOn && filter !== undefined;
+          const name = chipLabel(label, filter);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={opensList ? undefined : isOn}
+              aria-haspopup={opensList ? "dialog" : undefined}
+              aria-expanded={opensList ? opened?.id === id : undefined}
+              aria-label={opensList ? `${label} 거르기${isFiltering ? `, ${name}만 보는 중` : ""}` : undefined}
+              onClick={event => press(id, event.currentTarget)}
+              // 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다.
+              className={cx(
+                "flex h-9 shrink-0 items-center gap-1 rounded-full border-[1.5px] pr-3 pl-1.5 text-[0.8rem] font-bold whitespace-nowrap shadow-[0_1px_3px_rgb(0_0_0/0.18)] active:scale-95",
+                isOn ? "border-[#2d2b28] text-[#2d2b28]" : "border-dashed border-[#8a857c] bg-white/70 text-[#5f5b55]",
+                isOn && (isFiltering ? "bg-[#dbe7fd]" : "bg-white"),
+                opensList && "pr-2",
+              )}
+            >
+              <Icon className={cx("size-5 shrink-0", !isOn && "opacity-45")} />
+              {name}
+              {opensList && <ChevronDownIcon className={cx("size-3 transition-transform duration-200 motion-reduce:transition-none", opened?.id === id && "rotate-180")} />}
+            </button>
+          );
+        })}
       </div>
-      {isOpen && (
-        <div role="dialog" aria-label="지도에 보일 것" className={cx(POPOVER_CLASS, "w-60 origin-top-right animate-[popover-in_180ms_ease-out] motion-reduce:animate-none")}>
-          {items.map(({ id, label }) => {
-            const Icon = LAYER_ICONS[id];
-            const filter = filters[id];
-            const isExpanded = filter !== undefined && expanded.includes(id);
+      {opened && openedFilter && (
+        <div
+          data-map-block
+          role="dialog"
+          aria-label={`${openedLabel} 거르기`}
+          style={{ left: opened.left, width: POPOVER_WIDTH }}
+          className="absolute top-full mt-1 origin-top-left animate-[popover-in_180ms_ease-out] rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
+        >
+          {openedFilter.options.map(option => {
+            const isPicked = openedFilter.picked.includes(option.id);
             return (
-              <div key={id}>
-                <div className={cx("flex items-center rounded-xl", layers[id] && "bg-paper")}>
-                  <button
-                    type="button"
-                    aria-pressed={layers[id]}
-                    onClick={() => onToggle(id)}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-2 text-left text-[0.9rem] font-bold active:opacity-60"
-                  >
-                    <Icon className="size-6 shrink-0" />
-                    <span className="min-w-0 flex-1">{label}</span>
-                    <CheckBox isOn={layers[id]} />
-                  </button>
-                  {filter ? (
-                    <button
-                      type="button"
-                      aria-label={`${label} 거르기`}
-                      aria-expanded={isExpanded}
-                      onClick={() => setExpanded(previous => (previous.includes(id) ? previous.filter(other => other !== id) : [...previous, id]))}
-                      className="relative mx-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:bg-line"
-                    >
-                      <ChevronDownIcon className={cx("size-3.5 transition-transform duration-200 motion-reduce:transition-none", isExpanded && "rotate-180")} />
-                      {isFiltering(id) && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-[#2d2b28]" />}
-                    </button>
-                  ) : (
-                    hasFilterRow && <span aria-hidden className="mx-1 size-8 shrink-0" />
-                  )}
-                </div>
-                {filter && (
-                  // 높이를 grid 줄로 0에서 내용만큼 늘려서, 높이를 몰라도 펼치는 모습이 부드럽다.
-                  <div
-                    inert={!isExpanded}
-                    className={cx("grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none", isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="flex flex-col py-1 pl-6">
-                        {filter.options.map(option => {
-                          const isPicked = filter.picked.includes(option.id);
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              aria-pressed={isPicked}
-                              onClick={() => {
-                                filter.onToggle(option.id);
-                                // 꺼 둔 레이어를 거르면 거른 결과가 보이게 켠다.
-                                if (!layers[id]) onToggle(id);
-                              }}
-                              className="flex items-center gap-2 rounded-lg px-2 py-1 text-left text-[0.85rem] font-bold active:opacity-60"
-                            >
-                              <option.Icon className="size-4 shrink-0" />
-                              <span className="min-w-0 flex-1">{option.label}</span>
-                              <span className="text-[0.8rem] font-normal text-muted tabular-nums">{option.count}</span>
-                              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
-                                {isPicked && <CheckIcon className="size-4" />}
-                              </span>
-                            </button>
-                          );
-                        })}
-                        {filter.picked.length > 0 && (
-                          <button type="button" onClick={filter.onClear} className="rounded-lg px-2 py-1 text-left text-[0.8rem] text-muted active:opacity-60">
-                            모두 보기
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={isPicked}
+                onClick={() => openedFilter.onToggle(option.id)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.85rem] font-bold active:opacity-60"
+              >
+                <option.Icon className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1">{option.label}</span>
+                <span className="text-[0.8rem] font-normal text-muted tabular-nums">{option.count}</span>
+                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
+                  {isPicked && <CheckIcon className="size-4" />}
+                </span>
+              </button>
             );
           })}
+          {openedFilter.picked.length > 0 && (
+            <button type="button" onClick={openedFilter.onClear} className="w-full rounded-lg px-2 py-1 text-left text-[0.8rem] text-muted active:opacity-60">
+              모두 보기
+            </button>
+          )}
+          <div className="mt-1 border-t border-line pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpened(undefined);
+                onToggle(opened.id);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.85rem] font-bold active:opacity-60"
+            >
+              <HideIcon className="size-4 shrink-0" />
+              지도에서 숨기기
+            </button>
+          </div>
         </div>
       )}
     </div>

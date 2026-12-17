@@ -30,7 +30,7 @@ import { useMyPosition } from "@/features/map/myPosition";
 import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerToggle, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
@@ -1329,11 +1329,9 @@ export const MapPage = ({
             )}
           </div>
         )}
-        {isMapReady && !notice && <MapLayerToggle layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />}
         {isMapReady && !notice ? (
           <MapSearch
             isOpen={isSearchOpen}
-            hasFilter
             onOpen={openSearch}
             onClose={() => setSearchOpen(false)}
             query={searchQuery}
@@ -1352,7 +1350,9 @@ export const MapPage = ({
             near={myPosition}
             nearStatus={positionStatus}
             onAskNear={() => void requestPosition()}
-          />
+          >
+            <MapLayerChips layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />
+          </MapSearch>
         ) : (
           <div ref={backRef} data-map-block data-map-logo className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10">
             <DoodleButton label="나가기" onClick={goBack} className="size-10!">

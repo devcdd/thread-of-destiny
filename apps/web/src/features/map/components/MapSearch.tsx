@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { searchPlaces, shownFlags } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
@@ -109,15 +109,15 @@ export interface IMapSearchProps {
   near: ILatLng | undefined;
   nearStatus: TPositionStatus;
   onAskNear: () => void;
-  /** 오른쪽에 필터 버튼이 붙어 있다. 검색 화면을 열면 버튼이 가려져서 그때는 끝까지 늘린다 */
-  hasFilter: boolean;
+  /** 검색창 아래에 붙이는 줄. 검색 화면을 열면 가려서 숨긴다 */
+  children?: ReactNode;
 }
 
 /**
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
-export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, hasFilter }: IMapSearchProps) => {
+export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
   const [results, setResults] = useState<IPlace[]>();
   const [searched, setSearched] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
@@ -179,52 +179,56 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
 
   return (
     <>
-      <div ref={barRef} data-map-block data-map-logo className={cx("absolute left-3 z-40 flex items-center gap-2", TOP, hasFilter && !isOpen ? "right-[3.75rem]" : "right-3")}>
-        <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0">
-          {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
-        </DoodleButton>
-        {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
-        <div className="relative flex h-10 min-w-0 flex-1 items-center pr-1.5 pl-4 text-[#2d2b28] drop-shadow-sm">
-          <DoodlePill />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            maxLength={QUERY_MAX}
-            enterKeyHint="search"
-            aria-label="장소 찾기"
-            placeholder={isOpen ? (hasNear ? "가게 이름이나 주소" : "주소나 장소 이름") : "장소나 주소를 찾아보세요"}
-            onFocus={() => {
-              if (!isOpen) onOpen();
-            }}
-            onChange={event => onQueryChange(event.target.value)}
-            onKeyDown={event => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (text && !isBusy) void search(text);
-            }}
-            // 손그림 알약 안에 네모난 포커스 고리가 생기지 않게 끈다. 검색 화면이 열리는 것으로 포커스가 보인다.
-            className="relative h-full min-w-0 flex-1 bg-transparent font-bold outline-none placeholder:font-normal placeholder:text-[#8a857c] focus-visible:shadow-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query ? (
-            <button
-              type="button"
-              aria-label="찾는 말 지우기"
-              onClick={() => {
-                onQueryChange("");
-                setResults(undefined);
-                if (isOpen) inputRef.current?.focus();
+      {/* 아래 줄까지 감싸서, 앱의 지도 로고와 지도 맞추기가 아래 줄 밑을 쓴다. */}
+      <div ref={barRef} data-map-logo className={cx("absolute right-3 left-3 z-40 flex flex-col gap-1", TOP)}>
+        <div data-map-block className="flex items-center gap-2">
+          <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0">
+            {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
+          </DoodleButton>
+          {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
+          <div className="relative flex h-10 min-w-0 flex-1 items-center pr-1.5 pl-4 text-[#2d2b28] drop-shadow-sm">
+            <DoodlePill />
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              maxLength={QUERY_MAX}
+              enterKeyHint="search"
+              aria-label="장소 찾기"
+              placeholder={isOpen ? (hasNear ? "가게 이름이나 주소" : "주소나 장소 이름") : "장소나 주소를 찾아보세요"}
+              onFocus={() => {
+                if (!isOpen) onOpen();
               }}
-              className="relative flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
-            >
-              <ClearIcon />
-            </button>
-          ) : (
-            <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center">
-              <SearchIcon />
-            </span>
-          )}
+              onChange={event => onQueryChange(event.target.value)}
+              onKeyDown={event => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (text && !isBusy) void search(text);
+              }}
+              // 손그림 알약 안에 네모난 포커스 고리가 생기지 않게 끈다. 검색 화면이 열리는 것으로 포커스가 보인다.
+              className="relative h-full min-w-0 flex-1 bg-transparent font-bold outline-none placeholder:font-normal placeholder:text-[#8a857c] focus-visible:shadow-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="찾는 말 지우기"
+                onClick={() => {
+                  onQueryChange("");
+                  setResults(undefined);
+                  if (isOpen) inputRef.current?.focus();
+                }}
+                className="relative flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
+              >
+                <ClearIcon />
+              </button>
+            ) : (
+              <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center">
+                <SearchIcon />
+              </span>
+            )}
+          </div>
         </div>
+        {!isOpen && children}
       </div>
       {isOpen && (
         // 앱 지도는 웹뷰 아래에 있어서, 지도를 덮는 화면이라는 것을 aria-modal로 알려 손짓을 지도로 넘기지 않게 한다.
