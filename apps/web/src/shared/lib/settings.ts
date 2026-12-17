@@ -32,6 +32,7 @@ const MAP_LAYERS_KEY = "tod.mapLayers";
 const FLAG_COLOR_KEY = "tod.flagColor";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
+const LIVE_SHARE_KEY = "tod.liveShareWhileMap";
 
 const read = storage.get;
 const write = storage.set;
@@ -40,6 +41,11 @@ const write = storage.set;
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+
+/** 지도를 쓰는 동안 위치 공유를 허용해 두었는지. 허용해 두었으면 지도를 열 때 묻지 않고 바로 상대에게 위치를 보여 준다 */
+export const isLiveShareAllowed = () => read(LIVE_SHARE_KEY) === "true";
+
+export const rememberLiveShareAllowed = (allowed: boolean) => write(LIVE_SHARE_KEY, String(allowed));
 
 /** 좋아요를 꾹 누르면 연달아 보낸다는 안내를 이 기기에서 이미 보여 줬는지 */
 export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";

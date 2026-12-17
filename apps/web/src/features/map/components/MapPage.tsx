@@ -19,7 +19,7 @@ import { useMapState } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, useRemoveFlagMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
-import { useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
+import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, placeName, placeOf, type IMapPlace } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -678,9 +678,9 @@ export const MapPage = ({
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
-  // 위치 공유는 지도 화면에 있는 동안만 켜고, 다시 들어오면 꺼진 채로 시작해서 켤 때마다 묻는다.
+  // 위치 공유는 지도 화면에 있는 동안만 켠다. 지도를 쓰는 동안 허용해 두었으면 열 때 바로 켜고, 아니면 켤 때마다 묻는다.
   const [isSharing, setSharing] = useState(false);
-  const [isAskingShare, setAskingShare] = useState(false);
+  const [shareStep, setShareStep] = useState<"confirm" | "scope">();
   const shareFailedRef = useRef(false);
   useLiveShare(isSharing, myPosition, myHeading, error => {
     // 걷는 동안 실패가 이어져도 한 번만 알린다.
@@ -888,14 +888,33 @@ export const MapPage = ({
   };
 
   const partnerLive = mapState?.partnerLive ?? undefined;
+  const startShare = (whileMap: boolean) => {
+    rememberLiveShareAllowed(whileMap);
+    shareFailedRef.current = false;
+    setSharing(true);
+    setShareStep(undefined);
+    haptic("success");
+  };
   const toggleShare = () => {
     if (!isSharing) {
-      setAskingShare(true);
+      setShareStep("confirm");
       return;
     }
     setSharing(false);
-    toast("위치 공유를 멈췄어요");
+    if (isLiveShareAllowed()) {
+      rememberLiveShareAllowed(false);
+      toast("위치 공유를 멈췄어요. 다음에 켤 때 다시 물어볼게요");
+    } else toast("위치 공유를 멈췄어요");
   };
+  const autoSharedRef = useRef(false);
+  useEffect(() => {
+    // 처음 열 때 한 번만 본다. 위치 버튼이 보이는 지도에서만 켜서 끌 방법이 늘 있다.
+    if (autoSharedRef.current || !usesMyPosition || !isLiveShareAllowed()) return;
+    autoSharedRef.current = true;
+    shareFailedRef.current = false;
+    setSharing(true);
+    toast(`지도를 쓰는 동안 ${partnerName}님에게 내 위치를 보여 주고 있어요`);
+  }, []);
 
   const togglePick = <T extends string>(previous: T[], id: T) => (previous.includes(id) ? previous.filter(other => other !== id) : [...previous, id]);
   const layerFilters: Partial<Record<TMapLayer, ILayerFilter>> = {
@@ -1510,18 +1529,32 @@ export const MapPage = ({
           onAskNear={() => void requestPosition()}
         />
       )}
-      {isAskingShare && (
+      {shareStep === "confirm" && (
         <ConfirmDialog
           title="상대방이 내 위치를 볼 수 있어요"
-          description={`지도를 보는 동안 지금 있는 곳과 바라보는 방향이 ${partnerName}님 지도에 실시간으로 보여요. 눈 버튼을 다시 누르거나 지도를 나가면 멈춰요.`}
+          description={`지도를 보는 동안 지금 있는 곳과 바라보는 방향이 ${partnerName}님 지도에 실시간으로 보여요. 눈 버튼을 다시 누르면 멈춰요.`}
           confirmLabel="보여 주기"
-          onConfirm={() => {
-            shareFailedRef.current = false;
-            setSharing(true);
-            haptic("success");
-          }}
-          onClose={() => setAskingShare(false)}
+          onConfirm={() => setShareStep("scope")}
+          // ConfirmDialog는 onConfirm 다음에 onClose를 불러서, 다음 창으로 넘어간 때는 닫지 않는다.
+          onClose={() => setShareStep(step => (step === "confirm" ? undefined : step))}
         />
+      )}
+      {shareStep === "scope" && (
+        <Modal label="위치를 언제 보여 줄까요" onClose={() => setShareStep(undefined)}>
+          <h2 className="text-[1.1rem] font-bold">위치를 언제 보여 줄까요?</h2>
+          <p className="mt-1 text-[0.9rem] break-keep text-muted">
+            한 번만 허용하면 지도를 나갈 때 멈추고 다음에 다시 물어봐요. 지도를 쓰는 동안 허용하면 다음부터는 지도를 열 때 묻지 않고 바로 보여 줘요.
+          </p>
+          <div className="mt-4 flex flex-col gap-2">
+            <Button variant="primary" onClick={() => startShare(true)} className="bg-thread hover:bg-thread/85">
+              지도를 쓰는 동안 허용
+            </Button>
+            <Button onClick={() => startShare(false)}>한 번만 허용</Button>
+            <Button variant="ghost" onClick={() => setShareStep(undefined)}>
+              허용 안 함
+            </Button>
+          </div>
+        </Modal>
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
       {switching && (
