@@ -157,3 +157,11 @@ func TestRunServesUntilCanceled(t *testing.T) {
 		t.Fatal("끈 뒤에는 요청을 받지 않아야 합니다")
 	}
 }
+
+func TestTooManyRequests(t *testing.T) {
+	rec := httptest.NewRecorder()
+	respondError(rec, httptest.NewRequest(http.MethodGet, "/", nil), tooManyRequests(1500*time.Millisecond, "잠시 뒤에"))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "2" {
+		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+}

@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"image"
-	"image/jpeg"
 	"slices"
 	"strings"
 	"testing"
@@ -97,17 +94,5 @@ func TestSeedFoodCategoriesNameSeedFoods(t *testing.T) {
 func TestPushKindsIncludeFood(t *testing.T) {
 	if !slices.Contains(pushKinds, pushFood) {
 		t.Fatal("pushKinds에 food가 없습니다")
-	}
-}
-
-func TestFoodPhotoIsHalfSize(t *testing.T) {
-	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 4000, 3000)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
-	got, err := processPhoto(jpg, foodPhotoSide)
-	if err != nil || got.width != 800 || got.height != 600 {
-		t.Fatalf("먹도감 사진 크기 %dx%d, %v", got.width, got.height, err)
-	}
-	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.thumb))
-	if err != nil || thumb.Width != 480 || thumb.Height != 360 {
-		t.Fatalf("썸네일 %v %v", thumb, err)
 	}
 }

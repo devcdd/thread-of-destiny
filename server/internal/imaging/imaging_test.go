@@ -1,4 +1,4 @@
-package main
+package imaging
 
 import (
 	"bytes"
@@ -98,29 +98,29 @@ func TestOrientRotatesPixels(t *testing.T) {
 func TestProcessPhoto(t *testing.T) {
 	big := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
 	jpg := encode(t, big, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
-	got, err := processPhoto(withOrientation(t, jpg, 6, binary.BigEndian), photoFullSide)
+	got, err := ProcessPhoto(withOrientation(t, jpg, 6, binary.BigEndian), FullSide)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 시계 방향으로 세웠으니 세로 사진이 된다.
-	if got.width != 1200 || got.height != 1600 {
-		t.Fatalf("크기 %dx%d", got.width, got.height)
+	if got.Width != 1200 || got.Height != 1600 {
+		t.Fatalf("크기 %dx%d", got.Width, got.Height)
 	}
-	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.thumb))
+	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb))
 	if err != nil || thumb.Width != 360 || thumb.Height != 480 {
 		t.Fatalf("썸네일 %v %v", thumb, err)
 	}
 
 	small := encode(t, image.NewRGBA(image.Rect(0, 0, 300, 200)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
-	if got, err := processPhoto(small, photoFullSide); err != nil || got.width != 300 || got.height != 200 {
-		t.Fatalf("작은 PNG는 키우지 않는다: %v %v", got.width, err)
+	if got, err := ProcessPhoto(small, FullSide); err != nil || got.Width != 300 || got.Height != 200 {
+		t.Fatalf("작은 PNG는 키우지 않는다: %v %v", got.Width, err)
 	}
 
 	gifBytes := encode(t, image.NewPaletted(image.Rect(0, 0, 10, 10), color.Palette{color.Black}), func(b *bytes.Buffer, m image.Image) error { return gif.Encode(b, m, nil) })
-	if _, err := processPhoto(gifBytes, photoFullSide); err == nil {
+	if _, err := ProcessPhoto(gifBytes, FullSide); err == nil {
 		t.Fatal("GIF는 막아야 한다")
 	}
-	if _, err := processPhoto([]byte("not an image"), photoFullSide); err == nil {
+	if _, err := ProcessPhoto([]byte("not an image"), FullSide); err == nil {
 		t.Fatal("이미지가 아니면 막아야 한다")
 	}
 }
@@ -175,11 +175,23 @@ func TestScaleIntoFillsEdges(t *testing.T) {
 	for i := 0; i < len(src.Pix); i += 4 {
 		copy(src.Pix[i:], []byte{red.R, red.G, red.B, red.A})
 	}
-	dst := resizeToFit(src, photoFullSide)
+	dst := resizeToFit(src, FullSide)
 	b := dst.Bounds()
 	for _, p := range []image.Point{{0, 0}, {b.Max.X - 1, 0}, {0, b.Max.Y - 1}, {b.Max.X - 1, b.Max.Y - 1}, {800, 600}} {
 		if got := dst.RGBAAt(p.X, p.Y); got.R < 250 || got.G > 5 || got.A != 255 {
 			t.Fatalf("%v: %v", p, got)
 		}
+	}
+}
+
+func TestFoodPhotoIsHalfSize(t *testing.T) {
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 4000, 3000)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	got, err := ProcessPhoto(jpg, FoodSide)
+	if err != nil || got.Width != 800 || got.Height != 600 {
+		t.Fatalf("먹도감 사진 크기 %dx%d, %v", got.Width, got.Height, err)
+	}
+	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb))
+	if err != nil || thumb.Width != 480 || thumb.Height != 360 {
+		t.Fatalf("썸네일 %v %v", thumb, err)
 	}
 }

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"thread-of-destiny/server/internal/ratelimit"
 )
 
 type app struct {
@@ -51,11 +53,11 @@ type app struct {
 	// nil이면 애플 토큰을 받아 두지도, 철회하지도 않는다.
 	appleTokens *appleTokenClient
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
-	searchLimiter *rateLimiter
+	searchLimiter *ratelimit.Limiter
 	// 로그인하지 않은 요청이라 사용자로 나눌 수 없어서 전체를 함께 센다. 요청마다 카카오 API를 두 번 부른다.
-	kakaoNativeLimiter *rateLimiter
+	kakaoNativeLimiter *ratelimit.Limiter
 	// 이메일마다 로그인 시도 수를 센다.
-	emailSignInLimiter *rateLimiter
+	emailSignInLimiter *ratelimit.Limiter
 }
 
 func newApp(cfg config, db *pgxpool.Pool) *app {
@@ -68,9 +70,9 @@ func newApp(cfg config, db *pgxpool.Pool) *app {
 		stopping:           make(chan struct{}),
 		photoSlots:         make(chan struct{}, 2),
 		uploadSlots:        make(chan struct{}, 6),
-		searchLimiter:      newRateLimiter(30, time.Minute),
-		kakaoNativeLimiter: newRateLimiter(60, time.Minute),
-		emailSignInLimiter: newRateLimiter(10, 10*time.Minute),
+		searchLimiter:      ratelimit.New(30, time.Minute),
+		kakaoNativeLimiter: ratelimit.New(60, time.Minute),
+		emailSignInLimiter: ratelimit.New(10, 10*time.Minute),
 		kakaoAuthBase:      "https://kauth.kakao.com",
 		kakaoAPIBase:       "https://kapi.kakao.com",
 		kakaoLocalBase:     "https://dapi.kakao.com",

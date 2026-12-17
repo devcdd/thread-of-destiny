@@ -204,7 +204,7 @@ func (a *app) handleSearchLocation(w http.ResponseWriter, r *http.Request) error
 	if a.cfg.KakaoRESTAPIKey == "" {
 		return httpError(http.StatusServiceUnavailable, errLocalSearchOff.Error())
 	}
-	if wait, ok := a.searchLimiter.allow(currentUser(r).ID, time.Now()); !ok {
+	if wait, ok := a.searchLimiter.Allow(currentUser(r).ID, time.Now()); !ok {
 		return tooManyRequests(wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
 	}
 	places, err := a.searchPlaces(r.Context(), query, parseNear(r.URL.Query()))

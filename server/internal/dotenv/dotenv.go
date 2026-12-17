@@ -1,4 +1,5 @@
-package main
+// Package dotenv는 .env 파일을 읽어 환경 변수로 넣는다.
+package dotenv
 
 import (
 	"bufio"
@@ -6,15 +7,15 @@ import (
 	"strings"
 )
 
-// loadDotEnv는 .env 파일의 값을 환경 변수로 넣는다. 셸이나 배포 환경에서 이미 정한 값이 이긴다.
+// Load는 .env 파일의 값을 환경 변수로 넣는다. 셸이나 배포 환경에서 이미 정한 값이 이긴다.
 // 서버는 server 폴더에서 켜지만 설정은 저장소 루트 .env 하나로 모아서 두 곳을 차례로 본다.
-func loadDotEnv(paths ...string) {
+func Load(paths ...string) {
 	for _, path := range paths {
 		file, err := os.Open(path)
 		if err != nil {
 			continue
 		}
-		for key, value := range parseDotEnv(bufio.NewScanner(file)) {
+		for key, value := range parse(bufio.NewScanner(file)) {
 			if _, exists := os.LookupEnv(key); !exists {
 				os.Setenv(key, value)
 			}
@@ -23,7 +24,7 @@ func loadDotEnv(paths ...string) {
 	}
 }
 
-func parseDotEnv(scanner *bufio.Scanner) map[string]string {
+func parse(scanner *bufio.Scanner) map[string]string {
 	values := map[string]string{}
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())

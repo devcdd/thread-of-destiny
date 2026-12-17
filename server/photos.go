@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/imaging"
 )
 
 const photosPerEntry = 2
@@ -90,7 +92,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 		return httpError(http.StatusConflict, errTooManyPhotos.Error())
 	}
 
-	processed, err := a.receivePhoto(w, r, photoFullSide)
+	processed, err := a.receivePhoto(w, r, imaging.FullSide)
 	if err != nil {
 		return err
 	}
@@ -112,7 +114,7 @@ func (a *app) handleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,
-		entryID, processed.width, processed.height, processed.size()).Scan(&id); err != nil {
+		entryID, processed.Width, processed.Height, processed.Size()).Scan(&id); err != nil {
 		return err
 	}
 	if err := a.writePhotoFiles(id, processed); err != nil {
@@ -143,28 +145,28 @@ func (a *app) handleDeletePhoto(w http.ResponseWriter, r *http.Request) error {
 }
 
 // receivePhoto는 본문으로 온 사진 원본을 받아 긴 변 fullSide와 썸네일 두 크기로 줄인다.
-func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (processedPhoto, error) {
+func (a *app) receivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (imaging.Photo, error) {
 	ctx := r.Context()
 	releaseUpload, err := acquire(ctx, a.uploadSlots)
 	if err != nil {
-		return processedPhoto{}, err
+		return imaging.Photo{}, err
 	}
 	defer releaseUpload()
 	data, err := readUpload(w, r)
 	if err != nil {
-		return processedPhoto{}, err
+		return imaging.Photo{}, err
 	}
 	releasePhoto, err := acquire(ctx, a.photoSlots)
 	if err != nil {
-		return processedPhoto{}, err
+		return imaging.Photo{}, err
 	}
 	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
-	processed, err := func() (processedPhoto, error) {
+	processed, err := func() (imaging.Photo, error) {
 		defer releasePhoto()
-		return processPhoto(data, fullSide)
+		return imaging.ProcessPhoto(data, fullSide)
 	}()
 	if err != nil {
-		return processedPhoto{}, badRequest(err)
+		return imaging.Photo{}, badRequest(err)
 	}
 	return processed, nil
 }
@@ -186,12 +188,12 @@ func acquire(ctx context.Context, slots chan struct{}) (release func(), err erro
 // readUpload는 사진 원본 본문을 읽는다. Content-Length만큼 미리 잡아서 io.ReadAll처럼 버퍼를 두 배씩 늘리지 않는다.
 func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	var buf bytes.Buffer
-	if n := r.ContentLength; n > 0 && n <= photoMaxBytes {
+	if n := r.ContentLength; n > 0 && n <= imaging.MaxBytes {
 		buf.Grow(int(n) + bytes.MinRead)
 	}
-	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, photoMaxBytes))
+	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, imaging.MaxBytes))
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return nil, httpError(http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", photoMaxBytes>>20))
+		return nil, httpError(http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", imaging.MaxBytes>>20))
 	}
 	if err != nil {
 		return nil, httpError(http.StatusBadRequest, "사진을 받지 못했습니다. 다시 올려 주세요")
@@ -214,8 +216,8 @@ func (a *app) respondEntry(w http.ResponseWriter, r *http.Request, e entry) erro
 
 func (a *app) photoPath(name string) string { return filepath.Join(a.cfg.PhotoDir, name) }
 
-func (a *app) writePhotoFiles(id string, p processedPhoto) error {
-	for name, data := range map[string][]byte{id + ".jpg": p.full, id + "_thumb.jpg": p.thumb} {
+func (a *app) writePhotoFiles(id string, p imaging.Photo) error {
+	for name, data := range map[string][]byte{id + ".jpg": p.Full, id + "_thumb.jpg": p.Thumb} {
 		if err := writeFile(a.photoPath(name), data); err != nil {
 			a.removePhotoFiles(id)
 			return err

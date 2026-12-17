@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"thread-of-destiny/server/internal/imaging"
 )
 
 const (
@@ -315,7 +317,7 @@ func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	if !eaten {
 		return httpError(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있습니다")
 	}
-	processed, err := a.receivePhoto(w, r, foodPhotoSide)
+	processed, err := a.receivePhoto(w, r, imaging.FoodSide)
 	if err != nil {
 		return err
 	}
@@ -329,7 +331,7 @@ func (a *app) handlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`,
-		id, coupleID, processed.width, processed.height, processed.size()), &oldPhotoID)
+		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
 	if err != nil {
 		return foodError(err)
 	}

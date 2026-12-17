@@ -89,7 +89,7 @@ func (a *app) handleEmailSignIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	email := normalizeEmail(body.Email)
 	// 한 계정의 비밀번호를 계속 넣어 보는 것을 막는다. IP마다 막는 일은 nginx가 한다.
-	if wait, ok := a.emailSignInLimiter.allow(email, a.now()); !ok {
+	if wait, ok := a.emailSignInLimiter.Allow(email, a.now()); !ok {
 		return tooManyRequests(wait, "로그인을 너무 많이 시도했습니다. 잠시 뒤 다시 해 주세요")
 	}
 	var (

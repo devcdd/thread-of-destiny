@@ -1,13 +1,14 @@
-package main
+// Package ratelimit은 서버 한 대의 메모리에서 도는 요청 제한기다.
+package ratelimit
 
 import (
 	"sync"
 	"time"
 )
 
-// rateLimiter는 키(보통 사용자 id)마다 window 안에 limit번까지만 허락한다. 서버 한 대에서만 도는 메모리 제한이라
+// Limiter는 키(보통 사용자 id)마다 window 안에 limit번까지만 허락한다. 서버 한 대에서만 도는 메모리 제한이라
 // 다시 켜면 처음부터 센다. nginx의 IP 제한과 달리 같은 사람이 여러 기기나 IP로 두드려도 막는다.
-type rateLimiter struct {
+type Limiter struct {
 	limit  int
 	window time.Duration
 
@@ -15,13 +16,14 @@ type rateLimiter struct {
 	hits map[string][]time.Time
 }
 
-func newRateLimiter(limit int, window time.Duration) *rateLimiter {
-	return &rateLimiter{limit: limit, window: window, hits: map[string][]time.Time{}}
+// New는 키마다 window 안에 limit번까지 허락하는 제한기를 만든다.
+func New(limit int, window time.Duration) *Limiter {
+	return &Limiter{limit: limit, window: window, hits: map[string][]time.Time{}}
 }
 
-// allow는 이번 요청을 셀 수 있으면 세고 true를, 넘쳤으면 다음에 될 때까지 남은 시간과 false를 돌려준다.
+// Allow는 이번 요청을 셀 수 있으면 세고 true를, 넘쳤으면 다음에 될 때까지 남은 시간과 false를 돌려준다.
 // nil이면 막지 않는다. 테스트가 만드는 app에는 제한기가 없다.
-func (l *rateLimiter) allow(key string, now time.Time) (time.Duration, bool) {
+func (l *Limiter) Allow(key string, now time.Time) (time.Duration, bool) {
 	if l == nil {
 		return 0, true
 	}

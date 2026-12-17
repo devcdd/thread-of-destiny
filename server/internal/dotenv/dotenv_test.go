@@ -1,4 +1,4 @@
-package main
+package dotenv
 
 import (
 	"bufio"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestParseDotEnv(t *testing.T) {
-	got := parseDotEnv(bufio.NewScanner(strings.NewReader(`
+	got := parse(bufio.NewScanner(strings.NewReader(`
 # 주석
 ADDR=:8080
 export JWT_SECRET="a b=c"

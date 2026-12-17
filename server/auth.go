@@ -712,7 +712,7 @@ func (a *app) handleKakaoNative(w http.ResponseWriter, r *http.Request) error {
 	if err := readJSON(r, &body, 1<<14); err != nil || body.AccessToken == "" {
 		return httpError(http.StatusBadRequest, "accessToken이 필요합니다")
 	}
-	if wait, ok := a.kakaoNativeLimiter.allow("all", time.Now()); !ok {
+	if wait, ok := a.kakaoNativeLimiter.Allow("all", time.Now()); !ok {
 		return tooManyRequests(wait, "로그인 요청이 몰렸어요. 잠시 뒤에 다시 해 주세요")
 	}
 	ctx := r.Context()

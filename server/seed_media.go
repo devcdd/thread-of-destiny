@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/imaging"
 )
 
 // 1.9초짜리 도미솔 소리. 개발용 음성 댓글이 모두 이 파일을 쓴다.
@@ -64,13 +66,13 @@ func (a *app) seedMedia(ctx context.Context, tx pgx.Tx, ids map[string]string) e
 		if err != nil {
 			return err
 		}
-		processed, err := processPhoto(data, photoFullSide)
+		processed, err := imaging.ProcessPhoto(data, imaging.FullSide)
 		if err != nil {
 			return err
 		}
 		var id string
 		if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes, created_at) values ($1, $2, $3, $4, now() - $5 * interval '1 minute') returning id::text`,
-			entryID, processed.width, processed.height, processed.size(), i).Scan(&id); err != nil {
+			entryID, processed.Width, processed.Height, processed.Size(), i).Scan(&id); err != nil {
 			return err
 		}
 		if err := a.writePhotoFiles(id, processed); err != nil {

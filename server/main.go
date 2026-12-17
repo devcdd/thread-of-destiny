@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"thread-of-destiny/server/internal/dotenv"
 )
 
 //go:embed schema.sql
@@ -43,7 +45,7 @@ func run(ctx context.Context, args []string, stdin io.Reader) error {
 		return err
 	}
 
-	loadDotEnv(".env", "../.env")
+	dotenv.Load(".env", "../.env")
 	cfg, err := loadConfig()
 	if err != nil {
 		return err

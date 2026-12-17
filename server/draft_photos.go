@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/imaging"
 )
 
 // 글을 남기기 전에 미리 올려 둔 사진. 글을 쓰는 동안 올려 두면 남길 때 사진을 기다리지 않아도 된다.
@@ -82,7 +84,7 @@ func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) error 
 	} else if full != "" {
 		return httpError(http.StatusConflict, full)
 	}
-	processed, err := a.receivePhoto(w, r, photoFullSide)
+	processed, err := a.receivePhoto(w, r, imaging.FullSide)
 	if err != nil {
 		return err
 	}
@@ -101,9 +103,9 @@ func (a *app) handleAddDraftPhoto(w http.ResponseWriter, r *http.Request) error 
 	} else if full != "" {
 		return httpError(http.StatusConflict, full)
 	}
-	p := photo{Width: processed.width, Height: processed.height}
+	p := photo{Width: processed.Width, Height: processed.Height}
 	if err := tx.QueryRow(ctx, `insert into draft_photos (user_id, day, width, height, bytes) values ($1, $2, $3, $4, $5) returning id::text`,
-		u.ID, target, processed.width, processed.height, processed.size()).Scan(&p.ID); err != nil {
+		u.ID, target, processed.Width, processed.Height, processed.Size()).Scan(&p.ID); err != nil {
 		return err
 	}
 	if err := a.writePhotoFiles(p.ID, processed); err != nil {
