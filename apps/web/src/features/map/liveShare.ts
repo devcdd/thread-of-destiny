@@ -32,6 +32,7 @@ export const useLiveShare = (
   const latestRef = useRef<TLive>(undefined);
   latestRef.current = position && { lat: position.lat, lng: position.lng, heading };
   const sentRef = useRef<TLive & { at: number }>(undefined);
+  const claimedRef = useRef(false);
   const trailingRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onErrorRef = useLatestRef(onError);
   const onSentRef = useLatestRef(onSent);
@@ -54,8 +55,11 @@ export const useLiveShare = (
       }
     }
     sentRef.current = { ...latest, at: now };
-    shareLive(latest).then(
-      () => onSentRef.current?.(latest),
+    shareLive(latest, !claimedRef.current).then(
+      () => {
+        claimedRef.current = true;
+        onSentRef.current?.(latest);
+      },
       error => onErrorRef.current(error),
     );
   });
@@ -66,6 +70,7 @@ export const useLiveShare = (
 
   useEffect(() => {
     if (!isSharing) return;
+    claimedRef.current = false;
     sendRef.current(true);
     const beat = setInterval(() => sendRef.current(true), HEARTBEAT_MS);
     return () => {

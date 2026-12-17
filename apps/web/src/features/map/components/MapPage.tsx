@@ -42,6 +42,7 @@ import { WeatherBadge } from "./WeatherBadge";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
+import { ApiError } from "@/shared/api/client";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useNow } from "@/shared/hooks/useNow";
 
@@ -692,6 +693,11 @@ export const MapPage = ({
     myPosition,
     myHeading,
     error => {
+      if (error instanceof ApiError && error.status === 409) {
+        setSharing(false);
+        toast("다른 기기에서 위치 공유를 켜서 여기서는 멈췄어요");
+        return;
+      }
       // 걷는 동안 실패가 이어져도 한 번만 알린다.
       if (shareFailedRef.current) return;
       shareFailedRef.current = true;

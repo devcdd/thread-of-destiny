@@ -563,6 +563,8 @@ create table if not exists live_locations (
     heading double precision,
     updated_at timestamptz not null
 );
+-- 공유 위치를 보내는 화면(X-Client-Id). 같은 사람이 여러 기기에서 켜면 마지막으로 켠 화면 것만 받는다.
+alter table live_locations add column if not exists device_id text not null default '';
 -- 상대가 나에게 한 일(콕 찌르기, 선물, 상태, 글과 댓글 같은 것)을 머리줄 종 목록에 보여 준다. 푸시와 같은 문구를 쓰고 사람마다 최근 inboxKept개만 둔다.
 create table if not exists inbox_items (
     id uuid primary key default gen_random_uuid(),

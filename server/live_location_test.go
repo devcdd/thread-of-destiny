@@ -11,7 +11,13 @@ import (
 
 func liveRequest(t *testing.T, a *app, u user, method, body string) int {
 	t.Helper()
+	return liveRequestFrom(t, a, u, "", method, body)
+}
+
+func liveRequestFrom(t *testing.T, a *app, u user, device, method, body string) int {
+	t.Helper()
 	r := httptest.NewRequest(method, "/api/map/live", strings.NewReader(body))
+	r.Header.Set("X-Client-Id", device)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, u))
 	rec := httptest.NewRecorder()
 	if method == http.MethodDelete {
@@ -84,5 +90,51 @@ func TestLiveLocation(t *testing.T) {
 	}
 	if state, _ := a.mapStateOf(context.Background(), a.db, partner); state.PartnerLive != nil {
 		t.Fatalf("멈춘 뒤에도 위치가 남았다: %+v", state.PartnerLive)
+	}
+}
+
+func TestLiveLocationLastStartedDeviceWins(t *testing.T) {
+	a := newDBApp(t)
+	now := time.Now()
+	a.now = func() time.Time { return now }
+	me, partner := newTestCouple(t, a)
+	partnerLat := func() float64 {
+		t.Helper()
+		state, err := a.mapStateOf(context.Background(), a.db, partner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state.PartnerLive == nil {
+			return 0
+		}
+		return state.PartnerLive.Lat
+	}
+
+	if code := liveRequestFrom(t, a, me, "phone", http.MethodPut, `{"lat":37.5,"lng":127,"start":true}`); code != http.StatusNoContent {
+		t.Fatalf("처음 켠 기기의 위치를 받지 못했다: %d", code)
+	}
+	if code := liveRequestFrom(t, a, me, "tablet", http.MethodPut, `{"lat":35.1,"lng":129,"start":true}`); code != http.StatusNoContent {
+		t.Fatalf("나중에 켠 기기가 공유를 가져가지 못했다: %d", code)
+	}
+	if code := liveRequestFrom(t, a, me, "phone", http.MethodPut, `{"lat":37.6,"lng":127}`); code != http.StatusConflict {
+		t.Fatalf("공유를 빼앗긴 기기의 위치는 409여야 한다: %d", code)
+	}
+	if lat := partnerLat(); lat != 35.1 {
+		t.Fatalf("마지막으로 켠 기기의 위치가 보여야 한다: %v", lat)
+	}
+	if code := liveRequestFrom(t, a, me, "phone", http.MethodDelete, ""); code != http.StatusNoContent {
+		t.Fatalf("멈추기가 실패했다: %d", code)
+	}
+	if lat := partnerLat(); lat != 35.1 {
+		t.Fatalf("빼앗긴 기기가 멈춰도 다른 기기의 공유는 남아야 한다: %v", lat)
+	}
+	if code := liveRequestFrom(t, a, me, "tablet", http.MethodPut, `{"lat":35.2,"lng":129}`); code != http.StatusNoContent {
+		t.Fatalf("공유 중인 기기의 다음 위치를 받지 못했다: %d", code)
+	}
+	if code := liveRequestFrom(t, a, me, "tablet", http.MethodDelete, ""); code != http.StatusNoContent {
+		t.Fatalf("멈추기가 실패했다: %d", code)
+	}
+	if lat := partnerLat(); lat != 0 {
+		t.Fatalf("공유 중인 기기가 멈추면 위치가 지워져야 한다: %v", lat)
 	}
 }

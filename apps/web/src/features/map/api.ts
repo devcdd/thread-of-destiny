@@ -140,8 +140,9 @@ export interface ILiveLocation extends ILatLng {
 }
 
 /** 내 지금 위치를 상대 지도에 보여 준다. 공유를 켠 동안 위치가 바뀌거나 1분이 지날 때마다 보낸다 */
-export const shareLive = (at: ILatLng & { heading?: number }) =>
-  request<void>("/api/map/live", { method: "PUT", body: JSON.stringify({ lat: at.lat, lng: at.lng, heading: at.heading ?? null }) });
+/** start는 공유를 켠 뒤 처음 보낼 때 붙인다. 같은 사람이 다른 기기에서 켜 둔 공유를 이 화면이 가져간다. 다른 기기가 가져갔으면 409로 실패한다 */
+export const shareLive = (at: ILatLng & { heading?: number }, start: boolean) =>
+  request<void>("/api/map/live", { method: "PUT", body: JSON.stringify({ lat: at.lat, lng: at.lng, heading: at.heading ?? null, start }) });
 
 /** 위치 공유를 멈춘다. 서버도 2분 넘게 새 위치가 없으면 지운다 */
 export const stopLive = () => request<void>("/api/map/live", { method: "DELETE" });

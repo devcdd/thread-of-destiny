@@ -51,13 +51,17 @@ func partnerLiveOf(ctx context.Context, q mapQueryer, u user, now time.Time) (*l
 	return &l, nil
 }
 
+var errLiveTakenOver = errors.New("다른 기기에서 위치 공유를 켰습니다")
+
 // PUT /api/map/live — 내 지금 위치를 상대에게 보여 준다. 앱이 지도 화면에서 공유를 켠 동안 보낸다.
+// 공유를 켠 뒤 처음 보내는 위치는 start를 붙여 이 화면이 공유를 가져간다. 그 뒤로는 가져간 화면의 위치만 받고, 다른 화면이 가져갔으면 409를 돌려준다.
 // 상대 화면에는 변경 스트림으로 좌표를 바로 보낸다. 스트림이 없는 화면을 위해 공유를 처음 켤 때만 지도 번호를 올린다.
 func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Lat     float64  `json:"lat"`
 		Lng     float64  `json:"lng"`
 		Heading *float64 `json:"heading"`
+		Start   bool     `json:"start"`
 	}
 	if err := readJSON(r, &body, 1<<10); err != nil {
 		writeError(w, http.StatusBadRequest, "요청을 읽지 못했습니다")
@@ -75,10 +79,15 @@ func (a *app) handleShareLive(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	now := a.now()
 	var isNew bool
-	err := a.db.QueryRow(r.Context(), `insert into live_locations (user_id, couple_id, lat, lng, heading, updated_at) values ($1, $2, $3, $4, $5, $6)
-		on conflict (user_id) do update set couple_id = excluded.couple_id, lat = excluded.lat, lng = excluded.lng, heading = excluded.heading, updated_at = excluded.updated_at
+	err := a.db.QueryRow(r.Context(), `insert into live_locations (user_id, couple_id, lat, lng, heading, updated_at, device_id) values ($1, $2, $3, $4, $5, $6, $7)
+		on conflict (user_id) do update set couple_id = excluded.couple_id, lat = excluded.lat, lng = excluded.lng, heading = excluded.heading, updated_at = excluded.updated_at, device_id = excluded.device_id
+		where $8 or live_locations.device_id = excluded.device_id
 		returning xmax = 0`,
-		u.ID, *u.CoupleID, body.Lat, body.Lng, body.Heading, now).Scan(&isNew)
+		u.ID, *u.CoupleID, body.Lat, body.Lng, body.Heading, now, clientIDOf(r), body.Start).Scan(&isNew)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusConflict, errLiveTakenOver.Error())
+		return
+	}
 	if err != nil {
 		a.internalError(w, r, err)
 		return
@@ -100,14 +109,17 @@ func (a *app) sendLive(coupleID, fromUserID string, l *liveLocation) {
 	a.changes.sendLive(coupleID, fromUserID, data)
 }
 
-// DELETE /api/map/live — 위치 공유를 멈추고 남은 위치를 지운다.
+// DELETE /api/map/live — 위치 공유를 멈추고 남은 위치를 지운다. 다른 기기가 가져간 공유는 그대로 둔다.
 func (a *app) handleStopLive(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	if _, err := a.db.Exec(r.Context(), `delete from live_locations where user_id = $1`, u.ID); err != nil {
+	tag, err := a.db.Exec(r.Context(), `delete from live_locations where user_id = $1 and device_id = $2`, u.ID, clientIDOf(r))
+	if err != nil {
 		a.internalError(w, r, err)
 		return
 	}
-	a.sendLive(*u.CoupleID, u.ID, nil)
+	if tag.RowsAffected() > 0 {
+		a.sendLive(*u.CoupleID, u.ID, nil)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
