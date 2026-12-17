@@ -19,8 +19,9 @@ export const LABEL_GAP = 34;
 
 export const PinFace = ({ pin }: { pin: IPin }) =>
   pin.isHome ? (
-    <span className="block p-0.5">
+    <span className="relative block p-0.5">
       <HomeIcon color={pin.color} className="size-9 drop-shadow-[0_2px_2px_rgb(0_0_0/0.3)]" />
+      {pin.falling && <PinFalling kind={pin.falling} />}
     </span>
   ) : pin.character ? (
     <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
@@ -45,7 +46,7 @@ const FALLING_TILES = {
 };
 
 /**
- * 캐릭터 상자 안에서만 내리는 비나 눈. 무늬를 배경으로 깔고 배경 위치만 옮겨서 마커 크기가 그대로다.
+ * 캐릭터나 집 상자 안에서만 내리는 비나 눈. 무늬를 배경으로 깔고 배경 위치만 옮겨서 마커 크기가 그대로다.
  * 앱 지도는 이 움직임을 여러 장으로 떠서 돌리는데 한 바퀴를 4초까지만 떠서 빠르기를 그 안에 맞춘다
  */
 const PinFalling = ({ kind }: { kind: "rain" | "snow" }) => (

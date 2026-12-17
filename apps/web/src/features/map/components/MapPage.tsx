@@ -852,17 +852,17 @@ export const MapPage = ({
   const showsCharacters = !showsHomes && hidesTravel;
   const partnerLive = mapState?.partnerLive ?? undefined;
   const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
-  // 캐릭터로 그릴 때만 그 사람 자리에 비나 눈이 오면 캐릭터 위로 내리게 한다.
+  // 캐릭터나 집으로 그릴 때 그 사람 자리에 비나 눈이 오면 그 위로 내리게 한다. 사진 동그라미는 얼굴을 가려서 내리지 않는다.
   const fallingOf = (who: TWho) => {
     const kind = weather?.[who]?.kind;
     return kind === "rain" || kind === "snow" ? kind : undefined;
   };
   const lookedPins: IPin[] = showsHomes
-    ? pins.map(pin => ({ ...pin, isHome: true }))
+    ? pins.map(pin => ({ ...pin, isHome: true, falling: fallingOf(pin.who) }))
     : showsCharacters
       ? pins.map(pin => ({ ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) }))
       : pins;
-  const pinLookKey = lookedPins.map(pin => (pin.isHome ? "home" : pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
+  const pinLookKey = lookedPins.map(pin => (pin.isHome ? `home${pin.falling ?? ""}` : pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 
