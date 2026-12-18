@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { IMe, IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
 import { useDay, usePrefetchDays } from "@/features/diary/queries";
@@ -16,6 +16,7 @@ import { josa } from "@/shared/lib/josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { DailyQuestionCard } from "./DailyQuestionCard";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
+import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
 import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -24,6 +25,7 @@ import { MapIcon } from "@/features/map/components/TravelIcons";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
 import { Avatar, Button, CalendarIcon, cx, smoothScroll, useIsOverlayOpen } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
@@ -121,14 +123,41 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   if (couple && selected > couple.startedOn) adjacentDays.push(addDays(selected, -1));
   if (selected < today) adjacentDays.push(addDays(selected, 1));
   usePrefetchDays(adjacentDays, Boolean(day));
+
+  // 사용자가 날짜를 옮겼을 때만 칸을 민 방향으로 미끄러뜨려 날짜가 넘어간 것을 보여 준다. 알림이나 주소로 바뀐 날짜는 그대로 보여 준다.
+  const slideRef = useRef<HTMLDivElement>(null);
+  const slideFromRef = useRef<string>(undefined);
+  const moveTo = (next: string) => {
+    slideFromRef.current = selected;
+    setSelected(next);
+  };
+  useLayoutEffect(() => {
+    const from = slideFromRef.current;
+    slideFromRef.current = undefined;
+    const element = slideRef.current;
+    if (!from || from === selected || !element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const offset = selected > from ? 32 : -32;
+    element.animate([{ transform: `translateX(${offset}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], {
+      duration: 220,
+      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    });
+  }, [selected]);
+
+  const toast = useToast();
   const swipeDay = useHorizontalSwipe(isPrev => {
     if (!couple) return;
     if (isPrev ? selected <= couple.startedOn : selected >= today) {
       haptic("light");
       return;
     }
-    haptic("selection");
-    setSelected(addDays(selected, isPrev ? -1 : 1));
+    moveTo(addDays(selected, isPrev ? -1 : 1));
+    // 휴대폰 폭에서는 위의 나, 상대 탭을 넘기려다 날짜가 바뀌기 쉬워서 처음 한 번은 무슨 일인지 알려 준다.
+    if (hasSeenDaySwipeHint()) {
+      haptic("selection");
+      return;
+    }
+    markDaySwipeHintSeen();
+    toast("좌우로 밀면 날짜를 넘겨요", "selection");
   });
 
   // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
@@ -245,7 +274,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           )}
         </div>
         {selected !== today && (
-          <Button size="sm" onClick={() => setSelected(today)}>
+          <Button size="sm" onClick={() => moveTo(today)}>
             오늘로
           </Button>
         )}
@@ -322,69 +351,71 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           );
         })}
       </div>
-      {day?.question && (
-        <DailyQuestionCard
-          text={fillQuestion(day.question.body, partner.nickname)}
-          isToday={selected === today}
-          hasAnswered={Boolean(day.mine?.answersQuestion)}
-          onAnswer={
-            (day.mine ? day.mine.editable : selected === today || isFreeToWrite(selected, today))
-              ? () => {
-                  setSide("mine");
-                  setWantsAnswer(true);
-                }
-              : undefined
-          }
-        />
-      )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
-        {day ? (
-          <>
-            <div className={side === "mine" ? "min-w-0" : "hidden min-w-0 sm:block"}>
-              <EntryColumn
-                key={`${selected}-mine`}
-                owner={user}
-                color={colors.mine}
-                isMine
-                viewerId={user.id}
-                entry={day.mine}
-                myDraft={day.myDraft}
-                myDraftPhotos={day.myDraftPhotos}
-                day={selected}
-                today={today}
-                passesLeft={passes?.left ?? 0}
-                nameOf={nameOf}
-                onChanged={handleChanged}
-                openEditor={wantsWrite || wantsAnswer}
-                answerQuestion={wantsAnswer}
-                onEditorOpened={() => {
-                  setWantsWrite(false);
-                  setWantsAnswer(false);
-                }}
-                question={day.question ? fillQuestion(day.question.body, partner.nickname) : undefined}
-              />
-            </div>
-            <div className={side === "partner" ? "min-w-0" : "hidden min-w-0 sm:block"}>
-              <EntryColumn
-                key={`${selected}-partner`}
-                owner={partner}
-                color={colors.partner}
-                isMine={false}
-                viewerId={user.id}
-                entry={day.partner}
-                question={day.question ? fillQuestion(day.question.body, user.nickname) : undefined}
-                day={selected}
-                today={today}
-                passesLeft={0}
-                nameOf={nameOf}
-                onChanged={handleChanged}
-              />
-            </div>
-          </>
-        ) : (
-          // 칸이 있던 자리를 비워 두어 날짜를 넘기는 사이 아래 화면이 위로 끌려 올라오지 않게 한다.
-          <LoadState query={dayQuery} className="min-h-56 py-16 sm:col-span-2" />
+      <div ref={slideRef}>
+        {day?.question && (
+          <DailyQuestionCard
+            text={fillQuestion(day.question.body, partner.nickname)}
+            isToday={selected === today}
+            hasAnswered={Boolean(day.mine?.answersQuestion)}
+            onAnswer={
+              (day.mine ? day.mine.editable : selected === today || isFreeToWrite(selected, today))
+                ? () => {
+                    setSide("mine");
+                    setWantsAnswer(true);
+                  }
+                : undefined
+            }
+          />
         )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
+          {day ? (
+            <>
+              <div className={side === "mine" ? "min-w-0" : "hidden min-w-0 sm:block"}>
+                <EntryColumn
+                  key={`${selected}-mine`}
+                  owner={user}
+                  color={colors.mine}
+                  isMine
+                  viewerId={user.id}
+                  entry={day.mine}
+                  myDraft={day.myDraft}
+                  myDraftPhotos={day.myDraftPhotos}
+                  day={selected}
+                  today={today}
+                  passesLeft={passes?.left ?? 0}
+                  nameOf={nameOf}
+                  onChanged={handleChanged}
+                  openEditor={wantsWrite || wantsAnswer}
+                  answerQuestion={wantsAnswer}
+                  onEditorOpened={() => {
+                    setWantsWrite(false);
+                    setWantsAnswer(false);
+                  }}
+                  question={day.question ? fillQuestion(day.question.body, partner.nickname) : undefined}
+                />
+              </div>
+              <div className={side === "partner" ? "min-w-0" : "hidden min-w-0 sm:block"}>
+                <EntryColumn
+                  key={`${selected}-partner`}
+                  owner={partner}
+                  color={colors.partner}
+                  isMine={false}
+                  viewerId={user.id}
+                  entry={day.partner}
+                  question={day.question ? fillQuestion(day.question.body, user.nickname) : undefined}
+                  day={selected}
+                  today={today}
+                  passesLeft={0}
+                  nameOf={nameOf}
+                  onChanged={handleChanged}
+                />
+              </div>
+            </>
+          ) : (
+            // 칸이 있던 자리를 비워 두어 날짜를 넘기는 사이 아래 화면이 위로 끌려 올라오지 않게 한다.
+            <LoadState query={dayQuery} className="min-h-56 py-16 sm:col-span-2" />
+          )}
+        </div>
       </div>
 
       {isCalendarOpen && (
@@ -394,7 +425,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           startedOn={couple.startedOn}
           myColor={colors.mine}
           partnerColor={colors.partner}
-          onSelect={setSelected}
+          onSelect={moveTo}
           onClose={() => setIsCalendarOpen(false)}
         />
       )}
