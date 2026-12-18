@@ -115,6 +115,13 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
     return { bar: togetherBar, chipColor: inkOf(blended), ...chipBackgroundsOf(blended) };
   };
 
+  /** 두 사람이 비슷한 색을 고르면 색 띠만으로는 누구 일정인지 가를 수 없어서, 행에 글로도 쓴다 */
+  const ownerOf = (s: ISchedule): IScheduleOwner => {
+    if (s.together) return { name: "함께", label: "함께하는 일정", ink: togetherText, isTogether: true };
+    const author = authorOf(s.authorId);
+    return { name: author.name, label: `${author.name}의 일정`, ink: inkOf(author.color), isTogether: false };
+  };
+
   /** 반복하는 일정은 연 회차를 다시 찾는다. 고쳐서 그 회차가 없어졌으면 남은 회차 중 하나를 보여 준다 */
   const latestOf = (opened: ISchedule) => {
     const same = [...schedules, ...(upcomingQuery.data?.schedules ?? [])].filter(each => each.id === opened.id);
@@ -349,7 +356,14 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               <AnniversaryRow key={a.key} anniversary={a} />
             ))}
             {selectedItems.schedules.map(s => (
-              <ScheduleRow key={keyOf(s)} schedule={s} day={selected} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
+              <ScheduleRow
+                key={keyOf(s)}
+                schedule={s}
+                day={selected}
+                bar={paintOf(s).bar}
+                owner={ownerOf(s)}
+                onOpen={() => setDialog({ kind: "view", schedule: s })}
+              />
             ))}
             {selectedItems.gifts.map(g => (
               <GiftRow key={g.id} gift={g} partnerName={partner?.nickname ?? "상대"} accent={g.fromMe ? colors.mine : colors.partner} />
@@ -380,6 +394,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                 key={keyOf(item.schedule)}
                 schedule={item.schedule}
                 bar={paintOf(item.schedule).bar}
+                owner={ownerOf(item.schedule)}
                 dDay={formatDDay(item.day, today)}
                 onOpen={() => openUpcoming(item.schedule, item.day)}
               />
@@ -481,8 +496,20 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
   );
 };
 
-/** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다 */
-const ColorBar = ({ color }: { color: string }) => <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }} />;
+/** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다. label은 색을 볼 수 없는 스크린 리더가 읽는다 */
+const ColorBar = ({ color, label }: { color: string; label: string }) => (
+  <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }}>
+    <span className="sr-only">{label}</span>
+  </span>
+);
+
+/** 일정 행에 쓰는 누구 일정인지. ink는 이름 글자색이고, 함께하는 일정이면 두 사람 색을 이은 그라디언트다 */
+interface IScheduleOwner {
+  name: string;
+  label: string;
+  ink: string;
+  isTogether: boolean;
+}
 
 const DDay = ({ text }: { text: string }) => <span className="shrink-0 self-center text-[0.8rem] font-bold text-thread tabular-nums">{text}</span>;
 
@@ -500,7 +527,7 @@ const AnniversaryRow = ({
 }) => {
   const content = (
     <>
-      <ColorBar color="var(--color-thread)" />
+      <ColorBar color="var(--color-thread)" label="기념일" />
       <span className="min-w-0 flex-1">
         <span className="block font-bold text-thread">{anniversary.title}</span>
         {showDay && <span className="block text-[0.8rem] text-muted">{formatDayLabel(anniversary.day)}</span>}
@@ -533,12 +560,14 @@ const ScheduleRow = ({
   schedule,
   day,
   bar,
+  owner,
   dDay,
   onOpen,
 }: {
   schedule: ISchedule;
   day?: string;
   bar: string;
+  owner: IScheduleOwner;
   dDay?: string;
   onOpen: () => void;
 }) => (
@@ -548,10 +577,20 @@ const ScheduleRow = ({
       onClick={onOpen}
       className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left hover:border-ink/30"
     >
-      <ColorBar color={bar} />
+      <ColorBar color={bar} label={owner.label} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">{schedule.title}</span>
         <span className="block truncate text-[0.8rem] text-muted">
+          {/* 스크린 리더는 색 띠의 글로 읽어서 여기서는 건너뛴다. */}
+          <span aria-hidden>
+            <span
+              className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")}
+              style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}
+            >
+              {owner.name}
+            </span>
+            {" · "}
+          </span>
           {day ? dayTimeLabel(schedule, day) : formatWhen(schedule)}
           {schedule.repeat && ` · ${repeatLabel(schedule.repeat, schedule.repeat.startsOn)}`}
           {schedule.location && ` · ${schedule.location}`}
