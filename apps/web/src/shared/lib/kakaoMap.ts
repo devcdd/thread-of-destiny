@@ -22,6 +22,8 @@ export interface IKakaoMap {
   setCenter: (point: IKakaoLatLng) => void;
   /** 가까운 곳이면 부드럽게 옮겨 간다 */
   panTo: (point: IKakaoLatLng) => void;
+  /** 가운데와 확대 단계를 한 번에 바꾼다. animate를 주면 300ms 동안 확대하며 옮겨 간다 */
+  jump: (center: IKakaoLatLng, level: number, options?: { animate?: boolean }) => void;
   /** 지도를 담은 요소의 크기가 바뀌면 불러야 한다. 창 크기가 바뀔 때는 SDK가 알아서 부른다 */
   relayout: () => void;
   /** 주어진 영역이 다 보이게 중심과 확대 단계를 맞춘다. 여백은 px이다 */
@@ -41,6 +43,7 @@ export interface IKakaoShape {
 
 interface IKakaoOverlay extends IKakaoShape {
   setPosition: (point: IKakaoLatLng) => void;
+  setZIndex: (zIndex: number) => void;
 }
 
 export interface IKakaoMaps {
@@ -50,8 +53,8 @@ export interface IKakaoMaps {
   Coords: new (x: number, y: number) => IKakaoCoords;
   LatLngBounds: new () => IKakaoBounds;
   event: {
-    addListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle", handler: () => void) => void;
-    removeListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle", handler: () => void) => void;
+    addListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle" | "click", handler: () => void) => void;
+    removeListener: (target: IKakaoMap, type: "dragstart" | "zoom_changed" | "idle" | "click", handler: () => void) => void;
   };
   Map: new (container: HTMLElement, options: { center: IKakaoLatLng; level: number }) => IKakaoMap;
   CustomOverlay: new (options: {

@@ -8,7 +8,7 @@ import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from 
 import { formatDistance } from "@/shared/lib/distance";
 import { josa } from "@/shared/lib/josa";
 import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
-import { loadKakaoMaps, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
+import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
@@ -55,12 +55,12 @@ const goBack = goBackOr("/settings");
 const CLOSEST_LEVEL = 4;
 // 아래 목록이나 왼쪽 아래의 가는 것 버튼을 누르면 이 단계(축척 50m쯤)로 확대해서 그 자리로 간다.
 const FOCUS_LEVEL = 3;
-// 사람이나 집 마커를 누르면 둘레가 보이게 이 단계(축척 500m쯤)까지만 확대한다.
-const PIN_LEVEL = 6;
-// 장소 카드를 띄우며 그 자리로 갈 때는 이 단계(축척 250m쯤)까지만 확대한다. FOCUS_LEVEL은 둘레가 안 보일 만큼 가깝다.
-const PLACE_LEVEL = 5;
+// 마커를 누르거나 목록, 알림에서 그 자리로 갈 때는 둘레 동네가 보이게 이 단계(축척 500m쯤)까지만 확대한다.
+const MARKER_LEVEL = 6;
 // 따라가기와 위치 공유가 켜져 있을 때 블롭 안을 칠하는 색. 내 위치 점과 같은 파랑을 옅게 쓴다.
 const PRESSED_FILL = "#dbe7fd";
+// 앱 지도가 한 번 누른 것을 두 이벤트로 나눠 알릴 때 둘 사이로 보는 시간(ms)
+const NATIVE_TAP_GAP = 80;
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
 const START_POSITION_WAIT = 3000;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
@@ -83,6 +83,18 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
     const lngs = spots.map(spot => spot.lng);
     map.setLevel(CLOSEST_LEVEL, { anchor: new maps.LatLng((Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2) });
   }
+};
+/** point를 화면 가운데로 옮긴다. level을 주면 그보다 멀리 보고 있을 때만 거기까지 확대하고, 더 가까이 보고 있으면 축척을 둔다 */
+const zoomInTo = (map: IKakaoMap, point: IKakaoLatLng, level = map.getLevel()) => {
+  const steps = map.getLevel() - level;
+  // setLevel 뒤에 panTo를 부르면 확대가 뚝 끊긴 뒤에 옮겨 가서, 두 단계까지는 jump로 확대와 이동을 한 동작에 잇는다.
+  // 그보다 멀면 늘린 타일이 심하게 뭉개져 보여서 확대는 바로 바꾸고 이동만 부드럽게 한다.
+  if (steps > 0 && steps <= 2) {
+    map.jump(point, level, { animate: true });
+    return;
+  }
+  if (steps > 0) map.setLevel(level, { anchor: point });
+  map.panTo(point);
 };
 /** 아래 정보 줄의 이름 옆 점. GPS로 지금 위치를 알고 있다는 표시라 옅은 테두리를 둘러 살아 있는 느낌을 준다 */
 const LiveDot = ({ color, label }: { color: string; label: string }) => (
@@ -801,7 +813,7 @@ export const MapPage = ({
   }, [isNative]);
   /** 앱이 마지막으로 알린 지도의 회전(도). 북쪽이 위면 0이다 */
   const mapRotation = useRef(0);
-  // 내 위치를 따라갈 때 확대할 단계. 위치 버튼은 FOCUS_LEVEL, 지도의 내 위치를 누르면 PIN_LEVEL이다.
+  // 내 위치를 따라갈 때 확대할 단계. 위치 버튼은 FOCUS_LEVEL, 지도의 내 위치를 누르면 MARKER_LEVEL이다.
   const followLevel = useRef(FOCUS_LEVEL);
 
   const load = useCallback(() => {
@@ -1099,25 +1111,22 @@ export const MapPage = ({
     const map = mapRef.current;
     if (!maps || !map) return;
     const point = "ratio" in spot ? threadOf(maps, spot.from, spot.to)(spot.ratio) : new maps.LatLng(spot.lat, spot.lng);
-    if (zoom && map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL, { anchor: point });
-    map.panTo(point);
+    zoomInTo(map, point, zoom ? FOCUS_LEVEL : undefined);
   };
   // 멀리 보고 있으면 FOCUS_LEVEL까지 확대하고, 이미 가까이 보고 있으면 축척을 그대로 둔다.
   const zoomTo = (spot: TMapSpot) => focus(spot, { zoom: true });
-  /** 장소를 골라 그 자리를 화면 가운데에 두고 간다. keepsLevel이면 축척은 두고 옮기기만 하고, 아니면 PLACE_LEVEL까지만 확대한다 */
+  /** 장소를 골라 그 자리를 화면 가운데에 두고 간다. keepsLevel이면 축척은 두고 옮기기만 하고, 아니면 MARKER_LEVEL까지만 확대한다 */
   const focusPlace = (at: ILatLng, { keepsLevel }: { keepsLevel: boolean }) => {
     setFollowedId(undefined);
     if (isNative) {
       const current = mapLevel ?? CLOSEST_LEVEL;
-      const level = keepsLevel ? current : Math.min(current, PLACE_LEVEL);
+      const level = keepsLevel ? current : Math.min(current, MARKER_LEVEL);
       void nativeApp.map({ action: "focus", at, zoom: !keepsLevel, level: nativeLevelOfWeb(level) });
       return;
     }
     const map = mapRef.current;
     if (!maps || !map) return;
-    const point = new maps.LatLng(at.lat, at.lng);
-    if (!keepsLevel && map.getLevel() > PLACE_LEVEL) map.setLevel(PLACE_LEVEL, { anchor: point });
-    map.panTo(point);
+    zoomInTo(map, new maps.LatLng(at.lat, at.lng), keepsLevel ? undefined : MARKER_LEVEL);
   };
   const showFlag = (flag: IMapFlag) => {
     // 목록이나 알림에서 고른 깃발이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
@@ -1173,16 +1182,13 @@ export const MapPage = ({
     if (flag) showFlag(flag);
     // showFlag는 그릴 때마다 새로 만들어져서 지도 준비와 지도 데이터가 바뀔 때만 본다.
   }, [focusFlagId, isMapReady, mapState]);
-  /** 지도의 깃발을 누르면 카드를 띄우며 그리로 옮기고, 이미 고른 자리면 닫는다 */
+  /** 지도의 깃발을 누르면 카드를 띄우며 그리로 옮긴다. 이미 고른 자리를 다시 누르면 카드를 둔 채 옮기기만 한다 */
   const pressPlace = (place: IMapPlace) => {
-    if (place.key === selectedPlace?.key) {
-      setPicked(undefined);
-      return;
-    }
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
+    if (place.key !== selectedPlace?.key) haptic("selection");
     setPicked(pickOf(place));
-    // 카드를 띄운 채 다른 마커로 옮겨 갈 때는 보던 축척을 그대로 둔다.
+    // 고른 마커가 있으면 이것저것 눌러 보는 중이라 보던 축척을 둔다.
     focusPlace(place, { keepsLevel: selectedPlace !== undefined });
   };
   /** 묶인 마커를 누르면 그 자리로 두 단계 확대해서 풀어 보인다 */
@@ -1198,20 +1204,22 @@ export const MapPage = ({
       void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(level) });
       return;
     }
-    if (!maps || !map) return;
-    const point = new maps.LatLng(at.lat, at.lng);
-    map.setLevel(level, { anchor: point });
-    map.panTo(point);
+    if (maps && map) zoomInTo(map, new maps.LatLng(at.lat, at.lng), level);
   };
+  /** 빈 지도를 누르면 카드를 닫는다 */
+  const pressEmpty = () => setPicked(undefined);
+  const pressEmptyRef = useLatestRef(pressEmpty);
+  useEffect(() => {
+    if (!maps || !map) return;
+    const press = () => pressEmptyRef.current();
+    maps.event.addListener(map, "click", press);
+    return () => maps.event.removeListener(map, "click", press);
+  }, [maps, map, pressEmptyRef]);
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
   const followMe = (at: ILatLng, level = FOCUS_LEVEL) => {
     followLevel.current = level;
     if (isNative && !canNativeFollow) zoomTo(at);
-    else if (!isNative && maps && map) {
-      const point = new maps.LatLng(at.lat, at.lng);
-      if (map.getLevel() > level) map.setLevel(level, { anchor: point });
-      map.panTo(point);
-    }
+    else if (!isNative && maps && map) zoomInTo(map, new maps.LatLng(at.lat, at.lng), level);
     setFollowedId(FOLLOW_ME);
   };
   /** 한 번 누르면 내 위치를 따라가고, 따라가는 중에 누르면 돌려 둔 지도를 북쪽으로 되돌린다. 북쪽이 이미 위면 따라가기를 멈춘다 */
@@ -1342,23 +1350,18 @@ export const MapPage = ({
     setGuideOpen(true);
   };
 
-  /** 나나 상대 캐릭터를 누르면 지도 가운데에 찾아가기 팝업을 띄운다. 찾아가기를 못 쓸 때는 그 사람에게 확대해 간다 */
-  /** 사람이나 집, 지금 위치를 누르면 그리로 간다. 이미 PIN_LEVEL보다 가까이 보고 있으면 축척을 두고 옮기기만 한다. 찾아가기는 오른쪽 아래 신발 버튼으로만 연다 */
+  /** 사람이나 집, 지금 위치를 누르면 그리로 간다. 이미 MARKER_LEVEL보다 가까이 보고 있으면 축척을 두고 옮기기만 한다. 찾아가기는 오른쪽 아래 신발 버튼으로만 연다 */
   const pressPin = ({ lat, lng }: ILatLng) => {
     setFollowedId(undefined);
     const at = { lat, lng };
-    if (isNative) void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(PIN_LEVEL) });
-    else if (maps && map) {
-      const point = new maps.LatLng(at.lat, at.lng);
-      if (map.getLevel() > PIN_LEVEL) map.setLevel(PIN_LEVEL, { anchor: point });
-      map.panTo(point);
-    }
+    if (isNative) void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(MARKER_LEVEL) });
+    else if (maps && map) zoomInTo(map, new maps.LatLng(at.lat, at.lng), MARKER_LEVEL);
   };
 
   /** 지금 위치를 누르면 그리로 확대해 가서, 위치가 바뀌는 대로 따라간다 */
   const pressLive = (who: "me" | "partner") => {
     if (who === "me") {
-      if (myPosition) followMe(myPosition, Math.min(mapLevel ?? PIN_LEVEL, PIN_LEVEL));
+      if (myPosition) followMe(myPosition, Math.min(mapLevel ?? MARKER_LEVEL, MARKER_LEVEL));
       return;
     }
     if (!partnerLive) return;
@@ -1366,8 +1369,17 @@ export const MapPage = ({
     setFollowedId(FOLLOW_PARTNER);
   };
 
+  // 앱이 한 번 누른 것을 마커 누르기와 빈 곳 누르기로 같이 알려도 방금 띄운 카드가 닫히지 않게, 빈 곳 누르기는 잠깐 미뤘다가 그사이 마커 누르기가 없을 때만 받는다.
+  const nativeTap = useRef({ at: 0, timer: 0 });
+  const handleNativePress = () => {
+    clearTimeout(nativeTap.current.timer);
+    if (Date.now() - nativeTap.current.at < NATIVE_TAP_GAP) return;
+    nativeTap.current.timer = window.setTimeout(() => pressEmptyRef.current(), NATIVE_TAP_GAP);
+  };
   // 네이티브 지도에서 누른 마커. 핀이면 그 사람이나 집으로 가고, 깃발이면 카드를 띄우고, 이동 수단이면 내 것이 도착했을 때만 완주를 확인한다.
   const handleNativeTap = (id: string) => {
+    clearTimeout(nativeTap.current.timer);
+    nativeTap.current.at = Date.now();
     const [kind, key] = id.split(":");
     const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
     if (placeKey !== undefined) {
@@ -1704,6 +1716,7 @@ export const MapPage = ({
           onReady={() => setNativeReady(true)}
           onError={handleNativeError}
           onTap={handleNativeTap}
+          onPress={handleNativePress}
           onUnfollow={() => setFollowedId(undefined)}
           onCamera={camera => {
             mapRotation.current = camera.rotation;

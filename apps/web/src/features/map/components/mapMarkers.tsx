@@ -113,8 +113,8 @@ export const PlaceMark = ({
           "absolute bottom-full left-1/2 -translate-x-1/2 truncate",
           isSelected ? "max-w-48" : "max-w-32",
           "rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
-          // 표시 아이콘이 동그라미 위로 삐져나와서 그만큼 이름표를 더 띄운다.
-          marks.length > 0 ? "mb-2.5" : "mb-0.5",
+          // 표시 아이콘이 동그라미 위로 삐져나오고 고른 마커는 커져서, 그만큼 이름표를 더 띄운다.
+          isSelected ? (marks.length > 0 ? "mb-4" : "mb-1.5") : marks.length > 0 ? "mb-2.5" : "mb-0.5",
         )}
         // 지도가 비치지 않게 투명도 대신 카드 색에 깃발 색을 조금 섞는다.
         style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
@@ -122,19 +122,28 @@ export const PlaceMark = ({
         {name}
       </span>
     )}
-    {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
-    <span className={cx("flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]", isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]")}>
-      <FlagIcon color={color} className="size-[26px]" />
-    </span>
-    {marks.length > 0 && (
-      <span className="absolute -top-2.5 left-1/2 flex -translate-x-1/2">
-        {FLAG_MARKS.filter(mark => marks.includes(mark)).map(mark => {
-          const Icon = FLAG_MARK_ICONS[mark];
-          return <Icon key={mark} className="-mx-px size-[14px]" />;
-        })}
+    {/* 이름표가 모두 뜨는 축척에서도 고른 마커가 구별되게 키우고 테두리를 두른다. */}
+    <span className={cx("relative block size-full transition-transform duration-150 motion-reduce:transition-none", isSelected && "scale-125")}>
+      {/* 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다. */}
+      <span
+        className={cx(
+          "flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
+          isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
+          isSelected && "ring-2 ring-[#2d2b28]",
+        )}
+      >
+        <FlagIcon color={color} className="size-[26px]" />
       </span>
-    )}
-    <PlaceMarkBadges icons={placeBadgeIcons({ hasFood, hasSchedule, hasBucket })} className="size-[18px]" />
+      {marks.length > 0 && (
+        <span className="absolute -top-2.5 left-1/2 flex -translate-x-1/2">
+          {FLAG_MARKS.filter(mark => marks.includes(mark)).map(mark => {
+            const Icon = FLAG_MARK_ICONS[mark];
+            return <Icon key={mark} className="-mx-px size-[14px]" />;
+          })}
+        </span>
+      )}
+      <PlaceMarkBadges icons={placeBadgeIcons({ hasFood, hasSchedule, hasBucket })} className="size-[18px]" />
+    </span>
     {count > 0 && (
       <span className="absolute top-1 left-full -ml-1.5 rounded-full bg-ink px-1.5 text-[0.7rem] leading-4 font-bold whitespace-nowrap text-card shadow-[0_1px_3px_rgb(0_0_0/0.35)]">
         +{count}

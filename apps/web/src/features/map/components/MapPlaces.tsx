@@ -31,7 +31,7 @@ const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
 
-/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄우거나 닫는다. count가 있으면 가까운 자리를 묶어 그린 것이다 */
+/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄운다. count가 있으면 가까운 자리를 묶어 그린 것이다 */
 export const PlaceMarker = ({
   maps,
   map,
@@ -53,14 +53,31 @@ export const PlaceMarker = ({
 }) => {
   const [holder] = useState(() => document.createElement("div"));
   const { lat, lng } = place;
+  const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
+  const makeOverlay = () => new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 0, clickable: true });
   useEffect(() => {
-    // 이름을 띄운 것은 다른 깃발에 가리지 않게 올린다. 그래도 두 사람 사진과 가는 수단보다는 밑이다.
-    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: isSelected ? 1 : 0, clickable: true });
+    const overlay = makeOverlay();
+    overlayRef.current = overlay;
     return () => overlay.setMap(null);
-  }, [maps, map, holder, lat, lng, isSelected]);
+    // 오버레이를 새로 달면 나타나는 애니메이션이 다시 돌아서, 지도가 바뀔 때만 새로 만들고 자리와 순서는 아래에서 옮긴다.
+  }, [maps, map, holder]);
+  useEffect(() => {
+    overlayRef.current?.setPosition(new maps.LatLng(lat, lng));
+  }, [maps, lat, lng]);
+  useEffect(() => {
+    // 고른 것은 다른 깃발에 가리지 않게 올린다. 그래도 두 사람 사진과 가는 수단보다는 밑이다.
+    overlayRef.current?.setZIndex(isSelected ? 1 : 0);
+  }, [isSelected]);
   const name = placeName(place);
   return createPortal(
-    <button type="button" aria-label={count > 0 ? `${name} 외 ${count}곳` : `${name} 깃발`} aria-pressed={isSelected} onClick={() => onPress(place)} className="block active:opacity-60">
+    <button
+      type="button"
+      aria-label={count > 0 ? `${name} 외 ${count}곳` : `${name} 깃발`}
+      aria-pressed={isSelected}
+      onClick={() => onPress(place)}
+      // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀려 새로 나타날 때는 짧게 커지며 뜬다.
+      className="relative block animate-[marker-in_160ms_ease-out] before:absolute before:-inset-[5px] before:rounded-full active:opacity-60 motion-reduce:animate-none"
+    >
       <PlaceMark
         name={name}
         color={color}
