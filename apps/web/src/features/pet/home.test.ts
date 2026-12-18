@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_HOME, isSameHome, sanitizeHome, withFurniture } from "./home";
+import { DEFAULT_HOME, furnitureReplacedBy, isSameFurnitureZone, isSameHome, sanitizeHome, withFurniture } from "./home";
 
 describe("home", () => {
   it("같은 자리 가구를 놓으면 원래 가구를 빼고 놓는다", () => {
@@ -13,6 +13,15 @@ describe("home", () => {
 
   it("서버 값에 같은 자리 가구가 둘이면 나중 것만 남긴다", () => {
     expect(sanitizeHome({ furniture: ["garland", "frame", "lights", "nope", "frame"] }).furniture).toEqual(["frame", "lights"]);
+  });
+
+  it("같은 자리에 놓여 있다 빠질 가구를 찾는다", () => {
+    const home = { ...DEFAULT_HOME, furniture: ["lamp", "teddy"] };
+    expect(furnitureReplacedBy(home, "sofa")).toBe("teddy");
+    expect(furnitureReplacedBy(home, "teddy")).toBeUndefined();
+    expect(furnitureReplacedBy(home, "plant")).toBeUndefined();
+    expect(isSameFurnitureZone("sofa", "guitar")).toBe(true);
+    expect(isSameFurnitureZone("plant", "rug")).toBe(false);
   });
 
   it("가구를 놓은 순서가 달라도 같은 방으로 본다", () => {

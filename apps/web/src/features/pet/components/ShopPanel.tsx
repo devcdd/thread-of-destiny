@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
 import { Button, CheckIcon, cx, Modal, YarnIcon } from "@/shared/ui/ui";
 import { Character } from "./Character";
-import { applyHomeItem, homeItemsOf, type IHome } from "@/features/pet/home";
+import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, type IHome } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
@@ -293,7 +293,10 @@ export const ShopPanel = ({
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
                   <ItemThumb item={item} spec={confirming === "gift" ? giftLook.spec : spec} home={confirming === "gift" ? giftLook.home : home} size={44} />
                 </span>
-                <span className="min-w-0 flex-1 truncate font-bold">{itemLabelOf(item.id)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold">{itemLabelOf(item.id)}</span>
+                  {confirming === "buy" && <ReplacedNote home={home} id={item.id} />}
+                </span>
                 <span className="flex items-center gap-0.5 tabular-nums">
                   <YarnIcon className="size-4" />
                   {formatNumber(item.price)}
@@ -341,6 +344,13 @@ export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; sp
       <Scenery scene="room" home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
     </span>
   );
+};
+
+/** 가구를 사면 같은 자리에 놓여 있던 가구가 빠진다고 알린다 */
+const ReplacedNote = ({ home, id }: { home: IHome; id: string }) => {
+  const { slot, part } = splitItem(id);
+  const replaced = slot === "home" ? furnitureReplacedBy(home, part) : undefined;
+  return replaced ? <span className="block truncate text-[0.8rem] text-muted">{FURNITURE_LABELS[replaced]} 대신 놓여요</span> : null;
 };
 
 const Row = ({ label, value, isBold = false }: { label: string; value: number; isBold?: boolean }) => (

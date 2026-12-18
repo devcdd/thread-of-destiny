@@ -134,6 +134,12 @@ const withName = (furniture: string[], name: string) => {
   return [...furniture.filter(other => !zone || zoneOf(other) !== zone), name];
 };
 
+/** 두 가구가 같은 자리라 하나만 놓이는지 */
+export const isSameFurnitureZone = (a: string, b: string) => a !== b && zoneOf(a) !== undefined && zoneOf(a) === zoneOf(b);
+
+/** name을 놓으면 home에서 빠지는 같은 자리 가구 */
+export const furnitureReplacedBy = (home: IHome, name: string) => home.furniture.find(other => isSameFurnitureZone(name, other));
+
 export const withFurniture = (home: IHome, name: string): IHome =>
   home.furniture.includes(name) ? home : { ...home, furniture: withName(home.furniture, name) };
 

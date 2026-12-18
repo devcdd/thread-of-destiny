@@ -36,7 +36,7 @@ import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIc
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
-import { applyHomeItem, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
+import { applyHomeItem, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
 import { FloatingBar } from "./FloatingBar";
 import { RenameModal } from "./RenameModal";
@@ -644,12 +644,16 @@ const PetGame = ({
     setIsRenaming(true);
   };
 
-  // 가구는 여러 개 놓을 수 있고, 옷은 칸마다 하나만 입어서 같은 칸의 다른 옷을 고르면 바꿔 담는다.
+  // 옷과 벽지는 칸마다 하나라서 같은 칸의 다른 것을 고르면 바꿔 담는다. 가구는 여러 개 놓지만 자리가 겹치면 하나만 놓여서 같은 자리끼리 바꿔 담는다.
   const togglePick = (id: string) =>
     setPicks(prev => {
       if (prev.includes(id)) return prev.filter(pick => pick !== id);
-      const { slot } = splitItem(id);
-      return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
+      const { slot, part } = splitItem(id);
+      const isReplaced = (pick: string) => {
+        const other = splitItem(pick);
+        return slot === "home" ? other.slot === "home" && isSameFurnitureZone(part, other.part) : other.slot === slot;
+      };
+      return [...prev.filter(pick => !isReplaced(pick)), id];
     });
 
   // 외형에서 잠긴 색을 연다. 입히는 것은 외형 저장 때 같이 한다.
