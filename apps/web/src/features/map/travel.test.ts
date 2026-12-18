@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
+import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, rewardRuleText, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -190,5 +190,17 @@ describe("labelAway", () => {
   });
   it("출발지와 도착지가 같으면 위로 띄운다", () => {
     expect(labelAway(seoul, seoul, 0, 0)).toEqual({ x: 0, y: -1 });
+  });
+});
+
+describe("rewardRuleText", () => {
+  it("보상이 0인 수단을 과/와로 이어 알린다", () => {
+    const rewards = TRAVELERS.map(traveler => ({ traveler: traveler.id, points: traveler.id === "rocket" || traveler.id === "light" ? 0 : 10 }));
+    expect(rewardRuleText(rewards)).toBe("완주 보상은 수단마다 하루에 한 번 받아요. 로켓과 빛은 완주 보상이 없어요.");
+  });
+
+  it("보상을 모르면 하루 한 번 규칙만 쓴다", () => {
+    expect(rewardRuleText(undefined)).toBe("완주 보상은 수단마다 하루에 한 번 받아요.");
+    expect(rewardRuleText([{ traveler: "light", points: 0 }])).toBe("완주 보상은 수단마다 하루에 한 번 받아요. 빛은 완주 보상이 없어요.");
   });
 });

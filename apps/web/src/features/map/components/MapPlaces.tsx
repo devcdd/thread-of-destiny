@@ -345,10 +345,21 @@ export const PlaceCard = (props: IPlaceCardProps) => {
             </div>
           )}
         </div>
-        <button type="button" aria-label={`${name}로 가기`} onClick={onFocus} className="min-w-0 flex-1 self-stretch px-1 text-left leading-tight active:opacity-60">
-          <span className="block truncate text-[0.9rem] font-bold">{name}</span>
-          {/* 메모는 카드 높이를 지키게 한 줄로 자른다. 다 보려면 연필을 누른다. */}
-          {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+        <button
+          type="button"
+          aria-label={`${josa(name, "으로", "로")} 가기`}
+          onClick={onFocus}
+          className="flex min-w-0 flex-1 items-center gap-0.5 self-stretch px-1 text-left leading-tight active:opacity-60"
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-[0.9rem] font-bold">{name}</span>
+            {/* 메모는 카드 높이를 지키게 한 줄로 자른다. 다 보려면 연필을 누른다. */}
+            {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+          </span>
+          {/* 이름을 누르면 그 자리로 간다는 것을 작은 화살표로 알린다. */}
+          <span aria-hidden className="shrink-0 text-muted [&_svg]:size-4">
+            <ChevronIcon direction="right" />
+          </span>
         </button>
         <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
           <PencilIcon className="size-[1.15rem]" />

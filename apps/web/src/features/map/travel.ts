@@ -1,3 +1,4 @@
+import { josa } from "@/shared/lib/josa";
 import { storage } from "@/shared/lib/storage";
 export type TTravelerId = "turtle" | "rabbit" | "bolt" | "pigeon" | "eagle" | "train" | "plane" | "rocket" | "light";
 
@@ -186,3 +187,14 @@ export const isPartnerTripUnseen = (
 
 export const hasUnseenPartnerTrip = (userId: string, trips: { id: string; fromMe: boolean; arrivesAt: string }[], nowMs = Date.now()) =>
   isPartnerTripUnseen(trips, nowMs, seenTripOf(userId));
+
+/** "로켓과 빛"처럼 이름들을 과/와로 잇는다 */
+const joinNames = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? "") : `${josa(names.slice(0, -1).join(", "), "과", "와")} ${names.at(-1)}`;
+
+/** 찾아가기 도움말의 완주 보상 규칙. 서버는 수단마다 하루 한 번만 완주 보상을 주고, 보상이 0인 수단(로켓, 빛)은 완주해도 주지 않는다 */
+export const rewardRuleText = (rewards: readonly { traveler: TTravelerId; points: number }[] | undefined) => {
+  const rewardless = TRAVELERS.filter(traveler => rewards?.find(reward => reward.traveler === traveler.id)?.points === 0).map(traveler => traveler.name);
+  const base = "완주 보상은 수단마다 하루에 한 번 받아요.";
+  return rewardless.length > 0 ? `${base} ${josa(joinNames(rewardless), "은", "는")} 완주 보상이 없어요.` : base;
+};

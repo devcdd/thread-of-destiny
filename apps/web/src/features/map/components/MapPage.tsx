@@ -7,7 +7,7 @@ import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { josa } from "@/shared/lib/josa";
-import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
+import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
 import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -1512,7 +1512,7 @@ export const MapPage = ({
                 )}
                 <button
                   type="button"
-                  aria-label="이동 수단 설명"
+                  aria-label="수단 설명"
                   onClick={() => setGuideHelpOpen(true)}
                   className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
                 >
@@ -1527,11 +1527,12 @@ export const MapPage = ({
           </div>
         )}
         {isGuideHelpOpen && distanceKm !== undefined && (
-          <Modal label="이동 수단 설명" title="이동 수단 설명" onClose={() => setGuideHelpOpen(false)}>
+          <Modal label="수단 설명" title="수단 설명" onClose={() => setGuideHelpOpen(false)}>
             <p className="text-[0.95rem] break-keep text-muted">
-              직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 서로 보낸 것이 실 위에서
-              만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
+              직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 두 사람의 찾아가기가 실
+              위에서 만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
             </p>
+            <p className="mt-2 text-[0.95rem] break-keep text-muted">{rewardRuleText(mapState?.rewards)}</p>
           </Modal>
         )}
         {showsTravelButton && (
