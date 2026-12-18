@@ -43,7 +43,8 @@ export interface IQuestion extends IQuestionSummary {
 export const listQuestions = (q: string, archived = false) =>
   request<{ questions: IQuestionSummary[] }>(`/api/questions?q=${encodeURIComponent(q)}&archived=${archived}`).then(({ questions }) => questions);
 
-export const createQuestion = (input: { title: string; kind: TQuestionKind; mode: TQuestionMode; options: string[] }) =>
+/** 고르기 질문은 answer에 내가 같이 고른 선택지의 글자를 넣으면 내 답으로 같이 적힌다 */
+export const createQuestion = (input: { title: string; kind: TQuestionKind; mode: TQuestionMode; options: string[]; answer?: string }) =>
   request<IQuestion>("/api/questions", { method: "POST", body: JSON.stringify(input) });
 
 export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}`);

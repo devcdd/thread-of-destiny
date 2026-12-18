@@ -119,3 +119,33 @@ func TestQuestionDeleteByAuthor(t *testing.T) {
 		t.Fatalf("지운 질문은 기다리는 질문 수에서 빠져야 한다: %d %v", n, err)
 	}
 }
+
+func TestCreateQuestionWithMyAnswer(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+
+	code, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁 뭐 먹지","kind":"choice","mode":"each","options":["파스타","김치찌개","초밥"],"answer":" 초밥 "}`)
+	if code != http.StatusCreated || !slices.Equal(labelsOf(q), []string{"파스타", "김치찌개", "초밥"}) {
+		t.Fatalf("선택지는 보낸 차례대로 와야 한다: %d %v", code, labelsOf(q))
+	}
+	if !q.MineAnswered || q.Mine == nil || q.Mine.OptionID == nil || *q.Mine.OptionID != optionID(t, q, "초밥") {
+		t.Fatalf("만들면서 고른 답을 내 답으로 적어야 한다: %+v", q.Mine)
+	}
+	if n, err := a.WaitingQuestions(ctx, me); err != nil || n != 0 {
+		t.Fatalf("내 답을 같이 고른 질문은 내가 기다리는 질문이 아니다: %d %v", n, err)
+	}
+	if n, err := a.WaitingQuestions(ctx, partner); err != nil || n != 1 {
+		t.Fatalf("상대는 답을 기다려야 한다: %d %v", n, err)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); !seen.PartnerAnswered || seen.Partner != nil {
+		t.Fatalf("각자 답하기는 만든 사람의 답을 상대에게 숨겨야 한다: %+v", seen)
+	}
+
+	if code, _ := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁 뭐 먹지","kind":"choice","mode":"each","options":["파스타","초밥"],"answer":"라멘"}`); code != http.StatusBadRequest {
+		t.Fatalf("선택지에 없는 답은 400이어야 한다: %d", code)
+	}
+	if code, text := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여행 어디 갈까","kind":"text","mode":"each"}`); code != http.StatusCreated || text.MineAnswered {
+		t.Fatalf("직접 쓰기 질문은 답 없이 만든다: %d %+v", code, text)
+	}
+}

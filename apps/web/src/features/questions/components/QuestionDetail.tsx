@@ -12,6 +12,7 @@ import {
   usePinQuestionMutation,
   usePokeQuestionMutation,
 } from "@/features/questions/mutations";
+import { isJustCreatedQuestion } from "@/features/questions/createdQuestion";
 import { useQuestion } from "@/features/questions/queries";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
@@ -162,6 +163,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const lastMessage = q.messages.at(-1);
+  // 내 답 없이 방금 만든 질문이면 내 답 칸으로 눈이 가게 한다. 답하지 않으면 내 목록과 배지에 내가 답할 질문으로 남는다.
+  const asksMyAnswer = !q.mine && q.canChange && isJustCreatedQuestion(q.id);
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
   const waitingText = (() => {
@@ -199,6 +202,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
         {q.kind === "choice" ? (
           <ul className="mt-4 flex flex-col gap-2">
+            {asksMyAnswer && <li className="text-[0.9rem] font-bold text-thread">내 답을 골라 주세요</li>}
             {q.options.map(option => {
               const isMine = pendingOption ? pendingOption.id === option.id : q.mine?.optionId === option.id;
               const isPartner = q.partner?.optionId === option.id;
@@ -269,9 +273,13 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           </ul>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
-            <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.mine, Boolean(q.mine))}>
+            <div
+              className={cx("rounded-2xl border border-line bg-paper/60 px-3.5 py-3", asksMyAnswer && "ring-2 ring-thread/50")}
+              style={answeredStyle(colors.mine, Boolean(q.mine))}
+            >
               <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.mine) }}>
                 {user.nickname} (나)
+                {asksMyAnswer && <span className="font-bold text-thread"> · 내 답을 적어 주세요</span>}
               </p>
               {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
                 <>

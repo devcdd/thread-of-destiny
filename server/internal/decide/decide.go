@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,13 +105,15 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"questions": list})
 }
 
-// POST /api/questions
+// POST /api/questions — 고르기 질문은 answer에 만든 사람이 같이 고른 선택지의 글자를 보낼 수 있다. 보내면 내 답으로 같이 적는다.
+// 선택지는 보낸 차례대로 보인다.
 func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Title   string   `json:"title"`
 		Kind    string   `json:"kind"`
 		Mode    string   `json:"mode"`
 		Options []string `json:"options"`
+		Answer  *string  `json:"answer"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
@@ -130,6 +133,9 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 		if len(options) < 2 {
 			return httpx.Error(http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
 		}
+		if body.Answer != nil && !slices.Contains(options, strings.TrimSpace(*body.Answer)) {
+			return httpx.Error(http.StatusBadRequest, "내 답은 선택지 가운데서 골라 주세요")
+		}
 	}
 
 	ctx := r.Context()
@@ -145,8 +151,16 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	for _, label := range options {
-		if _, err := tx.Exec(ctx, `insert into question_options (question_id, author_id, label) values ($1, $2, $3)`, id, u.ID, label); err != nil {
+		// 목록은 created_at 차례라서, 한 트랜잭션 안에서도 늘어나는 clock_timestamp로 적은 차례를 남긴다.
+		var optionID string
+		if err := tx.QueryRow(ctx, `insert into question_options (question_id, author_id, label, created_at) values ($1, $2, $3, clock_timestamp()) returning id::text`,
+			id, u.ID, label).Scan(&optionID); err != nil {
 			return err
+		}
+		if body.Answer != nil && label == strings.TrimSpace(*body.Answer) {
+			if _, err := tx.Exec(ctx, `insert into question_answers (question_id, user_id, option_id) values ($1, $2, $3)`, id, u.ID, optionID); err != nil {
+				return err
+			}
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
