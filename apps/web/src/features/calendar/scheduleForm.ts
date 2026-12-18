@@ -1,5 +1,9 @@
 import { addDays, weekdayOf } from "@/shared/lib/dates";
-import type { IScheduleInput } from "./api";
+import type { ISchedulePlace, IScheduleInput } from "./api";
+
+// 서버 schedule_places.go의 schedulePlacesMax, core.LocationLabelMaxRunes와 같아야 한다.
+export const PLACES_MAX = 10;
+export const PLACE_LABEL_MAX = 100;
 
 const minutesOf = (clock: string) => {
   const [h = 0, m = 0] = clock.split(":").map(Number);
@@ -50,4 +54,17 @@ export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" |
   if (isAllDay || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return undefined;
   if (minutesOf(form.endTime) <= minutesOf(form.startTime)) return "끝나는 시각이 시작하는 시각보다 늦어야 해요. 밤을 넘기면 끝나는 날을 다음 날로 바꿔 주세요.";
   return undefined;
+};
+
+/** 찾지 못해 글로만 적은 장소 */
+export const writtenPlace = (text: string): ISchedulePlace => ({ label: text.trim().slice(0, PLACE_LABEL_MAX), address: "", lat: null, lng: null });
+
+/**
+ * 장소 검색칸에 적어 두고 고르지 않은 글이 있으면 글로 적은 장소로 붙인다. 찾기를 누르지 않고 등록해도 적은 장소가 빠지지 않게 한다.
+ * 같은 이름을 이미 글로 적었거나 장소가 꽉 찼으면 그대로 둔다
+ */
+export const withPendingPlace = (places: ISchedulePlace[], pending: string) => {
+  const place = writtenPlace(pending);
+  if (!place.label || places.length >= PLACES_MAX || places.some(each => each.label === place.label && each.lat === null)) return places;
+  return [...places, place];
 };

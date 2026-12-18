@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, 
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
-import { moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf } from "@/features/calendar/scheduleForm";
+import { moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf, withPendingPlace } from "@/features/calendar/scheduleForm";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
@@ -159,8 +159,11 @@ export const ScheduleForm = ({
   // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
   const baseUpdatedAtRef = useRef(initial.updatedAt);
   const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
+  // 장소 검색칸에 적어 두고 고르지 않은 글. 등록할 때 글로 적은 장소로 붙인다.
+  const [pendingPlace, setPendingPlace] = useState("");
   // repeat는 객체라서 내용으로 견준다.
-  const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
+  const isDirty =
+    pendingPlace.trim() !== "" || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const saveMutation = useSaveScheduleMutation();
   const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
@@ -181,7 +184,7 @@ export const ScheduleForm = ({
     // 반복하는 일정은 첫 회차의 알림이 지났어도 다음 회차부터 알림이 간다.
     const isRemindPast = !form.repeat && isRemindTouched && remindAt !== undefined && remindAt <= Date.now();
     saveMutation.mutate(
-      { id: initial.id, input: form, baseUpdatedAt: baseUpdatedAtRef.current },
+      { id: initial.id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: baseUpdatedAtRef.current },
       {
         onSuccess: () => {
           haptic("success");
@@ -386,6 +389,7 @@ export const ScheduleForm = ({
       <SchedulePlacesField
         places={form.places}
         onChange={places => set({ places })}
+        onPendingChange={setPendingPlace}
         onReplant={{
           pendingId: showOnMapMutation.isPending ? showOnMapMutation.variables : undefined,
           run: (placeId, onDone) =>

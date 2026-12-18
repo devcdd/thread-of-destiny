@@ -116,12 +116,14 @@ export const PlaceFieldSearch = ({
   onPick,
   onWrite,
   onCancel,
+  onQueryChange,
 }: {
   initialQuery: string;
   onPick: (place: IPlace) => void;
   /** 주면 찾는 말을 장소 없이 글로만 적는 버튼을 둔다 */
   onWrite: ((value: string) => void) | undefined;
   onCancel: () => void;
+  onQueryChange?: (query: string) => void;
 }) => {
   const { position, status, request } = useMyPosition();
   const [query, setQuery] = useState(initialQuery);
@@ -135,7 +137,10 @@ export const PlaceFieldSearch = ({
         nearStatus={status}
         onAskNear={() => void request()}
         onPick={onPick}
-        onQueryChange={setQuery}
+        onQueryChange={value => {
+          setQuery(value);
+          onQueryChange?.(value);
+        }}
       />
       <div className="flex items-center justify-end gap-1.5">
         {onWrite && written && (

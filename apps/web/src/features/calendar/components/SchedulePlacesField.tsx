@@ -4,10 +4,7 @@ import { PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { haptic } from "@/shared/lib/haptics";
 import { Button, cx } from "@/shared/ui/ui";
-
-// 서버 schedule_places.go의 schedulePlacesMax, core.LocationLabelMaxRunes와 같아야 한다.
-const PLACES_MAX = 10;
-const LABEL_MAX = 100;
+import { PLACES_MAX, writtenPlace } from "@/features/calendar/scheduleForm";
 
 const isPicked = (place: ISchedulePlace): place is ISchedulePlace & { lat: number; lng: number } => place.lat !== null && place.lng !== null;
 
@@ -21,17 +18,24 @@ export const SchedulePlacesField = ({
   places,
   onChange,
   onReplant,
+  onPendingChange,
 }: {
   places: ISchedulePlace[];
   onChange: (places: ISchedulePlace[]) => void;
+  /** 검색칸에 적어 두고 아직 고르지 않은 글. 검색칸을 닫으면 빈 글로 알린다 */
+  onPendingChange: (text: string) => void;
   /** 지도에서 뽑은 채 저장된 장소를 다시 꽂는다. 저장하지 않고 바로 꽂는다 */
   onReplant: { run: (placeId: string, onDone: () => void) => void; pendingId?: string };
 }) => {
   const [isSearching, setIsSearching] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number>();
   const [replantedIds, setReplantedIds] = useState<string[]>([]);
-  const add = (place: ISchedulePlace) => {
+  const closeSearch = () => {
     setIsSearching(false);
+    onPendingChange("");
+  };
+  const add = (place: ISchedulePlace) => {
+    closeSearch();
     if (places.some(each => isSameSpot(each, place))) {
       haptic("warning");
       return;
@@ -96,8 +100,9 @@ export const SchedulePlacesField = ({
         <PlaceFieldSearch
           initialQuery=""
           onPick={picked => add({ label: picked.label, address: picked.address, lat: picked.lat, lng: picked.lng })}
-          onWrite={value => add({ label: value.slice(0, LABEL_MAX), address: "", lat: null, lng: null })}
-          onCancel={() => setIsSearching(false)}
+          onWrite={value => add(writtenPlace(value))}
+          onCancel={closeSearch}
+          onQueryChange={onPendingChange}
         />
       ) : (
         places.length < PLACES_MAX && (

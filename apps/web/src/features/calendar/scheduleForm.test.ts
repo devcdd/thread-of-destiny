@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleInput } from "./api";
-import { daysBetween, moveStartsOn, moveStartTime, whenProblemOf } from "./scheduleForm";
+import { daysBetween, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
 
 const form = (patch: Partial<IScheduleInput>): IScheduleInput => ({
   title: "약속",
@@ -72,5 +72,20 @@ describe("whenProblemOf", () => {
 
   it("끝 날이 시작 날보다 앞서면 막는다", () => {
     expect(whenProblemOf(form({ endsOn: "2026-12-23" }), true)).toBeDefined();
+  });
+});
+
+describe("withPendingPlace", () => {
+  const picked = { label: "성수 카페", address: "서울 성동구", lat: 37.5, lng: 127.05 };
+
+  it("검색칸에 남은 글을 글로 적은 장소로 붙인다", () => {
+    expect(withPendingPlace([picked], "  성수 OO카페 ")).toEqual([picked, { label: "성수 OO카페", address: "", lat: null, lng: null }]);
+  });
+
+  it("빈 글이나 이미 글로 적은 이름, 꽉 찬 장소는 그대로 둔다", () => {
+    expect(withPendingPlace([picked], "  ")).toEqual([picked]);
+    expect(withPendingPlace([writtenPlace("한강")], "한강")).toHaveLength(1);
+    const full = Array.from({ length: PLACES_MAX }, (_, index) => writtenPlace(`곳 ${index}`));
+    expect(withPendingPlace(full, "하나 더")).toBe(full);
   });
 });
