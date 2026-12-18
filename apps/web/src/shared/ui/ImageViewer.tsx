@@ -6,6 +6,8 @@ import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZ
 import { useToast } from "./Toast";
 import { ChevronIcon, cx, useScrollLock } from "./ui";
 import { errorText } from "@/shared/lib/errorText";
+import { topOverlay } from "@/shared/lib/overlays";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
 export interface IViewerImage {
@@ -98,7 +100,17 @@ export const ImageViewer = ({
     onIndexChange?.((index + step + images.length) % images.length);
   };
   const goRef = useLatestRef(go);
-  useScrollLock("photo");
+  const overlay = useScrollLock("photo");
+  const rootRef = useRef<HTMLDivElement>(null);
+  // 렌더 중에 잡아야 뷰어가 초점을 가져가기 전의 요소를 기억한다. 닫으면 거기로 돌려준다.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    rootRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+  useEscapeKey(onClose, true, overlay);
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isDenied, setIsDenied] = useState(false);
@@ -120,13 +132,14 @@ export const ImageViewer = ({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // 뷰어 위에 뜬 팝업이 좌우 키를 쓰는 동안에는 사진을 넘기지 않는다.
+      if (topOverlay() !== overlay) return;
       if (event.key === "ArrowRight") goRef.current(1);
       if (event.key === "ArrowLeft") goRef.current(-1);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [overlay]);
 
   // 이미지는 머리줄 아래 영역의 가운데에 놓이므로 확대 기준과 가장자리도 그 영역으로 잡는다.
   const stageBox = () => stageRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
@@ -181,11 +194,13 @@ export const ImageViewer = ({
   const counter = hasMany ? `${index + 1} / ${images.length}` : "";
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal
       aria-label={[title ?? "사진", counter].filter(Boolean).join(" ")}
+      tabIndex={-1}
       // 앱은 viewport 확대를 막아 두었고, 웹에서도 페이지 대신 이미지만 커지게 브라우저 제스처를 끈다.
-      className="fixed inset-0 z-[60] flex touch-none flex-col bg-black/90 font-sans text-white select-none motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="fixed inset-0 z-[60] flex touch-none flex-col bg-black/90 font-sans text-white outline-none select-none motion-safe:animate-[fade-in_150ms_ease-out]"
       // 뷰어는 화면 안쪽에 그려져서 터치가 일기 화면의 좌우 넘기기까지 올라간다.
       onTouchStart={event => event.stopPropagation()}
       onTouchMove={event => event.stopPropagation()}

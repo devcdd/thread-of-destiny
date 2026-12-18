@@ -4,6 +4,7 @@ import { inkOf } from "@/shared/lib/colors";
 import { rememberViewportHeight } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
 import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
+import { closeOverlay, isOverlayOpen, openOverlay, subscribeOverlays, topOverlay, type IOverlay, type TOverlayKind } from "@/shared/lib/overlays";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
@@ -91,11 +92,8 @@ export const Segmented = <T extends string>({
   </div>
 );
 
-/** 팝업의 뒤 배경 종류. 앱이 탭바에 같은 농도의 막을 덮는 데 쓴다 */
-export type TOverlayKind = "modal" | "photo";
+export { isOverlayOpen, type TOverlayKind } from "@/shared/lib/overlays";
 
-// 열린 팝업을 연 순서대로 쌓는다. 마지막이 맨 위 팝업이다.
-const openOverlays: TOverlayKind[] = [];
 let bodyLocks = 0;
 let savedScrollY = 0;
 let unlockTouchScroll = () => {};
@@ -130,38 +128,28 @@ export const usePinnedScreen = () => {
   const isActive = useIsScreenActive();
   useLayoutEffect(() => (isActive ? lockBody() : undefined), [isActive]);
 };
-const overlayListeners = new Set<() => void>();
-const notifyOverlay = () => overlayListeners.forEach(listener => listener());
-const subscribeOverlay = (listener: () => void) => {
-  overlayListeners.add(listener);
-  return () => overlayListeners.delete(listener);
-};
-
 /**
- * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡는다.
+ * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡고, 열린 팝업 목록에 올린다. 돌려준 팝업은 useEscapeKey의 owner로 넘긴다.
  * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 바뀌지 않아서 layout effect에서 잠근다.
  */
 export const useScrollLock = (kind: TOverlayKind = "modal") => {
+  const [overlay] = useState<IOverlay>(() => ({ kind, order: 0 }));
   useLayoutEffect(() => {
     const unlock = lockBody();
-    openOverlays.push(kind);
-    notifyOverlay();
+    openOverlay(overlay);
     return () => {
-      openOverlays.splice(openOverlays.lastIndexOf(kind), 1);
       unlock();
-      notifyOverlay();
+      closeOverlay(overlay);
     };
-  }, [kind]);
+  }, [overlay]);
+  return overlay;
 };
 
-/** 이벤트 처리 중에 팝업이 열려 있는지 볼 때 쓴다 */
-export const isOverlayOpen = () => openOverlays.length > 0;
-
 /** 팝업이 하나라도 열려 있는지. 열린 동안 하단 앱바를 숨기는 데 쓴다 */
-export const useIsOverlayOpen = () => useSyncExternalStore(subscribeOverlay, isOverlayOpen);
+export const useIsOverlayOpen = () => useSyncExternalStore(subscribeOverlays, isOverlayOpen);
 
 /** 맨 위 팝업의 종류. 열린 팝업이 없으면 undefined다 */
-export const useTopOverlay = () => useSyncExternalStore(subscribeOverlay, () => openOverlays.at(-1));
+export const useTopOverlay = () => useSyncExternalStore(subscribeOverlays, () => topOverlay()?.kind);
 
 /**
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
@@ -182,7 +170,7 @@ export const Modal = ({
   children: ReactNode;
   className?: string;
 }) => {
-  useScrollLock();
+  const overlay = useScrollLock();
   const panelRef = useRef<HTMLDivElement>(null);
   // 렌더 중에 잡아야 안쪽 입력칸의 autoFocus가 초점을 가져가기 전의 요소를 기억한다.
   const [opener] = useState(() => document.activeElement);
@@ -193,7 +181,7 @@ export const Modal = ({
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);
-  useEscapeKey(onClose, dismissible);
+  useEscapeKey(onClose, dismissible, overlay);
   return (
     <div
       className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
