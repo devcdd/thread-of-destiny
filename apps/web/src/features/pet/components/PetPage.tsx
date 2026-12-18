@@ -22,6 +22,7 @@ import { useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
+import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
@@ -379,7 +380,11 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
         />
       ) : (
-        <p className={cx("py-16 text-center", petQuery.error ? "text-thread" : "text-muted")}>{petQuery.error?.message ?? "불러오는 중"}</p>
+        // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
+        <section className="flex min-h-0 flex-1 flex-col bg-paper px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between">{topBar}</div>
+          <LoadState query={petQuery} className="my-auto py-16" />
+        </section>
       )}
       {isLevelOpen && affection && (
         <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} isClaiming={claimLevelReward.isPending} onClose={() => setIsLevelOpen(false)} />
