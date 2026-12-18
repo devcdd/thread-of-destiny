@@ -23,7 +23,7 @@ import { useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
-import { setLeaveGuard } from "@/app/router";
+import { navigate, setLeaveGuard } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -270,7 +270,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const petQuery = usePet({ refetchInterval: PET_REFRESH_MS });
   const pet = petQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
-  const [view, setView] = useState<"partner" | "mine">(startMine ? "mine" : "partner");
+  // 고른 쪽을 주소(?view=mine)에 남겨서 새로 고쳐도 그대로다. 주소가 바뀌면 App이 이 화면을 새로 그린다.
+  const view = startMine ? "mine" : "partner";
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
 
@@ -319,9 +320,10 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     if (view === value) return;
     haptic("selection");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const move = () => navigate(value === "mine" ? "/gifts/pet?view=mine" : "/gifts/pet", { replace: true });
     // 두 화면이 겹쳐 흐려지며 바뀌게 브라우저의 화면 전환(cross-fade)을 쓴다. 지원하지 않으면 바로 바꾼다.
-    if (!reduce && document.startViewTransition) document.startViewTransition(() => flushSync(() => setView(value)));
-    else setView(value);
+    if (!reduce && document.startViewTransition) document.startViewTransition(() => flushSync(move));
+    else move();
   };
 
   const status = pet && (
@@ -346,12 +348,12 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         {status}
       </div>
       {mine && (
-        // 이름이 길어 한 줄에 안 들어가면 상대 이름이 줄어든다.
+        // 캐릭터 이름은 이름표에만 두고, 탭은 누구 캐릭터인지 알게 상대 이름과 "나"로 쓴다. 이름이 길면 상대 이름이 줄어든다.
         <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="ml-2 flex min-w-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
           {(
             [
-              ["partner", pet?.name || partnerName],
-              ["mine", mine.name || "나"],
+              ["partner", partnerName],
+              ["mine", "나"],
             ] as const
           ).map(([value, label]) => (
             <button
