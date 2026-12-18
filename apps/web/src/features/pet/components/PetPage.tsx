@@ -286,6 +286,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   };
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
+  // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
+  const [asksName, setAsksName] = useState(false);
   // 내 캐릭터의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
   const affection = view === "mine" ? mine?.affection : pet?.affection;
   const canClaim = view === "partner";
@@ -398,7 +400,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
         />
       ) : pet && pet.gender === null ? (
-        <GenderSetup partnerName={partnerName} topBar={topBar} />
+        <GenderSetup partnerName={partnerName} topBar={topBar} onPicked={() => setAsksName(true)} />
       ) : pet ? (
         <PetGame
           pet={pet}
@@ -408,6 +410,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
           onDraftChange={setDraftKind}
           onAskDiscard={askDiscard}
+          asksName={asksName}
         />
       ) : (
         // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
@@ -449,6 +452,7 @@ const PetGame = ({
   onDrain,
   onDraftChange,
   onAskDiscard,
+  asksName,
 }: {
   pet: IPet;
   loadedAt: number;
@@ -459,6 +463,8 @@ const PetGame = ({
   onDraftChange: (kind: TDraftKind | undefined) => void;
   /** 저장하지 않은 것이 있으면 버릴지 묻고, 버리거나 없으면 next를 부른다 */
   onAskDiscard: (next: () => void) => void;
+  /** 성별을 막 골라서 이름이 없으면 이름 짓기를 연다 */
+  asksName: boolean;
 }) => {
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
@@ -645,6 +651,9 @@ const PetGame = ({
     haptic("selection");
     setIsRenaming(true);
   };
+  useEffect(() => {
+    if (asksName && !pet.name && pet.renamePrice === 0) setIsRenaming(true);
+  }, [asksName]);
 
   // 옷과 벽지는 칸마다 하나라서 같은 칸의 다른 것을 고르면 바꿔 담는다. 가구는 여러 개 놓지만 자리가 겹치면 하나만 놓여서 같은 자리끼리 바꿔 담는다.
   const togglePick = (id: string) =>
@@ -970,17 +979,21 @@ const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
 ];
 
 /** 상대 캐릭터를 처음 키울 때 성별을 고른다. 한 번 고르면 성별 교환권으로만 바꿀 수 있다 */
-const GenderSetup = ({ partnerName, topBar }: { partnerName: string; topBar: ReactNode }) => {
+const GenderSetup = ({ partnerName, topBar, onPicked }: { partnerName: string; topBar: ReactNode; onPicked: () => void }) => {
   const toast = useToast();
   const [gender, setGender] = useState<TPetGender>();
   const pickGender = usePickPetGenderMutation();
   const isSaving = pickGender.isPending;
-  const start = () => {
+  // 고르면 캐시가 바뀌어 이 화면이 바로 사라져서, mutate의 콜백 대신 끝나기를 기다렸다가 알린다.
+  const start = async () => {
     if (!gender) return;
-    pickGender.mutate(gender, {
-      onSuccess: () => haptic("success"),
-      onError: error => toast(error instanceof Error ? error.message : "고르지 못했어요", "error"),
-    });
+    try {
+      await pickGender.mutateAsync(gender);
+      haptic("success");
+      onPicked();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "고르지 못했어요", "error");
+    }
   };
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-paper px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
