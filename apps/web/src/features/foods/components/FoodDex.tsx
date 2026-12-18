@@ -411,7 +411,7 @@ export const FoodEditor = ({
             name={item.bucket.title}
             onOpen={() => {
               onClose();
-              navigate("/decide/bucket");
+              navigate("/gifts/bucket");
             }}
           />
         )}

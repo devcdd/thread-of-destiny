@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TStatsWho } from "@/features/stats/api";
 import { reloadIfUpdated } from "./appVersion";
-import { lastWhisperPath } from "@/features/decide/whisperView";
 
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
@@ -56,7 +55,8 @@ export const parseRoute = (url: string): TRoute => {
   if (schedule) return validDay ? { name: "calendar-edit", id: schedule[1]!, day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
-  if (path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket" };
+  // 버킷리스트는 소곤소곤 탭에 있었다. 예전 주소가 이미 보낸 알림과 소식에 남아 있어서 계속 받는다.
+  if (path === "/gifts/bucket" || path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket" };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
@@ -107,7 +107,7 @@ export const historyDepth = () => {
 export const canGoBack = () => historyDepth() > 0;
 
 /** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "bucket" || route.name === "gifts";
+export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "gifts";
 
 let leavingScrollY = 0;
 
@@ -165,9 +165,8 @@ let pendingTab: string | undefined;
  * 탭을 옮길 때마다 쌓인 기록을 처음 자리까지 되돌리고 그 자리를 탭 주소로 바꾼다.
  * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
  */
-export const openTab = (tabPath: string) => {
-  if (guarded(() => openTab(tabPath))) return;
-  const path = tabPath === "/decide" ? lastWhisperPath() : tabPath;
+export const openTab = (path: string) => {
+  if (guarded(() => openTab(path))) return;
   const depth = historyDepth();
   if (depth === 0) return navigate(path, { replace: true });
   // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 탭만 연다.

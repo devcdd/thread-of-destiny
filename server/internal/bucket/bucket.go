@@ -231,7 +231,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: core.Clip(in.Title), Path: "/decide/bucket", Thread: "bucket"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: core.Clip(in.Title), Path: "/gifts/bucket", Thread: "bucket"})
 	return httpx.WriteJSON(w, http.StatusCreated, bucketSaved{item, foodAdded})
 }
 
@@ -323,7 +323,7 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 		return httpx.NotFound(err, bucketNotFound)
 	}
 	if changed {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님이 버킷리스트를 이뤘어요", Body: core.Clip(item.Title), Path: "/decide/bucket", Thread: "bucket"})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님이 버킷리스트를 이뤘어요", Body: core.Clip(item.Title), Path: "/gifts/bucket", Thread: "bucket"})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

@@ -19,4 +19,9 @@ describe("appTabPathOf", () => {
     expect(pathOf("/settings/stats/voices")).toBe("/gifts");
     expect(pathOf("/settings/map")).toBe("/gifts");
   });
+
+  it("버킷리스트는 예전 소곤소곤 주소로 열어도 이것저것 탭 주소를 보낸다", () => {
+    expect(pathOf("/gifts/bucket")).toBe("/gifts/bucket");
+    expect(pathOf("/decide/bucket")).toBe("/gifts");
+  });
 });

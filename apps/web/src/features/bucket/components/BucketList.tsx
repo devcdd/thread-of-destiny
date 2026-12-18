@@ -7,14 +7,14 @@ import { josa } from "@/shared/lib/josa";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { useBucket } from "@/features/bucket/queries";
 import { useMe } from "@/features/account/queries";
-import { PageFooter } from "@/shared/ui/PageFooter";
+import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketEditor } from "./BucketEditor";
-import { WhisperHeader } from "@/features/decide/components/WhisperHeader";
 
+const goBack = goBackOr("/gifts");
 
 type TPeople = { myId: string; partnerName: string; colors: { mine: string; partner: string } };
 
@@ -35,16 +35,17 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
   const filters: { id: TBucketFilter; label: string }[] = [{ id: "all", label: "전체" }, ...BUCKET_CATEGORIES];
 
   return (
-    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <WhisperHeader
-        view="bucket"
-        action={
-          <Button variant="primary" className="h-9 shrink-0" onClick={() => setEditing(null)}>
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader
+        end={
+          <Button variant="primary" onClick={() => setEditing(null)}>
             새 버킷
           </Button>
         }
-      />
-      <div role="tablist" aria-label="카테고리" className="flex flex-wrap gap-1">
+      >
+        <BackTitle title="버킷리스트" onBack={goBack} />
+      </PageHeader>
+      <div role="tablist" aria-label="카테고리" className="mt-1 flex flex-wrap gap-1">
         {filters.map(each => (
           <button
             key={each.id}
@@ -77,7 +78,6 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
         </section>
       )}
       {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} />}
-      <PageFooter />
     </main>
   );
 };

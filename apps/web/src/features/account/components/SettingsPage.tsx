@@ -183,25 +183,7 @@ export const SettingsPage = ({
       <PageHeader>
         <BackTitle title="설정" onBack={goBack} />
       </PageHeader>
-      {partner && (
-        <button
-          type="button"
-          onClick={() => {
-            haptic("selection");
-            navigate("/settings/stats");
-          }}
-          className="mt-2 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/40 active:opacity-60"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">통계 보기</span>
-            <span className="mt-0.5 block text-[0.85rem] text-muted">지금까지 쓴 글과 댓글 수, 올린 사진을 모아 봐요</span>
-          </span>
-          <span className="text-muted">
-            <ChevronIcon direction="right" />
-          </span>
-        </button>
-      )}
-      <div className="mt-3 rounded-3xl border border-line bg-card px-5">
+      <div className="mt-2 rounded-3xl border border-line bg-card px-5">
         <Row label="내 프로필">
           <div className="flex items-center gap-3">
             <Avatar user={user} color={color} size={56} />

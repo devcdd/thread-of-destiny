@@ -21,6 +21,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });
+    expect(parseRoute("/gifts/bucket")).toEqual({ name: "bucket" });
     expect(parseRoute("/gifts/pet")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/gifts/pet?view=mine")).toEqual({ name: "pet", mine: true });
     expect(parseRoute("/admin")).toEqual({ name: "admin" });
@@ -42,6 +43,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/privacy")).toEqual({ name: "policy", page: "privacy" });
     expect(parseRoute("/terms")).toEqual({ name: "policy", page: "terms" });
     expect(parseRoute("/support")).toEqual({ name: "policy", page: "support" });
+  });
+
+  it("버킷리스트는 소곤소곤 탭에 있던 때의 주소도 받는다", () => {
+    expect(parseRoute("/decide/bucket")).toEqual({ name: "bucket" });
   });
 
   it("끄적끄적은 쿼리스트링의 날짜를 받는다", () => {
@@ -95,5 +100,6 @@ describe("isTabRoot", () => {
     expect(isTabRoot(parseRoute("/decide?view=archived"))).toBe(true);
     expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
     expect(isTabRoot(parseRoute("/settings"))).toBe(false);
+    expect(isTabRoot(parseRoute("/gifts/bucket"))).toBe(false);
   });
 });

@@ -164,7 +164,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
       kind: "bucket",
       label: "버킷리스트",
       Icon: BucketIcon,
-      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: "", onOpen: () => navigate("/decide/bucket") })),
+      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: "", onOpen: () => navigate("/gifts/bucket") })),
     },
   ];
   return groups.filter(group => group.items.length > 0);

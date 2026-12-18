@@ -9,7 +9,7 @@ import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, ChevronIcon, cx } from "@/shared/ui/ui";
 
-const goBack = goBackOr("/settings");
+const goBack = goBackOr("/gifts");
 
 type TCountKey = Exclude<keyof IPersonStats, "firstDay" | "voices">;
 
@@ -39,7 +39,7 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="통계" onBack={goBack} />
+        <BackTitle title="우리 기록" onBack={goBack} />
       </PageHeader>
       {!stats ? (
         <p className={cx("py-16 text-center", statsQuery.error ? "text-thread" : "text-muted")}>{statsQuery.error?.message ?? "불러오는 중"}</p>
