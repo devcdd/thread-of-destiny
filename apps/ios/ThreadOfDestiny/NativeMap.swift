@@ -221,7 +221,9 @@ final class NativeMap: NSObject {
                 return MapPoint(longitude: lng, latitude: lat)
             }
             if let top = message["top"] as? Double {
-                fit(top: top, points: points, closest: Self.level(message["level"]) ?? Self.closestLevel, edge: (message["edge"] as? Double).map { CGFloat($0) } ?? Self.edge)
+                fit(
+                    top: top, bottom: message["bottom"] as? Double, points: points, closest: Self.level(message["level"]) ?? Self.closestLevel,
+                    edge: (message["edge"] as? Double).map { CGFloat($0) } ?? Self.edge)
             }
         case "focus":
             guard let spot = Spot(message["at"]) else { throw BridgeError("at이 필요합니다") }
@@ -472,7 +474,7 @@ final class NativeMap: NSObject {
                 }
             }
         }
-        if let fitTop { fit(top: fitTop) }
+        if let fitTop { fit(top: fitTop, bottom: scene.fitBottom) }
         tidy()
     }
 
@@ -488,8 +490,8 @@ final class NativeMap: NSObject {
     }
 
     /// 두 사람이 다 보이는 가장 큰 확대 단계로 맞추되 closest보다 확대하지 않는다. top은 뒤로 가기 버튼 밑까지의 여백이고 edge는 나머지 세 변의 여백이다.
-    /// points를 안 주면 두 사람 등록 위치로 맞춘다
-    private func fit(top: Double, points given: [MapPoint]? = nil, closest: Int = NativeMap.closestLevel, edge: CGFloat = NativeMap.edge) {
+    /// bottom을 주면 아래 여백은 edge 대신 이 값이다. 웹이 지도 아래를 덮은 알약 위로 맞출 때 준다. points를 안 주면 두 사람 등록 위치로 맞춘다
+    private func fit(top: Double, bottom: Double? = nil, points given: [MapPoint]? = nil, closest: Int = NativeMap.closestLevel, edge: CGFloat = NativeMap.edge) {
         guard let map else { return }
         // 등록 위치가 같아 실이 없으면 첫 사람에게 맞춘다.
         let points = given ?? scene.map { $0.thread != nil ? $0.pins.map(\.point) : $0.pins.prefix(1).map(\.point) } ?? []
@@ -500,7 +502,7 @@ final class NativeMap: NSObject {
             return
         }
         let size = map.viewRect.size
-        let area = CGRect(x: edge, y: top, width: size.width - edge * 2, height: size.height - top - edge)
+        let area = CGRect(x: edge, y: top, width: size.width - edge * 2, height: size.height - top - (bottom.map { CGFloat($0) } ?? edge))
         guard area.width > 0, area.height > 0 else { return }
         // canShow는 북쪽이 위인 지도로 재서, 돌려 둔 지도도 북쪽으로 되돌리며 맞춘다.
         var level = map.minLevel
@@ -1056,6 +1058,8 @@ private struct Scene {
     /// 실의 처음(내 자리)과 끝(상대 자리) 색. 예전 웹이 보내지 않으면 실 색 하나로 긋는다
     let threadColors: (from: String?, to: String?)
     let fitTop: Double?
+    /// 화면을 맞출 때 둘 아래 여백. 예전 웹은 보내지 않아서 가장자리 여백을 둔다
+    let fitBottom: Double?
 
     /// 실이 그대로면 다시 긋지 않는다
     var threadKey: String {
@@ -1070,6 +1074,7 @@ private struct Scene {
         threadColor = raw["threadColor"] as? String
         threadColors = (raw["threadFrom"] as? String ?? threadColor, raw["threadTo"] as? String ?? threadColor)
         fitTop = raw["fitTop"] as? Double
+        fitBottom = raw["fitBottom"] as? Double
     }
 }
 

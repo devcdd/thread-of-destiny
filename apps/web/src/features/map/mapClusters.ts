@@ -118,3 +118,28 @@ export const layoutPlaces = (places: readonly IMapPlace[], level: number | undef
     ...fanned.map((lead, index) => ({ lead, others: [], at: spots[index] })),
   ];
 };
+
+// 사람 사진(48px)과 자리 마커(34px)가 겹치지 않는 가운데 사이 거리(px). 사진이 위에 그려져서 겹치면 자리 마커를 누를 수 없다.
+const PIN_CLEAR_PX = 44;
+
+/**
+ * 두 사람 사진(pins) 밑에 깔려 누를 수 없는 자리 마커를 사진 바깥으로 비켜 그린다. 사진에서 멀어지는 쪽으로 밀고, 좌표가 같으면 위로 올린다.
+ * 실제 좌표는 그대로라 비켜 그린 자리만 at에 둔다. level을 모르면 그대로 둔다
+ */
+export const nudgeFromPins = (clusters: readonly IPlaceCluster[], pins: readonly ILatLng[], level: number | undefined): IPlaceCluster[] => {
+  if (level === undefined || pins.length === 0) return [...clusters];
+  return clusters.map(cluster => {
+    let at = cluster.at ?? cluster.lead;
+    for (const pin of pins) {
+      const pixel = metersPerPixel(level, pin.lat);
+      const metersPerLng = METERS_PER_DEGREE * Math.cos((pin.lat * Math.PI) / 180);
+      const east = ((at.lng - pin.lng) * metersPerLng) / pixel;
+      const north = ((at.lat - pin.lat) * METERS_PER_DEGREE) / pixel;
+      const gap = Math.hypot(east, north);
+      if (gap >= PIN_CLEAR_PX) continue;
+      const [unitEast, unitNorth] = gap < 1 ? [0, 1] : [east / gap, north / gap];
+      at = { lat: pin.lat + (unitNorth * PIN_CLEAR_PX * pixel) / METERS_PER_DEGREE, lng: pin.lng + (unitEast * PIN_CLEAR_PX * pixel) / metersPerLng };
+    }
+    return at === (cluster.at ?? cluster.lead) ? cluster : { ...cluster, at };
+  });
+};

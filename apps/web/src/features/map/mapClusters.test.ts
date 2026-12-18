@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusterCenter, clusterPlaces, expansionLevel, layoutPlaces, metersPerPixel, spreadSpots } from "./mapClusters";
+import { clusterCenter, clusterPlaces, expansionLevel, layoutPlaces, metersPerPixel, nudgeFromPins, spreadSpots } from "./mapClusters";
 import { metersBetween } from "./mapPlaces";
 import type { IMapPlace } from "./mapPlaces";
 
@@ -119,5 +119,33 @@ describe("layoutPlaces", () => {
   it("거르기로 펼친 자리가 하나만 남으면 제자리에 그린다", () => {
     const clusters = layoutPlaces([same[0]!, same[2]!], 3, undefined, spread);
     expect(clusters.every(cluster => cluster.at === undefined)).toBe(true);
+  });
+});
+
+describe("nudgeFromPins", () => {
+  const level = 5;
+  const pin = { lat: 37.5, lng: 127 };
+  const pixelsBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => metersBetween(a, b) / metersPerPixel(level, pin.lat);
+
+  it("사진과 좌표가 같은 자리는 사진 바로 위로 올려 그린다", () => {
+    const [cluster] = nudgeFromPins([{ lead: place("a", pin.lat, pin.lng, true), others: [] }], [pin], level);
+    expect(cluster?.at?.lat).toBeGreaterThan(pin.lat);
+    expect(cluster?.at?.lng).toBeCloseTo(pin.lng, 10);
+    expect(pixelsBetween(cluster!.at!, pin)).toBeCloseTo(44, 0);
+  });
+
+  it("사진에 걸친 자리는 사진에서 멀어지는 쪽으로 민다", () => {
+    const east = { lat: pin.lat, lng: pin.lng + (10 * metersPerPixel(level, pin.lat)) / (111_195 * Math.cos((pin.lat * Math.PI) / 180)) };
+    const [cluster] = nudgeFromPins([{ lead: place("a", east.lat, east.lng), others: [] }], [pin], level);
+    expect(cluster?.at?.lng).toBeGreaterThan(east.lng);
+    expect(cluster?.at?.lat).toBeCloseTo(pin.lat, 10);
+    expect(pixelsBetween(cluster!.at!, pin)).toBeCloseTo(44, 0);
+  });
+
+  it("사진에서 떨어진 자리와 확대 단계를 모를 때는 그대로 둔다", () => {
+    const far = { lead: place("far", pin.lat + 0.01, pin.lng), others: [] };
+    expect(nudgeFromPins([far], [pin], level)[0]).toBe(far);
+    const near = { lead: place("near", pin.lat, pin.lng), others: [] };
+    expect(nudgeFromPins([near], [pin], undefined)[0]).toBe(near);
   });
 });

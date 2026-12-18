@@ -21,7 +21,7 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
+import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -78,8 +78,10 @@ const DEFAULT_CENTER = { lat: 37.5665, lng: 126.978 };
 const DEFAULT_LEVEL = 8;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
 const EDGE = PIN_SIZE / 2 + 24;
-/** 좌표들이 top 아래 칸에 다 들어오는 가장 큰 확대 단계로 맞춘다. 좌표가 한 곳이면 CLOSEST_LEVEL로 그 자리를 가운데에 둔다 */
-const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], top: number) => {
+// 찾아가기 알약과 신발 버튼(bottom-3, h-10)이 덮는 지도 아래 높이(px). 화면을 맞춘 뒤에 생기기도 해서 찾아가기를 쓰는 동안은 늘 비워 둔다.
+const TRAVEL_BAR = 12 + 40;
+/** 좌표들이 위 여백 top과 아래 여백 bottom 사이 칸에 다 들어오는 가장 큰 확대 단계로 맞춘다. 좌표가 한 곳이면 CLOSEST_LEVEL로 그 자리를 가운데에 둔다 */
+const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], top: number, bottom = EDGE) => {
   const [first] = spots;
   if (!first) return;
   if (spots.every(spot => spot.lat === first.lat && spot.lng === first.lng)) {
@@ -89,7 +91,7 @@ const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], t
   }
   const bounds = new maps.LatLngBounds();
   spots.forEach(spot => bounds.extend(new maps.LatLng(spot.lat, spot.lng)));
-  map.setBounds(bounds, top, EDGE, EDGE, EDGE);
+  map.setBounds(bounds, top, EDGE, bottom, EDGE);
   // 가운데를 붙잡고 줄여야 위쪽 여백 때문에 올려 둔 중심이 밀리지 않는다.
   if (map.getLevel() < CLOSEST_LEVEL) {
     const lats = spots.map(spot => spot.lat);
@@ -580,7 +582,7 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
 
   return (
     <>
-      <div data-map-block className={TRIP_PILL_CLASS}>
+      <div data-map-block data-map-bottom className={TRIP_PILL_CLASS}>
         {renderPill(isCompact)}
       </div>
       {/* 글씨까지 다 넣었을 때의 폭을 재는 보이지 않는 사본. 아이콘만 둔 동안에도 다시 넓혀도 되는지 알 수 있다. */}
@@ -928,7 +930,7 @@ export const MapPage = ({
       fitRef.current = undefined;
     } else if (isApart) {
       shapes.push(drawThreadLine(maps, map, container, points[0]!, points[1]!, first.color, second.color));
-      const fit = () => fitSpots(maps, map, pins, fitTop());
+      const fit = () => fitSpots(maps, map, pins, fitTop(), fitBottom());
       if (shouldFit) fit();
       fitRef.current = fit;
     } else {
@@ -994,7 +996,7 @@ export const MapPage = ({
     try {
       await startTripMutation.mutateAsync(traveler.id);
       setGuideOpen(false);
-      if (isNative) void nativeApp.map({ action: "fit", top: fitTop() });
+      if (isNative) void nativeApp.map({ action: "fit", top: fitTop(), bottom: fitBottom() });
       else fitRef.current?.();
     } catch (error) {
       toast(errorText(error), "error");
@@ -1136,7 +1138,11 @@ export const MapPage = ({
   // 확대해도 갈라지지 않는 묶음을 눌러 그 자리에서 펼쳐 둔 것. 축척이 바뀌면 펼친 간격이 안 맞아서 다시 모은다.
   const [spread, setSpread] = useState<IPlaceSpread>();
   useEffect(() => setSpread(undefined), [mapLevel]);
-  const clusters = useMemo(() => layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), [visiblePlaces, mapLevel, selectedPlace?.key, spread]);
+  // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다.
+  const clusters = useMemo(
+    () => nudgeFromPins(layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), pins, mapLevel),
+    [visiblePlaces, mapLevel, selectedPlace?.key, spread, spots],
+  );
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
   /** 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다 */
@@ -1419,11 +1425,11 @@ export const MapPage = ({
     if (startedAt.current === undefined) startedAt.current = Date.now();
     else if (Date.now() - startedAt.current > START_POSITION_WAIT) return;
     if (isNative) {
-      void nativeApp.map({ action: "fit", top: fitTop(), points: startSpots });
+      void nativeApp.map({ action: "fit", top: fitTop(), bottom: fitBottom(), points: startSpots });
       return;
     }
     const map = mapRef.current;
-    if (maps && map) fitSpots(maps, map, startSpots, fitTop());
+    if (maps && map) fitSpots(maps, map, startSpots, fitTop(), fitBottom());
     // 좌표를 받는 곳이 바뀐 때만 본다. 위치가 조금씩 움직일 때마다 다시 맞추지 않는다.
   }, [isMapReady, startKey]);
   // 지도를 끌면 이후에 들어오는 위치로는 다시 맞추지 않는다.
@@ -1435,6 +1441,15 @@ export const MapPage = ({
   }, [maps, map]);
   const tripSpotNow = (trip: IMapTrip): TMapSpot =>({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
+  /** 지도 아래를 덮은 알약과 버튼(data-map-bottom)에 사진이 가리지 않게 둘 아래 여백(px) */
+  const fitBottom = () => {
+    const container = containerRef.current;
+    if (!container) return EDGE;
+    const { bottom } = container.getBoundingClientRect();
+    const covers = [...(container.parentElement?.querySelectorAll("[data-map-bottom]") ?? [])].map(element => bottom - element.getBoundingClientRect().top);
+    const covered = Math.max(0, canTravel ? TRAVEL_BAR : 0, ...covers);
+    return covered > 0 ? Math.max(EDGE, covered + PIN_SIZE / 2 + 8) : EDGE;
+  };
 
   /** 처음 열었을 때처럼 두 사람의 등록 위치가 다 보이게 줄인다. 찾아가기를 꺼서 실이 없어도 두 사람을 맞춘다 */
   const resetView = () => {
@@ -1442,10 +1457,10 @@ export const MapPage = ({
     const spots = pins.map(({ lat, lng }) => ({ lat, lng }));
     if (spots.length === 0) return;
     if (isNative) {
-      void nativeApp.map({ action: "fit", top: fitTop(), points: spots });
+      void nativeApp.map({ action: "fit", top: fitTop(), bottom: fitBottom(), points: spots });
       return;
     }
-    if (maps && map) fitSpots(maps, map, spots, fitTop());
+    if (maps && map) fitSpots(maps, map, spots, fitTop(), fitBottom());
   };
 
   const toggleFollow = (trip: IMapTrip) => {
@@ -1697,6 +1712,7 @@ export const MapPage = ({
         {isMapReady && !notice && !mine && !selectedPlace && !isRegisterHintClosed && (
           <section
             data-map-block
+            data-map-bottom
             aria-label="내 위치 등록 안내"
             className={cx(
               "absolute right-3 left-3 z-10 flex items-center gap-2 rounded-2xl bg-card py-2 pr-1.5 pl-3.5 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
@@ -1937,6 +1953,7 @@ export const MapPage = ({
           colors={colors}
           isBlocked={Boolean(completed ?? switching) || isGuideHelpOpen}
           fitTop={fitTop}
+          fitBottom={fitBottom}
           onReady={() => setNativeReady(true)}
           onError={handleNativeError}
           onTap={handleNativeTap}

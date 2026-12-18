@@ -96,6 +96,8 @@ interface INativeMapLayerProps {
   isBlocked: boolean;
   /** 두 사람을 화면에 맞출 때 위에 둘 여백(px). 뒤로 가기 버튼 밑까지다 */
   fitTop: () => number;
+  /** 두 사람을 화면에 맞출 때 아래에 둘 여백(px). 지도 아래를 덮은 알약과 버튼 위까지다. 예전 앱은 모르고 가장자리 여백만 둔다 */
+  fitBottom: () => number;
   onReady: () => void;
   onError: (message: string) => void;
   onTap: (id: string) => void;
@@ -127,6 +129,7 @@ export const NativeMapLayer = ({
   colors,
   isBlocked,
   fitTop,
+  fitBottom,
   onReady,
   onError,
   onTap,
@@ -135,8 +138,8 @@ export const NativeMapLayer = ({
   onUnfollow,
   onCamera,
 }: INativeMapLayerProps) => {
-  const handlers = useRef({ onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop });
-  handlers.current = { onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop };
+  const handlers = useRef({ onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop, fitBottom });
+  handlers.current = { onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop, fitBottom };
 
   // 다시 들어오면 앱이 show를 받자마자 ready를 보내서, show를 보내는 아래 layout effect보다 먼저 듣는다.
   useLayoutEffect(
@@ -273,7 +276,7 @@ export const NativeMapLayer = ({
     const isStacked = second !== undefined && !isApart;
     // 깃발만 바뀌었거나 깃발 모드로 핀을 뺐다 넣을 때는 보던 화면을 그대로 두게 fitTop을 빼고 보낸다.
     const shouldFit = pins.length > 0 && !hidesThread && fittedScene.current !== sceneKey;
-    const fit = shouldFit ? { fitTop: handlers.current.fitTop() } : {};
+    const fit = shouldFit ? { fitTop: handlers.current.fitTop(), fitBottom: handlers.current.fitBottom() } : {};
     if (shouldFit) fittedScene.current = sceneKey;
     void nativeApp.map({
       action: "scene",
