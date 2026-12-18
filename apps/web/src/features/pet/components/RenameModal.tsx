@@ -31,7 +31,13 @@ export const RenameModal = ({
   const lacks = price - points;
   const canSubmit = !isBusy && trimmed !== "" && trimmed !== current && lacks <= 0;
   return (
-    <Modal label="이름 변경권" title={current ? "이름을 바꿀까요?" : `${partnerName}님 캐릭터의 이름을 지어 주세요`} dismissible={!isBusy} onClose={onClose}>
+    <Modal
+      label="이름 변경권"
+      title={current ? "이름을 바꿀까요?" : `${partnerName}님 캐릭터의 이름을 지어 주세요`}
+      dismissible={!isBusy}
+      isDirty={trimmed !== (current ?? "")}
+      onClose={onClose}
+    >
       <form
         onSubmit={event => {
           event.preventDefault();

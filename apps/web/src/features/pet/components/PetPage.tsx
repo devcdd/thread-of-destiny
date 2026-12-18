@@ -943,7 +943,7 @@ const DraftActions = ({ isDirty, isSaving, saveLabel, onRevert, onSave }: { isDi
 /** 캐릭터 머리 위의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
 const NameTag = ({ name }: { name: string }) => (
   <p className="flex h-6 max-w-40 items-center rounded-full border border-ink/10 bg-white/85 px-2.5 text-[0.78rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur">
-    <span className="truncate">{name}</span>
+    <span className="truncate select-text">{name}</span>
   </p>
 );
 
