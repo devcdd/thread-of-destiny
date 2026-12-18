@@ -3,17 +3,47 @@ import { haptic } from "@/shared/lib/haptics";
 import { useDeleteCalendarFeedMutation, useRenewCalendarFeedMutation } from "@/features/calendar/mutations";
 import { copyText, nativeApp } from "@/shared/lib/nativeApp";
 import { useCalendarFeed } from "@/features/calendar/queries";
+import { isCalendarFeedSplit, rememberCalendarFeedSplit } from "@/shared/lib/settings";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, Modal } from "@/shared/ui/ui";
+import { Button, cx, Modal } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 const webcalOf = (url: string) => url.replace(/^https?:/, "webcal:");
 
+/** 구독 주소 하나를 복사하거나 캘린더 앱으로 바로 구독하는 버튼들 */
+const FeedButtons = ({ url, isPrimary, onCopy, onGoogle }: { url: string; isPrimary: boolean; onCopy: (url: string) => void; onGoogle: (url: string) => void }) => (
+  <div className="flex flex-wrap gap-1.5">
+    <Button variant={isPrimary ? "primary" : "line"} size={isPrimary ? "md" : "sm"} onClick={() => onCopy(url)}>
+      주소 복사
+    </Button>
+    {/* 앱 웹뷰는 webcal 주소를 열지 못해서 웹에서만 바로 구독한다. */}
+    {!HAS_NATIVE_BRIDGE && (
+      <a
+        href={webcalOf(url)}
+        className={cx("inline-flex items-center rounded-full border border-line bg-card hover:border-ink/40", isPrimary ? "h-9 px-4 text-[0.9rem]" : "h-8 px-3 text-[0.85rem]")}
+      >
+        {isPrimary ? "애플 캘린더로 구독" : "애플 캘린더"}
+      </a>
+    )}
+    <Button size={isPrimary ? "md" : "sm"} onClick={() => onGoogle(url)}>
+      {isPrimary ? "구글 캘린더로 구독" : "구글 캘린더"}
+    </Button>
+  </div>
+);
+
 /** 휴대폰이나 컴퓨터 캘린더 앱이 우리 일정을 알아서 받아 가게 하는 구독 주소를 만들고 관리한다 */
-export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
+export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string; onClose: () => void }) => {
   const feed = useCalendarFeed(true);
   const url = feed.data?.url ?? null;
+  const [isSplit, setIsSplit] = useState(isCalendarFeedSplit);
+  const splitFeeds = feed.data?.feeds
+    ? [
+        { key: "mine", label: "내 일정", url: feed.data.feeds.mine },
+        { key: "partner", label: `${partnerName ?? "상대"} 일정`, url: feed.data.feeds.partner },
+        { key: "together", label: "함께하는 일정", hint: "기념일과 생일도 여기에 들어가요", url: feed.data.feeds.together },
+      ].flatMap(each => (each.url ? [{ ...each, url: each.url }] : []))
+    : [];
   const toast = useToast();
   const renew = useRenewCalendarFeedMutation();
   const remove = useDeleteCalendarFeedMutation();
@@ -58,25 +88,42 @@ export const SubscribeDialog = ({ onClose }: { onClose: () => void }) => {
         <p className="mt-4 text-center text-muted">불러오는 중</p>
       ) : url ? (
         <div className="mt-4 flex flex-col gap-3">
-          <input
-            aria-label="구독 주소"
-            readOnly
-            value={url}
-            onFocus={event => event.target.select()}
-            className="h-11 w-full rounded-xl border border-line bg-paper/60 px-3 font-sans text-[0.8rem] text-muted outline-none"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <Button variant="primary" onClick={() => copy(url)}>
-              주소 복사
-            </Button>
-            {/* 앱 웹뷰는 webcal 주소를 열지 못해서 웹에서만 바로 구독한다. */}
-            {!HAS_NATIVE_BRIDGE && (
-              <a href={webcalOf(url)} className="inline-flex h-9 items-center rounded-full border border-line bg-card px-4 text-[0.9rem] hover:border-ink/40">
-                애플 캘린더로 구독
-              </a>
-            )}
-            <Button onClick={() => openGoogle(url)}>구글 캘린더로 구독</Button>
-          </div>
+          <label className="flex items-center gap-2 text-[0.9rem]">
+            <input
+              type="checkbox"
+              checked={isSplit}
+              onChange={event => {
+                setIsSplit(event.target.checked);
+                rememberCalendarFeedSplit(event.target.checked);
+              }}
+              className="size-4 accent-ink"
+            />
+            일정별 캘린더로 나누기
+          </label>
+          {isSplit ? (
+            <ul className="flex flex-col gap-2">
+              {splitFeeds.map(each => (
+                <li key={each.key} className="flex flex-col gap-1.5 rounded-xl border border-line bg-paper/40 p-3">
+                  <span className="text-[0.9rem] leading-tight font-bold">
+                    {each.label}
+                    {each.hint && <span className="ml-1.5 text-[0.8rem] font-normal text-muted">{each.hint}</span>}
+                  </span>
+                  <FeedButtons url={each.url} isPrimary={false} onCopy={copy} onGoogle={openGoogle} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <input
+                aria-label="구독 주소"
+                readOnly
+                value={url}
+                onFocus={event => event.target.select()}
+                className="h-11 w-full rounded-xl border border-line bg-paper/60 px-3 font-sans text-[0.8rem] text-muted outline-none"
+              />
+              <FeedButtons url={url} isPrimary onCopy={copy} onGoogle={openGoogle} />
+            </>
+          )}
           <p className="text-[0.8rem] break-keep text-muted">
             아이폰은 설정의 캘린더 계정에서 '구독 캘린더 추가'를 고르고 복사한 주소를 붙여 넣으면 돼요.
           </p>

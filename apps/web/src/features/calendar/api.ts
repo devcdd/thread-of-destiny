@@ -106,10 +106,16 @@ export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id
 export const getScheduleDownloadLink = (scheduleId?: string) =>
   request<{ url: string }>("/api/schedules/download-link", { method: "POST", body: JSON.stringify({ scheduleId: scheduleId ?? "" }) });
 
-/** 캘린더 앱 구독 주소. 만들지 않았으면 null */
-export const getCalendarFeed = () => request<{ url: string | null }>("/api/schedules/feed");
+/** 캘린더 구독 주소. 만들지 않았으면 url과 feeds가 null이다 */
+export interface ICalendarFeeds {
+  url: string | null;
+  /** 내 일정, 상대 일정, 함께하는 일정을 캘린더 셋으로 나눠 구독하는 주소. 기념일과 생일은 함께하는 쪽에 들어간다. 상대가 없으면 partner가 null이다 */
+  feeds: { mine: string; partner: string | null; together: string } | null;
+}
+
+export const getCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/feed");
 
 /** 새로 만들면 앞의 주소는 막힌다 */
-export const renewCalendarFeed = () => request<{ url: string }>("/api/schedules/feed", { method: "POST" });
+export const renewCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/feed", { method: "POST" });
 
-export const deleteCalendarFeed = () => request<{ url: null }>("/api/schedules/feed", { method: "DELETE" });
+export const deleteCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/feed", { method: "DELETE" });

@@ -24,6 +24,7 @@ const PAPER_COLORS = SHELL_COLORS.paper;
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
+const SPLIT_FEED_KEY = "tod.splitCalendarFeed";
 const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
 const FOOD_SORT_KEY = "tod.foodSort";
@@ -44,6 +45,11 @@ const write = storage.set;
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+
+/** 캘린더 구독 창에서 일정별로 나눈 주소를 보여 줄지. 기기마다 따로 기억한다 */
+export const isCalendarFeedSplit = () => read(SPLIT_FEED_KEY) === "true";
+
+export const rememberCalendarFeedSplit = (split: boolean) => write(SPLIT_FEED_KEY, String(split));
 
 /** 지도를 쓰는 동안 위치 공유를 허용해 두었는지. 허용해 두었으면 지도를 열 때 묻지 않고 바로 상대에게 위치를 보여 준다 */
 export const isLiveShareAllowed = () => read(LIVE_SHARE_KEY) === "true";

@@ -394,7 +394,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
       {dialog?.kind === "new" && (
         <ScheduleDialog newDay={dialog.day} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
-      {dialog?.kind === "subscribe" && <SubscribeDialog onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "settings" && <CalendarSettingsDialog marks={marks} onChange={setMarks} onClose={() => setDialog(undefined)} />}
       <PageFooter />
     </main>

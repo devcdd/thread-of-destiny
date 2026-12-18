@@ -381,7 +381,7 @@ func (a *Service) HandleDownloadICS(w http.ResponseWriter, r *http.Request) erro
 	}
 	ctx := r.Context()
 	if claims.ScheduleID == "" {
-		return a.writeCoupleICS(w, r, claims.Subject, "attachment")
+		return a.writeCoupleICS(w, r, claims.Subject, feedAll, "attachment")
 	}
 	s, err := scanSchedule(a.DB.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id::text = $2`, claims.ScheduleID, claims.Subject))
 	if err != nil {
@@ -390,17 +390,51 @@ func (a *Service) HandleDownloadICS(w http.ResponseWriter, r *http.Request) erro
 	return writeICS(w, buildICS(s.Title, []icsEvent{s.icsEvent()}, a.Now()), s.Title, "attachment")
 }
 
-// writeCoupleICS는 커플의 일정 전체와 사귄 날부터 30년 치 기념일을 쓴다.
-func (a *Service) writeCoupleICS(w http.ResponseWriter, r *http.Request, coupleID, disposition string) error {
-	events, err := a.coupleICSEvents(r.Context(), coupleID)
+// 구독 주소가 내보내는 범위. feedAll은 일정 전체와 기념일, feedTogether는 함께하는 일정과 기념일이다.
+// 그 밖의 값은 사용자 id이고 그 사람이 등록한 혼자 일정만 내보낸다. 기념일은 두 사람 것이라 함께하는 쪽에만 넣는다.
+const (
+	feedAll      = ""
+	feedTogether = "together"
+)
+
+// writeCoupleICS는 scope에 드는 일정과 사귄 날부터 30년 치 기념일을 쓴다. scope가 이 커플의 사용자가 아니면 404로 답한다.
+func (a *Service) writeCoupleICS(w http.ResponseWriter, r *http.Request, coupleID, scope, disposition string) error {
+	ctx := r.Context()
+	name := "운명의 실"
+	switch scope {
+	case feedAll:
+	case feedTogether:
+		name += " 함께"
+	default:
+		var nickname string
+		err := a.DB.QueryRow(ctx, `select nickname from users where id::text = $1 and couple_id::text = $2`, scope, coupleID).Scan(&nickname)
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		name += " " + nickname
+	}
+	events, err := a.coupleICSEvents(ctx, coupleID, scope)
 	if err != nil {
 		return err
 	}
-	return writeICS(w, buildICS("운명의 실", events, a.Now()), "운명의 실", disposition)
+	return writeICS(w, buildICS(name, events, a.Now()), name, disposition)
 }
 
-func (a *Service) coupleICSEvents(ctx context.Context, coupleID string) ([]icsEvent, error) {
-	rows, err := a.DB.Query(ctx, `select `+scheduleCols+` from schedules where couple_id::text = $1 order by starts_on, start_time nulls first`, coupleID)
+func (a *Service) coupleICSEvents(ctx context.Context, coupleID, scope string) ([]icsEvent, error) {
+	filter, args := "", []any{coupleID}
+	switch scope {
+	case feedAll:
+	case feedTogether:
+		filter = " and together"
+	default:
+		filter = " and not together and author_id::text = $2"
+		args = append(args, scope)
+	}
+	rows, err := a.DB.Query(ctx, `select `+scheduleCols+` from schedules where couple_id::text = $1`+filter+` order by starts_on, start_time nulls first`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -415,6 +449,9 @@ func (a *Service) coupleICSEvents(ctx context.Context, coupleID string) ([]icsEv
 	events := make([]icsEvent, 0, len(list))
 	for _, s := range list {
 		events = append(events, s.icsEvent())
+	}
+	if scope != feedAll && scope != feedTogether {
+		return events, nil
 	}
 	birthdays, err := a.CoupleBirthdays(ctx, coupleID)
 	if err != nil {
@@ -440,12 +477,44 @@ func writeICS(w http.ResponseWriter, body []byte, name, disposition string) erro
 	return nil
 }
 
-func (a *Service) feedURL(r *http.Request, token *string) *string {
+// calendarFeeds는 구독 주소들이다. 만들지 않았으면 url과 feeds가 null이다.
+type calendarFeeds struct {
+	URL *string `json:"url"`
+	// 내 일정, 상대 일정, 함께하는 일정을 캘린더 셋으로 나눠 구독하는 주소. 상대가 없으면 partner가 null이다.
+	Feeds *splitFeeds `json:"feeds"`
+}
+
+type splitFeeds struct {
+	Mine     string  `json:"mine"`
+	Partner  *string `json:"partner"`
+	Together string  `json:"together"`
+}
+
+// feedsOf는 token으로 u가 볼 구독 주소들을 만든다. 나눈 주소는 <토큰>.<범위>.ics다.
+func (a *Service) feedsOf(r *http.Request, u core.User, token *string) (calendarFeeds, error) {
 	if token == nil {
-		return nil
+		return calendarFeeds{}, nil
 	}
-	u := a.PublicOrigin(r) + "/api/feed/" + *token + ".ics"
-	return &u
+	base := a.PublicOrigin(r) + "/api/feed/" + *token
+	all := base + ".ics"
+	feeds := &splitFeeds{Mine: base + "." + u.ID + ".ics", Together: base + "." + feedTogether + ".ics"}
+	partnerID, err := a.PartnerID(r.Context(), a.DB, u)
+	switch {
+	case err == nil:
+		partner := base + "." + partnerID + ".ics"
+		feeds.Partner = &partner
+	case !errors.Is(err, pgx.ErrNoRows):
+		return calendarFeeds{}, err
+	}
+	return calendarFeeds{URL: &all, Feeds: feeds}, nil
+}
+
+func (a *Service) writeFeeds(w http.ResponseWriter, r *http.Request, token *string) error {
+	feeds, err := a.feedsOf(r, core.CurrentUser(r), token)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, feeds)
 }
 
 // GET /api/schedules/feed — 구독 주소. 만들지 않았으면 url이 null이다.
@@ -454,16 +523,16 @@ func (a *Service) HandleGetFeed(w http.ResponseWriter, r *http.Request) error {
 	if err := a.DB.QueryRow(r.Context(), `select calendar_token from couples where id = $1`, core.CurrentUser(r).CoupleID).Scan(&token); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, token)})
+	return a.writeFeeds(w, r, token)
 }
 
-// POST /api/schedules/feed — 구독 주소를 새로 만든다. 있던 주소는 더 이상 열리지 않는다.
+// POST /api/schedules/feed — 구독 주소를 새로 만든다. 있던 주소는 나눈 주소까지 모두 더 이상 열리지 않는다.
 func (a *Service) HandleRenewFeed(w http.ResponseWriter, r *http.Request) error {
 	token := core.RandomToken(24)
 	if _, err := a.DB.Exec(r.Context(), `update couples set calendar_token = $2 where id = $1`, core.CurrentUser(r).CoupleID, token); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]*string{"url": a.feedURL(r, &token)})
+	return a.writeFeeds(w, r, &token)
 }
 
 // DELETE /api/schedules/feed — 구독 주소를 없앤다. 이미 구독한 캘린더는 더 받아 가지 못한다.
@@ -471,12 +540,13 @@ func (a *Service) HandleDeleteFeed(w http.ResponseWriter, r *http.Request) error
 	if _, err := a.DB.Exec(r.Context(), `update couples set calendar_token = null where id = $1`, core.CurrentUser(r).CoupleID); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]*string{"url": nil})
+	return httpx.WriteJSON(w, http.StatusOK, calendarFeeds{})
 }
 
-// GET /api/feed/{file} — 캘린더 앱이 로그인 없이 받아 가는 구독 주소다. file은 <토큰>.ics다.
+// GET /api/feed/{file} — 캘린더 앱이 로그인 없이 받아 가는 구독 주소다. file은 <토큰>.ics거나 나눈 주소인 <토큰>.<범위>.ics다.
+// 토큰은 base64url이라 "."이 들어가지 않는다.
 func (a *Service) HandleFeed(w http.ResponseWriter, r *http.Request) error {
-	token := strings.TrimSuffix(r.PathValue("file"), ".ics")
+	token, scope, _ := strings.Cut(strings.TrimSuffix(r.PathValue("file"), ".ics"), ".")
 	var coupleID string
 	err := a.DB.QueryRow(r.Context(), `select id::text from couples where calendar_token = $1`, token).Scan(&coupleID)
 	if token == "" || errors.Is(err, pgx.ErrNoRows) {
@@ -486,5 +556,5 @@ func (a *Service) HandleFeed(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.writeCoupleICS(w, r, coupleID, "")
+	return a.writeCoupleICS(w, r, coupleID, scope, "")
 }
