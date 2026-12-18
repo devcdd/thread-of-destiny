@@ -191,20 +191,20 @@ const AppBody = () => {
   // 사람이 바뀌면(로그인, 로그아웃, 테스트 모드 전환) 앞사람의 캐시가 남지 않게 모든 쿼리를 처음부터 다시 받는다.
   const resetAll = useCallback(() => queryClient.resetQueries(), [queryClient]);
 
-  const handleSignOut = () => {
-    // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다.
-    if (["settings", "stats", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet"].includes(route.name)) navigate("/", { replace: true });
+  /** 앞사람의 캐시를 다 비운 뒤에 끝나서, 그동안 부르는 쪽이 진행 중으로 보여 줄 수 있다 */
+  const handleSignOut = async () => {
     // 받은 초대를 들고 있다가 다른 계정으로 들어와 엉뚱하게 연결되지 않게 버린다.
     pendingInvite.set(null);
     clearAllDrafts();
     haptic("medium");
-    void unregisterPush()
-      .then(clearWidget)
-      .then(signOut)
-      .then(() => {
-        setDevKey(undefined);
-        void resetAll();
-      });
+    await unregisterPush();
+    await clearWidget().catch(() => undefined);
+    await signOut();
+    setDevKey(undefined);
+    setJoinError(undefined);
+    await resetAll();
+    // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
+    if (["settings", "stats", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -220,7 +220,7 @@ const AppBody = () => {
 
   const switchMode = async (mode: TDevMode) => {
     if (mode === "guest") {
-      handleSignOut();
+      await handleSignOut();
       return;
     }
     try {

@@ -24,7 +24,7 @@ const remainingText = (expiresAt: string, now: number) => {
 
 /** 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 복사로 보낸다 */
 /** 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다 */
-export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () => void }) => {
+export const InviteCreate = ({ user, onSignOut }: { user: IUser; onSignOut: () => Promise<void> }) => {
   const [invite, setInvite] = useState<IInvite>();
   const now = useNow();
   const [error, setError] = useState<string>();

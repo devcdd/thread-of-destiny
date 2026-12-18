@@ -95,6 +95,15 @@ const prune = () => {
 };
 prune();
 
+/** 이 기기에 아직 버리지 않은 초안이 있는지. 로그아웃하면 지워진다고 미리 알릴 때 쓴다 */
+export const hasAnyDraft = () => {
+  try {
+    return Object.keys(localStorage).some(key => key.startsWith(PREFIX) && parseStored(localStorage.getItem(key)) !== undefined);
+  } catch {
+    return false;
+  }
+};
+
 /** 로그아웃, 탈퇴, 테스트 모드 전환 때 이 기기에 남은 모든 사람의 초안을 지운다 */
 export const clearAllDrafts = () => {
   try {

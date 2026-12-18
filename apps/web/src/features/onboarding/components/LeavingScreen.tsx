@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
 
 /** 탈퇴를 신청한 계정으로 다시 들어왔을 때. 지워지는 날 전까지는 되돌릴 수 있다 */
-export const LeavingScreen = ({ user, leavingOn, onSignOut }: { user: IUser; leavingOn: string; onSignOut: () => void }) => {
+export const LeavingScreen = ({ user, leavingOn, onSignOut }: { user: IUser; leavingOn: string; onSignOut: () => Promise<void> }) => {
   const restoreAccount = useRestoreAccountMutation();
   // 성공하면 내 정보를 다시 받아 이 화면이 사라질 때까지 버튼을 막아 둔다.
   const isRestoring = restoreAccount.isPending || restoreAccount.isSuccess;

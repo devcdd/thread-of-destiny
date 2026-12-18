@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
 
 /** 첫 로그인 뒤 한 번. 상대 화면과 초대 카드에 이 이름이 나온다 */
-export const NicknameSetup = ({ onSignOut }: { onSignOut: () => void }) => {
+export const NicknameSetup = ({ onSignOut }: { onSignOut: () => Promise<void> }) => {
   const [nickname, setNickname] = useState("");
   const profile = useSaveProfileMutation();
   const isSaving = profile.isPending;

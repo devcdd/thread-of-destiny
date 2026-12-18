@@ -13,6 +13,8 @@ import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { hasAnyDraft } from "@/shared/lib/drafts";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -42,7 +44,8 @@ interface ISettingsPageProps {
   distanceKm?: number | null;
   /** 상대와 연결됐을 때만 있다 */
   partnerName?: string;
-  onSignOut: () => void;
+  /** 앞사람의 캐시를 다 비운 뒤에 끝난다 */
+  onSignOut: () => Promise<void>;
   /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
   isAdmin: boolean;
@@ -151,6 +154,8 @@ export const SettingsPage = ({
     });
   };
   const fileRef = useRef<HTMLInputElement>(null);
+  // 창을 열 때 한 번 본다. 이 기기의 초안을 모두 지우는 동작은 그대로 두고 미리 알리기만 한다.
+  const [signOutDrafts, setSignOutDrafts] = useState<boolean>();
 
   const save = (change: TProfileChange, done: string, onSettled?: () => void) =>
     profile.mutate(change, {
@@ -399,10 +404,21 @@ export const SettingsPage = ({
           {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
         </div>
         <div className="py-4">
-          <button type="button" onClick={onSignOut} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
+          <button type="button" onClick={() => setSignOutDrafts(hasAnyDraft())} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
             로그아웃
           </button>
         </div>
+        {signOutDrafts !== undefined && (
+          <ConfirmDialog
+            title="로그아웃할까요?"
+            description={signOutDrafts ? "이 기기에 쓰다 만 글이 있어요. 로그아웃하면 지워져요." : "다시 들어올 때는 지금과 같은 로그인 방법을 써 주세요."}
+            confirmLabel="로그아웃"
+            workingLabel="로그아웃하는 중"
+            tone="neutral"
+            onConfirm={onSignOut}
+            onClose={() => setSignOutDrafts(undefined)}
+          />
+        )}
       </div>
       {isAdmin && (
         <button
