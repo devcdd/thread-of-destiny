@@ -10,8 +10,14 @@ import (
 
 // 어드민은 계정 현황과 이용권만 다룬다. 글, 사진, 댓글, 일정 같은 기록 내용은 건수만 세고 읽지 않는다.
 
+// DevAdminKey는 개발 서버에서 ADMIN_USER_IDS 없이도 어드민인 더미 사용자다. 여자 더미 사용자로는 권한 없는 화면을 본다.
+const DevAdminKey = "male"
+
 func (a *App) IsAdmin(u User) bool {
-	return a.Cfg.DevLogin || slices.Contains(a.Cfg.AdminUserIDs, u.ID)
+	if a.Cfg.DevLogin && u.DevKey != nil && *u.DevKey == DevAdminKey {
+		return true
+	}
+	return slices.Contains(a.Cfg.AdminUserIDs, u.ID)
 }
 
 // RequireAdmin은 관리자가 아니면 주소가 없는 것처럼 404로 답한다.

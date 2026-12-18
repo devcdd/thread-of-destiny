@@ -20,9 +20,16 @@ func TestIsAdmin(t *testing.T) {
 	if !a.IsAdmin(core.User{ID: "admin-id"}) || a.IsAdmin(core.User{ID: "other"}) {
 		t.Fatal("운영에서는 ADMIN_USER_IDS에 든 사람만 관리자다")
 	}
+	male, female := "male", "female"
+	if a.IsAdmin(core.User{ID: "other", DevKey: &male}) {
+		t.Fatal("개발 로그인을 끄면 더미 사용자도 관리자가 아니다")
+	}
 	a.Cfg.DevLogin = true
-	if !a.IsAdmin(core.User{ID: "other"}) {
-		t.Fatal("개발 서버에서는 누구나 관리자다")
+	if !a.IsAdmin(core.User{ID: "other", DevKey: &male}) || a.IsAdmin(core.User{ID: "other", DevKey: &female}) || a.IsAdmin(core.User{ID: "other"}) {
+		t.Fatal("개발 서버에서는 남자 더미 사용자만 관리자다")
+	}
+	if !a.IsAdmin(core.User{ID: "admin-id"}) {
+		t.Fatal("개발 서버에서도 ADMIN_USER_IDS에 든 사람은 관리자다")
 	}
 }
 

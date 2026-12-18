@@ -23,6 +23,8 @@ type User struct {
 	Birthday *string `json:"birthday"`
 	// 프리미엄 등급(TierPremium, TierSuper). 프리미엄이 아니면 null이다.
 	PremiumTier *string `json:"premiumTier"`
+	// 개발 로그인 더미 사용자의 키(male, female, solo1, solo2). 진짜 사용자는 null이다.
+	DevKey *string `json:"-"`
 }
 
 const (
@@ -42,7 +44,7 @@ func (u User) IsSuperPremium() bool { return u.PremiumTier != nil && *u.PremiumT
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_tier`
+const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_tier, dev_key`
 
 func ScanUser(row pgx.Row) (User, error) {
 	var (
@@ -51,7 +53,7 @@ func ScanUser(row pgx.Row) (User, error) {
 		partnerLeft *time.Time
 		birthday    *time.Time
 	)
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday, &u.PremiumTier)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday, &u.PremiumTier, &u.DevKey)
 	if requestedAt != nil {
 		u.LeavingOn = new(LeavingOn(*requestedAt))
 	}

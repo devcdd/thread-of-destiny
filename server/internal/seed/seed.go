@@ -83,7 +83,9 @@ func (a *Service) Seed(ctx context.Context, reset bool) error {
 	ids := map[string]string{}
 	for key, nickname := range map[string]string{"male": "도윤", "female": "서연"} {
 		var id string
-		if err := tx.QueryRow(ctx, `insert into users (couple_id, nickname, dev_key) values ($1, $2, $3) returning id::text`,
+		// 도윤은 슈퍼 프리미엄으로, 서연은 등급 없이 시작한다. 그 뒤로는 어드민에서 바꾼 등급을 그대로 둔다.
+		if err := tx.QueryRow(ctx, `insert into users (couple_id, nickname, dev_key, premium_tier, premium_since)
+			values ($1, $2, $3, case when $3 = 'male' then 'super' end, case when $3 = 'male' then now() end) returning id::text`,
 			coupleID, nickname, key).Scan(&id); err != nil {
 			return err
 		}
