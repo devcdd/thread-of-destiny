@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { IMe, IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
-import { useDay } from "@/features/diary/queries";
+import { useDay, usePrefetchDays } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
 import { useSchedules } from "@/features/calendar/queries";
@@ -21,6 +21,7 @@ import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/com
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
 import { MapIcon } from "@/features/map/components/TravelIcons";
+import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { navigate, type TDiarySide } from "@/app/router";
@@ -95,7 +96,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   // 캘린더의 다가오는 일정과 같은 범위라 캐시를 같이 쓴다.
   const upcomingQuery = useSchedules(me.today, addDays(me.today, UPCOMING_DAYS));
   const day = dayQuery.data;
-  const error = dayQuery.error?.message;
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
@@ -117,6 +117,10 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     partner: pet?.gender ? withGender(sanitizeCharacter(pet.character), pet.gender) : undefined,
   };
   const { user, partner, couple, passes, today } = me;
+  const adjacentDays: string[] = [];
+  if (couple && selected > couple.startedOn) adjacentDays.push(addDays(selected, -1));
+  if (selected < today) adjacentDays.push(addDays(selected, 1));
+  usePrefetchDays(adjacentDays, Boolean(day));
   const swipeDay = useHorizontalSwipe(isPrev => {
     if (!couple) return;
     if (isPrev ? selected <= couple.startedOn : selected >= today) {
@@ -286,7 +290,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           </p>
         ))}
 
-      {error && <p className="mb-3 text-center text-[0.9rem] text-thread">{error}</p>}
       <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">
         {(["mine", "partner"] as const).map(each => {
           const owner = each === "mine" ? user : partner;
@@ -379,7 +382,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             </div>
           </>
         ) : (
-          !error && <p className="py-16 text-center text-muted sm:col-span-2">불러오는 중</p>
+          // 칸이 있던 자리를 비워 두어 날짜를 넘기는 사이 아래 화면이 위로 끌려 올라오지 않게 한다.
+          <LoadState query={dayQuery} className="min-h-56 py-16 sm:col-span-2" />
         )}
       </div>
 
