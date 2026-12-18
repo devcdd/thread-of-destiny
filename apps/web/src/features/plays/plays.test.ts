@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IPlayItem, TPlayCategory } from "./api";
-import { cleanPlayTitle, countPlays, countSeen, countThisYear, filterPlays, filterPlaysBySeen, numberPlays, searchPlays, sortPlays } from "./plays";
+import { cleanPlayTitle, countPlays, countSeen, countThisYear, filterPlays, filterPlaysBySeen, togglePlayCategory, numberPlays, searchPlays, sortPlays } from "./plays";
 
 const play = (title: string, category: TPlayCategory, seenOn: string | null, memo = ""): IPlayItem => ({
   id: title,
@@ -23,11 +23,18 @@ const items = numberPlays([
 
 describe("놀도감", () => {
   it("거르기 전 순서로 번호를 붙여서 태그로 걸러도 번호가 그대로다", () => {
-    expect(filterPlays(items, "movie").map(item => [item.title, item.no])).toEqual([
+    expect(filterPlays(items, ["movie"]).map(item => [item.title, item.no])).toEqual([
       ["호프", 1],
       ["어벤져스: 둠스데이", 3],
     ]);
-    expect(filterPlays(items, "all")).toHaveLength(5);
+    expect(filterPlays(items, [])).toHaveLength(5);
+    expect(filterPlays(items, ["movie", "exhibition"]).map(item => item.title)).toEqual(["호프", "어벤져스: 둠스데이", "모네 전"]);
+  });
+
+  it("태그를 여러 개 켜고 끄며, 모두 켜지면 전체로 돌아간다", () => {
+    expect(togglePlayCategory(["show"], "movie")).toEqual(["movie", "show"]);
+    expect(togglePlayCategory(["movie", "show"], "movie")).toEqual(["show"]);
+    expect(togglePlayCategory(["movie", "series", "show"], "exhibition")).toEqual([]);
   });
 
   it("안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 두며 같은 날이면 나중에 남긴 것이 앞이다", () => {
@@ -35,7 +42,7 @@ describe("놀도감", () => {
   });
 
   it("태그마다 개수를 센다", () => {
-    expect(countPlays(items)).toEqual({ all: 5, movie: 2, show: 2, exhibition: 1 });
+    expect(countPlays(items)).toEqual({ all: 5, movie: 2, series: 0, show: 2, exhibition: 1 });
   });
 
   it("본 것, 안 본 것으로 거르고, 아무것도 안 골랐거나 둘 다 골랐으면 모두 둔다", () => {

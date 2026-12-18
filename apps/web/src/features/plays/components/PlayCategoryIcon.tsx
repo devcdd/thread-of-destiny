@@ -1,7 +1,7 @@
 import type { TPlayCategory } from "@/features/plays/api";
 import { playCategoryOf } from "@/features/plays/plays";
 
-/** 놀도감 카테고리 아이콘. 영화는 슬레이트, 공연은 마이크, 전시회는 팔레트다. 선은 글자색을 따라가고 면은 카테고리 색으로 칠한다 */
+/** 놀도감 카테고리 아이콘. 영화는 슬레이트, 시리즈는 TV, 공연은 마이크, 전시회는 팔레트다. 선은 글자색을 따라가고 면은 카테고리 색으로 칠한다 */
 export const PlayCategoryIcon = ({ category, className = "size-4" }: { category: TPlayCategory; className?: string }) => {
   const color = playCategoryOf(category).color;
   return (
@@ -12,6 +12,13 @@ export const PlayCategoryIcon = ({ category, className = "size-4" }: { category:
           <path d="M2.7 6.9 19.4 3.9l.6 3.2-16.7 3Z" fill="#fffdf7" />
           <path d="m6.6 6.2 2.1 3.1M11 5.4l2.1 3.1M15.4 4.6l2.1 3.1" />
           <path d="M3 13.6h18" />
+        </>
+      )}
+      {category === "series" && (
+        <>
+          <rect x="2.8" y="7" width="18.4" height="12.6" rx="2.4" fill={color} />
+          <rect x="5.4" y="9.5" width="10.2" height="7.6" rx="1.2" fill="#fffdf7" strokeWidth={1.3} />
+          <path d="m8.4 3.2 3.6 3.6 3.6-3.6M18.3 11h.01M18.3 14h.01M7 21.2h10" />
         </>
       )}
       {category === "show" && (

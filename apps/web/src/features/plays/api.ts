@@ -1,9 +1,9 @@
 import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
 
-export type TPlayCategory = "movie" | "show" | "exhibition";
+export type TPlayCategory = "movie" | "series" | "show" | "exhibition";
 
-/** 놀도감에 남긴 영화, 공연, 전시회 하나. 두 사람이 같이 남기고 고친다 */
+/** 놀도감에 남긴 영화, 시리즈, 공연, 전시회 하나. 두 사람이 같이 남기고 고친다 */
 export interface IPlayItem {
   id: string;
   authorId: string;
@@ -48,12 +48,12 @@ export const uploadPlayPoster = (id: string, file: File) =>
 
 export const deletePlayPoster = (id: string) => request<IPlayItem>(`/api/plays/${id}/poster`, { method: "DELETE" });
 
-/** TMDB에서 찾은 영화. 슈퍼 프리미엄만 찾을 수 있다 */
+/** TMDB에서 찾은 영화나 시리즈. 슈퍼 프리미엄만 찾을 수 있다 */
 export interface IMovie {
   id: number;
   title: string;
   originalTitle: string;
-  /** YYYY-MM-DD. TMDB에 없으면 빈 문자열이다 */
+  /** YYYY-MM-DD. 시리즈는 첫 방영일이다. TMDB에 없으면 빈 문자열이다 */
   releaseDate: string;
   /** 포스터를 저장할 때 다시 보내는 TMDB 경로. 포스터가 없으면 posterUrl과 함께 null이다 */
   posterPath: string | null;
@@ -61,7 +61,10 @@ export interface IMovie {
   posterUrl: string | null;
 }
 
-export const searchMovies = (q: string) => request<{ movies: IMovie[] }>(`/api/plays/movies?${new URLSearchParams({ q })}`);
+/** TMDB에서 찾는 종류. 시리즈는 TMDB에서 tv다 */
+export type TMovieKind = "movie" | "tv";
+
+export const searchMovies = (q: string, kind: TMovieKind) => request<{ movies: IMovie[] }>(`/api/plays/movies?${new URLSearchParams({ q, kind })}`);
 
 /** 서버가 TMDB에서 포스터를 받아 직접 올린 포스터처럼 저장한다 */
 export const putPlayTMDBPoster = (id: string, posterPath: string) =>

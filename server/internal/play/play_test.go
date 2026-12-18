@@ -97,6 +97,10 @@ func TestPlayCRUD(t *testing.T) {
 	if created.Title != "호프" || created.Category != "movie" || created.SeenOn == nil || *created.SeenOn != today || created.Poster != nil {
 		t.Fatalf("남긴 것 = %+v", created)
 	}
+	seriesFan, _ := newTestCouple(t, a)
+	if rec := call(t, a.HandleCreatePlay, seriesFan, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"흑백요리사","category":"series","seenOn":null}`)); rec.Code != http.StatusCreated {
+		t.Fatalf("시리즈도 담아야 합니다: %d %s", rec.Code, rec.Body)
+	}
 	if rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"뮤지컬","category":"concert","seenOn":"`+today+`"}`)); rec.Code != http.StatusBadRequest {
 		t.Fatalf("모르는 카테고리는 막아야 합니다: %d", rec.Code)
 	}

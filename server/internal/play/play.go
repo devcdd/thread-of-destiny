@@ -25,10 +25,10 @@ const (
 const playNotFound = "놀도감에서 찾지 못했습니다"
 
 // 편집 화면에 보이는 순서. apps/web/src/features/plays/plays.ts의 PLAY_CATEGORIES와 같다.
-var PlayCategories = []string{"movie", "show", "exhibition"}
+var PlayCategories = []string{"movie", "series", "show", "exhibition"}
 
 // 알림 문구에 넣는 카테고리 이름. 받침에 맞춰 목적격 조사까지 붙여 둔다.
-var categoryObjects = map[string]string{"movie": "영화를", "show": "공연을", "exhibition": "전시회를"}
+var categoryObjects = map[string]string{"movie": "영화를", "series": "시리즈를", "show": "공연을", "exhibition": "전시회를"}
 
 type PlayItem struct {
 	ID       string `json:"id"`

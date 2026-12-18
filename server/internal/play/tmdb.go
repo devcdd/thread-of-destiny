@@ -31,12 +31,19 @@ const (
 )
 
 var (
-	errMovieSearchOff = errors.New("지금은 영화를 찾을 수 없어요. 잠시 뒤에 다시 찾아 주세요")
+	errMovieSearchOff = errors.New("지금은 찾을 수 없어요. 잠시 뒤에 다시 찾아 주세요")
 	errSuperOnly      = httpx.Error(http.StatusForbidden, "슈퍼 프리미엄에서만 쓸 수 있어요")
 	// TMDB poster_path 꼴. 다른 주소로 요청을 보내지 못하게 이 꼴만 받는다.
 	tmdbPosterPath = regexp.MustCompile(`^/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$`)
 )
 
+// TMDB에서 찾는 종류. 시리즈는 TMDB에서 tv라 부른다.
+const (
+	tmdbKindMovie = "movie"
+	tmdbKindTV    = "tv"
+)
+
+// Movie는 찾은 영화나 시리즈 하나다. 시리즈는 TMDB의 name, first_air_date를 Title, ReleaseDate에 담는다.
 type Movie struct {
 	ID            int    `json:"id"`
 	Title         string `json:"title"`
@@ -73,8 +80,12 @@ func (a *Service) tmdbRequest(ctx context.Context, path string, params url.Value
 	return req, nil
 }
 
-func (a *Service) searchMovies(ctx context.Context, query string) ([]Movie, error) {
-	req, err := a.tmdbRequest(ctx, "/3/search/movie", url.Values{"query": {query}, "language": {"ko-KR"}, "region": {"KR"}, "include_adult": {"false"}})
+func (a *Service) searchMovies(ctx context.Context, query, kind string) ([]Movie, error) {
+	params := url.Values{"query": {query}, "language": {"ko-KR"}, "include_adult": {"false"}}
+	if kind == tmdbKindMovie {
+		params.Set("region", "KR")
+	}
+	req, err := a.tmdbRequest(ctx, "/3/search/"+kind, params)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +107,9 @@ func (a *Service) searchMovies(ctx context.Context, query string) ([]Movie, erro
 			Title         string  `json:"title"`
 			OriginalTitle string  `json:"original_title"`
 			ReleaseDate   string  `json:"release_date"`
+			Name          string  `json:"name"`
+			OriginalName  string  `json:"original_name"`
+			FirstAirDate  string  `json:"first_air_date"`
 			PosterPath    *string `json:"poster_path"`
 		} `json:"results"`
 	}
@@ -108,6 +122,9 @@ func (a *Service) searchMovies(ctx context.Context, query string) ([]Movie, erro
 			break
 		}
 		movie := Movie{ID: m.ID, Title: m.Title, OriginalTitle: m.OriginalTitle, ReleaseDate: m.ReleaseDate}
+		if kind == tmdbKindTV {
+			movie.Title, movie.OriginalTitle, movie.ReleaseDate = m.Name, m.OriginalName, m.FirstAirDate
+		}
 		if m.PosterPath != nil && tmdbPosterPath.MatchString(*m.PosterPath) {
 			movie.PosterPath = m.PosterPath
 			movie.PosterURL = new(a.TMDBImageBase + "/t/p/" + tmdbThumbSize + *m.PosterPath)
@@ -117,22 +134,26 @@ func (a *Service) searchMovies(ctx context.Context, query string) ([]Movie, erro
 	return movies, nil
 }
 
-// GET /api/plays/movies?q= — 슈퍼 프리미엄만 TMDB에서 영화를 찾는다. 키는 서버에만 둔다.
+// GET /api/plays/movies?q=&kind= — 슈퍼 프리미엄만 TMDB에서 영화를 찾는다. kind가 tv면 시리즈를 찾는다. 키는 서버에만 둔다.
 func (a *Service) HandleSearchMovies(w http.ResponseWriter, r *http.Request) error {
 	if err := requireSuperPremium(r); err != nil {
 		return err
 	}
 	query := strings.Join(strings.Fields(r.URL.Query().Get("q")), " ")
 	if query == "" || utf8.RuneCountInString(query) > movieQueryMaxRunes {
-		return httpx.Error(http.StatusBadRequest, "찾을 영화 제목을 적어 주세요")
+		return httpx.Error(http.StatusBadRequest, "찾을 제목을 적어 주세요")
+	}
+	kind := tmdbKindMovie
+	if r.URL.Query().Get("kind") == tmdbKindTV {
+		kind = tmdbKindTV
 	}
 	if a.Cfg.TMDBAPIKey == "" {
 		return httpx.Error(http.StatusServiceUnavailable, errMovieSearchOff.Error())
 	}
 	if wait, ok := a.MovieSearchLimiter.Allow(core.CurrentUser(r).ID, time.Now()); !ok {
-		return httpx.TooManyRequests(wait, "영화를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
+		return httpx.TooManyRequests(wait, "너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
 	}
-	movies, err := a.searchMovies(r.Context(), query)
+	movies, err := a.searchMovies(r.Context(), query, kind)
 	if err != nil {
 		log.Printf("movie search: %v", err)
 		return httpx.Error(http.StatusBadGateway, errMovieSearchOff.Error())
@@ -163,7 +184,7 @@ func (a *Service) fetchTMDBPoster(ctx context.Context, posterPath string) ([]byt
 	return data, nil
 }
 
-// POST /api/plays/{id}/poster/tmdb — 검색에서 고른 영화의 포스터를 TMDB에서 받아 직접 올린 포스터처럼 저장한다.
+// POST /api/plays/{id}/poster/tmdb — 검색에서 고른 영화나 시리즈의 포스터를 TMDB에서 받아 직접 올린 포스터처럼 저장한다.
 func (a *Service) HandlePutPlayTMDBPoster(w http.ResponseWriter, r *http.Request) error {
 	if err := requireSuperPremium(r); err != nil {
 		return err

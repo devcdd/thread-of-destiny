@@ -3,13 +3,14 @@ import type { IPlayItem, TPlayCategory } from "./api";
 /** 편집 화면과 위쪽 태그에 보이는 순서. server/internal/play/play.go의 PlayCategories와 같다 */
 export const PLAY_CATEGORIES: { id: TPlayCategory; label: string; color: string }[] = [
   { id: "movie", label: "영화", color: "#c48a94" },
+  { id: "series", label: "시리즈", color: "#c9a25e" },
   { id: "show", label: "공연", color: "#8d97c4" },
   { id: "exhibition", label: "전시회", color: "#8fae86" },
 ];
 
 export const playCategoryOf = (id: TPlayCategory) => PLAY_CATEGORIES.find(each => each.id === id) ?? PLAY_CATEGORIES[0]!;
 
-/** 위쪽 태그로 고른 것. all이면 모두 본다 */
+/** 태그마다 붙는 개수의 키. all은 전체다 */
 export type TPlayFilter = "all" | TPlayCategory;
 
 export interface INumberedPlay extends IPlayItem {
@@ -20,7 +21,15 @@ export interface INumberedPlay extends IPlayItem {
 /** 걸러 보는 중에도 번호가 바뀌지 않게, 거르기 전의 전체 목록에 번호를 붙인다 */
 export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((item, index) => ({ ...item, no: index + 1 }));
 
-export const filterPlays = <T extends IPlayItem>(items: T[], filter: TPlayFilter) => (filter === "all" ? items : items.filter(item => item.category === filter));
+/** 위쪽 태그로 고른 카테고리 중 하나에 맞는 것만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
+export const filterPlays = <T extends IPlayItem>(items: T[], filter: readonly TPlayCategory[]) =>
+  filter.length === 0 ? items : items.filter(item => filter.includes(item.category));
+
+/** 태그 하나를 켜거나 끈다. 모두 켜지면 전체와 같아서 비운다. 순서는 PLAY_CATEGORIES를 따른다 */
+export const togglePlayCategory = (filter: readonly TPlayCategory[], id: TPlayCategory): TPlayCategory[] => {
+  const next = PLAY_CATEGORIES.map(each => each.id).filter(each => (each === id ? !filter.includes(each) : filter.includes(each)));
+  return next.length === PLAY_CATEGORIES.length ? [] : next;
+};
 
 /** 아직 안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
 export const sortPlays = <T extends INumberedPlay>(items: T[]) =>
@@ -40,7 +49,7 @@ export const searchPlays = <T extends IPlayItem>(items: T[], query: string) => {
 
 /** 태그마다 붙일 개수 */
 export const countPlays = (items: IPlayItem[]): Record<TPlayFilter, number> => {
-  const counts: Record<TPlayFilter, number> = { all: items.length, movie: 0, show: 0, exhibition: 0 };
+  const counts: Record<TPlayFilter, number> = { all: items.length, movie: 0, series: 0, show: 0, exhibition: 0 };
   for (const item of items) counts[item.category]++;
   return counts;
 };

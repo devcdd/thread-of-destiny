@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type IMovie, type IPlayItem, type TPlayCategory } from "@/features/plays/api";
+import { type IMovie, type IPlayItem, type TMovieKind, type TPlayCategory } from "@/features/plays/api";
 import { type IMe } from "@/shared/api/types";
 import {
   cleanPlayTitle,
@@ -8,6 +8,7 @@ import {
   countThisYear,
   filterPlays,
   filterPlaysBySeen,
+  togglePlayCategory,
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
@@ -42,6 +43,12 @@ import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
 const TITLE_MAX = 50;
+const PLACEHOLDERS: Record<TPlayCategory, string> = {
+  movie: "예: 어벤져스: 둠스데이",
+  series: "예: 흑백요리사",
+  show: "예: 레미제라블",
+  exhibition: "예: 모네 특별전",
+};
 const MEMO_MAX = 100;
 
 const goBack = goBackOr("/gifts");
@@ -51,12 +58,12 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 같이 보고 싶거나 본 영화, 공연, 전시회를 포스터와 함께 모으는 도감. 카드의 체크로 봤는지를 바로 바꾼다 */
+/** 두 사람이 같이 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 포스터와 함께 모으는 도감. 카드의 체크로 봤는지를 바로 바꾼다 */
 export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
   const error = playsQuery.error?.message;
-  const [filter, setFilter] = useState<TPlayFilter>("all");
+  const [filter, setFilter] = useState<TPlayCategory[]>([]);
   const [query, setQuery] = useState("");
   const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
   // undefined면 닫혀 있고, null이면 새로 남기고, 항목이면 그것을 고친다.
@@ -100,7 +107,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
             </div>
           )}
           {counts.all > 0 && filtered.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">아직 담은 {josa(playCategoryOf(filter as TPlayCategory).label, "이", "가")} 없어요.</p>
+            <p className="py-16 text-center break-keep text-muted">아직 담은 {josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.</p>
           )}
           {filtered.length > 0 && shown.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
@@ -147,37 +154,80 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
 };
 
 /** 위쪽 태그. 누르면 그 카테고리만 걸러 본다 */
-const CategoryTags = ({ counts, value, onChange }: { counts: Record<TPlayFilter, number>; value: TPlayFilter; onChange: (next: TPlayFilter) => void }) => (
-  <div role="group" aria-label="카테고리로 걸러 보기" className="mt-1 -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
-    {[{ id: "all" as const, label: "전체" }, ...PLAY_CATEGORIES].map(tag => {
-      const isOn = value === tag.id;
-      return (
-        <button
-          key={tag.id}
-          type="button"
-          aria-pressed={isOn}
-          onClick={() => {
-            haptic("selection");
-            onChange(tag.id);
-          }}
-          className={cx(
-            "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.9rem] transition-colors",
-            isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
-          )}
-        >
-          {tag.id !== "all" && <PlayCategoryIcon category={tag.id} className="-ml-0.5 size-[1.1rem]" />}
-          {tag.label}
-          <span className="tabular-nums opacity-70">{counts[tag.id]}</span>
-        </button>
-      );
-    })}
-  </div>
-);
+/**
+ * 카테고리는 여러 개 켤 수 있고, 아무것도 안 켜면 전체다.
+ * 폰 너비에는 태그가 다 들어가지 않아서 옆으로 민다. 더 밀 수 있는 쪽 끝을 흐리게 해서 뒤에 태그가 더 있다고 알린다.
+ */
+const CategoryTags = ({
+  counts,
+  value,
+  onChange,
+}: {
+  counts: Record<TPlayFilter, number>;
+  value: TPlayCategory[];
+  onChange: (next: TPlayCategory[]) => void;
+}) => {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const measure = () => {
+      const left = scroller.scrollLeft;
+      setEdges({ start: left > 1, end: left + scroller.clientWidth < scroller.scrollWidth - 1 });
+    };
+    measure();
+    scroller.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
+  const mask = `linear-gradient(to right, ${edges.start ? "transparent, black 1.5rem" : "black, black"}, ${edges.end ? "black calc(100% - 2.5rem), transparent" : "black, black"})`;
+
+  return (
+    <div
+      ref={scrollerRef}
+      role="group"
+      aria-label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+      className="mt-1 -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
+      {[{ id: "all" as const, label: "전체" }, ...PLAY_CATEGORIES].map(tag => {
+        const isOn = tag.id === "all" ? value.length === 0 : value.includes(tag.id);
+        return (
+          <button
+            key={tag.id}
+            type="button"
+            aria-pressed={isOn}
+            onClick={event => {
+              haptic("selection");
+              onChange(tag.id === "all" ? [] : togglePlayCategory(value, tag.id));
+              event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+            }}
+            className={cx(
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.9rem] transition-colors",
+              isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
+            )}
+          >
+            {tag.id !== "all" && <PlayCategoryIcon category={tag.id} className="-ml-0.5 size-[1.1rem]" />}
+            {tag.label}
+            <span className="tabular-nums opacity-70">{counts[tag.id]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: number; thisYear: number; partnerName: string }) => {
   const caption =
     total === 0
-      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 공연, 전시회를 하나씩 담아 봐요.`
+      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 담아 봐요.`
       : seen === total
         ? `올해는 ${thisYear}개를 같이 봤어요.`
         : `올해는 ${thisYear}개를 같이 봤고, 볼 것이 ${total - seen}개 남았어요.`;
@@ -303,7 +353,7 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
   );
 };
 
-/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화를 TMDB에서 찾는다 */
+/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
 const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -313,7 +363,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const [status, setStatus] = useState<"wish" | "seen">(item && item.seenOn === null ? "wish" : "seen");
   const [seenOn, setSeenOn] = useState(item?.seenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
-  // TMDB 검색에서 고른 영화의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
+  // TMDB 검색에서 고른 영화나 시리즈의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
   const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
   const [movieQuery, setMovieQuery] = useState<string>();
   const [isPosterRemoved, setIsPosterRemoved] = useState(false);
@@ -326,7 +376,9 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const deleteMutation = useDeletePlayMutation();
   const isBusy =
     saveMutation.isPending || uploadPosterMutation.isPending || tmdbPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
-  const isMovieSearchOn = canSearchMovies && category === "movie";
+  const movieKind: TMovieKind | undefined = category === "movie" ? "movie" : category === "series" ? "tv" : undefined;
+  const isMovieSearchOn = canSearchMovies && movieKind !== undefined;
+  const movieLabel = playCategoryOf(category).label;
   const [isConverting, setIsConverting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string>();
@@ -420,6 +472,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
           onChange={next => {
             haptic("selection");
             setCategory(next);
+            setMovieQuery(undefined);
           }}
         />
         <div className="flex flex-col gap-2">
@@ -449,10 +502,10 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               value={title}
               maxLength={TITLE_MAX}
               enterKeyHint={isMovieSearchOn ? "search" : "done"}
-              placeholder={category === "movie" ? "예: 어벤져스: 둠스데이" : category === "show" ? "예: 레미제라블" : "예: 모네 특별전"}
+              placeholder={PLACEHOLDERS[category]}
               autoComplete="off"
               onChange={event => setTitle(event.target.value)}
-              // 영화 찾기를 쓸 수 있으면 엔터로 저장하지 않고 찾는다. 한글을 조합하는 중의 엔터는 글자를 끝내는 것이라 넘긴다.
+              // 영화나 시리즈 찾기를 쓸 수 있으면 엔터로 저장하지 않고 찾는다. 한글을 조합하는 중의 엔터는 글자를 끝내는 것이라 넘긴다.
               onKeyDown={event => {
                 if (!isMovieSearchOn || event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 event.preventDefault();
@@ -463,11 +516,13 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
           </label>
           {isMovieSearchOn && (
             <Button className="h-12" disabled={cleanPlayTitle(title) === ""} onClick={() => setMovieQuery(cleanPlayTitle(title))}>
-              영화 찾기
+              {movieLabel} 찾기
             </Button>
           )}
         </div>
-        {isMovieSearchOn && movieQuery && <MovieResults query={movieQuery} onPick={pickMovie} onClose={() => setMovieQuery(undefined)} />}
+        {isMovieSearchOn && movieKind && movieQuery && (
+          <MovieResults query={movieQuery} kind={movieKind} label={movieLabel} onPick={pickMovie} onClose={() => setMovieQuery(undefined)} />
+        )}
         <label className="flex flex-col gap-1.5">
           <span className="text-[0.9rem] font-bold">
             한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>
@@ -557,20 +612,34 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
 };
 
 /** TMDB 검색 결과. 고르면 제목과 포스터를 채운다. TMDB 약관이 요구하는 출처 문구를 아래에 둔다 */
-const MovieResults = ({ query, onPick, onClose }: { query: string; onPick: (movie: IMovie) => void; onClose: () => void }) => {
-  const search = useMovieSearch(query);
+const MovieResults = ({
+  query,
+  kind,
+  label,
+  onPick,
+  onClose,
+}: {
+  query: string;
+  kind: TMovieKind;
+  label: string;
+  onPick: (movie: IMovie) => void;
+  onClose: () => void;
+}) => {
+  const search = useMovieSearch(query, kind);
   const movies = search.data?.movies;
   return (
-    <section aria-label="영화 찾기 결과" className="-mt-2 rounded-2xl border border-line bg-card">
+    <section aria-label={`${label} 찾기 결과`} className="-mt-2 rounded-2xl border border-line bg-card">
       <div className="flex items-center justify-between px-3 pt-2 text-[0.8rem] text-muted">
-        <span className="min-w-0 truncate">“{query}” 찾은 영화</span>
+        <span className="min-w-0 truncate">
+          “{query}” 찾은 {label}
+        </span>
         <button type="button" onClick={onClose} className="shrink-0 px-1 hover:text-ink">
           닫기
         </button>
       </div>
       {search.isPending && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾는 중</p>}
       {search.isError && <p className="px-3 py-4 text-center text-[0.9rem] break-keep text-thread">{errorText(search.error)}</p>}
-      {movies?.length === 0 && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾은 영화가 없어요</p>}
+      {movies?.length === 0 && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾은 {label}가 없어요</p>}
       {movies && movies.length > 0 && (
         <ul className="max-h-64 overflow-y-auto px-1.5 py-1">
           {movies.map(movie => (
@@ -584,7 +653,7 @@ const MovieResults = ({ query, onPick, onClose }: { query: string; onPick: (movi
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.9rem] font-bold">{movie.title}</span>
                   <span className="block truncate text-[0.75rem] text-muted">
-                    {[movie.releaseDate.slice(0, 4), movie.originalTitle !== movie.title && movie.originalTitle].filter(Boolean).join(" · ") || "개봉 정보 없음"}
+                    {[movie.releaseDate.slice(0, 4), movie.originalTitle !== movie.title && movie.originalTitle].filter(Boolean).join(" · ") || (kind === "tv" ? "방영 정보 없음" : "개봉 정보 없음")}
                   </span>
                 </span>
               </button>
@@ -593,7 +662,7 @@ const MovieResults = ({ query, onPick, onClose }: { query: string; onPick: (movi
         </ul>
       )}
       <p className="border-t border-line px-3 py-1.5 text-[0.7rem] break-keep text-muted">
-        영화 정보와 포스터는 TMDB에서 가져와요. This product uses the TMDB API but is not endorsed or certified by TMDB.
+        {label} 정보와 포스터는 TMDB에서 가져와요. This product uses the TMDB API but is not endorsed or certified by TMDB.
       </p>
     </section>
   );

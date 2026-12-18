@@ -26,6 +26,9 @@ func withFakeTMDB(t *testing.T, a *Service, key string) *[]*http.Request {
 				{"id":2,"title":"포스터 없음","original_title":"No Poster","release_date":"","poster_path":null},
 				{"id":3,"title":"이상한 경로","original_title":"Odd","release_date":"","poster_path":"/../etc/passwd"}
 			]}`))
+		case r.URL.Path == "/3/search/tv":
+			searches = append(searches, r)
+			w.Write([]byte(`{"results":[{"id":7,"name":"흑백요리사","original_name":"Culinary Class Wars","first_air_date":"2024-09-17","poster_path":"/chef.jpg"}]}`))
 		case r.URL.Path == "/t/p/"+tmdbPosterSize+"/hope.jpg":
 			w.Write(jpg)
 		default:
@@ -88,6 +91,15 @@ func TestSearchMoviesOnlySuperPremium(t *testing.T) {
 	call(t, a.HandleSearchMovies, super, http.MethodGet, "/api/plays/movies?q=호프", "", nil)
 	if sent := (*searches)[1]; sent.URL.Query().Has("api_key") || sent.Header.Get("Authorization") != "Bearer eyJ.v4.token" {
 		t.Fatalf("v4 토큰은 헤더로 보내야 합니다: %s %q", sent.URL, sent.Header.Get("Authorization"))
+	}
+
+	rec = call(t, a.HandleSearchMovies, super, http.MethodGet, "/api/plays/movies?q=흑백요리사&kind=tv", "", nil)
+	series := decode[struct{ Movies []Movie }](t, rec).Movies
+	if rec.Code != http.StatusOK || len(series) != 1 || series[0].Title != "흑백요리사" || series[0].OriginalTitle != "Culinary Class Wars" || series[0].ReleaseDate != "2024-09-17" {
+		t.Fatalf("kind=tv면 시리즈를 찾아 이름과 첫 방영일을 담아야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	if sent := (*searches)[2]; sent.URL.Path != "/3/search/tv" || sent.URL.Query().Has("region") {
+		t.Fatalf("시리즈는 /3/search/tv로 region 없이 찾아야 합니다: %s", sent.URL)
 	}
 }
 
