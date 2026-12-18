@@ -5,6 +5,7 @@ import { useSchedule } from "@/features/calendar/queries";
 import { setLeaveGuard } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { usePinnedScreen } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
 import { emptySchedule, ScheduleForm, toScheduleInput } from "./ScheduleDialog";
 
@@ -62,16 +63,19 @@ export const NewSchedulePage = ({ day }: { day: string }) => {
 
 /** day는 그 일정이 걸친 날이다. 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
 export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me: IMe }) => {
-  const { data: schedule, isPending, error } = useSchedule(id, day);
+  const scheduleQuery = useSchedule(id, day);
+  const schedule = scheduleQuery.data;
   if (!schedule) {
     return (
       <main className={MAIN}>
         <PageHeader>
           <BackTitle title="일정 고치기" onBack={goBack} />
         </PageHeader>
-        <p className="mt-10 text-center break-keep text-muted">
-          {isPending ? "불러오는 중" : (error?.message ?? "일정을 찾지 못했어요. 지워졌을 수 있어요.")}
-        </p>
+        {schedule === null ? (
+          <p className="mt-10 text-center break-keep text-muted">일정을 찾지 못했어요. 지워졌을 수 있어요.</p>
+        ) : (
+          <LoadState query={scheduleQuery} />
+        )}
       </main>
     );
   }
