@@ -31,14 +31,40 @@ export const togglePlayCategory = (filter: readonly TPlayCategory[], id: TPlayCa
   return next.length === PLAY_CATEGORIES.length ? [] : next;
 };
 
+type TPlayOrder = Pick<INumberedPlay, "seenOn" | "no">;
+
+const comparePlays = (a: TPlayOrder, b: TPlayOrder) => {
+  if (a.seenOn === b.seenOn) return b.no - a.no;
+  if (a.seenOn === null) return -1;
+  if (b.seenOn === null) return 1;
+  return a.seenOn < b.seenOn ? 1 : -1;
+};
+
 /** 아직 안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
-export const sortPlays = <T extends INumberedPlay>(items: T[]) =>
-  [...items].sort((a, b) => {
-    if (a.seenOn === b.seenOn) return b.no - a.no;
-    if (a.seenOn === null) return -1;
-    if (b.seenOn === null) return 1;
-    return a.seenOn < b.seenOn ? 1 : -1;
-  });
+export const sortPlays = <T extends INumberedPlay>(items: T[]) => [...items].sort(comparePlays);
+
+export interface IArrangedPlay<T> {
+  play: T;
+  /** 본 것 거르기에 더는 맞지 않는데, 이 화면에서 방금 체크를 바꿔서 흐리게 남겨 둔 카드 */
+  isStale: boolean;
+}
+
+/**
+ * 본 것 거르기와 정렬을 함께 한다. held는 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날이다.
+ * 그 카드는 바꾸기 전 본 날로 자리를 잡아서 누르자마자 손가락 밑에서 다른 자리로 가지 않고, 거르기에 안 맞게 돼도 빠지지 않는다
+ */
+export const arrangePlays = <T extends INumberedPlay>(
+  items: T[],
+  filter: readonly TPlaySeenFilter[],
+  held: ReadonlyMap<string, string | null>,
+): IArrangedPlay<T>[] => {
+  const matches = (item: Pick<IPlayItem, "seenOn">) => filterPlaysBySeen([item], filter).length > 0;
+  return items
+    .map(play => ({ play, order: held.has(play.id) ? { no: play.no, seenOn: held.get(play.id) ?? null } : play }))
+    .filter(each => matches(each.play) || matches(each.order))
+    .sort((a, b) => comparePlays(a.order, b.order))
+    .map(each => ({ play: each.play, isStale: !matches(each.play) }));
+};
 
 /** 제목과 메모에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchPlays = <T extends IPlayItem>(items: T[], query: string) => {
@@ -63,7 +89,7 @@ export const PLAY_SEEN_FILTERS = ["seen", "unseen"] as const;
 export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];
 
 /** 고른 기준 중 하나에 맞는 것만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
-export const filterPlaysBySeen = <T extends IPlayItem>(items: T[], filter: readonly TPlaySeenFilter[]) =>
+export const filterPlaysBySeen = <T extends Pick<IPlayItem, "seenOn">>(items: T[], filter: readonly TPlaySeenFilter[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
 
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;

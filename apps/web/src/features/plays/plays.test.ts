@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { IPlayItem, TPlayCategory } from "./api";
-import { cleanPlayTitle, countPlays, countSeen, countThisYear, filterPlays, filterPlaysBySeen, togglePlayCategory, numberPlays, searchPlays, sortPlays } from "./plays";
+import {
+  arrangePlays,
+  cleanPlayTitle,
+  countPlays,
+  countSeen,
+  countThisYear,
+  filterPlays,
+  filterPlaysBySeen,
+  togglePlayCategory,
+  numberPlays,
+  searchPlays,
+  sortPlays,
+  type TPlaySeenFilter,
+} from "./plays";
 
 const play = (title: string, category: TPlayCategory, seenOn: string | null, memo = ""): IPlayItem => ({
   id: title,
@@ -39,6 +52,24 @@ describe("놀도감", () => {
 
   it("안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 두며 같은 날이면 나중에 남긴 것이 앞이다", () => {
     expect(sortPlays(items).map(item => item.title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
+  });
+
+  it("체크를 바꾼 카드는 바꾸기 전 본 날로 자리를 지키고, 거르기에 안 맞게 돼도 흐리게 남는다", () => {
+    const checked = items.map(item => (item.title === "위키드" ? { ...item, seenOn: "2026-12-18" } : item));
+    const held = new Map([["위키드", null]]);
+    const arranged = (filter: TPlaySeenFilter[], hold: ReadonlyMap<string, string | null>) =>
+      arrangePlays(checked, filter, hold).map(each => [each.play.title, each.isStale]);
+    expect(arranged([], held)[0]).toEqual(["위키드", false]);
+    expect(arranged(["unseen"], held)).toEqual([["위키드", true]]);
+    expect(arranged(["unseen"], new Map())).toEqual([]);
+    expect(arranged([], new Map()).map(([title]) => title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
+    const unchecked = items.map(item => (item.title === "호프" ? { ...item, seenOn: null } : item));
+    expect(arrangePlays(unchecked, ["seen"], new Map([["호프", "2026-07-20"]])).map(each => [each.play.title, each.isStale])).toEqual([
+      ["어벤져스: 둠스데이", false],
+      ["모네 전", false],
+      ["호프", true],
+      ["레미제라블", false],
+    ]);
   });
 
   it("태그마다 개수를 센다", () => {

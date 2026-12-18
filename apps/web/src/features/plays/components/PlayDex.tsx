@@ -2,18 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type IMovie, type IPlayItem, type TMovieKind, type TPlayCategory } from "@/features/plays/api";
 import { type IMe } from "@/shared/api/types";
 import {
+  arrangePlays,
   cleanPlayTitle,
   countPlays,
   countSeen,
   countThisYear,
   filterPlays,
-  filterPlaysBySeen,
   togglePlayCategory,
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
   searchPlays,
-  sortPlays,
   type INumberedPlay,
   type TPlayFilter,
   type TPlaySeenFilter,
@@ -40,7 +39,7 @@ import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, DateInput, Modal } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, TAP_AREA } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -68,15 +67,18 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const [filter, setFilter] = useState<TPlayCategory[]>([]);
   const [query, setQuery] = useState("");
   const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
+  // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날. 거르기나 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
+  const [held, setHeld] = useState<ReadonlyMap<string, string | null>>(new Map());
   // undefined면 닫혀 있고, null이면 새로 남기고, 항목이면 그것을 고친다.
   const [editing, setEditing] = useState<IPlayItem | null>();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberPlays(items), [items]);
   const counts = countPlays(items ?? []);
   const filtered = numbered && filterPlays(numbered, filter);
-  const shown = filtered && sortPlays(searchPlays(filterPlaysBySeen(filtered, seenFilter), query));
-  const seenMutation = useSetPlaySeenMutation();
-  const [askingSeen, setAskingSeen] = useState<IPlayItem>();
+  const shown = filtered && arrangePlays(searchPlays(filtered, query), seenFilter, held);
+  const [askingSeen, setAskingSeen] = useState<{ play: IPlayItem; pick: (seenOn: string) => void }>();
+  const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play.seenOn)));
+  const regroup = () => setHeld(new Map());
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -93,7 +95,14 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
       {numbered && shown && (
         <>
-          <CategoryTags counts={counts} value={filter} onChange={setFilter} />
+          <CategoryTags
+            counts={counts}
+            value={filter}
+            onChange={next => {
+              regroup();
+              setFilter(next);
+            }}
+          />
           <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
           {counts.all > 0 && (
             <div className="mt-3 flex items-center gap-2">
@@ -102,10 +111,19 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 value={query}
                 enterKeyHint="search"
                 placeholder="제목이나 메모로 찾기"
-                onChange={event => setQuery(event.target.value)}
+                onChange={event => {
+                  regroup();
+                  setQuery(event.target.value);
+                }}
                 className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
               />
-              <SeenFilterSelect value={seenFilter} onChange={setSeenFilter} />
+              <SeenFilterSelect
+                value={seenFilter}
+                onChange={next => {
+                  regroup();
+                  setSeenFilter(next);
+                }}
+              />
             </div>
           )}
           {counts.all > 0 && filtered.length === 0 && (
@@ -117,19 +135,17 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
             </p>
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {shown.map(play => (
+            {shown.map(({ play, isStale }) => (
               <li key={play.id}>
                 <PlayCard
                   play={play}
+                  isStale={isStale}
                   today={me.today}
                   authorColor={play.authorId === me.user.id ? colors.mine : colors.partner}
                   authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
-                  onToggleSeen={() => {
-                    if (play.seenOn === null) return setAskingSeen(play);
-                    haptic("soft");
-                    seenMutation.mutate({ id: play.id, seenOn: null });
-                  }}
+                  onHold={() => hold(play)}
+                  onAskSeenOn={pick => setAskingSeen({ play, pick })}
                 />
               </li>
             ))}
@@ -138,12 +154,11 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       )}
       {askingSeen && (
         <SeenOnPrompt
-          play={askingSeen}
+          play={askingSeen.play}
           today={me.today}
           onClose={() => setAskingSeen(undefined)}
           onPick={seenOn => {
-            haptic("success");
-            seenMutation.mutate({ id: askingSeen.id, seenOn });
+            askingSeen.pick(seenOn);
             setAskingSeen(undefined);
           }}
         />
@@ -245,26 +260,55 @@ const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: 
   );
 };
 
+/**
+ * 놀도감 카드 하나. 체크를 켜면 onAskSeenOn으로 본 날을 물은 뒤 바꾸고, 끄면 바로 바꾸며 되돌리기 토스트를 띄운다.
+ * 체크를 바꾸기 전에 onHold를 불러서 화면이 이 카드의 자리를 지키게 한다
+ */
 const PlayCard = ({
   play,
+  isStale,
   today,
   authorColor,
   authorLabel,
   onOpen,
-  onToggleSeen,
+  onHold,
+  onAskSeenOn,
 }: {
   play: INumberedPlay;
+  isStale: boolean;
   today: string;
   authorColor: string;
   authorLabel: string;
   onOpen: () => void;
-  onToggleSeen: () => void;
+  onHold: () => void;
+  onAskSeenOn: (pick: (seenOn: string) => void) => void;
 }) => {
+  const toast = useToast();
+  const seenMutation = useSetPlaySeenMutation();
   const category = playCategoryOf(play.category);
   const isSeen = play.seenOn !== null;
+
+  const setSeen = (seenOn: string | null) => {
+    onHold();
+    seenMutation.mutate({ id: play.id, seenOn }, { onError: reason => toast(errorText(reason), "error") });
+  };
+
+  const toggleSeen = () => {
+    if (play.seenOn === null) {
+      onAskSeenOn(seenOn => {
+        haptic("success");
+        setSeen(seenOn);
+      });
+      return;
+    }
+    const before = play.seenOn;
+    setSeen(null);
+    toast("본 날을 지웠어요. 누르면 되돌려요", "soft", undefined, () => setSeen(before));
+  };
+
   return (
     // 체크는 카드를 여는 버튼 안에 넣을 수 없어서 카드 위에 겹쳐 둔다.
-    <div className="relative size-full">
+    <div className={cx("relative size-full transition-opacity", isStale && "opacity-40")}>
       <button
         type="button"
         onClick={onOpen}
@@ -296,15 +340,18 @@ const PlayCard = ({
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
         <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "아직 안 봄"}</span>
       </button>
-      <button
-        type="button"
-        aria-pressed={isSeen}
-        aria-label={`${play.title} 봤어요`}
-        onClick={onToggleSeen}
-        className="absolute right-1 bottom-1 flex size-8 items-center justify-center rounded-full active:scale-90"
-      >
-        <SeenCheck isOn={isSeen} />
-      </button>
+      <span className="absolute right-1 bottom-1">
+        <button
+          type="button"
+          aria-pressed={isSeen}
+          aria-label={`${play.title} 봤어요`}
+          disabled={seenMutation.isPending}
+          onClick={toggleSeen}
+          className={cx("flex size-8 items-center justify-center rounded-full enabled:active:scale-90 disabled:opacity-60", TAP_AREA)}
+        >
+          <SeenCheck isOn={isSeen} />
+        </button>
+      </span>
     </div>
   );
 };
