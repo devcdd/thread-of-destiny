@@ -23,6 +23,7 @@ import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { SchedulePlacesField } from "./SchedulePlacesField";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
@@ -626,38 +627,54 @@ export const ScheduleDialog = ({
   const [isEditing, setIsEditing] = useState(!schedule);
   const [isDirty, setIsDirty] = useState(false);
   const isOwn = !schedule || schedule.authorId === viewerId;
+  // 휴대폰의 일정 폼 화면처럼 쓰던 내용이 있으면 취소할 때 버릴지 묻는다.
+  const [discardTo, setDiscardTo] = useState<() => void>();
+  const askDiscard = (leave: () => void) => (isEditing && isDirty ? setDiscardTo(() => leave) : leave());
   return (
-    <Modal
-      label={schedule ? schedule.title : "새 일정"}
-      // 보기 화면에만 닫기 버튼을 둔다. 고치는 화면은 취소 버튼으로 닫는다.
-      title={schedule && !isEditing ? schedule.title : undefined}
-      onClose={onClose}
-      dismissible={!(isEditing && isDirty)}
-    >
-      {schedule && !isEditing ? (
-        <ScheduleView
-          schedule={schedule}
-          author={authorOf(schedule.authorId)}
-          togetherColor={togetherColor}
-          onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}
-          onClose={onClose}
-        />
-      ) : (
-        <ScheduleForm
-          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
-          ownerName={isOwn ? undefined : authorOf(schedule.authorId).name}
-          onSaved={onClose}
-          onCancel={
-            schedule
-              ? () => {
-                  setIsDirty(false);
-                  setIsEditing(false);
-                }
-              : onClose
-          }
-          onDirtyChange={setIsDirty}
+    <>
+      <Modal
+        label={schedule ? schedule.title : "새 일정"}
+        // 보기 화면에만 닫기 버튼을 둔다. 고치는 화면은 취소 버튼으로 닫는다.
+        title={schedule && !isEditing ? schedule.title : undefined}
+        onClose={onClose}
+        isDirty={isEditing && isDirty}
+      >
+        {schedule && !isEditing ? (
+          <ScheduleView
+            schedule={schedule}
+            author={authorOf(schedule.authorId)}
+            togetherColor={togetherColor}
+            onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}
+            onClose={onClose}
+          />
+        ) : (
+          <ScheduleForm
+            initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
+            ownerName={isOwn ? undefined : authorOf(schedule.authorId).name}
+            onSaved={onClose}
+            onCancel={() =>
+              askDiscard(
+                schedule
+                  ? () => {
+                      setIsDirty(false);
+                      setIsEditing(false);
+                    }
+                  : onClose,
+              )
+            }
+            onDirtyChange={setIsDirty}
+          />
+        )}
+      </Modal>
+      {discardTo && (
+        <ConfirmDialog
+          title="쓰던 내용을 버릴까요?"
+          description="취소하면 쓰던 내용이 사라져요."
+          confirmLabel="버리기"
+          onConfirm={discardTo}
+          onClose={() => setDiscardTo(undefined)}
         />
       )}
-    </Modal>
+    </>
   );
 };
