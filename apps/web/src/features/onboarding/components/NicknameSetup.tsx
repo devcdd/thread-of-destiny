@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSaveProfileMutation } from "@/features/account/mutations";
+import { pendingInvite } from "@/features/auth/kakaoLogin";
 import { Button } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
 
@@ -9,8 +10,15 @@ export const NicknameSetup = ({ onSignOut }: { onSignOut: () => Promise<void> })
   const profile = useSaveProfileMutation();
   const isSaving = profile.isPending;
   const submit = () => profile.mutate({ kind: "nickname", nickname });
+  // 초대 링크에서 "맞아요"를 누르고 들어왔으면 이름을 정한 뒤 곧바로 이어지는 상대를 알려 준다.
+  const [joining] = useState(() => (pendingInvite.get() ? { inviterName: pendingInvite.inviterName() } : undefined));
   return (
     <Centered onSignOut={onSignOut}>
+      {joining && (
+        <p className="mb-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
+          이름을 정하면 {joining.inviterName ? `${joining.inviterName}님과` : "초대한 사람과"} 이어져요.
+        </p>
+      )}
       <h1 className="text-[1.3rem] font-bold">뭐라고 불러 드릴까요?</h1>
       <p className="mt-2 text-center text-[0.9rem] text-muted">상대 화면과 초대 카드에 이 이름이 보여요.</p>
       <form

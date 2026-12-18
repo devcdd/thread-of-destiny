@@ -117,7 +117,7 @@ export const InviteLanding = ({
             variant="primary"
             className="h-12"
             onClick={() => {
-              pendingInvite.set(invite.code);
+              pendingInvite.set(invite.code, name);
               setAnswer("yes");
               // 이미 로그인한 상태면 바로 닉네임 확인과 연결로 넘어간다.
               if (me) onConfirm();
@@ -133,7 +133,8 @@ export const InviteLanding = ({
       <OpenInApp
         path={`/invite?code=${encodeURIComponent(invite.code)}`}
         label="앱에서 초대 받기"
-        description="운명의 실 앱이 있으면 앱에서 바로 이어져요. 앱이 없으면 App Store로 안내해요."
+        description="앱이 없으면 App Store로 안내해요. 앱을 설치했다면 이 링크를 다시 눌러 주세요. 앱에서는 한 번 더 로그인해요. 그래도 초대가 보이지 않으면 앱의 받은 초대 링크 칸에 이 링크를 붙여 넣어 주세요."
+        copyUrl={location.href}
       />
     </Centered>
   );

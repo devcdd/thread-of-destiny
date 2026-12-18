@@ -7,6 +7,7 @@ import { isSameOriginPath } from "@/app/router";
 const VERIFIER_KEY = "tod.kakao.verifier";
 const RETURN_KEY = "tod.kakao.returnTo";
 const PENDING_INVITE_KEY = "tod.pendingInvite";
+const PENDING_INVITER_KEY = "tod.pendingInviter";
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -74,8 +75,13 @@ export const completeKakaoLogin = async (params: URLSearchParams) => {
   return returnTo;
 };
 
-/** 초대 링크에서 "맞아요"를 누른 뒤 로그인, 닉네임 설정을 거치는 동안 초대 코드를 들고 있는다 */
+/** 초대 링크에서 "맞아요"를 누른 뒤 로그인, 닉네임 설정을 거치는 동안 초대 코드와 초대한 사람 이름을 들고 있는다 */
 export const pendingInvite = {
   get: () => storage.get(PENDING_INVITE_KEY),
-  set: (code: string | null) => storage.set(PENDING_INVITE_KEY, code),
+  /** 닉네임 화면에서 누구와 이어지는지, 연결에 실패했을 때 누구에게 새 링크를 받을지 알리는 데 쓴다. 초대 코드는 받은 뒤에 쓰이거나 만료돼서 이름을 다시 물을 수 없다 */
+  inviterName: () => storage.get(PENDING_INVITER_KEY),
+  set: (code: string | null, inviterName?: string) => {
+    storage.set(PENDING_INVITE_KEY, code);
+    storage.set(PENDING_INVITER_KEY, code === null ? null : (inviterName ?? null));
+  },
 };

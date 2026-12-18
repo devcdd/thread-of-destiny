@@ -37,7 +37,7 @@ import { PokeWatcher } from "@/features/poke/components/PokeWatcher";
 import { SuperPokeWatcher } from "@/features/poke/components/SuperPokeWatcher";
 import { Diary } from "@/features/diary/components/Diary";
 import { LoginScreen } from "@/features/auth/components/LoginScreen";
-import { InviteCreate } from "@/features/onboarding/components/InviteCreate";
+import { InviteCreate, type IJoinError } from "@/features/onboarding/components/InviteCreate";
 import { InviteLanding } from "@/features/onboarding/components/InviteLanding";
 import { KakaoCallback } from "@/features/onboarding/components/KakaoCallback";
 import { LeavingScreen } from "@/features/onboarding/components/LeavingScreen";
@@ -171,7 +171,7 @@ const AppBody = () => {
   // 로그인 화면은 로그인 방법(providers)을 받아야 버튼을 그려서, 못 받으면 위에 띠를 띄우고 누르면 다시 받는다.
   // 로그인한 뒤에는 개발 모드 버튼에만 쓰여서 알리지 않는다.
   const isProvidersFailed = me === null && providersQuery.isError;
-  const [joinError, setJoinError] = useState<string>();
+  const [joinError, setJoinError] = useState<IJoinError>();
   const toast = useToast();
 
   // 화면을 그린 뒤에 내 정보를 다시 받다 실패하면 머리와 팝업을 가리는 띠 대신 토스트로 한 번만 알린다. 다시 받으면 다음 실패를 또 알린다.
@@ -249,6 +249,7 @@ const AppBody = () => {
   const joinedByMeRef = useRef(false);
   useEffect(() => {
     if (!pendingCode) return;
+    const inviterName = pendingInvite.inviterName();
     pendingInvite.set(null);
     joinedByMeRef.current = true;
     acceptInvite(pendingCode)
@@ -259,9 +260,11 @@ const AppBody = () => {
       })
       .catch(reason => {
         joinedByMeRef.current = false;
-        setJoinError(errorText(reason));
+        setJoinError({ message: errorText(reason), inviterName });
       });
   }, [pendingCode]);
+
+  const clearJoinError = useCallback(() => setJoinError(undefined), []);
 
   // 초대를 받기로 했으면 초대 화면을 떠나 닉네임 설정과 연결 순서로 넘어간다.
   const continueJoin = useCallback(() => navigate("/", { replace: true }), []);
@@ -418,12 +421,7 @@ const AppBody = () => {
     if (!user.nickname.trim()) return <NicknameSetup onSignOut={handleSignOut} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
-      return (
-        <>
-          {joinError && <p className="mx-auto max-w-sm px-6 pt-[max(1.5rem,env(safe-area-inset-top))] text-center text-[0.9rem] text-thread">{joinError}</p>}
-          <InviteCreate user={user} onSignOut={handleSignOut} />
-        </>
-      );
+      return <InviteCreate user={user} onSignOut={handleSignOut} joinError={joinError} onJoinErrorDone={clearJoinError} />;
     }
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {
