@@ -4,7 +4,7 @@ import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
-import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { addDays, addMonths, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
 import { formatDDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -22,6 +22,7 @@ import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
+import { dayTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -330,7 +331,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               <AnniversaryRow key={a.key} anniversary={a} />
             ))}
             {selectedItems.schedules.map(s => (
-              <ScheduleRow key={keyOf(s)} schedule={s} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
+              <ScheduleRow key={keyOf(s)} schedule={s} day={selected} bar={paintOf(s).bar} onOpen={() => setDialog({ kind: "view", schedule: s })} />
             ))}
             {selectedItems.gifts.map(g => (
               <GiftRow key={g.id} gift={g} partnerName={partner?.nickname ?? "상대"} accent={g.fromMe ? colors.mine : colors.partner} />
@@ -361,7 +362,6 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                 key={keyOf(item.schedule)}
                 schedule={item.schedule}
                 bar={paintOf(item.schedule).bar}
-                showDay
                 dDay={formatDDay(item.day, today)}
                 onOpen={() => focusDay(item.day)}
               />
@@ -510,16 +510,17 @@ const AnniversaryRow = ({
   );
 };
 
+/** day를 주면 그날 목록의 행이라 그날 언제인지 쓰고, 주지 않으면 다가오는 일정 목록의 행이라 날짜까지 쓴다 */
 const ScheduleRow = ({
   schedule,
+  day,
   bar,
-  showDay = false,
   dDay,
   onOpen,
 }: {
   schedule: ISchedule;
+  day?: string;
   bar: string;
-  showDay?: boolean;
   dDay?: string;
   onOpen: () => void;
 }) => (
@@ -533,7 +534,7 @@ const ScheduleRow = ({
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">{schedule.title}</span>
         <span className="block truncate text-[0.8rem] text-muted">
-          {showDay ? formatWhen(schedule) : schedule.startTime ? `${formatClock(schedule.startTime)}${schedule.endTime ? ` ~ ${formatClock(schedule.endTime)}` : ""}` : "하루 종일"}
+          {day ? dayTimeLabel(schedule, day) : formatWhen(schedule)}
           {schedule.repeat && ` · ${repeatLabel(schedule.repeat, schedule.repeat.startsOn)}`}
           {schedule.location && ` · ${schedule.location}`}
         </span>
