@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { TDevKey } from "@/shared/api/client";
 import type { IWeather, TWeatherKind } from "@/features/map/api";
 import { setDevWeather, useDevWeather } from "@/features/map/devWeather";
@@ -10,12 +10,13 @@ import { cx } from "@/shared/ui/ui";
 /** 비로그인은 로그아웃해서 로그인 화면을 본다 */
 export type TDevMode = TDevKey | "guest";
 
-const MODES: { id: TDevMode; label: string; color: string }[] = [
-  { id: "male", label: "남자 모드", color: "var(--color-male)" },
-  { id: "female", label: "여자 모드", color: "var(--color-female)" },
-  { id: "solo1", label: "새 사람 1 (상대 없음)", color: "#6f9a74" },
-  { id: "solo2", label: "새 사람 2 (상대 없음)", color: "#c58b4b" },
-  { id: "guest", label: "비로그인", color: "var(--color-muted)" },
+/** short는 떠 있는 버튼에 쓰는 이름이다. 화면을 덜 가리게 짧게 둔다 */
+const MODES: { id: TDevMode; label: string; short: string; color: string }[] = [
+  { id: "male", label: "남자 모드", short: "남자", color: "var(--color-male)" },
+  { id: "female", label: "여자 모드", short: "여자", color: "var(--color-female)" },
+  { id: "solo1", label: "새 사람 1 (상대 없음)", short: "새 사람 1", color: "#6f9a74" },
+  { id: "solo2", label: "새 사람 2 (상대 없음)", short: "새 사람 2", color: "#c58b4b" },
+  { id: "guest", label: "비로그인", short: "비로그인", color: "var(--color-muted)" },
 ];
 
 interface IDevModeFabProps {
@@ -64,9 +65,15 @@ const ReceivePokeButton = () => {
         hold.consumeClick();
         if (event.detail === 0) receivePoke(1);
       }}
-      className="flex h-9 shrink-0 touch-none items-center rounded-xl px-3 tabular-nums select-none hover:bg-paper active:bg-paper [-webkit-touch-callout:none]"
+      className={cx(
+        "relative flex h-14 min-w-0 flex-1 touch-none flex-col items-start justify-center overflow-hidden rounded-xl border px-3 text-left select-none [-webkit-touch-callout:none]",
+        count > 0 ? "border-ink" : "border-line hover:bg-paper",
+      )}
     >
-      {count > 0 ? `${count}번 찔리는 중` : "찌르기 받기"}
+      {/* 꾹 누른 만큼 바탕이 차올라서 한 번에 보낼 수 있는 POKE_MAX까지 얼마나 남았는지 보인다. */}
+      <span aria-hidden className="absolute inset-y-0 left-0 bg-ink/8 transition-[width] duration-75" style={{ width: `${(count / POKE_MAX) * 100}%` }} />
+      <span className="relative font-semibold tabular-nums">{count > 0 ? `${count}번` : "찌르기"}</span>
+      <span className="relative text-[11px] text-muted">{count > 0 ? "떼면 받아요" : "꾹 누르면 여러 번"}</span>
     </button>
   );
 };
@@ -76,15 +83,37 @@ const ReceiveSuperPokeButton = () => (
   <button
     type="button"
     onClick={() => window.dispatchEvent(new CustomEvent(DEV_SUPER_POKE_EVENT, { detail: SUPER_POKE_MAX }))}
-    className="flex h-9 shrink-0 items-center rounded-xl px-3 tabular-nums hover:bg-paper active:bg-paper"
+    className="flex h-14 min-w-0 flex-1 flex-col items-start justify-center rounded-xl border border-thread/40 bg-thread/8 px-3 text-left hover:bg-thread/12 active:opacity-70"
   >
-    슈퍼 찌르기 {SUPER_POKE_MAX}번 받기
+    <span className="font-semibold text-thread">슈퍼 찌르기</span>
+    <span className="text-[11px] text-muted tabular-nums">{SUPER_POKE_MAX}번 가득</span>
   </button>
 );
+
+const POKE_PRESETS = [10, 50, POKE_MAX];
 
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
 const CHIP = "h-8 rounded-full border px-2.5 text-[12px]";
 const chipClass = (isOn: boolean) => cx(CHIP, isOn ? "border-ink bg-ink font-semibold text-paper" : "border-line hover:bg-paper");
+
+/** 꾸민 select. 화살표는 브라우저 것을 숨기고 직접 그린다 */
+const Dropdown = ({ label, value, disabled, onChange, children, dot }: { label: string; value: string; disabled?: boolean; onChange: (value: string) => void; children: ReactNode; dot?: string }) => (
+  <label className="relative mx-1.5 mb-1 flex h-10 shrink-0 items-center">
+    <span className="sr-only">{label}</span>
+    {dot && <span aria-hidden className="pointer-events-none absolute left-3 size-2.5 rounded-full" style={{ background: dot }} />}
+    <select
+      value={value}
+      disabled={disabled}
+      onChange={event => onChange(event.target.value)}
+      className={cx("size-full appearance-none rounded-xl border border-line bg-paper pr-8 text-[13px] font-semibold outline-none focus:border-ink/40 disabled:opacity-60", dot ? "pl-8" : "pl-3")}
+    >
+      {children}
+    </select>
+    <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-3 size-3 text-muted">
+      <path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </label>
+);
 
 const WEATHER_KINDS: { kind: TWeatherKind; label: string; tempC: number }[] = [
   { kind: "clear", label: "맑음", tempC: 18 },
@@ -101,21 +130,21 @@ const WeatherPicker = () => {
   return (
     <>
       <p className={SECTION_TITLE}>날씨</p>
-      <div className="flex flex-wrap gap-1 px-1.5 pb-1">
-        <button type="button" onClick={() => setDevWeather(undefined)} className={chipClass(!weather)}>
-          실제 날씨
-        </button>
-        {WEATHER_KINDS.map(({ kind, label, tempC }) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => setDevWeather({ kind, tempC: weather?.tempC ?? tempC, night: weather?.night ?? false })}
-            className={chipClass(weather?.kind === kind)}
-          >
+      <Dropdown
+        label="날씨"
+        value={weather?.kind ?? "real"}
+        onChange={next => {
+          const picked = WEATHER_KINDS.find(each => each.kind === next);
+          setDevWeather(picked && { kind: picked.kind, tempC: weather?.tempC ?? picked.tempC, night: weather?.night ?? false });
+        }}
+      >
+        <option value="real">실제 날씨</option>
+        {WEATHER_KINDS.map(({ kind, label }) => (
+          <option key={kind} value={kind}>
             {label}
-          </button>
+          </option>
         ))}
-      </div>
+      </Dropdown>
       {weather && (
         <>
           <div className="flex gap-1 px-1.5 pb-1">
@@ -160,31 +189,47 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
       )}
     >
       {isOpen && (
-        <div className="flex max-h-[70dvh] w-60 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-card p-1.5 shadow-lg shadow-ink/10">
+        <div className="flex max-h-[70dvh] w-60 origin-bottom-right animate-[fade-in_120ms_ease-out] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-card/95 p-1.5 shadow-lg shadow-ink/10 backdrop-blur-md">
+          <p className="flex items-center justify-between px-2 pt-1 pb-1.5">
+            <span className="text-[13px] font-bold">테스트 모드</span>
+            <span className="rounded-md bg-ink/6 px-1.5 py-px text-[10px] font-semibold tracking-wider text-muted">DEV</span>
+          </p>
           <p className={SECTION_TITLE}>보는 사람</p>
-          {MODES.map(({ id, label, color }) => (
-            <button
-              key={id}
-              type="button"
-              disabled={isSwitching}
-              onClick={() => {
-                setIsSwitching(true);
-                onSelect(id).finally(() => {
-                  setIsSwitching(false);
-                  setIsOpen(false);
-                });
-              }}
-              className={cx("flex h-9 shrink-0 items-center gap-2 rounded-xl px-3", id === current ? "bg-paper font-semibold" : "hover:bg-paper")}
-            >
-              <span className="size-2.5 rounded-full" style={{ background: color }} />
-              {label}
-            </button>
-          ))}
+          <Dropdown
+            label="보는 사람"
+            value={current ?? ""}
+            dot={active?.color}
+            disabled={isSwitching}
+            onChange={next => {
+              setIsSwitching(true);
+              onSelect(next as TDevMode).finally(() => setIsSwitching(false));
+            }}
+          >
+            {!current && (
+              <option value="" disabled>
+                고르지 않음
+              </option>
+            )}
+            {MODES.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Dropdown>
           {(current === "male" || current === "female") && (
             <>
               <p className={SECTION_TITLE}>상대가 한 일</p>
-              <ReceivePokeButton />
-              <ReceiveSuperPokeButton />
+              <div className="flex gap-1.5 px-1.5">
+                <ReceivePokeButton />
+                <ReceiveSuperPokeButton />
+              </div>
+              <div className="flex gap-1 px-1.5 pt-1 pb-1">
+                {POKE_PRESETS.map(count => (
+                  <button key={count} type="button" onClick={() => receivePoke(count)} className={cx(chipClass(false), "flex-1 tabular-nums")}>
+                    {count}번
+                  </button>
+                ))}
+              </div>
               <WeatherPicker />
             </>
           )}
@@ -193,11 +238,20 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
       <button
         type="button"
         aria-expanded={isOpen}
+        aria-label={`테스트 모드: ${active?.label ?? "고르지 않음"}`}
         onClick={() => setIsOpen(open => !open)}
-        className="flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-semibold text-paper shadow-lg shadow-ink/20"
+        // 화면 위에 늘 떠 있어서 아래 카드가 비쳐 보이게 반투명하고 작게 둔다.
+        className={cx(
+          "flex h-9 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-[12px] font-semibold shadow-md shadow-ink/10 backdrop-blur-md transition-[transform,background-color] active:scale-95",
+          isOpen ? "border-ink bg-ink text-paper" : "border-line bg-card/80 text-ink hover:bg-card",
+        )}
       >
-        <span className="size-2.5 rounded-full" style={{ background: active?.color ?? "var(--color-muted)" }} />
-        {isSwitching ? "바꾸는 중" : (active?.label ?? "테스트 모드")}
+        <span className="rounded-md bg-current/10 px-1 py-px text-[9px] font-bold tracking-wider opacity-70">DEV</span>
+        <span className="size-2 rounded-full ring-2 ring-current/15" style={{ background: active?.color ?? "var(--color-muted)" }} />
+        {isSwitching ? "바꾸는 중" : (active?.short ?? "테스트")}
+        <svg aria-hidden viewBox="0 0 12 12" className={cx("size-2.5 opacity-60 transition-transform", isOpen && "rotate-180")}>
+          <path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
     </div>
   );
