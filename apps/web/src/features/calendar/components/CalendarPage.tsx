@@ -24,7 +24,7 @@ import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
-import { rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
+import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
 import { MonthPickerDialog } from "./MonthPickerDialog";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -73,6 +73,14 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
   const [month, setMonth] = useState(() => monthOf(selected));
   useEffect(() => rememberViewedDay(selected), [selected]);
+  useEffect(
+    () =>
+      onCalendarFocus(day => {
+        setMonth(monthOf(day));
+        setSelected(day);
+      }),
+    [],
+  );
   const [dialog, setDialog] = useState<TDialog>();
   const queryClient = useQueryClient();
   const isPhone = window.matchMedia(PHONE_WIDTH).matches;

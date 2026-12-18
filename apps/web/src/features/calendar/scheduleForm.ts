@@ -1,5 +1,5 @@
 import { addDays, weekdayOf } from "@/shared/lib/dates";
-import type { ISchedulePlace, IScheduleInput } from "./api";
+import type { ISchedule, ISchedulePlace, IScheduleInput } from "./api";
 
 // 서버 schedule_places.go의 schedulePlacesMax, core.LocationLabelMaxRunes와 같아야 한다.
 export const PLACES_MAX = 10;
@@ -67,4 +67,13 @@ export const withPendingPlace = (places: ISchedulePlace[], pending: string) => {
   const place = writtenPlace(pending);
   if (!place.label || places.length >= PLACES_MAX || places.some(each => each.label === place.label && each.lat === null)) return places;
   return [...places, place];
+};
+
+/**
+ * 저장한 뒤 캘린더가 옮겨 갈 날. 새 일정이거나 반복하지 않는 일정의 시작 날을 바꿨을 때만 옮긴다.
+ * 반복하는 일정은 저장한 값이 첫 회차라서, 옮기면 보던 회차에서 멀리 떨어진 날로 가 버린다
+ */
+export const dayAfterSave = (initial: { id?: string; startsOn: string }, saved: Pick<ISchedule, "startsOn" | "repeat">) => {
+  if (!initial.id) return saved.startsOn;
+  return !saved.repeat && saved.startsOn !== initial.startsOn ? saved.startsOn : undefined;
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleInput } from "./api";
-import { daysBetween, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
+import { dayAfterSave, daysBetween, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
 
 const form = (patch: Partial<IScheduleInput>): IScheduleInput => ({
   title: "약속",
@@ -87,5 +87,18 @@ describe("withPendingPlace", () => {
     expect(withPendingPlace([writtenPlace("한강")], "한강")).toHaveLength(1);
     const full = Array.from({ length: PLACES_MAX }, (_, index) => writtenPlace(`곳 ${index}`));
     expect(withPendingPlace(full, "하나 더")).toBe(full);
+  });
+});
+
+describe("dayAfterSave", () => {
+  it("새 일정은 저장한 시작 날로 옮긴다", () => {
+    expect(dayAfterSave({ startsOn: "2027-01-10" }, { startsOn: "2027-01-10", repeat: null })).toBe("2027-01-10");
+  });
+
+  it("고친 일정은 시작 날을 바꿨을 때만 옮기고, 반복하는 일정은 보던 회차에 둔다", () => {
+    expect(dayAfterSave({ id: "a", startsOn: "2026-12-24" }, { startsOn: "2026-12-24", repeat: null })).toBeUndefined();
+    expect(dayAfterSave({ id: "a", startsOn: "2026-12-24" }, { startsOn: "2027-01-03", repeat: null })).toBe("2027-01-03");
+    const repeat = { unit: "week" as const, weekdays: [4], until: null, startsOn: "2026-12-03", endsOn: "2026-12-03" };
+    expect(dayAfterSave({ id: "a", startsOn: "2026-12-01" }, { startsOn: "2026-12-03", repeat })).toBeUndefined();
   });
 });

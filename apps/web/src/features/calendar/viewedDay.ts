@@ -26,3 +26,17 @@ export const viewedDay = () => {
     return undefined;
   }
 };
+
+const listeners = new Set<(day: string) => void>();
+
+/** 다른 화면에서 일정을 저장한 뒤 캘린더가 그날을 보게 한다. 쌓아 둔 캘린더 화면은 바로 옮기고, 새로 그리는 캘린더는 남긴 날에서 시작한다 */
+export const focusCalendarDay = (day: string) => {
+  rememberViewedDay(day);
+  listeners.forEach(listener => listener(day));
+};
+
+/** 돌려준 함수를 부르면 그만 듣는다 */
+export const onCalendarFocus = (listener: (day: string) => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};

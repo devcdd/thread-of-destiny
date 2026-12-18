@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, 
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
-import { moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf, withPendingPlace } from "@/features/calendar/scheduleForm";
+import { dayAfterSave, moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf, withPendingPlace } from "@/features/calendar/scheduleForm";
+import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
@@ -193,8 +194,11 @@ export const ScheduleForm = ({
     saveMutation.mutate(
       { id: initial.id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: baseUpdatedAtRef.current },
       {
-        onSuccess: () => {
+        onSuccess: saved => {
           haptic("success");
+          // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
+          const day = dayAfterSave(initial, saved);
+          if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
           if (!initial.id) rememberScheduleTogether(form.together);
           const done = initial.id ? "일정을 고쳤어요" : "일정을 등록했어요";
