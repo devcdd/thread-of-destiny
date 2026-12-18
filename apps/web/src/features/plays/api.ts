@@ -42,3 +42,22 @@ export const uploadPlayPoster = (id: string, file: File) =>
   });
 
 export const deletePlayPoster = (id: string) => request<IPlayItem>(`/api/plays/${id}/poster`, { method: "DELETE" });
+
+/** TMDB에서 찾은 영화. 슈퍼 프리미엄만 찾을 수 있다 */
+export interface IMovie {
+  id: number;
+  title: string;
+  originalTitle: string;
+  /** YYYY-MM-DD. TMDB에 없으면 빈 문자열이다 */
+  releaseDate: string;
+  /** 포스터를 저장할 때 다시 보내는 TMDB 경로. 포스터가 없으면 posterUrl과 함께 null이다 */
+  posterPath: string | null;
+  /** 목록에 띄울 작은 포스터. TMDB 이미지 서버 주소다 */
+  posterUrl: string | null;
+}
+
+export const searchMovies = (q: string) => request<{ movies: IMovie[] }>(`/api/plays/movies?${new URLSearchParams({ q })}`);
+
+/** 서버가 TMDB에서 포스터를 받아 직접 올린 포스터처럼 저장한다 */
+export const putPlayTMDBPoster = (id: string, posterPath: string) =>
+  request<IPlayItem>(`/api/plays/${id}/poster/tmdb`, { method: "POST", body: JSON.stringify({ posterPath }) });

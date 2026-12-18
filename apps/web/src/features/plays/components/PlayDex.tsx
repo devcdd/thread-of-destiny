@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type IPlayItem, type TPlayCategory } from "@/features/plays/api";
+import { type IMovie, type IPlayItem, type TPlayCategory } from "@/features/plays/api";
 import { type IMe } from "@/shared/api/types";
 import {
   cleanPlayTitle,
@@ -15,8 +15,15 @@ import {
   type TPlayFilter,
 } from "@/features/plays/plays";
 import { formatEatenDay, formatFoodNo } from "@/features/foods/foods";
-import { useDeletePlayMutation, useDeletePlayPosterMutation, useSavePlayMutation, useUploadPlayPosterMutation } from "@/features/plays/mutations";
-import { usePlays } from "@/features/plays/queries";
+import {
+  useDeletePlayMutation,
+  useDeletePlayPosterMutation,
+  usePutPlayTMDBPosterMutation,
+  useSavePlayMutation,
+  useUploadPlayPosterMutation,
+} from "@/features/plays/mutations";
+import { useMovieSearch, usePlays } from "@/features/plays/queries";
+import { isSuperPremium } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
@@ -99,7 +106,9 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           </ul>
         </>
       )}
-      {editing !== undefined && <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && (
+        <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={isSuperPremium(me.user)} onClose={() => setEditing(undefined)} />
+      )}
     </main>
   );
 };
@@ -185,8 +194,8 @@ const PlayCard = ({
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다 */
-const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: string; onClose: () => void }) => {
+/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화를 TMDB에서 찾는다 */
+const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<TPlayCategory>(item?.category ?? "movie");
@@ -194,14 +203,20 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
   const [memo, setMemo] = useState(item?.memo ?? "");
   const [seenOn, setSeenOn] = useState(item?.seenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
+  // TMDB 검색에서 고른 영화의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
+  const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
+  const [movieQuery, setMovieQuery] = useState<string>();
   const [isPosterRemoved, setIsPosterRemoved] = useState(false);
   // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 남기지 않고 그 기록을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   const saveMutation = useSavePlayMutation();
   const uploadPosterMutation = useUploadPlayPosterMutation();
   const deletePosterMutation = useDeletePlayPosterMutation();
+  const tmdbPosterMutation = usePutPlayTMDBPosterMutation();
   const deleteMutation = useDeletePlayMutation();
-  const isBusy = saveMutation.isPending || uploadPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
+  const isBusy =
+    saveMutation.isPending || uploadPosterMutation.isPending || tmdbPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
+  const isMovieSearchOn = canSearchMovies && category === "movie";
   const [isConverting, setIsConverting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string>();
@@ -212,7 +227,7 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
   }, [picked]);
 
   const keptPoster = isPosterRemoved ? null : (item?.poster ?? null);
-  const posterUrl = picked?.url ?? keptPoster?.url;
+  const posterUrl = picked?.url ?? tmdbPoster?.url ?? keptPoster?.url;
   const canSave = cleanPlayTitle(title) !== "" && seenOn !== "" && !isBusy && !isConverting;
 
   const pickFile = async (file: File | undefined) => {
@@ -223,6 +238,7 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
       const ready = await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file, POSTER_SIDE);
       if (ready.size > PHOTO_MAX_BYTES) throw new Error("포스터는 20MB까지 올릴 수 있어요.");
       setPicked({ file: ready, url: URL.createObjectURL(ready) });
+      setTmdbPoster(undefined);
       haptic("soft");
     } catch (reason) {
       haptic("warning");
@@ -241,15 +257,27 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
       setSavedId(saved.id);
       try {
         if (picked) await uploadPosterMutation.mutateAsync({ id: saved.id, file: picked.file });
+        else if (tmdbPoster) await tmdbPosterMutation.mutateAsync({ id: saved.id, posterPath: tmdbPoster.path });
         else if (isPosterRemoved && saved.poster) await deletePosterMutation.mutateAsync(saved.id);
       } catch (reason) {
-        throw new Error(`기록은 저장했는데 포스터를 ${picked ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
+        throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
       toast(item ? "고쳤어요" : "놀도감에 남겼어요");
       onClose();
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
+    }
+  };
+
+  const pickMovie = (movie: IMovie) => {
+    haptic("selection");
+    setTitle(cleanPlayTitle(movie.title).slice(0, TITLE_MAX));
+    setMovieQuery(undefined);
+    if (movie.posterPath && movie.posterUrl) {
+      setPicked(undefined);
+      setIsPosterRemoved(false);
+      setTmdbPoster({ path: movie.posterPath, url: movie.posterUrl });
     }
   };
 
@@ -287,19 +315,27 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
           <span className="text-[0.9rem] font-bold">같이 본 날</span>
           <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
         </label>
-        <label className="flex flex-col">
-          <span className="sr-only">제목</span>
-          <input
-            autoFocus={!item}
-            value={title}
-            maxLength={TITLE_MAX}
-            enterKeyHint="done"
-            placeholder={category === "movie" ? "예: 어벤져스: 둠스데이" : category === "show" ? "예: 레미제라블" : "예: 모네 특별전"}
-            autoComplete="off"
-            onChange={event => setTitle(event.target.value)}
-            className={FIELD}
-          />
-        </label>
+        <div className="flex gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col">
+            <span className="sr-only">제목</span>
+            <input
+              autoFocus={!item}
+              value={title}
+              maxLength={TITLE_MAX}
+              enterKeyHint="done"
+              placeholder={category === "movie" ? "예: 어벤져스: 둠스데이" : category === "show" ? "예: 레미제라블" : "예: 모네 특별전"}
+              autoComplete="off"
+              onChange={event => setTitle(event.target.value)}
+              className={FIELD}
+            />
+          </label>
+          {isMovieSearchOn && (
+            <Button className="h-12" disabled={cleanPlayTitle(title) === ""} onClick={() => setMovieQuery(cleanPlayTitle(title))}>
+              영화 찾기
+            </Button>
+          )}
+        </div>
+        {isMovieSearchOn && movieQuery && <MovieResults query={movieQuery} onPick={pickMovie} onClose={() => setMovieQuery(undefined)} />}
         <label className="flex flex-col gap-1.5">
           <span className="text-[0.9rem] font-bold">
             한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>
@@ -324,6 +360,7 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
                 size="sm"
                 onClick={() => {
                   setPicked(undefined);
+                  setTmdbPoster(undefined);
                   setIsPosterRemoved(true);
                 }}
               >
@@ -384,5 +421,48 @@ const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: s
         )}
       </form>
     </Modal>
+  );
+};
+
+/** TMDB 검색 결과. 고르면 제목과 포스터를 채운다. TMDB 약관이 요구하는 출처 문구를 아래에 둔다 */
+const MovieResults = ({ query, onPick, onClose }: { query: string; onPick: (movie: IMovie) => void; onClose: () => void }) => {
+  const search = useMovieSearch(query);
+  const movies = search.data?.movies;
+  return (
+    <section aria-label="영화 찾기 결과" className="-mt-2 rounded-2xl border border-line bg-card">
+      <div className="flex items-center justify-between px-3 pt-2 text-[0.8rem] text-muted">
+        <span className="min-w-0 truncate">“{query}” 찾은 영화</span>
+        <button type="button" onClick={onClose} className="shrink-0 px-1 hover:text-ink">
+          닫기
+        </button>
+      </div>
+      {search.isPending && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾는 중</p>}
+      {search.isError && <p className="px-3 py-4 text-center text-[0.9rem] break-keep text-thread">{errorText(search.error)}</p>}
+      {movies?.length === 0 && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾은 영화가 없어요</p>}
+      {movies && movies.length > 0 && (
+        <ul className="max-h-64 overflow-y-auto px-1.5 py-1">
+          {movies.map(movie => (
+            <li key={movie.id}>
+              <button type="button" onClick={() => onPick(movie)} className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left hover:bg-line/40 active:opacity-60">
+                {movie.posterUrl ? (
+                  <img src={movie.posterUrl} alt="" loading="lazy" className="aspect-[2/3] w-10 shrink-0 rounded-md bg-line object-cover" />
+                ) : (
+                  <span aria-hidden className="aspect-[2/3] w-10 shrink-0 rounded-md bg-line" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[0.9rem] font-bold">{movie.title}</span>
+                  <span className="block truncate text-[0.75rem] text-muted">
+                    {[movie.releaseDate.slice(0, 4), movie.originalTitle !== movie.title && movie.originalTitle].filter(Boolean).join(" · ") || "개봉 정보 없음"}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="border-t border-line px-3 py-1.5 text-[0.7rem] break-keep text-muted">
+        영화 정보와 포스터는 TMDB에서 가져와요. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </p>
+    </section>
   );
 };

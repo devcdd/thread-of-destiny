@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createPlay, deletePlay, deletePlayPoster, updatePlay, uploadPlayPoster, type IPlayInput } from "./api";
+import { createPlay, deletePlay, deletePlayPoster, putPlayTMDBPoster, updatePlay, uploadPlayPoster, type IPlayInput } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 const useRefreshPlays = () => {
@@ -32,4 +32,12 @@ export const useUploadPlayPosterMutation = () => {
 export const useDeletePlayPosterMutation = () => {
   const refresh = useRefreshPlays();
   return useMutation({ mutationFn: deletePlayPoster, onSettled: refresh });
+};
+
+export const usePutPlayTMDBPosterMutation = () => {
+  const refresh = useRefreshPlays();
+  return useMutation({
+    mutationFn: ({ id, posterPath }: { id: string; posterPath: string }) => putPlayTMDBPoster(id, posterPath),
+    onSettled: refresh,
+  });
 };

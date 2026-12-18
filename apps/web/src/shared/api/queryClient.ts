@@ -49,6 +49,8 @@ export const queryKeys = {
   bucket: ["bucket"] as const,
   foods: ["foods"] as const,
   plays: ["plays"] as const,
+  /** 놀도감이 바뀔 때 함께 다시 받지 않게 plays와 나눠 둔다 */
+  movies: ["movies"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.

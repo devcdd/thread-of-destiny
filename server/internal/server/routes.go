@@ -120,6 +120,8 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/plays/{id}", a.RequireCouple(a.Touches(a.Play.HandleUpdatePlay, core.AreaPlay)))
 	handle("DELETE /api/plays/{id}", a.RequireCouple(a.Touches(a.Play.HandleDeletePlay, core.AreaPlay)))
 	handle("POST /api/plays/{id}/poster", a.RequireCouple(a.Touches(a.Play.HandlePutPlayPoster, core.AreaPlay)))
+	handle("GET /api/plays/movies", a.RequireCouple(a.Play.HandleSearchMovies))
+	handle("POST /api/plays/{id}/poster/tmdb", a.RequireCouple(a.Touches(a.Play.HandlePutPlayTMDBPoster, core.AreaPlay)))
 	handle("DELETE /api/plays/{id}/poster", a.RequireCouple(a.Touches(a.Play.HandleDeletePlayPoster, core.AreaPlay)))
 
 	handle("GET /api/gifts", a.RequireCouple(a.Gifts.HandleListGifts))

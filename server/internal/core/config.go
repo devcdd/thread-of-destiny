@@ -46,6 +46,8 @@ type Config struct {
 	HolidayAPIKey string
 	// 공공데이터포털 서비스키는 계정마다 하나라서 따로 넣지 않으면 공휴일 키를 쓴다.
 	WeatherAPIKey string
+	// TMDB API 키. 놀도감에서 슈퍼 프리미엄이 영화를 찾고 포스터를 받는 데 쓴다. v3 API 키와 v4 읽기 토큰 모두 받고, 비우면 영화 찾기를 숨긴다.
+	TMDBAPIKey string
 }
 
 // HS256 서명 키는 해시 출력(32바이트)보다 짧으면 무차별 대입에 약해진다.
@@ -75,6 +77,7 @@ func LoadConfig() (Config, error) {
 		AdminUserIDs:      SplitList(os.Getenv("ADMIN_USER_IDS")),
 		HolidayAPIKey:     os.Getenv("HOLIDAY_API_KEY"),
 		WeatherAPIKey:     envOr("WEATHER_API_KEY", os.Getenv("HOLIDAY_API_KEY")),
+		TMDBAPIKey:        os.Getenv("TMDB_API_KEY"),
 	}
 	// 개발용 로그인은 아무나 더미 계정으로 들어오게 하니 https 공개 주소로 띄운 서버에서는 켜지 못하게 한다.
 	if cfg.DevLogin && strings.HasPrefix(cfg.PublicOrigin, "https://") {

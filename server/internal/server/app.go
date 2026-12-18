@@ -53,7 +53,13 @@ func newServices(c *core.App) *Service {
 	gf := &gifts.Service{App: c}
 	sc := &schedule.Service{App: c, Gifts: gf}
 	f := &food.Service{App: c, Media: m}
-	pl := &play.Service{App: c, Media: m}
+	pl := &play.Service{
+		App:                c,
+		Media:              m,
+		TMDBAPIBase:        "https://api.themoviedb.org",
+		TMDBImageBase:      "https://image.tmdb.org",
+		MovieSearchLimiter: ratelimit.New(30, time.Minute),
+	}
 	acc := &account.Service{
 		App:                c,
 		KakaoAuthBase:      "https://kauth.kakao.com",
