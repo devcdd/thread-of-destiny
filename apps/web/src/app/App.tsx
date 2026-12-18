@@ -46,7 +46,8 @@ import { SettingsPage } from "@/features/account/components/SettingsPage";
 import { StatsPhotosPage, StatsVoicesPage } from "@/features/stats/components/StatsCollections";
 import { StatsPage } from "@/features/stats/components/StatsPage";
 import { ToastProvider, useToast } from "@/shared/ui/Toast";
-import { Button, cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
+import { cx, useIsOverlayOpen, useTopOverlay, type TOverlayKind } from "@/shared/ui/ui";
 import { haptic } from "@/shared/lib/haptics";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
@@ -496,11 +497,8 @@ const AppBody = () => {
       )}
       {me === undefined &&
         (isMeFailed ? (
-          <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16 text-center">
-            <p className="break-keep text-thread">{meQuery.error?.message}</p>
-            <Button variant="primary" disabled={meQuery.isFetching} onClick={() => void meQuery.refetch()}>
-              {meQuery.isFetching ? "다시 하는 중" : "다시 시도"}
-            </Button>
+          <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16">
+            <LoadState query={meQuery} className="" />
           </main>
         ) : (
           <Loading />
