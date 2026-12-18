@@ -1024,7 +1024,8 @@ const MyPetStatus = ({
     try {
       await setMood.mutateAsync(next);
       haptic("success");
-      toast(next ? `${partnerName}에게 지금 상태를 알려 줬어요` : "상태를 지웠어요", "success");
+      // 같은 상태를 다시 고르면 서버가 알림 없이 보이는 시간만 새로 센다.
+      toast(!next ? "상태를 지웠어요" : next === mood?.mood ? "지금 상태를 4시간 더 보여 줘요" : `${partnerName}에게 지금 상태를 알려 줬어요`, "success");
       setIsPickingMood(false);
     } catch (error) {
       toast(error instanceof Error ? error.message : "상태를 고르지 못했어요", "error");
@@ -1079,7 +1080,10 @@ const MyPetStatus = ({
 // 얼굴 둘레만 잘라서 작은 칸에서도 표정이 잘 보이게 한다. 모자 윗부분은 잘린다.
 const MOOD_CROP = "20 6 160 150";
 
-/** 지금 내 기분을 고르는 팝업. 화면 문구에서는 기분을 "상태"라고 부른다. 칸마다 내 캐릭터가 그 기분의 표정을 짓는다. 고르면 바로 저장하고 닫는다 */
+/**
+ * 지금 내 기분을 고르는 팝업. 화면 문구에서는 기분을 "상태"라고 부른다. 칸마다 내 캐릭터가 그 기분의 표정을 짓는다.
+ * 상대 캐릭터는 눌러서 쓰다듬어서 습관처럼 내 캐릭터를 누르기 쉽다. 칸은 고르기만 하고 알려 주기를 눌러야 저장하고 상대에게 알린다
+ */
 const MoodPicker = ({
   character,
   current,
@@ -1095,14 +1099,11 @@ const MoodPicker = ({
   isSaving: boolean;
   onClose: () => void;
 }) => {
-  const pick = (mood: TPetMood | null) => {
-    haptic("selection");
-    void onPick(mood);
-  };
+  const [selected, setSelected] = useState(current);
   return (
-    <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose}>
+    <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose} dismissible={!isSaving}>
       <p className="mb-3 text-[0.85rem] break-keep text-muted">
-        고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요.
+        고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요. 골라서 알려 주면 {partnerName}에게 알림이 가요.
       </p>
       <div role="radiogroup" aria-label="지금 상태" className="grid grid-cols-4 gap-2">
         {MOODS.map(info => (
@@ -1110,12 +1111,15 @@ const MoodPicker = ({
             key={info.mood}
             type="button"
             role="radio"
-            aria-checked={current === info.mood}
+            aria-checked={selected === info.mood}
             disabled={isSaving}
-            onClick={() => void pick(info.mood)}
+            onClick={() => {
+              haptic("selection");
+              setSelected(info.mood);
+            }}
             className={cx(
               "flex flex-col items-center rounded-2xl border-2 pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
-              current === info.mood ? "border-ink bg-paper" : "border-line bg-card",
+              selected === info.mood ? "border-ink bg-paper" : "border-line bg-card",
             )}
           >
             <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} />
@@ -1123,11 +1127,16 @@ const MoodPicker = ({
           </button>
         ))}
       </div>
-      {current && (
-        <Button onClick={() => void pick(null)} disabled={isSaving} className="mt-4 w-full">
-          상태 지우기
+      <div className="mt-4 flex gap-2">
+        {current && (
+          <Button onClick={() => void onPick(null)} disabled={isSaving} className="h-12 flex-1">
+            상태 지우기
+          </Button>
+        )}
+        <Button variant="primary" onClick={() => selected && void onPick(selected)} disabled={!selected || isSaving} className="h-12 flex-[2]">
+          {isSaving ? "알려 주는 중" : "알려 주기"}
         </Button>
-      )}
+      </div>
     </Modal>
   );
 };

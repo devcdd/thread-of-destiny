@@ -160,3 +160,12 @@ func TestFreshPetMood(t *testing.T) {
 		t.Fatalf("고르지 않았으면 nil이어야 합니다: %+v", got)
 	}
 }
+
+func TestPetMoodPushBody(t *testing.T) {
+	if got := petMoodPushBody("콩이", "분노"); got != "콩이님의 지금 상태는 '분노'예요" {
+		t.Fatalf("받침 없는 상태 뒤에는 예요가 붙어야 합니다: %s", got)
+	}
+	if got := petMoodPushBody("콩이", "설렘"); got != "콩이님의 지금 상태는 '설렘'이에요" {
+		t.Fatalf("받침 있는 상태 뒤에는 이에요가 붙어야 합니다: %s", got)
+	}
+}

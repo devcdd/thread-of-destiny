@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -89,7 +90,20 @@ func (a *Service) HandlePetMood(w http.ResponseWriter, r *http.Request) error {
 	}
 	// 같은 기분을 다시 고르면 시각만 새로 하고 알림은 다시 보내지 않는다.
 	if previous == nil || previous.Mood != body.Mood {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushPet, Body: fmt.Sprintf("%s님의 지금 상태는 '%s'이에요", u.Nickname, name), Path: "/gifts/pet", Thread: "pet"})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushPet, Body: petMoodPushBody(u.Nickname, name), Path: "/gifts/pet", Thread: "pet"})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"mood": petMood{Mood: body.Mood, At: now}})
+}
+
+func petMoodPushBody(nickname, mood string) string {
+	return fmt.Sprintf("%s님의 지금 상태는 '%s'%s", nickname, mood, copulaOf(mood))
+}
+
+// copulaOf는 word 뒤에 붙일 "이에요"나 "예요"다. 마지막 글자가 받침 없는 한글이면 "예요"다.
+func copulaOf(word string) string {
+	last, _ := utf8.DecodeLastRuneInString(word)
+	if last >= '가' && last <= '힣' && (last-'가')%28 == 0 {
+		return "예요"
+	}
+	return "이에요"
 }
