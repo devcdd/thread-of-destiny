@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { EarnPointsHint } from "./EarnPointsHint";
 
 // 서버 petNameMaxRunes와 같다.
 const NAME_MAX = 4;
@@ -64,6 +65,7 @@ export const RenameModal = ({
         <Button type="submit" variant="primary" size="lg" disabled={!canSubmit} className="mt-4 w-full">
           {lacks > 0 ? `실타래가 ${formatNumber(lacks)}개 모자라요` : isBusy ? "바꾸는 중" : current ? "이름 바꾸기" : "이름 짓기"}
         </Button>
+        {lacks > 0 && <EarnPointsHint />}
       </form>
     </Modal>
   );

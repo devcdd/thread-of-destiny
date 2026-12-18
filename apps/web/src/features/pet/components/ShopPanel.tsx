@@ -6,6 +6,8 @@ import { applyHomeItem, homeItemsOf, type IHome } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
+import { EarnPointsHint } from "./EarnPointsHint";
+import { FloatingBar } from "./FloatingBar";
 import { Scenery } from "./Scenery";
 import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "@/features/pet/wardrobe";
 
@@ -35,11 +37,14 @@ export interface IShopItem {
 /**
  * 의상과 가구 상점. 누른 것은 picks에 담기고 위쪽 방에서 한꺼번에 미리 입어 보거나 놓아 본다.
  * 하단 버튼으로 담은 것을 확인 팝업에 모아 보여 주고, 한 번 더 눌러야 산다.
- * 이미 산 것은 다시 사지 못하고, 상대 옷장(giftOwned)에 없을 때만 선물하려고 담을 수 있다
+ * 구매하기는 내가 키우는 상대 캐릭터에, 선물하기는 상대가 키우는 내 캐릭터에 들어간다.
+ * 이미 산 것은 다시 사지 못하고, 내 캐릭터의 외형(giftOwned)에 없을 때만 선물하려고 담을 수 있다
  */
 export const ShopPanel = ({
   spec,
   home,
+  mine,
+  partnerName,
   shop,
   owned,
   giftOwned,
@@ -53,15 +58,18 @@ export const ShopPanel = ({
 }: {
   spec: ICharacterSpec;
   home: IHome;
+  /** 상대가 키우는 내 캐릭터와 방. 선물할 것은 여기에 입혀 보여 준다 */
+  mine?: { spec: ICharacterSpec; home: IHome };
+  partnerName: string;
   shop: IShopItem[];
   owned: Set<string>;
-  /** 상대가 키우는 내 캐릭터의 옷장. 선물은 여기로 간다 */
+  /** 상대가 키우는 내 캐릭터의 외형에 있는 것. 선물은 여기로 간다 */
   giftOwned: Set<string>;
   points: number;
   picks: string[];
   isBusy: boolean;
   onToggle: (id: string) => void;
-  /** 담은 것을 사서 입히거나 놓는다. gift면 상대 옷장에 넣고 선물로 알린다. 끝나면 true */
+  /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
   /** 이름 변경권. price가 0이면 처음 한 번이라 무료다. 누르면 onOpen이 이름 짓는 창을 연다 */
   rename?: { price: number; onOpen: () => void };
@@ -85,6 +93,9 @@ export const ShopPanel = ({
   const total = picked.reduce((sum, item) => sum + item.price, 0);
   const canBuy = picked.every(item => !owned.has(item.id));
   const canGift = picked.every(item => !giftOwned.has(item.id));
+  const lacks = total - points;
+  // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
+  const giftLook = mine ?? { spec, home };
 
   const buy = async (gift = false) => {
     if (await onBuy(gift)) setConfirming(null);
@@ -173,7 +184,7 @@ export const ShopPanel = ({
             const isGiftOnly = isOwned && !giftOwned.has(item.id);
             return (
               <li key={item.id}>
-                {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 상대 옷장에 없으면 선물만 할 수 있다. */}
+                {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 내 캐릭터의 외형에 없으면 선물만 할 수 있다. */}
                 <button
                   type="button"
                   aria-pressed={isPicked}
@@ -184,11 +195,11 @@ export const ShopPanel = ({
                     isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
                   )}
                 >
-                  <ItemThumb item={item} spec={spec} home={home} />
+                  <ItemThumb item={item} spec={isGiftOnly ? giftLook.spec : spec} home={isGiftOnly ? giftLook.home : home} />
                   <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
                   <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
                     {isGiftOnly ? (
-                      "선물만 가능"
+                      "내 캐릭터용 선물"
                     ) : worn.has(item.id) ? (
                       "장착중"
                     ) : isOwned ? (
@@ -212,36 +223,37 @@ export const ShopPanel = ({
         </ul>
       )}
 
-      {picked.length > 0 && <div aria-hidden className="h-16" />}
       {picked.length > 0 && (
-        // 화면 아래에 띄워서 목록을 내리는 중에도 바로 누를 수 있게 한다.
-        <div className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-3xl gap-2 px-3 sm:px-6">
+        <FloatingBar
+          caption={
+            lacks > 0 ? (
+              <span className="text-thread">실타래가 {formatNumber(lacks)}개 모자라요</span>
+            ) : canGift ? (
+              <span className="font-normal text-muted">선물하면 {partnerName}님이 나를 꾸밀 때 써요</span>
+            ) : undefined
+          }
+        >
           {canGift && (
-            <Button
-              variant={canBuy ? undefined : "primary"}
-              disabled={isBusy}
-              onClick={() => setConfirming("gift")}
-              className={cx("h-13 shadow-lg shadow-ink/20", canBuy ? "shrink-0 bg-card px-5" : "flex-1")}
-            >
+            <Button variant={canBuy ? undefined : "primary"} disabled={isBusy} onClick={() => setConfirming("gift")} className={cx("h-12", canBuy ? "px-5" : "flex-1")}>
               <GiftIcon className="size-6" />
               {canBuy ? "선물하기" : `${picked.length}개 선물하기`}
             </Button>
           )}
           {canBuy && (
-            <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-13 flex-1 shadow-lg shadow-ink/20">
+            <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-12 flex-1">
               {picked.length}개 구매하기
-              <span className="flex items-center gap-0.5 font-normal opacity-80">
+              <span className={cx("flex items-center gap-0.5 font-normal", lacks > 0 ? "rounded-full bg-thread px-1.5 text-white" : "opacity-80")}>
                 <YarnIcon className="size-4" />
                 {formatNumber(total)}
               </span>
             </Button>
           )}
           {!canGift && !canBuy && (
-            <Button disabled className="h-13 flex-1 bg-card shadow-lg shadow-ink/20">
+            <Button disabled className="h-12 flex-1">
               선물할 것과 살 것을 따로 골라 주세요
             </Button>
           )}
-        </div>
+        </FloatingBar>
       )}
 
       {isSwapConfirming && genderSwap && (
@@ -260,6 +272,7 @@ export const ShopPanel = ({
           >
             {points < genderSwap.price ? `실타래가 ${formatNumber(genderSwap.price - points)}개 모자라요` : isBusy ? "바꾸는 중" : `${nextGender}로 바꾸기`}
           </Button>
+          {points < genderSwap.price && <EarnPointsHint />}
         </Modal>
       )}
 
@@ -269,12 +282,16 @@ export const ShopPanel = ({
           title={confirming === "gift" ? `${picked.length}개를 선물할까요?` : `${picked.length}개를 살까요?`}
           onClose={() => !isBusy && setConfirming(null)}
         >
-          {confirming === "gift" && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">상대가 키우는 내 캐릭터의 옷장에 들어가요. 상대가 골라서 입혀 줄 수 있어요</p>}
+          {confirming === "gift" && (
+            <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">
+              {partnerName}님이 키우는 내 캐릭터의 외형에 들어가요. {partnerName}님이 나를 꾸밀 때 써요
+            </p>
+          )}
           <ul className="divide-y divide-line">
             {picked.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
-                  <ItemThumb item={item} spec={spec} home={home} size={44} />
+                  <ItemThumb item={item} spec={confirming === "gift" ? giftLook.spec : spec} home={confirming === "gift" ? giftLook.home : home} size={44} />
                 </span>
                 <span className="min-w-0 flex-1 truncate font-bold">{itemLabelOf(item.id)}</span>
                 <span className="flex items-center gap-0.5 tabular-nums">
@@ -307,6 +324,7 @@ export const ShopPanel = ({
                   : "사는 중"
                 : `${josa(`${picked.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
           </Button>
+          {points < total && <EarnPointsHint />}
         </Modal>
       )}
     </section>

@@ -18,6 +18,7 @@ import {
 } from "@/features/pet/options";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { Character } from "./Character";
+import { EarnPointsHint } from "./EarnPointsHint";
 import { IconTab } from "./IconTab";
 import { CapIcon, FaceIcon, HairIcon, HandIcon, LockIcon, ShirtIcon } from "./PetIcons";
 import { colorItemId, itemId, itemLabelOf, type TColorSlot, type TSlot } from "@/features/pet/wardrobe";
@@ -237,6 +238,7 @@ export const CharacterEditor = ({
                   </>
                 )}
           </Button>
+          {unlock.points < unlock.priceOf(unlocking.id) && <EarnPointsHint />}
         </Modal>
       )}
     </>

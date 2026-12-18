@@ -692,7 +692,8 @@ const PetGame = ({
     }
   };
 
-  const shopPicks = mode === "shop" ? picks : [];
+  // 이미 산 것은 선물로만 담겨서 상대 캐릭터에 입혀 보지 않는다.
+  const shopPicks = mode === "shop" ? picks.filter(id => !owned.has(id)) : [];
   const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
@@ -794,6 +795,8 @@ const PetGame = ({
             <ShopPanel
               spec={saved}
               home={savedHome}
+              mine={pet.mine && { spec: withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender), home: sanitizeHome(pet.mine.home) }}
+              partnerName={partnerName}
               shop={pet.shop ?? []}
               owned={owned}
               giftOwned={giftOwned}
