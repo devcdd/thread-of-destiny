@@ -148,16 +148,27 @@ const AppBody = () => {
   // 아래 화면들이 그리기 전에 초안 키의 주인을 맞춘다.
   setDraftOwner(me?.user.id);
   const [devKey, setDevKey] = useState(() => loadSession()?.devKey);
-  const [actionError, setActionError] = useState<string>();
-  // 내 정보를 처음부터 못 받았으면 띠 대신 가운데에 다시 시도 버튼을 그린다.
+  // 내 정보를 처음부터 못 받았으면 가운데에 다시 시도 버튼을 그린다.
   const isMeFailed = me === undefined && meQuery.isError;
-  const error = providersQuery.isError
-    ? "서버에 연결하지 못했어요. 잠시 뒤 다시 열어 주세요."
-    : meQuery.error && !isMeFailed
-      ? meQuery.error.message
-      : actionError;
+  // 로그인 화면은 로그인 방법(providers)을 받아야 버튼을 그려서, 못 받으면 위에 띠를 띄우고 누르면 다시 받는다.
+  // 로그인한 뒤에는 개발 모드 버튼에만 쓰여서 알리지 않는다.
+  const isProvidersFailed = me === null && providersQuery.isError;
   const [joinError, setJoinError] = useState<string>();
   const toast = useToast();
+
+  // 화면을 그린 뒤에 내 정보를 다시 받다 실패하면 머리와 팝업을 가리는 띠 대신 토스트로 한 번만 알린다. 다시 받으면 다음 실패를 또 알린다.
+  const isMeRefreshFailed = me !== undefined && meQuery.isError;
+  const refetchMe = meQuery.refetch;
+  const hasWarnedRef = useRef(false);
+  useEffect(() => {
+    if (!isMeRefreshFailed) {
+      hasWarnedRef.current = false;
+      return;
+    }
+    if (hasWarnedRef.current) return;
+    hasWarnedRef.current = true;
+    toast("최신 정보를 받지 못했어요. 누르면 다시 받아요", "warning", undefined, () => void refetchMe());
+  }, [isMeRefreshFailed, refetchMe, toast]);
 
   const reloadMe = useCallback(() => queryClient.invalidateQueries({ queryKey: queryKeys.me }), [queryClient]);
   // 사람이 바뀌면(로그인, 로그아웃, 테스트 모드 전환) 앞사람의 캐시가 남지 않게 모든 쿼리를 처음부터 다시 받는다.
@@ -202,7 +213,7 @@ const AppBody = () => {
       clearAllDrafts();
       await resetAll();
     } catch (reason) {
-      setActionError(errorText(reason));
+      toast(errorText(reason), "error");
     }
   };
 
@@ -492,8 +503,15 @@ const AppBody = () => {
       {/* 연인 키우기 방과 지도는 시계 뒤까지 채우고 스크롤되지 않아서 덮지 않는다. */}
       {/* 쌓아 둔 화면은 저마다 띠를 따로 둔다. 띠가 화면 밖에 하나만 있으면 밀어서 뒤로 갈 때 띠만 제자리에 남아 화면 가장자리 그림자가 거기서 끊긴다. */}
       {!isFullScreen && !(me && isStacked) && <StatusBarCover />}
-      {error && (
-        <p className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper">{error}</p>
+      {isProvidersFailed && (
+        <button
+          type="button"
+          disabled={providersQuery.isFetching}
+          onClick={() => void providersQuery.refetch()}
+          className="fixed inset-x-0 top-0 z-50 bg-thread px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 text-center font-sans text-[13px] text-paper enabled:active:opacity-80"
+        >
+          {providersQuery.isFetching ? "다시 연결하는 중" : "서버에 연결하지 못했어요. 누르면 다시 연결해요"}
+        </button>
       )}
       {me === undefined &&
         (isMeFailed ? (
