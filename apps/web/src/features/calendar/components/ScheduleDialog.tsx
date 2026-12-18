@@ -21,7 +21,7 @@ import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlac
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { downloadICS } from "@/features/calendar/download";
@@ -286,7 +286,7 @@ export const ScheduleForm = ({
         value={form.together ? "together" : "own"}
         onChange={value => set({ together: value === "together" })}
       />
-      <label className="flex items-center gap-2 text-[0.9rem]">
+      <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
         <input
           type="checkbox"
           checked={isAllDay}
@@ -321,7 +321,7 @@ export const ScheduleForm = ({
           </p>
         )}
       </div>
-      <label className="flex items-center gap-2 text-[0.9rem]">
+      <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
         <input
           type="checkbox"
           checked={form.repeat !== null}
@@ -343,6 +343,7 @@ export const ScheduleForm = ({
                 onClick={() => setRepeat({ unit: id, weekdays: id === "week" ? weekdaysWith([], form.startsOn) : [] })}
                 className={cx(
                   "h-8 rounded-full text-[0.9rem] transition-colors",
+                  TAP_AREA_Y,
                   id === form.repeat!.unit ? "bg-ink text-paper" : "text-muted hover:text-ink",
                 )}
               >
@@ -368,6 +369,7 @@ export const ScheduleForm = ({
                     }
                     className={cx(
                       "h-9 rounded-full border text-[0.9rem] transition-colors disabled:cursor-default",
+                      TAP_AREA_Y,
                       isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
                     )}
                   >

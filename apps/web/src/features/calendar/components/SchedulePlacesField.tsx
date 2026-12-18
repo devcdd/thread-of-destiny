@@ -3,7 +3,7 @@ import type { ISchedulePlace } from "@/features/calendar/api";
 import { PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { haptic } from "@/shared/lib/haptics";
-import { Button, cx } from "@/shared/ui/ui";
+import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { PLACES_MAX, writtenPlace } from "@/features/calendar/scheduleForm";
 
 const isPicked = (place: ISchedulePlace): place is ISchedulePlace & { lat: number; lng: number } => place.lat !== null && place.lng !== null;
@@ -111,7 +111,7 @@ export const SchedulePlacesField = ({
             onClick={() => setIsSearching(true)}
             className={cx(
               "flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink",
-              places.length > 0 ? "h-10" : "h-12",
+              places.length > 0 ? cx("h-10", TAP_AREA_Y) : "h-12",
             )}
           >
             <span className="text-[1.2rem] leading-none">+</span>

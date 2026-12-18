@@ -1,6 +1,6 @@
 import { haptic } from "@/shared/lib/haptics";
 import type { ICalendarMarks } from "@/shared/lib/settings";
-import { Modal } from "@/shared/ui/ui";
+import { cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 
 const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] = [
   { key: "holidays", label: "공휴일 표시", caption: "설날, 추석, 크리스마스 같은 공휴일 이름을 보여 줘요. 꺼도 빨간 날은 그대로 빨갛게 보여요." },
@@ -24,7 +24,7 @@ export const CalendarSettingsDialog = ({
   <Modal label="캘린더 설정" title="캘린더 설정" onClose={onClose}>
     <div className="flex flex-col gap-4">
       {OPTIONS.map(option => (
-        <label key={option.key} className="flex items-start gap-3">
+        <label key={option.key} className={cx("flex items-start gap-3", TAP_AREA_ROW)}>
           <input
             type="checkbox"
             checked={marks[option.key]}
