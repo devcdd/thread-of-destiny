@@ -41,7 +41,9 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, DateInput, Modal, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { AuthorLegend } from "@/shared/ui/AuthorLegend";
+import { inkOf, onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -114,7 +116,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
               }}
             />
           )}
-          <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
+          <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} colors={colors} />
           {counts.all > 0 && (
             <div className="mt-3 flex items-center gap-2">
               <input
@@ -152,7 +154,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                   play={play}
                   isStale={isStale}
                   today={me.today}
-                  authorColor={play.authorId === me.user.id ? colors.mine : colors.partner}
+                  author={play.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
                   onHold={() => hold(play)}
@@ -181,7 +183,19 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   );
 };
 
-const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: number; thisYear: number; partnerName: string }) => {
+const Summary = ({
+  total,
+  seen,
+  thisYear,
+  partnerName,
+  colors,
+}: {
+  total: number;
+  seen: number;
+  thisYear: number;
+  partnerName: string;
+  colors: IColors;
+}) => {
   const caption =
     total === 0
       ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 추가해 봐요.`
@@ -195,7 +209,10 @@ const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: 
         <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{seen}</span>
         <span className="text-muted tabular-nums">/ {total}</span>
       </p>
-      <p className="mt-1.5 text-[0.85rem] break-keep text-muted">{caption}</p>
+      <div className="mt-1.5 flex items-end gap-3">
+        <p className="min-w-0 flex-1 text-[0.85rem] break-keep text-muted">{caption}</p>
+        {total > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="pb-0.5" />}
+      </div>
     </section>
   );
 };
@@ -208,7 +225,7 @@ const PlayCard = ({
   play,
   isStale,
   today,
-  authorColor,
+  author,
   authorLabel,
   onOpen,
   onHold,
@@ -217,7 +234,8 @@ const PlayCard = ({
   play: INumberedPlay;
   isStale: boolean;
   today: string;
-  authorColor: string;
+  /** PersonDots에 넘길 추가한 사람의 색 */
+  author: { mine?: string; partner?: string };
   authorLabel: string;
   onOpen: () => void;
   onHold: () => void;
@@ -257,9 +275,11 @@ const PlayCard = ({
           isSeen ? "border-line bg-card" : "border-dashed border-ink/20",
         )}
       >
-        <span className="px-1 pb-1">
-          <span className="font-sans text-[0.7rem] font-bold tabular-nums" style={{ color: authorColor }}>
-            {formatFoodNo(play.no)}
+        <span className="flex items-center justify-between px-1 pb-1">
+          <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(play.no)}</span>
+          {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
+          <span aria-hidden>
+            <PersonDots {...author} />
           </span>
           <span className="sr-only">{authorLabel}</span>
         </span>
@@ -268,11 +288,14 @@ const PlayCard = ({
             // 볼 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다.
             <img src={play.poster.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isSeen && "opacity-40 grayscale")} />
           ) : (
-            <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: category.color }}>
+            <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: inkOf(category.color) }}>
               {play.title}
             </span>
           )}
-          <span className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.65rem] font-bold text-white" style={{ background: category.color }}>
+          <span
+            className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.75rem] leading-snug font-bold"
+            style={{ background: category.color, color: onColorOf(category.color) }}
+          >
             {category.label}
           </span>
         </span>

@@ -40,7 +40,8 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { Button, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, PersonDots, Segmented } from "@/shared/ui/ui";
+import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
@@ -100,7 +101,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
               onChange={setCategoryFilter}
             />
           )}
-          <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} />
+          <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} colors={colors} />
           {counts.total > 0 && (
             <div className="mt-4">
               <Segmented
@@ -149,7 +150,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 <FoodCard
                   food={food}
                   today={me.today}
-                  authorColor={food.authorId === me.user.id ? colors.mine : colors.partner}
+                  author={food.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(food)}
                 />
@@ -183,7 +184,19 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   );
 };
 
-const Progress = ({ eaten, total, wish, partnerName }: { eaten: number; total: number; wish: number; partnerName: string }) => {
+const Progress = ({
+  eaten,
+  total,
+  wish,
+  partnerName,
+  colors,
+}: {
+  eaten: number;
+  total: number;
+  wish: number;
+  partnerName: string;
+  colors: IColors;
+}) => {
   const caption =
     total === 0
       ? `${josa(partnerName, "과", "와")} 먹고 싶은 음식을 하나씩 추가해 봐요.`
@@ -207,7 +220,10 @@ const Progress = ({ eaten, total, wish, partnerName }: { eaten: number; total: n
       >
         <div className="h-full rounded-full bg-thread transition-[width] duration-300" style={{ width: `${total === 0 ? 0 : (eaten / total) * 100}%` }} />
       </div>
-      <p className="mt-2.5 text-[0.85rem] break-keep text-muted">{caption}</p>
+      <div className="mt-2.5 flex items-end gap-3">
+        <p className="min-w-0 flex-1 text-[0.85rem] break-keep text-muted">{caption}</p>
+        {total > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="pb-0.5" />}
+      </div>
     </section>
   );
 };
@@ -215,13 +231,14 @@ const Progress = ({ eaten, total, wish, partnerName }: { eaten: number; total: n
 const FoodCard = ({
   food,
   today,
-  authorColor,
+  author,
   authorLabel,
   onOpen,
 }: {
   food: INumberedFood;
   today: string;
-  authorColor: string;
+  /** PersonDots에 넘길 추가한 사람의 색 */
+  author: { mine?: string; partner?: string };
   authorLabel: string;
   onOpen: () => void;
 }) => {
@@ -246,7 +263,10 @@ const FoodCard = ({
             </span>
           )}
         </span>
-        <span aria-hidden className="size-1.5 rounded-full" style={{ background: authorColor }} />
+        {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
+        <span aria-hidden>
+          <PersonDots {...author} />
+        </span>
         <span className="sr-only">{authorLabel}</span>
       </span>
       <span className={cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4")}>
