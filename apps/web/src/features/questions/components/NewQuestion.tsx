@@ -3,6 +3,7 @@ import { type TQuestionKind, type TQuestionMode } from "@/features/questions/api
 import { useCreateQuestionMutation } from "@/features/questions/mutations";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
@@ -97,7 +98,15 @@ export const NewQuestion = () => {
       >
         <label className="flex flex-col gap-1.5">
           <span className="text-[0.85rem] text-muted">질문</span>
-          <input value={title} maxLength={100} placeholder="우리 커플템 뭐 맞출까?" onChange={event => setTitle(event.target.value)} className={INPUT} />
+          <input
+            value={title}
+            maxLength={100}
+            enterKeyHint={kind === "choice" ? "next" : "done"}
+            placeholder="우리 커플템 뭐 맞출까?"
+            onKeyDown={focusNextOnEnter}
+            onChange={event => setTitle(event.target.value)}
+            className={INPUT}
+          />
         </label>
         <div className="flex flex-col gap-1.5">
           <span className="text-[0.85rem] text-muted">답하는 방법</span>
@@ -116,7 +125,9 @@ export const NewQuestion = () => {
                 <input
                   value={option}
                   maxLength={30}
+                  enterKeyHint={index < options.length - 1 ? "next" : "done"}
                   placeholder={`선택지 ${index + 1}`}
+                  onKeyDown={focusNextOnEnter}
                   onChange={event => setOptions(current => current.map((each, i) => (i === index ? event.target.value : each)))}
                   className={INPUT}
                 />
