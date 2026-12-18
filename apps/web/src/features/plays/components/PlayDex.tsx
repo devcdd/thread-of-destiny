@@ -350,7 +350,7 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
           if (seenOn !== "") onPick(seenOn);
         }}
       >
-        <p className="break-keep text-muted">“{play.title}”{josa(play.title, "을", "를").slice(play.title.length)} 같이 본 날을 골라 주세요.</p>
+        <p className="break-keep text-muted select-text">“{play.title}”{josa(play.title, "을", "를").slice(play.title.length)} 같이 본 날을 골라 주세요.</p>
         <DateInput aria-label="같이 본 날" value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
         <div className="flex justify-end gap-1">
           <Button variant="ghost" onClick={onClose}>
@@ -632,7 +632,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? "저장하는 중" : item ? "저장" : "추가"}
+              {isBusy ? (item ? "고치는 중" : "추가하는 중") : item ? "고치기" : "추가"}
             </Button>
           </div>
         )}

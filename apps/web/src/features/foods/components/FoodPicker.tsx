@@ -194,7 +194,7 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
             <p aria-live="polite" className="min-h-7 text-center text-[1.15rem] font-bold break-keep">
               {result ? (
                 <span key={burst} className="inline-block animate-[pick-text_550ms_cubic-bezier(0.2,0.9,0.3,1.3)_both]">
-                  <span className="text-[1.3rem] text-thread">{result.name}</span>
+                  <span className="text-[1.3rem] text-thread select-text">{result.name}</span>
                   {result.eatenOn === null ? " 먹으러 가요!" : " 또 먹어요!"}
                 </span>
               ) : moving ? (

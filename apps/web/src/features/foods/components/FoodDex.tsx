@@ -629,7 +629,7 @@ export const FoodEditor = ({
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? "저장하는 중" : item ? "저장" : "추가"}
+              {isBusy ? (item ? "고치는 중" : "추가하는 중") : item ? "고치기" : "추가"}
             </Button>
           </div>
         )}
