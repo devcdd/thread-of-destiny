@@ -54,13 +54,12 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
     if (shownId) haptic("success");
   }, [shownId]);
 
-  const close = ({ goToGifts = false, goToShop = false } = {}) => {
+  const close = ({ goToShop = false } = {}) => {
     if (!current) return;
     const ids = current.type === "pet" ? current.items.map(gift => gift.id) : [current.item.id];
     setClosedIds(previous => new Set([...previous, ...ids]));
     markGiftsSeen.mutate(current.type === "gift" ? { giftIds: ids } : current.type === "grant" ? { grantIds: ids } : { petGiftIds: ids });
     if (goToShop) navigate("/gifts/shop");
-    else if (goToGifts) navigate("/gifts");
   };
 
   if (!current || !isShown) return null;
@@ -108,7 +107,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
         ) : current.type === "gift" ? (
           <>
             <Button onClick={() => close({ goToShop: left === 0 })}>{left > 0 ? "다음 선물 열기" : "고마워요"}</Button>
-            <Button variant="primary" onClick={() => close({ goToGifts: true })}>
+            <Button variant="primary" onClick={() => close({ goToShop: true })}>
               답례하기
             </Button>
           </>
