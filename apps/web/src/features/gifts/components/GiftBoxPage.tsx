@@ -7,6 +7,7 @@ import { josa } from "@/shared/lib/josa";
 import { useApplyGiftMutation } from "@/features/gifts/mutations";
 import { useGifts, useReceivedGifts } from "@/features/gifts/queries";
 import { LoadState } from "@/shared/ui/LoadState";
+import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
@@ -40,6 +41,8 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const counts = new Map<TGiftKind, number>();
   for (const gift of received ?? []) counts.set(gift.kind, (counts.get(gift.kind) ?? 0) + 1);
   const countOf = (kind: TGiftKind) => counts.get(kind) ?? 0;
+  // 고른 종류의 마지막 하나를 쓰면 그 종류의 타일이 빠지니 고르기도 푼다.
+  if (picked && received && countOf(picked) === 0) setPicked(undefined);
   const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
   const owned = catalog?.filter(item => countOf(item.kind) > 0) ?? [];
@@ -114,9 +117,12 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 rounded-3xl border border-line bg-card px-5 py-6 text-center text-[0.9rem] break-keep text-muted">
-                아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?
-              </p>
+              <div className="mt-3 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-6 text-center">
+                <p className="text-[0.9rem] break-keep text-muted">아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?</p>
+                <Button variant="primary" onClick={() => navigate("/gifts/shop", { replace: true })}>
+                  선물하러 가기
+                </Button>
+              </div>
             )}
             {shown && shown.length > 0 && (
               <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
