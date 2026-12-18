@@ -115,9 +115,9 @@ const Loading = () => {
   );
 };
 
-// 지도와 연인 키우기는 페이지 스크롤을 잠그고, 질문 채팅은 창 스크롤을 직접 내려서 숨겨 둔 채로 두면 다른 화면을 건드린다.
+// 지도와 연인 키우기는 페이지 스크롤을 잠가서 숨겨 둔 채로 두면 다른 화면을 건드린다.
 // 지도는 웹 밑에 네이티브 지도까지 떠 있다. 이 화면들은 떠날 때 버리고 돌아올 때 새로 그린다.
-const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "question-chat", "kakao-callback", "invite"]);
+const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "kakao-callback", "invite"]);
 const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name);
 
 // 연인 키우기와 지도 화면은 화면 전체를 쓴다.

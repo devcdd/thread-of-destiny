@@ -57,7 +57,7 @@ export const isLiveShareAllowed = () => read(LIVE_SHARE_KEY) === "true";
 
 export const rememberLiveShareAllowed = (allowed: boolean) => write(LIVE_SHARE_KEY, String(allowed));
 
-/** 좋아요를 꾹 누르면 연달아 보낸다는 안내를 이 기기에서 이미 보여 줬는지 */
+/** 하트를 꾹 누르면 연달아 보낸다는 안내를 이 기기에서 이미 보여 줬는지 */
 export const hasSeenLikeHoldHint = () => read(LIKE_HOLD_HINT_KEY) === "true";
 
 export const markLikeHoldHintSeen = () => write(LIKE_HOLD_HINT_KEY, "true");
