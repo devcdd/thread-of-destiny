@@ -534,8 +534,8 @@ const ScheduleView = ({
             onClick={() => {
               setError(undefined);
               remove.mutate(schedule.id, {
-                onSuccess: () => {
-                  toast("일정을 지웠어요");
+                onSuccess: result => {
+                  toast(result === "gone" ? "이미 지운 일정이에요" : "일정을 지웠어요");
                   onClose();
                 },
                 onError: fail,

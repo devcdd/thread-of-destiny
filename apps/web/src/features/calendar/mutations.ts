@@ -17,9 +17,20 @@ export const useSaveScheduleMutation = () => {
   });
 };
 
+/** 상대가 먼저 지운 일정이면 서버가 404로 답한다. 지우려던 일정이 없어진 것은 같아서 실패로 보지 않고 "gone"을 돌려준다 */
 export const useDeleteScheduleMutation = () => {
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (id: string) => deleteSchedule(id), onSuccess: () => void invalidate.schedules() });
+  return useMutation({
+    mutationFn: (id: string) =>
+      deleteSchedule(id).then(
+        () => "deleted" as const,
+        reason => {
+          if (reason instanceof ApiError && reason.status === 404) return "gone" as const;
+          throw reason;
+        },
+      ),
+    onSuccess: () => void invalidate.schedules(),
+  });
 };
 
 export const useShowSchedulePlaceOnMapMutation = () => {
