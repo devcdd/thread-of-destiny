@@ -1192,15 +1192,18 @@ export const MapPage = ({
     showFood(food);
     // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
-  // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 지도만 연다.
+  // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 알리고 지도만 연다.
   const focusedFlagRef = useRef(false);
   useEffect(() => {
     if (!focusFlagId || focusedFlagRef.current || !isMapReady || !mapState) return;
-    focusedFlagRef.current = true;
     const flag = flags.find(candidate => candidate.id === focusFlagId);
+    // 들고 있던 지도는 방금 꽂은 깃발이 없는 옛것일 수 있어서, 새로 받은 뒤에도 없을 때만 뽑혔다고 본다.
+    if (!flag && !mapQuery.isFetchedAfterMount) return;
+    focusedFlagRef.current = true;
     if (flag) showFlag(flag);
+    else toast("이미 뽑힌 깃발이에요", "warning");
     // showFlag는 그릴 때마다 새로 만들어져서 지도 준비와 지도 데이터가 바뀔 때만 본다.
-  }, [focusFlagId, isMapReady, mapState]);
+  }, [focusFlagId, isMapReady, mapState, mapQuery.isFetchedAfterMount]);
   /** 지도의 깃발을 누르면 카드를 띄우며 그리로 옮긴다. 이미 고른 자리를 다시 누르면 카드를 둔 채 옮기기만 한다 */
   const pressPlace = (place: IMapPlace) => {
     const isFanned = spread?.keys.includes(place.key) ?? false;
@@ -1274,6 +1277,9 @@ export const MapPage = ({
     } else if (positionStatus === "unsupported") {
       setLocating(false);
       toast("앱을 업데이트하면 내 위치를 볼 수 있어요", "error");
+    } else if (positionStatus === "failed") {
+      setLocating(false);
+      toast("지금 위치를 찾지 못했어요. 잠시 뒤에 다시 눌러 주세요", "error");
     }
     // followMe는 그릴 때마다 새로 만들어져서 위치와 권한이 바뀔 때만 본다.
   }, [isLocating, myPosition, positionStatus]);
@@ -1478,6 +1484,19 @@ export const MapPage = ({
             onAskNear={() => void requestPosition()}
           >
             <MapLayerChips layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />
+            {/* 받은 적 없이 실패하면 깃발과 찾아가기가 빈 채로 보여서 없는 것으로 오해하지 않게 알린다. */}
+            {mapQuery.isError && !mapState && (
+              <div
+                data-map-block
+                role="alert"
+                className="flex items-center gap-2 self-start rounded-full bg-card py-1 pr-1 pl-3.5 text-[0.85rem] font-bold text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]"
+              >
+                지도 정보를 못 불러왔어요
+                <Button size="sm" variant="primary" disabled={mapQuery.isFetching} onClick={() => void mapQuery.refetch()}>
+                  {mapQuery.isFetching ? "받는 중" : "다시 받기"}
+                </Button>
+              </div>
+            )}
           </MapSearch>
         ) : (
           <div ref={backRef} data-map-block data-map-logo className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10">

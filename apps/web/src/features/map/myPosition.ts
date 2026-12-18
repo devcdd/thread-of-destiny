@@ -3,8 +3,11 @@ import type { ILatLng } from "@/shared/api/types";
 import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { onNativeEvent, supports } from "@/shared/lib/nativeApp";
 
-/** granted면 위치를 받는 중이고, pending은 권한 창에 답을 기다리는 중이다. unsupported는 위치를 받을 방법이 없는 예전 앱이다 */
-export type TPositionStatus = "idle" | "pending" | "granted" | "denied" | "unsupported";
+/**
+ * granted면 위치를 받는 중이고, pending은 권한 창에 답을 기다리거나 첫 위치를 잡는 중이다. unsupported는 위치를 받을 방법이 없는 예전 앱이다.
+ * failed는 권한은 있는데 위치를 잡지 못해 멈춘 것이라 request로 다시 받을 수 있다
+ */
+export type TPositionStatus = "idle" | "pending" | "granted" | "denied" | "failed" | "unsupported";
 
 export interface IMyPosition extends ILatLng {
   /** 오차 반경(m) */
@@ -19,6 +22,9 @@ type TSource = "native" | "browser" | "none";
 // 앱이 위치를 받는 정밀도(m)와 다시 알리는 간격. 지도에서 건물을 가리킬 만큼이면 충분하고, 더 정밀하게 받으면 배터리만 쓴다.
 // 방향은 지도가 부채꼴을 화면마다 부드럽게 돌려서 1도마다 받는다.
 const NATIVE_PRECISION = { accuracy: 10, distanceFilter: 10, headingFilter: 1 };
+
+// 브라우저가 첫 위치를 이만큼(ms) 못 잡으면 멈추고 알린다. 안 주면 끝없이 기다려서 위치 버튼이 계속 깜빡인다.
+const BROWSER_TIMEOUT = 20_000;
 
 const sourceOf = async (): Promise<TSource> => {
   if (HAS_NATIVE_BRIDGE) return (await supports("location")) ? "native" : "none";
@@ -36,23 +42,27 @@ export const useMyPosition = () => {
   const [heading, setHeading] = useState<number>();
   const sourceRef = useRef<Promise<TSource>>(undefined);
   const watchRef = useRef<number>(undefined);
+  const hasPositionRef = useRef(false);
 
   const watchBrowser = useCallback(() => {
     if (watchRef.current !== undefined) return;
     setStatus(previous => (previous === "granted" ? previous : "pending"));
     watchRef.current = navigator.geolocation.watchPosition(
       ({ coords }) => {
+        hasPositionRef.current = true;
         setStatus("granted");
         setPosition({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
         if (coords.heading !== null && !Number.isNaN(coords.heading)) setHeading(roundHeading(coords.heading));
       },
       error => {
-        if (error.code !== error.PERMISSION_DENIED) return;
-        setStatus("denied");
+        const isDenied = error.code === error.PERMISSION_DENIED;
+        // 한 번 잡은 뒤에 잠깐 못 잡는 것은 그대로 두고 받던 위치를 쓴다.
+        if (!isDenied && hasPositionRef.current) return;
+        setStatus(isDenied ? "denied" : "failed");
         if (watchRef.current !== undefined) navigator.geolocation.clearWatch(watchRef.current);
         watchRef.current = undefined;
       },
-      { enableHighAccuracy: true, maximumAge: 10_000 },
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: BROWSER_TIMEOUT },
     );
   }, []);
 

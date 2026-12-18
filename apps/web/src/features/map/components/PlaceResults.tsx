@@ -60,7 +60,7 @@ export const PlaceNearHint = ({ hasNear, nearStatus, onAskNear, className }: { h
       className={cx("flex items-center gap-1 text-[0.8rem] text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-60", className)}
     >
       <LocateIcon className="size-4" />
-      {nearStatus === "pending" ? "내 위치를 찾는 중" : "내 주변부터 찾기"}
+      {nearStatus === "pending" ? "내 위치를 찾는 중" : nearStatus === "failed" ? "내 위치를 못 찾았어요. 다시 찾기" : "내 주변부터 찾기"}
     </button>
   );
 };
