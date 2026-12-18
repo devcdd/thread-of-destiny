@@ -8,7 +8,7 @@ import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/P
 import { PlaceBadge } from "./MapPlaces";
 import { PlaceNearHint, PlaceResults } from "./PlaceResults";
 import { PLACE_QUERY_MAX } from "./PlaceSearch";
-import { BackIcon, CloseIcon, cx } from "@/shared/ui/ui";
+import { BackIcon, CloseIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 const TOP = "top-[max(0.75rem,env(safe-area-inset-top))]";
 
@@ -107,7 +107,7 @@ export interface IMapSearchProps {
 
 /**
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
- * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
+ * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter나 돋보기 버튼으로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
 export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
   const recent = useRecentPlaceSearches();
@@ -173,18 +173,35 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
               className="relative h-full min-w-0 flex-1 bg-transparent font-bold outline-none placeholder:font-normal placeholder:text-[#8a857c] focus-visible:shadow-none [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
-              <button
-                type="button"
-                aria-label="찾는 말 지우기"
-                onClick={() => {
-                  onQueryChange("");
-                  clear();
-                  if (isOpen) inputRef.current?.focus();
-                }}
-                className="relative flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
-              >
-                <ClearIcon />
-              </button>
+              <span className="relative flex shrink-0 items-center gap-1">
+                {/* 키보드의 검색 키를 모르는 사람도 찾을 수 있게, 아직 이 말로 찾지 않았으면 돋보기를 둔다. */}
+                {isOpen && text && searched !== text && (
+                  <button
+                    type="button"
+                    aria-label="찾기"
+                    disabled={isBusy}
+                    onClick={() => {
+                      inputRef.current?.blur();
+                      void search(text);
+                    }}
+                    className={cx("flex size-8 items-center justify-center rounded-full active:scale-90 disabled:opacity-50", TAP_AREA_Y)}
+                  >
+                    <SearchIcon />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="찾는 말 지우기"
+                  onClick={() => {
+                    onQueryChange("");
+                    clear();
+                    if (isOpen) inputRef.current?.focus();
+                  }}
+                  className={cx("flex size-8 items-center justify-center rounded-full active:scale-90", TAP_AREA_Y)}
+                >
+                  <ClearIcon />
+                </button>
+              </span>
             ) : (
               <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center">
                 <SearchIcon />
@@ -233,7 +250,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                     </ul>
                   </section>
                 )}
-                {text && <p className="mt-4 text-[0.85rem] break-keep text-muted">입력을 마치고 검색을 누르면 주소와 장소를 찾아요.</p>}
+                {text && <p className="mt-4 text-[0.85rem] break-keep text-muted">입력을 마치고 돋보기나 키보드의 검색을 누르면 주소와 장소를 찾아요.</p>}
                 {matched.length > 0 ? (
                   <section className="mt-5">
                     <h2 className="text-[0.85rem] font-bold text-muted">{text ? "등록한 곳 중 맞는 곳" : `등록한 곳 ${places.length}곳`}</h2>

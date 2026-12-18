@@ -98,7 +98,12 @@ export const PlaceResults = ({
         className,
       )}
     >
-      {places.length === 0 && <li className={cx("py-3 text-[0.9rem] text-muted", isBoxed && "px-4")}>찾는 곳이 없어요</li>}
+      {places.length === 0 && (
+        <li className={cx("py-3 text-[0.9rem] break-keep text-muted", isBoxed && "px-4")}>
+          찾는 곳이 없어요
+          <span className="mt-0.5 block text-[0.8rem]">가게 이름으로 안 나오면 동 이름이나 도로명 주소로 찾아 보세요.</span>
+        </li>
+      )}
       {places.map(place => {
         const marks = placeMarksOf(place, sources);
         return (
