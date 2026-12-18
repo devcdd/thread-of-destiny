@@ -277,18 +277,18 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
               </p>
               {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
                 <>
-                  <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{q.mine.body}</p>
+                  <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.mine.body}</p>
                   {q.canChange && (
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      className="mt-2"
                       onClick={() => {
                         setDraft(q.mine?.body ?? "");
                         setIsEditing(true);
                       }}
-                      className="mt-1 text-[0.8rem] text-muted hover:text-ink"
                     >
-                      고치기
-                    </button>
+                      답 고치기
+                    </Button>
                   )}
                 </>
               ) : (
@@ -308,7 +308,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   <CountedTextarea
                     value={draft}
                     rows={4}
-                    placeholder="내 생각을 적어 봐"
+                    placeholder="내 생각을 적어 주세요"
                     onChange={event => setDraft(event.target.value)}
                     className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"
                   />
@@ -325,7 +325,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                       </Button>
                     )}
                     <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
-                      {q.mine ? "고치기" : "답하기"}
+                      {q.mine ? "저장" : "답하기"}
                     </Button>
                   </div>
                 </form>
@@ -336,7 +336,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                 {partner.nickname}
               </p>
               {q.partner ? (
-                <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap">{q.partner.body}</p>
+                <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.partner.body}</p>
               ) : (
                 <p className="text-muted">{q.partnerAnswered ? "답했어요. 내가 답하면 열려요." : "아직 답하지 않았어요."}</p>
               )}
@@ -354,6 +354,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             {!q.partnerAnswered && (
               <Button
                 disabled={isPokeCooling || isBusy}
+                aria-label={isPokeCooling ? undefined : `${partner.nickname}에게 이 질문에 답해 달라고 콕 찌르기`}
                 onClick={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
               >
                 {isPokeCooling ? "콕 찔렀어요" : "콕 찌르기"}
@@ -368,10 +369,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         {q.canEdit && (
           <>
             <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
-              고치기
+              질문 고치기
             </Button>
             <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
-              지우기
+              질문 지우기
             </Button>
           </>
         )}
