@@ -1540,6 +1540,7 @@ export const MapPage = ({
             onAddFood={place => setFoodDraft({ place: placeOf(place) })}
             onAddBucket={place => setBucketPlace({ place: placeOf(place), hasFood: place.foods.length > 0 })}
             onClose={() => setPicked(undefined)}
+            onFocus={() => pressPlace(selectedPlace)}
             isWide={isWide}
           />
         )}

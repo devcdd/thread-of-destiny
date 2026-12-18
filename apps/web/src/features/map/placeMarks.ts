@@ -3,7 +3,7 @@ import type { ISchedule } from "@/features/calendar/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { ILatLng } from "@/shared/api/types";
 import type { IMapFlag } from "./api";
-import { metersBetween, PAIR_METERS, placedSchedulesOf, type IMapPlace } from "./mapPlaces";
+import { metersBetween, PAIR_METERS, placedSchedulesOf } from "./mapPlaces";
 
 /** 찾은 곳 한 자리에 이미 등록해 둔 것의 종류별 개수 */
 export interface IPlaceMarks {
@@ -36,16 +36,5 @@ export const placeMarksOf = (at: ILatLng, { flags, foods, schedules }: IPlaceMar
   const hereSchedules = new Set(placedSchedulesOf(schedules, { withHidden: true }).filter(schedule => isHere(schedule.place)).map(schedule => schedule.id));
   return { flags: hereFlags.length, schedules: hereSchedules.size, foods: hereFoods.length, buckets: buckets.size };
 };
-
-/**
- * 지도의 한 자리에 붙어 지도에 보이는 것을 센다. 그 자리의 깃발 카드에 붙여서 깃발 자신은 세지 않는다.
- * 먹도감은 카드의 깃발 배지에 그릇 아이콘이 이미 붙어서 세지 않는다. 검색과 달리 뽑아 숨긴 것은 세지 않는다
- */
-export const linkedMarksOf = (place: IMapPlace): IPlaceMarks => ({
-  flags: 0,
-  schedules: new Set(place.schedules.map(schedule => schedule.id)).size,
-  foods: 0,
-  buckets: place.buckets.length,
-});
 
 export const hasPlaceMarks = (marks: IPlaceMarks) => marks.flags + marks.schedules + marks.foods + marks.buckets > 0;

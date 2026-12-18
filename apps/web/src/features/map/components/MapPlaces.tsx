@@ -13,8 +13,6 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
-import { PlaceMarkChips } from "./PlaceResults";
-import { hasPlaceMarks, linkedMarksOf } from "@/features/map/placeMarks";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -267,6 +265,8 @@ interface IPlaceCardProps {
   onAddFood: (place: IMapPlace) => void;
   onAddBucket: (place: IMapPlace) => void;
   onClose: () => void;
+  /** 카드의 이름 쪽을 누르면 마커를 다시 누른 것처럼 그 자리로 간다 */
+  onFocus: () => void;
   /** 넓은 화면이면 찾아가기 알약을 두고 오른쪽 아래에 뜬다 */
   isWide?: boolean;
 }
@@ -280,7 +280,7 @@ export const PLACE_CARD_MAX_REM = 19;
  * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
-  const { place, color, onColor, onClose, isWide = false } = props;
+  const { place, color, onColor, onClose, onFocus, isWide = false } = props;
   const memo = place.flag?.memo?.trim();
   const [isEditing, setEditing] = useState(false);
   const [isColorOpen, setColorOpen] = useState(false);
@@ -288,8 +288,6 @@ export const PlaceCard = (props: IPlaceCardProps) => {
   const { isBusy, error, run } = useSaving();
   useDismiss(colorRef, isColorOpen, () => setColorOpen(false), { escape: true });
   const name = placeName(place);
-  const marks = linkedMarksOf(place);
-  const hasMarks = hasPlaceMarks(marks);
   return (
     <>
       <section
@@ -332,16 +330,11 @@ export const PlaceCard = (props: IPlaceCardProps) => {
             </div>
           )}
         </div>
-        <span className="min-w-0 flex-1 px-1 leading-tight">
+        <button type="button" aria-label={`${name}로 가기`} onClick={onFocus} className="min-w-0 flex-1 self-stretch px-1 text-left leading-tight active:opacity-60">
           <span className="block truncate text-[0.9rem] font-bold">{name}</span>
-          {/* 붙은 것의 개수와 메모는 카드 높이를 지키게 한 줄에 두고, 메모가 길면 자른다. 다 보려면 연필을 누른다. */}
-          {(hasMarks || memo) && (
-            <span className="flex min-w-0 items-center gap-1">
-              {hasMarks && <PlaceMarkChips marks={marks} className="mt-0 shrink-0 flex-nowrap" />}
-              {memo && <span className="min-w-0 truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
-            </span>
-          )}
-        </span>
+          {/* 메모는 카드 높이를 지키게 한 줄로 자른다. 다 보려면 연필을 누른다. */}
+          {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+        </button>
         <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
           <PencilIcon className="size-[1.15rem]" />
         </button>
