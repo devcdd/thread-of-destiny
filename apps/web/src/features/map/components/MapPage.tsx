@@ -21,7 +21,7 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { clusterPlaces, LABEL_LEVEL, metersPerPixel, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
+import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -1077,7 +1077,10 @@ export const MapPage = ({
     maps.event.addListener(map, "zoom_changed", update);
     return () => maps.event.removeListener(map, "zoom_changed", update);
   }, [maps, map]);
-  const clusters = useMemo(() => clusterPlaces(visiblePlaces, mapLevel, selectedPlace?.key), [visiblePlaces, mapLevel, selectedPlace?.key]);
+  // 확대해도 갈라지지 않는 묶음을 눌러 그 자리에서 펼쳐 둔 것. 축척이 바뀌면 펼친 간격이 안 맞아서 다시 모은다.
+  const [spread, setSpread] = useState<IPlaceSpread>();
+  useEffect(() => setSpread(undefined), [mapLevel]);
+  const clusters = useMemo(() => layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), [visiblePlaces, mapLevel, selectedPlace?.key, spread]);
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
   /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
@@ -1184,30 +1187,37 @@ export const MapPage = ({
   }, [focusFlagId, isMapReady, mapState]);
   /** 지도의 깃발을 누르면 카드를 띄우며 그리로 옮긴다. 이미 고른 자리를 다시 누르면 카드를 둔 채 옮기기만 한다 */
   const pressPlace = (place: IMapPlace) => {
+    const isFanned = spread?.keys.includes(place.key) ?? false;
+    if (!isFanned) setSpread(undefined);
     // 찾아가기 카드와 같은 자리에 떠서 하나만 둔다.
     setGuideOpen(false);
     if (place.key !== selectedPlace?.key) haptic("selection");
     setPicked(pickOf(place));
-    // 고른 마커가 있으면 이것저것 눌러 보는 중이라 보던 축척을 둔다.
-    focusPlace(place, { keepsLevel: selectedPlace !== undefined });
+    // 고른 마커가 있으면 이것저것 눌러 보는 중이라 보던 축척을 둔다. 펼친 자리는 축척이 바뀌면 다시 모여서 그대로 둔다.
+    focusPlace(place, { keepsLevel: selectedPlace !== undefined || isFanned });
   };
-  /** 묶인 마커를 누르면 그 자리로 두 단계 확대해서 풀어 보인다 */
-  const pressCluster = ({ lead, others }: IPlaceCluster) => {
-    if (others.length === 0) {
-      pressPlace(lead);
+  /** 묶인 마커를 누르면 묶음이 갈라지는 단계까지만 확대한다. 끝까지 확대해도 안 갈라지는 묶음은 그 자리에서 펼친다 */
+  const pressCluster = (cluster: IPlaceCluster) => {
+    if (cluster.others.length === 0) {
+      pressPlace(cluster.lead);
       return;
     }
-    const level = Math.max(1, (mapLevel ?? CLOSEST_LEVEL) - 2);
-    const at = { lat: lead.lat, lng: lead.lng };
+    const level = expansionLevel(cluster, mapLevel ?? CLOSEST_LEVEL);
+    const center = clusterCenter(cluster);
     setFollowedId(undefined);
+    setSpread(level === undefined ? { keys: [cluster.lead, ...cluster.others].map(place => place.key), center } : undefined);
+    if (level === undefined) haptic("selection");
     if (isNative) {
-      void nativeApp.map({ action: "focus", at, zoom: true, level: nativeLevelOfWeb(level) });
+      void nativeApp.map({ action: "focus", at: center, zoom: level !== undefined, ...(level !== undefined && { level: nativeLevelOfWeb(level) }) });
       return;
     }
-    if (maps && map) zoomInTo(map, new maps.LatLng(at.lat, at.lng), level);
+    if (maps && map) zoomInTo(map, new maps.LatLng(center.lat, center.lng), level);
   };
-  /** 빈 지도를 누르면 카드를 닫는다 */
-  const pressEmpty = () => setPicked(undefined);
+  /** 빈 지도를 누르면 카드를 닫고 펼친 묶음을 다시 모은다 */
+  const pressEmpty = () => {
+    setPicked(undefined);
+    setSpread(undefined);
+  };
   const pressEmptyRef = useLatestRef(pressEmpty);
   useEffect(() => {
     if (!maps || !map) return;
@@ -1668,6 +1678,7 @@ export const MapPage = ({
             maps={maps}
             map={map}
             place={cluster.lead}
+            at={cluster.at ?? cluster.lead}
             color={placeColor(cluster.lead)}
             count={cluster.others.length}
             showsName={showsNames}
@@ -1687,10 +1698,10 @@ export const MapPage = ({
           containerRef={containerRef}
           pins={lookedPins}
           hidesThread={hidesTravel}
-          places={clusters.map(({ lead: place, others }) => ({
+          places={clusters.map(({ lead: place, others, at = place }) => ({
             id: place.key,
-            lat: place.lat,
-            lng: place.lng,
+            lat: at.lat,
+            lng: at.lng,
             name: placeName(place),
             color: placeColor(place),
             isDone: isPlaceDone(place),

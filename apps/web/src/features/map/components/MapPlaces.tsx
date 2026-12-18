@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import { createPortal } from "react-dom";
 import { FLAG_MARKS, type TFlagMark, type TPlantFlag } from "@/features/map/api";
-import { type IPlace } from "@/shared/api/types";
+import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
@@ -31,11 +31,12 @@ const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
 
-/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄운다. count가 있으면 가까운 자리를 묶어 그린 것이다 */
+/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄운다. count가 있으면 가까운 자리를 묶어 그린 것이라 누르면 풀린다 */
 export const PlaceMarker = ({
   maps,
   map,
   place,
+  at,
   color,
   count,
   showsName,
@@ -45,6 +46,8 @@ export const PlaceMarker = ({
   maps: IKakaoMaps;
   map: IKakaoMap;
   place: IMapPlace;
+  /** 그릴 자리. 펼친 묶음의 자리는 실제 좌표에서 비켜나 있다 */
+  at: ILatLng;
   color: string;
   count: number;
   showsName: boolean;
@@ -52,7 +55,7 @@ export const PlaceMarker = ({
   onPress: (place: IMapPlace) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
-  const { lat, lng } = place;
+  const { lat, lng } = at;
   const overlayRef = useRef<ReturnType<typeof makeOverlay>>(undefined);
   const makeOverlay = () => new maps.CustomOverlay({ map, position: new maps.LatLng(lat, lng), content: holder, xAnchor: 0.5, yAnchor: 0.5, zIndex: 0, clickable: true });
   useEffect(() => {
@@ -72,10 +75,10 @@ export const PlaceMarker = ({
   return createPortal(
     <button
       type="button"
-      aria-label={count > 0 ? `${name} 외 ${count}곳` : `${name} 깃발`}
-      aria-pressed={isSelected}
+      aria-label={count > 0 ? `장소 ${count + 1}곳 묶음` : `${name} 깃발`}
+      aria-pressed={count > 0 ? undefined : isSelected}
       onClick={() => onPress(place)}
-      // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀려 새로 나타날 때는 짧게 커지며 뜬다.
+      // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀리거나 펼쳐져 새로 나타날 때는 짧게 커지며 뜬다.
       className="relative block animate-[marker-in_160ms_ease-out] before:absolute before:-inset-[5px] before:rounded-full active:opacity-60 motion-reduce:animate-none"
     >
       <PlaceMark
