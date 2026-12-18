@@ -35,7 +35,8 @@ const ScheduleFormPage = ({
       <PageHeader>
         <BackTitle title={title} onBack={() => askLeave(goBack)} />
       </PageHeader>
-      <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7">
+      {/* 아래 탭바가 폼 위에 떠 있어서 다른 화면처럼 8rem을 비우고, 키보드가 올라와 탭바를 가리면 그만큼 줄인다. */}
+      <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,calc(8rem-var(--kb,0px)))] sm:px-7">
         <ScheduleForm
           initial={initial}
           ownerLabel={ownerLabel}
