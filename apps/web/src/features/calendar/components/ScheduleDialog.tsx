@@ -546,13 +546,30 @@ const ScheduleView = ({
         )}
         {remindLabel(schedule) && <p className="mt-0.5 text-[0.8rem] text-muted">{remindLabel(schedule)}</p>}
       </div>
-      {schedule.location && (
-        <p className="text-[0.9rem] break-keep">
-          <span className="mr-1.5 text-muted">장소</span>
-          {schedule.location}
-        </p>
+      {/* 장소 주소와 메모의 예약 번호 같은 것을 길게 눌러 복사할 수 있게 글자 선택을 켠다. */}
+      {(schedule.places ?? []).length > 0 ? (
+        <div className="flex gap-1.5 text-[0.9rem]">
+          <span className="shrink-0 text-muted">장소</span>
+          <ol className="flex min-w-0 flex-col gap-1">
+            {(schedule.places ?? []).map((place, index) => (
+              <li key={place.id ?? index} className="break-keep select-text">
+                {place.label}
+                {place.address && place.address !== place.label && <span className="block text-[0.8rem] text-muted">{place.address}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        schedule.location && (
+          <p className="text-[0.9rem] break-keep">
+            <span className="mr-1.5 text-muted">장소</span>
+            <span className="select-text">{schedule.location}</span>
+          </p>
+        )
       )}
-      {schedule.memo && <p className="rounded-2xl bg-paper/60 px-3.5 py-2.5 text-[0.9rem] leading-relaxed break-keep whitespace-pre-wrap">{schedule.memo}</p>}
+      {schedule.memo && (
+        <p className="rounded-2xl bg-paper/60 px-3.5 py-2.5 text-[0.9rem] leading-relaxed break-keep whitespace-pre-wrap select-text">{schedule.memo}</p>
+      )}
       {schedule.together ? (
         <p className="text-[0.8rem]">
           <span className="bg-clip-text font-bold text-transparent" style={{ backgroundImage: togetherColor }}>
@@ -635,7 +652,7 @@ export const ScheduleDialog = ({
       <Modal
         label={schedule ? schedule.title : "새 일정"}
         // 보기 화면에만 닫기 버튼을 둔다. 고치는 화면은 취소 버튼으로 닫는다.
-        title={schedule && !isEditing ? schedule.title : undefined}
+        title={schedule && !isEditing ? <span className="select-text">{schedule.title}</span> : undefined}
         onClose={onClose}
         isDirty={isEditing && isDirty}
       >
