@@ -41,3 +41,20 @@ export const applyHandFont = (font: IHandFont) => {
   root.setProperty("--hand-family", `"${font.family}"`);
   root.setProperty("--hand-size", `${font.size}px`);
 };
+
+export type TTextSize = "small" | "normal" | "large" | "xlarge";
+
+/** 설정에서 고르는 글자 크기. scale을 글꼴마다 정한 기준 크기에 곱한다. 앱은 확대를 막아 두고 iOS 글자 크기 설정도 웹에 닿지 않아서 여기서 고른다 */
+export const TEXT_SIZES: { id: TTextSize; label: string; scale: number }[] = [
+  { id: "small", label: "작게", scale: 0.92 },
+  { id: "normal", label: "보통", scale: 1 },
+  { id: "large", label: "크게", scale: 1.1 },
+  { id: "xlarge", label: "아주 크게", scale: 1.2 },
+];
+
+export const findTextSize = (id: string | null | undefined) => TEXT_SIZES.find(size => size.id === id) ?? TEXT_SIZES[1]!;
+
+/** 화면 전체의 글자 크기를 바꾼다. index.css가 html의 font-size에 --text-scale을 곱해서 rem으로 잡은 크기가 모두 같이 커진다 */
+export const applyTextSize = (id: TTextSize) => {
+  document.documentElement.style.setProperty("--text-scale", String(findTextSize(id).scale));
+};

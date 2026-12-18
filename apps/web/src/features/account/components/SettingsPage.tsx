@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type IUser } from "@/shared/api/types";
 import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
-import { HAND_FONTS } from "@/shared/lib/fonts";
+import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
 import { POLICY_LINKS } from "@/shared/lib/links";
 import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
 import { usePatchNotes } from "@/features/patch-notes/queries";
@@ -30,6 +30,8 @@ interface ISettingsPageProps {
   onFontChange: (font: TFont) => void;
   handFontId: string;
   onHandFontChange: (id: string) => void;
+  textSize: TTextSize;
+  onTextSizeChange: (size: TTextSize) => void;
   theme: TTheme;
   onThemeChange: (theme: TTheme) => void;
   /** 상대와 연결됐을 때만 있다. 있으면 사귄 날을 고칠 수 있다 */
@@ -153,6 +155,8 @@ export const SettingsPage = ({
   onFontChange,
   handFontId,
   onHandFontChange,
+  textSize,
+  onTextSizeChange,
   theme,
   onThemeChange,
   startedOn,
@@ -372,6 +376,27 @@ export const SettingsPage = ({
               <path d="M6 9.5l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
+        </Row>
+        <Row label="글자 크기">
+          {/* Segmented는 버튼마다 최소 폭이 있어서 네 개를 두면 큰 글자에서 카드 밖으로 넘친다. 칸 폭을 넷으로 나눠 쓴다. */}
+          <div className="grid grid-cols-4 rounded-full border border-line bg-paper p-0.5">
+            {TEXT_SIZES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === textSize}
+                onClick={() => onTextSizeChange(id)}
+                className={cx(
+                  "flex min-h-8 min-w-0 items-center justify-center rounded-full px-1 py-1 text-center text-[0.85rem] leading-tight break-keep transition-colors",
+                  TAP_AREA_Y,
+                  id === textSize ? "bg-ink text-paper" : "text-muted hover:text-ink",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.8rem] text-muted">이 기기의 모든 화면에서 글자와 버튼이 같이 커지거나 작아져요.</p>
         </Row>
       </Section>
       <Section title="우리 둘">

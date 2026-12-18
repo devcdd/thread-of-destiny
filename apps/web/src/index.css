@@ -109,15 +109,16 @@ html {
   }
 }
 
-/* 손글씨 글꼴과 기준 크기는 src/fonts.ts의 applyHandFont가 고른 후보로 채운다. */
+/* 손글씨 글꼴과 기준 크기는 shared/lib/fonts.ts의 applyHandFont가 고른 후보로 채운다.
+   설정의 글자 크기는 applyTextSize가 --text-scale로 넣어서 기준 크기에 곱한다. rem으로 잡은 글자와 칸이 모두 같이 커진다. */
 html[data-font="hand"] {
   font-family: var(--hand-family), var(--font-sans);
-  font-size: var(--hand-size, 17px);
+  font-size: calc(var(--hand-size, 17px) * var(--text-scale, 1));
 }
 
 html[data-font="sans"] {
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale, 1));
 }
 
 /* 콕 찌르기처럼 빠르게 연달아 누르거나 길게 누를 때 주변 글자가 블록으로 잡히지 않게 화면 전체에서 선택을 끈다.

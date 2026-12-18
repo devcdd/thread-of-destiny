@@ -72,7 +72,7 @@ import {
 } from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
-import { useFont, useHandFont, useTheme } from "@/shared/lib/settings";
+import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
@@ -153,6 +153,7 @@ const useScreens = (path: string) => {
 const AppBody = () => {
   const [font, setFont] = useFont();
   const [handFont, setHandFont] = useHandFont();
+  const [textSize, setTextSize] = useTextSize();
   const [theme, setTheme] = useTheme();
   const route = useRoute();
   const screens = useScreens(location.pathname + location.search);
@@ -446,6 +447,8 @@ const AppBody = () => {
             onFontChange={setFont}
             handFontId={handFont.id}
             onHandFontChange={setHandFont}
+            textSize={textSize}
+            onTextSizeChange={setTextSize}
             theme={theme}
             onThemeChange={setTheme}
             startedOn={couple.startedOn}

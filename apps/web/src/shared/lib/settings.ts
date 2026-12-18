@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PALETTE, SHELL_COLORS } from "./colors";
-import { applyHandFont, findHandFont } from "./fonts";
+import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSize } from "./fonts";
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "@/features/foods/foods";
@@ -23,6 +23,7 @@ const THEME_KEY = "tod.theme";
 const PAPER_COLORS = SHELL_COLORS.paper;
 const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
+const TEXT_SIZE_KEY = "tod.textSize";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
 const SPLIT_FEED_KEY = "tod.splitCalendarFeed";
 const POKE_STYLE_KEY = "tod.pokeStyle";
@@ -170,6 +171,16 @@ export const useFont = () => {
     write(FONT_KEY, font);
   }, [font]);
   return [font, setFont] as const;
+};
+
+/** 글자 크기도 글꼴처럼 이 기기에서만 쓰는 취향이다. 처음에는 보통이다 */
+export const useTextSize = () => {
+  const [size, setSize] = useState<TTextSize>(() => findTextSize(read(TEXT_SIZE_KEY)).id);
+  useEffect(() => {
+    applyTextSize(size);
+    write(TEXT_SIZE_KEY, size);
+  }, [size]);
+  return [size, setSize] as const;
 };
 
 /** 시스템을 고르면 기기 설정을 따른다. 색은 index.css가 data-theme을 보고 바꾼다 */
