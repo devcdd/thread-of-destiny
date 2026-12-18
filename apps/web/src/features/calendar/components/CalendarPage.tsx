@@ -21,7 +21,7 @@ import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
-import { isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
+import { fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { errorText } from "@/shared/lib/errorText";
@@ -37,6 +37,15 @@ const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,b
 
 // 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
 const CELL_GIFTS = 3;
+
+/** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
+interface ICellLabel {
+  key: string;
+  text: string;
+  color: string;
+  background: string;
+  optional?: boolean;
+}
 
 const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.endsOn;
 
@@ -218,10 +227,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
               if (!day) return <span key={`blank-${index}`} />;
               const items = itemsOf(day);
               const lanes = spans.lanes.get(day) ?? [];
-              const labels = [
-                // 공휴일과 기념일은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 쉬는 날만 빨갛게 칠한다.
-                ...(marks.holidays ? items.holidays : []).map(h => ({ key: `holiday:${h.name}`, text: h.name, color: "var(--color-thread)", background: "transparent" })),
-                ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent" })),
+              const labels: ICellLabel[] = [
                 ...items.anniversaries.map(a => ({
                   key: a.key,
                   text: a.title,
@@ -232,14 +238,20 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                   const paint = paintOf(s);
                   return { key: keyOf(s), text: s.title, color: paint.chipColor, background: paint.chipBackground };
                 }),
+                // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
+                ...(marks.holidays ? items.holidays : []).map(h => ({
+                  key: `holiday:${h.name}`,
+                  text: h.name,
+                  color: "var(--color-thread)",
+                  background: "transparent",
+                  optional: true,
+                })),
+                ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
               ];
               const isSelected = day === selected;
               // 선물 줄이 들어간 칸은 일정 이름을 한 줄 덜 넣어서 칸 높이가 다른 칸과 같게 둔다.
               const hasGiftRow = spans.giftRowDays.has(day);
-              const cellLabels = hasGiftRow ? CELL_ITEMS - 1 : CELL_ITEMS;
-              // 여러 날 일정은 줄을 맞춰야 칸끼리 막대가 이어져서, 위에 줄 순서대로 먼저 두고 빈 줄은 자리만 둔다.
-              const entries = [...Array.from(lanes, slot => slot ?? null), ...labels];
-              const hiddenCount = entries.slice(cellLabels).filter(Boolean).length;
+              const cell = fillCell(lanes, labels, hasGiftRow ? CELL_ITEMS - 1 : CELL_ITEMS);
               return (
                 <button
                   key={day}
@@ -280,7 +292,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                       ))}
                     </span>
                   )}
-                  {entries.slice(0, cellLabels).map((entry, lane) =>
+                  {cell.visible.map((entry, lane) =>
                     !entry ? (
                       <span key={`lane-${lane}`} aria-hidden className={cx(LABEL_CLASS, "invisible")}>
                         {"\u00a0"}
@@ -293,7 +305,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                       </span>
                     ),
                   )}
-                  {hiddenCount > 0 && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{hiddenCount}</span>}
+                  {cell.hiddenCount > 0 && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
                 </button>
               );
             });

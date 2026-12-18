@@ -61,3 +61,18 @@ export const layoutWeek = (week: (string | null)[], schedules: ISchedule[], gift
 
   return { lanes, giftRowDays };
 };
+
+/**
+ * 달력 칸에 그릴 줄을 limit줄까지 고른다. 여러 날 막대는 이웃 칸과 이어지게 제 줄에 두고, 막대가 없는 줄과 그 아래를 labels 순서대로 채운다.
+ * optional인 이름표는 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다. visible의 null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다
+ */
+export const fillCell = <T extends { optional?: boolean }>(lanes: readonly (ISpanSlot | undefined)[], labels: readonly T[], limit: number) => {
+  const queue = [...labels];
+  const rows: (ISpanSlot | T | null)[] = Array.from(lanes, slot => slot ?? queue.shift() ?? null);
+  rows.push(...queue);
+  const optional = new Set<unknown>(labels.filter(label => label.optional));
+  return {
+    visible: rows.slice(0, limit),
+    hiddenCount: rows.slice(limit).filter(row => row !== null && !optional.has(row)).length,
+  };
+};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ISchedule } from "./api";
-import { layoutWeek } from "./spanLayout";
+import { fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -54,5 +54,29 @@ describe("layoutWeek", () => {
     const second = schedule("second", "2026-12-02", "2026-12-04");
     const { giftRowDays } = layoutWeek(week, [first, second], new Set(["2026-12-01"]));
     expect([...giftRowDays].sort()).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+  });
+});
+
+describe("fillCell", () => {
+  const bar = (id: string): ISpanSlot => ({ schedule: schedule(id, "2026-12-01", "2026-12-03"), isHead: true, length: 3, joinsPrev: false, joinsNext: true });
+  const label = (key: string, optional = false) => ({ key, optional });
+
+  it("크리스마스에 여행 막대가 걸쳐도 저녁 약속을 공휴일보다 먼저 넣고, 밀려난 공휴일은 +n에 세지 않는다", () => {
+    const trip = bar("trip");
+    const { visible, hiddenCount } = fillCell([trip], [label("dinner"), label("christmas", true)], 2);
+    expect(visible).toEqual([trip, label("dinner")]);
+    expect(hiddenCount).toBe(0);
+  });
+
+  it("막대가 없는 줄은 이름표로 채우고, 채울 것이 없으면 줄만 비워 둔다", () => {
+    const lower = bar("lower");
+    expect(fillCell([undefined, lower], [label("dinner")], 2).visible).toEqual([label("dinner"), lower]);
+    expect(fillCell([undefined, lower], [], 2).visible).toEqual([null, lower]);
+  });
+
+  it("넘친 막대와 일정만 +n으로 센다", () => {
+    const { visible, hiddenCount } = fillCell([bar("a"), bar("b")], [label("dinner"), label("lunch"), label("parents-day", true)], 1);
+    expect(visible).toHaveLength(1);
+    expect(hiddenCount).toBe(3);
   });
 });
