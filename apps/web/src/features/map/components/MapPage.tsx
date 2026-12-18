@@ -404,6 +404,8 @@ interface ITripButtonsProps {
   /** 지도가 따라가는 수단 */
   followedId: string | undefined;
   onFocus: (trip: IMapTrip) => void;
+  /** 도착한 내 것을 눌렀다 */
+  onClaim: (trip: IMapTrip) => void;
   onFocusMeeting: (spot: TMapSpot) => void;
   /** 오른쪽 아래 버튼 줄이 차지하는 폭(rem). 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
   rightInsetRem: number;
@@ -469,7 +471,7 @@ const PARTNER_DRIFT_PX = 40;
 /** 지도가 이 각도(도) 안쪽으로만 돌아가 있으면 북쪽이 위라고 본다. 손으로 북쪽에 맞추면 조금씩 어긋난다 */
 const NORTH_TOLERANCE = 1;
 
-const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onFocusMeeting, rightInsetRem }: ITripButtonsProps) => {
+const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, followedId, onFocus, onClaim, onFocusMeeting, rightInsetRem }: ITripButtonsProps) => {
   const measureRef = useRef<HTMLDivElement>(null);
   const [hostWidth, setHostWidth] = useState(0);
   const [isCompact, setCompact] = useState(false);
@@ -496,16 +498,19 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
     <>
       {items.map(({ trip, traveler, ratio, ring }, index) => {
         const title = `${trip.fromMe ? "내" : `${partnerName}님의`} ${traveler.name}`;
-        const caption = now >= Date.parse(trip.arrivesAt) ? "도착했어요" : (regionAt(trip.regions, ratio) ?? "가는 중");
+        const arrived = now >= Date.parse(trip.arrivesAt);
+        // 도착한 내 것은 완주를 확인해야 새로 보낼 수 있어서, 따라가기 대신 바로 완주를 확인한다.
+        const isClaim = arrived && trip.fromMe;
+        const caption = isClaim ? "눌러서 완주 확인" : arrived ? "도착했어요" : (regionAt(trip.regions, ratio) ?? "가는 중");
         const isFollowed = trip.id === followedId;
         return (
           <Fragment key={trip.id}>
             {index > 0 && <span aria-hidden className="h-7 w-px shrink-0 bg-[#e8e1d6]" />}
             <button
               type="button"
-              aria-label={`${title} 따라가기, ${caption}`}
-              aria-pressed={isFollowed}
-              onClick={() => onFocus(trip)}
+              aria-label={isClaim ? `${title} 완주 확인` : `${title} 따라가기, ${caption}`}
+              aria-pressed={isClaim ? undefined : isFollowed}
+              onClick={() => (isClaim ? onClaim(trip) : onFocus(trip))}
               className={cx(TRIP_PILL_BUTTON_CLASS, "rounded-full", compact ? "px-1" : "pr-3 pl-1")}
               // 알약 바탕이 늘 밝아서 사람 색 고리가 어두운 테마에서도 보인다.
               style={isFollowed ? { boxShadow: `inset 0 0 0 2.5px ${trip.fromMe ? colors.mine : colors.partner}` } : undefined}
@@ -932,8 +937,15 @@ export const MapPage = ({
     return () => clearTimeout(timer);
   }, [meeting, clockOffset, toast]);
 
-  const pick = (next: ITraveler) => {
-    const moving = trips.find(trip => trip.fromMe && Date.parse(trip.arrivesAt) > Date.now() + clockOffset);
+  const pick = async (next: ITraveler) => {
+    const now = Date.now() + clockOffset;
+    // 도착한 내 것이 남아 있으면 서버가 새로 보내기를 막아서, 완주부터 확인하고 이어서 보낸다.
+    const arrived = trips.find(trip => trip.fromMe && Date.parse(trip.arrivesAt) <= now);
+    if (arrived) {
+      if (await claim(arrived)) await send(next);
+      return;
+    }
+    const moving = trips.find(trip => trip.fromMe && Date.parse(trip.arrivesAt) > now);
     const current = moving && travelerOf(moving);
     if (moving && current) setSwitching({ current, reward: moving.reward, next });
     else void send(next);
@@ -950,16 +962,19 @@ export const MapPage = ({
     }
   };
 
+  /** 도착한 내 것의 완주를 확인하고 보상 팝업을 띄운다. 실패하면 알리고 false를 돌려준다 */
   const claim = async (trip: IMapTrip) => {
     const traveler = travelerOf(trip);
     try {
       const result = await claimTripMutation.mutateAsync(trip.id);
-      if (!traveler) return;
+      if (!traveler) return true;
       haptic("success");
       const isRewardless = mapState?.rewards.find(reward => reward.traveler === trip.traveler)?.points === 0;
       setCompleted({ traveler, distanceKm: trip.distanceKm, reward: result.reward, isRewardless });
+      return true;
     } catch (error) {
       toast(errorText(error), "error");
+      return false;
     }
   };
 
@@ -1507,7 +1522,7 @@ export const MapPage = ({
                   <CloseIcon />
                 </button>
               </div>
-              <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending} onPick={pick} />
+              <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending || claimTripMutation.isPending} onPick={traveler => void pick(traveler)} />
             </section>
           </div>
         )}
@@ -1554,6 +1569,7 @@ export const MapPage = ({
             colors={colors}
             followedId={followed}
             onFocus={toggleFollow}
+            onClaim={trip => void claim(trip)}
             onFocusMeeting={zoomTo}
             rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : rightInsetRemOf(showsTravelButton ? 1 : 0)}
           />
