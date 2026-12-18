@@ -1050,7 +1050,8 @@ export const MapPage = ({
     const wanted = { ...layers, [layer]: !shown[layer] };
     const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
     if (!next.travel && !next.flag && !next.food && !next.schedule) {
-      haptic("warning");
+      // iOS 사파리는 진동이 없어서 햅틱만으로는 왜 안 꺼지는지 모른다.
+      toast("하나는 켜 둬야 해요", "warning");
       return;
     }
     setLayers(wanted);
