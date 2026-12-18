@@ -5,6 +5,7 @@ import { BUCKET_CATEGORIES, toggleCategory } from "@/features/bucket/bucket";
 import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { useDeleteBucketMutation, useSaveBucketMutation } from "@/features/bucket/mutations";
 import { useShowFlagMutation } from "@/features/map/mutations";
 import { useFoods } from "@/features/foods/queries";
@@ -13,7 +14,7 @@ import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
 import { useToast } from "@/shared/ui/Toast";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
-import { Button, cx, Modal } from "@/shared/ui/ui";
+import { Button, cx, Modal, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 
 const TITLE_MAX = 60;
@@ -21,7 +22,6 @@ const TITLE_MAX = 60;
 const FOOD_NAME_MAX = 30;
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
-
 
 /**
  * item이 null이면 새로 만들고, 있으면 고치거나 지운다. 먹기는 먹도감 음식과, 가기는 지도의 깃발과 이을 수 있다.
@@ -49,10 +49,12 @@ export const BucketEditor = ({
   onShowPlace?: (place: IBucketPlace) => void;
 }) => {
   const toast = useToast();
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [categories, setCategories] = useState<TBucketCategory[]>(item?.categories ?? initialCategories);
   const savedPlace = item?.place ?? null;
-  const [place, setPlace] = useState<IPlace | null>(savedPlace ?? initialPlace ?? null);
+  // 바뀌었는지 견줄 처음 값. 창을 연 뒤 목록을 다시 받아 item이 바뀌어도 연 때의 값과 견준다.
+  const [initial] = useState(() => ({ title: item?.title ?? "", categories: item?.categories ?? initialCategories, place: savedPlace ?? initialPlace ?? null }));
+  const [title, setTitle] = useState(initial.title);
+  const [categories, setCategories] = useState<TBucketCategory[]>(initial.categories);
+  const [place, setPlace] = useState<IPlace | null>(initial.place);
   const saveMutation = useSaveBucketMutation();
   const showFlagMutation = useShowFlagMutation();
   const deleteMutation = useDeleteBucketMutation();
@@ -68,6 +70,8 @@ export const BucketEditor = ({
   const knownFood = addsFood && foodNameKey(foodName) !== "" ? foods.find(food => foodNameKey(food.name) === foodNameKey(foodName)) : undefined;
   const similarFoods = addsFood && !knownFood ? suggestFoods(foods, foodName, undefined, 3) : [];
   const canSave = title.trim().length > 0 && (!addsFood || cleanFoodName(foodName) !== "") && !isBusy;
+  const isDirty =
+    title !== initial.title || categories.join() !== initial.categories.join() || place !== initial.place || wantsFood || foodName !== "";
   // 위치는 가기에만 붙여서, 가기를 끄고 저장하면 붙여 둔 위치도 뗀다. 껐다 다시 켜면 고른 곳이 그대로 돌아온다.
   const keptPlace = categories.includes("go") ? place : null;
   const placeHint =
@@ -114,7 +118,7 @@ export const BucketEditor = ({
   };
 
   return (
-    <Modal label={item ? "버킷리스트 고치기" : "새 버킷리스트"} title={item ? "버킷리스트 고치기" : "같이 하고 싶은 것"} onClose={onClose}>
+    <Modal label={item ? "버킷리스트 고치기" : "새 버킷리스트"} title={item ? "버킷리스트 고치기" : "같이 하고 싶은 것"} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -128,7 +132,8 @@ export const BucketEditor = ({
             autoFocus={!item}
             value={title}
             maxLength={TITLE_MAX}
-            enterKeyHint="done"
+            enterKeyHint="next"
+            onKeyDown={focusNextOnEnter}
             placeholder="예: 성수동 소금빵 먹기"
             onChange={event => setTitle(event.target.value)}
             className={FIELD}
@@ -155,6 +160,7 @@ export const BucketEditor = ({
                   }}
                   className={cx(
                     "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[0.95rem] whitespace-nowrap active:opacity-60",
+                    TAP_AREA_Y,
                     isOn ? "border-ink bg-ink font-bold text-paper" : "border-line bg-card text-muted hover:border-ink/40 hover:text-ink",
                   )}
                 >
@@ -178,8 +184,8 @@ export const BucketEditor = ({
           />
         )}
         {offersFood && (
-          <div className="flex flex-col gap-2">
-            <label className="flex items-center gap-2.5 self-start text-[0.95rem]">
+          <div className="flex flex-col gap-3">
+            <label className={cx("flex items-center gap-2.5 self-start text-[0.95rem]", TAP_AREA_ROW)}>
               <input
                 type="checkbox"
                 checked={wantsFood}
@@ -198,7 +204,8 @@ export const BucketEditor = ({
                   autoFocus
                   value={foodName}
                   maxLength={FOOD_NAME_MAX}
-                  enterKeyHint="done"
+                  enterKeyHint="next"
+                  onKeyDown={focusNextOnEnter}
                   placeholder="음식 이름. 예: 소금빵"
                   onChange={event => setFoodName(event.target.value)}
                   className={FIELD}
@@ -269,7 +276,7 @@ export const BucketEditor = ({
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? "담는 중" : item ? "저장" : "담기"}
+              {saveMutation.isPending ? (item ? "고치는 중" : "담는 중") : item ? "고치기" : "담기"}
             </Button>
           </div>
         )}
