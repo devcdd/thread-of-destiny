@@ -21,7 +21,7 @@ const bucketTitleMaxRunes = 60
 // 화면이 이 순서로 칩을 보여 준다. 이름은 apps/web/src/features/bucket/bucket.ts와 같다.
 var bucketCategories = []string{"eat", "go", "do"}
 
-const bucketNotFound = "버킷리스트를 찾지 못했습니다"
+const bucketNotFound = "버킷리스트를 찾지 못했어요"
 
 type bucketItem struct {
 	ID         string     `json:"id"`
@@ -103,7 +103,7 @@ func readBucketInput(r *http.Request) (in bucketInput, err error) {
 		in.Categories, err = core.CleanCategories(in.Categories, bucketCategories)
 	}
 	if err == nil && in.FoodName != nil && !slices.Contains(in.Categories, "eat") {
-		err = errors.New("먹기를 고른 버킷리스트만 먹도감에 담을 수 있습니다")
+		err = errors.New("먹기를 고른 버킷리스트만 먹도감에 담을 수 있어요")
 	}
 	if err == nil && in.FoodName != nil {
 		var name string
@@ -115,7 +115,7 @@ func readBucketInput(r *http.Request) (in bucketInput, err error) {
 		in.place, err = core.CleanPickedPlace(in.Place)
 	}
 	if err == nil && in.place != nil && !slices.Contains(in.Categories, "go") {
-		err = errors.New("가기를 고른 버킷리스트에만 위치를 붙일 수 있습니다")
+		err = errors.New("가기를 고른 버킷리스트에만 위치를 붙일 수 있어요")
 	}
 	if err != nil {
 		return in, httpx.BadRequest(err)

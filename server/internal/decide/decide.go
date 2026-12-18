@@ -132,7 +132,7 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 		return httpx.Error(http.StatusBadRequest, "질문을 적어 주세요")
 	}
 	if !validKind(body.Kind) || !validMode(body.Mode) {
-		return httpx.Error(http.StatusBadRequest, "질문 종류나 답하는 방식이 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "질문 종류나 답하는 방식이 올바르지 않아요")
 	}
 	var options []string
 	if body.Kind == "choice" {
@@ -179,7 +179,7 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 	return a.respondQuestion(w, r, id, http.StatusCreated)
 }
 
-var errQuestionNotFound = httpx.Error(http.StatusNotFound, "질문을 찾지 못했습니다")
+var errQuestionNotFound = httpx.Error(http.StatusNotFound, "질문을 찾지 못했어요")
 
 func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (questionDetail, error) {
 	var d questionDetail
@@ -567,7 +567,7 @@ func (a *Service) HandlePinQuestion(w http.ResponseWriter, r *http.Request) erro
 	}
 	return a.withQuestion(w, r, func(d questionDetail) error {
 		if body.Pinned && d.ArchivedAt != nil {
-			return httpx.Error(http.StatusBadRequest, "보관한 질문은 고정할 수 없습니다")
+			return httpx.Error(http.StatusBadRequest, "보관한 질문은 고정할 수 없어요")
 		}
 		// 이미 고정한 질문을 다시 고정해도 순서를 바꾸지 않는다.
 		_, err := a.DB.Exec(r.Context(), `update questions set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id::text = $1`, d.ID, body.Pinned)

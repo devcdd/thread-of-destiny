@@ -95,13 +95,13 @@ func cleanOptions(labels []string) ([]string, error) {
 			continue
 		}
 		if utf8.RuneCountInString(label) > optionMaxRunes {
-			return nil, fmt.Errorf("선택지는 %d자까지 쓸 수 있습니다", optionMaxRunes)
+			return nil, fmt.Errorf("선택지는 %d자까지 쓸 수 있어요", optionMaxRunes)
 		}
 		seen[label] = true
 		out = append(out, label)
 	}
 	if len(out) > optionMaxCount {
-		return nil, fmt.Errorf("선택지는 %d개까지 둘 수 있습니다", optionMaxCount)
+		return nil, fmt.Errorf("선택지는 %d개까지 둘 수 있어요", optionMaxCount)
 	}
 	return out, nil
 }
