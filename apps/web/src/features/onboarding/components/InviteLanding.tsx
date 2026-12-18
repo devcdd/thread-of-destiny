@@ -6,6 +6,7 @@ import { useInvite } from "@/features/onboarding/queries";
 import { navigate } from "@/app/router";
 import { LoginButtons } from "@/features/auth/components/LoginScreen";
 import { Avatar, Button } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
 import { Centered } from "./Centered";
 import { OpenInApp } from "./OpenInApp";
 
@@ -33,7 +34,6 @@ export const InviteLanding = ({
   const code = new URLSearchParams(location.search).get("code") ?? "";
   const inviteQuery = useInvite(code);
   const invite = inviteQuery.data;
-  const error = code ? inviteQuery.error?.message : "초대 코드가 없는 주소예요.";
   const [answer, setAnswer] = useState<"yes" | "no">();
 
   // "맞아요"를 누르고 로그인하고 돌아왔으면 다시 묻지 않고 닉네임 설정과 연결로 넘긴다.
@@ -47,18 +47,20 @@ export const InviteLanding = ({
     </Button>
   );
 
-  if (error) {
+  if (!code) {
     return (
       <Centered>
-        <p className="text-center text-thread">{error}</p>
+        <p className="text-center text-thread">초대 코드가 없는 주소예요.</p>
         {home}
       </Centered>
     );
   }
   if (!invite) {
+    // 끊겨서 못 받은 것은 다시 시도로 받고, 없는 초대처럼 다시 해도 안 되는 것은 처음으로 나간다.
     return (
       <Centered>
-        <p className="text-muted">초대를 확인하는 중</p>
+        <LoadState query={inviteQuery} loadingText="초대를 확인하는 중" className="" />
+        {inviteQuery.isError && home}
       </Centered>
     );
   }

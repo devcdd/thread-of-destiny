@@ -6,6 +6,7 @@ import { startKakaoLogin } from "@/features/auth/kakaoLogin";
 import { lastLoginMethod, type TLoginMethod } from "@/features/auth/loginMethod";
 import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { errorText } from "@/shared/lib/errorText";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { PolicyLink } from "@/features/account/components/PolicyLink";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
@@ -145,6 +146,8 @@ const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: 
         placeholder="이메일"
         autoComplete="username"
         autoCapitalize="none"
+        enterKeyHint="next"
+        onKeyDown={focusNextOnEnter}
         required
         value={email}
         onChange={event => setEmail(event.target.value)}
@@ -155,6 +158,8 @@ const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: 
         aria-label="비밀번호"
         placeholder="비밀번호"
         autoComplete="current-password"
+        // 마지막 칸이라 Enter로 바로 로그인한다.
+        enterKeyHint="go"
         required
         value={password}
         onChange={event => setPassword(event.target.value)}
