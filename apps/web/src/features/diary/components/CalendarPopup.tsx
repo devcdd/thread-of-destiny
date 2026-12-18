@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCalendar } from "@/features/diary/queries";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
+import { LoadState } from "@/shared/ui/LoadState";
 import { ChevronIcon, cx, Modal, PersonDots, TAP_AREA } from "@/shared/ui/ui";
 
 interface ICalendarPopupProps {
@@ -26,7 +27,6 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
   const [month, setMonth] = useState(monthOf(selected));
   const calendar = useCalendar(month);
   const days = calendar.data ?? {};
-  const error = calendar.error?.message;
 
   const canGoBack = month > monthOf(startedOn);
   const canGoForward = month < monthOf(today);
@@ -109,7 +109,8 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
           상대
         </span>
       </div>
-      {error && <p className="mt-3 text-center text-[0.85rem] text-thread">{error}</p>}
+      {/* 점을 못 받아도 날짜는 고를 수 있어서 달력은 그대로 두고 아래에 다시 시도를 둔다. */}
+      {calendar.isError && <LoadState query={calendar} className="pt-3" />}
     </Modal>
   );
 };

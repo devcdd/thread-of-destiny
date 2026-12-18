@@ -8,6 +8,7 @@ import { useSuperPoke } from "@/features/poke/queries";
 import { useSendSuperPokeMutation } from "@/features/poke/mutations";
 import { SUPER_POKE_MAX } from "@/features/poke/superPoke";
 import { PokePad } from "./PokePad";
+import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, Modal } from "@/shared/ui/ui";
 
@@ -25,7 +26,8 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
   const toast = useToast();
   const [style] = usePokeStyle();
   const [count, setCount] = useState(0);
-  const superPoke = useSuperPoke().data;
+  const superPokeQuery = useSuperPoke();
+  const superPoke = superPokeQuery.data;
   const points = useGifts().data?.points;
   const send = useSendSuperPokeMutation();
   const [isBuyingReset, setIsBuyingReset] = useState(false);
@@ -65,6 +67,8 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
             ? `초기화권을 사면 오늘 한 번 더 할 수 있어요. 지금 실타래 ${points ?? 0}개가 있어요.`
             : "모은 만큼 보내기를 눌러야 전해져요. 앱을 꺼 두었어도 다음에 열면 흔들려요."}
         </p>
+        {/* 오늘 남은 수를 못 받으면 보내기가 막혀 있어서 이유와 다시 시도를 보여 준다. */}
+        {superPokeQuery.isError && !superPoke && <LoadState query={superPokeQuery} className="py-1" />}
         {isUsedUp ? (
           <Button variant="primary" size="lg" className="w-full" onClick={() => setIsBuyingReset(true)}>
             초기화권 사기 (실타래 {resetPrice})
