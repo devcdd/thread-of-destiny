@@ -275,7 +275,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                 ) : (
                   !text && (
                     <p className="mt-5 text-[0.85rem] break-keep text-muted">
-                      찾은 곳을 고르면 깃발을 꽂거나 먹도감, 버킷리스트에 담을 수 있어요. 등록한 곳은 상대 지도에도 보여요.
+                      찾은 곳을 고르면 깃발을 꽂거나 먹도감에 추가하고 버킷리스트에 담을 수 있어요. 등록한 곳은 상대 지도에도 보여요.
                     </p>
                   )
                 )}

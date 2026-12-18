@@ -442,7 +442,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
   };
   // 서버는 깃발 하나에 버킷리스트 하나만 이어서, 이미 이은 깃발에 또 담으면 같은 자리에 깃발이 하나 더 꽂힌다.
   const canAddBucket = !flag?.bucket;
-  // 이미 담은 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
+  // 이미 추가한 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
   const canAddFood = place.foods.length === 0;
   const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
   return (
@@ -586,7 +586,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
         </div>
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
-          <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 담기" : "이미 먹도감에 담은 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
+          <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 추가하기" : "이미 먹도감에 추가한 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
             + 먹도감
           </Button>
           <Button size="sm" aria-label={canAddBucket ? "이 자리를 버킷리스트에 담기" : "이미 버킷리스트에 담은 자리예요"} disabled={isBusy || !canAddBucket} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
@@ -628,7 +628,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
 
 const ADD_CHOICES: { kind: "flag" | "food" | "bucket"; label: string; hint: string; Icon: TIcon }[] = [
   { kind: "flag", label: "깃발 꽂기", hint: "이름과 메모를 적어 지도에 꽂아요", Icon: FlagIcon },
-  { kind: "food", label: "먹도감에 담기", hint: "여기서 먹었거나 먹고 싶은 음식을 담아요", Icon: FoodBookIcon },
+  { kind: "food", label: "먹도감에 추가하기", hint: "여기서 먹었거나 먹고 싶은 음식을 추가해요", Icon: FoodBookIcon },
   { kind: "bucket", label: "버킷리스트에 담기", hint: "같이 가 보고 싶은 곳으로 담아요", Icon: BucketIcon },
 ];
 
@@ -656,7 +656,7 @@ interface IPlaceDialogProps {
   picked: IPlace;
 }
 
-/** 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감이나 버킷리스트에 담을지 고른다 */
+/** 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다 */
 export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));

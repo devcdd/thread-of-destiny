@@ -61,7 +61,7 @@ export const BucketEditor = ({
   const isBusy = saveMutation.isPending || deleteMutation.isPending;
   const error = (saveMutation.error ?? deleteMutation.error ?? showFlagMutation.error)?.message;
   const [isConfirming, setIsConfirming] = useState(false);
-  // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 담는다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
+  // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 추가한다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
   const [wantsFood, setWantsFood] = useState(false);
   const offersFood = canAddFood && !item?.food && categories.includes("eat");
   const addsFood = wantsFood && offersFood;
@@ -94,7 +94,7 @@ export const BucketEditor = ({
         onSuccess: saved => {
           onSaved?.(saved);
           const notes: string[] = [];
-          if (saved.foodAdded) notes.push("먹도감에도 담았어요.");
+          if (saved.foodAdded) notes.push("먹도감에도 추가했어요.");
           else if (saved.foodAdded === false) {
             notes.push(saved.food ? `먹도감의 ${josa(saved.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
           }
@@ -199,7 +199,7 @@ export const BucketEditor = ({
             </label>
             {addsFood && (
               <label className="flex flex-col gap-1.5">
-                <span className="sr-only">먹도감에 담을 음식 이름</span>
+                <span className="sr-only">먹도감에 추가할 음식 이름</span>
                 <input
                   autoFocus
                   value={foodName}
@@ -214,10 +214,10 @@ export const BucketEditor = ({
                   {knownFood?.bucket
                     ? "이미 다른 버킷리스트와 이은 음식이라 버킷리스트에만 담아요."
                     : knownFood
-                      ? "이미 먹도감에 있는 음식이라 새로 담지 않고 그 음식과 이어요."
+                      ? "이미 먹도감에 있는 음식이라 새로 추가하지 않고 그 음식과 이어요."
                       : similarFoods.length > 0
                         ? `먹도감에 비슷한 음식이 있어요: ${similarFoods.map(food => food.name).join(", ")}`
-                        : "먹도감에 먹을 음식으로 담고 이 버킷리스트와 이어요."}
+                        : "먹도감에 먹을 음식으로 추가하고 이 버킷리스트와 이어요."}
                 </span>
               </label>
             )}

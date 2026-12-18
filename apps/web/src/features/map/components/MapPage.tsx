@@ -754,7 +754,7 @@ export const MapPage = ({
   const isWide = useMediaQuery("(min-width: 640px)");
   // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [picked, setPicked] = useState<TPlacePick>();
-  // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 담고, id면 카드에서 고른 음식을 고친다.
+  // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 추가하고, id면 카드에서 고른 음식을 고친다.
   // 깃발 자리에서 열었으면 place가 그 자리다. 비슷한 기존 음식으로 넘어가도 들고 가서 그 음식을 이 자리에 붙인다.
   const [foodDraft, setFoodDraft] = useState<{ id: string; place?: IPlace } | { place: IPlace }>();
   // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
@@ -1106,7 +1106,7 @@ export const MapPage = ({
     }
   };
 
-  /** 깃발이 없는 자리는 첫 음식을 담은 사람, 음식도 없으면 첫 일정을 등록한 사람의 색으로 그린다 */
+  /** 깃발이 없는 자리는 첫 음식을 추가한 사람, 음식도 없으면 첫 일정을 등록한 사람의 색으로 그린다 */
   const placeColor = (place: IMapPlace) => {
     const isMine = place.flag ? place.flag.mine : (place.foods[0] ?? place.schedules[0])?.authorId === me.user.id;
     return place.flag?.color || (isMine ? colors.mine : colors.partner);
@@ -1958,7 +1958,7 @@ export const MapPage = ({
           onOpen={food => setFoodDraft(current => ({ id: food.id, ...(current?.place && { place: current.place }) }))}
           onClose={() => setFoodDraft(undefined)}
           onShowPlace={showFood}
-          // 지도에서 담거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
+          // 지도에서 추가하거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
           onSaved={food => {
             setSpot(undefined);
             showFood(food);

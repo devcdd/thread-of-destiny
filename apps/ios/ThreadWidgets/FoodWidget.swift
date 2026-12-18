@@ -41,14 +41,14 @@ struct FoodProvider: AppIntentTimelineProvider {
     }
 }
 
-/// 먹도감에 담은 음식 가운데 몇 개를 먹었는지와 오늘의 메뉴. 누르면 먹도감으로 간다.
+/// 먹도감에 추가한 음식 가운데 몇 개를 먹었는지와 오늘의 메뉴. 누르면 먹도감으로 간다.
 struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "FoodWidget", intent: FoodWidgetIntent.self, provider: FoodProvider()) { entry in
             FoodWidgetView(entry: entry).widgetCard(opens: entry.content.link("food", "/gifts/foods"))
         }
         .configurationDisplayName("먹도감")
-        .description("담은 음식 가운데 몇 개를 먹었는지와 오늘의 메뉴를 보여 줘요.")
+        .description("추가한 음식 가운데 몇 개를 먹었는지와 오늘의 메뉴를 보여 줘요.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
@@ -106,7 +106,7 @@ struct FoodWidgetView: View {
     }
 
     private func emptyText(_ foods: WidgetSummary.Foods) -> String {
-        foods.done > 0 ? text("food.allDone", "담은 음식을 다 먹었어요") : text("food.empty", "먹고 싶은 음식을 담아 보세요")
+        foods.done > 0 ? text("food.allDone", "추가한 음식을 다 먹었어요") : text("food.empty", "먹고 싶은 음식을 추가해 보세요")
     }
 
     private func emptyLine(_ foods: WidgetSummary.Foods) -> some View {
@@ -220,7 +220,7 @@ struct FoodWidgetView: View {
                 Text(text("food.slots", "/ {count}칸", ["count": "\(foods.todo + foods.done)"])).font(.hand(13)).foregroundStyle(Color.muted)
             }
             GaugeBar(value: ratio(foods), color: Self.green).padding(.vertical, 5)
-            Text(foods.todo > 0 ? text("food.left", "먹을 음식 {count}개 남았어요", ["count": "\(foods.todo)"]) : text("food.more", "먹을 음식을 더 담아 보세요"))
+            Text(foods.todo > 0 ? text("food.left", "먹을 음식 {count}개 남았어요", ["count": "\(foods.todo)"]) : text("food.more", "먹을 음식을 더 추가해 보세요"))
                 .font(.hand(12))
                 .foregroundStyle(Color.muted)
                 .lineLimit(1)

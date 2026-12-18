@@ -58,7 +58,7 @@ const nearestPlace = (places: readonly IMapPlace[], at: ILatLng) => {
 
 /**
  * 깃발마다 자리를 하나씩 만들고, 음식과 일정은 PAIR_METERS 안에서 가장 가까운 자리에 붙인다. 붙일 자리가 없으면 새 자리가 된다.
- * 한 가게에서 담은 음식이나 같은 곳의 일정이 여럿이어도 한 자리에 모인다
+ * 한 가게에서 추가한 음식이나 같은 곳의 일정이 여럿이어도 한 자리에 모인다
  */
 export const groupMapPlaces = (flags: readonly IMapFlag[], foods: readonly TPlacedFood[], schedules: readonly TPlacedSchedule[] = []): IMapPlace[] => {
   const places: IMapPlace[] = flags.map(flag => ({ key: `flag-${flag.id}`, lat: flag.lat, lng: flag.lng, flag, foods: [], schedules: [], buckets: [] }));
@@ -87,7 +87,7 @@ export const placeName = (place: IMapPlace) => place.flag?.name ?? place.foods[0
 
 export const placeAddress = (place: IMapPlace) => place.flag?.address ?? place.foods[0]?.place.address ?? place.schedules[0]?.place.address ?? "";
 
-/** 이 자리에 음식이나 버킷리스트를 더 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 버킷리스트를 그 깃발과 잇는다 */
+/** 이 자리에 음식을 추가하거나 버킷리스트에 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 버킷리스트를 그 깃발과 잇는다 */
 export const placeOf = (place: IMapPlace): IPlace => ({ label: placeName(place), address: placeAddress(place), lat: place.lat, lng: place.lng });
 
 /** 갔던 곳으로 표시했거나 거기서 같이 먹은 음식이 있는 자리 */
