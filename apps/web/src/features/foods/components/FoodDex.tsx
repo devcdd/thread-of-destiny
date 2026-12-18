@@ -18,6 +18,7 @@ import {
 } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa } from "@/shared/lib/josa";
 import { useDeleteFoodMutation, useDeleteFoodPhotoMutation, useSaveFoodMutation, useShowFoodOnMapMutation, useUploadFoodPhotoMutation } from "@/features/foods/mutations";
 import { useFoods } from "@/features/foods/queries";
@@ -301,12 +302,20 @@ export const FoodEditor = ({
 }) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(item?.name ?? "");
-  const [memo, setMemo] = useState(item?.memo ?? "");
-  const [categories, setCategories] = useState<TFoodCategory[]>(item?.categories ?? []);
-  const [place, setPlace] = useState<IPlace | null>(initialPlace ?? item?.place ?? null);
-  const [status, setStatus] = useState<"wish" | "eaten">(item?.eatenOn ? "eaten" : "wish");
-  const [eatenOn, setEatenOn] = useState(item?.eatenOn ?? today);
+  const [initial] = useState(() => ({
+    name: item?.name ?? "",
+    memo: item?.memo ?? "",
+    categories: item?.categories ?? [],
+    place: initialPlace ?? item?.place ?? null,
+    status: item?.eatenOn ? ("eaten" as const) : ("wish" as const),
+    eatenOn: item?.eatenOn ?? today,
+  }));
+  const [name, setName] = useState(initial.name);
+  const [memo, setMemo] = useState(initial.memo);
+  const [categories, setCategories] = useState<TFoodCategory[]>(initial.categories);
+  const [place, setPlace] = useState<IPlace | null>(initial.place);
+  const [status, setStatus] = useState<"wish" | "eaten">(initial.status);
+  const [eatenOn, setEatenOn] = useState(initial.eatenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 담지 않고 그 음식을 고친다.
@@ -334,6 +343,15 @@ export const FoodEditor = ({
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
   const canSave = cleanFoodName(name) !== "" && !isDuplicate && (!isEaten || eatenOn !== "") && !isBusy && !isConverting;
+  const isDirty =
+    name !== initial.name ||
+    memo !== initial.memo ||
+    categories.join() !== initial.categories.join() ||
+    place !== initial.place ||
+    status !== initial.status ||
+    eatenOn !== initial.eatenOn ||
+    picked !== undefined ||
+    isPhotoRemoved;
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -396,7 +414,7 @@ export const FoodEditor = ({
 
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
-    <Modal label={item ? "음식 고치기" : "새 음식"} title={item ? "음식 고치기" : "먹도감에 담기"} dismissible={!isViewing} onClose={onClose}>
+    <Modal label={item ? "음식 고치기" : "새 음식"} title={item ? "음식 고치기" : "먹도감에 담기"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -442,10 +460,11 @@ export const FoodEditor = ({
               autoFocus={!item}
               value={name}
               maxLength={NAME_MAX}
-              enterKeyHint="done"
+              enterKeyHint="next"
               placeholder="예: 마라탕"
               autoComplete="off"
               onChange={event => setName(event.target.value)}
+              onKeyDown={focusNextOnEnter}
               className={FIELD}
             />
           </label>
@@ -472,9 +491,10 @@ export const FoodEditor = ({
           <input
             value={memo}
             maxLength={MEMO_MAX}
-            enterKeyHint="done"
+            enterKeyHint="next"
             placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
             onChange={event => setMemo(event.target.value)}
+            onKeyDown={focusNextOnEnter}
             className={FIELD}
           />
         </label>

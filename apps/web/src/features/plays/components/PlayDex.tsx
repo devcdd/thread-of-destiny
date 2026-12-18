@@ -35,6 +35,7 @@ import { isSuperPremium } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
+import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
@@ -331,7 +332,7 @@ const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none plac
 const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today: string; onClose: () => void; onPick: (seenOn: string) => void }) => {
   const [seenOn, setSeenOn] = useState(today);
   return (
-    <Modal label="언제 보셨어요?" title="언제 보셨어요?" onClose={onClose}>
+    <Modal label="언제 보셨어요?" title="언제 보셨어요?" isDirty={seenOn !== today} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -358,11 +359,18 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
 const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [category, setCategory] = useState<TPlayCategory>(item?.category ?? "movie");
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [memo, setMemo] = useState(item?.memo ?? "");
-  const [status, setStatus] = useState<"wish" | "seen">(item && item.seenOn === null ? "wish" : "seen");
-  const [seenOn, setSeenOn] = useState(item?.seenOn ?? today);
+  const [initial] = useState(() => ({
+    category: item?.category ?? ("movie" as const),
+    title: item?.title ?? "",
+    memo: item?.memo ?? "",
+    status: item && item.seenOn === null ? ("wish" as const) : ("seen" as const),
+    seenOn: item?.seenOn ?? today,
+  }));
+  const [category, setCategory] = useState<TPlayCategory>(initial.category);
+  const [title, setTitle] = useState(initial.title);
+  const [memo, setMemo] = useState(initial.memo);
+  const [status, setStatus] = useState<"wish" | "seen">(initial.status);
+  const [seenOn, setSeenOn] = useState(initial.seenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   // TMDB 검색에서 고른 영화나 시리즈의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
   const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
@@ -393,6 +401,15 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const posterUrl = picked?.url ?? tmdbPoster?.url ?? keptPoster?.url;
   const isSeen = status === "seen";
   const canSave = cleanPlayTitle(title) !== "" && (!isSeen || seenOn !== "") && !isBusy && !isConverting;
+  const isDirty =
+    category !== initial.category ||
+    title !== initial.title ||
+    memo !== initial.memo ||
+    status !== initial.status ||
+    seenOn !== initial.seenOn ||
+    picked !== undefined ||
+    tmdbPoster !== undefined ||
+    isPosterRemoved;
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -459,7 +476,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   };
 
   return (
-    <Modal label={item ? "놀도감 고치기" : "놀도감에 추가"} title={item ? "놀도감 고치기" : "놀도감에 추가"} onClose={onClose}>
+    <Modal label={item ? "놀도감 고치기" : "놀도감에 추가"} title={item ? "놀도감 고치기" : "놀도감에 추가"} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -501,13 +518,14 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               autoFocus={!item}
               value={title}
               maxLength={TITLE_MAX}
-              enterKeyHint={isMovieSearchOn ? "search" : "done"}
+              enterKeyHint={isMovieSearchOn ? "search" : "next"}
               placeholder={PLACEHOLDERS[category]}
               autoComplete="off"
               onChange={event => setTitle(event.target.value)}
-              // 영화나 시리즈 찾기를 쓸 수 있으면 엔터로 저장하지 않고 찾는다. 한글을 조합하는 중의 엔터는 글자를 끝내는 것이라 넘긴다.
+              // 영화나 시리즈 찾기를 쓸 수 있으면 엔터로 다음 칸에 가지 않고 찾는다.
               onKeyDown={event => {
-                if (!isMovieSearchOn || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                if (!isMovieSearchOn) return focusNextOnEnter(event);
+                if (!isEnterToHandle({ key: event.key, isComposing: event.nativeEvent.isComposing, keyCode: event.keyCode })) return;
                 event.preventDefault();
                 if (cleanPlayTitle(title) !== "") setMovieQuery(cleanPlayTitle(title));
               }}
@@ -530,9 +548,10 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
           <input
             value={memo}
             maxLength={MEMO_MAX}
-            enterKeyHint="done"
+            enterKeyHint="next"
             placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
             onChange={event => setMemo(event.target.value)}
+            onKeyDown={focusNextOnEnter}
             className={FIELD}
           />
         </label>
