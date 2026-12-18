@@ -19,13 +19,12 @@ const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] f
 const ScheduleFormPage = ({
   title,
   initial,
-  ownerLabel,
   ownerName,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
-  ownerLabel: string;
-  ownerName: string;
+  /** 상대가 등록한 일정이면 상대 이름 */
+  ownerName?: string;
 }) => {
   const [isDirty, setIsDirty] = useState(false);
   const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
@@ -39,7 +38,6 @@ const ScheduleFormPage = ({
       <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,calc(8rem-var(--kb,0px)))] sm:px-7">
         <ScheduleForm
           initial={initial}
-          ownerLabel={ownerLabel}
           ownerName={ownerName}
           hasHeading={false}
           onSaved={() => {
@@ -59,7 +57,7 @@ const ScheduleFormPage = ({
 export const NewSchedulePage = ({ day }: { day: string }) => {
   // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
   const [initial] = useState(() => emptySchedule(day));
-  return <ScheduleFormPage title="새 일정" initial={initial} ownerLabel="내 일정" ownerName="나" />;
+  return <ScheduleFormPage title="새 일정" initial={initial} />;
 };
 
 /** day는 그 일정이 걸친 날이다. 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
@@ -84,8 +82,7 @@ export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me:
       key={schedule.id}
       title="일정 고치기"
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
-      ownerLabel={isOwn ? "내 일정" : `${partnerName}의 일정`}
-      ownerName={isOwn ? "나" : partnerName}
+      ownerName={isOwn ? undefined : partnerName}
     />
   );
 };

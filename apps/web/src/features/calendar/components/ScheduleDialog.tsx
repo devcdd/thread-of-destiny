@@ -10,11 +10,14 @@ import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlac
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
+import { nativeApp } from "@/shared/lib/nativeApp";
+import { useAppInfo } from "@/shared/hooks/useAppInfo";
+import { useMe } from "@/features/account/queries";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -144,7 +147,6 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
 /** 일정을 새로 만들거나 고치는 폼. 팝업과 새 일정 화면이 같이 쓴다 */
 export const ScheduleForm = ({
   initial,
-  ownerLabel,
   ownerName,
   hasHeading = true,
   onSaved,
@@ -152,10 +154,8 @@ export const ScheduleForm = ({
   onDirtyChange,
 }: {
   initial: IScheduleInput & { id?: string; updatedAt?: string };
-  /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
-  ownerLabel: string;
-  /** 함께하는 일정이 아닐 때 알림을 받는 사람. 내 일정이면 "나"다 */
-  ownerName: string;
+  /** 상대가 등록한 일정이면 상대 이름. 내 일정이나 새 일정이면 비운다 */
+  ownerName?: string;
   /** 폼 위에 "새 일정" 제목을 그릴지. 화면 머리에 제목이 따로 있으면 끈다 */
   hasHeading?: boolean;
   onSaved: () => void;
@@ -181,6 +181,9 @@ export const ScheduleForm = ({
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(!initial.startTime);
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
+  const isMineToRemind = form.together || ownerName === undefined;
+  const isReminderMuted = useMe().data?.pushMuted?.includes("reminder") ?? false;
+  const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
 
@@ -234,7 +237,7 @@ export const ScheduleForm = ({
       <Segmented
         options={[
           { id: "together", label: "함께하는 일정" },
-          { id: "own", label: ownerLabel },
+          { id: "own", label: ownerName ? `${ownerName}의 일정` : "내 일정" },
         ]}
         value={form.together ? "together" : "own"}
         onChange={value => set({ together: value === "together" })}
@@ -392,8 +395,24 @@ export const ScheduleForm = ({
       </Label>
       {form.remindMinutes !== null && (
         <p className="-mt-1.5 text-[0.8rem] break-keep text-muted">
-          {form.together ? "두 사람 모두" : `${ownerName}만`} 받아요.
+          {form.together ? "두 사람 모두" : `${ownerName ?? "나"}만`} 받아요.
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
+        </p>
+      )}
+      {form.remindMinutes !== null && isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
+        <p className="-mt-1.5 text-[0.8rem] break-keep text-thread">
+          {isReminderMuted
+            ? "설정의 알림에서 일정 알림을 꺼 둬서 나는 이 알림을 받지 않아요."
+            : "이 기기의 알림이 꺼져 있어서 이 기기로는 알림이 오지 않아요."}
+          {!isReminderMuted && (
+            <button
+              type="button"
+              onClick={() => void nativeApp.openSettings("notifications")}
+              className={cx("ml-1 font-bold underline underline-offset-2", TAP_AREA_Y)}
+            >
+              기기 알림 설정 열기
+            </button>
+          )}
         </p>
       )}
       <SchedulePlacesField
@@ -563,7 +582,6 @@ export const ScheduleDialog = ({
   const [isEditing, setIsEditing] = useState(!schedule);
   const [isDirty, setIsDirty] = useState(false);
   const isOwn = !schedule || schedule.authorId === viewerId;
-  const ownerLabel = isOwn ? "내 일정" : `${authorOf(schedule.authorId).name}의 일정`;
   return (
     <Modal
       label={schedule ? schedule.title : "새 일정"}
@@ -583,8 +601,7 @@ export const ScheduleDialog = ({
       ) : (
         <ScheduleForm
           initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
-          ownerLabel={ownerLabel}
-          ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
+          ownerName={isOwn ? undefined : authorOf(schedule.authorId).name}
           onSaved={onClose}
           onCancel={
             schedule
