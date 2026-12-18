@@ -4,7 +4,8 @@ import { listStatusOf } from "@/features/questions/questionStatus";
 import { navigate } from "@/app/router";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Button, cx, PersonDots, PinIcon } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
+import { Button, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
 
 const TABS = [
@@ -31,7 +32,6 @@ export const DecideList = ({
   }, [query]);
   const questionsQuery = useQuestions(searched, archived);
   const questions = questionsQuery.data;
-  const error = questionsQuery.error?.message;
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -41,9 +41,11 @@ export const DecideList = ({
       <div className="flex gap-2">
         <input
           data-search
+          type="search"
           value={query}
           enterKeyHint="search"
           placeholder="질문이나 선택지로 찾기"
+          aria-label="질문이나 선택지로 찾기"
           onChange={event => setQuery(event.target.value)}
           className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
@@ -61,6 +63,7 @@ export const DecideList = ({
             onClick={() => navigate(tab.path, { replace: true })}
             className={cx(
               "rounded-full px-3.5 py-1.5 text-[0.9rem]",
+              TAP_AREA_Y,
               tab.archived === archived ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
             )}
           >
@@ -68,8 +71,7 @@ export const DecideList = ({
           </button>
         ))}
       </div>
-      {error && <p className="mt-4 text-center text-thread">{error}</p>}
-      {questions === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
+      {questions === undefined && <LoadState query={questionsQuery} />}
       {questions?.length === 0 && (
         <p className="py-16 text-center text-muted">
           {query ? "찾는 질문이 없어요" : archived ? "보관한 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}
