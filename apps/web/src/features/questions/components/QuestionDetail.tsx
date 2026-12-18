@@ -25,6 +25,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
+import { revealHintOf } from "@/features/questions/questionStatus";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 
@@ -167,11 +168,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const asksMyAnswer = !q.mine && q.canChange && isJustCreatedQuestion(q.id);
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
-  const waitingText = (() => {
-    if (q.revealed) return undefined;
-    if (!q.mineAnswered) return `답하면 ${partner.nickname}의 답도 열려요.`;
-    return `${josa(partner.nickname, "이", "가")} 답하면 서로의 답이 열려요.`;
-  })();
+  const waitingText = revealHintOf(q, partner.nickname);
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -236,7 +233,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             })}
             {pendingOption && (
               <li className="mt-1 flex flex-wrap items-center justify-end gap-1">
-                <span className="mr-auto text-[0.85rem] break-keep text-muted">정하면 서로의 답이 열려요.</span>
+                <span className="mr-auto text-[0.85rem] break-keep text-muted">정하면 서로의 답이 열리고, 그 뒤에는 바꿀 수 없어요.</span>
                 <Button variant="ghost" onClick={() => setPendingOptionId(undefined)}>
                   취소
                 </Button>
@@ -350,6 +347,9 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           </div>
         )}
 
+        {!q.canChange && (
+          <p className="mt-4 border-t border-dashed border-line pt-3 text-[0.9rem] break-keep text-muted">서로 답을 확인해서 이제 바꿀 수 없어요.</p>
+        )}
         {(waitingText || !q.partnerAnswered) && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-[0.9rem] text-muted">
             <span>{waitingText ?? `${josa(partner.nickname, "이", "가")} 아직 답하지 않았어요.`}</span>
