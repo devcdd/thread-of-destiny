@@ -10,6 +10,7 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
+import { GiftViewTabs } from "./GiftViewTabs";
 
 const goBack = goBackOr("/gifts");
 
@@ -19,7 +20,7 @@ interface IColors {
 }
 
 /**
- * 상대에게 받은 선물을 종류별로 모아 보고, 받은 순서대로 늘어놓는다. 종류를 누르면 그 선물만 본다.
+ * 선물 화면의 내 선물함. 상대에게 받은 선물을 종류별로 모아 보고, 받은 순서대로 늘어놓는다. 종류를 누르면 그 선물만 본다.
  * 선물 하나를 누르면 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 쓴 선물은 여기서 빠지고, 보낸 사람에게는 알리지 않는다.
  * 아래에는 두 사람이 주고받은 기록을 둔다
  */
@@ -46,13 +47,14 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="내 선물함" onBack={goBack} />
+        <BackTitle title="선물" onBack={goBack} />
       </PageHeader>
+      <GiftViewTabs view="box" />
       {!received || !catalog ? (
         <p className={cx("py-16 text-center", receivedQuery.error ? "text-thread" : "text-muted")}>{receivedQuery.error?.message ?? "불러오는 중"}</p>
       ) : (
         <>
-          <p className="mt-1 px-1 text-[0.9rem] text-muted">
+          <p className="px-1 text-[0.9rem] text-muted">
             {partnerName}님에게 받은 선물 <span className="font-bold text-ink tabular-nums">{received.length}</span>개
           </p>
           <ul className="mt-3 grid grid-cols-4 gap-2 empty:hidden">

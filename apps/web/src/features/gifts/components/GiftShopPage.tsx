@@ -7,8 +7,10 @@ import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
+import { GiftViewTabs } from "./GiftViewTabs";
+import { PASS_SHOP_ID, PassShop } from "./PassShop";
 
 const goBack = goBackOr("/gifts");
 
@@ -19,7 +21,7 @@ interface IColors {
   partner: string;
 }
 
-/** 선물 상점. 실타래로 선물을 골라 상대에게 보낸다 */
+/** 선물 화면의 상점. 실타래로 선물을 골라 상대에게 보내고, 아래에서 이용권을 산다 */
 export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const giftsQuery = useGifts();
   const data = giftsQuery.data;
@@ -29,16 +31,30 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="선물 상점" onBack={goBack} />
+        <BackTitle title="선물" onBack={goBack} />
       </PageHeader>
+      <GiftViewTabs view="shop" />
       {!data ? (
         <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
       ) : (
         <>
-          <p className="mt-1 flex items-center gap-1.5 px-1 text-[0.9rem] text-muted">
-            <YarnIcon className="size-4" />
-            지금 실타래 <span className="font-bold text-ink tabular-nums">{formatNumber(data.points)}</span>개
-          </p>
+          <div className="flex items-center justify-between gap-2 px-1 text-[0.9rem] text-muted">
+            <p className="flex items-center gap-1.5">
+              <YarnIcon className="size-4" />
+              지금 실타래 <span className="font-bold text-ink tabular-nums">{formatNumber(data.points)}</span>개
+            </p>
+            {/* 이용권은 선물 목록 맨 아래에 있어서 바로 내려가는 길을 둔다. */}
+            <button
+              type="button"
+              onClick={() => document.getElementById(PASS_SHOP_ID)?.scrollIntoView({ behavior: "smooth" })}
+              className="-my-2 flex shrink-0 items-center py-2 font-bold text-thread active:opacity-60"
+            >
+              이용권
+              <span className="rotate-90">
+                <ChevronIcon direction="right" />
+              </span>
+            </button>
+          </div>
           {groupGifts(data.catalog).map(group => (
             <section key={group.name} className="mt-5 first-of-type:mt-3">
               {group.name && <h2 className="px-1 font-bold">{group.name}</h2>}
@@ -65,6 +81,7 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
             받은 선물을 {partnerName}님이 쓰면 {partnerName}님이 키우는 내 캐릭터에 애정 경험치가 쌓여요.
           </p>
+          <PassShop points={data.points} pass={me.passes && data.passPrice ? { price: data.passPrice, left: me.passes.left } : undefined} />
         </>
       )}
       {picked && data && (
