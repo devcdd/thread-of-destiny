@@ -8,6 +8,7 @@ import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
+import { LoadState } from "@/shared/ui/LoadState";
 
 const webcalOf = (url: string) => url.replace(/^https?:/, "webcal:");
 
@@ -84,8 +85,9 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
       <p className="text-[0.9rem] break-keep text-muted">
         구독해 두면 휴대폰 캘린더가 우리 일정과 기념일을 몇 시간마다 알아서 받아 가요. 주소를 아는 사람은 누구나 볼 수 있으니 둘만 간직해 주세요.
       </p>
-      {feed.isPending ? (
-        <p className="mt-4 text-center text-muted">불러오는 중</p>
+      {/* 주소를 받지 못했을 때 만들기 버튼을 보이면, 누르는 순간 쓰던 주소가 막혀 두 사람의 구독이 말없이 멈춘다. */}
+      {!feed.data ? (
+        <LoadState query={feed} className="mt-4 py-6" />
       ) : url ? (
         <div className="mt-4 flex flex-col gap-3">
           <label className="flex items-center gap-2 text-[0.9rem]">
@@ -163,7 +165,7 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
           </Button>
         </div>
       )}
-      {(error ?? feed.error?.message) && <p className="mt-3 text-[0.85rem] text-thread">{error ?? feed.error?.message}</p>}
+      {error && <p className="mt-3 text-[0.85rem] text-thread">{error}</p>}
     </Modal>
   );
 };
