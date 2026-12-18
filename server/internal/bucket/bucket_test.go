@@ -3,11 +3,13 @@ package bucket
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/food"
@@ -247,5 +249,56 @@ func TestBucketUpdateLinksFood(t *testing.T) {
 
 	if code, _ := bucketRequest(t, a, me, http.MethodPut, other.ID, `{"title":"라멘 맛집 도장깨기","categories":["do"],"foodName":"츠케멘"}`); code != http.StatusBadRequest {
 		t.Fatalf("먹기를 끈 버킷리스트는 먹도감에 담지 못해야 한다: %d", code)
+	}
+}
+
+func TestBucketDoneRestore(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	doneNotes := func() int {
+		t.Helper()
+		a.Notifying.Wait()
+		var n int
+		if err := a.DB.QueryRow(ctx, `select count(*) from inbox_items where title like '%이뤘어요'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	restore := func(u core.User, id string, doneAt time.Time, doneBy string) (int, bucketSaved) {
+		t.Helper()
+		return bucketRequest(t, a, u, http.MethodPatch, id, fmt.Sprintf(`{"done":true,"doneAt":%q,"doneBy":%q}`, doneAt.Format(time.RFC3339Nano), doneBy))
+	}
+
+	_, item := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"한라산 오르기","categories":["do"]}`)
+	_, done := bucketRequest(t, a, partner, http.MethodPatch, item.ID, `{"done":true}`)
+	if done.DoneAt == nil || done.DoneBy == nil || *done.DoneBy != partner.ID || doneNotes() != 1 {
+		t.Fatalf("체크한 사람과 때를 적고 한 번 알려야 한다: %+v", done.bucketItem)
+	}
+	if _, undone := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":false}`); undone.DoneAt != nil || undone.DoneBy != nil {
+		t.Fatalf("체크를 풀면 때와 사람을 비워야 한다: %+v", undone.bucketItem)
+	}
+
+	code, restored := restore(me, item.ID, *done.DoneAt, partner.ID)
+	if code != http.StatusOK || restored.DoneAt == nil || !restored.DoneAt.Equal(*done.DoneAt) || restored.DoneBy == nil || *restored.DoneBy != partner.ID {
+		t.Fatalf("되돌리면 풀기 전의 때와 사람을 그대로 적어야 한다: %d %+v", code, restored.bucketItem)
+	}
+	if n := doneNotes(); n != 1 {
+		t.Fatalf("되돌릴 때는 이뤘다고 다시 알리지 않아야 한다: %d", n)
+	}
+
+	bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":false}`)
+	_, again := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":true}`)
+	if code, kept := restore(partner, item.ID, *done.DoneAt, partner.ID); code != http.StatusOK || !kept.DoneAt.Equal(*again.DoneAt) || *kept.DoneBy != me.ID {
+		t.Fatalf("그사이 다시 체크했으면 그 기록을 그대로 둬야 한다: %d %+v", code, kept.bucketItem)
+	}
+
+	bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":false}`)
+	stranger := newTestUser(t, a)
+	if code, _ := restore(me, item.ID, *done.DoneAt, stranger.ID); code != http.StatusBadRequest {
+		t.Fatalf("커플이 아닌 사람으로는 되돌리지 못해야 한다: %d", code)
+	}
+	if code, _ := restore(me, item.ID, time.Now().Add(time.Hour), me.ID); code != http.StatusBadRequest {
+		t.Fatalf("앞날로는 되돌리지 못해야 한다: %d", code)
 	}
 }

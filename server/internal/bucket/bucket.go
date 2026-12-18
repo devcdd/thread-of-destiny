@@ -299,9 +299,12 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 
 // PUT /api/bucket/{id}/done — done이 true면 지금 사용자가 다 한 것으로 적고, false면 되돌린다.
 // 이미 다 한 것을 다시 체크하면 처음 한 때와 사람을 그대로 두고 알림도 다시 보내지 않는다.
+// 체크를 푼 것을 되돌릴 때는 doneAt과 doneBy에 풀기 전 값을 같이 보낸다. 그 값을 그대로 다시 적고 알림은 보내지 않는다.
 func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Done bool `json:"done"`
+		Done   bool       `json:"done"`
+		DoneAt *time.Time `json:"doneAt"`
+		DoneBy *string    `json:"doneBy"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -313,9 +316,12 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 		changed bool
 		err     error
 	)
-	if body.Done {
+	switch {
+	case body.Done && body.DoneAt != nil:
+		item, err = a.restoreBucketDone(ctx, r.PathValue("id"), u, *body.DoneAt, body.DoneBy)
+	case body.Done:
 		item, changed, err = a.markBucketDone(ctx, r.PathValue("id"), u)
-	} else {
+	default:
 		item, err = scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = null, done_by = null
 			where id::text = $1 and couple_id = $2 returning *`), r.PathValue("id"), u.CoupleID))
 	}
@@ -337,8 +343,36 @@ func (a *Service) markBucketDone(ctx context.Context, id string, u core.User) (b
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return item, false, err
 	}
-	item, err = scanBucket(a.DB.QueryRow(ctx, `select `+bucketCols+` from bucket_items b`+bucketLinks+` where b.id::text = $1 and b.couple_id = $2`, id, u.CoupleID))
+	item, err = a.bucketByID(ctx, id, u)
 	return item, false, err
+}
+
+func (a *Service) bucketByID(ctx context.Context, id string, u core.User) (bucketItem, error) {
+	return scanBucket(a.DB.QueryRow(ctx, `select `+bucketCols+` from bucket_items b`+bucketLinks+` where b.id::text = $1 and b.couple_id = $2`, id, u.CoupleID))
+}
+
+// restoreBucketDone은 체크를 풀기 전의 doneAt과 doneBy를 다시 적는다. doneBy는 탈퇴해서 비었으면 nil이다.
+// 그사이 누가 다시 체크했으면 그 기록을 그대로 둔다.
+func (a *Service) restoreBucketDone(ctx context.Context, id string, u core.User, doneAt time.Time, doneBy *string) (bucketItem, error) {
+	// 기기 시계가 조금 빠를 수 있어서 1분까지는 받는다.
+	if doneAt.After(a.Now().Add(time.Minute)) {
+		return bucketItem{}, httpx.Error(http.StatusBadRequest, "이룬 때가 올바르지 않아요")
+	}
+	if doneBy != nil {
+		var isMember bool
+		if err := a.DB.QueryRow(ctx, `select exists (select 1 from users where id::text = $1 and couple_id = $2)`, *doneBy, u.CoupleID).Scan(&isMember); err != nil {
+			return bucketItem{}, err
+		}
+		if !isMember {
+			return bucketItem{}, httpx.Error(http.StatusBadRequest, "이룬 사람이 올바르지 않아요")
+		}
+	}
+	item, err := scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = $3, done_by = $4::uuid
+		where id::text = $1 and couple_id = $2 and done_at is null returning *`), id, u.CoupleID, doneAt, doneBy))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a.bucketByID(ctx, id, u)
+	}
+	return item, err
 }
 
 // DELETE /api/bucket/{id} — 이은 먹도감 음식과 깃발은 지우지 않고 남긴다.

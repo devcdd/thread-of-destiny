@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
 import { BUCKET_CATEGORIES, filterBucket, type TBucketFilter } from "@/features/bucket/bucket";
 import { formatRelativeTime } from "@/shared/lib/dates";
+import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
@@ -28,6 +29,33 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
   // undefined면 닫혀 있고, null이면 새로 만들고, 항목이면 그 항목을 고친다.
   const [editing, setEditing] = useState<IBucketItem | null>();
   const people = { myId, partnerName, colors };
+  const toast = useToast();
+  // 체크를 풀면 줄이 이룬 것에서 할 것으로 옮겨 가며 새로 그려져서, 되돌리기가 줄보다 오래 살게 목록에서 부른다.
+  const doneMutation = useSetBucketDoneMutation();
+  const toggleDone = (item: IBucketItem) => {
+    const wasDone = item.doneAt !== null;
+    haptic(wasDone ? "light" : "success");
+    doneMutation.mutate(
+      { id: item.id, done: !wasDone },
+      {
+        onSuccess: () => {
+          if (!wasDone) {
+            toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
+            return;
+          }
+          const restore = { doneAt: item.doneAt!, doneBy: item.doneBy };
+          toast("체크를 풀었어요. 누르면 되돌려요", "light", undefined, () =>
+            doneMutation.mutate(
+              { id: item.id, done: true, restore },
+              { onSuccess: () => toast("되돌렸어요"), onError: reason => toast(errorText(reason), "error") },
+            ),
+          );
+        },
+        onError: reason => toast(errorText(reason), "error"),
+      },
+    );
+  };
+  const isToggling = (item: IBucketItem) => doneMutation.isPending && doneMutation.variables.id === item.id;
 
   const shown = items && filterBucket(items, filter);
   const open = shown?.filter(item => !item.doneAt) ?? [];
@@ -70,11 +98,11 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
           {filter === "all" ? `${josa(partnerName, "과", "와")} 같이 하고 싶은 걸 하나씩 모아 봐요.` : "이 카테고리에는 아직 없어요."}
         </p>
       )}
-      {open.length > 0 && <BucketGroup items={open} people={people} onEdit={setEditing} />}
+      {open.length > 0 && <BucketGroup items={open} people={people} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} />}
       {done.length > 0 && (
         <section className="mt-5">
           <h2 className="mb-1.5 px-1 text-[0.85rem] font-bold text-muted">이룬 것 {done.length}</h2>
-          <BucketGroup items={done} people={people} onEdit={setEditing} />
+          <BucketGroup items={done} people={people} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} />
         </section>
       )}
       {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} />}
@@ -83,11 +111,23 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
 };
 
 /** 카드 한 장 안에 줄을 나눠 담는다 */
-const BucketGroup = ({ items, people, onEdit }: { items: IBucketItem[]; people: TPeople; onEdit: (item: IBucketItem) => void }) => (
+const BucketGroup = ({
+  items,
+  people,
+  isToggling,
+  onToggle,
+  onEdit,
+}: {
+  items: IBucketItem[];
+  people: TPeople;
+  isToggling: (item: IBucketItem) => boolean;
+  onToggle: (item: IBucketItem) => void;
+  onEdit: (item: IBucketItem) => void;
+}) => (
   <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
     {items.map(item => (
       <li key={item.id}>
-        <BucketRow item={item} people={people} onEdit={() => onEdit(item)} />
+        <BucketRow item={item} people={people} isToggling={isToggling(item)} onToggle={() => onToggle(item)} onEdit={() => onEdit(item)} />
       </li>
     ))}
   </ul>
@@ -104,25 +144,22 @@ const CategoryChips = ({ categories }: { categories: TBucketCategory[] }) => (
   </span>
 );
 
-const BucketRow = ({ item, people, onEdit }: { item: IBucketItem; people: TPeople; onEdit: () => void }) => {
-  const toast = useToast();
-  const doneMutation = useSetBucketDoneMutation();
+const BucketRow = ({
+  item,
+  people,
+  isToggling,
+  onToggle,
+  onEdit,
+}: {
+  item: IBucketItem;
+  people: TPeople;
+  isToggling: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+}) => {
   const isDone = Boolean(item.doneAt);
   const authorColor = item.authorId === people.myId ? people.colors.mine : people.colors.partner;
   const doneByName = item.doneBy === people.myId ? "내가" : josa(people.partnerName, "이", "가");
-
-  const toggle = () => {
-    haptic(isDone ? "light" : "success");
-    doneMutation.mutate(
-      { id: item.id, done: !isDone },
-      {
-        onSuccess: () => {
-          if (!isDone) toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
-        },
-        onError: reason => toast(reason.message, "error"),
-      },
-    );
-  };
 
   return (
     <div className="flex items-center gap-2.5 py-2.5 pr-3.5 pl-3">
@@ -131,8 +168,8 @@ const BucketRow = ({ item, people, onEdit }: { item: IBucketItem; people: TPeopl
         role="checkbox"
         aria-checked={isDone}
         aria-label={isDone ? `${item.title} 이룬 것 되돌리기` : `${item.title} 이뤘어요`}
-        disabled={doneMutation.isPending}
-        onClick={toggle}
+        disabled={isToggling}
+        onClick={onToggle}
         className={cx(
           "relative flex size-5 shrink-0 items-center justify-center rounded-full border-2 after:absolute after:-inset-3 active:opacity-60",
           isDone ? "border-thread bg-thread text-paper" : "border-line hover:border-ink/40",

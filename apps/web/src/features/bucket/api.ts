@@ -54,7 +54,8 @@ export const createBucket = (input: { title: string; categories: TBucketCategory
 export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace | null }) =>
   request<TBucketSaved>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
-export const setBucketDone = (id: string, done: boolean) =>
-  request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done }) });
+/** 체크를 푼 것을 되돌릴 때는 restore에 풀기 전 값을 넘긴다. 서버가 그 값을 그대로 다시 적고 상대에게 알리지 않는다 */
+export const setBucketDone = (id: string, done: boolean, restore?: { doneAt: string; doneBy: string | null }) =>
+  request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done, ...restore }) });
 
 export const deleteBucket = (id: string) => request<void>(`/api/bucket/${id}`, { method: "DELETE" });
