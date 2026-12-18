@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
-import { rememberViewportHeight } from "@/shared/lib/keyboard";
+import { isTextField, rememberViewportHeight } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
 import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
 import { closeOverlay, isOverlayOpen, openOverlay, subscribeOverlays, topOverlay, type IOverlay, type TOverlayKind } from "@/shared/lib/overlays";
@@ -151,15 +151,24 @@ export const useIsOverlayOpen = () => useSyncExternalStore(subscribeOverlays, is
 /** 맨 위 팝업의 종류. 열린 팝업이 없으면 undefined다 */
 export const useTopOverlay = () => useSyncExternalStore(subscribeOverlays, () => topOverlay()?.kind);
 
+/** 패널 안 입력칸에 초점이 있으면 그 입력칸 */
+const focusedFieldIn = (panel: HTMLElement | null) => {
+  const focused = document.activeElement;
+  return panel && isTextField(focused) && panel.contains(focused) ? focused : undefined;
+};
+
 /**
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
- * 입력 중인 창은 dismissible을 false로 넘겨서 바깥 탭이나 Esc로 쓰던 내용이 사라지지 않게 한다
+ * 키보드가 올라온 채 바깥을 누르면 키보드만 내리고 닫지 않는다. 앱은 키보드 완료 막대를 없애서 바깥을 눌러 키보드를 내리는데, 그 탭에 창까지 닫히면 쓰던 내용이 사라진다.
+ * 쓰던 내용이 있으면 isDirty를 넘긴다. 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼은 버릴지 묻는다.
+ * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다
  */
 export const Modal = ({
   label,
   title,
   onClose,
   dismissible = true,
+  isDirty = false,
   children,
   className,
 }: {
@@ -167,6 +176,7 @@ export const Modal = ({
   title?: ReactNode;
   onClose: () => void;
   dismissible?: boolean;
+  isDirty?: boolean;
   children: ReactNode;
   className?: string;
 }) => {
@@ -181,44 +191,114 @@ export const Modal = ({
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);
-  useEscapeKey(onClose, dismissible, overlay);
+  const closesOutside = dismissible && !isDirty;
+  useEscapeKey(onClose, closesOutside, overlay);
+  const [isAskingDiscard, setIsAskingDiscard] = useState(false);
+  // 터치에서는 mousedown이 손을 뗀 뒤에 와서, 그 사이 watchKeyboardDismiss가 입력칸을 이미 내려 둔다. 눌렀을 때 입력 중이었는지 따로 적는다.
+  const wasTypingRef = useRef(false);
   return (
-    <div
-      className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
-      onMouseDown={event => {
-        if (event.target === event.currentTarget && dismissible) onClose();
-      }}
-    >
+    <>
       <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal
-        aria-label={label}
-        tabIndex={-1}
-        className={cx(
-          // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다. 폭은 화면에 비례해서 넓히고 PC에서만 상한을 둔다.
-          "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
-          className,
-        )}
+        className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
+        onPointerDown={event => {
+          if (event.target === event.currentTarget) wasTypingRef.current = focusedFieldIn(panelRef.current) !== undefined;
+        }}
+        onMouseDown={event => {
+          if (event.target !== event.currentTarget) return;
+          const field = focusedFieldIn(panelRef.current);
+          if (wasTypingRef.current || field) {
+            wasTypingRef.current = false;
+            field?.blur();
+            return;
+          }
+          if (closesOutside) onClose();
+        }}
       >
-        {title !== undefined && (
-          <div className="flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5">
-            <h2 className="min-w-0 flex-1 pt-2 text-[1.1rem] leading-snug font-bold break-keep">{title}</h2>
-            <button
-              type="button"
-              aria-label="닫기"
-              onClick={onClose}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
-            >
-              <CloseIcon />
-            </button>
-          </div>
-        )}
-        <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5", title !== undefined && "pt-2")}>{children}</div>
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal
+          aria-label={label}
+          tabIndex={-1}
+          className={cx(
+            // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다. 폭은 화면에 비례해서 넓히고 PC에서만 상한을 둔다.
+            "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none",
+            className,
+          )}
+        >
+          {title !== undefined && (
+            <div className="flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5">
+              <h2 className="min-w-0 flex-1 pt-2 text-[1.1rem] leading-snug font-bold break-keep">{title}</h2>
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={isDirty ? () => setIsAskingDiscard(true) : onClose}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          )}
+          <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5", title !== undefined && "pt-2")}>{children}</div>
+        </div>
       </div>
-    </div>
+      {isAskingDiscard && (
+        <ConfirmPrompt
+          title="쓰던 내용을 버릴까요?"
+          description="이 창을 닫으면 쓰던 내용이 사라져요."
+          confirmLabel="버리기"
+          onConfirm={onClose}
+          onClose={() => setIsAskingDiscard(false)}
+        />
+      )}
+    </>
   );
 };
+
+export type TConfirmTone = "danger" | "neutral";
+
+/**
+ * ConfirmDialog가 그리는 창. 확인을 기다리는 동안의 상태와 실패는 ConfirmDialog가 맡아서, 화면에서는 ConfirmDialog를 쓴다.
+ * Modal의 버릴지 묻는 창도 이것을 써서, ConfirmDialog를 부르면 생기는 순환 import 없이 같은 모양을 낸다
+ */
+export const ConfirmPrompt = ({
+  title,
+  description,
+  confirmLabel,
+  tone = "danger",
+  isWorking = false,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: TConfirmTone;
+  isWorking?: boolean;
+  error?: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) => (
+  <Modal label={title} onClose={onClose}>
+    <h2 className="text-[1.1rem] font-bold">{title}</h2>
+    <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
+    {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+    <div className="mt-4 flex justify-end gap-1">
+      <Button variant="ghost" onClick={onClose}>
+        취소
+      </Button>
+      <Button
+        variant="primary"
+        disabled={isWorking}
+        onClick={onConfirm}
+        className={tone === "danger" ? "bg-thread hover:bg-thread/85 disabled:bg-thread/40" : undefined}
+      >
+        {confirmLabel}
+      </Button>
+    </div>
+  </Modal>
+);
 
 export const Avatar = ({
   user,

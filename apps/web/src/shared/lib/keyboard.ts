@@ -41,7 +41,8 @@ const subscribeViewport = (onChange: () => void) => {
 // data-keeps-keyboard는 글쓰기 본문의 여백처럼 눌러도 키보드를 내리지 않을 자리에 단다.
 const EDITABLE = "input, textarea, select, label, [contenteditable], [data-keeps-keyboard]";
 
-const isTextField = (element: Element | null): element is HTMLElement =>
+/** 화면 키보드를 올리는 입력칸인지 */
+export const isTextField = (element: Element | null): element is HTMLElement =>
   element instanceof HTMLTextAreaElement ||
   (element instanceof HTMLElement && element.isContentEditable) ||
   (element instanceof HTMLInputElement && !["checkbox", "radio", "file", "color", "range", "button", "submit"].includes(element.type));
