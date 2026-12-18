@@ -16,30 +16,24 @@ export const DailyQuestionCard = ({
 }) => {
   const body = (
     <>
-      <span className="flex w-full items-center justify-between gap-2">
-        <span className="text-[0.8rem] font-bold text-thread">{isToday ? "오늘의 질문" : "이 날의 질문"}</span>
-        {(hasAnswered || onAnswer) && (
-          <span className="flex items-center text-[0.8rem] text-muted">
-            {hasAnswered ? (onAnswer ? "답 고치기" : "답했어요") : "답하기"}
-            {onAnswer && (
-              <span className="-mr-1.5 flex">
-                <ChevronIcon direction="right" />
-              </span>
-            )}
-          </span>
-        )}
+      <span className="line-clamp-2 min-w-0 flex-1 text-[0.9rem] leading-snug break-keep">
+        <span className="font-bold text-thread">Q.</span>
+        <span className="sr-only">{isToday ? "오늘의 질문" : "이 날의 질문"}</span> {text}
       </span>
-      <span className="block text-[1.05rem] leading-snug font-bold break-keep">{text}</span>
+      {hasAnswered && <span className="shrink-0 text-[0.75rem] text-muted">답했어요</span>}
+      {onAnswer && (
+        <span className="-ml-1 flex shrink-0 text-muted">
+          <ChevronIcon direction="right" />
+        </span>
+      )}
     </>
   );
-  const className = "mb-3 flex w-full flex-col gap-1 rounded-3xl border border-line bg-card px-4 pt-3 pb-3.5 text-left";
+  const className = "mb-3 flex w-full items-center gap-2 rounded-2xl border border-line bg-card py-2 pr-2 pl-3.5 text-left";
   return onAnswer ? (
     <button type="button" onClick={onAnswer} className={cx(className, "hover:border-ink/30 active:opacity-60")}>
       {body}
     </button>
   ) : (
-    <section aria-label={isToday ? "오늘의 질문" : "이 날의 질문"} className={className}>
-      {body}
-    </section>
+    <section className={className}>{body}</section>
   );
 };

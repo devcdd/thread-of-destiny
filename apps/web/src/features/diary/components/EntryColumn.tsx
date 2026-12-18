@@ -502,10 +502,10 @@ export const EntryColumn = ({
     content = (
       <>
         {entry.answersQuestion && question && (
-          <div className="mb-2.5 rounded-2xl bg-thread/10 px-3 py-2">
-            <p className="text-[0.78rem] font-bold text-thread">{isToday ? "오늘의 질문" : "이 날의 질문"}</p>
-            <p className="leading-snug font-bold break-keep">{question}</p>
-          </div>
+          <p className="mb-1.5 text-[0.85rem] leading-snug break-keep text-muted">
+            <span className="font-bold text-thread">Q.</span>
+            <span className="sr-only">{isToday ? "오늘의 질문" : "이 날의 질문"}</span> {question}
+          </p>
         )}
         <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
         <PhotoGrid photos={entry.photos} />

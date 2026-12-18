@@ -249,10 +249,10 @@ export const EntryEditor = ({
           </Button>
         </header>
         {question?.answers && (
-          <div className="shrink-0 border-b border-thread/15 bg-thread/10 px-4.5 pt-2 pb-2.5">
-            <p className="text-[0.78rem] font-bold text-thread">{day === today ? "오늘의 질문" : `${formatDayLabel(day, today)} 질문`}</p>
-            <p className="leading-snug font-bold break-keep">{question.text}</p>
-          </div>
+          <p className="shrink-0 border-b border-thread/15 bg-thread/10 px-4 py-1.5 text-[0.9rem] leading-snug break-keep">
+            <span className="font-bold text-thread">Q.</span>
+            <span className="sr-only">{day === today ? "오늘의 질문" : `${formatDayLabel(day, today)} 질문`}</span> {question.text}
+          </p>
         )}
         <div
           ref={scrollerRef}
