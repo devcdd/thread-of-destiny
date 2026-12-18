@@ -12,6 +12,7 @@ import (
 	"thread-of-destiny/server/internal/gifts"
 	"thread-of-destiny/server/internal/media"
 	"thread-of-destiny/server/internal/pet"
+	"thread-of-destiny/server/internal/play"
 	"thread-of-destiny/server/internal/schedule"
 	"thread-of-destiny/server/internal/seed"
 	"thread-of-destiny/server/internal/widget"
@@ -26,6 +27,7 @@ type Service struct {
 	Decide   *decide.Service
 	Diary    *diary.Service
 	Food     *food.Service
+	Play     *play.Service
 	Geo      *geo.Service
 	Gifts    *gifts.Service
 	Media    *media.Service

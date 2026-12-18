@@ -48,6 +48,7 @@ export const queryKeys = {
   inbox: ["inbox"] as const,
   bucket: ["bucket"] as const,
   foods: ["foods"] as const,
+  plays: ["plays"] as const,
 };
 
 // refresh token이 거절되면 me를 다시 받아 바로 로그인 화면으로 보낸다.

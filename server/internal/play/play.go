@@ -1,0 +1,255 @@
+package play
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/imaging"
+	"thread-of-destiny/server/internal/media"
+)
+
+const (
+	playTitleMaxRunes = 50
+	playMemoMaxRunes  = 100
+)
+
+const playNotFound = "놀도감에서 찾지 못했습니다"
+
+// 편집 화면에 보이는 순서. apps/web/src/features/plays/plays.ts의 PLAY_CATEGORIES와 같다.
+var PlayCategories = []string{"movie", "show", "exhibition"}
+
+var categoryLabels = map[string]string{"movie": "영화", "show": "공연", "exhibition": "전시회"}
+
+type PlayItem struct {
+	ID       string `json:"id"`
+	AuthorID string `json:"authorId"`
+	Title    string `json:"title"`
+	Category string `json:"category"`
+	Memo     string `json:"memo"`
+	// 같이 본 날(YYYY-MM-DD)
+	SeenOn    string       `json:"seenOn"`
+	CreatedAt time.Time    `json:"createdAt"`
+	Poster    *media.Photo `json:"poster"`
+}
+
+const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.created_at, p.photo_id::text, p.photo_width, p.photo_height`
+
+// scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
+func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
+	var (
+		p             PlayItem
+		photoID       *string
+		width, height *int
+	)
+	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.CreatedAt, &photoID, &width, &height}
+	if err := row.Scan(append(dest, extra...)...); err != nil {
+		return p, err
+	}
+	if photoID != nil && width != nil && height != nil {
+		photo := media.Photo{ID: *photoID, Width: *width, Height: *height}
+		photo.URL, photo.ThumbURL = media.PhotoURLs(photo.ID)
+		p.Poster = &photo
+	}
+	return p, nil
+}
+
+func cleanPlayTitle(s string) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		return "", errors.New("제목을 적어 주세요")
+	}
+	if utf8.RuneCountInString(s) > playTitleMaxRunes {
+		return "", fmt.Errorf("제목은 %d자까지 쓸 수 있습니다", playTitleMaxRunes)
+	}
+	return s, nil
+}
+
+func cleanPlayMemo(s string) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > playMemoMaxRunes {
+		return "", fmt.Errorf("메모는 %d자까지 쓸 수 있습니다", playMemoMaxRunes)
+	}
+	return s, nil
+}
+
+func parseSeenOn(s string, today core.Day) (core.Day, error) {
+	d, err := core.ParseDay(s)
+	if err != nil {
+		return d, err
+	}
+	if d.After(today) {
+		return d, errors.New("본 날은 오늘까지만 고를 수 있습니다")
+	}
+	return d, nil
+}
+
+type playInput struct {
+	Title    string `json:"title"`
+	Category string `json:"category"`
+	Memo     string `json:"memo"`
+	SeenOn   string `json:"seenOn"`
+}
+
+type cleanPlay struct {
+	title, category, memo string
+	seenOn                core.Day
+}
+
+func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
+	var body playInput
+	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil {
+		return in, err
+	}
+	in.title, err = cleanPlayTitle(body.Title)
+	if err == nil && !slices.Contains(PlayCategories, body.Category) {
+		err = errors.New("영화, 공연, 전시회 가운데 하나를 골라 주세요")
+	}
+	in.category = body.Category
+	if err == nil {
+		in.memo, err = cleanPlayMemo(body.Memo)
+	}
+	if err == nil {
+		in.seenOn, err = parseSeenOn(body.SeenOn, core.DayOf(a.Now()))
+	}
+	if err != nil {
+		return in, httpx.BadRequest(err)
+	}
+	return in, nil
+}
+
+// GET /api/plays — 남긴 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
+func (a *Service) HandleListPlays(w http.ResponseWriter, r *http.Request) error {
+	rows, err := a.DB.Query(r.Context(), `select `+playCols+` from play_items p where p.couple_id = $1 order by p.created_at, p.id`, core.CurrentUser(r).CoupleID)
+	if err != nil {
+		return err
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (PlayItem, error) { return scanPlay(row) })
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// POST /api/plays
+func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error {
+	in, err := a.readPlayInput(r)
+	if err != nil {
+		return err
+	}
+	u := core.CurrentUser(r)
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `insert into play_items as p (couple_id, author_id, title, category, memo, seen_on)
+		values ($1, $2, $3, $4, $5, $6) returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
+	if err != nil {
+		return err
+	}
+	a.NotifyPartner(u, core.PushNote{
+		Kind:   core.PushPlay,
+		Title:  fmt.Sprintf("%s님이 놀도감에 %s를 남겼어요", u.Nickname, categoryLabels[in.category]),
+		Body:   core.Clip(in.title),
+		Path:   "/gifts/plays",
+		Thread: "play",
+	})
+	return httpx.WriteJSON(w, http.StatusCreated, item)
+}
+
+// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다.
+func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error {
+	in, err := a.readPlayInput(r)
+	if err != nil {
+		return err
+	}
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6
+		where p.id::text = $1 and p.couple_id = $2 returning `+playCols,
+		r.PathValue("id"), core.CurrentUser(r).CoupleID, in.title, in.category, in.memo, in.seenOn))
+	if err != nil {
+		return httpx.NotFound(err, playNotFound)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, item)
+}
+
+// DELETE /api/plays/{id}
+func (a *Service) HandleDeletePlay(w http.ResponseWriter, r *http.Request) error {
+	var photoID *string
+	err := a.DB.QueryRow(r.Context(), `delete from play_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
+		r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&photoID)
+	if err != nil {
+		return httpx.NotFound(err, playNotFound)
+	}
+	if photoID != nil {
+		a.Media.RemovePhotoFiles(*photoID)
+	}
+	return httpx.NoContent(w)
+}
+
+// POST /api/plays/{id}/poster — 본문은 포스터 원본 바이트 그대로다. 포스터는 한 장이라 이미 있으면 바꾼다.
+func (a *Service) HandlePutPlayPoster(w http.ResponseWriter, r *http.Request) error {
+	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID
+	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 있는지 먼저 본다.
+	if err := a.playExists(r, id, coupleID); err != nil {
+		return err
+	}
+	processed, err := a.Media.ReceivePhoto(w, r, imaging.PosterSide)
+	if err != nil {
+		return err
+	}
+	return a.savePoster(w, r, id, coupleID, processed)
+}
+
+func (a *Service) playExists(r *http.Request, id string, coupleID *string) error {
+	var found bool
+	err := a.DB.QueryRow(r.Context(), `select true from play_items where id::text = $1 and couple_id = $2`, id, coupleID).Scan(&found)
+	return httpx.NotFound(err, playNotFound)
+}
+
+// savePoster는 줄인 포스터를 파일로 쓰고 행에 잇는다. 원래 포스터 파일은 커밋한 뒤에 지운다.
+func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, coupleID *string, processed imaging.Photo) error {
+	ctx := r.Context()
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var oldPhotoID *string
+	item, err := scanPlay(tx.QueryRow(ctx, `update play_items p set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5
+		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
+		where p.id = old.id returning `+playCols+`, old.photo_id::text`,
+		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
+	if err != nil {
+		return httpx.NotFound(err, playNotFound)
+	}
+	if err := a.Media.WritePhotoFiles(item.Poster.ID, processed); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.Media.RemovePhotoFiles(item.Poster.ID)
+		return err
+	}
+	if oldPhotoID != nil {
+		a.Media.RemovePhotoFiles(*oldPhotoID)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, item)
+}
+
+// DELETE /api/plays/{id}/poster
+func (a *Service) HandleDeletePlayPoster(w http.ResponseWriter, r *http.Request) error {
+	var oldPhotoID *string
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null
+		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
+		where p.id = old.id returning `+playCols+`, old.photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID), &oldPhotoID)
+	if err != nil {
+		return httpx.NotFound(err, playNotFound)
+	}
+	if oldPhotoID != nil {
+		a.Media.RemovePhotoFiles(*oldPhotoID)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, item)
+}

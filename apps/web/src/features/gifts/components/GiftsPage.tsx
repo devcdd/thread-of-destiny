@@ -12,6 +12,7 @@ import type { IPet } from "@/features/pet/api";
 import { moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { usePet } from "@/features/pet/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon } from "@/features/map/components/TravelIcons";
 import { useToast } from "@/shared/ui/Toast";
@@ -45,9 +46,10 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
         <>
           {data.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
           <CharacterStage spec={data.characters?.partner} pet={petQuery.data} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
-          <div className={cx("mt-3 grid gap-2.5", HAS_KAKAO_MAP && "grid-cols-2")}>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
             {HAS_KAKAO_MAP && (
               <ShortcutButton
+                wide
                 icon={<MapIcon className="size-9" />}
                 title="지도 보기"
                 caption={`${partnerName}님과 나의 위치`}
@@ -61,6 +63,12 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               title="먹도감"
               caption="먹은, 먹을 음식들 모아 보기"
               onClick={() => navigate("/gifts/foods")}
+            />
+            <ShortcutButton
+              icon={<PlayBookIcon className="size-9" />}
+              title="놀도감"
+              caption="본 영화, 공연, 전시회 등 모아 보기"
+              onClick={() => navigate("/gifts/plays")}
             />
           </div>
           <GiftEntryCard
@@ -145,8 +153,11 @@ const ShortcutButton = ({
   caption,
   hasDot = false,
   dotLabel,
+  wide = false,
   onClick,
 }: {
+  /** 두 칸을 다 차지한다. 지도 아래에 먹도감과 놀도감을 나란히 둔다 */
+  wide?: boolean;
   icon: ReactNode;
   title: string;
   caption: string;
@@ -157,7 +168,7 @@ const ShortcutButton = ({
   <button
     type="button"
     onClick={onClick}
-    className="flex min-w-0 flex-col rounded-3xl border border-line bg-card px-4 pt-3 pb-3.5 text-left hover:border-ink/30 active:opacity-60"
+    className={cx("flex min-w-0 flex-col rounded-3xl border border-line bg-card px-4 pt-3 pb-3.5 text-left hover:border-ink/30 active:opacity-60", wide && "col-span-2")}
   >
     {/* 반쪽 너비라 글이 잘리지 않게 아이콘을 위에, 글을 아래에 둔다. */}
     <span className="flex items-center justify-between">

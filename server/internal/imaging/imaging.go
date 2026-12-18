@@ -27,7 +27,9 @@ const (
 	photoMaxDecodedBytes = 200 << 20
 	FullSide             = 1600
 	// 먹도감 사진은 카드와 편집 창에서만 작게 보여서 끄적끄적 사진의 절반으로 둔다.
-	FoodSide       = 800
+	FoodSide = 800
+	// 놀도감 포스터도 카드와 편집 창에서만 보여서 먹도감 사진과 같게 둔다.
+	PosterSide     = 800
 	photoThumbSide = 480
 	photoQuality   = 82
 	thumbQuality   = 78

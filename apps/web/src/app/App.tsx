@@ -16,6 +16,7 @@ import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/component
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
+import { PlayDex } from "@/features/plays/components/PlayDex";
 import { NewQuestion } from "@/features/questions/components/NewQuestion";
 import { QuestionChat } from "@/features/questions/components/QuestionChat";
 import { QuestionDetail } from "@/features/questions/components/QuestionDetail";
@@ -447,6 +448,8 @@ const AppBody = () => {
         return <GiftShopPage me={current} colors={colors} />;
       case "foods":
         return <FoodDex me={current} colors={colors} />;
+      case "plays":
+        return <PlayDex me={current} colors={colors} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":

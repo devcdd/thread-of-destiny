@@ -689,6 +689,24 @@ alter table bucket_items add column if not exists flag_id uuid references map_fl
 create unique index if not exists bucket_items_food_key on bucket_items (food_id);
 create unique index if not exists bucket_items_flag_key on bucket_items (flag_id);
 
+-- 놀도감. 두 사람이 같이 본 영화, 공연, 전시회를 모은다. 본 것만 적어서 seen_on이 늘 있다.
+-- 포스터는 두 사람이 직접 올린 한 장이고, 먹도감 사진처럼 끄적끄적 사진과 같은 폴더에 둔다.
+create table if not exists play_items (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    title text not null,
+    category text not null check (category in ('movie', 'show', 'exhibition')),
+    memo text not null default '',
+    seen_on date not null,
+    created_at timestamptz not null default now(),
+    photo_id uuid,
+    photo_width int,
+    photo_height int,
+    photo_bytes int
+);
+create index if not exists play_items_couple on play_items (couple_id, created_at);
+
 -- 공휴일. 서버가 천문연 특일 정보에서 받아 해마다 통째로 바꾼다(holidays.go). 캘린더 화면에만 보이고 ics에는 넣지 않는다.
 -- 어린이날과 부처님오신날처럼 하루에 둘이 겹칠 수 있어서 날짜와 이름을 함께 키로 쓴다.
 create table if not exists holidays (

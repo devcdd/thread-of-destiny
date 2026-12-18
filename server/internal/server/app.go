@@ -20,6 +20,7 @@ import (
 	"thread-of-destiny/server/internal/gifts"
 	"thread-of-destiny/server/internal/media"
 	"thread-of-destiny/server/internal/pet"
+	"thread-of-destiny/server/internal/play"
 	"thread-of-destiny/server/internal/ratelimit"
 	"thread-of-destiny/server/internal/schedule"
 	"thread-of-destiny/server/internal/seed"
@@ -52,6 +53,7 @@ func newServices(c *core.App) *Service {
 	gf := &gifts.Service{App: c}
 	sc := &schedule.Service{App: c, Gifts: gf}
 	f := &food.Service{App: c, Media: m}
+	pl := &play.Service{App: c, Media: m}
 	acc := &account.Service{
 		App:                c,
 		KakaoAuthBase:      "https://kauth.kakao.com",
@@ -75,6 +77,7 @@ func newServices(c *core.App) *Service {
 		Gifts:    gf,
 		Media:    m,
 		Pet:      p,
+		Play:     pl,
 		Schedule: sc,
 		Seed:     &seed.Service{App: c, Media: m},
 		Widget:   &widget.Service{App: c, Geo: g, Pet: p, Schedule: sc},

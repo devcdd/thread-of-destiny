@@ -1,0 +1,388 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type IPlayItem, type TPlayCategory } from "@/features/plays/api";
+import { type IMe } from "@/shared/api/types";
+import {
+  cleanPlayTitle,
+  countPlays,
+  countThisYear,
+  filterPlays,
+  numberPlays,
+  PLAY_CATEGORIES,
+  playCategoryOf,
+  searchPlays,
+  sortPlays,
+  type INumberedPlay,
+  type TPlayFilter,
+} from "@/features/plays/plays";
+import { formatEatenDay, formatFoodNo } from "@/features/foods/foods";
+import { useDeletePlayMutation, useDeletePlayPosterMutation, useSavePlayMutation, useUploadPlayPosterMutation } from "@/features/plays/mutations";
+import { usePlays } from "@/features/plays/queries";
+import { haptic } from "@/shared/lib/haptics";
+import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
+import { josa } from "@/shared/lib/josa";
+import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
+import { useToast } from "@/shared/ui/Toast";
+import { Button, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { errorText } from "@/shared/lib/errorText";
+
+// 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
+const TITLE_MAX = 50;
+const MEMO_MAX = 100;
+
+const goBack = goBackOr("/gifts");
+
+interface IColors {
+  mine: string;
+  partner: string;
+}
+
+/** 두 사람이 같이 본 영화, 공연, 전시회를 포스터와 함께 모으는 도감 */
+export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
+  const playsQuery = usePlays();
+  const items = playsQuery.data?.items;
+  const error = playsQuery.error?.message;
+  const [filter, setFilter] = useState<TPlayFilter>("all");
+  const [query, setQuery] = useState("");
+  // undefined면 닫혀 있고, null이면 새로 남기고, 항목이면 그것을 고친다.
+  const [editing, setEditing] = useState<IPlayItem | null>();
+  const partnerName = me.partner?.nickname ?? "상대";
+  const numbered = useMemo(() => items && numberPlays(items), [items]);
+  const counts = countPlays(items ?? []);
+  const filtered = numbered && filterPlays(numbered, filter);
+  const shown = filtered && sortPlays(searchPlays(filtered, query));
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+      <PageHeader
+        end={
+          <Button variant="primary" onClick={() => setEditing(null)}>
+            남기기
+          </Button>
+        }
+      >
+        <BackTitle title="놀도감" onBack={goBack} />
+      </PageHeader>
+      {error && <p className="mt-4 text-center text-thread">{error}</p>}
+      {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
+      {numbered && shown && (
+        <>
+          <CategoryTags counts={counts} value={filter} onChange={setFilter} />
+          <Summary total={counts.all} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
+          {counts.all > 0 && (
+            <input
+              type="search"
+              value={query}
+              enterKeyHint="search"
+              placeholder="제목이나 메모로 찾기"
+              onChange={event => setQuery(event.target.value)}
+              className="mt-3 h-10 w-full rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
+            />
+          )}
+          {counts.all > 0 && filtered.length === 0 && (
+            <p className="py-16 text-center break-keep text-muted">아직 같이 본 {josa(playCategoryOf(filter as TPlayCategory).label, "이", "가")} 없어요.</p>
+          )}
+          {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 기록이 없어요.</p>}
+          <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {shown.map(play => (
+              <li key={play.id}>
+                <PlayCard
+                  play={play}
+                  today={me.today}
+                  authorColor={play.authorId === me.user.id ? colors.mine : colors.partner}
+                  authorLabel={play.authorId === me.user.id ? "내가 남김" : `${josa(partnerName, "이", "가")} 남김`}
+                  onOpen={() => setEditing(play)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {editing !== undefined && <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} onClose={() => setEditing(undefined)} />}
+    </main>
+  );
+};
+
+/** 위쪽 태그. 누르면 그 카테고리만 걸러 본다 */
+const CategoryTags = ({ counts, value, onChange }: { counts: Record<TPlayFilter, number>; value: TPlayFilter; onChange: (next: TPlayFilter) => void }) => (
+  <div role="group" aria-label="카테고리로 걸러 보기" className="mt-1 -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+    {[{ id: "all" as const, label: "전체", color: undefined }, ...PLAY_CATEGORIES].map(tag => {
+      const isOn = value === tag.id;
+      return (
+        <button
+          key={tag.id}
+          type="button"
+          aria-pressed={isOn}
+          onClick={() => {
+            haptic("selection");
+            onChange(tag.id);
+          }}
+          className={cx(
+            "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.9rem] transition-colors",
+            isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
+          )}
+        >
+          {tag.color && <span aria-hidden className="size-2 rounded-full" style={{ background: tag.color }} />}
+          {tag.label}
+          <span className="tabular-nums opacity-70">{counts[tag.id]}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+const Summary = ({ total, thisYear, partnerName }: { total: number; thisYear: number; partnerName: string }) => (
+  <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
+    <p className="flex items-baseline gap-1.5">
+      <span className="font-bold">같이 본 것</span>
+      <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{total}</span>
+    </p>
+    <p className="mt-1.5 text-[0.85rem] break-keep text-muted">
+      {total === 0 ? `${josa(partnerName, "과", "와")} 본 영화, 공연, 전시회를 하나씩 남겨 봐요.` : `올해는 ${thisYear}개를 같이 봤어요.`}
+    </p>
+  </section>
+);
+
+const PlayCard = ({
+  play,
+  today,
+  authorColor,
+  authorLabel,
+  onOpen,
+}: {
+  play: INumberedPlay;
+  today: string;
+  authorColor: string;
+  authorLabel: string;
+  onOpen: () => void;
+}) => {
+  const category = playCategoryOf(play.category);
+  return (
+    <button type="button" onClick={onOpen} className="flex size-full flex-col rounded-2xl border border-line bg-card p-1.5 text-left hover:border-ink/30 active:opacity-60">
+      <span className="flex items-center justify-between px-1 pb-1">
+        <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(play.no)}</span>
+        <span aria-hidden className="size-1.5 rounded-full" style={{ background: authorColor }} />
+        <span className="sr-only">{authorLabel}</span>
+      </span>
+      <span className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl" style={{ background: `${category.color}26` }}>
+        {play.poster ? (
+          <img src={play.poster.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: category.color }}>
+            {play.title}
+          </span>
+        )}
+        <span className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.65rem] font-bold text-white" style={{ background: category.color }}>
+          {category.label}
+        </span>
+      </span>
+      <span className="mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep">{play.title}</span>
+      <span className="mt-auto truncate px-1 pt-0.5 pb-0.5 text-[0.72rem] text-muted">{formatEatenDay(play.seenOn, today)}</span>
+    </button>
+  );
+};
+
+const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
+
+/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다 */
+const PlayEditor = ({ item, today, onClose }: { item: IPlayItem | null; today: string; onClose: () => void }) => {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [category, setCategory] = useState<TPlayCategory>(item?.category ?? "movie");
+  const [title, setTitle] = useState(item?.title ?? "");
+  const [memo, setMemo] = useState(item?.memo ?? "");
+  const [seenOn, setSeenOn] = useState(item?.seenOn ?? today);
+  const [picked, setPicked] = useState<{ file: File; url: string }>();
+  const [isPosterRemoved, setIsPosterRemoved] = useState(false);
+  // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 남기지 않고 그 기록을 고친다.
+  const [savedId, setSavedId] = useState(item?.id);
+  const saveMutation = useSavePlayMutation();
+  const uploadPosterMutation = useUploadPlayPosterMutation();
+  const deletePosterMutation = useDeletePlayPosterMutation();
+  const deleteMutation = useDeletePlayMutation();
+  const isBusy = saveMutation.isPending || uploadPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
+  const [isConverting, setIsConverting] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (!picked) return;
+    return () => URL.revokeObjectURL(picked.url);
+  }, [picked]);
+
+  const keptPoster = isPosterRemoved ? null : (item?.poster ?? null);
+  const posterUrl = picked?.url ?? keptPoster?.url;
+  const canSave = cleanPlayTitle(title) !== "" && seenOn !== "" && !isBusy && !isConverting;
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return;
+    setIsConverting(true);
+    setError(undefined);
+    try {
+      const ready = await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file, POSTER_SIDE);
+      if (ready.size > PHOTO_MAX_BYTES) throw new Error("포스터는 20MB까지 올릴 수 있어요.");
+      setPicked({ file: ready, url: URL.createObjectURL(ready) });
+      haptic("soft");
+    } catch (reason) {
+      haptic("warning");
+      setError(errorText(reason));
+    } finally {
+      setIsConverting(false);
+    }
+  };
+
+  const save = async () => {
+    if (!canSave) return;
+    setError(undefined);
+    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn };
+    try {
+      const saved = await saveMutation.mutateAsync({ id: savedId, input });
+      setSavedId(saved.id);
+      try {
+        if (picked) await uploadPosterMutation.mutateAsync({ id: saved.id, file: picked.file });
+        else if (isPosterRemoved && saved.poster) await deletePosterMutation.mutateAsync(saved.id);
+      } catch (reason) {
+        throw new Error(`기록은 저장했는데 포스터를 ${picked ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
+      }
+      toast(item ? "고쳤어요" : "놀도감에 남겼어요");
+      onClose();
+    } catch (reason) {
+      haptic("error");
+      setError(errorText(reason));
+    }
+  };
+
+  const remove = async () => {
+    if (!item) return;
+    setError(undefined);
+    try {
+      await deleteMutation.mutateAsync(item.id);
+      toast("지웠어요");
+      onClose();
+    } catch (reason) {
+      haptic("error");
+      setError(errorText(reason));
+    }
+  };
+
+  return (
+    <Modal label={item ? "놀도감 고치기" : "놀도감에 남기기"} title={item ? "놀도감 고치기" : "놀도감에 남기기"} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={event => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Segmented
+          options={PLAY_CATEGORIES.map(each => ({ id: each.id, label: each.label }))}
+          value={category}
+          onChange={next => {
+            haptic("selection");
+            setCategory(next);
+          }}
+        />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[0.9rem] font-bold">같이 본 날</span>
+          <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
+        </label>
+        <label className="flex flex-col">
+          <span className="sr-only">제목</span>
+          <input
+            autoFocus={!item}
+            value={title}
+            maxLength={TITLE_MAX}
+            enterKeyHint="done"
+            placeholder={category === "movie" ? "예: 어벤져스: 둠스데이" : category === "show" ? "예: 레미제라블" : "예: 모네 특별전"}
+            autoComplete="off"
+            onChange={event => setTitle(event.target.value)}
+            className={FIELD}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[0.9rem] font-bold">
+            한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>
+          </span>
+          <input
+            value={memo}
+            maxLength={MEMO_MAX}
+            enterKeyHint="done"
+            placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
+            onChange={event => setMemo(event.target.value)}
+            className={FIELD}
+          />
+        </label>
+        {posterUrl ? (
+          <div className="flex items-end gap-3">
+            <img src={posterUrl} alt="포스터" className="aspect-[2/3] w-28 rounded-xl bg-line object-cover" />
+            <div className="flex gap-1.5">
+              <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
+                {isConverting ? "바꾸는 중" : "바꾸기"}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setPicked(undefined);
+                  setIsPosterRemoved(true);
+                }}
+              >
+                빼기
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={isConverting}
+            onClick={() => fileRef.current?.click()}
+            className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+          >
+            {isConverting ? (
+              "포스터 바꾸는 중"
+            ) : (
+              <>
+                <span className="text-[1.2rem] leading-none">+</span>
+                포스터 한 장
+              </>
+            )}
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept={PHOTO_ACCEPT}
+          hidden
+          onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            void pickFile(file);
+          }}
+        />
+        {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
+        {isConfirming && item ? (
+          <div className="flex items-center justify-end gap-1">
+            <span className="mr-auto text-[0.9rem] break-keep">놀도감에서 지울까요?</span>
+            <Button variant="ghost" onClick={() => setIsConfirming(false)}>
+              취소
+            </Button>
+            <Button variant="primary" disabled={isBusy} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40" onClick={() => void remove()}>
+              {isBusy ? "지우는 중" : "지우기"}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-1">
+            {item && (
+              <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
+                지우기
+              </Button>
+            )}
+            <Button type="submit" variant="primary" disabled={!canSave}>
+              {isBusy ? "저장하는 중" : item ? "저장" : "남기기"}
+            </Button>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+};

@@ -21,6 +21,9 @@ const loadImage = (url: string) =>
 /** 먹도감 사진의 긴 변. 서버의 foodPhotoSide와 맞춘다 */
 export const FOOD_PHOTO_SIDE = 800;
 
+/** 놀도감 포스터의 긴 변. 서버의 imaging.PosterSide와 맞춘다 */
+export const POSTER_SIDE = 800;
+
 /**
  * 긴 변을 side로 줄인 JPEG를 만들어 업로드 시간을 줄인다. 이미 작으면 다시 인코딩하지 않고 그대로 둔다.
  * 줄이다 실패하면 원본을 돌려줘서 서버가 줄이게 한다. 휴대폰 메모리를 아끼려고 한 장씩 부르고, 쓴 canvas는 바로 비운다
