@@ -95,8 +95,10 @@ func TestOrientRotatesPixels(t *testing.T) {
 	}
 }
 
+// 큰 원본은 FullSide보다 조금만 크게 만든다. 4000x3000이면 -race에서 한 테스트에 10초 넘게 걸린다.
 func TestProcessPhoto(t *testing.T) {
-	big := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
+	t.Parallel()
+	big := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
 	jpg := encode(t, big, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
 	got, err := ProcessPhoto(withOrientation(t, jpg, 6, binary.BigEndian), FullSide)
 	if err != nil {
@@ -170,7 +172,8 @@ func TestCheckDecodeSize(t *testing.T) {
 
 // 큰 원본을 두 단계로 줄여도 가장자리까지 칠해져야 한다. Transform이 마지막 줄을 빠뜨리면 검게 남는다.
 func TestScaleIntoFillsEdges(t *testing.T) {
-	src := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
+	t.Parallel()
+	src := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
 	red := color.RGBA{R: 255, A: 255}
 	for i := 0; i < len(src.Pix); i += 4 {
 		copy(src.Pix[i:], []byte{red.R, red.G, red.B, red.A})
@@ -185,7 +188,8 @@ func TestScaleIntoFillsEdges(t *testing.T) {
 }
 
 func TestFoodPhotoIsHalfSize(t *testing.T) {
-	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 4000, 3000)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	t.Parallel()
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1000, 750)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
 	got, err := ProcessPhoto(jpg, FoodSide)
 	if err != nil || got.Width != 800 || got.Height != 600 {
 		t.Fatalf("먹도감 사진 크기 %dx%d, %v", got.Width, got.Height, err)

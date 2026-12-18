@@ -31,9 +31,11 @@ var tinyWebP = []byte{
 	0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
 }
 
+// 줄이는 길을 타면서도 -race에서 느리지 않게, 원본은 AvatarSide보다 조금만 크게 만든다.
 func TestProcessAvatar(t *testing.T) {
+	t.Parallel()
 	// 가로로 긴 원본은 가운데 정사각형을 잘라 한 변 AvatarSide인 JPEG가 된다.
-	out, contentType, err := ProcessAvatar(encodeTestImage(t, 2400, 1350, jpegEnc))
+	out, contentType, err := ProcessAvatar(encodeTestImage(t, 1600, 1100, jpegEnc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,9 +52,9 @@ func TestProcessAvatar(t *testing.T) {
 		t.Errorf("작은 원본: %dx%d", cfg.Width, cfg.Height)
 	}
 	// 가운데만 빨갛게 칠한 원본을 자르면 결과 전체가 빨개야 한다. 왼쪽 위부터 자르면 검은 부분이 섞인다.
-	src := image.NewRGBA(image.Rect(0, 0, 3600, 1200))
-	for y := range 1200 {
-		for x := 1200; x < 2400; x++ {
+	src := image.NewRGBA(image.Rect(0, 0, 3300, 1100))
+	for y := range 1100 {
+		for x := 1100; x < 2200; x++ {
 			src.Set(x, y, color.RGBA{R: 255, A: 255})
 		}
 	}
