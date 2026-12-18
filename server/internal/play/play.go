@@ -192,14 +192,21 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 // PUT /api/plays/{id}/seen — 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 오늘을 넣고, 안 봤다고 하면 본 날을 비운다.
 func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Seen bool `json:"seen"`
+		Seen   bool    `json:"seen"`
+		SeenOn *string `json:"seenOn"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
 	}
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce(p.seen_on, $4) end
+	today := core.DayOf(a.Now())
+	seenOn, err := parseSeenOn(body.SeenOn, today)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
+	// 날을 고르지 않고 켜면 이미 본 날은 그대로 두고, 없을 때만 오늘을 넣는다.
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce($4, p.seen_on, $5) end
 		where p.id::text = $1 and p.couple_id = $2 returning `+playCols,
-		r.PathValue("id"), core.CurrentUser(r).CoupleID, body.Seen, core.DayOf(a.Now())))
+		r.PathValue("id"), core.CurrentUser(r).CoupleID, body.Seen, seenOn, today))
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
 	}

@@ -67,6 +67,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const filtered = numbered && filterPlays(numbered, filter);
   const shown = filtered && sortPlays(searchPlays(filterPlaysBySeen(filtered, seenFilter), query));
   const seenMutation = useSetPlaySeenMutation();
+  const [askingSeen, setAskingSeen] = useState<IPlayItem>();
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -116,14 +117,27 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                   authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
                   onToggleSeen={() => {
-                    haptic(play.seenOn ? "soft" : "success");
-                    seenMutation.mutate({ id: play.id, seen: play.seenOn === null, today: me.today });
+                    if (play.seenOn === null) return setAskingSeen(play);
+                    haptic("soft");
+                    seenMutation.mutate({ id: play.id, seenOn: null });
                   }}
                 />
               </li>
             ))}
           </ul>
         </>
+      )}
+      {askingSeen && (
+        <SeenOnPrompt
+          play={askingSeen}
+          today={me.today}
+          onClose={() => setAskingSeen(undefined)}
+          onPick={seenOn => {
+            haptic("success");
+            seenMutation.mutate({ id: askingSeen.id, seenOn });
+            setAskingSeen(undefined);
+          }}
+        />
       )}
       {editing !== undefined && (
         <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={isSuperPremium(me.user)} onClose={() => setEditing(undefined)} />
@@ -261,6 +275,33 @@ const SeenCheck = ({ isOn }: { isOn: boolean }) => (
 );
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
+
+/** 안 본 것을 체크하면 본 날을 묻는다. 처음 값은 오늘이다 */
+const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today: string; onClose: () => void; onPick: (seenOn: string) => void }) => {
+  const [seenOn, setSeenOn] = useState(today);
+  return (
+    <Modal label="언제 보셨어요?" title="언제 보셨어요?" onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={event => {
+          event.preventDefault();
+          if (seenOn !== "") onPick(seenOn);
+        }}
+      >
+        <p className="break-keep text-muted">“{play.title}”{josa(play.title, "을", "를").slice(play.title.length)} 같이 본 날을 골라 주세요.</p>
+        <DateInput aria-label="같이 본 날" value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
+        <div className="flex justify-end gap-2">
+          <Button variant="line" type="button" onClick={onClose}>
+            취소
+          </Button>
+          <Button variant="primary" type="submit" disabled={seenOn === ""}>
+            봤어요
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
 
 /** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화를 TMDB에서 찾는다 */
 const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {

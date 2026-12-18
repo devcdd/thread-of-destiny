@@ -32,7 +32,9 @@ export const createPlay = (input: IPlayInput) => request<IPlayItem>("/api/plays"
 export const updatePlay = (id: string, input: IPlayInput) => request<IPlayItem>(`/api/plays/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 /** 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 서버가 오늘을 넣는다 */
-export const setPlaySeen = (id: string, seen: boolean) => request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen }) });
+/** seenOn은 seen이 true일 때 본 날이다 */
+export const setPlaySeen = (id: string, seenOn: string | null) =>
+  request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn }) });
 
 export const deletePlay = (id: string) => request<void>(`/api/plays/${id}`, { method: "DELETE" });
 

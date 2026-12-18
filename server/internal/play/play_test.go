@@ -176,6 +176,13 @@ func TestPlaySeenToggle(t *testing.T) {
 	if _, got := setSeen(me, "true"); got.SeenOn == nil || *got.SeenOn != "2026-01-02" {
 		t.Fatalf("이미 본 것을 다시 체크해도 본 날을 바꾸지 않아야 합니다: %+v", got)
 	}
+	rec = call(t, a.HandleSetPlaySeen, me, http.MethodPut, "/", wish.ID, strings.NewReader(`{"seen":true,"seenOn":"2025-12-24"}`))
+	if got := decode[PlayItem](t, rec); got.SeenOn == nil || *got.SeenOn != "2025-12-24" {
+		t.Fatalf("고른 날을 본 날로 넣어야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(t, a.HandleSetPlaySeen, me, http.MethodPut, "/", wish.ID, strings.NewReader(`{"seen":true,"seenOn":"2999-01-01"}`)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("앞날은 고르지 못해야 합니다: %d", rec.Code)
+	}
 	if _, got := setSeen(me, "false"); got.SeenOn != nil {
 		t.Fatalf("체크를 끄면 본 날을 비워야 합니다: %+v", got)
 	}
