@@ -6,10 +6,18 @@ import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch } from "./PlaceSearch";
 import { Button } from "@/shared/ui/ui";
 
+/** 검색으로 장소를 찾지 못해도 글로만 적어 둘 수 있는 칸에서 준다. 글로만 적은 곳은 좌표가 없어서 지도에 띄우지 않는다 */
+export interface IPlaceFieldText {
+  value: string;
+  maxLength: number;
+  onChange: (value: string) => void;
+}
+
 /** 고르지 않아도 되는 장소 한 곳. 처음에는 버튼만 두고, 누르면 그때 장소 검색창을 펴고 기기 위치를 받는다 */
 export const PlaceField = ({
   label,
   place,
+  text,
   hint,
   replant,
   onShowOnMap,
@@ -17,14 +25,20 @@ export const PlaceField = ({
 }: {
   label: string;
   place: IPlace | null;
+  text?: IPlaceFieldText;
   /** 고른 장소 밑에 덧붙이는 안내 */
   hint?: string;
   /** 지도에서 뽑은 장소면 준다. 지도 버튼 대신 다시 꽂기 버튼을 둔다 */
   replant?: { onClick: () => void; isPending: boolean };
-  onShowOnMap: (() => void) | undefined;
+  onShowOnMap?: () => void;
   onChange: (place: IPlace | null) => void;
 }) => {
   const [isSearching, setIsSearching] = useState(false);
+  const writtenText = !place && text?.value.trim() ? text.value : undefined;
+  const remove = () => {
+    onChange(null);
+    text?.onChange("");
+  };
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[0.9rem] font-bold">
@@ -32,19 +46,29 @@ export const PlaceField = ({
       </span>
       {isSearching ? (
         <PlaceFieldSearch
+          initialQuery={writtenText ?? ""}
           onPick={next => {
             haptic("soft");
             onChange(next);
             setIsSearching(false);
           }}
+          onWrite={
+            text &&
+            (value => {
+              haptic("soft");
+              onChange(null);
+              text.onChange(value.slice(0, text.maxLength));
+              setIsSearching(false);
+            })
+          }
           onCancel={() => setIsSearching(false)}
         />
-      ) : place ? (
+      ) : place || writtenText ? (
         <div className="rounded-xl border border-line bg-card p-2">
           <div className="flex items-center gap-2 pl-2">
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-bold">{place.label}</span>
-              {place.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
+              <span className="block truncate font-bold">{place?.label ?? writtenText}</span>
+              {place?.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
             </span>
             {replant ? (
               <Button size="sm" disabled={replant.isPending} onClick={replant.onClick}>
@@ -60,12 +84,16 @@ export const PlaceField = ({
             <Button size="sm" onClick={() => setIsSearching(true)}>
               바꾸기
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+            <Button size="sm" variant="ghost" onClick={remove}>
               빼기
             </Button>
           </div>
           {replant && <p className="mt-1 pl-2 text-[0.8rem] text-muted">지도에서 뽑은 장소라 지도에는 안 보여요</p>}
-          <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
+          {place ? (
+            <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
+          ) : (
+            <p className="mt-1 pl-2 text-[0.8rem] break-keep text-muted">찾은 장소가 아니라 글로만 적어서 지도에는 안 보여요</p>
+          )}
         </div>
       ) : (
         <button
@@ -83,14 +111,42 @@ export const PlaceField = ({
 };
 
 /** 검색창을 펼 때만 기기 위치를 받게 따로 둔다. 이미 허락했으면 바로 가까운 순으로 찾는다 */
-const PlaceFieldSearch = ({ onPick, onCancel }: { onPick: (place: IPlace) => void; onCancel: () => void }) => {
+const PlaceFieldSearch = ({
+  initialQuery,
+  onPick,
+  onWrite,
+  onCancel,
+}: {
+  initialQuery: string;
+  onPick: (place: IPlace) => void;
+  /** 주면 찾는 말을 장소 없이 글로만 적는 버튼을 둔다 */
+  onWrite: ((value: string) => void) | undefined;
+  onCancel: () => void;
+}) => {
   const { position, status, request } = useMyPosition();
+  const [query, setQuery] = useState(initialQuery);
+  const written = query.trim();
   return (
     <div className="flex flex-col gap-1.5">
-      <PlaceSearch autoFocus near={position} nearStatus={status} onAskNear={() => void request()} onPick={onPick} />
-      <Button size="sm" variant="ghost" className="self-end" onClick={onCancel}>
-        그만 찾기
-      </Button>
+      <PlaceSearch
+        autoFocus
+        initialQuery={initialQuery}
+        near={position}
+        nearStatus={status}
+        onAskNear={() => void request()}
+        onPick={onPick}
+        onQueryChange={setQuery}
+      />
+      <div className="flex items-center justify-end gap-1.5">
+        {onWrite && written && (
+          <Button size="sm" className="max-w-[70%]" onClick={() => onWrite(written)}>
+            <span className="min-w-0 truncate">“{written}” 이대로 적기</span>
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          그만 찾기
+        </Button>
+      </div>
     </div>
   );
 };

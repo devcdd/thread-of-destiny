@@ -9,9 +9,9 @@ import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/set
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { PlaceField } from "@/features/map/components/PlaceField";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
-import { ScheduleLocationField } from "./ScheduleLocationField";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -409,9 +409,11 @@ export const ScheduleForm = ({
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
         </p>
       )}
-      <ScheduleLocationField
-        value={form.location}
+      <PlaceField
+        label="장소"
         place={form.place}
+        text={{ value: form.location, maxLength: LOCATION_MAX, onChange: location => set({ location, place: null }) }}
+        hint={form.place && form.place !== initial.place ? "저장하면 지도의 이 자리에 일정이 보여요." : undefined}
         replant={
           initial.id && initial.mapHidden && form.place === initial.place && !showOnMapMutation.isSuccess
             ? {
@@ -420,7 +422,8 @@ export const ScheduleForm = ({
               }
             : undefined
         }
-        maxLength={LOCATION_MAX} className={cx(FIELD, "h-12")} onChange={(location, place) => set({ location, place })} />
+        onChange={place => set({ place, location: place ? place.label.slice(0, LOCATION_MAX) : "" })}
+      />
       <textarea
         value={form.memo}
         maxLength={1000}

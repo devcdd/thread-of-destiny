@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { searchPlaces } from "@/features/map/api";
 import { type IPlace } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { haptic } from "@/shared/lib/haptics";
 import { useClearMyLocationMutation, useSetMyLocationMutation } from "@/features/account/mutations";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
+import { PlaceSearch } from "@/features/map/components/PlaceSearch";
 import { Button, cx } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -23,40 +23,25 @@ export const LocationSetting = ({
   distanceKm: number | null | undefined;
   partnerName: string | undefined;
 }) => {
-  const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<IPlace[]>();
   // 목록에서 눌러 미리 보는 곳. 등록을 눌러야 저장한다.
   const [picked, setPicked] = useState<IPlace>();
-  const [isSearching, setIsSearching] = useState(false);
-  // 찾기 실패와 저장 실패를 한 자리에 보여 준다.
+  // 저장하면 검색창을 비우려고 새로 그린다.
+  const [searchKey, setSearchKey] = useState(0);
   const [error, setError] = useState<string>();
   const setLocation = useSetMyLocationMutation();
   const clearLocation = useClearMyLocationMutation();
-  const isBusy = isSearching || setLocation.isPending || clearLocation.isPending;
+  const isBusy = setLocation.isPending || clearLocation.isPending;
 
   const fail = (reason: unknown) => {
     haptic("error");
     setError(errorText(reason));
-  };
-  const search = async () => {
-    setIsSearching(true);
-    setError(undefined);
-    try {
-      setPicked(undefined);
-      setPlaces(await searchPlaces(query.trim()));
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      setIsSearching(false);
-    }
   };
   const save = (place: IPlace) => {
     setError(undefined);
     setLocation.mutate(place, {
       onSuccess: () => {
         haptic("success");
-        setQuery("");
-        setPlaces(undefined);
+        setSearchKey(key => key + 1);
         setPicked(undefined);
       },
       onError: fail,
@@ -98,25 +83,10 @@ export const LocationSetting = ({
           ) : null}
         </p>
       )}
-      <form
-        className="mt-3 flex gap-2"
-        onSubmit={event => {
-          event.preventDefault();
-          if (query.trim()) void search();
-        }}
-      >
-        <input
-          value={query}
-          maxLength={60}
-          enterKeyHint="search"
-          placeholder={label ? "다른 곳으로 바꾸기" : "주소나 장소 이름"}
-          onChange={event => setQuery(event.target.value)}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
-        />
-        <Button type="submit" variant="primary" size="lg" disabled={isBusy || !query.trim()}>
-          찾기
-        </Button>
-      </form>
+      {/* 미리 보는 동안에도 결과를 남겨 두어서, 다시 고르기를 누르면 찾던 목록이 그대로 보인다. */}
+      <div hidden={picked !== undefined} className="mt-3">
+        <PlaceSearch key={searchKey} placeholder={label ? "다른 곳으로 바꾸기" : undefined} disabled={isBusy} onPick={setPicked} />
+      </div>
       {picked && (
         <div className="mt-2 rounded-xl border border-line p-3">
           <p className="font-bold break-keep">{picked.label}</p>
@@ -132,19 +102,6 @@ export const LocationSetting = ({
             </Button>
           </div>
         </div>
-      )}
-      {places && !picked && (
-        <ul className="mt-2 flex max-h-60 flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable] rounded-xl border border-line">
-          {places.length === 0 && <li className="px-4 py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
-          {places.map(place => (
-            <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
-              <button type="button" disabled={isBusy} onClick={() => setPicked(place)} className="w-full px-4 py-2.5 text-left hover:bg-paper">
-                <span className="block truncate">{place.label}</span>
-                {place.address && place.address !== place.label && <span className="block truncate text-[0.8rem] text-muted">{place.address}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
       {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
     </>

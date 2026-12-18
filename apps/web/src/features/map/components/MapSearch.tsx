@@ -1,23 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { searchPlaces, shownFlags } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
-import { haptic } from "@/shared/lib/haptics";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
 import type { TPositionStatus } from "@/features/map/myPosition";
-import { hasPlaceMarks, placeMarksOf } from "@/features/map/placeMarks";
+import { usePlaceSearch } from "@/features/map/usePlaceSearch";
 import { placeAddress, placeName, type IMapPlace } from "@/features/map/mapPlaces";
-import { useFoods } from "@/features/foods/queries";
-import { useMapState } from "@/features/map/queries";
 import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/PetIcons";
 import { PlaceBadge } from "./MapPlaces";
-import { formatPlaceDistance, PlaceMarkChips } from "./PlaceSearch";
-import { LocateIcon } from "./TravelIcons";
+import { PlaceNearHint, PlaceResults } from "./PlaceResults";
+import { PLACE_QUERY_MAX } from "./PlaceSearch";
 import { BackIcon, CloseIcon, cx } from "@/shared/ui/ui";
-import { errorText } from "@/shared/lib/errorText";
-import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
-// 서버 location.go의 locationQueryMaxRunes와 같아야 한다.
-const QUERY_MAX = 60;
 const TOP = "top-[max(0.75rem,env(safe-area-inset-top))]";
 
 const SearchIcon = () => (
@@ -118,44 +110,17 @@ export interface IMapSearchProps {
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
 export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
-  const [results, setResults] = useState<IPlace[]>();
-  const [searched, setSearched] = useState<string>();
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState<string>();
   const recent = useRecentPlaceSearches();
-  const flags = shownFlags(useMapState().data?.flags);
-  const foods = useFoods().data?.items ?? [];
-  const nearRef = useLatestRef(near);
+  const { results, searched, isBusy, error, hasNear, search, clear } = usePlaceSearch({ near, onSearched: recent.remember });
   const listRef = useRef<HTMLDivElement>(null);
+  // 검색 화면 전체가 굴러가서, 다시 찾으면 목록이 아니라 이 화면을 맨 위로 올린다.
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
   }, [results]);
-
-  const search = async (text: string) => {
-    setIsBusy(true);
-    setError(undefined);
-    try {
-      setResults(await searchPlaces(text, nearRef.current));
-      setSearched(text);
-      recent.remember(text);
-    } catch (reason) {
-      haptic("error");
-      setError(errorText(reason));
-    } finally {
-      setIsBusy(false);
-    }
-  };
   const searchFor = (text: string) => {
     onQueryChange(text);
-    if (!isBusy) void search(text);
+    void search(text);
   };
-
-  // 찾은 뒤에 위치를 허락했으면 같은 말로 가까운 순으로 다시 찾는다.
-  const hasNear = near !== undefined;
-  const searchedRef = useLatestRef(searched);
-  useEffect(() => {
-    if (hasNear && searchedRef.current) void search(searchedRef.current);
-  }, [hasNear]);
 
   const close = () => {
     inputRef.current?.blur();
@@ -175,7 +140,6 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
   const text = query.trim();
   const shownResults = results && searched === text ? results : undefined;
   const matched = text ? places.filter(place => matchesQuery(place, text)) : places;
-  const canAskNear = !hasNear && nearStatus !== "denied" && nearStatus !== "unsupported";
 
   return (
     <>
@@ -192,7 +156,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
               ref={inputRef}
               type="search"
               value={query}
-              maxLength={QUERY_MAX}
+              maxLength={PLACE_QUERY_MAX}
               enterKeyHint="search"
               aria-label="장소 찾기"
               placeholder={isOpen ? (hasNear ? "가게 이름이나 주소" : "주소나 장소 이름") : "장소나 주소를 찾아보세요"}
@@ -203,7 +167,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
               onKeyDown={event => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 event.preventDefault();
-                if (text && !isBusy) void search(text);
+                void search(text);
               }}
               // 손그림 알약 안에 네모난 포커스 고리가 생기지 않게 끈다. 검색 화면이 열리는 것으로 포커스가 보인다.
               className="relative h-full min-w-0 flex-1 bg-transparent font-bold outline-none placeholder:font-normal placeholder:text-[#8a857c] focus-visible:shadow-none [&::-webkit-search-cancel-button]:hidden"
@@ -214,7 +178,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                 aria-label="찾는 말 지우기"
                 onClick={() => {
                   onQueryChange("");
-                  setResults(undefined);
+                  clear();
                   if (isOpen) inputRef.current?.focus();
                 }}
                 className="relative flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90"
@@ -240,44 +204,11 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
           className="absolute inset-0 z-20 flex flex-col bg-paper pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
         >
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
-            {hasNear ? (
-              <p className="flex items-center gap-1 text-[0.8rem] text-muted">
-                <LocateIcon className="size-4" />내 주변부터 찾아요
-              </p>
-            ) : (
-              canAskNear && (
-                <button
-                  type="button"
-                  disabled={nearStatus === "pending"}
-                  onClick={onAskNear}
-                  className="flex items-center gap-1 text-[0.8rem] text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-60"
-                >
-                  <LocateIcon className="size-4" />
-                  {nearStatus === "pending" ? "내 위치를 찾는 중" : "내 주변부터 찾기"}
-                </button>
-              )
-            )}
+            <PlaceNearHint hasNear={hasNear} nearStatus={nearStatus} onAskNear={onAskNear} />
             {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
             {isBusy && !shownResults && <p className="mt-4 text-[0.9rem] text-muted">찾는 중이에요</p>}
             {shownResults ? (
-              <ul className="mt-2 flex flex-col">
-                {shownResults.length === 0 && <li className="py-3 text-[0.9rem] text-muted">찾는 곳이 없어요</li>}
-                {shownResults.map(place => {
-                  const marks = placeMarksOf(place, flags, foods);
-                  return (
-                    <li key={`${place.label}-${place.lat}-${place.lng}`} className="border-b border-line last:border-b-0">
-                      <button type="button" onClick={() => pick(place)} className="flex w-full items-center gap-2 py-2.5 text-left active:bg-line">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">{place.label}</span>
-                          {place.address && place.address !== place.label && <span className="block truncate text-[0.8rem] text-muted">{place.address}</span>}
-                          {hasPlaceMarks(marks) && <PlaceMarkChips marks={marks} />}
-                        </span>
-                        {place.distanceM !== undefined && <span className="shrink-0 text-[0.8rem] text-muted tabular-nums">{formatPlaceDistance(place.distanceM)}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <PlaceResults places={shownResults} onPick={pick} variant="plain" className="mt-2" />
             ) : (
               <>
                 {!text && recent.searches.length > 0 && (

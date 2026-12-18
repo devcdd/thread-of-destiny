@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { ISchedule } from "@/features/calendar/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { IMapFlag } from "./api";
-import { hasPlaceMarks, placeMarksOf, summarizeNames } from "./placeMarks";
+import { hasPlaceMarks, placeMarksOf } from "./placeMarks";
 
-const flag = (id: string, lat: number, lng: number, bucket?: IMapFlag["bucket"]): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, bucket });
+const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
 const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"]): IFoodItem => ({
   id,
@@ -18,44 +19,65 @@ const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"
   bucket,
 });
 
+const schedule = (id: string, place: ISchedule["place"], extra: Partial<ISchedule> = {}): ISchedule => ({
+  id,
+  authorId: "me",
+  title: id,
+  startsOn: "2026-12-24",
+  endsOn: "2026-12-24",
+  startTime: null,
+  endTime: null,
+  location: place?.label ?? "",
+  place,
+  memo: "",
+  together: true,
+  remindMinutes: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+  ...extra,
+});
+
 const spot = (lat: number, lng: number) => ({ label: "가게", address: "", lat, lng });
+const here = { lat: 37.5665, lng: 126.978 };
 
 describe("placeMarksOf", () => {
-  it("같은 자리의 깃발과 먹도감 음식을 찾는다", () => {
-    const marks = placeMarksOf({ lat: 37.5665, lng: 126.978 }, [flag("깃발", 37.5665, 126.978)], [food("스시", spot(37.5665, 126.978)), food("라멘", null)]);
-    expect(marks.flag?.id).toBe("깃발");
-    expect(marks.foods.map(each => each.id)).toEqual(["스시"]);
-    expect(marks.buckets).toEqual([]);
+  it("같은 자리의 깃발, 일정, 먹도감 음식을 종류별로 센다", () => {
+    const marks = placeMarksOf(here, {
+      flags: [flag("깃발", 37.5665, 126.978), flag("옆 깃발", 37.56651, 126.978)],
+      foods: [food("스시", spot(37.5665, 126.978)), food("라멘", null)],
+      schedules: [schedule("데이트", spot(37.5665, 126.978)), schedule("장소 없는 일정", null)],
+    });
+    expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, buckets: 0 });
     expect(hasPlaceMarks(marks)).toBe(true);
+  });
+
+  it("지도에서 뽑아 숨긴 깃발과 일정도 센다", () => {
+    const marks = placeMarksOf(here, {
+      flags: [flag("숨긴 깃발", 37.5665, 126.978, { hidden: true })],
+      foods: [],
+      schedules: [schedule("뽑은 일정", spot(37.5665, 126.978), { mapHidden: true })],
+    });
+    expect(marks).toEqual({ flags: 1, schedules: 1, foods: 0, buckets: 0 });
   });
 
   it("옆 가게만큼 떨어진 것은 뺀다", () => {
     // 위도 0.0003도는 33m쯤이다.
-    const marks = placeMarksOf({ lat: 37.5665, lng: 126.978 }, [flag("깃발", 37.5668, 126.978)], [food("스시", spot(37.5668, 126.978))]);
+    const marks = placeMarksOf(here, {
+      flags: [flag("깃발", 37.5668, 126.978)],
+      foods: [food("스시", spot(37.5668, 126.978))],
+      schedules: [schedule("데이트", spot(37.5668, 126.978))],
+    });
     expect(hasPlaceMarks(marks)).toBe(false);
   });
 
-  it("깃발이 여럿이면 가장 가까운 것을 고른다", () => {
-    const marks = placeMarksOf({ lat: 37.5665, lng: 126.978 }, [flag("먼 깃발", 37.5666, 126.978), flag("가까운 깃발", 37.5665, 126.978)], []);
-    expect(marks.flag?.id).toBe("가까운 깃발");
-  });
-
-  it("깃발과 음식에 이은 버킷리스트를 한 번씩만 모은다", () => {
+  it("깃발과 음식에 이은 버킷리스트를 한 번씩만 센다", () => {
     const sushi = { id: "b1", title: "일본에서 스시 먹기" };
     const tokyo = { id: "b2", title: "도쿄 가기" };
-    const marks = placeMarksOf(
-      { lat: 35.6595, lng: 139.7005 },
-      [flag("시부야", 35.6595, 139.7005, tokyo)],
-      [food("스시", spot(35.6595, 139.7005), sushi), food("우동", spot(35.6595, 139.7005), null)],
-    );
-    expect(marks.buckets).toEqual([tokyo, sushi]);
-  });
-});
-
-describe("summarizeNames", () => {
-  it("여럿이면 나머지 수를 붙인다", () => {
-    expect(summarizeNames(["스시"])).toBe("스시");
-    expect(summarizeNames(["스시", "우동", "라멘"])).toBe("스시 외 2");
-    expect(summarizeNames([])).toBe("");
+    const marks = placeMarksOf(here, {
+      flags: [flag("시부야", 37.5665, 126.978, { bucket: tokyo })],
+      foods: [food("스시", spot(37.5665, 126.978), sushi), food("초밥", spot(37.5665, 126.978), sushi), food("우동", spot(37.5665, 126.978), null)],
+      schedules: [],
+    });
+    expect(marks.buckets).toBe(2);
   });
 });
