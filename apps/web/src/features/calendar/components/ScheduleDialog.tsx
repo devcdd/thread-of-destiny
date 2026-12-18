@@ -13,6 +13,7 @@ import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/u
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -82,7 +83,13 @@ const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none pl
 
 const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
   // DateInput과 같은 까닭으로 iOS 기본 모양을 끄고 줄 높이로 가운데에 둔다.
-  <input type="time" className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[calc(3rem-2px)]", className)} {...props} />
+  <input
+    type="time"
+    // PC에서 시각을 적고 Enter를 누르면 나머지 칸을 채우기 전에 등록되지 않게 한다.
+    onKeyDown={focusNextOnEnter}
+    className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[calc(3rem-2px)]", className)}
+    {...props}
+  />
 );
 
 const Select = ({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => (
@@ -215,6 +222,8 @@ export const ScheduleForm = ({
         value={form.title}
         maxLength={50}
         placeholder="무엇을 하나요?"
+        enterKeyHint="next"
+        onKeyDown={focusNextOnEnter}
         onChange={event => set({ title: event.target.value })}
         className={cx(FIELD, "h-12 font-bold")}
       />
@@ -244,14 +253,10 @@ export const ScheduleForm = ({
       </label>
       <div className="grid grid-cols-2 gap-2">
         <Label text="시작">
-          <DateInput
-            value={form.startsOn}
-            required
-            onChange={event => set(moveStartsOn(form, event.target.value))}
-          />
+          <DateInput value={form.startsOn} required onKeyDown={focusNextOnEnter} onChange={event => set(moveStartsOn(form, event.target.value))} />
         </Label>
         <Label text="끝">
-          <DateInput value={form.endsOn} min={form.startsOn} onChange={event => set({ endsOn: event.target.value })} />
+          <DateInput value={form.endsOn} min={form.startsOn} onKeyDown={focusNextOnEnter} onChange={event => set({ endsOn: event.target.value })} />
         </Label>
         {!isAllDay && (
           <>
@@ -341,6 +346,7 @@ export const ScheduleForm = ({
                   min={form.startsOn}
                   required
                   aria-label="반복이 끝나는 날"
+                  onKeyDown={focusNextOnEnter}
                   onChange={event => setRepeat({ until: event.target.value })}
                 />
               )}
