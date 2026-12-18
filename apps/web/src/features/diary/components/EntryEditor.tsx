@@ -14,6 +14,8 @@ import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextI
 import { useToast } from "@/shared/ui/Toast";
 import { Button, CloseIcon, KeyboardHideIcon, useScrollLock } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
+import { ApiError } from "@/shared/api/client";
+import { copyText } from "@/shared/lib/nativeApp";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 const NO_PHOTOS: IPhoto[] = [];
@@ -119,6 +121,8 @@ export const EntryEditor = ({
   const [dialog, setDialog] = useState<"discard-draft" | "discard-edit">();
   const deleteDraft = useDeleteEntryDraftMutation(day);
   const [error, setError] = useState<string>();
+  // 쓴 날이 지났거나 이용권이 없어 저장이 거절되면(403) 다시 눌러도 안 되니 쓰던 글을 복사할 길을 둔다.
+  const [isRejected, setIsRejected] = useState(false);
   const toast = useToast();
   const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
   const isUploading = draftPhotoState.tiles.some(tile => tile.status === "uploading");
@@ -136,10 +140,20 @@ export const EntryEditor = ({
     }
     setIsSaving(true);
     setError(undefined);
+    setIsRejected(false);
     onSubmit(trimmed, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])) })
       .then(clearLocal)
-      .catch(reason => setError(errorText(reason)))
+      .catch(reason => {
+        setError(errorText(reason));
+        setIsRejected(reason instanceof ApiError && reason.status === 403);
+      })
       .finally(() => setIsSaving(false));
+  };
+  const copyWriting = () => {
+    copyText(trimmed.body).then(
+      () => toast("쓰던 글을 복사했어요"),
+      () => toast("복사하지 못했어요. 본문을 길게 눌러 골라 주세요", "error"),
+    );
   };
   const saveDraft = () => {
     if (!onSaveDraft) return;
@@ -277,7 +291,16 @@ export const EntryEditor = ({
               </button>
             </p>
           )}
-          {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+          {error && (
+            <p className="flex flex-wrap items-center gap-x-2 text-[0.85rem] break-keep text-thread">
+              <span>{error}</span>
+              {isRejected && !isBlank && (
+                <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={copyWriting}>
+                  쓰던 글 복사하기
+                </button>
+              )}
+            </p>
+          )}
           {isTooLong && <p className="text-[0.85rem] text-thread">{ENTRY_MAX_LENGTH}자까지 남길 수 있어요. 조금 줄여 주세요.</p>}
           <PhotoPicker
             existing={photos}

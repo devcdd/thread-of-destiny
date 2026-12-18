@@ -27,8 +27,8 @@ export const useSaveEntryMutation = (day: string) => {
       void invalidate.day(day);
     },
     onError: reason => {
-      // 화면을 켜 둔 채 자정이 지났거나(412) 붙이려던 사진이 맞지 않으면(422) 오늘과 그날 글을 다시 받는다.
-      if (reason instanceof ApiError && (reason.status === 412 || reason.status === 422)) void invalidate.day(day);
+      // 화면을 켜 둔 채 자정이 지났거나(412) 고치던 글을 쓴 날이 지났거나(403) 붙이려던 사진이 맞지 않으면(422) 오늘과 그날 글을 다시 받는다.
+      if (reason instanceof ApiError && [403, 412, 422].includes(reason.status)) void invalidate.day(day);
     },
   });
 };

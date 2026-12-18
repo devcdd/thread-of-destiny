@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { IMe, IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
@@ -57,6 +58,14 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     setShownToday(me.today);
     if (selected === shownToday && !peekDraft(`entry.${shownToday}`)) setSelected(me.today);
   }
+  // 날짜가 바뀌면 어제 쓴 글은 더 고칠 수 없어서(editable) 받아 둔 날들을 다시 받는다.
+  const queryClient = useQueryClient();
+  const seenTodayRef = useRef(me.today);
+  useEffect(() => {
+    if (seenTodayRef.current === me.today) return;
+    seenTodayRef.current = me.today;
+    void queryClient.invalidateQueries({ queryKey: ["day"] });
+  }, [me.today]);
   // 화면을 켜 둔 채 자정이 지나면 서버의 오늘을 다시 받는다. 창으로 돌아올 때와 1분마다 본다.
   const invalidate = useInvalidate();
   useEffect(() => {

@@ -6,6 +6,7 @@ import { inkOf, tintOf } from "@/shared/lib/colors";
 import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "@/shared/lib/dates";
 import { clearDraft, peekDraft, pickDraft, saveDraft, useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
+import { copyText } from "@/shared/lib/nativeApp";
 import { decodeRich, EMPTY_RICH, encodeRich, type IRichText } from "@/features/diary/richText";
 import { navigate } from "@/app/router";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
@@ -135,6 +136,30 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+};
+
+/** 쓴 날이 지나 글에 넣지 못한 고치던 내용. 복사해 둘 수 있게 보여 주고, 지우기를 누를 때까지 기기에 남긴다 */
+const UnsavedEditDialog = ({ text, onDiscard, onClose }: { text: IRichText; onDiscard: () => void; onClose: () => void }) => {
+  const toast = useToast();
+  const copy = () =>
+    copyText(text.body).then(
+      () => toast("고치던 내용을 복사했어요"),
+      () => toast("복사하지 못했어요. 글을 길게 눌러 골라 주세요", "error"),
+    );
+  return (
+    <Modal label="글에 넣지 못한 고친 내용" title="글에 넣지 못한 고친 내용" onClose={onClose}>
+      <p className="text-[0.85rem] break-keep text-muted">글은 쓴 날에만 고칠 수 있어서 이 내용은 저장하지 못했어요. 필요하면 복사해 두세요.</p>
+      <RichText {...text} className="mt-3 rounded-2xl bg-paper/60 px-3 py-2.5 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
+      <div className="mt-4 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onDiscard}>
+          지우기
+        </Button>
+        <Button variant="primary" onClick={() => void copy()}>
+          복사하기
+        </Button>
+      </div>
     </Modal>
   );
 };
@@ -374,10 +399,11 @@ export const EntryColumn = ({
   const isFree = isToday || isFreeToWrite(day, today);
   const entryText: IRichText | undefined = entry ? { body: entry.body, marks: entry.marks ?? [] } : undefined;
   const editKey = entry ? `entry-edit.${entry.id}` : undefined;
-  // 이제 고칠 수 없는 글이면 고치던 초안은 버린다.
-  if (entry && editKey && !entry.editable) clearDraft(editKey);
   // 고치던 글이나 고치면서 올려 둔 사진이 남아 있으면 이어서 고칠 수 있게 알린다.
   const hasEditDraft = Boolean(entry?.editable && editKey && entryText && (peekDraft(editKey, encodeRich(entryText)) || myDraftPhotos.length > 0));
+  // 쓴 날이 지나 더는 넣을 수 없는 고치던 글. 말없이 버리지 않고 보여 준 뒤 사용자가 지운다.
+  const unsavedEdit = isMine && entry && !entry.editable && editKey && entryText ? peekDraft(editKey, encodeRich(entryText)) : undefined;
+  const [isUnsavedEditOpen, setIsUnsavedEditOpen] = useState(false);
   // 남기기 전에 쓰던 글. 이 기기에 남은 것과 서버에 임시저장한 것 가운데 나중 것이다.
   const draftText =
     isMine && !entry
@@ -425,18 +451,18 @@ export const EntryColumn = ({
         answersQuestion: Boolean(question) && answers,
       });
     } catch (reason) {
-      // 412와 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
+      // 403, 412, 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
       await recoverConflict(text);
       throw reason;
     }
-    let message = entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요";
+    const parts = [entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요"];
     if (saved.pointsEarned) {
-      message += saved.feverTitle
-        ? `. ${saved.feverTitle} 피버타임이라 실타래 ${saved.pointsEarned}개를 받았어요`
-        : `. 실타래 ${saved.pointsEarned}개를 받았어요`;
+      parts.push(saved.feverTitle ? `${saved.feverTitle} 피버타임이라 실타래 ${saved.pointsEarned}개를 받았어요` : `실타래 ${saved.pointsEarned}개를 받았어요`);
     }
-    toast(message);
+    // 고치기는 글을 남긴 날(한국 시간)에만 된다. 이용권으로 지난 날짜에 남긴 글도 같다.
+    if (!entry) parts.push("오늘 자정까지 고칠 수 있어요");
+    toast(parts.join(". "));
     setEditor(undefined);
   };
 
@@ -481,8 +507,20 @@ export const EntryColumn = ({
             </button>
           </p>
         )}
+        {unsavedEdit && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] break-keep text-thread">
+            <span>쓴 날이 지나서 고치던 내용을 글에 넣지 못했어요</span>
+            <button
+              type="button"
+              className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
+              onClick={() => setIsUnsavedEditOpen(true)}
+            >
+              보기
+            </button>
+          </p>
+        )}
         <div className="mt-2 flex items-center justify-between gap-3 text-[0.8rem] text-muted">
-          <span>
+          <span className="min-w-0">
             <time dateTime={entry.createdAt} className="whitespace-nowrap">
               {formatWrittenAt(entry.createdAt)}
             </time>
@@ -492,6 +530,7 @@ export const EntryColumn = ({
                 <span className="whitespace-nowrap">· 수정됨</span>
               </>
             )}
+            {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep text-muted/80">쓴 날이 지나서 고칠 수 없어요</span>}
           </span>
           <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
@@ -523,7 +562,18 @@ export const EntryColumn = ({
             }
           />
         )}
-        {editor === "edit" && entry.editable && editKey && (
+        {unsavedEdit && isUnsavedEditOpen && editKey && (
+          <UnsavedEditDialog
+            text={decodeRich(unsavedEdit)}
+            onDiscard={() => {
+              clearDraft(editKey);
+              setIsUnsavedEditOpen(false);
+            }}
+            onClose={() => setIsUnsavedEditOpen(false)}
+          />
+        )}
+        {/* 열어 둔 사이 자정이 지나 고칠 수 없게 되어도 닫지 않는다. 저장이 거절되면 쓰던 글을 복사할 수 있게 남겨 둔다. */}
+        {editor === "edit" && editKey && (
           <EntryEditor
             draftKey={editKey}
             day={day}
