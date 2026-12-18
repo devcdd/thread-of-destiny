@@ -1,31 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { useDeleteCalendarFeedMutation, useRenewCalendarFeedMutation } from "@/features/calendar/mutations";
-import { copyText, nativeApp } from "@/shared/lib/nativeApp";
+import { canOpenWebcal, copyText, nativeApp, openWebcal } from "@/shared/lib/nativeApp";
 import { useCalendarFeed } from "@/features/calendar/queries";
 import { isCalendarFeedSplit, rememberCalendarFeedSplit } from "@/shared/lib/settings";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, Modal } from "@/shared/ui/ui";
+import { Button, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
 
 const webcalOf = (url: string) => url.replace(/^https?:/, "webcal:");
 
-/** 구독 주소 하나를 복사하거나 캘린더 앱으로 바로 구독하는 버튼들 */
-const FeedButtons = ({ url, isPrimary, onCopy, onGoogle }: { url: string; isPrimary: boolean; onCopy: (url: string) => void; onGoogle: (url: string) => void }) => (
+/** 구독 주소 하나를 복사하거나 캘린더 앱으로 바로 구독하는 버튼들. onApple이 없으면 애플 캘린더 버튼을 빼고 복사해서 넣게 한다 */
+const FeedButtons = ({
+  url,
+  isPrimary,
+  onCopy,
+  onApple,
+  onGoogle,
+}: {
+  url: string;
+  isPrimary: boolean;
+  onCopy: (url: string) => void;
+  onApple?: (url: string) => void;
+  onGoogle: (url: string) => void;
+}) => (
   <div className="flex flex-wrap gap-1.5">
     <Button variant={isPrimary ? "primary" : "line"} size={isPrimary ? "md" : "sm"} onClick={() => onCopy(url)}>
       주소 복사
     </Button>
-    {/* 앱 웹뷰는 webcal 주소를 열지 못해서 웹에서만 바로 구독한다. */}
-    {!HAS_NATIVE_BRIDGE && (
-      <a
-        href={webcalOf(url)}
-        className={cx("inline-flex items-center rounded-full border border-line bg-card hover:border-ink/40", isPrimary ? "h-9 px-4 text-[0.9rem]" : "h-8 px-3 text-[0.85rem]")}
-      >
+    {onApple && (
+      <Button size={isPrimary ? "md" : "sm"} onClick={() => onApple(url)}>
         {isPrimary ? "애플 캘린더로 구독" : "애플 캘린더"}
-      </a>
+      </Button>
     )}
     <Button size={isPrimary ? "md" : "sm"} onClick={() => onGoogle(url)}>
       {isPrimary ? "구글 캘린더로 구독" : "구글 캘린더"}
@@ -52,6 +60,11 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
   // 복사 실패도 같은 자리에 보여서 상태로 둔다.
   const [error, setError] = useState<string>();
   const [confirming, setConfirming] = useState<"renew" | "delete">();
+  // 예전 앱은 webcal 주소를 캘린더 앱에 넘기지 못해서, 복사한 주소를 설정 앱에서 넣는 순서를 대신 보인다.
+  const [canSubscribeApple, setCanSubscribeApple] = useState(!HAS_NATIVE_BRIDGE);
+  useEffect(() => {
+    void canOpenWebcal().then(setCanSubscribeApple);
+  }, []);
 
   const run = (mutation: typeof renew | typeof remove, done: string) => {
     setError(undefined);
@@ -73,6 +86,11 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
       .catch(() => setError("복사하지 못했어요. 주소를 길게 눌러 직접 복사해 주세요."));
   };
 
+  const openApple = (feedUrl: string) => {
+    setError(undefined);
+    openWebcal(webcalOf(feedUrl)).catch(reason => setError(errorText(reason)));
+  };
+
   // 구글 캘린더는 웹 주소로 열어야 해서 앱에서는 사파리로 넘긴다.
   const openGoogle = (feedUrl: string) => {
     const google = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalOf(feedUrl))}`;
@@ -90,7 +108,7 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
         <LoadState query={feed} className="mt-4 py-6" />
       ) : url ? (
         <div className="mt-4 flex flex-col gap-3">
-          <label className="flex items-center gap-2 text-[0.9rem]">
+          <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
             <input
               type="checkbox"
               checked={isSplit}
@@ -110,7 +128,7 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
                     {each.label}
                     {each.hint && <span className="ml-1.5 text-[0.8rem] font-normal text-muted">{each.hint}</span>}
                   </span>
-                  <FeedButtons url={each.url} isPrimary={false} onCopy={copy} onGoogle={openGoogle} />
+                  <FeedButtons url={each.url} isPrimary={false} onCopy={copy} onApple={canSubscribeApple ? openApple : undefined} onGoogle={openGoogle} />
                 </li>
               ))}
             </ul>
@@ -123,12 +141,23 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
                 onFocus={event => event.target.select()}
                 className="h-11 w-full rounded-xl border border-line bg-paper/60 px-3 font-sans text-[0.8rem] text-muted outline-none"
               />
-              <FeedButtons url={url} isPrimary onCopy={copy} onGoogle={openGoogle} />
+              <FeedButtons url={url} isPrimary onCopy={copy} onApple={canSubscribeApple ? openApple : undefined} onGoogle={openGoogle} />
             </>
           )}
-          <p className="text-[0.8rem] break-keep text-muted">
-            아이폰은 설정의 캘린더 계정에서 '구독 캘린더 추가'를 고르고 복사한 주소를 붙여 넣으면 돼요.
-          </p>
+          {canSubscribeApple ? (
+            <p className="text-[0.8rem] break-keep text-muted">
+              아이폰은 설정의 캘린더 계정에서 '구독 캘린더 추가'를 고르고 복사한 주소를 붙여 넣어도 돼요.
+            </p>
+          ) : (
+            <div className="rounded-xl bg-paper/60 px-3.5 py-3 text-[0.85rem] break-keep">
+              <p className="font-bold">아이폰 캘린더에 넣는 방법</p>
+              <ol className="mt-1.5 flex list-decimal flex-col gap-1 pl-5 text-muted">
+                <li>위의 '주소 복사'를 눌러요.</li>
+                <li>설정 앱에서 앱, 캘린더, 캘린더 계정, 계정 추가, 기타를 차례로 눌러요. iOS 17 이하는 설정 앱의 캘린더, 계정부터 들어가요.</li>
+                <li>'구독 캘린더 추가'를 누르고 복사한 주소를 붙여 넣은 뒤 다음, 저장을 눌러요.</li>
+              </ol>
+            </div>
+          )}
           {confirming ? (
             <div className="flex flex-wrap items-center justify-end gap-1 border-t border-dashed border-line pt-3">
               <span className="mr-auto text-[0.85rem] break-keep">

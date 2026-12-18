@@ -38,6 +38,8 @@ enum NativeFeatures {
             "slideIn", "slideBack",
             // 우리 웹이 카메라를 쓸 때 웹뷰가 다시 묻지 않게 허락한다(WebShell.swift). 이 값이 없는 앱은 카메라 요청을 거절해서, 웹은 카메라를 쓰기 전에 이 값을 봐야 한다.
             "camera",
+            // openExternal이 캘린더 구독 주소(webcal)도 연다. 웹은 이 값이 있을 때만 "애플 캘린더로 구독"을 보이고, 없으면 주소를 복사해 설정 앱에서 넣는 방법을 안내한다.
+            "openExternalWebcal",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }
@@ -77,7 +79,7 @@ enum NativeFeatures {
             topViewController()?.present(SFSafariViewController(url: url), animated: true)
             return nil
         case "openExternal":
-            await UIApplication.shared.open(try webURL(message["url"]))
+            await UIApplication.shared.open(try externalURL(message["url"]))
             return nil
         case "requestReview":
             if let scene = activeScene() { AppStore.requestReview(in: scene) }
@@ -191,6 +193,14 @@ enum NativeFeatures {
             throw BridgeError("주소가 올바르지 않습니다")
         }
         return url
+    }
+
+    /// 앱 밖으로 넘길 주소. 웹 주소 말고도 캘린더 앱이 구독 창을 띄우는 webcal 주소를 받는다
+    private static func externalURL(_ raw: Any?) throws -> URL {
+        if let string = raw as? String, let url = URL(string: string), url.scheme?.lowercased() == "webcal", url.host != nil {
+            return url
+        }
+        return try webURL(raw)
     }
 
     private static func downloadImage(_ url: URL) async throws -> UIImage {

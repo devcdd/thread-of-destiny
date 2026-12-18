@@ -45,6 +45,7 @@ export const nativeApp = {
   copy: (text: string) => send({ type: "copy", text }),
   /** 앱을 떠나지 않고 Safari 화면으로 연다 */
   openInApp: (url: string) => send({ type: "openInApp", url }),
+  /** 앱 밖에서 연다. webcal 주소는 canOpenWebcal이 true인 앱만 받는다 */
   openExternal: (url: string) => send({ type: "openExternal", url }),
   /** iOS가 횟수를 제한해서 불러도 창이 안 뜰 수 있다 */
   requestReview: () => send({ type: "requestReview" }),
@@ -67,6 +68,15 @@ export const nativeApp = {
   setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
   /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
   map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
+};
+
+/** 캘린더 구독 주소(webcal)를 캘린더 앱에 넘길 수 있는지. 브라우저는 주소를 바로 열고, 앱은 openExternal이 webcal을 받는 버전부터 된다 */
+export const canOpenWebcal = async () => !HAS_NATIVE_BRIDGE || (await supports("openExternalWebcal"));
+
+/** 캘린더 앱이 구독 창을 띄운다. canOpenWebcal이 true일 때만 부른다 */
+export const openWebcal = async (url: string) => {
+  if (HAS_NATIVE_BRIDGE) await nativeApp.openExternal(url);
+  else window.location.href = url;
 };
 
 /** 앱 웹뷰는 클립보드 API가 막힐 때가 있어서 앱이면 앱의 복사를 쓴다. copy를 모르는 예전 앱과 브라우저는 클립보드 API를 쓴다 */
