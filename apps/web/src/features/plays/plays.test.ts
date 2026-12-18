@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { IPlayItem, TPlayCategory } from "./api";
-import { cleanPlayTitle, countPlays, countThisYear, filterPlays, numberPlays, searchPlays, sortPlays } from "./plays";
+import { cleanPlayTitle, countPlays, countSeen, countThisYear, filterPlays, filterPlaysBySeen, numberPlays, searchPlays, sortPlays } from "./plays";
 
-const play = (title: string, category: TPlayCategory, seenOn: string, memo = ""): IPlayItem => ({
+const play = (title: string, category: TPlayCategory, seenOn: string | null, memo = ""): IPlayItem => ({
   id: title,
   authorId: "a",
   title,
@@ -18,6 +18,7 @@ const items = numberPlays([
   play("레미제라블", "show", "2025-11-02", "샤롯데씨어터"),
   play("어벤져스: 둠스데이", "movie", "2026-12-18"),
   play("모네 전", "exhibition", "2026-07-20"),
+  play("위키드", "show", null),
 ]);
 
 describe("놀도감", () => {
@@ -26,25 +27,33 @@ describe("놀도감", () => {
       ["호프", 1],
       ["어벤져스: 둠스데이", 3],
     ]);
-    expect(filterPlays(items, "all")).toHaveLength(4);
+    expect(filterPlays(items, "all")).toHaveLength(5);
   });
 
-  it("최근에 본 것부터 두고, 같은 날이면 나중에 남긴 것이 앞이다", () => {
-    expect(sortPlays(items).map(item => item.title)).toEqual(["어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
+  it("안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 두며 같은 날이면 나중에 남긴 것이 앞이다", () => {
+    expect(sortPlays(items).map(item => item.title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
   });
 
   it("태그마다 개수를 센다", () => {
-    expect(countPlays(items)).toEqual({ all: 4, movie: 2, show: 1, exhibition: 1 });
+    expect(countPlays(items)).toEqual({ all: 5, movie: 2, show: 2, exhibition: 1 });
   });
 
-  it("올해 본 것만 센다", () => {
+  it("본 것, 안 본 것으로 거르고, 아무것도 안 골랐거나 둘 다 골랐으면 모두 둔다", () => {
+    expect(filterPlaysBySeen(items, ["unseen"]).map(item => item.title)).toEqual(["위키드"]);
+    expect(filterPlaysBySeen(items, ["seen"])).toHaveLength(4);
+    expect(filterPlaysBySeen(items, [])).toHaveLength(5);
+    expect(filterPlaysBySeen(items, ["seen", "unseen"])).toHaveLength(5);
+  });
+
+  it("올해 본 것과 본 것 전체를 센다", () => {
     expect(countThisYear(items, "2026-12-18")).toBe(3);
+    expect(countSeen(items)).toBe(4);
   });
 
   it("제목과 메모에서 공백과 대소문자를 가리지 않고 찾는다", () => {
     expect(searchPlays(items, "둠스 데이").map(item => item.title)).toEqual(["어벤져스: 둠스데이"]);
     expect(searchPlays(items, "샤롯데").map(item => item.title)).toEqual(["레미제라블"]);
-    expect(searchPlays(items, " ")).toHaveLength(4);
+    expect(searchPlays(items, " ")).toHaveLength(5);
   });
 
   it("제목의 공백을 서버처럼 한 칸으로 줄인다", () => {

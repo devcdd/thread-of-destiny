@@ -35,11 +35,14 @@ func TestCleanPlayTitle(t *testing.T) {
 
 func TestParseSeenOn(t *testing.T) {
 	today := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
-	if _, err := parseSeenOn("2026-12-18", today); err != nil {
+	if got, err := parseSeenOn(nil, today); err != nil || got != nil {
+		t.Fatalf("안 본 것은 nil이어야 합니다: %v, %v", got, err)
+	}
+	if _, err := parseSeenOn(new("2026-12-18"), today); err != nil {
 		t.Fatalf("오늘 본 것은 받아야 합니다: %v", err)
 	}
 	for _, s := range []string{"2026-12-19", "", "12월 18일"} {
-		if _, err := parseSeenOn(s, today); err == nil {
+		if _, err := parseSeenOn(&s, today); err == nil {
 			t.Fatalf("parseSeenOn(%q)를 받아들였습니다", s)
 		}
 	}
@@ -91,7 +94,7 @@ func TestPlayCRUD(t *testing.T) {
 		t.Fatalf("남기기 %d %s", rec.Code, rec.Body)
 	}
 	created := decode[PlayItem](t, rec)
-	if created.Title != "호프" || created.Category != "movie" || created.SeenOn != today || created.Poster != nil {
+	if created.Title != "호프" || created.Category != "movie" || created.SeenOn == nil || *created.SeenOn != today || created.Poster != nil {
 		t.Fatalf("남긴 것 = %+v", created)
 	}
 	if rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"뮤지컬","category":"concert","seenOn":"`+today+`"}`)); rec.Code != http.StatusBadRequest {
@@ -99,7 +102,7 @@ func TestPlayCRUD(t *testing.T) {
 	}
 
 	rec = call(t, a.HandleUpdatePlay, partner, http.MethodPut, "/api/plays/"+created.ID, created.ID, strings.NewReader(`{"title":"호프","category":"movie","memo":"팝콘 다 먹음","seenOn":"2026-01-02"}`))
-	if updated := decode[PlayItem](t, rec); rec.Code != http.StatusOK || updated.Memo != "팝콘 다 먹음" || updated.SeenOn != "2026-01-02" {
+	if updated := decode[PlayItem](t, rec); rec.Code != http.StatusOK || updated.Memo != "팝콘 다 먹음" || updated.SeenOn == nil || *updated.SeenOn != "2026-01-02" {
 		t.Fatalf("상대도 고칠 수 있어야 합니다: %d %+v", rec.Code, updated)
 	}
 	if rec := call(t, a.HandleUpdatePlay, stranger, http.MethodPut, "/api/plays/"+created.ID, created.ID, strings.NewReader(`{"title":"x","category":"show","seenOn":"2026-01-02"}`)); rec.Code != http.StatusNotFound {
@@ -144,4 +147,48 @@ func testJPEG(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+func TestPlaySeenToggle(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	today := core.FormatDay(core.DayOf(a.Now()))
+
+	rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"레미제라블","category":"show","memo":"","seenOn":null}`))
+	wish := decode[PlayItem](t, rec)
+	if rec.Code != http.StatusCreated || wish.SeenOn != nil {
+		t.Fatalf("안 본 것으로 담아야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	setSeen := func(u core.User, seen string) (int, PlayItem) {
+		rec := call(t, a.HandleSetPlaySeen, u, http.MethodPut, "/", wish.ID, strings.NewReader(`{"seen":`+seen+`}`))
+		if rec.Code != http.StatusOK {
+			return rec.Code, PlayItem{}
+		}
+		return rec.Code, decode[PlayItem](t, rec)
+	}
+	if _, got := setSeen(partner, "true"); got.SeenOn == nil || *got.SeenOn != today {
+		t.Fatalf("봤다고 체크하면 오늘이 본 날이어야 합니다: %+v", got)
+	}
+	if _, err := a.DB.Exec(context.Background(), `update play_items set seen_on = '2026-01-02' where id = $1`, wish.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, got := setSeen(me, "true"); got.SeenOn == nil || *got.SeenOn != "2026-01-02" {
+		t.Fatalf("이미 본 것을 다시 체크해도 본 날을 바꾸지 않아야 합니다: %+v", got)
+	}
+	if _, got := setSeen(me, "false"); got.SeenOn != nil {
+		t.Fatalf("체크를 끄면 본 날을 비워야 합니다: %+v", got)
+	}
+	if code, _ := setSeen(stranger, "true"); code != http.StatusNotFound {
+		t.Fatalf("다른 커플은 체크하지 못해야 합니다: %d", code)
+	}
+}
+
+func TestPlayCreatedTitle(t *testing.T) {
+	if got := playCreatedTitle("도윤", "movie", true); got != "도윤님이 놀도감에 영화를 남겼어요" {
+		t.Fatal(got)
+	}
+	if got := playCreatedTitle("도윤", "show", false); got != "도윤님이 놀도감에 보고 싶은 공연을 담았어요" {
+		t.Fatal(got)
+	}
 }

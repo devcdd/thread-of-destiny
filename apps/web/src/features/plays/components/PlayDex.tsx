@@ -4,8 +4,10 @@ import { type IMe } from "@/shared/api/types";
 import {
   cleanPlayTitle,
   countPlays,
+  countSeen,
   countThisYear,
   filterPlays,
+  filterPlaysBySeen,
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
@@ -13,6 +15,7 @@ import {
   sortPlays,
   type INumberedPlay,
   type TPlayFilter,
+  type TPlaySeenFilter,
 } from "@/features/plays/plays";
 import { formatEatenDay, formatFoodNo } from "@/features/foods/foods";
 import {
@@ -20,9 +23,12 @@ import {
   useDeletePlayPosterMutation,
   usePutPlayTMDBPosterMutation,
   useSavePlayMutation,
+  useSetPlaySeenMutation,
   useUploadPlayPosterMutation,
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
+import { PlayCategoryIcon } from "./PlayCategoryIcon";
+import { SeenFilterSelect } from "./SeenFilterSelect";
 import { isSuperPremium } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
@@ -45,27 +51,29 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 같이 본 영화, 공연, 전시회를 포스터와 함께 모으는 도감 */
+/** 두 사람이 같이 보고 싶거나 본 영화, 공연, 전시회를 포스터와 함께 모으는 도감. 카드의 체크로 봤는지를 바로 바꾼다 */
 export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
   const error = playsQuery.error?.message;
   const [filter, setFilter] = useState<TPlayFilter>("all");
   const [query, setQuery] = useState("");
+  const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
   // undefined면 닫혀 있고, null이면 새로 남기고, 항목이면 그것을 고친다.
   const [editing, setEditing] = useState<IPlayItem | null>();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberPlays(items), [items]);
   const counts = countPlays(items ?? []);
   const filtered = numbered && filterPlays(numbered, filter);
-  const shown = filtered && sortPlays(searchPlays(filtered, query));
+  const shown = filtered && sortPlays(searchPlays(filterPlaysBySeen(filtered, seenFilter), query));
+  const seenMutation = useSetPlaySeenMutation();
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader
         end={
           <Button variant="primary" onClick={() => setEditing(null)}>
-            남기기
+            추가
           </Button>
         }
       >
@@ -76,21 +84,28 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       {numbered && shown && (
         <>
           <CategoryTags counts={counts} value={filter} onChange={setFilter} />
-          <Summary total={counts.all} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
+          <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
           {counts.all > 0 && (
-            <input
-              type="search"
-              value={query}
-              enterKeyHint="search"
-              placeholder="제목이나 메모로 찾기"
-              onChange={event => setQuery(event.target.value)}
-              className="mt-3 h-10 w-full rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
-            />
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                type="search"
+                value={query}
+                enterKeyHint="search"
+                placeholder="제목이나 메모로 찾기"
+                onChange={event => setQuery(event.target.value)}
+                className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
+              />
+              <SeenFilterSelect value={seenFilter} onChange={setSeenFilter} />
+            </div>
           )}
           {counts.all > 0 && filtered.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">아직 같이 본 {josa(playCategoryOf(filter as TPlayCategory).label, "이", "가")} 없어요.</p>
+            <p className="py-16 text-center break-keep text-muted">아직 담은 {josa(playCategoryOf(filter as TPlayCategory).label, "이", "가")} 없어요.</p>
           )}
-          {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 기록이 없어요.</p>}
+          {filtered.length > 0 && shown.length === 0 && (
+            <p className="py-16 text-center break-keep text-muted">
+              {query.trim() === "" ? `${seenFilter.includes("seen") ? "본" : "안 본"} 기록이 없어요.` : `“${query.trim()}”에 맞는 기록이 없어요.`}
+            </p>
+          )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {shown.map(play => (
               <li key={play.id}>
@@ -98,8 +113,12 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                   play={play}
                   today={me.today}
                   authorColor={play.authorId === me.user.id ? colors.mine : colors.partner}
-                  authorLabel={play.authorId === me.user.id ? "내가 남김" : `${josa(partnerName, "이", "가")} 남김`}
+                  authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
+                  onToggleSeen={() => {
+                    haptic(play.seenOn ? "soft" : "success");
+                    seenMutation.mutate({ id: play.id, seen: play.seenOn === null, today: me.today });
+                  }}
                 />
               </li>
             ))}
@@ -116,7 +135,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
 /** 위쪽 태그. 누르면 그 카테고리만 걸러 본다 */
 const CategoryTags = ({ counts, value, onChange }: { counts: Record<TPlayFilter, number>; value: TPlayFilter; onChange: (next: TPlayFilter) => void }) => (
   <div role="group" aria-label="카테고리로 걸러 보기" className="mt-1 -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
-    {[{ id: "all" as const, label: "전체", color: undefined }, ...PLAY_CATEGORIES].map(tag => {
+    {[{ id: "all" as const, label: "전체" }, ...PLAY_CATEGORIES].map(tag => {
       const isOn = value === tag.id;
       return (
         <button
@@ -132,7 +151,7 @@ const CategoryTags = ({ counts, value, onChange }: { counts: Record<TPlayFilter,
             isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
           )}
         >
-          {tag.color && <span aria-hidden className="size-2 rounded-full" style={{ background: tag.color }} />}
+          {tag.id !== "all" && <PlayCategoryIcon category={tag.id} className="-ml-0.5 size-[1.1rem]" />}
           {tag.label}
           <span className="tabular-nums opacity-70">{counts[tag.id]}</span>
         </button>
@@ -141,17 +160,24 @@ const CategoryTags = ({ counts, value, onChange }: { counts: Record<TPlayFilter,
   </div>
 );
 
-const Summary = ({ total, thisYear, partnerName }: { total: number; thisYear: number; partnerName: string }) => (
-  <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
-    <p className="flex items-baseline gap-1.5">
-      <span className="font-bold">같이 본 것</span>
-      <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{total}</span>
-    </p>
-    <p className="mt-1.5 text-[0.85rem] break-keep text-muted">
-      {total === 0 ? `${josa(partnerName, "과", "와")} 본 영화, 공연, 전시회를 하나씩 남겨 봐요.` : `올해는 ${thisYear}개를 같이 봤어요.`}
-    </p>
-  </section>
-);
+const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: number; thisYear: number; partnerName: string }) => {
+  const caption =
+    total === 0
+      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 공연, 전시회를 하나씩 담아 봐요.`
+      : seen === total
+        ? `올해는 ${thisYear}개를 같이 봤어요.`
+        : `올해는 ${thisYear}개를 같이 봤고, 볼 것이 ${total - seen}개 남았어요.`;
+  return (
+    <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
+      <p className="flex items-baseline gap-1.5">
+        <span className="font-bold">같이 본 것</span>
+        <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{seen}</span>
+        <span className="text-muted tabular-nums">/ {total}</span>
+      </p>
+      <p className="mt-1.5 text-[0.85rem] break-keep text-muted">{caption}</p>
+    </section>
+  );
+};
 
 const PlayCard = ({
   play,
@@ -159,38 +185,80 @@ const PlayCard = ({
   authorColor,
   authorLabel,
   onOpen,
+  onToggleSeen,
 }: {
   play: INumberedPlay;
   today: string;
   authorColor: string;
   authorLabel: string;
   onOpen: () => void;
+  onToggleSeen: () => void;
 }) => {
   const category = playCategoryOf(play.category);
+  const isSeen = play.seenOn !== null;
   return (
-    <button type="button" onClick={onOpen} className="flex size-full flex-col rounded-2xl border border-line bg-card p-1.5 text-left hover:border-ink/30 active:opacity-60">
-      <span className="flex items-center justify-between px-1 pb-1">
-        <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(play.no)}</span>
-        <span aria-hidden className="size-1.5 rounded-full" style={{ background: authorColor }} />
-        <span className="sr-only">{authorLabel}</span>
-      </span>
-      <span className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl" style={{ background: `${category.color}26` }}>
-        {play.poster ? (
-          <img src={play.poster.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
-        ) : (
-          <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: category.color }}>
-            {play.title}
-          </span>
+    // 체크는 카드를 여는 버튼 안에 넣을 수 없어서 카드 위에 겹쳐 둔다.
+    <div className="relative size-full">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cx(
+          "flex size-full flex-col rounded-2xl border p-1.5 text-left hover:border-ink/30 active:opacity-60",
+          isSeen ? "border-line bg-card" : "border-dashed border-ink/20",
         )}
-        <span className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.65rem] font-bold text-white" style={{ background: category.color }}>
-          {category.label}
+      >
+        <span className="px-1 pb-1">
+          <span className="font-sans text-[0.7rem] font-bold tabular-nums" style={{ color: authorColor }}>
+            {formatFoodNo(play.no)}
+          </span>
+          <span className="sr-only">{authorLabel}</span>
         </span>
-      </span>
-      <span className="mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep">{play.title}</span>
-      <span className="mt-auto truncate px-1 pt-0.5 pb-0.5 text-[0.72rem] text-muted">{formatEatenDay(play.seenOn, today)}</span>
-    </button>
+        <span className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl" style={{ background: `${category.color}26` }}>
+          {play.poster ? (
+            // 아직 안 본 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다.
+            <img src={play.poster.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isSeen && "opacity-40 grayscale")} />
+          ) : (
+            <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: category.color }}>
+              {play.title}
+            </span>
+          )}
+          <span className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.65rem] font-bold text-white" style={{ background: category.color }}>
+            {category.label}
+          </span>
+        </span>
+        <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isSeen && "text-muted")}>{play.title}</span>
+        {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
+        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "아직 안 봄"}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={isSeen}
+        aria-label={`${play.title} 봤어요`}
+        onClick={onToggleSeen}
+        className="absolute right-1 bottom-1 flex size-8 items-center justify-center rounded-full active:scale-90"
+      >
+        <SeenCheck isOn={isSeen} />
+      </button>
+    </div>
   );
 };
+
+/** 카드의 봤다/안 봤다 체크. 켜지면 초록 바탕에 흰 체크, 꺼지면 점선 동그라미다 */
+const SeenCheck = ({ isOn }: { isOn: boolean }) => (
+  <svg viewBox="0 0 24 24" className="size-6 transition-transform" aria-hidden>
+    {isOn ? (
+      <>
+        <circle cx="12" cy="12" r="10" fill="#4a9a52" />
+        <path d="m7.4 12.4 3.1 3.1 6.1-6.6" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ) : (
+      <>
+        <circle cx="12" cy="12" r="9.4" fill="var(--color-card)" stroke="currentColor" strokeWidth={1.6} strokeDasharray="3 2.4" className="text-muted/60" />
+        <path d="m7.4 12.4 3.1 3.1 6.1-6.6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-muted/40" />
+      </>
+    )}
+  </svg>
+);
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
@@ -201,6 +269,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const [category, setCategory] = useState<TPlayCategory>(item?.category ?? "movie");
   const [title, setTitle] = useState(item?.title ?? "");
   const [memo, setMemo] = useState(item?.memo ?? "");
+  const [status, setStatus] = useState<"wish" | "seen">(item && item.seenOn === null ? "wish" : "seen");
   const [seenOn, setSeenOn] = useState(item?.seenOn ?? today);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   // TMDB 검색에서 고른 영화의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
@@ -228,7 +297,8 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
 
   const keptPoster = isPosterRemoved ? null : (item?.poster ?? null);
   const posterUrl = picked?.url ?? tmdbPoster?.url ?? keptPoster?.url;
-  const canSave = cleanPlayTitle(title) !== "" && seenOn !== "" && !isBusy && !isConverting;
+  const isSeen = status === "seen";
+  const canSave = cleanPlayTitle(title) !== "" && (!isSeen || seenOn !== "") && !isBusy && !isConverting;
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -251,7 +321,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const save = async () => {
     if (!canSave) return;
     setError(undefined);
-    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn };
+    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null };
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input });
       setSavedId(saved.id);
@@ -262,7 +332,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
       } catch (reason) {
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
-      toast(item ? "고쳤어요" : "놀도감에 남겼어요");
+      toast(item ? "고쳤어요" : "놀도감에 추가했어요");
       onClose();
     } catch (reason) {
       haptic("error");
@@ -295,7 +365,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   };
 
   return (
-    <Modal label={item ? "놀도감 고치기" : "놀도감에 남기기"} title={item ? "놀도감 고치기" : "놀도감에 남기기"} onClose={onClose}>
+    <Modal label={item ? "놀도감 고치기" : "놀도감에 추가"} title={item ? "놀도감 고치기" : "놀도감에 추가"} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -311,10 +381,25 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
             setCategory(next);
           }}
         />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[0.9rem] font-bold">같이 본 날</span>
-          <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
-        </label>
+        <div className="flex flex-col gap-2">
+          <Segmented
+            options={[
+              { id: "wish", label: "볼 것" },
+              { id: "seen", label: "본 것" },
+            ]}
+            value={status}
+            onChange={next => {
+              haptic("selection");
+              setStatus(next);
+            }}
+          />
+          {isSeen && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[0.9rem] font-bold">같이 본 날</span>
+              <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
+            </label>
+          )}
+        </div>
         <div className="flex gap-1.5">
           <label className="flex min-w-0 flex-1 flex-col">
             <span className="sr-only">제목</span>
@@ -322,10 +407,16 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               autoFocus={!item}
               value={title}
               maxLength={TITLE_MAX}
-              enterKeyHint="done"
+              enterKeyHint={isMovieSearchOn ? "search" : "done"}
               placeholder={category === "movie" ? "예: 어벤져스: 둠스데이" : category === "show" ? "예: 레미제라블" : "예: 모네 특별전"}
               autoComplete="off"
               onChange={event => setTitle(event.target.value)}
+              // 영화 찾기를 쓸 수 있으면 엔터로 저장하지 않고 찾는다. 한글을 조합하는 중의 엔터는 글자를 끝내는 것이라 넘긴다.
+              onKeyDown={event => {
+                if (!isMovieSearchOn || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (cleanPlayTitle(title) !== "") setMovieQuery(cleanPlayTitle(title));
+              }}
               className={FIELD}
             />
           </label>
@@ -415,7 +506,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? "저장하는 중" : item ? "저장" : "남기기"}
+              {isBusy ? "저장하는 중" : item ? "저장" : "추가"}
             </Button>
           </div>
         )}

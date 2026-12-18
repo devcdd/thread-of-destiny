@@ -22,9 +22,14 @@ export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((i
 
 export const filterPlays = <T extends IPlayItem>(items: T[], filter: TPlayFilter) => (filter === "all" ? items : items.filter(item => item.category === filter));
 
-/** 최근에 본 것부터 둔다. 같은 날 본 것은 나중에 남긴 것이 앞이다 */
+/** 아직 안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
 export const sortPlays = <T extends INumberedPlay>(items: T[]) =>
-  [...items].sort((a, b) => (a.seenOn === b.seenOn ? b.no - a.no : a.seenOn < b.seenOn ? 1 : -1));
+  [...items].sort((a, b) => {
+    if (a.seenOn === b.seenOn) return b.no - a.no;
+    if (a.seenOn === null) return -1;
+    if (b.seenOn === null) return 1;
+    return a.seenOn < b.seenOn ? 1 : -1;
+  });
 
 /** 제목과 메모에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchPlays = <T extends IPlayItem>(items: T[], query: string) => {
@@ -41,7 +46,18 @@ export const countPlays = (items: IPlayItem[]): Record<TPlayFilter, number> => {
 };
 
 /** today와 같은 해에 본 것의 수 */
-export const countThisYear = (items: IPlayItem[], today: string) => items.filter(item => item.seenOn.slice(0, 4) === today.slice(0, 4)).length;
+export const countThisYear = (items: IPlayItem[], today: string) => items.filter(item => item.seenOn?.slice(0, 4) === today.slice(0, 4)).length;
+
+/** 찾기 칸 옆 드롭다운으로 거르는 기준. seen은 본 것, unseen은 안 본 것이다 */
+export const PLAY_SEEN_FILTERS = ["seen", "unseen"] as const;
+
+export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];
+
+/** 고른 기준 중 하나에 맞는 것만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
+export const filterPlaysBySeen = <T extends IPlayItem>(items: T[], filter: readonly TPlaySeenFilter[]) =>
+  filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
+
+export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 
 /** 서버의 cleanPlayTitle처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */
 export const cleanPlayTitle = (title: string) => title.trim().split(/\s+/).join(" ");

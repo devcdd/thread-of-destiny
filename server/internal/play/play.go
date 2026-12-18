@@ -27,7 +27,8 @@ const playNotFound = "놀도감에서 찾지 못했습니다"
 // 편집 화면에 보이는 순서. apps/web/src/features/plays/plays.ts의 PLAY_CATEGORIES와 같다.
 var PlayCategories = []string{"movie", "show", "exhibition"}
 
-var categoryLabels = map[string]string{"movie": "영화", "show": "공연", "exhibition": "전시회"}
+// 알림 문구에 넣는 카테고리 이름. 받침에 맞춰 목적격 조사까지 붙여 둔다.
+var categoryObjects = map[string]string{"movie": "영화를", "show": "공연을", "exhibition": "전시회를"}
 
 type PlayItem struct {
 	ID       string `json:"id"`
@@ -36,7 +37,8 @@ type PlayItem struct {
 	Category string `json:"category"`
 	Memo     string `json:"memo"`
 	// 같이 본 날(YYYY-MM-DD)
-	SeenOn    string       `json:"seenOn"`
+	// 아직 안 봤으면 null이다.
+	SeenOn    *string      `json:"seenOn"`
 	CreatedAt time.Time    `json:"createdAt"`
 	Poster    *media.Photo `json:"poster"`
 }
@@ -81,27 +83,31 @@ func cleanPlayMemo(s string) (string, error) {
 	return s, nil
 }
 
-func parseSeenOn(s string, today core.Day) (core.Day, error) {
-	d, err := core.ParseDay(s)
+// parseSeenOn은 본 날이 오늘이나 그 전인지 본다. nil이면 아직 안 본 것이다.
+func parseSeenOn(s *string, today core.Day) (*core.Day, error) {
+	if s == nil {
+		return nil, nil
+	}
+	d, err := core.ParseDay(*s)
 	if err != nil {
-		return d, err
+		return nil, err
 	}
 	if d.After(today) {
-		return d, errors.New("본 날은 오늘까지만 고를 수 있습니다")
+		return nil, errors.New("본 날은 오늘까지만 고를 수 있습니다")
 	}
-	return d, nil
+	return &d, nil
 }
 
 type playInput struct {
-	Title    string `json:"title"`
-	Category string `json:"category"`
-	Memo     string `json:"memo"`
-	SeenOn   string `json:"seenOn"`
+	Title    string  `json:"title"`
+	Category string  `json:"category"`
+	Memo     string  `json:"memo"`
+	SeenOn   *string `json:"seenOn"`
 }
 
 type cleanPlay struct {
 	title, category, memo string
-	seenOn                core.Day
+	seenOn                *core.Day
 }
 
 func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
@@ -124,6 +130,13 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 		return in, httpx.BadRequest(err)
 	}
 	return in, nil
+}
+
+func playCreatedTitle(nickname, category string, seen bool) string {
+	if seen {
+		return fmt.Sprintf("%s님이 놀도감에 %s 남겼어요", nickname, categoryObjects[category])
+	}
+	return fmt.Sprintf("%s님이 놀도감에 보고 싶은 %s 담았어요", nickname, categoryObjects[category])
 }
 
 // GET /api/plays — 남긴 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
@@ -153,7 +166,7 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	}
 	a.NotifyPartner(u, core.PushNote{
 		Kind:   core.PushPlay,
-		Title:  fmt.Sprintf("%s님이 놀도감에 %s를 남겼어요", u.Nickname, categoryLabels[in.category]),
+		Title:  playCreatedTitle(u.Nickname, in.category, in.seenOn != nil),
 		Body:   core.Clip(in.title),
 		Path:   "/gifts/plays",
 		Thread: "play",
@@ -170,6 +183,23 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6
 		where p.id::text = $1 and p.couple_id = $2 returning `+playCols,
 		r.PathValue("id"), core.CurrentUser(r).CoupleID, in.title, in.category, in.memo, in.seenOn))
+	if err != nil {
+		return httpx.NotFound(err, playNotFound)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, item)
+}
+
+// PUT /api/plays/{id}/seen — 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 오늘을 넣고, 안 봤다고 하면 본 날을 비운다.
+func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Seen bool `json:"seen"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
+		return err
+	}
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce(p.seen_on, $4) end
+		where p.id::text = $1 and p.couple_id = $2 returning `+playCols,
+		r.PathValue("id"), core.CurrentUser(r).CoupleID, body.Seen, core.DayOf(a.Now())))
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
 	}

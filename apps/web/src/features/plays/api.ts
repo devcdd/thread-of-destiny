@@ -11,8 +11,8 @@ export interface IPlayItem {
   category: TPlayCategory;
   /** 안 적었으면 빈 문자열이다 */
   memo: string;
-  /** 같이 본 날(YYYY-MM-DD) */
-  seenOn: string;
+  /** 같이 본 날(YYYY-MM-DD). 아직 안 봤으면 null */
+  seenOn: string | null;
   createdAt: string;
   poster: IPhoto | null;
 }
@@ -21,7 +21,7 @@ export interface IPlayInput {
   title: string;
   category: TPlayCategory;
   memo: string;
-  seenOn: string;
+  seenOn: string | null;
 }
 
 /** 남긴 순서대로 온다. 이 순서가 도감 번호다 */
@@ -30,6 +30,9 @@ export const listPlays = () => request<{ items: IPlayItem[] }>("/api/plays");
 export const createPlay = (input: IPlayInput) => request<IPlayItem>("/api/plays", { method: "POST", body: JSON.stringify(input) });
 
 export const updatePlay = (id: string, input: IPlayInput) => request<IPlayItem>(`/api/plays/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+/** 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 서버가 오늘을 넣는다 */
+export const setPlaySeen = (id: string, seen: boolean) => request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen }) });
 
 export const deletePlay = (id: string) => request<void>(`/api/plays/${id}`, { method: "DELETE" });
 
