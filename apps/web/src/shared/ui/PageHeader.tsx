@@ -5,8 +5,7 @@ import { josa } from "@/shared/lib/josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "@/features/poke/pokeQueue";
 import { useGifts } from "@/features/gifts/queries";
 import { useMe } from "@/features/account/queries";
-import { canGoBack, navigate } from "@/app/router";
-import { goBack, isScreenHeld, underPath, useIsScreenActive } from "@/app/screenStack";
+import { isScreenHeld, useIsScreenActive } from "@/app/screenStack";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { InboxButton } from "@/features/inbox/components/InboxButton";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
@@ -97,14 +96,7 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
   </h1>
 );
 
-/** 앞 화면이 있으면 그리로, 주소로 바로 열었으면 fallback으로 간다 */
-export const goBackOr = (fallback: string) => () => (canGoBack() ? goBack() : navigate(fallback));
-
-/**
- * 윗 단계 화면인 path로 돌아간다. 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리 그대로 꺼내고,
- * 알림이나 다른 화면에서 건너왔으면 그 주소를 새로 연다
- */
-export const goUpTo = (path: string) => (underPath() === path ? goBack() : navigate(path));
+export { goBackOr, goUpTo } from "@/app/router";
 
 const PartnerLeavingNotice = () => {
   const partner = useMe().data?.partner;

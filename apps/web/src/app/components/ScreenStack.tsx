@@ -10,6 +10,7 @@ import {
   SLIDE_MOTION,
   SLIDE_MS,
   swipeVelocity,
+  takeUpward,
   underScreenOf,
   VELOCITY_WINDOW,
   type IScreenEntry,
@@ -92,6 +93,7 @@ const glide = (slide: ISlide, x: number, ms: number) => {
  * 그때는 goBack()으로 돌아갈 때도 같은 움직임으로 빠진다. slidesIn이면 지금 화면이 새로 쌓일 때 오른쪽에서 들어온다.
  * touchSwipe가 false면 손짓은 앱이 받아서 지금 화면의 그림을 밀고(apps/ios의 ScreenSlide.swift), 여기서는 window.todSwipeBack으로 앞 화면만 깔았다 걷는다.
  * appSlides면 들어오는 것과 버튼으로 나가는 것도 앱이 옮긴다. 들어올 때는 앱이 웹뷰를 통째로 밀어 넣어서, 여기서는 움직임 없이 새 화면으로 바꾸기만 한다.
+ * slidesUp이면 markUpward로 알리고 바꿔치기한 윗 단계 화면이 왼쪽에서 나온다.
  * onBackDecided는 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
 export const ScreenStack = ({
@@ -100,6 +102,7 @@ export const ScreenStack = ({
   touchSwipe,
   appSlides,
   slidesIn,
+  slidesUp,
   render,
   onBackDecided,
 }: {
@@ -108,6 +111,7 @@ export const ScreenStack = ({
   touchSwipe: boolean;
   appSlides: boolean;
   slidesIn: boolean;
+  slidesUp: boolean;
   render: (path: string) => ReactNode;
   onBackDecided?: (path: string) => (() => void) | undefined;
 }) => {
@@ -116,6 +120,7 @@ export const ScreenStack = ({
   const screensRef = useLatestRef(screens);
   const swipeEnabledRef = useLatestRef(swipeEnabled);
   const slidesInRef = useLatestRef(slidesIn);
+  const slidesUpRef = useLatestRef(slidesUp);
   const appSlidesRef = useLatestRef(appSlides);
   const onBackDecidedRef = useLatestRef(onBackDecided);
   /** 붙잡혀 있는 화면. 들어오는 중이 아니면 그동안 새로 밀지 못한다 */
@@ -195,6 +200,23 @@ export const ScreenStack = ({
     }, ms);
   };
 
+  /**
+   * 바꿔치기로 올라간 윗 단계 화면을 뒤로 갈 때 밑에서 따라 나오는 화면처럼 왼쪽에서 밀어 넣는다.
+   * 떠난 화면은 이미 지워져서 그 자리가 잠깐 비어 보이지만, 오른쪽에서 들어오면 앞으로 가는 것처럼 보여서 이 방향으로 둔다
+   */
+  const slideUp = (node: HTMLElement, scrollY: number) => {
+    const width = window.innerWidth;
+    setScreenHeld(true);
+    freeze(node, scrollY, 1);
+    // 들어오는 중으로 두면 그사이 밀기 시작해도 마저 들어온 것으로 치고 거기서부터 민다.
+    slideRef.current = { kind: "in", active: node, under: node, underPath: "", width, scrollY };
+    node.style.transform = `translateX(${-width * SLIDE_MOTION.underShift}px)`;
+    void node.offsetWidth;
+    node.style.transition = `transform ${SLIDE_MS}ms ${SLIDE_EASING}`;
+    node.style.transform = "translateX(0px)";
+    timerRef.current = window.setTimeout(() => letGo(scrollY), SLIDE_MS);
+  };
+
   // 보이는 화면이 바뀌면 그리기 전에 붙잡아 둔 것을 풀고, 숨겨 뒀다 다시 보이는 화면은 떠날 때의 스크롤로 되돌린다.
   const drawnIdsRef = useRef(new Set<number>());
   useLayoutEffect(() => {
@@ -205,10 +227,16 @@ export const ScreenStack = ({
     const previousId = shownIdRef.current;
     shownIdRef.current = active.id;
     letGo();
+    const wentUp = takeUpward(active.path);
     if (previousId === undefined) return;
     // 새로 만든 화면은 맨 위에서, 숨겨 뒀던 화면은 떠날 때의 스크롤에서 시작한다.
     const isNew = !drawnIds.has(active.id);
     window.scrollTo(0, isNew ? 0 : active.scrollY);
+    if (wentUp && isNew && slidesUpRef.current && !isOverlayOpen() && !prefersReducedMotion()) {
+      const node = nodes.current.get(active.id);
+      if (node) slideUp(node, 0);
+      return;
+    }
     // 방금 보던 화면 위에 새로 쌓인 화면만 오른쪽에서 들어온다. 주소를 바꿔치기했거나 팝업이 떠 있으면 바로 바꾼다.
     const under = screens.at(-2);
     if (!isNew || !slidesInRef.current || under?.id !== previousId || isOverlayOpen() || prefersReducedMotion()) return;

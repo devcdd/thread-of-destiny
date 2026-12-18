@@ -1,5 +1,90 @@
-import { describe, expect, it } from "vitest";
-import { isSameOriginPath, isTabRoot, parseRoute } from "./router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, parseRoute } from "./router";
+import { setStackHandle } from "./screenStack";
+
+/** 이 문서의 기록을 흉내 낸다. entries의 마지막이 지금 화면이고, 순서대로 depth를 매긴다 */
+const fakeHistory = (entries: string[]) => {
+  const stack = entries.map((path, depth) => ({ path, state: { depth } as unknown }));
+  let index = stack.length - 1;
+  const current = () => stack[index]!;
+  vi.stubGlobal("location", {
+    get pathname() {
+      return current().path.split("?")[0];
+    },
+    get search() {
+      const query = current().path.split("?")[1];
+      return query ? `?${query}` : "";
+    },
+  });
+  vi.stubGlobal("history", {
+    get state() {
+      return current().state;
+    },
+    pushState: (state: unknown, _title: string, path: string) => {
+      stack.splice(index + 1);
+      stack.push({ path, state });
+      index += 1;
+    },
+    replaceState: (state: unknown, _title: string, path: string) => {
+      stack[index] = { path, state };
+    },
+    back: () => {
+      index -= 1;
+    },
+  });
+  vi.stubGlobal("window", { scrollY: 0, scrollTo: () => undefined });
+  return { paths: () => stack.map(entry => entry.path), current: () => current().path };
+};
+
+/** 화면 스택이 쌓아 둔 바로 앞 화면. 밀어서 돌아가는 움직임은 없는 것으로 둔다 */
+const stackUnder = (under: string | undefined) => setStackHandle({ slideBack: () => false, underPath: () => under });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setStackHandle(undefined);
+});
+
+describe("goUpTo", () => {
+  it("바로 앞 화면이 윗 단계면 뒤로 간다", () => {
+    const history = fakeHistory(["/decide", "/decide/24450450-378a-47c6-b306-acc8e5479e03"]);
+    stackUnder("/decide");
+    goUpTo("/decide");
+    expect(history.current()).toBe("/decide");
+    expect(historyDepth()).toBe(0);
+  });
+
+  it("푸시로 바로 연 화면은 윗 단계를 새로 쌓지 않고 지금 기록을 바꾼다", () => {
+    const id = "24450450-378a-47c6-b306-acc8e5479e03";
+    const history = fakeHistory(["/", `/decide/${id}/chat`]);
+    stackUnder("/");
+    goUpTo(`/decide/${id}`);
+    expect(history.paths()).toEqual(["/", `/decide/${id}`]);
+    expect(historyDepth()).toBe(1);
+  });
+
+  it("쌓아 둔 화면이 없어도 기록을 바꾼다", () => {
+    const history = fakeHistory(["/decide/24450450-378a-47c6-b306-acc8e5479e03"]);
+    stackUnder(undefined);
+    goUpTo("/decide?view=archived");
+    expect(history.paths()).toEqual(["/decide?view=archived"]);
+    expect(historyDepth()).toBe(0);
+  });
+});
+
+describe("goBackOr", () => {
+  it("앞 화면이 있으면 뒤로 간다", () => {
+    const history = fakeHistory(["/", "/settings/map"]);
+    goBackOr("/settings")();
+    expect(history.current()).toBe("/");
+  });
+
+  it("주소로 바로 열었으면 지금 기록을 fallback으로 바꾼다", () => {
+    const history = fakeHistory(["/settings/map?flag=0f8fad5b-d9cb-469f-a165-70867728950e"]);
+    goBackOr("/settings")();
+    expect(history.paths()).toEqual(["/settings"]);
+    expect(historyDepth()).toBe(0);
+  });
+});
 
 describe("parseRoute", () => {
   it("주소를 화면으로 바꾼다", () => {

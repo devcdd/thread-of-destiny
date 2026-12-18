@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TStatsWho } from "@/features/stats/api";
 import { reloadIfUpdated } from "./appVersion";
+import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
 // 화면이 몇 개 안 돼서 라우터 라이브러리 없이 history API만 쓴다.
@@ -143,8 +144,25 @@ const guarded = (leave: () => void) => {
   return true;
 };
 
+const replaceUpward = (path: string) => {
+  markUpward(path);
+  navigate(path, { replace: true });
+};
+
+/**
+ * 앞 화면이 있으면 그리로 가고, 주소로 바로 열었으면 지금 기록을 fallback으로 바꾼다.
+ * 새로 쌓으면 그 화면에서 밀어서 뒤로 갈 때 방금 떠난 화면이 다시 나온다
+ */
+export const goBackOr = (fallback: string) => () => (canGoBack() ? goBack() : replaceUpward(fallback));
+
+/**
+ * 윗 단계 화면인 path로 돌아간다. 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리 그대로 꺼내고,
+ * 알림이나 다른 화면에서 건너왔으면 지금 기록을 그 주소로 바꾼다
+ */
+export const goUpTo = (path: string) => (upwardMoveOf(path, underPath()) === "back" ? goBack() : replaceUpward(path));
+
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
-export const navigate = (path: string, { replace = false } = {}) => {
+export const navigate =(path: string, { replace = false } = {}) => {
   if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
   if (guarded(() => navigate(path, { replace }))) return;

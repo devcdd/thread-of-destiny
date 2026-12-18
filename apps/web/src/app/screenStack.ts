@@ -78,6 +78,23 @@ export const goBack = () => {
 /** 뒤로 가면 나올 바로 앞 화면의 주소. 쌓아 둔 화면이 없으면 undefined다 */
 export const underPath = () => handle?.underPath();
 
+let upwardPath: string | undefined;
+
+/** 지금 화면을 path로 바꿔치기해서 윗 단계로 올라간다고 알린다. 바뀐 화면은 앞으로 들어오지 않고 뒤로 갈 때처럼 왼쪽에서 나온다 */
+export const markUpward = (path: string) => {
+  upwardPath = path;
+};
+
+/** 방금 보이게 된 path가 markUpward로 알린 화면인지. 화면이 바뀔 때마다 한 번 보고 지워서, 옮기지 못한 알림이 다음 화면에 남지 않는다 */
+export const takeUpward = (path: string) => {
+  const isUpward = upwardPath === path;
+  upwardPath = undefined;
+  return isUpward;
+};
+
+/** path로 올라갈 때 바로 앞 화면이 그 주소면 뒤로 가고, 아니면 지금 기록을 그 주소로 바꾼다 */
+export const upwardMoveOf = (path: string, under: string | undefined) => (under === path ? "back" : "replace");
+
 /** to가 from의 윗 단계 주소인지. 머리의 뒤로 가기 버튼이 윗 단계를 새로 열 때는 화면이 앞으로 들어오는 것처럼 보이면 안 된다 */
 export const isUpward = (from: string, to: string) => {
   const parent = pathnameOf(to).replace(/\/$/, "");

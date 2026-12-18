@@ -519,6 +519,7 @@ const AppBody = () => {
               touchSwipe={!appMoves.swipes}
               appSlides={appMoves.slides}
               slidesIn={webSlideIn}
+              slidesUp={IS_NATIVE_SHELL}
               render={path => {
                 const screenRoute = parseRoute(path);
                 return (

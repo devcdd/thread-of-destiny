@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { decidesBack, isUpward, nextScreens, settleMs, swipeVelocity, underScreenOf, type IScreenEntry } from "./screenStack";
+import {
+  decidesBack,
+  isUpward,
+  markUpward,
+  nextScreens,
+  settleMs,
+  swipeVelocity,
+  takeUpward,
+  underScreenOf,
+  upwardMoveOf,
+  type IScreenEntry,
+} from "./screenStack";
 
 const keepAll = (_path: string) => true;
 const go = (stack: IScreenEntry[], path: string, depth: number, { leavingScrollY = 0, keep = keepAll } = {}) =>
@@ -39,6 +50,15 @@ describe("화면 스택", () => {
     const stack = go(go(home, "/gifts/pet", 1), "/gifts/shop", 2, { keep: path => path !== "/gifts/pet" });
     expect(stack.map(entry => entry.path)).toEqual(["/", "/gifts/shop"]);
     expect(underScreenOf(stack)).toBeUndefined();
+  });
+
+  it("윗 단계로 바꿔치기하면 새 화면 밑에는 원래 앞 화면이 남는다", () => {
+    const stack = go(go(home, "/decide/abc/chat", 1), "/decide/abc", 1);
+    expect(stack.map(entry => [entry.id, entry.path])).toEqual([
+      [1, "/"],
+      [3, "/decide/abc"],
+    ]);
+    expect(underScreenOf(stack)?.path).toBe("/");
   });
 
   it("쌓아 두지 않은 곳으로 돌아가면 새로 만든다", () => {
@@ -84,6 +104,24 @@ describe("밀어서 뒤로 가기", () => {
     expect(settleMs(393, 0, 393)).toBe(420);
     expect(settleMs(393, 0.1, 393)).toBe(420);
     expect(settleMs(40, -1, 393)).toBeLessThan(230);
+  });
+});
+
+describe("윗 단계로 올라가기", () => {
+  it("바로 앞 화면이 그 주소일 때만 뒤로 간다", () => {
+    expect(upwardMoveOf("/decide/abc", "/decide/abc")).toBe("back");
+    expect(upwardMoveOf("/decide/abc", "/")).toBe("replace");
+    expect(upwardMoveOf("/decide", "/decide?view=archived")).toBe("replace");
+    expect(upwardMoveOf("/settings", undefined)).toBe("replace");
+  });
+
+  it("올라간다는 알림은 그 주소에 한 번만 쓰이고 지워진다", () => {
+    markUpward("/decide/abc");
+    expect(takeUpward("/settings")).toBe(false);
+    expect(takeUpward("/decide/abc")).toBe(false);
+    markUpward("/decide/abc");
+    expect(takeUpward("/decide/abc")).toBe(true);
+    expect(takeUpward("/decide/abc")).toBe(false);
   });
 });
 
