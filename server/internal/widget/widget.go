@@ -82,11 +82,11 @@ func (a *Service) RequireWidget(next httpx.Handler) httpx.Handler {
 		var userID string
 		err = a.DB.QueryRow(r.Context(), `select user_id::text from widget_tokens where token_hash = $1`, core.HashToken(token)).Scan(&userID)
 		if err != nil {
-			return httpx.NoRows(err, http.StatusUnauthorized, "위젯 토큰이 올바르지 않습니다")
+			return httpx.NoRows(err, http.StatusUnauthorized, "위젯 토큰이 올바르지 않아요")
 		}
 		u, err := a.GetUser(r.Context(), userID)
 		if err != nil {
-			return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+			return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했어요")
 		}
 		if u.LeavingOn != nil {
 			return httpx.Error(http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")

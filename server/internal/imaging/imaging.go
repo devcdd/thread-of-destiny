@@ -67,19 +67,19 @@ func ProcessPhoto(data []byte, fullSide int) (Photo, error) {
 func decode(data []byte) (image.Image, int, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, 0, errors.New("사진 파일을 읽지 못했습니다. JPEG, PNG, WebP 사진만 올릴 수 있습니다")
+		return nil, 0, errors.New("사진 파일을 읽지 못했어요. JPEG, PNG, WebP 사진만 올릴 수 있어요")
 	}
 	switch format {
 	case "jpeg", "png", "webp":
 	default:
-		return nil, 0, errors.New("JPEG, PNG, WebP 사진만 올릴 수 있습니다")
+		return nil, 0, errors.New("JPEG, PNG, WebP 사진만 올릴 수 있어요")
 	}
 	if err := checkDecodeSize(data, cfg, format); err != nil {
 		return nil, 0, err
 	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, 0, errors.New("사진 파일을 읽지 못했습니다")
+		return nil, 0, errors.New("사진 파일을 읽지 못했어요")
 	}
 	orientation := 1
 	if format == "jpeg" {
@@ -129,7 +129,7 @@ func scaleInto(dst *image.RGBA, src image.Image, sr image.Rectangle) {
 // checkDecodeSize는 픽셀을 디코딩하기 전에 헤더만 보고 메모리를 너무 많이 쓸 사진을 막는다.
 func checkDecodeSize(data []byte, cfg image.Config, format string) error {
 	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > photoMaxPixels {
-		return fmt.Errorf("사진이 너무 큽니다. %d만 화소까지 올릴 수 있습니다", photoMaxPixels/10_000)
+		return fmt.Errorf("사진이 너무 커요. %d만 화소까지 올릴 수 있어요", photoMaxPixels/10_000)
 	}
 	if decodedBytes(data, cfg, format) > photoMaxDecodedBytes {
 		return errors.New("사진이 너무 커서 줄이지 못했어요. 해상도를 낮추거나 다른 형식으로 저장해서 올려 주세요")
