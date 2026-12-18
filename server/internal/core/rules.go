@@ -45,7 +45,7 @@ func DayOf(t time.Time) Day {
 func ParseDay(s string) (Day, error) {
 	t, err := time.Parse(dayLayout, s)
 	if err != nil {
-		return Day{}, errors.New("날짜는 YYYY-MM-DD 꼴이어야 합니다")
+		return Day{}, errors.New("날짜는 YYYY-MM-DD 꼴이어야 해요")
 	}
 	return t, nil
 }
@@ -89,9 +89,9 @@ func PassesGranted(startedOn, today Day) int {
 func CheckWritableDay(target, today, startedOn Day) (late bool, err error) {
 	switch {
 	case target.After(today):
-		return false, errors.New("아직 오지 않은 날에는 쓸 수 없습니다")
+		return false, errors.New("아직 오지 않은 날에는 쓸 수 없어요")
 	case target.Before(startedOn):
-		return false, errors.New("사귀기 전 날짜에는 쓸 수 없습니다")
+		return false, errors.New("사귀기 전 날짜에는 쓸 수 없어요")
 	}
 	return target.Before(today.AddDate(0, 0, -graceDays)), nil
 }
@@ -132,7 +132,7 @@ func CleanBody(s string, maxRunes int) (string, error) {
 		return "", errors.New("내용을 적어 주세요")
 	}
 	if utf8.RuneCountInString(s) > maxRunes {
-		return "", fmt.Errorf("%d자까지 쓸 수 있습니다", maxRunes)
+		return "", fmt.Errorf("%d자까지 쓸 수 있어요", maxRunes)
 	}
 	return s, nil
 }
@@ -151,14 +151,14 @@ var markTypes = []string{"bold", "italic", "underline", "strike"}
 // 본문 밖으로 나간 구간은 잘라 내고, 모르는 서식이 있으면 거절한다.
 func CleanMarks(raw, text string, marks []Mark) ([]Mark, error) {
 	if len(marks) > entryMaxMarks {
-		return nil, errors.New("서식이 너무 많습니다")
+		return nil, errors.New("서식이 너무 많아요")
 	}
 	lead := utf8.RuneCountInString(raw[:len(raw)-len(strings.TrimLeftFunc(raw, unicode.IsSpace))])
 	length := utf8.RuneCountInString(text)
 	byType := map[string][]Mark{}
 	for _, m := range marks {
 		if !slices.Contains(markTypes, m.Type) {
-			return nil, errors.New("알 수 없는 서식입니다")
+			return nil, errors.New("알 수 없는 서식이에요")
 		}
 		m.Start, m.End = max(m.Start-lead, 0), min(m.End-lead, length)
 		if m.Start < m.End {
@@ -185,7 +185,7 @@ func CleanMarks(raw, text string, marks []Mark) ([]Mark, error) {
 func ParseMonth(s string) (from, to Day, err error) {
 	t, err := time.Parse("2006-01", s)
 	if err != nil {
-		return Day{}, Day{}, errors.New("달은 YYYY-MM 꼴이어야 합니다")
+		return Day{}, Day{}, errors.New("달은 YYYY-MM 꼴이어야 해요")
 	}
 	return t, t.AddDate(0, 1, 0), nil
 }
@@ -199,7 +199,7 @@ func CleanColor(s string) (*string, error) {
 		return nil, nil
 	}
 	if !HexColor.MatchString(s) {
-		return nil, errors.New("색은 #rrggbb 꼴이어야 합니다")
+		return nil, errors.New("색은 #rrggbb 꼴이어야 해요")
 	}
 	return &s, nil
 }
@@ -208,7 +208,7 @@ func CleanColor(s string) (*string, error) {
 func CleanCategories(in, allowed []string) ([]string, error) {
 	for _, c := range in {
 		if !slices.Contains(allowed, c) {
-			return nil, errors.New("카테고리가 올바르지 않습니다")
+			return nil, errors.New("카테고리가 올바르지 않아요")
 		}
 	}
 	out := []string{}

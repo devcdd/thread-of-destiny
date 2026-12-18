@@ -80,10 +80,10 @@ func ReadUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	}
 	_, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, imaging.MaxBytes))
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return nil, httpx.Error(http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있습니다", imaging.MaxBytes>>20))
+		return nil, httpx.Error(http.StatusRequestEntityTooLarge, fmt.Sprintf("사진은 %dMB까지 올릴 수 있어요", imaging.MaxBytes>>20))
 	}
 	if err != nil {
-		return nil, httpx.Error(http.StatusBadRequest, "사진을 받지 못했습니다. 다시 올려 주세요")
+		return nil, httpx.Error(http.StatusBadRequest, "사진을 받지 못했어요. 다시 올려 주세요")
 	}
 	return buf.Bytes(), nil
 }

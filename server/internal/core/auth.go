@@ -60,7 +60,7 @@ func HashToken(token string) []byte {
 func BearerToken(header string) (string, error) {
 	scheme, token, ok := strings.Cut(header, " ")
 	if !ok || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(token) == "" {
-		return "", errors.New("Authorization 헤더는 Bearer <token> 꼴이어야 합니다")
+		return "", errors.New("Authorization 헤더는 Bearer <token> 꼴이어야 해요")
 	}
 	return strings.TrimSpace(token), nil
 }
@@ -87,11 +87,11 @@ func (a *App) authenticate(next httpx.Handler, allowLeaving bool) httpx.Handler 
 		}
 		claims, err := a.ParseServerToken(token, "access")
 		if err != nil {
-			return httpx.Error(http.StatusUnauthorized, "로그인이 만료되었습니다")
+			return httpx.Error(http.StatusUnauthorized, "로그인이 만료됐어요")
 		}
 		u, err := a.GetUser(r.Context(), claims.Subject)
 		if err != nil {
-			return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+			return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했어요")
 		}
 		if u.LeavingOn != nil && !allowLeaving {
 			return httpx.Error(http.StatusForbidden, "탈퇴를 신청한 계정이에요. 되돌린 뒤에 쓸 수 있어요")
@@ -101,7 +101,7 @@ func (a *App) authenticate(next httpx.Handler, allowLeaving bool) httpx.Handler 
 	}
 }
 
-var ErrNoPartner = httpx.Error(http.StatusForbidden, "아직 상대와 연결되지 않았습니다")
+var ErrNoPartner = httpx.Error(http.StatusForbidden, "아직 상대와 연결되지 않았어요")
 
 // RequireCouple은 상대와 연결된 사용자만 들인다. 연결 화면은 아직 없어서 더미 사용자만 지나간다.
 func (a *App) RequireCouple(next httpx.Handler) httpx.Handler {

@@ -69,7 +69,7 @@ func (a *App) HandleSuperPoke(w http.ResponseWriter, r *http.Request) error {
 		Count int `json:"count"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > SuperPokesMax {
-		return httpx.Error(http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "찌른 횟수가 올바르지 않아요")
 	}
 	left, err := a.SuperPokePartner(r.Context(), CurrentUser(r), body.Count)
 	if err != nil {
@@ -163,7 +163,7 @@ func (a *App) HandleSeeSuperPokes(w http.ResponseWriter, r *http.Request) error 
 		IDs []string `json:"ids"`
 	}
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || len(body.IDs) == 0 || len(body.IDs) > 50 {
-		return httpx.Error(http.StatusBadRequest, "표시할 슈퍼 찌르기가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "표시할 슈퍼 찌르기가 올바르지 않아요")
 	}
 	if _, err := a.DB.Exec(r.Context(), `update super_pokes set seen_at = now() where to_user_id = $1 and seen_at is null and id::text = any($2)`,
 		CurrentUser(r).ID, body.IDs); err != nil {

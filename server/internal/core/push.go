@@ -269,10 +269,10 @@ func (a *App) HandlePutDeviceToken(w http.ResponseWriter, r *http.Request) error
 		Environment string `json:"environment"`
 	}
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !validDeviceToken(body.Token) {
-		return httpx.Error(http.StatusBadRequest, "기기 토큰이 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "기기 토큰이 올바르지 않아요")
 	}
 	if body.Environment != "production" && body.Environment != "sandbox" {
-		return httpx.Error(http.StatusBadRequest, "environment는 production이나 sandbox여야 합니다")
+		return httpx.Error(http.StatusBadRequest, "environment는 production이나 sandbox여야 해요")
 	}
 	_, err := a.DB.Exec(r.Context(), `insert into device_tokens (token, user_id, environment) values ($1, $2, $3)
 		on conflict (token) do update set user_id = excluded.user_id, environment = excluded.environment, updated_at = now()`,
@@ -289,7 +289,7 @@ func (a *App) HandleDeleteDeviceToken(w http.ResponseWriter, r *http.Request) er
 		Token string `json:"token"`
 	}
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || body.Token == "" {
-		return httpx.Error(http.StatusBadRequest, "기기 토큰이 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "기기 토큰이 필요해요")
 	}
 	if _, err := a.DB.Exec(r.Context(), `delete from device_tokens where token = $1 and user_id = $2`, body.Token, CurrentUser(r).ID); err != nil {
 		return err
@@ -316,7 +316,7 @@ func (a *App) HandleCouplePoke(w http.ResponseWriter, r *http.Request) error {
 		Count int `json:"count"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > PokesPerRequestMax {
-		return httpx.Error(http.StatusBadRequest, "찌른 횟수가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "찌른 횟수가 올바르지 않아요")
 	}
 	accepted, delivered, err := a.PokePartner(r.Context(), CurrentUser(r), body.Count)
 	if err != nil {
@@ -435,7 +435,7 @@ func (a *App) HandlePutQuietMode(w http.ResponseWriter, r *http.Request) error {
 		On *bool `json:"on"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.On == nil {
-		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
 	}
 	if _, err := a.DB.Exec(r.Context(), `update users set quiet_mode = $2 where id = $1`, CurrentUser(r).ID, *body.On); err != nil {
 		return err

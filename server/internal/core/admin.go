@@ -24,7 +24,7 @@ func (a *App) IsAdmin(u User) bool {
 func (a *App) RequireAdmin(next httpx.Handler) httpx.Handler {
 	return a.RequireAuth(func(w http.ResponseWriter, r *http.Request) error {
 		if !a.IsAdmin(CurrentUser(r)) {
-			return httpx.Error(http.StatusNotFound, "찾지 못했습니다")
+			return httpx.Error(http.StatusNotFound, "찾지 못했어요")
 		}
 		return next(w, r)
 	})

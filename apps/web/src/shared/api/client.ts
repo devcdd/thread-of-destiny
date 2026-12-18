@@ -1,3 +1,4 @@
+import { TROUBLE_TEXT } from "@/shared/lib/errorText";
 import { storage } from "@/shared/lib/storage";
 /** 개발 모드 테스트 계정. solo1, solo2는 상대가 없는 새 사람이라 닉네임 설정과 초대를 시험한다 */
 export type TDevKey = "male" | "female" | "solo1" | "solo2";
@@ -34,10 +35,17 @@ export const send = (input: string, init?: RequestInit) =>
     throw new ApiError(0, NETWORK_ERROR);
   });
 
+/**
+ * 서버가 JSON 문구 없이 실패를 돌려줄 때의 문구. 배포 중에 프록시가 HTML로 답한 502나, 업로드 한도를 넘겨 nginx가 막은 413이 그렇다.
+ * 상태 코드는 사용자가 할 일을 알려 주지 않아서 문구에 넣지 않는다
+ */
+export const fallbackErrorText = (status: number) =>
+  status === 413 ? "파일이 너무 커요. 더 작은 파일로 다시 해 주세요" : status === 429 ? "너무 자주 했어요. 잠시 후 다시 해 주세요" : TROUBLE_TEXT;
+
 export const parse = async <T>(res: Response): Promise<T> => {
   if (res.status === 204) return undefined as T;
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? `요청이 실패했습니다 (${res.status})`);
+  const data = (await res.json().catch(() => ({}))) as { error?: unknown };
+  if (!res.ok) throw new ApiError(res.status, typeof data.error === "string" && data.error.trim() ? data.error : fallbackErrorText(res.status));
   return data as T;
 };
 

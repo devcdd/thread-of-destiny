@@ -32,7 +32,7 @@ export const HAS_NATIVE_BRIDGE = nativeHandler() !== undefined;
 /** 앱에 일을 맡기고 답을 기다린다. 앱이 실패를 돌려주면 그 메시지로 reject된다 */
 export const callNative = <T>(message: { type: string; [key: string]: unknown }) => {
   const handler = nativeHandler();
-  if (!handler) return Promise.reject(new Error("앱 안이 아닙니다"));
+  if (!handler) return Promise.reject(new Error("앱 안이 아니에요"));
   return handler.postMessage(message) as Promise<T>;
 };
 

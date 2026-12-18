@@ -50,11 +50,11 @@ func CleanPickedPlace(raw json.RawMessage) (*PickedPlace, error) {
 	}
 	var p PickedPlace
 	if err := json.Unmarshal(raw, &p); err != nil {
-		return nil, errors.New("장소를 읽지 못했습니다")
+		return nil, errors.New("장소를 읽지 못했어요")
 	}
 	p.Label, p.Address = strings.TrimSpace(p.Label), strings.TrimSpace(p.Address)
 	if p.Label == "" || utf8.RuneCountInString(p.Label) > LocationLabelMaxRunes || utf8.RuneCountInString(p.Address) > LocationLabelMaxRunes || !ValidCoordinate(p.Lat, p.Lng) {
-		return nil, errors.New("장소가 올바르지 않습니다")
+		return nil, errors.New("장소가 올바르지 않아요")
 	}
 	p.Lat, p.Lng = RoundCoordinate(p.Lat), RoundCoordinate(p.Lng)
 	return &p, nil

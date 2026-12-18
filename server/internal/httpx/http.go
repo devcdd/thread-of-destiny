@@ -93,7 +93,7 @@ func RespondError(w http.ResponseWriter, r *http.Request, err error) {
 func ReadJSON(r *http.Request, out any, limit int64) error {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil || int64(len(raw)) > limit || json.Unmarshal(raw, out) != nil {
-		return Error(http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return Error(http.StatusBadRequest, "요청을 읽지 못했어요")
 	}
 	return nil
 }
