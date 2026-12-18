@@ -31,6 +31,8 @@ const INJECTION = `<script>
     localStorage.setItem("tod.theme", "light");
     // 찌르기를 본 시각이 앞 장면이나 지난 실행에서 남아 있으면 새로 넣은 찌르기를 알리지 않는다.
     localStorage.removeItem("tod.pokeSeenAt");
+    // 연인 키우기 첫 방문 안내가 장면을 가리지 않게 본 것으로 둔다.
+    localStorage.setItem("tod.petGuideSeen", "true");
     location.replace(scene.path);
     return;
   }
