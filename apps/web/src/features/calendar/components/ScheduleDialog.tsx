@@ -500,7 +500,7 @@ const ScheduleView = ({
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       {isConfirming ? (
         <div className="flex items-center justify-end gap-1">
-          <span className="mr-auto text-[0.9rem] break-keep">{schedule.repeat ? "반복하는 모든 회차를 삭제할까요?" : "이 일정을 삭제할까요?"}</span>
+          <span className="mr-auto text-[0.9rem] break-keep">{schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"}</span>
           <Button variant="ghost" onClick={() => setIsConfirming(false)}>
             취소
           </Button>
@@ -512,14 +512,14 @@ const ScheduleView = ({
               setError(undefined);
               remove.mutate(schedule.id, {
                 onSuccess: () => {
-                  toast("일정을 삭제했어요");
+                  toast("일정을 지웠어요");
                   onClose();
                 },
                 onError: fail,
               });
             }}
           >
-            {isBusy ? "삭제하는 중" : "삭제"}
+            {isBusy ? "지우는 중" : "지우기"}
           </Button>
         </div>
       ) : (
@@ -528,7 +528,7 @@ const ScheduleView = ({
             내 캘린더에 추가
           </Button>
           <Button variant="ghost" onClick={() => setIsConfirming(true)}>
-            삭제
+            지우기
           </Button>
           <Button onClick={onEdit}>고치기</Button>
         </div>

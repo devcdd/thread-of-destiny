@@ -4,7 +4,11 @@ import { Modal } from "@/shared/ui/ui";
 
 const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] = [
   { key: "holidays", label: "공휴일 표시", caption: "설날, 추석, 크리스마스 같은 공휴일 이름을 보여 줘요. 꺼도 빨간 날은 그대로 빨갛게 보여요." },
-  { key: "specialDays", label: "기념일 표시", caption: "어버이날, 빼빼로데이, 발렌타인데이처럼 챙기면 좋은 날을 보여 줘요." },
+  {
+    key: "specialDays",
+    label: "챙기는 날 표시",
+    caption: "어버이날, 빼빼로데이, 발렌타인데이처럼 챙기면 좋은 날을 보여 줘요. 100일, 주년, 생일 같은 우리 기념일은 이 설정과 상관없이 늘 보여요.",
+  },
 ];
 
 /** 달력에 무엇을 같이 보여 줄지 고른다. 이 기기에만 저장한다 */
