@@ -221,7 +221,7 @@ func (a *Service) HandlePutLocation(w http.ResponseWriter, r *http.Request) erro
 	}
 	body.Label = strings.TrimSpace(body.Label)
 	if body.Label == "" || utf8.RuneCountInString(body.Label) > core.LocationLabelMaxRunes || !core.ValidCoordinate(body.Lat, body.Lng) {
-		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않아요")
 	}
 	saved := UserLocation{Label: body.Label, Lat: core.RoundCoordinate(body.Lat), Lng: core.RoundCoordinate(body.Lng)}
 	if err := a.saveLocation(r.Context(), core.CurrentUser(r), &saved); err != nil {

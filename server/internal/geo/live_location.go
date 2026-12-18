@@ -54,7 +54,7 @@ func partnerLiveOf(ctx context.Context, q core.Reader, u core.User, now time.Tim
 	return &l, nil
 }
 
-var errLiveTakenOver = errors.New("다른 기기에서 위치 공유를 켰습니다")
+var errLiveTakenOver = errors.New("다른 기기에서 위치 공유를 켰어요")
 
 // PUT /api/map/live — 내 지금 위치를 상대에게 보여 준다. 앱이 지도 화면에서 공유를 켠 동안 보낸다.
 // 공유를 켠 뒤 처음 보내는 위치는 start를 붙여 이 화면이 공유를 가져간다. 그 뒤로는 가져간 화면의 위치만 받고, 다른 화면이 가져갔으면 409를 돌려준다.
@@ -70,7 +70,7 @@ func (a *Service) HandleShareLive(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	if !core.ValidCoordinate(body.Lat, body.Lng) {
-		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않아요")
 	}
 	if body.Heading != nil {
 		if math.IsNaN(*body.Heading) || *body.Heading < 0 || *body.Heading >= 360 {

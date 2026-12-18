@@ -112,7 +112,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		return httpx.Error(http.StatusBadRequest, flagNameError)
 	}
 	if utf8.RuneCountInString(address) > core.LocationLabelMaxRunes || !core.ValidCoordinate(body.Lat, body.Lng) {
-		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않아요")
 	}
 	u := core.CurrentUser(r)
 	lat, lng := core.RoundCoordinate(body.Lat), core.RoundCoordinate(body.Lng)
@@ -162,7 +162,7 @@ func (a *Service) HandleRenameFlag(w http.ResponseWriter, r *http.Request) error
 	return a.updateFlag(w, r, `name = $3`, name)
 }
 
-const flagColorError = "색이 올바르지 않습니다"
+const flagColorError = "색이 올바르지 않아요"
 
 // cleanFlagColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 꽂은 사람의 색을 따른다는 뜻이라 그대로 받는다.
 func cleanFlagColor(raw string) (string, bool) {
@@ -224,7 +224,7 @@ func (a *Service) HandleMarkFlag(w http.ResponseWriter, r *http.Request) error {
 	}
 	marks, ok := cleanFlagMarks(body.Marks)
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, "표시가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "표시가 올바르지 않아요")
 	}
 	return a.updateFlag(w, r, `marks = $3`, marks)
 }

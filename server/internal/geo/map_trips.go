@@ -419,7 +419,7 @@ func (a *Service) HandleStartTrip(w http.ResponseWriter, r *http.Request) error 
 	}
 	spec, ok := FindTraveler(body.Traveler)
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, "모르는 이동 수단입니다")
+		return httpx.Error(http.StatusBadRequest, "모르는 수단이에요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
