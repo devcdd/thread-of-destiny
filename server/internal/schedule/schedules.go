@@ -146,7 +146,7 @@ func (a *Service) HandleListSchedules(w http.ResponseWriter, r *http.Request) er
 		return httpx.BadRequest(err)
 	}
 	if to.Before(from) || to.Sub(from) > scheduleRangeMaxDays*24*time.Hour {
-		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("기간은 %d일까지 볼 수 있습니다", scheduleRangeMaxDays))
+		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("기간은 %d일까지 볼 수 있어요", scheduleRangeMaxDays))
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -338,7 +338,7 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 // DELETE /api/schedules/{id} — 둘 중 누구나 지운다.
 func (a *Service) HandleDeleteSchedule(w http.ResponseWriter, r *http.Request) error {
 	tag, err := a.DB.Exec(r.Context(), `delete from schedules where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
-	if err := httpx.Affected(tag, err, "일정을 찾지 못했습니다"); err != nil {
+	if err := httpx.Affected(tag, err, "일정을 찾지 못했어요"); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
@@ -363,7 +363,7 @@ func (a *Service) HandleScheduleDownloadLink(w http.ResponseWriter, r *http.Requ
 			return err
 		}
 		if !exists {
-			return httpx.Error(http.StatusNotFound, "일정을 찾지 못했습니다")
+			return httpx.Error(http.StatusNotFound, "일정을 찾지 못했어요")
 		}
 	}
 	token, err := a.SignServerToken("ics", *u.CoupleID, icsLinkTTL, core.ServerClaims{ScheduleID: body.ScheduleID})
@@ -377,7 +377,7 @@ func (a *Service) HandleScheduleDownloadLink(w http.ResponseWriter, r *http.Requ
 func (a *Service) HandleDownloadICS(w http.ResponseWriter, r *http.Request) error {
 	claims, err := a.ParseServerToken(r.PathValue("token"), "ics")
 	if err != nil {
-		return httpx.Error(http.StatusUnauthorized, "내려받기 주소가 만료되었습니다. 다시 눌러 주세요")
+		return httpx.Error(http.StatusUnauthorized, "내려받기 주소가 만료됐어요. 다시 눌러 주세요")
 	}
 	ctx := r.Context()
 	if claims.ScheduleID == "" {
@@ -385,7 +385,7 @@ func (a *Service) HandleDownloadICS(w http.ResponseWriter, r *http.Request) erro
 	}
 	s, err := scanSchedule(a.DB.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id::text = $2`, claims.ScheduleID, claims.Subject))
 	if err != nil {
-		return httpx.NotFound(err, "일정을 찾지 못했습니다")
+		return httpx.NotFound(err, "일정을 찾지 못했어요")
 	}
 	return writeICS(w, buildICS(s.Title, []icsEvent{s.icsEvent()}, a.Now()), s.Title, "attachment")
 }

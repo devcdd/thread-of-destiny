@@ -98,7 +98,7 @@ func stripControl(s string) string {
 func limitRunes(s string, maxRunes int, subject string) (string, error) {
 	s = strings.TrimSpace(stripControl(s))
 	if utf8.RuneCountInString(s) > maxRunes {
-		return "", fmt.Errorf("%s %d자까지 쓸 수 있습니다", subject, maxRunes)
+		return "", fmt.Errorf("%s %d자까지 쓸 수 있어요", subject, maxRunes)
 	}
 	return s, nil
 }
@@ -110,7 +110,7 @@ func parseClock(s string) (*string, time.Duration, error) {
 	}
 	t, err := time.Parse(timeLayout, s)
 	if err != nil {
-		return nil, 0, errors.New("시각은 HH:MM 꼴이어야 합니다")
+		return nil, 0, errors.New("시각은 HH:MM 꼴로 적어 주세요")
 	}
 	formatted := t.Format(timeLayout)
 	return &formatted, time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
@@ -149,9 +149,9 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	}
 	switch {
 	case f.EndsOn.Before(f.StartsOn):
-		return f, errors.New("끝나는 날은 시작하는 날과 같거나 뒤여야 합니다")
+		return f, errors.New("끝나는 날은 시작하는 날과 같거나 뒤여야 해요")
 	case f.EndsOn.Sub(f.StartsOn) >= scheduleMaxDays*24*time.Hour:
-		return f, fmt.Errorf("일정은 %d일까지 이어질 수 있습니다", scheduleMaxDays)
+		return f, fmt.Errorf("일정은 %d일까지 이어질 수 있어요", scheduleMaxDays)
 	}
 
 	start, startAt, err := parseClock(in.StartTime)
@@ -164,16 +164,16 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	}
 	switch {
 	case start == nil && end != nil:
-		return f, errors.New("끝나는 시각만 정할 수는 없습니다")
+		return f, errors.New("끝나는 시각만 정할 수는 없어요")
 	case end != nil && f.EndsOn.Equal(f.StartsOn) && endAt <= startAt:
-		return f, errors.New("끝나는 시각은 시작하는 시각보다 뒤여야 합니다")
+		return f, errors.New("끝나는 시각은 시작하는 시각보다 뒤여야 해요")
 	}
 	f.StartTime, f.EndTime = start, end
 
 	if in.RemindMinutes != nil {
 		switch {
 		case start == nil && (*in.RemindMinutes > 0 || *in.RemindMinutes <= -24*60):
-			return f, errors.New("종일 일정은 그날 안의 시각에만 알릴 수 있습니다")
+			return f, errors.New("종일 일정은 그날 안의 시각에만 알릴 수 있어요")
 		case start != nil && !slices.Contains(timedRemindMinutes, *in.RemindMinutes):
 			return f, errors.New("알림 시각을 다시 골라 주세요")
 		}

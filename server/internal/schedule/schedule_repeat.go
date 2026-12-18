@@ -94,12 +94,12 @@ func cleanRepeat(in repeatInput, startsOn, endsOn core.Day) (*repeatRule, error)
 			return nil, err
 		}
 		if until.Before(startsOn) {
-			return nil, errors.New("반복이 끝나는 날은 시작하는 날과 같거나 뒤여야 합니다")
+			return nil, errors.New("반복이 끝나는 날은 시작하는 날과 같거나 뒤여야 해요")
 		}
 		r.Until = &until
 	}
 	if int(endsOn.Sub(startsOn)/(24*time.Hour)) >= r.minGapDays() {
-		return nil, errors.New("반복하는 일정은 다음 회차가 시작하기 전에 끝나야 합니다")
+		return nil, errors.New("반복하는 일정은 다음 회차가 시작하기 전에 끝나야 해요")
 	}
 	return &r, nil
 }

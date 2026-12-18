@@ -219,7 +219,7 @@ func (in *specialDayInput) clean() error {
 		return errors.New("이름을 적어 주세요")
 	}
 	if utf8.RuneCountInString(in.Name) > maxSpecialDayNameRunes {
-		return errors.New("이름은 20자까지 적을 수 있습니다")
+		return errors.New("이름은 20자까지 적을 수 있어요")
 	}
 	if in.SourceName != nil {
 		source := strings.TrimSpace(*in.SourceName)
@@ -234,12 +234,12 @@ func (in *specialDayInput) clean() error {
 	}
 	// 윤년(2024)에도 없는 날이면 어느 해에도 없다.
 	if _, ok := fixedDate(2024, *in.Month, *in.Day); !ok {
-		return errors.New("없는 날짜입니다")
+		return errors.New("없는 날짜예요")
 	}
 	return nil
 }
 
-const specialDayNotFound = "기념일을 찾지 못했습니다"
+const specialDayNotFound = "기념일을 찾지 못했어요"
 
 func readSpecialDayInput(r *http.Request) (specialDayInput, error) {
 	var in specialDayInput

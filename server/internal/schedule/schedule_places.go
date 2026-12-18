@@ -37,17 +37,17 @@ type schedulePlaceInput struct {
 
 func cleanSchedulePlaces(in []schedulePlaceInput) ([]SchedulePlace, error) {
 	if len(in) > schedulePlacesMax {
-		return nil, fmt.Errorf("장소는 %d곳까지 넣을 수 있습니다", schedulePlacesMax)
+		return nil, fmt.Errorf("장소는 %d곳까지 넣을 수 있어요", schedulePlacesMax)
 	}
 	places := make([]SchedulePlace, 0, len(in))
 	for _, p := range in {
 		label, address := strings.TrimSpace(stripControl(p.Label)), strings.TrimSpace(stripControl(p.Address))
 		if label == "" || utf8.RuneCountInString(label) > core.LocationLabelMaxRunes || utf8.RuneCountInString(address) > core.LocationLabelMaxRunes {
-			return nil, errors.New("장소가 올바르지 않습니다")
+			return nil, errors.New("장소가 올바르지 않아요")
 		}
 		place := SchedulePlace{Label: label, Address: address}
 		if (p.Lat == nil) != (p.Lng == nil) || (p.Lat != nil && !core.ValidCoordinate(*p.Lat, *p.Lng)) {
-			return nil, errors.New("장소가 올바르지 않습니다")
+			return nil, errors.New("장소가 올바르지 않아요")
 		}
 		if p.Lat != nil {
 			lat, lng := core.RoundCoordinate(*p.Lat), core.RoundCoordinate(*p.Lng)
