@@ -96,7 +96,7 @@ describe("placeMarksOf", () => {
 });
 
 describe("linkedMarksOf", () => {
-  it("깃발 카드에 붙은 일정, 먹도감, 버킷리스트를 세고 깃발 자신은 세지 않는다", () => {
+  it("깃발 카드에 붙은 일정과 버킷리스트를 세고 깃발 자신과 먹도감은 세지 않는다", () => {
     const sushi = { id: "b1", title: "일본에서 스시 먹기" };
     const trip: ISchedule = {
       ...schedule("여행", spot(37.5665, 126.978)),
@@ -107,6 +107,6 @@ describe("linkedMarksOf", () => {
     };
     const foods = [food("스시", spot(37.5665, 126.978), sushi)] as TPlacedFood[];
     const [place] = groupMapPlaces([flag("깃발", 37.5665, 126.978)], foods, placedSchedulesOf([trip, schedule("데이트", spot(37.5665, 126.978))]));
-    expect(linkedMarksOf(place!)).toEqual({ flags: 0, schedules: 2, foods: 1, buckets: 1 });
+    expect(linkedMarksOf(place!)).toEqual({ flags: 0, schedules: 2, foods: 0, buckets: 1 });
   });
 });
