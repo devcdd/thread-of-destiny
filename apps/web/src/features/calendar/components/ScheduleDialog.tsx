@@ -59,6 +59,9 @@ const TIMED_REMIND_OPTIONS = [
   { minutes: 24 * 60, label: "하루 전" },
 ];
 
+// 종일 일정 알림을 처음 켤 때의 시각. 0시로 두면 자는 동안 알림이 가고, 오늘 일정은 저장하자마자 지난 알림이 된다.
+const ALL_DAY_REMIND_DEFAULT = -9 * 60;
+
 /** 종일 일정의 remindMinutes(그날 0시보다 몇 분 먼저, 0 이하)와 "HH:MM"을 서로 바꾼다 */
 const allDayClockOf = (remindMinutes: number) => {
   const minutes = -remindMinutes;
@@ -228,8 +231,8 @@ export const ScheduleForm = ({
             setIsAllDay(event.target.checked);
             set({
               ...(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" }),
-              // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 켜 두었던 알림은 둘 다 되는 정각(종일은 그날 00:00)으로 맞춘다.
-              remindMinutes: form.remindMinutes === null ? null : 0,
+              // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 켜 두었던 알림은 종일이면 그날 아침, 시간 일정이면 정각으로 맞춘다.
+              remindMinutes: form.remindMinutes === null ? null : event.target.checked ? ALL_DAY_REMIND_DEFAULT : 0,
             });
           }}
           className="size-4 accent-ink"
@@ -349,7 +352,7 @@ export const ScheduleForm = ({
             value={form.remindMinutes === null ? "" : isAllDay ? "day" : form.remindMinutes}
             onChange={event =>
               set({
-                remindMinutes: event.target.value === "" ? null : event.target.value === "day" ? 0 : Number(event.target.value),
+                remindMinutes: event.target.value === "" ? null : event.target.value === "day" ? ALL_DAY_REMIND_DEFAULT : Number(event.target.value),
               })
             }
           >
