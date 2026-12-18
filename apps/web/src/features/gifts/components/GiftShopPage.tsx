@@ -144,7 +144,7 @@ const SendModal = ({
         <span className="tabular-nums">실타래 {formatNumber(item.price)}개를 써요</span>
       </div>
       <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
+        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
       </p>
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
         {item.keepsake

@@ -35,7 +35,7 @@ func PointsOf(ctx context.Context, q Queryer, userID string) (int, error) {
 	return points, err
 }
 
-var errNotEnoughPoints = httpx.Error(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기면 실타래가 쌓여요")
+var errNotEnoughPoints = httpx.Error(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 실타래가 쌓여요")
 
 // PointsFor는 userID가 가진 실타래를 준다. price보다 모자라면 errNotEnoughPoints다.
 func PointsFor(ctx context.Context, q Queryer, userID string, price int) (int, error) {

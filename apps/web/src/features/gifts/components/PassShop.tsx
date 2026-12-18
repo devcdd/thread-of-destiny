@@ -81,7 +81,7 @@ const PointsAfterBuying = ({ points, cost, after }: { points: number; cost: numb
         <span className="tabular-nums">실타래 {formatNumber(cost)}개를 써요</span>
       </div>
       <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기면 쌓여요` : after}
+        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 쌓여요` : after}
       </p>
       {left < 0 && <p className="mt-0.5 text-center text-[0.85rem] break-keep text-muted tabular-nums">지금 실타래 {formatNumber(points)}개가 있어요</p>}
     </>
