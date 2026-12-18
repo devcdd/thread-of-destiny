@@ -6,6 +6,8 @@ import { startKakaoLogin } from "@/features/auth/kakaoLogin";
 import { lastLoginMethod, type TLoginMethod } from "@/features/auth/loginMethod";
 import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { errorText } from "@/shared/lib/errorText";
+import { PolicyLink } from "@/features/account/components/PolicyLink";
+import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
 // 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
@@ -112,7 +114,7 @@ const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: 
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="mx-auto -my-1 px-2 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60"
+        className={cx("mx-auto -my-1 px-2 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
       >
         이메일로 로그인
       </button>
@@ -264,6 +266,10 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
       <LastUsed method="kakao" last={last} />
       {providers?.email && <EmailLogin disabled={isMoving || isSigningIn} last={last} onSignedIn={onSignedIn} />}
       {notice && <p className="mt-1 text-center text-[0.9rem] text-thread">{notice}</p>}
+      <p className="mt-1 text-center text-[0.8rem] break-keep text-muted">
+        계속하면 <PolicyLink path="/terms" className="underline underline-offset-2" />과{" "}
+        <PolicyLink path="/privacy" className="underline underline-offset-2" />에 동의하게 돼요.
+      </p>
     </div>
   );
 };
@@ -282,5 +288,8 @@ export const LoginScreen = ({ providers, onSignedIn }: { providers?: IProviders;
         테스트할 때는 오른쪽 아래 버튼으로 남자, 여자, 새 사람 모드로 들어갈 수 있어요.
       </p>
     )}
+    <p className="mt-10 text-[0.85rem] text-muted">
+      <PolicyLink path="/support" className="underline-offset-4 hover:underline" />
+    </p>
   </main>
 );
