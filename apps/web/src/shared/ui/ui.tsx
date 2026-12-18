@@ -36,12 +36,23 @@ const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
   ghost: "text-muted hover:text-ink disabled:text-muted/50",
 };
 
+// 아래 TAP_AREA 묶음은 보이는 크기를 그대로 두고 누르는 자리만 after 가상 요소로 넓힌다. 붙인 요소는 relative가 되고 after를 따로 쓰지 못한다.
+// 넓힌 만큼 이웃과 떨어져 있지 않으면 누르는 자리가 겹쳐 뒤에 오는 요소가 가져간다. 붙인 요소에 overflow-hidden이나 truncate가 있으면 넓힌 자리가 잘린다.
+
+/** 사방으로 0.5rem. 28~32px짜리 아이콘 버튼이 44px 남짓이 된다 */
+export const TAP_AREA = "relative after:absolute after:-inset-2";
+/** 위아래로 0.375rem. 가로로 늘어선 h-8(2rem) 버튼이나 칩이 2.75rem이 된다 */
+export const TAP_AREA_Y = "relative after:absolute after:inset-x-0 after:-inset-y-1.5";
+/** 위아래로 0.75rem. 체크박스를 감싼 label처럼 1.25rem 남짓한 줄이 2.75rem이 된다. 줄 사이가 gap-3보다 좁으면 겹친다 */
+export const TAP_AREA_ROW = "relative after:absolute after:inset-x-0 after:-inset-y-3";
+
 type TButtonSize = "sm" | "md" | "lg";
 
 // cx는 클래스를 이어 붙이기만 해서 className으로 h-8, px-2를 덧붙이면 기본 h-9, px-4에 진다. 높이와 좌우 여백은 size로 고른다.
+// sm과 md는 누르는 자리를 위아래로 2.75rem까지 넓힌다.
 const BUTTON_SIZES: Record<TButtonSize, string> = {
-  sm: "h-8 px-2.5",
-  md: "h-9 px-4",
+  sm: "h-8 px-2.5 after:absolute after:inset-x-0 after:-inset-y-1.5",
+  md: "h-9 px-4 after:absolute after:inset-x-0 after:-inset-y-1",
   lg: "h-12 px-5",
 };
 
@@ -54,7 +65,7 @@ export const Button = ({
   <button
     type="button"
     className={cx(
-      "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.9rem] whitespace-nowrap transition-[color,background-color,border-color,opacity] enabled:active:opacity-60 disabled:cursor-not-allowed",
+      "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.9rem] whitespace-nowrap transition-[color,background-color,border-color,opacity] enabled:active:opacity-60 disabled:cursor-not-allowed",
       BUTTON_SIZES[size],
       BUTTON_VARIANTS[variant],
       className,
@@ -81,12 +92,14 @@ export const Segmented = <T extends string>({
         aria-pressed={id === value}
         onClick={() => onChange(id)}
         // 좁은 화면에서는 최소 폭을 풀어 글자 폭만큼만 차지한다. 80px씩 고집하면 팝업처럼 좁은 칸에서 버튼이 밖으로 밀려난다.
+        // 버튼에 truncate를 걸면 넓힌 누르는 자리까지 잘려서 글자에만 건다.
         className={cx(
-          "h-8 min-w-20 truncate rounded-full px-3 text-[0.9rem] transition-colors max-[400px]:min-w-0",
+          "flex h-8 min-w-20 items-center justify-center rounded-full px-3 text-[0.9rem] transition-colors max-[400px]:min-w-0",
+          TAP_AREA_Y,
           id === value ? "bg-ink text-paper" : "text-muted hover:text-ink",
         )}
       >
-        {label}
+        <span className="truncate">{label}</span>
       </button>
     ))}
   </div>
@@ -233,7 +246,7 @@ export const Modal = ({
                 type="button"
                 aria-label="닫기"
                 onClick={isDirty ? () => setIsAskingDiscard(true) : onClose}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60"
+                className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60"
               >
                 <CloseIcon />
               </button>
