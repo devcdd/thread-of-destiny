@@ -23,7 +23,7 @@ import { useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
-import { navigate, setLeaveGuard } from "@/app/router";
+import { navigate, setLeaveGuard, useRoute, type TPetTab } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -215,6 +215,8 @@ const MODES: {
   { mode: "shop", label: "상점", icon: ShopIcon },
 ];
 
+const modeOfTab = (tab: TPetTab | undefined): TMode => (tab === "look" ? "dress" : tab === "home" ? "home" : "care");
+
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
 // 같은 음식이 두 번 연달아 나오지 않게 행동마다 직전 것을 빼고 고른다.
@@ -273,6 +275,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const partnerName = me.partner?.nickname ?? "상대";
   // 고른 쪽을 주소(?view=mine)에 남겨서 새로 고쳐도 그대로다. 주소가 바뀌면 App이 이 화면을 새로 그린다.
   const view = startMine ? "mine" : "partner";
+  const route = useRoute();
+  const startTab = route.name === "pet" ? route.tab : undefined;
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
 
@@ -408,6 +412,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onAskDiscard={askDiscard}
           asksName={asksName}
           onOpenLevel={openLevel}
+          startTab={startTab}
         />
       ) : (
         // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
@@ -451,6 +456,7 @@ const PetGame = ({
   onAskDiscard,
   asksName,
   onOpenLevel,
+  startTab,
 }: {
   pet: IPet;
   loadedAt: number;
@@ -464,13 +470,15 @@ const PetGame = ({
   /** 성별을 막 골라서 이름이 없으면 이름 짓기를 연다 */
   asksName: boolean;
   onOpenLevel: () => void;
+  /** 주소의 ?tab=. 받은 선물을 꾸미러 갈 때 그 꾸미기 탭을 바로 펼친다 */
+  startTab?: TPetTab;
 }) => {
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
   // 상대가 키우는 내 캐릭터. 산책 갈 때 옆에서 같이 걷는다. 아직 성별을 고르지 않았으면 혼자 간다.
   const walkMate = pet.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined;
   const partnerMood = moodInfoOf(pet.mood?.mood);
-  const [mode, setMode] = useState<TMode>("care");
+  const [mode, setMode] = useState<TMode>(modeOfTab(startTab));
   const [isTabsCompact, onPanelScroll, expandTabs] = usePanelCollapse();
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -497,6 +505,17 @@ const PetGame = ({
           : undefined;
   useEffect(() => onDraftChange(draftKind), [draftKind]);
   useEffect(() => () => onDraftChange(undefined), []);
+  // 이 화면에 있는 동안 선물 팝업에서 꾸미러 가기를 누르면 주소의 탭만 바뀐다.
+  const [shownTab, setShownTab] = useState(startTab);
+  if (startTab !== shownTab) {
+    setShownTab(startTab);
+    if (startTab) {
+      setMode(modeOfTab(startTab));
+      setDraft(saved);
+      setHomeDraft(savedHome);
+      setPicks([]);
+    }
+  }
 
   const changeMode = (value: TMode) => {
     setMode(value);
@@ -1010,7 +1029,7 @@ const GenderSetup = ({ partnerName, topBar, onPicked }: { partnerName: string; t
       <div className="flex items-center justify-between">{topBar}</div>
       <div className="flex flex-1 flex-col justify-center">
         <h2 className="text-center text-[1.35rem] font-bold break-keep">{josa(partnerName, "이", "")} 캐릭터를 키워 보세요</h2>
-        <p className="mt-1.5 text-center text-[0.9rem] break-keep text-muted">연인의 성별을 고르는 것을 추천드립니다</p>
+        <p className="mt-1.5 text-center text-[0.9rem] break-keep text-muted">연인의 성별대로 골라 보세요</p>
         <div role="radiogroup" aria-label="캐릭터 성별" className="mt-6 grid grid-cols-2 gap-3">
           {GENDER_CHOICES.map(choice => (
             <button

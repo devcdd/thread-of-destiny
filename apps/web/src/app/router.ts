@@ -11,6 +11,9 @@ export type TDiarySide = "mine" | "partner";
 
 export type TPolicyPage = "privacy" | "terms" | "support";
 
+/** 연인 키우기를 열 때 바로 펼칠 꾸미기 탭. look은 외형, home은 집 꾸미기다 */
+export type TPetTab = "look" | "home";
+
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true }
   | { name: "calendar"; day?: string }
@@ -36,11 +39,11 @@ export type TRoute =
   | { name: "gift-shop" }
   | { name: "foods" }
   | { name: "plays" }
-  | { name: "pet"; mine: boolean };
+  | { name: "pet"; mine: boolean; tab?: TPetTab };
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를,
- * 일정 고치기는 그 일정이 걸친 날을 ?day=로 받고(없으면 캘린더로 간다), 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를 받는다.
+ * 일정 고치기는 그 일정이 걸친 날을 ?day=로 받고(없으면 캘린더로 간다), 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home으로 바로 펼칠 꾸미기 탭을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을 받아 그 자리로 간다(깃발 푸시 주소)
@@ -79,7 +82,10 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/shop") return { name: "gift-shop" };
   if (path === "/gifts/foods") return { name: "foods" };
   if (path === "/gifts/plays") return { name: "plays" };
-  if (path === "/gifts/pet") return { name: "pet", mine: params.get("view") === "mine" };
+  if (path === "/gifts/pet") {
+    const tab = params.get("tab");
+    return { name: "pet", mine: params.get("view") === "mine", ...(tab === "look" || tab === "home" ? { tab } : {}) };
+  }
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
   const side = params.get("side");

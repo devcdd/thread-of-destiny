@@ -175,6 +175,9 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts/bucket")).toEqual({ name: "bucket" });
     expect(parseRoute("/gifts/pet")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/gifts/pet?view=mine")).toEqual({ name: "pet", mine: true });
+    expect(parseRoute("/gifts/pet?tab=look")).toEqual({ name: "pet", mine: false, tab: "look" });
+    expect(parseRoute("/gifts/pet?tab=home")).toEqual({ name: "pet", mine: false, tab: "home" });
+    expect(parseRoute("/gifts/pet?tab=shop")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/admin")).toEqual({ name: "admin" });
     expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });

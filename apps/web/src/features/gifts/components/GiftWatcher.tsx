@@ -11,7 +11,7 @@ import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/u
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME, sanitizeHome } from "@/features/pet/home";
 import { ItemThumb } from "@/features/pet/components/ShopPanel";
-import { itemLabelOf } from "@/features/pet/wardrobe";
+import { isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { GiftArt } from "./GiftArt";
 
 /** 열어 볼 차례를 기다리는 것 하나. 받은 선물, 관리자가 준 실타래, 상점에서 받은 연인 키우기 선물 묶음이다 */
@@ -85,7 +85,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           </span>
           <HeartIcon filled className="size-5 shrink-0 text-thread" />
         </p>
-        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">캐릭터 옷장에 넣어 뒀어요. {josa(partnerName, "을", "를")} 꾸며 줄 때 써 보세요</p>}
+        {current.type === "pet" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{petGiftUseOf(partnerName, current.items)}</p>}
         {current.type === "grant" && (
           <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{["운명의 실에서 보냈어요", current.item.note].filter(Boolean).join(" · ")}</p>
         )}
@@ -98,7 +98,8 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
               variant="primary"
               onClick={() => {
                 close();
-                navigate("/gifts/pet");
+                // 연인 키우기에 있으면 탭만 바꿔서, 나가기를 눌렀을 때 같은 화면으로 돌아가지 않게 한다.
+                navigate(`/gifts/pet?tab=${hasPetClothes(current.items) ? "look" : "home"}`, { replace: location.pathname === "/gifts/pet" });
               }}
             >
               꾸미러 가기
@@ -122,7 +123,17 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   );
 };
 
-/** 받은 옷은 내가 키우는 상대 캐릭터에 입혀 보고, 가구는 그것만 놓인 방으로 보여 준다. 선물은 그 캐릭터의 옷장에 들어온다 */
+const hasPetClothes = (gifts: IPetItemGift[]) => gifts.some(gift => !isHomeSlot(splitItem(gift.item).slot));
+
+/** 받은 선물을 어디서 쓰는지. 선물은 보낸 사람 캐릭터, 곧 내가 키우는 상대 캐릭터의 외형에 들어온다 */
+const petGiftUseOf = (partnerName: string, gifts: IPetItemGift[]) => {
+  const hasHome = gifts.some(gift => isHomeSlot(splitItem(gift.item).slot));
+  if (!hasHome) return `${partnerName}님 캐릭터의 외형에서 입혀 줄 수 있어요`;
+  if (!hasPetClothes(gifts)) return `${partnerName}님 캐릭터의 집 꾸미기에서 놓아 줄 수 있어요`;
+  return `${partnerName}님 캐릭터의 외형과 집 꾸미기에서 쓸 수 있어요`;
+};
+
+/** 받은 옷은 내가 키우는 상대 캐릭터에 입혀 보고, 가구는 그것만 놓인 방으로 보여 준다 */
 const PetGiftItems = ({ items }: { items: string[] }) => {
   const pet = usePet().data;
   const spec = sanitizeCharacter(pet?.character);

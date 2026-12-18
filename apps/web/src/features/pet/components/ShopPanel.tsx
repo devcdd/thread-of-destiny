@@ -29,6 +29,12 @@ const GROUPS = [
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
+/** 산 것을 어떻게 쓰는지. 옷은 입히고 방 물건은 놓는다 */
+const buyVerbOf = (items: IShopItem[]) => {
+  const homeCount = items.filter(item => isHomeSlot(splitItem(item.id).slot)).length;
+  return homeCount === 0 ? "입히기" : homeCount === items.length ? "놓기" : "꾸미기";
+};
+
 export interface IShopItem {
   id: string;
   price: number;
@@ -201,7 +207,7 @@ export const ShopPanel = ({
                     {isGiftOnly ? (
                       "내 캐릭터용 선물"
                     ) : worn.has(item.id) ? (
-                      "장착중"
+                      isHomeSlot(splitItem(item.id).slot) ? "놓여 있음" : "입고 있음"
                     ) : isOwned ? (
                       "갖고 있음"
                     ) : (
@@ -258,7 +264,7 @@ export const ShopPanel = ({
 
       {isSwapConfirming && genderSwap && (
         <Modal label="성별 교환권" title={`${nextGender}로 바꿀까요?`} onClose={() => !isBusy && setIsSwapConfirming(false)}>
-          <p className="text-[0.9rem] break-keep text-muted">지금 입은 옷은 벗고 {nextGender} 기본 모습으로 바뀌어요. 사 둔 옷은 옷장에 그대로 남아요.</p>
+          <p className="text-[0.9rem] break-keep text-muted">지금 입은 옷은 벗고 {nextGender} 기본 모습으로 바뀌어요. 사 둔 옷은 외형에 그대로 남아요.</p>
           <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
             <Row label="성별 교환권" value={genderSwap.price} isBold />
             <Row label="지금 실타래" value={points} />
@@ -325,7 +331,7 @@ export const ShopPanel = ({
                 ? confirming === "gift"
                   ? "선물하는 중"
                   : "사는 중"
-                : `${josa(`${picked.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : "사서 장착하기"}`}
+                : `${josa(`${picked.length}개`, "을", "를")} ${confirming === "gift" ? "선물하기" : `사서 ${buyVerbOf(picked)}`}`}
           </Button>
           {points < total && <EarnPointsHint />}
         </Modal>
