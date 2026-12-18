@@ -43,7 +43,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
-import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -1307,22 +1307,20 @@ export const MapPage = ({
   const tripSpotNow = (trip: IMapTrip): TMapSpot =>({ from: trip.from, to: trip.to, ratio: tripRatio(trip, pace, Date.now() + clockOffset, mapState?.meeting ?? null) });
   const fitTop = () => (backRef.current?.getBoundingClientRect().bottom ?? 0) + EDGE;
 
-  /** 처음 열었을 때처럼 두 사람이 다 보이게 줄인다 */
+  /** 처음 열었을 때처럼 두 사람의 등록 위치가 다 보이게 줄인다. 찾아가기를 꺼서 실이 없어도 두 사람을 맞춘다 */
   const resetView = () => {
+    setFollowedId(undefined);
+    const spots = pins.map(({ lat, lng }) => ({ lat, lng }));
+    if (spots.length === 0) return;
     if (isNative) {
-      void nativeApp.map({ action: "fit", top: fitTop() });
+      void nativeApp.map({ action: "fit", top: fitTop(), points: spots });
       return;
     }
-    if (fitRef.current) fitRef.current();
-    else if (maps && map && pins[0]) {
-      map.setLevel(CLOSEST_LEVEL);
-      map.setCenter(new maps.LatLng(pins[0].lat, pins[0].lng));
-    }
+    if (maps && map) fitSpots(maps, map, spots, fitTop());
   };
 
   const toggleFollow = (trip: IMapTrip) => {
     if (trip.id === followedId) {
-      setFollowedId(undefined);
       resetView();
       return;
     }
@@ -1636,10 +1634,16 @@ export const MapPage = ({
             );
           })}
           {me.distanceKm != null && (
-            <p className="order-1 shrink-0 px-1 text-center leading-tight">
+            <button
+              type="button"
+              aria-label={`운명의 실 ${formatDistance(me.distanceKm)}, 두 사람이 다 보이게 지도 맞추기`}
+              disabled={!isMapReady || Boolean(notice)}
+              onClick={resetView}
+              className={cx("order-1 shrink-0 rounded-lg px-1.5 py-0.5 text-center leading-tight enabled:active:bg-line", TAP_AREA_Y)}
+            >
               <span className="block text-[0.7rem] text-muted">운명의 실</span>
               <span className="block text-[0.9rem] font-bold text-thread">{formatDistance(me.distanceKm)}</span>
-            </p>
+            </button>
           )}
         </div>
         {showsPositionButtons && (
