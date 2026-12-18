@@ -24,6 +24,7 @@ import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { errorText } from "@/shared/lib/errorText";
+import { LoadState } from "@/shared/ui/LoadState";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
@@ -87,7 +88,6 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
   const gifts = monthQuery.data?.gifts ?? [];
   const holidays = monthQuery.data?.holidays ?? [];
   const specialDays = marks.specialDays ? (monthQuery.data?.specialDays ?? []) : [];
-  const error = monthQuery.error?.message ?? upcomingQuery.error?.message;
 
   const authorOf = (userId: string) =>
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner?.nickname ?? "상대", color: colors.partner };
@@ -319,12 +319,11 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
             일정 추가
           </Button>
         </div>
-        {selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
-          // 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다.
-          !monthQuery.isPending &&
-          !monthQuery.isPlaceholderData && (
-            <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
-          )
+        {/* 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다. */}
+        {!monthQuery.data || monthQuery.isPlaceholderData ? (
+          <LoadState query={monthQuery} className="py-6" />
+        ) : selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
+          <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {selectedItems.anniversaries.map(a => (
@@ -345,6 +344,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
           다가오는 일정
           <span className="text-[0.8rem] font-normal text-muted">앞으로 {UPCOMING_DAYS}일</span>
         </h2>
+        {!upcomingQuery.data && <LoadState query={upcomingQuery} className="py-6" />}
         {upcomingQuery.data && upcoming.length === 0 && <p className="px-1 text-[0.9rem] text-muted">앞으로 {UPCOMING_DAYS}일 동안은 일정이 없어요</p>}
         <ul className="flex flex-col gap-2">
           {upcoming.map(item =>
@@ -369,8 +369,6 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
           )}
         </ul>
       </section>
-
-      {error && <p className="mt-4 text-center text-[0.9rem] text-thread">{error}</p>}
 
       <div className="mt-6 flex flex-wrap justify-center gap-1.5">
         <Button disabled={isDownloading} onClick={download}>
