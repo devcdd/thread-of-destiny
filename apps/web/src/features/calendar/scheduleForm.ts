@@ -77,3 +77,25 @@ export const dayAfterSave = (initial: { id?: string; startsOn: string }, saved: 
   if (!initial.id) return saved.startsOn;
   return !saved.repeat && saved.startsOn !== initial.startsOn ? saved.startsOn : undefined;
 };
+
+/** 일정 폼 초안. 새 일정은 하나만 두고 고치는 일정은 일정마다 둔다 */
+export const scheduleDraftKey = (id?: string) => (id ? `schedule-edit.${id}` : "schedule-new");
+
+export interface IScheduleDraft {
+  form: IScheduleInput;
+  isAllDay: boolean;
+}
+
+/** 깨졌거나 예전 모양인 초안은 없는 것으로 본다 */
+export const parseScheduleDraft = (raw: string): IScheduleDraft | undefined => {
+  try {
+    const value = JSON.parse(raw) as Partial<IScheduleDraft> | null;
+    const form = value?.form;
+    if (!form || typeof value.isAllDay !== "boolean" || typeof form.title !== "string" || typeof form.startsOn !== "string" || !Array.isArray(form.places)) {
+      return undefined;
+    }
+    return { form, isAllDay: value.isAllDay };
+  } catch {
+    return undefined;
+  }
+};

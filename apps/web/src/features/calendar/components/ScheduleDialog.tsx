@@ -2,7 +2,18 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, 
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
-import { dayAfterSave, moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf, withPendingPlace } from "@/features/calendar/scheduleForm";
+import {
+  dayAfterSave,
+  moveStartsOn,
+  moveStartTime,
+  parseScheduleDraft,
+  scheduleDraftKey,
+  weekdaysWith,
+  whenProblemOf,
+  withPendingPlace,
+  type IScheduleDraft,
+} from "@/features/calendar/scheduleForm";
+import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -163,7 +174,11 @@ export const ScheduleForm = ({
   /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
   onDirtyChange?: (isDirty: boolean) => void;
 }) => {
-  const [form, setForm] = useState(initial);
+  const draftKey = scheduleDraftKey(initial.id);
+  // 새 버전을 받거나 앱이 꺼져 화면을 새로 불러와도 쓰던 일정이 남게 초안을 둔다. 고치는 일정은 초안을 남긴 뒤 누가 고쳤으면 초안을 버린다.
+  const [draft] = useState(() => parseScheduleDraft(pickDraft(draftKey, "", initial.updatedAt ? Date.parse(initial.updatedAt) : undefined)));
+  const [isDraftNoteShown, setIsDraftNoteShown] = useState(draft !== undefined);
+  const [form, setForm] = useState(draft?.form ?? initial);
   // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
   const baseUpdatedAtRef = useRef(initial.updatedAt);
   const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
@@ -179,7 +194,25 @@ export const ScheduleForm = ({
   const error = (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
-  const [isAllDay, setIsAllDay] = useState(!initial.startTime);
+  const [isAllDay, setIsAllDay] = useState(draft ? draft.isAllDay : !initial.startTime);
+  // 처음부터 다시 쓸 때 장소 칸의 펼친 검색과 미리보기도 비우려고 새로 그린다.
+  const [placesFieldKey, setPlacesFieldKey] = useState(0);
+  const isSavedRef = useRef(false);
+  useEffect(() => {
+    if (isSavedRef.current) return;
+    // 검색칸에 남은 글은 보이지 않는 채로 되살아나지 않게 글로 적은 장소로 넣어 남긴다.
+    if (isDirty) saveDraft(draftKey, JSON.stringify({ form: { ...form, places: withPendingPlace(form.places, pendingPlace) }, isAllDay } satisfies IScheduleDraft));
+    else clearDraft(draftKey);
+  }, [draftKey, isDirty, form, isAllDay, pendingPlace]);
+  // 등록하거나 버리면 폼이 내려가면서 초안을 지운다. 화면을 새로 불러올 때는 이 정리가 돌지 않아서 초안이 남는다.
+  useEffect(() => () => clearDraft(draftKey), [draftKey]);
+  const startOver = () => {
+    setForm(initial);
+    setIsAllDay(!initial.startTime);
+    setPendingPlace("");
+    setPlacesFieldKey(key => key + 1);
+    setIsDraftNoteShown(false);
+  };
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
   const isMineToRemind = form.together || ownerName === undefined;
   const isReminderMuted = useMe().data?.pushMuted?.includes("reminder") ?? false;
@@ -199,6 +232,8 @@ export const ScheduleForm = ({
       {
         onSuccess: saved => {
           haptic("success");
+          isSavedRef.current = true;
+          clearDraft(draftKey);
           // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
           const day = dayAfterSave(initial, saved);
           if (day) focusCalendarDay(day);
@@ -224,6 +259,14 @@ export const ScheduleForm = ({
     >
       {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>}
       {initial.id && initial.repeat && <p className={cx("text-[0.8rem] break-keep text-muted", hasHeading && "-mt-2")}>반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
+      {isDraftNoteShown && (
+        <div className="flex items-center gap-2 rounded-xl bg-paper/60 py-1 pr-1 pl-3 text-[0.85rem]">
+          <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "고치던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
+          <Button size="sm" variant="ghost" onClick={startOver}>
+            {initial.id ? "원래대로" : "새로 쓰기"}
+          </Button>
+        </div>
+      )}
       <input
         autoFocus={!initial.id}
         value={form.title}
@@ -416,6 +459,7 @@ export const ScheduleForm = ({
         </p>
       )}
       <SchedulePlacesField
+        key={placesFieldKey}
         places={form.places}
         onChange={places => set({ places })}
         onPendingChange={setPendingPlace}

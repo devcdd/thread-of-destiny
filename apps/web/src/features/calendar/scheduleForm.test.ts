@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleInput } from "./api";
-import { dayAfterSave, daysBetween, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
+import { dayAfterSave, daysBetween, parseScheduleDraft, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
 
 const form = (patch: Partial<IScheduleInput>): IScheduleInput => ({
   title: "약속",
@@ -100,5 +100,18 @@ describe("dayAfterSave", () => {
     expect(dayAfterSave({ id: "a", startsOn: "2026-12-24" }, { startsOn: "2027-01-03", repeat: null })).toBe("2027-01-03");
     const repeat = { unit: "week" as const, weekdays: [4], until: null, startsOn: "2026-12-03", endsOn: "2026-12-03" };
     expect(dayAfterSave({ id: "a", startsOn: "2026-12-01" }, { startsOn: "2026-12-03", repeat })).toBeUndefined();
+  });
+});
+
+describe("parseScheduleDraft", () => {
+  it("남겨 둔 폼과 종일 여부를 되살린다", () => {
+    const draft = { form: form({ title: "크리스마스 저녁", startTime: "19:00" }), isAllDay: false };
+    expect(parseScheduleDraft(JSON.stringify(draft))).toEqual(draft);
+  });
+
+  it("빈 글이나 깨진 초안은 버린다", () => {
+    expect(parseScheduleDraft("")).toBeUndefined();
+    expect(parseScheduleDraft("{")).toBeUndefined();
+    expect(parseScheduleDraft(JSON.stringify({ form: { title: "a" }, isAllDay: true }))).toBeUndefined();
   });
 });
