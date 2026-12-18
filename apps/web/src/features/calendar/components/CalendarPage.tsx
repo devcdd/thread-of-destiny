@@ -16,7 +16,7 @@ import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, GearIcon, smoothScroll } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
@@ -24,6 +24,7 @@ import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
 import { fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
+import { MonthPickerDialog } from "./MonthPickerDialog";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
 
@@ -37,6 +38,8 @@ const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,b
 
 // 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
 const CELL_GIFTS = 3;
+
+const HEADER_ICON_BUTTON = cx("rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60", TAP_AREA);
 
 /** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
 interface ICellLabel {
@@ -52,7 +55,7 @@ const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.e
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
-type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" };
+type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" } | { kind: "month" };
 
 interface ICalendarPageProps {
   me: IMe;
@@ -153,11 +156,13 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
 
   // 선택한 날도 넘긴 달로 옮겨서, 일정 추가가 보이지 않는 달의 날짜로 열리지 않게 한다.
-  const moveMonth = (delta: number) => {
-    haptic("selection");
-    const next = addMonths(month, delta);
+  const showMonth = (next: string) => {
     setMonth(next);
     setSelected(next === monthOf(today) ? today : `${next}-01`);
+  };
+  const moveMonth = (delta: number) => {
+    haptic("selection");
+    showMonth(addMonths(month, delta));
   };
   const swipeMonth = useHorizontalSwipe(isPrev => moveMonth(isPrev ? -1 : 1));
   /** 다가오는 기념일을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
@@ -198,11 +203,24 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
         {...swipeMonth}
       >
         <div className="mb-2 flex items-center gap-1">
-          <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
+          <button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)} className={HEADER_ICON_BUTTON}>
             <ChevronIcon direction="left" />
           </button>
-          <h2 className="min-w-28 text-center text-[1.1rem] font-bold">{formatMonthLabel(month)}</h2>
-          <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60">
+          <h2>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`${formatMonthLabel(month)}, 달 고르기`}
+              onClick={() => setDialog({ kind: "month" })}
+              className={cx("flex h-10 min-w-28 items-center justify-center gap-0.5 rounded-full px-2 text-[1.1rem] font-bold hover:bg-paper active:opacity-60", TAP_AREA_Y)}
+            >
+              {formatMonthLabel(month)}
+              <span aria-hidden className="rotate-90 text-muted [&_svg]:size-4">
+                <ChevronIcon direction="right" />
+              </span>
+            </button>
+          </h2>
+          <button type="button" aria-label="다음 달" onClick={() => moveMonth(1)} className={HEADER_ICON_BUTTON}>
             <ChevronIcon direction="right" />
           </button>
           {/* 버튼이 생기고 사라질 때 달력 높이가 바뀌지 않게 자리는 늘 둔다. */}
@@ -220,7 +238,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
             type="button"
             aria-label="캘린더 설정"
             onClick={() => setDialog({ kind: "settings" })}
-            className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60"
+            className={HEADER_ICON_BUTTON}
           >
             <GearIcon />
           </button>
@@ -427,6 +445,18 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
       )}
       {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "settings" && <CalendarSettingsDialog marks={marks} onChange={setMarks} onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "month" && (
+        <MonthPickerDialog
+          month={month}
+          thisMonth={monthOf(today)}
+          onPick={next => {
+            haptic("selection");
+            showMonth(next);
+            setDialog(undefined);
+          }}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
       <PageFooter />
     </main>
   );
