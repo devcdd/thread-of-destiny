@@ -8,8 +8,8 @@ import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
-import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { BackIcon, Button, CheckIcon, cx, Segmented, TAP_AREA } from "@/shared/ui/ui";
+import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
+import { Button, CheckIcon, cx, Segmented, TAP_AREA } from "@/shared/ui/ui";
 import { KIND_LABELS, MODE_LABELS } from "./QuestionTags";
 
 const KIND_OPTIONS = (Object.keys(KIND_LABELS) as TQuestionKind[]).map(id => ({ id, label: KIND_LABELS[id] }));
@@ -99,13 +99,8 @@ export const NewQuestion = () => {
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>
-        <h1 className="min-w-0">
-          <button type="button" onClick={() => goUpTo("/decide")} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
-            <BackIcon />
-            <span className="text-[1.2rem] font-bold text-ink">새 질문</span>
-          </button>
-        </h1>
+      <PageHeader>
+        <BackTitle title="새 질문" onBack={() => goUpTo("/decide")} />
       </PageHeader>
       <form
         className="mt-2 flex flex-col gap-5"

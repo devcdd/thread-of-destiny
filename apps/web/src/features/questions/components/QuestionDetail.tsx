@@ -23,8 +23,9 @@ import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
-import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
+import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
+import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
+import { backToQuestionList } from "@/features/questions/navigation";
 import { resultOf, revealHintOf } from "@/features/questions/questionStatus";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
@@ -121,15 +122,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     }
   };
 
-  const backButton = (archived: boolean) => (
-    <button
-      type="button"
-      onClick={() => goUpTo(archived ? "/decide?view=archived" : "/decide")}
-      className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink"
-    >
-      <BackIcon />
-      <span>정하자</span>
-    </button>
+  const header = (archived: boolean) => (
+    <PageHeader>
+      <BackTitle title="질문" onBack={() => backToQuestionList(archived)} />
+    </PageHeader>
   );
 
   if (!question) {
@@ -137,11 +133,11 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
     return (
       <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-        <PageHeader hasActions>{backButton(false)}</PageHeader>
+        {header(false)}
         {isGone ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
             <p className="text-muted">지워진 질문이에요.</p>
-            <Button onClick={() => goUpTo("/decide")}>질문 목록으로</Button>
+            <Button onClick={() => backToQuestionList(false)}>질문 목록으로</Button>
           </div>
         ) : (
           <LoadState query={questionQuery} />
@@ -173,7 +169,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>{backButton(Boolean(q.archivedAt))}</PageHeader>
+      {header(Boolean(q.archivedAt))}
 
       {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
       {q.pokedAt && (
@@ -196,7 +192,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             <QuestionTags kind={q.kind} mode={q.mode} />
           </span>
         </div>
-        <h1 className="mt-3 text-[1.25rem] leading-snug font-bold break-keep">{q.title}</h1>
+        <h2 className="mt-3 text-[1.25rem] leading-snug font-bold break-keep select-text">{q.title}</h2>
 
         {q.kind === "choice" ? (
           <ul className="mt-4 flex flex-col gap-2">
@@ -429,7 +425,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           onConfirm={async () => {
             await deleteMutation.mutateAsync(q.id);
             toast("질문을 지웠어요");
-            goUpTo(q.archivedAt ? "/decide?view=archived" : "/decide");
+            backToQuestionList(Boolean(q.archivedAt));
           }}
           onClose={() => setOpenDialog(undefined)}
         />

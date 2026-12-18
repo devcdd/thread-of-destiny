@@ -7,8 +7,8 @@ import { haptic } from "@/shared/lib/haptics";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
-import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { BackIcon, Button, cx, smoothScroll } from "@/shared/ui/ui";
+import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
+import { Button, cx, smoothScroll } from "@/shared/ui/ui";
 
 interface IQuestionChatProps {
   id: string;
@@ -52,12 +52,10 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
 
   return (
     <main className={cx("mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6", IS_NATIVE_SHELL ? "pb-24" : "pb-44")}>
-      <PageHeader hasActions>
-        <button type="button" onClick={() => goUpTo(`/decide/${id}`)} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
-          <BackIcon />
-          <span className="min-w-0 truncate font-bold text-ink">{question?.title ?? "대화"}</span>
-        </button>
+      <PageHeader>
+        <BackTitle title="대화" onBack={() => goUpTo(`/decide/${id}`)} />
       </PageHeader>
+      {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
 
       {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
       {question?.revealed && question.messages.length === 0 && (
