@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getMyInvite, type IInvite } from "@/features/onboarding/api";
 import { type IUser } from "@/shared/api/types";
 import { formatDayLabel, koreanToday } from "@/shared/lib/dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "@/shared/lib/kakaoShare";
 import { useCreateInviteMutation } from "@/features/onboarding/mutations";
-import { copyText } from "@/shared/lib/nativeApp";
+import { useSaveProfileMutation } from "@/features/account/mutations";
+import { copyText, nativeApp, supports } from "@/shared/lib/nativeApp";
+import { haptic } from "@/shared/lib/haptics";
 import { KAKAO_BUTTON } from "@/features/auth/components/LoginScreen";
 import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
-import { Avatar, Button, DateInput } from "@/shared/ui/ui";
+import { Avatar, Button, cx, DateInput, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
 import { OpenInApp } from "./OpenInApp";
 import { inviteCodeFrom } from "@/features/onboarding/inviteCode";
@@ -31,6 +33,87 @@ export interface IJoinError {
   message: string;
   inviterName: string | null;
 }
+
+/** 이름과 사진. 상대는 초대를 받을 때 이것을 보고 맞는 사람인지 확인해서, 설정을 열 수 없는 연결 전에도 여기서 고친다 */
+const ProfileLine = ({ user }: { user: IUser }) => {
+  const toast = useToast();
+  const profile = useSaveProfileMutation();
+  const busy = profile.isPending ? profile.variables.kind : undefined;
+  // undefined면 고치는 중이 아니다.
+  const [draft, setDraft] = useState<string>();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const saveNickname = () => {
+    const nickname = draft?.trim() ?? "";
+    if (!nickname || nickname === user.nickname) {
+      setDraft(undefined);
+      return;
+    }
+    profile.mutate(
+      { kind: "nickname", nickname },
+      {
+        onSuccess: () => {
+          setDraft(undefined);
+          toast("이름을 바꿨어요");
+        },
+        onError: () => haptic("error"),
+      },
+    );
+  };
+
+  return (
+    <div className="flex w-full flex-col items-center">
+      {draft === undefined ? (
+        <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+          <Avatar user={user} color="var(--color-thread)" size={32} />
+          <span className="ml-0.5 font-bold break-all">{user.nickname}</span>
+          <Button size="sm" variant="ghost" aria-label="이름 고치기" disabled={busy !== undefined} onClick={() => setDraft(user.nickname)}>
+            고치기
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
+            {busy === "avatar" ? "올리는 중" : user.avatarUrl ? "사진 바꾸기" : "사진 넣기"}
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex w-full items-center gap-1.5"
+          onSubmit={event => {
+            event.preventDefault();
+            saveNickname();
+          }}
+        >
+          <input
+            autoFocus
+            enterKeyHint="done"
+            aria-label="닉네임"
+            value={draft}
+            maxLength={20}
+            onChange={event => setDraft(event.target.value)}
+            className={FIELD}
+          />
+          <Button type="submit" variant="primary" size="lg" disabled={busy !== undefined || !draft.trim()}>
+            {busy === "nickname" ? "저장 중" : "저장"}
+          </Button>
+          <Button variant="ghost" size="lg" className="px-3" disabled={busy !== undefined} onClick={() => setDraft(undefined)}>
+            취소
+          </Button>
+        </form>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) profile.mutate({ kind: "avatar", file }, { onSuccess: () => toast("프로필 사진을 바꿨어요"), onError: () => haptic("error") });
+        }}
+      />
+      {profile.error && <p className="mt-2 text-center text-[0.85rem] text-thread">{profile.error.message}</p>}
+    </div>
+  );
+};
 
 /** 상대가 먼저 링크를 보냈는데 앱을 새로 깔았으면 받은 링크 없이 이 화면에 온다. 붙여 넣으면 받는 화면으로 가서 누가 보냈는지 확인하고 받는다 */
 const ReceivedInvite = ({ onReceive }: { onReceive: () => void }) => {
@@ -103,8 +186,17 @@ const ReceivedInvite = ({ onReceive }: { onReceive: () => void }) => {
   );
 };
 
+/** 앱에서는 앱의 공유 창을, Safari에서는 브라우저 공유 창을 쓴다. 둘 다 없으면 undefined라 버튼을 숨긴다 */
+const useShareTarget = () => {
+  const [target, setTarget] = useState<"app" | "browser">();
+  useEffect(() => {
+    void supports("share").then(native => setTarget(native ? "app" : typeof navigator.share === "function" ? "browser" : undefined));
+  }, []);
+  return target;
+};
+
 /**
- * 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 복사로 보낸다.
+ * 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 다른 앱, 복사로 보낸다.
  * 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다
  */
 export const InviteCreate = ({
@@ -122,15 +214,27 @@ export const InviteCreate = ({
   const [invite, setInvite] = useState<IInvite>();
   const now = useNow();
   const [error, setError] = useState<string>();
+  const [dateError, setDateError] = useState<string>();
   const createInvite = useCreateInviteMutation();
   const [startedOn, setStartedOn] = useState("");
   const [isConfirmingRenew, setIsConfirmingRenew] = useState(false);
+  const dateFieldRef = useRef<HTMLLabelElement>(null);
+  const shareTarget = useShareTarget();
   const toast = useToast();
   const today = koreanToday();
 
   const make = () => {
+    // 버튼을 막아 두면 무엇이 빠졌는지 알 수 없어서, 눌렀을 때 날짜 칸으로 데려가 알린다.
     if (!startedOn) {
-      setError("사귄 날을 먼저 골라 주세요.");
+      setDateError("사귄 날을 먼저 골라 주세요.");
+      haptic("warning");
+      const field = dateFieldRef.current?.querySelector("input");
+      field?.focus();
+      try {
+        field?.showPicker();
+      } catch {
+        // showPicker를 모르거나 막은 브라우저는 초점만 옮긴다.
+      }
       return;
     }
     setError(undefined);
@@ -164,12 +268,24 @@ export const InviteCreate = ({
       .catch(() => setError("복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요."));
   };
 
+  const shareElsewhere = async () => {
+    if (!invite) return;
+    // 카카오 카드처럼 링크를 열어야 하는 시간을 같이 보낸다.
+    const minutesLeft = Math.max(1, Math.ceil((Date.parse(invite.expiresAt) - Date.now()) / 60000));
+    const text = `${user.nickname}님이 운명의 실로 초대했어요. 링크는 ${minutesLeft}분 동안 열 수 있어요.`;
+    try {
+      if (shareTarget === "app") await nativeApp.share({ text, url });
+      else await navigator.share({ title: "운명의 실 초대", text, url });
+    } catch (reason) {
+      // 공유 창을 그냥 닫은 것은 실패가 아니다.
+      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      setError(errorText(reason));
+    }
+  };
+
   return (
     <Centered onSignOut={onSignOut}>
-      <div className="flex items-center gap-2">
-        <Avatar user={user} color="var(--color-thread)" size={32} />
-        <span className="font-bold">{user.nickname}</span>
-      </div>
+      <ProfileLine user={user} />
       {user.partnerLeftOn && (
         <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
           {formatDayLabel(user.partnerLeftOn)}에 상대와 연결이 끊기고 함께 쓴 기록이 지워졌어요.
@@ -188,14 +304,23 @@ export const InviteCreate = ({
         링크는 1시간 동안 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
       </p>
 
-      <label className="mt-8 flex w-full min-w-0 flex-col gap-1.5">
+      <label ref={dateFieldRef} className="mt-8 flex w-full min-w-0 flex-col gap-1.5">
         <span className="font-bold">우리가 사귄 날</span>
-        <DateInput value={startedOn} max={today} onChange={event => setStartedOn(event.target.value)} />
+        <DateInput
+          value={startedOn}
+          max={today}
+          aria-invalid={dateError !== undefined}
+          onChange={event => {
+            setStartedOn(event.target.value);
+            setDateError(undefined);
+          }}
+        />
+        {dateError && <span className="text-[0.85rem] text-thread">{dateError}</span>}
         <span className="text-[0.8rem] text-muted">이 날부터 며칠째인지 세고, 지난 날짜 이용권도 이 달부터 한 달에 한 장씩 쌓여요.</span>
       </label>
 
       {!invite || isExpired ? (
-        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={createInvite.isPending || !startedOn} onClick={make}>
+        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={createInvite.isPending} onClick={make}>
           {createInvite.isPending ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
         </Button>
       ) : (
@@ -220,6 +345,11 @@ export const InviteCreate = ({
               카카오톡으로 보내기
             </button>
           )}
+          {shareTarget && (
+            <Button size="lg" onClick={() => void shareElsewhere()}>
+              다른 앱으로 보내기
+            </Button>
+          )}
           <Button size="lg" onClick={copy}>
             링크 복사하기
           </Button>
@@ -237,7 +367,7 @@ export const InviteCreate = ({
             <button
               type="button"
               onClick={() => setIsConfirmingRenew(true)}
-              className="-my-2 px-1 py-2 text-[0.85rem] text-muted hover:text-ink active:opacity-60"
+              className={cx("-my-2 self-center px-1 py-2 text-[0.85rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
             >
               새 링크로 바꾸기
             </button>

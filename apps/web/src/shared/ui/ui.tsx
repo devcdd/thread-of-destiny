@@ -16,17 +16,29 @@ export const smoothScroll = (): ScrollBehavior => (window.matchMedia("(prefers-r
  * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
  * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(h-12에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.
  * h-12는 글꼴 설정에 따라 바뀌는 rem이라 줄 높이도 rem으로 맞춘다.
+ * 빈 칸은 iOS Safari에서 글자 없는 상자로 보여서 "날짜 고르기"를 겹쳐 둔다. PC 브라우저가 그리는 연-월-일 자리는 초점이 없는 동안 숨긴다.
+ * className은 칸을 감싼 상자에 붙는다
  */
-export const DateInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
-  <input
-    type="date"
-    className={cx(
-      "block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] text-ink [&::-webkit-date-and-time-value]:text-left",
-      className,
-    )}
-    {...props}
-  />
-);
+export const DateInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => {
+  const isEmpty = !props.value;
+  return (
+    <span className={cx("relative block w-full min-w-0", className)}>
+      <input
+        type="date"
+        className={cx(
+          "peer block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] text-ink [&::-webkit-date-and-time-value]:text-left",
+          isEmpty && "[&:not(:focus)]:text-transparent",
+        )}
+        {...props}
+      />
+      {isEmpty && (
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted peer-focus:hidden">
+          날짜 고르기
+        </span>
+      )}
+    </span>
+  );
+};
 
 type TButtonVariant = "primary" | "ghost" | "line";
 
