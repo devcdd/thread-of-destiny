@@ -38,6 +38,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/me/location", a.RequireAuth(a.Touches(a.Geo.HandlePutLocation, core.AreaMe, core.AreaMap)))
 	handle("DELETE /api/me/location", a.RequireAuth(a.Touches(a.Geo.HandleDeleteLocation, core.AreaMe, core.AreaMap)))
 	handle("GET /api/location/search", a.RequireAuth(a.Geo.HandleSearchLocation))
+	handle("GET /api/location/address", a.RequireAuth(a.Geo.HandleAddressAt))
 	handle("PUT /api/me/device-token", a.RequireAuth(a.HandlePutDeviceToken))
 	handle("PUT /api/me/push-muted", a.RequireAuth(a.Touches(a.HandlePutPushMuted, core.AreaMe)))
 	handle("PUT /api/me/quiet-mode", a.RequireAuth(a.Touches(a.HandlePutQuietMode, core.AreaMe)))

@@ -1,6 +1,7 @@
 package geo
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,15 +84,25 @@ func (a *Service) kakaoLocal(ctx context.Context, kind, query string, size int, 
 			params.Set("radius", strconv.Itoa(kakaoNearRadius))
 		}
 	}
-	endpoint := fmt.Sprintf("%s/v2/local/search/%s.json?%s", a.KakaoLocalBase, kind, params.Encode())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
+	var body struct {
+		Documents []kakaoDocument `json:"documents"`
+	}
+	if err := a.kakaoGet(ctx, fmt.Sprintf("/v2/local/search/%s.json", kind), params, &body); err != nil {
 		return nil, err
+	}
+	return body.Documents, nil
+}
+
+// kakaoGet은 카카오 로컬 API path를 params로 불러 out에 담는다. 200이 아니면 로그를 남기고 errLocalSearchOff를 돌려준다.
+func (a *Service) kakaoGet(ctx context.Context, path string, params url.Values, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.KakaoLocalBase+path+"?"+params.Encode(), nil)
+	if err != nil {
+		return err
 	}
 	req.Header.Set("Authorization", "KakaoAK "+a.Cfg.KakaoRESTAPIKey)
 	res, err := a.HTTPClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
@@ -100,16 +111,53 @@ func (a *Service) kakaoLocal(ctx context.Context, kind, query string, size int, 
 		}
 		_ = json.NewDecoder(res.Body).Decode(&body)
 		// 카카오 앱 설정에서 카카오맵을 켜지 않으면 403과 함께 "disabled OPEN_MAP_AND_LOCAL service"가 온다.
-		log.Printf("kakao local %s: %d %s", kind, res.StatusCode, body.Message)
-		return nil, errLocalSearchOff
+		log.Printf("kakao local %s: %d %s", path, res.StatusCode, body.Message)
+		return errLocalSearchOff
 	}
+	return json.NewDecoder(res.Body).Decode(out)
+}
+
+// addressAt은 좌표에 있는 건물 이름이나 주소를 찾는다. 바다 위처럼 주소가 없는 곳이면 nil이다.
+// 이름은 건물 이름, 도로명 주소, 지번 주소 순으로 고르고, 좌표는 건물로 옮기지 않고 받은 그대로 둔다.
+func (a *Service) addressAt(ctx context.Context, at latLng) (*place, error) {
+	params := url.Values{"x": {strconv.FormatFloat(at.Lng, 'f', 6, 64)}, "y": {strconv.FormatFloat(at.Lat, 'f', 6, 64)}}
 	var body struct {
-		Documents []kakaoDocument `json:"documents"`
+		Documents []struct {
+			Address *struct {
+				AddressName string `json:"address_name"`
+			} `json:"address"`
+			RoadAddress *struct {
+				AddressName  string `json:"address_name"`
+				BuildingName string `json:"building_name"`
+			} `json:"road_address"`
+		} `json:"documents"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+	if err := a.kakaoGet(ctx, "/v2/local/geo/coord2address.json", params, &body); err != nil {
 		return nil, err
 	}
-	return body.Documents, nil
+	if len(body.Documents) == 0 {
+		return nil, nil
+	}
+	d := body.Documents[0]
+	var building, road, jibun string
+	if d.RoadAddress != nil {
+		building, road = strings.TrimSpace(d.RoadAddress.BuildingName), d.RoadAddress.AddressName
+	}
+	if d.Address != nil {
+		jibun = d.Address.AddressName
+	}
+	label := cmp.Or(building, road, jibun)
+	if label == "" {
+		return nil, nil
+	}
+	address := cmp.Or(road, jibun)
+	if address == label {
+		address = jibun
+	}
+	if address == label {
+		address = ""
+	}
+	return &place{Label: label, Address: address, Lat: at.Lat, Lng: at.Lng}, nil
 }
 
 // searchKey는 이름을 견줄 때 쓰는 꼴이다. 띄어쓰기와 대소문자는 보지 않는다.
@@ -179,7 +227,7 @@ func (a *Service) searchPlaces(ctx context.Context, query string, near *latLng) 
 	return out, nil
 }
 
-// parseNear는 검색 요청의 lat, lng를 읽는다. 둘 중 하나라도 없거나 틀리면 위치 없이 찾는다.
+// parseNear는 요청의 lat, lng를 읽는다. 둘 중 하나라도 없거나 틀리면 nil이라 검색은 위치 없이 찾는다.
 func parseNear(q url.Values) *latLng {
 	lat, errLat := strconv.ParseFloat(q.Get("lat"), 64)
 	lng, errLng := strconv.ParseFloat(q.Get("lng"), 64)
@@ -211,6 +259,30 @@ func (a *Service) HandleSearchLocation(w http.ResponseWriter, r *http.Request) e
 		return httpx.Error(http.StatusBadGateway, errLocalSearchOff.Error())
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string][]place{"places": places})
+}
+
+// GET /api/location/address?lat=&lng= — 지도를 길게 누른 자리의 건물 이름이나 주소를 찾는다. 찾지 못하면 place가 null이다.
+// 장소 검색과 같은 카카오 할당량을 써서 같은 횟수 제한을 건다.
+func (a *Service) HandleAddressAt(w http.ResponseWriter, r *http.Request) error {
+	at := parseNear(r.URL.Query())
+	if at == nil {
+		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않아요")
+	}
+	if a.Cfg.KakaoRESTAPIKey == "" {
+		return httpx.Error(http.StatusServiceUnavailable, errLocalSearchOff.Error())
+	}
+	if wait, ok := a.SearchLimiter.Allow(core.CurrentUser(r).ID, time.Now()); !ok {
+		return httpx.TooManyRequests(wait, "주소를 너무 자주 찾았어요. 잠시 뒤에 다시 찾아 주세요")
+	}
+	found, err := a.addressAt(r.Context(), *at)
+	if errors.Is(err, errLocalSearchOff) {
+		return httpx.Error(http.StatusServiceUnavailable, err.Error())
+	}
+	if err != nil {
+		log.Printf("address at: %v", err)
+		return httpx.Error(http.StatusBadGateway, errLocalSearchOff.Error())
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]*place{"place": found})
 }
 
 // PUT /api/me/location — 검색에서 고른 곳을 내 위치로 둔다.
