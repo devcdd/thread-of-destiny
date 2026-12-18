@@ -232,17 +232,23 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                   <section className="mt-5">
                     <div className="flex items-center justify-between">
                       <h2 className="text-[0.85rem] font-bold text-muted">최근 찾은 말</h2>
-                      <button type="button" onClick={recent.clear} className="text-[0.8rem] text-muted active:opacity-60">
+                      <button type="button" onClick={recent.clear} className={cx("py-1 text-[0.8rem] text-muted active:opacity-60", TAP_AREA_Y)}>
                         모두 지우기
                       </button>
                     </div>
-                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {/* 누르는 자리를 위아래로 넓힌 만큼 줄 사이를 띄워 윗줄과 겹치지 않게 한다. */}
+                    <ul className="mt-2 flex flex-wrap gap-x-1.5 gap-y-3">
                       {recent.searches.map(word => (
                         <li key={word} className="flex items-center rounded-full border border-line bg-card text-[0.85rem]">
-                          <button type="button" onClick={() => searchFor(word)} className="max-w-48 truncate py-1 pl-3 active:opacity-60">
-                            {word}
+                          <button type="button" onClick={() => searchFor(word)} className={cx("py-1 pl-3 active:opacity-60", TAP_AREA_Y)}>
+                            <span className="block max-w-48 truncate">{word}</span>
                           </button>
-                          <button type="button" aria-label={`${word} 지우기`} onClick={() => recent.forget(word)} className="flex size-7 items-center justify-center text-muted [&_svg]:size-3.5">
+                          <button
+                            type="button"
+                            aria-label={`${word} 지우기`}
+                            onClick={() => recent.forget(word)}
+                            className={cx("flex size-7 items-center justify-center text-muted [&_svg]:size-3.5", TAP_AREA_Y)}
+                          >
                             <CloseIcon />
                           </button>
                         </li>

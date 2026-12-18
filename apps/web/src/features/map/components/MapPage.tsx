@@ -44,7 +44,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
-import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -1663,11 +1663,16 @@ export const MapPage = ({
                   type="button"
                   aria-label="수단 설명"
                   onClick={() => setGuideHelpOpen(true)}
-                  className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60"
+                  className={cx("-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
                 >
                   <HelpCircleIcon />
                 </button>
-                <button type="button" aria-label="찾아가기 닫기" onClick={() => setGuideOpen(false)} className="-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60">
+                <button
+                  type="button"
+                  aria-label="찾아가기 닫기"
+                  onClick={() => setGuideOpen(false)}
+                  className={cx("-my-1 shrink-0 rounded-full p-1 text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
+                >
                   <CloseIcon />
                 </button>
               </div>
@@ -1685,7 +1690,7 @@ export const MapPage = ({
           </Modal>
         )}
         {showsTravelButton && (
-          <DoodleButton data-map-block label="상대방 찾아가기" aria-haspopup="dialog" onClick={openGuide} className="absolute! right-3 bottom-3 z-10 size-10!">
+          <DoodleButton data-map-block label="상대방 찾아가기" aria-haspopup="dialog" onClick={openGuide} className="absolute! right-3 bottom-3 z-10 size-11!">
             <SneakerIcon className="size-7" />
           </DoodleButton>
         )}
@@ -1749,11 +1754,11 @@ export const MapPage = ({
           />
         )}
       </div>
-      {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. 눈과 내 위치 버튼은 그 밑 홈 인디케이터 여백을 나눠 쓰되, 인디케이터와 겹치지 않게 그 위로 띄운다. */}
+      {/* 지도를 넓게 보이게 나, 운명의 실 거리, 상대를 한 줄에 둔다. 눈과 내 위치 버튼은 그 밑 줄에 두되, 홈 인디케이터를 쓸어 올리다 잘못 누르지 않게 인디케이터 여백 위에 둔다. */}
       <section
         className={cx(
           "flex shrink-0 flex-col border-t border-line bg-paper px-2 pt-1.5",
-          showsPositionButtons ? "pb-[max(0.375rem,calc(env(safe-area-inset-bottom)-1.25rem))]" : "pb-[calc(0.375rem+env(safe-area-inset-bottom))]",
+          showsPositionButtons ? "pb-[max(0.5rem,env(safe-area-inset-bottom))]" : "pb-[calc(0.375rem+env(safe-area-inset-bottom))]",
         )}
       >
         <div className="flex items-center gap-1">
@@ -1829,14 +1834,15 @@ export const MapPage = ({
           )}
         </div>
         {showsPositionButtons && (
-          <div className="-mt-1 flex justify-center gap-1.5">
+          // 버튼은 작게 그리고 누르는 자리만 넓혀서, 넓힌 만큼 위 줄과 서로 사이를 띄워 겹치지 않게 한다.
+          <div className="mt-2 flex justify-center gap-4">
             {myPosition && me.partner && (
               <DoodleButton
                 label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
                 aria-pressed={isSharing}
                 onClick={toggleShare}
                 fill={isSharing ? PRESSED_FILL : undefined}
-                className="size-8!"
+                className={cx("size-8!", TAP_AREA)}
               >
                 <EyeIcon isSlashed={!isSharing} className="size-6" />
               </DoodleButton>
@@ -1847,7 +1853,7 @@ export const MapPage = ({
               aria-busy={isLocating}
               onClick={locate}
               fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
-              className="size-8!"
+              className={cx("size-8!", TAP_AREA)}
             >
               <LocateIcon className={cx("size-6", isLocating && "animate-pulse")} />
             </DoodleButton>

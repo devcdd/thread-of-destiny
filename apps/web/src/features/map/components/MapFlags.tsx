@@ -9,7 +9,7 @@ import { MyLocationDot } from "./mapMarkers";
 import { FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
-import { CheckIcon, cx } from "@/shared/ui/ui";
+import { CheckIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
@@ -111,7 +111,8 @@ export const MapLayerChips = ({
       <div
         data-map-block
         onScroll={() => setOpened(undefined)}
-        className="-mx-3 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // 칩의 누르는 자리를 위아래로 넓힌 만큼 줄에 여백을 둬서 가로 스크롤이 넓힌 자리를 자르지 않게 한다.
+        className="-mx-3 -my-1 flex w-[calc(100%+1.5rem)] gap-1 overflow-x-auto px-3 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map(({ id, label }) => {
           const Icon = LAYER_ICONS[id];
@@ -132,6 +133,7 @@ export const MapLayerChips = ({
               // 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다.
               className={cx(
                 "flex h-7 shrink-0 items-center gap-0.5 rounded-full border-[1.5px] pr-2.5 pl-1 text-[0.75rem] font-bold whitespace-nowrap shadow-[0_1px_2px_rgb(0_0_0/0.18)] active:scale-95",
+                TAP_AREA_Y,
                 isOn ? "border-[#2d2b28] text-[#2d2b28]" : "border-dashed border-[#8a857c] bg-white/70 text-[#5f5b55]",
                 isOn && (isFiltering ? "bg-[#dbe7fd]" : "bg-white"),
                 opensList && "pr-1.5",
