@@ -165,6 +165,31 @@ func TestMapFlags(t *testing.T) {
 	}
 }
 
+func TestMapFlagsQuiet(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	pending := func() *flagBatch {
+		a.flagPushes.mu.Lock()
+		defer a.flagPushes.mu.Unlock()
+		return a.flagPushes.pending[me.ID]
+	}
+
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"먹도감 자리","lat":37.5,"lng":127,"quiet":true}`); code != http.StatusOK {
+		t.Fatalf("quiet로도 깃발을 꽂아야 한다: %d", code)
+	}
+	if pending() != nil {
+		t.Fatal("quiet로 꽂은 깃발은 상대에게 알리지 않는다")
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"새 깃발","lat":37.6,"lng":127}`); code != http.StatusOK {
+		t.Fatalf("깃발을 꽂지 못했다: %d", code)
+	}
+	batch := pending()
+	if batch == nil {
+		t.Fatal("그냥 꽂은 깃발은 상대에게 알릴 것으로 모아야 한다")
+	}
+	batch.timer.Stop()
+}
+
 func TestMapFlagsMax(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

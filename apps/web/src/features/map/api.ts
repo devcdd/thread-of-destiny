@@ -111,8 +111,11 @@ export const getWeather = (mineLive: boolean) => request<ICoupleWeather>(`/api/m
 export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
 
-/** 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다 */
-export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string; memo: string };
+/**
+ * 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다.
+ * quiet면 상대에게 깃발 알림을 보내지 않는다. 먹도감이나 일정만 붙은 자리를 고치다 저절로 꽂는 깃발에 쓴다
+ */
+export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string; memo: string; quiet?: boolean };
 
 /** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다 */
 export const plantFlag = (flag: TPlantFlag) =>

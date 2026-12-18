@@ -20,6 +20,7 @@ import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodl
 import { formatDayLabel } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
+import { josa } from "@/shared/lib/josa";
 
 // 서버 server/internal/geo/map_flags.go의 FlagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
@@ -73,7 +74,7 @@ export const PlaceMarker = ({
   return createPortal(
     <button
       type="button"
-      aria-label={count > 0 ? `장소 ${count + 1}곳 묶음` : `${name} 깃발`}
+      aria-label={count > 0 ? `장소 ${count + 1}곳 묶음` : place.flag ? `${name} 깃발` : name}
       aria-pressed={count > 0 ? undefined : isSelected}
       onClick={() => onPress(place)}
       // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀리거나 펼쳐져 새로 나타날 때는 짧게 커지며 뜬다.
@@ -307,7 +308,7 @@ export const PlaceCard = (props: IPlaceCardProps) => {
     <>
       <section
         data-map-block
-        aria-label={`${name} 깃발`}
+        aria-label={place.flag ? `${name} 깃발` : name}
         className={cx(
           "absolute bottom-3 z-10 flex h-10 items-center gap-0.5 rounded-full bg-card px-1 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
           // 좁은 화면에서는 카드를 띄운 동안 알약과 신발 버튼이 사라져서 가로를 다 쓴다.
@@ -406,7 +407,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
   const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
   return (
     <>
-      <Modal label={`${name} 고치기`} title="깃발 고치기" onClose={onClose}>
+      <Modal label={`${name} 고치기`} title={flag ? "깃발 고치기" : "장소 고치기"} onClose={onClose}>
         <div className="flex items-start gap-2.5">
           <PlaceBadge place={place} color={color} />
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">
@@ -547,25 +548,35 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
             + 버킷리스트
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
-            깃발 뽑기
+            {flag ? "깃발 뽑기" : "지도에서 빼기"}
           </Button>
         </div>
       </Modal>
-      {isRemoving && (
-        <ConfirmDialog
-          title="깃발을 뽑을까요?"
-          description={[
-            `"${name}" 깃발이 두 사람의 지도에서 사라져요.`,
-            hasLinkedPlaces(place) && `${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          confirmLabel="뽑기"
-          workingLabel="뽑는 중"
-          onConfirm={() => onRemove(place)}
-          onClose={() => setRemoving(false)}
-        />
-      )}
+      {isRemoving &&
+        (flag ? (
+          <ConfirmDialog
+            title="깃발을 뽑을까요?"
+            description={[
+              `"${name}" 깃발이 두 사람의 지도에서 사라져요.`,
+              hasLinkedPlaces(place) && `${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            confirmLabel="뽑기"
+            workingLabel="뽑는 중"
+            onConfirm={() => onRemove(place)}
+            onClose={() => setRemoving(false)}
+          />
+        ) : (
+          <ConfirmDialog
+            title="지도에서 뺄까요?"
+            description={`${josa(name, "이", "가")} 두 사람의 지도에서 빠져요. ${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`}
+            confirmLabel="빼기"
+            workingLabel="빼는 중"
+            onConfirm={() => onRemove(place)}
+            onClose={() => setRemoving(false)}
+          />
+        ))}
     </>
   );
 };

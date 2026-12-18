@@ -1083,10 +1083,10 @@ export const MapPage = ({
   const clusters = useMemo(() => layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), [visiblePlaces, mapLevel, selectedPlace?.key, spread]);
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
-  /** 음식에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다 */
+  /** 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다 */
   const flagOf = async (place: IMapPlace) => {
     if (place.flag) return place.flag;
-    const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "" });
+    const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "", quiet: true });
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (!planted) throw new Error("깃발을 꽂지 못했어요. 다시 해 주세요");

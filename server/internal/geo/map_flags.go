@@ -86,6 +86,7 @@ func (a *Service) updateFlag(w http.ResponseWriter, r *http.Request, set string,
 }
 
 // POST /api/map/flags — 주소 검색에서 고른 곳에 깃발을 꽂는다. name은 검색 결과의 이름을 고쳐 쓴 것일 수 있다.
+// quiet면 상대에게 알리지 않는다. 먹도감이나 일정만 붙은 자리의 색이나 메모를 고칠 때 화면이 그 자리에 깃발을 저절로 꽂으면서 보낸다.
 func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Name    string  `json:"name"`
@@ -95,6 +96,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		// 비었거나 없으면 꽂은 사람의 색을 따른다.
 		Color string `json:"color"`
 		Memo  string `json:"memo"`
+		Quiet bool   `json:"quiet"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -137,7 +139,9 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	a.flagPushes.add(u, id, a.Now(), a.sendFlagPush)
+	if !body.Quiet {
+		a.flagPushes.add(u, id, a.Now(), a.sendFlagPush)
+	}
 	return a.writeMapState(w, r)
 }
 
