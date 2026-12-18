@@ -8,13 +8,13 @@ import { clearDraft, peekDraft, pickDraft, saveDraft, useDraft } from "@/shared/
 import { haptic } from "@/shared/lib/haptics";
 import { copyText } from "@/shared/lib/nativeApp";
 import { decodeRich, EMPTY_RICH, encodeRich, type IRichText } from "@/features/diary/richText";
-import { navigate } from "@/app/router";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeButton";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { EntryEditor } from "./EntryEditor";
+import { PastDayPassBuyModal } from "@/features/gifts/components/PassShop";
 import { LikeButton } from "./LikeButton";
 import {
   useAddCommentMutation,
@@ -405,6 +405,8 @@ export const EntryColumn = ({
   // 쓴 날이 지나 더는 넣을 수 없는 고치던 글. 말없이 버리지 않고 보여 준 뒤 사용자가 지운다.
   const unsavedEdit = isMine && entry && !entry.editable && editKey && entryText ? peekDraft(editKey, encodeRich(entryText)) : undefined;
   const [isUnsavedEditOpen, setIsUnsavedEditOpen] = useState(false);
+  // 이용권이 없는 지난 날에서 바로 사는 창. 사고 나면 내 정보를 다시 받아 같은 칸이 이용권으로 쓰기로 바뀐다.
+  const [isBuyingPass, setIsBuyingPass] = useState(false);
   // 남기기 전에 쓰던 글. 이 기기에 남은 것과 서버에 임시저장한 것 가운데 나중 것이다.
   const draftText =
     isMine && !entry
@@ -596,6 +598,14 @@ export const EntryColumn = ({
       <>
         {!isToday && isFree && <p className="mb-2 text-[0.8rem] text-muted">어제와 그제는 이용권 없이 쓸 수 있어요</p>}
         {writeCard}
+        {!isFree && passesLeft === 0 && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[0.8rem] break-keep text-muted">
+            <p>이어 쓰려면 지난 날짜 쓰기 이용권이 있어야 해요</p>
+            <Button size="sm" onClick={() => setIsBuyingPass(true)}>
+              실타래로 이용권 사기
+            </Button>
+          </div>
+        )}
       </>
     );
   } else if (isMine) {
@@ -607,7 +617,7 @@ export const EntryColumn = ({
         ) : (
           <>
             <p className="text-[0.8rem] break-keep">지난 날짜 쓰기 이용권이 없어요. 다음 달에 한 장 더 생기고, 실타래로 살 수도 있어요.</p>
-            <Button size="sm" onClick={() => navigate("/gifts")}>
+            <Button size="sm" onClick={() => setIsBuyingPass(true)}>
               실타래로 이용권 사기
             </Button>
           </>
@@ -636,6 +646,7 @@ export const EntryColumn = ({
       >
         {content}
       </div>
+      {isBuyingPass && <PastDayPassBuyModal passesLeft={passesLeft} onClose={() => setIsBuyingPass(false)} />}
       {editor === "new" && isMine && !entry && (
         <EntryEditor
           draftKey={`entry.${day}`}

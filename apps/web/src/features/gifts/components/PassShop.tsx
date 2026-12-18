@@ -1,9 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { useBuyPassesMutation } from "@/features/gifts/mutations";
+import { useGifts } from "@/features/gifts/queries";
 import { useBuySuperPokeResetMutation } from "@/features/poke/mutations";
 import { useSuperPoke } from "@/features/poke/queries";
+import { errorText } from "@/shared/lib/errorText";
+import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -18,26 +21,41 @@ export const PassShop = ({ points, pass }: { points: number; pass?: { price: num
   <section id={PASS_SHOP_ID} className="mt-6 scroll-mt-20">
     <h2 className="px-1 font-bold">이용권</h2>
     <div className="mt-2.5 flex flex-col gap-2.5">
-      {pass && <PastDayPassRow points={points} price={pass.price} left={pass.left} />}
+      {pass && <PastDayPassRow left={pass.left} price={pass.price} isShort={points < pass.price} />}
       <SuperPokeResetRow points={points} />
     </div>
   </section>
 );
 
-const PassRow = ({ title, caption, price, disabled, onBuy }: { title: string; caption: ReactNode; price: number; disabled: boolean; onBuy: () => void }) => (
+// 실타래가 모자라면(isShort) 선물 상점의 선물 칸처럼 흐리게만 두고 누를 수 있게 한다. 창에서 몇 개가 모자라고 어떻게 모으는지 보여 준다.
+const PassRow = ({
+  title,
+  caption,
+  price,
+  isShort,
+  disabled = false,
+  onBuy,
+}: {
+  title: string;
+  caption: ReactNode;
+  price: number;
+  isShort: boolean;
+  disabled?: boolean;
+  onBuy: () => void;
+}) => (
   <div className="flex items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4">
     <span className="min-w-0 flex-1">
       <span className="block font-bold">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
     </span>
-    <Button size="sm" disabled={disabled} onClick={onBuy}>
+    <Button size="sm" disabled={disabled} onClick={onBuy} className={isShort ? "opacity-55" : undefined}>
       <YarnIcon className="size-4" />
       {formatNumber(price)}
     </Button>
   </div>
 );
 
-const PastDayPassRow = ({ points, price, left }: { points: number; price: number; left: number }) => {
+const PastDayPassRow = ({ left, price, isShort }: { left: number; price: number; isShort: boolean }) => {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -45,20 +63,55 @@ const PastDayPassRow = ({ points, price, left }: { points: number; price: number
         title="지난 날짜 쓰기 이용권"
         caption={`그제보다 지난 날에도 끄적끄적을 남길 수 있어요. 지금 ${left}장 있어요.`}
         price={price}
-        disabled={points < price}
+        isShort={isShort}
         onBuy={() => setIsOpen(true)}
       />
-      {isOpen && <BuyPassModal passPrice={price} points={points} passesLeft={left} onClose={() => setIsOpen(false)} />}
+      {isOpen && <PastDayPassBuyModal passesLeft={left} onClose={() => setIsOpen(false)} />}
     </>
   );
 };
 
-const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: number; points: number; passesLeft: number; onClose: () => void }) => {
+/** 실타래가 모자라면 모자란 수와 모으는 법을, 넉넉하면 사고 난 뒤 남는 수를 보여 준다. 선물 상점의 보내기 창과 같은 말을 쓴다 */
+const PointsAfterBuying = ({ points, cost, after }: { points: number; cost: number; after: string }) => {
+  const left = points - cost;
+  return (
+    <>
+      <div className="mt-3 flex items-center justify-center gap-1.5 text-[0.95rem]">
+        <YarnIcon />
+        <span className="tabular-nums">실타래 {formatNumber(cost)}개를 써요</span>
+      </div>
+      <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
+        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기면 쌓여요` : after}
+      </p>
+      {left < 0 && <p className="mt-0.5 text-center text-[0.85rem] break-keep text-muted tabular-nums">지금 실타래 {formatNumber(points)}개가 있어요</p>}
+    </>
+  );
+};
+
+/** 실타래를 받는 동안이나 못 받았을 때의 사기 창 */
+const LoadingBuyModal = ({ label, query, onClose }: { label: string; query: ILoadQuery | readonly ILoadQuery[]; onClose: () => void }) => (
+  <Modal label={label} title={label} onClose={onClose}>
+    <LoadState query={query} className="py-6" />
+  </Modal>
+);
+
+/**
+ * 지난 날짜 쓰기 이용권을 사는 창. 선물 상점과 끄적끄적의 빈 날 칸이 같이 쓴다.
+ * 실타래 수와 값은 선물 정보에서 읽고, 사고 나면 내 정보를 다시 받아 이용권 수가 따라 바뀐다
+ */
+export const PastDayPassBuyModal = ({ passesLeft, onClose }: { passesLeft: number; onClose: () => void }) => {
+  const giftsQuery = useGifts();
+  const gifts = giftsQuery.data;
+  if (!gifts?.passPrice) return <LoadingBuyModal label="지난 날짜 쓰기 이용권 사기" query={giftsQuery} onClose={onClose} />;
+  return <PastDayPassBuyForm price={gifts.passPrice} points={gifts.points} passesLeft={passesLeft} onClose={onClose} />;
+};
+
+const PastDayPassBuyForm = ({ price, points, passesLeft, onClose }: { price: number; points: number; passesLeft: number; onClose: () => void }) => {
   const toast = useToast();
   const buyPasses = useBuyPassesMutation();
-  const affordable = Math.max(1, Math.min(PASS_BUY_MAX, Math.floor(points / passPrice)));
+  const affordable = Math.max(1, Math.min(PASS_BUY_MAX, Math.floor(points / price)));
   const [count, setCount] = useState(1);
-  const cost = passPrice * count;
+  const cost = price * count;
 
   const buy = () =>
     buyPasses.mutate(count, {
@@ -79,16 +132,12 @@ const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: n
           +
         </Button>
       </div>
-      <div className="mt-3 flex items-center justify-center gap-1.5 text-[0.95rem]">
-        <YarnIcon />
-        <span className="tabular-nums">실타래 {formatNumber(cost)}개를 써요</span>
-      </div>
-      <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
-        사고 나면 이용권 {passesLeft + count}장, 실타래 {formatNumber(points - cost)}개가 남아요
-      </p>
-      {buyPasses.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{buyPasses.error.message}</p>}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button onClick={onClose}>취소</Button>
+      <PointsAfterBuying points={points} cost={cost} after={`사고 나면 이용권 ${passesLeft + count}장, 실타래 ${formatNumber(points - cost)}개가 남아요`} />
+      {buyPasses.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{errorText(buyPasses.error)}</p>}
+      <div className="mt-5 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
         <Button variant="primary" disabled={points < cost || buyPasses.isPending} onClick={buy}>
           {buyPasses.isPending ? "사는 중" : "사기"}
         </Button>
@@ -97,55 +146,66 @@ const BuyPassModal = ({ passPrice, points, passesLeft, onClose }: { passPrice: n
   );
 };
 
+/**
+ * 슈퍼 찌르기 초기화권을 사는 창. 선물 상점과 슈퍼 찌르기 팝업이 같이 쓴다.
+ * 누르는 즉시 실타래를 쓰지 않게, 사고 난 뒤 남는 실타래를 보여 주고 한 번 더 누르게 한다
+ */
+export const SuperPokeResetBuyModal = ({ onClose }: { onClose: () => void }) => {
+  const toast = useToast();
+  const giftsQuery = useGifts();
+  const points = giftsQuery.data?.points;
+  const superPokeQuery = useSuperPoke();
+  const price = superPokeQuery.data?.resetPrice;
+  const buyReset = useBuySuperPokeResetMutation();
+  if (points === undefined || price === undefined) {
+    return <LoadingBuyModal label="슈퍼 찌르기 초기화권 사기" query={[giftsQuery, superPokeQuery]} onClose={onClose} />;
+  }
+
+  const buy = () =>
+    buyReset.mutate(undefined, {
+      onSuccess: () => {
+        toast("초기화권을 써서 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요", "success");
+        onClose();
+      },
+    });
+
+  return (
+    <Modal label="초기화권 사기" title="슈퍼 찌르기 초기화권 사기" onClose={onClose}>
+      <p className="text-center text-[0.9rem] break-keep">사면 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요.</p>
+      <PointsAfterBuying points={points} cost={price} after={`사고 나면 실타래 ${formatNumber(points - price)}개가 남아요`} />
+      {buyReset.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{errorText(buyReset.error)}</p>}
+      <div className="mt-5 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
+        <Button variant="primary" disabled={points < price || buyReset.isPending} onClick={buy}>
+          {buyReset.isPending ? "사는 중" : "사기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
 /** 사는 순간 오늘 슈퍼 찌르기가 한 번 더 생긴다. 모아 둘 수 없어서 오늘 것을 다 쓴 뒤에만 살 수 있다 */
 const SuperPokeResetRow = ({ points }: { points: number }) => {
-  const toast = useToast();
   const superPoke = useSuperPoke().data;
-  const buyReset = useBuySuperPokeResetMutation();
   const [isOpen, setIsOpen] = useState(false);
   if (!superPoke) return null;
   const { left, resetPrice } = superPoke;
   const isUsedUp = left === 0;
 
-  const close = () => {
-    buyReset.reset();
-    setIsOpen(false);
-  };
-  const buy = () =>
-    buyReset.mutate(undefined, {
-      onSuccess: () => {
-        toast("초기화권을 써서 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요", "success");
-        close();
-      },
-    });
-
   return (
     <>
+      {/* 다 쓰기 전에 막는 이유는 설명에 적혀 있다. */}
       <PassRow
         title="슈퍼 찌르기 초기화권"
         caption={isUsedUp ? "오늘 슈퍼 찌르기를 다 썼어요. 사면 바로 한 번 더 할 수 있어요." : "오늘 슈퍼 찌르기를 다 쓴 뒤에 사면 한 번 더 할 수 있어요."}
         price={resetPrice}
-        disabled={!isUsedUp || points < resetPrice}
+        isShort={points < resetPrice}
+        disabled={!isUsedUp}
         onBuy={() => setIsOpen(true)}
       />
-      {isOpen && (
-        <Modal label="초기화권 사기" title="슈퍼 찌르기 초기화권 사기" onClose={close}>
-          <div className="flex items-center justify-center gap-1.5 text-[0.95rem]">
-            <YarnIcon />
-            <span className="tabular-nums">실타래 {formatNumber(resetPrice)}개를 써요</span>
-          </div>
-          <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
-            사면 오늘 슈퍼 찌르기를 한 번 더 할 수 있고, 실타래 {formatNumber(points - resetPrice)}개가 남아요
-          </p>
-          {buyReset.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{buyReset.error.message}</p>}
-          <div className="mt-5 flex justify-end gap-2">
-            <Button onClick={close}>취소</Button>
-            <Button variant="primary" disabled={points < resetPrice || buyReset.isPending} onClick={buy}>
-              {buyReset.isPending ? "사는 중" : "사기"}
-            </Button>
-          </div>
-        </Modal>
-      )}
+      {isOpen && <SuperPokeResetBuyModal onClose={() => setIsOpen(false)} />}
     </>
   );
 };
