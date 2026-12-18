@@ -76,7 +76,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
   // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날. 거르기나 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
   const [held, setHeld] = useState<ReadonlyMap<string, string | null>>(new Map());
-  // undefined면 닫혀 있고, null이면 새로 남기고, 항목이면 그것을 고친다.
+  // undefined면 닫혀 있고, null이면 새로 추가하고, 항목이면 그것을 고친다.
   const [editing, setEditing] = useState<IPlayItem | null>();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberPlays(items), [items]);
@@ -139,11 +139,11 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
             </div>
           )}
           {counts.all > 0 && filtered.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">아직 담은 {josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.</p>
+            <p className="py-16 text-center break-keep text-muted">아직 추가한 {josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.</p>
           )}
           {filtered.length > 0 && shown.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
-              {query.trim() === "" ? `${seenFilter.includes("seen") ? "본" : "안 본"} 기록이 없어요.` : `“${query.trim()}”에 맞는 기록이 없어요.`}
+              {query.trim() === "" ? (seenFilter.includes("seen") ? "아직 본 것이 없어요." : "볼 것이 없어요.") : `“${query.trim()}”에 맞는 기록이 없어요.`}
             </p>
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -185,7 +185,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
 const Summary = ({ total, seen, thisYear, partnerName }: { total: number; seen: number; thisYear: number; partnerName: string }) => {
   const caption =
     total === 0
-      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 담아 봐요.`
+      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 추가해 봐요.`
       : seen === total
         ? `올해는 ${thisYear}개를 같이 봤어요.`
         : `올해는 ${thisYear}개를 같이 봤고, 볼 것이 ${total - seen}개 남았어요.`;
@@ -266,7 +266,7 @@ const PlayCard = ({
         </span>
         <span className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl" style={{ background: `${category.color}26` }}>
           {play.poster ? (
-            // 아직 안 본 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다.
+            // 볼 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다.
             <img src={play.poster.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isSeen && "opacity-40 grayscale")} />
           ) : (
             <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: category.color }}>
@@ -279,7 +279,7 @@ const PlayCard = ({
         </span>
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isSeen && "text-muted")}>{play.title}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
-        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "아직 안 봄"}</span>
+        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "볼 것"}</span>
       </button>
       <span className="absolute right-1 bottom-1">
         <button
@@ -316,11 +316,11 @@ const SeenCheck = ({ isOn }: { isOn: boolean }) => (
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-/** 안 본 것을 체크하면 본 날을 묻는다. 처음 값은 오늘이다 */
+/** 볼 것을 체크하면 본 날을 묻는다. 처음 값은 오늘이다 */
 const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today: string; onClose: () => void; onPick: (seenOn: string) => void }) => {
   const [seenOn, setSeenOn] = useState(today);
   return (
-    <Modal label="언제 보셨어요?" title="언제 보셨어요?" isDirty={seenOn !== today} onClose={onClose}>
+    <Modal label="언제 봤어요?" title="언제 봤어요?" isDirty={seenOn !== today} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -343,7 +343,7 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
   );
 };
 
-/** item이 null이면 새로 남기고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
+/** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
 const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -364,7 +364,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
   const [movieQuery, setMovieQuery] = useState<string>();
   const [isPosterRemoved, setIsPosterRemoved] = useState(false);
-  // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 남기지 않고 그 기록을 고친다.
+  // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 기록을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   const saveMutation = useSavePlayMutation();
   const uploadPosterMutation = useUploadPlayPosterMutation();

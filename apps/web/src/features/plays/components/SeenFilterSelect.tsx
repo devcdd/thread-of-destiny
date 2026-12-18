@@ -4,9 +4,9 @@ import { useDismiss } from "@/shared/hooks/useDismiss";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 
-const LABELS: Record<TPlaySeenFilter, string> = { seen: "본 것", unseen: "안 본 것" };
+const LABELS: Record<TPlaySeenFilter, string> = { seen: "본 것", unseen: "볼 것" };
 
-/** 찾기 칸 옆에서 본 것, 안 본 것을 여러 개 고르는 드롭다운. 아무것도 안 고르면 모두 본다 */
+/** 찾기 칸 옆에서 본 것, 볼 것을 여러 개 고르는 드롭다운. 아무것도 안 고르면 모두 본다 */
 export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]; onChange: (next: TPlaySeenFilter[]) => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);

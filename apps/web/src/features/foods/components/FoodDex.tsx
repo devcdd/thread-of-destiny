@@ -53,7 +53,7 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 먹고 싶은 음식을 직접 담고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감 */
+/** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감 */
 export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
@@ -62,7 +62,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const [filter, setFilter] = useState<TFoodFilter>("all");
   const [sort, setSort] = useFoodSort();
   const [query, setQuery] = useState("");
-  // undefined면 닫혀 있고, null이면 새로 담고, 음식이면 그 음식을 고친다.
+  // undefined면 닫혀 있고, null이면 새로 추가하고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
   const [isPicking, setIsPicking] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
@@ -80,7 +80,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <>
             {counts.total > 0 && <Button onClick={() => setIsPicking(true)}>랜덤 뽑기</Button>}
             <Button variant="primary" onClick={() => setEditing(null)}>
-              새 음식
+              추가
             </Button>
           </>
         }
@@ -140,7 +140,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           )}
           {inCategories.length > 0 && filtered.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
-              {filter === "eaten" ? "아직 같이 먹은 음식이 없어요." : "담아 둔 음식을 다 먹었어요."}
+              {filter === "eaten" ? "아직 같이 먹은 음식이 없어요." : "먹을 음식을 모두 먹었어요."}
             </p>
           )}
           {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>}
@@ -151,7 +151,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                   food={food}
                   today={me.today}
                   authorColor={food.authorId === me.user.id ? colors.mine : colors.partner}
-                  authorLabel={food.authorId === me.user.id ? "내가 담음" : `${josa(partnerName, "이", "가")} 담음`}
+                  authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(food)}
                 />
               </li>
@@ -187,10 +187,10 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
 const Progress = ({ eaten, total, wish, partnerName }: { eaten: number; total: number; wish: number; partnerName: string }) => {
   const caption =
     total === 0
-      ? `${josa(partnerName, "과", "와")} 먹고 싶은 음식을 하나씩 담아 봐요.`
+      ? `${josa(partnerName, "과", "와")} 먹고 싶은 음식을 하나씩 추가해 봐요.`
       : wish === 0
-        ? "담아 둔 음식을 다 먹었어요. 새로 담아 볼까요?"
-        : `아직 못 먹은 음식이 ${wish}개 남았어요.`;
+        ? "먹을 음식을 모두 먹었어요. 새로 추가해 볼까요?"
+        : `먹을 음식이 ${wish}개 남았어요.`;
   return (
     <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
       <p className="flex items-baseline gap-1.5">
@@ -265,16 +265,16 @@ const FoodCard = ({
         )}
       </span>
       <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
-      <span className="mt-auto truncate px-1 pt-0.5 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "아직 못 먹음"}</span>
+      <span className="mt-auto truncate px-1 pt-0.5 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
     </button>
   );
 };
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
-/** 이름을 치는 동안 보여 주는, 이미 담은 비슷한 음식. 누르면 그 음식을 연다 */
+/** 이름을 치는 동안 보여 주는, 이미 추가한 비슷한 음식. 누르면 그 음식을 연다 */
 const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; name: string; today: string; onOpen: (food: INumberedFood) => void }) => (
-  <ul aria-label="이미 담은 비슷한 음식" className="overflow-hidden rounded-xl border border-line">
+  <ul aria-label="이미 추가한 비슷한 음식" className="overflow-hidden rounded-xl border border-line">
     {foods.map(food => (
       <li key={food.id} className="border-b border-line last:border-b-0">
         <button
@@ -286,7 +286,7 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
           <span className={cx("min-w-0 flex-1 truncate text-[0.9rem] font-bold", foodNameKey(food.name) === foodNameKey(name) && "text-thread")}>
             {food.name}
           </span>
-          <span className="shrink-0 text-[0.75rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "아직 못 먹음"}</span>
+          <span className="shrink-0 text-[0.75rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
         </button>
       </li>
     ))}
@@ -294,7 +294,7 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
 );
 
 /**
- * item이 null이면 새로 담고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다.
+ * item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 사진은 저장을 눌러야 올라가거나 빠진다.
  * 지도 화면도 깃발 카드와 더하기 팝업에서 이 창을 띄운다. 그때는 onShowPlace로 지도 안에서 그 자리로 간다
  */
 export const FoodEditor = ({
@@ -308,7 +308,7 @@ export const FoodEditor = ({
   onSaved,
 }: {
   item: IFoodItem | null;
-  /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 담을 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
+  /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 추가할 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
   initialPlace?: IPlace;
   items: INumberedFood[];
   today: string;
@@ -336,7 +336,7 @@ export const FoodEditor = ({
   const [eatenOn, setEatenOn] = useState(initial.eatenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
-  // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 담지 않고 그 음식을 고친다.
+  // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 음식을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   const saveMutation = useSaveFoodMutation();
   const showOnMapMutation = useShowFoodOnMapMutation();
@@ -407,7 +407,7 @@ export const FoodEditor = ({
         haptic("success");
         toast("먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
       } else {
-        toast(item ? "고쳤어요" : "먹도감에 담았어요");
+        toast(item ? "고쳤어요" : "먹도감에 추가했어요");
       }
       onSaved?.(saved);
       onClose();
@@ -432,7 +432,7 @@ export const FoodEditor = ({
 
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
-    <Modal label={item ? "음식 고치기" : "새 음식"} title={item ? "음식 고치기" : "먹도감에 담기"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
+    <Modal label={item ? "음식 고치기" : "먹도감에 추가"} title={item ? "음식 고치기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -610,7 +610,7 @@ export const FoodEditor = ({
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? "저장하는 중" : item ? "저장" : "담기"}
+              {isBusy ? "저장하는 중" : item ? "저장" : "추가"}
             </Button>
           </div>
         )}

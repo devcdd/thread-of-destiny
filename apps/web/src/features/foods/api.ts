@@ -3,7 +3,7 @@ import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
 import type { IBucketLink } from "@/features/bucket/api";
 
-/** 먹도감의 음식 하나. 두 사람이 같이 담고 고친다 */
+/** 먹도감의 음식 하나. 두 사람이 같이 추가하고 고친다 */
 export interface IFoodItem {
   id: string;
   authorId: string;
@@ -33,7 +33,7 @@ export interface IFoodInput {
   place: IPlace | null;
 }
 
-/** 담은 순서대로 온다. 이 순서가 도감 번호다 */
+/** 추가한 순서대로 온다. 이 순서가 도감 번호다 */
 export const listFoods = () => request<{ items: IFoodItem[] }>("/api/foods");
 
 export const createFood = (input: IFoodInput) => request<IFoodItem>("/api/foods", { method: "POST", body: JSON.stringify(input) });

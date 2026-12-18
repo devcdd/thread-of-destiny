@@ -158,9 +158,9 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
         {candidates.length === 0 ? (
           <p className="py-12 text-center break-keep text-muted">
             {items.length === 0
-              ? "먹도감에 담은 음식이 없어요."
+              ? "먹도감에 추가한 음식이 없어요."
               : pool.length === 0
-                ? "담아 둔 음식을 다 먹었어요. 먹은 음식도 넣어서 뽑아 볼까요?"
+                ? "먹을 음식을 모두 먹었어요. 먹은 음식도 넣어서 뽑아 볼까요?"
                 : "고른 카테고리에 맞는 음식이 없어요."}
           </p>
         ) : (

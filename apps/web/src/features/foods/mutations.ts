@@ -7,7 +7,7 @@ const useRefreshFoods = () => {
   return () => void client.invalidateQueries({ queryKey: queryKeys.foods });
 };
 
-/** id가 있으면 고치고 없으면 새로 담는다 */
+/** id가 있으면 고치고 없으면 새로 추가한다 */
 export const useSaveFoodMutation = () => {
   const refresh = useRefreshFoods();
   return useMutation({

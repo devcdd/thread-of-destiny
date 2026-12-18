@@ -35,7 +35,7 @@ const comparePlays = (a: TPlayOrder, b: TPlayOrder) => {
   return a.seenOn < b.seenOn ? 1 : -1;
 };
 
-/** 아직 안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
+/** 볼 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
 export const sortPlays = <T extends INumberedPlay>(items: T[]) => [...items].sort(comparePlays);
 
 export interface IArrangedPlay<T> {
@@ -78,7 +78,7 @@ export const countPlays = (items: IPlayItem[]): Record<TPlayFilter, number> => {
 /** today와 같은 해에 본 것의 수 */
 export const countThisYear = (items: IPlayItem[], today: string) => items.filter(item => item.seenOn?.slice(0, 4) === today.slice(0, 4)).length;
 
-/** 찾기 칸 옆 드롭다운으로 거르는 기준. seen은 본 것, unseen은 안 본 것이다 */
+/** 찾기 칸 옆 드롭다운으로 거르는 기준. seen은 본 것, unseen은 볼 것이다 */
 export const PLAY_SEEN_FILTERS = ["seen", "unseen"] as const;
 
 export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];

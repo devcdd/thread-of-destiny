@@ -53,7 +53,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
                 title="지도 보기"
                 caption={`${partnerName}님과 나의 위치`}
                 hasDot={hasNewTrip}
-                dotLabel={`${partnerName}님이 보낸 것이 가는 중이에요`}
+                dotLabel={`${partnerName}님의 찾아가기가 오는 중이에요`}
                 onClick={() => navigate("/settings/map")}
               />
             )}
@@ -61,7 +61,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <Group title="모아 보기">
             <div className="grid grid-cols-2 gap-2.5">
               <ShortcutButton icon={<FoodBookIcon className="size-9" />} title="먹도감" caption="먹은, 먹을 음식들 모아 보기" onClick={() => navigate("/gifts/foods")} />
-              <ShortcutButton icon={<PlayBookIcon className="size-9" />} title="놀도감" caption="본 영화, 공연, 전시회 등 모아 보기" onClick={() => navigate("/gifts/plays")} />
+              <ShortcutButton icon={<PlayBookIcon className="size-9" />} title="놀도감" caption="본, 볼 영화, 시리즈, 공연, 전시회 모아 보기" onClick={() => navigate("/gifts/plays")} />
               <ShortcutButton icon={<BucketIcon className="size-9" />} title="버킷리스트" caption="같이 하고 싶은 것 모아 보기" onClick={() => navigate("/gifts/bucket")} />
               <ShortcutButton icon={<ChartIcon className="size-9" />} title="우리 기록" caption="쓴 글과 사진, 음성 댓글 모아 보기" onClick={() => navigate("/settings/stats")} />
             </div>

@@ -4,7 +4,7 @@ import type { IFoodItem, TFoodCategory } from "./api";
 export type TFoodFilter = "all" | "eaten" | "wish";
 
 export interface INumberedFood extends IFoodItem {
-  /** 도감 번호. 담은 순서대로 1부터 센다 */
+  /** 도감 번호. 추가한 순서대로 1부터 센다 */
   no: number;
 }
 
@@ -41,7 +41,7 @@ export const countFoodCategories = (items: IFoodItem[]) => {
   return counts;
 };
 
-/** oldest는 담은 순서(도감 번호 순), newest는 최근에 담은 것부터다 */
+/** oldest는 추가한 순서(도감 번호 순), newest는 최근에 추가한 것부터다 */
 export type TFoodSort = "oldest" | "newest";
 
 /** 지도에서 먹도감을 거르는 기준. eaten은 같이 먹은 음식, uneaten은 아직 안 먹은 음식이다 */
@@ -128,7 +128,7 @@ const typingCharPattern = (char: string) => {
 };
 
 /**
- * 이름을 치는 동안 보여 줄, 이미 담은 비슷한 음식.
+ * 이름을 치는 동안 보여 줄, 이미 추가한 비슷한 음식.
  * 같은 이름이 맨 앞이고, 치는 글자로 시작하는 이름, 그 글자가 들어 있는 이름, 치는 이름 안에 통째로 들어 있는 이름 순이다.
  * except는 고치는 중인 음식의 id다
  */
