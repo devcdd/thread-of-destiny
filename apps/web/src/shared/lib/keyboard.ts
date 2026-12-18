@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 // 키보드 말고도 주소창이나 탭 막대 때문에 보이는 높이가 조금 줄 수 있어서, 이보다 크게 가려야 키보드로 본다.
 const KEYBOARD_MIN_INSET = 120;
@@ -154,7 +154,41 @@ export const watchKeyboardDismiss = () => {
   });
   document.addEventListener("keydown", event => {
     const target = event.target;
-    if (event.key !== "Enter" || event.isComposing || !(target instanceof HTMLInputElement) || target.form || keepsKeyboard(target)) return;
+    // focusNextOnEnter가 이미 다음 칸으로 옮겼으면 그 칸을 내리지 않는다.
+    if (event.defaultPrevented || !isEnterToHandle(event)) return;
+    if (!(target instanceof HTMLInputElement) || target.form || keepsKeyboard(target)) return;
     blurTextField();
   });
+};
+
+/** 한글을 조합하는 중에 누른 Enter는 조합을 끝내는 것이라 건드리지 않는다. 조합 중이면 iOS는 isComposing 없이 keyCode 229만 준다 */
+export const isEnterToHandle = (event: { key: string; isComposing: boolean; keyCode: number }) =>
+  event.key === "Enter" && !event.isComposing && event.keyCode !== 229;
+
+// 다음 칸으로 넘어갈 때 고를 입력칸. 날짜나 시각 칸은 초점만 가도 고르는 창이 떠서 넘어가지 않는다.
+const TYPING_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
+
+const canTypeInto = (element: HTMLElement) =>
+  (element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && TYPING_INPUT_TYPES.has(element.type))) &&
+  !element.disabled &&
+  !element.readOnly &&
+  element.tabIndex >= 0 &&
+  element.getClientRects().length > 0;
+
+/** fields에서 current 뒤에 오는 칸 가운데 canFocus인 첫 칸 */
+export const nextFieldAfter = <T>(fields: readonly T[], current: T, canFocus: (field: T) => boolean) =>
+  fields.slice(fields.indexOf(current) + 1).find(canFocus);
+
+/**
+ * 폼 안 한 줄 입력칸의 onKeyDown에 enterKeyHint="next"와 함께 단다. Enter를 누르면 폼을 보내지 않고 같은 폼의 다음 입력칸으로 옮기고,
+ * 다음 칸이 없으면 키보드만 내린다. 폼 밖이면 같은 팝업 안에서 다음 칸을 찾는다
+ */
+export const focusNextOnEnter = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+  if (!isEnterToHandle({ key: event.key, isComposing: event.nativeEvent.isComposing, keyCode: event.keyCode })) return;
+  event.preventDefault();
+  const field = event.currentTarget;
+  const scope = field.form ?? field.closest("[role=dialog]") ?? document.body;
+  const next = nextFieldAfter([...scope.querySelectorAll<HTMLElement>("input, textarea")], field, canTypeInto);
+  if (next) next.focus();
+  else field.blur();
 };
