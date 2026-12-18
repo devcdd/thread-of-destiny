@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import { PLAY_SEEN_FILTERS, type TPlaySeenFilter } from "@/features/plays/plays";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import { haptic } from "@/shared/lib/haptics";
-import { cx } from "@/shared/ui/ui";
+import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 const LABELS: Record<TPlaySeenFilter, string> = { seen: "본 것", unseen: "볼 것" };
 
@@ -30,6 +30,7 @@ export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]
         onClick={() => setIsOpen(open => !open)}
         className={cx(
           "flex h-10 items-center gap-1 rounded-full border bg-card pr-3 pl-3.5 text-[0.9rem] whitespace-nowrap",
+          TAP_AREA_Y,
           isOpen || summary !== "전체" ? "border-ink/40 font-bold" : "border-line text-muted hover:text-ink",
         )}
       >
@@ -55,7 +56,7 @@ export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]
                 role="option"
                 aria-selected={isOn}
                 onClick={() => toggle(id)}
-                className={cx("flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[0.95rem]", isOn ? "bg-ink/6 font-bold" : "hover:bg-ink/4")}
+                className={cx("flex h-11 items-center gap-2 rounded-xl px-3 text-left text-[0.95rem]", isOn ? "bg-ink/6 font-bold" : "hover:bg-ink/4")}
               >
                 <span aria-hidden className={cx("flex size-4 items-center justify-center rounded-[5px] border", isOn ? "border-ink bg-ink text-paper" : "border-ink/30")}>
                   {isOn && (

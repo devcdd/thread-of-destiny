@@ -10,7 +10,7 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
+import { Button, cx, HeartIcon, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
 import { GiftViewTabs } from "./GiftViewTabs";
 
@@ -95,19 +95,19 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               type="button"
               aria-expanded={showsMissing}
               onClick={() => setShowsMissing(value => !value)}
-              className="mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60"
+              className={cx("mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
             >
               {showsMissing ? "아직 못 받은 선물 접기" : `아직 못 받은 선물 ${missing.length}종 보기`}
             </button>
           )}
 
           <section className="mt-6">
-            <h2 className="flex items-baseline gap-2 px-1 font-bold">
+            <h2 className="flex items-center gap-0.5 px-1 font-bold">
               {picked ? `받은 ${catalog.find(item => item.kind === picked)?.name ?? "선물"}` : "받은 순서"}
               {picked && (
-                <button type="button" onClick={() => setPicked(undefined)} className="text-[0.85rem] font-normal text-muted hover:text-ink">
+                <Button size="sm" variant="ghost" className="-my-1.5 font-normal" onClick={() => setPicked(undefined)}>
                   모두 보기
-                </button>
+                </Button>
               )}
             </h2>
             {shown && shown.length > 0 ? (
@@ -233,7 +233,7 @@ const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: 
               type="button"
               aria-expanded={isExpanded}
               onClick={() => setIsExpanded(value => !value)}
-              className="w-full border-t border-line py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60"
+              className={cx("w-full border-t border-line py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
             >
               {isExpanded ? "접기" : `더보기 ${hidden}개`}
             </button>

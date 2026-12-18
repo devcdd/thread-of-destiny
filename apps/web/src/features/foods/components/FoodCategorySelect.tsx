@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
 import { FOOD_CATEGORIES, toggleFoodCategory } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
-import { cx } from "@/shared/ui/ui";
+import { cx, TAP_AREA } from "@/shared/ui/ui";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 
 const MIN_ROWS = 3;
@@ -101,12 +101,12 @@ export const FoodCategorySelect = ({
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-ink/30",
         )}
       >
-        <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+        <span className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1.5">
           {selected.length === 0 ? (
             <span className="px-2 text-[0.95rem] text-muted/70">{placeholder}</span>
           ) : (
             selected.map(each => (
-              <span key={each.id} className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-ink/8 pr-0.5 pl-2.5 text-[0.85rem] font-bold">
+              <span key={each.id} className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-ink/8 pl-2.5 text-[0.85rem] font-bold">
                 {each.label}
                 <button
                   type="button"
@@ -116,7 +116,7 @@ export const FoodCategorySelect = ({
                     event.stopPropagation();
                     toggle(each.id);
                   }}
-                  className="flex size-6 items-center justify-center rounded-md text-muted enabled:hover:bg-ink/10 enabled:hover:text-ink"
+                  className={cx("flex size-7 items-center justify-center rounded-lg text-muted enabled:hover:bg-ink/10 enabled:hover:text-ink", TAP_AREA)}
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -148,7 +148,7 @@ export const FoodCategorySelect = ({
                 aria-selected={isOn}
                 onClick={() => toggle(each.id)}
                 className={cx(
-                  "flex shrink-0 items-center justify-between rounded-xl px-3 py-2 text-left text-[0.95rem]",
+                  "flex h-11 shrink-0 items-center justify-between rounded-xl px-3 text-left text-[0.95rem]",
                   isOn ? "bg-ink/6 font-bold" : "hover:bg-ink/4",
                 )}
               >

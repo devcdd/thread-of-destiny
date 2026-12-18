@@ -8,7 +8,7 @@ import { useGifts } from "@/features/gifts/queries";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
 import { GiftViewTabs } from "./GiftViewTabs";
 import { PASS_SHOP_ID, PassShop } from "./PassShop";
@@ -48,7 +48,7 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
             <button
               type="button"
               onClick={() => document.getElementById(PASS_SHOP_ID)?.scrollIntoView({ behavior: "smooth" })}
-              className="-my-2 flex shrink-0 items-center py-2 font-bold text-thread active:opacity-60"
+              className={cx("-my-2 flex shrink-0 items-center py-2 font-bold text-thread active:opacity-60", TAP_AREA_Y)}
             >
               이용권
               <span className="rotate-90">

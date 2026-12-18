@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { TFoodCategory } from "@/features/foods/api";
 import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
-import { Button, CheckIcon, cx, Modal } from "@/shared/ui/ui";
+import { Button, CheckIcon, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 
 const CARD = 88;
@@ -136,7 +136,7 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
   return (
     <Modal label="랜덤 뽑기" title="오늘 뭐 먹지?" dismissible={!isBusy} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <FoodCategorySelect
             label="뽑을 카테고리"
             placeholder="모든 카테고리"
@@ -144,7 +144,7 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
             disabled={isBusy}
             onChange={next => changeFilter(includeEaten, next)}
           />
-          <label className="flex items-center gap-2 self-end text-[0.9rem]">
+          <label className={cx("flex items-center gap-2 self-end text-[0.9rem]", TAP_AREA_ROW)}>
             <input
               type="checkbox"
               checked={includeEaten}

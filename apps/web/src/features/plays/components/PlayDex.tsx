@@ -663,9 +663,9 @@ const MovieResults = ({
         <span className="min-w-0 truncate">
           “{query}” 찾은 {label}
         </span>
-        <button type="button" onClick={onClose} className="shrink-0 px-1 hover:text-ink">
+        <Button size="sm" variant="ghost" className="-my-1 -mr-2" onClick={onClose}>
           닫기
-        </button>
+        </Button>
       </div>
       {!movies && <LoadState query={search} loadingText="찾는 중" className="px-3 py-4 text-[0.9rem]" />}
       {movies?.length === 0 && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾은 {label}가 없어요</p>}
