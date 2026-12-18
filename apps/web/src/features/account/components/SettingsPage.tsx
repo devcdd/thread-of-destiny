@@ -15,6 +15,9 @@ import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { hasAnyDraft } from "@/shared/lib/drafts";
+import { copyText } from "@/shared/lib/nativeApp";
+import { useAppInfo } from "@/shared/hooks/useAppInfo";
+import { versionLabel } from "@/features/account/versionLabel";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -71,6 +74,29 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     <div className="rounded-3xl border border-line bg-card px-5">{children}</div>
   </section>
 );
+
+const WEB_VERSION = import.meta.env.VITE_APP_VERSION as string | undefined;
+
+/** 고객 지원에 문의할 때 적을 버전. 누르면 복사한다 */
+const VersionLine = () => {
+  const toast = useToast();
+  const { info } = useAppInfo();
+  const label = versionLabel(info, WEB_VERSION);
+  if (!label) return null;
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void copyText(label)
+          .then(() => toast("버전을 복사했어요"))
+          .catch(() => toast("복사하지 못했어요", "error"))
+      }
+      className="relative mx-auto mt-4 block px-2 py-1 text-[0.8rem] text-muted tabular-nums after:absolute after:inset-x-0 after:-inset-y-2 active:opacity-60"
+    >
+      {label}
+    </button>
+  );
+};
 
 const BirthdayField = ({ label, user, today }: { label: string; user: IUser; today: string }) => {
   const toast = useToast();
@@ -478,6 +504,7 @@ export const SettingsPage = ({
           </button>
         ))}
       </nav>
+      <VersionLine />
     </main>
   );
 };
