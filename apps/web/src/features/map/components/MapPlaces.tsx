@@ -227,6 +227,21 @@ const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.sc
 const linkedKinds = (place: IMapPlace) =>
   [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
 
+/** 색 하나를 고르는 동그라미. 보이는 동그라미보다 누르는 자리를 크게 둔다 */
+const ColorSwatch = ({ hex, label, isChecked, disabled, onPick, className }: { hex: string; label: string; isChecked: boolean; disabled?: boolean; onPick: () => void; className: string }) => (
+  <button
+    type="button"
+    role="radio"
+    aria-checked={isChecked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={onPick}
+    className={cx("flex items-center justify-center rounded-full transition-transform active:scale-90", className)}
+  >
+    <span className={cx("size-7 rounded-full", isChecked && "ring-2 ring-ink ring-offset-2 ring-offset-card")} style={{ background: hex }} />
+  </button>
+);
+
 // 작은 카드와 깃발 색 팝오버, 고치기 팝업이 같이 쓰는 저장 흐름. 실패하면 이유를 남긴다.
 const useSaving = () => {
   const [isBusy, setIsBusy] = useState(false);
@@ -276,7 +291,7 @@ export const PLACE_CARD_MAX_REM = 19;
 
 /**
  * 지도의 깃발을 누르면 왼쪽 아래 찾아가기 알약 자리에 대신 뜨는 작은 카드. 넓은 화면에서는 알약을 두고 오른쪽 아래에 뜬다. 지도를 덜 가리게 깃발과 이름만 보여 준다.
- * 깃발을 누르면 색을 바로 고르고, 연필을 누르면 이름, 메모, 표시와 붙은 것들을 팝업에서 고친다.
+ * 깃발을 누르면 색을 바로 고르고, 연필을 누르면 이름, 메모, 표시, 색과 붙은 것들을 팝업에서 고친다.
  * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
@@ -304,29 +319,28 @@ export const PlaceCard = (props: IPlaceCardProps) => {
             <PlaceBadge place={place} color={color} isSmall />
           </button>
           {isColorOpen && (
-            <div className="absolute bottom-full left-0 mb-2 w-max rounded-2xl bg-card p-2.5 shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
-              <div role="radiogroup" aria-label="깃발 색" className="grid grid-cols-4 gap-2.5">
+            // 카드 위로 넘쳐 나와서 카드의 data-map-block 사각형에 들지 않는다. 따로 달아야 앱 지도가 이 자리의 터치를 가져가지 않는다.
+            <div data-map-block className="absolute bottom-full left-0 mb-2 w-max rounded-2xl bg-card p-1.5 shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
+              <div role="radiogroup" aria-label="깃발 색" className="grid grid-cols-4">
                 {PALETTE.map(swatch => (
-                  <button
+                  <ColorSwatch
                     key={swatch}
-                    type="button"
-                    role="radio"
-                    aria-checked={swatch === color}
-                    aria-label={PALETTE_NAMES[swatch]}
+                    hex={swatch}
+                    label={PALETTE_NAMES[swatch] ?? swatch}
+                    isChecked={swatch === color}
                     disabled={isBusy}
-                    onClick={() => {
+                    onPick={() => {
                       if (swatch === color) return;
                       void run(async () => {
                         await onColor(place, swatch);
                         setColorOpen(false);
                       });
                     }}
-                    className={cx("size-7 rounded-full transition-transform active:scale-90", swatch === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-                    style={{ background: swatch }}
+                    className="size-11"
                   />
                 ))}
               </div>
-              {error && <p className="mt-2 w-[8.5rem] text-[0.8rem] leading-snug text-thread">{error}</p>}
+              {error && <p className="mt-1 w-[10rem] px-1 text-[0.8rem] leading-snug text-thread">{error}</p>}
             </div>
           )}
         </div>
@@ -347,8 +361,8 @@ export const PlaceCard = (props: IPlaceCardProps) => {
   );
 };
 
-/** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시를 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
-const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
+/** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
+const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
   const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
@@ -507,6 +521,22 @@ const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove,
               </button>
             );
           })}
+        </div>
+        {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
+        <div role="radiogroup" aria-label="깃발 색" className="mt-2 grid grid-cols-8">
+          {PALETTE.map(swatch => (
+            <ColorSwatch
+              key={swatch}
+              hex={swatch}
+              label={PALETTE_NAMES[swatch] ?? swatch}
+              isChecked={swatch === color}
+              disabled={isBusy}
+              onPick={() => {
+                if (swatch !== color) void run(() => onColor(place, swatch));
+              }}
+              className="h-11 w-full"
+            />
+          ))}
         </div>
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
