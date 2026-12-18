@@ -29,6 +29,7 @@ import {
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
+import { PlayCategorySelect } from "./PlayCategorySelect";
 import { SeenFilterSelect } from "./SeenFilterSelect";
 import { isSuperPremium } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
@@ -38,7 +39,7 @@ import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -466,27 +467,26 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
           void save();
         }}
       >
-        <Segmented
-          options={PLAY_CATEGORIES.map(each => ({ id: each.id, label: each.label }))}
+        <PlayCategorySelect
           value={category}
           onChange={next => {
-            haptic("selection");
             setCategory(next);
             setMovieQuery(undefined);
           }}
         />
         <div className="flex flex-col gap-2">
-          <Segmented
-            options={[
-              { id: "wish", label: "볼 것" },
-              { id: "seen", label: "본 것" },
-            ]}
-            value={status}
-            onChange={next => {
-              haptic("selection");
-              setStatus(next);
-            }}
-          />
+          <label className="flex items-center gap-2 text-[0.9rem]">
+            <input
+              type="checkbox"
+              checked={isSeen}
+              onChange={event => {
+                haptic("selection");
+                setStatus(event.target.checked ? "seen" : "wish");
+              }}
+              className="size-4 accent-ink"
+            />
+            봤어요
+          </label>
           {isSeen && (
             <label className="flex flex-col gap-1.5">
               <span className="text-[0.9rem] font-bold">같이 본 날</span>
