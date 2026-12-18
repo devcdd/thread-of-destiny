@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
-import { BOTTOM_LABELS, FRONT_LABELS, HAIR_BACK_LABELS, HAIR_FRONT_LABELS, HAT_LABELS, HELD_LABELS, TOP_LABELS } from "./options";
+import {
+  BOTTOM_LABELS,
+  CLOTH_COLOR_HEX,
+  CLOTH_COLOR_LABELS,
+  CLOTH_COLOR_NAMES,
+  FRONT_LABELS,
+  HAIR_BACK_LABELS,
+  HAIR_COLOR_HEX,
+  HAIR_COLOR_LABELS,
+  HAIR_COLOR_NAMES,
+  HAIR_FRONT_LABELS,
+  HAT_LABELS,
+  HELD_LABELS,
+  TOP_LABELS,
+} from "./options";
 import { BOTTOM, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP } from "./parts.js";
 
 describe("꾸미기 파츠 이름", () => {
@@ -14,6 +28,16 @@ describe("꾸미기 파츠 이름", () => {
     ["두 손", FRONT, FRONT_LABELS],
   ])("%s 표의 키와 이름표의 키가 같다", (_, table, labels) => {
     expect(Object.keys(labels).sort()).toEqual(Object.keys(table).sort());
+  });
+});
+
+describe("색 이름", () => {
+  it.each([
+    ["머리 색", HAIR_COLOR_HEX, HAIR_COLOR_LABELS, HAIR_COLOR_NAMES],
+    ["옷 색", CLOTH_COLOR_HEX, CLOTH_COLOR_LABELS, CLOTH_COLOR_NAMES],
+  ])("%s 버튼마다 읽어 줄 이름이 있다", (_, hexes, labels, names) => {
+    expect(Object.keys(labels).sort()).toEqual(Object.keys(hexes).sort());
+    for (const hex of Object.values(hexes)) expect(names[hex]).not.toMatch(/^#/);
   });
 });
 

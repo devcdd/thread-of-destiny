@@ -134,6 +134,12 @@ export const HAIR_COLOR_LABELS: Record<string, string> = {
   gray: "회색",
   navy: "남색",
 };
+const namesByHex = (hexes: Record<string, string>, labels: Record<string, string>) =>
+  Object.fromEntries(Object.entries(hexes).map(([key, hex]) => [hex, labels[key] ?? key]));
+
+/** 머리 색 버튼이 읽어 줄 이름. 키는 색 값이다 */
+export const HAIR_COLOR_NAMES = namesByHex(HAIR_COLOR_HEX, HAIR_COLOR_LABELS);
+
 /** 옷 색 팔레트. 키는 색 상품 id(예: shoes:red)에 쓰는 이름이고 server/internal/pet/wardrobe.go의 clothColors와 같다 */
 export const CLOTH_COLOR_HEX: Record<string, string> = {
   white: "#ffffff",
@@ -168,3 +174,6 @@ export const CLOTH_COLOR_LABELS: Record<string, string> = {
   pink: "분홍",
   brown: "갈색",
 };
+
+/** 옷 색 버튼이 읽어 줄 이름. 키는 색 값이다 */
+export const CLOTH_COLOR_NAMES = namesByHex(CLOTH_COLOR_HEX, CLOTH_COLOR_LABELS);

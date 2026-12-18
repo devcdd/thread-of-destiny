@@ -365,6 +365,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               onClick={() => askDiscard(() => switchView(value))}
               className={cx(
                 "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem]",
+                TAP_AREA_Y,
                 value === "partner" ? "min-w-0" : "shrink-0",
                 view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
               )}
@@ -775,7 +776,11 @@ const PetGame = ({
       <AffectionBar affection={pet.affection} onOpen={onOpenLevel} />
       <Gauges stats={pet.stats} onDrain={onDrain} />
 
-      <div role="tablist" className={cx("flex shrink-0 gap-1 border-y border-line bg-card px-2 transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}>
+      <div
+        role="tablist"
+        aria-label="돌보기와 꾸미기"
+        className={cx("flex shrink-0 gap-1 border-y border-line bg-card px-2 transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}
+      >
         {MODES.map(({ mode: value, label, icon: Icon }) => (
           <IconTab
             key={value}
@@ -816,7 +821,7 @@ const PetGame = ({
                     {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
                     <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
                     {/* 남은 시간이 없을 때도 줄 높이를 잡아 둬서 카드 높이가 바뀌지 않게 한다. */}
-                    <span className="h-4 text-[0.7rem] leading-4 text-muted tabular-nums">{wait > 0 ? formatWait(wait) : ""}</span>
+                    <span className="h-4 text-[0.75rem] leading-4 text-muted tabular-nums">{wait > 0 ? formatWait(wait) : ""}</span>
                   </button>
                 </li>
               );
@@ -1268,7 +1273,7 @@ const MoodBadge = ({ at, onClick, children }: { at?: string; onClick?: () => voi
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className={cx(className, "active:scale-95")}>
+    <button type="button" onClick={onClick} className={cx(className, TAP_AREA_Y, "active:scale-95")}>
       {content}
     </button>
   ) : (
@@ -1412,7 +1417,7 @@ const StatusCard = ({
       type="button"
       onClick={onClick}
       aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}, 내 실타래 ${yarn}개`}
-      className={cx(className, "active:scale-95")}
+      className={cx(className, TAP_AREA_Y, "active:scale-95")}
     >
       {rows}
     </button>

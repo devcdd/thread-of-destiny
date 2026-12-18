@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
-import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import {
   BOTTOM_LABELS,
+  CLOTH_COLOR_NAMES,
   CLOTH_COLORS,
   EYES_LABELS,
   FRONT_LABELS,
   HAIR_BACK_LABELS,
+  HAIR_COLOR_NAMES,
   HAIR_COLORS,
   HAIR_FRONT_LABELS,
   HAT_LABELS,
@@ -58,6 +60,7 @@ export const CharacterEditor = ({
   const swatches = (slot: TColorSlot, colors: string[], value: string | null | undefined, pick: (color: string) => void) => (
     <Swatches
       colors={colors}
+      names={slot === "haircolor" ? HAIR_COLOR_NAMES : CLOTH_COLOR_NAMES}
       value={value}
       isLocked={color => color !== value && !canWear(colorItemId(slot, color))}
       onPick={pick}
@@ -104,7 +107,7 @@ export const CharacterEditor = ({
 
   return (
     <>
-      <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+      <div role="tablist" aria-label="외형 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
         {TABS.map(name => {
           const Icon = TAB_ICONS[name];
           return (
@@ -185,6 +188,7 @@ export const CharacterEditor = ({
               <Field label="색">
                 <Swatches
                   colors={CLOTH_COLORS}
+                  names={CLOTH_COLOR_NAMES}
                   value={spec.both?.[1] ?? spec.right?.[1]}
                   onPick={color => set(spec.both ? { both: [heldName, color] } : { right: [heldName, color] })}
                 />
@@ -252,7 +256,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-const CHIP = "rounded-full border px-3 py-1 text-[0.85rem] active:opacity-60";
+const CHIP = cx("rounded-full border px-3 py-1 text-[0.85rem] active:opacity-60", TAP_AREA_Y);
 
 // 아이콘에서 보여 줄 부분(SVG viewBox). 캐릭터 그림판은 200 x 220이고 얼굴 가운데가 x = 100이다.
 const CROP = {
@@ -302,7 +306,7 @@ const Tiles = ({
           <span className={cx("flex h-14 items-center justify-center", locked && "opacity-40")}>
             <Character spec={previewOf(name)} label={label} size={56} plain crop={crop} />
           </span>
-          <span className={cx("w-full truncate text-center text-[0.7rem]", isOn ? "font-bold" : locked ? "text-muted" : "")}>{label}</span>
+          <span className={cx("w-full truncate text-center text-[0.75rem]", isOn ? "font-bold" : locked ? "text-muted" : "")}>{label}</span>
           {locked && (
             <span className="absolute top-1 right-1">
               <LockIcon className="size-4" />
@@ -325,14 +329,18 @@ const Toggle = ({ label, on, onToggle }: { label: string; on: boolean; onToggle:
   </button>
 );
 
+// 버튼 사이 gap-2만큼 누르는 자리를 사방으로 넓혀서, 넓힌 자리가 이웃 버튼의 보이는 곳까지 덮지 않는다.
 const Swatches = ({
   colors,
+  names,
   value,
   isLocked,
   onPick,
   onLocked,
 }: {
   colors: string[];
+  /** 색 값마다 읽어 줄 이름 */
+  names: Record<string, string>;
   value: string | null | undefined;
   isLocked?: (color: string) => boolean;
   onPick: (color: string) => void;
@@ -346,12 +354,13 @@ const Swatches = ({
         <button
           key={color}
           type="button"
-          aria-label={locked ? `${color}, 실타래로 열어야 해요` : color}
+          aria-label={locked ? `${names[color] ?? "다른 색"}, 실타래로 열어야 해요` : (names[color] ?? "다른 색")}
           aria-pressed={value === color}
           disabled={locked && !onLocked}
           onClick={() => (locked ? onLocked?.(color) : onPick(color))}
           className={cx(
-            "relative flex size-7 items-center justify-center rounded-full border border-ink/20 active:opacity-60",
+            "flex size-8 items-center justify-center rounded-full border border-ink/20 active:opacity-60",
+            TAP_AREA,
             value === color && "ring-2 ring-ink ring-offset-2 ring-offset-card",
           )}
           style={{ background: color }}

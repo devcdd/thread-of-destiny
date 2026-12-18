@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
-import { Button, CheckIcon, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, CheckIcon, cx, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character } from "./Character";
 import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, type IHome } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
@@ -122,7 +122,7 @@ export const ShopPanel = ({
               setGroup(key);
               if (groupTabs[0]) setTabLabel(groupTabs[0].label);
             }}
-            className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
+            className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", TAP_AREA_Y, group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
           >
             {label}
           </button>
@@ -170,7 +170,7 @@ export const ShopPanel = ({
           )}
         </>
       ) : (
-        <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+        <div role="tablist" aria-label="상점 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
           {tabs.map(({ label }) => {
             const Icon = TAB_ICONS[label]!;
             return (
@@ -312,7 +312,7 @@ export const ShopPanel = ({
                   aria-label={`${itemLabelOf(item.id)} 빼기`}
                   disabled={isBusy}
                   onClick={() => onToggle(item.id)}
-                  className="rounded-full px-2 py-1 text-[0.8rem] text-muted hover:bg-paper active:opacity-60"
+                  className={cx("flex h-8 shrink-0 items-center rounded-full px-3 text-[0.8rem] text-muted hover:bg-paper active:opacity-60", TAP_AREA_Y)}
                 >
                   빼기
                 </button>

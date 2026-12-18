@@ -38,7 +38,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
 
   return (
     <>
-      <div role="tablist" className="flex gap-1 rounded-2xl bg-paper p-1">
+      <div role="tablist" aria-label="집 꾸미기 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
         {TABS.map(({ label, icon: Icon }) => (
           <IconTab key={label} label={label} isOn={tab === label} onClick={() => setTab(label)}>
             <Icon className="size-7" />
@@ -70,7 +70,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
                     <span className="flex h-[70px] w-full items-center justify-center overflow-hidden rounded-xl">
                       <Scenery scene="room" home={preview} width={76} className="pointer-events-none" />
                     </span>
-                    <span className={cx("mt-0.5 w-full truncate text-center text-[0.72rem]", on && "font-bold")}>{name}</span>
+                    <span className={cx("mt-0.5 w-full truncate text-center text-[0.75rem]", on && "font-bold")}>{name}</span>
                   </button>
                 );
               })}
