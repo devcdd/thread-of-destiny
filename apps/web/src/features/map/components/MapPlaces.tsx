@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
 import { PlacePreview } from "./PlacePreview";
+import { PlaceMarkChips } from "./PlaceResults";
+import { hasPlaceMarks, linkedMarksOf } from "@/features/map/placeMarks";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -206,6 +208,8 @@ export const PlaceCard = (props: IPlaceCardProps) => {
   const { isBusy, error, run } = useSaving();
   useDismiss(colorRef, isColorOpen, () => setColorOpen(false), { escape: true });
   const name = placeName(place);
+  const marks = linkedMarksOf(place);
+  const hasMarks = hasPlaceMarks(marks);
   return (
     <>
       <section
@@ -250,8 +254,13 @@ export const PlaceCard = (props: IPlaceCardProps) => {
         </div>
         <span className="min-w-0 flex-1 px-1 leading-tight">
           <span className="block truncate text-[0.9rem] font-bold">{name}</span>
-          {/* 메모는 여러 줄일 수 있어도 카드 높이를 지키게 한 줄로 이어 붙여 자른다. 다 보려면 연필을 누른다. */}
-          {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+          {/* 붙은 것의 개수와 메모는 카드 높이를 지키게 한 줄에 두고, 메모가 길면 자른다. 다 보려면 연필을 누른다. */}
+          {(hasMarks || memo) && (
+            <span className="flex min-w-0 items-center gap-1">
+              {hasMarks && <PlaceMarkChips marks={marks} className="mt-0 shrink-0 flex-nowrap" />}
+              {memo && <span className="min-w-0 truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
+            </span>
+          )}
         </span>
         <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
           <PencilIcon className="size-[1.15rem]" />

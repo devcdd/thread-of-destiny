@@ -31,8 +31,8 @@ const MARK_KINDS: { key: keyof IPlaceMarks; label: string; Icon: ComponentType<{
 ];
 
 /** 찾은 곳에 이미 등록한 것을 종류와 개수로 작게 알린다. 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다 */
-export const PlaceMarkChips = ({ marks }: { marks: IPlaceMarks }) => (
-  <span className="mt-1 flex flex-wrap gap-1">
+export const PlaceMarkChips = ({ marks, className }: { marks: IPlaceMarks; className?: string }) => (
+  <span className={cx("mt-1 flex flex-wrap gap-1", className)}>
     {MARK_KINDS.filter(({ key }) => marks[key] > 0).map(({ key, label, Icon }) => (
       <span key={key} className="inline-flex items-center gap-0.5 rounded-full bg-[#fff6ec] py-px pr-1.5 pl-0.5 text-[0.7rem] leading-tight text-[#5c554b]">
         <Icon className="size-3.5 shrink-0" />

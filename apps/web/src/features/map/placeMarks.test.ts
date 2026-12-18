@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ISchedule } from "@/features/calendar/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { IMapFlag } from "./api";
-import { hasPlaceMarks, placeMarksOf } from "./placeMarks";
+import { groupMapPlaces, placedSchedulesOf, type TPlacedFood } from "./mapPlaces";
+import { hasPlaceMarks, linkedMarksOf, placeMarksOf } from "./placeMarks";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -91,5 +92,21 @@ describe("placeMarksOf", () => {
       schedules: [],
     });
     expect(marks.buckets).toBe(2);
+  });
+});
+
+describe("linkedMarksOf", () => {
+  it("깃발 카드에 붙은 일정, 먹도감, 버킷리스트를 세고 깃발 자신은 세지 않는다", () => {
+    const sushi = { id: "b1", title: "일본에서 스시 먹기" };
+    const trip: ISchedule = {
+      ...schedule("여행", spot(37.5665, 126.978)),
+      places: [
+        { id: "a", ...spot(37.5665, 126.978) },
+        { id: "b", ...spot(37.56651, 126.978) },
+      ],
+    };
+    const foods = [food("스시", spot(37.5665, 126.978), sushi)] as TPlacedFood[];
+    const [place] = groupMapPlaces([flag("깃발", 37.5665, 126.978)], foods, placedSchedulesOf([trip, schedule("데이트", spot(37.5665, 126.978))]));
+    expect(linkedMarksOf(place!)).toEqual({ flags: 0, schedules: 2, foods: 1, buckets: 1 });
   });
 });
