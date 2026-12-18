@@ -701,17 +701,20 @@ const isPickOf = (place: IMapPlace, pick: TPlacePick) =>
       ? place.foods.some(food => food.id === pick.foodId)
       : place.schedules.some(schedule => schedule.placeId === pick.schedulePlaceId);
 
-/** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을 켜고 그 자리로 간다 */
+/** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을, focusSchedulePlaceId를 주면 일정을 켜고 그 자리로 간다 */
 export const MapPage = ({
   me,
   colors,
   focusFoodId,
   focusFlagId,
+  focusSchedulePlaceId,
 }: {
   me: IMe;
   colors: { mine: string; partner: string };
   focusFoodId?: string;
   focusFlagId?: string;
+  /** 일정 장소의 id. 일정 보기 창에서 장소를 눌러 들어온다 */
+  focusSchedulePlaceId?: string;
 }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
@@ -1239,6 +1242,27 @@ export const MapPage = ({
     showFood(food);
     // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
+  // 일정 보기 창에서 장소를 눌러 들어왔으면 일정 목록이 온 뒤에 한 번만 그 장소로 간다.
+  // 지도에서 뺀 장소는 마커가 없어서 그 자리에 임시 핀만 꽂는다. 핀을 누르면 길게 눌러 고른 곳처럼 지도에 더하기 팝업이 뜬다.
+  const focusedSchedulePlaceRef = useRef(false);
+  useEffect(() => {
+    if (!focusSchedulePlaceId || focusedSchedulePlaceRef.current || !isMapReady || !scheduleItems) return;
+    focusedSchedulePlaceRef.current = true;
+    const target = placedSchedulesOf(scheduleItems, { withHidden: true }).find(candidate => candidate.placeId === focusSchedulePlaceId);
+    if (!target) {
+      toast("지도에서 찾을 수 없는 장소예요", "warning");
+      return;
+    }
+    if (placedSchedules.some(candidate => candidate.placeId === focusSchedulePlaceId)) {
+      showSchedule(target);
+      return;
+    }
+    const place = { label: target.place.label, address: target.place.address, lat: target.place.lat, lng: target.place.lng };
+    setSpot({ at: place, place, isPressed: true });
+    focusPlace(place, { keepsLevel: false });
+    toast("지도에서 뺀 장소라 자리만 보여 줘요");
+    // showSchedule과 focusPlace는 그릴 때마다 새로 만들어져서 지도 준비와 일정 목록이 바뀔 때만 본다.
+  }, [focusSchedulePlaceId, isMapReady, scheduleItems]);
   // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 알리고 지도만 연다.
   const focusedFlagRef = useRef(false);
   useEffect(() => {
@@ -1413,7 +1437,7 @@ export const MapPage = ({
   );
   const startKey = `${myPosition ? "gps" : "pin"},${partnerLive ? "live" : "pin"},${startSpots.length}`;
   useEffect(() => {
-    if (!isMapReady || focusFoodId || focusFlagId) return;
+    if (!isMapReady || focusFoodId || focusFlagId || focusSchedulePlaceId) return;
     if (startSpots.length === 0) {
       // 앱 지도는 앞서 연 화면의 자리에 머물러 있어서, 보여 줄 위치가 하나도 없으면 웹 지도처럼 서울에서 시작한다.
       if (isNative && startedAt.current === undefined) {

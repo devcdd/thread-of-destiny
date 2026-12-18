@@ -469,7 +469,7 @@ const AppBody = () => {
       case "stats-voices":
         return <StatsVoicesPage me={current} colors={colors} who={route.who} />;
       case "map":
-        return <MapPage me={current} colors={colors} focusFoodId={route.food} focusFlagId={route.flag} />;
+        return <MapPage me={current} colors={colors} focusFoodId={route.food} focusFlagId={route.flag} focusSchedulePlaceId={route.place} />;
       case "gifts":
         return <GiftsPage me={current} colors={colors} />;
       case "gift-box":

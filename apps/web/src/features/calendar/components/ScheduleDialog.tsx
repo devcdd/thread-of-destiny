@@ -30,6 +30,7 @@ import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { nativeApp } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useMe } from "@/features/account/queries";
+import { navigate } from "@/app/router";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -553,12 +554,36 @@ const ScheduleView = ({
         <div className="flex gap-1.5 text-[0.9rem]">
           <span className="shrink-0 text-muted">장소</span>
           <ol className="flex min-w-0 flex-col gap-1">
-            {(schedule.places ?? []).map((place, index) => (
-              <li key={place.id ?? index} className="break-keep select-text">
-                {place.label}
-                {place.address && place.address !== place.label && <span className="block text-[0.8rem] text-muted">{place.address}</span>}
-              </li>
-            ))}
+            {(schedule.places ?? []).map((place, index) => {
+              const address = place.address && place.address !== place.label && <span className="block text-[0.8rem] text-muted">{place.address}</span>;
+              // 지도에 좌표가 있는 장소는 눌러서 지도의 그 자리로 간다. 버튼이라 글자 선택은 좌표 없는 장소에만 켠다.
+              return place.id && place.lat !== null && place.lng !== null ? (
+                <li key={place.id} className="break-keep">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate(`/settings/map?place=${place.id}`);
+                    }}
+                    className="flex w-full items-center gap-1 text-left active:opacity-60"
+                  >
+                    <span className="min-w-0 flex-1">
+                      {place.label}
+                      {address}
+                    </span>
+                    <span className="sr-only">지도에서 보기</span>
+                    <span aria-hidden className="shrink-0 text-muted [&_svg]:size-4">
+                      <ChevronIcon direction="right" />
+                    </span>
+                  </button>
+                </li>
+              ) : (
+                <li key={place.id ?? index} className="break-keep select-text">
+                  {place.label}
+                  {address}
+                </li>
+              );
+            })}
           </ol>
         </div>
       ) : (
