@@ -17,6 +17,8 @@ export const useLeaveConfirm = (isDirty: boolean) => {
   // 확인 창이 화면을 잠근 동안에는 창 스크롤이 0으로 읽혀서, 창이 닫혀 잠금이 풀린 뒤에 떠난다.
   useEffect(() => {
     if (!confirmed || pending) return;
+    // 비우지 않으면 화면이 남아 있을 때 다음 확인 창을 취소해도 이 leave가 다시 불린다.
+    setConfirmed(undefined);
     setLeaveGuard(undefined);
     confirmed();
   }, [confirmed, pending]);
