@@ -6,8 +6,8 @@ import { josa } from "@/shared/lib/josa";
 import { useMarkGiftsSeenMutation } from "@/features/gifts/mutations";
 import { usePet } from "@/features/pet/queries";
 import { useUnseenGifts } from "@/features/gifts/queries";
-import { navigate, useRoute } from "@/app/router";
-import { Button, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { navigate, useHasLeaveGuard } from "@/app/router";
+import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME, sanitizeHome } from "@/features/pet/home";
 import { ItemThumb } from "@/features/pet/components/ShopPanel";
@@ -22,11 +22,14 @@ type TUnopened =
 
 /**
  * 받았지만 열어 보지 않은 선물과 관리자가 준 실타래를 앱을 열자마자 하나씩 받은 순서대로 연다. 푸시를 받았든 아니든 열어 볼 때까지 보여 준다.
- * 하나를 닫으면 그것만 열어 본 것으로 적고 다음 것을 연다. 열어 보는 동안 새로 온 것은 줄 끝에 붙는다
+ * 하나를 닫으면 그것만 열어 본 것으로 적고 다음 것을 연다. 열어 보는 동안 새로 온 것은 줄 끝에 붙는다.
+ * 다른 팝업이나 끄적끄적 글쓰기 창이 열려 있거나 쓰던 화면이면 그것이 끝날 때까지 기다린다. 위에 뜨면 초점을 가져가서 키보드가 내려간다
  */
 export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string; partnerColor: string }) => {
   const { data } = useUnseenGifts(true);
   const markGiftsSeen = useMarkGiftsSeenMutation();
+  const isOverlayOpen = useIsOverlayOpen();
+  const hasLeaveGuard = useHasLeaveGuard();
   // 서버에 열어 봤다고 적는 동안 다시 받아 온 목록이 같은 것을 또 띄우지 않게 닫은 것을 기억한다.
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
   // 상점에서 여러 개를 한 번에 선물해도 한 장으로 연다.
@@ -40,14 +43,16 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
     .sort((a, b) => a.item.createdAt.localeCompare(b.item.createdAt));
   const current = queue[0];
 
-  // 하나를 열 때마다 손에 느낌을 준다.
-  const currentId = current?.item.id;
-  useEffect(() => {
-    if (currentId) haptic("success");
-  }, [currentId]);
+  // 한 번 열면 줄이 빌 때까지 이어서 연다. 열린 뒤에는 이 팝업도 열린 팝업으로 잡혀서 기다리는 조건을 다시 보지 않는다.
+  const [isShown, setIsShown] = useState(false);
+  if (current && !isShown && !isOverlayOpen && !hasLeaveGuard) setIsShown(true);
+  if (!current && isShown) setIsShown(false);
 
-  // 이미 선물 화면이면 답례하기는 팝업만 닫는다.
-  const isGiftsRoute = useRoute().name === "gifts";
+  // 하나를 열 때마다 손에 느낌을 준다.
+  const shownId = isShown ? current?.item.id : undefined;
+  useEffect(() => {
+    if (shownId) haptic("success");
+  }, [shownId]);
 
   const close = ({ goToGifts = false, goToShop = false } = {}) => {
     if (!current) return;
@@ -55,10 +60,10 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
     setClosedIds(previous => new Set([...previous, ...ids]));
     markGiftsSeen.mutate(current.type === "gift" ? { giftIds: ids } : current.type === "grant" ? { grantIds: ids } : { petGiftIds: ids });
     if (goToShop) navigate("/gifts/shop");
-    else if (goToGifts && !isGiftsRoute) navigate("/gifts");
+    else if (goToGifts) navigate("/gifts");
   };
 
-  if (!current) return null;
+  if (!current || !isShown) return null;
   const left = queue.length - 1;
   return (
     <Modal label={current.type === "grant" ? "받은 실타래" : "받은 선물"} onClose={() => close()}>
