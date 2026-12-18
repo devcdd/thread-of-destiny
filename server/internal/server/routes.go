@@ -151,7 +151,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/map/flags/{id}/shown", a.RequireCouple(a.Touches(a.Geo.HandleShowFlag, core.AreaMap, core.AreaBucket)))
 	handle("POST /api/map/pull", a.RequireCouple(a.Touches(a.Geo.HandlePullPlace, core.AreaMap, core.AreaBucket, core.AreaFood, core.AreaSchedules)))
 	handle("PUT /api/foods/{id}/shown", a.RequireCouple(a.Touches(a.Geo.HandleShowFood, core.AreaFood)))
-	handle("PUT /api/schedules/{id}/shown", a.RequireCouple(a.Touches(a.Geo.HandleShowSchedule, core.AreaSchedules)))
+	handle("PUT /api/schedule-places/{id}/shown", a.RequireCouple(a.Touches(a.Geo.HandleShowSchedulePlace, core.AreaSchedules)))
 
 	handle("GET /api/changes", a.RequireCouple(a.HandleChanges))
 	handle("GET /api/changes/stream", a.RequireCouple(a.HandleChangesStream))

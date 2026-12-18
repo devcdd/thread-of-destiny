@@ -3,11 +3,12 @@ import type { ISchedule } from "@/features/calendar/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { ILatLng } from "@/shared/api/types";
 import type { IMapFlag } from "./api";
-import { metersBetween, PAIR_METERS } from "./mapPlaces";
+import { metersBetween, PAIR_METERS, placedSchedulesOf } from "./mapPlaces";
 
 /** 찾은 곳 한 자리에 이미 등록해 둔 것의 종류별 개수 */
 export interface IPlaceMarks {
   flags: number;
+  /** 한 일정의 장소 둘이 이 자리에 같이 있어도 한 번만 센다 */
   schedules: number;
   foods: number;
   /** 그 자리의 깃발이나 음식과 이은 버킷리스트. 같은 것은 한 번만 센다 */
@@ -32,7 +33,8 @@ export const placeMarksOf = (at: ILatLng, { flags, foods, schedules }: IPlaceMar
   for (const link of [...hereFlags.map(flag => flag.bucket), ...hereFoods.map(food => food.bucket)]) {
     if (link) buckets.add(link.id);
   }
-  return { flags: hereFlags.length, schedules: schedules.filter(schedule => isHere(schedule.place)).length, foods: hereFoods.length, buckets: buckets.size };
+  const hereSchedules = new Set(placedSchedulesOf(schedules, { withHidden: true }).filter(schedule => isHere(schedule.place)).map(schedule => schedule.id));
+  return { flags: hereFlags.length, schedules: hereSchedules.size, foods: hereFoods.length, buckets: buckets.size };
 };
 
 export const hasPlaceMarks = (marks: IPlaceMarks) => marks.flags + marks.schedules + marks.foods > 0;

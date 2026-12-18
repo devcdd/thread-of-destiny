@@ -50,33 +50,58 @@ func TestSchedulePlaces(t *testing.T) {
 	me, partner := newTestCouple(t, a)
 	stranger, _ := newTestCouple(t, a)
 
-	code, placed := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"저녁","startsOn":"2026-12-24","location":"을지면옥",
-		"place":{"label":"을지면옥","address":"서울 중구","lat":37.566712345,"lng":126.99123456}}`)
-	if code != http.StatusCreated || placed.Place == nil || placed.Place.Lat != 37.5667 || placed.Place.Address != "서울 중구" {
-		t.Fatalf("장소를 붙여 일정을 넣지 못했다: %d %+v", code, placed.Place)
+	code, placed := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"저녁","startsOn":"2026-12-24","places":[
+		{"label":"을지면옥","address":"서울 중구","lat":37.566712345,"lng":126.99123456},
+		{"label":"동네 카페"},
+		{"label":"남산","address":"서울 중구","lat":37.5512,"lng":126.9882}]}`)
+	if code != http.StatusCreated || len(placed.Places) != 3 || *placed.Places[0].Lat != 37.5667 || placed.Places[1].Lat != nil || placed.Places[2].Label != "남산" {
+		t.Fatalf("장소 여럿을 적은 순서대로 붙여 일정을 넣지 못했다: %d %+v", code, placed.Places)
 	}
-	if code, plain := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"산책","startsOn":"2026-12-25","location":"동네"}`); code != http.StatusCreated || plain.Place != nil {
-		t.Fatalf("글로만 적은 장소에는 좌표가 없어야 한다: %d %+v", code, plain.Place)
+	if placed.Location != "을지면옥, 동네 카페, 남산" {
+		t.Fatalf("location은 장소 이름을 이어 쓴 글이어야 한다: %q", placed.Location)
+	}
+	if code, plain := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"산책","startsOn":"2026-12-25","places":[{"label":"동네"}]}`); code != http.StatusCreated || plain.Places[0].Lat != nil {
+		t.Fatalf("글로만 적은 장소에는 좌표가 없어야 한다: %d %+v", code, plain.Places)
 	}
 
-	if list := schedulePlaces(t, a, partner); len(list) != 1 || list[0].ID != placed.ID {
+	if list := schedulePlaces(t, a, partner); len(list) != 1 || list[0].ID != placed.ID || len(list[0].Places) != 3 {
 		t.Fatalf("상대에게도 장소를 고른 일정만 보여야 한다: %+v", list)
 	}
 	if list := schedulePlaces(t, a, stranger); len(list) != 0 {
 		t.Fatalf("다른 커플의 일정이 보였다: %+v", list)
 	}
 
-	if code, kept := scheduleRequest(t, a, partner, http.MethodPut, placed.ID, `{"title":"저녁 약속","startsOn":"2026-12-24","location":"을지면옥"}`); code != http.StatusOK || kept.Place == nil {
-		t.Fatalf("장소를 안 보내고 고치면 원래 장소가 남아야 한다: %d %+v", code, kept.Place)
+	if code, kept := scheduleRequest(t, a, partner, http.MethodPut, placed.ID, `{"title":"저녁 약속","startsOn":"2026-12-24"}`); code != http.StatusOK || len(kept.Places) != 3 {
+		t.Fatalf("장소를 안 보내고 고치면 원래 장소가 남아야 한다: %d %+v", code, kept.Places)
 	}
-	if code, cleared := scheduleRequest(t, a, partner, http.MethodPut, placed.ID, `{"title":"저녁 약속","startsOn":"2026-12-24","location":"을지로 어딘가","place":null}`); code != http.StatusOK || cleared.Place != nil {
-		t.Fatalf("장소를 null로 보내면 빠져야 한다: %d %+v", code, cleared.Place)
+
+	// 지도에서 뽑은 장소는 다른 칸만 고쳐도 뽑힌 채로 남고, 새로 넣은 장소만 지도에 뜬다.
+	if _, err := a.DB.Exec(context.Background(), `update schedule_places set map_hidden = true where id::text = $1`, placed.Places[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	code, moved := scheduleRequest(t, a, partner, http.MethodPut, placed.ID, `{"title":"저녁 약속","startsOn":"2026-12-24","places":[
+		{"label":"남산","address":"서울 중구","lat":37.5512,"lng":126.9882},
+		{"label":"을지면옥","address":"서울 중구","lat":37.5667,"lng":126.9912},
+		{"label":"광장시장","address":"서울 종로구","lat":37.5701,"lng":126.9996}]}`)
+	if code != http.StatusOK || len(moved.Places) != 3 || moved.Places[0].ID != placed.Places[2].ID || !moved.Places[0].MapHidden ||
+		moved.Places[1].ID != placed.Places[0].ID || moved.Places[2].MapHidden || moved.Location != "남산, 을지면옥, 광장시장" {
+		t.Fatalf("있던 장소는 id와 뽑은 것을 지키고 순서만 바뀌어야 한다: %d %+v", code, moved.Places)
+	}
+
+	if code, cleared := scheduleRequest(t, a, partner, http.MethodPut, placed.ID, `{"title":"저녁 약속","startsOn":"2026-12-24","places":[]}`); code != http.StatusOK || len(cleared.Places) != 0 || cleared.Location != "" {
+		t.Fatalf("빈 목록을 보내면 장소가 모두 빠져야 한다: %d %+v", code, cleared)
 	}
 	if list := schedulePlaces(t, a, me); len(list) != 0 {
 		t.Fatalf("장소를 뺀 일정이 지도 목록에 남았다: %+v", list)
 	}
 
-	if code, _ := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"x","startsOn":"2026-12-24","place":{"label":"","lat":1,"lng":1}}`); code != http.StatusBadRequest {
-		t.Fatalf("이름 없는 장소는 막아야 한다: %d", code)
+	for _, body := range []string{
+		`{"title":"x","startsOn":"2026-12-24","places":[{"label":"","lat":1,"lng":1}]}`,
+		`{"title":"x","startsOn":"2026-12-24","places":[{"label":"반쪽 좌표","lat":1}]}`,
+		`{"title":"x","startsOn":"2026-12-24","places":[` + strings.Repeat(`{"label":"a"},`, schedulePlacesMax) + `{"label":"a"}]}`,
+	} {
+		if code, _ := scheduleRequest(t, a, me, http.MethodPost, "", body); code != http.StatusBadRequest {
+			t.Fatalf("올바르지 않은 장소는 막아야 한다: %d %s", code, body)
+		}
 	}
 }

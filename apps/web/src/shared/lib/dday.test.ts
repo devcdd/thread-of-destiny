@@ -11,6 +11,7 @@ const schedule = (patch: Partial<ISchedule>): ISchedule => ({
   startTime: null,
   endTime: null,
   location: "",
+  places: [],
   memo: "",
   together: true,
   remindMinutes: null,

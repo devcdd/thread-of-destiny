@@ -217,10 +217,17 @@ func (a *Service) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, i
 	}
 	for _, s := range seedSchedules {
 		start := today.AddDate(0, 0, s.inDays)
-		if _, err := tx.Exec(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together)
-			values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10)`,
-			coupleID, ids[s.author], s.title, start, start.AddDate(0, 0, s.days-1), s.start, s.end, s.location, s.memo, s.together); err != nil {
+		var scheduleID string
+		if err := tx.QueryRow(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together)
+			values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10) returning id`,
+			coupleID, ids[s.author], s.title, start, start.AddDate(0, 0, s.days-1), s.start, s.end, s.location, s.memo, s.together).Scan(&scheduleID); err != nil {
 			return err
+		}
+		// 시드 장소는 검색으로 고른 곳이 아니라 글로만 적은 곳이다.
+		if s.location != "" {
+			if _, err := tx.Exec(ctx, `insert into schedule_places (schedule_id, position, label) values ($1, 0, $2)`, scheduleID, s.location); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

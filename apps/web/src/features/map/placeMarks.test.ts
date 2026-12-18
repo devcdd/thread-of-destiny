@@ -19,7 +19,7 @@ const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"
   bucket,
 });
 
-const schedule = (id: string, place: ISchedule["place"], extra: Partial<ISchedule> = {}): ISchedule => ({
+const schedule = (id: string, place: { label: string; address: string; lat: number; lng: number } | null, extra: { mapHidden?: boolean } = {}): ISchedule => ({
   id,
   authorId: "me",
   title: id,
@@ -28,13 +28,12 @@ const schedule = (id: string, place: ISchedule["place"], extra: Partial<ISchedul
   startTime: null,
   endTime: null,
   location: place?.label ?? "",
-  place,
+  places: place ? [{ id: `${id}-p`, ...place, ...extra }] : [],
   memo: "",
   together: true,
   remindMinutes: null,
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
-  ...extra,
 });
 
 const spot = (lat: number, lng: number) => ({ label: "가게", address: "", lat, lng });
@@ -49,6 +48,19 @@ describe("placeMarksOf", () => {
     });
     expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, buckets: 0 });
     expect(hasPlaceMarks(marks)).toBe(true);
+  });
+
+  it("장소가 여럿인 일정은 이 자리에 있는 장소가 몇이든 한 번 센다", () => {
+    const trip: ISchedule = {
+      ...schedule("여행", spot(37.5665, 126.978)),
+      places: [
+        { id: "a", ...spot(37.5665, 126.978) },
+        { id: "b", ...spot(37.56651, 126.978) },
+        { id: "c", ...spot(35.16, 129.16) },
+      ],
+    };
+    expect(placeMarksOf(here, { flags: [], foods: [], schedules: [trip] }).schedules).toBe(1);
+    expect(placeMarksOf({ lat: 35.16, lng: 129.16 }, { flags: [], foods: [], schedules: [trip] }).schedules).toBe(1);
   });
 
   it("지도에서 뽑아 숨긴 깃발과 일정도 센다", () => {

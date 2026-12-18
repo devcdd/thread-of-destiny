@@ -408,7 +408,7 @@ const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove,
               <FoodRow key={food.id} food={food} today={today} onOpen={() => onOpenFood(food)} />
             ))}
             {place.schedules.map(schedule => (
-              <ScheduleRow key={schedule.id} schedule={schedule} />
+              <ScheduleRow key={schedule.placeId} schedule={schedule} />
             ))}
             {place.buckets.map(bucket => (
               <PlaceLinkRow

@@ -23,7 +23,7 @@ const ScheduleFormPage = ({
   ownerName,
 }: {
   title: string;
-  initial: IScheduleInput & { id?: string; updatedAt?: string; mapHidden?: boolean };
+  initial: IScheduleInput & { id?: string; updatedAt?: string };
   ownerLabel: string;
   ownerName: string;
 }) => {
@@ -82,7 +82,7 @@ export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me:
     <ScheduleFormPage
       key={schedule.id}
       title="일정 고치기"
-      initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt, mapHidden: schedule.mapHidden }}
+      initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
       ownerLabel={isOwn ? "내 일정" : `${partnerName}의 일정`}
       ownerName={isOwn ? "나" : partnerName}
     />

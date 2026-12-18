@@ -4,12 +4,12 @@ import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowScheduleOnMapMutation } from "@/features/calendar/mutations";
+import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented } from "@/shared/ui/ui";
-import { PlaceField } from "@/features/map/components/PlaceField";
+import { SchedulePlacesField } from "./SchedulePlacesField";
 import { downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -78,8 +78,6 @@ const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
   return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
 
-// 서버 schedule_rules.go의 scheduleLocationMaxRunes와 같아야 한다.
-const LOCATION_MAX = 100;
 const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
@@ -140,8 +138,7 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   endsOn: s.repeat?.endsOn ?? s.endsOn,
   startTime: s.startTime ?? "",
   endTime: s.endTime ?? "",
-  location: s.location,
-  place: s.place ?? null,
+  places: s.places ?? [],
   memo: s.memo,
   together: s.together,
   remindMinutes: s.remindMinutes,
@@ -157,8 +154,7 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
   endsOn: newDay,
   startTime: "",
   endTime: "",
-  location: "",
-  place: null,
+  places: [],
   memo: "",
   together: lastScheduleTogether(),
   remindMinutes: null,
@@ -175,7 +171,7 @@ export const ScheduleForm = ({
   onCancel,
   onDirtyChange,
 }: {
-  initial: IScheduleInput & { id?: string; updatedAt?: string; mapHidden?: boolean };
+  initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 함께하는 일정이 아닐 때 누구 일정인지. 새 일정이면 "내 일정"이다 */
   ownerLabel: string;
   /** 함께하는 일정이 아닐 때 알림을 받는 사람. 내 일정이면 "나"다 */
@@ -195,7 +191,7 @@ export const ScheduleForm = ({
   const isDirty = (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const saveMutation = useSaveScheduleMutation();
-  const showOnMapMutation = useShowScheduleOnMapMutation();
+  const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
   const isSaving = saveMutation.isPending;
   const error = (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
@@ -409,20 +405,20 @@ export const ScheduleForm = ({
           {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
         </p>
       )}
-      <PlaceField
-        label="장소"
-        place={form.place}
-        text={{ value: form.location, maxLength: LOCATION_MAX, onChange: location => set({ location, place: null }) }}
-        hint={form.place && form.place !== initial.place ? "저장하면 지도의 이 자리에 일정이 보여요." : undefined}
-        replant={
-          initial.id && initial.mapHidden && form.place === initial.place && !showOnMapMutation.isSuccess
-            ? {
-                isPending: showOnMapMutation.isPending,
-                onClick: () => showOnMapMutation.mutate(initial.id ?? "", { onSuccess: () => toast("지도에 다시 꽂았어요"), onError: () => haptic("error") }),
-              }
-            : undefined
-        }
-        onChange={place => set({ place, location: place ? place.label.slice(0, LOCATION_MAX) : "" })}
+      <SchedulePlacesField
+        places={form.places}
+        onChange={places => set({ places })}
+        onReplant={{
+          pendingId: showOnMapMutation.isPending ? showOnMapMutation.variables : undefined,
+          run: (placeId, onDone) =>
+            showOnMapMutation.mutate(placeId, {
+              onSuccess: () => {
+                toast("지도에 다시 꽂았어요");
+                onDone();
+              },
+              onError: () => haptic("error"),
+            }),
+        }}
       />
       <textarea
         value={form.memo}
@@ -594,7 +590,7 @@ export const ScheduleDialog = ({
         />
       ) : (
         <ScheduleForm
-          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt, mapHidden: schedule.mapHidden } : emptySchedule(newDay ?? "")}
+          initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
           ownerLabel={ownerLabel}
           ownerName={isOwn ? "나" : authorOf(schedule.authorId).name}
           onSaved={onClose}

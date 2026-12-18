@@ -273,12 +273,13 @@ func DropOrphanFlags(ctx context.Context, q core.Execer, coupleID string) error 
 	return err
 }
 
-// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발은 pullFlag대로 빼고, 그 자리의 먹도감 음식과 일정은 장소를 그대로 둔 채 지도에서만 뺀다.
+// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발은 pullFlag대로 빼고, 그 자리의 먹도감 음식과 일정 장소는 장소를 그대로 둔 채 지도에서만 뺀다.
+// 일정은 장소가 여럿일 수 있어서 일정이 아니라 그 자리의 일정 장소(schedulePlaceIds)를 받는다.
 func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		FlagID      string   `json:"flagId"`
-		FoodIDs     []string `json:"foodIds"`
-		ScheduleIDs []string `json:"scheduleIds"`
+		FlagID           string   `json:"flagId"`
+		FoodIDs          []string `json:"foodIds"`
+		SchedulePlaceIDs []string `json:"schedulePlaceIds"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
@@ -298,7 +299,8 @@ func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error 
 	if _, err := tx.Exec(ctx, `update food_items set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.FoodIDs); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update schedules set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.ScheduleIDs); err != nil {
+	if _, err := tx.Exec(ctx, `update schedule_places p set map_hidden = true from schedules s
+		where s.id = p.schedule_id and s.couple_id = $1 and p.id::text = any($2)`, coupleID, body.SchedulePlaceIDs); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -317,9 +319,10 @@ func (a *Service) HandleShowFood(w http.ResponseWriter, r *http.Request) error {
 	return a.showOnMap(w, r, `update food_items set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
 }
 
-// PUT /api/schedules/{id}/shown — 지도에서 뽑은 일정을 다시 띄운다.
-func (a *Service) HandleShowSchedule(w http.ResponseWriter, r *http.Request) error {
-	return a.showOnMap(w, r, `update schedules set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
+// PUT /api/schedule-places/{id}/shown — 지도에서 뽑은 일정 장소를 다시 띄운다.
+func (a *Service) HandleShowSchedulePlace(w http.ResponseWriter, r *http.Request) error {
+	return a.showOnMap(w, r, `update schedule_places p set map_hidden = false from schedules s
+		where p.id::text = $1 and s.id = p.schedule_id and s.couple_id = $2 and p.lat is not null`)
 }
 
 func (a *Service) showOnMap(w http.ResponseWriter, r *http.Request, update string) error {

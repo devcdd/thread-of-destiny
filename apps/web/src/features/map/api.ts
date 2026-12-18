@@ -141,7 +141,7 @@ export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${i
  * 지도의 한 자리를 뽑는다. 버킷리스트의 위치인 깃발은 숨기고 나머지 깃발은 지운다.
  * 먹도감 음식과 일정은 장소를 그대로 둔 채 지도에서만 빠지고, 각 편집 창에서 다시 꽂을 수 있다
  */
-export const pullPlace = (input: { flagId?: string; foodIds: string[]; scheduleIds: string[] }) =>
+export const pullPlace = (input: { flagId?: string; foodIds: string[]; schedulePlaceIds: string[] }) =>
   request<IMapState>("/api/map/pull", { method: "POST", body: JSON.stringify(input) });
 
 /** 버킷리스트 때문에 숨겨 둔 깃발을 다시 꽂는다 */

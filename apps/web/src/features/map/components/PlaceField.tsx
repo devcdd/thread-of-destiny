@@ -111,7 +111,7 @@ export const PlaceField = ({
 };
 
 /** 검색창을 펼 때만 기기 위치를 받게 따로 둔다. 이미 허락했으면 바로 가까운 순으로 찾는다 */
-const PlaceFieldSearch = ({
+export const PlaceFieldSearch = ({
   initialQuery,
   onPick,
   onWrite,

@@ -11,6 +11,7 @@ const schedule = (id: string, startsOn: string, endsOn: string, startTime: strin
   startTime,
   endTime: startTime ? "01:00" : null,
   location: "",
+  places: [],
   memo: "",
   together: false,
   remindMinutes: null,

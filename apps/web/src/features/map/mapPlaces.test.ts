@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag } from "./api";
-import { groupMapPlaces, isPlaceDone, placeName, placeOf, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import type { ISchedule } from "@/features/calendar/api";
+import { groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -26,6 +27,8 @@ const schedule = (id: string, lat: number, lng: number): TPlacedSchedule => ({
   startTime: null,
   endTime: null,
   location: `${id} 장소`,
+  places: [{ id: `${id}-p`, label: `${id} 장소`, address: "어딘가", lat, lng }],
+  placeId: `${id}-p`,
   place: { label: `${id} 장소`, address: "어딘가", lat, lng },
   memo: "",
   together: true,
@@ -34,10 +37,29 @@ const schedule = (id: string, lat: number, lng: number): TPlacedSchedule => ({
   updatedAt: "2026-12-01T00:00:00Z",
 });
 
+describe("placedSchedulesOf", () => {
+  it("장소가 여럿인 일정은 좌표 있는 장소마다 펼치고, 글로만 적은 장소와 뽑은 장소는 뺀다", () => {
+    const trip: ISchedule = {
+      ...schedule("여행", 0, 0),
+      places: [
+        { id: "a", label: "공항", address: "", lat: 37.46, lng: 126.44 },
+        { id: "b", label: "친구 집", address: "", lat: null, lng: null },
+        { id: "c", label: "해변", address: "", lat: 35.16, lng: 129.16 },
+        { id: "d", label: "뽑은 곳", address: "", lat: 35.1, lng: 129.1, mapHidden: true },
+      ],
+    };
+    expect(placedSchedulesOf([trip]).map(each => [each.placeId, each.place.label])).toEqual([
+      ["a", "공항"],
+      ["c", "해변"],
+    ]);
+    expect(placedSchedulesOf([trip], { withHidden: true }).map(each => each.placeId)).toEqual(["a", "c", "d"]);
+  });
+});
+
 describe("groupMapPlaces", () => {
   it("일정은 같은 자리의 깃발에 붙고, 붙을 자리가 없으면 일정만의 자리가 된다", () => {
     const places = groupMapPlaces([flag("f1", 37.5665, 126.978)], [], [schedule("저녁", 37.5665, 126.978), schedule("여행", 35.1689, 129.1295)]);
-    expect(places.map(place => place.key)).toEqual(["flag-f1", "schedule-여행"]);
+    expect(places.map(place => place.key)).toEqual(["flag-f1", "schedule-여행-p"]);
     expect(places[0]?.schedules.map(each => each.id)).toEqual(["저녁"]);
     expect(placeName(places[1]!)).toBe("여행 장소");
   });

@@ -1,7 +1,6 @@
 package schedule
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,9 +13,8 @@ import (
 )
 
 const (
-	scheduleTitleMaxRunes    = 50
-	scheduleLocationMaxRunes = 100
-	scheduleMemoMaxRunes     = 1000
+	scheduleTitleMaxRunes = 50
+	scheduleMemoMaxRunes  = 1000
 	// 여행처럼 며칠 이어지는 일정도 한 해를 넘기지는 않는다고 본다.
 	scheduleMaxDays = 366
 	timeLayout      = "15:04"
@@ -32,10 +30,9 @@ type scheduleInput struct {
 	// 둘 다 비우면 종일 일정이다. 시각은 한국 시간 HH:MM이다.
 	StartTime string `json:"startTime"`
 	EndTime   string `json:"endTime"`
-	Location  string `json:"location"`
-	// 장소 검색에서 고른 곳. null이면 장소를 빼고, 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
-	Place json.RawMessage `json:"place"`
-	Memo  string          `json:"memo"`
+	// 장소 칸에 적은 순서대로다. 빈 목록이면 장소를 모두 빼고, 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
+	Places *[]schedulePlaceInput `json:"places"`
+	Memo   string                `json:"memo"`
 	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
 	Together bool `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
@@ -53,12 +50,13 @@ type scheduleFields struct {
 	EndsOn    core.Day
 	StartTime *string
 	EndTime   *string
-	Location  string
-	// PlaceSent가 false면 고칠 때 원래 장소를 그대로 두고, true인데 Place가 nil이면 장소를 뺀다.
-	PlaceSent bool
-	Place     *core.PickedPlace
-	Memo      string
-	Together  bool
+	// ics로 내보낼 때만 쓴다. 저장할 때는 Places에서 만든다.
+	Location string
+	// PlacesSent가 false면 고칠 때 원래 장소를 그대로 둔다.
+	PlacesSent bool
+	Places     []SchedulePlace
+	Memo       string
+	Together   bool
 	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하로 그날 안의 시각을 뜻한다.
 	RemindMinutes *int
 	// nil이면 한 번뿐인 일정이다. 반복하면 StartsOn과 EndsOn은 첫 회차의 날짜다.
@@ -130,15 +128,14 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	}
 	f.Title = title
 	f.Together = in.Together
-	if f.Location, err = limitRunes(in.Location, scheduleLocationMaxRunes, "장소는"); err != nil {
-		return f, err
-	}
 	if f.Memo, err = limitRunes(in.Memo, scheduleMemoMaxRunes, "메모는"); err != nil {
 		return f, err
 	}
-	f.PlaceSent = len(in.Place) > 0
-	if f.Place, err = core.CleanPickedPlace(in.Place); err != nil {
-		return f, err
+	if in.Places != nil {
+		f.PlacesSent = true
+		if f.Places, err = cleanSchedulePlaces(*in.Places); err != nil {
+			return f, err
+		}
 	}
 
 	if f.StartsOn, err = core.ParseDay(in.StartsOn); err != nil {

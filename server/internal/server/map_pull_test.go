@@ -52,22 +52,26 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 
 	// 버킷리스트와 잇지 않은 깃발은 뽑으면 지운다. 음식과 일정은 장소를 둔 채 지도에서만 뺀다.
 	_, planted := plantFlag(t, a, me, `{"name":"을지면옥","address":"서울 중구","lat":37.5667,"lng":126.9912}`)
-	var foodID, scheduleID string
+	var foodID, scheduleID, schedulePlaceID string
 	if err := a.DB.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, '평양냉면', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&foodID); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.DB.QueryRow(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, place_label, place_address, place_lat, place_lng)
-		values ($1, $2, '냉면 먹기', '2026-12-24', '2026-12-24', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&scheduleID); err != nil {
+	if err := a.DB.QueryRow(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, location)
+		values ($1, $2, '냉면 먹기', '2026-12-24', '2026-12-24', '을지면옥') returning id::text`, me.CoupleID, me.ID).Scan(&scheduleID); err != nil {
 		t.Fatal(err)
 	}
-	body := `{"flagId":"` + planted[0].ID + `","foodIds":["` + foodID + `"],"scheduleIds":["` + scheduleID + `"]}`
+	if err := a.DB.QueryRow(ctx, `insert into schedule_places (schedule_id, position, label, address, lat, lng)
+		values ($1, 0, '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, scheduleID).Scan(&schedulePlaceID); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"flagId":"` + planted[0].ID + `","foodIds":["` + foodID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
 	if code := pullRequest(partner, "/api/map/pull", "", body, a.Geo.HandlePullPlace); code != http.StatusOK {
 		t.Fatalf("자리를 뽑지 못했다: %d", code)
 	}
 	var foodHidden, scheduleHidden bool
 	var foodLat *float64
-	if err := a.DB.QueryRow(ctx, `select f.map_hidden, f.place_lat, s.map_hidden from food_items f, schedules s where f.id::text = $1 and s.id::text = $2`, foodID, scheduleID).
+	if err := a.DB.QueryRow(ctx, `select f.map_hidden, f.place_lat, p.map_hidden from food_items f, schedule_places p where f.id::text = $1 and p.id::text = $2`, foodID, schedulePlaceID).
 		Scan(&foodHidden, &foodLat, &scheduleHidden); err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +81,10 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 	if code := pullRequest(me, "", foodID, "", a.Geo.HandleShowFood); code != http.StatusNoContent {
 		t.Fatal(code)
 	}
-	if code := pullRequest(me, "", scheduleID, "", a.Geo.HandleShowSchedule); code != http.StatusNoContent {
+	if code := pullRequest(me, "", schedulePlaceID, "", a.Geo.HandleShowSchedulePlace); code != http.StatusNoContent {
 		t.Fatal(code)
 	}
-	if list := schedulePlaces(t, a, me); len(list) != 1 || list[0].MapHidden {
+	if list := schedulePlaces(t, a, me); len(list) != 1 || list[0].Places[0].MapHidden {
 		t.Fatalf("일정을 지도에 다시 꽂지 못했다: %+v", list)
 	}
 	stranger, _ := newTestCouple(t, a)

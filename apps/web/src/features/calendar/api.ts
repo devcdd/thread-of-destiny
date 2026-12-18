@@ -1,6 +1,5 @@
 import { request } from "@/shared/api/client";
 import type { IGift } from "@/features/gifts/api";
-import type { IPlace } from "@/shared/api/types";
 
 export type TRepeatUnit = "day" | "week" | "month" | "year";
 
@@ -13,6 +12,18 @@ export interface IScheduleRepeat {
   until: string | null;
 }
 
+/** 일정의 장소 하나. 장소 검색으로 고른 곳이면 좌표가 있고, 찾지 못해 글로만 적은 곳이면 lat과 lng이 null이라 지도에 띄우지 않는다 */
+export interface ISchedulePlace {
+  /** 저장한 장소에만 있다 */
+  id?: string;
+  label: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  /** 지도에서 뽑은 장소. 장소는 남아 있고 지도에만 안 보인다 */
+  mapHidden?: boolean;
+}
+
 export interface IScheduleInput {
   title: string;
   startsOn: string;
@@ -21,9 +32,8 @@ export interface IScheduleInput {
   /** HH:MM. 둘 다 비우면 종일 일정이다 */
   startTime: string;
   endTime: string;
-  location: string;
-  /** 장소 칸에서 장소 검색으로 고른 곳. 글로만 적었으면 null이고, 지도가 이 자리에 일정을 띄운다 */
-  place: IPlace | null;
+  /** 장소 칸에 적은 순서대로다. 지도가 좌표 있는 장소마다 일정을 띄운다 */
+  places: ISchedulePlace[];
   memo: string;
   /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 등록한 사람의 일정이다 */
   together: boolean;
@@ -44,11 +54,9 @@ export interface ISchedule {
   endsOn: string;
   startTime: string | null;
   endTime: string | null;
+  /** places의 이름을 이어 쓴 글 */
   location: string;
-  /** 예전 서버는 보내지 않는다 */
-  place?: IPlace | null;
-  /** 지도에서 뽑은 일정. 장소는 남아 있고 지도에만 안 보인다. 예전 서버는 보내지 않는다 */
-  mapHidden?: boolean;
+  places: ISchedulePlace[];
   memo: string;
   together: boolean;
   remindMinutes: number | null;
@@ -80,7 +88,7 @@ export const listSchedules = (from: string, to: string) =>
     `/api/schedules?from=${from}&to=${to}`,
   );
 
-/** 장소 검색으로 장소를 고른 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
+/** 장소 검색으로 고른 장소가 하나라도 있는 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
 export const listSchedulePlaces = () => request<{ schedules: ISchedule[] }>("/api/schedules/places");
 
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
@@ -89,8 +97,8 @@ export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/ap
 export const updateSchedule = (id: string, input: IScheduleInput, baseUpdatedAt?: string) =>
   request<ISchedule>(`/api/schedules/${id}`, { method: "PUT", body: JSON.stringify({ ...input, baseUpdatedAt }) });
 
-/** 지도에서 뽑은 일정을 다시 띄운다 */
-export const showScheduleOnMap = (id: string) => request<void>(`/api/schedules/${id}/shown`, { method: "PUT" });
+/** 지도에서 뽑은 일정 장소를 다시 띄운다. id는 일정이 아니라 장소의 id다 */
+export const showSchedulePlaceOnMap = (placeId: string) => request<void>(`/api/schedule-places/${placeId}/shown`, { method: "PUT" });
 
 export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
 

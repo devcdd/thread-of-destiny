@@ -22,7 +22,7 @@ import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRe
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterPlaces, LABEL_LEVEL, metersPerPixel, nativeLevelOfWeb, webLevelOfNative, type IPlaceCluster } from "@/features/map/mapClusters";
-import { groupMapPlaces, isPlaceDone, isPlacedFood, isPlacedSchedule, metersBetween, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -654,20 +654,20 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 // 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3rem)씩 비켜 선다.
 const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3 * count : 0.75);
 
-/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정의 id로 든다 */
-type TPlacePick = { flagId: string } | { foodId: string } | { scheduleId: string };
+/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정 장소의 id로 든다 */
+type TPlacePick = { flagId: string } | { foodId: string } | { schedulePlaceId: string };
 
 const pickOf = (place: IMapPlace): TPlacePick | undefined =>
-  place.flag ? { flagId: place.flag.id } : place.foods[0] ? { foodId: place.foods[0].id } : place.schedules[0] && { scheduleId: place.schedules[0].id };
+  place.flag ? { flagId: place.flag.id } : place.foods[0] ? { foodId: place.foods[0].id } : place.schedules[0] && { schedulePlaceId: place.schedules[0].placeId };
 
-const pickKey = (pick: TPlacePick) => ("flagId" in pick ? pick.flagId : "foodId" in pick ? pick.foodId : pick.scheduleId);
+const pickKey = (pick: TPlacePick) => ("flagId" in pick ? pick.flagId : "foodId" in pick ? pick.foodId : pick.schedulePlaceId);
 
 const isPickOf = (place: IMapPlace, pick: TPlacePick) =>
   "flagId" in pick
     ? place.flag?.id === pick.flagId
     : "foodId" in pick
       ? place.foods.some(food => food.id === pick.foodId)
-      : place.schedules.some(schedule => schedule.id === pick.scheduleId);
+      : place.schedules.some(schedule => schedule.placeId === pick.schedulePlaceId);
 
 /** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을 켜고 그 자리로 간다 */
 export const MapPage = ({
@@ -774,7 +774,7 @@ export const MapPage = ({
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood).filter(food => !food.mapHidden) ?? [], [foodItems]);
   // 켜 둔 것과 거르기에 상관없이 먼저 묶어야, 감춘 깃발 자리에 깃발을 또 꽂지 않고 자리의 key도 그대로다.
   const scheduleItems = useSchedulePlaces(true).data;
-  const placedSchedules = useMemo(() => scheduleItems?.filter(isPlacedSchedule).filter(schedule => !schedule.mapHidden) ?? [], [scheduleItems]);
+  const placedSchedules = useMemo(() => (scheduleItems ? placedSchedulesOf(scheduleItems) : []), [scheduleItems]);
   const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules), [flags, placedFoods, placedSchedules]);
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
@@ -1085,7 +1085,7 @@ export const MapPage = ({
     await pullPlaceMutation.mutateAsync({
       flagId: place.flag?.id,
       foodIds: place.foods.map(food => food.id),
-      scheduleIds: place.schedules.map(schedule => schedule.id),
+      schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
     });
     setPicked(undefined);
   };
@@ -1140,7 +1140,7 @@ export const MapPage = ({
   const showSchedule = (schedule: TPlacedSchedule) => {
     setLayers(previous => ({ ...previous, schedule: true }));
     setGuideOpen(false);
-    setPicked({ scheduleId: schedule.id });
+    setPicked({ schedulePlaceId: schedule.placeId });
     focusPlace(schedule.place, { keepsLevel: false });
   };
   const openSearch = () => {

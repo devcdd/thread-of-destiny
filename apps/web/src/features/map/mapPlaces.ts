@@ -19,14 +19,20 @@ export type TPlacedFood = IFoodItem & { place: NonNullable<IFoodItem["place"]> }
 
 export const isPlacedFood = (food: IFoodItem): food is TPlacedFood => food.place !== null;
 
-/** 장소 검색으로 장소를 고른 일정 */
-export type TPlacedSchedule = ISchedule & { place: IPlace };
+/** 일정의 좌표 있는 장소 하나. 장소가 여럿인 일정은 장소마다 하나씩 지도에 뜬다 */
+export type TPlacedSchedule = ISchedule & { place: IPlace; placeId: string };
 
-export const isPlacedSchedule = (schedule: ISchedule): schedule is TPlacedSchedule => Boolean(schedule.place);
+/** 일정마다 장소 검색으로 고른 장소를 펼친다. withHidden이 아니면 지도에서 뽑은 장소는 뺀다 */
+export const placedSchedulesOf = (schedules: readonly ISchedule[], { withHidden = false } = {}): TPlacedSchedule[] =>
+  schedules.flatMap(schedule =>
+    (schedule.places ?? []).flatMap(({ id, label, address, lat, lng, mapHidden }) =>
+      id && lat !== null && lng !== null && (withHidden || !mapHidden) ? [{ ...schedule, placeId: id, place: { label, address, lat, lng } }] : [],
+    ),
+  );
 
 /** 지도의 한 자리. 깃발과 그 자리에 붙인 먹도감 음식과 일정, 그것들과 이은 버킷리스트를 묶어 마커 하나로 그린다 */
 export interface IMapPlace {
-  /** 깃발이 있으면 깃발 id로, 없으면 처음 붙은 음식이나 일정 id로 만든다. 앱 지도가 누른 마커를 이 값으로 알려서 ":"을 쓰지 않는다 */
+  /** 깃발이 있으면 깃발 id로, 없으면 처음 붙은 음식 id나 일정 장소 id로 만든다. 앱 지도가 누른 마커를 이 값으로 알려서 ":"을 쓰지 않는다 */
   key: string;
   lat: number;
   lng: number;
@@ -64,7 +70,7 @@ export const groupMapPlaces = (flags: readonly IMapFlag[], foods: readonly TPlac
   for (const schedule of schedules) {
     const nearest = nearestPlace(places, schedule.place);
     if (nearest) nearest.schedules.push(schedule);
-    else places.push({ key: `schedule-${schedule.id}`, lat: schedule.place.lat, lng: schedule.place.lng, foods: [], schedules: [schedule], buckets: [] });
+    else places.push({ key: `schedule-${schedule.placeId}`, lat: schedule.place.lat, lng: schedule.place.lng, foods: [], schedules: [schedule], buckets: [] });
   }
   for (const place of places) {
     const buckets = new Map<string, IBucketLink>();

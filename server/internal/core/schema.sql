@@ -127,13 +127,30 @@ create index if not exists idx_schedules_remind_at on schedules (remind_at) wher
 alter table schedules add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
 alter table schedules add column if not exists repeat_weekdays smallint[] not null default '{}';
 alter table schedules add column if not exists repeat_until date;
--- 장소 칸에서 장소 검색으로 고른 곳. place_label이 없으면 글로만 적은 장소다. 지도가 이 좌표에 일정을 띄운다.
-alter table schedules add column if not exists place_label text;
-alter table schedules add column if not exists place_address text;
-alter table schedules add column if not exists place_lat double precision;
-alter table schedules add column if not exists place_lng double precision;
--- 지도에서 뽑은 일정. 먹도감의 map_hidden과 같다.
-alter table schedules add column if not exists map_hidden boolean not null default false;
+-- 일정의 장소들. 장소 칸에 적은 순서(position)대로 둔다. lat이 없으면 검색으로 찾지 못해 글로만 적은 곳이라 지도에 띄우지 않는다.
+-- map_hidden은 지도에서 뽑은 장소다. 먹도감의 map_hidden과 같다. schedules.location은 이 이름들을 이어 쓴 글이라 ics와 위젯이 그대로 읽는다.
+create table if not exists schedule_places (
+    id uuid primary key default gen_random_uuid(),
+    schedule_id uuid not null references schedules(id) on delete cascade,
+    position int not null,
+    label text not null,
+    address text not null default '',
+    lat double precision,
+    lng double precision,
+    map_hidden boolean not null default false,
+    check ((lat is null) = (lng is null))
+);
+create index if not exists schedule_places_schedule on schedule_places (schedule_id, position);
+-- 장소를 하나만 두던 때의 열을 옮기고 없앤다. 글로만 적은 장소는 location에만 있었다.
+do $$
+begin
+    if exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'schedules' and column_name = 'place_lat') then
+        insert into schedule_places (schedule_id, position, label, address, lat, lng, map_hidden)
+        select id, 0, coalesce(place_label, location), coalesce(place_address, ''), place_lat, place_lng, map_hidden from schedules
+        where place_lat is not null or location <> '';
+        alter table schedules drop column place_label, drop column place_address, drop column place_lat, drop column place_lng, drop column map_hidden;
+    end if;
+end $$;
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
