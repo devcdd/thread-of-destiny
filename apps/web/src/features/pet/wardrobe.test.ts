@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
-import { applyItem, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
+import { applyItem, isSameLook, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
   it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
@@ -29,6 +29,14 @@ describe("wardrobe", () => {
     expect(wornColorsOf({ ...spec, top: [spec.top[0], spec.top[1], "#E8695A"] })).toEqual(["haircolor:black", "topcolor:navy", "accent:red", "bottomcolor:blue", "shoes:red"]);
     expect(itemLabelOf("accent:mint")).toBe("포인트 민트");
     expect(itemLabelOf("haircolor:blonde")).toBe("머리 금발");
+  });
+
+  it("그림이 같은 모습은 고친 것으로 보지 않는다", () => {
+    const spec = { ...DEFAULT_CHARACTER, hat: ["cap", "#8fb4e3"] as [string, string] };
+    expect(isSameLook(spec, { ...spec, hat: ["cap", "#8fb4e3", undefined] as unknown as [string, string], glasses: false })).toBe(true);
+    expect(isSameLook(Object.fromEntries(Object.entries(spec).reverse()) as typeof spec, spec)).toBe(true);
+    expect(isSameLook(spec, { ...spec, hat: undefined })).toBe(false);
+    expect(isSameLook(spec, applyItem(spec, "shoes:red"))).toBe(false);
   });
 
   it("옷 이름표를 찾는다", () => {

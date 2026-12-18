@@ -174,3 +174,12 @@ export const homeItemsOf = (home: IHome) => [
   `curtain:${home.curtain}`,
   ...home.furniture.map(name => `home:${name}`),
 ];
+
+/** 두 방이 같은지. 가구는 놓은 순서를 보지 않는다 */
+export const isSameHome = (a: IHome, b: IHome) =>
+  a.wall === b.wall &&
+  a.pattern === b.pattern &&
+  a.floor === b.floor &&
+  a.curtain === b.curtain &&
+  a.furniture.length === b.furniture.length &&
+  a.furniture.every(name => b.furniture.includes(name));

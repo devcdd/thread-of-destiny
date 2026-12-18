@@ -23,6 +23,8 @@ import { useMapWeather } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
+import { setLeaveGuard } from "@/app/router";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
@@ -34,11 +36,12 @@ import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIc
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
-import { applyHomeItem, sanitizeHome, type IHome } from "@/features/pet/home";
+import { applyHomeItem, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { Scenery, sceneFillOf, type TScene } from "./Scenery";
+import { FloatingBar } from "./FloatingBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel } from "./ShopPanel";
-import { applyItem, isHomeSlot, splitItem } from "@/features/pet/wardrobe";
+import { applyItem, isHomeSlot, isSameLook, splitItem } from "@/features/pet/wardrobe";
 import { useNow } from "@/shared/hooks/useNow";
 import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
@@ -191,6 +194,15 @@ const ACTIONS: IActionInfo[] = [
 
 type TMode = "care" | "dress" | "home" | "shop";
 
+/** 저장하지 않은 것. 외형이나 방을 고쳤거나 상점에서 담은 것이 있다 */
+type TDraftKind = "look" | "home" | "picks";
+
+const DISCARD_TEXTS: Record<TDraftKind, { title: string; description: string; confirmLabel: string }> = {
+  look: { title: "꾸미던 외형을 버릴까요?", description: "저장하지 않으면 바꾼 외형이 원래대로 돌아가요.", confirmLabel: "버리기" },
+  home: { title: "꾸미던 방을 버릴까요?", description: "저장하지 않으면 바꾼 방이 원래대로 돌아가요.", confirmLabel: "버리기" },
+  picks: { title: "담은 것을 비울까요?", description: "상점에서 담은 것이 모두 빠져요.", confirmLabel: "비우기" },
+};
+
 const MODES: {
   mode: TMode;
   label: string;
@@ -290,6 +302,19 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     }
   };
 
+  // 외형과 집 꾸미기는 고르는 즉시 방에 입혀 보여 줘서 저장한 것처럼 보인다. 저장하지 않은 채 옮기거나 나가면 버릴지 묻는다.
+  const [draftKind, setDraftKind] = useState<TDraftKind>();
+  const [discarding, setDiscarding] = useState<() => void>();
+  const askDiscard = (next: () => void) => (draftKind ? setDiscarding(() => next) : next());
+  useEffect(() => {
+    if (!draftKind) return;
+    setLeaveGuard(leave => setDiscarding(() => leave));
+    return () => {
+      setLeaveGuard(undefined);
+      setDiscarding(undefined);
+    };
+  }, [draftKind]);
+
   const switchView = (value: "partner" | "mine") => {
     if (view === value) return;
     haptic("selection");
@@ -315,7 +340,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const topBar = (
     <>
       <div className="flex shrink-0 items-center gap-1.5">
-        <DoodleButton label="나가기" onClick={goBack}>
+        <DoodleButton label="나가기" onClick={() => askDiscard(goBack)}>
           <DoorIcon className="size-8" />
         </DoodleButton>
         {status}
@@ -334,7 +359,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               type="button"
               role="tab"
               aria-selected={view === value}
-              onClick={() => switchView(value)}
+              onClick={() => askDiscard(() => switchView(value))}
               className={cx(
                 "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem]",
                 value === "partner" ? "min-w-0" : "shrink-0",
@@ -379,6 +404,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           partnerName={partnerName}
           topBar={topBar}
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
+          onDraftChange={setDraftKind}
+          onAskDiscard={askDiscard}
         />
       ) : (
         // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
@@ -389,6 +416,16 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
       )}
       {isLevelOpen && affection && (
         <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} isClaiming={claimLevelReward.isPending} onClose={() => setIsLevelOpen(false)} />
+      )}
+      {discarding && draftKind && (
+        <ConfirmDialog
+          {...DISCARD_TEXTS[draftKind]}
+          onConfirm={() => {
+            setLeaveGuard(undefined);
+            discarding();
+          }}
+          onClose={() => setDiscarding(undefined)}
+        />
       )}
     </main>
   );
@@ -408,12 +445,18 @@ const PetGame = ({
   partnerName,
   topBar,
   onDrain,
+  onDraftChange,
+  onAskDiscard,
 }: {
   pet: IPet;
   loadedAt: number;
   partnerName: string;
   topBar: ReactNode;
   onDrain?: (gauge: TGaugeKey) => void;
+  /** 저장하지 않은 것이 생기거나 없어질 때마다 부른다 */
+  onDraftChange: (kind: TDraftKind | undefined) => void;
+  /** 저장하지 않은 것이 있으면 버릴지 묻고, 버리거나 없으면 next를 부른다 */
+  onAskDiscard: (next: () => void) => void;
 }) => {
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
@@ -435,6 +478,27 @@ const PetGame = ({
   const pendingRef = useRef<{ action: TPetAction; count: number }>(undefined);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const draftKind: TDraftKind | undefined =
+    mode === "dress" && !isSameLook(draft, saved)
+      ? "look"
+      : mode === "home" && !isSameHome(homeDraft, savedHome)
+        ? "home"
+        : mode === "shop" && picks.length > 0
+          ? "picks"
+          : undefined;
+  useEffect(() => onDraftChange(draftKind), [draftKind]);
+  useEffect(() => () => onDraftChange(undefined), []);
+
+  const changeMode = (value: TMode) => {
+    setMode(value);
+    setDraft(saved);
+    setHomeDraft(savedHome);
+    setPicks([]);
+    clearTimeout(timerRef.current);
+    setReaction(undefined);
+    setBusyLine(undefined);
+  };
 
   const carePetMutation = useCarePetMutation({
     onLevelUp: level => {
@@ -593,6 +657,7 @@ const PetGame = ({
     try {
       await unlockItem.mutateAsync(id);
       haptic("success");
+      toast("색을 열었어요. 저장해야 입혀져요", "success");
       return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : "열지 못했어요", "error");
@@ -684,13 +749,7 @@ const PetGame = ({
             isCompact={isTabsCompact}
             onClick={() => {
               expandTabs();
-              setMode(value);
-              setDraft(saved);
-              setHomeDraft(savedHome);
-              setPicks([]);
-              clearTimeout(timerRef.current);
-              setReaction(undefined);
-              setBusyLine(undefined);
+              if (value !== mode) onAskDiscard(() => changeMode(value));
             }}
           >
             <Icon className={cx("transition-[width,height] duration-200", isTabsCompact ? "size-6" : "size-8")} />
@@ -763,14 +822,9 @@ const PetGame = ({
                   상점에서 사면 여기에 생겨요
                 </p>
               )}
-              <div className="mt-4 flex gap-2">
-                <Button onClick={() => setHomeDraft(savedHome)} className="flex-1">
-                  되돌리기
-                </Button>
-                <Button variant="primary" onClick={() => void saveHome()} disabled={isSaving} className="flex-[2]">
-                  {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
-                </Button>
-              </div>
+              <FloatingBar>
+                <DraftActions isDirty={draftKind === "home"} isSaving={isSaving} saveLabel="이렇게 꾸미기" onRevert={() => setHomeDraft(savedHome)} onSave={() => void saveHome()} />
+              </FloatingBar>
             </section>
           ) : (
             <section>
@@ -795,14 +849,9 @@ const PetGame = ({
                   상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
                 </p>
               )}
-              <div className="mt-4 flex gap-2">
-                <Button onClick={() => setDraft(saved)} className="flex-1">
-                  되돌리기
-                </Button>
-                <Button variant="primary" onClick={() => void save()} disabled={isSaving} className="flex-[2]">
-                  {isSaving ? "저장하는 중" : "저장하기"}
-                </Button>
-              </div>
+              <FloatingBar>
+                <DraftActions isDirty={draftKind === "look"} isSaving={isSaving} saveLabel="저장하기" onRevert={() => setDraft(saved)} onSave={() => void save()} />
+              </FloatingBar>
             </section>
           )}
         </PanelScroll>
@@ -826,6 +875,18 @@ const PetGame = ({
     </>
   );
 };
+
+/** 외형과 집 꾸미기 아래에 떠 있는 되돌리기와 저장. 고친 것이 없으면 둘 다 끈다 */
+const DraftActions = ({ isDirty, isSaving, saveLabel, onRevert, onSave }: { isDirty: boolean; isSaving: boolean; saveLabel: string; onRevert: () => void; onSave: () => void }) => (
+  <>
+    <Button onClick={onRevert} disabled={!isDirty || isSaving} className="h-12 flex-1">
+      되돌리기
+    </Button>
+    <Button variant="primary" onClick={onSave} disabled={!isDirty || isSaving} className="h-12 flex-[2]">
+      {isSaving ? "저장하는 중" : saveLabel}
+    </Button>
+  </>
+);
 
 /** 캐릭터 머리 위의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
 const NameTag = ({ name }: { name: string }) => (

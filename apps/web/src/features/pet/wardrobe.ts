@@ -135,3 +135,22 @@ export const wornColorsOf = (spec: ICharacterSpec) => [
   ...(spec.bottom[0] !== "none" && spec.bottom[1] ? [colorItemId("bottomcolor", spec.bottom[1])] : []),
   colorItemId("shoes", spec.shoes ?? "#ffffff"),
 ];
+
+// 빈 칸을 지운 값과 빠진 값, 배열 끝에 남은 빈 색은 그림이 같아서 같은 것으로 본다.
+const comparableOf = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    const items = value.map(comparableOf);
+    while (items.length > 0 && items.at(-1) == null) items.pop();
+    return items;
+  }
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, v]) => v !== undefined && v !== null && v !== false)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => [k, comparableOf(v)]),
+  );
+};
+
+/** 두 모습이 화면에서 같은지. 외형에서 고친 것이 저장한 것과 다른지 볼 때 쓴다 */
+export const isSameLook = (a: ICharacterSpec, b: ICharacterSpec) => JSON.stringify(comparableOf(a)) === JSON.stringify(comparableOf(b));
