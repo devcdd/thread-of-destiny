@@ -48,6 +48,10 @@ func (a *Service) routes() http.Handler {
 
 	handle("GET /api/couple/poke", a.RequireCouple(a.HandleGetPoke))
 	handle("POST /api/couple/poke", a.RequireCouple(a.Touches(a.HandleCouplePoke, core.AreaPoke)))
+	handle("GET /api/couple/super-poke", a.RequireCouple(a.HandleGetSuperPoke))
+	handle("POST /api/couple/super-poke", a.RequireCouple(a.Touches(a.HandleSuperPoke, core.AreaPoke)))
+	handle("POST /api/couple/super-poke/seen", a.RequireCouple(a.HandleSeeSuperPokes))
+	handle("POST /api/couple/super-poke/reset", a.RequireCouple(a.Touches(a.HandleBuySuperPokeReset, core.AreaGifts)))
 	handle("GET /api/inbox", a.RequireCouple(a.HandleGetInbox))
 	handle("POST /api/inbox/read", a.RequireCouple(a.Touches(a.HandleReadInbox, core.AreaInbox)))
 	handle("DELETE /api/inbox/{id}", a.RequireCouple(a.Touches(a.HandleDeleteInbox, core.AreaInbox)))

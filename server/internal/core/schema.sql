@@ -263,6 +263,29 @@ create table if not exists poke_totals (
     total int not null default 0 check (total >= 0),
     primary key (user_id, couple_id)
 );
+-- 하루에 한 번 무료로 보내는 슈퍼 찌르기. 그날 산 초기화권 한 장마다 한 번 더 보낼 수 있고, round는 그날 몇 번째로 보낸 것인지다.
+-- 받은 사람이 앱을 열어 흔들림을 받으면 seen_at을 채우고, 그 전까지는 앱을 열 때마다 다시 흔든다.
+create table if not exists super_pokes (
+    id uuid primary key default gen_random_uuid(),
+    from_user_id uuid not null references users(id) on delete cascade,
+    to_user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    round int not null default 1 check (round >= 1),
+    count int not null check (count between 1 and 1000),
+    created_at timestamptz not null default now(),
+    seen_at timestamptz,
+    unique (from_user_id, day, round)
+);
+create index if not exists super_pokes_unseen on super_pokes (to_user_id) where seen_at is null;
+-- 실타래로 산 슈퍼 찌르기 초기화권. 산 날(day)에만 쓸 수 있다.
+create table if not exists super_poke_resets (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    price int not null check (price >= 0),
+    created_at timestamptz not null default now()
+);
+create index if not exists super_poke_resets_user_day on super_poke_resets (user_id, day);
 
 -- 일기 좋아요. 한 사람이 같은 글에 여러 번 누를 수 있어서 사람마다 누른 수를 쌓는다.
 create table if not exists entry_likes (

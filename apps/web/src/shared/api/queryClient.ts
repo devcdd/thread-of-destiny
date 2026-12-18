@@ -39,6 +39,7 @@ export const queryKeys = {
   receivedGifts: ["gifts", "received"] as const,
   pet: ["pet"] as const,
   receivedPoke: ["received-poke"] as const,
+  superPoke: ["super-poke"] as const,
   changes: ["changes"] as const,
   map: ["map"] as const,
   /** map 아래에 둬서 위치가 바뀌어 지도를 다시 받을 때 같이 다시 받는다 */

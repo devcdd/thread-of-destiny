@@ -19,13 +19,14 @@ const PointsPerEntry = 100
 const PointsPerFeverEntry = 200
 
 // PointsExpr는 userID(자리 번호나 열 이름)가 지금 쓸 수 있는 실타래를 세는 SQL 식이다.
-// 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값을 뺀다.
+// 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값, 슈퍼 찌르기 초기화권 값을 뺀다.
 func PointsExpr(userID string) string {
 	return strings.ReplaceAll(`(coalesce((select sum(amount) from point_grants where user_id = @), 0)::int
 		- coalesce((select sum(price) from gifts where from_user_id = @), 0)::int
 		- coalesce((select sum(price) from character_items where bought_by = @), 0)::int
 		- coalesce((select sum(price) from pet_gender_swaps where bought_by = @), 0)::int
-		- coalesce((select sum(price) from pet_renames where renamed_by = @), 0)::int)`, "@", userID)
+		- coalesce((select sum(price) from pet_renames where renamed_by = @), 0)::int
+		- coalesce((select sum(price) from super_poke_resets where user_id = @), 0)::int)`, "@", userID)
 }
 
 func PointsOf(ctx context.Context, q Queryer, userID string) (int, error) {

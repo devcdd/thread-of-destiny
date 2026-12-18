@@ -1,5 +1,8 @@
-// 200번이 한 번에 찌를 수 있는 최대(pokesPerRequestMax)라서 가장 세게, 가장 오래 흔든다.
-const STEPS: { from: number; ms: number; amp: number }[] = [
+// 일반 찌르기는 한 번에 200번(pokesPerRequestMax)까지라 200부터가 가장 센 단계다. 500부터는 1000번까지 담는 슈퍼 찌르기에서만 나온다.
+// maxVibration이면 진동을 쉬지 않고 가장 촘촘히 울린다.
+const STEPS: { from: number; ms: number; amp: number; maxVibration?: boolean }[] = [
+  { from: 1000, ms: 5000, amp: 22, maxVibration: true },
+  { from: 500, ms: 3500, amp: 15, maxVibration: true },
   { from: 200, ms: 3000, amp: 12 },
   { from: 150, ms: 2500, amp: 10.5 },
   { from: 100, ms: 2000, amp: 9 },
@@ -12,6 +15,6 @@ const STEPS: { from: number; ms: number; amp: number }[] = [
 
 /** 한 번에 찌른 횟수가 많을수록 화면을 오래, 크게 흔든다. ms는 흔들고 진동하는 시간, amp는 흔들리는 폭(px)이다 */
 export const shakeOf = (pokes: number) => {
-  const { ms, amp } = STEPS.find(({ from }) => pokes >= from) ?? STEPS.at(-1)!;
-  return { ms, amp };
+  const { ms, amp, maxVibration = false } = STEPS.find(({ from }) => pokes >= from) ?? STEPS.at(-1)!;
+  return { ms, amp, maxVibration };
 };

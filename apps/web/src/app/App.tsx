@@ -33,6 +33,7 @@ import { MapPage } from "@/features/map/components/MapPage";
 import { InboxWatcher } from "@/features/inbox/components/InboxWatcher";
 import { WidgetSync } from "@/features/widget/components/WidgetSync";
 import { PokeWatcher } from "@/features/poke/components/PokeWatcher";
+import { SuperPokeWatcher } from "@/features/poke/components/SuperPokeWatcher";
 import { Diary } from "@/features/diary/components/Diary";
 import { LoginScreen } from "@/features/auth/components/LoginScreen";
 import { InviteCreate } from "@/features/onboarding/components/InviteCreate";
@@ -534,6 +535,7 @@ const AppBody = () => {
           {me.partner && me.couple && (
             <PokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
           )}
+          {me.partner && me.couple && <SuperPokeWatcher partnerName={me.partner.nickname} />}
           {me.partner && me.couple && !me.user.leavingOn && (
             <InboxWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted ?? NO_MUTED} />
           )}

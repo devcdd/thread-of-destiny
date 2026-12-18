@@ -10,14 +10,23 @@ export const DEV_POKE_EVENT = "tod:dev-poke";
 const BEAT_MS = 45;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-const vibrate = (durationMs: number) => {
-  const beats = Math.round(durationMs / BEAT_MS);
+// 500번 넘게 찌른 슈퍼 찌르기는 진동을 이 간격으로 더 촘촘히 울려서 가장 세게 느껴지게 한다.
+const MAX_VIBRATION_BEAT_MS = 25;
+
+const vibrate = (durationMs: number, maxVibration: boolean) => {
   if (!HAS_NATIVE_BRIDGE) {
     // PC 브라우저에는 진동 장치가 없어서 navigator.vibrate가 아무것도 하지 않는다. 안드로이드에서만 울린다.
+    if (maxVibration) {
+      navigator.vibrate?.(durationMs);
+      return;
+    }
+    const beats = Math.round(durationMs / BEAT_MS);
     navigator.vibrate?.(Array.from({ length: beats * 2 - 1 }, (_, i) => (i % 2 === 0 ? BEAT_MS - 10 : 10)));
     return;
   }
-  for (let beat = 0; beat < beats; beat++) setTimeout(() => haptic("heavy"), beat * BEAT_MS);
+  const beatMs = maxVibration ? MAX_VIBRATION_BEAT_MS : BEAT_MS;
+  const beats = Math.round(durationMs / beatMs);
+  for (let beat = 0; beat < beats; beat++) setTimeout(() => haptic("heavy"), beat * beatMs);
 };
 
 /** 흔들리는 동안 화면이 고르게 지나갈 자리([x, y] px). 앱이 창을 흔들 때도 이 자리를 그대로 받아 쓴다 */
@@ -64,13 +73,17 @@ const shakeScreen = (durationMs: number, amp: number) => {
 
 /** 상대가 찔렀을 때 찌른 횟수가 많을수록 오래, 크게 화면을 흔들고 진동을 울린다 */
 export const shakeForPoke = async (pokes: number) => {
-  const { ms: durationMs, amp } = shakeOf(pokes);
+  const { ms: durationMs, amp, maxVibration } = shakeOf(pokes);
   // 웹이 흔들면 앱이 그리는 탭바는 가만히 있어서, 앱이 shake를 알면 창 전체를 앱이 흔든다.
   // 흔들리는 모양과 진동 박자를 같이 보내서 웹만 고쳐도 앱이 따라온다. 이 값을 모르는 예전 앱은 제 모양으로 흔든다.
   if (await supports("shake")) {
-    void nativeApp.shake(durationMs, amp, { frames: shakeOffsets(durationMs, amp), beatMs: BEAT_MS });
+    void nativeApp.shake(durationMs, amp, {
+      frames: shakeOffsets(durationMs, amp),
+      beatMs: maxVibration ? MAX_VIBRATION_BEAT_MS : BEAT_MS,
+      intensity: 1,
+    });
     return;
   }
-  vibrate(durationMs);
+  vibrate(durationMs, maxVibration);
   shakeScreen(durationMs, amp);
 };

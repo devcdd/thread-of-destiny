@@ -23,7 +23,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   // 받은 선물은 캘린더에도 보인다.
   gifts: [queryKeys.gifts, ["schedules"], queryKeys.attendance],
   pet: [queryKeys.pet],
-  poke: [queryKeys.receivedPoke, queryKeys.stats],
+  poke: [queryKeys.receivedPoke, queryKeys.superPoke, queryKeys.stats],
   map: [queryKeys.map],
   inbox: [queryKeys.inbox],
   bucket: [queryKeys.bucket],
