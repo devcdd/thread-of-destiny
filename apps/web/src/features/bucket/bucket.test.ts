@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { filterBucket, toggleCategory } from "./bucket";
+import { filterBucket, parseBucketFilter, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -33,5 +33,16 @@ describe("toggleCategory", () => {
 
   it("이미 고른 것을 누르면 뺀다", () => {
     expect(toggleCategory(["eat", "go"], "eat")).toEqual(["go"]);
+  });
+});
+
+describe("parseBucketFilter", () => {
+  it("남겨 둔 카테고리를 그대로 되살린다", () => {
+    expect(parseBucketFilter("go")).toBe("go");
+  });
+
+  it("없거나 모르는 값이면 전체로 연다", () => {
+    expect(parseBucketFilter(null)).toBe("all");
+    expect(parseBucketFilter("sleep")).toBe("all");
   });
 });

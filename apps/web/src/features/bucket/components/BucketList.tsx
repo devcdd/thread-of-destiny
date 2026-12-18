@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
-import { BUCKET_CATEGORIES, filterBucket, type TBucketFilter } from "@/features/bucket/bucket";
+import { BUCKET_CATEGORIES, filterBucket, readBucketFilter, saveBucketFilter, type TBucketFilter } from "@/features/bucket/bucket";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -11,7 +11,8 @@ import { useMe } from "@/features/account/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { Button, cx } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
+import { Button, cx, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketEditor } from "./BucketEditor";
 
@@ -24,8 +25,11 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
   const myId = useMe().data?.user.id ?? "";
   const bucketQuery = useBucket();
   const items = bucketQuery.data?.items;
-  const error = bucketQuery.error?.message;
-  const [filter, setFilter] = useState<TBucketFilter>("all");
+  const [filter, setFilter] = useState<TBucketFilter>(readBucketFilter);
+  const chooseFilter = (next: TBucketFilter) => {
+    setFilter(next);
+    saveBucketFilter(next);
+  };
   // undefined면 닫혀 있고, null이면 새로 만들고, 항목이면 그 항목을 고친다.
   const [editing, setEditing] = useState<IBucketItem | null>();
   const people = { myId, partnerName, colors };
@@ -80,9 +84,10 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
             type="button"
             role="tab"
             aria-selected={each.id === filter}
-            onClick={() => setFilter(each.id)}
+            onClick={() => chooseFilter(each.id)}
             className={cx(
-              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[0.85rem] whitespace-nowrap",
+              "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[0.85rem] whitespace-nowrap",
+              TAP_AREA_Y,
               each.id === filter ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
             )}
           >
@@ -91,8 +96,7 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
           </button>
         ))}
       </div>
-      {error && <p className="mt-4 text-center text-thread">{error}</p>}
-      {items === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
+      {items === undefined && <LoadState query={bucketQuery} />}
       {shown?.length === 0 && (
         <p className="py-16 text-center break-keep text-muted">
           {filter === "all" ? `${josa(partnerName, "과", "와")} 같이 하고 싶은 걸 하나씩 모아 봐요.` : "이 카테고리에는 아직 없어요."}
@@ -133,16 +137,13 @@ const BucketGroup = ({
   </ul>
 );
 
-const CategoryChips = ({ categories }: { categories: TBucketCategory[] }) => (
-  <span className="flex shrink-0 gap-1">
-    {BUCKET_CATEGORIES.filter(each => categories.includes(each.id)).map(each => (
-      <span key={each.id} className="inline-flex items-center gap-0.5 rounded-full bg-paper py-px pr-1.5 pl-1 text-[0.7rem] whitespace-nowrap text-muted">
-        <BucketCategoryIcon id={each.id} />
-        {each.label}
-      </span>
-    ))}
-  </span>
-);
+const CategoryChips = ({ categories }: { categories: TBucketCategory[] }) =>
+  BUCKET_CATEGORIES.filter(each => categories.includes(each.id)).map(each => (
+    <span key={each.id} className="inline-flex items-center gap-0.5 rounded-full bg-paper py-px pr-1.5 pl-1 whitespace-nowrap">
+      <BucketCategoryIcon id={each.id} />
+      {each.label}
+    </span>
+  ));
 
 const BucketRow = ({
   item,
@@ -181,11 +182,14 @@ const BucketRow = ({
           </svg>
         )}
       </button>
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      {/* 줄의 위아래 여백까지 눌리게 넓힌다. 한 줄짜리 제목이면 이 버튼만으로는 44px이 안 된다. */}
+      <button type="button" onClick={onEdit} className={cx("flex min-w-0 flex-1 items-center gap-2 text-left", TAP_AREA_ROW)}>
         <span className="min-w-0 flex-1">
           <span className={cx("block text-[0.95rem] break-keep", isDone && "text-muted line-through decoration-muted/60")}>{item.title}</span>
-          {(item.food || item.place) && (
-            <span className="mt-0.5 flex flex-wrap gap-x-2 text-[0.72rem] text-muted">
+          {/* 칩을 제목 옆에 두면 좁은 화면에서 제목이 몇 글자씩 꺾여서 아랫줄에 모은다. */}
+          {(item.categories.length > 0 || item.food || item.place) && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] text-muted">
+              <CategoryChips categories={item.categories} />
               {item.food && (
                 <span className="inline-flex items-center gap-0.5">
                   <BucketCategoryIcon id="eat" />
@@ -203,12 +207,11 @@ const BucketRow = ({
             </span>
           )}
           {isDone && item.doneAt && (
-            <span className="block text-[0.72rem] text-muted">
+            <span className="mt-0.5 block text-[0.8rem] text-muted">
               {formatRelativeTime(item.doneAt)} {doneByName} 체크
             </span>
           )}
         </span>
-        <CategoryChips categories={item.categories} />
         <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: authorColor }} />
         <span className="sr-only">{item.authorId === people.myId ? "내가 넣음" : `${josa(people.partnerName, "이", "가")} 넣음`}</span>
       </button>
