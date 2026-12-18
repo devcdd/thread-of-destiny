@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -95,6 +96,9 @@ func (a *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	nickname := u.Nickname
 	if body.Nickname != nil {
+		if strings.TrimSpace(*body.Nickname) == "" {
+			return httpx.Error(http.StatusBadRequest, "닉네임을 적어 주세요")
+		}
 		cleaned, err := core.CleanBody(*body.Nickname, 20)
 		if err != nil {
 			return httpx.Error(http.StatusBadRequest, "닉네임은 "+err.Error())
@@ -370,7 +374,7 @@ func (a *Service) HandlePutBirthday(w http.ResponseWriter, r *http.Request) erro
 		Birthday string `json:"birthday"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.UserID == "" {
-		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
 	}
 	var birthday *core.Day
 	if body.Birthday != "" {
@@ -384,7 +388,7 @@ func (a *Service) HandlePutBirthday(w http.ResponseWriter, r *http.Request) erro
 		birthday = &d
 	}
 	tag, err := a.DB.Exec(r.Context(), `update users set birthday = $1 where id::text = $2 and couple_id = $3`, birthday, body.UserID, *u.CoupleID)
-	if err := httpx.Affected(tag, err, "생일을 바꿀 사람을 찾지 못했습니다"); err != nil {
+	if err := httpx.Affected(tag, err, "생일을 바꿀 사람을 찾지 못했어요"); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)

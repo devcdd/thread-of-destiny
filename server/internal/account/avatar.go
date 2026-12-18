@@ -152,7 +152,7 @@ func (a *Service) HandleGetAvatar(w http.ResponseWriter, r *http.Request) error 
 	err := a.DB.QueryRow(r.Context(), `select data, content_type from user_avatars where user_id::text = $1`, r.PathValue("id")).
 		Scan(&data, &contentType)
 	if err != nil {
-		return httpx.NotFound(err, "프로필 이미지가 없습니다")
+		return httpx.NotFound(err, "프로필 사진이 없어요")
 	}
 	h := w.Header()
 	h.Set("Content-Type", contentType)

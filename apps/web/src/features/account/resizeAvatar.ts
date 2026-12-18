@@ -19,7 +19,7 @@ const QUALITY = 0.92;
 export async function resizeAvatar(file: Blob): Promise<Blob> {
   // createImageBitmap은 EXIF 회전값을 반영해서 그려 세로 사진이 눕지 않는다.
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("이미지를 읽지 못했습니다");
+    throw new Error("사진을 읽지 못했어요. 다른 사진을 골라 주세요");
   });
   try {
     const side = Math.min(bitmap.width, bitmap.height);
@@ -28,7 +28,7 @@ export async function resizeAvatar(file: Blob): Promise<Blob> {
     canvas.width = out;
     canvas.height = out;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("이미지를 처리하지 못했습니다");
+    if (!ctx) throw new Error("사진을 줄이지 못했어요. 다른 사진을 골라 주세요");
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(
       bitmap,
@@ -45,7 +45,7 @@ export async function resizeAvatar(file: Blob): Promise<Blob> {
     const webp = await toBlob(canvas, "image/webp");
     if (webp?.type === "image/webp") return webp;
     const jpeg = await toBlob(canvas, "image/jpeg");
-    if (!jpeg) throw new Error("이미지를 처리하지 못했습니다");
+    if (!jpeg) throw new Error("사진을 줄이지 못했어요. 다른 사진을 골라 주세요");
     return jpeg;
   } finally {
     bitmap.close();

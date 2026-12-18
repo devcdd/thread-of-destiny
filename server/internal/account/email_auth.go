@@ -28,7 +28,7 @@ const (
 	PasswordMaxLength = 128
 )
 
-const emailSignInFailed = "이메일이나 비밀번호가 맞지 않습니다"
+const emailSignInFailed = "이메일이나 비밀번호가 맞지 않아요"
 
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
@@ -88,7 +88,7 @@ func (a *Service) HandleEmailSignIn(w http.ResponseWriter, r *http.Request) erro
 	email := NormalizeEmail(body.Email)
 	// 한 계정의 비밀번호를 계속 넣어 보는 것을 막는다. IP마다 막는 일은 nginx가 한다.
 	if wait, ok := a.EmailSignInLimiter.Allow(email, a.Now()); !ok {
-		return httpx.TooManyRequests(wait, "로그인을 너무 많이 시도했습니다. 잠시 뒤 다시 해 주세요")
+		return httpx.TooManyRequests(wait, "로그인을 너무 많이 시도했어요. 잠시 뒤 다시 해 주세요")
 	}
 	var (
 		userID string

@@ -97,7 +97,7 @@ func (a *Service) HandleDevSignIn(w http.ResponseWriter, r *http.Request) error 
 		Key string `json:"key"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || (body.Key != "male" && body.Key != "female" && !devSoloKeys[body.Key]) {
-		return httpx.Error(http.StatusBadRequest, "key는 male, female, solo1, solo2 가운데 하나여야 합니다")
+		return httpx.Error(http.StatusBadRequest, "key는 male, female, solo1, solo2 가운데 하나여야 해요")
 	}
 	if devSoloKeys[body.Key] {
 		// 처음 들어오면 닉네임 없이 만든다. 진짜 첫 로그인과 같은 상태다.
@@ -108,7 +108,7 @@ func (a *Service) HandleDevSignIn(w http.ResponseWriter, r *http.Request) error 
 	var id string
 	if err := a.DB.QueryRow(r.Context(), `update users set last_sign_in_at = now() where dev_key = $1 returning id::text`, body.Key).
 		Scan(&id); err != nil {
-		return httpx.Error(http.StatusNotFound, "더미 사용자가 없습니다. 서버를 -reset-seed로 다시 켜 주세요")
+		return httpx.Error(http.StatusNotFound, "더미 사용자가 없어요. 서버를 -reset-seed로 다시 켜 주세요")
 	}
 	u, err := a.GetUser(r.Context(), id)
 	if err != nil {
@@ -127,7 +127,7 @@ func (a *Service) respondSession(w http.ResponseWriter, r *http.Request, u core.
 
 func (a *Service) HandleAppleSignIn(w http.ResponseWriter, r *http.Request) error {
 	if len(a.Cfg.AppleClientIDs) == 0 {
-		return httpx.Error(http.StatusServiceUnavailable, "애플 로그인은 아직 준비 중입니다")
+		return httpx.Error(http.StatusServiceUnavailable, "애플 로그인은 아직 준비 중이에요")
 	}
 	var body struct {
 		IDToken string `json:"idToken"`
@@ -136,11 +136,12 @@ func (a *Service) HandleAppleSignIn(w http.ResponseWriter, r *http.Request) erro
 		Code string `json:"code"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<20); err != nil || body.IDToken == "" || body.Nonce == "" {
-		return httpx.Error(http.StatusBadRequest, "idToken과 nonce가 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "idToken과 nonce가 필요해요")
 	}
 	sub, email, clientID, err := a.verifyAppleIDToken(r.Context(), body.IDToken, body.Nonce)
 	if err != nil {
-		return httpx.Error(http.StatusUnauthorized, fmt.Sprintf("애플 로그인을 확인하지 못했습니다: %v", err))
+		log.Printf("apple sign in: %v", err)
+		return httpx.Error(http.StatusUnauthorized, "애플 로그인을 확인하지 못했어요. 다시 시도해 주세요")
 	}
 	u, err := a.signIn(r.Context(), "apple", sub, email)
 	if err != nil {
@@ -265,7 +266,7 @@ func (a *Service) verifyAppleIDToken(ctx context.Context, idToken, rawNonce stri
 
 func (a *Service) kakaoReady() error {
 	if a.Cfg.KakaoRESTAPIKey == "" || a.Cfg.KakaoRedirectURI == "" {
-		return httpx.Error(http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중입니다")
+		return httpx.Error(http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중이에요")
 	}
 	return nil
 }
@@ -303,10 +304,10 @@ func (a *Service) HandleKakaoStart(w http.ResponseWriter, r *http.Request) error
 	redirectTo := r.URL.Query().Get("redirect_to")
 	challenge := r.URL.Query().Get("code_challenge")
 	if !slices.Contains(a.Cfg.AppRedirectURLs, redirectTo) {
-		return httpx.Error(http.StatusBadRequest, "허용하지 않은 redirect_to입니다")
+		return httpx.Error(http.StatusBadRequest, "허용하지 않은 redirect_to예요")
 	}
 	if len(challenge) < 43 {
-		return httpx.Error(http.StatusBadRequest, "code_challenge(S256)가 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "code_challenge(S256)가 필요해요")
 	}
 	claims := core.ServerClaims{RedirectTo: redirectTo, CodeChallenge: challenge}
 	if a.sameCookieHost(r) {
@@ -390,7 +391,7 @@ func (a *Service) HandleKakaoExchange(w http.ResponseWriter, r *http.Request) er
 		CodeVerifier string `json:"codeVerifier"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<20); err != nil || body.Code == "" || body.CodeVerifier == "" {
-		return httpx.Error(http.StatusBadRequest, "code와 codeVerifier가 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "code와 codeVerifier가 필요해요")
 	}
 	subject, err := a.consumeAuthCode(body.Code, body.CodeVerifier)
 	if err != nil {
@@ -398,7 +399,7 @@ func (a *Service) HandleKakaoExchange(w http.ResponseWriter, r *http.Request) er
 	}
 	u, err := a.GetUser(r.Context(), subject)
 	if err != nil {
-		return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했습니다")
+		return httpx.Error(http.StatusUnauthorized, "사용자를 찾지 못했어요. 처음부터 다시 로그인해 주세요")
 	}
 	return a.respondSession(w, r, u)
 }
@@ -432,13 +433,13 @@ func (c *usedCodes) use(jti string, expiresAt, now time.Time) bool {
 func (a *Service) consumeAuthCode(code, verifier string) (string, error) {
 	claims, err := a.ParseServerToken(code, "auth_code")
 	if err != nil || claims.ID == "" || claims.ExpiresAt == nil {
-		return "", errors.New("invalid code")
+		return "", errors.New("로그인 정보가 맞지 않거나 시간이 지났어요. 처음부터 다시 로그인해 주세요")
 	}
 	if core.S256(verifier) != claims.CodeChallenge {
-		return "", errors.New("code_verifier mismatch")
+		return "", errors.New("로그인을 시작한 화면에서 이어지지 않았어요. 처음부터 다시 로그인해 주세요")
 	}
 	if !a.usedAuthCodes.use(claims.ID, claims.ExpiresAt.Time, a.Now()) {
-		return "", errors.New("이미 쓴 code입니다")
+		return "", errors.New("이미 쓴 로그인 정보예요. 처음부터 다시 로그인해 주세요")
 	}
 	return claims.Subject, nil
 }
@@ -509,7 +510,7 @@ func (a *Service) HandleRefresh(w http.ResponseWriter, r *http.Request) error {
 		RefreshToken string `json:"refreshToken"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<20); err != nil || body.RefreshToken == "" {
-		return httpx.Error(http.StatusBadRequest, "refreshToken이 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "refreshToken이 필요해요")
 	}
 	ctx := r.Context()
 	hash := core.HashToken(body.RefreshToken)
@@ -571,7 +572,7 @@ func (a *Service) HandleSignOut(w http.ResponseWriter, r *http.Request) error {
 		RefreshToken string `json:"refreshToken"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<20); err != nil || body.RefreshToken == "" {
-		return httpx.Error(http.StatusBadRequest, "refreshToken이 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "refreshToken이 필요해요")
 	}
 	// 아직 물러나지 않은 앞뒤 토큰도 같은 세션이라 함께 지운다. 남겨 두면 로그아웃한 뒤에도 그 토큰으로 들어올 수 있다.
 	if _, err := a.DB.Exec(r.Context(), `with me as (select token_hash, prev_hash from refresh_tokens where token_hash = $1)
@@ -595,13 +596,13 @@ func appendQuery(rawURL string, params url.Values) string {
 // 토큰만 믿으면 다른 앱에서 받은 카카오 토큰으로도 들어올 수 있어서, 토큰을 발급한 앱 ID가 우리 앱인지 먼저 확인한다.
 func (a *Service) HandleKakaoNative(w http.ResponseWriter, r *http.Request) error {
 	if a.Cfg.KakaoAppID == "" {
-		return httpx.Error(http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중입니다")
+		return httpx.Error(http.StatusServiceUnavailable, "카카오 로그인은 아직 준비 중이에요")
 	}
 	var body struct {
 		AccessToken string `json:"accessToken"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<14); err != nil || body.AccessToken == "" {
-		return httpx.Error(http.StatusBadRequest, "accessToken이 필요합니다")
+		return httpx.Error(http.StatusBadRequest, "accessToken이 필요해요")
 	}
 	if wait, ok := a.KakaoNativeLimiter.Allow("all", time.Now()); !ok {
 		return httpx.TooManyRequests(wait, "로그인 요청이 몰렸어요. 잠시 뒤에 다시 해 주세요")
@@ -616,14 +617,14 @@ func (a *Service) HandleKakaoNative(w http.ResponseWriter, r *http.Request) erro
 		AppID int64 `json:"app_id"`
 	}
 	if err := a.doJSON(req, &info); err != nil {
-		return httpx.Error(http.StatusUnauthorized, "카카오 로그인을 확인하지 못했습니다")
+		return httpx.Error(http.StatusUnauthorized, "카카오 로그인을 확인하지 못했어요. 다시 시도해 주세요")
 	}
 	if strconv.FormatInt(info.AppID, 10) != a.Cfg.KakaoAppID {
-		return httpx.Error(http.StatusUnauthorized, "다른 앱에서 받은 카카오 토큰입니다")
+		return httpx.Error(http.StatusUnauthorized, "다른 앱에서 받은 카카오 로그인이에요. 운명의 실 앱에서 다시 로그인해 주세요")
 	}
 	kakaoID, email, err := a.kakaoMe(ctx, body.AccessToken)
 	if err != nil {
-		return httpx.Error(http.StatusUnauthorized, "카카오 사용자 정보를 읽지 못했습니다")
+		return httpx.Error(http.StatusUnauthorized, "카카오 사용자 정보를 읽지 못했어요. 다시 시도해 주세요")
 	}
 	u, err := a.signIn(ctx, "kakao", kakaoID, email)
 	if err != nil {
