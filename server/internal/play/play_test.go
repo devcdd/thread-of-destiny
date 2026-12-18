@@ -196,10 +196,10 @@ func TestPlaySeenToggle(t *testing.T) {
 }
 
 func TestPlayCreatedTitle(t *testing.T) {
-	if got := playCreatedTitle("도윤", "movie", true); got != "도윤님이 놀도감에 영화를 남겼어요" {
+	if got := playCreatedTitle("도윤", "movie", true); got != "도윤님이 놀도감에 본 영화를 추가했어요" {
 		t.Fatal(got)
 	}
-	if got := playCreatedTitle("도윤", "show", false); got != "도윤님이 놀도감에 보고 싶은 공연을 담았어요" {
+	if got := playCreatedTitle("도윤", "show", false); got != "도윤님이 놀도감에 볼 공연을 추가했어요" {
 		t.Fatal(got)
 	}
 }

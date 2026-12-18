@@ -196,7 +196,7 @@ func (a *Service) HandlePutPlayTMDBPoster(w http.ResponseWriter, r *http.Request
 		return err
 	}
 	if !tmdbPosterPath.MatchString(body.PosterPath) {
-		return httpx.Error(http.StatusBadRequest, "포스터 주소가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "포스터 주소가 올바르지 않아요")
 	}
 	ctx := r.Context()
 	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID

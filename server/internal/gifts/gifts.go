@@ -229,7 +229,7 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	}
 	item, ok := findGift(body.Kind)
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, "모르는 선물입니다")
+		return httpx.Error(http.StatusBadRequest, "모르는 선물이에요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -248,7 +248,7 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	}
 	partner, err := a.PartnerID(ctx, tx, u)
 	if err != nil {
-		return httpx.NoRows(err, http.StatusConflict, "선물을 받을 상대가 없습니다")
+		return httpx.NoRows(err, http.StatusConflict, "선물을 받을 상대가 없어요")
 	}
 	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true, Keepsake: item.Keepsake}
 	if err := tx.QueryRow(ctx, `insert into gifts (from_user_id, to_user_id, kind, price) values ($1, $2, $3, $4) returning id::text, created_at`,
@@ -335,7 +335,7 @@ func (a *Service) HandleSeenGifts(w http.ResponseWriter, r *http.Request) error 
 		PetGiftIDs []string `json:"petGiftIds"`
 	}
 	if err := httpx.ReadJSON(r, &body, 8<<10); err != nil || len(body.IDs) > 50 || len(body.GrantIDs) > 50 || len(body.PetGiftIDs) > 50 {
-		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)

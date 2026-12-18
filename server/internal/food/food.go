@@ -23,7 +23,7 @@ const (
 	foodMemoMaxRunes = 100
 )
 
-const foodNotFound = "음식을 찾지 못했습니다"
+const foodNotFound = "음식을 찾지 못했어요"
 
 // 편집 화면에 보이는 순서. apps/web/src/features/foods/foods.ts의 FOOD_CATEGORIES와 같다.
 var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
@@ -90,7 +90,7 @@ func CleanFoodName(s string) (string, error) {
 		return "", errors.New("음식 이름을 적어 주세요")
 	}
 	if utf8.RuneCountInString(s) > foodNameMaxRunes {
-		return "", fmt.Errorf("음식 이름은 %d자까지 쓸 수 있습니다", foodNameMaxRunes)
+		return "", fmt.Errorf("음식 이름은 %d자까지 쓸 수 있어요", foodNameMaxRunes)
 	}
 	return s, nil
 }
@@ -98,7 +98,7 @@ func CleanFoodName(s string) (string, error) {
 func cleanFoodMemo(s string) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > foodMemoMaxRunes {
-		return "", fmt.Errorf("메모는 %d자까지 쓸 수 있습니다", foodMemoMaxRunes)
+		return "", fmt.Errorf("메모는 %d자까지 쓸 수 있어요", foodMemoMaxRunes)
 	}
 	return s, nil
 }
@@ -113,7 +113,7 @@ func parseEatenOn(s *string, today core.Day) (*core.Day, error) {
 		return nil, err
 	}
 	if d.After(today) {
-		return nil, errors.New("먹은 날은 오늘까지만 고를 수 있습니다")
+		return nil, errors.New("먹은 날은 오늘까지만 고를 수 있어요")
 	}
 	return &d, nil
 }
@@ -199,7 +199,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return foodError(err)
 	}
-	note := core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹고 싶은 음식을 담았어요", Body: core.Clip(name), Path: "/gifts/foods", Thread: "food"}
+	note := core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(name), Path: "/gifts/foods", Thread: "food"}
 	if eatenOn != nil {
 		note = foodEatenNote(u, name)
 	}
@@ -235,7 +235,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 // foodError는 음식을 쓰다 난 오류를 화면에 보여 줄 답으로 바꾼다.
 func foodError(err error) error {
 	if isUniqueViolation(err) {
-		return httpx.Error(http.StatusConflict, "이미 먹도감에 있는 음식입니다")
+		return httpx.Error(http.StatusConflict, "이미 먹도감에 있는 음식이에요")
 	}
 	return httpx.NotFound(err, foodNotFound)
 }
@@ -266,7 +266,7 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 	}
 	// 사진은 같이 먹은 기록이라 아직 안 먹은 음식에는 넣지 않는다.
 	if !eaten {
-		return httpx.Error(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있습니다")
+		return httpx.Error(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있어요")
 	}
 	processed, err := a.Media.ReceivePhoto(w, r, imaging.FoodSide)
 	if err != nil {

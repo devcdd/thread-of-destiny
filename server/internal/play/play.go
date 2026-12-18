@@ -22,7 +22,7 @@ const (
 	playMemoMaxRunes  = 100
 )
 
-const playNotFound = "놀도감에서 찾지 못했습니다"
+const playNotFound = "놀도감에서 찾지 못했어요"
 
 // 편집 화면에 보이는 순서. apps/web/src/features/plays/plays.ts의 PLAY_CATEGORIES와 같다.
 var PlayCategories = []string{"movie", "series", "show", "exhibition"}
@@ -70,7 +70,7 @@ func cleanPlayTitle(s string) (string, error) {
 		return "", errors.New("제목을 적어 주세요")
 	}
 	if utf8.RuneCountInString(s) > playTitleMaxRunes {
-		return "", fmt.Errorf("제목은 %d자까지 쓸 수 있습니다", playTitleMaxRunes)
+		return "", fmt.Errorf("제목은 %d자까지 쓸 수 있어요", playTitleMaxRunes)
 	}
 	return s, nil
 }
@@ -78,7 +78,7 @@ func cleanPlayTitle(s string) (string, error) {
 func cleanPlayMemo(s string) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > playMemoMaxRunes {
-		return "", fmt.Errorf("메모는 %d자까지 쓸 수 있습니다", playMemoMaxRunes)
+		return "", fmt.Errorf("메모는 %d자까지 쓸 수 있어요", playMemoMaxRunes)
 	}
 	return s, nil
 }
@@ -93,7 +93,7 @@ func parseSeenOn(s *string, today core.Day) (*core.Day, error) {
 		return nil, err
 	}
 	if d.After(today) {
-		return nil, errors.New("본 날은 오늘까지만 고를 수 있습니다")
+		return nil, errors.New("본 날은 오늘까지만 고를 수 있어요")
 	}
 	return &d, nil
 }
@@ -117,7 +117,7 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 	}
 	in.title, err = cleanPlayTitle(body.Title)
 	if err == nil && !slices.Contains(PlayCategories, body.Category) {
-		err = errors.New("영화, 공연, 전시회 가운데 하나를 골라 주세요")
+		err = errors.New("영화, 시리즈, 공연, 전시회 가운데 하나를 골라 주세요")
 	}
 	in.category = body.Category
 	if err == nil {
@@ -134,9 +134,9 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 
 func playCreatedTitle(nickname, category string, seen bool) string {
 	if seen {
-		return fmt.Sprintf("%s님이 놀도감에 %s 남겼어요", nickname, categoryObjects[category])
+		return fmt.Sprintf("%s님이 놀도감에 본 %s 추가했어요", nickname, categoryObjects[category])
 	}
-	return fmt.Sprintf("%s님이 놀도감에 보고 싶은 %s 담았어요", nickname, categoryObjects[category])
+	return fmt.Sprintf("%s님이 놀도감에 볼 %s 추가했어요", nickname, categoryObjects[category])
 }
 
 // GET /api/plays — 남긴 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
