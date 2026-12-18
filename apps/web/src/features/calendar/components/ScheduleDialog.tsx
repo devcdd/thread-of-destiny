@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, 
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { moveStartsOn, moveStartTime, weekdaysWith, whenProblemOf } from "@/features/calendar/scheduleForm";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
@@ -45,10 +46,6 @@ const repeatClampNote = (repeat: IScheduleRepeat, firstStartsOn: string) => {
   if (repeat.unit === "year" && firstStartsOn.slice(5) === "02-29") return "2월 29일이 없는 해에는 2월 28일에 반복해요.";
   return undefined;
 };
-
-/** 매주 반복은 첫 회차의 요일을 늘 넣고 일요일부터 순서대로 둔다 */
-const weekdaysWith = (weekdays: number[], startsOn: string) =>
-  [...new Set(startsOn ? [...weekdays, weekdayOf(startsOn)] : weekdays)].sort((a, b) => a - b);
 
 // 반복이 끝나는 날을 처음 정할 때 채워 두는 날짜. 첫 회차에서 한 해 뒤다.
 const DEFAULT_REPEAT_DAYS = 365;
@@ -102,34 +99,6 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
     {children}
   </label>
 );
-
-const minutesOf = (clock: string) => {
-  const [h = 0, m = 0] = clock.split(":").map(Number);
-  return h * 60 + m;
-};
-const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-
-/** 하루 안의 일정이면 시작 시각을 옮길 때 길이를 지켜 끝 시각도 옮긴다. 자정을 넘기면 끝 시각을 비운다 */
-const moveStartTime = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
-  if (!next || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return { startTime: next };
-  const end = minutesOf(next) + minutesOf(form.endTime) - minutesOf(form.startTime);
-  return { startTime: next, endTime: end > minutesOf(next) && end < 24 * 60 ? clockOf(end) : "" };
-};
-
-/** 시작하는 날을 옮기면 끝나는 날과 반복 규칙도 맞춘다. 끝이 시작보다 앞서지 않게 하고, 매주 반복은 첫 회차의 요일을 새 요일로 바꾼다 */
-const moveStartsOn = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
-  const patch: Partial<IScheduleInput> = { startsOn: next, endsOn: form.endsOn < next ? next : form.endsOn };
-  if (!form.repeat || !next) return patch;
-  const kept = form.startsOn ? form.repeat.weekdays.filter(weekday => weekday !== weekdayOf(form.startsOn)) : form.repeat.weekdays;
-  return {
-    ...patch,
-    repeat: {
-      ...form.repeat,
-      weekdays: form.repeat.unit === "week" ? weekdaysWith(kept, next) : [],
-      until: form.repeat.until !== null && form.repeat.until < next ? next : form.repeat.until,
-    },
-  };
-};
 
 // 반복하는 일정은 회차의 날짜가 아니라 첫 회차의 날짜로 고친다.
 export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
@@ -199,6 +168,7 @@ export const ScheduleForm = ({
   const [isAllDay, setIsAllDay] = useState(!initial.startTime);
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
+  const whenProblem = whenProblemOf(form, isAllDay);
 
   const save = () => {
     const start = baseOf(initial);
@@ -282,6 +252,11 @@ export const ScheduleForm = ({
             <TimeInput value={form.startTime} required onChange={event => set(moveStartTime(form, event.target.value))} aria-label="시작 시각" />
             <TimeInput value={form.endTime} onChange={event => set({ endTime: event.target.value })} aria-label="끝나는 시각" />
           </>
+        )}
+        {whenProblem && (
+          <p role="alert" className="col-span-2 text-[0.8rem] break-keep text-thread">
+            {whenProblem}
+          </p>
         )}
       </div>
       <label className="flex items-center gap-2 text-[0.9rem]">
@@ -438,7 +413,7 @@ export const ScheduleForm = ({
         <Button variant="ghost" onClick={onCancel}>
           취소
         </Button>
-        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime)}>
+        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
           {isSaving ? "저장하는 중" : initial.id ? "고치기" : "등록"}
         </Button>
       </div>

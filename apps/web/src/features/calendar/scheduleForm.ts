@@ -1,0 +1,53 @@
+import { addDays, weekdayOf } from "@/shared/lib/dates";
+import type { IScheduleInput } from "./api";
+
+const minutesOf = (clock: string) => {
+  const [h = 0, m = 0] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
+const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+const DAY_MS = 86_400_000;
+
+/** from에서 to까지 며칠인지. to가 앞이면 음수다 */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+
+/** 매주 반복은 첫 회차의 요일을 늘 넣고 일요일부터 순서대로 둔다 */
+export const weekdaysWith = (weekdays: number[], startsOn: string) =>
+  [...new Set(startsOn ? [...weekdays, weekdayOf(startsOn)] : weekdays)].sort((a, b) => a - b);
+
+/** 하루 안의 일정이면 시작 시각을 옮길 때 길이를 지켜 끝 시각도 옮긴다. 자정을 넘기면 끝 시각을 비운다 */
+export const moveStartTime = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
+  if (!next || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return { startTime: next };
+  const end = minutesOf(next) + minutesOf(form.endTime) - minutesOf(form.startTime);
+  return { startTime: next, endTime: end > minutesOf(next) && end < 24 * 60 ? clockOf(end) : "" };
+};
+
+/**
+ * 시작하는 날을 옮기면 끝나는 날도 같은 날수만큼 옮겨 일정 길이를 지킨다. 반복 규칙도 맞춰서 매주 반복은 첫 회차의 요일을 새 요일로 바꾸고,
+ * 반복이 끝나는 날이 새 시작보다 앞서면 시작 날로 당긴다
+ */
+export const moveStartsOn = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
+  if (!next) return { startsOn: next };
+  // 시작 날을 지웠다가 다시 고른 때처럼 옮긴 거리를 모르면 끝 날이 앞서지 않게만 맞춘다.
+  const endsOn = form.startsOn && form.endsOn ? addDays(form.endsOn, daysBetween(form.startsOn, next)) : form.endsOn < next ? next : form.endsOn;
+  const patch: Partial<IScheduleInput> = { startsOn: next, endsOn };
+  if (!form.repeat) return patch;
+  const kept = form.startsOn ? form.repeat.weekdays.filter(weekday => weekday !== weekdayOf(form.startsOn)) : form.repeat.weekdays;
+  return {
+    ...patch,
+    repeat: {
+      ...form.repeat,
+      weekdays: form.repeat.unit === "week" ? weekdaysWith(kept, next) : [],
+      until: form.repeat.until !== null && form.repeat.until < next ? next : form.repeat.until,
+    },
+  };
+};
+
+/** 날짜와 시각이 앞뒤가 맞지 않으면 그 이유. 서버 cleanSchedule과 같은 규칙이라, 등록 버튼을 막고 시각 칸 아래에 보여 준다 */
+export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">, isAllDay: boolean) => {
+  if (form.startsOn && form.endsOn && form.endsOn < form.startsOn) return "끝나는 날이 시작하는 날보다 앞서요.";
+  if (isAllDay || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return undefined;
+  if (minutesOf(form.endTime) <= minutesOf(form.startTime)) return "끝나는 시각이 시작하는 시각보다 늦어야 해요. 밤을 넘기면 끝나는 날을 다음 날로 바꿔 주세요.";
+  return undefined;
+};
