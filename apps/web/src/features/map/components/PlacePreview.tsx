@@ -9,7 +9,7 @@ import { errorText } from "@/shared/lib/errorText";
 const PREVIEW_LEVEL = 3;
 
 /** 고른 곳을 찍은 바늘 모양 표시. 바늘 끝이 좌표에 놓인다 */
-const PreviewPin = () => (
+export const PreviewPin = () => (
   <svg viewBox="0 0 32 40" className="block h-10 w-8 drop-shadow-[0_2px_3px_rgb(0_0_0/0.35)]" aria-hidden>
     <path d="M16 39C16 39 3 24.5 3 15.5a13 13 0 0 1 26 0C29 24.5 16 39 16 39Z" fill="#d2453b" stroke="#fff" strokeWidth={2.5} />
     <circle cx="16" cy="15.5" r="5" fill="#fff" />

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HeadingCone, LOCATION_BLUE, MeetingHeartsRise, MyLocationDot, MeetingPill, PinFace, PlaceMark, TripIcon, TripLabel } from "./mapMarkers";
+import { PreviewPin } from "./PlacePreview";
 import type { IPin, ITripLabel } from "@/features/map/mapTrip";
 import type { TIcon } from "./TravelIcons";
 import type { IUser } from "@/shared/api/types";
@@ -42,6 +43,14 @@ export const placeSprite = (props: ComponentProps<typeof PlaceMark>) =>
   sprite(
     <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
       <PlaceMark {...props} />
+    </div>,
+  );
+
+/** 검색이나 길게 누르기로 고른 곳의 임시 핀. 바늘 끝을 좌표에 둔다 */
+export const spotSprite = () =>
+  sprite(
+    <div className="absolute bottom-0 left-0 -translate-x-1/2">
+      <PreviewPin />
     </div>,
   );
 

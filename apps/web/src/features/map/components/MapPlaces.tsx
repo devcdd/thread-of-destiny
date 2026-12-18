@@ -12,7 +12,7 @@ import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
-import { PlacePreview } from "./PlacePreview";
+import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -92,6 +92,28 @@ export const PlaceMarker = ({
         showsName={showsName}
         isSelected={isSelected}
       />
+    </button>,
+    holder,
+  );
+};
+
+/** 검색이나 길게 누르기로 고른 곳에 꽂는 임시 핀. 누르면 그 자리의 지도에 더하기 창을 다시 연다. 주소를 찾는 동안은 깜빡인다 */
+export const SpotMarker = ({ maps, map, at, isPending, onPress }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; isPending: boolean; onPress: () => void }) => {
+  const [holder] = useState(() => document.createElement("div"));
+  useEffect(() => {
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(at.lat, at.lng), content: holder, xAnchor: 0.5, yAnchor: 1, zIndex: 1, clickable: true });
+    return () => overlay.setMap(null);
+  }, [maps, map, holder, at.lat, at.lng]);
+  return createPortal(
+    <button
+      type="button"
+      aria-label="고른 곳을 지도에 더하기"
+      disabled={isPending}
+      onClick={onPress}
+      // 바늘(32x40px)이 작아서 보이지 않는 여백을 둘러 누르는 자리를 넓힌다.
+      className={cx("relative block before:absolute before:-inset-[6px] active:opacity-60", isPending ? "animate-pulse" : "animate-[marker-in_160ms_ease-out] motion-reduce:animate-none")}
+    >
+      <PreviewPin />
     </button>,
     holder,
   );
@@ -615,14 +637,14 @@ interface IPlaceDialogProps {
   onAddBucket: (place: IPlace, hasFood: boolean) => void;
   /** 고른 곳이 이미 등록한 자리라서 그 자리로 간다 */
   onShow: (place: IMapPlace) => void;
-  /** 검색 화면으로 돌아가 다른 곳을 찾는다 */
-  onSearchAgain: () => void;
+  /** 검색 화면으로 돌아가 다른 곳을 찾는다. 지도를 길게 눌러 고른 곳이면 없다 */
+  onSearchAgain?: () => void;
   onClose: () => void;
-  /** 지도 위 검색에서 고른 곳 */
+  /** 지도 위 검색에서 고르거나 지도를 길게 눌러 고른 곳 */
   picked: IPlace;
 }
 
-/** 지도에 더하기 팝업. 검색에서 고른 곳에 깃발을 꽂을지, 먹도감이나 버킷리스트에 담을지 고른다 */
+/** 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감이나 버킷리스트에 담을지 고른다 */
 export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
@@ -759,9 +781,11 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
           </button>
         ))}
       </div>
-      <div className="mt-4 flex justify-end">
-        <Button onClick={onSearchAgain}>다시 찾기</Button>
-      </div>
+      {onSearchAgain && (
+        <div className="mt-4 flex justify-end">
+          <Button onClick={onSearchAgain}>다시 찾기</Button>
+        </div>
+      )}
     </Modal>
   );
 };

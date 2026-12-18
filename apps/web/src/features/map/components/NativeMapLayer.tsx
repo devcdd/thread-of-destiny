@@ -4,7 +4,7 @@ import type { ILatLng } from "@/shared/api/types";
 import type { IMapTrip } from "@/features/map/api";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "@/features/map/travel";
-import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spotSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "@/features/map/mapTrip";
 import { TRAVELER_ICONS } from "./TravelIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -49,7 +49,10 @@ export interface INativePlace {
 export const LEGACY_FLAG_PIN = "flag-";
 
 /** markers로 만드는 층의 그리는 순서. 클수록 위다. 앱이 정한 층은 me 10, pins 20, trips 30, tripLabels 40, meeting 50이라 그 사이에 끼울 수 있다 */
-const MARKER_Z = { flag: 0 } as const;
+const MARKER_Z = { flag: 0, spot: 5 } as const;
+
+/** 고른 곳의 임시 핀을 그리는 markers 층. 누르면 앱이 "spot:spot"으로 알린다 */
+export const SPOT_LAYER = "spot";
 
 /** 앱이 카메라가 멈출 때마다 알리는 지금 화면. rotation은 북쪽에서 시계 방향 도다 */
 export interface INativeCamera {
@@ -74,6 +77,8 @@ interface INativeMapLayerProps {
   /** 찾아가기를 꺼서 두 사람 사이 실을 긋지 않고, 두 사람에 맞춰 화면을 옮기지도 않는다 */
   hidesThread: boolean;
   places: INativePlace[];
+  /** 검색이나 길게 누르기로 고른 곳. markers를 아는 앱만 그린다 */
+  spot: ILatLng | undefined;
   /** 기기 위치에 그리는 내 프로필. 위치를 받는 앱에서만 생긴다 */
   me: (ILatLng & { user: IProfile; color: string }) | undefined;
   /** 바라보는 방향(15도 단위). 모르면 부채꼴 없이 점만 그린다 */
@@ -96,6 +101,8 @@ interface INativeMapLayerProps {
   onTap: (id: string) => void;
   /** 마커가 없는 빈 지도를 눌렀다 */
   onPress: () => void;
+  /** 마커가 없는 빈 지도를 길게 눌렀다. 길게 누르기를 알리는 앱만 부른다 */
+  onLongPress: (at: ILatLng) => void;
   /** 사람이 지도를 끌어서 앱이 수단 따라가기를 멈췄다 */
   onUnfollow: () => void;
   /** 카메라가 멈췄다. mapCamera를 아는 앱만 보낸다 */
@@ -103,9 +110,33 @@ interface INativeMapLayerProps {
 }
 
 /** 네이티브 지도에 핀, 실, 깃발, 이동 수단, 만난 자리를 보내고 누른 것을 받는다. 화면에는 아무것도 그리지 않는다 */
-export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, heading, partnerLive, trips, followedTripId, pace, clockOffset, meeting, colors, isBlocked, fitTop, onReady, onError, onTap, onPress, onUnfollow, onCamera }: INativeMapLayerProps) => {
-  const handlers = useRef({ onReady, onError, onTap, onPress, onUnfollow, onCamera, fitTop });
-  handlers.current = { onReady, onError, onTap, onPress, onUnfollow, onCamera, fitTop };
+export const NativeMapLayer = ({
+  containerRef,
+  pins,
+  hidesThread,
+  places,
+  spot,
+  me,
+  heading,
+  partnerLive,
+  trips,
+  followedTripId,
+  pace,
+  clockOffset,
+  meeting,
+  colors,
+  isBlocked,
+  fitTop,
+  onReady,
+  onError,
+  onTap,
+  onPress,
+  onLongPress,
+  onUnfollow,
+  onCamera,
+}: INativeMapLayerProps) => {
+  const handlers = useRef({ onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop });
+  handlers.current = { onReady, onError, onTap, onPress, onLongPress, onUnfollow, onCamera, fitTop };
 
   // 다시 들어오면 앱이 show를 받자마자 ready를 보내서, show를 보내는 아래 layout effect보다 먼저 듣는다.
   useLayoutEffect(
@@ -115,6 +146,8 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
         else if (payload.event === "error") handlers.current.onError(String(payload.message ?? "지도를 불러오지 못했어요"));
         else if (payload.event === "tap" && typeof payload.id === "string") handlers.current.onTap(payload.id);
         else if (payload.event === "press" && payload.kind === "tap") handlers.current.onPress();
+        else if (payload.event === "press" && payload.kind === "long" && typeof payload.lat === "number" && typeof payload.lng === "number")
+          handlers.current.onLongPress({ lat: payload.lat, lng: payload.lng });
         else if (payload.event === "unfollow") handlers.current.onUnfollow();
         else if (payload.event === "camera") {
           const camera = cameraOf(payload);
@@ -296,6 +329,14 @@ export const NativeMapLayer = ({ containerRef, pins, hidesThread, places, me, he
     else if (flagChannel === "flags") void nativeApp.map({ action: "flags", items: flagItems() });
     // places는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
   }, [flagChannel, flagsKey]);
+
+  // 층을 처음 만들기 전에 빈 층을 보내지 않으려고, 한 번이라도 핀을 그린 뒤에만 지우러 보낸다.
+  const hasSpot = useRef(false);
+  useEffect(() => {
+    if (flagChannel !== "markers" || (!spot && !hasSpot.current)) return;
+    hasSpot.current = Boolean(spot);
+    void nativeApp.map({ action: "markers", layer: SPOT_LAYER, z: MARKER_Z.spot, items: spot ? [{ id: SPOT_LAYER, lat: spot.lat, lng: spot.lng, rank: 0, sprite: spotSprite() }] : [] });
+  }, [flagChannel, spot?.lat, spot?.lng]);
 
   // 빠르기를 이어 가지 못하는 예전 앱은 소식마다 수단을 옮겨서, 부스터처럼 빠를 때는 자주 보내야 덜 끊긴다.
   const [canGlide, setCanGlide] = useState(false);

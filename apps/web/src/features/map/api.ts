@@ -9,6 +9,10 @@ export const searchPlaces = (q: string, near?: ILatLng) =>
     `/api/location/search?${new URLSearchParams({ q, ...(near && { lat: near.lat.toFixed(4), lng: near.lng.toFixed(4) }) })}`,
   ).then(({ places }) => places);
 
+/** 지도를 길게 누른 자리의 건물 이름이나 주소. 바다 위처럼 주소가 없으면 null이다. 좌표는 누른 자리 그대로 온다 */
+export const addressAt = (at: ILatLng) =>
+  request<{ place: IPlace | null }>(`/api/location/address?${new URLSearchParams({ lat: at.lat.toFixed(6), lng: at.lng.toFixed(6) })}`).then(({ place }) => place);
+
 /** 지도에서 보낸 것. 출발할 때의 두 사람 위치(from, to) 사이 실 위로 간다 */
 export interface IMapTrip {
   id: string;

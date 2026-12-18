@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FLAG_MARKS, shownFlags, type TFlagMark, type IMapFlag, type IMapState, type IMapTrip, type TPlantFlag } from "@/features/map/api";
+import { addressAt, FLAG_MARKS, shownFlags, type TFlagMark, type IMapFlag, type IMapState, type IMapTrip, type TPlantFlag } from "@/features/map/api";
 import { type IBucketItem } from "@/features/bucket/api";
 import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
@@ -31,14 +31,14 @@ import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
-import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker } from "./MapPlaces";
+import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, SpotMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { LocationSetting } from "@/features/account/components/LocationSetting";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
-import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
+import { LEGACY_FLAG_PIN, NativeMapLayer, SPOT_LAYER } from "./NativeMapLayer";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
@@ -62,6 +62,15 @@ const MARKER_LEVEL = 6;
 const PRESSED_FILL = "#dbe7fd";
 // 앱 지도가 한 번 누른 것을 두 이벤트로 나눠 알릴 때 둘 사이로 보는 시간(ms)
 const NATIVE_TAP_GAP = 80;
+// 브라우저 지도에서 이만큼(ms) 손가락을 대고 있으면 길게 누른 것으로 본다. 그사이 이만큼(px) 넘게 움직이면 끄는 것이다.
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP = 10;
+// 주소가 없는 곳(바다, 산속)을 길게 눌렀을 때 붙이는 이름
+const PRESSED_SPOT_LABEL = "지도에서 고른 곳";
+
+// 길게 누른 화면 자리를 좌표로 바꿀 때만 써서, 공용 타입에 없는 Point와 coordsFromContainerPoint를 여기서 붙인다.
+type TPointMaps = IKakaoMaps & { Point: new (x: number, y: number) => unknown };
+type TPointProjection = { coordsFromContainerPoint: (point: unknown) => IKakaoLatLng };
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
 const START_POSITION_WAIT = 3000;
 // 두 사람 다 위치를 등록하지 않았고 기기 위치도 모를 때 처음 보여 줄 곳(서울시청)과 확대 단계(축척 2km쯤)
@@ -736,8 +745,11 @@ export const MapPage = ({
   const [plantColor, setPlantColor] = useFlagColor();
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  // 검색에서 고른 곳. 고르면 그 자리에 무엇을 더할지 고르는 팝업을 띄운다.
+  // 검색에서 고르거나 지도를 길게 눌러 고른 곳. 고르면 그 자리에 무엇을 더할지 고르는 팝업을 띄운다.
   const [searchPicked, setSearchPicked] = useState<IPlace>();
+  // 고른 곳에 꽂아 두는 임시 핀. 팝업을 닫아도 남아서 누르면 팝업을 다시 연다. place가 없으면 길게 누른 자리의 주소를 찾는 중이다.
+  // 검색으로 고른 핀은 찾는 말을 지울 때, 길게 눌러 고른 핀은 팝업을 닫을 때 치운다. 그 자리에 무엇을 더해도 치운다.
+  const [spot, setSpot] = useState<{ at: ILatLng; place?: IPlace; isPressed: boolean }>();
   // 이 폭부터는 깃발 카드를 찾아가기 알약 옆에 같이 둘 자리가 있다.
   const isWide = useMediaQuery("(min-width: 640px)");
   // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
@@ -1009,6 +1021,7 @@ export const MapPage = ({
     const next = await plantFlagMutation.mutateAsync(flag);
     setPlantColor(flag.color);
     setSearchPicked(undefined);
+    setSpot(undefined);
     // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
     const planted = next.flags?.findLast(candidate => candidate.mine);
     if (planted) showFlag(planted);
@@ -1205,6 +1218,7 @@ export const MapPage = ({
   /** 검색 화면이나 지도에 더하기 팝업에서 고른 등록한 자리로 간다 */
   const showPlace = (place: IMapPlace) => {
     setSearchPicked(undefined);
+    setSpot(undefined);
     if (place.flag) showFlag(place.flag);
     else if (place.foods[0]) showFood(place.foods[0]);
     else if (place.schedules[0]) showSchedule(place.schedules[0]);
@@ -1271,6 +1285,80 @@ export const MapPage = ({
     maps.event.addListener(map, "click", press);
     return () => maps.event.removeListener(map, "click", press);
   }, [maps, map, pressEmptyRef]);
+  /** 길게 누른 자리에 핀을 꽂고 그 자리의 이름을 찾아 지도에 더하기 팝업을 띄운다 */
+  const pressedRef = useRef(0);
+  const pressLong = async (at: ILatLng) => {
+    if (searchPicked || isRegistering) return;
+    const serial = ++pressedRef.current;
+    haptic("medium");
+    setPicked(undefined);
+    setSpot({ at, isPressed: true });
+    // 주소를 못 찾거나 찾기가 막혀도 좌표만으로 깃발을 꽂을 수 있게 이름 없이 넘긴다.
+    const found = await addressAt(at).catch(() => null);
+    if (serial !== pressedRef.current) return;
+    const place = found ?? { label: PRESSED_SPOT_LABEL, address: "", lat: at.lat, lng: at.lng };
+    setSpot({ at, place, isPressed: true });
+    setSearchPicked(place);
+  };
+  const pressLongRef = useLatestRef(pressLong);
+  // 카카오 JavaScript 지도는 길게 누르기를 알리지 않아서 지도 칸의 터치를 직접 잰다. 마우스는 오른쪽 버튼으로 같은 일을 한다.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!maps || !map || !container || isNative) return;
+    let timer = 0;
+    let start: { x: number; y: number } | undefined;
+    let firedAt = 0;
+    const cancel = () => {
+      clearTimeout(timer);
+      start = undefined;
+    };
+    const pressAt = (clientX: number, clientY: number) => {
+      const rect = container.getBoundingClientRect();
+      const point = new (maps as TPointMaps).Point(clientX - rect.left, clientY - rect.top);
+      const latLng = (map.getProjection() as unknown as TPointProjection).coordsFromContainerPoint(point);
+      firedAt = Date.now();
+      void pressLongRef.current({ lat: latLng.getLat(), lng: latLng.getLng() });
+    };
+    // 지도 위의 마커와 오버레이는 버튼이라, 버튼을 길게 누른 것은 빈 지도를 누른 것으로 치지 않는다.
+    const isOnMarker = (target: EventTarget | null) => target instanceof Element && target.closest("button") !== null;
+    const onTouchStart = (event: TouchEvent) => {
+      cancel();
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || !touch || isOnMarker(event.target)) return;
+      start = { x: touch.clientX, y: touch.clientY };
+      timer = window.setTimeout(() => {
+        if (start) pressAt(start.x, start.y);
+        start = undefined;
+      }, LONG_PRESS_MS);
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!start || !touch || event.touches.length > 1 || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > LONG_PRESS_SLOP) cancel();
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+      // 안드로이드 크롬은 길게 누르면 터치 타이머와 contextmenu를 둘 다 보낸다.
+      if (isOnMarker(event.target) || Date.now() - firedAt < 1000) return;
+      pressAt(event.clientX, event.clientY);
+    };
+    container.addEventListener("touchstart", onTouchStart, { passive: true });
+    container.addEventListener("touchmove", onTouchMove, { passive: true });
+    container.addEventListener("touchend", cancel);
+    container.addEventListener("touchcancel", cancel);
+    container.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      cancel();
+      container.removeEventListener("touchstart", onTouchStart);
+      container.removeEventListener("touchmove", onTouchMove);
+      container.removeEventListener("touchend", cancel);
+      container.removeEventListener("touchcancel", cancel);
+      container.removeEventListener("contextmenu", onContextMenu);
+    };
+  }, [maps, map, isNative, pressLongRef]);
+  const reopenSpot = () => {
+    if (spot?.place) setSearchPicked(spot.place);
+  };
+
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
   const followMe = (at: ILatLng, level = FOCUS_LEVEL) => {
     followLevel.current = level;
@@ -1461,6 +1549,10 @@ export const MapPage = ({
       if (key === "me" || key === "partner") pressLive(key);
       return;
     }
+    if (kind === SPOT_LAYER) {
+      reopenSpot();
+      return;
+    }
     // 수단은 내 것이 도착했을 때만 눌러서 완주를 확인한다. 가는 중인 것은 앱이 눌린 것으로 알려 와도 아무 일도 하지 않는다.
     const trip = trips.find(candidate => candidate.id === key);
     if (trip?.fromMe && Date.now() + clockOffset >= Date.parse(trip.arrivesAt)) void claim(trip);
@@ -1484,7 +1576,8 @@ export const MapPage = ({
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
         {/* 카카오 지도가 안에서 쓰는 z-index가 뒤로 가기 버튼 위로 올라오지 않게 따로 쌓는다. */}
         {/* SDK가 이 요소의 position을 바꿔도 크기가 남게 absolute 대신 부모 크기를 그대로 받는다. */}
-        <div ref={containerRef} className="isolate size-full" />
+        {/* 길게 눌러 깃발 자리를 고를 때 iOS 사파리가 글자 고르기와 메뉴를 띄우지 않게 막는다. */}
+        <div ref={containerRef} className="isolate size-full select-none [-webkit-touch-callout:none]" />
         {notice && (
           <div data-map-block className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-paper px-6 text-center text-[0.9rem] text-muted">
             <p className="break-keep">{notice}</p>
@@ -1501,7 +1594,10 @@ export const MapPage = ({
             onOpen={openSearch}
             onClose={() => setSearchOpen(false)}
             query={searchQuery}
-            onQueryChange={setSearchQuery}
+            onQueryChange={query => {
+              setSearchQuery(query);
+              if (!query) setSpot(current => (current?.isPressed ? current : undefined));
+            }}
             inputRef={searchInputRef}
             barRef={backRef}
             places={places}
@@ -1510,6 +1606,7 @@ export const MapPage = ({
             onPick={place => {
               setPicked(undefined);
               setSearchPicked(place);
+              setSpot({ at: place, place, isPressed: false });
               zoomTo(place);
             }}
             onBack={goBack}
@@ -1794,6 +1891,7 @@ export const MapPage = ({
             onPress={() => pressCluster(cluster)}
           />
         ))}
+      {maps && map && !notice && spot && <SpotMarker maps={maps} map={map} at={spot.at} isPending={!spot.place} onPress={reopenSpot} />}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} onPress={() => pressLive("me")} />}
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} onPress={() => pressLive("partner")} />
@@ -1806,6 +1904,7 @@ export const MapPage = ({
           containerRef={containerRef}
           pins={lookedPins}
           hidesThread={hidesTravel}
+          spot={spot?.at}
           places={clusters.map(({ lead: place, others, at = place }) => ({
             id: place.key,
             lat: at.lat,
@@ -1836,6 +1935,7 @@ export const MapPage = ({
           onError={handleNativeError}
           onTap={handleNativeTap}
           onPress={handleNativePress}
+          onLongPress={at => void pressLong(at)}
           onUnfollow={() => setFollowedId(undefined)}
           onCamera={camera => {
             mapRotation.current = camera.rotation;
@@ -1859,7 +1959,10 @@ export const MapPage = ({
           onClose={() => setFoodDraft(undefined)}
           onShowPlace={showFood}
           // 지도에서 담거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.
-          onSaved={showFood}
+          onSaved={food => {
+            setSpot(undefined);
+            showFood(food);
+          }}
         />
       )}
       {bucketPlace && (
@@ -1870,7 +1973,10 @@ export const MapPage = ({
           initialPlace={bucketPlace.place}
           canAddFood={!bucketPlace.hasFood}
           onClose={() => setBucketPlace(undefined)}
-          onSaved={saved => void showBucketFlag(saved)}
+          onSaved={saved => {
+            setSpot(undefined);
+            void showBucketFlag(saved);
+          }}
         />
       )}
       {searchPicked && (
@@ -1891,11 +1997,18 @@ export const MapPage = ({
             setBucketPlace({ place, hasFood });
           }}
           onShow={showPlace}
-          onSearchAgain={() => {
+          onSearchAgain={
+            spot?.isPressed
+              ? undefined
+              : () => {
+                  setSearchPicked(undefined);
+                  openSearch();
+                }
+          }
+          onClose={() => {
             setSearchPicked(undefined);
-            openSearch();
+            if (spot?.isPressed) setSpot(undefined);
           }}
-          onClose={() => setSearchPicked(undefined)}
         />
       )}
       {shareStep === "confirm" && (
