@@ -65,6 +65,8 @@ func TestSuperPokeOncePerDayAndResetWithPoints(t *testing.T) {
 	}
 
 	// 한국 시간으로 날이 바뀌면 무료 한 번이 다시 생긴다.
+	// 찌른 알림이 뒤에서 a.Now를 읽어서, 끝나기를 기다린 뒤에 시계를 넘긴다.
+	a.Notifying.Wait()
 	now = now.Add(2 * time.Hour)
 	if got := getSuperPoke(t, a, me).Left; got != 1 {
 		t.Fatalf("left on next day = %d", got)
