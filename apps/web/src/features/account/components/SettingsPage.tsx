@@ -4,6 +4,8 @@ import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
 import { HAND_FONTS } from "@/shared/lib/fonts";
 import { POLICY_LINKS } from "@/shared/lib/links";
+import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
+import { usePatchNotes } from "@/features/patch-notes/queries";
 import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
 import { navigate } from "@/app/router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
@@ -432,7 +434,8 @@ export const SettingsPage = ({
           </span>
         </button>
       )}
-      <nav aria-label="정책과 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
+      <nav aria-label="패치노트와 정책, 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
+        <PatchNotesLink />
         {POLICY_LINKS.map(({ label, path }) => (
           <button
             key={path}
@@ -448,5 +451,27 @@ export const SettingsPage = ({
         ))}
       </nav>
     </main>
+  );
+};
+
+/** 패치노트로 가는 줄. 아직 안 본 패치노트가 있으면 푸터처럼 점을 단다 */
+const PatchNotesLink = () => {
+  const [seenDay] = useState(readPatchNotesSeen);
+  const unseen = hasUnseenPatch(seenDay, usePatchNotes().data ?? []);
+  return (
+    <button type="button" onClick={() => navigate("/patch-notes")} className="flex w-full items-center justify-between border-b border-line py-4 text-[0.9rem] hover:text-ink active:opacity-60">
+      <span className="flex items-center gap-1.5">
+        패치노트
+        {unseen && (
+          <>
+            <span aria-hidden className="size-1.5 rounded-full bg-thread" />
+            <span className="sr-only">새 소식 있음</span>
+          </>
+        )}
+      </span>
+      <span className="text-muted">
+        <ChevronIcon direction="right" />
+      </span>
+    </button>
   );
 };
