@@ -352,8 +352,8 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
       >
         <p className="break-keep text-muted">“{play.title}”{josa(play.title, "을", "를").slice(play.title.length)} 같이 본 날을 골라 주세요.</p>
         <DateInput aria-label="같이 본 날" value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
-        <div className="flex justify-end gap-2">
-          <Button variant="line" type="button" onClick={onClose}>
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" onClick={onClose}>
             취소
           </Button>
           <Button variant="primary" type="submit" disabled={seenOn === ""}>

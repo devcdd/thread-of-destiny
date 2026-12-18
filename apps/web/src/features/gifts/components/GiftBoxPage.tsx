@@ -192,8 +192,10 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
         {partnerName}님 캐릭터에 쌓여요. 쓴 선물은 선물함에서 사라지고 되돌릴 수 없어요. {partnerName}님에게는 알리지 않아요.
       </p>
       {applyGift.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{applyGift.error.message}</p>}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button onClick={onClose}>취소</Button>
+      <div className="mt-5 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
         <Button variant="primary" disabled={xp <= 0 || applyGift.isPending} onClick={use}>
           {applyGift.isPending ? "쓰는 중" : "쓰기"}
         </Button>

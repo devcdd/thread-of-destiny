@@ -152,8 +152,10 @@ const SendModal = ({
           : `${partnerName}님이 쓰면 애정 경험치가 ${formatNumber(item.xp ?? 0)} 쌓여요`}
       </p>
       {sendGift.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{sendGift.error.message}</p>}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button onClick={onClose}>취소</Button>
+      <div className="mt-5 flex justify-end gap-1">
+        <Button variant="ghost" onClick={onClose}>
+          취소
+        </Button>
         <Button variant="primary" disabled={left < 0 || sendGift.isPending} onClick={send}>
           {sendGift.isPending ? "보내는 중" : "선물 보내기"}
         </Button>
