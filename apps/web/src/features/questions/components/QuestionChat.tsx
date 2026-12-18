@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
+import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
 import { onColorOf } from "@/shared/lib/colors";
 import { formatDayLabel, formatTime } from "@/shared/lib/dates";
@@ -33,7 +34,9 @@ interface IQuestionChatProps {
 export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
   usePinnedScreen();
   const questionQuery = useQuestion(id);
-  const question = questionQuery.data;
+  // 보는 중에 만든 사람이 질문을 지우면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
+  const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
+  const question = isGone ? undefined : questionQuery.data;
   const sendMutation = useAddQuestionMessageMutation();
   const [text, setText] = useDraft(`chat.${id}`);
   const listRef = useRef<HTMLDivElement>(null);
@@ -84,7 +87,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
       </PageHeader>
       <div ref={listRef} className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6">
         {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
-        {!question && <LoadState query={questionQuery} />}
+        {isGone ? <p className="py-16 text-center text-muted">지워진 질문이에요.</p> : !question && <LoadState query={questionQuery} />}
         {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
         {question?.revealed && question.messages.length === 0 && (
           <p className="py-16 text-center text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>

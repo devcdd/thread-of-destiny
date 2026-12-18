@@ -24,6 +24,9 @@ const useStoreQuestion = () => {
   };
 };
 
+// 상대가 먼저 답하거나 질문을 지워서 막힌 응답. 지금 상태를 다시 받아 화면을 맞춘다.
+const isStale = (reason: Error) => reason instanceof ApiError && [403, 404, 409].includes(reason.status);
+
 /** 질문 화면에서 답하거나 바꾸는 동작들. 상대가 먼저 바꿔서 막혔으면 지금 상태를 다시 받는다 */
 const useQuestionActionMutation = <T extends { id: string }>(mutationFn: (variables: T) => Promise<IQuestion>) => {
   const client = useQueryClient();
@@ -32,9 +35,7 @@ const useQuestionActionMutation = <T extends { id: string }>(mutationFn: (variab
     mutationFn,
     onSuccess: store,
     onError: (reason, { id }) => {
-      if (reason instanceof ApiError && (reason.status === 409 || reason.status === 403)) {
-        void client.invalidateQueries({ queryKey: queryKeys.question(id) });
-      }
+      if (isStale(reason)) void client.invalidateQueries({ queryKey: queryKeys.question(id) });
     },
   });
 };
@@ -44,13 +45,8 @@ export const useCreateQuestionMutation = () => {
   return useMutation({ mutationFn: createQuestion, onSuccess: store });
 };
 
-export const useAddQuestionMessageMutation = () => {
-  const store = useStoreQuestion();
-  return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: string }) => addQuestionMessage(id, body),
-    onSuccess: store,
-  });
-};
+export const useAddQuestionMessageMutation = () =>
+  useQuestionActionMutation(({ id, body }: { id: string; body: string }) => addQuestionMessage(id, body));
 
 export const useAnswerQuestionMutation = () =>
   useQuestionActionMutation(({ id, answer }: { id: string; answer: Parameters<typeof answerQuestion>[1] }) => answerQuestion(id, answer));
@@ -80,9 +76,7 @@ export const useDeleteQuestionMutation = () => {
       void invalidate.questions();
     },
     onError: (reason, id) => {
-      if (reason instanceof ApiError && (reason.status === 409 || reason.status === 403)) {
-        void client.invalidateQueries({ queryKey: queryKeys.question(id) });
-      }
+      if (isStale(reason)) void client.invalidateQueries({ queryKey: queryKeys.question(id) });
     },
   });
 };

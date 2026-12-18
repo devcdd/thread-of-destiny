@@ -128,9 +128,9 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     </PageHeader>
   );
 
-  if (!question) {
-    // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다.
-    const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
+  // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
+  const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
+  if (!question || isGone) {
     return (
       <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
         {header(false)}
