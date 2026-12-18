@@ -280,7 +280,7 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Error(http.StatusConflict, "고치던 글이 다른 기기에서 지워졌어요")
 	case err == nil:
 		if !existing.Editable {
-			return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 고칠 수 있습니다")
+			return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 고칠 수 있어요")
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, answers_question = coalesce($4, answers_question), updated_at = now() where id = $1 returning `+entryCols,
 			existing.ID, text, marks, body.AnswersQuestion), u.ID)
@@ -295,7 +295,7 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 				return passErr
 			}
 			if passes.Left == 0 {
-				return httpx.Error(http.StatusForbidden, "지난 날짜 쓰기 이용권이 없습니다")
+				return httpx.Error(http.StatusForbidden, "지난 날짜 쓰기 이용권이 없어요")
 			}
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, marks, late, answers_question) values ($1, $2, $3, $4, $5, $6) returning `+entryCols,
@@ -360,10 +360,10 @@ func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) erro
 	defer tx.Rollback(ctx)
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2 for update`, u.ID, target), u.ID)
 	if err != nil {
-		return httpx.NotFound(err, "글을 찾지 못했습니다")
+		return httpx.NotFound(err, "글을 찾지 못했어요")
 	}
 	if !existing.Editable {
-		return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 지울 수 있습니다")
+		return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 지울 수 있어요")
 	}
 	rows, err := tx.Query(ctx, `select id::text from entry_photos where entry_id = $1`, existing.ID)
 	if err != nil {
@@ -511,7 +511,7 @@ func (a *Service) HandleAddComment(w http.ResponseWriter, r *http.Request) error
 		r.PathValue("id"), u.CoupleID, u.ID, text)
 	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
 	if err != nil {
-		return httpx.NotFound(err, "글을 찾지 못했습니다")
+		return httpx.NotFound(err, "글을 찾지 못했어요")
 	}
 	a.NotifyPartner(u, core.PushNote{Kind: core.PushComment, Title: u.Nickname + "님의 댓글", Body: core.Clip(text), Path: commentPath(entryDay, commentSide(entryAuthorID, u.ID), c.ID), Thread: "diary"})
 	return httpx.WriteJSON(w, http.StatusCreated, c)
@@ -534,7 +534,7 @@ func (a *Service) HandleUpdateComment(w http.ResponseWriter, r *http.Request) er
 		where id::text = $1 and user_id = $2 and voice_id is null
 		returning `+commentCols, r.PathValue("id"), core.CurrentUser(r).ID, text))
 	if err != nil {
-		return httpx.NotFound(err, "댓글을 찾지 못했습니다")
+		return httpx.NotFound(err, "댓글을 찾지 못했어요")
 	}
 	return httpx.WriteJSON(w, http.StatusOK, c)
 }
@@ -545,7 +545,7 @@ func (a *Service) HandleDeleteComment(w http.ResponseWriter, r *http.Request) er
 	err := a.DB.QueryRow(r.Context(), `delete from comments where id::text = $1 and user_id = $2 returning voice_id::text, voice_ext`,
 		r.PathValue("id"), core.CurrentUser(r).ID).Scan(&voiceID, &voiceExt)
 	if err != nil {
-		return httpx.NotFound(err, "댓글을 찾지 못했습니다")
+		return httpx.NotFound(err, "댓글을 찾지 못했어요")
 	}
 	if voiceID != nil && voiceExt != nil {
 		a.Media.RemoveVoiceFile(*voiceID, *voiceExt)

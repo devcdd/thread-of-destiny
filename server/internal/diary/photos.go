@@ -41,14 +41,14 @@ func (a *Service) myEditableEntry(ctx context.Context, q core.Queryer, entryID s
 	}
 	e, err := a.scanEntry(q.QueryRow(ctx, query, entryID, u.ID), u.ID)
 	if err != nil {
-		return e, httpx.NotFound(err, "내 글을 찾지 못했습니다")
+		return e, httpx.NotFound(err, "내 글을 찾지 못했어요")
 	}
 	allowed := e.Editable
 	if adding {
 		allowed = core.CanAddPhoto(e.CreatedAt, a.Now())
 	}
 	if !allowed {
-		return e, httpx.Error(http.StatusForbidden, "사진은 글을 쓴 날에만 더하거나 뺄 수 있습니다")
+		return e, httpx.Error(http.StatusForbidden, "사진은 글을 쓴 날에만 더하거나 뺄 수 있어요")
 	}
 	return e, nil
 }
@@ -120,7 +120,7 @@ func (a *Service) HandleDeletePhoto(w http.ResponseWriter, r *http.Request) erro
 	var id string
 	err = a.DB.QueryRow(ctx, `delete from entry_photos where id::text = $1 and entry_id = $2 returning id::text`, r.PathValue("photoId"), e.ID).Scan(&id)
 	if err != nil {
-		return httpx.NotFound(err, "사진을 찾지 못했습니다")
+		return httpx.NotFound(err, "사진을 찾지 못했어요")
 	}
 	a.Media.RemovePhotoFiles(id)
 	return a.respondEntry(w, r, e)

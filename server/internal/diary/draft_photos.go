@@ -29,7 +29,7 @@ const (
 )
 
 var (
-	errTooManyPhotos  = fmt.Errorf("사진은 하루에 %d장까지 올릴 수 있습니다", PhotosPerEntry)
+	errTooManyPhotos  = fmt.Errorf("사진은 하루에 %d장까지 올릴 수 있어요", PhotosPerEntry)
 	errDraftPhotoGone = errors.New("올려 둔 사진을 찾지 못했어요. 그 사진을 빼고 다시 골라 주세요")
 )
 
@@ -132,7 +132,7 @@ func (a *Service) HandleDeleteDraftPhoto(w http.ResponseWriter, r *http.Request)
 	err = a.DB.QueryRow(r.Context(), `delete from draft_photos where id::text = $1 and user_id = $2 and day = $3 returning id::text`,
 		r.PathValue("photoId"), core.CurrentUser(r).ID, target).Scan(&id)
 	if err != nil {
-		return httpx.NotFound(err, "사진을 찾지 못했습니다")
+		return httpx.NotFound(err, "사진을 찾지 못했어요")
 	}
 	a.Media.RemovePhotoFiles(id)
 	return httpx.NoContent(w)

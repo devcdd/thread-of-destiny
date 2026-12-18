@@ -64,11 +64,11 @@ func (a *Service) HandleAddVoiceComment(w http.ResponseWriter, r *http.Request) 
 	u := core.CurrentUser(r)
 	ms, err := strconv.Atoi(r.URL.Query().Get("ms"))
 	if err != nil || ms <= 0 || ms > voiceMaxMs {
-		return httpx.Error(http.StatusBadRequest, "녹음 길이가 맞지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "녹음 길이가 맞지 않아요")
 	}
 	wave, err := parseVoiceWave(r.URL.Query().Get("wave"))
 	if err != nil {
-		return httpx.Error(http.StatusBadRequest, "녹음 파형이 맞지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "녹음 파형이 맞지 않아요")
 	}
 	// 2MB를 다 받은 뒤에 막으면 아까워서, 우리 둘의 글인지 먼저 본다.
 	var exists bool
@@ -77,20 +77,20 @@ func (a *Service) HandleAddVoiceComment(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 	if !exists {
-		return httpx.Error(http.StatusNotFound, "글을 찾지 못했습니다")
+		return httpx.Error(http.StatusNotFound, "글을 찾지 못했어요")
 	}
 
 	var buf bytes.Buffer
 	_, err = buf.ReadFrom(http.MaxBytesReader(w, r.Body, voiceMaxBytes))
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return httpx.Error(http.StatusRequestEntityTooLarge, fmt.Sprintf("음성 댓글은 %dMB까지 올릴 수 있습니다", voiceMaxBytes>>20))
+		return httpx.Error(http.StatusRequestEntityTooLarge, fmt.Sprintf("음성 댓글은 %dMB까지 올릴 수 있어요", voiceMaxBytes>>20))
 	}
 	if err != nil {
-		return httpx.Error(http.StatusBadRequest, "녹음을 받지 못했습니다. 다시 보내 주세요")
+		return httpx.Error(http.StatusBadRequest, "녹음을 받지 못했어요. 다시 보내 주세요")
 	}
 	ext, ok := SniffVoice(buf.Bytes())
 	if !ok {
-		return httpx.Error(http.StatusUnsupportedMediaType, "이 형식의 녹음은 올릴 수 없습니다")
+		return httpx.Error(http.StatusUnsupportedMediaType, "이 형식의 녹음은 올릴 수 없어요")
 	}
 
 	tx, err := a.DB.Begin(ctx)
@@ -112,7 +112,7 @@ func (a *Service) HandleAddVoiceComment(w http.ResponseWriter, r *http.Request) 
 		r.PathValue("id"), u.CoupleID, u.ID, ms, ext, wave)
 	c, err = scanCommentWith(row, &entryDay, &entryAuthorID)
 	if err != nil {
-		return httpx.NotFound(err, "글을 찾지 못했습니다")
+		return httpx.NotFound(err, "글을 찾지 못했어요")
 	}
 	// 파일을 다 쓴 뒤에 커밋한다. 커밋이 실패하면 파일은 지우고, 그 사이 서버가 꺼져 남은 파일은 정리 작업이 지운다.
 	id := c.voiceID

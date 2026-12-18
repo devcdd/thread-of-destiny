@@ -151,7 +151,7 @@ func readWho(r *http.Request) (string, error) {
 	case "", "mine", "partner":
 		return who, nil
 	}
-	return "", httpx.Error(http.StatusBadRequest, "who는 mine이나 partner여야 합니다")
+	return "", httpx.Error(http.StatusBadRequest, "who는 mine이나 partner여야 해요")
 }
 
 // readOffset은 ?offset=을 읽는다. 없으면 0이고, 잘못됐으면 400이다.
@@ -162,7 +162,7 @@ func readOffset(r *http.Request) (int, error) {
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 0 {
-		return 0, httpx.Error(http.StatusBadRequest, "offset은 0 이상의 정수여야 합니다")
+		return 0, httpx.Error(http.StatusBadRequest, "offset은 0 이상의 정수여야 해요")
 	}
 	return n, nil
 }

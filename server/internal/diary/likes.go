@@ -32,7 +32,7 @@ func (a *Service) HandleAddLikes(w http.ResponseWriter, r *http.Request) error {
 		Count int `json:"count"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.Count < 1 || body.Count > likesPerRequestMax {
-		return httpx.Error(http.StatusBadRequest, "좋아요 수가 올바르지 않습니다")
+		return httpx.Error(http.StatusBadRequest, "하트 수가 올바르지 않아요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -43,10 +43,10 @@ func (a *Service) HandleAddLikes(w http.ResponseWriter, r *http.Request) error {
 	err := a.DB.QueryRow(ctx, `select e.user_id::text, e.day from entries e join users w on w.id = e.user_id
 		where e.id::text = $1 and w.couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&authorID, &entryDay)
 	if err != nil {
-		return httpx.NotFound(err, "글을 찾지 못했습니다")
+		return httpx.NotFound(err, "글을 찾지 못했어요")
 	}
 	if authorID == u.ID {
-		return httpx.Error(http.StatusBadRequest, "내 글에는 좋아요를 누를 수 없어요")
+		return httpx.Error(http.StatusBadRequest, "내 글에는 하트를 누를 수 없어요")
 	}
 	e := entry{ID: r.PathValue("id")}
 	if _, err := a.DB.Exec(ctx, `insert into entry_likes (entry_id, user_id, count) values ($1, $2, $3)
@@ -74,10 +74,10 @@ func (a *Service) HandleLikeComment(w http.ResponseWriter, r *http.Request) erro
 	err := a.DB.QueryRow(ctx, `select c.user_id::text from comments c join users w on w.id = c.user_id
 		where c.id::text = $1 and w.couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&authorID)
 	if err != nil {
-		return httpx.NotFound(err, "댓글을 찾지 못했습니다")
+		return httpx.NotFound(err, "댓글을 찾지 못했어요")
 	}
 	if authorID == u.ID {
-		return httpx.Error(http.StatusBadRequest, "내 댓글에는 좋아요를 누를 수 없어요")
+		return httpx.Error(http.StatusBadRequest, "내 댓글에는 하트를 누를 수 없어요")
 	}
 	if _, err := a.DB.Exec(ctx, `insert into comment_likes (comment_id, user_id) values ($1, $2) on conflict do nothing`,
 		r.PathValue("id"), u.ID); err != nil {
