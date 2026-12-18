@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { josa } from "@/shared/lib/josa";
+import { errorText } from "@/shared/lib/errorText";
 import { usePokeStyle } from "@/shared/lib/settings";
+import { SuperPokeResetBuyModal } from "@/features/gifts/components/PassShop";
 import { useGifts } from "@/features/gifts/queries";
 import { useSuperPoke } from "@/features/poke/queries";
-import { useBuySuperPokeResetMutation, useSendSuperPokeMutation } from "@/features/poke/mutations";
+import { useSendSuperPokeMutation } from "@/features/poke/mutations";
 import { SUPER_POKE_MAX } from "@/features/poke/superPoke";
 import { PokePad } from "./PokePad";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, Modal } from "@/shared/ui/ui";
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const tierHint = (count: number) => {
   if (count >= SUPER_POKE_MAX) return "가득 찼어요! 5초 동안 엄청 흔들려요";
@@ -28,7 +28,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
   const superPoke = useSuperPoke().data;
   const points = useGifts().data?.points;
   const send = useSendSuperPokeMutation();
-  const buyReset = useBuySuperPokeResetMutation();
+  const [isBuyingReset, setIsBuyingReset] = useState(false);
   const left = superPoke?.left ?? 0;
   const resetPrice = superPoke?.resetPrice ?? 0;
   const isUsedUp = superPoke !== undefined && left === 0;
@@ -43,14 +43,9 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
       onError: error => toast(errorText(error), "error"),
     });
 
-  const buy = () =>
-    buyReset.mutate(undefined, {
-      onSuccess: () => toast("초기화권을 써서 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요", "success"),
-      onError: error => toast(errorText(error), "error"),
-    });
-
   return (
-    <Modal label={`${partnerName} 슈퍼 찌르기`} title={`${josa(partnerName, "을", "를")} 슈퍼 찔러 볼까요?`} onClose={onClose}>
+    // 꾹 눌러 모은 횟수는 보내기 전에 닫으면 사라져서, 모으는 중에는 바깥을 눌러도 닫히지 않고 닫기는 버릴지 묻는다.
+    <Modal label={`${partnerName} 슈퍼 찌르기`} title={`${josa(partnerName, "을", "를")} 슈퍼 찔러 볼까요?`} onClose={onClose} isDirty={count > 0}>
       <div className="flex flex-col items-center gap-3 pb-1">
         <PokePad
           label={`${partnerName} 슈퍼 찌르기`}
@@ -71,13 +66,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
             : "모은 만큼 보내기를 눌러야 전해져요. 앱을 꺼 두었어도 다음에 열면 흔들려요."}
         </p>
         {isUsedUp ? (
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={buyReset.isPending || points === undefined || points < resetPrice}
-            onClick={buy}
-          >
+          <Button variant="primary" size="lg" className="w-full" onClick={() => setIsBuyingReset(true)}>
             초기화권 사기 (실타래 {resetPrice})
           </Button>
         ) : (
@@ -91,6 +80,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
           </div>
         )}
       </div>
+      {isBuyingReset && <SuperPokeResetBuyModal onClose={() => setIsBuyingReset(false)} />}
     </Modal>
   );
 };
