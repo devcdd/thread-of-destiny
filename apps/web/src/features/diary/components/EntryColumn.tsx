@@ -224,12 +224,13 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
 
   return (
     <li id={commentElementId(comment.id)} className="text-[0.9rem] leading-snug">
-      {/* 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. 끄는 것은 하트 버튼으로만 한다. */}
+      {/* 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. 끄는 것은 하트 버튼으로만 한다.
+          본문은 길게 눌러 글자를 고를 수 있다. 길게 누르면 앞 탭과 300ms 넘게 떨어져서 두 번 톡톡으로 세지 않는다. */}
       <div className={cx("flex items-start gap-2", !isMine && "touch-manipulation")} {...(!isMine && doubleTap)}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center text-[0.75rem] text-muted">
             <p className="min-w-0">
-              <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
+              <span className="text-[0.9rem] font-bold select-text" style={{ color: inkOf(author.color) }}>
                 {author.name}
               </span>
               {" · "}
@@ -249,7 +250,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
               className="mt-1 max-w-64"
             />
           ) : (
-            <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap">{comment.body}</p>
+            <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap select-text">{comment.body}</p>
           )}
         </div>
         <CommentLikeButton like={like} canLike={!isMine} />
@@ -497,7 +498,7 @@ export const EntryColumn = ({
             <p className="leading-snug font-bold break-keep">{question}</p>
           </div>
         )}
-        <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
+        <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
         <PhotoGrid photos={entry.photos} />
         {hasEditDraft && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">

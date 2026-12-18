@@ -145,7 +145,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
 
   const toast = useToast();
   const swipeDay = useHorizontalSwipe(isPrev => {
-    if (!couple) return;
+    // 글이나 댓글을 길게 눌러 고른 뒤 손잡이를 옆으로 끈 것은 넘기지 않는다.
+    if (!couple || window.getSelection()?.toString()) return;
     if (isPrev ? selected <= couple.startedOn : selected >= today) {
       haptic("light");
       return;
