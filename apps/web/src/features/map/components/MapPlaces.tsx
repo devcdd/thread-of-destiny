@@ -7,7 +7,7 @@ import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FLAG_MARK_LABELS } from "./MapFlags";
@@ -96,52 +96,112 @@ export const PlaceBadge = ({ place, color, isSmall = false }: { place: IMapPlace
   );
 };
 
-/** 깃발 카드에 붙은 먹도감 음식과 버킷리스트 한 줄. 둘이 나란히 놓여서 높이와 아이콘 자리를 같은 틀로 맞춘다 */
-const PlaceLinkRow = ({ thumb, title, detail, onOpen }: { thumb: ReactNode; title: string; detail: string; onOpen: () => void }) => (
-  <button type="button" onClick={onOpen} className="flex w-full items-center gap-2 rounded-xl bg-paper py-1.5 pr-1.5 pl-1.5 text-left text-[0.85rem] active:opacity-60">
-    {thumb}
-    <span className="min-w-0 flex-1 leading-tight">
-      <span className="block truncate font-bold">{title}</span>
-      <span className="mt-0.5 block truncate text-[0.75rem] text-muted">{detail}</span>
-    </span>
-    <span className="shrink-0 text-muted">
-      <ChevronIcon direction="right" />
-    </span>
-  </button>
-);
-
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-const LinkIcon = ({ children }: { children: ReactNode }) => <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fff6ec]">{children}</span>;
+const LinkIcon = ({ children }: { children: ReactNode }) => <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#fff6ec]">{children}</span>;
 
-const FoodRow = ({ food, today, onOpen }: { food: TPlacedFood; today: string; onOpen: () => void }) => (
-  <PlaceLinkRow
-    thumb={
-      food.photo ? (
-        <img src={food.photo.thumbUrl} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
-      ) : (
-        <LinkIcon>
-          <FoodBookIcon className="size-7" />
-        </LinkIcon>
-      )
-    }
-    title={food.name}
-    detail={food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음"}
-    onOpen={onOpen}
-  />
-);
+interface ILinkedItem {
+  key: string;
+  title: string;
+  detail: string;
+  /** 지난 일정처럼 흐리게 둘 것 */
+  isDim?: boolean;
+  onOpen: () => void;
+}
 
-const ScheduleRow = ({ schedule }: { schedule: TPlacedSchedule }) => (
-  <PlaceLinkRow
-    thumb={
-      <LinkIcon>
-        <ScheduleDoodleIcon className="size-7" />
-      </LinkIcon>
-    }
-    title={schedule.title}
-    detail={`${formatDayLabel(schedule.startsOn)} 일정${schedule.repeat ? " · 반복" : ""}`}
-    onOpen={() => navigate(`/calendar?day=${schedule.startsOn}`)}
-  />
-);
+interface ILinkedGroup {
+  kind: "schedule" | "food" | "bucket";
+  label: string;
+  Icon: TIcon;
+  items: ILinkedItem[];
+}
+
+/** 이 자리에 붙은 것을 종류별로 묶는다. 한 일정의 장소 둘이 이 자리에 같이 있어도 일정은 한 번만 넣는다 */
+const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPlacedFood) => void): ILinkedGroup[] => {
+  const schedules = [...new Map(place.schedules.map(schedule => [schedule.id, schedule])).values()];
+  const groups: ILinkedGroup[] = [
+    {
+      kind: "schedule",
+      label: "일정",
+      Icon: ScheduleDoodleIcon,
+      items: schedules.map(schedule => ({
+        key: schedule.id,
+        title: schedule.title,
+        detail: `${formatDayLabel(schedule.startsOn)}${schedule.repeat ? " · 반복" : ""}`,
+        isDim: !schedule.repeat && schedule.endsOn < today,
+        onOpen: () => navigate(`/calendar?day=${schedule.startsOn}`),
+      })),
+    },
+    {
+      kind: "food",
+      label: "먹도감",
+      Icon: FoodBookIcon,
+      items: place.foods.map(food => ({
+        key: food.id,
+        title: food.name,
+        detail: food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음",
+        onOpen: () => onOpenFood(food),
+      })),
+    },
+    {
+      kind: "bucket",
+      label: "버킷리스트",
+      Icon: BucketIcon,
+      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: "", onOpen: () => navigate("/decide/bucket") })),
+    },
+  ];
+  return groups.filter(group => group.items.length > 0);
+};
+
+/** 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기만 두고 누르면 그 종류만 편다 */
+const LinkedGroups = ({ groups }: { groups: ILinkedGroup[] }) => {
+  const [openKinds, setOpenKinds] = useState<ILinkedGroup["kind"][]>([]);
+  return (
+    <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
+      {groups.map(({ kind, label, Icon, items }) => {
+        const isOpen = openKinds.includes(kind);
+        return (
+          <div key={kind} className="border-t border-line first:border-t-0">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-label={`${label} ${items.length}개`}
+              onClick={() => setOpenKinds(kinds => (isOpen ? kinds.filter(each => each !== kind) : [...kinds, kind]))}
+              className="flex min-h-11 w-full items-center gap-2 px-2.5 text-left active:bg-paper"
+            >
+              <LinkIcon>
+                <Icon className="size-5" />
+              </LinkIcon>
+              <span className="shrink-0 rounded-full bg-paper px-1.5 text-[0.75rem] leading-5 font-bold tabular-nums">{items.length}</span>
+              <span className="min-w-0 flex-1 truncate text-[0.85rem] text-muted">{isOpen ? "" : items.map(item => item.title).join(", ")}</span>
+              <span className={cx("shrink-0 text-muted transition-transform", isOpen && "rotate-90")}>
+                <ChevronIcon direction="right" />
+              </span>
+            </button>
+            {isOpen && (
+              <ul className="flex flex-col pr-1.5 pb-1.5 pl-10">
+                {items.map(item => (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      onClick={item.onOpen}
+                      className={cx("flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left active:bg-paper", item.isDim && "opacity-55")}
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[0.85rem] font-bold">{item.title}</span>
+                      {item.detail && <span className="shrink-0 text-[0.75rem] text-muted">{item.detail}</span>}
+                      <span className="shrink-0 text-muted">
+                        <ChevronIcon direction="right" />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.schedules.length > 0 || place.buckets.length > 0;
 
@@ -316,6 +376,7 @@ const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove,
   const canAddBucket = !flag?.bucket;
   // 이미 담은 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
   const canAddFood = place.foods.length === 0;
+  const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
   return (
     <>
       <Modal label={`${name} 고치기`} title="깃발 고치기" onClose={onClose}>
@@ -411,29 +472,7 @@ const PlaceEditor = ({ place, color, today, onRename, onMemo, onMarks, onRemove,
             </span>
           </form>
         )}
-        {(place.foods.length > 0 || place.schedules.length > 0 || place.buckets.length > 0) && (
-          <div className="mt-2.5 flex flex-col gap-1.5">
-            {place.foods.map(food => (
-              <FoodRow key={food.id} food={food} today={today} onOpen={() => onOpenFood(food)} />
-            ))}
-            {place.schedules.map(schedule => (
-              <ScheduleRow key={schedule.placeId} schedule={schedule} />
-            ))}
-            {place.buckets.map(bucket => (
-              <PlaceLinkRow
-                key={bucket.id}
-                thumb={
-                  <LinkIcon>
-                    <BucketIcon className="size-7" />
-                  </LinkIcon>
-                }
-                title={bucket.title}
-                detail="버킷리스트"
-                onOpen={() => navigate("/decide/bucket")}
-              />
-            ))}
-          </div>
-        )}
+        {linkedGroups.length > 0 && <LinkedGroups groups={linkedGroups} />}
         <div role="group" aria-label="깃발 표시" className="mt-2.5 grid grid-cols-3 gap-1.5">
           {FLAG_MARKS.map(mark => {
             const Icon = FLAG_MARK_ICONS[mark];
