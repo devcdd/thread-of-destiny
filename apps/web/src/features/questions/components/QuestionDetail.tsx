@@ -25,7 +25,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
-import { revealHintOf } from "@/features/questions/questionStatus";
+import { resultOf, revealHintOf } from "@/features/questions/questionStatus";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 
@@ -169,6 +169,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
   const waitingText = revealHintOf(q, partner.nickname);
+  const result = resultOf(q);
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -347,6 +348,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           </div>
         )}
 
+        {result && <p className={cx("mt-4 text-center text-[1.05rem] font-bold break-keep", result.isMatched && "text-thread")}>{result.text}</p>}
         {!q.canChange && (
           <p className="mt-4 border-t border-dashed border-line pt-3 text-[0.9rem] break-keep text-muted">서로 답을 확인해서 이제 바꿀 수 없어요.</p>
         )}
@@ -399,7 +401,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         </Button>
       </div>
 
-      {q.mode === "together" && (
+      {/* 각자 답하기는 답이 열린 뒤에야 서로의 답을 두고 이야기할 수 있다. 같이 정하기는 늘 열려 있다. */}
+      {q.revealed && (
         <button
           type="button"
           onClick={() => navigate(`/decide/${q.id}/chat`)}

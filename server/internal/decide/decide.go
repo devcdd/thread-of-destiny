@@ -28,6 +28,8 @@ type questionSummary struct {
 	MessageCount int        `json:"messageCount"`
 	PinnedAt     *time.Time `json:"pinnedAt"`
 	ArchivedAt   *time.Time `json:"archivedAt"`
+	// 고르기 질문에 둘 다 답했을 때만 있다. 같은 선택지를 골랐으면 true다. 각자 답하기도 둘 다 답하면 답이 열려서 알려도 된다.
+	Matched *bool `json:"matched"`
 }
 
 type questionOption struct {
@@ -69,13 +71,20 @@ const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.c
 	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id <> $1),
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
-	q.pinned_at, q.archived_at`
+	q.pinned_at, q.archived_at,
+	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id)`
 
 func scanSummary(row pgx.Row) (questionSummary, error) {
-	var s questionSummary
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt)
+	var (
+		s       questionSummary
+		matched bool
+	)
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched)
 	if s.MineAnswered {
 		s.PokedAt = nil
+	}
+	if s.Kind == "choice" && s.MineAnswered && s.PartnerAnswered {
+		s.Matched = &matched
 	}
 	return s, err
 }
@@ -504,7 +513,7 @@ func (a *Service) HandleAddOption(w http.ResponseWriter, r *http.Request) error 
 	})
 }
 
-// POST /api/questions/{id}/messages — 같이 정하기 질문 안의 채팅이다. 일반 채팅은 두지 않는다.
+// POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 일반 채팅은 두지 않는다.
 func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Body string `json:"body"`
@@ -514,8 +523,9 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 	}
 	u := core.CurrentUser(r)
 	return a.withQuestion(w, r, func(d questionDetail) error {
-		if d.Mode != "together" {
-			return httpx.Error(http.StatusBadRequest, "같이 정하기 질문에서만 대화할 수 있어요")
+		// 각자 답하기는 열리기 전에 대화하면 서로의 답을 묻고 답할 수 있어서 막는다. 같이 정하기는 늘 열려 있다.
+		if !d.Revealed {
+			return httpx.Error(http.StatusBadRequest, "서로의 답이 열린 뒤에 대화할 수 있어요")
 		}
 		text, err := core.CleanBody(body.Body, messageMaxRunes)
 		if err != nil {

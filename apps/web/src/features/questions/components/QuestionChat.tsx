@@ -17,7 +17,7 @@ interface IQuestionChatProps {
   colors: { mine: string; partner: string };
 }
 
-/** 같이 정하기 질문의 대화. 질문 화면의 "대화 더 나누기"로 들어온다 */
+/** 질문 안의 대화. 같이 정하기와 답이 열린 각자 답하기에서 질문 화면의 "대화 더 나누기"로 들어온다 */
 export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
@@ -59,10 +59,8 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
         </button>
       </PageHeader>
 
-      {question && question.mode !== "together" && (
-        <p className="py-16 text-center text-muted">같이 정하기 질문에서만 대화할 수 있어요.</p>
-      )}
-      {question?.mode === "together" && question.messages.length === 0 && (
+      {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
+      {question?.revealed && question.messages.length === 0 && (
         <p className="py-16 text-center text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>
       )}
       <ul className="mt-2 flex flex-col gap-1.5">
@@ -87,7 +85,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
       </ul>
       {error && <p className="mt-3 text-center text-[0.9rem] text-thread">{error}</p>}
 
-      {question?.mode === "together" && (
+      {question?.revealed && (
         <form
           onSubmit={event => {
             event.preventDefault();

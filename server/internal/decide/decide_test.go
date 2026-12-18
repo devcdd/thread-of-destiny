@@ -149,3 +149,38 @@ func TestCreateQuestionWithMyAnswer(t *testing.T) {
 		t.Fatalf("직접 쓰기 질문은 답 없이 만든다: %d %+v", code, text)
 	}
 }
+
+func TestMatchedAnswersAndChatAfterReveal(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"커플템","kind":"choice","mode":"each","options":["반지","목걸이"],"answer":"반지"}`)
+	if q.Matched != nil {
+		t.Fatal("한 사람만 답했으면 같은지 알리지 않아야 한다")
+	}
+	if code, _ := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"뭐 골랐어?"}`); code != http.StatusBadRequest {
+		t.Fatalf("각자 답하기는 답이 열리기 전에 대화할 수 없어야 한다: %d", code)
+	}
+
+	code, both := call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, fmt.Sprintf(`{"optionId":%q}`, optionID(t, q, "반지")))
+	if code != http.StatusOK || both.Matched == nil || !*both.Matched {
+		t.Fatalf("같은 걸 골랐으면 matched가 true여야 한다: %d %+v", code, both.Matched)
+	}
+	if code, _ := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"역시 반지지"}`); code != http.StatusOK {
+		t.Fatalf("답이 열린 각자 답하기는 대화할 수 있어야 한다: %d", code)
+	}
+
+	_, split := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"],"answer":"파스타"}`)
+	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, split.ID, fmt.Sprintf(`{"optionId":%q}`, optionID(t, split, "초밥")))
+	for _, s := range listQuestions(t, a, me) {
+		if s.ID == split.ID && (s.Matched == nil || *s.Matched) {
+			t.Fatalf("다른 걸 골랐으면 목록에서 matched가 false여야 한다: %+v", s.Matched)
+		}
+	}
+
+	_, text := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여행","kind":"text","mode":"together"}`)
+	call(t, a.HandleAnswerQuestion, me, http.MethodPut, text.ID, `{"body":"제주"}`)
+	if _, answered := call(t, a.HandleAnswerQuestion, partner, http.MethodPut, text.ID, `{"body":"제주"}`); answered.Matched != nil {
+		t.Fatal("직접 쓰기 질문은 같은지 알리지 않아야 한다")
+	}
+}

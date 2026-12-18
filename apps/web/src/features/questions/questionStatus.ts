@@ -1,5 +1,5 @@
 import { josa } from "@/shared/lib/josa";
-import type { IQuestion } from "./api";
+import type { IQuestion, IQuestionSummary } from "./api";
 
 type TRevealState = Pick<IQuestion, "mode" | "revealed" | "mineAnswered" | "partnerAnswered">;
 
@@ -9,4 +9,24 @@ export const revealHintOf = (q: TRevealState, partnerName: string) => {
   if (!q.mineAnswered && !q.partnerAnswered) return "둘 다 답하면 서로의 답이 열려요.";
   if (!q.mineAnswered) return "답하면 서로의 답이 열리고, 그 뒤에는 바꿀 수 없어요.";
   return `${josa(partnerName, "이", "가")} 답하면 서로의 답이 열려요.`;
+};
+
+/** 목록 카드에 붙는 상태. 내가 답할 차례면 눈에 띄게 칠한다 */
+export const listStatusOf = (q: Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "matched">, partnerName: string) => {
+  if (q.mineAnswered && q.partnerAnswered) {
+    if (q.matched === true) return { text: "둘 다 같은 걸 골랐어요", tone: "text-thread" };
+    if (q.matched === false) return { text: "답이 갈렸어요", tone: "text-muted" };
+    return { text: "둘 다 답했어요", tone: "text-muted" };
+  }
+  if (q.mineAnswered) return { text: `${partnerName}의 답을 기다려요`, tone: "text-muted" };
+  return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
+};
+
+/** 고르기 질문의 두 답이 보이면 같은 걸 골랐는지 한 줄로 알린다 */
+export const resultOf = (q: Pick<IQuestion, "kind" | "options" | "mine" | "partner">) => {
+  const mine = q.mine?.optionId;
+  if (q.kind !== "choice" || !mine || !q.partner?.optionId) return undefined;
+  if (mine !== q.partner.optionId) return { text: "답이 갈렸어요", isMatched: false };
+  const label = q.options.find(option => option.id === mine)?.label;
+  return { text: label ? `둘 다 ${josa(label, "을", "를")} 골랐어요!` : "둘 다 같은 걸 골랐어요!", isMatched: true };
 };

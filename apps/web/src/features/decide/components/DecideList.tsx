@@ -1,17 +1,11 @@
 import { useEffect, useState } from "react";
-import type { IQuestionSummary } from "@/features/questions/api";
 import { useQuestions } from "@/features/questions/queries";
+import { listStatusOf } from "@/features/questions/questionStatus";
 import { navigate } from "@/app/router";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Button, cx, PersonDots, PinIcon } from "@/shared/ui/ui";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
-
-const statusOf = (q: IQuestionSummary, partnerName: string) => {
-  if (q.mineAnswered && q.partnerAnswered) return { text: "둘 다 답했어요", tone: "text-muted" };
-  if (q.mineAnswered) return { text: `${partnerName}의 답을 기다려요`, tone: "text-muted" };
-  return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
-};
 
 const TABS = [
   { archived: false, label: "진행 중", path: "/decide" },
@@ -83,7 +77,7 @@ export const DecideList = ({
       )}
       <ul className="mt-3 flex flex-col gap-2.5">
         {questions?.map(q => {
-          const status = statusOf(q, partnerName);
+          const status = listStatusOf(q, partnerName);
           return (
             <li key={q.id}>
               <button

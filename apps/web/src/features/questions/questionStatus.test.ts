@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { revealHintOf } from "./questionStatus";
+import type { IQuestionAnswer } from "./api";
+import { listStatusOf, resultOf, revealHintOf } from "./questionStatus";
 
 describe("revealHintOf", () => {
   const each = { mode: "each" as const, revealed: false, mineAnswered: false, partnerAnswered: false };
@@ -19,5 +20,39 @@ describe("revealHintOf", () => {
   it("같이 정하기와 이미 열린 질문은 알리지 않는다", () => {
     expect(revealHintOf({ ...each, mode: "together" }, "서연")).toBeUndefined();
     expect(revealHintOf({ ...each, mineAnswered: true, partnerAnswered: true, revealed: true }, "서연")).toBeUndefined();
+  });
+});
+
+describe("listStatusOf", () => {
+  it("둘 다 답한 고르기 질문은 같은지 갈렸는지 알린다", () => {
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: true }, "서연").text).toBe("둘 다 같은 걸 골랐어요");
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: false }, "서연").text).toBe("답이 갈렸어요");
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: null }, "서연").text).toBe("둘 다 답했어요");
+  });
+
+  it("누구 답을 기다리는지 알린다", () => {
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: false }, "서연").text).toBe("서연의 답을 기다려요");
+    expect(listStatusOf({ mineAnswered: false, partnerAnswered: true }, "서연").text).toBe("내 답을 기다려요");
+  });
+});
+
+describe("resultOf", () => {
+  const answer = (optionId: string): IQuestionAnswer => ({ optionId, body: null, updatedAt: "2026-12-19T00:00:00Z" });
+  const options = [
+    { id: "o1", label: "반지", authorId: "a" },
+    { id: "o2", label: "목걸이", authorId: "a" },
+  ];
+
+  it("같은 걸 골랐으면 그 선택지를 넣어 알린다", () => {
+    expect(resultOf({ kind: "choice", options, mine: answer("o2"), partner: answer("o2") })).toEqual({ text: "둘 다 목걸이를 골랐어요!", isMatched: true });
+  });
+
+  it("다르면 갈렸다고 알린다", () => {
+    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: answer("o2") })?.text).toBe("답이 갈렸어요");
+  });
+
+  it("상대 답이 아직 안 보이거나 직접 쓰기면 알리지 않는다", () => {
+    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: null })).toBeUndefined();
+    expect(resultOf({ kind: "text", options: [], mine: answer("o1"), partner: answer("o1") })).toBeUndefined();
   });
 });

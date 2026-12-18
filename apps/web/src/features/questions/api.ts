@@ -19,6 +19,8 @@ export interface IQuestionSummary {
   pinnedAt: string | null;
   /** 보관한 질문은 보관함에만 나온다. 보관하면 고정은 풀린다 */
   archivedAt: string | null;
+  /** 고르기 질문에 둘 다 답했을 때만 있고, 같은 걸 골랐으면 true다. 예전 서버는 보내지 않는다 */
+  matched?: boolean | null;
 }
 
 export interface IQuestionAnswer {
