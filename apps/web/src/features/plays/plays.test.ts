@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { IPlayItem, TPlayCategory } from "./api";
 import {
   arrangePlays,
@@ -8,6 +8,8 @@ import {
   countThisYear,
   filterPlays,
   filterPlaysBySeen,
+  lastNewPlaySeen,
+  rememberNewPlaySeen,
   togglePlayCategory,
   numberPlays,
   searchPlays,
@@ -92,6 +94,20 @@ describe("놀도감", () => {
     expect(searchPlays(items, "둠스 데이").map(item => item.title)).toEqual(["어벤져스: 둠스데이"]);
     expect(searchPlays(items, "샤롯데").map(item => item.title)).toEqual(["레미제라블"]);
     expect(searchPlays(items, " ")).toHaveLength(5);
+  });
+
+  it("새 항목은 처음에 봤어요를 켜고, 그 뒤로는 마지막으로 추가한 값을 따른다", () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
+    try {
+      expect(lastNewPlaySeen()).toBe(true);
+      rememberNewPlaySeen(false);
+      expect(lastNewPlaySeen()).toBe(false);
+      rememberNewPlaySeen(true);
+      expect(lastNewPlaySeen()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("제목의 공백을 서버처럼 한 칸으로 줄인다", () => {

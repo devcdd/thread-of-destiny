@@ -1,3 +1,4 @@
+import { storage } from "@/shared/lib/storage";
 import type { IPlayItem, TPlayCategory } from "./api";
 
 /** 편집 화면과 위쪽 태그에 보이는 순서. server/internal/play/play.go의 PlayCategories와 같다 */
@@ -93,6 +94,13 @@ export const filterPlaysBySeen = <T extends Pick<IPlayItem, "seenOn">>(items: T[
   filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
 
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
+
+const NEW_PLAY_SEEN_KEY = "tod.newPlaySeen";
+
+/** 새 항목을 "봤어요"를 켠 채로 열지. 이 기기에서 마지막으로 추가한 항목을 따르고, 아직 추가한 적이 없으면 켠 채로 연다 */
+export const lastNewPlaySeen = () => storage.get(NEW_PLAY_SEEN_KEY) !== "false";
+
+export const rememberNewPlaySeen = (seen: boolean) => storage.set(NEW_PLAY_SEEN_KEY, String(seen));
 
 /** 서버의 cleanPlayTitle처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */
 export const cleanPlayTitle = (title: string) => title.trim().split(/\s+/).join(" ");

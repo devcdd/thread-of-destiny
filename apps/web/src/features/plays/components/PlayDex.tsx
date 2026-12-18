@@ -12,6 +12,8 @@ import {
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
+  lastNewPlaySeen,
+  rememberNewPlaySeen,
   searchPlays,
   type INumberedPlay,
   type TPlayFilter,
@@ -39,7 +41,7 @@ import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, DateInput, Modal, TAP_AREA } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -410,7 +412,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
     category: item?.category ?? ("movie" as const),
     title: item?.title ?? "",
     memo: item?.memo ?? "",
-    status: item && item.seenOn === null ? ("wish" as const) : ("seen" as const),
+    status: (item ? item.seenOn !== null : lastNewPlaySeen()) ? ("seen" as const) : ("wish" as const),
     seenOn: item?.seenOn ?? today,
   }));
   const [category, setCategory] = useState<TPlayCategory>(initial.category);
@@ -490,6 +492,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
       } catch (reason) {
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
+      if (!item) rememberNewPlaySeen(isSeen);
       toast(item ? "고쳤어요" : "놀도감에 추가했어요");
       onClose();
     } catch (reason) {
@@ -538,8 +541,8 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
             setMovieQuery(undefined);
           }}
         />
-        <div className="flex flex-col gap-2">
-          <label className="flex items-center gap-2 text-[0.9rem]">
+        <div className="flex flex-col gap-3">
+          <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
             <input
               type="checkbox"
               checked={isSeen}
