@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, parseRoute } from "./router";
+import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, parseRoute } from "./router";
 import { setStackHandle } from "./screenStack";
+
+const version = vi.hoisted(() => ({ hasNew: false }));
+vi.mock("./appVersion", () => ({ hasNewVersion: () => version.hasNew }));
 
 /** 이 문서의 기록을 흉내 낸다. entries의 마지막이 지금 화면이고, 순서대로 depth를 매긴다 */
 const fakeHistory = (entries: string[]) => {
   const stack = entries.map((path, depth) => ({ path, state: { depth } as unknown }));
   let index = stack.length - 1;
   const current = () => stack[index]!;
+  const reload = vi.fn();
   vi.stubGlobal("location", {
+    reload,
     get pathname() {
       return current().path.split("?")[0];
     },
@@ -33,7 +38,7 @@ const fakeHistory = (entries: string[]) => {
     },
   });
   vi.stubGlobal("window", { scrollY: 0, scrollTo: () => undefined });
-  return { paths: () => stack.map(entry => entry.path), current: () => current().path };
+  return { paths: () => stack.map(entry => entry.path), current: () => current().path, reload };
 };
 
 /** 화면 스택이 쌓아 둔 바로 앞 화면. 밀어서 돌아가는 움직임은 없는 것으로 둔다 */
@@ -42,6 +47,25 @@ const stackUnder = (under: string | undefined) => setStackHandle({ slideBack: ()
 afterEach(() => {
   vi.unstubAllGlobals();
   setStackHandle(undefined);
+  version.hasNew = false;
+});
+
+describe("navigate", () => {
+  it("새 배포가 있으면 기록을 먼저 쌓고 그 자리를 새로 불러와서 depth를 이어받는다", () => {
+    const history = fakeHistory(["/decide"]);
+    version.hasNew = true;
+    navigate("/decide/24450450-378a-47c6-b306-acc8e5479e03");
+    expect(history.paths()).toEqual(["/decide", "/decide/24450450-378a-47c6-b306-acc8e5479e03"]);
+    expect(historyDepth()).toBe(1);
+    expect(history.reload).toHaveBeenCalledOnce();
+  });
+
+  it("새 배포가 없으면 새로 불러오지 않는다", () => {
+    const history = fakeHistory(["/decide"]);
+    navigate("/settings");
+    expect(history.current()).toBe("/settings");
+    expect(history.reload).not.toHaveBeenCalled();
+  });
 });
 
 describe("goUpTo", () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TStatsWho } from "@/features/stats/api";
-import { reloadIfUpdated } from "./appVersion";
+import { hasNewVersion } from "./appVersion";
 import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 
 // 화면을 주소로 나눠서, 앱의 자체 탭바도 같은 주소를 열어 화면을 바꿀 수 있게 한다.
@@ -133,7 +133,9 @@ export const setLeaveGuard = (guard: TLeaveGuard | undefined) => {
   guardListeners.forEach(listener => listener());
 };
 
-export const useHasLeaveGuard = () => useSyncExternalStore(subscribeGuard, () => leaveGuard !== undefined);
+export const hasLeaveGuard = () => leaveGuard !== undefined;
+
+export const useHasLeaveGuard = () => useSyncExternalStore(subscribeGuard, hasLeaveGuard);
 
 const guarded = (leave: () => void) => {
   if (!leaveGuard) return false;
@@ -166,12 +168,14 @@ export const navigate =(path: string, { replace = false } = {}) => {
   if (!isSameOriginPath(path)) return;
   if (path === location.pathname + location.search) return;
   if (guarded(() => navigate(path, { replace }))) return;
-  if (reloadIfUpdated(path)) return;
   const previousPathname = location.pathname;
   leavingScrollY = window.scrollY;
   const depth = historyDepth();
   if (replace) history.replaceState({ depth }, "", path);
   else history.pushState({ depth: depth + 1 }, "", path);
+  // 새 배포가 있으면 화면을 옮기는 김에 새로 불러온다. 기록을 먼저 쌓고 그 자리를 다시 불러와서 새 문서도 depth를 이어받는다.
+  // 주소로 새 문서를 열면 depth가 0이 되어 밀어서 뒤로 가기가 꺼지고, 머리의 뒤로 가기가 윗 단계를 새로 쌓는다.
+  if (hasNewVersion()) return location.reload();
   // 다른 화면으로 옮기면 맨 위에서 시작한다. 같은 화면에서 ?day=만 바꿀 때는 보던 자리에 둔다.
   if (location.pathname !== previousPathname) window.scrollTo(0, 0);
   listeners.forEach(listener => listener());
