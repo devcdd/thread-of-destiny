@@ -10,7 +10,6 @@ import {
   filterPlaysBySeen,
   lastNewPlaySeen,
   rememberNewPlaySeen,
-  togglePlayCategory,
   numberPlays,
   searchPlays,
   sortPlays,
@@ -44,12 +43,6 @@ describe("놀도감", () => {
     ]);
     expect(filterPlays(items, [])).toHaveLength(5);
     expect(filterPlays(items, ["movie", "exhibition"]).map(item => item.title)).toEqual(["호프", "어벤져스: 둠스데이", "모네 전"]);
-  });
-
-  it("태그를 여러 개 켜고 끄며, 모두 켜지면 전체로 돌아간다", () => {
-    expect(togglePlayCategory(["show"], "movie")).toEqual(["movie", "show"]);
-    expect(togglePlayCategory(["movie", "show"], "movie")).toEqual(["show"]);
-    expect(togglePlayCategory(["movie", "series", "show"], "exhibition")).toEqual([]);
   });
 
   it("안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 두며 같은 날이면 나중에 남긴 것이 앞이다", () => {

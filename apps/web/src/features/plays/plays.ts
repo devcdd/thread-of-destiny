@@ -26,12 +26,6 @@ export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((i
 export const filterPlays = <T extends IPlayItem>(items: T[], filter: readonly TPlayCategory[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.category));
 
-/** 태그 하나를 켜거나 끈다. 모두 켜지면 전체와 같아서 비운다. 순서는 PLAY_CATEGORIES를 따른다 */
-export const togglePlayCategory = (filter: readonly TPlayCategory[], id: TPlayCategory): TPlayCategory[] => {
-  const next = PLAY_CATEGORIES.map(each => each.id).filter(each => (each === id ? !filter.includes(each) : filter.includes(each)));
-  return next.length === PLAY_CATEGORIES.length ? [] : next;
-};
-
 type TPlayOrder = Pick<INumberedPlay, "seenOn" | "no">;
 
 const comparePlays = (a: TPlayOrder, b: TPlayOrder) => {

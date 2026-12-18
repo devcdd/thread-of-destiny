@@ -8,7 +8,6 @@ import {
   countSeen,
   countThisYear,
   filterPlays,
-  togglePlayCategory,
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
@@ -16,7 +15,6 @@ import {
   rememberNewPlaySeen,
   searchPlays,
   type INumberedPlay,
-  type TPlayFilter,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
 import { formatEatenDay, formatFoodNo } from "@/features/foods/foods";
@@ -38,6 +36,7 @@ import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { FilterTags } from "@/shared/ui/FilterTags";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
@@ -55,6 +54,12 @@ const PLACEHOLDERS: Record<TPlayCategory, string> = {
 const MEMO_MAX = 100;
 
 const goBack = goBackOr("/gifts");
+
+const CATEGORY_TAGS = PLAY_CATEGORIES.map(each => ({
+  id: each.id,
+  label: each.label,
+  icon: <PlayCategoryIcon category={each.id} className="-ml-0.5 size-[1.1rem]" />,
+}));
 
 interface IColors {
   mine: string;
@@ -97,14 +102,19 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
       {numbered && shown && (
         <>
-          <CategoryTags
-            counts={counts}
-            value={filter}
-            onChange={next => {
-              regroup();
-              setFilter(next);
-            }}
-          />
+          {counts.all > 0 && (
+            <FilterTags
+              label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
+              tags={CATEGORY_TAGS}
+              total={counts.all}
+              counts={counts}
+              value={filter}
+              onChange={next => {
+                regroup();
+                setFilter(next);
+              }}
+            />
+          )}
           <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} />
           {counts.all > 0 && (
             <div className="mt-3 flex items-center gap-2">
@@ -169,77 +179,6 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
         <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={isSuperPremium(me.user)} onClose={() => setEditing(undefined)} />
       )}
     </main>
-  );
-};
-
-/** 위쪽 태그. 누르면 그 카테고리만 걸러 본다 */
-/**
- * 카테고리는 여러 개 켤 수 있고, 아무것도 안 켜면 전체다.
- * 폰 너비에는 태그가 다 들어가지 않아서 옆으로 민다. 더 밀 수 있는 쪽 끝을 흐리게 해서 뒤에 태그가 더 있다고 알린다.
- */
-const CategoryTags = ({
-  counts,
-  value,
-  onChange,
-}: {
-  counts: Record<TPlayFilter, number>;
-  value: TPlayCategory[];
-  onChange: (next: TPlayCategory[]) => void;
-}) => {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: false, end: false });
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    const measure = () => {
-      const left = scroller.scrollLeft;
-      setEdges({ start: left > 1, end: left + scroller.clientWidth < scroller.scrollWidth - 1 });
-    };
-    measure();
-    scroller.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    return () => {
-      scroller.removeEventListener("scroll", measure);
-      observer.disconnect();
-    };
-  }, []);
-
-  const mask = `linear-gradient(to right, ${edges.start ? "transparent, black 1.5rem" : "black, black"}, ${edges.end ? "black calc(100% - 2.5rem), transparent" : "black, black"})`;
-
-  return (
-    <div
-      ref={scrollerRef}
-      role="group"
-      aria-label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
-      style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className="mt-1 -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-    >
-      {[{ id: "all" as const, label: "전체" }, ...PLAY_CATEGORIES].map(tag => {
-        const isOn = tag.id === "all" ? value.length === 0 : value.includes(tag.id);
-        return (
-          <button
-            key={tag.id}
-            type="button"
-            aria-pressed={isOn}
-            onClick={event => {
-              haptic("selection");
-              onChange(tag.id === "all" ? [] : togglePlayCategory(value, tag.id));
-              event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-            }}
-            className={cx(
-              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.9rem] transition-colors",
-              isOn ? "border-ink bg-ink text-paper" : "border-line bg-card text-muted hover:text-ink",
-            )}
-          >
-            {tag.id !== "all" && <PlayCategoryIcon category={tag.id} className="-ml-0.5 size-[1.1rem]" />}
-            {tag.label}
-            <span className="tabular-nums opacity-70">{counts[tag.id]}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 };
 

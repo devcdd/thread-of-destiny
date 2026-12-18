@@ -50,7 +50,7 @@ export const FoodCategorySelect = ({
   const selected = FOOD_CATEGORIES.filter(each => value.includes(each.id));
   const open = isOpen && !disabled;
 
-  useDismiss(rootRef, open, () => setIsOpen(false));
+  useDismiss(rootRef, open, () => setIsOpen(false), { escape: true });
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -78,17 +78,7 @@ export const FoodCategorySelect = ({
   };
 
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onKeyDown={event => {
-        // 팝업도 Esc로 닫혀서, 목록이 열려 있으면 목록만 닫고 팝업까지 올라가지 않게 한다.
-        if (event.key === "Escape" && open) {
-          event.stopPropagation();
-          setIsOpen(false);
-        }
-      }}
-    >
+    <div ref={rootRef} className="relative">
       <div
         ref={triggerRef}
         role="combobox"

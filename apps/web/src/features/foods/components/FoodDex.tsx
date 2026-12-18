@@ -3,8 +3,11 @@ import { type IFoodItem, type TFoodCategory } from "@/features/foods/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
 import {
   cleanFoodName,
+  countFoodCategories,
   countFoods,
+  FOOD_CATEGORIES,
   filterFoods,
+  filterFoodsByCategories,
   foodNameKey,
   formatEatenDay,
   formatFoodNo,
@@ -27,6 +30,7 @@ import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
+import { FilterTags } from "@/shared/ui/FilterTags";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
@@ -54,6 +58,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
   const error = foodsQuery.error?.message;
+  const [categoryFilter, setCategoryFilter] = useState<TFoodCategory[]>([]);
   const [filter, setFilter] = useState<TFoodFilter>("all");
   const [sort, setSort] = useFoodSort();
   const [query, setQuery] = useState("");
@@ -63,41 +68,51 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
-  const filtered = numbered && filterFoods(numbered, filter);
+  const inCategories = numbered && filterFoodsByCategories(numbered, categoryFilter);
+  const categoryCounts = countFoods(inCategories ?? []);
+  const filtered = inCategories && filterFoods(inCategories, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader
         end={
-          <Button variant="primary" onClick={() => setEditing(null)}>
-            새 음식
-          </Button>
+          <>
+            {counts.total > 0 && <Button onClick={() => setIsPicking(true)}>랜덤 뽑기</Button>}
+            <Button variant="primary" onClick={() => setEditing(null)}>
+              새 음식
+            </Button>
+          </>
         }
       >
         <BackTitle title="먹도감" onBack={goBack} />
       </PageHeader>
       {error && <p className="mt-4 text-center text-thread">{error}</p>}
       {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
-      {numbered && shown && (
+      {numbered && inCategories && filtered && shown && (
         <>
+          {counts.total > 0 && (
+            <FilterTags
+              label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
+              tags={FOOD_CATEGORIES}
+              total={counts.total}
+              counts={countFoodCategories(numbered)}
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+            />
+          )}
           <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} />
           {counts.total > 0 && (
             <div className="mt-4">
-              <div className="flex items-center gap-2">
-                <Segmented
-                  options={[
-                    { id: "all", label: `전체 ${counts.total}` },
-                    { id: "eaten", label: `먹은 음식 ${counts.eaten}` },
-                    { id: "wish", label: `먹을 음식 ${counts.wish}` },
-                  ]}
-                  value={filter}
-                  onChange={setFilter}
-                />
-                <Button size="sm" className="ml-auto" onClick={() => setIsPicking(true)}>
-                  랜덤 뽑기
-                </Button>
-              </div>
+              <Segmented
+                options={[
+                  { id: "all", label: `전체 ${categoryCounts.total}` },
+                  { id: "eaten", label: `먹은 음식 ${categoryCounts.eaten}` },
+                  { id: "wish", label: `먹을 음식 ${categoryCounts.wish}` },
+                ]}
+                value={filter}
+                onChange={setFilter}
+              />
               <div className="mt-2 flex items-center gap-2">
                 <input
                   type="search"
@@ -118,14 +133,17 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
               </div>
             </div>
           )}
-          {counts.total > 0 && shown.length === 0 && query.trim() !== "" && filtered.length > 0 && (
-            <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>
+          {counts.total > 0 && inCategories.length === 0 && (
+            <p className="py-16 text-center break-keep text-muted">
+              아직 추가한 {FOOD_CATEGORIES.filter(each => categoryFilter.includes(each.id)).map(each => each.label).join(", ")} 음식이 없어요.
+            </p>
           )}
-          {counts.total > 0 && filtered.length === 0 && (
+          {inCategories.length > 0 && filtered.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
               {filter === "eaten" ? "아직 같이 먹은 음식이 없어요." : "담아 둔 음식을 다 먹었어요."}
             </p>
           )}
+          {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {shown.map(food => (
               <li key={food.id}>
@@ -174,7 +192,7 @@ const Progress = ({ eaten, total, wish, partnerName }: { eaten: number; total: n
         ? "담아 둔 음식을 다 먹었어요. 새로 담아 볼까요?"
         : `아직 못 먹은 음식이 ${wish}개 남았어요.`;
   return (
-    <section className="mt-1 rounded-3xl border border-line bg-card px-5 py-4">
+    <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
       <p className="flex items-baseline gap-1.5">
         <span className="font-bold">같이 먹은 음식</span>
         <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{eaten}</span>

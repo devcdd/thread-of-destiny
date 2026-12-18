@@ -11,20 +11,10 @@ export const PlayCategorySelect = ({ value, onChange }: { value: TPlayCategory; 
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  useDismiss(rootRef, isOpen, () => setIsOpen(false));
+  useDismiss(rootRef, isOpen, () => setIsOpen(false), { escape: true });
 
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onKeyDown={event => {
-        // 팝업도 Esc로 닫혀서, 목록이 열려 있으면 목록만 닫고 팝업까지 올라가지 않게 한다.
-        if (event.key === "Escape" && isOpen) {
-          event.stopPropagation();
-          setIsOpen(false);
-        }
-      }}
-    >
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         aria-label={`카테고리: ${playCategoryOf(value).label}`}

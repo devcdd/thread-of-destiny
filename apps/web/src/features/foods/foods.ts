@@ -34,6 +34,13 @@ export const toggleFoodCategory = (selected: TFoodCategory[], id: TFoodCategory)
 export const filterFoodsByCategories = <T extends IFoodItem>(items: T[], selected: TFoodCategory[]) =>
   selected.length === 0 ? items : items.filter(item => item.categories.some(category => selected.includes(category)));
 
+/** 카테고리 태그마다 붙일 개수. 카테고리를 여러 개 단 음식은 그 태그마다 센다 */
+export const countFoodCategories = (items: IFoodItem[]) => {
+  const counts = Object.fromEntries(FOOD_CATEGORIES.map(each => [each.id, 0])) as Record<TFoodCategory, number>;
+  for (const item of items) for (const category of item.categories) counts[category]++;
+  return counts;
+};
+
 /** oldest는 담은 순서(도감 번호 순), newest는 최근에 담은 것부터다 */
 export type TFoodSort = "oldest" | "newest";
 

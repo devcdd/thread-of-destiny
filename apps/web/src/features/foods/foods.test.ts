@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
 import {
   cleanFoodName,
+  countFoodCategories,
   countFoods,
   filterFoods,
   filterFoodsByCategories,
@@ -190,7 +191,7 @@ describe("searchFoods", () => {
     expect(toggleFoodCategory(["korean", "dessert"], "korean")).toEqual(["dessert"]);
   });
 
-  it("카테고리로 거르면 고른 것 중 하나라도 해당하는 음식만 남고, 안 고르면 모두 남는다", () => {
+  it("카테고리로 거르면 고른 것 중 하나라도 해당하는 음식만 남고, 안 고르면 모두 남으며, 태그마다 단 음식을 센다", () => {
     const items = [
       { ...food("와플", null), categories: ["western", "dessert"] as const },
       { ...food("짜장면", null), categories: ["chinese"] as const },
@@ -199,6 +200,7 @@ describe("searchFoods", () => {
     expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "쌀국수"]);
     expect(filterFoodsByCategories(items, ["dessert", "chinese"]).map(item => item.name)).toEqual(["와플", "짜장면"]);
     expect(filterFoodsByCategories(items, ["korean"])).toEqual([]);
+    expect(countFoodCategories(items)).toEqual({ korean: 0, western: 1, chinese: 1, japanese: 0, asian: 0, dessert: 1 });
   });
 });
 
