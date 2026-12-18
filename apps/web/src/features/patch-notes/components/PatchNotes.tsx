@@ -3,6 +3,7 @@ import { formatDayLabel } from "@/shared/lib/dates";
 import { markPatchNotesSeen } from "@/features/patch-notes/patchNotes";
 import { usePatchNotes } from "@/features/patch-notes/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { LoadState } from "@/shared/ui/LoadState";
 
 // 푸터와 설정에서 들어온다. 주소로 바로 열었으면 끄적끄적으로 돌아간다.
 const goBack = goBackOr("/");
@@ -16,11 +17,14 @@ export const PatchNotes = () => {
   }, [notes.data]);
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>
+      <PageHeader>
         <BackTitle title="패치노트" onBack={goBack} />
       </PageHeader>
-      {notes.isPending && <p className="mt-2 text-muted">불러오는 중</p>}
-      {notes.isError && <p className="mt-2 text-[0.9rem] text-thread">{notes.error.message}</p>}
+      {!notes.data ? (
+        <LoadState query={notes} />
+      ) : notes.data.length === 0 ? (
+        <p className="py-16 text-center text-muted">아직 패치노트가 없어요</p>
+      ) : null}
       <ol className="mt-2 flex flex-col gap-3">
         {notes.data?.map(note => (
           <li key={note.day} className="rounded-3xl border border-line bg-card p-4">

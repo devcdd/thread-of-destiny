@@ -7,6 +7,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { useStats } from "@/features/stats/queries";
 import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { LoadState } from "@/shared/ui/LoadState";
 import { Avatar, ChevronIcon, cx } from "@/shared/ui/ui";
 
 const goBack = goBackOr("/gifts");
@@ -42,7 +43,7 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
         <BackTitle title="우리 기록" onBack={goBack} />
       </PageHeader>
       {!stats ? (
-        <p className={cx("py-16 text-center", statsQuery.error ? "text-thread" : "text-muted")}>{statsQuery.error?.message ?? "불러오는 중"}</p>
+        <LoadState query={statsQuery} />
       ) : (
         <>
           <section className="mt-2 grid grid-cols-2 gap-3">

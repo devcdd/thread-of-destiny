@@ -8,8 +8,9 @@ import { useStats, useStatsPhotos, useStatsVoices } from "@/features/stats/queri
 import { navigate } from "@/app/router";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { LoadState } from "@/shared/ui/LoadState";
 import { toViewerImage } from "@/features/diary/components/Photos";
-import { Avatar, Button, ChevronIcon, cx } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { VoicePlayer } from "@/features/diary/components/VoiceComment";
 
 const goBack = goBackOr("/settings/stats");
@@ -88,6 +89,7 @@ const WhoTabs = ({ path, who, me, colors }: { path: string; who: TStatsWho | und
           }}
           className={cx(
             "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.85rem] whitespace-nowrap",
+            TAP_AREA_Y,
             tab.id === who ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
           )}
         >
@@ -112,9 +114,7 @@ const CollectionPage = ({ title, count, children }: { title: string; count?: str
   </main>
 );
 
-const Status = ({ text, isError }: { text: string; isError?: boolean }) => (
-  <p className={cx("py-16 text-center", isError ? "text-thread" : "text-muted")}>{text}</p>
-);
+const EmptyText = ({ text }: { text: string }) => <p className="py-16 text-center text-muted">{text}</p>;
 
 /** 두 사람이 올린 사진을 달별로 묶어 격자로 보여 준다 */
 export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors; who?: TStatsWho }) => {
@@ -129,12 +129,10 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
       <div className="mt-1">
         <WhoTabs path="/settings/stats/photos" who={who} me={me} colors={colors} />
       </div>
-      {query.isPending ? (
-        <Status text="불러오는 중" />
-      ) : query.isError && photos.length === 0 ? (
-        <Status text={query.error.message} isError />
+      {!query.data ? (
+        <LoadState query={query} />
       ) : photos.length === 0 ? (
-        <Status text={emptyText(me, who, "올린 사진이 없어요")} />
+        <EmptyText text={emptyText(me, who, "올린 사진이 없어요")} />
       ) : (
         groupByMonth<IGalleryPhoto>(photos).map(({ month, items }) => (
           <section key={month} className="mt-3">
@@ -219,12 +217,10 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
           </Button>
         )}
       </div>
-      {query.isPending ? (
-        <Status text="불러오는 중" />
-      ) : query.isError && voices.length === 0 ? (
-        <Status text={query.error.message} isError />
+      {!query.data ? (
+        <LoadState query={query} />
       ) : voices.length === 0 ? (
-        <Status text={emptyText(me, who, "남긴 음성 댓글이 없어요")} />
+        <EmptyText text={emptyText(me, who, "남긴 음성 댓글이 없어요")} />
       ) : (
         <>
           {groupByMonth<IGalleryVoice>(voices).map(({ month, items }) => (
@@ -250,7 +246,10 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
                           type="button"
                           aria-label={`${formatDayLabel(voice.day, me.today)} ${owner ? `${owner.who.nickname}의 글` : "글"}에서 이 댓글 보기`}
                           onClick={() => openEntry(user.id, { day: voice.day, entryAuthorId: voice.entryAuthorId, comment: voice.id })}
-                          className="-my-1 -mr-2 ml-auto flex shrink-0 items-center rounded-full py-1 pr-0.5 pl-2.5 text-muted hover:bg-line/60 hover:text-ink active:opacity-60 [&_svg]:size-4"
+                          className={cx(
+                            "-my-1 -mr-2 ml-auto flex shrink-0 items-center rounded-full py-1 pr-0.5 pl-2.5 text-muted hover:bg-line/60 hover:text-ink active:opacity-60 [&_svg]:size-4",
+                            TAP_AREA_Y,
+                          )}
                         >
                           {formatDayLabel(voice.day, me.today)} {owner ? `${owner.who.nickname}의 글` : "글"}
                           <ChevronIcon direction="right" />
