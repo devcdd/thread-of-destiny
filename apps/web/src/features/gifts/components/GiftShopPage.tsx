@@ -5,6 +5,7 @@ import { groupGifts } from "@/features/gifts/giftGroups";
 import { josa } from "@/shared/lib/josa";
 import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
+import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
@@ -35,7 +36,7 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
       </PageHeader>
       <GiftViewTabs view="shop" />
       {!data ? (
-        <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
+        <LoadState query={giftsQuery} />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 px-1 text-[0.9rem] text-muted">

@@ -37,6 +37,7 @@ import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { FilterTags } from "@/shared/ui/FilterTags";
+import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
@@ -70,7 +71,6 @@ interface IColors {
 export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
-  const error = playsQuery.error?.message;
   const [filter, setFilter] = useState<TPlayCategory[]>([]);
   const [query, setQuery] = useState("");
   const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
@@ -98,8 +98,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       >
         <BackTitle title="놀도감" onBack={goBack} />
       </PageHeader>
-      {error && <p className="mt-4 text-center text-thread">{error}</p>}
-      {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
+      {numbered === undefined && <LoadState query={playsQuery} />}
       {numbered && shown && (
         <>
           {counts.all > 0 && (
@@ -645,8 +644,7 @@ const MovieResults = ({
           닫기
         </button>
       </div>
-      {search.isPending && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾는 중</p>}
-      {search.isError && <p className="px-3 py-4 text-center text-[0.9rem] break-keep text-thread">{errorText(search.error)}</p>}
+      {!movies && <LoadState query={search} loadingText="찾는 중" className="px-3 py-4 text-[0.9rem]" />}
       {movies?.length === 0 && <p className="px-3 py-4 text-center text-[0.9rem] text-muted">찾은 {label}가 없어요</p>}
       {movies && movies.length > 0 && (
         <ul className="max-h-64 overflow-y-auto px-1.5 py-1">

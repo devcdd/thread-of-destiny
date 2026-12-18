@@ -6,6 +6,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useApplyGiftMutation } from "@/features/gifts/mutations";
 import { useGifts, useReceivedGifts } from "@/features/gifts/queries";
+import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
@@ -27,7 +28,8 @@ interface IColors {
 export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const receivedQuery = useReceivedGifts();
   // 상점 순서와 이름을 그대로 쓰려고 상점 목록을 같이 받는다. 선물 화면에서 왔으면 캐시에 있다.
-  const giftsData = useGifts().data;
+  const giftsQuery = useGifts();
+  const giftsData = giftsQuery.data;
   const catalog = giftsData?.catalog;
   const [picked, setPicked] = useState<TGiftKind>();
   const [opened, setOpened] = useState<IGift>();
@@ -51,7 +53,7 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
       </PageHeader>
       <GiftViewTabs view="box" />
       {!received || !catalog ? (
-        <p className={cx("py-16 text-center", receivedQuery.error ? "text-thread" : "text-muted")}>{receivedQuery.error?.message ?? "불러오는 중"}</p>
+        <LoadState query={[receivedQuery, giftsQuery]} />
       ) : (
         <>
           <p className="px-1 text-[0.9rem] text-muted">

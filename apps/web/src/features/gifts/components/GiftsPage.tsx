@@ -14,6 +14,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { ChartIcon } from "@/features/pet/components/PetIcons";
+import { LoadState } from "@/shared/ui/LoadState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon } from "@/features/map/components/TravelIcons";
 import { ChevronIcon, cx, GearIcon } from "@/shared/ui/ui";
@@ -34,49 +35,49 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const mapQuery = useMapState();
   const petQuery = usePet();
   const hasNewTrip = HAS_KAKAO_MAP && !!mapQuery.data && hasUnseenPartnerTrip(me.user.id, mapQuery.data.trips);
+  // 선물과 연인 키우기 중 먼저 온 쪽의 캐릭터로 그린다. undefined면 아직 둘 다 오지 않았고, null이면 아직 고르지 않았다.
+  const partnerCharacter = data?.characters !== undefined ? data.characters.partner : petQuery.data?.character;
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader hasActions>
         <h1 className="min-w-0 flex-1 text-[1.3rem] font-bold whitespace-nowrap">이것저것</h1>
       </PageHeader>
-      {!data ? (
-        <p className={cx("py-16 text-center", giftsQuery.error ? "text-thread" : "text-muted")}>{giftsQuery.error?.message ?? "불러오는 중"}</p>
-      ) : (
-        <>
-          {data.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
-          <Group title="둘이 놀기">
-            <CharacterStage spec={data.characters?.partner} pet={petQuery.data} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
-            {HAS_KAKAO_MAP && (
-              <ShortcutButton
-                icon={<MapIcon className="size-9" />}
-                title="지도 보기"
-                caption={`${partnerName}님과 나의 위치`}
-                hasDot={hasNewTrip}
-                dotLabel={`${partnerName}님의 찾아가기가 오는 중이에요`}
-                onClick={() => navigate("/settings/map")}
-              />
-            )}
-          </Group>
-          <Group title="모아 보기">
-            <div className="grid grid-cols-2 gap-2.5">
-              <ShortcutButton icon={<FoodBookIcon className="size-9" />} title="먹도감" caption="먹은, 먹을 음식들 모아 보기" onClick={() => navigate("/gifts/foods")} />
-              <ShortcutButton icon={<PlayBookIcon className="size-9" />} title="놀도감" caption="본, 볼 영화, 시리즈, 공연, 전시회 모아 보기" onClick={() => navigate("/gifts/plays")} />
-              <ShortcutButton icon={<BucketIcon className="size-9" />} title="버킷리스트" caption="같이 하고 싶은 것 모아 보기" onClick={() => navigate("/gifts/bucket")} />
-              <ShortcutButton icon={<ChartIcon className="size-9" />} title="우리 기록" caption="쓴 글과 사진, 음성 댓글 모아 보기" onClick={() => navigate("/settings/stats")} />
-            </div>
-          </Group>
-          <Group title="실타래">
-            <GiftEntryCard
-              catalog={data.catalog}
-              accent={colors.mine}
-              title="선물"
-              caption={`실타래 ${formatNumber(data.points)}개로 선물하고, 받은 선물을 봐요`}
-              onClick={() => navigate("/gifts/shop")}
-            />
-          </Group>
-        </>
-      )}
+      {data?.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
+      <Group title="둘이 놀기">
+        <CharacterStage spec={partnerCharacter} pet={petQuery.data} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
+        {HAS_KAKAO_MAP && (
+          <ShortcutButton
+            icon={<MapIcon className="size-9" />}
+            title="지도 보기"
+            caption={`${partnerName}님과 나의 위치`}
+            hasDot={hasNewTrip}
+            dotLabel={`${partnerName}님의 찾아가기가 오는 중이에요`}
+            onClick={() => navigate("/settings/map")}
+          />
+        )}
+      </Group>
+      <Group title="모아 보기">
+        <div className="grid grid-cols-2 gap-2.5">
+          <ShortcutButton icon={<FoodBookIcon className="size-9" />} title="먹도감" caption="먹은, 먹을 음식들 모아 보기" onClick={() => navigate("/gifts/foods")} />
+          <ShortcutButton icon={<PlayBookIcon className="size-9" />} title="놀도감" caption="본, 볼 영화, 시리즈, 공연, 전시회 모아 보기" onClick={() => navigate("/gifts/plays")} />
+          <ShortcutButton icon={<BucketIcon className="size-9" />} title="버킷리스트" caption="같이 하고 싶은 것 모아 보기" onClick={() => navigate("/gifts/bucket")} />
+          <ShortcutButton icon={<ChartIcon className="size-9" />} title="우리 기록" caption="쓴 글과 사진, 음성 댓글 모아 보기" onClick={() => navigate("/settings/stats")} />
+        </div>
+      </Group>
+      <Group title="실타래">
+        {data ? (
+          <GiftEntryCard
+            catalog={data.catalog}
+            accent={colors.mine}
+            title="선물"
+            caption={`실타래 ${formatNumber(data.points)}개로 선물하고, 받은 선물을 봐요`}
+            onClick={() => navigate("/gifts/shop")}
+          />
+        ) : (
+          <LoadState query={giftsQuery} className="rounded-3xl border border-line bg-card px-4 py-5" />
+        )}
+      </Group>
       <SettingsCard />
     </main>
   );
@@ -179,7 +180,12 @@ const ShortcutButton = ({
   </button>
 );
 
-/** 상대의 캐릭터. 연인 키우기 화면처럼 고른 상태나 배고픔, 졸림을 표정에 담는다. 누르면 돌보고 꾸미는 화면으로 간다 */
+const STAGE_SIZE = 150;
+
+/**
+ * 상대의 캐릭터. 연인 키우기 화면처럼 고른 상태나 배고픔, 졸림을 표정에 담는다. 누르면 돌보고 꾸미는 화면으로 간다.
+ * spec이 undefined면 아직 받는 중이라 캐릭터 자리만 비워 둔다
+ */
 const CharacterStage = ({ spec, pet, partnerName, onOpen }: { spec: unknown; pet: IPet | undefined; partnerName: string; onOpen: () => void }) => {
   const { collapsed = false, ...face } = pet ? moodFaceOf(pet.stats, moodInfoOf(pet.mood?.mood)) : {};
   return (
@@ -195,13 +201,15 @@ const CharacterStage = ({ spec, pet, partnerName, onOpen }: { spec: unknown; pet
           <ChevronIcon direction="right" />
         </span>
       </span>
-      {spec == null ? (
-        <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={150} className="-mt-9" />
+      {spec === undefined ? (
+        <span aria-hidden className="-mt-9" style={{ width: STAGE_SIZE, height: Math.round((STAGE_SIZE * 264) / 220) }} />
+      ) : spec === null ? (
+        <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={STAGE_SIZE} className="-mt-9" />
       ) : (
         <Character
           spec={{ ...sanitizeCharacter(spec), ...face }}
           label={`${partnerName}의 캐릭터`}
-          size={150}
+          size={STAGE_SIZE}
           collapsed={collapsed}
           className={cx("-mt-9 origin-bottom", !collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
         />

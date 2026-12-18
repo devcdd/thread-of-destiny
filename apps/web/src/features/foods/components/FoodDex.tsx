@@ -31,6 +31,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
 import { FilterTags } from "@/shared/ui/FilterTags";
+import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
@@ -57,7 +58,6 @@ interface IColors {
 export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
-  const error = foodsQuery.error?.message;
   const [categoryFilter, setCategoryFilter] = useState<TFoodCategory[]>([]);
   const [filter, setFilter] = useState<TFoodFilter>("all");
   const [sort, setSort] = useFoodSort();
@@ -87,8 +87,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
       >
         <BackTitle title="먹도감" onBack={goBack} />
       </PageHeader>
-      {error && <p className="mt-4 text-center text-thread">{error}</p>}
-      {numbered === undefined && !error && <p className="animate-[fade-in_200ms_400ms_both] py-16 text-center text-muted">불러오는 중</p>}
+      {numbered === undefined && <LoadState query={foodsQuery} />}
       {numbered && inCategories && filtered && shown && (
         <>
           {counts.total > 0 && (
