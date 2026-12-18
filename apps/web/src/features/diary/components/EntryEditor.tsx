@@ -330,8 +330,8 @@ export const EntryEditor = ({
         <ConfirmDialog
           title="임시저장한 글을 지울까요?"
           description="지금 쓰던 내용과 올려 둔 사진도 함께 비워져요."
-          confirmLabel="삭제"
-          workingLabel="삭제하는 중"
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
           onClose={() => setDialog(undefined)}
           onConfirm={() =>
             onDiscardDraft().then(() => {

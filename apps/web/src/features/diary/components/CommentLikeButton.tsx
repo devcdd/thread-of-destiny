@@ -97,7 +97,7 @@ export const CommentLikeButton = ({ like, canLike }: { like: ReturnType<typeof u
   return (
     <button
       type="button"
-      aria-label="댓글 좋아요"
+      aria-label="댓글 하트"
       aria-pressed={liked}
       onClick={toggle}
       // touch-manipulation이 없으면 iOS가 빠른 두 번 탭을 화면 확대로 보고 탭을 삼킨다.

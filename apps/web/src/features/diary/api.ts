@@ -37,7 +37,7 @@ export interface IEntry {
   editable: boolean;
   comments: IComment[];
   photos: IPhoto[];
-  /** 두 사람이 누른 좋아요를 더한 수 */
+  /** 두 사람이 누른 하트를 더한 수 */
   likes: number;
   /** 그중 내가 누른 수 */
   myLikes: number;

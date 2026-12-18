@@ -95,7 +95,7 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
       { id: comment.id, body: draft },
       {
         onSuccess: () => {
-          toast("댓글을 수정했어요");
+          toast("댓글을 고쳤어요");
           onClose();
         },
         onError: () => haptic("error"),
@@ -103,8 +103,8 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
     );
   };
   return (
-    <Modal label="댓글 수정" onClose={onClose} dismissible={draft === comment.body}>
-      <h2 className="mb-3 text-[1.1rem] font-bold">댓글 수정</h2>
+    <Modal label="댓글 고치기" onClose={onClose} isDirty={draft !== comment.body}>
+      <h2 className="mb-3 text-[1.1rem] font-bold">댓글 고치기</h2>
       <form
         className="flex flex-col gap-3"
         onSubmit={event => {
@@ -132,7 +132,7 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
             취소
           </Button>
           <Button type="submit" variant="primary" disabled={isSaving || !draft.trim()}>
-            {isSaving ? "저장하는 중" : "저장"}
+            {isSaving ? "고치는 중" : "고치기"}
           </Button>
         </div>
       </form>
@@ -174,7 +174,7 @@ const MoreIcon = () => (
 
 const MENU_ITEM = "px-4 py-2 text-left text-[0.9rem] hover:bg-ink/5";
 
-/** 내 댓글의 수정과 삭제를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
+/** 내 댓글의 고치기와 지우기를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
 const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -200,11 +200,11 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
         <div role="menu" className="absolute top-full left-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
           {onEdit && (
             <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
-              수정
+              고치기
             </button>
           )}
           <button type="button" role="menuitem" onClick={pick(onDelete)} className={cx(MENU_ITEM, "text-thread")}>
-            삭제
+            지우기
           </button>
         </div>
       )}
@@ -237,7 +237,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
               <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
                 {formatRelativeTime(comment.createdAt)}
               </time>
-              {comment.editedAt && " · 수정됨"}
+              {comment.editedAt && " · 고침"}
             </p>
             {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
           </div>
@@ -258,14 +258,14 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
       {dialog === "edit" && <CommentEditDialog comment={comment} day={day} onClose={() => setDialog(undefined)} />}
       {dialog === "delete" && (
         <ConfirmDialog
-          title="댓글을 삭제할까요?"
-          description="삭제한 댓글은 되돌릴 수 없어요."
-          confirmLabel="삭제"
-          workingLabel="삭제하는 중"
+          title="댓글을 지울까요?"
+          description="지운 댓글은 되돌릴 수 없어요."
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
           onClose={() => setDialog(undefined)}
           onConfirm={() =>
             remove.mutateAsync(comment.id).then(() => {
-              toast("댓글을 삭제했어요");
+              toast("댓글을 지웠어요");
             })
           }
         />
@@ -353,7 +353,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
           ) : (
             <button
               type="submit"
-              aria-label="댓글 등록"
+              aria-label="댓글 남기기"
               disabled={isSending || !body.trim()}
               className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
             >
@@ -530,7 +530,7 @@ export const EntryColumn = ({
             {entry.updatedAt !== entry.createdAt && (
               <>
                 {" "}
-                <span className="whitespace-nowrap">· 수정됨</span>
+                <span className="whitespace-nowrap">· 고침</span>
               </>
             )}
             {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep text-muted/80">쓴 날이 지나서 고칠 수 없어요</span>}
@@ -542,7 +542,7 @@ export const EntryColumn = ({
                   고치기
                 </button>
                 <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
-                  삭제
+                  지우기
                 </button>
               </>
             )}
@@ -552,15 +552,15 @@ export const EntryColumn = ({
         <Comments entry={entry} viewerId={viewerId} nameOf={nameOf} />
         {isDeleting && (
           <ConfirmDialog
-            title="이 날 글을 삭제할까요?"
+            title="이 날 글을 지울까요?"
             description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아와요." : ""}`}
-            confirmLabel="삭제"
-            workingLabel="삭제하는 중"
+            confirmLabel="지우기"
+            workingLabel="지우는 중"
             onClose={() => setIsDeleting(false)}
             onConfirm={() =>
               deleteEntry.mutateAsync().then(() => {
                 clearDraft(`entry-edit.${entry.id}`);
-                toast("글을 삭제했어요");
+                toast("글을 지웠어요");
               })
             }
           />

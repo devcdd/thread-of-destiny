@@ -81,7 +81,7 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
   return (
     <button
       type="button"
-      aria-label={`좋아요, 지금 ${likes}개`}
+      aria-label={`하트, 지금 ${likes}개`}
       ref={hold.ref}
       {...hold.handlers}
       onClick={() => {

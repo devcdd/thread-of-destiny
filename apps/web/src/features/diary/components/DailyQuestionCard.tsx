@@ -20,7 +20,7 @@ export const DailyQuestionCard = ({
         <span className="text-[0.8rem] font-bold text-thread">{isToday ? "오늘의 질문" : "이 날의 질문"}</span>
         {(hasAnswered || onAnswer) && (
           <span className="flex items-center text-[0.8rem] text-muted">
-            {hasAnswered ? "답했어요" : "답하기"}
+            {hasAnswered ? (onAnswer ? "답 고치기" : "답했어요") : "답하기"}
             {onAnswer && (
               <span className="-mr-1.5 flex">
                 <ChevronIcon direction="right" />
