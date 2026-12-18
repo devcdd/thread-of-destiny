@@ -34,6 +34,8 @@ export interface IQuestion extends IQuestionSummary {
   partner: IQuestionAnswer | null;
   revealed: boolean;
   canChange: boolean;
+  /** 내가 만든 질문이고 상대가 아직 답하지 않았으면 고치거나 지울 수 있다 */
+  canEdit: boolean;
   myPokeAt: string | null;
   messages: { id: string; authorId: string; body: string; createdAt: string }[];
 }
@@ -45,6 +47,13 @@ export const createQuestion = (input: { title: string; kind: TQuestionKind; mode
   request<IQuestion>("/api/questions", { method: "POST", body: JSON.stringify(input) });
 
 export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}`);
+
+/** 고르기 질문은 있던 선택지에 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다. 상대에게 다시 알리지 않는다 */
+export const updateQuestion = (id: string, input: { title: string; options: { id?: string; label: string }[] }) =>
+  request<IQuestion>(`/api/questions/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+/** 상대에게 이미 간 알림과 소식은 남고, 그 주소로 열면 404가 온다 */
+export const deleteQuestion = (id: string) => request<void>(`/api/questions/${id}`, { method: "DELETE" });
 
 export const answerQuestion = (id: string, answer: { optionId?: string; body?: string }) =>
   request<IQuestion>(`/api/questions/${id}/answer`, { method: "PUT", body: JSON.stringify(answer) });

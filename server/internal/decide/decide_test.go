@@ -1,0 +1,121 @@
+package decide
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
+)
+
+func listQuestions(t *testing.T, a *Service, u core.User) []questionSummary {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodGet, "/api/questions", nil)
+	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleListQuestions).ServeHTTP(rec, r)
+	var body struct {
+		Questions []questionSummary `json:"questions"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	return body.Questions
+}
+
+func labelsOf(d questionDetail) []string {
+	out := make([]string, len(d.Options))
+	for i, o := range d.Options {
+		out[i] = o.Label
+	}
+	return out
+}
+
+func optionID(t *testing.T, d questionDetail, label string) string {
+	t.Helper()
+	for _, o := range d.Options {
+		if o.Label == label {
+			return o.ID
+		}
+	}
+	t.Fatalf("%s 선택지가 없다: %v", label, labelsOf(d))
+	return ""
+}
+
+func TestQuestionEditByAuthor(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	code, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"커플템","kind":"choice","mode":"each","options":["반지","목걸이","팔찌"]}`)
+	if code != http.StatusCreated || !q.CanEdit {
+		t.Fatalf("만든 사람은 고칠 수 있어야 한다: %d %+v", code, q)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.CanEdit {
+		t.Fatal("상대는 고칠 수 없어야 한다")
+	}
+	if code, _ := call(t, a.HandleUpdateQuestion, partner, http.MethodPut, q.ID, `{"title":"바꿈","options":[{"label":"a"},{"label":"b"}]}`); code != http.StatusForbidden {
+		t.Fatalf("상대가 고치면 403이어야 한다: %d", code)
+	}
+
+	ring, necklace := optionID(t, q, "반지"), optionID(t, q, "목걸이")
+	code, edited := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID,
+		fmt.Sprintf(`{"title":" 커플템 뭐 맞출까 ","options":[{"id":%q,"label":"반지"},{"id":%q,"label":"시계"},{"label":"신발"},{"label":"신발"}]}`, ring, necklace))
+	if code != http.StatusOK || edited.Title != "커플템 뭐 맞출까" || !slices.Equal(labelsOf(edited), []string{"반지", "시계", "신발"}) {
+		t.Fatalf("제목과 선택지를 고쳐야 한다: %d %q %v", code, edited.Title, labelsOf(edited))
+	}
+	if optionID(t, edited, "시계") != necklace {
+		t.Fatal("글자만 고친 선택지는 id를 그대로 둬야 한다")
+	}
+
+	code, swapped := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID,
+		fmt.Sprintf(`{"title":"커플템","options":[{"id":%q,"label":"시계"},{"id":%q,"label":"반지"}]}`, ring, necklace))
+	if code != http.StatusOK || optionID(t, swapped, "시계") != ring || optionID(t, swapped, "반지") != necklace {
+		t.Fatalf("두 선택지의 글자를 맞바꿀 수 있어야 한다: %d %v", code, labelsOf(swapped))
+	}
+	if code, _ := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID, fmt.Sprintf(`{"title":"커플템","options":[{"id":%q,"label":"시계"}]}`, ring)); code != http.StatusBadRequest {
+		t.Fatalf("선택지를 하나만 남기면 400이어야 한다: %d", code)
+	}
+
+	if code, mine := call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, fmt.Sprintf(`{"optionId":%q}`, ring)); code != http.StatusOK || !mine.CanEdit {
+		t.Fatalf("만든 사람이 먼저 답해도 고칠 수 있어야 한다: %d %+v", code, mine)
+	}
+	if code, _ := call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, fmt.Sprintf(`{"optionId":%q}`, necklace)); code != http.StatusOK {
+		t.Fatalf("상대가 답하지 못했다: %d", code)
+	}
+	if code, _ := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID, `{"title":"바꿈","options":[{"label":"a"},{"label":"b"}]}`); code != http.StatusConflict {
+		t.Fatalf("상대가 답한 뒤에는 고칠 수 없어야 한다: %d", code)
+	}
+	if code, _ := call(t, a.HandleDeleteQuestion, me, http.MethodDelete, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("상대가 답한 뒤에는 지울 수 없어야 한다: %d", code)
+	}
+}
+
+func TestQuestionDeleteByAuthor(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	if code, _ := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"바다 가자"}`); code != http.StatusOK {
+		t.Fatalf("대화를 남기지 못했다: %d", code)
+	}
+	if code, _ := call(t, a.HandleDeleteQuestion, partner, http.MethodDelete, q.ID, ""); code != http.StatusForbidden {
+		t.Fatalf("상대는 지울 수 없어야 한다: %d", code)
+	}
+	if code, _ := call(t, a.HandleDeleteQuestion, me, http.MethodDelete, q.ID, ""); code != http.StatusNoContent {
+		t.Fatalf("만든 사람은 상대가 답하기 전에 지울 수 있어야 한다: %d", code)
+	}
+	if code, _ := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("지운 질문을 열면 404여야 한다: %d", code)
+	}
+	if list := listQuestions(t, a, partner); len(list) != 0 {
+		t.Fatalf("지운 질문은 목록에서 빠져야 한다: %+v", list)
+	}
+	if n, err := a.WaitingQuestions(context.Background(), partner); err != nil || n != 0 {
+		t.Fatalf("지운 질문은 기다리는 질문 수에서 빠져야 한다: %d %v", n, err)
+	}
+}

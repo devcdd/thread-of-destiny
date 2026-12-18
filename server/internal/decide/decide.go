@@ -53,11 +53,13 @@ type questionDetail struct {
 	Options []questionOption `json:"options"`
 	Mine    *questionAnswer  `json:"mine"`
 	// 각자 답하기에서 아직 공개 전이면 null이다. 상대가 답했는지는 partnerAnswered로 본다.
-	Partner   *questionAnswer   `json:"partner"`
-	Revealed  bool              `json:"revealed"`
-	CanChange bool              `json:"canChange"`
-	MyPokeAt  *time.Time        `json:"myPokeAt"`
-	Messages  []questionMessage `json:"messages"`
+	Partner   *questionAnswer `json:"partner"`
+	Revealed  bool            `json:"revealed"`
+	CanChange bool            `json:"canChange"`
+	// 내가 만든 질문이고 상대가 아직 답하지 않았으면 고치거나 지울 수 있다.
+	CanEdit  bool              `json:"canEdit"`
+	MyPokeAt *time.Time        `json:"myPokeAt"`
+	Messages []questionMessage `json:"messages"`
 }
 
 // summaryCols는 $1에 보는 사람 id를 받는다.
@@ -168,6 +170,7 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 	d.questionSummary = s
 	d.Revealed = answersRevealed(s.Mode, s.MineAnswered, s.PartnerAnswered)
 	d.CanChange = canChangeAnswer(s.Mode, s.MineAnswered, s.PartnerAnswered)
+	d.CanEdit = canEditQuestion(s.AuthorID, u.ID, s.PartnerAnswered)
 
 	rows, err := a.DB.Query(ctx, `select id::text, label, author_id::text from question_options where question_id = $1 order by created_at, label`, s.ID)
 	if err != nil {
@@ -243,6 +246,145 @@ func (a *Service) withQuestion(w http.ResponseWriter, r *http.Request, next func
 		return err
 	}
 	return a.respondQuestion(w, r, d.ID, http.StatusOK)
+}
+
+var errQuestionLocked = httpx.Error(http.StatusConflict, "상대가 답한 질문은 고치거나 지울 수 없어요")
+
+func checkEditable(d questionDetail, u core.User) error {
+	if d.AuthorID != u.ID {
+		return httpx.Error(http.StatusForbidden, "내가 만든 질문만 고치거나 지울 수 있어요")
+	}
+	if !d.CanEdit {
+		return errQuestionLocked
+	}
+	return nil
+}
+
+// partnerAnsweredTx는 고치거나 지우는 트랜잭션 안에서 상대가 그사이 답했는지 다시 본다.
+func partnerAnsweredTx(ctx context.Context, tx pgx.Tx, questionID, userID string) (bool, error) {
+	var answered bool
+	err := tx.QueryRow(ctx, `select exists (select 1 from question_answers where question_id::text = $1 and user_id::text <> $2)`, questionID, userID).Scan(&answered)
+	return answered, err
+}
+
+// PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지를 고친다. 상대에게 다시 알리지 않는다.
+// options는 고르기 질문에만 쓴다. 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다.
+func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Title   string         `json:"title"`
+		Options []editedOption `json:"options"`
+	}
+	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
+		return err
+	}
+	title, err := core.CleanBody(body.Title, questionTitleMaxRunes)
+	if err != nil {
+		return httpx.Error(http.StatusBadRequest, "질문을 적어 주세요")
+	}
+	u := core.CurrentUser(r)
+	return a.withQuestion(w, r, func(d questionDetail) error {
+		if err := checkEditable(d, u); err != nil {
+			return err
+		}
+		var options []editedOption
+		if d.Kind == "choice" {
+			if options, err = cleanEditedOptions(body.Options, d.Options); err != nil {
+				return httpx.BadRequest(err)
+			}
+			if len(options) < 2 {
+				return httpx.Error(http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
+			}
+		}
+		ctx := r.Context()
+		tx, err := a.DB.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `select 1 from questions where id::text = $1 for update`, d.ID); err != nil {
+			return err
+		}
+		answered, err := partnerAnsweredTx(ctx, tx, d.ID, u.ID)
+		if err != nil {
+			return err
+		}
+		if answered {
+			return errQuestionLocked
+		}
+		if _, err := tx.Exec(ctx, `update questions set title = $2 where id::text = $1`, d.ID, title); err != nil {
+			return err
+		}
+		if d.Kind == "choice" {
+			if err := replaceOptions(ctx, tx, d, u, options); err != nil {
+				return err
+			}
+		}
+		return tx.Commit(ctx)
+	})
+}
+
+// replaceOptions는 options에 없는 선택지를 지우고, 남은 것의 글자를 고치고, 새것을 적은 차례대로 뒤에 붙인다.
+// 지운 선택지를 고른 답은 같이 지워진다. 상대는 아직 답하지 않았으니 만든 사람의 답만 해당한다.
+func replaceOptions(ctx context.Context, tx pgx.Tx, d questionDetail, u core.User, options []editedOption) error {
+	var kept []string
+	labelOf := map[string]string{}
+	for _, o := range d.Options {
+		labelOf[o.ID] = o.Label
+	}
+	var changed []editedOption
+	for _, o := range options {
+		if o.ID == "" {
+			continue
+		}
+		kept = append(kept, o.ID)
+		if labelOf[o.ID] != o.Label {
+			changed = append(changed, o)
+		}
+	}
+	if _, err := tx.Exec(ctx, `delete from question_options where question_id::text = $1 and not (id::text = any($2))`, d.ID, kept); err != nil {
+		return err
+	}
+	// 두 선택지의 글자를 맞바꾸면 (question_id, label) 유일 조건에 걸려서, 먼저 겹칠 수 없는 id로 비켜 둔다. id는 선택지 최대 글자 수보다 길다.
+	for _, o := range changed {
+		if _, err := tx.Exec(ctx, `update question_options set label = id::text where id::text = $1`, o.ID); err != nil {
+			return err
+		}
+	}
+	for _, o := range changed {
+		if _, err := tx.Exec(ctx, `update question_options set label = $2 where id::text = $1`, o.ID, o.Label); err != nil {
+			return err
+		}
+	}
+	for _, o := range options {
+		if o.ID != "" {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `insert into question_options (question_id, author_id, label, created_at) values ($1, $2, $3, clock_timestamp())`, d.ID, u.ID, o.Label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DELETE /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 지운다. 상대에게 이미 간 알림과 소식은 그대로 두고, 그 주소로 열면 찾지 못했다고 답한다.
+func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	d, err := a.loadQuestion(r.Context(), r.PathValue("id"), u)
+	if err != nil {
+		return err
+	}
+	if err := checkEditable(d, u); err != nil {
+		return err
+	}
+	tag, err := a.DB.Exec(r.Context(), `delete from questions q where q.id::text = $1 and q.author_id::text = $2
+		and not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id::text <> $2)`, d.ID, u.ID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errQuestionLocked
+	}
+	return httpx.NoContent(w)
 }
 
 // PUT /api/questions/{id}/answer — 선택형은 optionId를, 서술형은 body를 보낸다.

@@ -1,5 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { addQuestionMessage, addQuestionOption, answerQuestion, archiveQuestion, createQuestion, pinQuestion, pokeQuestion, type IQuestion } from "./api";
+import {
+  addQuestionMessage,
+  addQuestionOption,
+  answerQuestion,
+  archiveQuestion,
+  createQuestion,
+  deleteQuestion,
+  pinQuestion,
+  pokeQuestion,
+  updateQuestion,
+  type IQuestion,
+} from "./api";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 
@@ -54,3 +65,24 @@ export const usePinQuestionMutation = () =>
 
 export const useArchiveQuestionMutation = () =>
   useQuestionActionMutation(({ id, archived }: { id: string; archived: boolean }) => archiveQuestion(id, archived));
+
+export const useUpdateQuestionMutation = () =>
+  useQuestionActionMutation(({ id, input }: { id: string; input: Parameters<typeof updateQuestion>[1] }) => updateQuestion(id, input));
+
+export const useDeleteQuestionMutation = () => {
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => deleteQuestion(id),
+    onSuccess: (_, id) => {
+      // 지운 화면이 뒤로 빠지는 동안은 그대로 보이게, 지금 다시 받지 않고 다음에 열 때 다시 받게만 해 둔다.
+      void client.invalidateQueries({ queryKey: queryKeys.question(id), refetchType: "none" });
+      void invalidate.questions();
+    },
+    onError: (reason, id) => {
+      if (reason instanceof ApiError && (reason.status === 409 || reason.status === 403)) {
+        void client.invalidateQueries({ queryKey: queryKeys.question(id) });
+      }
+    },
+  });
+};

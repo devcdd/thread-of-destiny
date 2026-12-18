@@ -1,6 +1,7 @@
 package decide
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,5 +62,33 @@ func TestCleanOptions(t *testing.T) {
 	}
 	if _, err := cleanOptions(many); err == nil {
 		t.Fatal("선택지 개수를 넘으면 막아야 한다")
+	}
+}
+
+func TestCanEditQuestion(t *testing.T) {
+	if !canEditQuestion("me", "me", false) {
+		t.Fatal("만든 사람은 상대가 답하기 전에 고칠 수 있다")
+	}
+	if canEditQuestion("me", "me", true) {
+		t.Fatal("상대가 답한 뒤에는 고칠 수 없다")
+	}
+	if canEditQuestion("me", "partner", false) {
+		t.Fatal("상대는 고칠 수 없다")
+	}
+}
+
+func TestCleanEditedOptions(t *testing.T) {
+	existing := []questionOption{{ID: "o1", Label: "반지"}, {ID: "o2", Label: "목걸이"}}
+	got, err := cleanEditedOptions([]editedOption{
+		{ID: "o1", Label: " 반지 "},
+		{ID: "o2", Label: "시계"},
+		{ID: "o1", Label: "팔찌"},
+		{ID: "x", Label: "신발"},
+		{Label: "시계"},
+		{Label: ""},
+	}, existing)
+	want := []editedOption{{ID: "o1", Label: "반지"}, {ID: "o2", Label: "시계"}, {Label: "팔찌"}, {Label: "신발"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }

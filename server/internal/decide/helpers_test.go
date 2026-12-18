@@ -1,0 +1,38 @@
+package decide
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/testutil"
+)
+
+// newDBApp은 테스트마다 새 스키마를 쓰는 DB에 붙은 Service를 만든다.
+func newDBApp(t *testing.T) *Service { return &Service{App: testutil.NewDBApp(t)} }
+
+func newTestCouple(t *testing.T, a *Service) (core.User, core.User) {
+	return testutil.NewTestCouple(t, a.App)
+}
+
+// call은 u로 로그인한 요청을 h에 보낸다. id가 있으면 경로의 {id}로 넣는다. 답이 질문이면 풀어서 준다.
+func call(t *testing.T, h httpx.Handler, u core.User, method, id, body string) (int, questionDetail) {
+	t.Helper()
+	r := httptest.NewRequest(method, "/api/questions/"+id, strings.NewReader(body))
+	r.SetPathValue("id", id)
+	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	var d questionDetail
+	if rec.Code < http.StatusMultipleChoices && rec.Code != http.StatusNoContent {
+		if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return rec.Code, d
+}

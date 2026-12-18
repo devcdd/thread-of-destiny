@@ -30,6 +30,11 @@ func canChangeAnswer(mode string, mineAnswered, partnerAnswered bool) bool {
 	return mode == "together" || !(mineAnswered && partnerAnswered)
 }
 
+// canEditQuestion은 만든 사람만, 상대가 답하기 전까지 질문을 고치거나 지울 수 있게 한다. 만든 사람이 먼저 답했어도 된다.
+func canEditQuestion(authorID, userID string, partnerAnswered bool) bool {
+	return authorID == userID && !partnerAnswered
+}
+
 func checkPoke(partnerAnswered bool, lastPoke *time.Time, now time.Time) error {
 	if partnerAnswered {
 		return errors.New("상대가 이미 답했어요")
@@ -38,6 +43,46 @@ func checkPoke(partnerAnswered bool, lastPoke *time.Time, now time.Time) error {
 		return errors.New("조금 있다가 다시 찔러 주세요")
 	}
 	return nil
+}
+
+// editedOption은 고치는 화면이 보낸 선택지다. 있던 선택지는 ID를 같이 보내고, 새로 적은 것은 ID가 비어 있다.
+type editedOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// cleanEditedOptions는 cleanOptions처럼 다듬고, existing에 없는 ID나 앞에서 이미 쓴 ID는 새 선택지로 본다.
+func cleanEditedOptions(options []editedOption, existing []questionOption) ([]editedOption, error) {
+	known := map[string]bool{}
+	for _, o := range existing {
+		known[o.ID] = true
+	}
+	labels := make([]string, len(options))
+	for i, o := range options {
+		labels[i] = o.Label
+	}
+	cleaned, err := cleanOptions(labels)
+	if err != nil {
+		return nil, err
+	}
+	// cleanOptions는 겹치는 것 가운데 앞의 것을 남겨서, 남은 글자마다 처음 나온 자리의 ID를 붙인다.
+	idOf := map[string]string{}
+	for _, o := range options {
+		label := strings.TrimSpace(o.Label)
+		if _, seen := idOf[label]; !seen {
+			idOf[label] = o.ID
+		}
+	}
+	out := make([]editedOption, len(cleaned))
+	for i, label := range cleaned {
+		id := idOf[label]
+		if !known[id] {
+			id = ""
+		}
+		delete(known, id)
+		out[i] = editedOption{ID: id, Label: label}
+	}
+	return out, nil
 }
 
 // cleanOptions는 앞뒤 공백을 지우고 빈 칸과 겹치는 선택지를 뺀다.

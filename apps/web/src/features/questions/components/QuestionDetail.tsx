@@ -1,12 +1,14 @@
 import { type UseMutationResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type IQuestion } from "@/features/questions/api";
+import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
 import { ANSWERED_BORDER_WIDTH, inkOf, onColorOf, strokeOf, tintOf } from "@/shared/lib/colors";
 import {
   useAddQuestionOptionMutation,
   useAnswerQuestionMutation,
   useArchiveQuestionMutation,
+  useDeleteQuestionMutation,
   usePinQuestionMutation,
   usePokeQuestionMutation,
 } from "@/features/questions/mutations";
@@ -15,11 +17,14 @@ import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { navigate } from "@/app/router";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
+import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, BackIcon, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
+import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
@@ -81,10 +86,12 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const pokeMutation = usePokeQuestionMutation();
   const pinMutation = usePinQuestionMutation();
   const archiveMutation = useArchiveQuestionMutation();
+  const deleteMutation = useDeleteQuestionMutation();
   const actions = [answerMutation, optionMutation, pokeMutation, pinMutation, archiveMutation];
   const isBusy = actions.some(action => action.isPending);
-  const error = actions.find(action => action.error)?.error?.message ?? questionQuery.error?.message;
+  const error = actions.find(action => action.error)?.error?.message;
   const [isEditing, setIsEditing] = useState(false);
+  const [openDialog, setOpenDialog] = useState<"edit" | "delete">();
   // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
   const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
   // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
@@ -124,10 +131,19 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   );
 
   if (!question) {
+    // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다.
+    const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
     return (
       <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
         <PageHeader hasActions>{backButton(false)}</PageHeader>
-        <p className={cx("py-16 text-center", error ? "text-thread" : "text-muted")}>{error ?? "불러오는 중"}</p>
+        {isGone ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-muted">지워진 질문이에요.</p>
+            <Button onClick={() => goUpTo("/decide")}>질문 목록으로</Button>
+          </div>
+        ) : (
+          <LoadState query={questionQuery} />
+        )}
       </main>
     );
   }
@@ -342,7 +358,17 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         {error && <p className="mt-3 text-[0.9rem] text-thread">{error}</p>}
       </section>
 
-      <div className="mt-2 flex justify-end gap-1 text-[0.85rem]">
+      <div className="mt-2 flex flex-wrap justify-end gap-1 text-[0.85rem]">
+        {q.canEdit && (
+          <>
+            <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
+              고치기
+            </Button>
+            <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
+              지우기
+            </Button>
+          </>
+        )}
         {!q.archivedAt && (
           <Button
             variant="ghost"
@@ -381,6 +407,21 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             <ChevronIcon direction="right" />
           </span>
         </button>
+      )}
+      {openDialog === "edit" && <QuestionEditor question={q} partnerName={partner.nickname} onClose={() => setOpenDialog(undefined)} />}
+      {openDialog === "delete" && (
+        <ConfirmDialog
+          title="이 질문을 지울까요?"
+          description={`${partner.nickname}에게 간 알림은 남지만 열면 지워진 질문으로 보여요.${q.messages.length > 0 ? " 나눈 대화도 같이 지워져요." : ""}`}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={async () => {
+            await deleteMutation.mutateAsync(q.id);
+            toast("질문을 지웠어요");
+            goUpTo(q.archivedAt ? "/decide?view=archived" : "/decide");
+          }}
+          onClose={() => setOpenDialog(undefined)}
+        />
       )}
       <PageFooter />
     </main>
