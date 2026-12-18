@@ -27,7 +27,8 @@ import { navigate, setLeaveGuard } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal, YarnIcon } from "@/shared/ui/ui";
+import { storage } from "@/shared/lib/storage";
+import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
@@ -328,18 +329,12 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     else move();
   };
 
-  const status = pet && (
-    <StatusCard
-      level={affection?.level}
-      points={pet.points ?? 0}
-      hasReward={hasReward}
-      isFever={!!affection?.fever}
-      onClick={() => {
-        haptic("selection");
-        setIsLevelOpen(true);
-      }}
-    />
-  );
+  const openLevel = () => {
+    haptic("selection");
+    setIsLevelOpen(true);
+  };
+
+  const status = pet && <StatusCard level={affection?.level} points={pet.points ?? 0} hasReward={hasReward} isFever={!!affection?.fever} onClick={openLevel} />;
 
   const topBar = (
     <>
@@ -398,6 +393,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           partnerName={partnerName}
           topBar={topBar}
           onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
+          onOpenLevel={openLevel}
         />
       ) : pet && pet.gender === null ? (
         <GenderSetup partnerName={partnerName} topBar={topBar} onPicked={() => setAsksName(true)} />
@@ -411,6 +407,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDraftChange={setDraftKind}
           onAskDiscard={askDiscard}
           asksName={asksName}
+          onOpenLevel={openLevel}
         />
       ) : (
         // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
@@ -453,6 +450,7 @@ const PetGame = ({
   onDraftChange,
   onAskDiscard,
   asksName,
+  onOpenLevel,
 }: {
   pet: IPet;
   loadedAt: number;
@@ -465,6 +463,7 @@ const PetGame = ({
   onAskDiscard: (next: () => void) => void;
   /** 성별을 막 골라서 이름이 없으면 이름 짓기를 연다 */
   asksName: boolean;
+  onOpenLevel: () => void;
 }) => {
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
@@ -476,6 +475,7 @@ const PetGame = ({
   const [picks, setPicks] = useState<string[]>([]);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(() => !hasSeenPetGuide());
   const [draft, setDraft] = useState<ICharacterSpec>(saved);
   const savedHome = sanitizeHome(pet.home);
   const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
@@ -753,7 +753,7 @@ const PetGame = ({
         onTap={() => mode === "care" && void care(ACTIONS.find(info => info.action === "pat")!)}
       />
 
-      <AffectionBar affection={pet.affection} />
+      <AffectionBar affection={pet.affection} onOpen={onOpenLevel} />
       <Gauges stats={pet.stats} onDrain={onDrain} />
 
       <div role="tablist" className={cx("flex shrink-0 gap-1 border-y border-line bg-card px-2 transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}>
@@ -792,7 +792,7 @@ const PetGame = ({
                       wait > 0 && "opacity-55",
                     )}
                   >
-                    <GaugeDot gauge={info.raises} isHint className="absolute top-2 right-2" />
+                    <GaugeHint gauge={info.raises} className="absolute top-1.5 right-2" />
                     <span className="flex transition-transform [button:active_&]:scale-90">{info.icon}</span>
                     {/* "노래 불러주기"처럼 긴 이름은 두 줄로 꺾여서, 모든 카드가 두 줄 높이를 잡는다. */}
                     <span className="mt-1 flex h-[2.4em] items-center text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
@@ -873,6 +873,16 @@ const PetGame = ({
             </section>
           )}
         </PanelScroll>
+      )}
+      {/* 이름 짓기가 먼저 떠 있으면 닫은 뒤에 띄운다. */}
+      {isGuideOpen && !isRenaming && (
+        <PetGuide
+          partnerName={partnerName}
+          onClose={() => {
+            markPetGuideSeen();
+            setIsGuideOpen(false);
+          }}
+        />
       )}
       {isRenaming && (
         <RenameModal
@@ -1084,6 +1094,7 @@ const MyPetStatus = ({
   partnerName,
   topBar,
   onDrain,
+  onOpenLevel,
   isEmpty,
 }: {
   character: ICharacterSpec;
@@ -1098,6 +1109,7 @@ const MyPetStatus = ({
   partnerName: string;
   topBar: ReactNode;
   onDrain?: (gauge: TGaugeKey) => void;
+  onOpenLevel: () => void;
   isEmpty: boolean;
 }) => {
   const toast = useToast();
@@ -1146,7 +1158,7 @@ const MyPetStatus = ({
           </MoodBadge>
         }
       />
-      <AffectionBar affection={affection} />
+      <AffectionBar affection={affection} onOpen={onOpenLevel} />
       <Gauges stats={stats} onDrain={onDrain} />
       <PanelScroll>
         <p className="text-[0.9rem] break-keep text-muted">
@@ -1300,13 +1312,19 @@ const XP_DIVIDERS = Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10 + (i % 
 // 경험치 바 안을 흐르는 물결. 한 마루가 10칸이라 10칸 흘러가면 처음 모양과 같아져서 끊기지 않고 되풀이된다.
 const XP_RIPPLE = "M-20 5 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0";
 
-const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
+/** 누르면 레벨 팝업을 연다. 막대가 얇아서 누르는 자리를 위아래로 넓힌다 */
+const AffectionBar = ({ affection, onOpen }: { affection?: IPetAffection; onOpen: () => void }) => {
   const id = `xpbar${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (!affection) return null;
   const percent = Math.round(levelProgressOf(affection) * 100);
   const fillPath = `M-2 -1 H${percent} C${percent + 0.5} 3 ${percent - 0.5} 7 ${percent + 0.3} 11 H-2 Z`;
   return (
-    <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 shrink-0 border-b border-ink/30 bg-ink/10">
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`애정 레벨 ${affection.level}, 경험치 ${percent}%. 눌러서 레벨 보기`}
+      className={cx("block h-2.5 w-full shrink-0 border-b border-ink/30 bg-ink/10", TAP_AREA_Y)}
+    >
       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full text-ink" aria-hidden>
         <defs>
           <filter id={id} x="-2%" y="-20%" width="104%" height="140%">
@@ -1327,7 +1345,7 @@ const AffectionBar = ({ affection }: { affection?: IPetAffection }) => {
         )}
         <path d={XP_DIVIDERS} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" filter={`url(#${id})`} />
       </svg>
-    </div>
+    </button>
   );
 };
 
@@ -1512,12 +1530,36 @@ const LevelRewardReceived = ({ points, levels, onClose }: { points: number; leve
   </Modal>
 );
 
-/** 돌보기 칸에 게이지 막대와 같은 색 점을 찍어, 어떤 돌보기가 어느 게이지를 올리는지 색으로 잇는다 */
-const GaugeDot = ({ gauge, isHint = false, className }: { gauge: TGaugeKey; isHint?: boolean; className?: string }) => {
+/** 돌보기 칸에 게이지 막대와 같은 색 점과 이름을 달아, 어떤 돌보기가 어느 게이지를 올리는지 잇는다 */
+const GaugeHint = ({ gauge, className }: { gauge: TGaugeKey; className?: string }) => {
   const { label, color } = GAUGES.find(each => each.key === gauge)!;
-  const a11y = isHint ? { role: "img", "aria-label": `${label}이 올라요` } : { "aria-hidden": true };
-  return <span className={cx("size-2 shrink-0 rounded-full", className)} style={{ background: color }} {...a11y} />;
+  return (
+    <span className={cx("flex items-center gap-1 text-[0.75rem] leading-none font-bold text-muted", className)}>
+      <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+      <span aria-hidden>{label}+</span>
+      <span className="sr-only">, {label}이 올라요</span>
+    </span>
+  );
 };
+
+/** 처음 온 사람에게 한 번 띄우는 안내. 돌보기와 게이지, 애정 레벨과 보상이 어떻게 이어지는지 알려 준다 */
+const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => (
+  <Modal label="연인 키우기 안내" title="연인 키우기는 이렇게 해요" onClose={onClose}>
+    <ul className="space-y-2.5 text-[0.9rem] break-keep">
+      <li>캐릭터를 누르면 쓰다듬어요.</li>
+      <li>아래 돌보기로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요.</li>
+      <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요. 왼쪽 위 레벨 표시나 방 아래 초록 막대를 누르면 볼 수 있어요.</li>
+      <li>받은 실타래로 상점에서 {partnerName}님 캐릭터의 옷과 방을 사서 꾸며 줄 수 있어요.</li>
+    </ul>
+    <Button variant="primary" onClick={onClose} className="mt-5 h-12 w-full">
+      알겠어요
+    </Button>
+  </Modal>
+);
+
+const PET_GUIDE_KEY = "tod.petGuideSeen";
+const hasSeenPetGuide = () => storage.get(PET_GUIDE_KEY) === "true";
+const markPetGuideSeen = () => storage.set(PET_GUIDE_KEY, "true");
 
 /** 이름, 얇은 막대, 숫자를 한 줄에 둬서 방 아래 세로 자리를 적게 쓴다. onDrain은 개발 서버에서만 준다 */
 const Gauges = ({ stats, onDrain }: { stats: IPet["stats"]; onDrain?: (gauge: TGaugeKey) => void }) => (
