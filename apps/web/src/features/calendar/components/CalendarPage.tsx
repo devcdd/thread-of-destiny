@@ -153,12 +153,18 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
     setSelected(next === monthOf(today) ? today : `${next}-01`);
   };
   const swipeMonth = useHorizontalSwipe(isPrev => moveMonth(isPrev ? -1 : 1));
-  /** 다가오는 일정을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
+  /** 다가오는 기념일을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {
     haptic("selection");
     setMonth(monthOf(day));
     setSelected(day);
     calendarRef.current?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
+  };
+  // 일정은 보기 창을 바로 연다. 창을 닫으면 목록을 보던 자리로 돌아오게 스크롤은 그대로 두고 달력만 그날로 옮겨 둔다.
+  const openUpcoming = (schedule: ISchedule, day: string) => {
+    setMonth(monthOf(day));
+    setSelected(day);
+    setDialog({ kind: "view", schedule });
   };
   const goToday = () => {
     haptic("selection");
@@ -375,7 +381,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
                 schedule={item.schedule}
                 bar={paintOf(item.schedule).bar}
                 dDay={formatDDay(item.day, today)}
-                onOpen={() => focusDay(item.day)}
+                onOpen={() => openUpcoming(item.schedule, item.day)}
               />
             ),
           )}
