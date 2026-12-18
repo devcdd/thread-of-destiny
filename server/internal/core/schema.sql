@@ -734,3 +734,8 @@ create table if not exists special_days (
     created_at timestamptz not null default now(),
     check ((source_name is null) = (month is not null and day is not null))
 );
+
+-- 프리미엄 등급과 그 등급으로 바꾼 때. 어드민이 사람마다 정하고, 비어 있으면 프리미엄이 아니다.
+-- super(슈퍼 프리미엄)는 premium의 윗 등급이라 프리미엄 기능도 모두 쓴다(User.IsPremium).
+alter table users add column if not exists premium_tier text check (premium_tier in ('premium', 'super'));
+alter table users add column if not exists premium_since timestamptz;

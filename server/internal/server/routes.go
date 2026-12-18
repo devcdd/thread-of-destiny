@@ -177,6 +177,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/admin/users/{id}/restore", a.RequireAdmin(a.Admin.HandleAdminRestore))
 	handle("POST /api/admin/users/{id}/withdraw", a.RequireAdmin(a.Admin.HandleAdminWithdraw))
 	handle("POST /api/admin/users/{id}/purge", a.RequireAdmin(a.Admin.HandleAdminPurge))
+	handle("PUT /api/admin/users/{id}/premium", a.RequireAdmin(a.Admin.HandleAdminSetPremium))
 	handle("POST /api/admin/users/{id}/sign-out", a.RequireAdmin(a.Admin.HandleAdminSignOutAll))
 	handle("POST /api/admin/couples/{id}/unlink", a.RequireAdmin(a.Admin.HandleAdminUnlink))
 	handle("PUT /api/admin/patch-notes/{day}", a.RequireAdmin(a.Admin.HandleAdminPutPatchNote))

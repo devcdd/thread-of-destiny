@@ -1,5 +1,6 @@
 import { request } from "@/shared/api/client";
 import type { IPatchNote } from "@/features/patch-notes/api";
+import type { TPremiumTier } from "@/shared/api/types";
 
 export interface IAdminSummary {
   users: number;
@@ -37,6 +38,9 @@ export interface IAdminUser {
   extraPasses: number;
   /** 지금 남은 실타래. 예전 서버는 보내지 않는다 */
   points?: number;
+  /** 프리미엄 등급과 그 등급으로 바꾼 때. 프리미엄이 아니면 null이고 예전 서버는 보내지 않는다 */
+  premiumTier?: TPremiumTier | null;
+  premiumSince?: string | null;
   activity: { entries: number; photos: number; comments: number; questions: number; schedules: number };
 }
 
@@ -58,6 +62,10 @@ export const getAdminPassGrants = () => request<IAdminPassGrant[]>("/api/admin/p
 /** 한 사람에게 실타래를 amount개 준다. 음수면 거두고, 남은 것보다 많이 거두지는 못한다 */
 export const grantUserPoints = (userId: string, amount: number, reason: string) =>
   request<{ points: number }>(`/api/admin/users/${userId}/points`, { method: "POST", body: JSON.stringify({ amount, reason }) });
+
+/** null이면 프리미엄을 푼다 */
+export const adminSetUserPremium = (userId: string, tier: TPremiumTier | null) =>
+  request<void>(`/api/admin/users/${userId}/premium`, { method: "PUT", body: JSON.stringify({ tier }) });
 
 /** 커플의 두 사람에게 각각 amount장을 준다. 음수면 거둔다 */
 export const grantCouplePasses = (coupleId: string, amount: number, reason: string) =>
@@ -83,7 +91,7 @@ export interface IAdminStatus {
   startedAt: string;
 }
 
-export type TAdminActionKind = "passes" | "points" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete" | "special-day-save" | "special-day-delete";
+export type TAdminActionKind = "passes" | "points" | "premium" | "withdraw" | "restore" | "purge" | "sign-out" | "unlink" | "patch-note-save" | "patch-note-delete" | "special-day-save" | "special-day-delete";
 
 export interface IAdminAction {
   id: string;

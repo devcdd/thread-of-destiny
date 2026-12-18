@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/gifts"
@@ -118,5 +119,62 @@ func TestAdminUsersShowsSamePointsAsUser(t *testing.T) {
 	}
 	if got[giver.ID] != 380 || got[other.ID] != 70 {
 		t.Fatalf("실타래는 380개와 70개여야 합니다: %v", got)
+	}
+}
+
+func TestAdminSetPremium(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	admin, target := newTestUser(t, a), newTestUser(t, a)
+	set := func(body string) int {
+		req := httptest.NewRequest(http.MethodPut, "/api/admin/users/"+target.ID+"/premium", strings.NewReader(body))
+		req.SetPathValue("id", target.ID)
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleAdminSetPremium).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, admin)))
+		return rec.Code
+	}
+	since := func() *time.Time {
+		var at *time.Time
+		if err := a.DB.QueryRow(ctx, `select premium_since from users where id = $1`, target.ID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+
+	if code := set(`{"tier":"gold"}`); code != http.StatusBadRequest {
+		t.Fatalf("없는 등급은 400이어야 합니다: %d", code)
+	}
+	if code := set(`{"tier":"super"}`); code != http.StatusNoContent {
+		t.Fatalf("슈퍼 프리미엄 지정: %d", code)
+	}
+	u, err := a.GetUser(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !u.IsSuperPremium() || !u.IsPremium() {
+		t.Fatalf("슈퍼 프리미엄은 프리미엄 기능도 써야 합니다: %v", u.PremiumTier)
+	}
+	first := since()
+	set(`{"tier":"super"}`)
+	if again := since(); again == nil || !again.Equal(*first) {
+		t.Fatalf("같은 등급을 다시 정하면 바꾼 때를 지켜야 합니다: %v → %v", first, again)
+	}
+
+	set(`{"tier":"premium"}`)
+	if u, _ = a.GetUser(ctx, target.ID); !u.IsPremium() || u.IsSuperPremium() {
+		t.Fatalf("프리미엄은 슈퍼 프리미엄 기능을 쓰지 못해야 합니다: %v", u.PremiumTier)
+	}
+
+	set(`{"tier":null}`)
+	if u, _ = a.GetUser(ctx, target.ID); u.IsPremium() || since() != nil {
+		t.Fatalf("풀면 등급과 바꾼 때가 비어야 합니다: %v", u.PremiumTier)
+	}
+
+	req := httptest.NewRequest(http.MethodPut, "/api/admin/users/00000000-0000-0000-0000-000000000000/premium", strings.NewReader(`{"tier":"premium"}`))
+	req.SetPathValue("id", "00000000-0000-0000-0000-000000000000")
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleAdminSetPremium).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, admin)))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("없는 사용자는 404여야 합니다: %d", rec.Code)
 	}
 }

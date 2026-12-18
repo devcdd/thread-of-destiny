@@ -21,14 +21,28 @@ type User struct {
 	PartnerLeftOn *string `json:"partnerLeftOn"`
 	// 생일(YYYY-MM-DD). 등록하지 않았으면 null이다.
 	Birthday *string `json:"birthday"`
+	// 프리미엄 등급(TierPremium, TierSuper). 프리미엄이 아니면 null이다.
+	PremiumTier *string `json:"premiumTier"`
 }
+
+const (
+	TierPremium = "premium"
+	TierSuper   = "super"
+)
+
+func ValidTier(tier string) bool { return tier == TierPremium || tier == TierSuper }
+
+// IsPremium은 슈퍼 프리미엄도 참이다. 슈퍼 프리미엄은 프리미엄 기능을 모두 쓴다.
+func (u User) IsPremium() bool { return u.PremiumTier != nil && ValidTier(*u.PremiumTier) }
+
+func (u User) IsSuperPremium() bool { return u.PremiumTier != nil && *u.PremiumTier == TierSuper }
 
 // avatarURLExpr는 이미지가 있을 때만 경로를 만든다. v에 밀리초를 넣어 이미지를 바꿀 때마다 주소가 달라지므로
 // account.HandleGetAvatar가 immutable 캐시를 걸 수 있다.
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday`
+const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_tier`
 
 func ScanUser(row pgx.Row) (User, error) {
 	var (
@@ -37,7 +51,7 @@ func ScanUser(row pgx.Row) (User, error) {
 		partnerLeft *time.Time
 		birthday    *time.Time
 	)
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday, &u.PremiumTier)
 	if requestedAt != nil {
 		u.LeavingOn = new(LeavingOn(*requestedAt))
 	}

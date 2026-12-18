@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { adminCreateSpecialDay, adminDeletePatchNote, adminDeleteSpecialDay, adminPurgeUser, adminRestoreUser, adminSavePatchNote, adminSignOutUser, adminUnlinkCouple, adminUpdateSpecialDay, adminWithdrawUser, grantCouplePasses, grantUserPoints, type TSpecialDayInput } from "./api";
+import { adminCreateSpecialDay, adminDeletePatchNote, adminDeleteSpecialDay, adminPurgeUser, adminRestoreUser, adminSavePatchNote, adminSetUserPremium, adminSignOutUser, adminUnlinkCouple, adminUpdateSpecialDay, adminWithdrawUser, grantCouplePasses, grantUserPoints, type TSpecialDayInput } from "./api";
+import type { TPremiumTier } from "@/shared/api/types";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /** 어드민 쿼리와 함께 바뀐 쿼리를 다시 받을 때까지 끝나지 않는다 */
@@ -20,6 +21,10 @@ export const useAdminRestoreUserMutation = () => useAdminMutation((userId: strin
 export const useAdminPurgeUserMutation = () => useAdminMutation((userId: string) => adminPurgeUser(userId));
 
 export const useAdminSignOutUserMutation = () => useAdminMutation((userId: string) => adminSignOutUser(userId));
+
+/** 등급은 내 정보에 있다 */
+export const useAdminSetUserPremiumMutation = () =>
+  useAdminMutation(({ userId, tier }: { userId: string; tier: TPremiumTier | null }) => adminSetUserPremium(userId, tier), [queryKeys.me]);
 
 /** 이용권 수는 내 정보에 있다 */
 export const useGrantCouplePassesMutation = () =>

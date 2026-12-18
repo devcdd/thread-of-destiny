@@ -11,7 +11,12 @@ export interface IUser {
   partnerLeftOn?: string | null;
   /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
   birthday?: string | null;
+  /** 프리미엄 등급. 프리미엄이 아니면 null이고 예전 서버는 보내지 않는다. 등급 비교는 `@/shared/lib/premium`으로 한다 */
+  premiumTier?: TPremiumTier | null;
 }
+
+/** super(슈퍼 프리미엄)는 premium의 윗 등급이다 */
+export type TPremiumTier = "premium" | "super";
 
 /** 등록한 위치. 좌표는 서버가 소수 넷째 자리(약 11m)까지 줄여 둔 값이고, 예전 서버는 보내지 않는다 */
 export interface ILocation {

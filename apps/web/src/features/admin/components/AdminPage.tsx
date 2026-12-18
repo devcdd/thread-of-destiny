@@ -5,6 +5,7 @@ import { josa } from "@/shared/lib/josa";
 import {
   useAdminPurgeUserMutation,
   useAdminRestoreUserMutation,
+  useAdminSetUserPremiumMutation,
   useAdminSignOutUserMutation,
   useAdminUnlinkCoupleMutation,
   useAdminWithdrawUserMutation,
@@ -12,6 +13,7 @@ import {
   useGrantUserPointsMutation,
 } from "@/features/admin/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
+import type { TPremiumTier } from "@/shared/api/types";
 import { AdminActionLog } from "./AdminActionLog";
 import { AdminPatchNotes } from "./AdminPatchNotes";
 import { AdminSpecialDays } from "./AdminSpecialDays";
@@ -26,6 +28,8 @@ import { Button, cx, Modal, Segmented } from "@/shared/ui/ui";
 const goBack = goBackOr("/settings");
 
 const PROVIDER_LABELS: Record<TAdminProvider, string> = { apple: "애플", kakao: "카카오", email: "이메일", dev: "개발용" };
+
+const TIER_LABELS: Record<TPremiumTier, string> = { premium: "프리미엄", super: "슈퍼 프리미엄" };
 
 const SUMMARY_TILES: { key: keyof IAdminSummary; label: string }[] = [
   { key: "users", label: "전체 가입자" },
@@ -312,10 +316,16 @@ const UserGroupCard = ({ members, onGrant, onTask }: { members: IAdminUser[]; on
 const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask) => void }) => {
   const { activity } = user;
   const [isGrantingPoints, setIsGrantingPoints] = useState(false);
+  const [isSettingTier, setIsSettingTier] = useState(false);
   return (
     <div className="min-w-0">
       <p className="text-[0.95rem] font-bold">
         {user.nickname || <span className="text-muted">(닉네임 없음)</span>}
+        {user.premiumTier && (
+          <span className="ml-1.5 rounded-full border border-thread/40 px-2 py-0.5 align-middle text-[0.7rem] font-bold text-thread">
+            {TIER_LABELS[user.premiumTier]}
+          </span>
+        )}
       </p>
       {user.leavingOn && (
         <p className="mt-0.5 text-thread">
@@ -347,6 +357,14 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
             <dd className="tabular-nums">{user.points.toLocaleString("ko-KR")}개</dd>
           </>
         )}
+        {user.premiumTier && user.premiumSince && (
+          <>
+            <dt className="text-muted">등급</dt>
+            <dd>
+              {TIER_LABELS[user.premiumTier]} · {formatDateTime(user.premiumSince)}부터
+            </dd>
+          </>
+        )}
         <dt className="text-muted">활동</dt>
         <dd className="tabular-nums">
           글 {activity.entries} · 사진 {activity.photos} · 댓글 {activity.comments} · 질문 {activity.questions} · 일정 {activity.schedules}
@@ -354,6 +372,7 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
       </dl>
       <p className="mt-1.5 truncate font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
       {isGrantingPoints && <PointsModal user={user} onClose={() => setIsGrantingPoints(false)} />}
+      {isSettingTier && <PremiumModal user={user} onClose={() => setIsSettingTier(false)} />}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {user.leavingOn && (
           <>
@@ -368,6 +387,11 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
         {user.points !== undefined && (
           <Button size="sm" onClick={() => setIsGrantingPoints(true)}>
             실타래 주기
+          </Button>
+        )}
+        {user.premiumTier !== undefined && (
+          <Button size="sm" onClick={() => setIsSettingTier(true)}>
+            등급 바꾸기
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => onTask({ kind: "sign-out", user })}>
@@ -444,7 +468,6 @@ const GrantModal = ({ coupleId, members, onClose }: { coupleId: string; members:
   );
 };
 
-
 /** 한 사람에게 실타래를 주거나(음수면) 거둔다. 남은 것보다 많이 거두면 서버가 막는다 */
 const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void }) => {
   const toast = useToast();
@@ -501,6 +524,53 @@ const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void 
         <Button onClick={onClose}>취소</Button>
         <Button variant="primary" disabled={!isValid || grantPoints.isPending} onClick={submit}>
           {grantPoints.isPending ? "주는 중" : parsed < 0 ? "거두기" : "주기"}
+        </Button>
+      </div>
+    </Modal>
+  );
+};
+
+type TTierChoice = TPremiumTier | "none";
+
+const TIER_CHOICES: { id: TTierChoice; label: string }[] = [
+  { id: "none", label: "일반" },
+  { id: "premium", label: TIER_LABELS.premium },
+  { id: "super", label: TIER_LABELS.super },
+];
+
+/** 한 사람의 프리미엄 등급을 바꾼다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓴다 */
+const PremiumModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void }) => {
+  const toast = useToast();
+  const setPremium = useAdminSetUserPremiumMutation();
+  const current: TTierChoice = user.premiumTier ?? "none";
+  const [choice, setChoice] = useState<TTierChoice>(current);
+  const name = nameOf(user);
+  const label = TIER_CHOICES.find(option => option.id === choice)!.label;
+
+  const submit = () =>
+    setPremium.mutate(
+      { userId: user.id, tier: choice === "none" ? null : choice },
+      {
+        onSuccess: () => {
+          toast(choice === "none" ? `${name}의 프리미엄을 풀었어요` : `${josa(name, "을", "를")} ${label}으로 바꿨어요`);
+          onClose();
+        },
+      },
+    );
+
+  return (
+    <Modal label="등급 바꾸기" title="등급 바꾸기" onClose={onClose}>
+      <p className="text-[0.9rem] break-keep text-muted">
+        {name}의 등급을 바꿉니다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓸 수 있고, 상대의 등급은 바뀌지 않습니다.
+      </p>
+      <div className="mt-4 flex">
+        <Segmented options={TIER_CHOICES} value={choice} onChange={setChoice} />
+      </div>
+      {setPremium.error && <p className="mt-3 text-[0.85rem] text-thread">{setPremium.error.message}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" disabled={choice === current || setPremium.isPending} onClick={submit}>
+          {setPremium.isPending ? "바꾸는 중" : "바꾸기"}
         </Button>
       </div>
     </Modal>
