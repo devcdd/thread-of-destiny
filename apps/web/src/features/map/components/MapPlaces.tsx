@@ -18,7 +18,8 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { formatDayLabel } from "@/shared/lib/dates";
-import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon } from "@/shared/ui/ui";
+import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { errorText } from "@/shared/lib/errorText";
 import { josa } from "@/shared/lib/josa";
 
@@ -383,10 +384,16 @@ export const PlaceCard = (props: IPlaceCardProps) => {
             <ChevronIcon direction="right" />
           </span>
         </button>
-        <button type="button" aria-label={`${name} 고치기`} aria-haspopup="dialog" onClick={() => setEditing(true)} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
+        <button
+          type="button"
+          aria-label={`${name} 고치기`}
+          aria-haspopup="dialog"
+          onClick={() => setEditing(true)}
+          className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}
+        >
           <PencilIcon className="size-[1.15rem]" />
         </button>
-        <button type="button" aria-label="닫기" onClick={onClose} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60">
+        <button type="button" aria-label="닫기" onClick={onClose} className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}>
           <CloseIcon />
         </button>
       </section>
@@ -440,7 +447,12 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
   const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
   return (
     <>
-      <Modal label={`${name} 고치기`} title={flag ? "깃발 고치기" : "장소 고치기"} onClose={onClose}>
+      <Modal
+        label={`${name} 고치기`}
+        title={flag ? "깃발 고치기" : "장소 고치기"}
+        isDirty={(draftName !== undefined && draftName.trim() !== name) || (draftMemo !== undefined && draftMemo.trim() !== memo)}
+        onClose={onClose}
+      >
         <div className="flex items-start gap-2.5">
           <PlaceBadge place={place} color={color} />
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">
@@ -483,7 +495,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
                 </Button>
               </form>
             )}
-            {address && address !== name && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{address}</span>}
+            {address && address !== name && <span className="mt-0.5 block truncate text-[0.8rem] text-muted select-text">{address}</span>}
           </span>
         </div>
         {draftMemo === undefined ? (
@@ -670,15 +682,21 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
     // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
     const swatches = [{ value: "", hex: myColor, label: "내 색" }, ...PALETTE.filter(hex => hex !== myColor).map(hex => ({ value: hex, hex, label: PALETTE_NAMES[hex] }))];
     return (
-      <Modal label="깃발 꽂기" title="깃발 꽂기" dismissible={false} onClose={onClose}>
+      <Modal
+        label="깃발 꽂기"
+        title="깃발 꽂기"
+        dismissible={false}
+        isDirty={name.trim() !== picked.label.slice(0, FLAG_NAME_MAX).trim() || flagMemo.trim() !== "" || color !== plantColor}
+        onClose={onClose}
+      >
         <form
           onSubmit={event => {
             event.preventDefault();
             if (name.trim()) void plant(picked);
           }}
         >
-          <p className="font-bold break-keep">{picked.label}</p>
-          {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
+          <p className="font-bold break-keep select-text">{picked.label}</p>
+          {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted select-text">{picked.address}</p>}
           <label className="mt-4 block text-[0.85rem] text-muted" htmlFor="flag-name">
             깃발 이름
           </label>
@@ -686,9 +704,10 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
             id="flag-name"
             value={name}
             maxLength={FLAG_NAME_MAX}
-            enterKeyHint="done"
+            enterKeyHint="next"
             placeholder="지도에 보일 이름"
             onChange={event => setName(event.target.value)}
+            onKeyDown={focusNextOnEnter}
             className="mt-1 h-12 w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
           />
           <p className="mt-1.5 text-[0.8rem] break-keep text-muted">우리만의 이름으로 바꿔도 돼요. 꽂은 깃발은 상대 지도에도 보여요.</p>
@@ -708,18 +727,17 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
             깃발 색
             <FlagIcon color={color || myColor} className="size-5" />
           </p>
-          <div role="radiogroup" aria-label="깃발 색" className="mt-1.5 flex flex-wrap gap-2.5">
+          {/* 동그라미는 작아도 칸을 빈틈없이 붙여 깔아서 손가락 너비만큼 누를 자리를 준다. */}
+          <div role="radiogroup" aria-label="깃발 색" className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))]">
             {swatches.map(swatch => (
-              <button
+              <ColorSwatch
                 key={swatch.value || "mine"}
-                type="button"
-                role="radio"
-                aria-checked={swatch.value === color}
-                aria-label={swatch.label}
+                hex={swatch.hex}
+                label={swatch.label ?? swatch.hex}
+                isChecked={swatch.value === color}
                 disabled={isBusy}
-                onClick={() => setColor(swatch.value)}
-                className={cx("size-7 rounded-full transition-transform active:scale-90", swatch.value === color && "ring-2 ring-ink ring-offset-2 ring-offset-card")}
-                style={{ background: swatch.hex }}
+                onPick={() => setColor(swatch.value)}
+                className="h-11 w-full"
               />
             ))}
           </div>
@@ -751,8 +769,8 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
   };
   return (
     <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
-      <p className="font-bold break-keep">{picked.label}</p>
-      {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
+      <p className="font-bold break-keep select-text">{picked.label}</p>
+      {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted select-text">{picked.address}</p>}
       <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-36" />
       {here && (
         <button type="button" onClick={() => onShow(here)} className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-paper py-2 pr-2 pl-2 text-left active:opacity-60">
