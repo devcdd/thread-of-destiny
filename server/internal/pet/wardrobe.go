@@ -172,11 +172,11 @@ func wornItemsOf(raw json.RawMessage) ([]string, error) {
 		}
 		var values []any
 		if err := json.Unmarshal(part, &values); err != nil || len(values) == 0 {
-			return nil, fmt.Errorf("%s 값을 읽지 못했습니다", s.key)
+			return nil, fmt.Errorf("%s 값을 읽지 못했어요", s.key)
 		}
 		name, ok := values[0].(string)
 		if !ok {
-			return nil, fmt.Errorf("%s 이름이 문자열이 아닙니다", s.key)
+			return nil, fmt.Errorf("%s 이름이 문자열이 아니에요", s.key)
 		}
 		items = append(items, s.slot+":"+name)
 	}
@@ -233,7 +233,7 @@ func (a *Service) HandleBuyCharacterItem(w http.ResponseWriter, r *http.Request)
 	}
 	item, ok := FindShopItem(body.ID)
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, "상점에 없는 옷입니다")
+		return httpx.Error(http.StatusBadRequest, "상점에 없는 물건이에요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -268,7 +268,7 @@ func (a *Service) HandleBuyCharacterItem(w http.ResponseWriter, r *http.Request)
 		if body.Gift {
 			return httpx.Error(http.StatusConflict, "이미 받은 적이 있는 거라 선물할 수 없어요")
 		}
-		return httpx.Error(http.StatusConflict, "이미 옷장에 있는 옷이에요")
+		return httpx.Error(http.StatusConflict, "이미 갖고 있는 거예요")
 	}
 	// 담은 것을 하나씩 사므로, 받은 사람이 아직 열지 않은 선물이 이미 있으면 푸시는 다시 보내지 않는다.
 	notify := false
@@ -325,11 +325,11 @@ func (a *Service) HandlePutPartnerHome(w http.ResponseWriter, r *http.Request) e
 		Home json.RawMessage `json:"home"`
 	}
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Home) {
-		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
 	placed, err := homeItemsOf(body.Home)
 	if err != nil {
-		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
 	ctx := r.Context()
 	partner, err := a.PartnerID(ctx, a.DB, core.CurrentUser(r))

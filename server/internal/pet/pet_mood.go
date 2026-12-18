@@ -77,7 +77,7 @@ func (a *Service) HandlePetMood(w http.ResponseWriter, r *http.Request) error {
 	}
 	name, ok := petMoods[body.Mood]
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("모르는 상태입니다: %q", body.Mood))
+		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("모르는 상태예요: %q", body.Mood))
 	}
 	now := a.Now()
 	previous, err := a.petMoodOf(ctx, u.ID)

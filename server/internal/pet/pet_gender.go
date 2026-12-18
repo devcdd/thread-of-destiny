@@ -24,7 +24,7 @@ func (a *Service) HandlePickPetGender(w http.ResponseWriter, r *http.Request) er
 		Gender string `json:"gender"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || petGenderDefaults[body.Gender] == nil {
-		return httpx.Error(http.StatusBadRequest, "gender는 male이나 female이어야 합니다")
+		return httpx.Error(http.StatusBadRequest, "성별은 남자나 여자 가운데 골라 주세요")
 	}
 	ctx := r.Context()
 	partner, err := a.PartnerID(ctx, a.DB, core.CurrentUser(r))

@@ -323,7 +323,7 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if _, ok := petActions[body.Action]; !ok {
-		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("모르는 돌보기입니다: %q", body.Action))
+		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("모르는 돌보기예요: %q", body.Action))
 	}
 	count := min(max(body.Count, 1), maxCareCount)
 	if petActions[body.Action] > 0 {
@@ -406,7 +406,7 @@ func (a *Service) HandleDevDrainPet(w http.ResponseWriter, r *http.Request) erro
 	}
 	actions, ok := petGaugeActions[body.Gauge]
 	if !ok || (body.Whose != "partner" && body.Whose != "mine") {
-		return httpx.Error(http.StatusBadRequest, "whose는 partner나 mine, gauge는 fullness, energy, happiness 가운데 하나여야 합니다")
+		return httpx.Error(http.StatusBadRequest, "whose는 partner나 mine, gauge는 fullness, energy, happiness 가운데 하나여야 해요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)

@@ -29,7 +29,7 @@ func (a *Service) HandlePutPartnerCharacter(w http.ResponseWriter, r *http.Reque
 		Character json.RawMessage `json:"character"`
 	}
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Character) {
-		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -40,7 +40,7 @@ func (a *Service) HandlePutPartnerCharacter(w http.ResponseWriter, r *http.Reque
 	worn, err := wornItemsOf(body.Character)
 	colors, colorErr := wornColorsOf(body.Character)
 	if err != nil || colorErr != nil {
-		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했습니다")
+		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
 	}
 	worn = append(worn, colors...)
 	owned, err := ownedItemsOf(ctx, a.DB, partner)
