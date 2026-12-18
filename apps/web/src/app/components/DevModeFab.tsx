@@ -3,6 +3,7 @@ import type { TDevKey } from "@/shared/api/client";
 import type { IWeather, TWeatherKind } from "@/features/map/api";
 import { setDevWeather, useDevWeather } from "@/features/map/devWeather";
 import { DEV_POKE_EVENT } from "@/features/poke/pokeShake";
+import { DEV_SUPER_POKE_EVENT, SUPER_POKE_MAX } from "@/features/poke/superPoke";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
 import { cx } from "@/shared/ui/ui";
 
@@ -69,6 +70,17 @@ const ReceivePokeButton = () => {
     </button>
   );
 };
+
+/** 상대가 슈퍼 찌르기를 가득 채워 보낸 것처럼 받는다. 5초 동안 가장 세게 흔들린다 */
+const ReceiveSuperPokeButton = () => (
+  <button
+    type="button"
+    onClick={() => window.dispatchEvent(new CustomEvent(DEV_SUPER_POKE_EVENT, { detail: SUPER_POKE_MAX }))}
+    className="flex h-9 shrink-0 items-center rounded-xl px-3 tabular-nums hover:bg-paper active:bg-paper"
+  >
+    슈퍼 찌르기 {SUPER_POKE_MAX}번 받기
+  </button>
+);
 
 const SECTION_TITLE = "px-2 pt-1 pb-0.5 text-[11px] font-semibold text-muted";
 const CHIP = "h-8 rounded-full border px-2.5 text-[12px]";
@@ -172,6 +184,7 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
             <>
               <p className={SECTION_TITLE}>상대가 한 일</p>
               <ReceivePokeButton />
+              <ReceiveSuperPokeButton />
               <WeatherPicker />
             </>
           )}
