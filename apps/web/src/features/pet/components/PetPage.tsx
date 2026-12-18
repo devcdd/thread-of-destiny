@@ -11,6 +11,7 @@ import {
   useCarePetMutation,
   useClaimPetLevelRewardMutation,
   useDrainPetGaugeMutation,
+  usePetCheckoutMutation,
   usePickPetGenderMutation,
   usePutPartnerCharacterMutation,
   usePutPartnerHomeMutation,
@@ -520,10 +521,10 @@ const PetGame = ({
   const putCharacter = usePutPartnerCharacterMutation();
   const swapGenderMutation = useSwapPetGenderMutation();
   const renameMutation = useRenamePetMutation();
-  const buyItem = useBuyCharacterItemMutation();
-  // 색 열기는 외형 저장 버튼을 막지 않아서 따로 둔다.
+  const checkout = usePetCheckoutMutation();
+  // 색 열기는 외형 저장 버튼을 막지 않는다.
   const unlockItem = useBuyCharacterItemMutation();
-  const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || buyItem.isPending;
+  const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || checkout.isPending;
 
   const saveHome = async () => {
     try {
@@ -590,7 +591,7 @@ const PetGame = ({
   // 외형에서 잠긴 색을 연다. 입히는 것은 외형 저장 때 같이 한다.
   const unlockColor = async (id: string) => {
     try {
-      await unlockItem.mutateAsync({ id });
+      await unlockItem.mutateAsync(id);
       haptic("success");
       return true;
     } catch (error) {
@@ -599,24 +600,25 @@ const PetGame = ({
     }
   };
 
+  // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
     try {
       if (gift) {
-        for (const id of picks) await buyItem.mutateAsync({ id, gift: true });
+        await checkout.mutateAsync({ ids: picks, gift: true });
         haptic("success");
         toast(`${partnerName}님에게 ${picks.length}개를 선물했어요`, "success");
         setPicks([]);
         return true;
       }
-      // 상점은 이미 산 것을 담지 못하게 막지만, 다른 기기에서 먼저 산 경우를 걸러 둔다.
-      const toBuy = picks.filter(id => !owned.has(id));
-      for (const id of toBuy) await buyItem.mutateAsync({ id });
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
       const homeItems = picks.filter(id => isHomeSlot(splitItem(id).slot));
-      if (clothes.length > 0) await putCharacter.mutateAsync(clothes.reduce(applyItem, saved));
-      if (homeItems.length > 0) await putHome.mutateAsync(homeItems.reduce(withHomeItem, savedHome));
+      const result = await checkout.mutateAsync({
+        ids: picks,
+        character: clothes.length > 0 ? clothes.reduce(applyItem, saved) : undefined,
+        home: homeItems.length > 0 ? homeItems.reduce(withHomeItem, savedHome) : undefined,
+      });
       haptic("success");
-      toast(toBuy.length > 0 ? `${toBuy.length}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
+      toast(result.bought > 0 ? `${result.bought}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
       setPicks([]);
       return true;
     } catch (error) {

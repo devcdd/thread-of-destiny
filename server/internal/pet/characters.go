@@ -2,7 +2,9 @@ package pet
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 
 	"thread-of-destiny/server/internal/core"
@@ -32,38 +34,46 @@ func (a *Service) HandlePutPartnerCharacter(w http.ResponseWriter, r *http.Reque
 		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
 	}
 	ctx := r.Context()
-	u := core.CurrentUser(r)
-	partner, err := a.PartnerID(ctx, a.DB, u)
+	partner, err := a.PartnerID(ctx, a.DB, core.CurrentUser(r))
 	if err != nil {
 		return err
 	}
-	worn, err := wornItemsOf(body.Character)
-	colors, colorErr := wornColorsOf(body.Character)
-	if err != nil || colorErr != nil {
-		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
-	}
-	worn = append(worn, colors...)
 	owned, err := ownedItemsOf(ctx, a.DB, partner)
 	if err != nil {
 		return err
 	}
-	// 색을 상점에서 팔기 전부터 입던 색은 사지 않아도 계속 입게 둔다. 다른 곳만 고쳐 저장해도 막히지 않는다.
-	var current json.RawMessage
-	if err := a.DB.QueryRow(ctx, `select character from users where id = $1`, partner).Scan(&current); err != nil {
+	if err := checkCharacterItems(ctx, a.DB, partner, body.Character, owned); err != nil {
 		return err
-	}
-	if current != nil {
-		if keep, err := wornColorsOf(current); err == nil {
-			for _, id := range keep {
-				owned[id] = true
-			}
-		}
-	}
-	if missing := missingItemsOf(worn, owned); len(missing) > 0 {
-		return httpx.Error(http.StatusConflict, "아직 사지 않은 옷이 있어요. 상점에서 먼저 사 주세요")
 	}
 	if _, err := a.DB.Exec(ctx, `update users set character = $2 where id = $1`, partner, []byte(body.Character)); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"character": body.Character})
+}
+
+// checkCharacterItems는 partner 캐릭터에 입히려는 옷과 색이 모두 기본 옷이거나 owned에 있는지 본다.
+func checkCharacterItems(ctx context.Context, q core.Queryer, partner string, character json.RawMessage, owned map[string]bool) error {
+	worn, err := wornItemsOf(character)
+	colors, colorErr := wornColorsOf(character)
+	if err != nil || colorErr != nil {
+		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
+	}
+	worn = append(worn, colors...)
+	// 색을 상점에서 팔기 전부터 입던 색은 사지 않아도 계속 입게 둔다. 다른 곳만 고쳐 저장해도 막히지 않는다.
+	var current json.RawMessage
+	if err := q.QueryRow(ctx, `select character from users where id = $1`, partner).Scan(&current); err != nil {
+		return err
+	}
+	allowed := maps.Clone(owned)
+	if current != nil {
+		if keep, err := wornColorsOf(current); err == nil {
+			for _, id := range keep {
+				allowed[id] = true
+			}
+		}
+	}
+	if missing := missingItemsOf(worn, allowed); len(missing) > 0 {
+		return httpx.Error(http.StatusConflict, "아직 사지 않은 옷이 있어요. 상점에서 먼저 사 주세요")
+	}
+	return nil
 }

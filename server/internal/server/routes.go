@@ -140,6 +140,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/pet/name", a.RequireCouple(a.Touches(a.Pet.HandleRenamePet, core.AreaPet, core.AreaGifts)))
 	handle("POST /api/pet/gender/swap", a.RequireCouple(a.Touches(a.Pet.HandleSwapPetGender, core.AreaPet, core.AreaGifts)))
 	handle("POST /api/pet/items", a.RequireCouple(a.Touches(a.Pet.HandleBuyCharacterItem, core.AreaPet, core.AreaGifts)))
+	handle("POST /api/pet/checkout", a.RequireCouple(a.Touches(a.Pet.HandlePetCheckout, core.AreaPet, core.AreaGifts)))
 	handle("PUT /api/couple/partner-home", a.RequireCouple(a.Touches(a.Pet.HandlePutPartnerHome, core.AreaPet)))
 	handle("GET /api/gifts/unseen", a.RequireCouple(a.Gifts.HandleUnseenGifts))
 	handle("GET /api/gifts/received", a.RequireCouple(a.Gifts.HandleReceivedGifts))

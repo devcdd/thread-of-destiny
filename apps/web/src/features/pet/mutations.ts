@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { buyCharacterItem, carePet, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
+import { buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) => client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev));
@@ -93,16 +93,31 @@ export const useSetPetMoodMutation = () => {
   });
 };
 
-/** 선물은 상대가 키우는 내 캐릭터의 옷장으로 가서, 내가 키우는 캐릭터의 옷장과 차림은 그대로 둔다 */
+/** 외형에서 잠긴 색을 연다. 입히는 것은 외형을 저장할 때 한다 */
 export const useBuyCharacterItemMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, gift = false }: { id: string; gift?: boolean }) => buyCharacterItem(id, gift),
-    onSuccess: (result, { id, gift }) =>
-      patchPet(client, prev =>
-        gift
-          ? { ...prev, points: result.points, mine: prev.mine && { ...prev.mine, owned: [...(prev.mine.owned ?? []), id] } }
-          : { ...prev, points: result.points, owned: result.owned },
-      ),
+    mutationFn: buyCharacterItem,
+    onSuccess: result => patchPet(client, prev => ({ ...prev, points: result.points, owned: result.owned })),
+  });
+};
+
+export const usePetCheckoutMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: checkoutPetItems,
+    onSuccess: ({ points, owned, mineOwned, character, home }) => {
+      patchPet(client, prev => ({
+        ...prev,
+        points,
+        owned,
+        mine: prev.mine && { ...prev.mine, owned: mineOwned },
+        ...(character !== undefined && { character }),
+        ...(home !== undefined && { home }),
+      }));
+      if (character !== undefined) void client.invalidateQueries({ queryKey: queryKeys.gifts });
+    },
+    // 다른 기기에서 먼저 산 것처럼 화면이 모르는 변화가 있으면 실패하니, 다시 받아 지금 상태로 맞춘다.
+    onError: () => void refetchPet(client),
   });
 };
