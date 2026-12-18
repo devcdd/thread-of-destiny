@@ -12,7 +12,7 @@ import { CharCount, ENTRY_MAX_LENGTH } from "@/shared/ui/CountedTextarea";
 import { PhotoPicker } from "./Photos";
 import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, CloseIcon, KeyboardHideIcon, useScrollLock } from "@/shared/ui/ui";
+import { Button, CloseIcon, cx, KeyboardHideIcon, TAP_AREA_Y, useScrollLock } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
 import { copyText } from "@/shared/lib/nativeApp";
@@ -23,7 +23,9 @@ const NO_PHOTOS: IPhoto[] = [];
 const richOf = (draft: IEntryDraft): IRichText => ({ body: draft.body, marks: draft.marks ?? [] });
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
-const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
+const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
+// 안내 줄 안의 밑줄 글자 버튼
+const NOTICE_BUTTON = cx("-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60", TAP_AREA_Y);
 
 /**
  * 끄적끄적 글을 쓰고 고치는 화면. 휴대폰에서는 화면 전체를, PC에서는 가운데 큰 패널을 쓴다.
@@ -280,7 +282,7 @@ export const EntryEditor = ({
               <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
               <button
                 type="button"
-                className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
+                className={NOTICE_BUTTON}
                 onClick={() => {
                   replaceText(richOf(incoming));
                   setSaved(incoming);
@@ -295,7 +297,7 @@ export const EntryEditor = ({
             <p className="flex flex-wrap items-center gap-x-2 text-[0.85rem] break-keep text-thread">
               <span>{error}</span>
               {isRejected && !isBlank && (
-                <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={copyWriting}>
+                <button type="button" className={NOTICE_BUTTON} onClick={copyWriting}>
                   쓰던 글 복사하기
                 </button>
               )}

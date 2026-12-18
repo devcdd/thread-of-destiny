@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useCalendar } from "@/features/diary/queries";
-import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
-import { ChevronIcon, cx, Modal, PersonDots } from "@/shared/ui/ui";
+import { ChevronIcon, cx, Modal, PersonDots, TAP_AREA } from "@/shared/ui/ui";
 
 interface ICalendarPopupProps {
   selected: string;
@@ -13,6 +13,13 @@ interface ICalendarPopupProps {
   onSelect: (day: string) => void;
   onClose: () => void;
 }
+
+/** 날짜 버튼에 숫자만 있어서 스크린 리더가 읽을 이름. 2026년 12월 19일 토요일, 둘 다 썼어요 */
+const dayButtonLabel = (day: string, marks: { mine?: boolean; partner?: boolean } | undefined) => {
+  const [year, month, date] = day.split("-").map(Number);
+  const written = marks?.mine && marks.partner ? ", 둘 다 썼어요" : marks?.mine ? ", 내가 썼어요" : marks?.partner ? ", 상대가 썼어요" : "";
+  return `${year}년 ${month}월 ${date}일 ${WEEKDAY_LABELS[weekdayOf(day)]}요일${written}`;
+};
 
 /** 날짜마다 내가 썼으면 내 색 점, 상대가 썼으면 상대 색 점을 찍는다 */
 export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColor, onSelect, onClose }: ICalendarPopupProps) => {
@@ -35,7 +42,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
             haptic("selection");
             setMonth(addMonths(month, -1));
           }}
-          className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
+          className={cx("rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30", TAP_AREA)}
         >
           <ChevronIcon direction="left" />
         </button>
@@ -48,7 +55,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
             haptic("selection");
             setMonth(addMonths(month, 1));
           }}
-          className="rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30"
+          className={cx("rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink enabled:active:opacity-60 disabled:opacity-30", TAP_AREA)}
         >
           <ChevronIcon direction="right" />
         </button>
@@ -71,6 +78,9 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
               <button
                 key={day}
                 type="button"
+                aria-label={dayButtonLabel(day, marks)}
+                aria-pressed={day === selected}
+                aria-current={day === today ? "date" : undefined}
                 disabled={isOut}
                 onClick={() => {
                   haptic("selection");

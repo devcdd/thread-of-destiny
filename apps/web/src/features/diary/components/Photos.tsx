@@ -5,7 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer, type IViewerImage } from "@/shared/ui/ImageViewer";
-import { cx } from "@/shared/ui/ui";
+import { CloseIcon, cx, TAP_AREA } from "@/shared/ui/ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
 export const PHOTOS_PER_ENTRY = 2;
@@ -25,7 +25,7 @@ export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
           <button
             key={photo.id}
             type="button"
-            aria-label="사진 크게 보기"
+            aria-label={photos.length > 1 ? `사진 ${index + 1} 크게 보기` : "사진 크게 보기"}
             onClick={() => setOpenedIndex(index)}
             className="overflow-hidden rounded-2xl bg-line"
           >
@@ -69,25 +69,31 @@ export const PhotoPicker = ({
   const [converting, setConverting] = useState(false);
   const kept = existing.filter(photo => !removedIds.includes(photo.id));
   const count = kept.length + drafts.tiles.length;
+  // 여러 장이면 스크린 리더가 버튼마다 같은 이름을 읽지 않게 순서를 붙인다.
+  const photoName = (order: number) => (count > 1 ? `사진 ${order}` : "사진");
 
-  const tile = "relative size-16 shrink-0 overflow-hidden rounded-xl bg-line";
-  const removeButton =
-    "absolute top-0 right-0 flex size-7 items-center justify-center rounded-full bg-black/60 font-sans text-[12px] text-white active:opacity-60";
+  // 빼기 버튼의 누르는 자리가 칸 밖으로 넓어지므로 둥글게 자르는 것은 칸이 아니라 안쪽 그림과 덮개에 건다.
+  const tile = "relative size-16 shrink-0";
+  const cover = "absolute inset-0 rounded-xl";
+  const removeButton = cx(
+    "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 [&_svg]:size-4",
+    TAP_AREA,
+  );
   return (
     <div className="flex items-center gap-2">
-      {kept.map(photo => (
+      {kept.map((photo, index) => (
         <div key={photo.id} className={tile}>
-          <img src={photo.thumbUrl} alt="" className="size-full object-cover" />
-          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => onRemoveExisting(photo.id)}>
-            ×
+          <img src={photo.thumbUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
+          <button type="button" aria-label={`${photoName(index + 1)} 빼기`} className={removeButton} onClick={() => onRemoveExisting(photo.id)}>
+            <CloseIcon />
           </button>
         </div>
       ))}
-      {drafts.tiles.map(({ key, previewUrl, status }) => (
+      {drafts.tiles.map(({ key, previewUrl, status }, index) => (
         <div key={key} className={tile}>
-          <img src={previewUrl} alt="" className="size-full object-cover" />
+          <img src={previewUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
           {status === "uploading" && (
-            <span role="status" aria-label="사진 올리는 중" className="absolute inset-0 flex items-center justify-center bg-black/35">
+            <span role="status" aria-label={`${photoName(kept.length + index + 1)} 올리는 중`} className={cx(cover, "flex items-center justify-center bg-black/35")}>
               <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
             </span>
           )}
@@ -95,13 +101,13 @@ export const PhotoPicker = ({
             <button
               type="button"
               onClick={() => drafts.retry(key)}
-              className="absolute inset-0 flex items-end justify-center bg-black/55 pb-1.5 font-sans text-[11px] font-bold text-white active:opacity-60"
+              className={cx(cover, "flex items-end justify-center bg-black/55 pb-1.5 font-sans text-[11px] font-bold text-white active:opacity-60")}
             >
               다시 올리기
             </button>
           )}
-          <button type="button" aria-label="사진 빼기" className={removeButton} onClick={() => drafts.remove(key)}>
-            ×
+          <button type="button" aria-label={`${photoName(kept.length + index + 1)} 빼기`} className={removeButton} onClick={() => drafts.remove(key)}>
+            <CloseIcon />
           </button>
         </div>
       ))}

@@ -29,7 +29,7 @@ import {
 import { PhotoGrid } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
-import { Avatar, Button, cx, Modal, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, cx, Modal, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
 import { useDismiss } from "@/shared/hooks/useDismiss";
@@ -67,7 +67,9 @@ const TEXTAREA =
 const NO_PHOTOS: IPhoto[] = [];
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
-const TEXT_BUTTON = "-my-2 px-1 py-2 hover:text-ink active:opacity-60";
+const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
+// 안내 띠 안의 밑줄 글자 버튼
+const NOTICE_BUTTON = cx("-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60", TAP_AREA_Y);
 
 const COMMENT_INPUT =
   "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -75,6 +77,11 @@ const COMMENT_INPUT =
 const isSubmitEnter = (event: KeyboardEvent) =>
   // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
   event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && IS_FINE_POINTER;
+
+const COMMENT_SEND_BUTTON = cx(
+  "flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20",
+  TAP_AREA_Y,
+);
 
 // 서버 commentMaxRunes와 맞춘다.
 const COMMENT_MAX_LENGTH = 500;
@@ -172,7 +179,7 @@ const MoreIcon = () => (
   </svg>
 );
 
-const MENU_ITEM = "px-4 py-2 text-left text-[0.9rem] hover:bg-ink/5";
+const MENU_ITEM = "px-4 py-3 text-left text-[0.9rem] hover:bg-ink/5";
 
 /** 내 댓글의 고치기와 지우기를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
 const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) => {
@@ -192,7 +199,7 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
-        className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60"
+        className={cx("flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
       >
         <MoreIcon />
       </button>
@@ -346,7 +353,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
                 add.reset();
                 setIsRecording(true);
               }}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
+              className={COMMENT_SEND_BUTTON}
             >
               <MicIcon />
             </button>
@@ -355,7 +362,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
               type="submit"
               aria-label="댓글 남기기"
               disabled={isSending || !body.trim()}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20"
+              className={COMMENT_SEND_BUTTON}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
                 <path d="M12 19V5M6 11l6-6 6 6" />
@@ -505,7 +512,7 @@ export const EntryColumn = ({
         {hasEditDraft && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
             <span>고치던 내용이 남아 있어요</span>
-            <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={startEdit}>
+            <button type="button" className={NOTICE_BUTTON} onClick={startEdit}>
               이어 고치기
             </button>
           </p>
@@ -513,11 +520,7 @@ export const EntryColumn = ({
         {unsavedEdit && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] break-keep text-thread">
             <span>쓴 날이 지나서 고치던 내용을 글에 넣지 못했어요</span>
-            <button
-              type="button"
-              className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60"
-              onClick={() => setIsUnsavedEditOpen(true)}
-            >
+            <button type="button" className={NOTICE_BUTTON} onClick={() => setIsUnsavedEditOpen(true)}>
               보기
             </button>
           </p>

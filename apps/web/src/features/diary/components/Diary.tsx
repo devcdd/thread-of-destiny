@@ -27,7 +27,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
-import { Avatar, Button, CalendarIcon, cx, smoothScroll, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, CalendarIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 
 interface IDiaryProps {
@@ -268,7 +268,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             <button
               type="button"
               onClick={() => navigate(`/calendar?day=${nextDay.day}`)}
-              className="-my-1.5 py-1.5 font-bold text-ink hover:underline active:opacity-60"
+              className={cx("-my-1.5 py-1.5 font-bold text-ink hover:underline active:opacity-60", TAP_AREA_Y)}
             >
               {nextDay.label}
             </button>
@@ -308,7 +308,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 haptic("selection");
                 navigate("/settings/map");
               }}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[0.8rem] text-muted select-none active:opacity-60"
+              className={cx("inline-flex items-center gap-1 rounded-full px-2 py-1 text-[0.8rem] text-muted select-none active:opacity-60", TAP_AREA)}
             >
               <MapIcon className="size-4 shrink-0" />
               운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
@@ -447,7 +447,7 @@ const ThreadEnd = ({ user, color, hasWritten, onOpen }: { user: IUser; color: st
         haptic("selection");
         onOpen(user);
       }}
-      className="rounded-full active:opacity-60"
+      className={cx("rounded-full active:opacity-60", TAP_AREA)}
     >
       {avatar}
     </button>

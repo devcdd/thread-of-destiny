@@ -71,9 +71,13 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
   if (!canLike) {
     if (likes === 0) return null;
     return (
-      <span className="flex items-center gap-1 text-thread" aria-label={`좋아요 ${likes}개`}>
+      // 역할 없는 span의 aria-label은 스크린 리더가 대부분 읽지 않아서 읽을 글을 따로 둔다.
+      <span className="flex items-center gap-1 text-thread">
         <HeartIcon filled />
-        <span className="font-sans tabular-nums">{formatCount(likes)}</span>
+        <span aria-hidden className="font-sans tabular-nums">
+          {formatCount(likes)}
+        </span>
+        <span className="sr-only">받은 하트 {likes}개</span>
       </span>
     );
   }

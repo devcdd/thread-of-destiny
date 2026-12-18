@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { setCommentLike, type IComment } from "@/features/diary/api";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
-import { cx, HeartIcon } from "@/shared/ui/ui";
+import { cx, HeartIcon, TAP_AREA } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
@@ -88,8 +88,9 @@ export const CommentLikeButton = ({ like, canLike }: { like: ReturnType<typeof u
   if (!canLike) {
     if (!liked) return null;
     return (
-      <span className="-my-1.5 flex size-8 shrink-0 items-center justify-center text-thread" aria-label="상대가 좋아요를 눌렀어요">
+      <span className="-my-1.5 flex size-8 shrink-0 items-center justify-center text-thread">
         <HeartIcon filled className="size-4" />
+        <span className="sr-only">상대가 하트를 눌렀어요</span>
       </span>
     );
   }
@@ -103,6 +104,7 @@ export const CommentLikeButton = ({ like, canLike }: { like: ReturnType<typeof u
       // touch-manipulation이 없으면 iOS가 빠른 두 번 탭을 화면 확대로 보고 탭을 삼킨다.
       className={cx(
         "-my-1.5 flex size-8 shrink-0 touch-manipulation items-center justify-center rounded-full select-none active:opacity-60",
+        TAP_AREA,
         liked ? "text-thread" : "text-muted hover:text-ink",
       )}
     >

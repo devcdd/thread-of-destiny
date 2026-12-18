@@ -14,7 +14,7 @@ import {
   VoicePermissionError,
   type IRecording,
 } from "@/features/diary/voice";
-import { CloseIcon, cx } from "@/shared/ui/ui";
+import { CloseIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) => (
@@ -289,7 +289,7 @@ type TComposerState =
   | { kind: "denied" }
   | { kind: "failed"; message: string };
 
-const ROUND_BUTTON = "flex size-9 shrink-0 items-center justify-center rounded-full active:opacity-60";
+const ROUND_BUTTON = cx("flex size-9 shrink-0 items-center justify-center rounded-full active:opacity-60", TAP_AREA_Y);
 
 // 가장 넓은 녹음 줄도 채울 만큼 받는다. 넘치는 옛 막대는 왼쪽에서 잘린다.
 const LIVE_BAR_COUNT = 80;
