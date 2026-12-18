@@ -15,6 +15,9 @@ import (
 // 종 목록에 남기는 개수. 처리방침에 같은 개수를 적어 두었다.
 const inboxKept = 40
 
+// 지운 소식을 되돌릴 수 있는 동안. 화면의 되돌리기 토스트보다 넉넉히 잡고, 지나면 다음 정리 때 행을 지운다.
+const inboxRestoreWindow = time.Minute
+
 // recordInbox는 상대에게 보내는 알림을 상대의 종 목록에도 남긴다. 살금살금 모드면 푸시처럼 남기지 않는다.
 // 푸시를 껐거나 기기가 없어도 남겨서, 앱을 열었을 때 무엇이 왔는지 볼 수 있게 한다.
 func (a *App) recordInbox(ctx context.Context, from User, note PushNote) {
@@ -54,8 +57,8 @@ func (a *App) NotifyFromOperator(userIDs []string, note PushNote) {
 }
 
 func (a *App) pruneInbox(ctx context.Context, userID string) {
-	if _, err := a.DB.Exec(ctx, `delete from inbox_items where user_id = $1 and id not in (
-			select id from inbox_items where user_id = $1 order by created_at desc limit $2)`, userID, inboxKept); err != nil {
+	if _, err := a.DB.Exec(ctx, `delete from inbox_items where user_id = $1 and (deleted_at < now() - $3::interval or id not in (
+			select id from inbox_items where user_id = $1 order by created_at desc limit $2))`, userID, inboxKept, inboxRestoreWindow); err != nil {
 		log.Printf("inbox prune: %v", err)
 	}
 }
@@ -78,7 +81,7 @@ func (a *App) HandleGetInbox(w http.ResponseWriter, r *http.Request) error {
 		from inbox_items i
 		join users me on me.id = i.user_id
 		left join users f on f.id = i.from_user_id
-		where i.user_id = $1 and (i.from_user_id is null or f.couple_id = me.couple_id)
+		where i.user_id = $1 and i.deleted_at is null and (i.from_user_id is null or f.couple_id = me.couple_id)
 		order by i.created_at desc limit $2`, u.ID, inboxKept)
 	if err != nil {
 		return err
@@ -110,8 +113,22 @@ func (a *App) HandleReadInbox(w http.ResponseWriter, r *http.Request) error {
 }
 
 // DELETE /api/inbox/{id} — 종 목록에서 하나를 지운다. 이미 지워졌으면 그대로 둔다.
+// 바로 되돌릴 수 있게 inboxRestoreWindow 동안은 표시만 해 두고, 그보다 먼저 지운 것은 이때 행까지 지운다.
 func (a *App) HandleDeleteInbox(w http.ResponseWriter, r *http.Request) error {
-	if _, err := a.DB.Exec(r.Context(), `delete from inbox_items where id::text = $1 and user_id = $2`, r.PathValue("id"), CurrentUser(r).ID); err != nil {
+	u := CurrentUser(r)
+	if _, err := a.DB.Exec(r.Context(), `update inbox_items set deleted_at = now() where id::text = $1 and user_id = $2 and deleted_at is null`,
+		r.PathValue("id"), u.ID); err != nil {
+		return err
+	}
+	a.pruneInbox(r.Context(), u.ID)
+	return httpx.NoContent(w)
+}
+
+// POST /api/inbox/{id}/restore — 방금 지운 소식을 종 목록에 되돌린다.
+func (a *App) HandleRestoreInbox(w http.ResponseWriter, r *http.Request) error {
+	tag, err := a.DB.Exec(r.Context(), `update inbox_items set deleted_at = null where id::text = $1 and user_id = $2 and deleted_at > now() - $3::interval`,
+		r.PathValue("id"), CurrentUser(r).ID, inboxRestoreWindow)
+	if err := httpx.Affected(tag, err, "지운 지 오래되어 되돌릴 수 없어요"); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)

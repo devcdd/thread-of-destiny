@@ -55,6 +55,7 @@ func (a *Service) routes() http.Handler {
 	handle("GET /api/inbox", a.RequireCouple(a.HandleGetInbox))
 	handle("POST /api/inbox/read", a.RequireCouple(a.Touches(a.HandleReadInbox, core.AreaInbox)))
 	handle("DELETE /api/inbox/{id}", a.RequireCouple(a.Touches(a.HandleDeleteInbox, core.AreaInbox)))
+	handle("POST /api/inbox/{id}/restore", a.RequireCouple(a.Touches(a.HandleRestoreInbox, core.AreaInbox)))
 	handle("PUT /api/couple/started-on", a.RequireCouple(a.Touches(a.Account.HandleUpdateStartedOn, core.AreaMe, core.AreaSchedules, core.AreaPet)))
 	handle("PUT /api/couple/birthday", a.RequireCouple(a.Touches(a.Account.HandlePutBirthday, core.AreaMe, core.AreaSchedules, core.AreaPet)))
 	handle("GET /api/stats", a.RequireCouple(a.Diary.HandleStats))

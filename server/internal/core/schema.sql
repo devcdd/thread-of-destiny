@@ -640,6 +640,8 @@ create index if not exists inbox_items_user on inbox_items (user_id, created_at 
 alter table inbox_items alter column from_user_id drop not null;
 -- 종 목록을 마지막으로 연 때. 이보다 뒤에 온 것만 안 읽은 것으로 센다.
 alter table users add column if not exists inbox_read_at timestamptz;
+-- 종 목록에서 지운 때. 잠깐 되돌릴 수 있게 표시만 해 두었다가 지난 것은 정리할 때 행을 지운다.
+alter table inbox_items add column if not exists deleted_at timestamptz;
 -- 버킷리스트. 두 사람이 같이 하고 싶은 것을 모아 두고, 한 사람이 다 했다고 체크하면 done_at과 done_by를 적는다.
 -- categories는 eat(먹기), go(가기), do(하기) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
 create table if not exists bucket_items (

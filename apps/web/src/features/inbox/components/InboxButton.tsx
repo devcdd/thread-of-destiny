@@ -3,14 +3,16 @@ import { useState } from "react";
 import { type IInboxItem } from "@/features/inbox/api";
 import { type TPushKind } from "@/shared/api/types";
 import { formatDateTime, formatRelativeTime } from "@/shared/lib/dates";
-import { josa } from "@/shared/lib/josa";
+import { errorText } from "@/shared/lib/errorText";
 import { openInboxItem } from "@/features/inbox/inboxToast";
-import { useDeleteInboxItemMutation, useMarkInboxReadMutation } from "@/features/inbox/mutations";
+import { useDeleteInboxItemMutation, useMarkInboxReadMutation, useRestoreInboxItemMutation } from "@/features/inbox/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useInbox } from "@/features/inbox/queries";
 import { useMe } from "@/features/account/queries";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
-import { BellIcon, CloseIcon, cx, Modal } from "@/shared/ui/ui";
+import { LoadState } from "@/shared/ui/LoadState";
+import { useToast } from "@/shared/ui/Toast";
+import { BellIcon, cx, Modal, TAP_AREA } from "@/shared/ui/ui";
 
 const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   poke: "콕 찌르기",
@@ -36,10 +38,13 @@ type TInbox = { items: IInboxItem[]; unread: number };
 export const InboxButton = ({ className }: { className: string }) => {
   const me = useMe().data;
   const partner = me?.partner;
-  const inbox = useInbox().data;
+  const inboxQuery = useInbox();
+  const inbox = inboxQuery.data;
   const queryClient = useQueryClient();
+  const toast = useToast();
   const markInboxRead = useMarkInboxReadMutation();
   const deleteInboxItem = useDeleteInboxItemMutation();
+  const restoreInboxItem = useRestoreInboxItemMutation();
   const [isOpen, setIsOpen] = useState(false);
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   // 열자마자 읽음으로 바꾸므로, 이번에 새로 온 줄을 표시하려고 연 순간의 안 읽은 줄을 따로 기억한다.
@@ -58,20 +63,33 @@ export const InboxButton = ({ className }: { className: string }) => {
     setIsOpen(false);
     if ((queryClient.getQueryData<TInbox>(queryKeys.inbox)?.unread ?? 0) > 0) markRead();
   };
-  const remove = (id: string) => deleteInboxItem.mutate(id);
+  // 확인을 묻지 않고 바로 지우는 대신 잠깐 토스트를 눌러 되돌릴 수 있게 한다.
+  const restore = (item: IInboxItem) =>
+    restoreInboxItem.mutate(item, {
+      onSuccess: () => toast("소식을 되돌렸어요", "light"),
+      onError: reason => toast(errorText(reason), "error"),
+    });
+  const remove = (item: IInboxItem) => {
+    deleteInboxItem.mutate(item, { onError: () => toast("소식을 지우지 못했어요. 다시 해 주세요", "error") });
+    toast("소식을 지웠어요. 누르면 되돌려요", "light", undefined, () => restore(item));
+  };
 
   return (
     <>
-      <button type="button" aria-label={unread > 0 ? `${partner.nickname}의 새 소식 있음` : `${partner.nickname}의 소식`} onClick={open} className={cx(className, "relative")}>
+      <button type="button" aria-label={unread > 0 ? "받은 소식, 새 소식 있음" : "받은 소식"} onClick={open} className={cx(className, "relative")}>
         <BellIcon />
         {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-paper bg-thread" aria-hidden />}
       </button>
       {isOpen && (
-        <Modal label={`${partner.nickname}의 소식`} title={`${partner.nickname}의 소식`} onClose={close} className="max-w-lg!">
-          {!inbox || inbox.items.length === 0 ? (
-            <p className="py-6 text-center text-[0.95rem] break-keep text-muted">
-              {josa(partner.nickname, "이", "가")} 콕 찌르거나 선물을 보내면 여기에 모여요.
-            </p>
+        // 상대가 한 일과 운영자가 보낸 지급 소식이 함께 모여서 상대 이름을 넣지 않는다.
+        <Modal label="받은 소식" title="받은 소식" onClose={close} className="max-w-lg!">
+          {!inbox ? (
+            <LoadState query={inboxQuery} className="py-6" />
+          ) : inbox.items.length === 0 ? (
+            <div className="py-6 text-center break-keep">
+              <p className="text-[0.95rem] font-bold">아직 받은 소식이 없어요</p>
+              <p className="mt-1 text-[0.9rem] text-muted">{partner.nickname}의 글과 댓글, 하트, 콕 찌르기, 일정, 선물 같은 소식이 여기에 모여요.</p>
+            </div>
           ) : (
             <ul className="-mx-5 flex flex-col divide-y divide-line border-y border-line">
               {inbox.items.map(item => (
@@ -83,7 +101,7 @@ export const InboxButton = ({ className }: { className: string }) => {
                     close();
                     openInboxItem(item, () => setIsPokeOpen(true));
                   }}
-                  onDelete={() => remove(item.id)}
+                  onDelete={() => remove(item)}
                 />
               ))}
             </ul>
@@ -108,13 +126,20 @@ const InboxRow = ({ item, isFresh, onOpen, onDelete }: { item: IInboxItem; isFre
       {item.title && <span className="truncate text-[0.95rem] font-semibold">{item.title}</span>}
       <span className="line-clamp-2 text-[0.95rem] break-keep">{item.body}</span>
     </button>
+    {/* 창의 닫기(X)와 헷갈려 닫으려다 지우지 않게 휴지통 모양을 쓴다. */}
     <button
       type="button"
       aria-label="이 소식 지우기"
       onClick={onDelete}
-      className="mt-1 mr-2 ml-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink active:opacity-60"
+      className={cx("mt-1 mr-2 ml-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink active:opacity-60", TAP_AREA)}
     >
-      <CloseIcon />
+      <TrashIcon />
     </button>
   </li>
+);
+
+const TrashIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-[18px]" aria-hidden>
+    <path d="M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.8 11.6c.1 1 .9 1.9 2 1.9h5.4c1.1 0 1.9-.9 2-1.9L17.5 7M10.2 11v5.5M13.8 11v5.5" />
+  </svg>
 );

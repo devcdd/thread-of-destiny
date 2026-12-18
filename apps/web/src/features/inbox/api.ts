@@ -20,3 +20,6 @@ export const getInbox = () => request<{ items: IInboxItem[]; unread: number }>("
 export const markInboxRead = () => request<void>("/api/inbox/read", { method: "POST" });
 
 export const deleteInboxItem = (id: string) => request<void>(`/api/inbox/${id}`, { method: "DELETE" });
+
+/** 방금 지운 소식을 되돌린다. 지운 지 1분이 지났으면 404 */
+export const restoreInboxItem = (id: string) => request<void>(`/api/inbox/${id}/restore`, { method: "POST" });
