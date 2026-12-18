@@ -35,6 +35,7 @@ import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker } from "./MapPl
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
+import { LocationSetting } from "@/features/account/components/LocationSetting";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
 import { LEGACY_FLAG_PIN, NativeMapLayer } from "./NativeMapLayer";
@@ -63,6 +64,9 @@ const PRESSED_FILL = "#dbe7fd";
 const NATIVE_TAP_GAP = 80;
 /** 지도를 연 뒤 이 시간(ms) 안에 내 위치가 잡혀야 처음 화면을 내 위치로 옮긴다 */
 const START_POSITION_WAIT = 3000;
+// 두 사람 다 위치를 등록하지 않았고 기기 위치도 모를 때 처음 보여 줄 곳(서울시청)과 확대 단계(축척 2km쯤)
+const DEFAULT_CENTER = { lat: 37.5665, lng: 126.978 };
+const DEFAULT_LEVEL = 8;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
 const EDGE = PIN_SIZE / 2 + 24;
 /** 좌표들이 top 아래 칸에 다 들어오는 가장 큰 확대 단계로 맞춘다. 좌표가 한 곳이면 CLOSEST_LEVEL로 그 자리를 가운데에 둔다 */
@@ -721,6 +725,9 @@ export const MapPage = ({
   // 왼쪽 아래 알약에서 고른 수단. 지도가 그것을 따라가고, 다시 누르거나 지도를 끌면 풀린다.
   const [followedId, setFollowedId] = useState<string>();
   const [isGuideOpen, setGuideOpen] = useState(false);
+  // 지도에서 바로 내 위치를 등록하는 창. 설정 화면의 내 위치 칸을 그대로 띄운다.
+  const [isRegistering, setRegistering] = useState(false);
+  const [isRegisterHintClosed, setRegisterHintClosed] = useState(false);
   const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
@@ -874,15 +881,26 @@ export const MapPage = ({
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
 
+  // 위치를 등록하지 않았어도 깃발과 먹도감, 검색은 쓰게 지도부터 만든다. 처음 가운데는 등록 위치, 기기 위치, 서울 순으로 고른다.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!maps || !container || mapRef.current) return;
+    const start = pins[0] ?? myPosition;
+    mapRef.current = new maps.Map(container, {
+      center: new maps.LatLng((start ?? DEFAULT_CENTER).lat, (start ?? DEFAULT_CENTER).lng),
+      level: start ? CLOSEST_LEVEL : DEFAULT_LEVEL,
+    });
+    setMap(mapRef.current);
+    // 지도는 한 번만 만들고, 위치가 들어오면 아래 효과들이 옮긴다.
+  }, [maps]);
+
   // 상대가 위치를 바꿔서 좌표가 달라졌을 때만 마커를 다시 찍고 화면을 맞춘다.
   const spots = pins.map(pin => `${pin.who}:${pin.lat},${pin.lng}`).join("|");
   useEffect(() => {
     const container = containerRef.current;
     const [first, second] = pins;
-    if (!maps || !container || !first) return;
+    if (!maps || !map || !container || !first) return;
     const points = pins.map(pin => new maps.LatLng(pin.lat, pin.lng));
-    const map = (mapRef.current ??= new maps.Map(container, { center: points[0]!, level: CLOSEST_LEVEL }));
-    setMap(map);
     // 찾아가기를 끈 동안은 맞춘 좌표를 기억하지 않아서, 그사이 위치가 바뀌었으면 다시 켤 때 화면을 맞춘다.
     const shouldFit = !hidesTravel && fittedSpots.current !== spots;
     if (!hidesTravel) fittedSpots.current = spots;
@@ -910,7 +928,7 @@ export const MapPage = ({
     }
     return () => shapes.forEach(shape => shape.setMap(null));
     // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다. 찾아가기를 끄면 실과 화면 맞추기만 빼고 캐릭터는 그대로 단다. 사진과 캐릭터는 크기가 달라서 바뀌면 오버레이를 다시 단다.
-  }, [maps, spots, holders, hidesTravel, pinLookKey]);
+  }, [maps, map, spots, holders, hidesTravel, pinLookKey]);
 
   // 글꼴이 늦게 들어오면 아래 칸 높이가 바뀌면서 지도 칸도 달라져서, 그때 타일을 다시 채운다.
   useEffect(() => {
@@ -920,6 +938,15 @@ export const MapPage = ({
     observer.observe(container);
     return () => observer.disconnect();
   }, [maps]);
+
+  // 지도에서 띄운 창으로 내 위치를 등록하면 창을 닫고 알린다. 지도는 새 위치로 바로 맞춰진다.
+  const myLocationLabel = me.location?.label;
+  useEffect(() => {
+    if (!isRegistering || !myLocationLabel) return;
+    setRegistering(false);
+    toast("내 위치를 등록했어요");
+    // 등록한 순간에만 본다.
+  }, [myLocationLabel]);
 
   // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다.
   const partnerTripId = trips.find(trip => !trip.fromMe)?.id;
@@ -1292,7 +1319,15 @@ export const MapPage = ({
   );
   const startKey = `${myPosition ? "gps" : "pin"},${partnerLive ? "live" : "pin"},${startSpots.length}`;
   useEffect(() => {
-    if (!isMapReady || focusFoodId || focusFlagId || startSpots.length === 0) return;
+    if (!isMapReady || focusFoodId || focusFlagId) return;
+    if (startSpots.length === 0) {
+      // 앱 지도는 앞서 연 화면의 자리에 머물러 있어서, 보여 줄 위치가 하나도 없으면 웹 지도처럼 서울에서 시작한다.
+      if (isNative && startedAt.current === undefined) {
+        const level = nativeLevelOfWeb(DEFAULT_LEVEL);
+        void nativeApp.map(canNativeCamera ? { action: "camera", at: DEFAULT_CENTER, level, durationMs: 0 } : { action: "focus", at: DEFAULT_CENTER, zoom: false });
+      }
+      return;
+    }
     if (startedAt.current === undefined) startedAt.current = Date.now();
     else if (Date.now() - startedAt.current > START_POSITION_WAIT) return;
     if (isNative) {
@@ -1438,8 +1473,7 @@ export const MapPage = ({
   }, []);
 
   let notice: string | undefined;
-  if (pins.length === 0) notice = "위치를 등록하면 지도에 보여요";
-  else if (error) notice = error;
+  if (error) notice = error;
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
   const showsPositionButtons = isMapReady && !notice && usesMyPosition;
@@ -1454,7 +1488,7 @@ export const MapPage = ({
         {notice && (
           <div data-map-block className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-paper px-6 text-center text-[0.9rem] text-muted">
             <p className="break-keep">{notice}</p>
-            {error && pins.length > 0 && (
+            {error && (
               <Button variant="primary" onClick={load}>
                 다시 시도
               </Button>
@@ -1558,6 +1592,30 @@ export const MapPage = ({
             <SneakerIcon className="size-7" />
           </DoodleButton>
         )}
+        {isMapReady && !notice && !mine && !selectedPlace && !isRegisterHintClosed && (
+          <section
+            data-map-block
+            aria-label="내 위치 등록 안내"
+            className={cx(
+              "absolute right-3 left-3 z-10 flex items-center gap-2 rounded-2xl bg-card py-2 pr-1.5 pl-3.5 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
+              // 위치를 지우기 전에 보낸 찾아가기가 남아 있으면 그 알약 위에 띄운다.
+              trips.length > 0 && !hidesTravel ? "bottom-16" : "bottom-3",
+            )}
+          >
+            <p className="min-w-0 flex-1 text-[0.85rem] leading-snug break-keep">내 위치를 등록하면 {partnerName}님과 이어진 운명의 실이 보이고 찾아가기를 쓸 수 있어요.</p>
+            <Button size="sm" variant="primary" onClick={() => setRegistering(true)} className="shrink-0">
+              내 위치 등록하기
+            </Button>
+            <button
+              type="button"
+              aria-label="안내 닫기"
+              onClick={() => setRegisterHintClosed(true)}
+              className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}
+            >
+              <CloseIcon />
+            </button>
+          </section>
+        )}
         {selectedPlace && picked && isMapReady && !notice && (
           <PlaceCard
             // 다른 자리를 고르면 고치던 이름과 메모를 버리고 새로 띄운다. 같은 자리에 깃발이 꽂혀도 카드는 그대로 둔다.
@@ -1608,13 +1666,16 @@ export const MapPage = ({
             // GPS로 지금 위치를 아는 동안은 등록한 곳 대신 지금 있는 곳으로 가서 따라간다.
             const live = isMine ? myPosition : partnerLive;
             const isFollowing = followed === (isMine ? FOLLOW_ME : FOLLOW_PARTNER);
+            // 내 위치를 아직 등록하지 않았으면 이 칸이 등록하는 길이다. 따라가기는 내 위치 버튼으로 한다.
+            const needsRegister = isMine && !location;
             return (
               <button
                 key={who}
                 type="button"
-                disabled={!(live ?? pin) || !isMapReady}
+                disabled={needsRegister ? false : !(live ?? pin) || !isMapReady}
                 onClick={() => {
-                  if (live) pressLive(isMine ? "me" : "partner");
+                  if (needsRegister) setRegistering(true);
+                  else if (live) pressLive(isMine ? "me" : "partner");
                   else if (pin) pressPin(pin);
                 }}
                 className={cx(
@@ -1636,7 +1697,12 @@ export const MapPage = ({
                       location && <LineHomeIcon className="size-[0.8rem] shrink-0 text-muted" label="등록한 위치" />
                     )}
                   </span>
-                  {isFollowing ? (
+                  {needsRegister ? (
+                    <span className="flex items-center text-[0.8rem] font-bold text-thread [&_svg]:size-3.5">
+                      내 위치 등록하기
+                      <ChevronIcon direction="right" />
+                    </span>
+                  ) : isFollowing ? (
                     <span className={cx("flex items-center gap-0.5 text-[0.8rem] font-bold", !isMine && "justify-end")} style={{ color }}>
                       <LineLocateIcon className="size-3 shrink-0" />
                       따라가는 중
@@ -1735,7 +1801,7 @@ export const MapPage = ({
       {maps && map && !notice && !hidesTravel && mapState?.meeting && pauseMs > 0 && (
         <MeetingHearts maps={maps} map={map} metAt={mapState.meeting.metAt} at={meetingSpot(maps, trips, mapState.meeting)} pauseMs={pauseMs} clockOffset={clockOffset} />
       )}
-      {isNative && pins.length > 0 && (
+      {isNative && (
         <NativeMapLayer
           containerRef={containerRef}
           pins={lookedPins}
@@ -1857,6 +1923,11 @@ export const MapPage = ({
               허용 안 함
             </Button>
           </div>
+        </Modal>
+      )}
+      {isRegistering && (
+        <Modal label="내 위치 등록" title="내 위치" onClose={() => setRegistering(false)}>
+          <LocationSetting label={me.location?.label} partnerLabel={me.partnerLocation?.label} distanceKm={me.distanceKm} partnerName={me.partner?.nickname} />
         </Modal>
       )}
       {completed && <TripCompleted {...completed} onClose={() => setCompleted(undefined)} />}
