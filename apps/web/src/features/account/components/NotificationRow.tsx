@@ -9,11 +9,13 @@ import { useMe } from "@/features/account/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { Button, ChevronIcon, cx } from "@/shared/ui/ui";
 
+type TRow = (props: { label?: string; children: ReactNode }) => ReactNode;
+
 const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
   authorized: "이 기기에서 알림을 받고 있어요",
   provisional: "이 기기에서 알림을 조용히 받고 있어요",
   ephemeral: "이 기기에서 알림을 받고 있어요",
-  denied: "이 기기의 알림이 꺼져 있어요. 받으려면 설정에서 켜 주세요.",
+  denied: "기기 알림이 꺼져 있어서 지금은 아무 알림도 오지 않아요. 받으려면 기기 설정에서 켜 주세요.",
   notDetermined: "이 기기에서 알림을 받을지 아직 정하지 않았어요",
 };
 
@@ -45,8 +47,8 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
       { kind: "chat", label: "대화" },
     ],
   },
-  { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새 버킷리스트와 이룬 것" }] },
-  { label: "먹도감", kinds: [{ kind: "food", label: "새로 담은 음식과 먹은 음식" }] },
+  { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새로 담은 버킷리스트와 이룬 것" }] },
+  { label: "먹도감", kinds: [{ kind: "food", label: "새로 추가한 음식과 먹은 음식" }] },
   { label: "놀도감", kinds: [{ kind: "play", label: "새로 남긴 영화, 공연, 전시회" }] },
   {
     label: "캘린더",
@@ -59,43 +61,38 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
 
 // 손잡이 위치는 글꼴 설정에 따라 크기가 바뀌는 트랙(rem)에 맞춰 오른쪽 끝에서 손잡이 폭과 여백을 뺀다.
 const SwitchTrack = ({ checked }: { checked: boolean }) => (
-  <span className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", checked ? "bg-thread" : "bg-line")}>
+  <span aria-hidden className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", checked ? "bg-thread" : "bg-line")}>
     <span
       className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", checked ? "left-[calc(100%-1.25rem-0.125rem)]" : "left-0.5")}
     />
   </span>
 );
 
-const Switch = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-label={label}
-    aria-checked={checked}
-    disabled={disabled}
-    onClick={onChange}
-    className="shrink-0 enabled:active:opacity-60 disabled:opacity-60"
-  >
-    <SwitchTrack checked={checked} />
-  </button>
-);
-
-/** 이름까지 줄 전체가 스위치라 글자를 눌러도 켜고 끈다 */
-const Toggle = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
+/**
+ * 이름까지 줄 전체가 스위치라 글자를 눌러도 켜고 끈다. 줄이 붙어 있어서 누르는 자리를 after로 넓히면 이웃 줄과 겹치니 줄 높이를 44px로 둔다.
+ * hint는 이름 아래 작은 글씨로, 스크린 리더는 이름에 이어 읽는다
+ */
+const Toggle = ({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
   <button
     type="button"
     role="switch"
     aria-checked={checked}
     disabled={disabled}
     onClick={onChange}
-    className="flex w-full items-center justify-between gap-2 py-1.5 text-left enabled:active:opacity-60 disabled:opacity-60"
+    className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 py-2 text-left enabled:active:opacity-60 disabled:opacity-60"
   >
-    <span>{label}</span>
+    <span className="flex min-w-0 flex-col">
+      <span>{label}</span>
+      {hint && <span className="text-[0.8rem] text-muted">{hint}</span>}
+    </span>
     <SwitchTrack checked={checked} />
   </button>
 );
 
-/** 묶음 스위치는 하나라도 켜져 있으면 켜진 것으로 보이고, 누르면 묶음 전체를 같이 켜거나 끈다 */
+// 여러 종류 묶음의 자세히 버튼 자리. 종류가 하나인 줄도 같은 폭을 비워서 스위치가 한 줄로 선다.
+const EXPAND_SLOT = "w-10 shrink-0";
+
+/** 줄 전체가 묶음 스위치다. 하나라도 켜져 있으면 켜진 것으로 보이고, 누르면 묶음 전체를 같이 켜거나 끈다. 종류별 스위치는 자세히를 눌러 펼친다 */
 const ToggleGroup = ({
   group,
   muted,
@@ -110,33 +107,37 @@ const ToggleGroup = ({
   const [isOpen, setIsOpen] = useState(false);
   const onCount = group.kinds.filter(({ kind }) => !muted.includes(kind)).length;
   const summary = onCount === group.kinds.length ? "모두 받기" : onCount === 0 ? "모두 끔" : `${group.kinds.length}개 중 ${onCount}개 받기`;
+  const panelId = `push-group-${group.kinds[0]?.kind}`;
   return (
     <div>
-      <div className="flex items-center gap-2 py-1.5">
-        <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(open => !open)} className="flex min-w-0 flex-1 items-center gap-1 text-left">
-          <span>{group.label}</span>
-          <span className="text-[0.8rem] text-muted">{summary}</span>
-          <span className={cx("ml-auto text-muted transition-transform", isOpen ? "-rotate-90" : "rotate-90")}>
-            <ChevronIcon direction="right" />
-          </span>
-        </button>
-        <Switch
-          label={`${group.label} 알림 모두`}
+      <div className="flex items-center gap-1">
+        <Toggle
+          label={group.label}
+          hint={summary}
           checked={onCount > 0}
           disabled={disabled}
           onChange={() => onChange(group.kinds.map(({ kind }) => kind), onCount === 0)}
         />
+        <button
+          type="button"
+          aria-label={`${group.label} 알림 자세히`}
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setIsOpen(open => !open)}
+          className={cx(EXPAND_SLOT, "flex h-11 items-center justify-center rounded-full text-muted hover:bg-paper hover:text-ink active:opacity-60")}
+        >
+          <span className={cx("transition-transform", isOpen ? "-rotate-90" : "rotate-90")}>
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
       </div>
       {isOpen && (
-        <div className="mb-1 ml-1 flex flex-col border-l-2 border-line pl-3">
+        <div id={panelId} className="mb-1 ml-1 flex flex-col border-l-2 border-line pl-3">
           {group.kinds.map(({ kind, label }) => (
-            <Toggle
-              key={kind}
-              label={label}
-              checked={!muted.includes(kind)}
-              disabled={disabled}
-              onChange={() => onChange([kind], muted.includes(kind))}
-            />
+            <div key={kind} className="flex items-center gap-1">
+              <Toggle label={label} checked={!muted.includes(kind)} disabled={disabled} onChange={() => onChange([kind], muted.includes(kind))} />
+              <span aria-hidden className={EXPAND_SLOT} />
+            </div>
           ))}
         </div>
       )}
@@ -145,7 +146,7 @@ const ToggleGroup = ({
 };
 
 /** 앱에서는 기기 알림 권한도 보여 준다. 웹은 브라우저 푸시가 없어서 종류별 설정만 있고, 콕 찌르기 토스트가 이 값을 따른다 */
-export const NotificationRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
+export const NotificationRow = ({ Row }: { Row: TRow }) => {
   const me = useMe().data;
   // 설정 앱에 다녀오면 바뀐 권한을 다시 읽는다.
   const { info, refresh } = useAppInfo();
@@ -159,6 +160,8 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
 
   if (!me?.couple) return null;
   const muted = me.pushMuted ?? [];
+  // 권한을 거절했으면 아래 스위치가 켜져 있어도 아무 알림도 오지 않아서, 받는 것처럼 보이지 않게 흐리게 둔다.
+  const isDenied = info?.pushPermission === "denied";
 
   const toggle = (kinds: TPushKind[], on: boolean) => {
     const rest = muted.filter(each => !kinds.includes(each));
@@ -168,17 +171,17 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
   };
 
   return (
-    <Row label="알림">
+    <Row label="내가 받을 알림">
       {info && canOpenSettings && (
-        <div className="mb-3">
-          <p className="mb-2 text-[0.9rem]">{PERMISSION_LABELS[info.pushPermission]}</p>
+        <div className={cx("mb-3", isDenied && "rounded-2xl bg-thread/10 px-4 py-3")}>
+          <p className={cx("mb-2 text-[0.9rem] break-keep", isDenied && "text-thread")}>{PERMISSION_LABELS[info.pushPermission]}</p>
           {info.pushPermission === "notDetermined" ? (
             <Button onClick={() => void registerPush().then(refresh)}>알림 켜기</Button>
           ) : (
             <button
               type="button"
               onClick={() => void nativeApp.openSettings("notifications")}
-              className="text-[0.9rem] text-[#007aff] active:opacity-50 dark:text-[#0a84ff]"
+              className="relative py-1 text-[0.9rem] font-bold text-thread after:absolute after:inset-x-0 after:-inset-y-2 active:opacity-60"
             >
               기기 알림 설정 열기
             </button>
@@ -186,17 +189,19 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
         </div>
       )}
       {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 iOS 앱에서 알림을 켠 기기로만 가요.</p>}
-      <div className="flex flex-col">
+      <div className={cx("flex flex-col transition-opacity", isDenied && "opacity-50")}>
         {GROUPS.map(group => {
           const only = group.kinds.length === 1 ? group.kinds[0] : undefined;
           return only ? (
-            <Toggle
-              key={group.label}
-              label={group.label}
-              checked={!muted.includes(only.kind)}
-              disabled={isSaving}
-              onChange={() => toggle([only.kind], muted.includes(only.kind))}
-            />
+            <div key={group.label} className="flex items-center gap-1">
+              <Toggle
+                label={group.label}
+                checked={!muted.includes(only.kind)}
+                disabled={isSaving}
+                onChange={() => toggle([only.kind], muted.includes(only.kind))}
+              />
+              <span aria-hidden className={EXPAND_SLOT} />
+            </div>
           ) : (
             <ToggleGroup key={group.label} group={group} muted={muted} disabled={isSaving} onChange={toggle} />
           );
@@ -209,13 +214,14 @@ export const NotificationRow = ({ Row }: { Row: (props: { label: string; childre
 
 /**
  * 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 게이지 경고와 일정 미리 알림은 내 행동에서 나온 알림이 아니라서 그대로 간다.
- * 기록은 그대로 남아서 상대가 앱을 열면 평소처럼 보인다
+ * 기록은 그대로 남아서 상대가 앱을 열면 평소처럼 보인다. 내가 받는 알림 목록과 헷갈리지 않게 우리 둘 묶음에 둔다
  */
-export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: ReactNode }) => ReactNode }) => {
+export const QuietModeRow = ({ Row }: { Row: TRow }) => {
   const me = useMe().data;
   const quietMode = useSetQuietModeMutation();
   if (!me?.couple) return null;
   const isOn = me.quietMode ?? false;
+  const partnerName = me.partner?.nickname ?? "상대";
 
   const toggle = () => {
     haptic("selection");
@@ -223,10 +229,10 @@ export const QuietModeRow = ({ Row }: { Row: (props: { label: string; children: 
   };
 
   return (
-    <Row label="살금살금 모드">
-      <Toggle label={isOn ? "켜져 있어요" : "꺼져 있어요"} checked={isOn} disabled={quietMode.isPending} onChange={toggle} />
+    <Row>
+      <Toggle label="살금살금 모드" checked={isOn} disabled={quietMode.isPending} onChange={toggle} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
-        내가 하는 모든 행위에 대한 알림이 가지 않아요.
+        켜 두면 내가 글을 쓰거나 콕 찔러도 {partnerName}님에게 알림이 가지 않아요. 기록은 평소처럼 보여요.
       </p>
       {quietMode.error && <p className="mt-1 text-[0.85rem] text-thread">{quietMode.error.message}</p>}
     </Row>

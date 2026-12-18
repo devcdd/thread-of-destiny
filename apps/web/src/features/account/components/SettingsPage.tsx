@@ -15,7 +15,7 @@ import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { hasAnyDraft } from "@/shared/lib/drafts";
-import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 interface ISettingsPageProps {
@@ -46,19 +46,30 @@ interface ISettingsPageProps {
   partnerName?: string;
   /** 앞사람의 캐시를 다 비운 뒤에 끝난다 */
   onSignOut: () => Promise<void>;
-  /** 연결 끊기(회원 탈퇴). 실패하면 reject해서 창에 이유를 보여 준다 */
+  /** 회원 탈퇴. 실패하면 reject해서 창에 이유를 보여 준다 */
   onDeleteAccount: () => Promise<void>;
   isAdmin: boolean;
 }
 
-const Row = ({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) => (
+/** label이 없으면 이름 줄 없이 내용만 둔다. 스위치처럼 이름을 안에 들고 있는 칸이 쓴다 */
+const Row = ({ label, action, children }: { label?: string; action?: ReactNode; children: ReactNode }) => (
   <div className="border-b border-line py-4 last:border-b-0">
-    <div className="mb-2 flex items-center justify-between gap-3">
-      <p className="text-[0.85rem] text-muted">{label}</p>
-      {action}
-    </div>
+    {label !== undefined && (
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-[0.85rem] text-muted">{label}</p>
+        {action}
+      </div>
+    )}
     {children}
   </div>
+);
+
+/** 설정 묶음 하나. 작은 제목 아래 카드 하나에 줄을 모은다 */
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="mt-6 first-of-type:mt-2">
+    <h2 className="mb-2 px-2 text-[0.85rem] font-bold text-muted">{title}</h2>
+    <div className="rounded-3xl border border-line bg-card px-5">{children}</div>
+  </section>
 );
 
 const BirthdayField = ({ label, user, today }: { label: string; user: IUser; today: string }) => {
@@ -183,18 +194,22 @@ export const SettingsPage = ({
     }, CUSTOM_COLOR_SAVE_MS);
   };
 
+  // 사진, 닉네임, 색이 저장 하나를 같이 써서 실패한 것이 무엇인지 보고 그 칸에 알린다.
+  const profileError = profile.error && profile.variables?.kind !== "color" ? profile.error.message : undefined;
+  const colorError = profile.error && profile.variables?.kind === "color" ? profile.error.message : undefined;
+
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="설정" onBack={goBack} />
       </PageHeader>
-      <div className="mt-2 rounded-3xl border border-line bg-card px-5">
-        <Row label="내 프로필">
+      <Section title="프로필">
+        <Row label="사진과 닉네임">
           <div className="flex items-center gap-3">
             <Avatar user={user} color={color} size={56} />
             <div className="flex flex-wrap gap-1.5">
               <Button disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
-                {busy === "avatar" ? "올리는 중" : "사진 바꾸기"}
+                {busy === "avatar" ? "올리는 중" : user.avatarUrl ? "사진 바꾸기" : "사진 넣기"}
               </Button>
               {user.avatarUrl && (
                 <Button variant="ghost" disabled={busy !== undefined} onClick={() => save({ kind: "avatar", file: null }, "프로필 사진을 지웠어요")}>
@@ -218,7 +233,7 @@ export const SettingsPage = ({
             className="mt-3 flex gap-1.5"
             onSubmit={event => {
               event.preventDefault();
-              save({ kind: "nickname", nickname }, "닉네임을 바꿨어요");
+              if (nickname.trim() && nickname !== user.nickname) save({ kind: "nickname", nickname }, "닉네임을 바꿨어요");
             }}
           >
             <input
@@ -233,10 +248,10 @@ export const SettingsPage = ({
               {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
             </Button>
           </form>
-          {profile.error && <p className="mt-2 text-[0.85rem] text-thread">{profile.error.message}</p>}
+          {profileError && <p className="mt-2 text-[0.85rem] text-thread">{profileError}</p>}
         </Row>
         <Row label="내 색">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             {PALETTE.map(swatch => {
               const isSelected = swatch === color && customDraft === undefined;
               return (
@@ -247,7 +262,10 @@ export const SettingsPage = ({
                   aria-pressed={isSelected}
                   disabled={busy !== undefined}
                   onClick={() => save({ kind: "color", color: swatch }, "내 색을 바꿨어요")}
-                  className={cx("size-8 rounded-full border-2 transition-transform", isSelected ? "scale-110 border-ink" : "border-transparent hover:scale-105")}
+                  className={cx(
+                    "relative size-8 rounded-full border-2 transition-transform after:absolute after:-inset-1.5",
+                    isSelected ? "scale-110 border-ink" : "border-transparent hover:scale-105",
+                  )}
                   style={{ background: swatch }}
                 />
               );
@@ -255,7 +273,7 @@ export const SettingsPage = ({
             <label
               title="직접 고르기"
               className={cx(
-                "relative size-8 rounded-full border-2 transition-transform",
+                "relative size-8 rounded-full border-2 transition-transform after:absolute after:-inset-1.5",
                 isCustom ? "scale-110 border-ink" : "border-transparent hover:scale-105",
               )}
               style={{ background: isCustom ? shownColor : RAINBOW }}
@@ -286,9 +304,13 @@ export const SettingsPage = ({
           {partnerColor && shownColor.toLowerCase() === partnerColor.toLowerCase() && (
             <p className="mt-1 text-[0.8rem] text-thread">상대 색과 같아서 누가 쓴 글인지 알아보기 어려워요.</p>
           )}
+          {colorError && <p className="mt-1 text-[0.85rem] text-thread">{colorError}</p>}
         </Row>
+      </Section>
+      <Section title="알림">
         <NotificationRow Row={Row} />
-        <QuietModeRow Row={Row} />
+      </Section>
+      <Section title="화면">
         <Row label="화면 모드">
           <Segmented options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
         </Row>
@@ -325,6 +347,8 @@ export const SettingsPage = ({
             </svg>
           </div>
         </Row>
+      </Section>
+      <Section title="우리 둘">
         {startedOn && (
           <Row label="사귄 날">
             <div className="flex items-center gap-2">
@@ -358,7 +382,7 @@ export const SettingsPage = ({
                   haptic("selection");
                   navigate("/settings/map");
                 }}
-                className="-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60"
+                className={cx("-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60", TAP_AREA_Y)}
               >
                 지도 보기
                 <ChevronIcon direction="right" />
@@ -373,12 +397,22 @@ export const SettingsPage = ({
             partnerName={partnerName}
           />
         </Row>
-        <div className="border-b border-line py-4">
+        <QuietModeRow Row={Row} />
+      </Section>
+      <Section title="계정">
+        <button
+          type="button"
+          onClick={() => setSignOutDrafts(hasAnyDraft())}
+          className="flex min-h-14 w-full items-center border-b border-line py-4 text-left text-[0.9rem] active:opacity-60"
+        >
+          로그아웃
+        </button>
+        <div className="py-4">
           {isConfirmingDelete ? (
             <>
-              <p className="text-[0.9rem] text-thread">
-                30일 뒤에 내 계정과 우리 둘의 글, 댓글, 사진, 질문, 일정이 모두 지워지고 상대와의 연결도 끊겨요. 그 전에 다시
-                로그인하면 되돌릴 수 있어요.
+              <p className="text-[0.9rem] break-keep text-thread">
+                30일 뒤에 내 계정과 우리 둘이 함께 쌓은 모든 기록이 지워지고 상대와의 연결도 끊겨요. {partnerName ?? "상대"}님이 쓴 기록도 함께
+                지워져요. 그 전에 다시 로그인하면 되돌릴 수 있어요.
               </p>
               <div className="mt-3 flex gap-2">
                 <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>
@@ -392,39 +426,35 @@ export const SettingsPage = ({
           ) : (
             <button
               type="button"
-              className="-my-2 px-1 py-2 text-[0.9rem] font-bold text-thread active:opacity-60"
+              className="-my-4 flex w-full flex-col items-start gap-0.5 py-4 text-left active:opacity-60"
               onClick={() => {
                 haptic("warning");
                 setIsConfirmingDelete(true);
               }}
             >
-              연결 끊기 (회원 탈퇴)
+              <span className="text-[0.9rem] font-bold text-thread">회원 탈퇴</span>
+              <span className="text-[0.8rem] text-muted">탈퇴하면 상대와의 연결도 끊겨요.</span>
             </button>
           )}
           {deleteError && <p className="mt-2 text-[0.85rem] text-thread">{deleteError}</p>}
         </div>
-        <div className="py-4">
-          <button type="button" onClick={() => setSignOutDrafts(hasAnyDraft())} className="-my-2 px-1 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60">
-            로그아웃
-          </button>
-        </div>
-        {signOutDrafts !== undefined && (
-          <ConfirmDialog
-            title="로그아웃할까요?"
-            description={signOutDrafts ? "이 기기에 쓰다 만 글이 있어요. 로그아웃하면 지워져요." : "다시 들어올 때는 지금과 같은 로그인 방법을 써 주세요."}
-            confirmLabel="로그아웃"
-            workingLabel="로그아웃하는 중"
-            tone="neutral"
-            onConfirm={onSignOut}
-            onClose={() => setSignOutDrafts(undefined)}
-          />
-        )}
-      </div>
+      </Section>
+      {signOutDrafts !== undefined && (
+        <ConfirmDialog
+          title="로그아웃할까요?"
+          description={signOutDrafts ? "이 기기에 쓰다 만 글이 있어요. 로그아웃하면 지워져요." : "다시 들어올 때는 지금과 같은 로그인 방법을 써 주세요."}
+          confirmLabel="로그아웃"
+          workingLabel="로그아웃하는 중"
+          tone="neutral"
+          onConfirm={onSignOut}
+          onClose={() => setSignOutDrafts(undefined)}
+        />
+      )}
       {isAdmin && (
         <button
           type="button"
           onClick={() => navigate("/admin")}
-          className="mt-3 flex w-full items-center justify-between rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] hover:border-ink/40 active:opacity-60"
+          className="mt-6 flex w-full items-center justify-between rounded-3xl border border-line bg-card px-5 py-4 text-[0.9rem] hover:border-ink/40 active:opacity-60"
         >
           어드민
           <span className="text-muted">
@@ -432,7 +462,7 @@ export const SettingsPage = ({
           </span>
         </button>
       )}
-      <nav aria-label="패치노트와 정책, 고객 지원" className="mt-3 rounded-3xl border border-line bg-card px-5">
+      <nav aria-label="패치노트와 정책, 고객 지원" className="mt-6 rounded-3xl border border-line bg-card px-5">
         <PatchNotesLink />
         {POLICY_LINKS.map(({ label, path }) => (
           <button
