@@ -48,26 +48,30 @@ export const startKakaoLogin = async () => {
   location.href = `/api/auth/kakao/start?${query}`;
 };
 
+const KAKAO_ERRORS: Record<string, string> = {
+  access_denied: "카카오 로그인을 취소했어요.",
+  state_mismatch: "로그인을 시작한 브라우저에서 이어지지 않았어요. 이 화면에서 처음부터 다시 시도해 주세요.",
+  state_expired: "로그인 시간이 지났어요. 처음부터 다시 로그인해 주세요.",
+};
+
+/** 로그인을 시작한 화면의 주소. 로그인 화면 주소로 돌아가면 다시 로그인 화면이 떠서 처음 화면으로 보낸다 */
+export const kakaoReturnPath = () => {
+  const returnTo = storage.get(RETURN_KEY);
+  return returnTo && isSameOriginPath(returnTo) && !returnTo.startsWith("/auth/") ? returnTo : "/";
+};
+
 /** /auth/kakao 화면에서 부른다. 성공하면 돌아갈 주소를 준다 */
 export const completeKakaoLogin = async (params: URLSearchParams) => {
   const error = params.get("error");
-  if (error)
-    throw new Error(
-      error === "access_denied"
-        ? "카카오 로그인을 취소했어요."
-        : error === "state_mismatch"
-          ? "로그인을 시작한 브라우저에서 이어지지 않았어요. 이 화면에서 처음부터 다시 시도해 주세요."
-          : "카카오 로그인에 실패했어요. 다시 시도해 주세요.",
-    );
+  if (error) throw new Error(KAKAO_ERRORS[error] ?? "카카오 로그인에 실패했어요. 다시 시도해 주세요.");
   const code = params.get("code");
   const verifier = storage.get(VERIFIER_KEY);
   if (!code || !verifier) throw new Error("로그인 정보가 없어요. 처음부터 다시 시도해 주세요.");
   await exchangeKakaoCode(code, verifier);
   storage.set(VERIFIER_KEY, null);
-  const returnTo = storage.get(RETURN_KEY);
+  const returnTo = kakaoReturnPath();
   storage.set(RETURN_KEY, null);
-  // 로그인 화면 주소로 돌아가면 다시 로그인 화면이 떠서 처음 화면으로 보낸다.
-  return returnTo && isSameOriginPath(returnTo) && !returnTo.startsWith("/auth/") ? returnTo : "/";
+  return returnTo;
 };
 
 /** 초대 링크에서 "맞아요"를 누른 뒤 로그인, 닉네임 설정을 거치는 동안 초대 코드를 들고 있는다 */

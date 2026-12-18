@@ -344,8 +344,15 @@ func (a *Service) HandleKakaoCallback(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	state, err := a.ParseServerToken(r.URL.Query().Get("state"), "kakao_state")
+	if errors.Is(err, jwt.ErrTokenExpired) {
+		// 카카오 화면에서 kakaoStateTTL을 넘기면 state가 만료된다. 서명은 맞아서 돌아갈 주소는 믿을 수 있으니, 로그인 화면으로 돌려보내 다시 하게 한다.
+		if expired, ok := a.expiredKakaoState(r.URL.Query().Get("state")); ok {
+			http.Redirect(w, r, appendQuery(expired.RedirectTo, url.Values{"error": {"state_expired"}}), http.StatusFound)
+			return nil
+		}
+	}
 	if err != nil {
-		return httpx.Error(http.StatusBadRequest, "invalid state")
+		return httpx.Error(http.StatusBadRequest, "로그인 정보를 확인하지 못했어요. 처음부터 다시 로그인해 주세요")
 	}
 	back := func(params url.Values) {
 		http.Redirect(w, r, appendQuery(state.RedirectTo, params), http.StatusFound)
@@ -379,6 +386,17 @@ func (a *Service) HandleKakaoCallback(w http.ResponseWriter, r *http.Request) er
 	}
 	back(url.Values{"code": {code}})
 	return nil
+}
+
+// expiredKakaoState는 만료만 됐고 서명은 맞는 state에서 돌아갈 주소를 꺼낸다. 시작할 때 허용한 주소가 그새 빠졌으면 돌려보내지 않는다.
+func (a *Service) expiredKakaoState(raw string) (*core.ServerClaims, bool) {
+	var claims core.ServerClaims
+	_, err := jwt.ParseWithClaims(raw, &claims, func(*jwt.Token) (any, error) { return a.Cfg.JWTSecret, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithoutClaimsValidation())
+	if err != nil || claims.Type != "kakao_state" || !slices.Contains(a.Cfg.AppRedirectURLs, claims.RedirectTo) {
+		return nil, false
+	}
+	return &claims, true
 }
 
 // 딥링크로 받은 code는 다른 앱이 가로챌 수 있어서, 처음 요청한 앱만 아는 code_verifier가 있어야 세션을 준다.

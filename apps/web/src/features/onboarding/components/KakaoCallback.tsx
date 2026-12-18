@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { completeKakaoLogin } from "@/features/auth/kakaoLogin";
+import { completeKakaoLogin, kakaoReturnPath } from "@/features/auth/kakaoLogin";
 import { navigate } from "@/app/router";
 import { Button } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
@@ -26,8 +26,9 @@ export const KakaoCallback = ({ onSignedIn }: { onSignedIn: () => Promise<void> 
       {error ? (
         <>
           <p className="text-center text-thread">{error}</p>
-          <Button className="mt-6" onClick={() => navigate("/", { replace: true })}>
-            처음으로
+          {/* 초대 링크에서 시작했으면 그 화면으로 돌아가야 받은 초대를 잃지 않는다. */}
+          <Button className="mt-6" onClick={() => navigate(kakaoReturnPath(), { replace: true })}>
+            로그인 화면으로
           </Button>
         </>
       ) : (

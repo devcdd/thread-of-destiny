@@ -144,6 +144,27 @@ func TestKakaoStateSkipsBindingOnOtherHost(t *testing.T) {
 	}
 }
 
+// 카카오 화면에서 시간을 넘겨 state가 만료되면 오류 JSON 대신 시작한 화면으로 돌려보낸다.
+func TestKakaoExpiredStateGoesBack(t *testing.T) {
+	a := kakaoWebApp(t)
+	a.Now = func() time.Time { return time.Now().Add(-kakaoStateTTL - time.Minute) }
+	cookie, state := startKakao(t, a, "tod.example")
+	a.Now = time.Now
+	if got := callbackKakao(a, state, cookie); got.Path != "/auth/kakao" || got.Query().Get("error") != "state_expired" {
+		t.Fatalf("만료된 state는 로그인 화면으로 돌려보내야 한다: %v", got)
+	}
+
+	other := kakaoWebApp(t)
+	other.Cfg.JWTSecret = []byte("other-secret-other-secret-other-secret")
+	other.Now = a.Now
+	_, forged := startKakao(t, other, "tod.example")
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleKakaoCallback).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/kakao/callback?"+url.Values{"state": {forged}}.Encode(), nil))
+	if rec.Code != http.StatusBadRequest || rec.Header().Get("Location") != "" {
+		t.Fatalf("서명이 다른 state는 돌려보내지 않아야 한다: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
 func TestAuthCodeUsedOnce(t *testing.T) {
 	a := kakaoWebApp(t)
 	verifier := strings.Repeat("v", 50)
