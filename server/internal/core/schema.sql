@@ -68,6 +68,16 @@ create table if not exists entries (
 -- 본문 구간에 건 서식(굵게, 기울임, 밑줄, 취소선) 목록. body는 평문 그대로 둔다.
 alter table entries add column if not exists marks jsonb not null default '[]';
 
+-- 날짜마다 하나씩 미리 정해 둔 오늘의 질문. body의 {상대}, {상대:이/가} 같은 자리는 화면이 읽는 사람의 상대 이름으로 채운다.
+create table if not exists daily_questions (
+    day date primary key,
+    body text not null,
+    topic text not null,
+    depth text not null
+);
+-- 그날 오늘의 질문에 답한 글
+alter table entries add column if not exists answers_question boolean not null default false;
+
 -- 남기기 전에 임시저장한 글. 다른 기기에서 이어 쓰려고 서버에 두고, 상대에게는 보여 주지 않는다.
 create table if not exists entry_drafts (
     user_id uuid not null references users(id) on delete cascade,

@@ -95,6 +95,9 @@ func (a *Service) prepare(ctx context.Context, resetSeed bool) error {
 	if err := a.Admin.SeedPatchNotes(ctx); err != nil {
 		return fmt.Errorf("seed patch notes: %w", err)
 	}
+	if err := a.Diary.SeedDailyQuestions(ctx); err != nil {
+		return fmt.Errorf("seed daily questions: %w", err)
+	}
 	if err := a.Schedule.SeedSpecialDays(ctx); err != nil {
 		return fmt.Errorf("seed special days: %w", err)
 	}

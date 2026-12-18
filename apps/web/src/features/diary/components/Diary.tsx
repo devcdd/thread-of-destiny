@@ -5,7 +5,7 @@ import { useDay } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
 import { useSchedules } from "@/features/calendar/queries";
-import { addDays, daysTogether, formatDayLabel, koreanToday } from "@/shared/lib/dates";
+import { addDays, daysTogether, formatDayLabel, isFreeToWrite, koreanToday } from "@/shared/lib/dates";
 import { nextTogetherDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { peekDraft } from "@/shared/lib/drafts";
 import { formatDistance } from "@/shared/lib/distance";
@@ -13,6 +13,8 @@ import { haptic } from "@/shared/lib/haptics";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { josa } from "@/shared/lib/josa";
 import { CalendarPopup } from "./CalendarPopup";
+import { DailyQuestionCard } from "./DailyQuestionCard";
+import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -90,6 +92,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
   // 주소는 곧 ?day=만 남게 바뀌어서 글쓰기로 들어온 것을 따로 둔다. 내 칸이 에디터를 열면 지운다.
   const [wantsWrite, setWantsWrite] = useState(false);
+  // 오늘의 질문 카드를 눌렀을 때. 내 칸이 에디터를 열면 지운다.
+  const [wantsAnswer, setWantsAnswer] = useState(false);
   useEffect(() => {
     if (!initialWrite) return;
     setWantsWrite(true);
@@ -306,6 +310,21 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           );
         })}
       </div>
+      {day?.question && (
+        <DailyQuestionCard
+          text={fillQuestion(day.question.body, partner.nickname)}
+          isToday={selected === today}
+          hasAnswered={Boolean(day.mine?.answersQuestion)}
+          onAnswer={
+            (day.mine ? day.mine.editable : selected === today || isFreeToWrite(selected, today))
+              ? () => {
+                  setSide("mine");
+                  setWantsAnswer(true);
+                }
+              : undefined
+          }
+        />
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
         {day ? (
           <>
@@ -324,8 +343,13 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 passesLeft={passes?.left ?? 0}
                 nameOf={nameOf}
                 onChanged={handleChanged}
-                openEditor={wantsWrite}
-                onEditorOpened={() => setWantsWrite(false)}
+                openEditor={wantsWrite || wantsAnswer}
+                answerQuestion={wantsAnswer}
+                onEditorOpened={() => {
+                  setWantsWrite(false);
+                  setWantsAnswer(false);
+                }}
+                question={day.question ? fillQuestion(day.question.body, partner.nickname) : undefined}
               />
             </div>
             <div className={side === "partner" ? "min-w-0" : "hidden min-w-0 sm:block"}>
@@ -336,6 +360,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 isMine={false}
                 viewerId={user.id}
                 entry={day.partner}
+                question={day.question ? fillQuestion(day.question.body, user.nickname) : undefined}
                 day={selected}
                 today={today}
                 passesLeft={0}

@@ -53,7 +53,11 @@ interface IEntryColumnProps {
   onChanged: () => void;
   /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
   openEditor?: boolean;
+  /** openEditor로 열 때 오늘의 질문 답하기를 켜고, 이미 쓴 글이면 고치기로 연다 */
+  answerQuestion?: boolean;
   onEditorOpened?: () => void;
+  /** 그날 질문을 이 칸 주인의 상대 이름으로 채운 것. 질문이 없는 날이면 없다 */
+  question?: string;
 }
 
 const TEXTAREA =
@@ -354,9 +358,12 @@ export const EntryColumn = ({
   nameOf,
   onChanged,
   openEditor = false,
+  answerQuestion = false,
   onEditorOpened,
+  question,
 }: IEntryColumnProps) => {
   const [editor, setEditor] = useState<"new" | "edit">();
+  const [answers, setAnswers] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const saveEntry = useSaveEntryMutation(day);
@@ -386,8 +393,15 @@ export const EntryColumn = ({
   useEffect(() => {
     if (!openEditor || isOverlayShown) return;
     onEditorOpened?.();
+    if (answerQuestion) setAnswers(true);
     if (canWriteNow) setEditor("new");
+    else if (answerQuestion && entry?.editable) setEditor("edit");
   }, [openEditor, isOverlayShown]);
+
+  const startEdit = () => {
+    setAnswers(Boolean(entry?.answersQuestion));
+    setEditor("edit");
+  };
 
   /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
   const recoverConflict = async (text: IRichText) => {
@@ -404,7 +418,12 @@ export const EntryColumn = ({
   const save = async (text: IRichText, photos: IEntryPhotoChange) => {
     let saved;
     try {
-      saved = await saveEntry.mutateAsync({ text, base: entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today }, photos });
+      saved = await saveEntry.mutateAsync({
+        text,
+        base: entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today },
+        photos,
+        answersQuestion: Boolean(question) && answers,
+      });
     } catch (reason) {
       // 412와 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
       if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
@@ -446,12 +465,18 @@ export const EntryColumn = ({
   if (entry && entryText) {
     content = (
       <>
+        {entry.answersQuestion && question && (
+          <div className="mb-2.5 rounded-2xl bg-thread/10 px-3 py-2">
+            <p className="text-[0.78rem] font-bold text-thread">{isToday ? "오늘의 질문" : "이 날의 질문"}</p>
+            <p className="leading-snug font-bold break-keep">{question}</p>
+          </div>
+        )}
         <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
         <PhotoGrid photos={entry.photos} />
         {hasEditDraft && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
             <span>고치던 내용이 남아 있어요</span>
-            <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={() => setEditor("edit")}>
+            <button type="button" className="-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60" onClick={startEdit}>
               이어 고치기
             </button>
           </p>
@@ -471,7 +496,7 @@ export const EntryColumn = ({
           <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
               <>
-                <button type="button" onClick={() => setEditor("edit")} className={TEXT_BUTTON}>
+                <button type="button" onClick={startEdit} className={TEXT_BUTTON}>
                   고치기
                 </button>
                 <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
@@ -509,6 +534,7 @@ export const EntryColumn = ({
             submitLabel="고치기"
             placeholder=""
             onSubmit={save}
+            question={isMine && question ? { text: question, answers, onAnswersChange: setAnswers } : undefined}
             onClose={() => setEditor(undefined)}
           />
         )}
@@ -569,6 +595,7 @@ export const EntryColumn = ({
           submitLabel={isFree ? "남기기" : "이용권 쓰고 남기기"}
           placeholder={placeholder}
           onSubmit={save}
+          question={isMine && question ? { text: question, answers, onAnswersChange: setAnswers } : undefined}
           onClose={() => setEditor(undefined)}
           savedDraft={myDraft}
           onSaveDraft={saveServerDraft.mutateAsync}

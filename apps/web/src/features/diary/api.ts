@@ -45,6 +45,14 @@ export interface IEntry {
   pointsEarned?: number;
   /** 기념일 피버타임으로 실타래를 더 받았으면 그 기념일 이름(예: 300일) */
   feverTitle?: string;
+  /** 그날 오늘의 질문에 답한 글. 예전 서버면 없다 */
+  answersQuestion?: boolean;
+}
+
+/** 날짜마다 하나씩 정해 둔 오늘의 질문. body의 {상대} 자리는 fillQuestion으로 채워서 보여 준다 */
+export interface IDailyQuestion {
+  day: string;
+  body: string;
 }
 
 export interface IEntryDraft {
@@ -61,6 +69,8 @@ export interface IDay {
   myDraft: IEntryDraft | null;
   /** 글에 붙이려고 미리 올려 둔 내 사진. 예전 서버면 없다 */
   myDraftPhotos?: IPhoto[];
+  /** 그날 오늘의 질문. 질문이 없는 날이면 null이고 예전 서버면 없다 */
+  question?: IDailyQuestion | null;
 }
 
 export interface ICalendarDay {
@@ -90,7 +100,8 @@ export const saveEntry = (
   text: IRichText,
   base: { create: true; clientToday: string } | { baseUpdatedAt: string },
   photos: IEntryPhotoChange,
-) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos }) });
+  answersQuestion: boolean,
+) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos, answersQuestion }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });

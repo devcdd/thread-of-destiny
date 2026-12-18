@@ -8,8 +8,17 @@ export const useSaveEntryMutation = (day: string) => {
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ text, base, photos }: { text: IRichText; base: Parameters<typeof saveEntry>[2]; photos: IEntryPhotoChange }) =>
-      saveEntry(day, text, base, photos),
+    mutationFn: ({
+      text,
+      base,
+      photos,
+      answersQuestion,
+    }: {
+      text: IRichText;
+      base: Parameters<typeof saveEntry>[2];
+      photos: IEntryPhotoChange;
+      answersQuestion: boolean;
+    }) => saveEntry(day, text, base, photos, answersQuestion),
     onSuccess: (_saved, { photos }) => {
       // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
       queryClient.setQueryData<IDay>(queryKeys.day(day), old =>
