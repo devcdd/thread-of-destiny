@@ -183,7 +183,7 @@ final class WebShell: NSObject {
         if next != selectedTab { Haptics.play("selection") }
         currentPath = next.path
         pendingSelection = (next.path, Date().addingTimeInterval(1))
-        // 웹의 history 라우터로 화면만 바꾼다. 이미 그 주소면 웹이 무시한다.
+        // 웹의 history 라우터로 화면만 바꾼다. 이미 그 탭의 첫 화면이면 웹이 맨 위로 올린다.
         webView.evaluateJavaScript("window.todNavigate?.(\(jsString(next.path)))")
     }
 

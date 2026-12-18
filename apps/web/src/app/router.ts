@@ -163,13 +163,24 @@ export const goBackOr = (fallback: string) => () => (canGoBack() ? goBack() : re
  */
 export const goUpTo = (path: string) => (upwardMoveOf(path, underPath()) === "back" ? goBack() : replaceUpward(path));
 
+// 탭 첫 화면을 떠날 때의 스크롤. 다른 탭에 다녀와 그 첫 화면을 새로 그릴 때 되살린다.
+const tabRootScrolls = new Map<string, number>();
+
+/** 탭 첫 화면 path를 마지막으로 떠날 때의 스크롤. 떠난 적이 없으면 0이다 */
+export const rememberedTabScroll = (path: string) => tabRootScrolls.get(path) ?? 0;
+
 /** 쿼리스트링까지 붙여 넘길 수 있다(예: /invite?code=…) */
-export const navigate =(path: string, { replace = false } = {}) => {
+export const navigate = (path: string, { replace = false } = {}) => go(path, { replace, remembersScroll: true });
+
+/** remembersScroll이 false면 떠나는 탭 첫 화면의 스크롤을 적지 않는다. 기록을 되돌린 직후에는 창이 아직 앞 화면의 스크롤을 들고 있다 */
+const go = (path: string, { replace, remembersScroll }: { replace: boolean; remembersScroll: boolean }) => {
   if (!isSameOriginPath(path)) return;
-  if (path === location.pathname + location.search) return;
-  if (guarded(() => navigate(path, { replace }))) return;
+  const currentPath = location.pathname + location.search;
+  if (path === currentPath) return;
+  if (guarded(() => go(path, { replace, remembersScroll }))) return;
   const previousPathname = location.pathname;
   leavingScrollY = window.scrollY;
+  if (remembersScroll && isTabRoot(parseRoute(currentPath))) tabRootScrolls.set(currentPath, window.scrollY);
   const depth = historyDepth();
   if (replace) history.replaceState({ depth }, "", path);
   else history.pushState({ depth: depth + 1 }, "", path);
@@ -186,10 +197,16 @@ let pendingTab: string | undefined;
 /**
  * 탭을 옮길 때마다 쌓인 기록을 처음 자리까지 되돌리고 그 자리를 탭 주소로 바꾼다.
  * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
+ * 지금 탭의 첫 화면에서 그 탭을 다시 누르면 맨 위로 올린다. 앱의 탭바도 같은 탭을 다시 누르면 같은 주소로 이 함수를 부른다
  */
 export const openTab = (path: string) => {
-  if (guarded(() => openTab(path))) return;
   const depth = historyDepth();
+  if (depth === 0 && path === location.pathname + location.search) {
+    const reducesMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reducesMotion ? "auto" : "smooth" });
+    return;
+  }
+  if (guarded(() => openTab(path))) return;
   if (depth === 0) return navigate(path, { replace: true });
   // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 탭만 연다.
   const isWaiting = pendingTab !== undefined;
@@ -199,7 +216,7 @@ export const openTab = (path: string) => {
     window.removeEventListener("popstate", onPop);
     const target = pendingTab ?? path;
     pendingTab = undefined;
-    navigate(target, { replace: true });
+    go(target, { replace: true, remembersScroll: false });
   };
   window.addEventListener("popstate", onPop);
   history.go(-depth);

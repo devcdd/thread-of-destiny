@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, parseRoute } from "./router";
+import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, openTab, parseRoute, rememberedTabScroll } from "./router";
 import { setStackHandle } from "./screenStack";
 
 const version = vi.hoisted(() => ({ hasNew: false }));
@@ -36,9 +36,21 @@ const fakeHistory = (entries: string[]) => {
     back: () => {
       index -= 1;
     },
+    go: (delta: number) => {
+      index += delta;
+      popListeners.forEach(listener => listener());
+    },
   });
-  vi.stubGlobal("window", { scrollY: 0, scrollTo: () => undefined });
-  return { paths: () => stack.map(entry => entry.path), current: () => current().path, reload };
+  const popListeners = new Set<() => void>();
+  const fakeWindow = {
+    scrollY: 0,
+    scrollTo: vi.fn(),
+    matchMedia: () => ({ matches: false }),
+    addEventListener: (_type: string, listener: () => void) => popListeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => popListeners.delete(listener),
+  };
+  vi.stubGlobal("window", fakeWindow);
+  return { paths: () => stack.map(entry => entry.path), current: () => current().path, reload, window: fakeWindow };
 };
 
 /** 화면 스택이 쌓아 둔 바로 앞 화면. 밀어서 돌아가는 움직임은 없는 것으로 둔다 */
@@ -65,6 +77,36 @@ describe("navigate", () => {
     navigate("/settings");
     expect(history.current()).toBe("/settings");
     expect(history.reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("openTab", () => {
+  it("지금 탭의 첫 화면에서 그 탭을 다시 누르면 맨 위로 올린다", () => {
+    const history = fakeHistory(["/decide"]);
+    history.window.scrollY = 900;
+    openTab("/decide");
+    expect(history.paths()).toEqual(["/decide"]);
+    expect(history.window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  });
+
+  it("탭 첫 화면을 떠날 때의 스크롤을 기억한다", () => {
+    const history = fakeHistory(["/calendar"]);
+    history.window.scrollY = 640;
+    openTab("/gifts");
+    expect(history.paths()).toEqual(["/gifts"]);
+    expect(rememberedTabScroll("/calendar")).toBe(640);
+  });
+
+  it("한 단계 들어간 화면에서 탭을 옮기면 그 화면의 스크롤을 탭 첫 화면의 것으로 적지 않는다", () => {
+    const history = fakeHistory(["/gifts"]);
+    history.window.scrollY = 320;
+    navigate("/gifts/shop");
+    expect(rememberedTabScroll("/gifts")).toBe(320);
+    history.window.scrollY = 1500;
+    openTab("/calendar");
+    expect(history.current()).toBe("/calendar");
+    expect(historyDepth()).toBe(0);
+    expect(rememberedTabScroll("/gifts")).toBe(320);
   });
 });
 

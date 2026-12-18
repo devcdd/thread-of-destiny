@@ -57,7 +57,19 @@ import { queryKeys } from "@/shared/api/queryClient";
 import { useMe } from "@/features/account/queries";
 import { useProviders } from "@/features/auth/queries";
 import { useUnseenGifts } from "@/features/gifts/queries";
-import { canGoBack, historyDepth, isTabRoot, lastLeavingScrollY, navigate, openTab, parseRoute, useHasLeaveGuard, useRoute, type TRoute } from "./router";
+import {
+  canGoBack,
+  historyDepth,
+  isTabRoot,
+  lastLeavingScrollY,
+  navigate,
+  openTab,
+  parseRoute,
+  rememberedTabScroll,
+  useHasLeaveGuard,
+  useRoute,
+  type TRoute,
+} from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
 import { useFont, useHandFont, useTheme } from "@/shared/lib/settings";
@@ -127,7 +139,12 @@ const useScreens = (path: string) => {
   if (active?.path !== path || active.depth !== depth) {
     const newId = nextScreenId;
     const next = nextScreens(screens, { path, depth, leavingScrollY: lastLeavingScrollY(), newId, keep: keepsScreen });
-    if (next.at(-1)?.id === newId) nextScreenId += 1;
+    const added = next.at(-1);
+    if (added?.id === newId) {
+      nextScreenId += 1;
+      // 탭을 옮기면 앞 탭의 화면을 버려서, 그 탭 첫 화면을 다시 그릴 때 떠날 때의 스크롤에서 시작하게 한다.
+      if (isTabRoot(parseRoute(path))) next[next.length - 1] = { ...added, scrollY: rememberedTabScroll(path) };
+    }
     setScreens(next);
   }
   return screens;

@@ -229,12 +229,12 @@ export const ScreenStack = ({
     letGo();
     const wentUp = takeUpward(active.path);
     if (previousId === undefined) return;
-    // 새로 만든 화면은 맨 위에서, 숨겨 뒀던 화면은 떠날 때의 스크롤에서 시작한다.
+    // 숨겨 뒀던 화면은 떠날 때의 스크롤에서 시작한다. 새로 만든 화면은 맨 위에서 시작하고, 탭 첫 화면만 그 탭을 떠날 때의 스크롤을 받아 온다.
     const isNew = !drawnIds.has(active.id);
-    window.scrollTo(0, isNew ? 0 : active.scrollY);
+    window.scrollTo(0, active.scrollY);
     if (wentUp && isNew && slidesUpRef.current && !isOverlayOpen() && !prefersReducedMotion()) {
       const node = nodes.current.get(active.id);
-      if (node) slideUp(node, 0);
+      if (node) slideUp(node, active.scrollY);
       return;
     }
     // 방금 보던 화면 위에 새로 쌓인 화면만 오른쪽에서 들어온다. 주소를 바꿔치기했거나 팝업이 떠 있으면 바로 바꾼다.

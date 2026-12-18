@@ -9,7 +9,7 @@ export interface IScreenEntry {
   /** 쿼리스트링까지 붙은 주소 */
   path: string;
   depth: number;
-  /** 이 화면을 떠날 때의 스크롤. 다시 보일 때 되돌린다 */
+  /** 이 화면을 떠날 때의 스크롤. 다시 보일 때 되돌린다. 새로 만든 화면은 처음 보일 때 이 스크롤에서 시작한다 */
   scrollY: number;
 }
 
