@@ -1,14 +1,26 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { type IUser } from "@/shared/api/types";
 import { onColorOf } from "@/shared/lib/colors";
-import { formatTime } from "@/shared/lib/dates";
+import { formatDayLabel, formatTime } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
+import { useKeyboardOpen } from "@/shared/lib/keyboard";
+import { chatLayoutOf } from "@/features/questions/chatLayout";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
+import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { Button, cx, smoothScroll } from "@/shared/ui/ui";
+import { Button, cx, smoothScroll, usePinnedScreen } from "@/shared/ui/ui";
+
+// 창 대신 메시지 목록만 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 입력 막대는 키보드 바로 위에 남는다.
+const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
+
+// 키보드가 내려가 있으면 아래 탭바만큼 띄우고, 올라오면 탭바가 키보드 뒤로 숨어서 그만큼 줄인다.
+// 앱은 safe-area-inset-bottom에 탭바 높이까지 들어 있고, 웹은 하단 앱바(4rem)를 따로 더한다.
+const BAR_PADDING = IS_NATIVE_SHELL
+  ? "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]"
+  : "pb-[max(0.625rem,calc(4.625rem+env(safe-area-inset-bottom)-var(--kb,0px)))]";
 
 interface IQuestionChatProps {
   id: string;
@@ -19,20 +31,34 @@ interface IQuestionChatProps {
 
 /** 질문 안의 대화. 같이 정하기와 답이 열린 각자 답하기에서 질문 화면의 "대화 더 나누기"로 들어온다 */
 export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
+  usePinnedScreen();
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
   const sendMutation = useAddQuestionMessageMutation();
-  const error = sendMutation.error?.message ?? questionQuery.error?.message;
   const [text, setText] = useDraft(`chat.${id}`);
+  const listRef = useRef<HTMLDivElement>(null);
   const lastCountRef = useRef(0);
+  const isKeyboardOpen = useKeyboardOpen();
+
+  const scrollToEnd = (behavior: ScrollBehavior) => {
+    const list = listRef.current;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior });
+  };
 
   // 새 메시지가 오면 맨 아래로 내린다. 처음 열 때는 바로, 그 뒤에는 부드럽게 내린다.
   const count = question?.messages.length ?? 0;
   useEffect(() => {
     if (count === 0 || count === lastCountRef.current) return;
-    window.scrollTo({ top: document.body.scrollHeight, behavior: lastCountRef.current === 0 ? "auto" : smoothScroll() });
+    scrollToEnd(lastCountRef.current === 0 ? "auto" : smoothScroll());
     lastCountRef.current = count;
   }, [count]);
+
+  // 키보드가 올라오면 목록 칸이 줄어서 마지막 말풍선이 입력 막대 뒤로 숨는다. 칸이 줄어든 다음 프레임에 맨 아래로 내린다.
+  useEffect(() => {
+    if (!isKeyboardOpen) return;
+    const frame = requestAnimationFrame(() => scrollToEnd("auto"));
+    return () => cancelAnimationFrame(frame);
+  }, [isKeyboardOpen]);
 
   const send = () => {
     if (!text.trim()) return;
@@ -49,39 +75,48 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
   };
 
   const colorOf = (authorId: string) => (authorId === user.id ? colors.mine : colors.partner);
+  const layout = chatLayoutOf(question?.messages ?? []);
 
   return (
-    <main className={cx("mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6", IS_NATIVE_SHELL ? "pb-24" : "pb-44")}>
+    <main className={PINNED_MAIN}>
       <PageHeader>
         <BackTitle title="대화" onBack={() => goUpTo(`/decide/${id}`)} />
       </PageHeader>
-      {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
-
-      {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
-      {question?.revealed && question.messages.length === 0 && (
-        <p className="py-16 text-center text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>
-      )}
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {question?.messages.map((message, index, all) => {
-          const isMine = message.authorId === user.id;
-          // 같은 사람이 같은 분에 이어 보낸 메시지는 마지막 것에만 시각을 붙인다.
-          const next = all[index + 1];
-          const showTime =
-            !next || next.authorId !== message.authorId || formatTime(next.createdAt) !== formatTime(message.createdAt);
-          return (
-            <li key={message.id} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
-              <p
-                className="max-w-[80%] rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap"
-                style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
-              >
-                {message.body}
-              </p>
-              {showTime && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{formatTime(message.createdAt)}</span>}
-            </li>
-          );
-        })}
-      </ul>
-      {error && <p className="mt-3 text-center text-[0.9rem] text-thread">{error}</p>}
+      <div ref={listRef} className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6">
+        {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
+        {!question && <LoadState query={questionQuery} />}
+        {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
+        {question?.revealed && question.messages.length === 0 && (
+          <p className="py-16 text-center text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>
+        )}
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {question?.messages.map((message, index) => {
+            const isMine = message.authorId === user.id;
+            const { day, showTime } = layout[index]!;
+            return (
+              <Fragment key={message.id}>
+                {day && (
+                  <li className="my-2 flex items-center gap-2 text-[0.8rem] text-muted">
+                    <span aria-hidden className="h-px flex-1 bg-line" />
+                    {formatDayLabel(day)}
+                    <span aria-hidden className="h-px flex-1 bg-line" />
+                  </li>
+                )}
+                <li className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
+                  <p
+                    className="max-w-[80%] rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
+                    style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
+                  >
+                    {message.body}
+                  </p>
+                  {showTime && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{formatTime(message.createdAt)}</span>}
+                </li>
+              </Fragment>
+            );
+          })}
+        </ul>
+        {sendMutation.error && <p className="mt-3 text-center text-[0.9rem] text-thread">{sendMutation.error.message}</p>}
+      </div>
 
       {question?.revealed && (
         <form
@@ -89,13 +124,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
             event.preventDefault();
             send();
           }}
-          className={cx(
-            "fixed inset-x-0 z-20 border-t border-line bg-paper/95 px-3 py-2.5 backdrop-blur sm:px-0",
-            // 웹은 하단 앱바 바로 위에 붙인다. 키보드가 올라오면 키보드 바로 위로 올린다.
-            IS_NATIVE_SHELL
-              ? "bottom-[var(--kb,0px)] pb-[max(0.625rem,env(safe-area-inset-bottom))]"
-              : "bottom-[max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))]",
-          )}
+          className={cx("shrink-0 border-t border-line bg-paper px-3 pt-2.5 sm:px-0", BAR_PADDING)}
         >
           <div className="mx-auto flex max-w-3xl gap-1.5 sm:px-6">
             <input
@@ -103,6 +132,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
               maxLength={500}
               enterKeyHint="send"
               placeholder="대화 남기기"
+              aria-label="대화 남기기"
               onChange={event => setText(event.target.value)}
               className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
             />
