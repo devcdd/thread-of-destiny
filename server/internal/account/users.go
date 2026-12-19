@@ -254,7 +254,7 @@ type coupleFiles struct {
 	voices   []media.VoiceFile
 }
 
-// DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
+// DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글, 오늘의 질문 답을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
 // left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
 func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
 	var files coupleFiles
@@ -290,6 +290,7 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		args []any
 	}{
 		{`delete from entries where user_id::text = any($1)`, []any{owners}},
+		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
 		{`delete from couples where id = $1`, []any{coupleID}},
 	}

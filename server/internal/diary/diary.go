@@ -54,16 +54,14 @@ func scanCommentWith(row pgx.Row, extra ...any) (comment, error) {
 }
 
 type entry struct {
-	ID       string      `json:"id"`
-	AuthorID string      `json:"authorId"`
-	Day      string      `json:"day"`
-	Body     string      `json:"body"`
-	Marks    []core.Mark `json:"marks"`
-	Late     bool        `json:"late"`
-	// 그날 오늘의 질문에 답한 글
-	AnswersQuestion bool      `json:"answersQuestion"`
-	CreatedAt       time.Time `json:"createdAt"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	ID        string      `json:"id"`
+	AuthorID  string      `json:"authorId"`
+	Day       string      `json:"day"`
+	Body      string      `json:"body"`
+	Marks     []core.Mark `json:"marks"`
+	Late      bool        `json:"late"`
+	CreatedAt time.Time   `json:"createdAt"`
+	UpdatedAt time.Time   `json:"updatedAt"`
 	// 글쓴이 본인이고 쓴 날(한국 시간) 안일 때만 true다.
 	Editable bool          `json:"editable"`
 	Comments []comment     `json:"comments"`
@@ -77,14 +75,14 @@ type entry struct {
 	FeverTitle *string `json:"feverTitle,omitempty"`
 }
 
-const entryCols = `id::text, user_id::text, day, body, marks, late, answers_question, created_at, updated_at`
+const entryCols = `id::text, user_id::text, day, body, marks, late, created_at, updated_at`
 
 func (a *Service) scanEntry(row pgx.Row, viewerID string) (entry, error) {
 	var (
 		e entry
 		d time.Time
 	)
-	if err := row.Scan(&e.ID, &e.AuthorID, &d, &e.Body, &e.Marks, &e.Late, &e.AnswersQuestion, &e.CreatedAt, &e.UpdatedAt); err != nil {
+	if err := row.Scan(&e.ID, &e.AuthorID, &d, &e.Body, &e.Marks, &e.Late, &e.CreatedAt, &e.UpdatedAt); err != nil {
 		return entry{}, err
 	}
 	e.Day = core.FormatDay(d)
@@ -169,8 +167,13 @@ func (a *Service) HandleGetDay(w http.ResponseWriter, r *http.Request) error {
 		MyDraftPhotos []media.Photo `json:"myDraftPhotos"`
 		// 그날 오늘의 질문. 질문이 없는 날이면 null이다.
 		Question *dailyQuestion `json:"question"`
+		// 두 사람이 그날 질문에 남긴 답. 먼저 남긴 것부터 온다.
+		Answers []dailyAnswer `json:"answers"`
 	}{Day: core.FormatDay(d)}
 	if res.Question, err = questionOf(ctx, a.DB, d); err != nil {
+		return err
+	}
+	if res.Answers, err = a.answersOf(ctx, *u.CoupleID, u.ID, d); err != nil {
 		return err
 	}
 	if res.MyDraftPhotos, err = loadDraftPhotos(ctx, a.DB, u.ID, d); err != nil {
@@ -221,8 +224,6 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 		// 고치면서 빼기로 한 사진과, 미리 올려 둔 사진 가운데 이 글에 붙일 사진
 		RemovePhotoIDs []string `json:"removePhotoIds"`
 		DraftPhotoIDs  []string `json:"draftPhotoIds"`
-		// 오늘의 질문에 답하는 글인지. 모르는 예전 웹은 보내지 않고, 그러면 고칠 때 원래 값을 둔다.
-		AnswersQuestion *bool `json:"answersQuestion"`
 	}
 	if err := httpx.ReadJSON(r, &body, 256<<10); err != nil {
 		return err
@@ -247,15 +248,6 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	ctx := r.Context()
-	if body.AnswersQuestion != nil && *body.AnswersQuestion {
-		question, err := questionOf(ctx, a.DB, target)
-		if err != nil {
-			return err
-		}
-		if question == nil {
-			return httpx.Error(http.StatusBadRequest, "이 날은 오늘의 질문이 없어요")
-		}
-	}
 	u := core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
@@ -282,8 +274,8 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 		if !existing.Editable {
 			return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 고칠 수 있어요")
 		}
-		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, answers_question = coalesce($4, answers_question), updated_at = now() where id = $1 returning `+entryCols,
-			existing.ID, text, marks, body.AnswersQuestion), u.ID)
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, updated_at = now() where id = $1 returning `+entryCols,
+			existing.ID, text, marks), u.ID)
 	case errors.Is(err, pgx.ErrNoRows):
 		late, checkErr := core.CheckWritableDay(target, core.DayOf(a.Now()), startedOn)
 		if checkErr != nil {
@@ -298,8 +290,8 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 				return httpx.Error(http.StatusForbidden, "지난 날짜 쓰기 이용권이 없어요")
 			}
 		}
-		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, marks, late, answers_question) values ($1, $2, $3, $4, $5, $6) returning `+entryCols,
-			u.ID, target, text, marks, late, body.AnswersQuestion != nil && *body.AnswersQuestion), u.ID)
+		existing, err = a.scanEntry(tx.QueryRow(ctx, `insert into entries (user_id, day, body, marks, late) values ($1, $2, $3, $4, $5) returning `+entryCols,
+			u.ID, target, text, marks, late), u.ID)
 		created = true
 	}
 	if err != nil {

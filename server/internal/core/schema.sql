@@ -75,8 +75,27 @@ create table if not exists daily_questions (
     topic text not null,
     depth text not null
 );
--- 그날 오늘의 질문에 답한 글
-alter table entries add column if not exists answers_question boolean not null default false;
+-- 오늘의 질문에 남긴 답. 끄적끄적 글과 따로 두고, 한 사람이 같은 질문에 여러 번 답할 수 있다.
+create table if not exists daily_answers (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    body text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+create index if not exists idx_daily_answers_user_day on daily_answers (user_id, day, created_at);
+-- 예전에는 끄적끄적 글에 answers_question을 켜서 답했다. 그 글을 답으로 옮기고 열을 없앤다.
+do $$
+begin
+    if exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'entries' and column_name = 'answers_question') then
+        insert into daily_answers (id, user_id, day, body, created_at, updated_at)
+        select id, user_id, day, body, created_at, updated_at from entries where answers_question
+        on conflict (id) do nothing;
+        delete from entries where answers_question;
+        alter table entries drop column answers_question;
+    end if;
+end $$;
 
 -- 남기기 전에 임시저장한 글. 다른 기기에서 이어 쓰려고 서버에 두고, 상대에게는 보여 주지 않는다.
 create table if not exists entry_drafts (

@@ -74,9 +74,9 @@ func TestEntryMarks(t *testing.T) {
 	}
 }
 
-func TestDailyQuestionAnswer(t *testing.T) {
+func TestDailyQuestionAnswers(t *testing.T) {
 	a := newDBApp(t)
-	me, _ := newTestCouple(t, a)
+	me, partner := newTestCouple(t, a)
 	ctx := context.Background()
 	today := core.DayOf(a.Now())
 	day := core.FormatDay(today)
@@ -86,59 +86,137 @@ func TestDailyQuestionAnswer(t *testing.T) {
 	if _, err := a.DB.Exec(ctx, `insert into daily_questions (day, body, topic, depth) values ($1, '{상대:이/가} 요즘 제일 웃긴 순간은?', 'daily', 'light')`, today); err != nil {
 		t.Fatal(err)
 	}
-	call := func(h httpx.Handler, method, day, body string) *httptest.ResponseRecorder {
+	call := func(h httpx.Handler, who core.User, method string, values map[string]string, body string) *httptest.ResponseRecorder {
 		t.Helper()
-		req := httptest.NewRequest(method, "/api/days/"+day, strings.NewReader(body))
-		req.SetPathValue("day", day)
+		req := httptest.NewRequest(method, "/", strings.NewReader(body))
+		for k, v := range values {
+			req.SetPathValue(k, v)
+		}
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
+		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, who)))
 		return rec
 	}
 	type dayRes struct {
 		Mine     *entry         `json:"mine"`
 		Question *dailyQuestion `json:"question"`
+		Answers  []dailyAnswer  `json:"answers"`
 	}
-	read := func(d string) dayRes {
+	read := func(who core.User, d string) dayRes {
 		t.Helper()
-		rec := call(a.HandleGetDay, http.MethodGet, d, "")
+		rec := call(a.HandleGetDay, who, http.MethodGet, map[string]string{"day": d}, "")
 		var got dayRes
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("조회: %d %s", rec.Code, rec.Body)
 		}
 		return got
 	}
+	add := func(who core.User, d, text string) *httptest.ResponseRecorder {
+		t.Helper()
+		return call(a.HandleAddAnswer, who, http.MethodPost, map[string]string{"day": d}, `{"body":"`+text+`"}`)
+	}
 	yesterday := core.FormatDay(today.AddDate(0, 0, -1))
 
-	if got := read(day); got.Question == nil || got.Question.Body != "{상대:이/가} 요즘 제일 웃긴 순간은?" {
-		t.Fatalf("오늘 질문: %+v", got.Question)
+	if got := read(me, day); got.Question == nil || got.Question.Body != "{상대:이/가} 요즘 제일 웃긴 순간은?" || got.Answers == nil || len(got.Answers) != 0 {
+		t.Fatalf("오늘 질문: %+v", got)
 	}
-	if got := read(yesterday); got.Question != nil {
+	if got := read(me, yesterday); got.Question != nil {
 		t.Fatalf("질문이 없는 날에 질문이 왔다: %+v", got.Question)
 	}
 
-	rec := call(a.HandlePutEntry, http.MethodPut, day, `{"body":"답","create":true,"clientToday":"`+day+`","answersQuestion":true}`)
-	var saved entry
-	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || rec.Code != http.StatusOK || !saved.AnswersQuestion {
+	var first dailyAnswer
+	if rec := add(me, day, "첫 답"); rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &first) != nil || !first.Editable {
 		t.Fatalf("답 남기기: %d %s", rec.Code, rec.Body)
 	}
+	if rec := add(me, day, "두 번째 답"); rec.Code != http.StatusCreated {
+		t.Fatalf("두 번째 답: %d %s", rec.Code, rec.Body)
+	}
+	if rec := add(partner, day, "상대 답"); rec.Code != http.StatusCreated {
+		t.Fatalf("상대 답: %d %s", rec.Code, rec.Body)
+	}
+	got := read(me, day)
+	if len(got.Answers) != 3 || got.Answers[0].Body != "첫 답" || got.Answers[2].AuthorID != partner.ID || got.Answers[2].Editable {
+		t.Fatalf("답 목록: %+v", got.Answers)
+	}
+	// 답은 끄적끄적 글과 따로라 그날 글은 여전히 비어 있다.
+	if got.Mine != nil {
+		t.Fatalf("답이 글로 들어갔다: %+v", got.Mine)
+	}
 
-	// 모르는 예전 웹이 고쳐도 답한 표시는 남는다.
-	base, _ := json.Marshal(saved.UpdatedAt)
-	rec = call(a.HandlePutEntry, http.MethodPut, day, `{"body":"고친 답","baseUpdatedAt":`+string(base)+`}`)
-	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || rec.Code != http.StatusOK || !saved.AnswersQuestion {
-		t.Fatalf("예전 웹 고치기: %d %s", rec.Code, rec.Body)
+	if rec := call(a.HandleUpdateAnswer, me, http.MethodPut, map[string]string{"id": first.ID}, `{"body":"고친 답"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "고친 답") {
+		t.Fatalf("답 고치기: %d %s", rec.Code, rec.Body)
 	}
-	base, _ = json.Marshal(saved.UpdatedAt)
-	rec = call(a.HandlePutEntry, http.MethodPut, day, `{"body":"질문 뺀 글","baseUpdatedAt":`+string(base)+`,"answersQuestion":false}`)
-	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || rec.Code != http.StatusOK || saved.AnswersQuestion {
-		t.Fatalf("체크 끄기: %d %s", rec.Code, rec.Body)
+	if rec := call(a.HandleUpdateAnswer, partner, http.MethodPut, map[string]string{"id": first.ID}, `{"body":"남의 답"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("상대 답을 고쳤다: %d", rec.Code)
 	}
-	if got := read(day); got.Mine == nil || got.Mine.AnswersQuestion {
-		t.Fatalf("조회한 글: %+v", got.Mine)
+	if rec := call(a.HandleDeleteAnswer, partner, http.MethodDelete, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("상대 답을 지웠다: %d", rec.Code)
+	}
+	if rec := call(a.HandleDeleteAnswer, me, http.MethodDelete, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("답 지우기: %d %s", rec.Code, rec.Body)
+	}
+	if got := read(partner, day); len(got.Answers) != 2 || got.Answers[0].Body != "두 번째 답" {
+		t.Fatalf("지운 뒤 목록: %+v", got.Answers)
 	}
 
-	if rec := call(a.HandlePutEntry, http.MethodPut, yesterday, `{"body":"글","create":true,"clientToday":"`+day+`","answersQuestion":true}`); rec.Code != http.StatusBadRequest {
+	// 어제 남긴 답은 고치거나 지울 수 없다.
+	var old dailyAnswer
+	if err := a.DB.QueryRow(ctx, `insert into daily_answers (user_id, day, body, created_at) values ($1, $2, '어제 답', now() - interval '2 days') returning id::text`,
+		me.ID, today).Scan(&old.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := call(a.HandleUpdateAnswer, me, http.MethodPut, map[string]string{"id": old.ID}, `{"body":"x"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("지난 답을 고쳤다: %d", rec.Code)
+	}
+	if rec := call(a.HandleDeleteAnswer, me, http.MethodDelete, map[string]string{"id": old.ID}, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("지난 답을 지웠다: %d", rec.Code)
+	}
+
+	if rec := add(me, yesterday, "답"); rec.Code != http.StatusBadRequest {
 		t.Fatalf("질문 없는 날에 답을 받아들였다: %d %s", rec.Code, rec.Body)
+	}
+	if rec := add(me, day, " "); rec.Code != http.StatusBadRequest {
+		t.Fatalf("빈 답을 받아들였다: %d", rec.Code)
+	}
+	for range answersPerDayMax - 2 {
+		if rec := add(me, day, "더"); rec.Code != http.StatusCreated {
+			t.Fatalf("답 더하기: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if rec := add(me, day, "넘침"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("답 수 제한을 넘겼다: %d", rec.Code)
+	}
+}
+
+// 예전에 질문 답하기를 켜고 남긴 끄적끄적 글은 서버를 켤 때 답으로 옮겨진다.
+func TestDailyAnswersMigration(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	today := core.DayOf(a.Now())
+	if _, err := a.DB.Exec(ctx, `alter table entries add column if not exists answers_question boolean not null default false`); err != nil {
+		t.Fatal(err)
+	}
+	var answerID string
+	if err := a.DB.QueryRow(ctx, `insert into entries (user_id, day, body, answers_question) values ($1, $2, '질문에 답한 글', true) returning id::text`, me.ID, today).Scan(&answerID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, `insert into entries (user_id, day, body) values ($1, $2, '그냥 글')`, me.ID, today.AddDate(0, 0, -1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	if err := a.DB.QueryRow(ctx, `select body from daily_answers where id::text = $1 and user_id = $2 and day = $3`, answerID, me.ID, today).Scan(&body); err != nil || body != "질문에 답한 글" {
+		t.Fatalf("옮긴 답: %q %v", body, err)
+	}
+	var left int
+	if err := a.DB.QueryRow(ctx, `select count(*) from entries where user_id = $1`, me.ID).Scan(&left); err != nil || left != 1 {
+		t.Fatalf("남은 글 수: %d %v", left, err)
+	}
+	var hasColumn bool
+	if err := a.DB.QueryRow(ctx, `select exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'entries' and column_name = 'answers_question')`).Scan(&hasColumn); err != nil || hasColumn {
+		t.Fatalf("answers_question 열이 남았다: %v", err)
 	}
 }
 
