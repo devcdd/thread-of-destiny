@@ -45,7 +45,6 @@ export const EntryEditor = ({
   savedDraft = null,
   onSaveDraft,
   onDiscardDraft,
-  question,
 }: {
   /** 쓰던 글을 브라우저에 남겨 둘 이름 */
   draftKey: string;
@@ -66,8 +65,6 @@ export const EntryEditor = ({
   /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
   onSaveDraft?: (text: IRichText) => Promise<IEntryDraft>;
   onDiscardDraft?: () => Promise<void>;
-  /** 그날 오늘의 질문. 주면 머리에 답하기 체크를 두고, 켜면 질문을 머리 아래에 보여 준다 */
-  question?: { text: string; answers: boolean; onAnswersChange: (answers: boolean) => void };
 }) => {
   useScrollLock();
   const [encoded, setEncoded, clearLocal] = useDraft(
@@ -217,23 +214,10 @@ export const EntryEditor = ({
           >
             {isKeyboardOpen ? <KeyboardHideIcon /> : <CloseIcon />}
           </button>
-          {question ? (
-            <>
-              <h2 className="sr-only">
-                {formatDayLabel(day, today)} {label}
-              </h2>
-              <QuestionCheckbox
-                label={day === today ? "오늘의 질문 답하기" : "이 날 질문 답하기"}
-                checked={question.answers}
-                onChange={question.onAnswersChange}
-              />
-            </>
-          ) : (
-            <h2 className="min-w-0 flex-1 truncate font-bold">
-              {formatDayLabel(day, today)}
-              <span className="sr-only"> {label}</span>
-            </h2>
-          )}
+          <h2 className="min-w-0 flex-1 truncate font-bold">
+            {formatDayLabel(day, today)}
+            <span className="sr-only"> {label}</span>
+          </h2>
           {onSaveDraft && (
             <Button
               variant="ghost"
@@ -248,12 +232,6 @@ export const EntryEditor = ({
             {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
           </Button>
         </header>
-        {question?.answers && (
-          <p className="shrink-0 border-b border-thread/15 bg-thread/10 px-4 py-1.5 text-[0.9rem] leading-snug break-keep">
-            <span className="font-bold text-thread">Q.</span>
-            <span className="sr-only">{day === today ? "오늘의 질문" : `${formatDayLabel(day, today)} 질문`}</span> {question.text}
-          </p>
-        )}
         <div
           ref={scrollerRef}
           data-keeps-keyboard
@@ -364,19 +342,3 @@ export const EntryEditor = ({
     </div>
   );
 };
-
-/** 에디터 머리의 날짜 자리에 두는 오늘의 질문 체크. 진짜 체크박스는 숨기고 그린 상자를 보여 준다 */
-const QuestionCheckbox = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
-  <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 select-none">
-    <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="peer sr-only" />
-    <span
-      aria-hidden
-      className="flex size-5.5 shrink-0 items-center justify-center rounded-[7px] border-2 border-muted/60 bg-card text-card peer-checked:border-thread peer-checked:bg-thread peer-focus-visible:ring-2 peer-focus-visible:ring-ink/40"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" className="size-3.5">
-        <path d="M5 12.5l4.5 4.5L19 7.5" />
-      </svg>
-    </span>
-    <span className="truncate font-bold">{label}</span>
-  </label>
-);

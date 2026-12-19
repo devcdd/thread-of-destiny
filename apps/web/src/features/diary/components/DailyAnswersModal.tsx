@@ -1,0 +1,213 @@
+import { useState } from "react";
+import type { IDailyAnswer } from "@/features/diary/api";
+import { useAddAnswerMutation, useDeleteAnswerMutation, useUpdateAnswerMutation } from "@/features/diary/mutations";
+import { inkOf } from "@/shared/lib/colors";
+import { formatDateTime, formatDayLabel, formatRelativeTime } from "@/shared/lib/dates";
+import { haptic } from "@/shared/lib/haptics";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { CountedTextarea } from "@/shared/ui/CountedTextarea";
+import { useToast } from "@/shared/ui/Toast";
+import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
+
+/** 서버의 answerMaxRunes와 맞춘다 */
+const ANSWER_MAX_LENGTH = 1000;
+
+const TEXTAREA =
+  "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
+
+const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
+
+/** 그날 질문에 두 사람이 남긴 답을 보고, 내 답을 더 남기거나 고치는 창. 끄적끄적 글과 따로 저장된다 */
+export const DailyAnswersModal = ({
+  day,
+  today,
+  question,
+  answers,
+  nameOf,
+  onClose,
+}: {
+  day: string;
+  today: string;
+  /** 상대 이름을 채운 질문 */
+  question: string;
+  answers: IDailyAnswer[];
+  nameOf: (userId: string) => { name: string; color: string };
+  onClose: () => void;
+}) => {
+  const [body, setBody] = useState("");
+  const [editingId, setEditingId] = useState<string>();
+  const [isEditDirty, setIsEditDirty] = useState(false);
+  const add = useAddAnswerMutation(day);
+  const toast = useToast();
+  const title = day === today ? "오늘의 질문" : `${formatDayLabel(day, today)} 질문`;
+  const send = () => {
+    if (!body.trim() || add.isPending) return;
+    add.mutate(body, {
+      onSuccess: () => {
+        setBody("");
+        toast("답을 남겼어요");
+      },
+      onError: () => haptic("error"),
+    });
+  };
+  return (
+    <Modal label={title} title={title} onClose={onClose} isDirty={Boolean(body.trim()) || isEditDirty}>
+      <p className="rounded-2xl bg-thread/10 px-3 py-2.5 leading-snug break-keep">
+        <span className="font-bold text-thread">Q.</span> {question}
+      </p>
+      {answers.length > 0 ? (
+        <ul className="mt-4 flex flex-col gap-3">
+          {answers.map(answer => (
+            <AnswerItem
+              key={answer.id}
+              answer={answer}
+              author={nameOf(answer.authorId)}
+              isEditing={editingId === answer.id}
+              onEdit={() => setEditingId(answer.id)}
+              onEditDone={() => {
+                setEditingId(undefined);
+                setIsEditDirty(false);
+              }}
+              onEditDirtyChange={setIsEditDirty}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-center text-[0.85rem] break-keep text-muted">아직 남긴 답이 없어요. 생각날 때마다 여러 번 남겨도 돼요.</p>
+      )}
+      <form
+        className="mt-4 flex flex-col gap-2 border-t border-dashed border-line pt-4"
+        onSubmit={event => {
+          event.preventDefault();
+          send();
+        }}
+      >
+        <CountedTextarea
+          aria-label="답"
+          value={body}
+          rows={3}
+          maxLength={ANSWER_MAX_LENGTH}
+          placeholder={answers.some(each => each.editable) ? "더 하고 싶은 말이 있으면 또 남겨 봐" : "떠오르는 대로 답해 봐"}
+          onChange={event => setBody(event.target.value)}
+          className={TEXTAREA}
+        />
+        {add.error && <p className="text-[0.85rem] text-thread">{add.error.message}</p>}
+        <Button type="submit" variant="primary" className="self-end" disabled={add.isPending || !body.trim()}>
+          {add.isPending ? "남기는 중" : "답 남기기"}
+        </Button>
+      </form>
+    </Modal>
+  );
+};
+
+const AnswerItem = ({
+  answer,
+  author,
+  isEditing,
+  onEdit,
+  onEditDone,
+  onEditDirtyChange,
+}: {
+  answer: IDailyAnswer;
+  author: { name: string; color: string };
+  isEditing: boolean;
+  onEdit: () => void;
+  onEditDone: () => void;
+  onEditDirtyChange: (dirty: boolean) => void;
+}) => {
+  const [draft, setDraft] = useState(answer.body);
+  const [isAskingDelete, setIsAskingDelete] = useState(false);
+  const update = useUpdateAnswerMutation(answer.day);
+  const remove = useDeleteAnswerMutation(answer.day);
+  const toast = useToast();
+  const save = () => {
+    if (!draft.trim() || update.isPending) return;
+    if (draft === answer.body) return onEditDone();
+    update.mutate(
+      { id: answer.id, body: draft },
+      {
+        onSuccess: () => {
+          toast("답을 고쳤어요");
+          onEditDone();
+        },
+        onError: () => haptic("error"),
+      },
+    );
+  };
+  return (
+    <li className="text-[0.9rem] leading-snug">
+      <div className="flex items-center gap-2 text-[0.75rem] text-muted">
+        <p className="min-w-0 flex-1">
+          <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
+            {author.name}
+          </span>
+          {" · "}
+          <time dateTime={answer.createdAt} title={formatDateTime(answer.createdAt)}>
+            {formatRelativeTime(answer.createdAt)}
+          </time>
+          {answer.updatedAt !== answer.createdAt && " · 고침"}
+        </p>
+        {answer.editable && !isEditing && (
+          <>
+            <button
+              type="button"
+              className={TEXT_BUTTON}
+              onClick={() => {
+                setDraft(answer.body);
+                onEdit();
+              }}
+            >
+              고치기
+            </button>
+            <button type="button" className={TEXT_BUTTON} onClick={() => setIsAskingDelete(true)}>
+              지우기
+            </button>
+          </>
+        )}
+      </div>
+      {isEditing ? (
+        <form
+          className="mt-1.5 flex flex-col gap-2"
+          onSubmit={event => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <CountedTextarea
+            aria-label="고칠 답"
+            autoFocus
+            value={draft}
+            rows={3}
+            maxLength={ANSWER_MAX_LENGTH}
+            onChange={event => {
+              setDraft(event.target.value);
+              onEditDirtyChange(event.target.value !== answer.body);
+            }}
+            className={TEXTAREA}
+          />
+          {update.error && <p className="text-[0.85rem] text-thread">{update.error.message}</p>}
+          <div className="flex justify-end gap-1">
+            <Button variant="ghost" size="sm" onClick={onEditDone}>
+              취소
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={update.isPending || !draft.trim()}>
+              {update.isPending ? "고치는 중" : "고치기"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap select-text">{answer.body}</p>
+      )}
+      {isAskingDelete && (
+        <ConfirmDialog
+          title="답을 지울까요?"
+          description="지운 답은 되돌릴 수 없어요."
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onClose={() => setIsAskingDelete(false)}
+          onConfirm={() => remove.mutateAsync(answer.id).then(() => toast("답을 지웠어요"))}
+        />
+      )}
+    </li>
+  );
+};

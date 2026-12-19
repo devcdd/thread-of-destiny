@@ -45,14 +45,24 @@ export interface IEntry {
   pointsEarned?: number;
   /** 기념일 피버타임으로 실타래를 더 받았으면 그 기념일 이름(예: 300일) */
   feverTitle?: string;
-  /** 그날 오늘의 질문에 답한 글. 예전 서버면 없다 */
-  answersQuestion?: boolean;
 }
 
 /** 날짜마다 하나씩 정해 둔 오늘의 질문. body의 {상대} 자리는 fillQuestion으로 채워서 보여 준다 */
 export interface IDailyQuestion {
   day: string;
   body: string;
+}
+
+/** 오늘의 질문에 남긴 답. 끄적끄적 글과 따로이고 한 사람이 여러 개 남길 수 있다 */
+export interface IDailyAnswer {
+  id: string;
+  authorId: string;
+  day: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  /** 내 답이고 남긴 날 안일 때만 고치고 지울 수 있다 */
+  editable: boolean;
 }
 
 export interface IEntryDraft {
@@ -71,6 +81,8 @@ export interface IDay {
   myDraftPhotos?: IPhoto[];
   /** 그날 오늘의 질문. 질문이 없는 날이면 null이고 예전 서버면 없다 */
   question?: IDailyQuestion | null;
+  /** 두 사람이 그날 질문에 남긴 답. 먼저 남긴 것부터 온다. 예전 서버면 없다 */
+  answers?: IDailyAnswer[];
 }
 
 export interface ICalendarDay {
@@ -100,11 +112,18 @@ export const saveEntry = (
   text: IRichText,
   base: { create: true; clientToday: string } | { baseUpdatedAt: string },
   photos: IEntryPhotoChange,
-  answersQuestion: boolean,
-) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos, answersQuestion }) });
+) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos }) });
 
 /** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
+
+/** 질문이 있는 날이면 지난 날에도 이용권 없이 답한다 */
+export const addAnswer = (day: string, body: string) =>
+  request<IDailyAnswer>(`/api/days/${day}/answers`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const updateAnswer = (id: string, body: string) => request<IDailyAnswer>(`/api/answers/${id}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+export const deleteAnswer = (id: string) => request<void>(`/api/answers/${id}`, { method: "DELETE" });
 
 export const saveEntryDraft = (day: string, text: IRichText) =>
   request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify(text) });

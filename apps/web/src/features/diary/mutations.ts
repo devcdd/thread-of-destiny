@@ -1,6 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import { addComment, addVoiceComment, deleteComment, deleteEntry, deleteEntryDraft, saveEntry, saveEntryDraft, updateComment, type IDay, type IEntryPhotoChange } from "./api";
+import {
+  addAnswer,
+  addComment,
+  addVoiceComment,
+  deleteAnswer,
+  deleteComment,
+  deleteEntry,
+  deleteEntryDraft,
+  saveEntry,
+  saveEntryDraft,
+  updateAnswer,
+  updateComment,
+  type IDay,
+  type IEntryPhotoChange,
+} from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import type { IRichText } from "./richText";
 
@@ -12,13 +26,11 @@ export const useSaveEntryMutation = (day: string) => {
       text,
       base,
       photos,
-      answersQuestion,
     }: {
       text: IRichText;
       base: Parameters<typeof saveEntry>[2];
       photos: IEntryPhotoChange;
-      answersQuestion: boolean;
-    }) => saveEntry(day, text, base, photos, answersQuestion),
+    }) => saveEntry(day, text, base, photos),
     onSuccess: (_saved, { photos }) => {
       // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
       queryClient.setQueryData<IDay>(queryKeys.day(day), old =>
@@ -80,4 +92,23 @@ export const useUpdateCommentMutation = (day: string) => {
 export const useDeleteCommentMutation = (day: string) => {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (id: string) => deleteComment(id), onSuccess: () => void invalidate.day(day) });
+};
+
+export const useAddAnswerMutation = (day: string) => {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (body: string) => addAnswer(day, body), onSuccess: () => void invalidate.day(day) });
+};
+
+export const useUpdateAnswerMutation = (day: string) => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: string }) => updateAnswer(id, body),
+    // 남긴 날이 지나 거절되면(403) 고치기 버튼이 사라지게 다시 받는다.
+    onSettled: () => void invalidate.day(day),
+  });
+};
+
+export const useDeleteAnswerMutation = (day: string) => {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => deleteAnswer(id), onSettled: () => void invalidate.day(day) });
 };

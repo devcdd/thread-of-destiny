@@ -54,11 +54,7 @@ interface IEntryColumnProps {
   onChanged: () => void;
   /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
   openEditor?: boolean;
-  /** openEditor로 열 때 오늘의 질문 답하기를 켜고, 이미 쓴 글이면 고치기로 연다 */
-  answerQuestion?: boolean;
   onEditorOpened?: () => void;
-  /** 그날 질문을 이 칸 주인의 상대 이름으로 채운 것. 질문이 없는 날이면 없다 */
-  question?: string;
 }
 
 const TEXTAREA =
@@ -391,12 +387,9 @@ export const EntryColumn = ({
   nameOf,
   onChanged,
   openEditor = false,
-  answerQuestion = false,
   onEditorOpened,
-  question,
 }: IEntryColumnProps) => {
   const [editor, setEditor] = useState<"new" | "edit">();
-  const [answers, setAnswers] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const saveEntry = useSaveEntryMutation(day);
@@ -429,15 +422,10 @@ export const EntryColumn = ({
   useEffect(() => {
     if (!openEditor || isOverlayShown) return;
     onEditorOpened?.();
-    if (answerQuestion) setAnswers(true);
     if (canWriteNow) setEditor("new");
-    else if (answerQuestion && entry?.editable) setEditor("edit");
   }, [openEditor, isOverlayShown]);
 
-  const startEdit = () => {
-    setAnswers(Boolean(entry?.answersQuestion));
-    setEditor("edit");
-  };
+  const startEdit = () => setEditor("edit");
 
   /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
   const recoverConflict = async (text: IRichText) => {
@@ -458,7 +446,6 @@ export const EntryColumn = ({
         text,
         base: entry ? { baseUpdatedAt: entry.updatedAt } : { create: true, clientToday: today },
         photos,
-        answersQuestion: Boolean(question) && answers,
       });
     } catch (reason) {
       // 403, 412, 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
@@ -501,12 +488,6 @@ export const EntryColumn = ({
   if (entry && entryText) {
     content = (
       <>
-        {entry.answersQuestion && question && (
-          <p className="mb-1.5 text-[0.85rem] leading-snug break-keep text-muted">
-            <span className="font-bold text-thread">Q.</span>
-            <span className="sr-only">{isToday ? "오늘의 질문" : "이 날의 질문"}</span> {question}
-          </p>
-        )}
         <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
         <PhotoGrid photos={entry.photos} />
         {hasEditDraft && (
@@ -590,7 +571,6 @@ export const EntryColumn = ({
             submitLabel="고치기"
             placeholder=""
             onSubmit={save}
-            question={isMine && question ? { text: question, answers, onAnswersChange: setAnswers } : undefined}
             onClose={() => setEditor(undefined)}
           />
         )}
@@ -660,7 +640,6 @@ export const EntryColumn = ({
           submitLabel={isFree ? "남기기" : "이용권 쓰고 남기기"}
           placeholder={placeholder}
           onSubmit={save}
-          question={isMine && question ? { text: question, answers, onAnswersChange: setAnswers } : undefined}
           onClose={() => setEditor(undefined)}
           savedDraft={myDraft}
           onSaveDraft={saveServerDraft.mutateAsync}
