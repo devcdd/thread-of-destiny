@@ -355,6 +355,8 @@ export const FoodEditor = ({
   const [eatenOn, setEatenOn] = useState(initial.eatenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
+  // 사진이 있는 음식은 사진을 맨 위에 보여 준다. 창을 연 뒤에 사진을 넣거나 빼도 자리가 옮겨 가지 않게 열 때 한 번만 정한다.
+  const [isPhotoFirst] = useState(() => Boolean(item?.photo));
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 음식을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   const saveMutation = useSaveFoodMutation();
@@ -449,6 +451,44 @@ export const FoodEditor = ({
     }
   };
 
+  const photoField = !isEaten ? null : photoUrl ? (
+    <div className="relative overflow-hidden rounded-2xl bg-line">
+      <button type="button" aria-label="사진 크게 보기" onClick={() => setIsViewing(true)} className="block w-full">
+        <img src={photoUrl} alt="" className="aspect-[4/3] w-full object-cover" />
+      </button>
+      <div className="absolute right-2 bottom-2 flex gap-1.5">
+        <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
+          {isConverting ? "바꾸는 중" : "바꾸기"}
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => {
+            setPicked(undefined);
+            setIsPhotoRemoved(true);
+          }}
+        >
+          빼기
+        </Button>
+      </div>
+    </div>
+  ) : (
+    <button
+      type="button"
+      disabled={isConverting}
+      onClick={() => fileRef.current?.click()}
+      className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+    >
+      {isConverting ? (
+        "사진 바꾸는 중"
+      ) : (
+        <>
+          <span className="text-[1.2rem] leading-none">+</span>
+          사진 한 장
+        </>
+      )}
+    </button>
+  );
+
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
     <Modal label={item ? "음식 고치기" : "먹도감에 추가"} title={item ? "음식 고치기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
@@ -459,6 +499,7 @@ export const FoodEditor = ({
           void save();
         }}
       >
+        {isPhotoFirst && photoField}
         {item?.bucket && (
           <LinkedNote
             icon={<BucketIcon className="size-[1.15rem]" />}
@@ -562,43 +603,7 @@ export const FoodEditor = ({
           }
           onChange={setPlace}
         />
-        {!isEaten ? null : photoUrl ? (
-          <div className="relative overflow-hidden rounded-2xl bg-line">
-            <button type="button" aria-label="사진 크게 보기" onClick={() => setIsViewing(true)} className="block w-full">
-              <img src={photoUrl} alt="" className="aspect-[4/3] w-full object-cover" />
-            </button>
-            <div className="absolute right-2 bottom-2 flex gap-1.5">
-              <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
-                {isConverting ? "바꾸는 중" : "바꾸기"}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setPicked(undefined);
-                  setIsPhotoRemoved(true);
-                }}
-              >
-                빼기
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={isConverting}
-            onClick={() => fileRef.current?.click()}
-            className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-          >
-            {isConverting ? (
-              "사진 바꾸는 중"
-            ) : (
-              <>
-                <span className="text-[1.2rem] leading-none">+</span>
-                사진 한 장
-              </>
-            )}
-          </button>
-        )}
+        {!isPhotoFirst && photoField}
         <input
           ref={fileRef}
           type="file"
