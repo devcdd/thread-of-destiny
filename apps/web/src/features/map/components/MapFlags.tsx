@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ILatLng } from "@/shared/api/types";
-import type { IMapFlag, TFlagMark } from "@/features/map/api";
+import type { TFlagMark } from "@/features/map/api";
+import type { TAutoVisited } from "@/features/map/mapPlaces";
 import { continueHeading } from "@/features/map/heading";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
 import type { TFoodEatenFilter } from "@/features/foods/foods";
@@ -206,8 +207,10 @@ export const FOOD_EATEN_ICONS: Record<TFoodEatenFilter, TIcon> = { eaten: Visite
 
 export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 곳", star: "가보고 싶은 곳", heart: "좋았던 곳" };
 
-/** 고른 표시 중 하나라도 단 깃발만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
-export const matchesFlagFilter = (flag: IMapFlag, filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => flag.marks?.includes(mark));
+export const AUTO_VISITED_HINTS: Record<TAutoVisited, string> = { food: "같이 먹은 음식이 있어서 갔던 곳이에요", bucket: "이은 버킷리스트를 체크해서 갔던 곳이에요" };
+
+/** 고른 표시 중 하나라도 단 자리만 남긴다. 아무것도 안 골랐으면 모두 둔다. marks는 shownMarksOf로 얻은 것을 넘긴다 */
+export const matchesFlagFilter = (marks: readonly TFlagMark[], filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => marks.includes(mark));
 
 /** 카카오 JavaScript 지도 위의 기기 위치 마커. 위치가 바뀌면 오버레이를 다시 만들지 않고 옮긴다 */
 export const MyLocationMarker = ({

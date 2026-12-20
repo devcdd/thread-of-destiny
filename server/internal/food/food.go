@@ -48,7 +48,8 @@ type FoodItem struct {
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
 const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
-	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id)`
+	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
+	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
 
 type foodScanned struct {
 	photoID             *string
@@ -56,10 +57,11 @@ type foodScanned struct {
 	placeLabel, address *string
 	lat, lng            *float64
 	bucketID, bucket    *string
+	bucketDone          bool
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -73,7 +75,7 @@ func scanFood(row pgx.Row, extra ...any) (FoodItem, error) {
 	}
 	f.Place = core.PickedPlaceOf(x.placeLabel, x.address, x.lat, x.lng)
 	if x.bucketID != nil && x.bucket != nil {
-		f.Bucket = &core.LinkedBucket{ID: *x.bucketID, Title: *x.bucket}
+		f.Bucket = &core.LinkedBucket{ID: *x.bucketID, Title: *x.bucket, Done: x.bucketDone}
 	}
 	if x.photoID != nil && x.width != nil && x.height != nil {
 		p := media.Photo{ID: *x.photoID, Width: *x.width, Height: *x.height}

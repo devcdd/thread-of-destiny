@@ -4,10 +4,12 @@ import { request } from "@/shared/api/client";
 /** eat은 먹기, go는 가기, do는 하기. 이름은 server/internal/bucket/bucket.go와 같다 */
 export type TBucketCategory = "eat" | "go" | "do";
 
-/** 먹도감 음식이나 깃발과 이은 버킷리스트. 체크는 버킷리스트가 따로 들고 있다 */
+/** 먹도감 음식이나 깃발과 이은 버킷리스트 */
 export interface IBucketLink {
   id: string;
   title: string;
+  /** 다 했다고 체크했는지. 지도가 체크한 버킷리스트와 이은 자리를 갔던 곳으로 그린다. 예전 서버는 보내지 않는다 */
+  done?: boolean;
 }
 
 /** 버킷리스트의 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있어서 label은 그 깃발의 이름이다 */

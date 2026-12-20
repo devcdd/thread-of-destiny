@@ -9,10 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-// 먹도감 음식이나 깃발과 이은 버킷리스트. 체크는 버킷리스트가 따로 들고 있어서 이름만 준다.
+// 먹도감 음식이나 깃발과 이은 버킷리스트.
 type LinkedBucket struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// 다 했다고 체크했는지. 지도 화면이 체크한 버킷리스트와 이은 자리를 갔던 곳으로 그린다.
+	Done bool `json:"done"`
 }
 
 // 장소 검색(/api/location/search)에서 고른 곳이다.

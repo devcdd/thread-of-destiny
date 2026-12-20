@@ -38,6 +38,9 @@ export const useSetBucketDoneMutation = () => {
     onSuccess: updated => {
       client.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
       void client.invalidateQueries({ queryKey: queryKeys.bucket });
+      // 지도가 체크한 버킷리스트와 이은 깃발과 음식의 자리를 갔던 곳으로 그린다.
+      void client.invalidateQueries({ queryKey: queryKeys.foods });
+      void client.invalidateQueries({ queryKey: queryKeys.map });
     },
   });
 };

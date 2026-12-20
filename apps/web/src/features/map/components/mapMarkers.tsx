@@ -109,11 +109,12 @@ export const PlaceMark = ({
 }: {
   name: string;
   color: string;
-  /** 갔던 곳이거나 거기서 같이 먹은 음식이 있으면 초록 테두리로 칠해 한눈에 가린다 */
+  /** 다녀온 자리(isPlaceDone)면 초록 테두리로 칠해 한눈에 가린다 */
   isDone?: boolean;
   hasFood?: boolean;
   hasSchedule?: boolean;
   hasBucket?: boolean;
+  /** 깃발에 단 표시에 저절로 붙는 갔던 곳을 더한 것(shownMarksOf) */
   marks?: readonly TFlagMark[];
   /** 가까이 붙어서 이 마커 하나로 묶어 그린 다른 자리의 수. 있으면 깃발 대신 묶인 수를 그린다 */
   count?: number;

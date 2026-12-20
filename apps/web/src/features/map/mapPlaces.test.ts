@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -106,5 +106,36 @@ describe("isPlaceDone", () => {
     expect(isPlaceDone(visited!)).toBe(true);
     expect(isPlaceDone(eaten!)).toBe(true);
     expect(isPlaceDone(wished!)).toBe(false);
+  });
+
+  it("이은 버킷리스트를 체크한 자리도 다녀온 자리고, 체크를 풀면 돌아온다", () => {
+    const at = [37.5665, 126.978] as const;
+    const [checked] = groupMapPlaces([flag("f1", ...at, { marks: ["star"], bucket: { id: "b1", title: "남산 가기", done: true } })], []);
+    const [open] = groupMapPlaces([flag("f2", ...at, { bucket: { id: "b2", title: "한강 가기", done: false } })], []);
+    const [viaFood] = groupMapPlaces([], [food("스시", ...at, { bucket: { id: "b3", title: "스시 먹기", done: true } })]);
+    expect(isPlaceDone(checked!)).toBe(true);
+    expect(autoVisitedBy(checked!)).toBe("bucket");
+    expect(isPlaceDone(open!)).toBe(false);
+    expect(isPlaceDone(viaFood!)).toBe(true);
+  });
+});
+
+describe("shownMarksOf", () => {
+  it("다녀온 자리에는 깃발에 달지 않은 갔던 곳 표시를 순서에 맞게 더한다", () => {
+    const [eaten] = groupMapPlaces([flag("f1", 37.5665, 126.978, { marks: ["star", "heart"] })], [food("스시", 37.5665, 126.978, { eatenOn: "2026-12-01" })]);
+    const [plain] = groupMapPlaces([flag("f2", 37.5665, 126.978, { marks: ["heart"] })], []);
+    const [foodOnly] = groupMapPlaces([], [food("우동", 37.5665, 126.978, { eatenOn: "2026-12-01" })]);
+    expect(shownMarksOf(eaten!)).toEqual(["visited", "star", "heart"]);
+    expect(autoVisitedBy(eaten!)).toBe("food");
+    expect(shownMarksOf(plain!)).toEqual(["heart"]);
+    expect(autoVisitedBy(plain!)).toBeUndefined();
+    expect(shownMarksOf(foodOnly!)).toEqual(["visited"]);
+  });
+});
+
+describe("toggledMarks", () => {
+  it("단 표시는 떼고 안 단 표시는 순서에 맞게 단다", () => {
+    expect(toggledMarks(["heart"], "visited")).toEqual(["visited", "heart"]);
+    expect(toggledMarks(["visited", "heart"], "visited")).toEqual(["heart"]);
   });
 });

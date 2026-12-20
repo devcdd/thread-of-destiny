@@ -714,7 +714,8 @@ alter table food_items add column if not exists place_lng double precision;
 alter table food_items add column if not exists map_hidden boolean not null default false;
 
 -- 버킷리스트와 이은 먹도감 음식과 깃발. 음식 하나, 깃발 하나에는 버킷리스트 하나만 잇는다.
--- 이어도 버킷리스트 체크와 먹은 날, 깃발 표시는 서로 따로 둔다. 음식이나 깃발을 지우면 버킷리스트는 남고 이은 것만 풀린다.
+-- 이어도 버킷리스트 체크와 먹은 날, 깃발 표시는 서로 따로 둔다. 지도 화면만 체크한 버킷리스트와 이은 자리를 갔던 곳으로 그린다.
+-- 음식이나 깃발을 지우면 버킷리스트는 남고 이은 것만 풀린다.
 alter table bucket_items add column if not exists food_id uuid references food_items(id) on delete set null;
 alter table bucket_items add column if not exists flag_id uuid references map_flags(id) on delete set null;
 create unique index if not exists bucket_items_food_key on bucket_items (food_id);

@@ -112,7 +112,7 @@ func (a *Service) routes() http.Handler {
 	handle("GET /api/bucket", a.RequireCouple(a.Bucket.HandleListBucket))
 	handle("POST /api/bucket", a.RequireCouple(a.Touches(a.Bucket.HandleCreateBucket, core.AreaBucket, core.AreaFood, core.AreaMap)))
 	handle("PUT /api/bucket/{id}", a.RequireCouple(a.Touches(a.Bucket.HandleUpdateBucket, core.AreaBucket, core.AreaFood, core.AreaMap)))
-	handle("PUT /api/bucket/{id}/done", a.RequireCouple(a.Touches(a.Bucket.HandleDoneBucket, core.AreaBucket)))
+	handle("PUT /api/bucket/{id}/done", a.RequireCouple(a.Touches(a.Bucket.HandleDoneBucket, core.AreaBucket, core.AreaFood, core.AreaMap)))
 	handle("DELETE /api/bucket/{id}", a.RequireCouple(a.Touches(a.Bucket.HandleDeleteBucket, core.AreaBucket, core.AreaFood, core.AreaMap)))
 
 	handle("GET /api/foods", a.RequireCouple(a.Food.HandleListFoods))

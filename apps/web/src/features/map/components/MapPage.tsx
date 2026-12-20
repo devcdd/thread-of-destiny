@@ -22,7 +22,7 @@ import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRe
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
-import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, shownMarksOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -1074,7 +1074,7 @@ export const MapPage = ({
   const layerFilters: Partial<Record<TMapLayer, ILayerFilter>> = {
     ...(flags.length > 0 && {
       flag: {
-        options: FLAG_MARKS.map(mark => ({ id: mark, Icon: FLAG_MARK_ICONS[mark], label: FLAG_MARK_LABELS[mark], count: flags.filter(flag => flag.marks?.includes(mark)).length })),
+        options: FLAG_MARKS.map(mark => ({ id: mark, Icon: FLAG_MARK_ICONS[mark], label: FLAG_MARK_LABELS[mark], count: places.filter(place => place.flag && shownMarksOf(place).includes(mark)).length })),
         picked: flagFilter,
         onToggle: id => setFlagFilter(previous => togglePick(previous, id as TFlagMark)),
         onClear: () => setFlagFilter([]),
@@ -1121,7 +1121,7 @@ export const MapPage = ({
     () =>
       places.filter(
         place =>
-          (showsFlags && place.flag !== undefined && matchesFlagFilter(place.flag, flagFilter)) ||
+          (showsFlags && place.flag !== undefined && matchesFlagFilter(shownMarksOf(place), flagFilter)) ||
           (showsFoods && place.foods.some(food => matchesFoodFilter(food, foodFilter))) ||
           (showsSchedules && place.schedules.length > 0),
       ),
@@ -1198,7 +1198,8 @@ export const MapPage = ({
   };
   const showFlag = (flag: IMapFlag) => {
     // 목록이나 알림에서 고른 깃발이 걸러져 있으면 거르기를 풀어서 지도에 보이게 한다.
-    if (!matchesFlagFilter(flag, flagFilter)) setFlagFilter([]);
+    const place = places.find(each => each.flag?.id === flag.id);
+    if (!matchesFlagFilter(place ? shownMarksOf(place) : (flag.marks ?? []), flagFilter)) setFlagFilter([]);
     setLayers(previous => ({ ...previous, flag: true }));
     setGuideOpen(false);
     setPicked({ flagId: flag.id });
@@ -1961,7 +1962,7 @@ export const MapPage = ({
             hasFood: place.foods.length > 0,
             hasSchedule: place.schedules.length > 0,
             hasBucket: place.buckets.length > 0,
-            marks: place.flag?.marks ?? [],
+            marks: shownMarksOf(place),
             count: others.length,
             showsName: showsNames,
             isSelected: place.key === selectedPlace?.key,

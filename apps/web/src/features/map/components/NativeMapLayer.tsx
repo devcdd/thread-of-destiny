@@ -32,12 +32,12 @@ export interface INativePlace {
   lng: number;
   name: string;
   color: string;
-  /** 갔던 곳이거나 같이 먹은 음식이 있는 자리인지 */
+  /** 다녀온 자리(isPlaceDone)인지 */
   isDone: boolean;
   hasFood: boolean;
   hasSchedule: boolean;
   hasBucket: boolean;
-  /** 깃발에 단 표시 */
+  /** 깃발에 단 표시에 저절로 붙는 갔던 곳을 더한 것(shownMarksOf) */
   marks: readonly TFlagMark[];
   /** 가까이 붙어서 이 마커로 묶어 그린 다른 자리의 수 */
   count: number;

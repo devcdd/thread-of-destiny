@@ -2,7 +2,7 @@ import type { IBucketLink } from "@/features/bucket/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { ISchedule } from "@/features/calendar/api";
 import type { ILatLng, IPlace } from "@/shared/api/types";
-import type { IMapFlag } from "./api";
+import { FLAG_MARKS, type IMapFlag, type TFlagMark } from "./api";
 
 // 같은 가게를 깃발로도 꽂고 먹도감에도 붙이면 카카오 좌표가 같거나 몇 m 차이다. 옆 가게까지 묶지 않을 만큼만 넉넉히 잡는다.
 export const PAIR_METERS = 15;
@@ -90,5 +90,24 @@ export const placeAddress = (place: IMapPlace) => place.flag?.address ?? place.f
 /** 이 자리에 음식을 추가하거나 버킷리스트에 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 버킷리스트를 그 깃발과 잇는다 */
 export const placeOf = (place: IMapPlace): IPlace => ({ label: placeName(place), address: placeAddress(place), lat: place.lat, lng: place.lng });
 
-/** 갔던 곳으로 표시했거나 거기서 같이 먹은 음식이 있는 자리 */
-export const isPlaceDone = (place: IMapPlace) => Boolean(place.flag?.marks?.includes("visited")) || place.foods.some(food => food.eatenOn !== null);
+/** 깃발에 표시하지 않아도 갔던 곳으로 치는 까닭. 거기서 같이 먹은 음식이 있으면 food, 이은 버킷리스트를 체크했으면 bucket이다 */
+export type TAutoVisited = "food" | "bucket";
+
+export const autoVisitedBy = (place: IMapPlace): TAutoVisited | undefined => {
+  if (place.foods.some(food => food.eatenOn !== null)) return "food";
+  if (place.buckets.some(bucket => bucket.done)) return "bucket";
+  return undefined;
+};
+
+/** 갔던 곳으로 표시했거나 autoVisitedBy가 까닭을 대는 자리 */
+export const isPlaceDone = (place: IMapPlace) => Boolean(place.flag?.marks?.includes("visited")) || autoVisitedBy(place) !== undefined;
+
+/** 깃발에 단 표시에, 다녀온 자리면 visited를 더한 것. 마커 배지와 깃발 거르기가 깃발의 marks 대신 이것을 본다 */
+export const shownMarksOf = (place: IMapPlace): TFlagMark[] => {
+  const marks = place.flag?.marks ?? [];
+  return isPlaceDone(place) ? FLAG_MARKS.filter(mark => mark === "visited" || marks.includes(mark)) : marks;
+};
+
+/** mark를 달았으면 떼고 안 달았으면 단다. FLAG_MARKS 순서를 지킨다 */
+export const toggledMarks = (marks: readonly TFlagMark[], mark: TFlagMark): TFlagMark[] =>
+  marks.includes(mark) ? marks.filter(each => each !== mark) : FLAG_MARKS.filter(each => each === mark || marks.includes(each));

@@ -48,7 +48,7 @@ type MapFlag struct {
 }
 
 func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag, error) {
-	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, coalesce(g.color, ''), g.memo, g.marks, b.id::text, b.title, g.hidden
+	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, coalesce(g.color, ''), g.memo, g.marks, b.id::text, b.title, b.done_at is not null, g.hidden
 		from map_flags g left join bucket_items b on b.flag_id = g.id where g.couple_id = $1 order by g.created_at, g.id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
@@ -57,10 +57,11 @@ func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag
 		var (
 			f               MapFlag
 			bucketID, title *string
+			done            bool
 		)
-		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks, &bucketID, &title, &f.Hidden)
+		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks, &bucketID, &title, &done, &f.Hidden)
 		if bucketID != nil && title != nil {
-			f.Bucket = &core.LinkedBucket{ID: *bucketID, Title: *title}
+			f.Bucket = &core.LinkedBucket{ID: *bucketID, Title: *title, Done: done}
 		}
 		return f, err
 	})

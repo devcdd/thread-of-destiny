@@ -85,6 +85,10 @@ func TestBucketLinksFood(t *testing.T) {
 		t.Fatalf("먹도감에 있던 음식은 새로 담지 않고 이어야 한다: %d %+v", code, ramen)
 	}
 
+	if foods[0].Bucket.Done {
+		t.Fatalf("체크하기 전에는 이은 버킷리스트가 안 한 것으로 보여야 한다: %+v", foods[0].Bucket)
+	}
+
 	code, done := bucketRequest(t, a, partner, http.MethodPatch, sushi.ID, `{"done":true}`)
 	if code != http.StatusOK || done.DoneAt == nil || done.Food == nil {
 		t.Fatalf("체크해도 이은 음식이 같이 와야 한다: %d %+v", code, done)
@@ -92,6 +96,9 @@ func TestBucketLinksFood(t *testing.T) {
 	for _, food := range listedFoods(t, a, me) {
 		if food.EatenOn != nil {
 			t.Fatalf("버킷리스트를 체크해도 먹도감의 먹은 날은 그대로여야 한다: %+v", food)
+		}
+		if food.Bucket == nil || food.Bucket.Done != (food.Bucket.ID == sushi.ID) {
+			t.Fatalf("체크한 버킷리스트와 이은 음식만 한 것으로 보여야 한다: %+v", food)
 		}
 	}
 
@@ -136,6 +143,21 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 	flags := flagsOf()
 	if len(flags) != 1 || flags[0].ID != namsan.Place.FlagID || !slices.Equal(flags[0].Marks, []string{"star"}) || flags[0].Bucket == nil || flags[0].Bucket.Title != "남산 가기" || flags[0].Mine {
 		t.Fatalf("가보고 싶은 곳 깃발을 꽂고 버킷리스트를 달아야 한다: %+v", flags)
+	}
+	if flags[0].Bucket.Done {
+		t.Fatalf("체크하기 전에는 이은 버킷리스트가 안 한 것으로 보여야 한다: %+v", flags[0].Bucket)
+	}
+	if code, _ := bucketRequest(t, a, partner, http.MethodPatch, namsan.ID, `{"done":true}`); code != http.StatusOK {
+		t.Fatalf("체크하지 못했다: %d", code)
+	}
+	if flags = flagsOf(); !flags[0].Bucket.Done || !slices.Equal(flags[0].Marks, []string{"star"}) {
+		t.Fatalf("체크하면 깃발 표시는 그대로 두고 이은 버킷리스트만 한 것으로 보여야 한다: %+v", flags)
+	}
+	if code, _ := bucketRequest(t, a, partner, http.MethodPatch, namsan.ID, `{"done":false}`); code != http.StatusOK {
+		t.Fatalf("체크를 풀지 못했다: %d", code)
+	}
+	if flags = flagsOf(); flags[0].Bucket.Done {
+		t.Fatalf("체크를 풀면 이은 버킷리스트도 안 한 것으로 돌아와야 한다: %+v", flags)
 	}
 
 	if _, err := a.DB.Exec(ctx, `insert into map_flags (couple_id, user_id, name, lat, lng) values ($1, $2, '한강', 37.52, 126.93)`, me.CoupleID, me.ID); err != nil {

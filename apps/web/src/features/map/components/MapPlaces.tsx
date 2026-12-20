@@ -7,10 +7,10 @@ import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { FLAG_MARK_LABELS } from "./MapFlags";
+import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
 import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
 import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
@@ -88,7 +88,7 @@ export const PlaceMarker = ({
         hasFood={place.foods.length > 0}
         hasSchedule={place.schedules.length > 0}
         hasBucket={place.buckets.length > 0}
-        marks={place.flag?.marks}
+        marks={shownMarksOf(place)}
         count={count}
         showsName={showsName}
         isSelected={isSelected}
@@ -413,11 +413,9 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
   const name = placeName(place);
   const address = placeAddress(place);
   const memo = flag?.memo ?? "";
-  const marks = flag?.marks ?? [];
-  const toggleMark = (mark: TFlagMark) => {
-    const next = marks.includes(mark) ? marks.filter(candidate => candidate !== mark) : FLAG_MARKS.filter(candidate => candidate === mark || marks.includes(candidate));
-    void run(() => onMarks(place, next));
-  };
+  const shownMarks = shownMarksOf(place);
+  const autoVisited = autoVisitedBy(place);
+  const toggleMark = (mark: TFlagMark) => void run(() => onMarks(place, toggledMarks(flag?.marks ?? [], mark)));
   const saveName = () => {
     const next = draftName?.trim();
     if (!next || next === name) {
@@ -549,13 +547,14 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
         <div role="group" aria-label="깃발 표시" className="mt-2.5 grid grid-cols-3 gap-1.5">
           {FLAG_MARKS.map(mark => {
             const Icon = FLAG_MARK_ICONS[mark];
-            const isOn = marks.includes(mark);
+            const isOn = shownMarks.includes(mark);
             return (
               <button
                 key={mark}
                 type="button"
                 aria-pressed={isOn}
-                disabled={isBusy}
+                // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
+                disabled={isBusy || (mark === "visited" && autoVisited !== undefined)}
                 onClick={() => toggleMark(mark)}
                 className={cx(
                   "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.75rem] font-bold transition-colors active:opacity-60",
@@ -568,6 +567,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
             );
           })}
         </div>
+        {autoVisited && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">{AUTO_VISITED_HINTS[autoVisited]}</p>}
         {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
         <div role="radiogroup" aria-label="깃발 색" className="mt-2 grid grid-cols-8">
           {PALETTE.map(swatch => (
