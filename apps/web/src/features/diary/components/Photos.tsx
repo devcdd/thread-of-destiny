@@ -5,7 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer, type IViewerImage } from "@/shared/ui/ImageViewer";
-import { CloseIcon, cx, TAP_AREA } from "@/shared/ui/ui";
+import { CloseIcon, cx } from "@/shared/ui/ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
 export const PHOTOS_PER_ENTRY = 2;
@@ -75,10 +75,9 @@ export const PhotoPicker = ({
   // 빼기 버튼의 누르는 자리가 칸 밖으로 넓어지므로 둥글게 자르는 것은 칸이 아니라 안쪽 그림과 덮개에 건다.
   const tile = "relative size-16 shrink-0";
   const cover = "absolute inset-0 rounded-xl";
-  const removeButton = cx(
-    "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 [&_svg]:size-4",
-    TAP_AREA,
-  );
+  // TAP_AREA는 relative를 같이 걸어서 absolute인 이 버튼을 사진 아래로 밀어낸다. 누르는 자리만 따로 넓힌다.
+  const removeButton =
+    "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 after:absolute after:-inset-2 [&_svg]:size-4";
   return (
     <div className="flex items-center gap-2">
       {kept.map((photo, index) => (
