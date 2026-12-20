@@ -67,7 +67,7 @@ func (a *Service) seedMedia(ctx context.Context, tx pgx.Tx, ids map[string]strin
 		if err != nil {
 			return err
 		}
-		processed, err := imaging.ProcessPhoto(data, imaging.FullSide)
+		processed, err := imaging.ProcessPhoto(data, imaging.GradeFull)
 		if err != nil {
 			return err
 		}

@@ -234,7 +234,7 @@ func (a *Service) HandlePutPlayPoster(w http.ResponseWriter, r *http.Request) er
 	if err := a.playExists(r, id, coupleID); err != nil {
 		return err
 	}
-	processed, err := a.Media.ReceivePhoto(w, r, imaging.PosterSide)
+	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradePoster)
 	if err != nil {
 		return err
 	}

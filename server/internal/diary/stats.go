@@ -102,7 +102,7 @@ type galleryPhoto struct {
 }
 
 // GET /api/stats/photos?offset=N&who=mine|partner — 두 사람이 올린 사진을 끄적끄적 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
-// 사진은 하루에 사람마다 두 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
+// 사진은 하루에 사람마다 몇 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
 func (a *Service) HandleStatsPhotos(w http.ResponseWriter, r *http.Request) error {
 	offset, err := readOffset(r)
 	if err != nil {

@@ -1,26 +1,29 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { IPhoto } from "@/features/diary/api";
 import type { TDraftPhotos } from "@/features/diary/draftPhotos";
 import { haptic } from "@/shared/lib/haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "@/shared/lib/heic";
-import { shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { isSuperPremium } from "@/shared/lib/premium";
+import { shrinkPhoto, SUPER_PHOTO } from "@/shared/lib/resizePhoto";
+import { useMe } from "@/features/account/queries";
 import { ImageViewer, type IViewerImage } from "@/shared/ui/ImageViewer";
 import { CloseIcon, cx } from "@/shared/ui/ui";
 
-/** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수. 서버의 photosPerEntry와 맞춘다 */
-export const PHOTOS_PER_ENTRY = 2;
+/** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수와 슈퍼 프리미엄의 수. 서버 diary/photos.go의 PhotosPerEntry, SuperPhotosPerEntry와 맞춘다 */
+const PHOTOS_PER_ENTRY = 2;
+const SUPER_PHOTOS_PER_ENTRY = 10;
 /** 한 장의 최대 크기. 서버의 photoMaxBytes와 맞춘다. 브라우저에서 줄인 뒤의 크기로 본다 */
 export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 // 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다. PC는 HEIC를 골라 브라우저에서 바꾼다.
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp" + HEIC_ACCEPT;
 
-/** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로 보여 준다. 누르면 크게 연다 */
+/** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로, 더 많으면 세 칸씩 보여 준다. 누르면 크게 연다 */
 export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
   const [openedIndex, setOpenedIndex] = useState<number>();
   if (photos.length === 0) return null;
   return (
     <>
-      <div className={cx("mt-3 grid gap-1.5", photos.length > 1 && "grid-cols-2")}>
+      <div className={cx("mt-3 grid gap-1.5", photos.length === 2 && "grid-cols-2", photos.length > 2 && "grid-cols-3")}>
         {photos.map((photo, index) => (
           <button
             key={photo.id}
@@ -67,8 +70,15 @@ export const PhotoPicker = ({
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [converting, setConverting] = useState(false);
+  const isSuper = isSuperPremium(useMe().data?.user);
+  const max = isSuper ? SUPER_PHOTOS_PER_ENTRY : PHOTOS_PER_ENTRY;
   const kept = existing.filter(photo => !removedIds.includes(photo.id));
   const count = kept.length + drafts.tiles.length;
+  const rowRef = useRef<HTMLDivElement>(null);
+  // 사진이 늘어 줄이 넘치면 방금 고른 사진과 더하기 버튼이 보이게 끝으로 넘긴다.
+  useEffect(() => {
+    rowRef.current?.scrollTo({ left: rowRef.current.scrollWidth });
+  }, [count]);
   // 여러 장이면 스크린 리더가 버튼마다 같은 이름을 읽지 않게 순서를 붙인다.
   const photoName = (order: number) => (count > 1 ? `사진 ${order}` : "사진");
 
@@ -79,56 +89,59 @@ export const PhotoPicker = ({
   const removeButton =
     "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 after:absolute after:-inset-2 [&_svg]:size-4";
   return (
-    <div className="flex items-center gap-2">
-      {kept.map((photo, index) => (
-        <div key={photo.id} className={tile}>
-          <img src={photo.thumbUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
-          <button type="button" aria-label={`${photoName(index + 1)} 빼기`} className={removeButton} onClick={() => onRemoveExisting(photo.id)}>
-            <CloseIcon />
-          </button>
-        </div>
-      ))}
-      {drafts.tiles.map(({ key, previewUrl, status }, index) => (
-        <div key={key} className={tile}>
-          <img src={previewUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
-          {status === "uploading" && (
-            <span role="status" aria-label={`${photoName(kept.length + index + 1)} 올리는 중`} className={cx(cover, "flex items-center justify-center bg-black/35")}>
-              <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-            </span>
-          )}
-          {status === "failed" && (
-            <button
-              type="button"
-              onClick={() => drafts.retry(key)}
-              className={cx(cover, "flex items-end justify-center bg-black/55 pb-1.5 font-sans text-[11px] font-bold text-white active:opacity-60")}
-            >
-              다시 올리기
+    <div className="flex items-end gap-2">
+      {/* 슈퍼 프리미엄은 열 장까지라 줄을 늘리지 않고 옆으로 넘긴다. 빼기 버튼의 누르는 자리가 위에서 잘리지 않게 그만큼 안쪽을 띄운다. */}
+      <div ref={rowRef} className="-mt-2 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {kept.map((photo, index) => (
+          <div key={photo.id} className={tile}>
+            <img src={photo.thumbUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
+            <button type="button" aria-label={`${photoName(index + 1)} 빼기`} className={removeButton} onClick={() => onRemoveExisting(photo.id)}>
+              <CloseIcon />
             </button>
-          )}
-          <button type="button" aria-label={`${photoName(kept.length + index + 1)} 빼기`} className={removeButton} onClick={() => drafts.remove(key)}>
-            <CloseIcon />
+          </div>
+        ))}
+        {drafts.tiles.map(({ key, previewUrl, status }, index) => (
+          <div key={key} className={tile}>
+            <img src={previewUrl} alt="" className="size-full rounded-xl bg-line object-cover" />
+            {status === "uploading" && (
+              <span role="status" aria-label={`${photoName(kept.length + index + 1)} 올리는 중`} className={cx(cover, "flex items-center justify-center bg-black/35")}>
+                <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              </span>
+            )}
+            {status === "failed" && (
+              <button
+                type="button"
+                onClick={() => drafts.retry(key)}
+                className={cx(cover, "flex items-end justify-center bg-black/55 pb-1.5 font-sans text-[11px] font-bold text-white active:opacity-60")}
+              >
+                다시 올리기
+              </button>
+            )}
+            <button type="button" aria-label={`${photoName(kept.length + index + 1)} 빼기`} className={removeButton} onClick={() => drafts.remove(key)}>
+              <CloseIcon />
+            </button>
+          </div>
+        ))}
+        {count < max && (
+          <button
+            type="button"
+            disabled={converting}
+            onClick={() => fileRef.current?.click()}
+            className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+          >
+            {converting ? (
+              "바꾸는 중"
+            ) : (
+              <>
+                <span className="text-[1.2rem] leading-none">+</span>
+                사진
+              </>
+            )}
           </button>
-        </div>
-      ))}
-      {count < PHOTOS_PER_ENTRY && (
-        <button
-          type="button"
-          disabled={converting}
-          onClick={() => fileRef.current?.click()}
-          className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-        >
-          {converting ? (
-            "바꾸는 중"
-          ) : (
-            <>
-              <span className="text-[1.2rem] leading-none">+</span>
-              사진
-            </>
-          )}
-        </button>
-      )}
-      <span className="ml-auto self-end font-sans text-[11px] text-muted tabular-nums">
-        사진 {count} / {PHOTOS_PER_ENTRY}
+        )}
+      </div>
+      <span className="shrink-0 font-sans text-[11px] text-muted tabular-nums">
+        사진 {count} / {max}
       </span>
       <input
         ref={fileRef}
@@ -139,14 +152,17 @@ export const PhotoPicker = ({
         onChange={async event => {
           const picked = [...(event.target.files ?? [])];
           event.target.value = "";
-          const room = PHOTOS_PER_ENTRY - count;
+          const room = max - count;
           let ready = picked.slice(0, room);
           if (ready.length > 0) {
             setConverting(true);
             try {
               // 여러 장을 한꺼번에 디코딩하면 휴대폰 메모리가 모자랄 수 있어서 한 장씩 줄인다.
               const shrunk: File[] = [];
-              for (const file of ready) shrunk.push(await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file));
+              for (const file of ready) {
+                const jpeg = isHeicFile(file) ? await heicToJpeg(file) : file;
+                shrunk.push(isSuper ? await shrinkPhoto(jpeg, SUPER_PHOTO.side, SUPER_PHOTO.quality) : await shrinkPhoto(jpeg));
+              }
               ready = shrunk;
             } catch (reason) {
               haptic("warning");
@@ -163,7 +179,7 @@ export const PhotoPicker = ({
           }
           if (picked.length > room) haptic("warning");
           else if (picked.length > 0) haptic("soft");
-          if (picked.length > room) onError(`사진은 하루에 ${PHOTOS_PER_ENTRY}장까지라서 ${room}장만 담았어요.`);
+          if (picked.length > room) onError(`사진은 하루에 ${max}장까지라서 ${room}장만 담았어요.`);
           drafts.add(ready);
         }}
       />

@@ -100,7 +100,7 @@ func TestProcessPhoto(t *testing.T) {
 	t.Parallel()
 	big := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
 	jpg := encode(t, big, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
-	got, err := ProcessPhoto(withOrientation(t, jpg, 6, binary.BigEndian), FullSide)
+	got, err := ProcessPhoto(withOrientation(t, jpg, 6, binary.BigEndian), GradeFull)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,15 +114,15 @@ func TestProcessPhoto(t *testing.T) {
 	}
 
 	small := encode(t, image.NewRGBA(image.Rect(0, 0, 300, 200)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) })
-	if got, err := ProcessPhoto(small, FullSide); err != nil || got.Width != 300 || got.Height != 200 {
+	if got, err := ProcessPhoto(small, GradeFull); err != nil || got.Width != 300 || got.Height != 200 {
 		t.Fatalf("작은 PNG는 키우지 않는다: %v %v", got.Width, err)
 	}
 
 	gifBytes := encode(t, image.NewPaletted(image.Rect(0, 0, 10, 10), color.Palette{color.Black}), func(b *bytes.Buffer, m image.Image) error { return gif.Encode(b, m, nil) })
-	if _, err := ProcessPhoto(gifBytes, FullSide); err == nil {
+	if _, err := ProcessPhoto(gifBytes, GradeFull); err == nil {
 		t.Fatal("GIF는 막아야 한다")
 	}
-	if _, err := ProcessPhoto([]byte("not an image"), FullSide); err == nil {
+	if _, err := ProcessPhoto([]byte("not an image"), GradeFull); err == nil {
 		t.Fatal("이미지가 아니면 막아야 한다")
 	}
 }
@@ -187,10 +187,35 @@ func TestScaleIntoFillsEdges(t *testing.T) {
 	}
 }
 
+func TestSuperPhotoIsLargerAndLessCompressed(t *testing.T) {
+	t.Parallel()
+	// 긴 변만 SuperFullSide를 넘기면 돼서 화소가 적은 길쭉한 그림을 쓴다. 품질 차이가 파일 크기로 드러나게 단색으로 두지 않는다.
+	src := image.NewRGBA(image.Rect(0, 0, 2600, 130))
+	for i := range src.Pix {
+		src.Pix[i] = uint8(i * 31 % 251)
+	}
+	jpg := encode(t, src, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, &jpeg.Options{Quality: 95}) })
+	super, err := ProcessPhoto(jpg, GradeSuper)
+	if err != nil || super.Width != 2560 || super.Height != 128 {
+		t.Fatalf("슈퍼 프리미엄 사진 크기 %dx%d, %v", super.Width, super.Height, err)
+	}
+	full, err := ProcessPhoto(jpg, GradeFull)
+	if err != nil || full.Width != 1600 || full.Height != 80 {
+		t.Fatalf("보통 사진 크기 %dx%d, %v", full.Width, full.Height, err)
+	}
+	if len(super.Full) <= len(full.Full) {
+		t.Fatalf("슈퍼 프리미엄 사진이 더 커야 한다: %d <= %d", len(super.Full), len(full.Full))
+	}
+	thumb, _, err := image.DecodeConfig(bytes.NewReader(super.Thumb))
+	if err != nil || thumb.Width != 480 || thumb.Height != 24 {
+		t.Fatalf("썸네일은 등급과 상관없이 같아야 한다: %v %v", thumb, err)
+	}
+}
+
 func TestFoodPhotoIsHalfSize(t *testing.T) {
 	t.Parallel()
 	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1000, 750)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
-	got, err := ProcessPhoto(jpg, FoodSide)
+	got, err := ProcessPhoto(jpg, GradeFood)
 	if err != nil || got.Width != 800 || got.Height != 600 {
 		t.Fatalf("먹도감 사진 크기 %dx%d, %v", got.Width, got.Height, err)
 	}

@@ -270,7 +270,7 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 	if !eaten {
 		return httpx.Error(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있어요")
 	}
-	processed, err := a.Media.ReceivePhoto(w, r, imaging.FoodSide)
+	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradeFood)
 	if err != nil {
 		return err
 	}

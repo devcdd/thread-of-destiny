@@ -31,8 +31,8 @@ func PhotoURLs(id string) (full, thumb string) {
 	return "/api/photos/" + id + ".jpg", "/api/photos/" + id + "_thumb.jpg"
 }
 
-// ReceivePhoto는 본문으로 온 사진 원본을 받아 긴 변 fullSide와 썸네일 두 크기로 줄인다.
-func (a *Service) ReceivePhoto(w http.ResponseWriter, r *http.Request, fullSide int) (imaging.Photo, error) {
+// ReceivePhoto는 본문으로 온 사진 원본을 받아 grade에 맞춘 본 사진과 썸네일 두 크기로 줄인다.
+func (a *Service) ReceivePhoto(w http.ResponseWriter, r *http.Request, grade imaging.Grade) (imaging.Photo, error) {
 	ctx := r.Context()
 	releaseUpload, err := Acquire(ctx, a.UploadSlots)
 	if err != nil {
@@ -50,7 +50,7 @@ func (a *Service) ReceivePhoto(w http.ResponseWriter, r *http.Request, fullSide 
 	// 디코더가 패닉을 내도 자리가 새지 않게 defer로 돌려준다.
 	processed, err := func() (imaging.Photo, error) {
 		defer releasePhoto()
-		return imaging.ProcessPhoto(data, fullSide)
+		return imaging.ProcessPhoto(data, grade)
 	}()
 	if err != nil {
 		return imaging.Photo{}, httpx.BadRequest(err)

@@ -2,6 +2,7 @@ package diary
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -12,7 +13,34 @@ import (
 	"thread-of-destiny/server/internal/media"
 )
 
-const PhotosPerEntry = 2
+const (
+	// 사람마다 하루(글 하나)에 올릴 수 있는 사진 수
+	PhotosPerEntry = 2
+	// 슈퍼 프리미엄이 하루에 올릴 수 있는 사진 수
+	SuperPhotosPerEntry = 10
+)
+
+func photosPerEntry(u core.User) int {
+	if u.IsSuperPremium() {
+		return SuperPhotosPerEntry
+	}
+	return PhotosPerEntry
+}
+
+// photoGrade는 올린 사람의 등급에 맞는 본 사진 크기와 품질이다. 올릴 때 정해지고 등급이 바뀌어도 올려 둔 사진은 그대로다.
+func photoGrade(u core.User) imaging.Grade {
+	if u.IsSuperPremium() {
+		return imaging.GradeSuper
+	}
+	return imaging.GradeFull
+}
+
+// tooManyPhotosError는 하루에 올릴 수 있는 사진 수를 넘겼다는 오류다. 값이 그 수다.
+type tooManyPhotosError int
+
+func (e tooManyPhotosError) Error() string {
+	return fmt.Sprintf("사진은 하루에 %d장까지 올릴 수 있어요", int(e))
+}
 
 func (a *Service) loadPhotos(ctx context.Context, e *entry) error {
 	rows, err := a.DB.Query(ctx, `select id::text, width, height from entry_photos where entry_id = $1 order by created_at`, e.ID)
@@ -68,13 +96,14 @@ func (a *Service) HandleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.myEditableEntry(ctx, a.DB, entryID, u, false, true); err != nil {
 		return err
 	}
+	limit := photosPerEntry(u)
 	if n, err := a.photoCount(ctx, a.DB, entryID); err != nil {
 		return err
-	} else if n >= PhotosPerEntry {
-		return httpx.Error(http.StatusConflict, errTooManyPhotos.Error())
+	} else if n >= limit {
+		return httpx.Error(http.StatusConflict, tooManyPhotosError(limit).Error())
 	}
 
-	processed, err := a.Media.ReceivePhoto(w, r, imaging.FullSide)
+	processed, err := a.Media.ReceivePhoto(w, r, photoGrade(u))
 	if err != nil {
 		return err
 	}
@@ -84,15 +113,15 @@ func (a *Service) HandleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	// 두 장을 동시에 올려도 세 장이 되지 않게 글을 잠그고 다시 센다.
+	// 여러 장을 동시에 올려도 정한 수를 넘지 않게 글을 잠그고 다시 센다.
 	e, err := a.myEditableEntry(ctx, tx, entryID, u, true, true)
 	if err != nil {
 		return err
 	}
 	if n, err := a.photoCount(ctx, tx, entryID); err != nil {
 		return err
-	} else if n >= PhotosPerEntry {
-		return httpx.Error(http.StatusConflict, errTooManyPhotos.Error())
+	} else if n >= limit {
+		return httpx.Error(http.StatusConflict, tooManyPhotosError(limit).Error())
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,

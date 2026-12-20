@@ -1,4 +1,4 @@
-// Package imaging은 올린 사진을 줄인다. 원본(최대 20MB)을 받아 긴 변 1600px 본 사진과 480px 썸네일을 JPEG로 만든다.
+// Package imaging은 올린 사진을 줄인다. 원본(최대 20MB)을 받아 긴 변 1600px(슈퍼 프리미엄은 2560px) 본 사진과 480px 썸네일을 JPEG로 만든다.
 // Go 표준 라이브러리에는 WebP 인코더가 없고 서버에 libvips도 없어서 JPEG로 저장한다.
 // 다시 인코딩하면서 EXIF(촬영 위치 등)는 사라지고, 회전값만 읽어서 픽셀에 반영한다.
 package imaging
@@ -26,13 +26,26 @@ const (
 	// 서버(1.8GB)가 버티게 화소 수와 따로 막는다.
 	photoMaxDecodedBytes = 200 << 20
 	FullSide             = 1600
+	// 슈퍼 프리미엄이 올린 끄적끄적 사진의 긴 변. 화소 수가 FullSide의 2.56배다.
+	SuperFullSide = 2560
 	// 먹도감 사진은 카드와 편집 창에서만 작게 보여서 끄적끄적 사진의 절반으로 둔다.
 	FoodSide = 800
 	// 놀도감 포스터도 카드와 편집 창에서만 보여서 먹도감 사진과 같게 둔다.
 	PosterSide     = 800
 	photoThumbSide = 480
 	photoQuality   = 82
+	superQuality   = 90
 	thumbQuality   = 78
+)
+
+// Grade는 본 사진을 줄일 긴 변과 JPEG 품질이다.
+type Grade struct{ Side, Quality int }
+
+var (
+	GradeFull   = Grade{FullSide, photoQuality}
+	GradeSuper  = Grade{SuperFullSide, superQuality}
+	GradeFood   = Grade{FoodSide, photoQuality}
+	GradePoster = Grade{PosterSide, photoQuality}
 )
 
 // Photo는 저장할 본 사진과 썸네일의 JPEG 바이트, 그리고 본 사진의 크기다.
@@ -44,16 +57,16 @@ type Photo struct {
 // Size는 디스크에 쓰는 바이트 수다.
 func (p Photo) Size() int { return len(p.Full) + len(p.Thumb) }
 
-// ProcessPhoto는 원본을 디코딩해서 바로 세우고, 긴 변이 fullSide를 넘지 않는 사진과 썸네일 두 크기로 줄인다.
-func ProcessPhoto(data []byte, fullSide int) (Photo, error) {
+// ProcessPhoto는 원본을 디코딩해서 바로 세우고, 긴 변이 grade.Side를 넘지 않는 사진과 썸네일 두 크기로 줄인다.
+func ProcessPhoto(data []byte, grade Grade) (Photo, error) {
 	src, orientation, err := decode(data)
 	if err != nil {
 		return Photo{}, err
 	}
-	full := orient(resizeToFit(src, fullSide), orientation)
+	full := orient(resizeToFit(src, grade.Side), orientation)
 	thumb := resizeToFit(full, photoThumbSide)
 	var fullBuf, thumbBuf bytes.Buffer
-	if err := jpeg.Encode(&fullBuf, full, &jpeg.Options{Quality: photoQuality}); err != nil {
+	if err := jpeg.Encode(&fullBuf, full, &jpeg.Options{Quality: grade.Quality}); err != nil {
 		return Photo{}, err
 	}
 	if err := jpeg.Encode(&thumbBuf, thumb, &jpeg.Options{Quality: thumbQuality}); err != nil {

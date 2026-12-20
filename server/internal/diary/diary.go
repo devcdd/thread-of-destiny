@@ -300,9 +300,9 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	if _, err := tx.Exec(ctx, `delete from entry_drafts where user_id = $1 and day = $2`, u.ID, target); err != nil {
 		return err
 	}
-	removedPhotos, err := attachDraftPhotos(ctx, tx, existing.ID, u.ID, target, body.RemovePhotoIDs, body.DraftPhotoIDs)
+	removedPhotos, err := attachDraftPhotos(ctx, tx, existing.ID, u.ID, target, body.RemovePhotoIDs, body.DraftPhotoIDs, photosPerEntry(u))
 	// 409는 화면이 다른 기기와 겹친 것으로 읽어서 사진 문제는 422로 알린다.
-	if errors.Is(err, errTooManyPhotos) || errors.Is(err, errDraftPhotoGone) {
+	if _, tooMany := errors.AsType[tooManyPhotosError](err); tooMany || errors.Is(err, errDraftPhotoGone) {
 		return httpx.Error(http.StatusUnprocessableEntity, err.Error())
 	}
 	if err != nil {

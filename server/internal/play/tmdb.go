@@ -214,7 +214,7 @@ func (a *Service) HandlePutPlayTMDBPoster(w http.ResponseWriter, r *http.Request
 	}
 	processed, err := func() (imaging.Photo, error) {
 		defer release()
-		return imaging.ProcessPhoto(data, imaging.PosterSide)
+		return imaging.ProcessPhoto(data, imaging.GradePoster)
 	}()
 	if err != nil {
 		log.Printf("play poster %s: %v", body.PosterPath, err)
