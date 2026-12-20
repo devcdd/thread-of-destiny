@@ -22,7 +22,7 @@ import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRe
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
-import { groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, shownMarksOf, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -30,7 +30,7 @@ import { useMyPosition } from "@/features/map/myPosition";
 import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, SpotMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
@@ -1159,6 +1159,16 @@ export const MapPage = ({
   };
   const recolor = async (place: IMapPlace, color: string) => void (await setFlagColorMutation.mutateAsync({ id: (await flagOf(place)).id, color }));
   const remark = async (place: IMapPlace, marks: TFlagMark[]) => void (await setFlagMarksMutation.mutateAsync({ id: (await flagOf(place)).id, marks }));
+  /** 검색 화면의 등록한 곳 목록에서 갔던 곳 표시를 바로 켜고 끈다 */
+  const toggleVisited = (place: IMapPlace) => {
+    const autoVisited = autoVisitedBy(place);
+    // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 것은 깃발 표시를 떼도 꺼지지 않아서 까닭만 알린다.
+    if (autoVisited) {
+      toast(AUTO_VISITED_HINTS[autoVisited]);
+      return;
+    }
+    remark(place, toggledMarks(place.flag?.marks ?? [], "visited")).catch((error: unknown) => toast(errorText(error), "error"));
+  };
   const rememo = async (place: IMapPlace, memo: string) => void (await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo }));
   const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
   const pullOut = async (place: IMapPlace) => {
@@ -1643,6 +1653,8 @@ export const MapPage = ({
             places={places}
             colorOf={placeColor}
             onShow={showPlace}
+            onToggleVisited={toggleVisited}
+            isMarking={setFlagMarksMutation.isPending || plantFlagMutation.isPending}
             onPick={place => {
               setPicked(undefined);
               setSearchPicked(place);

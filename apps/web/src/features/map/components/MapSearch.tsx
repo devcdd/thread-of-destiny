@@ -3,11 +3,13 @@ import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
 import type { TPositionStatus } from "@/features/map/myPosition";
 import { usePlaceSearch } from "@/features/map/usePlaceSearch";
-import { placeAddress, placeName, type IMapPlace } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, placeAddress, placeName, type IMapPlace } from "@/features/map/mapPlaces";
 import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/PetIcons";
+import { AUTO_VISITED_HINTS } from "./MapFlags";
 import { PlaceBadge } from "./MapPlaces";
 import { PlaceNearHint, PlaceResults } from "./PlaceResults";
 import { PLACE_QUERY_MAX } from "./PlaceSearch";
+import { VisitedMarkIcon } from "./TravelIcons";
 import { BackIcon, CloseIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 const TOP = "top-[max(0.75rem,env(safe-area-inset-top))]";
@@ -95,6 +97,9 @@ export interface IMapSearchProps {
   places: IMapPlace[];
   colorOf: (place: IMapPlace) => string;
   onShow: (place: IMapPlace) => void;
+  /** 등록한 곳 줄의 갔던 곳 버튼. 깃발의 갔던 곳 표시를 켜고 끈다. 저절로 갔던 곳이 된 자리는 끄지 않고 까닭을 알린다 */
+  onToggleVisited: (place: IMapPlace) => void;
+  isMarking: boolean;
   onPick: (place: IPlace) => void;
   onBack: () => void;
   /** 기기 위치. 있으면 가게 이름을 가까운 순으로 찾는다 */
@@ -109,7 +114,7 @@ export interface IMapSearchProps {
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter나 돋보기 버튼으로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
-export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
+export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onToggleVisited, isMarking, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
   const recent = useRecentPlaceSearches();
   const { results, searched, isBusy, error, hasNear, search, clear } = usePlaceSearch({ near, onSearched: recent.remember });
   const listRef = useRef<HTMLDivElement>(null);
@@ -264,14 +269,26 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                       {matched.map(place => {
                         const address = placeAddress(place);
                         const title = placeName(place);
+                        const isDone = isPlaceDone(place);
+                        const autoVisited = autoVisitedBy(place);
                         return (
-                          <li key={place.key}>
-                            <button type="button" onClick={() => show(place)} className="flex w-full min-w-0 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
+                          <li key={place.key} className="flex items-center">
+                            <button type="button" onClick={() => show(place)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line">
                               <PlaceBadge place={place} color={colorOf(place)} />
                               <span className="min-w-0 flex-1 leading-tight">
                                 <span className="block truncate font-bold">{title}</span>
                                 {address && address !== title && <span className="block truncate text-[0.8rem] text-muted">{address}</span>}
                               </span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={autoVisited ? `${title}: ${AUTO_VISITED_HINTS[autoVisited]}` : `${title} 갔던 곳 표시`}
+                              aria-pressed={isDone}
+                              disabled={isMarking}
+                              onClick={() => onToggleVisited(place)}
+                              className="flex size-11 shrink-0 items-center justify-center rounded-full active:opacity-60"
+                            >
+                              <VisitedMarkIcon className={cx("size-6", !isDone && "opacity-30 grayscale")} />
                             </button>
                           </li>
                         );
