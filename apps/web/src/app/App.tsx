@@ -505,8 +505,9 @@ const AppBody = () => {
         const side = route.name === "diary" ? route.side : undefined;
         const comment = route.name === "diary" ? route.comment : undefined;
         const write = route.name === "diary" && route.write === true;
+        const answers = route.name === "diary" && route.answers === true;
         return (
-          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} initialWrite={write} colors={colors} />
+          <Diary me={current} initialDay={day} initialSide={side} focusComment={comment} initialWrite={write} initialAnswers={answers} colors={colors} />
         );
       }
     }

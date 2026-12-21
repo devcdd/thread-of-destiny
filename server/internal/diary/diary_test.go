@@ -133,6 +133,12 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := add(partner, day, "상대 답"); rec.Code != http.StatusCreated {
 		t.Fatalf("상대 답: %d %s", rec.Code, rec.Body)
 	}
+	// 답 알림과 받은 소식은 그날의 답 창을 여는 주소로 간다.
+	a.Notifying.Wait()
+	var notePath string
+	if err := a.DB.QueryRow(ctx, `select path from inbox_items where user_id = $1 and from_user_id = $2`, me.ID, partner.ID).Scan(&notePath); err != nil || notePath != answersPath(today) {
+		t.Fatalf("답 소식 주소: %q %v", notePath, err)
+	}
 	got := read(me, day)
 	if len(got.Answers) != 3 || got.Answers[0].Body != "첫 답" || got.Answers[2].AuthorID != partner.ID || got.Answers[2].Editable {
 		t.Fatalf("답 목록: %+v", got.Answers)

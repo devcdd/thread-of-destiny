@@ -42,13 +42,15 @@ interface IDiaryProps {
   focusComment?: string;
   /** 주소의 ?write=1. 위젯으로 들어오면 오늘 글쓰기 에디터를 바로 연다 */
   initialWrite?: boolean;
+  /** 주소의 ?answers=1. 답 알림으로 들어오면 그날 오늘의 질문 답 창을 바로 연다 */
+  initialAnswers?: boolean;
 }
 
 // 탭을 옮기면 이 화면이 사라졌다가 다시 생겨서, 마지막으로 보던 날짜를 화면 밖에 둔다.
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
-export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initialWrite = false }: IDiaryProps) => {
+export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initialWrite = false, initialAnswers = false }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
@@ -104,7 +106,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
   // 주소는 곧 ?day=만 남게 바뀌어서 글쓰기로 들어온 것을 따로 둔다. 내 칸이 에디터를 열면 지운다.
   const [wantsWrite, setWantsWrite] = useState(false);
-  const [isAnswersOpen, setIsAnswersOpen] = useState(false);
+  // 답 창은 연 날짜에 묶어 둔다. 다른 날짜로 옮기면 그 날의 창이 따라 열리지 않는다.
+  const [answersDay, setAnswersDay] = useState<string>();
   useEffect(() => {
     if (!initialWrite) return;
     setWantsWrite(true);
@@ -178,6 +181,16 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   // 주소는 곧 ?day=만 남게 바뀌어서 받은 댓글 id를 따로 둔다. since 뒤에 받은 글에도 없으면 지워진 댓글로 보고 그만둔다.
   const [pendingComment, setPendingComment] = useState<{ id: string; day: string; since: number }>();
   const isOverlayShown = useIsOverlayOpen();
+  // 답 알림으로 들어온 날짜. 그날을 받아 온 뒤, 앱을 열 때 뜬 팝업이 닫히면 답 창을 연다.
+  const [pendingAnswersDay, setPendingAnswersDay] = useState<string>();
+  useEffect(() => {
+    if (initialAnswers) setPendingAnswersDay(pickDay(initialDay));
+  }, [initialAnswers, initialDay]);
+  useEffect(() => {
+    if (!pendingAnswersDay || pendingAnswersDay !== selected || !day || isOverlayShown) return;
+    setPendingAnswersDay(undefined);
+    if (day.question) setAnswersDay(selected);
+  }, [pendingAnswersDay, selected, day, isOverlayShown]);
   useEffect(() => {
     if (focusComment) setPendingComment({ id: focusComment, day: pickDay(initialDay), since: Date.now() });
   }, [focusComment, initialDay]);
@@ -359,17 +372,17 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             isToday={selected === today}
             answers={day.answers ?? []}
             colorOf={userId => nameOf(userId).color}
-            onOpen={() => setIsAnswersOpen(true)}
+            onOpen={() => setAnswersDay(selected)}
           />
         )}
-        {isAnswersOpen && day?.question && (
+        {answersDay === selected && day?.question && (
           <DailyAnswersModal
             day={selected}
             today={today}
             question={fillQuestion(day.question.body, partner.nickname)}
             answers={day.answers ?? []}
             nameOf={nameOf}
-            onClose={() => setIsAnswersOpen(false)}
+            onClose={() => setAnswersDay(undefined)}
           />
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">

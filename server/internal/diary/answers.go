@@ -115,8 +115,13 @@ func (a *Service) HandleAddAnswer(w http.ResponseWriter, r *http.Request) error 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushDiary, Title: u.Nickname, Body: answerNoteBody(target, core.DayOf(a.Now())), Path: diaryPath(target, "partner"), Thread: "diary"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushDiary, Title: u.Nickname, Body: answerNoteBody(target, core.DayOf(a.Now())), Path: answersPath(target), Thread: "diary"})
 	return httpx.WriteJSON(w, http.StatusCreated, ans)
+}
+
+// answersPath는 답 알림을 눌렀을 때 열 주소다. 답은 글 칸에 없어서 화면이 그날의 답 창을 바로 연다.
+func answersPath(d core.Day) string {
+	return diaryPath(d, "partner") + "&answers=1"
 }
 
 func answerNoteBody(target, today core.Day) string {

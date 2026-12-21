@@ -225,6 +225,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/?day=2026-11-27&comment=nope")).toEqual({ name: "diary", day: "2026-11-27" });
   });
 
+  it("끄적끄적은 쿼리스트링으로 오늘의 질문 답 창을 연다", () => {
+    expect(parseRoute("/?day=2026-11-27&side=partner&answers=1")).toEqual({ name: "diary", day: "2026-11-27", side: "partner", answers: true });
+    expect(parseRoute("/?day=2026-11-27&answers=yes")).toEqual({ name: "diary", day: "2026-11-27" });
+  });
+
   it("질문 목록은 쿼리스트링으로 보관함을 연다", () => {
     expect(parseRoute("/decide?view=archived")).toEqual({ name: "decide", archived: true });
     expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });
