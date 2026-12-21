@@ -7,11 +7,11 @@ import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { autoVisitedBy, isPlaceDone, metersBetween, PAIR_METERS, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, placeAddress, placeAt, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
-import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons } from "./mapMarkers";
+import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons, PULLED_FLAG, PULLED_RING } from "./mapMarkers";
 import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
@@ -98,35 +98,73 @@ export const PlaceMarker = ({
   );
 };
 
-/** 검색이나 길게 누르기로 고른 곳에 꽂는 임시 핀. 누르면 그 자리의 지도에 더하기 창을 다시 연다. 주소를 찾는 동안은 깜빡인다 */
-export const SpotMarker = ({ maps, map, at, isPending, onPress }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; isPending: boolean; onPress: () => void }) => {
+/** 고른 곳이 지도에서 뽑아 둔 자리일 때 임시 핀 대신 그릴 점선 깃발의 생김새 */
+export interface IPulledSpot {
+  name: string;
+  color: string;
+  hasFood: boolean;
+  hasSchedule: boolean;
+  hasBucket: boolean;
+}
+
+export const pulledSpotOf = (place: IMapPlace, color: string): IPulledSpot => ({
+  name: placeName(place),
+  color,
+  hasFood: place.foods.length > 0,
+  hasSchedule: place.schedules.length > 0,
+  hasBucket: place.buckets.length > 0,
+});
+
+/**
+ * 검색이나 길게 누르기로 고른 곳에 꽂는 임시 핀. 누르면 그 자리의 지도에 더하기 창을 다시 연다. 주소를 찾는 동안은 깜빡인다.
+ * 뽑아 둔 자리(pulled)면 바늘 대신 점선 깃발을 그린다
+ */
+export const SpotMarker = ({
+  maps,
+  map,
+  at,
+  pulled,
+  isPending,
+  onPress,
+}: {
+  maps: IKakaoMaps;
+  map: IKakaoMap;
+  at: ILatLng;
+  pulled?: IPulledSpot;
+  isPending: boolean;
+  onPress: () => void;
+}) => {
   const [holder] = useState(() => document.createElement("div"));
+  const isPulled = pulled !== undefined;
   useEffect(() => {
-    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(at.lat, at.lng), content: holder, xAnchor: 0.5, yAnchor: 1, zIndex: 1, clickable: true });
+    // 바늘은 끝을, 깃발 동그라미는 가운데를 좌표에 둔다.
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(at.lat, at.lng), content: holder, xAnchor: 0.5, yAnchor: isPulled ? 0.5 : 1, zIndex: 1, clickable: true });
     return () => overlay.setMap(null);
-  }, [maps, map, holder, at.lat, at.lng]);
+  }, [maps, map, holder, at.lat, at.lng, isPulled]);
   return createPortal(
     <button
       type="button"
-      aria-label="고른 곳을 지도에 더하기"
+      aria-label={pulled ? `${pulled.name}, 지도에서 뽑아 둔 곳` : "고른 곳을 지도에 더하기"}
       disabled={isPending}
       onClick={onPress}
-      // 바늘(32x40px)이 작아서 보이지 않는 여백을 둘러 누르는 자리를 넓힌다.
+      // 바늘(32x40px)과 깃발 동그라미(34px)가 작아서 보이지 않는 여백을 둘러 누르는 자리를 넓힌다.
       className={cx("relative block before:absolute before:-inset-[6px] active:opacity-60", isPending ? "animate-pulse" : "animate-[marker-in_160ms_ease-out] motion-reduce:animate-none")}
     >
-      <PreviewPin />
+      {pulled ? <PlaceMark {...pulled} isPulled isSelected={false} /> : <PreviewPin />}
     </button>,
     holder,
   );
 };
 
-/** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다 */
+/** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다. 뽑아 둔 자리는 점선 테두리로 그린다 */
 export const PlaceBadge = ({ place, color, isSmall = false }: { place: IMapPlace; color: string; isSmall?: boolean }) => {
   const icons = placeBadgeIcons({ hasFood: place.foods.length > 0, hasSchedule: place.schedules.length > 0, hasBucket: place.buckets.length > 0 });
   return (
     // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
-    <span className={cx("relative flex shrink-0 items-center justify-center rounded-full", isSmall ? "size-8" : "size-10", isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}>
-      <FlagIcon color={color} className={isSmall ? "size-6" : "size-7"} />
+    <span
+      className={cx("relative flex shrink-0 items-center justify-center rounded-full", isSmall ? "size-8" : "size-10", place.isPulled ? PULLED_RING : isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}
+    >
+      <FlagIcon color={color} className={cx(isSmall ? "size-6" : "size-7", place.isPulled && PULLED_FLAG)} />
       {icons.length > 0 && (
         <span className="absolute -right-1.5 -bottom-1 flex">
           {icons.map((Icon, index) => (
@@ -633,6 +671,8 @@ const ADD_CHOICES: { kind: "flag" | "food" | "bucket"; label: string; hint: stri
 interface IPlaceDialogProps {
   /** 지도에 등록한 모든 자리. 꺼 두거나 걸러 둔 것도 들어 있다 */
   places: IMapPlace[];
+  /** 지도에서 뽑아 둔 것만 있는 자리 */
+  pulledPlaces: IMapPlace[];
   colorOf: (place: IMapPlace) => string;
   /** 내 색. 꽂을 때 색을 고르지 않으면 이 색을 따른다 */
   myColor: string;
@@ -647,6 +687,8 @@ interface IPlaceDialogProps {
   onAddBucket: (place: IPlace, hasFood: boolean) => void;
   /** 고른 곳이 이미 등록한 자리라서 그 자리로 간다 */
   onShow: (place: IMapPlace) => void;
+  /** 고른 곳이 뽑아 둔 자리라서 깃발과 붙은 음식, 일정 장소를 지도에 다시 띄운다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
+  onReplant: (place: IMapPlace) => Promise<void>;
   /** 검색 화면으로 돌아가 다른 곳을 찾는다. 지도를 길게 눌러 고른 곳이면 없다 */
   onSearchAgain?: () => void;
   onClose: () => void;
@@ -654,8 +696,11 @@ interface IPlaceDialogProps {
   picked: IPlace;
 }
 
-/** 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다 */
-export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
+/**
+ * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다.
+ * 이미 등록한 곳이면 그 자리로 가는 줄을, 뽑아 둔 곳이면 다시 꽂는 줄을 위에 둔다
+ */
+export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onReplant, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
   const [color, setColor] = useState(plantColor);
@@ -663,11 +708,11 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const plant = async (place: IPlace) => {
+  const run = async (task: () => Promise<void>) => {
     setIsBusy(true);
     setError(undefined);
     try {
-      await onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim() });
+      await task();
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
@@ -675,6 +720,7 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
       setIsBusy(false);
     }
   };
+  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim() }));
 
   if (isPlanting) {
     // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
@@ -741,7 +787,13 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
           </div>
           {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
           <div className="mt-5 flex justify-end gap-2">
-            <Button disabled={isBusy} onClick={() => setPlanting(false)}>
+            <Button
+              disabled={isBusy}
+              onClick={() => {
+                setError(undefined);
+                setPlanting(false);
+              }}
+            >
               뒤로
             </Button>
             <Button type="submit" variant="primary" disabled={isBusy || !name.trim()}>
@@ -754,16 +806,16 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
   }
 
   // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
-  const here = places
-    .map(place => ({ place, meters: metersBetween(picked, place) }))
-    .filter(({ meters }) => meters <= PAIR_METERS)
-    .sort((a, b) => a.meters - b.meters)[0]?.place;
-  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "food" ? !here?.foods.length : true));
+  const found = placeAt(picked, places, pulledPlaces);
+  const here = found?.isPulled ? undefined : found;
+  const pulled = found?.isPulled ? found : undefined;
+  // 뽑아 둔 깃발은 다시 꽂기로 띄워서, 같은 깃발을 이름부터 다시 적어 꽂는 길은 뺀다.
+  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !found?.flag : kind === "food" ? !here?.foods.length : true));
   const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
     if (kind === "flag") setPlanting(true);
     else if (kind === "food") onAddFood(picked);
-    // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발에 잇는다.
-    else onAddBucket(here?.flag ? placeOf(here) : picked, Boolean(here?.foods.length));
+    // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발에 잇는다. 뽑아 둔 깃발이면 서버가 다시 띄운다.
+    else onAddBucket(found?.flag ? placeOf(found) : picked, Boolean(here?.foods.length));
   };
   return (
     <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
@@ -780,6 +832,19 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
           <span className="shrink-0 text-[0.85rem] text-muted">지도에서 보기</span>
         </button>
       )}
+      {pulled && (
+        <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-dashed border-line py-2 pr-2 pl-2">
+          <PlaceBadge place={pulled} color={colorOf(pulled)} />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[0.8rem] text-muted">지도에서 뽑아 둔 곳이에요</span>
+            <span className="block truncate font-bold">{placeName(pulled)}</span>
+          </span>
+          <Button size="sm" variant="primary" disabled={isBusy} onClick={() => void run(() => onReplant(pulled))} className="shrink-0">
+            {isBusy ? "꽂는 중" : "다시 꽂기"}
+          </Button>
+        </div>
+      )}
+      {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
       <div className="mt-3 flex flex-col gap-1">
         {choices.map(({ kind, label, hint, Icon }) => (
           <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">

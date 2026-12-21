@@ -62,6 +62,10 @@ const PinFalling = ({ kind }: { kind: "rain" | "snow" }) => (
 
 export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkIcon, star: StarMarkIcon, heart: HeartMarkIcon };
 
+// 지도에서 뽑아 둔 자리는 마커와 목록, 팝업에서 모두 이 점선 테두리에 흐린 깃발로 그린다.
+export const PULLED_RING = "border-2 border-dashed border-[#8a857c] bg-[#fff6ec]";
+export const PULLED_FLAG = "opacity-45";
+
 /** 마커 오른쪽 아래에 다는 붙은 것들. 여럿이면 조금씩 겹쳐 놓는다 */
 const PlaceMarkBadges = ({ icons, className }: { icons: TIcon[]; className: string }) =>
   icons.length > 0 && (
@@ -99,6 +103,7 @@ export const PlaceMark = ({
   name,
   color,
   isDone = false,
+  isPulled = false,
   hasFood = false,
   hasSchedule = false,
   hasBucket = false,
@@ -111,6 +116,8 @@ export const PlaceMark = ({
   color: string;
   /** 다녀온 자리(isPlaceDone)면 초록 테두리로 칠해 한눈에 가린다 */
   isDone?: boolean;
+  /** 지도에서 뽑아 둔 자리면 점선 테두리로 그린다. 다녀온 자리여도 초록 테두리 대신 점선을 쓴다 */
+  isPulled?: boolean;
   hasFood?: boolean;
   hasSchedule?: boolean;
   hasBucket?: boolean;
@@ -147,11 +154,11 @@ export const PlaceMark = ({
         <span
           className={cx(
             "flex size-full items-center justify-center rounded-full shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
-            isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
+            isPulled ? PULLED_RING : isDone ? "border-2 border-[#4a9a52] bg-[#dcefd6]" : "bg-[#fff6ec]",
             isSelected && "ring-2 ring-[#2d2b28]",
           )}
         >
-          <FlagIcon color={color} className="size-[26px]" />
+          <FlagIcon color={color} className={cx("size-[26px]", isPulled && PULLED_FLAG)} />
         </span>
         {marks.length > 0 && (
           <span className="absolute -top-2.5 left-1/2 flex -translate-x-1/2">

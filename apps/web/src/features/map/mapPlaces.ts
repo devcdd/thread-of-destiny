@@ -22,13 +22,19 @@ export const isPlacedFood = (food: IFoodItem): food is TPlacedFood => food.place
 /** 일정의 좌표 있는 장소 하나. 장소가 여럿인 일정은 장소마다 하나씩 지도에 뜬다 */
 export type TPlacedSchedule = ISchedule & { place: IPlace; placeId: string };
 
-/** 일정마다 장소 검색으로 고른 장소를 펼친다. withHidden이 아니면 지도에서 뽑은 장소는 뺀다 */
-export const placedSchedulesOf = (schedules: readonly ISchedule[], { withHidden = false } = {}): TPlacedSchedule[] =>
+const schedulePlacesOf = (schedules: readonly ISchedule[], keeps: (isPulled: boolean) => boolean): TPlacedSchedule[] =>
   schedules.flatMap(schedule =>
     (schedule.places ?? []).flatMap(({ id, label, address, lat, lng, mapHidden }) =>
-      id && lat !== null && lng !== null && (withHidden || !mapHidden) ? [{ ...schedule, placeId: id, place: { label, address, lat, lng } }] : [],
+      id && lat !== null && lng !== null && keeps(mapHidden === true) ? [{ ...schedule, placeId: id, place: { label, address, lat, lng } }] : [],
     ),
   );
+
+/** 일정마다 장소 검색으로 고른 장소를 펼친다. withHidden이 아니면 지도에서 뽑은 장소는 뺀다 */
+export const placedSchedulesOf = (schedules: readonly ISchedule[], { withHidden = false } = {}): TPlacedSchedule[] =>
+  schedulePlacesOf(schedules, isPulled => withHidden || !isPulled);
+
+/** 지도에서 뽑은 일정 장소만 펼친다 */
+export const pulledSchedulesOf = (schedules: readonly ISchedule[]): TPlacedSchedule[] => schedulePlacesOf(schedules, isPulled => isPulled);
 
 /** 지도의 한 자리. 깃발과 그 자리에 붙인 먹도감 음식과 일정, 그것들과 이은 버킷리스트를 묶어 마커 하나로 그린다 */
 export interface IMapPlace {
@@ -41,9 +47,12 @@ export interface IMapPlace {
   foods: TPlacedFood[];
   schedules: TPlacedSchedule[];
   buckets: IBucketLink[];
+  /** 지도에서 뽑아 둔 것만 있는 자리(groupPulledPlaces). 지도에는 띄우지 않고, 찾아서 고르면 점선 깃발로 그려 다시 꽂게 한다 */
+  isPulled?: boolean;
 }
 
-const nearestPlace = (places: readonly IMapPlace[], at: ILatLng) => {
+/** at과 한자리(PAIR_METERS 안)로 치는 자리 가운데 가장 가까운 것 */
+export const nearestPlace = (places: readonly IMapPlace[], at: ILatLng) => {
   let nearest: IMapPlace | undefined;
   let nearestMeters = Infinity;
   for (const place of places) {
@@ -81,6 +90,23 @@ export const groupMapPlaces = (flags: readonly IMapFlag[], foods: readonly TPlac
   }
   return places;
 };
+
+/**
+ * 지도에서 뽑아 둔 깃발, 음식, 일정 장소를 자리로 묶는다.
+ * 지도에 보이는 자리(shown)와 한자리로 묶이는 것은 그 자리가 등록한 곳으로 먼저 나와서 뺀다
+ */
+export const groupPulledPlaces = (
+  shown: readonly IMapPlace[],
+  flags: readonly IMapFlag[],
+  foods: readonly TPlacedFood[],
+  schedules: readonly TPlacedSchedule[],
+): IMapPlace[] =>
+  groupMapPlaces(flags, foods, schedules)
+    .filter(place => !nearestPlace(shown, place))
+    .map(place => ({ ...place, isPulled: true }));
+
+/** at에 등록해 둔 자리. 지도에 보이는 자리를 먼저 찾고, 없으면 뽑아 둔 자리를 준다 */
+export const placeAt = (at: ILatLng, places: readonly IMapPlace[], pulledPlaces: readonly IMapPlace[]) => nearestPlace(places, at) ?? nearestPlace(pulledPlaces, at);
 
 /** 깃발 이름이 있으면 그것을, 없으면 음식이나 일정에 붙인 장소 이름을 쓴다 */
 export const placeName = (place: IMapPlace) => place.flag?.name ?? place.foods[0]?.place.label ?? place.schedules[0]?.place.label ?? "";

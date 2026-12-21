@@ -3,7 +3,7 @@ import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
 import type { TPositionStatus } from "@/features/map/myPosition";
 import { usePlaceSearch } from "@/features/map/usePlaceSearch";
-import { autoVisitedBy, isPlaceDone, placeAddress, placeName, type IMapPlace } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, placeAddress, placeName, placeOf, type IMapPlace } from "@/features/map/mapPlaces";
 import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/PetIcons";
 import { AUTO_VISITED_HINTS } from "./MapFlags";
 import { PlaceBadge } from "./MapPlaces";
@@ -95,6 +95,8 @@ export interface IMapSearchProps {
   barRef: RefObject<HTMLDivElement | null>;
   /** 지도에 등록한 모든 자리 */
   places: IMapPlace[];
+  /** 지도에서 뽑아 둔 것만 있는 자리. 등록한 곳 아래에 점선 깃발로 보여 주고, 고르면 검색에서 찾은 곳처럼 지도에 더하기 창으로 넘긴다 */
+  pulledPlaces: IMapPlace[];
   colorOf: (place: IMapPlace) => string;
   onShow: (place: IMapPlace) => void;
   /** 등록한 곳 줄의 갔던 곳 버튼. 깃발의 갔던 곳 표시를 켜고 끈다. 저절로 갔던 곳이 된 자리는 끄지 않고 까닭을 알린다 */
@@ -114,7 +116,7 @@ export interface IMapSearchProps {
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter나 돋보기 버튼으로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
-export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, colorOf, onShow, onToggleVisited, isMarking, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
+export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, pulledPlaces, colorOf, onShow, onToggleVisited, isMarking, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
   const recent = useRecentPlaceSearches();
   const { results, searched, isBusy, error, hasNear, search, clear } = usePlaceSearch({ near, onSearched: recent.remember });
   const listRef = useRef<HTMLDivElement>(null);
@@ -145,6 +147,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
   const text = query.trim();
   const shownResults = results && searched === text ? results : undefined;
   const matched = text ? places.filter(place => matchesQuery(place, text)) : places;
+  const matchedPulled = text ? pulledPlaces.filter(place => matchesQuery(place, text)) : pulledPlaces;
 
   return (
     <>
@@ -301,6 +304,33 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
                       찾은 곳을 고르면 깃발을 꽂거나 먹도감에 추가하고 버킷리스트에 담을 수 있어요. 등록한 곳은 상대 지도에도 보여요.
                     </p>
                   )
+                )}
+                {matchedPulled.length > 0 && (
+                  <section className="mt-5">
+                    <h2 className="text-[0.85rem] font-bold text-muted">{text ? "뽑아 둔 곳 중 맞는 곳" : `뽑아 둔 곳 ${pulledPlaces.length}곳`}</h2>
+                    <ul className="mt-1 flex flex-col">
+                      {matchedPulled.map(place => {
+                        const address = placeAddress(place);
+                        const title = placeName(place);
+                        return (
+                          <li key={place.key}>
+                            <button
+                              type="button"
+                              onClick={() => pick(placeOf(place))}
+                              className="flex w-full items-center gap-2.5 rounded-xl py-1.5 pr-1 text-left active:bg-line"
+                            >
+                              <PlaceBadge place={place} color={colorOf(place)} />
+                              <span className="min-w-0 flex-1 leading-tight">
+                                <span className="block truncate font-bold">{title}</span>
+                                {address && address !== title && <span className="block truncate text-[0.8rem] text-muted">{address}</span>}
+                              </span>
+                              <span className="shrink-0 pr-2 text-[0.8rem] text-muted">다시 꽂기</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
                 )}
               </>
             )}

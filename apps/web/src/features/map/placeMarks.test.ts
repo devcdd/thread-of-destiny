@@ -6,7 +6,7 @@ import { hasPlaceMarks, placeMarksOf } from "./placeMarks";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
-const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"]): IFoodItem => ({
+const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"], extra: Partial<IFoodItem> = {}): IFoodItem => ({
   id,
   authorId: "me",
   name: id,
@@ -17,6 +17,7 @@ const food = (id: string, place: IFoodItem["place"], bucket?: IFoodItem["bucket"
   categories: [],
   place,
   bucket,
+  ...extra,
 });
 
 const schedule = (id: string, place: { label: string; address: string; lat: number; lng: number } | null, extra: { mapHidden?: boolean } = {}): ISchedule => ({
@@ -46,7 +47,7 @@ describe("placeMarksOf", () => {
       foods: [food("스시", spot(37.5665, 126.978)), food("라멘", null)],
       schedules: [schedule("데이트", spot(37.5665, 126.978)), schedule("장소 없는 일정", null)],
     });
-    expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, buckets: 0 });
+    expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, buckets: 0, isPulled: false });
     expect(hasPlaceMarks(marks)).toBe(true);
   });
 
@@ -69,7 +70,16 @@ describe("placeMarksOf", () => {
       foods: [],
       schedules: [schedule("뽑은 일정", spot(37.5665, 126.978), { mapHidden: true })],
     });
-    expect(marks).toEqual({ flags: 1, schedules: 1, foods: 0, buckets: 0 });
+    expect(marks).toEqual({ flags: 1, schedules: 1, foods: 0, buckets: 0, isPulled: true });
+  });
+
+  it("뽑아 둔 것만 있는 자리만 뽑아 둔 곳으로 알린다", () => {
+    const pulledFood = food("뽑은 음식", spot(37.5665, 126.978), null, { mapHidden: true });
+    expect(placeMarksOf(here, { flags: [], foods: [pulledFood], schedules: [] }).isPulled).toBe(true);
+    // 보이는 것이 하나라도 같이 있으면 지도에 그 자리가 떠 있어서 등록한 곳으로 둔다.
+    expect(placeMarksOf(here, { flags: [flag("깃발", 37.5665, 126.978)], foods: [pulledFood], schedules: [] }).isPulled).toBe(false);
+    expect(placeMarksOf(here, { flags: [], foods: [pulledFood], schedules: [schedule("데이트", spot(37.5665, 126.978))] }).isPulled).toBe(false);
+    expect(placeMarksOf(here, { flags: [], foods: [], schedules: [] }).isPulled).toBe(false);
   });
 
   it("옆 가게만큼 떨어진 것은 뺀다", () => {

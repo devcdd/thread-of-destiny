@@ -18,11 +18,11 @@ import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
-import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
+import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
-import { autoVisitedBy, groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, plantedFlagOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -31,7 +31,7 @@ import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
-import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, SpotMarker } from "./MapPlaces";
+import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
@@ -801,12 +801,13 @@ export const MapPage = ({
   const setFlagMemoMutation = useSetFlagMemoMutation();
   const renameFlagMutation = useRenameFlagMutation();
   const pullPlaceMutation = usePullPlaceMutation();
+  const replantPlaceMutation = useReplantPlaceMutation();
   const toast = useToast();
   const mapQuery = useMapState();
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
-  // 뽑아서 숨긴 깃발과 음식, 일정은 지도 어디에도 띄우지 않는다.
+  // 뽑아서 숨긴 깃발과 음식, 일정은 지도에 띄우지 않는다. 검색이나 길게 누르기로 그 자리를 고르면 점선 깃발로만 보여 준다.
   const flags = useMemo(() => shownFlags(mapState?.flags), [mapState?.flags]);
   // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
   const [flagFilter, setFlagFilter] = useFlagFilter();
@@ -817,6 +818,16 @@ export const MapPage = ({
   const scheduleItems = useSchedulePlaces(true).data;
   const placedSchedules = useMemo(() => (scheduleItems ? placedSchedulesOf(scheduleItems) : []), [scheduleItems]);
   const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules), [flags, placedFoods, placedSchedules]);
+  const pulledPlaces = useMemo(
+    () =>
+      groupPulledPlaces(
+        places,
+        mapState?.flags?.filter(flag => flag.hidden) ?? [],
+        foodItems?.filter(isPlacedFood).filter(food => food.mapHidden) ?? [],
+        scheduleItems ? pulledSchedulesOf(scheduleItems) : [],
+      ),
+    [places, mapState?.flags, foodItems, scheduleItems],
+  );
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
   const pauseMs = (mapState?.meetPauseSeconds ?? 0) * 1000;
@@ -1252,7 +1263,7 @@ export const MapPage = ({
     // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
   // 일정 보기 창에서 장소를 눌러 들어왔으면 일정 목록이 온 뒤에 한 번만 그 장소로 간다.
-  // 지도에서 뺀 장소는 마커가 없어서 그 자리에 임시 핀만 꽂는다. 핀을 누르면 길게 눌러 고른 곳처럼 지도에 더하기 팝업이 뜬다.
+  // 지도에서 뽑은 장소는 마커가 없어서 그 자리에 점선 깃발만 그린다. 깃발을 누르면 길게 눌러 고른 곳처럼 지도에 더하기 팝업이 떠서 다시 꽂을 수 있다.
   const focusedSchedulePlaceRef = useRef(false);
   useEffect(() => {
     if (!focusSchedulePlaceId || focusedSchedulePlaceRef.current || !isMapReady || !scheduleItems) return;
@@ -1269,7 +1280,7 @@ export const MapPage = ({
     const place = { label: target.place.label, address: target.place.address, lat: target.place.lat, lng: target.place.lng };
     setSpot({ at: place, place, isPressed: true });
     focusPlace(place, { keepsLevel: false });
-    toast("지도에서 뺀 장소라 자리만 보여 줘요");
+    toast("지도에서 뽑아 둔 곳이에요. 깃발을 누르면 다시 꽂을 수 있어요");
     // showSchedule과 focusPlace는 그릴 때마다 새로 만들어져서 지도 준비와 일정 목록이 바뀔 때만 본다.
   }, [focusSchedulePlaceId, isMapReady, scheduleItems]);
   // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 알리고 지도만 연다.
@@ -1396,6 +1407,20 @@ export const MapPage = ({
   }, [maps, map, isNative, pressLongRef]);
   const reopenSpot = () => {
     if (spot?.place) setSearchPicked(spot.place);
+  };
+  // 고른 곳이 뽑아 둔 자리면 임시 핀 대신 점선 깃발로 그린다. 주소를 찾는 중인 자리는 아직 바늘로 둔다.
+  const spotFound = spot?.place ? placeAt(spot.at, places, pulledPlaces) : undefined;
+  const pulledSpot = spotFound?.isPulled ? pulledSpotOf(spotFound, placeColor(spotFound)) : undefined;
+  /** 뽑아 둔 자리의 깃발과 음식, 일정 장소를 지도에 다시 띄우고 그 자리의 카드를 연다 */
+  const replant = async (place: IMapPlace) => {
+    await replantPlaceMutation.mutateAsync({
+      flagId: place.flag?.id,
+      foodIds: place.foods.map(food => food.id),
+      schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
+    });
+    haptic("success");
+    toast("지도에 다시 꽂았어요");
+    showPlace(place);
   };
 
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
@@ -1649,6 +1674,7 @@ export const MapPage = ({
             inputRef={searchInputRef}
             barRef={backRef}
             places={places}
+            pulledPlaces={pulledPlaces}
             colorOf={placeColor}
             onShow={showPlace}
             onToggleVisited={toggleVisited}
@@ -1948,7 +1974,7 @@ export const MapPage = ({
             onPress={() => pressCluster(cluster)}
           />
         ))}
-      {maps && map && !notice && spot && <SpotMarker maps={maps} map={map} at={spot.at} isPending={!spot.place} onPress={reopenSpot} />}
+      {maps && map && !notice && spot && <SpotMarker maps={maps} map={map} at={spot.at} pulled={pulledSpot} isPending={!spot.place} onPress={reopenSpot} />}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} onPress={() => pressLive("me")} />}
       {maps && map && !notice && partnerLive && (
         <MyLocationMarker maps={maps} map={map} at={partnerLive} heading={partnerLive.heading ?? undefined} color={colors.partner} user={me.partner ?? undefined} onPress={() => pressLive("partner")} />
@@ -1961,7 +1987,7 @@ export const MapPage = ({
           containerRef={containerRef}
           pins={lookedPins}
           hidesThread={hidesTravel}
-          spot={spot?.at}
+          spot={spot && { lat: spot.at.lat, lng: spot.at.lng, pulled: pulledSpot }}
           places={clusters.map(({ lead: place, others, at = place }) => ({
             id: place.key,
             lat: at.lat,
@@ -2042,6 +2068,7 @@ export const MapPage = ({
           key={`${searchPicked.lat}-${searchPicked.lng}`}
           picked={searchPicked}
           places={places}
+          pulledPlaces={pulledPlaces}
           colorOf={placeColor}
           myColor={colors.mine}
           plantColor={plantColor}
@@ -2055,6 +2082,7 @@ export const MapPage = ({
             setBucketPlace({ place, hasFood });
           }}
           onShow={showPlace}
+          onReplant={replant}
           onSearchAgain={
             spot?.isPressed
               ? undefined

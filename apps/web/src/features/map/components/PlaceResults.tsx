@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ComponentType } from "react";
 import type { IPlace } from "@/shared/api/types";
 import type { TPositionStatus } from "@/features/map/myPosition";
-import { hasPlaceMarks, placeMarksOf, type IPlaceMarks, type IPlaceMarkSources } from "@/features/map/placeMarks";
+import { hasPlaceMarks, placeMarksOf, type IPlaceMarks, type IPlaceMarkSources, type TPlaceMarkKind } from "@/features/map/placeMarks";
 import { useMapState } from "@/features/map/queries";
 import { useFoods } from "@/features/foods/queries";
 import { useSchedulePlaces } from "@/features/calendar/queries";
+import { PULLED_FLAG, PULLED_RING } from "./mapMarkers";
 import { FlagIcon, LocateIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
@@ -23,16 +24,20 @@ const usePlaceMarkSources = (): IPlaceMarkSources => {
   return { flags: flags ?? EMPTY.flags, foods: foods ?? EMPTY.foods, schedules: schedules ?? EMPTY.schedules };
 };
 
-const MARK_KINDS: { key: keyof IPlaceMarks; label: string; Icon: ComponentType<{ className?: string }> }[] = [
+const MARK_KINDS: { key: TPlaceMarkKind; label: string; Icon: ComponentType<{ className?: string }> }[] = [
   { key: "flags", label: "깃발", Icon: FlagIcon },
   { key: "schedules", label: "일정", Icon: ScheduleDoodleIcon },
   { key: "foods", label: "먹도감", Icon: FoodBookIcon },
   { key: "buckets", label: "버킷리스트", Icon: BucketIcon },
 ];
 
-/** 찾은 곳에 이미 등록한 것을 종류와 개수로 작게 알린다. 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다 */
+/**
+ * 찾은 곳에 이미 등록한 것을 종류와 개수로 작게 알린다. 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
+ * 모두 지도에서 뽑아 둔 것이면 맨 앞에 점선 칩으로 알린다
+ */
 export const PlaceMarkChips = ({ marks, className }: { marks: IPlaceMarks; className?: string }) => (
   <span className={cx("mt-1 flex flex-wrap gap-1", className)}>
+    {marks.isPulled && <span className="inline-flex items-center rounded-full border border-dashed border-[#8a857c] bg-[#fff6ec] px-1.5 text-[0.7rem] leading-tight text-[#5c554b]">뽑아 둔 곳</span>}
     {MARK_KINDS.filter(({ key }) => marks[key] > 0).map(({ key, label, Icon }) => (
       <span key={key} className="inline-flex items-center gap-0.5 rounded-full bg-[#fff6ec] py-px pr-1.5 pl-0.5 text-[0.7rem] leading-tight text-[#5c554b]">
         <Icon className="size-3.5 shrink-0" />
@@ -66,7 +71,7 @@ export const PlaceNearHint = ({ hasNear, nearStatus, onAskNear, className }: { h
 };
 
 /**
- * 장소 검색 결과 목록. 고를 곳마다 이미 등록한 깃발, 일정, 먹도감, 버킷리스트가 몇 개인지 같이 보여 준다.
+ * 장소 검색 결과 목록. 고를 곳마다 이미 등록한 깃발, 일정, 먹도감, 버킷리스트가 몇 개인지 같이 보여 준다. 지도에서 뽑아 둔 것만 있는 곳은 앞에 점선 깃발을 단다.
  * boxed는 폼 안의 칸에서 쓰는 테두리 상자이고, 결과가 많아도 위의 검색창이 밀려나지 않게 상자 안에서 굴린다
  */
 export const PlaceResults = ({
@@ -114,6 +119,11 @@ export const PlaceResults = ({
               onClick={() => onPick(place)}
               className={cx("flex w-full items-center gap-2 py-2.5 text-left", isBoxed ? "px-4 hover:bg-paper active:bg-paper" : "active:bg-line")}
             >
+              {marks.isPulled && (
+                <span aria-hidden className={cx("flex size-8 shrink-0 items-center justify-center rounded-full", PULLED_RING)}>
+                  <FlagIcon className={cx("size-6", PULLED_FLAG)} />
+                </span>
+              )}
               <span className="min-w-0 flex-1">
                 <span className={cx("block truncate", !isBoxed && "font-bold")}>{place.label}</span>
                 {place.address && place.address !== place.label && <span className="block truncate text-[0.8rem] text-muted">{place.address}</span>}

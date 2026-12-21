@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, plantedFlagOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -53,6 +53,37 @@ describe("placedSchedulesOf", () => {
       ["c", "해변"],
     ]);
     expect(placedSchedulesOf([trip], { withHidden: true }).map(each => each.placeId)).toEqual(["a", "c", "d"]);
+    expect(pulledSchedulesOf([trip]).map(each => each.placeId)).toEqual(["d"]);
+  });
+});
+
+describe("groupPulledPlaces", () => {
+  const seoul = [37.5665, 126.978] as const;
+  const busan = [35.1689, 129.1295] as const;
+
+  it("뽑아 둔 깃발과 음식, 일정 장소를 한자리로 묶고 뽑아 둔 자리로 표시한다", () => {
+    const link = { id: "b1", title: "남산 가기" };
+    const pulled = groupPulledPlaces([], [flag("f1", ...seoul, { hidden: true, buckets: [link] })], [food("스시", ...seoul, { mapHidden: true })], [schedule("저녁", ...busan)]);
+    expect(pulled.map(place => [place.key, place.isPulled])).toEqual([
+      ["flag-f1", true],
+      ["schedule-저녁-p", true],
+    ]);
+    expect(pulled[0]?.foods.map(each => each.id)).toEqual(["스시"]);
+    expect(pulled[0]?.buckets).toEqual([link]);
+  });
+
+  it("지도에 보이는 자리와 한자리인 것은 뺀다", () => {
+    const shown = groupMapPlaces([flag("보이는 깃발", ...seoul)], []);
+    const pulled = groupPulledPlaces(shown, [], [food("스시", ...seoul, { mapHidden: true }), food("밀면", ...busan, { mapHidden: true })], []);
+    expect(pulled.map(place => place.key)).toEqual(["food-밀면"]);
+  });
+
+  it("고른 곳에서는 보이는 자리를 먼저 찾고, 없을 때만 뽑아 둔 자리를 준다", () => {
+    const shown = groupMapPlaces([flag("보이는 깃발", ...seoul)], []);
+    const pulled = groupPulledPlaces(shown, [flag("뽑은 깃발", ...busan, { hidden: true })], [], []);
+    expect(placeAt({ lat: seoul[0], lng: seoul[1] }, shown, pulled)?.key).toBe("flag-보이는 깃발");
+    expect(placeAt({ lat: busan[0], lng: busan[1] }, shown, pulled)).toMatchObject({ key: "flag-뽑은 깃발", isPulled: true });
+    expect(placeAt({ lat: 33.5, lng: 126.5 }, shown, pulled)).toBeUndefined();
   });
 });
 
