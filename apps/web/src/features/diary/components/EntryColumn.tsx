@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
 import { getDay, type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
 import { type IUser } from "@/shared/api/types";
@@ -55,6 +56,10 @@ interface IEntryColumnProps {
   /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
   openEditor?: boolean;
   onEditorOpened?: () => void;
+  /** owner가 그날 오늘의 질문에 남긴 답 수. 상대 칸에만 준다 */
+  answerCount?: number;
+  /** 그날의 답 창을 연다 */
+  onOpenAnswers?: () => void;
 }
 
 const TEXTAREA =
@@ -388,6 +393,8 @@ export const EntryColumn = ({
   onChanged,
   openEditor = false,
   onEditorOpened,
+  answerCount = 0,
+  onOpenAnswers,
 }: IEntryColumnProps) => {
   const [editor, setEditor] = useState<"new" | "edit">();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -606,6 +613,18 @@ export const EntryColumn = ({
           </>
         )}
       </div>
+    );
+  } else if (answerCount > 0 && onOpenAnswers) {
+    // 답은 글과 따로 저장돼서 이 칸에 없다. 글이 없다는 말만 보이면 답한 것을 놓쳐서 답 창으로 이어 준다.
+    content = (
+      <button
+        type="button"
+        onClick={onOpenAnswers}
+        className="flex w-full flex-col items-center gap-1.5 py-6 text-center text-[0.9rem] break-keep text-muted active:opacity-60"
+      >
+        <span>{answeredOnlyNote(isToday)}</span>
+        <span className="font-bold text-ink underline underline-offset-2">답 {answerCount}개 보기</span>
+      </button>
     );
   } else {
     content = (

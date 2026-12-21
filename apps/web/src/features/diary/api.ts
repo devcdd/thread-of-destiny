@@ -89,6 +89,9 @@ export interface ICalendarDay {
   day: string;
   mine: boolean;
   partner: boolean;
+  /** 그날 오늘의 질문에 답했는지. 글과 따로라서 답만 남긴 날은 mine, partner가 false다. 예전 서버면 없다 */
+  mineAnswered?: boolean;
+  partnerAnswered?: boolean;
 }
 
 export const getCalendar = (month: string) =>

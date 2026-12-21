@@ -16,6 +16,8 @@ import { josa } from "@/shared/lib/josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { DailyAnswersModal } from "./DailyAnswersModal";
 import { DailyQuestionCard } from "./DailyQuestionCard";
+import { DayMarkDot } from "./DayMarkDot";
+import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
 import { commentElementId, EntryColumn } from "./EntryColumn";
@@ -337,7 +339,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
         {(["mine", "partner"] as const).map(each => {
           const owner = each === "mine" ? user : partner;
           const color = colors[each];
-          const hasEntry = Boolean(day?.[each]);
+          // 실과 실 끝의 프로필은 글을 썼는지만 알린다. 한 칸만 보이는 이 탭은 글 없이 질문에만 답한 것도 테두리 점으로 알린다.
+          const mark = dayMarkOf(Boolean(day?.[each]), answerCountOf(day?.answers, owner.id) > 0);
           return (
             <button
               key={each}
@@ -355,10 +358,10 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 {owner.nickname}
               </span>
               {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
-              {hasEntry && (
+              {mark && (
                 <>
-                  <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
-                  <span className="sr-only">썼어요</span>
+                  <DayMarkDot mark={mark} color={color} />
+                  <span className="sr-only">{mark === "wrote" ? "썼어요" : "질문에 답했어요"}</span>
                 </>
               )}
             </button>
@@ -420,6 +423,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                   passesLeft={0}
                   nameOf={nameOf}
                   onChanged={handleChanged}
+                  answerCount={answerCountOf(day.answers, partner.id)}
+                  onOpenAnswers={() => setAnswersDay(selected)}
                 />
               </div>
             </>

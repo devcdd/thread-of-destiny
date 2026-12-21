@@ -105,7 +105,7 @@ func (a *Service) loadComments(ctx context.Context, e *entry) error {
 	return nil
 }
 
-// GET /api/calendar?month=YYYY-MM — 캘린더가 날짜마다 누가 썼는지 표시하는 데 쓴다.
+// GET /api/calendar?month=YYYY-MM — 캘린더가 날짜마다 누가 글을 썼고 누가 오늘의 질문에 답했는지 표시하는 데 쓴다.
 func (a *Service) HandleCalendar(w http.ResponseWriter, r *http.Request) error {
 	from, to, err := core.ParseMonth(r.URL.Query().Get("month"))
 	if err != nil {
@@ -113,10 +113,14 @@ func (a *Service) HandleCalendar(w http.ResponseWriter, r *http.Request) error {
 	}
 	u := core.CurrentUser(r)
 	rows, err := a.DB.Query(r.Context(), `
-		select e.day, bool_or(e.user_id = $2), bool_or(e.user_id <> $2)
-		from entries e join users u on u.id = e.user_id
-		where u.couple_id = $1 and e.day >= $3 and e.day < $4
-		group by e.day order by e.day`, u.CoupleID, u.ID, from, to)
+		select day, bool_or(wrote and mine), bool_or(wrote and not mine), bool_or(not wrote and mine), bool_or(not wrote and not mine)
+		from (
+			select e.day, true as wrote, e.user_id = $2 as mine from entries e join users u on u.id = e.user_id
+			where u.couple_id = $1 and e.day >= $3 and e.day < $4
+			union all
+			select x.day, false, x.user_id = $2 from daily_answers x join users u on u.id = x.user_id
+			where u.couple_id = $1 and x.day >= $3 and x.day < $4
+		) t group by day order by day`, u.CoupleID, u.ID, from, to)
 	if err != nil {
 		return err
 	}
@@ -124,13 +128,16 @@ func (a *Service) HandleCalendar(w http.ResponseWriter, r *http.Request) error {
 		Day     string `json:"day"`
 		Mine    bool   `json:"mine"`
 		Partner bool   `json:"partner"`
+		// 그날 오늘의 질문에 답했는지. 글을 썼는지와 따로라서 답만 남긴 날은 mine, partner가 false다.
+		MineAnswered    bool `json:"mineAnswered"`
+		PartnerAnswered bool `json:"partnerAnswered"`
 	}
 	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (calendarDay, error) {
 		var (
 			c calendarDay
 			d time.Time
 		)
-		err := row.Scan(&d, &c.Mine, &c.Partner)
+		err := row.Scan(&d, &c.Mine, &c.Partner, &c.MineAnswered, &c.PartnerAnswered)
 		c.Day = core.FormatDay(d)
 		return c, err
 	})

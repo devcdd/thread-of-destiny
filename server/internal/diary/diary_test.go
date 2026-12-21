@@ -193,6 +193,45 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	}
 }
 
+// 답만 남긴 날도 달력에 나오고, 글을 쓴 날과 구별된다.
+func TestCalendarMarksAnswers(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	other, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := a.DB.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`insert into entries (user_id, day, body) values ($1, '2026-12-01', '글'), ($2, '2026-12-03', '글')`, me.ID, partner.ID)
+	exec(`insert into daily_answers (user_id, day, body) values ($1, '2026-12-01', '답'), ($1, '2026-12-02', '답'), ($1, '2026-12-02', '또 답'),
+		($2, '2026-12-01', '답'), ($3, '2026-12-04', '남의 답'), ($1, '2027-01-01', '다음 달 답')`, partner.ID, me.ID, other.ID)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/calendar?month=2026-12", nil)
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleCalendar).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
+	type mark struct {
+		Day                                          string
+		Mine, Partner, MineAnswered, PartnerAnswered bool
+	}
+	var got struct {
+		Days []mark `json:"days"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("달력: %d %s", rec.Code, rec.Body)
+	}
+	want := []mark{
+		{Day: "2026-12-01", Mine: true, MineAnswered: true, PartnerAnswered: true},
+		{Day: "2026-12-02", PartnerAnswered: true},
+		{Day: "2026-12-03", Partner: true},
+	}
+	if !slices.Equal(got.Days, want) {
+		t.Fatalf("달력 표시: %+v", got.Days)
+	}
+}
+
 // 예전에 질문 답하기를 켜고 남긴 끄적끄적 글은 서버를 켤 때 답으로 옮겨진다.
 func TestDailyAnswersMigration(t *testing.T) {
 	a := newDBApp(t)

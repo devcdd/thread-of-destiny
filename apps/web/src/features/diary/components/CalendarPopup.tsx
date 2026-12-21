@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { calendarMarksOf, dayMarksLabel, type TDayMark } from "@/features/diary/answerMarks";
 import { useCalendar } from "@/features/diary/queries";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { LoadState } from "@/shared/ui/LoadState";
-import { ChevronIcon, cx, Modal, PersonDots, TAP_AREA } from "@/shared/ui/ui";
+import { ChevronIcon, cx, Modal, TAP_AREA } from "@/shared/ui/ui";
+import { DayMarkDot } from "./DayMarkDot";
 
 interface ICalendarPopupProps {
   selected: string;
@@ -16,13 +18,12 @@ interface ICalendarPopupProps {
 }
 
 /** 날짜 버튼에 숫자만 있어서 스크린 리더가 읽을 이름. 2026년 12월 19일 토요일, 둘 다 썼어요 */
-const dayButtonLabel = (day: string, marks: { mine?: boolean; partner?: boolean } | undefined) => {
+const dayButtonLabel = (day: string, marks: { mine?: TDayMark; partner?: TDayMark }) => {
   const [year, month, date] = day.split("-").map(Number);
-  const written = marks?.mine && marks.partner ? ", 둘 다 썼어요" : marks?.mine ? ", 내가 썼어요" : marks?.partner ? ", 상대가 썼어요" : "";
-  return `${year}년 ${month}월 ${date}일 ${WEEKDAY_LABELS[weekdayOf(day)]}요일${written}`;
+  return `${year}년 ${month}월 ${date}일 ${WEEKDAY_LABELS[weekdayOf(day)]}요일${dayMarksLabel(marks)}`;
 };
 
-/** 날짜마다 내가 썼으면 내 색 점, 상대가 썼으면 상대 색 점을 찍는다 */
+/** 날짜마다 내가 썼으면 내 색 점, 상대가 썼으면 상대 색 점을 찍는다. 글 없이 오늘의 질문에만 답한 사람은 테두리만 있는 점이다 */
 export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColor, onSelect, onClose }: ICalendarPopupProps) => {
   const [month, setMonth] = useState(monthOf(selected));
   const calendar = useCalendar(month);
@@ -73,7 +74,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
           .map((day, index) => {
             if (!day) return <span key={`blank-${index}`} />;
             const isOut = day > today || day < startedOn;
-            const marks = days[day];
+            const marks = calendarMarksOf(days[day]);
             return (
               <button
                 key={day}
@@ -95,7 +96,10 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
                 )}
               >
                 {Number(day.slice(8))}
-                <PersonDots mine={marks?.mine ? myColor : undefined} partner={marks?.partner ? partnerColor : undefined} />
+                <span className="flex h-1.5 gap-0.5">
+                  {marks.mine && <DayMarkDot mark={marks.mine} color={myColor} />}
+                  {marks.partner && <DayMarkDot mark={marks.partner} color={partnerColor} />}
+                </span>
               </button>
             );
           })}
@@ -107,6 +111,10 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
         <span className="flex items-center gap-1">
           <span className="size-2 rounded-full" style={{ background: partnerColor }} />
           상대
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full border border-muted" />
+          질문에만 답함
         </span>
       </div>
       {/* 점을 못 받아도 날짜는 고를 수 있어서 달력은 그대로 두고 아래에 다시 시도를 둔다. */}
