@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { IInboxItem } from "./api";
-import { followsPushPresent, inboxToastMessage, itemsToToast } from "./inboxToast";
+import { followsPushPresent, inboxToastMessage, itemsToToast, openInboxItem } from "./inboxToast";
+
+const router = vi.hoisted(() => ({ navigate: vi.fn() }));
+vi.mock("@/app/router", () => router);
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 
@@ -102,5 +105,31 @@ describe("inboxToastMessage", () => {
   it("제목이 있으면 본문을 이어 붙이고, 없으면 본문만 쓴다", () => {
     expect(inboxToastMessage(item({}))).toBe("봄님의 댓글: 좋아");
     expect(inboxToastMessage(item({ title: "", body: "봄님이 하트를 보냈어요" }))).toBe("봄님이 하트를 보냈어요");
+  });
+});
+
+describe("openInboxItem", () => {
+  const open = (overrides: Partial<IInboxItem>) => {
+    router.navigate.mockClear();
+    const openPoke = vi.fn();
+    openInboxItem(item(overrides), openPoke);
+    return { openPoke, navigate: router.navigate };
+  };
+
+  it("머리줄 찌르기는 찌르기 팝업을 연다", () => {
+    const { openPoke, navigate } = open({ kind: "poke", path: "/" });
+    expect(openPoke).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("질문에 답하라고 찌른 것은 그 질문으로 간다", () => {
+    const { openPoke, navigate } = open({ kind: "poke", path: "/decide/24450450-378a-47c6-b306-acc8e5479e03" });
+    expect(openPoke).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith("/decide/24450450-378a-47c6-b306-acc8e5479e03");
+  });
+
+  it("나머지 소식은 항목 id가 붙은 주소 그대로 연다", () => {
+    const path = "/gifts/bucket?item=0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+    expect(open({ kind: "bucket", path }).navigate).toHaveBeenCalledWith(path);
   });
 });
