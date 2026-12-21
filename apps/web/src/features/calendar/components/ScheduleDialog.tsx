@@ -241,7 +241,7 @@ export const ScheduleForm = ({
           if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
           if (!initial.id) rememberScheduleTogether(form.together);
-          const done = initial.id ? "일정을 고쳤어요" : "일정을 등록했어요";
+          const done = initial.id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
           else toast(done);
           onSaved();
@@ -259,11 +259,11 @@ export const ScheduleForm = ({
         save();
       }}
     >
-      {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 고치기" : "새 일정"}</h2>}
+      {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 수정하기" : "새 일정"}</h2>}
       {initial.id && initial.repeat && <p className={cx("text-[0.8rem] break-keep text-muted", hasHeading && "-mt-2")}>반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
       {isDraftNoteShown && (
         <div className="flex items-center gap-2 rounded-xl bg-paper/60 py-1 pr-1 pl-3 text-[0.85rem]">
-          <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "고치던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
+          <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "수정하던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
           <Button size="sm" variant="ghost" onClick={startOver}>
             {initial.id ? "원래대로" : "새로 쓰기"}
           </Button>
@@ -489,7 +489,7 @@ export const ScheduleForm = ({
       />
       {isChangedByOther && (
         <p className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
-          상대가 방금 이 일정을 고쳤어요. 취소하면 바뀐 내용을 볼 수 있어요.
+          상대가 방금 이 일정을 수정했어요. 취소하면 바뀐 내용을 볼 수 있어요.
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
@@ -498,7 +498,7 @@ export const ScheduleForm = ({
           취소
         </Button>
         <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
-          {isSaving ? "저장하는 중" : initial.id ? "고치기" : "등록"}
+          {isSaving ? "저장하는 중" : initial.id ? "수정하기" : "등록"}
         </Button>
       </div>
     </form>
@@ -642,7 +642,7 @@ const ScheduleView = ({
           <Button variant="ghost" onClick={() => setIsConfirming(true)}>
             지우기
           </Button>
-          <Button onClick={onEdit}>고치기</Button>
+          <Button onClick={onEdit}>수정하기</Button>
         </div>
       )}
     </div>

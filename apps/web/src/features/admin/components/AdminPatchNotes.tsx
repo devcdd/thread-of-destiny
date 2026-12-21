@@ -45,7 +45,7 @@ export const AdminPatchNotes = () => {
             <div className="flex items-center gap-2">
               <h3 className="min-w-0 flex-1 font-bold tabular-nums">{note.day}</h3>
               <Button size="sm" onClick={() => setEditing(note.day)}>
-                고치기
+                수정하기
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(note.day)}>
                 지우기

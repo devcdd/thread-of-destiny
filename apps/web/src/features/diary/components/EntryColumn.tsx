@@ -103,7 +103,7 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
       { id: comment.id, body: draft },
       {
         onSuccess: () => {
-          toast("댓글을 고쳤어요");
+          toast("댓글을 수정했어요");
           onClose();
         },
         onError: () => haptic("error"),
@@ -111,8 +111,8 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
     );
   };
   return (
-    <Modal label="댓글 고치기" onClose={onClose} isDirty={draft !== comment.body}>
-      <h2 className="mb-3 text-[1.1rem] font-bold">댓글 고치기</h2>
+    <Modal label="댓글 수정하기" onClose={onClose} isDirty={draft !== comment.body}>
+      <h2 className="mb-3 text-[1.1rem] font-bold">댓글 수정하기</h2>
       <form
         className="flex flex-col gap-3"
         onSubmit={event => {
@@ -140,7 +140,7 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
             취소
           </Button>
           <Button type="submit" variant="primary" disabled={isSaving || !draft.trim()}>
-            {isSaving ? "고치는 중" : "고치기"}
+            {isSaving ? "수정하는 중" : "수정하기"}
           </Button>
         </div>
       </form>
@@ -153,12 +153,12 @@ const UnsavedEditDialog = ({ text, onDiscard, onClose }: { text: IRichText; onDi
   const toast = useToast();
   const copy = () =>
     copyText(text.body).then(
-      () => toast("고치던 내용을 복사했어요"),
+      () => toast("수정하던 내용을 복사했어요"),
       () => toast("복사하지 못했어요. 글을 길게 눌러 골라 주세요", "error"),
     );
   return (
-    <Modal label="글에 넣지 못한 고친 내용" title="글에 넣지 못한 고친 내용" onClose={onClose}>
-      <p className="text-[0.85rem] break-keep text-muted">글은 쓴 날에만 고칠 수 있어서 이 내용은 저장하지 못했어요. 필요하면 복사해 두세요.</p>
+    <Modal label="글에 넣지 못한 수정한 내용" title="글에 넣지 못한 수정한 내용" onClose={onClose}>
+      <p className="text-[0.85rem] break-keep text-muted">글은 쓴 날에만 수정할 수 있어서 이 내용은 저장하지 못했어요. 필요하면 복사해 두세요.</p>
       <RichText {...text} className="mt-3 rounded-2xl bg-paper/60 px-3 py-2.5 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
       <div className="mt-4 flex justify-end gap-1">
         <Button variant="ghost" onClick={onDiscard}>
@@ -208,7 +208,7 @@ const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () =
         <div role="menu" className="absolute top-full left-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
           {onEdit && (
             <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
-              고치기
+              수정하기
             </button>
           )}
           <button type="button" role="menuitem" onClick={pick(onDelete)} className={cx(MENU_ITEM, "text-thread")}>
@@ -245,7 +245,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
               <time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)}>
                 {formatRelativeTime(comment.createdAt)}
               </time>
-              {comment.editedAt && " · 고침"}
+              {comment.editedAt && " · 수정됨"}
             </p>
             {isMine && <CommentMenu onEdit={comment.voice ? undefined : () => setDialog("edit")} onDelete={() => setDialog("delete")} />}
           </div>
@@ -440,7 +440,7 @@ export const EntryColumn = ({
     if (fresh) saveDraft(`entry-edit.${fresh.id}`, encodeRich(text));
     setEditor(fresh ? "edit" : undefined);
     toast(
-      fresh ? "다른 기기에서 먼저 남긴 글을 불러왔어요. 쓰던 글은 고치기 화면에 남겨 두었어요" : "다른 기기에서 글이 지워졌어요",
+      fresh ? "다른 기기에서 먼저 남긴 글을 불러왔어요. 쓰던 글은 수정하기 화면에 남겨 두었어요" : "다른 기기에서 글이 지워졌어요",
       "warning",
     );
     onChanged();
@@ -460,12 +460,12 @@ export const EntryColumn = ({
       await recoverConflict(text);
       throw reason;
     }
-    const parts = [entry ? "고쳤어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요"];
+    const parts = [entry ? "수정했어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요"];
     if (saved.pointsEarned) {
       parts.push(saved.feverTitle ? `${saved.feverTitle} 피버타임이라 실타래 ${saved.pointsEarned}개를 받았어요` : `실타래 ${saved.pointsEarned}개를 받았어요`);
     }
     // 고치기는 글을 남긴 날(한국 시간)에만 된다. 이용권으로 지난 날짜에 남긴 글도 같다.
-    if (!entry) parts.push("오늘 자정까지 고칠 수 있어요");
+    if (!entry) parts.push("오늘 자정까지 수정할 수 있어요");
     toast(parts.join(". "));
     setEditor(undefined);
   };
@@ -499,15 +499,15 @@ export const EntryColumn = ({
         <PhotoGrid photos={entry.photos} />
         {hasEditDraft && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
-            <span>고치던 내용이 남아 있어요</span>
+            <span>수정하던 내용이 남아 있어요</span>
             <button type="button" className={NOTICE_BUTTON} onClick={startEdit}>
-              이어 고치기
+              이어 수정하기
             </button>
           </p>
         )}
         {unsavedEdit && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] break-keep text-thread">
-            <span>쓴 날이 지나서 고치던 내용을 글에 넣지 못했어요</span>
+            <span>쓴 날이 지나서 수정하던 내용을 글에 넣지 못했어요</span>
             <button type="button" className={NOTICE_BUTTON} onClick={() => setIsUnsavedEditOpen(true)}>
               보기
             </button>
@@ -521,16 +521,16 @@ export const EntryColumn = ({
             {entry.updatedAt !== entry.createdAt && (
               <>
                 {" "}
-                <span className="whitespace-nowrap">· 고침</span>
+                <span className="whitespace-nowrap">· 수정됨</span>
               </>
             )}
-            {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep text-muted/80">쓴 날이 지나서 고칠 수 없어요</span>}
+            {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep text-muted/80">쓴 날이 지나서 수정할 수 없어요</span>}
           </span>
           <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
               <>
                 <button type="button" onClick={startEdit} className={TEXT_BUTTON}>
-                  고치기
+                  수정하기
                 </button>
                 <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
                   지우기
@@ -575,7 +575,7 @@ export const EntryColumn = ({
             initial={entryText}
             photos={entry.photos}
             draftPhotos={myDraftPhotos}
-            submitLabel="고치기"
+            submitLabel="수정하기"
             placeholder=""
             onSubmit={save}
             onClose={() => setEditor(undefined)}

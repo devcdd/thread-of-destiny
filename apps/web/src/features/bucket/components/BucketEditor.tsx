@@ -102,7 +102,7 @@ export const BucketEditor = ({
             notes.push(saved.food ? `먹도감의 ${josa(saved.food.name, "과", "와")} 이었어요.` : "먹도감의 그 음식은 다른 버킷리스트와 이어져 있어요.");
           }
           if (saved.place && saved.place.flagId !== savedPlace?.flagId) notes.push("지도에 깃발도 꽂았어요.");
-          toast(item && notes.length === 0 ? "고쳤어요" : [item ? "고쳤어요." : "버킷리스트에 담았어요.", ...notes].join(" "));
+          toast(item && notes.length === 0 ? "수정했어요" : [item ? "수정했어요." : "버킷리스트에 담았어요.", ...notes].join(" "));
           onClose();
         },
         onError: fail,
@@ -121,7 +121,7 @@ export const BucketEditor = ({
   };
 
   return (
-    <Modal label={item ? "버킷리스트 고치기" : "새 버킷리스트"} title={item ? "버킷리스트 고치기" : "같이 하고 싶은 것"} isDirty={isDirty} onClose={onClose}>
+    <Modal label={item ? "버킷리스트 수정하기" : "새 버킷리스트"} title={item ? "버킷리스트 수정하기" : "같이 하고 싶은 것"} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -280,7 +280,7 @@ export const BucketEditor = ({
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {saveMutation.isPending ? (item ? "고치는 중" : "담는 중") : item ? "고치기" : "담기"}
+              {saveMutation.isPending ? (item ? "수정하는 중" : "담는 중") : item ? "수정하기" : "담기"}
             </Button>
           </div>
         )}

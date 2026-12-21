@@ -501,7 +501,7 @@ export const FoodEditor = ({
       haptic("success");
       toast(isBucketChecked ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요!" : "먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
     } else {
-      toast(item ? "고쳤어요" : "먹도감에 추가했어요");
+      toast(item ? "수정했어요" : "먹도감에 추가했어요");
     }
     onSaved?.(saved);
     onClose();
@@ -584,7 +584,7 @@ export const FoodEditor = ({
 
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
-    <Modal label={item ? "음식 고치기" : "먹도감에 추가"} title={item ? "음식 고치기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
+    <Modal label={item ? "음식 수정하기" : "먹도감에 추가"} title={item ? "음식 수정하기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -727,7 +727,7 @@ export const FoodEditor = ({
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? (item ? "고치는 중" : "추가하는 중") : item ? "고치기" : "추가"}
+              {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
             </Button>
           </div>
         )}

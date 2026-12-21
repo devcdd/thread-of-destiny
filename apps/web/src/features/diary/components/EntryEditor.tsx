@@ -183,7 +183,7 @@ export const EntryEditor = ({
   // 안쪽 확인 창이 열려 있으면 그 창이 Esc를 받는다.
   useEscapeKey(close, !hasDialog);
 
-  const label = isEdit ? "글 고치기" : "글쓰기";
+  const label = isEdit ? "글 수정하기" : "글쓰기";
   return (
     <div
       className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-card sm:bg-black/40 sm:pt-[6dvh] dark:sm:bg-black/60"
@@ -325,8 +325,8 @@ export const EntryEditor = ({
       )}
       {dialog === "discard-edit" && (
         <ConfirmDialog
-          title="고친 내용을 버릴까요?"
-          description="닫으면 고치던 내용과 새로 올린 사진이 사라져요."
+          title="수정한 내용을 버릴까요?"
+          description="닫으면 수정하던 내용과 새로 올린 사진이 사라져요."
           confirmLabel="버리기"
           onClose={() => setDialog(undefined)}
           onConfirm={() => {

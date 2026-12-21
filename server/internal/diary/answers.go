@@ -144,7 +144,7 @@ func (a *Service) HandleUpdateAnswer(w http.ResponseWriter, r *http.Request) err
 		return httpx.NotFound(err, "답을 찾지 못했어요")
 	}
 	if !existing.Editable {
-		return httpx.Error(http.StatusForbidden, "답은 남긴 날에만 고칠 수 있어요")
+		return httpx.Error(http.StatusForbidden, "답은 남긴 날에만 수정할 수 있어요")
 	}
 	ans, err := a.scanAnswer(a.DB.QueryRow(ctx, `update daily_answers set body = $2, updated_at = now() where id = $1 returning `+answerCols, existing.ID, text), u.ID)
 	if err != nil {

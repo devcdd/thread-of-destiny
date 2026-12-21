@@ -438,7 +438,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
       if (!item) rememberNewPlaySeen(isSeen);
-      toast(item ? "고쳤어요" : "놀도감에 추가했어요");
+      toast(item ? "수정했어요" : "놀도감에 추가했어요");
       onClose();
     } catch (reason) {
       haptic("error");
@@ -471,7 +471,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   };
 
   return (
-    <Modal label={item ? "놀도감 고치기" : "놀도감에 추가"} title={item ? "놀도감 고치기" : "놀도감에 추가"} isDirty={isDirty} onClose={onClose}>
+    <Modal label={item ? "놀도감 수정하기" : "놀도감에 추가"} title={item ? "놀도감 수정하기" : "놀도감에 추가"} isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -616,7 +616,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? (item ? "고치는 중" : "추가하는 중") : item ? "고치기" : "추가"}
+              {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
             </Button>
           </div>
         )}

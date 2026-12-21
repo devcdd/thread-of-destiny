@@ -279,11 +279,11 @@ func (a *Service) withQuestion(w http.ResponseWriter, r *http.Request, next func
 	return a.respondQuestion(w, r, d.ID, http.StatusOK)
 }
 
-var errQuestionLocked = httpx.Error(http.StatusConflict, "상대가 답한 질문은 고치거나 지울 수 없어요")
+var errQuestionLocked = httpx.Error(http.StatusConflict, "상대가 답한 질문은 수정하거나 지울 수 없어요")
 
 func checkEditable(d questionDetail, u core.User) error {
 	if d.AuthorID != u.ID {
-		return httpx.Error(http.StatusForbidden, "내가 만든 질문만 고치거나 지울 수 있어요")
+		return httpx.Error(http.StatusForbidden, "내가 만든 질문만 수정하거나 지울 수 있어요")
 	}
 	if !d.CanEdit {
 		return errQuestionLocked

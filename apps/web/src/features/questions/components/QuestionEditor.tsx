@@ -29,7 +29,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
       { id: question.id, input: { title, options: isChoice ? filled : [] } },
       {
         onSuccess: () => {
-          toast("질문을 고쳤어요");
+          toast("질문을 수정했어요");
           onClose();
         },
         onError: () => haptic("error"),
@@ -38,7 +38,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
   };
 
   return (
-    <Modal label="질문 고치기" title="질문 고치기" isDirty={isDirty} onClose={onClose}>
+    <Modal label="질문 수정하기" title="질문 수정하기" isDirty={isDirty} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
@@ -88,7 +88,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
         )}
         <p className="text-[0.85rem] break-keep text-muted">
           {dropsMyAnswer ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : ""}
-          고쳐도 {partnerName}에게 다시 알리지 않아요.
+          수정해도 {partnerName}에게 다시 알리지 않아요.
         </p>
         {updateMutation.error && <p className="text-[0.85rem] text-thread">{updateMutation.error.message}</p>}
         <Button type="submit" variant="primary" className="self-end" disabled={!canSave}>

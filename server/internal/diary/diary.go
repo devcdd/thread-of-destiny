@@ -274,12 +274,12 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	case err == nil && body.Create:
 		return httpx.Error(http.StatusConflict, "다른 기기에서 이 날 글을 먼저 남겼어요")
 	case err == nil && body.BaseUpdatedAt != nil && !existing.UpdatedAt.Equal(*body.BaseUpdatedAt):
-		return httpx.Error(http.StatusConflict, "다른 기기에서 이 글을 먼저 고쳤어요")
+		return httpx.Error(http.StatusConflict, "다른 기기에서 이 글을 먼저 수정했어요")
 	case errors.Is(err, pgx.ErrNoRows) && body.BaseUpdatedAt != nil:
-		return httpx.Error(http.StatusConflict, "고치던 글이 다른 기기에서 지워졌어요")
+		return httpx.Error(http.StatusConflict, "수정하던 글이 다른 기기에서 지워졌어요")
 	case err == nil:
 		if !existing.Editable {
-			return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 고칠 수 있어요")
+			return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 수정할 수 있어요")
 		}
 		existing, err = a.scanEntry(tx.QueryRow(ctx, `update entries set body = $2, marks = $3, updated_at = now() where id = $1 returning `+entryCols,
 			existing.ID, text, marks), u.ID)

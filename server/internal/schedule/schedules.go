@@ -312,7 +312,7 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 			return err
 		}
 		if exists {
-			return httpx.Error(http.StatusConflict, "그 사이 이 일정이 고쳐졌어요. 바뀐 내용을 보고 다시 고쳐 주세요")
+			return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 		}
 		return httpx.Error(http.StatusNotFound, "일정이 지워졌어요")
 	}

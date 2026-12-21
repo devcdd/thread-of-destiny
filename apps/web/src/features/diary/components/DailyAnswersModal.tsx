@@ -127,7 +127,7 @@ const AnswerItem = ({
       { id: answer.id, body: draft },
       {
         onSuccess: () => {
-          toast("답을 고쳤어요");
+          toast("답을 수정했어요");
           onEditDone();
         },
         onError: () => haptic("error"),
@@ -145,7 +145,7 @@ const AnswerItem = ({
           <time dateTime={answer.createdAt} title={formatDateTime(answer.createdAt)}>
             {formatRelativeTime(answer.createdAt)}
           </time>
-          {answer.updatedAt !== answer.createdAt && " · 고침"}
+          {answer.updatedAt !== answer.createdAt && " · 수정됨"}
         </p>
         {answer.editable && !isEditing && (
           <>
@@ -157,7 +157,7 @@ const AnswerItem = ({
                 onEdit();
               }}
             >
-              고치기
+              수정하기
             </button>
             <button type="button" className={TEXT_BUTTON} onClick={() => setIsAskingDelete(true)}>
               지우기
@@ -174,7 +174,7 @@ const AnswerItem = ({
           }}
         >
           <CountedTextarea
-            aria-label="고칠 답"
+            aria-label="수정할 답"
             autoFocus
             value={draft}
             rows={3}
@@ -191,7 +191,7 @@ const AnswerItem = ({
               취소
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={update.isPending || !draft.trim()}>
-              {update.isPending ? "고치는 중" : "고치기"}
+              {update.isPending ? "수정하는 중" : "수정하기"}
             </Button>
           </div>
         </form>

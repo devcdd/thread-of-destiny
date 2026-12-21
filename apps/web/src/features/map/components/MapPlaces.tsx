@@ -424,7 +424,7 @@ export const PlaceCard = (props: IPlaceCardProps) => {
         </button>
         <button
           type="button"
-          aria-label={`${name} 고치기`}
+          aria-label={`${name} 수정하기`}
           aria-haspopup="dialog"
           onClick={() => setEditing(true)}
           className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}
@@ -482,8 +482,8 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
   return (
     <>
       <Modal
-        label={`${name} 고치기`}
-        title={flag ? "깃발 고치기" : "장소 고치기"}
+        label={`${name} 수정하기`}
+        title={flag ? "깃발 수정하기" : "장소 수정하기"}
         isDirty={(draftName !== undefined && draftName.trim() !== name) || (draftMemo !== undefined && draftMemo.trim() !== memo)}
         onClose={onClose}
       >
@@ -493,7 +493,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
             {draftName === undefined ? (
               <button
                 type="button"
-                aria-label={`${name} 이름 고치기`}
+                aria-label={`${name} 이름 수정하기`}
                 onClick={() => {
                   setError(undefined);
                   setDraftName(name);
@@ -535,7 +535,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
         {draftMemo === undefined ? (
           <button
             type="button"
-            aria-label={memo ? "메모 고치기" : "메모 남기기"}
+            aria-label={memo ? "메모 수정하기" : "메모 남기기"}
             onClick={() => {
               setError(undefined);
               setDraftMemo(memo);

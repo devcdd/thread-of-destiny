@@ -69,7 +69,7 @@ export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me:
     return (
       <main className={MAIN}>
         <PageHeader>
-          <BackTitle title="일정 고치기" onBack={goBack} />
+          <BackTitle title="일정 수정하기" onBack={goBack} />
         </PageHeader>
         {schedule === null ? (
           <p className="mt-10 text-center break-keep text-muted">일정을 찾지 못했어요. 지워졌을 수 있어요.</p>
@@ -84,7 +84,7 @@ export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me:
   return (
     <ScheduleFormPage
       key={schedule.id}
-      title="일정 고치기"
+      title="일정 수정하기"
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
       ownerName={isOwn ? undefined : partnerName}
     />

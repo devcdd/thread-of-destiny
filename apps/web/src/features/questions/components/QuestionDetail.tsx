@@ -290,7 +290,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                         setIsEditing(true);
                       }}
                     >
-                      답 고치기
+                      답 수정하기
                     </Button>
                   )}
                 </>
@@ -299,7 +299,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   className="flex flex-col gap-2"
                   onSubmit={event => {
                     event.preventDefault();
-                    void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 고쳤어요" : "답을 남겼어요")
+                    void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 수정했어요" : "답을 남겼어요")
                       .then(() => {
                         setIsEditing(false);
                         setDraft("");
@@ -372,7 +372,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         {q.canEdit && (
           <>
             <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
-              질문 고치기
+              질문 수정하기
             </Button>
             <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
               질문 지우기

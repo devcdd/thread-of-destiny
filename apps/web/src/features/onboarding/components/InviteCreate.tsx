@@ -67,8 +67,8 @@ const ProfileLine = ({ user }: { user: IUser }) => {
         <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
           <Avatar user={user} color="var(--color-thread)" size={32} />
           <span className="ml-0.5 font-bold break-all">{user.nickname}</span>
-          <Button size="sm" variant="ghost" aria-label="이름 고치기" disabled={busy !== undefined} onClick={() => setDraft(user.nickname)}>
-            고치기
+          <Button size="sm" variant="ghost" aria-label="이름 수정하기" disabled={busy !== undefined} onClick={() => setDraft(user.nickname)}>
+            수정하기
           </Button>
           <Button size="sm" variant="ghost" disabled={busy !== undefined} onClick={() => fileRef.current?.click()}>
             {busy === "avatar" ? "올리는 중" : user.avatarUrl ? "사진 바꾸기" : "사진 넣기"}

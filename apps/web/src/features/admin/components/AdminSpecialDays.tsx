@@ -76,7 +76,7 @@ export const AdminSpecialDays = () => {
                 </span>
               </span>
               <Button size="sm" onClick={() => setEditing(day.id)}>
-                고치기
+                수정하기
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(day)}>
                 지우기
