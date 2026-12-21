@@ -350,6 +350,10 @@ func TestBucketPlaceFailsWhenFlagsAreFull(t *testing.T) {
 	if err := a.DB.QueryRow(context.Background(), `select count(*) from bucket_items`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("깃발을 못 꽂았으면 버킷리스트도 담지 않아야 한다: %d %v", count, err)
 	}
+	me.PremiumLevel = core.LevelSuper
+	if code, saved := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"제주 가기","categories":["go"],"place":{"label":"제주공항","address":"","lat":33.5104,"lng":126.4914}}`); code != http.StatusCreated && code != http.StatusOK || saved.Place == nil {
+		t.Fatalf("슈퍼 프리미엄은 깃발이 꽉 차도 위치를 붙여 담을 수 있어야 한다: %d %+v", code, saved.Place)
+	}
 }
 
 func TestCleanBucketCategories(t *testing.T) {

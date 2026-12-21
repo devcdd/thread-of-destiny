@@ -189,7 +189,7 @@ func shownFlagPlace(ctx context.Context, tx pgx.Tx, flagID string) (*core.Picked
 }
 
 // bucketFlagID는 p에 꽂힌 깃발의 id를 준다. 같은 자리에 깃발이 있으면 다른 버킷리스트와 이어져 있어도 그것을 쓰고, 뽑아 둔 깃발이면 다시 띄운다.
-// 없으면 가보고 싶은 곳 깃발을 새로 꽂는다. 깃발이 꽉 찼으면 geo.ErrFlagsFull이다.
+// 없으면 가보고 싶은 곳 깃발을 새로 꽂는다. 깃발이 꽉 찼으면 geo.ErrFlagsFull이고, 슈퍼 프리미엄은 꽉 차지 않는다.
 func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlace) (string, error) {
 	var id string
 	// 깃발 하나에 버킷리스트 하나만 잇던 때에 같은 자리에 꽂힌 깃발이 둘 남아 있을 수 있어서 보이는 것, 먼저 꽂은 것 순으로 고른다.
@@ -204,8 +204,8 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlac
 		name = string(runes[:geo.FlagNameMaxRunes])
 	}
 	err = tx.QueryRow(ctx, `insert into map_flags (couple_id, user_id, name, address, lat, lng, marks)
-		select $1, $2, $3, $4, $5, $6, array['star'] where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
-		u.CoupleID, u.ID, name, p.Address, p.Lat, p.Lng, geo.MapFlagsMax).Scan(&id)
+		select $1, $2, $3, $4, $5, $6, array['star'] where $7 = 0 or (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
+		u.CoupleID, u.ID, name, p.Address, p.Lat, p.Lng, geo.FlagsLimit(u)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", geo.ErrFlagsFull
 	}

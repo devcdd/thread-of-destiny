@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	// 커플마다 꽂아 둘 수 있는 깃발 수. 지도가 깃발로 덮이지 않게 막는다.
+	// 커플마다 꽂아 둘 수 있는 깃발 수. 지도가 깃발로 덮이지 않게 막는다. 슈퍼 프리미엄이 꽂을 때는 따지지 않는다.
 	MapFlagsMax = 50
 	// 화면의 apps/web/src/features/map/components/MapFlags.tsx의 FLAG_NAME_MAX와 같아야 한다.
 	FlagNameMaxRunes = 40
@@ -25,6 +25,14 @@ const (
 )
 
 var ErrFlagsFull = httpx.Error(http.StatusConflict, "깃발은 50개까지 꽂을 수 있어요. 안 쓰는 깃발을 뽑아 주세요")
+
+// FlagsLimit은 u가 깃발을 새로 꽂을 때 따질 커플의 깃발 수 한도다. 한도가 없는 슈퍼 프리미엄은 0이다.
+func FlagsLimit(u core.User) int {
+	if u.PremiumLevel.AtLeast(core.LevelSuper) {
+		return 0
+	}
+	return MapFlagsMax
+}
 
 // 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다.
 type MapFlag struct {
@@ -161,8 +169,8 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo, marks)
-		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9, $10 where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
-		*u.CoupleID, u.ID, name, address, lat, lng, MapFlagsMax, color, memo, marks).Scan(&id)
+		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9, $10 where $7 = 0 or (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
+		*u.CoupleID, u.ID, name, address, lat, lng, FlagsLimit(u), color, memo, marks).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrFlagsFull
 	}

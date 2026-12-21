@@ -116,7 +116,7 @@ export const startTrip = (traveler: TTravelerId) =>
   request<IMapState>("/api/map/trips", { method: "POST", body: JSON.stringify({ traveler }) });
 
 /**
- * 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다.
+ * 주소 검색에서 고른 곳에 깃발을 꽂는다. 커플마다 50개까지이고 넘으면 409가 온다. 슈퍼 프리미엄이 꽂을 때는 한도가 없다.
  * marks는 꽂으면서 다는 표시다. quiet면 상대에게 깃발 알림을 보내지 않는다. 먹도감이나 일정만 붙은 자리를 고치다 저절로 꽂는 깃발에 쓴다
  */
 export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string; memo: string; marks?: TFlagMark[]; quiet?: boolean };

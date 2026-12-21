@@ -214,4 +214,12 @@ func TestMapFlagsMax(t *testing.T) {
 	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"하나 더","lat":35,"lng":129}`); code != http.StatusConflict {
 		t.Fatalf("두 사람이 꽂은 것을 합쳐 %d개를 넘으면 409여야 한다: %d", MapFlagsMax, code)
 	}
+	partner.PremiumLevel = core.LevelSuper
+	code, state := flagRequest(t, a, partner, http.MethodPost, "", `{"name":"하나 더","lat":35.1,"lng":129.1}`)
+	if code != http.StatusOK || len(state.Flags) != MapFlagsMax+1 {
+		t.Fatalf("슈퍼 프리미엄은 한도를 넘겨 꽂을 수 있어야 한다: %d %d", code, len(state.Flags))
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"또 하나","lat":35.2,"lng":129.2}`); code != http.StatusConflict {
+		t.Fatalf("일반 등급인 상대는 그대로 409여야 한다: %d", code)
+	}
 }
