@@ -260,6 +260,10 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 		return httpx.Error(http.StatusConflict, "초대한 사람이 이미 다른 사람과 연결되었어요")
 	}
 
+	// 연결이 풀릴 때 비우지 못한 예전 상대와의 캐릭터가 남은 사람도 있어서, 이어질 때 한 번 더 비운다.
+	if err := resetPets(ctx, tx, []string{inviterID, u.ID}); err != nil {
+		return err
+	}
 	var coupleID string
 	// 지난 날짜 이용권이 사귄 날이 든 달부터 쌓인다. 사귄 날 없이 만든 예전 초대는 연결한 날로 둔다.
 	started := core.DayOf(a.Now())

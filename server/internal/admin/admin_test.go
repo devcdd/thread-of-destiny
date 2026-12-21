@@ -187,3 +187,56 @@ func TestAdminSetPremium(t *testing.T) {
 		t.Fatalf("없는 사용자는 404여야 합니다: %d", rec.Code)
 	}
 }
+
+func TestAdminUnlinkResetsPets(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	admin := newTestUser(t, a)
+	one, other := newTestCouple(t, a)
+	for _, pair := range [][2]core.User{{one, other}, {other, one}} {
+		owner, caretaker := pair[0], pair[1]
+		if _, err := a.DB.Exec(ctx, `update users set character = '{"hat":["cap","#e8695a"]}', pet_gender = 'female', pet_name = '콩' where id = $1`, owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.DB.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, 'hat:cap', 150)`, owner.ID, caretaker.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.DB.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, xp) values ($2, $1, 'feed', 100)`, owner.ID, caretaker.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.DB.Exec(ctx, `with granted as (insert into point_grants (user_id, amount, reason) values ($2, 500, 'level') returning id)
+			insert into pet_level_rewards (pet_id, level, claimed_by, grant_id) select $1, 2, $2, id from granted`, owner.ID, caretaker.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/admin/couples/"+*one.CoupleID+"/unlink", nil)
+	req.SetPathValue("id", *one.CoupleID)
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleAdminUnlink).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, admin)))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+
+	for _, u := range []core.User{one, other} {
+		var left int
+		var linked bool
+		if err := a.DB.QueryRow(ctx, `select couple_id is not null,
+			(select count(*) from users where id = $1 and (character is not null or pet_gender is not null or pet_name is not null))
+			+ (select count(*) from character_items where user_id = $1)
+			+ (select count(*) from pet_cares where to_user_id = $1)
+			+ (select count(*) from pet_level_rewards where pet_id = $1) from users where id = $1`, u.ID).Scan(&linked, &left); err != nil {
+			t.Fatal(err)
+		}
+		if linked || left != 0 {
+			t.Fatalf("연결을 끊으면 두 사람 모두 연인 키우기를 처음부터 다시 시작해야 합니다: linked=%v left=%d", linked, left)
+		}
+		points, err := core.PointsOf(ctx, a.DB, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if points != 350 {
+			t.Fatalf("받은 레벨 보상은 남고 쓴 옷값은 되살아나지 않아야 합니다: %d", points)
+		}
+	}
+}

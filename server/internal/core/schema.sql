@@ -352,7 +352,7 @@ create table if not exists comment_likes (
 
 -- 탈퇴를 신청한 때. 바로 지우지 않고 accountGraceDays 뒤에 지워서, 그 전에 다시 로그인하면 되돌릴 수 있다.
 alter table users add column if not exists deletion_requested_at timestamptz;
--- 상대가 탈퇴해서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
+-- 상대가 탈퇴하거나 운영자가 연결을 끊어서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
 alter table users add column if not exists partner_left_on date;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.
 alter table users add column if not exists birthday date;
@@ -527,11 +527,12 @@ on conflict do nothing;
 -- level이면 연인 키우기 애정 레벨 보상이고 pet_level_rewards에 같이 적는다.
 -- trip이면 지도에서 보낸 것이 상대에게 닿아 받은 완주 보상이고 map_trips에 같이 적는다. meet이면 두 사람이 보낸 것이 실 위에서 만나 받은 것이라 사람마다 하루 meetRewardsPerDay줄까지만 있다.
 -- attendance면 출석 보상이라 사람마다 하루(day) 한 줄만 있다.
+-- unlink면 커플이 풀리면서 지워진 선물, 외형, 성별 교환권, 이름 바꾸기에 이미 쓴 실타래를 그대로 뺀 것(음수)이다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -542,12 +543,12 @@ create table if not exists point_grants (
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
 create unique index if not exists point_grants_attendance_day on point_grants (user_id, day) where reason = 'attendance';
--- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 attendance가 없을 때만 다시 건다.
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 unlink가 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%attendance%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%unlink%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
-        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance'));
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink'));
     end if;
 end $$;
 -- 연인 키우기 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.

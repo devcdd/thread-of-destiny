@@ -478,7 +478,7 @@ func (a *Service) HandleAdminSignOutAll(w http.ResponseWriter, r *http.Request) 
 	return httpx.NoContent(w)
 }
 
-// POST /api/admin/couples/{id}/unlink — 연결을 끊고 두 사람이 함께 쌓은 기록을 탈퇴할 때처럼 모두 지운다. 두 계정은 남는다.
+// POST /api/admin/couples/{id}/unlink — 연결을 끊고 두 사람이 함께 쌓은 기록을 탈퇴할 때처럼 모두 지운다. 두 계정은 남고, 연인 키우기는 둘 다 처음 상태로 돌아간다.
 func (a *Service) HandleAdminUnlink(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	coupleID := r.PathValue("id")

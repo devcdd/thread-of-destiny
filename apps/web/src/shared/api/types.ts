@@ -7,7 +7,7 @@ export interface IUser {
   color: string | null;
   /** 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   leavingOn?: string | null;
-  /** 상대가 탈퇴해서 연결이 끊기고 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  /** 상대가 탈퇴하거나 운영자가 연결을 끊어서 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   partnerLeftOn?: string | null;
   /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
   birthday?: string | null;

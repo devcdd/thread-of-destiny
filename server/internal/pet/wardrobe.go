@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -337,7 +338,7 @@ func (a *Service) HandlePutPartnerHome(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	if err := checkHomeItems(body.Home, owned); err != nil {
+	if err := checkHomeItems(ctx, a.DB, partner, body.Home, owned); err != nil {
 		return err
 	}
 	if _, err := a.DB.Exec(ctx, `update users set home = $2 where id = $1`, partner, []byte(body.Home)); err != nil {
@@ -346,13 +347,26 @@ func (a *Service) HandlePutPartnerHome(w http.ResponseWriter, r *http.Request) e
 	return httpx.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
 }
 
-// checkHomeItems는 방에 놓으려는 것이 모두 기본값이거나 owned에 있는지 본다.
-func checkHomeItems(home json.RawMessage, owned map[string]bool) error {
+// checkHomeItems는 partner의 방에 놓으려는 것이 모두 기본값이거나 owned에 있거나 지금 놓여 있는 것인지 본다.
+func checkHomeItems(ctx context.Context, q core.Queryer, partner string, home json.RawMessage, owned map[string]bool) error {
 	placed, err := homeItemsOf(home)
 	if err != nil {
 		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
-	if missing := missingItemsOf(placed, owned); len(missing) > 0 {
+	// 예전 상대가 사 줬던 꾸미기가 남은 방도 다른 곳만 고쳐 저장할 수 있게, 지금 놓여 있는 것은 갖고 있지 않아도 둔다.
+	var current json.RawMessage
+	if err := q.QueryRow(ctx, `select home from users where id = $1`, partner).Scan(&current); err != nil {
+		return err
+	}
+	allowed := maps.Clone(owned)
+	if current != nil {
+		if keep, err := homeItemsOf(current); err == nil {
+			for _, id := range keep {
+				allowed[id] = true
+			}
+		}
+	}
+	if missing := missingItemsOf(placed, allowed); len(missing) > 0 {
 		return httpx.Error(http.StatusConflict, "아직 사지 않은 꾸미기가 있어요. 상점에서 먼저 사 주세요")
 	}
 	return nil
@@ -490,7 +504,7 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		}
 	}
 	if places {
-		if err := checkHomeItems(body.Home, owned); err != nil {
+		if err := checkHomeItems(ctx, tx, partner, body.Home, owned); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update users set home = $2 where id = $1`, partner, []byte(body.Home)); err != nil {

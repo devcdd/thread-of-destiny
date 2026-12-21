@@ -288,7 +288,7 @@ export const InviteCreate = ({
       <ProfileLine user={user} />
       {user.partnerLeftOn && (
         <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
-          {formatDayLabel(user.partnerLeftOn)}에 상대와 연결이 끊기고 함께 쓴 기록이 지워졌어요.
+          {formatDayLabel(user.partnerLeftOn)}에 상대와 연결이 끊기고 함께 쓴 기록이 지워졌어요. 연인 키우기는 새 상대와 처음부터 다시 시작해요.
         </p>
       )}
       {joinError && (

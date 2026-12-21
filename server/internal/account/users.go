@@ -255,6 +255,7 @@ type coupleFiles struct {
 }
 
 // DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글, 오늘의 질문 답을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
+// 상대가 탈퇴했든 운영자가 연결을 끊었든 owners의 연인 키우기도 처음 상태로 되돌린다.
 // left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
 func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
 	var files coupleFiles
@@ -283,6 +284,9 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	files.voices, err = media.CollectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
 		where e.user_id::text = any($1) and c.voice_id is not null`, owners))
 	if err != nil {
+		return files, err
+	}
+	if err := resetPets(ctx, tx, owners); err != nil {
 		return files, err
 	}
 	steps := []struct {
