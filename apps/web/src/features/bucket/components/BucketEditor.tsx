@@ -81,6 +81,9 @@ export const BucketEditor = ({
         ? "저장하면 지도에 가보고 싶은 곳 깃발로 꽂혀요. 그 자리에 깃발이 있으면 그 깃발과 이어요."
         : "위치를 빼도 꽂아 둔 깃발은 지도에 남아요.";
 
+  // 서버가 새로 추가하는 음식과 장소가 없던 음식에 갈 곳을 먹으러 갈 곳으로도 넣는다. 지도에서 뽑은 깃발의 자리는 넣지 않는다.
+  const sharesPlace = addsFood && keptPlace !== null && !knownFood?.bucket && !knownFood?.place && !(keptPlace === savedPlace && savedPlace?.hidden);
+
   const fail = () => haptic("error");
   const save = () => {
     if (!canSave) return;
@@ -218,6 +221,7 @@ export const BucketEditor = ({
                       : similarFoods.length > 0
                         ? `먹도감에 비슷한 음식이 있어요: ${similarFoods.map(food => food.name).join(", ")}`
                         : "먹도감에 먹을 음식으로 추가하고 이 버킷리스트와 이어요."}
+                  {sharesPlace && " 갈 곳은 이 음식의 먹으러 갈 곳으로도 넣어요."}
                 </span>
               </label>
             )}

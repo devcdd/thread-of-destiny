@@ -148,10 +148,11 @@ type bucketSaved struct {
 
 // bucketFoodID는 name인 음식을 먹도감에 아직 안 먹은 음식으로 담고 그 id를 준다.
 // 이미 있는 음식이면 담지 않고, 다른 버킷리스트와 잇지 않은 음식일 때만 id를 준다.
-func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string) (id *string, added bool, err error) {
+// place는 버킷리스트의 갈 곳이다. 새로 담는 음식과 장소가 없던 음식에 먹으러 갈 곳으로 넣고, 이미 장소가 있는 음식은 그대로 둔다.
+func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string, place *core.PickedPlace) (id *string, added bool, err error) {
 	var found string
-	err = tx.QueryRow(ctx, `insert into food_items (couple_id, author_id, name) values ($1, $2, $3)
-		on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing returning id::text`, u.CoupleID, u.ID, name).Scan(&found)
+	err = tx.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng) values ($1, $2, $3, $4, $5, $6, $7)
+		on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing returning id::text`, append([]any{u.CoupleID, u.ID, name}, place.Args()...)...).Scan(&found)
 	if err == nil {
 		return &found, true, nil
 	}
@@ -167,7 +168,24 @@ func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string) (id 
 	if err != nil {
 		return nil, false, err
 	}
+	if place != nil {
+		_, err = tx.Exec(ctx, `update food_items set place_label = $2, place_address = $3, place_lat = $4, place_lng = $5, map_hidden = false
+			where id::text = $1 and place_label is null`, append([]any{found}, place.Args()...)...)
+		if err != nil {
+			return nil, false, err
+		}
+	}
 	return &found, false, nil
+}
+
+// shownFlagPlace는 깃발의 이름과 자리를 장소로 준다. 지도에서 뽑은 깃발이면 nil이다.
+func shownFlagPlace(ctx context.Context, tx pgx.Tx, flagID string) (*core.PickedPlace, error) {
+	var p core.PickedPlace
+	err := tx.QueryRow(ctx, `select name, coalesce(address, ''), lat, lng from map_flags where id::text = $1 and not hidden`, flagID).Scan(&p.Label, &p.Address, &p.Lat, &p.Lng)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &p, err
 }
 
 // bucketFlagID는 p에 꽂힌 깃발의 id를 준다. 같은 자리에 다른 버킷리스트와 잇지 않은 깃발이 있으면 그것을 쓰고,
@@ -196,6 +214,7 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlac
 // POST /api/bucket — foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담고 그 음식과 잇는다.
 // 먹도감에 이미 있는 음식이면 새로 담지 않고 foodAdded를 false로 알린다. 그 음식이 다른 버킷리스트와 이어져 있으면 잇지 않는다.
 // place를 같이 보내면 그 자리에 깃발을 꽂고 잇는다. 상대에게는 버킷리스트 알림만 보내고 깃발 알림은 따로 보내지 않는다.
+// foodName과 place를 같이 보내면 그 자리를 음식의 먹으러 갈 곳으로도 넣는다. 이미 장소가 있는 음식은 그대로 둔다.
 func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) error {
 	in, err := readBucketInput(r)
 	if err != nil {
@@ -213,7 +232,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 		foodAdded      *bool
 	)
 	if in.FoodName != nil {
-		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName)
+		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, in.place)
 		if err != nil {
 			return err
 		}
@@ -240,6 +259,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 
 // PUT /api/bucket/{id} — 제목과 카테고리를 고친다. 누가 넣었든 두 사람 모두 고칠 수 있다.
 // place를 보내면 위치를 붙이거나 바꾸고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다.
+// foodName으로 음식을 새로 이을 때는 이 버킷리스트의 갈 곳을 음식의 먹으러 갈 곳으로도 넣는다. 이미 장소가 있는 음식은 그대로 둔다.
 func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) error {
 	in, err := readBucketInput(r)
 	if err != nil {
@@ -267,7 +287,14 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 	)
 	// 이미 이은 음식이 있으면 그대로 둔다. 음식 하나에 버킷리스트 하나만 이어서 바꿔 잇지 않는다.
 	if in.FoodName != nil && linkedFood == nil {
-		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName)
+		place := in.place
+		// place를 안 보냈으면 붙여 둔 위치가 그대로 갈 곳이다. 가기를 끄면 화면이 null을 보내 위치를 뗀다.
+		if !in.placeSent && linkedFlag != nil && slices.Contains(in.Categories, "go") {
+			if place, err = shownFlagPlace(ctx, tx, *linkedFlag); err != nil {
+				return err
+			}
+		}
+		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, place)
 		if err != nil {
 			return err
 		}

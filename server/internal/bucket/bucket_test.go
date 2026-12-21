@@ -232,6 +232,94 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 	}
 }
 
+func TestBucketPlaceGoesToFood(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	placeOf := func(name string) *core.PickedPlace {
+		t.Helper()
+		for _, food := range listedFoods(t, a, partner) {
+			if food.Name == name {
+				return food.Place
+			}
+		}
+		t.Fatalf("먹도감에 %s가 없다", name)
+		return nil
+	}
+	const seongsu = `{"label":"성수 베이커리","address":"서울 성동구","lat":37.5446,"lng":127.0559}`
+
+	code, bread := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"성수동 소금빵 먹기","categories":["eat","go"],"foodName":"소금빵","place":`+seongsu+`}`)
+	if code != http.StatusCreated || bread.Place == nil || bread.Food == nil {
+		t.Fatalf("음식과 깃발을 같이 이어야 한다: %d %+v", code, bread)
+	}
+	if p := placeOf("소금빵"); p == nil || p.Label != "성수 베이커리" || p.Address != "서울 성동구" || p.Lat != 37.5446 || p.Lng != 127.0559 {
+		t.Fatalf("새로 담는 음식에 갈 곳을 먹으러 갈 곳으로 넣어야 한다: %+v", p)
+	}
+
+	if _, err := a.DB.Exec(ctx, `insert into food_items (couple_id, author_id, name, map_hidden) values ($1, $2, '라멘', true)`, me.CoupleID, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, '냉면', '을지면옥', '서울 중구', 37.5667, 126.9912)`, me.CoupleID, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	const fukuoka = `{"label":"이치란 본점","address":"","lat":33.5931,"lng":130.4046}`
+	if code, _ := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"후쿠오카 라멘 먹기","categories":["eat","go"],"foodName":"라멘","place":`+fukuoka+`}`); code != http.StatusCreated {
+		t.Fatalf("담지 못했다: %d", code)
+	}
+	if p := placeOf("라멘"); p == nil || p.Label != "이치란 본점" {
+		t.Fatalf("장소가 없던 음식에는 갈 곳을 넣어야 한다: %+v", p)
+	}
+	var hidden bool
+	if err := a.DB.QueryRow(ctx, `select map_hidden from food_items where name = '라멘'`).Scan(&hidden); err != nil || hidden {
+		t.Fatalf("갈 곳을 넣은 음식은 지도에 보여야 한다: %v %v", hidden, err)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"평양 가서 냉면 먹기","categories":["eat","go"],"foodName":"냉면","place":`+fukuoka+`}`); code != http.StatusCreated {
+		t.Fatalf("담지 못했다: %d", code)
+	}
+	if p := placeOf("냉면"); p == nil || p.Label != "을지면옥" {
+		t.Fatalf("이미 장소가 있는 음식은 바꾸지 않아야 한다: %+v", p)
+	}
+
+	if _, err := a.DB.Exec(ctx, `update food_items set place_label = null, place_address = null, place_lat = null, place_lng = null where name = '소금빵'`); err != nil {
+		t.Fatal(err)
+	}
+	if code, taken := bucketRequest(t, a, partner, http.MethodPost, "", `{"title":"소금빵 맛집 도장깨기","categories":["eat","go"],"foodName":"소금빵","place":`+fukuoka+`}`); code != http.StatusCreated || taken.Food != nil {
+		t.Fatalf("다른 버킷리스트와 이은 음식은 잇지 않아야 한다: %d %+v", code, taken)
+	}
+	if p := placeOf("소금빵"); p != nil {
+		t.Fatalf("잇지 않은 음식에는 갈 곳을 넣지 않아야 한다: %+v", p)
+	}
+
+	_, cake := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"연남동 케이크 먹기","categories":["eat","go"],"place":{"label":"연남 케이크","address":"서울 마포구","lat":37.5627,"lng":126.9255}}`)
+	code, linked := bucketRequest(t, a, partner, http.MethodPut, cake.ID, `{"title":"연남동 케이크 먹기","categories":["eat","go"],"foodName":"케이크"}`)
+	if code != http.StatusOK || linked.Food == nil || linked.Place == nil {
+		t.Fatalf("고칠 때도 음식을 이어야 한다: %d %+v", code, linked)
+	}
+	if p := placeOf("케이크"); p == nil || p.Label != "연남 케이크" || p.Lat != 37.5627 {
+		t.Fatalf("place를 안 보내고 음식을 이으면 붙여 둔 위치를 먹으러 갈 곳으로 넣어야 한다: %+v", p)
+	}
+
+	_, pasta := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"파스타 먹기","categories":["eat","go"],"place":{"label":"파스타집","address":"","lat":37.51,"lng":127.01}}`)
+	if code, _ := bucketRequest(t, a, me, http.MethodPut, pasta.ID, `{"title":"파스타 먹기","categories":["eat"],"foodName":"파스타","place":null}`); code != http.StatusOK {
+		t.Fatalf("고치지 못했다: %d", code)
+	}
+	if p := placeOf("파스타"); p != nil {
+		t.Fatalf("위치를 떼면서 이은 음식에는 장소를 넣지 않아야 한다: %+v", p)
+	}
+
+	_, pizza := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"피자 먹기","categories":["eat","go"],"place":{"label":"피자집","address":"","lat":37.52,"lng":127.02}}`)
+	if _, err := a.DB.Exec(ctx, `update map_flags set hidden = true where id::text = $1`, pizza.Place.FlagID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPut, pizza.ID, `{"title":"피자 먹기","categories":["eat","go"],"foodName":"피자"}`); code != http.StatusOK {
+		t.Fatalf("고치지 못했다: %d", code)
+	}
+	if p := placeOf("피자"); p != nil {
+		t.Fatalf("지도에서 뽑은 깃발의 자리는 음식에 넣지 않아야 한다: %+v", p)
+	}
+}
+
 func TestBucketPlaceFailsWhenFlagsAreFull(t *testing.T) {
 	a := newDBApp(t)
 	me, _ := newTestCouple(t, a)
