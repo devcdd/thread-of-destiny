@@ -3,7 +3,7 @@ import type { IPhoto } from "@/features/diary/api";
 import type { TDraftPhotos } from "@/features/diary/draftPhotos";
 import { haptic } from "@/shared/lib/haptics";
 import { HEIC_ACCEPT, heicToJpeg, isHeicFile } from "@/shared/lib/heic";
-import { isSuperPremium } from "@/shared/lib/premium";
+import { hasPremiumLevel } from "@/shared/lib/premium";
 import { shrinkPhoto, SUPER_PHOTO } from "@/shared/lib/resizePhoto";
 import { useMe } from "@/features/account/queries";
 import { ImageViewer, type IViewerImage } from "@/shared/ui/ImageViewer";
@@ -70,7 +70,7 @@ export const PhotoPicker = ({
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [converting, setConverting] = useState(false);
-  const isSuper = isSuperPremium(useMe().data?.user);
+  const isSuper = hasPremiumLevel(useMe().data?.user, "super");
   const max = isSuper ? SUPER_PHOTOS_PER_ENTRY : PHOTOS_PER_ENTRY;
   const kept = existing.filter(photo => !removedIds.includes(photo.id));
   const count = kept.length + drafts.tiles.length;

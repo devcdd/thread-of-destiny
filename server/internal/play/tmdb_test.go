@@ -43,9 +43,9 @@ func withFakeTMDB(t *testing.T, a *Service, key string) *[]*http.Request {
 	return &searches
 }
 
-func makeSuperPremium(t *testing.T, a *Service, u core.User, tier string) core.User {
+func withPremiumLevel(t *testing.T, a *Service, u core.User, level core.PremiumLevel) core.User {
 	t.Helper()
-	if _, err := a.DB.Exec(context.Background(), `update users set premium_tier = $2, premium_since = now() where id = $1`, u.ID, tier); err != nil {
+	if _, err := a.DB.Exec(context.Background(), `update users set premium_level = $2, premium_since = now() where id = $1`, u.ID, string(level)); err != nil {
 		t.Fatal(err)
 	}
 	u, err := a.GetUser(context.Background(), u.ID)
@@ -59,18 +59,18 @@ func TestSearchMoviesOnlySuperPremium(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
 	searches := withFakeTMDB(t, a, "v3-key")
-	premium := makeSuperPremium(t, a, partner, core.TierPremium)
+	premium := withPremiumLevel(t, a, partner, core.LevelPremium)
 
 	for _, u := range []core.User{me, premium} {
 		if rec := call(t, a.HandleSearchMovies, u, http.MethodGet, "/api/plays/movies?q=호프", "", nil); rec.Code != http.StatusForbidden {
-			t.Fatalf("슈퍼 프리미엄이 아니면 막아야 합니다(%v): %d", u.PremiumTier, rec.Code)
+			t.Fatalf("슈퍼 프리미엄이 아니면 막아야 합니다(%v): %d", u.PremiumLevel, rec.Code)
 		}
 	}
 	if len(*searches) != 0 {
 		t.Fatal("막은 요청이 TMDB까지 갔습니다")
 	}
 
-	super := makeSuperPremium(t, a, me, core.TierSuper)
+	super := withPremiumLevel(t, a, me, core.LevelSuper)
 	rec := call(t, a.HandleSearchMovies, super, http.MethodGet, "/api/plays/movies?q=+호프+", "", nil)
 	movies := decode[struct{ Movies []Movie }](t, rec).Movies
 	if rec.Code != http.StatusOK || len(movies) != 3 {
@@ -114,7 +114,7 @@ func TestPutPlayTMDBPoster(t *testing.T) {
 	if rec := call(t, a.HandlePutPlayTMDBPoster, partner, http.MethodPost, target, created.ID, strings.NewReader(`{"posterPath":"/hope.jpg"}`)); rec.Code != http.StatusForbidden {
 		t.Fatalf("슈퍼 프리미엄이 아니면 막아야 합니다: %d", rec.Code)
 	}
-	super := makeSuperPremium(t, a, me, core.TierSuper)
+	super := withPremiumLevel(t, a, me, core.LevelSuper)
 	for _, path := range []string{"https://evil.example/x.jpg", "/../hope.jpg", "/hope.jpg?x=1"} {
 		if rec := call(t, a.HandlePutPlayTMDBPoster, super, http.MethodPost, target, created.ID, strings.NewReader(`{"posterPath":"`+path+`"}`)); rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s는 막아야 합니다: %d", path, rec.Code)
@@ -130,7 +130,7 @@ func TestPutPlayTMDBPoster(t *testing.T) {
 	}
 
 	stranger, _ := newTestCouple(t, a)
-	stranger = makeSuperPremium(t, a, stranger, core.TierSuper)
+	stranger = withPremiumLevel(t, a, stranger, core.LevelSuper)
 	if rec := call(t, a.HandlePutPlayTMDBPoster, stranger, http.MethodPost, target, created.ID, strings.NewReader(`{"posterPath":"/hope.jpg"}`)); rec.Code != http.StatusNotFound {
 		t.Fatalf("다른 커플의 기록에는 넣지 못해야 합니다: %d", rec.Code)
 	}

@@ -22,17 +22,17 @@ func TestSeedStartsMaleAsSuperPremium(t *testing.T) {
 	if err := a.Seed(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	tierOf := func(key string) *string {
-		var tier *string
-		if err := a.DB.QueryRow(ctx, `select premium_tier from users where dev_key = $1`, key).Scan(&tier); err != nil {
+	levelOf := func(key string) string {
+		var level string
+		if err := a.DB.QueryRow(ctx, `select premium_level from users where dev_key = $1`, key).Scan(&level); err != nil {
 			t.Fatal(err)
 		}
-		return tier
+		return level
 	}
-	if tier := tierOf("male"); tier == nil || *tier != "super" {
-		t.Fatalf("도윤은 슈퍼 프리미엄으로 시작해야 한다: %v", tier)
+	if level := levelOf("male"); level != "super" {
+		t.Fatalf("도윤은 슈퍼 프리미엄으로 시작해야 한다: %v", level)
 	}
-	if tier := tierOf("female"); tier != nil {
-		t.Fatalf("서연은 등급 없이 시작해야 한다: %v", *tier)
+	if level := levelOf("female"); level != "general" {
+		t.Fatalf("서연은 일반 등급으로 시작해야 한다: %v", level)
 	}
 }

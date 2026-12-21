@@ -27,7 +27,7 @@ func TestPhotoLimitAndGradeFollowTier(t *testing.T) {
 	if _, err := a.DB.Exec(ctx, `update couples set started_on = $2 where id = $1`, *me.CoupleID, today.AddDate(0, 0, -10)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.DB.Exec(ctx, `update users set premium_tier = $2, premium_since = now() where id = $1`, partner.ID, core.TierSuper); err != nil {
+	if _, err := a.DB.Exec(ctx, `update users set premium_level = $2, premium_since = now() where id = $1`, partner.ID, string(core.LevelSuper)); err != nil {
 		t.Fatal(err)
 	}
 	partner, err := a.GetUser(ctx, partner.ID)

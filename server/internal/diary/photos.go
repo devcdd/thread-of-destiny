@@ -21,7 +21,7 @@ const (
 )
 
 func photosPerEntry(u core.User) int {
-	if u.IsSuperPremium() {
+	if u.PremiumLevel.AtLeast(core.LevelSuper) {
 		return SuperPhotosPerEntry
 	}
 	return PhotosPerEntry
@@ -29,7 +29,7 @@ func photosPerEntry(u core.User) int {
 
 // photoGrade는 올린 사람의 등급에 맞는 본 사진 크기와 품질이다. 올릴 때 정해지고 등급이 바뀌어도 올려 둔 사진은 그대로다.
 func photoGrade(u core.User) imaging.Grade {
-	if u.IsSuperPremium() {
+	if u.PremiumLevel.AtLeast(core.LevelSuper) {
 		return imaging.GradeSuper
 	}
 	return imaging.GradeFull

@@ -78,10 +78,10 @@ type adminUser struct {
 	ExtraPasses int `json:"extraPasses"`
 	// 지금 남은 실타래
 	Points int `json:"points"`
-	// 프리미엄 등급과 그 등급으로 바꾼 때. 프리미엄이 아니면 둘 다 null이다.
-	PremiumTier  *string       `json:"premiumTier"`
-	PremiumSince *time.Time    `json:"premiumSince"`
-	Activity     adminActivity `json:"activity"`
+	// 등급과 그 등급으로 바꾼 때. 일반 등급이면 바꾼 때는 null이다.
+	PremiumLevel core.PremiumLevel `json:"premiumLevel"`
+	PremiumSince *time.Time        `json:"premiumSince"`
+	Activity     adminActivity     `json:"activity"`
 }
 
 // GET /api/admin/users — 최근 가입한 순서로 모두 돌려준다. 사용자가 적어서 검색과 정렬은 화면이 한다.
@@ -107,7 +107,7 @@ func (a *Service) HandleAdminUsers(w http.ResponseWriter, r *http.Request) error
 			(select count(*) from questions q where q.author_id = u.id),
 			(select count(*) from schedules s where s.author_id = u.id),
 			`+core.PointsExpr("u.id")+`,
-			u.premium_tier, u.premium_since
+			u.premium_level, u.premium_since
 		from users u
 		left join couples c on c.id = u.couple_id
 		left join users p on p.couple_id = u.couple_id and p.id <> u.id
@@ -127,7 +127,7 @@ func (a *Service) HandleAdminUsers(w http.ResponseWriter, r *http.Request) error
 		)
 		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.Providers, &u.CreatedAt, &u.LastActive,
 			&u.CoupleID, &startedOn, &u.Partner, &requestedAt, &used, &u.ExtraPasses,
-			&u.Activity.Entries, &u.Activity.Photos, &u.Activity.Comments, &u.Activity.Questions, &u.Activity.Schedules, &u.Points, &u.PremiumTier, &u.PremiumSince); err != nil {
+			&u.Activity.Entries, &u.Activity.Photos, &u.Activity.Comments, &u.Activity.Questions, &u.Activity.Schedules, &u.Points, &u.PremiumLevel, &u.PremiumSince); err != nil {
 			return err
 		}
 		if startedOn != nil {
@@ -419,36 +419,32 @@ func (a *Service) HandleAdminPurge(w http.ResponseWriter, r *http.Request) error
 	return httpx.NoContent(w)
 }
 
-var tierLabels = map[string]string{core.TierPremium: "프리미엄", core.TierSuper: "슈퍼 프리미엄"}
+var levelLabels = map[core.PremiumLevel]string{core.LevelGeneral: "일반", core.LevelPremium: "프리미엄", core.LevelSuper: "슈퍼 프리미엄"}
 
-// PUT /api/admin/users/{id}/premium — 프리미엄 등급을 바꾼다. tier가 null이면 푼다. 같은 등급을 다시 정하면 바꾼 때를 그대로 둔다.
+// PUT /api/admin/users/{id}/premium — 등급을 바꾼다. 같은 등급을 다시 정하면 바꾼 때를 그대로 두고, 일반으로 돌리면 바꾼 때를 비운다.
 func (a *Service) HandleAdminSetPremium(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Tier *string `json:"tier"`
+		Level core.PremiumLevel `json:"level"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
 	}
-	if body.Tier != nil && !core.ValidTier(*body.Tier) {
-		return httpx.Error(http.StatusBadRequest, "등급은 premium이나 super로 주세요")
+	if !core.ValidPremiumLevel(body.Level) {
+		return httpx.Error(http.StatusBadRequest, "등급은 general, premium, super 가운데 하나로 주세요")
 	}
 	id := r.PathValue("id")
 	var coupleID *string
 	err := a.DB.QueryRow(r.Context(), `
-		update users set premium_tier = $2,
-			premium_since = case when $2::text is null then null when premium_tier is not distinct from $2 then premium_since else now() end
+		update users set premium_level = $2,
+			premium_since = case when $2 = 'general' then null when premium_level = $2 then premium_since else now() end
 		where id::text = $1
-		returning couple_id::text`, id, body.Tier).Scan(&coupleID)
+		returning couple_id::text`, id, string(body.Level)).Scan(&coupleID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Error(http.StatusNotFound, "사용자를 찾지 못했습니다")
 	} else if err != nil {
 		return err
 	}
-	detail := "해제"
-	if body.Tier != nil {
-		detail = tierLabels[*body.Tier]
-	}
-	a.LogAdminAction(r, "premium", id, detail)
+	a.LogAdminAction(r, "premium", id, levelLabels[body.Level])
 	if coupleID != nil {
 		a.Changes.Bump(*coupleID, "", a.Now(), core.AreaMe)
 	}

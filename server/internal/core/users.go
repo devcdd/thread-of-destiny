@@ -20,31 +20,37 @@ type User struct {
 	// 상대가 탈퇴해서 연결이 풀린 날(YYYY-MM-DD). 없으면 null이다. 새 상대와 이어지면 null로 돌아간다.
 	PartnerLeftOn *string `json:"partnerLeftOn"`
 	// 생일(YYYY-MM-DD). 등록하지 않았으면 null이다.
-	Birthday *string `json:"birthday"`
-	// 프리미엄 등급(TierPremium, TierSuper). 프리미엄이 아니면 null이다.
-	PremiumTier *string `json:"premiumTier"`
+	Birthday     *string      `json:"birthday"`
+	PremiumLevel PremiumLevel `json:"premiumLevel"`
 	// 개발 로그인 더미 사용자의 키(male, female, solo1, solo2). 진짜 사용자는 null이다.
 	DevKey *string `json:"-"`
 }
 
+// PremiumLevel은 어드민이 사람마다 정하는 등급이다. 따로 정하지 않은 사람은 LevelGeneral이다.
+type PremiumLevel string
+
 const (
-	TierPremium = "premium"
-	TierSuper   = "super"
+	LevelGeneral PremiumLevel = "general"
+	LevelPremium PremiumLevel = "premium"
+	LevelSuper   PremiumLevel = "super"
 )
 
-func ValidTier(tier string) bool { return tier == TierPremium || tier == TierSuper }
+var premiumRanks = map[PremiumLevel]int{LevelGeneral: 0, LevelPremium: 1, LevelSuper: 2}
 
-// IsPremium은 슈퍼 프리미엄도 참이다. 슈퍼 프리미엄은 프리미엄 기능을 모두 쓴다.
-func (u User) IsPremium() bool { return u.PremiumTier != nil && ValidTier(*u.PremiumTier) }
+func ValidPremiumLevel(level PremiumLevel) bool {
+	_, ok := premiumRanks[level]
+	return ok
+}
 
-func (u User) IsSuperPremium() bool { return u.PremiumTier != nil && *u.PremiumTier == TierSuper }
+// AtLeast는 이 등급으로 min 등급의 기능을 쓸 수 있는지 본다. 윗 등급은 아랫 등급의 기능을 모두 쓴다.
+func (l PremiumLevel) AtLeast(min PremiumLevel) bool { return premiumRanks[l] >= premiumRanks[min] }
 
 // avatarURLExpr는 이미지가 있을 때만 경로를 만든다. v에 밀리초를 넣어 이미지를 바꿀 때마다 주소가 달라지므로
 // account.HandleGetAvatar가 immutable 캐시를 걸 수 있다.
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_tier, dev_key`
+const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_level, dev_key`
 
 func ScanUser(row pgx.Row) (User, error) {
 	var (
@@ -53,7 +59,7 @@ func ScanUser(row pgx.Row) (User, error) {
 		partnerLeft *time.Time
 		birthday    *time.Time
 	)
-	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday, &u.PremiumTier, &u.DevKey)
+	err := row.Scan(&u.ID, &u.Nickname, &u.Color, &u.CoupleID, &u.AvatarURL, &requestedAt, &partnerLeft, &birthday, &u.PremiumLevel, &u.DevKey)
 	if requestedAt != nil {
 		u.LeavingOn = new(LeavingOn(*requestedAt))
 	}

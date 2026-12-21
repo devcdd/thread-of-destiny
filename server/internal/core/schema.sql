@@ -777,7 +777,15 @@ create table if not exists special_days (
     check ((source_name is null) = (month is not null and day is not null))
 );
 
--- 프리미엄 등급과 그 등급으로 바꾼 때. 어드민이 사람마다 정하고, 비어 있으면 프리미엄이 아니다.
--- super(슈퍼 프리미엄)는 premium의 윗 등급이라 프리미엄 기능도 모두 쓴다(User.IsPremium).
-alter table users add column if not exists premium_tier text check (premium_tier in ('premium', 'super'));
+-- 등급과 일반이 아닌 등급으로 바꾼 때. 어드민이 사람마다 정하고 기본은 general이다.
+-- general < premium < super 순서고 윗 등급은 아랫 등급의 기능을 모두 쓴다(PremiumLevel.AtLeast).
+alter table users add column if not exists premium_level text not null default 'general' check (premium_level in ('general', 'premium', 'super'));
 alter table users add column if not exists premium_since timestamptz;
+-- 예전에는 premium_tier에 premium이나 super를 넣고 일반은 비워 뒀다.
+do $$
+begin
+    if exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'premium_tier') then
+        update users set premium_level = premium_tier where premium_tier is not null;
+        alter table users drop column premium_tier;
+    end if;
+end $$;

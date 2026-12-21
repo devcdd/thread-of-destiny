@@ -13,7 +13,7 @@ import {
   useGrantUserPointsMutation,
 } from "@/features/admin/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
-import type { TPremiumTier } from "@/shared/api/types";
+import type { TPremiumLevel } from "@/shared/api/types";
 import { AdminActionLog } from "./AdminActionLog";
 import { AdminPatchNotes } from "./AdminPatchNotes";
 import { AdminSpecialDays } from "./AdminSpecialDays";
@@ -29,7 +29,7 @@ const goBack = goBackOr("/settings");
 
 const PROVIDER_LABELS: Record<TAdminProvider, string> = { apple: "애플", kakao: "카카오", email: "이메일", dev: "개발용" };
 
-const TIER_LABELS: Record<TPremiumTier, string> = { premium: "프리미엄", super: "슈퍼 프리미엄" };
+const LEVEL_LABELS: Record<TPremiumLevel, string> = { general: "일반", premium: "프리미엄", super: "슈퍼 프리미엄" };
 
 const SUMMARY_TILES: { key: keyof IAdminSummary; label: string }[] = [
   { key: "users", label: "전체 가입자" },
@@ -316,14 +316,14 @@ const UserGroupCard = ({ members, onGrant, onTask }: { members: IAdminUser[]; on
 const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask) => void }) => {
   const { activity } = user;
   const [isGrantingPoints, setIsGrantingPoints] = useState(false);
-  const [isSettingTier, setIsSettingTier] = useState(false);
+  const [isSettingLevel, setIsSettingLevel] = useState(false);
   return (
     <div className="min-w-0">
       <p className="text-[0.95rem] font-bold">
         {user.nickname || <span className="text-muted">(닉네임 없음)</span>}
-        {user.premiumTier && (
+        {user.premiumLevel && user.premiumLevel !== "general" && (
           <span className="ml-1.5 rounded-full border border-thread/40 px-2 py-0.5 align-middle text-[0.7rem] font-bold text-thread">
-            {TIER_LABELS[user.premiumTier]}
+            {LEVEL_LABELS[user.premiumLevel]}
           </span>
         )}
       </p>
@@ -357,11 +357,11 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
             <dd className="tabular-nums">{user.points.toLocaleString("ko-KR")}개</dd>
           </>
         )}
-        {user.premiumTier && user.premiumSince && (
+        {user.premiumLevel && user.premiumSince && (
           <>
             <dt className="text-muted">등급</dt>
             <dd>
-              {TIER_LABELS[user.premiumTier]} · {formatDateTime(user.premiumSince)}부터
+              {LEVEL_LABELS[user.premiumLevel]} · {formatDateTime(user.premiumSince)}부터
             </dd>
           </>
         )}
@@ -372,7 +372,7 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
       </dl>
       <p className="mt-1.5 truncate font-mono text-[0.7rem] text-muted/70 select-all">{user.id}</p>
       {isGrantingPoints && <PointsModal user={user} onClose={() => setIsGrantingPoints(false)} />}
-      {isSettingTier && <PremiumModal user={user} onClose={() => setIsSettingTier(false)} />}
+      {isSettingLevel && <PremiumModal user={user} onClose={() => setIsSettingLevel(false)} />}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {user.leavingOn && (
           <>
@@ -389,8 +389,8 @@ const UserInfo = ({ user, onTask }: { user: IAdminUser; onTask: (task: TUserTask
             실타래 주기
           </Button>
         )}
-        {user.premiumTier !== undefined && (
-          <Button size="sm" onClick={() => setIsSettingTier(true)}>
+        {user.premiumLevel !== undefined && (
+          <Button size="sm" onClick={() => setIsSettingLevel(true)}>
             등급 바꾸기
           </Button>
         )}
@@ -530,29 +530,23 @@ const PointsModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void 
   );
 };
 
-type TTierChoice = TPremiumTier | "none";
-
-const TIER_CHOICES: { id: TTierChoice; label: string }[] = [
-  { id: "none", label: "일반" },
-  { id: "premium", label: TIER_LABELS.premium },
-  { id: "super", label: TIER_LABELS.super },
-];
+const LEVEL_CHOICES = (["general", "premium", "super"] as const).map(id => ({ id, label: LEVEL_LABELS[id] }));
 
 /** 한 사람의 프리미엄 등급을 바꾼다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓴다 */
 const PremiumModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void }) => {
   const toast = useToast();
   const setPremium = useAdminSetUserPremiumMutation();
-  const current: TTierChoice = user.premiumTier ?? "none";
-  const [choice, setChoice] = useState<TTierChoice>(current);
+  const current = user.premiumLevel ?? "general";
+  const [choice, setChoice] = useState<TPremiumLevel>(current);
   const name = nameOf(user);
-  const label = TIER_CHOICES.find(option => option.id === choice)!.label;
+  const label = LEVEL_LABELS[choice];
 
   const submit = () =>
     setPremium.mutate(
-      { userId: user.id, tier: choice === "none" ? null : choice },
+      { userId: user.id, level: choice },
       {
         onSuccess: () => {
-          toast(choice === "none" ? `${name}의 프리미엄을 풀었어요` : `${josa(name, "을", "를")} ${label}으로 바꿨어요`);
+          toast(`${josa(name, "을", "를")} ${label}으로 바꿨어요`);
           onClose();
         },
       },
@@ -564,7 +558,7 @@ const PremiumModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void
         {name}의 등급을 바꿉니다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓸 수 있고, 상대의 등급은 바뀌지 않습니다.
       </p>
       <div className="mt-4 flex">
-        <Segmented options={TIER_CHOICES} value={choice} onChange={setChoice} />
+        <Segmented options={LEVEL_CHOICES} value={choice} onChange={setChoice} />
       </div>
       {setPremium.error && <p className="mt-3 text-[0.85rem] text-thread">{setPremium.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2">

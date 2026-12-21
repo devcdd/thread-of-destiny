@@ -30,7 +30,7 @@ import { useMovieSearch, usePlays } from "@/features/plays/queries";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
 import { PlayCategorySelect } from "./PlayCategorySelect";
 import { SeenFilterSelect } from "./SeenFilterSelect";
-import { isSuperPremium } from "@/shared/lib/premium";
+import { hasPremiumLevel } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
@@ -177,7 +177,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
         />
       )}
       {editing !== undefined && (
-        <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={isSuperPremium(me.user)} onClose={() => setEditing(undefined)} />
+        <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={hasPremiumLevel(me.user, "super")} onClose={() => setEditing(undefined)} />
       )}
     </main>
   );

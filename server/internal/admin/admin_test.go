@@ -148,36 +148,38 @@ func TestAdminSetPremium(t *testing.T) {
 		return at
 	}
 
-	if code := set(`{"tier":"gold"}`); code != http.StatusBadRequest {
-		t.Fatalf("없는 등급은 400이어야 합니다: %d", code)
+	for _, body := range []string{`{"level":"gold"}`, `{"level":null}`, `{}`} {
+		if code := set(body); code != http.StatusBadRequest {
+			t.Fatalf("없는 등급은 400이어야 합니다(%s): %d", body, code)
+		}
 	}
-	if code := set(`{"tier":"super"}`); code != http.StatusNoContent {
+	if code := set(`{"level":"super"}`); code != http.StatusNoContent {
 		t.Fatalf("슈퍼 프리미엄 지정: %d", code)
 	}
 	u, err := a.GetUser(ctx, target.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !u.IsSuperPremium() || !u.IsPremium() {
-		t.Fatalf("슈퍼 프리미엄은 프리미엄 기능도 써야 합니다: %v", u.PremiumTier)
+	if !u.PremiumLevel.AtLeast(core.LevelSuper) || !u.PremiumLevel.AtLeast(core.LevelPremium) {
+		t.Fatalf("슈퍼 프리미엄은 프리미엄 기능도 써야 합니다: %v", u.PremiumLevel)
 	}
 	first := since()
-	set(`{"tier":"super"}`)
+	set(`{"level":"super"}`)
 	if again := since(); again == nil || !again.Equal(*first) {
 		t.Fatalf("같은 등급을 다시 정하면 바꾼 때를 지켜야 합니다: %v → %v", first, again)
 	}
 
-	set(`{"tier":"premium"}`)
-	if u, _ = a.GetUser(ctx, target.ID); !u.IsPremium() || u.IsSuperPremium() {
-		t.Fatalf("프리미엄은 슈퍼 프리미엄 기능을 쓰지 못해야 합니다: %v", u.PremiumTier)
+	set(`{"level":"premium"}`)
+	if u, _ = a.GetUser(ctx, target.ID); !u.PremiumLevel.AtLeast(core.LevelPremium) || u.PremiumLevel.AtLeast(core.LevelSuper) {
+		t.Fatalf("프리미엄은 슈퍼 프리미엄 기능을 쓰지 못해야 합니다: %v", u.PremiumLevel)
 	}
 
-	set(`{"tier":null}`)
-	if u, _ = a.GetUser(ctx, target.ID); u.IsPremium() || since() != nil {
-		t.Fatalf("풀면 등급과 바꾼 때가 비어야 합니다: %v", u.PremiumTier)
+	set(`{"level":"general"}`)
+	if u, _ = a.GetUser(ctx, target.ID); u.PremiumLevel != core.LevelGeneral || since() != nil {
+		t.Fatalf("일반으로 돌리면 바꾼 때가 비어야 합니다: %v", u.PremiumLevel)
 	}
 
-	req := httptest.NewRequest(http.MethodPut, "/api/admin/users/00000000-0000-0000-0000-000000000000/premium", strings.NewReader(`{"tier":"premium"}`))
+	req := httptest.NewRequest(http.MethodPut, "/api/admin/users/00000000-0000-0000-0000-000000000000/premium", strings.NewReader(`{"level":"premium"}`))
 	req.SetPathValue("id", "00000000-0000-0000-0000-000000000000")
 	rec := httptest.NewRecorder()
 	httpx.Handler(a.HandleAdminSetPremium).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, admin)))

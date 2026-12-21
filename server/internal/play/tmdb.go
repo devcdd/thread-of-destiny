@@ -57,7 +57,7 @@ type Movie struct {
 }
 
 func requireSuperPremium(r *http.Request) error {
-	if !core.CurrentUser(r).IsSuperPremium() {
+	if !core.CurrentUser(r).PremiumLevel.AtLeast(core.LevelSuper) {
 		return errSuperOnly
 	}
 	return nil
