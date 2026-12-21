@@ -1,18 +1,20 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
 import { onColorOf } from "@/shared/lib/colors";
-import { formatDayLabel, formatTime } from "@/shared/lib/dates";
+import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
-import { chatLayoutOf } from "@/features/questions/chatLayout";
+import { MESSAGE_MAX_LENGTH } from "@/features/questions/api";
+import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { Button, cx, smoothScroll, usePinnedScreen } from "@/shared/ui/ui";
+import { Button, cx, PencilIcon, smoothScroll, TAP_AREA, usePinnedScreen } from "@/shared/ui/ui";
+import { MessageEditDialog } from "./MessageEditDialog";
 
 // 창 대신 메시지 목록만 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 입력 막대는 키보드 바로 위에 남는다.
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
@@ -39,6 +41,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
   const question = isGone ? undefined : questionQuery.data;
   const sendMutation = useAddQuestionMessageMutation();
   const [text, setText] = useDraft(`chat.${id}`);
+  const [editingId, setEditingId] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const lastCountRef = useRef(0);
   const isKeyboardOpen = useKeyboardOpen();
@@ -79,6 +82,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
 
   const colorOf = (authorId: string) => (authorId === user.id ? colors.mine : colors.partner);
   const layout = chatLayoutOf(question?.messages ?? []);
+  const editingMessage = question?.messages.find(message => message.id === editingId);
 
   return (
     <main className={PINNED_MAIN}>
@@ -96,6 +100,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
           {question?.messages.map((message, index) => {
             const isMine = message.authorId === user.id;
             const { day, showTime } = layout[index]!;
+            const meta = messageMetaOf(message, showTime);
             return (
               <Fragment key={message.id}>
                 {day && (
@@ -106,13 +111,25 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
                   </li>
                 )}
                 <li className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
-                  <p
-                    className="max-w-[80%] rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
-                    style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
-                  >
-                    {message.body}
-                  </p>
-                  {showTime && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{formatTime(message.createdAt)}</span>}
+                  <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
+                    {isMine && (
+                      <button
+                        type="button"
+                        aria-label="메시지 수정하기"
+                        onClick={() => setEditingId(message.id)}
+                        className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-muted/70 hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
+                      >
+                        <PencilIcon className="size-3.5" />
+                      </button>
+                    )}
+                    <p
+                      className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
+                      style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
+                    >
+                      {message.body}
+                    </p>
+                  </div>
+                  {meta && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{meta}</span>}
                 </li>
               </Fragment>
             );
@@ -132,7 +149,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
           <div className="mx-auto flex max-w-3xl gap-1.5 sm:px-6">
             <input
               value={text}
-              maxLength={500}
+              maxLength={MESSAGE_MAX_LENGTH}
               enterKeyHint="send"
               placeholder="대화 남기기"
               aria-label="대화 남기기"
@@ -145,6 +162,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
           </div>
         </form>
       )}
+      {editingMessage && <MessageEditDialog questionId={id} message={editingMessage} onClose={() => setEditingId(undefined)} />}
     </main>
   );
 };

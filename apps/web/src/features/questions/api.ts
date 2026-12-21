@@ -23,6 +23,18 @@ export interface IQuestionSummary {
   matched?: boolean | null;
 }
 
+/** 서버의 messageMaxRunes와 맞춘다 */
+export const MESSAGE_MAX_LENGTH = 500;
+
+export interface IQuestionMessage {
+  id: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  /** 보낸 뒤 내용을 수정한 때. 예전 서버는 보내지 않는다 */
+  editedAt?: string | null;
+}
+
 export interface IQuestionAnswer {
   optionId: string | null;
   body: string | null;
@@ -39,7 +51,7 @@ export interface IQuestion extends IQuestionSummary {
   /** 내가 만든 질문이고 상대가 아직 답하지 않았으면 고치거나 지울 수 있다 */
   canEdit: boolean;
   myPokeAt: string | null;
-  messages: { id: string; authorId: string; body: string; createdAt: string }[];
+  messages: IQuestionMessage[];
 }
 
 export const listQuestions = (q: string, archived = false) =>
@@ -66,6 +78,10 @@ export const addQuestionOption = (id: string, label: string) =>
 
 export const addQuestionMessage = (id: string, body: string) =>
   request<IQuestion>(`/api/questions/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) });
+
+/** 내가 보낸 메시지만 수정한다. 상대에게 다시 알리지 않는다 */
+export const updateQuestionMessage = (id: string, messageId: string, body: string) =>
+  request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "PUT", body: JSON.stringify({ body }) });
 
 export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });
 

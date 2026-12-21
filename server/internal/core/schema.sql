@@ -501,6 +501,9 @@ with first_run as (
 update users set push_muted = array_append(push_muted, 'chat')
 where exists (select 1 from first_run) and 'comment' = any(push_muted) and not ('chat' = any(push_muted));
 
+-- 소곤소곤 질문 대화의 메시지를 수정한 때. 수정한 적이 없으면 null이다.
+alter table question_messages add column if not exists edited_at timestamptz;
+
 -- 실타래(선물을 사는 재화, 코드와 API에서는 points). 쌓이거나 빠진 일을 한 줄씩 둔다.
 -- reason이 entry면 그날(day) 처음 남긴 끄적끄적으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.

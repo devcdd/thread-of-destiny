@@ -9,6 +9,7 @@ import {
   pinQuestion,
   pokeQuestion,
   updateQuestion,
+  updateQuestionMessage,
   type IQuestion,
 } from "./api";
 import { ApiError } from "@/shared/api/client";
@@ -47,6 +48,9 @@ export const useCreateQuestionMutation = () => {
 
 export const useAddQuestionMessageMutation = () =>
   useQuestionActionMutation(({ id, body }: { id: string; body: string }) => addQuestionMessage(id, body));
+
+export const useUpdateQuestionMessageMutation = () =>
+  useQuestionActionMutation(({ id, messageId, body }: { id: string; messageId: string; body: string }) => updateQuestionMessage(id, messageId, body));
 
 export const useAnswerQuestionMutation = () =>
   useQuestionActionMutation(({ id, answer }: { id: string; answer: Parameters<typeof answerQuestion>[1] }) => answerQuestion(id, answer));

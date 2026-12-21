@@ -23,8 +23,15 @@ func newTestCouple(t *testing.T, a *Service) (core.User, core.User) {
 // call은 u로 로그인한 요청을 h에 보낸다. id가 있으면 경로의 {id}로 넣는다. 답이 질문이면 풀어서 준다.
 func call(t *testing.T, h httpx.Handler, u core.User, method, id, body string) (int, questionDetail) {
 	t.Helper()
-	r := httptest.NewRequest(method, "/api/questions/"+id, strings.NewReader(body))
-	r.SetPathValue("id", id)
+	return callPath(t, h, u, method, map[string]string{"id": id}, body)
+}
+
+func callPath(t *testing.T, h httpx.Handler, u core.User, method string, path map[string]string, body string) (int, questionDetail) {
+	t.Helper()
+	r := httptest.NewRequest(method, "/api/questions/"+path["id"], strings.NewReader(body))
+	for name, value := range path {
+		r.SetPathValue(name, value)
+	}
 	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)

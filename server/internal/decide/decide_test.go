@@ -184,3 +184,65 @@ func TestMatchedAnswersAndChatAfterReveal(t *testing.T) {
 		t.Fatal("직접 쓰기 질문은 같은지 알리지 않아야 한다")
 	}
 }
+
+func inboxCount(t *testing.T, a *Service, u core.User) int {
+	t.Helper()
+	a.Notifying.Wait()
+	var n int
+	if err := a.DB.QueryRow(context.Background(), `select count(*) from inbox_items where user_id = $1`, u.ID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestUpdateQuestionMessage(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	edit := func(u core.User, questionID, messageID, body string) (int, questionDetail) {
+		t.Helper()
+		return callPath(t, a.HandleUpdateQuestionMessage, u, http.MethodPut, map[string]string{"id": questionID, "messageId": messageID}, body)
+	}
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	_, sent := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"바다 가쟈"}`)
+	if len(sent.Messages) != 1 || sent.Messages[0].EditedAt != nil {
+		t.Fatalf("보낸 메시지에는 수정한 때가 없어야 한다: %+v", sent.Messages)
+	}
+	message := sent.Messages[0]
+	notified := inboxCount(t, a, partner)
+
+	if code, same := edit(me, q.ID, message.ID, `{"body":" 바다 가쟈 "}`); code != http.StatusOK || same.Messages[0].EditedAt != nil {
+		t.Fatalf("내용이 그대로면 수정한 때를 남기지 않아야 한다: %d %+v", code, same.Messages)
+	}
+	code, edited := edit(me, q.ID, message.ID, `{"body":"바다 가자"}`)
+	if code != http.StatusOK || len(edited.Messages) != 1 || edited.Messages[0].Body != "바다 가자" || edited.Messages[0].EditedAt == nil {
+		t.Fatalf("내 메시지를 수정하고 수정한 때를 남겨야 한다: %d %+v", code, edited.Messages)
+	}
+	if !edited.Messages[0].CreatedAt.Equal(message.CreatedAt) {
+		t.Fatal("수정해도 보낸 때는 그대로여야 한다")
+	}
+	if n := inboxCount(t, a, partner); n != notified {
+		t.Fatalf("수정은 상대에게 알리지 않아야 한다: %d -> %d", notified, n)
+	}
+
+	if code, _ := edit(partner, q.ID, message.ID, `{"body":"산 가자"}`); code != http.StatusNotFound {
+		t.Fatalf("상대 메시지는 수정할 수 없어야 한다: %d", code)
+	}
+	if code, _ := edit(me, q.ID, message.ID, `{"body":"  "}`); code != http.StatusBadRequest {
+		t.Fatalf("빈 내용은 400이어야 한다: %d", code)
+	}
+	_, other := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"text","mode":"together"}`)
+	if code, _ := edit(me, other.ID, message.ID, `{"body":"산 가자"}`); code != http.StatusNotFound {
+		t.Fatalf("다른 질문의 주소로는 수정할 수 없어야 한다: %d", code)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.Messages[0].Body != "바다 가자" {
+		t.Fatalf("막힌 수정은 내용을 바꾸지 않아야 한다: %+v", seen.Messages)
+	}
+
+	if code, _ := call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`); code != http.StatusOK {
+		t.Fatalf("보관하지 못했다: %d", code)
+	}
+	if code, archived := edit(me, q.ID, message.ID, `{"body":"보관한 뒤"}`); code != http.StatusOK || archived.Messages[0].Body != "보관한 뒤" {
+		t.Fatalf("보관한 질문도 메시지 보내기처럼 수정할 수 있어야 한다: %d %+v", code, archived.Messages)
+	}
+}

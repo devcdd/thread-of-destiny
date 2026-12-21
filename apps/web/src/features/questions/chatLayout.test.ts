@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chatLayoutOf, koreanDayOf } from "./chatLayout";
+import { formatTime } from "@/shared/lib/dates";
+import { chatLayoutOf, koreanDayOf, messageMetaOf } from "./chatLayout";
 
 describe("koreanDayOf", () => {
   it("UTC 저녁도 한국 날짜로 센다", () => {
@@ -32,5 +33,20 @@ describe("chatLayoutOf", () => {
       { authorId: "a", createdAt: "2026-12-19T05:00:20Z" },
     ]);
     expect(layout.map(each => each.showTime)).toEqual([true, true]);
+  });
+});
+
+describe("messageMetaOf", () => {
+  const createdAt = "2026-12-18T05:00:10Z";
+
+  it("수정하지 않은 메시지는 시각을 붙이는 자리에만 시각을 준다", () => {
+    expect(messageMetaOf({ createdAt, editedAt: null }, true)).toBe(formatTime(createdAt));
+    expect(messageMetaOf({ createdAt }, false)).toBeUndefined();
+  });
+
+  it("수정한 메시지는 시각을 붙이지 않는 자리에서도 수정했다고 알린다", () => {
+    const edited = { createdAt, editedAt: "2026-12-18T05:03:00Z" };
+    expect(messageMetaOf(edited, false)).toBe("수정됨");
+    expect(messageMetaOf(edited, true)).toBe(`수정됨 · ${formatTime(createdAt)}`);
   });
 });

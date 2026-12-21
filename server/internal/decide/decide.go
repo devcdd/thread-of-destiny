@@ -45,10 +45,11 @@ type questionAnswer struct {
 }
 
 type questionMessage struct {
-	ID        string    `json:"id"`
-	AuthorID  string    `json:"authorId"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        string     `json:"id"`
+	AuthorID  string     `json:"authorId"`
+	Body      string     `json:"body"`
+	CreatedAt time.Time  `json:"createdAt"`
+	EditedAt  *time.Time `json:"editedAt"`
 }
 
 type questionDetail struct {
@@ -235,13 +236,13 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 		return d, err
 	}
 
-	rows, err = a.DB.Query(ctx, `select id::text, user_id::text, body, created_at from question_messages where question_id = $1 order by created_at`, s.ID)
+	rows, err = a.DB.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at from question_messages where question_id = $1 order by created_at`, s.ID)
 	if err != nil {
 		return d, err
 	}
 	d.Messages, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionMessage, error) {
 		var m questionMessage
-		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt)
+		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt, &m.EditedAt)
 	})
 	return d, err
 }
@@ -536,6 +537,27 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 		}
 		a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
 		return nil
+	})
+}
+
+// PUT /api/questions/{id}/messages/{messageId} — 내가 보낸 메시지만 수정한다. 내용이 그대로면 수정한 때를 남기지 않는다. 상대에게 알리지 않는다.
+func (a *Service) HandleUpdateQuestionMessage(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
+		return err
+	}
+	text, err := core.CleanBody(body.Body, messageMaxRunes)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
+	u := core.CurrentUser(r)
+	return a.withQuestion(w, r, func(d questionDetail) error {
+		tag, err := a.DB.Exec(r.Context(), `
+			update question_messages set body = $4, edited_at = case when body = $4 then edited_at else now() end
+			where id::text = $1 and question_id::text = $2 and user_id = $3`, r.PathValue("messageId"), d.ID, u.ID, text)
+		return httpx.Affected(tag, err, "메시지를 찾지 못했어요")
 	})
 }
 
