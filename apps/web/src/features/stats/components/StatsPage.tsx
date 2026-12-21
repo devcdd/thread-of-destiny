@@ -1,29 +1,16 @@
 import type { ReactNode } from "react";
 import type { IMe } from "@/shared/api/types";
-import type { IPersonStats } from "@/features/stats/api";
 import { inkOf } from "@/shared/lib/colors";
 import { daysTogether, formatDayLabel } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { useStats } from "@/features/stats/queries";
+import { STAT_GROUPS } from "@/features/stats/statsRows";
 import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Avatar, ChevronIcon, cx } from "@/shared/ui/ui";
 
 const goBack = goBackOr("/gifts");
-
-type TCountKey = Exclude<keyof IPersonStats, "firstDay" | "voices">;
-
-const COUNT_ROWS: { key: TCountKey; label: string; unit: string }[] = [
-  { key: "entries", label: "끄적끄적", unit: "편" },
-  { key: "chars", label: "쓴 글자", unit: "자" },
-  { key: "comments", label: "댓글", unit: "개" },
-  { key: "photos", label: "올린 사진", unit: "장" },
-  { key: "likesReceived", label: "받은 하트", unit: "개" },
-  { key: "questions", label: "만든 질문", unit: "개" },
-  { key: "schedules", label: "등록한 일정", unit: "개" },
-  { key: "pokes", label: "콕 찌른 횟수", unit: "번" },
-];
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -32,7 +19,7 @@ interface IColors {
   partner: string;
 }
 
-/** 지금까지 두 사람이 남긴 기록 수를 보여 주고, 사진과 음성 댓글을 모아 보는 화면으로 데려간다 */
+/** 지금까지 두 사람이 남긴 기록 수를 묶음별로 견주어 보여 주고, 사진과 음성 댓글을 모아 보는 화면으로 데려간다 */
 export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const statsQuery = useStats();
   const stats = statsQuery.data;
@@ -49,22 +36,33 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <section className="mt-2 grid grid-cols-2 gap-3">
             {couple && <SummaryTile label="함께한 날" value={`${formatNumber(daysTogether(couple.startedOn, today))}일`} />}
             <SummaryTile label="둘 다 쓴 날" value={`${formatNumber(stats.bothDays)}일`} />
+            <SummaryTile label="둘 다 이어 쓴 날" value={`${formatNumber(stats.bothStreak ?? 0)}일`} />
+            <SummaryTile label="둘 다 답한 질문" value={`${formatNumber(stats.bothAnswerDays ?? 0)}개`} />
           </section>
-          <section className="mt-3 rounded-3xl border border-line bg-card px-5 py-2">
-            <div className="flex items-center justify-between gap-3 border-b border-line py-3">
-              <PersonLabel name={user.nickname} avatar={<Avatar user={user} color={colors.mine} size={32} />} />
-              {partner && <PersonLabel name={partner.nickname} avatar={<Avatar user={partner} color={colors.partner} size={32} />} reverse />}
-            </div>
-            {COUNT_ROWS.map(({ key, label, unit }) => (
-              <CompareRow key={key} label={label} unit={unit} mine={stats.mine[key]} partner={stats.partner[key]} colors={colors} />
-            ))}
-            <div className="flex items-center justify-between gap-3 py-3 text-[0.85rem]">
-              <span className="min-w-0 flex-1">{stats.mine.firstDay ? formatDayLabel(stats.mine.firstDay, today) : "-"}</span>
-              <span className="shrink-0 text-muted">처음 쓴 날</span>
-              <span className="min-w-0 flex-1 text-right">{stats.partner.firstDay ? formatDayLabel(stats.partner.firstDay, today) : "-"}</span>
-            </div>
-          </section>
-          <section className="mt-3 rounded-3xl border border-line bg-card px-5">
+          {STAT_GROUPS.map(({ title, rows }, index) => (
+            <section key={title} className="mt-4">
+              <h2 className="mb-1.5 px-1 text-[0.85rem] font-bold text-muted">{title}</h2>
+              <div className="rounded-3xl border border-line bg-card px-5 py-2">
+                {index === 0 && (
+                  <div className="flex items-center justify-between gap-3 border-b border-line py-3">
+                    <PersonLabel name={user.nickname} avatar={<Avatar user={user} color={colors.mine} size={32} />} />
+                    {partner && <PersonLabel name={partner.nickname} avatar={<Avatar user={partner} color={colors.partner} size={32} />} reverse />}
+                  </div>
+                )}
+                {rows.map(({ label, unit, valueOf }) => (
+                  <CompareRow key={label} label={label} unit={unit} mine={valueOf(stats.mine)} partner={valueOf(stats.partner)} colors={colors} />
+                ))}
+                {index === 0 && (
+                  <div className="flex items-center justify-between gap-3 py-3 text-[0.85rem]">
+                    <span className="min-w-0 flex-1">{stats.mine.firstDay ? formatDayLabel(stats.mine.firstDay, today) : "-"}</span>
+                    <span className="shrink-0 text-muted">처음 쓴 날</span>
+                    <span className="min-w-0 flex-1 text-right">{stats.partner.firstDay ? formatDayLabel(stats.partner.firstDay, today) : "-"}</span>
+                  </div>
+                )}
+              </div>
+            </section>
+          ))}
+          <section className="mt-4 rounded-3xl border border-line bg-card px-5">
             <CollectionLink
               label="사진 모아보기"
               count={`${formatNumber(stats.mine.photos + stats.partner.photos)}장`}
@@ -100,7 +98,7 @@ const PersonLabel = ({ name, avatar, reverse }: { name: string; avatar: ReactNod
 const CompareRow = ({ label, unit, mine, partner, colors }: { label: string; unit: string; mine: number; partner: number; colors: IColors }) => {
   const total = mine + partner;
   return (
-    <div className="border-b border-line py-3">
+    <div className="border-b border-line py-3 last:border-b-0">
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 flex-1 font-bold tabular-nums" style={{ color: inkOf(colors.mine) }}>
           {formatNumber(mine)}

@@ -11,6 +11,12 @@ export interface IPersonStats {
   chars: number;
   /** 내 글에 상대가 누른 좋아요 수 */
   likesReceived: number;
+  /** 내 댓글에 상대가 누른 하트 수. 예전 서버면 없다 */
+  commentLikesReceived?: number;
+  /** 오늘의 질문에 남긴 답 수. 예전 서버면 없다 */
+  answers?: number;
+  /** 끄적끄적을 하루도 거르지 않고 가장 길게 이어 쓴 날 수. 예전 서버면 없다 */
+  longestStreak?: number;
   questions: number;
   schedules: number;
   /** 지금 상대를 콕 찌른 횟수 */
@@ -24,6 +30,10 @@ export interface IStats {
   partner: IPersonStats;
   /** 두 사람 모두 끄적끄적을 쓴 날 수 */
   bothDays: number;
+  /** 둘 다 쓴 날이 가장 길게 이어진 날 수. 예전 서버면 없다 */
+  bothStreak?: number;
+  /** 두 사람 모두 답한 오늘의 질문 수. 예전 서버면 없다 */
+  bothAnswerDays?: number;
 }
 
 export interface IGalleryPhoto extends IPhoto {

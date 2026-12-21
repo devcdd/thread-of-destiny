@@ -28,6 +28,12 @@ type personStats struct {
 	Chars int `json:"chars"`
 	// 내 글에 상대가 누른 좋아요 수
 	LikesReceived int `json:"likesReceived"`
+	// 내 댓글에 상대가 누른 하트 수
+	CommentLikesReceived int `json:"commentLikesReceived"`
+	// 오늘의 질문에 남긴 답 수
+	Answers int `json:"answers"`
+	// 끄적끄적을 하루도 거르지 않고 가장 길게 이어 쓴 날 수
+	LongestStreak int `json:"longestStreak"`
 	Questions     int `json:"questions"`
 	Schedules     int `json:"schedules"`
 	// 지금 상대를 콕 찌른 횟수. 찌르기를 세기 시작한 뒤부터 쌓인다.
@@ -51,6 +57,14 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 			(select coalesce(sum(char_length(e.body)), 0) from entries e where e.user_id = u.id)::int,
 			(select coalesce(sum(l.count), 0) from entry_likes l join entries e on e.id = l.entry_id
 				where e.user_id = u.id and l.user_id <> u.id)::int,
+			(select count(*) from comment_likes l join comments c on c.id = l.comment_id join entries e on e.id = c.entry_id join users eu on eu.id = e.user_id
+				where c.user_id = u.id and eu.couple_id = $1)::int,
+			(select count(*) from daily_answers x where x.user_id = u.id)::int,
+			(select coalesce(max(run), 0) from (
+				select count(*) as run from (
+					select e.day - (row_number() over (order by e.day))::int as island from entries e where e.user_id = u.id
+				) d group by island
+			) r)::int,
 			(select count(*) from questions q where q.couple_id = $1 and q.author_id = u.id)::int,
 			(select count(*) from schedules s where s.couple_id = $1 and s.author_id = u.id)::int,
 			(select coalesce(sum(t.total), 0) from poke_totals t where t.couple_id = $1 and t.user_id = u.id)::int,
@@ -66,7 +80,7 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 			s        personStats
 			firstDay *time.Time
 		)
-		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Voices, &s.Photos, &s.Chars, &s.LikesReceived, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
+		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Voices, &s.Photos, &s.Chars, &s.LikesReceived, &s.CommentLikesReceived, &s.Answers, &s.LongestStreak, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
 			rows.Close()
 			return err
 		}
@@ -83,15 +97,26 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	var bothDays int
+	// bothStreak은 둘 다 쓴 날이 가장 길게 이어진 날 수, bothAnswerDays는 둘 다 답한 오늘의 질문 수다.
+	var bothDays, bothStreak, bothAnswerDays int
 	if err := a.DB.QueryRow(ctx, `
-		select count(*)::int from (
+		with both_days as (
 			select e.day from entries e join users u on u.id = e.user_id
 			where u.couple_id = $1 group by e.day having count(*) > 1
-		) t`, u.CoupleID).Scan(&bothDays); err != nil {
+		)
+		select (select count(*) from both_days)::int,
+			(select coalesce(max(run), 0) from (
+				select count(*) as run from (select day - (row_number() over (order by day))::int as island from both_days) d group by island
+			) r)::int,
+			(select count(*) from (
+				select x.day from daily_answers x join users u on u.id = x.user_id
+				where u.couple_id = $1 group by x.day having count(distinct x.user_id) > 1
+			) t)::int`, u.CoupleID).Scan(&bothDays, &bothStreak, &bothAnswerDays); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"mine": mine, "partner": partner, "bothDays": bothDays})
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"mine": mine, "partner": partner, "bothDays": bothDays, "bothStreak": bothStreak, "bothAnswerDays": bothAnswerDays,
+	})
 }
 
 type galleryPhoto struct {
