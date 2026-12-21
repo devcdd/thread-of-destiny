@@ -74,7 +74,7 @@ export const groupMapPlaces = (flags: readonly IMapFlag[], foods: readonly TPlac
   }
   for (const place of places) {
     const buckets = new Map<string, IBucketLink>();
-    for (const link of [place.flag?.bucket, ...place.foods.map(food => food.bucket)]) {
+    for (const link of [...(place.flag?.buckets ?? []), ...place.foods.map(food => food.bucket)]) {
       if (link) buckets.set(link.id, link);
     }
     place.buckets = [...buckets.values()];
@@ -87,10 +87,10 @@ export const placeName = (place: IMapPlace) => place.flag?.name ?? place.foods[0
 
 export const placeAddress = (place: IMapPlace) => place.flag?.address ?? place.foods[0]?.place.address ?? place.schedules[0]?.place.address ?? "";
 
-/** 이 자리에 음식을 추가하거나 버킷리스트에 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 버킷리스트를 그 깃발과 잇는다 */
+/** 이 자리에 음식을 추가하거나 버킷리스트에 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 깃발을 새로 꽂지 않고 버킷리스트를 그 깃발에 잇는다 */
 export const placeOf = (place: IMapPlace): IPlace => ({ label: placeName(place), address: placeAddress(place), lat: place.lat, lng: place.lng });
 
-/** 깃발에 표시하지 않아도 갔던 곳으로 치는 까닭. 거기서 같이 먹은 음식이 있으면 food, 이은 버킷리스트를 체크했으면 bucket이다 */
+/** 깃발에 표시하지 않아도 갔던 곳으로 치는 까닭. 거기서 같이 먹은 음식이 있으면 food, 이은 버킷리스트 가운데 하나라도 체크했으면 bucket이다 */
 export type TAutoVisited = "food" | "bucket";
 
 export const autoVisitedBy = (place: IMapPlace): TAutoVisited | undefined => {

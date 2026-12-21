@@ -30,7 +30,7 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 
 	// 숨긴 자리에 다시 꽂으면 새로 꽂지 않고 그 깃발을 띄운다.
 	code, _ = plantFlag(t, a, me, `{"name":"남산 타워","address":"서울 중구","lat":37.5512,"lng":126.9882}`)
-	if flags := flagsOf(t, a, me); code != http.StatusOK || len(flags) != 1 || flags[0].Hidden || flags[0].Name != "남산 타워" || flags[0].Bucket == nil {
+	if flags := flagsOf(t, a, me); code != http.StatusOK || len(flags) != 1 || flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 1 {
 		t.Fatalf("숨긴 깃발 자리에 꽂으면 그 깃발이 다시 떠야 한다: %d %+v", code, flags)
 	}
 
@@ -90,5 +90,47 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 	stranger, _ := newTestCouple(t, a)
 	if code := pullRequest(stranger, "", foodID, "", a.Geo.HandleShowFood); code != http.StatusNotFound {
 		t.Fatalf("다른 커플의 음식은 건드리지 못해야 한다: %d", code)
+	}
+}
+
+func TestPullFlagWithSeveralBuckets(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	place := `"place":{"label":"남산","address":"서울 중구","lat":37.5512,"lng":126.9882}`
+
+	_, walk := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"남산 걷기","categories":["go"],`+place+`}`)
+	code, cable := bucketRequest(t, a, partner, http.MethodPost, "", `{"title":"케이블카 타기","categories":["go"],`+place+`}`)
+	if code != http.StatusCreated || walk.Place == nil || cable.Place == nil || cable.Place.FlagID != walk.Place.FlagID {
+		t.Fatalf("같은 자리의 버킷리스트는 깃발 하나에 이어야 한다: %d %+v %+v", code, walk.Place, cable.Place)
+	}
+	flagID := walk.Place.FlagID
+
+	if code := pullRequest(me, "", flagID, "", a.Geo.HandleRemoveFlag); code != http.StatusOK {
+		t.Fatalf("버킷리스트를 여럿 이은 깃발을 뽑지 못했다: %d", code)
+	}
+	if flags := flagsOf(t, a, me); len(flags) != 1 || !flags[0].Hidden || len(flags[0].Buckets) != 2 {
+		t.Fatalf("뽑아도 이은 버킷리스트를 모두 단 채 숨겨야 한다: %+v", flags)
+	}
+
+	if code, _ := bucketRequest(t, a, me, http.MethodDelete, walk.ID, ""); code != http.StatusNoContent {
+		t.Fatal(code)
+	}
+	if flags := flagsOf(t, a, me); len(flags) != 1 || !flags[0].Hidden || len(flags[0].Buckets) != 1 || flags[0].Buckets[0].ID != cable.ID {
+		t.Fatalf("이은 버킷리스트가 남아 있으면 숨긴 깃발을 지우지 않아야 한다: %+v", flags)
+	}
+
+	code, night := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"야경 보기","categories":["go"],`+place+`}`)
+	if flags := flagsOf(t, a, me); code != http.StatusCreated || night.Place == nil || night.Place.FlagID != flagID || len(flags) != 1 || flags[0].Hidden || len(flags[0].Buckets) != 2 {
+		t.Fatalf("뽑아 둔 깃발 자리를 갈 곳으로 고르면 그 깃발을 다시 띄워 이어야 한다: %d %+v %+v", code, night.Place, flags)
+	}
+
+	pullRequest(me, "", flagID, "", a.Geo.HandleRemoveFlag)
+	for _, id := range []string{cable.ID, night.ID} {
+		if code, _ := bucketRequest(t, a, partner, http.MethodDelete, id, ""); code != http.StatusNoContent {
+			t.Fatal(code)
+		}
+	}
+	if flags := flagsOf(t, a, me); len(flags) != 0 {
+		t.Fatalf("이은 버킷리스트를 모두 지우면 숨긴 깃발도 지워야 한다: %+v", flags)
 	}
 }

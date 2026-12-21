@@ -733,13 +733,15 @@ alter table food_items add column if not exists place_lng double precision;
 -- 지도에서 뽑은 음식. 장소는 그대로 두고 지도에만 띄우지 않는다. 장소를 바꾸거나 다시 꽂으면 false가 된다.
 alter table food_items add column if not exists map_hidden boolean not null default false;
 
--- 버킷리스트와 이은 먹도감 음식과 깃발. 음식 하나, 깃발 하나에는 버킷리스트 하나만 잇는다.
+-- 버킷리스트와 이은 먹도감 음식과 깃발. 음식 하나에는 버킷리스트 하나만 잇고, 깃발 하나에는 같은 자리를 갈 곳으로 고른 버킷리스트를 여럿 잇는다.
 -- 이어도 버킷리스트 체크와 먹은 날, 깃발 표시는 서로 따로 둔다. 지도 화면만 체크한 버킷리스트와 이은 자리를 갔던 곳으로 그린다.
 -- 음식이나 깃발을 지우면 버킷리스트는 남고 이은 것만 풀린다.
 alter table bucket_items add column if not exists food_id uuid references food_items(id) on delete set null;
 alter table bucket_items add column if not exists flag_id uuid references map_flags(id) on delete set null;
 create unique index if not exists bucket_items_food_key on bucket_items (food_id);
-create unique index if not exists bucket_items_flag_key on bucket_items (flag_id);
+-- 깃발 하나에 버킷리스트 하나만 잇던 때의 유일 인덱스를 걷어 낸다.
+drop index if exists bucket_items_flag_key;
+create index if not exists bucket_items_flag on bucket_items (flag_id);
 
 -- 놀도감. 두 사람이 같이 보는 영화, 시리즈, 공연, 전시회를 모은다. 같이 본 날이 seen_on이고, 아직 안 봤으면 null이다.
 -- 포스터는 한 장이고, 먹도감 사진처럼 끄적끄적 사진과 같은 폴더에 둔다.

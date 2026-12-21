@@ -86,7 +86,7 @@ describe("placeMarksOf", () => {
     const sushi = { id: "b1", title: "일본에서 스시 먹기" };
     const tokyo = { id: "b2", title: "도쿄 가기" };
     const marks = placeMarksOf(here, {
-      flags: [flag("시부야", 37.5665, 126.978, { bucket: tokyo })],
+      flags: [flag("시부야", 37.5665, 126.978, { buckets: [tokyo, sushi] })],
       foods: [food("스시", spot(37.5665, 126.978), sushi), food("초밥", spot(37.5665, 126.978), sushi), food("우동", spot(37.5665, 126.978), null)],
       schedules: [],
     });

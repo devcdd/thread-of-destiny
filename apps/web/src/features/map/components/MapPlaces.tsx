@@ -188,7 +188,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
       kind: "bucket",
       label: "버킷리스트",
       Icon: BucketIcon,
-      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: "", onOpen: () => navigate("/gifts/bucket") })),
+      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: bucket.done ? "이룸" : "", onOpen: () => navigate("/gifts/bucket") })),
     },
   ];
   return groups.filter(group => group.items.length > 0);
@@ -438,8 +438,6 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
       setDraftMemo(undefined);
     });
   };
-  // 서버는 깃발 하나에 버킷리스트 하나만 이어서, 이미 이은 깃발에 또 담으면 같은 자리에 깃발이 하나 더 꽂힌다.
-  const canAddBucket = !flag?.bucket;
   // 이미 추가한 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
   const canAddFood = place.foods.length === 0;
   const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
@@ -589,7 +587,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
           <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 추가하기" : "이미 먹도감에 추가한 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
             + 먹도감
           </Button>
-          <Button size="sm" aria-label={canAddBucket ? "이 자리를 버킷리스트에 담기" : "이미 버킷리스트에 담은 자리예요"} disabled={isBusy || !canAddBucket} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
+          <Button size="sm" aria-label="이 자리를 버킷리스트에 담기" disabled={isBusy} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
             + 버킷리스트
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
@@ -760,11 +758,11 @@ export const PlaceDialog = ({ places, colorOf, myColor, plantColor, onPlant, onA
     .map(place => ({ place, meters: metersBetween(picked, place) }))
     .filter(({ meters }) => meters <= PAIR_METERS)
     .sort((a, b) => a.meters - b.meters)[0]?.place;
-  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "bucket" ? !here?.flag?.bucket : !here?.foods.length));
+  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !here?.flag : kind === "food" ? !here?.foods.length : true));
   const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
     if (kind === "flag") setPlanting(true);
     else if (kind === "food") onAddFood(picked);
-    // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발과 잇는다.
+    // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발에 잇는다.
     else onAddBucket(here?.flag ? placeOf(here) : picked, Boolean(here?.foods.length));
   };
   return (

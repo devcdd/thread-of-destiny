@@ -76,8 +76,8 @@ export interface IMapFlag {
   memo?: string;
   /** 깃발에 단 표시. FLAG_MARKS 순서이고 예전 서버는 보내지 않는다 */
   marks?: TFlagMark[];
-  /** 이 깃발과 이은 버킷리스트. 예전 서버는 보내지 않는다 */
-  bucket?: IBucketLink | null;
+  /** 이 깃발을 갈 곳으로 고른 버킷리스트. 담은 순서이고 예전 서버는 보내지 않는다 */
+  buckets?: IBucketLink[];
   /** 지도에서 뽑았지만 버킷리스트의 위치라 남겨 둔 깃발. 지도에는 띄우지 않는다 */
   hidden?: boolean;
 }

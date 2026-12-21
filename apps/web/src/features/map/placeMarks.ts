@@ -30,7 +30,7 @@ export const placeMarksOf = (at: ILatLng, { flags, foods, schedules }: IPlaceMar
   const hereFlags = flags.filter(isHere);
   const hereFoods = foods.filter(food => isHere(food.place));
   const buckets = new Set<IBucketLink["id"]>();
-  for (const link of [...hereFlags.map(flag => flag.bucket), ...hereFoods.map(food => food.bucket)]) {
+  for (const link of [...hereFlags.flatMap(flag => flag.buckets ?? []), ...hereFoods.map(food => food.bucket)]) {
     if (link) buckets.add(link.id);
   }
   const hereSchedules = new Set(placedSchedulesOf(schedules, { withHidden: true }).filter(schedule => isHere(schedule.place)).map(schedule => schedule.id));

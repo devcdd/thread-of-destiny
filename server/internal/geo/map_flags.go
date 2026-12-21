@@ -41,30 +41,39 @@ type MapFlag struct {
 	Memo string `json:"memo"`
 	// 깃발에 단 표시. flagMarkOrder 순서이고 없으면 빈 배열이다.
 	Marks []string `json:"marks"`
-	// 이 깃발과 이은 버킷리스트. 없으면 null
-	Bucket *core.LinkedBucket `json:"bucket"`
+	// 이 깃발을 갈 곳으로 고른 버킷리스트. 담은 순서이고 없으면 빈 배열이다.
+	Buckets []core.LinkedBucket `json:"buckets"`
 	// 지도에서 뽑았지만 버킷리스트의 위치라 남겨 둔 깃발. 지도에는 띄우지 않는다.
 	Hidden bool `json:"hidden"`
 }
 
 func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag, error) {
-	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, coalesce(g.color, ''), g.memo, g.marks, b.id::text, b.title, b.done_at is not null, g.hidden
-		from map_flags g left join bucket_items b on b.flag_id = g.id where g.couple_id = $1 order by g.created_at, g.id`, *u.CoupleID, u.ID)
+	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, coalesce(g.color, ''), g.memo, g.marks, g.hidden, b.id::text, b.title, b.done_at is not null
+		from map_flags g left join bucket_items b on b.flag_id = g.id where g.couple_id = $1 order by g.created_at, g.id, b.created_at, b.id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (MapFlag, error) {
+	defer rows.Close()
+	flags := []MapFlag{}
+	for rows.Next() {
 		var (
-			f               MapFlag
+			f               = MapFlag{Buckets: []core.LinkedBucket{}}
 			bucketID, title *string
 			done            bool
 		)
-		err := row.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks, &bucketID, &title, &done, &f.Hidden)
-		if bucketID != nil && title != nil {
-			f.Bucket = &core.LinkedBucket{ID: *bucketID, Title: *title, Done: done}
+		if err := rows.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.Color, &f.Memo, &f.Marks, &f.Hidden, &bucketID, &title, &done); err != nil {
+			return nil, err
 		}
-		return f, err
-	})
+		// 버킷리스트를 여럿 이은 깃발은 버킷리스트마다 한 줄씩 와서 앞줄의 깃발에 모은다.
+		if last := len(flags) - 1; last < 0 || flags[last].ID != f.ID {
+			flags = append(flags, f)
+		}
+		if bucketID != nil && title != nil {
+			flag := &flags[len(flags)-1]
+			flag.Buckets = append(flag.Buckets, core.LinkedBucket{ID: *bucketID, Title: *title, Done: done})
+		}
+	}
+	return flags, rows.Err()
 }
 
 func (a *Service) writeMapState(w http.ResponseWriter, r *http.Request) error {

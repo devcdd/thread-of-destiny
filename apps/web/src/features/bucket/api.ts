@@ -12,7 +12,7 @@ export interface IBucketLink {
   done?: boolean;
 }
 
-/** 버킷리스트의 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있어서 label은 그 깃발의 이름이다 */
+/** 버킷리스트의 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있어서 label은 그 깃발의 이름이다. 같은 자리를 고른 버킷리스트들은 한 깃발에 같이 이어진다 */
 export interface IBucketPlace extends IPlace {
   flagId: string;
   /** 지도에서 뽑은 깃발이면 true다. 예전 서버는 보내지 않는다 */
@@ -49,7 +49,7 @@ export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket")
 /**
  * foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담고 그 음식과 잇는다.
  * 그때 foodAdded가 오고, 먹도감에 이미 있는 음식이면 false다. 그 음식이 다른 버킷리스트와 이어져 있으면 food가 비어 온다.
- * place를 같이 보내면 그 자리에 깃발을 꽂고 잇는다. 깃발이 꽉 찼으면 409가 온다.
+ * place를 같이 보내면 그 자리의 깃발과 잇고, 깃발이 없으면 꽂아서 잇는다. 깃발이 꽉 차서 못 꽂으면 409가 온다.
  * foodName과 place를 같이 보내면 그 자리가 음식의 먹으러 갈 곳으로도 들어간다. 이미 장소가 있는 음식은 그대로다
  */
 /** foodAdded는 foodName을 보냈을 때만 온다. 먹도감에 새로 담았으면 true, 있던 음식이면 false다 */

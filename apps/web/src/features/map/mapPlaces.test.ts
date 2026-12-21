@@ -93,8 +93,8 @@ describe("groupMapPlaces", () => {
 
   it("깃발과 음식에 이은 버킷리스트를 겹치지 않게 모은다", () => {
     const link = { id: "b1", title: "소금빵 먹기" };
-    const [place] = groupMapPlaces([flag("f1", 37.5665, 126.978, { bucket: link })], [food("소금빵", 37.5665, 126.978, { bucket: link }), food("라떼", 37.5665, 126.978, { bucket: { id: "b2", title: "라떼 마시기" } })]);
-    expect(place?.buckets.map(bucket => bucket.id)).toEqual(["b1", "b2"]);
+    const [place] = groupMapPlaces([flag("f1", 37.5665, 126.978, { buckets: [link, { id: "b3", title: "커피 마시기" }] })], [food("소금빵", 37.5665, 126.978, { bucket: link }), food("라떼", 37.5665, 126.978, { bucket: { id: "b2", title: "라떼 마시기" } })]);
+    expect(place?.buckets.map(bucket => bucket.id)).toEqual(["b1", "b3", "b2"]);
   });
 });
 
@@ -110,11 +110,12 @@ describe("isPlaceDone", () => {
 
   it("이은 버킷리스트를 체크한 자리도 다녀온 자리고, 체크를 풀면 돌아온다", () => {
     const at = [37.5665, 126.978] as const;
-    const [checked] = groupMapPlaces([flag("f1", ...at, { marks: ["star"], bucket: { id: "b1", title: "남산 가기", done: true } })], []);
-    const [open] = groupMapPlaces([flag("f2", ...at, { bucket: { id: "b2", title: "한강 가기", done: false } })], []);
+    const [checked] = groupMapPlaces([flag("f1", ...at, { marks: ["star"], buckets: [{ id: "b0", title: "남산 걷기", done: false }, { id: "b1", title: "남산 가기", done: true }] })], []);
+    const [open] = groupMapPlaces([flag("f2", ...at, { buckets: [{ id: "b2", title: "한강 가기", done: false }, { id: "b4", title: "한강 라면", done: false }] })], []);
     const [viaFood] = groupMapPlaces([], [food("스시", ...at, { bucket: { id: "b3", title: "스시 먹기", done: true } })]);
     expect(isPlaceDone(checked!)).toBe(true);
     expect(autoVisitedBy(checked!)).toBe("bucket");
+    expect(shownMarksOf(checked!)).toEqual(["visited", "star"]);
     expect(isPlaceDone(open!)).toBe(false);
     expect(isPlaceDone(viaFood!)).toBe(true);
   });

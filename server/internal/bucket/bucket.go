@@ -33,7 +33,7 @@ type bucketItem struct {
 	DoneBy     *string    `json:"doneBy"`
 	// 이은 먹도감 음식. 없으면 null이다. 먹은 날은 먹도감이 따로 들고 있어서 버킷리스트 체크와 같이 움직이지 않는다.
 	Food *bucketFood `json:"food"`
-	// 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있고 없으면 null이다.
+	// 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있고 없으면 null이다. 같은 자리를 고른 버킷리스트들은 한 깃발에 같이 이어진다.
 	Place *bucketPlace `json:"place"`
 }
 
@@ -188,13 +188,14 @@ func shownFlagPlace(ctx context.Context, tx pgx.Tx, flagID string) (*core.Picked
 	return &p, err
 }
 
-// bucketFlagID는 p에 꽂힌 깃발의 id를 준다. 같은 자리에 다른 버킷리스트와 잇지 않은 깃발이 있으면 그것을 쓰고,
+// bucketFlagID는 p에 꽂힌 깃발의 id를 준다. 같은 자리에 깃발이 있으면 다른 버킷리스트와 이어져 있어도 그것을 쓰고, 뽑아 둔 깃발이면 다시 띄운다.
 // 없으면 가보고 싶은 곳 깃발을 새로 꽂는다. 깃발이 꽉 찼으면 geo.ErrFlagsFull이다.
 func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlace) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `select g.id::text from map_flags g
-		where g.couple_id = $1 and g.lat = $2 and g.lng = $3 and not exists (select 1 from bucket_items b where b.flag_id = g.id)
-		order by g.created_at limit 1`, u.CoupleID, p.Lat, p.Lng).Scan(&id)
+	// 깃발 하나에 버킷리스트 하나만 잇던 때에 같은 자리에 꽂힌 깃발이 둘 남아 있을 수 있어서 보이는 것, 먼저 꽂은 것 순으로 고른다.
+	err := tx.QueryRow(ctx, `update map_flags set hidden = false
+		where id = (select id from map_flags where couple_id = $1 and lat = $2 and lng = $3 order by hidden, created_at, id limit 1)
+		returning id::text`, u.CoupleID, p.Lat, p.Lng).Scan(&id)
 	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
 		return id, err
 	}
@@ -213,7 +214,7 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlac
 
 // POST /api/bucket — foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담고 그 음식과 잇는다.
 // 먹도감에 이미 있는 음식이면 새로 담지 않고 foodAdded를 false로 알린다. 그 음식이 다른 버킷리스트와 이어져 있으면 잇지 않는다.
-// place를 같이 보내면 그 자리에 깃발을 꽂고 잇는다. 상대에게는 버킷리스트 알림만 보내고 깃발 알림은 따로 보내지 않는다.
+// place를 같이 보내면 그 자리의 깃발과 잇고, 깃발이 없으면 꽂아서 잇는다. 상대에게는 버킷리스트 알림만 보내고 깃발 알림은 따로 보내지 않는다.
 // foodName과 place를 같이 보내면 그 자리를 음식의 먹으러 갈 곳으로도 넣는다. 이미 장소가 있는 음식은 그대로 둔다.
 func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) error {
 	in, err := readBucketInput(r)

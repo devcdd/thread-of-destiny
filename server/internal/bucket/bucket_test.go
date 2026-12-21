@@ -171,22 +171,22 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 		t.Fatalf("위치를 붙이면 깃발과 이어야 한다: %d %+v", code, namsan.Place)
 	}
 	flags := flagsOf()
-	if len(flags) != 1 || flags[0].ID != namsan.Place.FlagID || !slices.Equal(flags[0].Marks, []string{"star"}) || flags[0].Bucket == nil || flags[0].Bucket.Title != "남산 가기" || flags[0].Mine {
+	if len(flags) != 1 || flags[0].ID != namsan.Place.FlagID || !slices.Equal(flags[0].Marks, []string{"star"}) || len(flags[0].Buckets) != 1 || flags[0].Buckets[0].Title != "남산 가기" || flags[0].Mine {
 		t.Fatalf("가보고 싶은 곳 깃발을 꽂고 버킷리스트를 달아야 한다: %+v", flags)
 	}
-	if flags[0].Bucket.Done {
-		t.Fatalf("체크하기 전에는 이은 버킷리스트가 안 한 것으로 보여야 한다: %+v", flags[0].Bucket)
+	if flags[0].Buckets[0].Done {
+		t.Fatalf("체크하기 전에는 이은 버킷리스트가 안 한 것으로 보여야 한다: %+v", flags[0].Buckets)
 	}
 	if code, _ := bucketRequest(t, a, partner, http.MethodPatch, namsan.ID, `{"done":true}`); code != http.StatusOK {
 		t.Fatalf("체크하지 못했다: %d", code)
 	}
-	if flags = flagsOf(); !flags[0].Bucket.Done || !slices.Equal(flags[0].Marks, []string{"star"}) {
+	if flags = flagsOf(); !flags[0].Buckets[0].Done || !slices.Equal(flags[0].Marks, []string{"star"}) {
 		t.Fatalf("체크하면 깃발 표시는 그대로 두고 이은 버킷리스트만 한 것으로 보여야 한다: %+v", flags)
 	}
 	if code, _ := bucketRequest(t, a, partner, http.MethodPatch, namsan.ID, `{"done":false}`); code != http.StatusOK {
 		t.Fatalf("체크를 풀지 못했다: %d", code)
 	}
-	if flags = flagsOf(); flags[0].Bucket.Done {
+	if flags = flagsOf(); flags[0].Buckets[0].Done {
 		t.Fatalf("체크를 풀면 이은 버킷리스트도 안 한 것으로 돌아와야 한다: %+v", flags)
 	}
 
@@ -199,6 +199,19 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 	}
 	if flags = flagsOf(); len(flags) != 2 {
 		t.Fatalf("꽂아 둔 깃발이 있으면 새로 꽂지 않아야 한다: %+v", flags)
+	}
+	code, ramen := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"한강 라면 먹기","categories":["go"],"place":{"label":"한강 편의점","address":"","lat":37.52,"lng":126.93}}`)
+	if code != http.StatusCreated || ramen.Place == nil || ramen.Place.FlagID != hangang.Place.FlagID || ramen.Place.Label != "한강" {
+		t.Fatalf("다른 버킷리스트와 이은 깃발 자리를 또 고르면 그 깃발에 같이 이어야 한다: %d %+v", code, ramen.Place)
+	}
+	if flags = flagsOf(); len(flags) != 2 || len(flags[1].Buckets) != 2 || flags[1].Buckets[0].ID != hangang.ID || flags[1].Buckets[1].ID != ramen.ID {
+		t.Fatalf("깃발 하나가 이은 버킷리스트를 담은 순서로 모두 들어야 한다: %+v", flags)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPatch, ramen.ID, `{"done":true}`); code != http.StatusOK {
+		t.Fatalf("체크하지 못했다: %d", code)
+	}
+	if flags = flagsOf(); flags[1].Buckets[0].Done || !flags[1].Buckets[1].Done {
+		t.Fatalf("체크한 버킷리스트만 한 것으로 보여야 한다: %+v", flags[1].Buckets)
 	}
 
 	code, same := bucketRequest(t, a, me, http.MethodPut, namsan.ID, `{"title":"남산 케이블카 타기","categories":["go"],"place":{"label":"남산타워","address":"서울 용산구","lat":37.5512,"lng":126.9882}}`)
@@ -214,7 +227,7 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 	if code != http.StatusOK || moved.Place == nil || moved.Place.FlagID == namsan.Place.FlagID || moved.Place.Label != "남산케이블카" {
 		t.Fatalf("다른 자리를 보내면 그 자리의 깃발과 이어야 한다: %d %+v", code, moved.Place)
 	}
-	if flags = flagsOf(); len(flags) != 3 || flags[0].Bucket != nil {
+	if flags = flagsOf(); len(flags) != 3 || len(flags[0].Buckets) != 0 {
 		t.Fatalf("위치를 바꿔도 먼저 꽂은 깃발은 남고 버킷리스트만 떼야 한다: %+v", flags)
 	}
 
@@ -229,6 +242,9 @@ func TestBucketPlacePlantsFlag(t *testing.T) {
 	code, plucked := bucketRequest(t, a, partner, http.MethodPatch, hangang.ID, `{"done":true}`)
 	if code != http.StatusOK || plucked.Place != nil || plucked.DoneAt == nil {
 		t.Fatalf("깃발을 뽑으면 버킷리스트는 남고 위치만 없어져야 한다: %d %+v", code, plucked)
+	}
+	if code, also := bucketRequest(t, a, partner, http.MethodPatch, ramen.ID, `{"done":true}`); code != http.StatusOK || also.Place != nil {
+		t.Fatalf("같은 깃발에 이은 다른 버킷리스트도 위치만 없어져야 한다: %d %+v", code, also)
 	}
 }
 
