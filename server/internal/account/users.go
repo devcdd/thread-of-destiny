@@ -26,7 +26,7 @@ type meResponse struct {
 	Partner *core.User     `json:"partner"`
 	Couple  *coupleInfo    `json:"couple"`
 	Passes  *core.PassInfo `json:"passes"`
-	// 내가 아직 답하지 않은 정하자 질문 수
+	// 내가 답할 차례이거나 아직 읽지 않은 대화가 있는 소곤소곤 질문 수
 	WaitingQuestions int `json:"waitingQuestions"`
 	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
 	Today string `json:"today"`
