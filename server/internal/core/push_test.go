@@ -174,3 +174,21 @@ func TestPushNoteWithoutTitle(t *testing.T) {
 		t.Fatalf("제목 없는 알림 모양이 다르다: %v", got.Aps.Alert)
 	}
 }
+
+func TestPushNotePresent(t *testing.T) {
+	var got map[string]any
+	if err := json.Unmarshal(PushNote{Body: "10분 뒤 · 저녁", Present: PresentBanner}.payload(), &got); err != nil {
+		t.Fatal(err)
+	}
+	present, _ := got["present"].([]any)
+	if len(present) != 3 || present[0] != "banner" {
+		t.Fatalf("보고 있어도 배너로 띄울 알림은 present를 실어야 한다: %v", got)
+	}
+	got = nil
+	if err := json.Unmarshal(PushNote{Body: "민지님이 콕 찔렀어요!"}.payload(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["present"]; ok {
+		t.Fatalf("다른 알림에는 present를 싣지 않는다: %v", got)
+	}
+}

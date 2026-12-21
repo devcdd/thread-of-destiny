@@ -85,6 +85,8 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 
 앱을 보고 있을 때 온 원격 푸시는 배너와 소리 없이 알림 센터에만 남기고, 기기가 예약한 알림은 배너와 소리로 알린다. 알림에 `present`가 실려 있으면 그 목록(`banner` `sound` `list` `badge`)대로 띄운다. 빈 목록이면 아무것도 띄우지 않는다. 원격 푸시는 서버가 payload의 맨 위에 `path`와 나란히 넣고, 예약 알림은 웹이 `scheduleLocal`에 넣는다. 웹이 받는 `push` 이벤트의 payload에도 `present`가 그대로 실린다.
 
+서버는 일정 알림에 `present`를 실어서 보고 있어도 배너와 소리로 알린다(`core.PresentBanner`). `present`는 1.3.4 (3)부터 따르고 `capabilities`에는 따로 없어서, 웹은 앱 버전으로 배너가 뜨는 앱을 가려 토스트를 겹쳐 띄우지 않는다(`inboxToast.ts`의 `followsPushPresent`).
+
 ## 화면이 들어오고 나가는 움직임
 
 WKWebView는 웹이 옮기는 화면을 60Hz로만 그려서, 화면이 옆으로 들어오고 나가는 움직임은 앱이 직접 그린다(`ScreenSlide.swift`, 웹은 `ScreenStack.tsx`). 웹은 앞 화면을 지우지 않고 숨겨 두기 때문에 화면마다 웹뷰를 따로 띄우지 않는다.

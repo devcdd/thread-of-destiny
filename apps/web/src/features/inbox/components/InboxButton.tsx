@@ -23,6 +23,7 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   comment: "댓글",
   like: "하트",
   schedule: "일정",
+  reminder: "일정",
   gift: "선물",
   pet: "상태",
   bucket: "버킷리스트",

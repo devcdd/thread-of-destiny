@@ -77,6 +77,9 @@ func TestPurgeUserResetsPartnerPet(t *testing.T) {
 	}
 	seedTestPet(t, a, stay, leaver)
 	seedTestPet(t, a, leaver, stay)
+	if _, err := a.DB.Exec(ctx, `insert into inbox_items (user_id, kind, title, body, path) values ($1, 'reminder', '일정 알림', '10분 뒤 · 저녁', '/calendar'), ($1, 'grant', '', '실타래 지급', '/gifts')`, stay.ID); err != nil {
+		t.Fatal(err)
+	}
 	before := testPoints(t, a, stay.ID)
 	if before != 2000+100-650 {
 		t.Fatalf("지우기 전 실타래 = %d", before)
@@ -99,6 +102,10 @@ func TestPurgeUserResetsPartnerPet(t *testing.T) {
 	}
 	if spent != -650 {
 		t.Fatalf("지워진 지출을 옮긴 줄 = %d", spent)
+	}
+	var inbox []string
+	if err := a.DB.QueryRow(ctx, `select array_agg(kind) from inbox_items where user_id = $1`, stay.ID).Scan(&inbox); err != nil || len(inbox) != 1 || inbox[0] != "grant" {
+		t.Fatalf("지워진 일정의 알림은 종 목록에서도 지우고 운영자 소식은 남겨야 해요: %v %v", inbox, err)
 	}
 	var leftOn *string
 	if err := a.DB.QueryRow(ctx, `select partner_left_on::text from users where id = $1`, stay.ID).Scan(&leftOn); err != nil || leftOn == nil {

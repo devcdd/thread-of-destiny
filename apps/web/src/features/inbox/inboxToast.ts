@@ -12,11 +12,31 @@ const POPUP_KINDS: ReadonlySet<TPushKind> = new Set(["gift", "grant"]);
 // provisional은 알림 센터에만 조용히 쌓여서 앱을 보는 동안 배너가 뜨지 않는다.
 const BANNER_PERMISSIONS: ReadonlySet<IAppInfo["pushPermission"]> = new Set(["authorized", "ephemeral"]);
 
+// 서버가 푸시에 present를 실어 앱을 보는 동안에도 배너로 띄우는 종류. 서버 core.PresentBanner를 쓰는 알림과 맞춘다.
+const BANNER_KINDS: ReadonlySet<TPushKind> = new Set(["reminder"]);
+
+// 푸시에 실린 present를 따르기 시작한 앱 버전과 빌드. capabilities에 따로 없어서 버전으로 가린다.
+const PRESENT_PUSH_SINCE = { version: [1, 3, 4], build: 3 };
+
+/** 푸시에 실린 present대로 보는 동안의 표시 방식을 바꾸는 앱인지. 브라우저와 그 전 앱은 false */
+export const followsPushPresent = (app: Pick<IAppInfo, "version" | "build"> | undefined) => {
+  if (!app) return false;
+  const version = app.version.split(".").map(Number);
+  if (version.some(Number.isNaN)) return false;
+  for (const [index, since] of PRESENT_PUSH_SINCE.version.entries()) {
+    const part = version[index] ?? 0;
+    if (part !== since) return part > since;
+  }
+  return Number(app.build) >= PRESENT_PUSH_SINCE.build;
+};
+
 interface IToastContext {
   /** 브라우저에서는 undefined */
   pushPermission: IAppInfo["pushPermission"] | undefined;
-  /** 앱을 보는 동안 원격 푸시를 알림 센터에만 남기는 앱인지(appInfo capabilities의 quietPush). 그런 앱에서는 배너가 뜨지 않는다 */
+  /** 앱을 보는 동안 원격 푸시를 알림 센터에만 남기는 앱인지(appInfo capabilities의 quietPush). 그런 앱에서는 BANNER_KINDS만 배너로 뜬다 */
   quietPush: boolean;
+  /** followsPushPresent의 값. quietPush인 앱이 BANNER_KINDS를 배너로 띄우는지 가린다 */
+  presentPush: boolean;
   /** 설정에서 끈 알림 종류 */
   muted: readonly TPushKind[];
 }
@@ -25,8 +45,12 @@ interface IToastContext {
 const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
 
 /** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent와 맞춘다 */
-const showsBanner = (item: IInboxItem, { pushPermission, quietPush, muted }: IToastContext) =>
-  !quietPush && pushPermission !== undefined && BANNER_PERMISSIONS.has(pushPermission) && !muted.includes(item.kind) && !isPartnerPoke(item);
+const showsBanner = (item: IInboxItem, { pushPermission, quietPush, presentPush, muted }: IToastContext) =>
+  (!quietPush || (presentPush && BANNER_KINDS.has(item.kind))) &&
+  pushPermission !== undefined &&
+  BANNER_PERMISSIONS.has(pushPermission) &&
+  !muted.includes(item.kind) &&
+  !isPartnerPoke(item);
 
 /**
  * 지난번 목록에 없던 소식 중에서 토스트로 알릴 것을 최근 것부터 고른다.

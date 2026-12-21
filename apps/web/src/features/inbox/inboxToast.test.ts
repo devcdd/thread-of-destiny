@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IInboxItem } from "./api";
-import { inboxToastMessage, itemsToToast } from "./inboxToast";
+import { followsPushPresent, inboxToastMessage, itemsToToast } from "./inboxToast";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 
@@ -15,7 +15,8 @@ const item = (overrides: Partial<IInboxItem>): IInboxItem => ({
   ...overrides,
 });
 
-const browser = { pushPermission: undefined, quietPush: false, muted: [] };
+const browser = { pushPermission: undefined, quietPush: false, presentPush: false, muted: [] };
+const reminder = (overrides: Partial<IInboxItem> = {}) => item({ kind: "reminder", title: "일정 알림", body: "10분 뒤 · 저녁", path: "/calendar?day=2026-12-09", ...overrides });
 const ids = (items: IInboxItem[]) => items.map(each => each.id);
 
 describe("itemsToToast", () => {
@@ -52,6 +53,48 @@ describe("itemsToToast", () => {
 
   it("보는 동안 배너를 띄우지 않는 앱이면 알림을 켰어도 토스트로 알린다", () => {
     expect(ids(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission: "authorized", quietPush: true }))).toEqual(["1"]);
+  });
+});
+
+describe("일정 알림", () => {
+  const app = { ...browser, pushPermission: "authorized" as const, quietPush: true, presentPush: true };
+
+  it("브라우저와 알림을 허용하지 않은 앱에서는 토스트로 알린다", () => {
+    expect(ids(itemsToToast([reminder()], new Set(), NOW, browser))).toEqual(["1"]);
+    for (const pushPermission of ["denied", "notDetermined", "provisional"] as const) {
+      expect(ids(itemsToToast([reminder()], new Set(), NOW, { ...app, pushPermission }))).toEqual(["1"]);
+    }
+  });
+
+  it("보는 동안 배너를 띄우지 않는 앱도 일정 알림은 배너로 띄워서 토스트를 겹치지 않는다", () => {
+    expect(itemsToToast([reminder()], new Set(), NOW, app)).toEqual([]);
+    expect(ids(itemsToToast([reminder({ id: "r" }), item({ id: "c" })], new Set(), NOW, app))).toEqual(["c"]);
+  });
+
+  it("present를 모르는 앱은 배너가 뜨지 않아서 토스트로 알린다", () => {
+    expect(ids(itemsToToast([reminder()], new Set(), NOW, { ...app, presentPush: false }))).toEqual(["1"]);
+  });
+
+  it("모든 푸시를 배너로 띄우던 예전 앱에서는 토스트를 겹치지 않는다", () => {
+    expect(itemsToToast([reminder()], new Set(), NOW, { ...app, quietPush: false, presentPush: false })).toEqual([]);
+  });
+
+  it("일정 알림을 꺼 두면 배너도 토스트도 없다", () => {
+    expect(itemsToToast([reminder()], new Set(), NOW, { ...app, muted: ["reminder"] })).toEqual([]);
+    expect(itemsToToast([reminder()], new Set(), NOW, { ...browser, muted: ["reminder"] })).toEqual([]);
+  });
+});
+
+describe("followsPushPresent", () => {
+  it("1.3.4 (3)부터 present를 따른다", () => {
+    expect(followsPushPresent(undefined)).toBe(false);
+    expect(followsPushPresent({ version: "1.3.3", build: "9" })).toBe(false);
+    expect(followsPushPresent({ version: "1.3.4", build: "2" })).toBe(false);
+    expect(followsPushPresent({ version: "1.3.4", build: "3" })).toBe(true);
+    expect(followsPushPresent({ version: "1.3.5", build: "1" })).toBe(true);
+    expect(followsPushPresent({ version: "1.10.0", build: "1" })).toBe(true);
+    expect(followsPushPresent({ version: "2.0", build: "1" })).toBe(true);
+    expect(followsPushPresent({ version: "", build: "" })).toBe(false);
   });
 });
 

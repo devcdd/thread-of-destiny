@@ -170,17 +170,27 @@ type PushNote struct {
 	Path string
 	// 같은 종류끼리 알림 센터에서 묶는다.
 	Thread string
+	// 앱을 보고 있을 때 띄우는 방식(banner, sound, list, badge). 비면 앱이 정한 대로 알림 센터에만 남긴다.
+	// 웹은 PresentBanner로 보내는 종류를 inboxToast.ts의 BANNER_KINDS에 맞춰 두고 토스트를 겹쳐 띄우지 않는다.
+	Present []string
 }
 
+// PresentBanner는 앱을 보고 있어도 배너와 소리로 알리는 방식이다. 일정 알림처럼 정한 시각을 놓치면 안 되는 알림에 쓴다.
+var PresentBanner = []string{"banner", "sound", "list"}
+
 func (n PushNote) payload() []byte {
-	data, _ := json.Marshal(map[string]any{
+	body := map[string]any{
 		"aps": map[string]any{
 			"alert":     n.alert(),
 			"sound":     "default",
 			"thread-id": n.Thread,
 		},
 		"path": n.Path,
-	})
+	}
+	if len(n.Present) > 0 {
+		body["present"] = n.Present
+	}
+	data, _ := json.Marshal(body)
 	return data
 }
 
@@ -222,7 +232,7 @@ func (a *App) NotifyPartner(from User, note PushNote) {
 	})
 }
 
-// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 일정 알림처럼 요청 밖에서 보낼 때 쓴다.
+// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다.
 func (a *App) NotifyUsers(ctx context.Context, userIDs []string, note PushNote) {
 	if a.APNS == nil || len(userIDs) == 0 {
 		return

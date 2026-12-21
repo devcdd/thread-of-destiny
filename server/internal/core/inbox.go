@@ -43,17 +43,23 @@ func (a *App) NotifyFromOperator(userIDs []string, note PushNote) {
 	a.Notifying.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		for _, id := range userIDs {
-			if _, err := a.DB.Exec(ctx, `insert into inbox_items (user_id, kind, title, body, path) values ($1, $2, $3, $4, $5)`,
-				id, note.Kind, note.Title, note.Body, note.Path); err != nil {
-				log.Printf("inbox: %v", err)
-				continue
-			}
-			a.pruneInbox(ctx, id)
-			a.TouchUser(ctx, id, AreaInbox)
-		}
-		a.NotifyUsers(ctx, userIDs, note)
+		a.NotifyUsersWithInbox(ctx, userIDs, note)
 	})
+}
+
+// NotifyUsersWithInbox는 userIDs의 종 목록에 보낸 사람 없이 남기고 기기에도 바로 보낸다. 일정 알림처럼 요청 밖에서 보낼 때 쓴다.
+// 알림을 끈 종류나 기기가 없는 사람에게도 종 목록에는 남겨서, 푸시 배너가 뜨지 않는 화면이 토스트로 알릴 수 있게 한다.
+func (a *App) NotifyUsersWithInbox(ctx context.Context, userIDs []string, note PushNote) {
+	for _, id := range userIDs {
+		if _, err := a.DB.Exec(ctx, `insert into inbox_items (user_id, kind, title, body, path) values ($1, $2, $3, $4, $5)`,
+			id, note.Kind, note.Title, note.Body, note.Path); err != nil {
+			log.Printf("inbox: %v", err)
+			continue
+		}
+		a.pruneInbox(ctx, id)
+		a.TouchUser(ctx, id, AreaInbox)
+	}
+	a.NotifyUsers(ctx, userIDs, note)
 }
 
 func (a *App) pruneInbox(ctx context.Context, userID string) {
@@ -73,7 +79,7 @@ type inboxItem struct {
 	Unread    bool      `json:"unread"`
 }
 
-// GET /api/inbox — 지금 상대와 운영자가 나에게 한 일을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
+// GET /api/inbox — 지금 상대와 운영자가 나에게 한 일과 일정 알림을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
 func (a *App) HandleGetInbox(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	rows, err := a.DB.Query(r.Context(), `select i.id::text, i.kind, i.title, i.body, i.path, i.created_at,

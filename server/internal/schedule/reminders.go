@@ -17,7 +17,8 @@ const (
 	reminderGrace = 30 * time.Minute
 )
 
-// SendDueReminders는 알릴 때가 된 일정을 찾아 일정 주인에게 알린다.
+// SendDueReminders는 알릴 때가 된 일정을 찾아 일정 주인에게 알린다. 함께하는 일정은 두 사람 모두에게 알린다.
+// 앱을 보고 있어도 놓치지 않게 푸시는 배너로 띄우고, 종 목록에도 남겨서 배너가 뜨지 않는 화면은 토스트로 알린다.
 func (a *Service) SendDueReminders(ctx context.Context) error {
 	// 보낸 것으로 먼저 표시하고 그 행만 보낸다. 서버가 여러 대여도 같은 알림이 두 번 가지 않는다.
 	rows, err := a.DB.Query(ctx, `
@@ -62,12 +63,13 @@ func (a *Service) SendDueReminders(ctx context.Context) error {
 				continue
 			}
 		}
-		a.NotifyUsers(ctx, recipients, core.PushNote{
-			Kind:   core.PushReminder,
-			Title:  "일정 알림",
-			Body:   core.Clip(reminderBody(f)),
-			Path:   "/calendar?day=" + core.FormatDay(remindedDay(f, c.remindAt)),
-			Thread: "calendar",
+		a.NotifyUsersWithInbox(ctx, recipients, core.PushNote{
+			Kind:    core.PushReminder,
+			Title:   "일정 알림",
+			Body:    core.Clip(reminderBody(f)),
+			Path:    "/calendar?day=" + core.FormatDay(remindedDay(f, c.remindAt)),
+			Thread:  "calendar",
+			Present: core.PresentBanner,
 		})
 	}
 	return nil

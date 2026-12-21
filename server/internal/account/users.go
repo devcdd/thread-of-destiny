@@ -295,6 +295,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	}{
 		{`delete from entries where user_id::text = any($1)`, []any{owners}},
 		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
+		// 일정 알림은 보낸 사람이 없어서 새 상대와 이어진 뒤에도 종 목록에 보인다. 일정이 지워지니 같이 지운다.
+		{`delete from inbox_items where user_id::text = any($1) and kind = $2`, []any{owners, core.PushReminder}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
 		{`delete from couples where id = $1`, []any{coupleID}},
 	}
