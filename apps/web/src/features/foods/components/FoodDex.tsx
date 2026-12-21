@@ -606,6 +606,8 @@ export const FoodEditor = ({
     </button>
   );
 
+  const linkedBucket = item?.bucket;
+
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
     <Modal label={item ? "음식 수정하기" : "먹도감에 추가"} title={item ? "음식 수정하기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
@@ -617,14 +619,14 @@ export const FoodEditor = ({
         }}
       >
         {isPhotoFirst && photoField}
-        {item?.bucket && (
+        {linkedBucket && (
           <LinkedNote
             icon={<BucketIcon className="size-[1.15rem]" />}
             kind="버킷리스트"
-            name={item.bucket.title}
+            name={linkedBucket.title}
             onOpen={() => {
               onClose();
-              navigate("/gifts/bucket");
+              navigate(`/gifts/bucket?item=${linkedBucket.id}`);
             }}
           />
         )}

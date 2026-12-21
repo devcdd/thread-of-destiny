@@ -120,6 +120,8 @@ export const BucketEditor = ({
     });
   };
 
+  const linkedFood = item?.food;
+
   return (
     <Modal label={item ? "버킷리스트 수정하기" : "새 버킷리스트"} title={item ? "버킷리스트 수정하기" : "같이 하고 싶은 것"} isDirty={isDirty} onClose={onClose}>
       <form
@@ -174,15 +176,15 @@ export const BucketEditor = ({
             })}
           </div>
         </fieldset>
-        {item?.food && (
+        {linkedFood && (
           <LinkedNote
             icon={<FoodBookIcon className="size-[1.15rem]" />}
             kind="먹도감"
-            name={item.food.name}
+            name={linkedFood.name}
             onOpen={() => {
               // 이 창을 열어 둔 채 다른 화면으로 가면 밑에 남은 화면의 팝업이 그 화면의 손짓을 막는다.
               onClose();
-              navigate("/gifts/foods");
+              navigate(`/gifts/foods?item=${linkedFood.id}`);
             }}
           />
         )}

@@ -208,7 +208,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         title: schedule.title,
         detail: `${formatDayLabel(schedule.startsOn)}${schedule.repeat ? " · 반복" : ""}`,
         isDim: !schedule.repeat && schedule.endsOn < today,
-        onOpen: () => navigate(`/calendar?day=${schedule.startsOn}`),
+        onOpen: () => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`),
       })),
     },
     {
@@ -226,7 +226,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
       kind: "bucket",
       label: "버킷리스트",
       Icon: BucketIcon,
-      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: bucket.done ? "이룸" : "", onOpen: () => navigate("/gifts/bucket") })),
+      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: bucket.done ? "이룸" : "", onOpen: () => navigate(`/gifts/bucket?item=${bucket.id}`) })),
     },
   ];
   return groups.filter(group => group.items.length > 0);
