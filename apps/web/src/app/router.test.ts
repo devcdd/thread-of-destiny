@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, openTab, parseRoute, rememberedTabScroll } from "./router";
+import { dropQueryParam, goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, openTab, parseRoute, rememberedTabScroll, setLeaveGuard } from "./router";
 import { setStackHandle } from "./screenStack";
 
 const version = vi.hoisted(() => ({ hasNew: false }));
@@ -77,6 +77,40 @@ describe("navigate", () => {
     navigate("/settings");
     expect(history.current()).toBe("/settings");
     expect(history.reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("dropQueryParam", () => {
+  it("기록을 쌓지 않고 그 값만 주소에서 뺀다", () => {
+    const history = fakeHistory(["/gifts", "/gifts/bucket?item=0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f"]);
+    dropQueryParam("item");
+    expect(history.paths()).toEqual(["/gifts", "/gifts/bucket"]);
+    expect(historyDepth()).toBe(1);
+    expect(history.window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("다른 쿼리 값은 남긴다", () => {
+    const history = fakeHistory(["/calendar?day=2026-12-24&schedule=0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f"]);
+    dropQueryParam("schedule");
+    expect(history.current()).toBe("/calendar?day=2026-12-24");
+  });
+
+  it("그 값이 없으면 주소를 건드리지 않는다", () => {
+    const history = fakeHistory(["/gifts/bucket"]);
+    const replaceState = vi.spyOn(globalThis.history, "replaceState");
+    dropQueryParam("item");
+    expect(history.current()).toBe("/gifts/bucket");
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it("쓰던 내용이 있는 화면이어도 묻지 않고 뺀다", () => {
+    const history = fakeHistory(["/gifts/bucket?item=0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f"]);
+    const guard = vi.fn();
+    setLeaveGuard(guard);
+    dropQueryParam("item");
+    setLeaveGuard(undefined);
+    expect(history.current()).toBe("/gifts/bucket");
+    expect(guard).not.toHaveBeenCalled();
   });
 });
 
@@ -225,6 +259,32 @@ describe("parseRoute", () => {
     const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
     expect(parseRoute(`/?day=2026-11-27&side=mine&comment=${id}`)).toEqual({ name: "diary", day: "2026-11-27", side: "mine", comment: id });
     expect(parseRoute("/?day=2026-11-27&comment=nope")).toEqual({ name: "diary", day: "2026-11-27" });
+  });
+
+  it("목록 화면은 쿼리스트링으로 내려가 강조할 항목 id를 받는다", () => {
+    const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+    expect(parseRoute(`/gifts/bucket?item=${id}`)).toEqual({ name: "bucket", item: id });
+    expect(parseRoute(`/decide/bucket?item=${id}`)).toEqual({ name: "bucket", item: id });
+    expect(parseRoute(`/gifts/foods?item=${id}`)).toEqual({ name: "foods", item: id });
+    expect(parseRoute(`/gifts/plays?item=${id}`)).toEqual({ name: "plays", item: id });
+    expect(parseRoute(`/gifts/box?item=${id}`)).toEqual({ name: "gift-box", item: id });
+    expect(parseRoute("/gifts/foods?item=nope")).toEqual({ name: "foods" });
+    expect(parseRoute(`/gifts/shop?item=${id}`)).toEqual({ name: "gift-shop" });
+  });
+
+  it("대화는 쿼리스트링의 메시지 id를 받는다", () => {
+    const id = "24450450-378a-47c6-b306-acc8e5479e03";
+    const message = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+    expect(parseRoute(`/decide/${id}/chat?message=${message}`)).toEqual({ name: "question-chat", id, message });
+    expect(parseRoute(`/decide/${id}/chat?message=nope`)).toEqual({ name: "question-chat", id });
+    expect(parseRoute(`/decide/${id}?message=${message}`)).toEqual({ name: "question", id });
+  });
+
+  it("캘린더는 날짜와 함께 온 일정 id만 받는다", () => {
+    const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+    expect(parseRoute(`/calendar?day=2026-12-24&schedule=${id}`)).toEqual({ name: "calendar", day: "2026-12-24", schedule: id });
+    expect(parseRoute(`/calendar?schedule=${id}`)).toEqual({ name: "calendar" });
+    expect(parseRoute("/calendar?day=2026-12-24&schedule=nope")).toEqual({ name: "calendar", day: "2026-12-24" });
   });
 
   it("끄적끄적은 쿼리스트링으로 오늘의 질문 답 창을 연다", () => {

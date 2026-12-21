@@ -105,3 +105,22 @@ func TestSchedulePlaces(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduleNotePointsAtSchedule(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	code, s := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"크리스마스 저녁","startsOn":"2026-12-24","endsOn":"2026-12-24","together":true}`)
+	if code != http.StatusCreated {
+		t.Fatalf("일정 등록: %d", code)
+	}
+	a.Notifying.Wait()
+
+	var path string
+	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushSchedule).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if want := "/calendar?day=2026-12-24&schedule=" + s.ID; path != want {
+		t.Fatalf("새 일정 알림이 그날의 그 일정을 가리켜야 한다: %s, 바란 값 %s", path, want)
+	}
+}

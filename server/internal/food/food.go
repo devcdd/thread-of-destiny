@@ -170,8 +170,13 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-func foodEatenNote(u core.User, name string) core.PushNote {
-	return core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감 한 칸을 채웠어요", Body: core.Clip(name), Path: "/gifts/foods", Thread: "food"}
+// foodPath는 먹도감 알림 주소다. 화면이 그 음식까지 내려가 잠깐 강조한다.
+func foodPath(id string) string {
+	return "/gifts/foods?item=" + id
+}
+
+func foodEatenNote(u core.User, item FoodItem) core.PushNote {
+	return core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감 한 칸을 채웠어요", Body: core.Clip(item.Name), Path: foodPath(item.ID), Thread: "food"}
 }
 
 // GET /api/foods — 담은 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
@@ -201,9 +206,9 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return foodError(err)
 	}
-	note := core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(name), Path: "/gifts/foods", Thread: "food"}
+	note := core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(name), Path: foodPath(item.ID), Thread: "food"}
 	if eatenOn != nil {
-		note = foodEatenNote(u, name)
+		note = foodEatenNote(u, item)
 	}
 	a.NotifyPartner(u, note)
 	return httpx.WriteJSON(w, http.StatusCreated, item)
@@ -229,7 +234,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 		return foodError(err)
 	}
 	if newlyEaten {
-		a.NotifyPartner(u, foodEatenNote(u, name))
+		a.NotifyPartner(u, foodEatenNote(u, item))
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
@@ -260,7 +265,7 @@ func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) err
 		return httpx.NotFound(err, foodNotFound)
 	}
 	if newlyEaten && eatenOn == nil {
-		a.NotifyPartner(u, foodEatenNote(u, item.Name))
+		a.NotifyPartner(u, foodEatenNote(u, item))
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

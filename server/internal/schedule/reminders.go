@@ -67,7 +67,7 @@ func (a *Service) SendDueReminders(ctx context.Context) error {
 			Kind:    core.PushReminder,
 			Title:   "일정 알림",
 			Body:    core.Clip(reminderBody(f)),
-			Path:    "/calendar?day=" + core.FormatDay(remindedDay(f, c.remindAt)),
+			Path:    schedulePath(core.FormatDay(remindedDay(f, c.remindAt)), c.ID),
 			Thread:  "calendar",
 			Present: core.PresentBanner,
 		})

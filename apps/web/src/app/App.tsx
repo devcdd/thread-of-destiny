@@ -428,9 +428,9 @@ const AppBody = () => {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "bucket":
-        return <BucketList partnerName={partner.nickname} colors={colors} />;
+        return <BucketList partnerName={partner.nickname} colors={colors} focusItemId={route.item} />;
       case "calendar":
-        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} me={current} colors={colors} />;
+        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} focusScheduleId={route.schedule} me={current} colors={colors} />;
       case "calendar-new":
         return <NewSchedulePage day={route.day ?? current.today} />;
       case "calendar-edit":
@@ -473,13 +473,13 @@ const AppBody = () => {
       case "gifts":
         return <GiftsPage me={current} colors={colors} />;
       case "gift-box":
-        return <GiftBoxPage me={current} colors={colors} />;
+        return <GiftBoxPage me={current} colors={colors} focusGiftId={route.item} />;
       case "gift-shop":
         return <GiftShopPage me={current} colors={colors} />;
       case "foods":
-        return <FoodDex me={current} colors={colors} />;
+        return <FoodDex me={current} colors={colors} focusItemId={route.item} />;
       case "plays":
-        return <PlayDex me={current} colors={colors} />;
+        return <PlayDex me={current} colors={colors} focusItemId={route.item} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":
@@ -498,7 +498,7 @@ const AppBody = () => {
         );
       case "question-chat":
         return (
-          <QuestionChat key={route.id} id={route.id} user={user} partner={partner} colors={colors} />
+          <QuestionChat key={route.id} id={route.id} focusMessageId={route.message} user={user} partner={partner} colors={colors} />
         );
       default: {
         const day = route.name === "diary" ? route.day : undefined;

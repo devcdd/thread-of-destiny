@@ -36,6 +36,7 @@ import {
 } from "@/features/foods/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { navigate } from "@/app/router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -68,8 +69,19 @@ interface IColors {
   partner: string;
 }
 
+const foodElementId = (id: string) => `food-${id}`;
+
 /** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. 카드의 체크로 먹었는지를 바로 바꾼다 */
-export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
+export const FoodDex = ({
+  me,
+  colors,
+  focusItemId,
+}: {
+  me: IMe;
+  colors: IColors;
+  /** 주소의 ?item=. 먹도감 알림으로 들어오면 그 음식까지 내려가 잠깐 강조한다 */
+  focusItemId?: string;
+}) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
   const [categoryFilter, setCategoryFilter] = useState<TFoodCategory[]>([]);
@@ -86,6 +98,18 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
+  useFocusItem({
+    id: focusItemId,
+    param: "item",
+    query: foodsQuery,
+    stateOf: id => (!items ? "loading" : !items.some(food => food.id === id) ? "missing" : shown?.some(food => food.id === id) ? "shown" : "hidden"),
+    reveal: () => {
+      setCategoryFilter([]);
+      setFilter("all");
+      setQuery("");
+    },
+    elementId: foodElementId,
+  });
   const toast = useToast();
   // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
   const eatenMutation = useSetFoodEatenMutation();
@@ -193,7 +217,7 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {shown.map(food => (
-              <li key={food.id}>
+              <li key={food.id} id={foodElementId(food.id)} className="[--flash-radius:1rem]">
                 <FoodCard
                   food={food}
                   today={me.today}

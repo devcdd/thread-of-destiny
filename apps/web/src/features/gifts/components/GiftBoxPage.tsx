@@ -6,6 +6,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useApplyGiftMutation } from "@/features/gifts/mutations";
 import { useGifts, useReceivedGifts } from "@/features/gifts/queries";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { LoadState } from "@/shared/ui/LoadState";
 import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
@@ -26,7 +27,16 @@ interface IColors {
  * 선물 하나를 누르면 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 쓴 선물은 여기서 빠지고, 보낸 사람에게는 알리지 않는다.
  * 아래에는 두 사람이 주고받은 기록을 둔다
  */
-export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
+export const GiftBoxPage = ({
+  me,
+  colors,
+  focusGiftId,
+}: {
+  me: IMe;
+  colors: IColors;
+  /** 주소의 ?item=. 선물 알림으로 들어오면 받은 그 선물까지 내려가 잠깐 강조한다. 이미 쓴 선물이면 목록에 없어서 그만둔다 */
+  focusGiftId?: string;
+}) => {
   const receivedQuery = useReceivedGifts();
   // 상점 순서와 이름을 그대로 쓰려고 상점 목록을 같이 받는다. 선물 화면에서 왔으면 캐시에 있다.
   const giftsQuery = useGifts();
@@ -44,6 +54,15 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   // 고른 종류의 마지막 하나를 쓰면 그 종류의 타일이 빠지니 고르기도 푼다.
   if (picked && received && countOf(picked) === 0) setPicked(undefined);
   const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
+  useFocusItem({
+    id: focusGiftId,
+    param: "item",
+    query: receivedQuery,
+    stateOf: id =>
+      !received || !catalog ? "loading" : !received.some(gift => gift.id === id) ? "missing" : shown?.some(gift => gift.id === id) ? "shown" : "hidden",
+    reveal: () => setPicked(undefined),
+    elementId: giftElementId,
+  });
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
   const owned = catalog?.filter(item => countOf(item.kind) > 0) ?? [];
   const missing = catalog?.filter(item => countOf(item.kind) === 0) ?? [];
@@ -138,8 +157,10 @@ export const GiftBoxPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   );
 };
 
+const giftElementId = (id: string) => `gift-${id}`;
+
 const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: string; accent: string; onOpen: () => void }) => (
-  <li>
+  <li id={giftElementId(gift.id)} className="[--flash-radius:1rem]">
     <button
       type="button"
       onClick={onOpen}

@@ -265,7 +265,7 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: giftMessage(u.Nickname, item.Name), Path: "/gifts", Thread: "gift"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: giftMessage(u.Nickname, item.Name), Path: giftPath(g.ID), Thread: "gift"})
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"points":    points - item.Price,
 		"gift":      g,
@@ -415,6 +415,11 @@ func (a *Service) HandleAdminGrantPoints(w http.ResponseWriter, r *http.Request)
 		a.NotifyFromOperator([]string{userID}, core.PushNote{Kind: core.PushGrant, Title: reason, Body: PointsGrantMessage(body.Amount), Path: "/gifts", Thread: "grant"})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]int{"points": points + body.Amount})
+}
+
+// giftPath는 선물 알림 주소다. 받은 선물은 내 선물함에 있어서, 선물함이 그 선물까지 내려가 잠깐 강조한다.
+func giftPath(id string) string {
+	return "/gifts/box?item=" + id
 }
 
 // 선물함에 한 번에 내려 주는 받은 선물 수

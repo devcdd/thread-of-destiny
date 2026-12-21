@@ -15,6 +15,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { useBucket } from "@/features/bucket/queries";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useMe } from "@/features/account/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -29,8 +30,19 @@ const goBack = goBackOr("/gifts");
 
 type TPeople = { myId: string; partnerName: string; colors: { mine: string; partner: string } };
 
+const bucketElementId = (id: string) => `bucket-${id}`;
+
 /** 두 사람이 같이 하고 싶은 것을 모아 두고, 이룬 것은 아래로 내린다. 카테고리 칩으로 거른다 */
-export const BucketList = ({ partnerName, colors }: { partnerName: string; colors: { mine: string; partner: string } }) => {
+export const BucketList = ({
+  partnerName,
+  colors,
+  focusItemId,
+}: {
+  partnerName: string;
+  colors: { mine: string; partner: string };
+  /** 주소의 ?item=. 버킷리스트 알림으로 들어오면 그 항목까지 내려가 잠깐 강조한다 */
+  focusItemId?: string;
+}) => {
   const me = useMe().data;
   const myId = me?.user.id ?? "";
   const bucketQuery = useBucket();
@@ -77,6 +89,14 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
   const isToggling = (item: IBucketItem) => doneMutation.isPending && doneMutation.variables.id === item.id;
 
   const shown = items && filterBucket(items, filter);
+  useFocusItem({
+    id: focusItemId,
+    param: "item",
+    query: bucketQuery,
+    stateOf: id => (!items ? "loading" : !items.some(item => item.id === id) ? "missing" : shown?.some(item => item.id === id) ? "shown" : "hidden"),
+    reveal: () => chooseFilter("all"),
+    elementId: bucketElementId,
+  });
   const open = shown?.filter(item => !item.doneAt) ?? [];
   const done = shown?.filter(item => item.doneAt) ?? [];
   const filters: { id: TBucketFilter; label: string }[] = [{ id: "all", label: "전체" }, ...BUCKET_CATEGORIES];
@@ -155,7 +175,7 @@ const BucketGroup = ({
 }) => (
   <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
     {items.map(item => (
-      <li key={item.id}>
+      <li key={item.id} id={bucketElementId(item.id)} className="[--flash-radius:0]">
         <BucketRow item={item} people={people} isToggling={isToggling(item)} onToggle={() => onToggle(item)} onEdit={() => onEdit(item)} />
       </li>
     ))}

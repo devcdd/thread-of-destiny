@@ -254,7 +254,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: core.Clip(in.Title), Path: "/gifts/bucket", Thread: "bucket"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님의 새 버킷리스트", Body: core.Clip(in.Title), Path: bucketPath(item.ID), Thread: "bucket"})
 	return httpx.WriteJSON(w, http.StatusCreated, bucketSaved{item, foodAdded})
 }
 
@@ -360,9 +360,14 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 		return httpx.NotFound(err, bucketNotFound)
 	}
 	if changed {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님이 버킷리스트를 이뤘어요", Body: core.Clip(item.Title), Path: "/gifts/bucket", Thread: "bucket"})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushBucket, Title: u.Nickname + "님이 버킷리스트를 이뤘어요", Body: core.Clip(item.Title), Path: bucketPath(item.ID), Thread: "bucket"})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
+}
+
+// bucketPath는 버킷리스트 알림 주소다. 화면이 그 항목까지 내려가 잠깐 강조한다.
+func bucketPath(id string) string {
+	return "/gifts/bucket?item=" + id
 }
 
 func (a *Service) markBucketDone(ctx context.Context, id string, u core.User) (bucketItem, bool, error) {

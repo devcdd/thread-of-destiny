@@ -10,6 +10,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useSchedules } from "@/features/calendar/queries";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { navigate } from "@/app/router";
 import { useCalendarMarks } from "@/shared/lib/settings";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
@@ -58,9 +59,13 @@ const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
 type TDialog = { kind: "view"; schedule: ISchedule } | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" } | { kind: "month" };
 
+const scheduleElementId = (id: string) => `schedule-${id}`;
+
 interface ICalendarPageProps {
   me: IMe;
   initialDay?: string;
+  /** 주소의 ?schedule=. 일정 알림으로 들어오면 initialDay의 일정 목록에서 그 일정까지 내려가 잠깐 강조한다 */
+  focusScheduleId?: string;
   colors: { mine: string; partner: string };
 }
 
@@ -68,7 +73,7 @@ interface ICalendarPageProps {
 // 이 폭에서는 팝업이 화면을 거의 다 덮어서 새 일정을 화면으로 연다. Tailwind의 sm 미만이다.
 const PHONE_WIDTH = "(max-width: 639px)";
 
-export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => {
+export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
   const [month, setMonth] = useState(() => monthOf(selected));
@@ -149,6 +154,23 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
     gifts: gifts.filter(g => g.day === day),
   });
   const selectedItems = itemsOf(selected);
+  useFocusItem({
+    id: initialDay && focusScheduleId,
+    param: "schedule",
+    query: monthQuery,
+    stateOf: id => {
+      // 같은 날의 알림을 다시 누르면 화면이 새로 그려지지 않아서, 그사이 다른 날로 옮겨 가 있을 수 있다.
+      if (selected !== initialDay || month !== monthOf(selected)) return "hidden";
+      if (!monthQuery.data || monthQuery.isPlaceholderData) return "loading";
+      return selectedItems.schedules.some(s => s.id === id) ? "shown" : "missing";
+    },
+    reveal: () => {
+      if (!initialDay) return;
+      setMonth(monthOf(initialDay));
+      setSelected(initialDay);
+    },
+    elementId: scheduleElementId,
+  });
   const selectedMarks = [
     ...(marks.holidays ? selectedItems.holidays.map(h => ({ name: h.name, isHoliday: true })) : []),
     ...selectedItems.specialDays.map(h => ({ name: h.name, isHoliday: false })),
@@ -386,6 +408,7 @@ export const CalendarPage = ({ me, initialDay, colors }: ICalendarPageProps) => 
             {selectedItems.schedules.map(s => (
               <ScheduleRow
                 key={keyOf(s)}
+                elementId={scheduleElementId(s.id)}
                 schedule={s}
                 day={selected}
                 bar={paintOf(s).bar}
@@ -595,8 +618,9 @@ const AnniversaryRow = ({
   );
 };
 
-/** day를 주면 그날 목록의 행이라 그날 언제인지 쓰고, 주지 않으면 다가오는 일정 목록의 행이라 날짜까지 쓴다 */
+/** day를 주면 그날 목록의 행이라 그날 언제인지 쓰고, 주지 않으면 다가오는 일정 목록의 행이라 날짜까지 쓴다. elementId는 그날 목록의 행에만 준다 */
 const ScheduleRow = ({
+  elementId,
   schedule,
   day,
   bar,
@@ -604,6 +628,7 @@ const ScheduleRow = ({
   dDay,
   onOpen,
 }: {
+  elementId?: string;
   schedule: ISchedule;
   day?: string;
   bar: string;
@@ -611,7 +636,7 @@ const ScheduleRow = ({
   dDay?: string;
   onOpen: () => void;
 }) => (
-  <li>
+  <li id={elementId} className="[--flash-radius:1rem]">
     <button
       type="button"
       onClick={onOpen}

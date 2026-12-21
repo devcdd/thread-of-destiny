@@ -203,3 +203,23 @@ func TestPlayCreatedTitle(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPlayNotePointsAtItem(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"호프","category":"movie","memo":""}`))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("남기기 %d %s", rec.Code, rec.Body)
+	}
+	created := decode[PlayItem](t, rec)
+	a.Notifying.Wait()
+
+	var path string
+	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushPlay).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/gifts/plays?item="+created.ID {
+		t.Fatalf("놀도감 알림이 그 카드를 가리켜야 한다: %s", path)
+	}
+}

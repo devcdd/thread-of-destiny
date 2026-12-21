@@ -1,12 +1,18 @@
 package gifts
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
 )
 
 func TestGiftCatalog(t *testing.T) {
@@ -124,5 +130,36 @@ func TestGiftUseXP(t *testing.T) {
 	}
 	if giftUseXP("diamond", 700) != 1400 {
 		t.Error("상점에서 뺀 선물도 산 값의 두 배여야 합니다")
+	}
+}
+
+func TestGiftNotePointsAtGift(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	if _, err := a.DB.Exec(ctx, `insert into point_grants (user_id, amount, reason) values ($1, 1000, 'admin')`, me.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	r := httptest.NewRequest(http.MethodPost, "/api/gifts", strings.NewReader(`{"kind":"candy"}`))
+	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, me))
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleSendGift).ServeHTTP(rec, r)
+	var sent struct {
+		Gift struct {
+			ID string `json:"id"`
+		} `json:"gift"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &sent); err != nil || rec.Code != http.StatusOK || sent.Gift.ID == "" {
+		t.Fatalf("선물 보내기: %d %s", rec.Code, rec.Body)
+	}
+	a.Notifying.Wait()
+
+	var path string
+	if err := a.DB.QueryRow(ctx, `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushGift).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/gifts/box?item="+sent.Gift.ID {
+		t.Fatalf("선물 알림이 내 선물함의 그 선물을 가리켜야 한다: %s", path)
 	}
 }

@@ -16,14 +16,14 @@ export type TPetTab = "look" | "home";
 
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
-  | { name: "calendar"; day?: string }
+  | { name: "calendar"; day?: string; schedule?: string }
   | { name: "calendar-new"; day?: string }
   | { name: "calendar-edit"; id: string; day: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
-  | { name: "bucket" }
+  | { name: "bucket"; item?: string }
   | { name: "question"; id: string }
-  | { name: "question-chat"; id: string }
+  | { name: "question-chat"; id: string; message?: string }
   | { name: "kakao-callback" }
   | { name: "invite" }
   | { name: "patch-notes" }
@@ -35,11 +35,13 @@ export type TRoute =
   | { name: "stats-voices"; who?: TStatsWho }
   | { name: "map"; food?: string; flag?: string; place?: string; travel?: true }
   | { name: "gifts" }
-  | { name: "gift-box" }
+  | { name: "gift-box"; item?: string }
   | { name: "gift-shop" }
-  | { name: "foods" }
-  | { name: "plays" }
+  | { name: "foods"; item?: string }
+  | { name: "plays"; item?: string }
   | { name: "pet"; mine: boolean; tab?: TPetTab };
+
+const ID_PATTERN = /^[0-9a-f-]{36}$/;
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를,
@@ -47,21 +49,31 @@ export type TRoute =
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
- * ?travel=1이면 꺼 둔 찾아가기를 켜고 연다(만남 푸시 주소)
+ * ?travel=1이면 꺼 둔 찾아가기를 켜고 연다(만남 푸시 주소).
+ * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
   const params = new URLSearchParams(search);
   const day = params.get("day");
   const validDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
-  if (path === "/calendar" || path === "/calendar/") return validDay ? { name: "calendar", day: validDay } : { name: "calendar" };
+  const idOf = (name: string) => {
+    const value = params.get(name);
+    return value && ID_PATTERN.test(value) ? value : undefined;
+  };
+  const item = idOf("item");
+  const validItem = item ? { item } : {};
+  if (path === "/calendar" || path === "/calendar/") {
+    const schedule = idOf("schedule");
+    return { name: "calendar", ...(validDay ? { day: validDay } : {}), ...(validDay && schedule ? { schedule } : {}) };
+  }
   if (path === "/calendar/new") return validDay ? { name: "calendar-new", day: validDay } : { name: "calendar-new" };
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
   if (schedule) return validDay ? { name: "calendar-edit", id: schedule[1]!, day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   // 버킷리스트는 소곤소곤 탭에 있었다. 예전 주소가 이미 보낸 알림과 소식에 남아 있어서 계속 받는다.
-  if (path === "/gifts/bucket" || path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket" };
+  if (path === "/gifts/bucket" || path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket", ...validItem };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
@@ -73,31 +85,35 @@ export const parseRoute = (url: string): TRoute => {
   const validWho: { who?: TStatsWho } = who === "mine" || who === "partner" ? { who } : {};
   if (path === "/settings/stats/photos") return { name: "stats-photos", ...validWho };
   if (path === "/settings/stats/voices") return { name: "stats-voices", ...validWho };
-  const food = params.get("food");
-  const validFood = food && /^[0-9a-f-]{36}$/.test(food) ? { food } : {};
-  const flag = params.get("flag");
-  const validFlag = flag && /^[0-9a-f-]{36}$/.test(flag) ? { flag } : {};
-  const place = params.get("place");
-  const validPlace = place && /^[0-9a-f-]{36}$/.test(place) ? { place } : {};
+  const food = idOf("food");
+  const validFood = food ? { food } : {};
+  const flag = idOf("flag");
+  const validFlag = flag ? { flag } : {};
+  const place = idOf("place");
+  const validPlace = place ? { place } : {};
   if (path === "/settings/map") return { name: "map", ...validFood, ...validFlag, ...validPlace, ...(params.get("travel") === "1" ? { travel: true as const } : {}) };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
-  if (path === "/gifts/box") return { name: "gift-box" };
+  if (path === "/gifts/box") return { name: "gift-box", ...validItem };
   if (path === "/gifts/shop") return { name: "gift-shop" };
-  if (path === "/gifts/foods") return { name: "foods" };
-  if (path === "/gifts/plays") return { name: "plays" };
+  if (path === "/gifts/foods") return { name: "foods", ...validItem };
+  if (path === "/gifts/plays") return { name: "plays", ...validItem };
   if (path === "/gifts/pet") {
     const tab = params.get("tab");
     return { name: "pet", mine: params.get("view") === "mine", ...(tab === "look" || tab === "home" ? { tab } : {}) };
   }
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
-  if (match) return match[2] ? { name: "question-chat", id: match[1]! } : { name: "question", id: match[1]! };
+  if (match) {
+    if (!match[2]) return { name: "question", id: match[1]! };
+    const message = idOf("message");
+    return { name: "question-chat", id: match[1]!, ...(message ? { message } : {}) };
+  }
   const side = params.get("side");
-  const comment = params.get("comment");
+  const comment = idOf("comment");
   return {
     name: "diary",
     ...(validDay ? { day: validDay } : {}),
     ...(side === "mine" || side === "partner" ? { side } : {}),
-    ...(comment && /^[0-9a-f-]{36}$/.test(comment) ? { comment } : {}),
+    ...(comment ? { comment } : {}),
     ...(params.get("write") === "1" ? { write: true as const } : {}),
     ...(params.get("answers") === "1" ? { answers: true as const } : {}),
   };
@@ -199,6 +215,19 @@ const go = (path: string, { replace, remembersScroll }: { replace: boolean; reme
   if (hasNewVersion()) return location.reload();
   // 다른 화면으로 옮기면 맨 위에서 시작한다. 같은 화면에서 ?day=만 바꿀 때는 보던 자리에 둔다.
   if (location.pathname !== previousPathname) window.scrollTo(0, 0);
+  listeners.forEach(listener => listener());
+};
+
+/**
+ * 지금 주소에서 쿼리 값 하나를 뺀다. 알림 주소가 가리킨 항목을 한 번 쓴 뒤 주소에 남기지 않을 때 쓴다.
+ * 같은 화면에 머물러서 leave guard를 거치지 않고, 기록을 쌓지 않으며 스크롤도 그대로 둔다
+ */
+export const dropQueryParam = (name: string) => {
+  const params = new URLSearchParams(location.search);
+  if (!params.has(name)) return;
+  params.delete(name);
+  const search = params.toString();
+  history.replaceState({ depth: historyDepth() }, "", location.pathname + (search ? `?${search}` : ""));
   listeners.forEach(listener => listener());
 };
 

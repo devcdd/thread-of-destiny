@@ -27,6 +27,7 @@ import {
   useUploadPlayPosterMutation,
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
 import { PlayCategorySelect } from "./PlayCategorySelect";
 import { SeenFilterSelect } from "./SeenFilterSelect";
@@ -70,8 +71,19 @@ interface IColors {
   partner: string;
 }
 
+const playElementId = (id: string) => `play-${id}`;
+
 /** 두 사람이 같이 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 포스터와 함께 모으는 도감. 카드의 체크로 봤는지를 바로 바꾼다 */
-export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
+export const PlayDex = ({
+  me,
+  colors,
+  focusItemId,
+}: {
+  me: IMe;
+  colors: IColors;
+  /** 주소의 ?item=. 놀도감 알림으로 들어오면 그 카드까지 내려가 잠깐 강조한다 */
+  focusItemId?: string;
+}) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
   const [filter, setFilter] = useState<TPlayCategory[]>([]);
@@ -89,6 +101,19 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const [askingSeen, setAskingSeen] = useState<{ play: IPlayItem; pick: (seenOn: string) => void }>();
   const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play.seenOn)));
   const regroup = () => setHeld(new Map());
+  useFocusItem({
+    id: focusItemId,
+    param: "item",
+    query: playsQuery,
+    stateOf: id => (!items ? "loading" : !items.some(play => play.id === id) ? "missing" : shown?.some(({ play }) => play.id === id) ? "shown" : "hidden"),
+    reveal: () => {
+      regroup();
+      setFilter([]);
+      setSeenFilter([]);
+      setQuery("");
+    },
+    elementId: playElementId,
+  });
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -150,7 +175,7 @@ export const PlayDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {shown.map(({ play, isStale }) => (
-              <li key={play.id}>
+              <li key={play.id} id={playElementId(play.id)} className="[--flash-radius:1rem]">
                 <PlayCard
                   play={play}
                   isStale={isStale}

@@ -45,6 +45,14 @@ func TestSendDueRemindersKeepsInbox(t *testing.T) {
 	if got := bodies(partner.ID); len(got) != 1 || got[0] != "10분 뒤 · 저녁 약속" {
 		t.Fatalf("상대는 함께하는 일정 알림만 받아야 한다: %v", got)
 	}
+	var strays int
+	if err := a.DB.QueryRow(ctx, `select count(*) from inbox_items i where i.kind = $1
+		and not exists (select 1 from schedules s where i.body like '%' || s.title and i.path like '/calendar?day=%&schedule=' || s.id::text)`, core.PushReminder).Scan(&strays); err != nil {
+		t.Fatal(err)
+	}
+	if strays != 0 {
+		t.Fatalf("일정 알림 주소는 그 일정을 가리켜야 한다: %d개가 어긋났다", strays)
+	}
 
 	if err := a.SendDueReminders(ctx); err != nil {
 		t.Fatal(err)

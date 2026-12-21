@@ -132,6 +132,11 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 	return in, nil
 }
 
+// playPath는 놀도감 알림 주소다. 화면이 그 카드까지 내려가 잠깐 강조한다.
+func playPath(id string) string {
+	return "/gifts/plays?item=" + id
+}
+
 func playCreatedTitle(nickname, category string, seen bool) string {
 	if seen {
 		return fmt.Sprintf("%s님이 놀도감에 본 %s 추가했어요", nickname, categoryObjects[category])
@@ -168,7 +173,7 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 		Kind:   core.PushPlay,
 		Title:  playCreatedTitle(u.Nickname, in.category, in.seenOn != nil),
 		Body:   core.Clip(in.title),
-		Path:   "/gifts/plays",
+		Path:   playPath(item.ID),
 		Thread: "play",
 	})
 	return httpx.WriteJSON(w, http.StatusCreated, item)

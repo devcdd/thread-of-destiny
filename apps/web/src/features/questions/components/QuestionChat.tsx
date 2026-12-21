@@ -11,6 +11,7 @@ import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
@@ -26,15 +27,19 @@ const BAR_PADDING = IS_NATIVE_SHELL
   ? "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]"
   : "pb-[max(0.625rem,calc(4.625rem+env(safe-area-inset-bottom)-var(--kb,0px)))]";
 
+const messageElementId = (id: string) => `message-${id}`;
+
 interface IQuestionChatProps {
   id: string;
+  /** 주소의 ?message=. 대화 알림으로 들어오면 그 메시지까지 올라가 잠깐 강조한다 */
+  focusMessageId?: string;
   user: IUser;
   partner: IUser;
   colors: { mine: string; partner: string };
 }
 
 /** 질문 안의 대화. 같이 정하기와 답이 열린 각자 답하기에서 질문 화면의 "대화 더 나누기"로 들어온다 */
-export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) => {
+export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQuestionChatProps) => {
   usePinnedScreen();
   const questionQuery = useQuestion(id);
   // 보는 중에 만든 사람이 질문을 지우면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
@@ -60,6 +65,15 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
     scrollToEnd(lastCountRef.current === 0 ? "auto" : smoothScroll());
     lastCountRef.current = count;
   }, [count]);
+
+  // 처음 열 때 맨 아래로 내리는 위 이펙트보다 뒤에 둬서, 알림이 가리킨 메시지로 옮긴 자리가 남게 한다.
+  useFocusItem({
+    id: focusMessageId,
+    param: "message",
+    query: questionQuery,
+    stateOf: messageId => (isGone ? "missing" : !question ? "loading" : question.messages.some(message => message.id === messageId) ? "shown" : "missing"),
+    elementId: messageElementId,
+  });
 
   // 키보드가 올라오면 목록 칸이 줄어서 마지막 말풍선이 입력 막대 뒤로 숨는다. 칸이 줄어든 다음 프레임에 맨 아래로 내린다.
   useEffect(() => {
@@ -112,7 +126,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
                     <span aria-hidden className="h-px flex-1 bg-line" />
                   </li>
                 )}
-                <li className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
+                <li id={messageElementId(message.id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
                   <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
                     {isMine && (
                       <button

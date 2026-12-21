@@ -458,3 +458,28 @@ func TestBucketDoneRestore(t *testing.T) {
 		t.Fatalf("앞날로는 되돌리지 못해야 한다: %d", code)
 	}
 }
+
+func TestBucketNotesPointAtItem(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+
+	code, item := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"마라탕 먹으러 가기","categories":["eat"],"foodName":"마라탕"}`)
+	if code != http.StatusCreated || item.Food == nil {
+		t.Fatalf("먹도감에도 담는 버킷리스트: %d %+v", code, item)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":true}`); code != http.StatusOK {
+		t.Fatalf("체크: %d", code)
+	}
+	a.Notifying.Wait()
+
+	var kinds, paths []string
+	if err := a.DB.QueryRow(ctx, `select array_agg(kind), array_agg(path) from inbox_items where user_id = $1`,
+		partner.ID).Scan(&kinds, &paths); err != nil {
+		t.Fatal(err)
+	}
+	want := "/gifts/bucket?item=" + item.ID
+	if !slices.Equal(kinds, []string{core.PushBucket, core.PushBucket}) || !slices.Equal(paths, []string{want, want}) {
+		t.Fatalf("먹도감에 같이 담아도 버킷리스트 알림만 가고, 등록과 체크 알림 모두 그 항목을 가리켜야 한다: %v %v", kinds, paths)
+	}
+}

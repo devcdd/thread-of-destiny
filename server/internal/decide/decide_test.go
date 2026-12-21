@@ -367,3 +367,23 @@ func TestQuestionReadsBackfill(t *testing.T) {
 		t.Fatalf("서버를 다시 켜도 그 뒤에 온 새 대화는 남아야 한다: %d", n)
 	}
 }
+
+func TestChatNotePointsAtMessage(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"]}`)
+	code, said := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"초밥 어때?"}`)
+	if code != http.StatusOK || len(said.Messages) != 1 {
+		t.Fatalf("대화 남기기: %d %+v", code, said.Messages)
+	}
+	a.Notifying.Wait()
+
+	var path string
+	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushChat).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if want := "/decide/" + q.ID + "/chat?message=" + said.Messages[0].ID; path != want {
+		t.Fatalf("대화 알림이 그 메시지를 가리켜야 한다: %s, 바란 값 %s", path, want)
+	}
+}

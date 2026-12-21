@@ -30,7 +30,8 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
-import { Avatar, Button, CalendarIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, CalendarIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { flashIntoView } from "@/shared/hooks/useFocusItem";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 
 interface IDiaryProps {
@@ -221,12 +222,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
       setPendingComment(undefined);
       const element = document.getElementById(commentElementId(pendingComment.id));
       if (!element) return;
-      element.scrollIntoView({ block: "center", behavior: smoothScroll() });
-      element.classList.remove("comment-flash");
-      // 같은 댓글을 다시 강조할 때 애니메이션이 처음부터 돌게 스타일을 한 번 계산시킨다.
-      void element.offsetWidth;
-      element.classList.add("comment-flash");
-      element.addEventListener("animationend", () => element.classList.remove("comment-flash"), { once: true });
+      flashIntoView(element);
     });
     return () => cancelAnimationFrame(frame);
   }, [pendingComment, selected, day, side, isOverlayShown, dayQuery.isFetching, dayQuery.dataUpdatedAt, dayQuery.errorUpdatedAt]);

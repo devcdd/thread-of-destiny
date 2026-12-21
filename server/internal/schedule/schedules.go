@@ -265,8 +265,13 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	if f.Together {
 		noteTitle = u.Nickname + "님이 등록한 함께하는 일정"
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushSchedule, Title: noteTitle, Body: core.Clip(scheduleNoteBody(f)), Path: "/calendar?day=" + s.StartsOn, Thread: "calendar"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushSchedule, Title: noteTitle, Body: core.Clip(scheduleNoteBody(f)), Path: schedulePath(s.StartsOn, s.ID), Thread: "calendar"})
 	return httpx.WriteJSON(w, http.StatusCreated, s)
+}
+
+// schedulePath는 일정 알림 주소다. 캘린더가 day를 열고 그날 목록에서 그 일정까지 내려가 잠깐 강조한다.
+func schedulePath(day, id string) string {
+	return "/calendar?day=" + day + "&schedule=" + id
 }
 
 // scheduleNoteBody는 "12월 24일 오후 7:00 크리스마스 저녁"처럼 언제 무엇인지 한 줄로 쓴다. 반복하는 일정은 "매주 월, 수요일 오후 7:00 운동"처럼 쓴다.

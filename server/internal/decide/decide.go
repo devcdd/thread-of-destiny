@@ -521,6 +521,11 @@ func (a *Service) HandleAddOption(w http.ResponseWriter, r *http.Request) error 
 	})
 }
 
+// chatPath는 대화 알림 주소다. 대화 화면이 그 메시지까지 올라가 잠깐 강조한다.
+func chatPath(questionID, messageID string) string {
+	return "/decide/" + questionID + "/chat?message=" + messageID
+}
+
 // POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 일반 채팅은 두지 않는다.
 func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
@@ -539,10 +544,11 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return httpx.BadRequest(err)
 		}
-		if _, err = a.DB.Exec(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, d.ID, u.ID, text); err != nil {
+		var messageID string
+		if err = a.DB.QueryRow(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3) returning id::text`, d.ID, u.ID, text).Scan(&messageID); err != nil {
 			return err
 		}
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: "/decide/" + d.ID + "/chat", Thread: "decide-" + d.ID})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: chatPath(d.ID, messageID), Thread: "decide-" + d.ID})
 		return nil
 	})
 }
