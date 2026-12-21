@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { filterBucket, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
+import { filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -55,5 +55,22 @@ describe("isLinkedFoodEaten", () => {
 
   it("먹은 날을 보내지 않는 예전 서버면 알 수 없다", () => {
     expect(isLinkedFoodEaten({ id: "f", name: "소금빵" })).toBeUndefined();
+  });
+});
+
+describe("foodToEatWith", () => {
+  it("이은 음식이 아직 먹을 음식이면 그 음식을 묻는다", () => {
+    const food = { id: "f", name: "소금빵", eatenOn: null };
+    expect(foodToEatWith({ food })).toBe(food);
+  });
+
+  it("이은 음식이 없거나 이미 먹은 음식이면 묻지 않는다", () => {
+    expect(foodToEatWith({ food: null })).toBeUndefined();
+    expect(foodToEatWith({})).toBeUndefined();
+    expect(foodToEatWith({ food: { id: "f", name: "소금빵", eatenOn: "2026-12-03" } })).toBeUndefined();
+  });
+
+  it("먹은 날을 보내지 않는 예전 서버면 묻지 않는다", () => {
+    expect(foodToEatWith({ food: { id: "f", name: "소금빵" } })).toBeUndefined();
   });
 });

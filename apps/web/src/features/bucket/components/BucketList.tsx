@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
-import { BUCKET_CATEGORIES, filterBucket, isLinkedFoodEaten, readBucketFilter, saveBucketFilter, type TBucketFilter } from "@/features/bucket/bucket";
+import { type IBucketFood, type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
+import {
+  BUCKET_CATEGORIES,
+  filterBucket,
+  foodToEatWith,
+  isLinkedFoodEaten,
+  readBucketFilter,
+  saveBucketFilter,
+  type TBucketFilter,
+} from "@/features/bucket/bucket";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -15,6 +23,7 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketEditor } from "./BucketEditor";
+import { LinkedFoodEat } from "./LinkedFoodEat";
 
 const goBack = goBackOr("/gifts");
 
@@ -22,7 +31,8 @@ type TPeople = { myId: string; partnerName: string; colors: { mine: string; part
 
 /** 두 사람이 같이 하고 싶은 것을 모아 두고, 이룬 것은 아래로 내린다. 카테고리 칩으로 거른다 */
 export const BucketList = ({ partnerName, colors }: { partnerName: string; colors: { mine: string; partner: string } }) => {
-  const myId = useMe().data?.user.id ?? "";
+  const me = useMe().data;
+  const myId = me?.user.id ?? "";
   const bucketQuery = useBucket();
   const items = bucketQuery.data?.items;
   const [filter, setFilter] = useState<TBucketFilter>(readBucketFilter);
@@ -36,15 +46,20 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
   const toast = useToast();
   // 체크를 풀면 줄이 이룬 것에서 할 것으로 옮겨 가며 새로 그려져서, 되돌리기가 줄보다 오래 살게 목록에서 부른다.
   const doneMutation = useSetBucketDoneMutation();
+  const [eatingFood, setEatingFood] = useState<IBucketFood>();
+  const announceDone = (isFoodEaten: boolean) =>
+    toast(isFoodEaten ? "버킷리스트를 이루고 먹도감 한 칸도 채웠어요!" : "버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
   const toggleDone = (item: IBucketItem) => {
     const wasDone = item.doneAt !== null;
     haptic(wasDone ? "light" : "success");
     doneMutation.mutate(
       { id: item.id, done: !wasDone },
       {
-        onSuccess: () => {
+        onSuccess: updated => {
           if (!wasDone) {
-            toast("버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
+            const food = foodToEatWith(updated);
+            if (food) setEatingFood(food);
+            else announceDone(false);
             return;
           }
           const restore = { doneAt: item.doneAt!, doneBy: item.doneBy };
@@ -110,6 +125,16 @@ export const BucketList = ({ partnerName, colors }: { partnerName: string; color
         </section>
       )}
       {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} />}
+      {eatingFood && me && (
+        <LinkedFoodEat
+          food={eatingFood}
+          today={me.today}
+          onClose={isEaten => {
+            setEatingFood(undefined);
+            announceDone(isEaten);
+          }}
+        />
+      )}
     </main>
   );
 };

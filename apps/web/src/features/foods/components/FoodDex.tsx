@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type IFoodItem, type TFoodCategory } from "@/features/foods/api";
+import { type IBucketLink } from "@/features/bucket/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
 import {
+  bucketToCheckWith,
   cleanFoodName,
   countFoodCategories,
   countFoods,
@@ -33,6 +35,7 @@ import {
   useUploadFoodPhotoMutation,
 } from "@/features/foods/mutations";
 import { useFoods } from "@/features/foods/queries";
+import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { navigate } from "@/app/router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -48,6 +51,7 @@ import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
+import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
@@ -85,15 +89,30 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const toast = useToast();
   // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
   const eatenMutation = useSetFoodEatenMutation();
+  const bucketDoneMutation = useSetBucketDoneMutation();
+  const [askingBucket, setAskingBucket] = useState<{ food: IFoodItem; bucket: IBucketLink }>();
   const fail = (reason: unknown) => toast(errorText(reason), "error");
-  const setEaten = (food: IFoodItem, eatenOn: string | null, onSuccess: () => void, isRestore = false) =>
+  const setEaten = (food: IFoodItem, eatenOn: string | null, onSuccess: (saved: IFoodItem) => void, isRestore = false) =>
     eatenMutation.mutate({ id: food.id, eatenOn, isRestore }, { onSuccess, onError: fail });
+  const announceEaten = (food: IFoodItem, checkedBucket?: IBucketLink) =>
+    toast(
+      checkedBucket ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요! 누르면 되돌려요" : "먹도감 한 칸을 채웠어요! 누르면 되돌려요",
+      "success",
+      <ConfettiIcon className="size-6" />,
+      () => {
+        setEaten(food, null, () => toast("되돌렸어요"));
+        // 되돌리기는 방금 누른 한 번이 바꾼 것을 모두 되돌려서, 같이 체크한 버킷리스트도 푼다.
+        if (checkedBucket) bucketDoneMutation.mutate({ id: checkedBucket.id, done: false }, { onError: fail });
+      },
+    );
   const toggleEaten = (food: IFoodItem) => {
     if (food.eatenOn === null) {
       haptic("success");
-      setEaten(food, me.today, () =>
-        toast("먹도감 한 칸을 채웠어요! 누르면 되돌려요", "success", <ConfettiIcon className="size-6" />, () => setEaten(food, null, () => toast("되돌렸어요"))),
-      );
+      setEaten(food, me.today, saved => {
+        const bucket = bucketToCheckWith(false, saved);
+        if (bucket) setAskingBucket({ food, bucket });
+        else announceEaten(food);
+      });
       return;
     }
     const before = food.eatenOn;
@@ -197,6 +216,15 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
             setEditing(food);
           }}
           onClose={() => setIsPicking(false)}
+        />
+      )}
+      {askingBucket && (
+        <LinkedBucketCheck
+          bucket={askingBucket.bucket}
+          onClose={isChecked => {
+            setAskingBucket(undefined);
+            announceEaten(askingBucket.food, isChecked ? askingBucket.bucket : undefined);
+          }}
         />
       )}
       {editing !== undefined && (
@@ -426,6 +454,8 @@ export const FoodEditor = ({
   const [isConfirming, setIsConfirming] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
   const [error, setError] = useState<string>();
+  // 저장은 끝났고, 이은 버킷리스트도 체크할지 묻는 동안만 있다.
+  const [askingBucket, setAskingBucket] = useState<{ saved: IFoodItem; bucket: IBucketLink }>();
 
   useEffect(() => {
     if (!picked) return;
@@ -466,6 +496,17 @@ export const FoodEditor = ({
     }
   };
 
+  const finish = (saved: IFoodItem, isBucketChecked: boolean) => {
+    if (isEaten && !item?.eatenOn) {
+      haptic("success");
+      toast(isBucketChecked ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요!" : "먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
+    } else {
+      toast(item ? "고쳤어요" : "먹도감에 추가했어요");
+    }
+    onSaved?.(saved);
+    onClose();
+  };
+
   const save = async () => {
     if (!canSave) return;
     setError(undefined);
@@ -481,14 +522,9 @@ export const FoodEditor = ({
       } catch (reason) {
         throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
-      if (isEaten && !item?.eatenOn) {
-        haptic("success");
-        toast("먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
-      } else {
-        toast(item ? "고쳤어요" : "먹도감에 추가했어요");
-      }
-      onSaved?.(saved);
-      onClose();
+      const bucket = bucketToCheckWith(Boolean(item?.eatenOn), saved);
+      if (bucket) setAskingBucket({ saved, bucket });
+      else finish(saved, false);
     } catch (reason) {
       haptic("error");
       setError(errorText(reason));
@@ -704,6 +740,7 @@ export const FoodEditor = ({
           onClose={() => setIsViewing(false)}
         />
       )}
+      {askingBucket && <LinkedBucketCheck bucket={askingBucket.bucket} onClose={isChecked => finish(askingBucket.saved, isChecked)} />}
     </Modal>
   );
 };

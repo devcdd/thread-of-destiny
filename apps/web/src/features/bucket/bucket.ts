@@ -39,6 +39,9 @@ export const filterBucket = (items: IBucketItem[], filter: TBucketFilter) =>
 /** 이은 음식을 같이 먹었는지. 예전 서버는 먹은 날을 보내지 않아서 그때는 undefined다 */
 export const isLinkedFoodEaten = (food: IBucketFood) => (food.eatenOn === undefined ? undefined : food.eatenOn !== null);
 
+/** 버킷리스트를 체크했을 때 같이 먹은 음식으로 바꿀지 물어볼 음식. 이은 음식이 아직 먹을 음식일 때만 있다 */
+export const foodToEatWith = (item: Pick<IBucketItem, "food">) => (item.food && isLinkedFoodEaten(item.food) === false ? item.food : undefined);
+
 /** 고른 카테고리를 켜고 끈다. 순서는 BUCKET_CATEGORIES를 따른다 */
 export const toggleCategory = (selected: TBucketCategory[], id: TBucketCategory) => {
   const next = selected.includes(id) ? selected.filter(each => each !== id) : [...selected, id];

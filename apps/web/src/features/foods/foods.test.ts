@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
 import {
+  bucketToCheckWith,
   cleanFoodName,
   countFoodCategories,
   countFoods,
@@ -228,5 +229,28 @@ describe("linkedBucketLabel", () => {
 
   it("체크했는지를 보내지 않는 예전 서버면 제목만 읽는다", () => {
     expect(linkedBucketLabel({ id: "b", title: "소금빵 먹기" })).toBe("버킷리스트 소금빵 먹기");
+  });
+});
+
+describe("bucketToCheckWith", () => {
+  const open = { id: "b", title: "소금빵 먹기", done: false };
+
+  it("먹을 음식을 먹은 음식으로 바꾸면 체크 전인 이은 버킷리스트를 묻는다", () => {
+    expect(bucketToCheckWith(false, { eatenOn: "2026-12-21", bucket: open })).toBe(open);
+  });
+
+  it("이미 먹은 음식이었거나 먹을 음식으로 남으면 묻지 않는다", () => {
+    expect(bucketToCheckWith(true, { eatenOn: "2026-12-21", bucket: open })).toBeUndefined();
+    expect(bucketToCheckWith(false, { eatenOn: null, bucket: open })).toBeUndefined();
+  });
+
+  it("이은 버킷리스트가 없거나 이미 체크했으면 묻지 않는다", () => {
+    expect(bucketToCheckWith(false, { eatenOn: "2026-12-21", bucket: null })).toBeUndefined();
+    expect(bucketToCheckWith(false, { eatenOn: "2026-12-21" })).toBeUndefined();
+    expect(bucketToCheckWith(false, { eatenOn: "2026-12-21", bucket: { ...open, done: true } })).toBeUndefined();
+  });
+
+  it("체크했는지를 보내지 않는 예전 서버면 묻지 않는다", () => {
+    expect(bucketToCheckWith(false, { eatenOn: "2026-12-21", bucket: { id: "b", title: "소금빵 먹기" } })).toBeUndefined();
   });
 });

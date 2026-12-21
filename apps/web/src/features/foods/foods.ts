@@ -73,6 +73,13 @@ export const countFoods = (items: IFoodItem[]) => {
 export const linkedBucketLabel = (bucket: IBucketLink) =>
   `버킷리스트 ${bucket.title}${bucket.done === undefined ? "" : bucket.done ? ", 체크함" : ", 체크 전"}`;
 
+/**
+ * 음식을 먹은 음식으로 바꿨을 때 같이 체크할지 물어볼 버킷리스트. wasEaten은 바꾸기 전에 이미 먹은 음식이었는지다.
+ * 먹을 음식이 먹은 음식이 됐고 이은 버킷리스트가 아직 체크 전일 때만 있다. 예전 서버는 체크했는지를 보내지 않아서 그때는 묻지 않는다
+ */
+export const bucketToCheckWith = (wasEaten: boolean, saved: Pick<IFoodItem, "eatenOn" | "bucket">) =>
+  !wasEaten && saved.eatenOn !== null && saved.bucket?.done === false ? saved.bucket : undefined;
+
 export const formatFoodNo = (no: number) => `No.${String(no).padStart(3, "0")}`;
 
 /** 카드에 적는 먹은 날. 올해면 12월 3일, 지난해면 25년 12월 3일처럼 줄여 쓴다 */
