@@ -98,12 +98,35 @@ describe("layoutPlaces", () => {
   const same = [place("a", 37.5, 127, true), place("b", 37.5, 127, true), place("far", 37.6, 127, true)];
   const spread = { keys: ["a", "b"], center: { lat: 37.5, lng: 127 } };
 
-  it("펼치지 않으면 clusterPlaces와 같다", () => {
-    expect(layoutPlaces(same, 3)).toEqual(clusterPlaces(same, 3));
+  it("멀리 보면 펼치지 않은 자리는 clusterPlaces와 같다", () => {
+    expect(layoutPlaces(same, 7)).toEqual(clusterPlaces(same, 7));
+  });
+
+  it("500m 축척까지 확대하면 +3까지의 묶음은 묶음의 한가운데에 서쪽부터 펼쳐 놓는다", () => {
+    const four = [place("east", 37.5, 127.0003, true), place("west", 37.5, 126.9997), place("mid", 37.5, 127), place("mid2", 37.5, 127.0001)];
+    const clusters = layoutPlaces([...four, same[2]!], 6);
+    expect(clusters.map(cluster => [cluster.lead.key, cluster.others.length, cluster.at !== undefined])).toEqual([
+      ["far", 0, false],
+      ["west", 0, true],
+      ["mid", 0, true],
+      ["mid2", 0, true],
+      ["east", 0, true],
+    ]);
+    const spots = clusters.slice(1).map(cluster => cluster.at!);
+    expect(spots).toEqual(spreadSpots(clusterCenter({ lead: four[0]!, others: four.slice(1) }), 4, 6));
+  });
+
+  it("+4부터는 펼치지 않고 묶는다", () => {
+    const five = ["a", "b", "c", "d", "e"].map((key, index) => place(key, 37.5, 127 + index * 0.0001));
+    expect(layoutPlaces(five, 6).map(cluster => cluster.others.length)).toEqual([4]);
+  });
+
+  it("작은 묶음의 자리 하나를 골라도 펼친 자리에 그대로 둔다", () => {
+    expect(layoutPlaces(same, 3, "b")).toEqual(layoutPlaces(same, 3));
   });
 
   it("펼친 자리는 묶지 않고 하나씩 떼어 놓는다", () => {
-    const clusters = layoutPlaces(same, 3, undefined, spread);
+    const clusters = layoutPlaces(same, 7, undefined, spread);
     expect(clusters.map(cluster => [cluster.lead.key, cluster.others.length, cluster.at !== undefined])).toEqual([
       ["far", 0, false],
       ["a", 0, true],
@@ -117,7 +140,7 @@ describe("layoutPlaces", () => {
   });
 
   it("거르기로 펼친 자리가 하나만 남으면 제자리에 그린다", () => {
-    const clusters = layoutPlaces([same[0]!, same[2]!], 3, undefined, spread);
+    const clusters = layoutPlaces([same[0]!, same[2]!], 7, undefined, spread);
     expect(clusters.every(cluster => cluster.at === undefined)).toBe(true);
   });
 });

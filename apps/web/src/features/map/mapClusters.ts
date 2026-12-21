@@ -15,6 +15,12 @@ export const LABEL_LEVEL = 3;
 // 카카오 JavaScript 지도에서 가장 가까이 본 확대 단계
 const CLOSEST_MAP_LEVEL = 1;
 
+// 이 단계(축척 500m쯤)까지 확대하면 작은 묶음은 묶지 않고 펼쳐 둔다. 더 멀리 보면 펼친 줄이 둘레 마커를 많이 가린다.
+const AUTO_SPREAD_LEVEL = 6;
+
+// 묶음 동그라미에 적히는 수(+3)가 이만큼까지인 묶음만 펼친다. 넷이 한 줄로 서도 184px이다.
+const AUTO_SPREAD_OTHERS_MAX = 3;
+
 // 펼친 마커끼리 이만큼(px) 띄운다. 넓힌 터치 영역(44px)이 서로 겹치지 않는 거리다.
 const SPREAD_GAP_PX = 46;
 
@@ -103,19 +109,35 @@ export const spreadSpots = (center: ILatLng, count: number, level: number): ILat
   });
 };
 
-/** 지도에 그릴 마커들. 펼친 자리(spread)는 묶지 않고 spreadSpots의 자리에 하나씩 놓고, 나머지는 clusterPlaces대로 묶는다 */
+/**
+ * 지도에 그릴 마커들. 펼친 자리(spread)는 묶지 않고 spreadSpots의 자리에 하나씩 놓는다.
+ * AUTO_SPREAD_LEVEL까지 확대했으면 +AUTO_SPREAD_OTHERS_MAX까지의 작은 묶음도 묶음의 한가운데에 펼쳐 놓고, 나머지는 clusterPlaces대로 묶는다
+ */
 export const layoutPlaces = (places: readonly IMapPlace[], level: number | undefined, keepKey?: string, spread?: IPlaceSpread): IPlaceCluster[] => {
-  const fanned = spread && level !== undefined ? places.filter(place => spread.keys.includes(place.key)) : [];
+  if (level === undefined) return clusterPlaces(places, level, keepKey);
+  const fanned = spread ? places.filter(place => spread.keys.includes(place.key)) : [];
   // 거르기로 하나만 남으면 펼칠 것이 없어서 제자리에 그린다.
-  if (!spread || level === undefined || fanned.length < 2) return clusterPlaces(places, level, keepKey);
-  const spots = spreadSpots(spread.center, fanned.length, level);
+  const spreads = spread && fanned.length >= 2 ? [{ members: fanned, center: spread.center }] : [];
+  const rest = places.filter(place => !spreads.some(({ members }) => members.includes(place)));
+  // 고른 자리를 빼고 묶으면 고를 때마다 펼친 자리가 바뀌어서, 작은 묶음은 고른 자리와 상관없이 정한다.
+  if (level <= AUTO_SPREAD_LEVEL) {
+    for (const cluster of clusterPlaces(rest, level)) {
+      if (cluster.others.length === 0 || cluster.others.length > AUTO_SPREAD_OTHERS_MAX) continue;
+      // 서쪽에 있는 자리를 왼쪽에 둬야 펼친 줄이 실제 자리와 어긋나 보이지 않는다.
+      spreads.push({ members: [cluster.lead, ...cluster.others].sort((a, b) => a.lng - b.lng), center: clusterCenter(cluster) });
+    }
+  }
+  const spreadKeys = new Set(spreads.flatMap(({ members }) => members.map(place => place.key)));
   return [
     ...clusterPlaces(
-      places.filter(place => !spread.keys.includes(place.key)),
+      rest.filter(place => !spreadKeys.has(place.key)),
       level,
       keepKey,
     ),
-    ...fanned.map((lead, index) => ({ lead, others: [], at: spots[index] })),
+    ...spreads.flatMap(({ members, center }) => {
+      const spots = spreadSpots(center, members.length, level);
+      return members.map((lead, index) => ({ lead, others: [], at: spots[index] }));
+    }),
   ];
 };
 
