@@ -109,7 +109,7 @@ func (a *Service) writePlantedFlag(w http.ResponseWriter, r *http.Request, id st
 	return httpx.WriteJSON(w, http.StatusOK, plantedFlag{state, id})
 }
 
-// POST /api/map/flags — 주소 검색에서 고른 곳에 깃발을 꽂는다. name은 검색 결과의 이름을 고쳐 쓴 것일 수 있다.
+// POST /api/map/flags — 주소 검색에서 고른 곳에 깃발을 꽂는다. name은 검색 결과의 이름을 고쳐 쓴 것일 수 있고, marks는 꽂으면서 단 표시다.
 // quiet면 상대에게 알리지 않는다. 먹도감이나 일정만 붙은 자리의 색이나 메모를 고칠 때 화면이 그 자리에 깃발을 저절로 꽂으면서 보낸다.
 // 뽑아 둔 깃발 자리면 새로 꽂지 않고 그 깃발을 다시 띄워서, 답의 flagId가 가장 나중에 꽂은 깃발이 아닐 수 있다.
 func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error {
@@ -119,9 +119,10 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		Lat     float64 `json:"lat"`
 		Lng     float64 `json:"lng"`
 		// 비었거나 없으면 꽂은 사람의 색을 따른다.
-		Color string `json:"color"`
-		Memo  string `json:"memo"`
-		Quiet bool   `json:"quiet"`
+		Color string   `json:"color"`
+		Memo  string   `json:"memo"`
+		Marks []string `json:"marks"`
+		Quiet bool     `json:"quiet"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -133,6 +134,10 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	memo, ok := cleanFlagMemo(body.Memo)
 	if !ok {
 		return httpx.Error(http.StatusBadRequest, flagMemoError)
+	}
+	marks, ok := cleanFlagMarks(body.Marks)
+	if !ok {
+		return httpx.Error(http.StatusBadRequest, flagMarksError)
 	}
 	name, address := strings.TrimSpace(body.Name), strings.TrimSpace(body.Address)
 	if !validFlagName(name) {
@@ -146,18 +151,18 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	var id string
 	// 뽑아 둔 깃발 자리에 다시 꽂으면 그 깃발을 다시 띄워서 이어 둔 버킷리스트가 그대로 붙는다.
 	err := a.DB.QueryRow(r.Context(), `update map_flags set hidden = false, name = $4, address = $5, color = coalesce(nullif($6, ''), color),
-			memo = case when $7 = '' then memo else $7 end
+			memo = case when $7 = '' then memo else $7 end, marks = case when cardinality($8::text[]) = 0 then marks else $8 end
 		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $2 and lng = $3 order by created_at limit 1)
-		returning id::text`, *u.CoupleID, lat, lng, name, address, color, memo).Scan(&id)
+		returning id::text`, *u.CoupleID, lat, lng, name, address, color, memo, marks).Scan(&id)
 	if err == nil {
 		return a.writePlantedFlag(w, r, id)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo)
-		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9 where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
-		*u.CoupleID, u.ID, name, address, lat, lng, MapFlagsMax, color, memo).Scan(&id)
+	err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo, marks)
+		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9, $10 where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
+		*u.CoupleID, u.ID, name, address, lat, lng, MapFlagsMax, color, memo, marks).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrFlagsFull
 	}
@@ -222,6 +227,8 @@ func (a *Service) HandleMemoFlag(w http.ResponseWriter, r *http.Request) error {
 	return a.updateFlag(w, r, `memo = $3`, memo)
 }
 
+const flagMarksError = "표시가 올바르지 않아요"
+
 // 화면이 이 순서로 배지를 그린다. apps/web/src/features/map/api.ts의 FLAG_MARKS와 같아야 한다.
 var flagMarkOrder = []string{"visited", "star", "heart"}
 
@@ -253,7 +260,7 @@ func (a *Service) HandleMarkFlag(w http.ResponseWriter, r *http.Request) error {
 	}
 	marks, ok := cleanFlagMarks(body.Marks)
 	if !ok {
-		return httpx.Error(http.StatusBadRequest, "표시가 올바르지 않아요")
+		return httpx.Error(http.StatusBadRequest, flagMarksError)
 	}
 	return a.updateFlag(w, r, `marks = $3`, marks)
 }

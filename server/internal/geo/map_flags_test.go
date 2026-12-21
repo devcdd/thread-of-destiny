@@ -82,6 +82,14 @@ func TestMapFlags(t *testing.T) {
 		t.Fatalf("색을 고른 깃발을 뽑지 못했다: %d", code)
 	}
 
+	code, state = flagRequest(t, a, me, http.MethodPost, "", `{"name":"좋았던 카페","lat":37.55,"lng":126.92,"marks":["heart","visited"]}`)
+	if code != http.StatusOK || len(state.Flags) != 2 || strings.Join(state.Flags[1].Marks, ",") != "visited,heart" {
+		t.Fatalf("꽂을 때 고른 표시는 정해진 순서로 남겨야 한다: %d %+v", code, state.Flags)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodDelete, state.Flags[1].ID, ""); code != http.StatusOK {
+		t.Fatalf("표시를 단 깃발을 뽑지 못했다: %d", code)
+	}
+
 	if state.Flags[0].Memo != "" {
 		t.Fatalf("메모 없이 꽂은 깃발은 빈 메모여야 한다: %q", state.Flags[0].Memo)
 	}
@@ -91,6 +99,7 @@ func TestMapFlags(t *testing.T) {
 		`{"name":" ","lat":35,"lng":129}`,
 		fmt.Sprintf(`{"name":"%s","lat":35,"lng":129}`, strings.Repeat("가", FlagNameMaxRunes+1)),
 		`{"name":"남극 너머","lat":-91,"lng":129}`,
+		`{"name":"표시가 이상한 깃발","lat":35,"lng":129,"marks":["crown"]}`,
 	} {
 		if code, _ := flagRequest(t, a, me, http.MethodPost, "", body); code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", body, code)

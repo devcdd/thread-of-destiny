@@ -440,6 +440,44 @@ export const PlaceCard = (props: IPlaceCardProps) => {
   );
 };
 
+/** 깃발에 다는 표시를 하나씩 켜고 끄는 세 칸. lockedMark는 켜진 채로 막아 둔다 */
+const FlagMarkButtons = ({
+  marks,
+  disabled,
+  lockedMark,
+  onToggle,
+  className,
+}: {
+  marks: readonly TFlagMark[];
+  disabled: boolean;
+  lockedMark?: TFlagMark;
+  onToggle: (mark: TFlagMark) => void;
+  className?: string;
+}) => (
+  <div role="group" aria-label="깃발 표시" className={cx("grid grid-cols-3 gap-1.5", className)}>
+    {FLAG_MARKS.map(mark => {
+      const Icon = FLAG_MARK_ICONS[mark];
+      const isOn = marks.includes(mark);
+      return (
+        <button
+          key={mark}
+          type="button"
+          aria-pressed={isOn}
+          disabled={disabled || mark === lockedMark}
+          onClick={() => onToggle(mark)}
+          className={cx(
+            "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.75rem] font-bold transition-colors active:opacity-60",
+            isOn ? "bg-paper text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)]" : "text-muted",
+          )}
+        >
+          <Icon className={cx("size-6", !isOn && "opacity-45")} />
+          {FLAG_MARK_LABELS[mark]}
+        </button>
+      );
+    })}
+  </div>
+);
+
 /** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
 const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
@@ -580,29 +618,14 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
           </form>
         )}
         {linkedGroups.length > 0 && <LinkedGroups groups={linkedGroups} />}
-        <div role="group" aria-label="깃발 표시" className="mt-2.5 grid grid-cols-3 gap-1.5">
-          {FLAG_MARKS.map(mark => {
-            const Icon = FLAG_MARK_ICONS[mark];
-            const isOn = shownMarks.includes(mark);
-            return (
-              <button
-                key={mark}
-                type="button"
-                aria-pressed={isOn}
-                // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
-                disabled={isBusy || (mark === "visited" && autoVisited !== undefined)}
-                onClick={() => toggleMark(mark)}
-                className={cx(
-                  "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.75rem] font-bold transition-colors active:opacity-60",
-                  isOn ? "bg-paper text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)]" : "text-muted",
-                )}
-              >
-                <Icon className={cx("size-6", !isOn && "opacity-45")} />
-                {FLAG_MARK_LABELS[mark]}
-              </button>
-            );
-          })}
-        </div>
+        <FlagMarkButtons
+          marks={shownMarks}
+          disabled={isBusy}
+          // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
+          lockedMark={autoVisited !== undefined ? "visited" : undefined}
+          onToggle={toggleMark}
+          className="mt-2.5"
+        />
         {autoVisited && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">{AUTO_VISITED_HINTS[autoVisited]}</p>}
         {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
         <div role="radiogroup" aria-label="깃발 색" className="mt-2 grid grid-cols-8">
@@ -705,6 +728,7 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
   const [color, setColor] = useState(plantColor);
   const [flagMemo, setFlagMemo] = useState("");
+  const [marks, setMarks] = useState<TFlagMark[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -720,7 +744,7 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
       setIsBusy(false);
     }
   };
-  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim() }));
+  const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim(), marks }));
 
   if (isPlanting) {
     // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
@@ -730,7 +754,7 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
         label="깃발 꽂기"
         title="깃발 꽂기"
         dismissible={false}
-        isDirty={name.trim() !== picked.label.slice(0, FLAG_NAME_MAX).trim() || flagMemo.trim() !== "" || color !== plantColor}
+        isDirty={name.trim() !== picked.label.slice(0, FLAG_NAME_MAX).trim() || flagMemo.trim() !== "" || marks.length > 0 || color !== plantColor}
         onClose={onClose}
       >
         <form
@@ -767,6 +791,10 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
             onChange={event => setFlagMemo(event.target.value)}
             className={cx("mt-1", MEMO_FIELD)}
           />
+          <p className="mt-4 text-[0.85rem] text-muted">
+            표시 <span className="text-muted/70">안 골라도 돼요</span>
+          </p>
+          <FlagMarkButtons marks={marks} disabled={isBusy} onToggle={mark => setMarks(toggledMarks(marks, mark))} className="mt-1" />
           <p className="mt-4 flex items-center gap-1.5 text-[0.85rem] text-muted">
             깃발 색
             <FlagIcon color={color || myColor} className="size-5" />
