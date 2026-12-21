@@ -27,9 +27,16 @@ export const useClaimTripMutation = () => {
   });
 };
 
+/** 뽑아 둔 깃발을 다시 띄우면 이름이 바뀌어서 그 깃발과 이은 버킷리스트의 갈 곳도 다시 받는다 */
 export const usePlantFlagMutation = () => {
   const client = useQueryClient();
-  return useMutation({ mutationFn: plantFlag, onSuccess: next => saveMapState(client, next) });
+  return useMutation({
+    mutationFn: plantFlag,
+    onSuccess: ({ flagId: _, ...next }) => {
+      saveMapState(client, next);
+      void client.invalidateQueries({ queryKey: queryKeys.bucket });
+    },
+  });
 };
 
 // 실패하면 상대가 먼저 뽑았을 수 있어서 지도를 새로 받는다.

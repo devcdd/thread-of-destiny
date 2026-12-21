@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, isPlaceDone, placedSchedulesOf, placeName, placeOf, plantedFlagOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -131,6 +131,19 @@ describe("shownMarksOf", () => {
     expect(shownMarksOf(plain!)).toEqual(["heart"]);
     expect(autoVisitedBy(plain!)).toBeUndefined();
     expect(shownMarksOf(foodOnly!)).toEqual(["visited"]);
+  });
+});
+
+describe("plantedFlagOf", () => {
+  const flags = [flag("다시 띄운 깃발", 37.5512, 126.9882), flag("상대 깃발", 37.52, 126.93, { mine: false }), flag("나중에 꽂은 내 깃발", 35.1689, 129.1295)];
+
+  it("다시 띄운 깃발이 꽂은 순서의 마지막이 아니어도 서버가 알려 준 깃발을 고른다", () => {
+    expect(plantedFlagOf({ flagId: "다시 띄운 깃발", flags })?.id).toBe("다시 띄운 깃발");
+    expect(plantedFlagOf({ flagId: "없는 깃발", flags })).toBeUndefined();
+  });
+
+  it("flagId를 보내지 않는 예전 서버의 답에서는 마지막 내 깃발을 고른다", () => {
+    expect(plantedFlagOf({ flags })?.id).toBe("나중에 꽂은 내 깃발");
   });
 });
 

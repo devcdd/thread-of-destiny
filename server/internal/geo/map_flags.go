@@ -95,8 +95,23 @@ func (a *Service) updateFlag(w http.ResponseWriter, r *http.Request, set string,
 	return a.writeMapState(w, r)
 }
 
+// 깃발을 꽂은 답. 바뀐 지도에 꽂았거나 다시 띄운 깃발의 id를 얹는다.
+type plantedFlag struct {
+	mapState
+	FlagID string `json:"flagId"`
+}
+
+func (a *Service) writePlantedFlag(w http.ResponseWriter, r *http.Request, id string) error {
+	state, err := a.MapStateOf(r.Context(), a.DB, core.CurrentUser(r))
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, plantedFlag{state, id})
+}
+
 // POST /api/map/flags — 주소 검색에서 고른 곳에 깃발을 꽂는다. name은 검색 결과의 이름을 고쳐 쓴 것일 수 있다.
 // quiet면 상대에게 알리지 않는다. 먹도감이나 일정만 붙은 자리의 색이나 메모를 고칠 때 화면이 그 자리에 깃발을 저절로 꽂으면서 보낸다.
+// 뽑아 둔 깃발 자리면 새로 꽂지 않고 그 깃발을 다시 띄워서, 답의 flagId가 가장 나중에 꽂은 깃발이 아닐 수 있다.
 func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Name    string  `json:"name"`
@@ -128,18 +143,18 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	}
 	u := core.CurrentUser(r)
 	lat, lng := core.RoundCoordinate(body.Lat), core.RoundCoordinate(body.Lng)
+	var id string
 	// 뽑아 둔 깃발 자리에 다시 꽂으면 그 깃발을 다시 띄워서 이어 둔 버킷리스트가 그대로 붙는다.
-	tag, err := a.DB.Exec(r.Context(), `update map_flags set hidden = false, name = $4, address = $5, color = coalesce(nullif($6, ''), color),
+	err := a.DB.QueryRow(r.Context(), `update map_flags set hidden = false, name = $4, address = $5, color = coalesce(nullif($6, ''), color),
 			memo = case when $7 = '' then memo else $7 end
-		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $2 and lng = $3 order by created_at limit 1)`,
-		*u.CoupleID, lat, lng, name, address, color, memo)
-	if err != nil {
+		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $2 and lng = $3 order by created_at limit 1)
+		returning id::text`, *u.CoupleID, lat, lng, name, address, color, memo).Scan(&id)
+	if err == nil {
+		return a.writePlantedFlag(w, r, id)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if tag.RowsAffected() > 0 {
-		return a.writeMapState(w, r)
-	}
-	var id string
 	err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo)
 		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9 where (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
 		*u.CoupleID, u.ID, name, address, lat, lng, MapFlagsMax, color, memo).Scan(&id)
@@ -152,7 +167,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	if !body.Quiet {
 		a.flagPushes.add(u, id, a.Now(), a.sendFlagPush)
 	}
-	return a.writeMapState(w, r)
+	return a.writePlantedFlag(w, r, id)
 }
 
 const flagNameError = "깃발 이름을 40자 안으로 적어 주세요"

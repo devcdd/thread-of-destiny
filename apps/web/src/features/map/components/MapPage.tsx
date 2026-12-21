@@ -22,7 +22,7 @@ import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRe
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
-import { autoVisitedBy, groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, isPlaceDone, isPlacedFood, metersBetween, placedSchedulesOf, placeName, placeOf, plantedFlagOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -1027,8 +1027,7 @@ export const MapPage = ({
     setPlantColor(flag.color);
     setSearchPicked(undefined);
     setSpot(undefined);
-    // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
-    const planted = next.flags?.findLast(candidate => candidate.mine);
+    const planted = plantedFlagOf(next);
     if (planted) showFlag(planted);
     toast("깃발을 꽂았어요");
   };
@@ -1152,8 +1151,7 @@ export const MapPage = ({
   const flagOf = async (place: IMapPlace) => {
     if (place.flag) return place.flag;
     const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "", quiet: true });
-    // 꽂은 순서로 와서 마지막 내 것이 방금 꽂은 깃발이다.
-    const planted = next.flags?.findLast(candidate => candidate.mine);
+    const planted = plantedFlagOf(next);
     if (!planted) throw new Error("깃발을 꽂지 못했어요. 다시 해 주세요");
     return planted;
   };

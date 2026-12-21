@@ -121,10 +121,12 @@ export const startTrip = (traveler: TTravelerId) =>
  */
 export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { color: string; memo: string; quiet?: boolean };
 
-/** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다 */
-export const plantFlag = (flag: TPlantFlag) =>
-  request<IMapState>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
+/** 깃발을 꽂은 답. flagId는 꽂았거나 다시 띄운 깃발이고 예전 서버는 보내지 않는다 */
+export type TPlantedFlag = IMapState & { flagId?: string };
 
+/** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다. 뽑아 둔 깃발 자리면 서버가 새로 꽂지 않고 그 깃발을 다시 띄운다 */
+export const plantFlag = (flag: TPlantFlag) =>
+  request<TPlantedFlag>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
 /** 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */
 export const setFlagColor = (id: string, color: string) =>
   request<IMapState>(`/api/map/flags/${id}/color`, { method: "PUT", body: JSON.stringify({ color }) });

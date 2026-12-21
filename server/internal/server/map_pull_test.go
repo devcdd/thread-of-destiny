@@ -28,10 +28,20 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 		t.Fatalf("이미 뽑은 깃발을 또 뽑으면 404여야 한다: %d", code)
 	}
 
-	// 숨긴 자리에 다시 꽂으면 새로 꽂지 않고 그 깃발을 띄운다.
-	code, _ = plantFlag(t, a, me, `{"name":"남산 타워","address":"서울 중구","lat":37.5512,"lng":126.9882}`)
-	if flags := flagsOf(t, a, me); code != http.StatusOK || len(flags) != 1 || flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 1 {
-		t.Fatalf("숨긴 깃발 자리에 꽂으면 그 깃발이 다시 떠야 한다: %d %+v", code, flags)
+	// 숨긴 자리에 다시 꽂으면 새로 꽂지 않고 그 깃발을 띄운다. 그 뒤에 꽂은 내 깃발이 있어도 다시 띄운 깃발을 알려 준다.
+	code, later := plantFlag(t, a, me, `{"name":"한강","lat":37.52,"lng":126.93}`)
+	if code != http.StatusOK || later.FlagID == "" || later.FlagID == flagID || later.FlagID != later.Flags[len(later.Flags)-1].ID {
+		t.Fatalf("새로 꽂으면 그 깃발의 id를 알려 줘야 한다: %d %+v", code, later)
+	}
+	code, shown := plantFlag(t, a, me, `{"name":"남산 타워","address":"서울 중구","lat":37.5512,"lng":126.9882}`)
+	if code != http.StatusOK || shown.FlagID != flagID {
+		t.Fatalf("숨긴 깃발을 다시 띄우면 그 깃발의 id를 알려 줘야 한다: %d %q", code, shown.FlagID)
+	}
+	if code := pullRequest(me, "", later.FlagID, "", a.Geo.HandleRemoveFlag); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	if flags := flagsOf(t, a, me); len(flags) != 1 || flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 1 {
+		t.Fatalf("숨긴 깃발 자리에 꽂으면 그 깃발이 다시 떠야 한다: %+v", flags)
 	}
 
 	if code := pullRequest(me, "", flagID, "", a.Geo.HandleRemoveFlag); code != http.StatusOK {
@@ -65,7 +75,7 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 		values ($1, 0, '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, scheduleID).Scan(&schedulePlaceID); err != nil {
 		t.Fatal(err)
 	}
-	body := `{"flagId":"` + planted[0].ID + `","foodIds":["` + foodID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
+	body := `{"flagId":"` + planted.FlagID + `","foodIds":["` + foodID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
 	if code := pullRequest(partner, "/api/map/pull", "", body, a.Geo.HandlePullPlace); code != http.StatusOK {
 		t.Fatalf("자리를 뽑지 못했다: %d", code)
 	}

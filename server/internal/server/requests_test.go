@@ -55,18 +55,21 @@ func bucketRequest(t *testing.T, a *Service, u core.User, method, id, body strin
 	return rec.Code, item
 }
 
-func plantFlag(t *testing.T, a *Service, u core.User, body string) (int, []geo.MapFlag) {
+type plantedFlag struct {
+	FlagID string        `json:"flagId"`
+	Flags  []geo.MapFlag `json:"flags"`
+}
+
+func plantFlag(t *testing.T, a *Service, u core.User, body string) (int, plantedFlag) {
 	t.Helper()
 	rec := call(a.Geo.HandlePlantFlag, u, http.MethodPost, "/api/map/flags", "", body)
-	var state struct {
-		Flags []geo.MapFlag `json:"flags"`
-	}
+	var planted plantedFlag
 	if rec.Code == http.StatusOK {
-		if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+		if err := json.Unmarshal(rec.Body.Bytes(), &planted); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return rec.Code, state.Flags
+	return rec.Code, planted
 }
 
 func flagsOf(t *testing.T, a *Service, u core.User) []geo.MapFlag {

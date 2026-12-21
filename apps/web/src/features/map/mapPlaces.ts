@@ -2,7 +2,7 @@ import type { IBucketLink } from "@/features/bucket/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { ISchedule } from "@/features/calendar/api";
 import type { ILatLng, IPlace } from "@/shared/api/types";
-import { FLAG_MARKS, type IMapFlag, type TFlagMark } from "./api";
+import { FLAG_MARKS, type IMapFlag, type TFlagMark, type TPlantedFlag } from "./api";
 
 // 같은 가게를 깃발로도 꽂고 먹도감에도 붙이면 카카오 좌표가 같거나 몇 m 차이다. 옆 가게까지 묶지 않을 만큼만 넉넉히 잡는다.
 export const PAIR_METERS = 15;
@@ -107,6 +107,10 @@ export const shownMarksOf = (place: IMapPlace): TFlagMark[] => {
   const marks = place.flag?.marks ?? [];
   return isPlaceDone(place) ? FLAG_MARKS.filter(mark => mark === "visited" || marks.includes(mark)) : marks;
 };
+
+/** 방금 꽂았거나 다시 띄운 깃발. 다시 띄운 깃발은 꽂은 순서의 마지막이 아니라서 flagId로 찾고, 예전 서버의 답에서만 마지막 내 깃발을 고른다 */
+export const plantedFlagOf = ({ flagId, flags }: Pick<TPlantedFlag, "flagId" | "flags">) =>
+  flagId === undefined ? flags?.findLast(flag => flag.mine) : flags?.find(flag => flag.id === flagId);
 
 /** mark를 달았으면 떼고 안 달았으면 단다. FLAG_MARKS 순서를 지킨다 */
 export const toggledMarks = (marks: readonly TFlagMark[], mark: TFlagMark): TFlagMark[] =>

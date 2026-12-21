@@ -163,7 +163,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/map/trips/{id}/claim", a.RequireCouple(a.Touches(a.Geo.HandleClaimTrip, core.AreaMap, core.AreaGifts)))
 	handle("PUT /api/map/live", a.RequireCouple(a.Geo.HandleShareLive))
 	handle("DELETE /api/map/live", a.RequireCouple(a.Touches(a.Geo.HandleStopLive, core.AreaMap)))
-	handle("POST /api/map/flags", a.RequireCouple(a.Touches(a.Geo.HandlePlantFlag, core.AreaMap)))
+	handle("POST /api/map/flags", a.RequireCouple(a.Touches(a.Geo.HandlePlantFlag, core.AreaMap, core.AreaBucket)))
 	handle("PUT /api/map/flags/{id}/color", a.RequireCouple(a.Touches(a.Geo.HandleColorFlag, core.AreaMap)))
 	handle("PUT /api/map/flags/{id}/name", a.RequireCouple(a.Touches(a.Geo.HandleRenameFlag, core.AreaMap, core.AreaBucket)))
 	handle("PUT /api/map/flags/{id}/memo", a.RequireCouple(a.Touches(a.Geo.HandleMemoFlag, core.AreaMap)))
