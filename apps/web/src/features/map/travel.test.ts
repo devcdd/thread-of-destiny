@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, rewardRuleText, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
+import { formatSpeed, formatTravelTime, hiddenTravelOf, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, rewardRuleText, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -37,6 +37,24 @@ describe("isPartnerTripUnseen", () => {
     expect(isPartnerTripUnseen([moving], now, "p1")).toBe(false);
     expect(isPartnerTripUnseen([{ ...moving, arrivesAt: "2026-12-07T11:00:00Z" }], now, null)).toBe(false);
     expect(isPartnerTripUnseen([{ ...moving, fromMe: true }], now, null)).toBe(false);
+  });
+});
+
+describe("hiddenTravelOf", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const mine = { fromMe: true, arrivesAt: "2026-12-07T13:00:00Z" };
+  const theirs = { fromMe: false, arrivesAt: "2026-12-07T13:00:00Z" };
+
+  it("상대 것이 가는 중이면 오는 중으로, 내 것이 도착했으면 도착으로 알린다", () => {
+    expect(hiddenTravelOf([theirs], now)).toBe("coming");
+    expect(hiddenTravelOf([{ ...mine, arrivesAt: "2026-12-07T12:00:00Z" }], now)).toBe("arrived");
+    expect(hiddenTravelOf([theirs, { ...mine, arrivesAt: "2026-12-07T11:00:00Z" }], now)).toBe("arrived");
+  });
+
+  it("내 것이 가는 중이거나 상대 것이 이미 도착했으면 알릴 것이 없다", () => {
+    expect(hiddenTravelOf([mine], now)).toBeUndefined();
+    expect(hiddenTravelOf([{ ...theirs, arrivesAt: "2026-12-07T11:00:00Z" }], now)).toBeUndefined();
+    expect(hiddenTravelOf([], now)).toBeUndefined();
   });
 });
 

@@ -7,7 +7,7 @@ import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { josa } from "@/shared/lib/josa";
-import { formatSpeed, formatTravelTime, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
+import { formatSpeed, formatTravelTime, hiddenTravelOf, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
 import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -708,6 +708,7 @@ export const MapPage = ({
   focusFoodId,
   focusFlagId,
   focusSchedulePlaceId,
+  opensTravel = false,
 }: {
   me: IMe;
   colors: { mine: string; partner: string };
@@ -715,6 +716,8 @@ export const MapPage = ({
   focusFlagId?: string;
   /** 일정 장소의 id. 일정 보기 창에서 장소를 눌러 들어온다 */
   focusSchedulePlaceId?: string;
+  /** 만남 알림을 눌러 들어왔다. 꺼 둔 찾아가기를 켜서 만난 수단이 보이게 한다 */
+  opensTravel?: boolean;
 }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
@@ -746,6 +749,9 @@ export const MapPage = ({
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
   const [layers, setLayers] = useMapLayers();
+  useEffect(() => {
+    if (opensTravel) setLayers(previous => (previous.travel ? previous : { ...previous, travel: true }));
+  }, [opensTravel, setLayers]);
   // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
   const [plantColor, setPlantColor] = useFlagColor();
   const [isSearchOpen, setSearchOpen] = useState(false);
@@ -976,11 +982,24 @@ export const MapPage = ({
     // 등록한 순간에만 본다.
   }, [myLocationLabel]);
 
-  // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다.
+  // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다. 찾아가기를 꺼 두면 수단을 그리지 않아서 본 것으로 치지 않는다.
   const partnerTripId = trips.find(trip => !trip.fromMe)?.id;
+  const drawsTrips = isMapReady && !error && !hidesTravel;
   useEffect(() => {
-    if (partnerTripId) markTripSeen(me.user.id, partnerTripId);
-  }, [me.user.id, partnerTripId]);
+    if (partnerTripId && drawsTrips) markTripSeen(me.user.id, partnerTripId);
+  }, [me.user.id, partnerTripId, drawsTrips]);
+  // 찾아가기를 꺼 둔 동안 놓치는 것은 수단이 도착할 때 바뀌어서, 가장 가까운 도착 때에 한 번 다시 그린다.
+  const [, recheckHiddenTravel] = useState(0);
+  const hiddenTravelNow = Date.now() + clockOffset;
+  const nextArrival = hidesTravel ? Math.min(...trips.map(trip => Date.parse(trip.arrivesAt)).filter(at => at > hiddenTravelNow)) : Infinity;
+  useEffect(() => {
+    if (!Number.isFinite(nextArrival)) return;
+    // 타이머가 조금 일찍 울려도 도착한 뒤로 따지게 여유를 둔다.
+    const wait = nextArrival - (Date.now() + clockOffset) + 100;
+    const timer = window.setTimeout(() => recheckHiddenTravel(count => count + 1), Math.min(wait, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [nextArrival, clockOffset]);
+  const hiddenTravel = hidesTravel ? hiddenTravelOf(trips, hiddenTravelNow) : undefined;
 
   // 이 화면을 보는 동안 두 사람이 보낸 것이 만나면 바로 알린다. 화면 밖에서는 서버가 푸시로 알린다.
   const meeting = mapState?.meeting;
@@ -1690,7 +1709,13 @@ export const MapPage = ({
             nearStatus={positionStatus}
             onAskNear={() => void requestPosition()}
           >
-            <MapLayerChips layers={shown} shown={shownLayers} filters={layerFilters} onToggle={toggleLayer} />
+            <MapLayerChips
+              layers={shown}
+              shown={shownLayers}
+              filters={layerFilters}
+              dots={hiddenTravel && { travel: hiddenTravel === "arrived" ? "내 찾아가기가 도착해서 완주 확인을 기다려요" : `${partnerName}님의 찾아가기가 오는 중이에요` }}
+              onToggle={toggleLayer}
+            />
             {/* 받은 적 없이 실패하면 깃발과 찾아가기가 빈 채로 보여서 없는 것으로 오해하지 않게 알린다. */}
             {mapQuery.isError && !mapState && (
               <div

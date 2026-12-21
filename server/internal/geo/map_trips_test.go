@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"thread-of-destiny/server/internal/core"
 )
 
 func TestTripReward(t *testing.T) {
@@ -164,5 +166,8 @@ func TestMeetingWithPauses(t *testing.T) {
 func TestMeetMessage(t *testing.T) {
 	if got := meetMessage(false); got != "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요" {
 		t.Fatalf("보상이 없으면 인사만 한다: %s", got)
+	}
+	if note := meetNote(true); note.Kind != core.PushMap || note.Path != "/settings/map?travel=1" || note.Body != meetMessage(true) {
+		t.Fatalf("만남 알림은 지도 알림 종류 그대로 찾아가기를 켜는 주소로 보내야 한다: %+v", note)
 	}
 }

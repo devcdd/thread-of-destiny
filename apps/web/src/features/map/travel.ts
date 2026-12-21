@@ -188,6 +188,15 @@ export const isPartnerTripUnseen = (
 export const hasUnseenPartnerTrip = (userId: string, trips: { id: string; fromMe: boolean; arrivesAt: string }[], nowMs = Date.now()) =>
   isPartnerTripUnseen(trips, nowMs, seenTripOf(userId));
 
+/** 찾아가기를 꺼 둔 동안 지도에 안 그려서 놓치는 것. arrived는 내 것이 도착해 완주 확인을 기다리는 것이고, coming은 상대 것이 가는 중인 것이다 */
+export type THiddenTravel = "arrived" | "coming";
+
+/** 눌러야 끝나는 내 완주 확인을 상대 것이 오는 중인 것보다 먼저 알린다 */
+export const hiddenTravelOf = (trips: readonly { fromMe: boolean; arrivesAt: string }[], nowMs: number): THiddenTravel | undefined => {
+  if (trips.some(trip => trip.fromMe && Date.parse(trip.arrivesAt) <= nowMs)) return "arrived";
+  return trips.some(trip => !trip.fromMe && Date.parse(trip.arrivesAt) > nowMs) ? "coming" : undefined;
+};
+
 /** "로켓과 빛"처럼 이름들을 과/와로 잇는다 */
 const joinNames = (names: readonly string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${josa(names.slice(0, -1).join(", "), "과", "와")} ${names.at(-1)}`;

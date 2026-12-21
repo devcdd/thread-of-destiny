@@ -70,17 +70,20 @@ const chipLabel = (label: string, filter: ILayerFilter | undefined) => {
 
 /**
  * 지도 검색창 아래에 늘어놓는 찾아가기, 깃발, 먹도감, 일정 칩. 꺼진 칩은 누르면 켜고, 켜진 칩은 누르면 끈다.
- * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 실이 없으면 찾아가기는 빼고 보여 준다
+ * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 실이 없으면 찾아가기는 빼고 보여 준다.
+ * dots에 든 칩은 꺼 둔 동안 놓치는 것이 있다는 빨간 점을 달고, 그 값을 점의 설명으로 읽어 준다
  */
 export const MapLayerChips = ({
   layers,
   shown,
   filters,
+  dots = {},
   onToggle,
 }: {
   layers: TMapLayers;
   shown: readonly TMapLayer[];
   filters: Partial<Record<TMapLayer, ILayerFilter>>;
+  dots?: Partial<Record<TMapLayer, string>>;
   onToggle: (layer: TMapLayer) => void;
 }) => {
   const [opened, setOpened] = useState<{ id: TMapLayer; left: number }>();
@@ -143,6 +146,7 @@ export const MapLayerChips = ({
               <Icon className={cx("size-4 shrink-0", !isOn && "opacity-45")} />
               {name}
               {opensList && <ChevronDownIcon className={cx("size-2.5 transition-transform duration-200 motion-reduce:transition-none", opened?.id === id && "rotate-180")} />}
+              {dots[id] && <span role="img" aria-label={dots[id]} className="absolute -top-1 -right-0.5 size-2.5 rounded-full bg-thread ring-2 ring-white" />}
             </button>
           );
         })}

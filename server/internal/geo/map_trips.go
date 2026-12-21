@@ -584,6 +584,11 @@ func meetMessage(rewarded bool) string {
 	return "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요"
 }
 
+// meetNote는 만남 알림이다. 누르면 화면이 꺼 둔 찾아가기를 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
+func meetNote(rewarded bool) core.PushNote {
+	return core.PushNote{Kind: core.PushMap, Body: meetMessage(rewarded), Path: "/settings/map?travel=1", Thread: "map"}
+}
+
 // SendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다.
 func (a *Service) SendMapMeetings(ctx context.Context) error {
 	now := a.Now()
@@ -620,7 +625,7 @@ func (a *Service) SendMapMeetings(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			a.NotifyUsers(ctx, []string{userID}, core.PushNote{Kind: core.PushMap, Body: meetMessage(tag.RowsAffected() > 0), Path: "/settings/map", Thread: "map"})
+			a.NotifyUsers(ctx, []string{userID}, meetNote(tag.RowsAffected() > 0))
 		}
 		a.Changes.Bump(m.coupleID, "", now, core.AreaMap, core.AreaGifts)
 	}

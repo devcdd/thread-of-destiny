@@ -33,7 +33,7 @@ export type TRoute =
   | { name: "stats" }
   | { name: "stats-photos"; who?: TStatsWho }
   | { name: "stats-voices"; who?: TStatsWho }
-  | { name: "map"; food?: string; flag?: string; place?: string }
+  | { name: "map"; food?: string; flag?: string; place?: string; travel?: true }
   | { name: "gifts" }
   | { name: "gift-box" }
   | { name: "gift-shop" }
@@ -46,7 +46,8 @@ export type TRoute =
  * 일정 고치기는 그 일정이 걸친 날을 ?day=로 받고(없으면 캘린더로 간다), 질문 목록은 ?view=archived로 보관함을, 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home으로 바로 펼칠 꾸미기 탭을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
- * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소)
+ * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
+ * ?travel=1이면 꺼 둔 찾아가기를 켜고 연다(만남 푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -78,7 +79,7 @@ export const parseRoute = (url: string): TRoute => {
   const validFlag = flag && /^[0-9a-f-]{36}$/.test(flag) ? { flag } : {};
   const place = params.get("place");
   const validPlace = place && /^[0-9a-f-]{36}$/.test(place) ? { place } : {};
-  if (path === "/settings/map") return { name: "map", ...validFood, ...validFlag, ...validPlace };
+  if (path === "/settings/map") return { name: "map", ...validFood, ...validFlag, ...validPlace, ...(params.get("travel") === "1" ? { travel: true as const } : {}) };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box" };
   if (path === "/gifts/shop") return { name: "gift-shop" };
