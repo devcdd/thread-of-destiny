@@ -49,9 +49,13 @@ export const useDeleteFoodMutation = () => {
 };
 
 export const useUploadFoodPhotoMutation = () => {
+  const client = useQueryClient();
   const refresh = useRefreshFoods();
   return useMutation({
     mutationFn: ({ id, file }: { id: string; file: File }) => uploadFoodPhoto(id, file),
+    // 사진을 크게 보던 창이 다시 받기를 기다리지 않고 새 사진을 보여 주게 목록에 바로 넣는다.
+    onSuccess: saved =>
+      client.setQueryData<{ items: IFoodItem[] }>(queryKeys.foods, data => data && { items: data.items.map(item => (item.id === saved.id ? saved : item)) }),
     onSettled: refresh,
   });
 };

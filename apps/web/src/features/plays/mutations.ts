@@ -22,9 +22,13 @@ export const useDeletePlayMutation = () => {
 };
 
 export const useUploadPlayPosterMutation = () => {
+  const client = useQueryClient();
   const refresh = useRefreshPlays();
   return useMutation({
     mutationFn: ({ id, file }: { id: string; file: File }) => uploadPlayPoster(id, file),
+    // 포스터를 크게 보던 창이 다시 받기를 기다리지 않고 새 포스터를 보여 주게 목록에 바로 넣는다.
+    onSuccess: saved =>
+      client.setQueryData<{ items: IPlayItem[] }>(queryKeys.plays, data => data && { items: data.items.map(item => (item.id === saved.id ? saved : item)) }),
     onSettled: refresh,
   });
 };

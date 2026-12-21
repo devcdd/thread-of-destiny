@@ -40,6 +40,7 @@ import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { navigate } from "@/app/router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
+import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
 import { DexCheck } from "@/shared/ui/DexCheck";
@@ -91,6 +92,10 @@ export const FoodDex = ({
   // undefined면 닫혀 있고, null이면 새로 추가하고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
   const [isPicking, setIsPicking] = useState(false);
+  // 카드에서 사진만 눌러 크게 보는 음식. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
+  const [viewingPhotoId, setViewingPhotoId] = useState<string>();
+  const viewingFood = items?.find(food => food.id === viewingPhotoId);
+  const swapPhotoMutation = useUploadFoodPhotoMutation();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
@@ -225,6 +230,7 @@ export const FoodDex = ({
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   isToggling={eatenMutation.isPending && eatenMutation.variables.id === food.id}
                   onOpen={() => setEditing(food)}
+                  onViewPhoto={() => setViewingPhotoId(food.id)}
                   onToggleEaten={() => toggleEaten(food)}
                 />
               </li>
@@ -249,6 +255,18 @@ export const FoodDex = ({
             setAskingBucket(undefined);
             announceEaten(askingBucket.food, isChecked ? askingBucket.bucket : undefined);
           }}
+        />
+      )}
+      {viewingFood?.photo && (
+        <PhotoSwapViewer
+          image={{ id: viewingFood.photo.id, url: viewingFood.photo.url, fileName: `운명의실-${viewingFood.name}.jpg` }}
+          title={viewingFood.name}
+          side={FOOD_PHOTO_SIDE}
+          doneText="사진을 바꿨어요"
+          tooBigText="사진은 한 장에 20MB까지 올릴 수 있어요."
+          isUploading={swapPhotoMutation.isPending}
+          onUpload={file => swapPhotoMutation.mutateAsync({ id: viewingFood.id, file })}
+          onClose={() => setViewingPhotoId(undefined)}
         />
       )}
       {editing !== undefined && (
@@ -318,6 +336,7 @@ const FoodCard = ({
   authorLabel,
   isToggling,
   onOpen,
+  onViewPhoto,
   onToggleEaten,
 }: {
   food: INumberedFood;
@@ -327,20 +346,21 @@ const FoodCard = ({
   authorLabel: string;
   isToggling: boolean;
   onOpen: () => void;
+  onViewPhoto: () => void;
   onToggleEaten: () => void;
 }) => {
   const isEaten = food.eatenOn !== null;
+  const pictureClass = cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4");
   return (
-    // 체크는 카드를 여는 버튼 안에 넣을 수 없어서 카드 위에 겹쳐 둔다.
-    <div className="relative size-full">
-      <button
-        type="button"
-        onClick={onOpen}
+    // 버튼 안에 버튼을 넣을 수 없어서 카드를 여는 버튼을 카드 전체에 투명하게 깔고, 사진과 체크는 그 위에 겹쳐 둔다.
+    <div className="relative isolate size-full">
+      <div
         className={cx(
-          "flex size-full flex-col rounded-2xl border p-1.5 text-left hover:border-ink/30 active:opacity-60",
+          "flex size-full flex-col rounded-2xl border p-1.5 has-[[data-open]:hover]:border-ink/30 has-[[data-open]:active]:opacity-60",
           isEaten ? "border-line bg-card" : "border-dashed border-ink/20",
         )}
       >
+        <button type="button" data-open aria-label={`${food.name} 열기`} onClick={onOpen} className="absolute inset-0 z-[1] rounded-2xl" />
         <span className="flex items-center justify-between px-1 pb-1">
           <span className="flex items-center gap-1">
             <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
@@ -364,25 +384,29 @@ const FoodCard = ({
           </span>
           <span className="sr-only">{authorLabel}</span>
         </span>
-        <span className={cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4")}>
-          {food.photo ? (
-            // 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다.
+        {food.photo ? (
+          <button type="button" aria-label={`${food.name} 사진 크게 보기`} onClick={onViewPhoto} className={cx(pictureClass, "relative z-[2] active:opacity-60")}>
+            {/* 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다. */}
             <img src={food.photo.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isEaten && "opacity-30 grayscale")} />
-          ) : isEaten ? (
-            <span aria-hidden className="-rotate-6 rounded-full bg-[#4a9a52] px-2.5 py-0.5 text-[0.8rem] font-bold whitespace-nowrap text-white">
-              완료
-            </span>
-          ) : (
-            <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
-              ?
-            </span>
-          )}
-        </span>
+          </button>
+        ) : (
+          <span className={pictureClass}>
+            {isEaten ? (
+              <span aria-hidden className="-rotate-6 rounded-full bg-[#4a9a52] px-2.5 py-0.5 text-[0.8rem] font-bold whitespace-nowrap text-white">
+                완료
+              </span>
+            ) : (
+              <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
+                ?
+              </span>
+            )}
+          </span>
+        )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
         <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
-      </button>
-      <span className="absolute right-1 bottom-1">
+      </div>
+      <span className="absolute right-1 bottom-1 z-[2]">
         <button
           type="button"
           aria-pressed={isEaten}

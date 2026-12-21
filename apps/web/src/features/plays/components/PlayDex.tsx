@@ -38,6 +38,7 @@ import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { DexCheck } from "@/shared/ui/DexCheck";
+import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
@@ -73,6 +74,8 @@ interface IColors {
 
 const playElementId = (id: string) => `play-${id}`;
 
+const PICTURE = "relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl";
+
 /** 두 사람이 같이 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 포스터와 함께 모으는 도감. 카드의 체크로 봤는지를 바로 바꾼다 */
 export const PlayDex = ({
   me,
@@ -93,6 +96,10 @@ export const PlayDex = ({
   const [held, setHeld] = useState<ReadonlyMap<string, string | null>>(new Map());
   // undefined면 닫혀 있고, null이면 새로 추가하고, 항목이면 그것을 고친다.
   const [editing, setEditing] = useState<IPlayItem | null>();
+  // 카드에서 포스터만 눌러 크게 보는 기록. 포스터를 바꾸면 새 포스터가 보이게 id로 들고 목록에서 다시 찾는다.
+  const [viewingPosterId, setViewingPosterId] = useState<string>();
+  const viewingPlay = items?.find(play => play.id === viewingPosterId);
+  const swapPosterMutation = useUploadPlayPosterMutation();
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberPlays(items), [items]);
   const counts = countPlays(items ?? []);
@@ -183,6 +190,7 @@ export const PlayDex = ({
                   author={play.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
+                  onViewPoster={() => setViewingPosterId(play.id)}
                   onHold={() => hold(play)}
                   onAskSeenOn={pick => setAskingSeen({ play, pick })}
                 />
@@ -200,6 +208,18 @@ export const PlayDex = ({
             askingSeen.pick(seenOn);
             setAskingSeen(undefined);
           }}
+        />
+      )}
+      {viewingPlay?.poster && (
+        <PhotoSwapViewer
+          image={{ id: viewingPlay.poster.id, url: viewingPlay.poster.url, fileName: `운명의실-${viewingPlay.title}.jpg` }}
+          title={viewingPlay.title}
+          side={POSTER_SIDE}
+          doneText="포스터를 바꿨어요"
+          tooBigText="포스터는 20MB까지 올릴 수 있어요."
+          isUploading={swapPosterMutation.isPending}
+          onUpload={file => swapPosterMutation.mutateAsync({ id: viewingPlay.id, file })}
+          onClose={() => setViewingPosterId(undefined)}
         />
       )}
       {editing !== undefined && (
@@ -254,6 +274,7 @@ const PlayCard = ({
   author,
   authorLabel,
   onOpen,
+  onViewPoster,
   onHold,
   onAskSeenOn,
 }: {
@@ -264,6 +285,7 @@ const PlayCard = ({
   author: { mine?: string; partner?: string };
   authorLabel: string;
   onOpen: () => void;
+  onViewPoster: () => void;
   onHold: () => void;
   onAskSeenOn: (pick: (seenOn: string) => void) => void;
 }) => {
@@ -290,17 +312,24 @@ const PlayCard = ({
     toast("본 날을 지웠어요. 누르면 되돌려요", "soft", undefined, () => setSeen(before));
   };
 
+  const categoryBadge = (
+    <span
+      className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.75rem] leading-snug font-bold"
+      style={{ background: category.color, color: onColorOf(category.color) }}
+    >
+      {category.label}
+    </span>
+  );
   return (
-    // 체크는 카드를 여는 버튼 안에 넣을 수 없어서 카드 위에 겹쳐 둔다.
-    <div className={cx("relative size-full transition-opacity", isStale && "opacity-40")}>
-      <button
-        type="button"
-        onClick={onOpen}
+    // 버튼 안에 버튼을 넣을 수 없어서 카드를 여는 버튼을 카드 전체에 투명하게 깔고, 포스터와 체크는 그 위에 겹쳐 둔다.
+    <div className={cx("relative isolate size-full transition-opacity", isStale && "opacity-40")}>
+      <div
         className={cx(
-          "flex size-full flex-col rounded-2xl border p-1.5 text-left hover:border-ink/30 active:opacity-60",
+          "flex size-full flex-col rounded-2xl border p-1.5 has-[[data-open]:hover]:border-ink/30 has-[[data-open]:active]:opacity-60",
           isSeen ? "border-line bg-card" : "border-dashed border-ink/20",
         )}
       >
+        <button type="button" data-open aria-label={`${play.title} 열기`} onClick={onOpen} className="absolute inset-0 z-[1] rounded-2xl" />
         <span className="flex items-center justify-between px-1 pb-1">
           <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(play.no)}</span>
           {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
@@ -309,27 +338,31 @@ const PlayCard = ({
           </span>
           <span className="sr-only">{authorLabel}</span>
         </span>
-        <span className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl" style={{ background: `${category.color}26` }}>
-          {play.poster ? (
-            // 볼 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다.
+        {play.poster ? (
+          <button
+            type="button"
+            aria-label={`${play.title} 포스터 크게 보기`}
+            onClick={onViewPoster}
+            className={cx(PICTURE, "z-[2] active:opacity-60")}
+            style={{ background: `${category.color}26` }}
+          >
+            {/* 볼 것은 포스터를 흐리게 두어 빈칸처럼 보이게 한다. */}
             <img src={play.poster.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isSeen && "opacity-40 grayscale")} />
-          ) : (
+            {categoryBadge}
+          </button>
+        ) : (
+          <span className={PICTURE} style={{ background: `${category.color}26` }}>
             <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: inkOf(category.color) }}>
               {play.title}
             </span>
-          )}
-          <span
-            className="absolute top-1 left-1 rounded-full px-1.5 py-px text-[0.75rem] leading-snug font-bold"
-            style={{ background: category.color, color: onColorOf(category.color) }}
-          >
-            {category.label}
+            {categoryBadge}
           </span>
-        </span>
+        )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isSeen && "text-muted")}>{play.title}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
         <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "볼 것"}</span>
-      </button>
-      <span className="absolute right-1 bottom-1">
+      </div>
+      <span className="absolute right-1 bottom-1 z-[2]">
         <button
           type="button"
           aria-pressed={isSeen}
