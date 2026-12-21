@@ -18,7 +18,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   // 글과 함께 캘린더 점, 통계, 이용권 수가 바뀐다.
   diary: [["day"], ["calendar"], queryKeys.stats, queryKeys.me],
   schedules: [["schedules"], queryKeys.calendarFeed],
-  // 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다.
+  // 질문 목록과 앱바 배지(내가 답하지 않았거나 새 대화가 있는 질문 수)가 같이 바뀐다.
   decide: [["questions"], ["question"], queryKeys.me],
   // 받은 선물은 캘린더에도 보인다.
   gifts: [queryKeys.gifts, ["schedules"], queryKeys.attendance],

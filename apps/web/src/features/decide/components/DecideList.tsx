@@ -103,6 +103,7 @@ export const DecideList = ({
                   <QuestionTags kind={q.kind} mode={q.mode} />
                   <span className={status.tone}>{status.text}</span>
                   {q.messageCount > 0 && <span className="text-muted">대화 {q.messageCount}</span>}
+                  {(q.unreadCount ?? 0) > 0 && <span className="font-bold text-thread">새 대화 {q.unreadCount}</span>}
                   <PersonDots
                     className="ml-auto self-end"
                     mine={q.mineAnswered ? colors.mine : undefined}

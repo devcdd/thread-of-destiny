@@ -246,3 +246,124 @@ func TestUpdateQuestionMessage(t *testing.T) {
 		t.Fatalf("보관한 질문도 메시지 보내기처럼 수정할 수 있어야 한다: %d %+v", code, archived.Messages)
 	}
 }
+
+func unreadOf(t *testing.T, a *Service, u core.User, questionID string) int {
+	t.Helper()
+	for _, s := range listQuestions(t, a, u) {
+		if s.ID == questionID {
+			return s.UnreadCount
+		}
+	}
+	t.Fatalf("목록에 질문 %s가 없다", questionID)
+	return 0
+}
+
+func waitingOf(t *testing.T, a *Service, u core.User) int {
+	t.Helper()
+	n, err := a.WaitingQuestions(context.Background(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestUnreadMessages(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	say := func(u core.User, questionID, text string) questionDetail {
+		t.Helper()
+		code, d := call(t, a.HandleAddQuestionMessage, u, http.MethodPost, questionID, fmt.Sprintf(`{"body":%q}`, text))
+		if code != http.StatusOK {
+			t.Fatalf("대화를 남기지 못했다: %d", code)
+		}
+		return d
+	}
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, `{"body":"바다"}`)
+	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, `{"body":"산"}`)
+	if waitingOf(t, a, me) != 0 || waitingOf(t, a, partner) != 0 {
+		t.Fatal("둘 다 답했고 대화가 없으면 배지에 세지 않아야 한다")
+	}
+
+	if sent := say(me, q.ID, "바다 가자"); sent.UnreadCount != 0 || unreadOf(t, a, me, q.ID) != 0 || waitingOf(t, a, me) != 0 {
+		t.Fatalf("내가 보낸 메시지는 새 대화가 아니다: %d", sent.UnreadCount)
+	}
+	say(me, q.ID, "토요일 어때")
+	if n := unreadOf(t, a, partner, q.ID); n != 2 {
+		t.Fatalf("상대에게는 한 번도 안 본 메시지가 모두 새 대화여야 한다: %d", n)
+	}
+	if n := waitingOf(t, a, partner); n != 1 {
+		t.Fatalf("둘 다 답한 질문도 새 대화가 있으면 배지에 세야 한다: %d", n)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.UnreadCount != 2 || unreadOf(t, a, partner, q.ID) != 2 {
+		t.Fatalf("질문을 받아 가는 것만으로는 본 것으로 적지 않아야 한다: %d", seen.UnreadCount)
+	}
+
+	code, read := call(t, a.HandleReadQuestion, partner, http.MethodPost, q.ID, "")
+	if code != http.StatusOK || read.UnreadCount != 0 || unreadOf(t, a, partner, q.ID) != 0 || waitingOf(t, a, partner) != 0 {
+		t.Fatalf("본 것으로 적으면 새 대화와 배지가 지워져야 한다: %d %d", code, read.UnreadCount)
+	}
+
+	replied := say(partner, q.ID, "좋아")
+	if replied.UnreadCount != 0 || unreadOf(t, a, me, q.ID) != 1 || waitingOf(t, a, me) != 1 {
+		t.Fatalf("상대가 답장하면 나에게만 새 대화여야 한다: %d %d", replied.UnreadCount, unreadOf(t, a, me, q.ID))
+	}
+	mine := replied.Messages[0]
+	if code, _ := callPath(t, a.HandleUpdateQuestionMessage, me, http.MethodPut, map[string]string{"id": q.ID, "messageId": mine.ID}, `{"body":"바다 보러 가자"}`); code != http.StatusOK {
+		t.Fatalf("메시지를 수정하지 못했다: %d", code)
+	}
+	if n := unreadOf(t, a, partner, q.ID); n != 0 {
+		t.Fatalf("이미 본 메시지는 수정해도 새 대화가 아니다: %d", n)
+	}
+	call(t, a.HandleReadQuestion, me, http.MethodPost, q.ID, "")
+	say(partner, q.ID, "몇 시에 볼까")
+	if n := unreadOf(t, a, me, q.ID); n != 1 {
+		t.Fatalf("본 뒤에 온 메시지만 새 대화여야 한다: %d", n)
+	}
+
+	_, waiting := call(t, a.HandleCreateQuestion, partner, http.MethodPost, "", `{"title":"저녁","kind":"text","mode":"together"}`)
+	say(partner, waiting.ID, "파스타?")
+	if n := waitingOf(t, a, me); n != 2 {
+		t.Fatalf("답하지 않았고 새 대화도 있는 질문은 한 번만 세야 한다: %d", n)
+	}
+
+	if code, _ := call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`); code != http.StatusOK {
+		t.Fatalf("보관하지 못했다: %d", code)
+	}
+	if n := waitingOf(t, a, me); n != 1 {
+		t.Fatalf("보관한 질문은 새 대화가 있어도 배지에서 빠져야 한다: %d", n)
+	}
+	if code, _ := call(t, a.HandleReadQuestion, me, http.MethodPost, "00000000-0000-0000-0000-000000000000", ""); code != http.StatusNotFound {
+		t.Fatalf("없는 질문은 404여야 한다: %d", code)
+	}
+}
+
+func TestQuestionReadsBackfill(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, `{"body":"바다"}`)
+	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"예전에 남긴 말"}`)
+
+	// question_reads가 생기기 전의 DB처럼 되돌린 뒤 서버를 다시 켤 때처럼 스키마를 한 번 더 돌린다.
+	if _, err := a.DB.Exec(ctx, `drop table question_reads; delete from data_migrations where name = 'backfill-question-reads'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	if unreadOf(t, a, me, q.ID) != 0 || waitingOf(t, a, me) != 0 {
+		t.Fatalf("표가 생기기 전에 오간 대화는 본 것으로 쳐야 한다: %d", unreadOf(t, a, me, q.ID))
+	}
+
+	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"새로 남긴 말"}`)
+	if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	if n := unreadOf(t, a, me, q.ID); n != 1 {
+		t.Fatalf("서버를 다시 켜도 그 뒤에 온 새 대화는 남아야 한다: %d", n)
+	}
+}

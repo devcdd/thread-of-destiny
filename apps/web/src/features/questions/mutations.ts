@@ -8,6 +8,7 @@ import {
   deleteQuestion,
   pinQuestion,
   pokeQuestion,
+  readQuestion,
   updateQuestion,
   updateQuestionMessage,
   type IQuestion,
@@ -57,6 +58,8 @@ export const useAnswerQuestionMutation = () =>
 
 export const useAddQuestionOptionMutation = () =>
   useQuestionActionMutation(({ id, label }: { id: string; label: string }) => addQuestionOption(id, label));
+
+export const useReadQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => readQuestion(id));
 
 export const usePokeQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => pokeQuestion(id));
 

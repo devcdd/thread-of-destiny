@@ -21,6 +21,8 @@ export interface IQuestionSummary {
   archivedAt: string | null;
   /** 고르기 질문에 둘 다 답했을 때만 있고, 같은 걸 골랐으면 true다. 예전 서버는 보내지 않는다 */
   matched?: boolean | null;
+  /** 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수. 예전 서버는 보내지 않는다 */
+  unreadCount?: number;
 }
 
 /** 서버의 messageMaxRunes와 맞춘다 */
@@ -82,6 +84,9 @@ export const addQuestionMessage = (id: string, body: string) =>
 /** 내가 보낸 메시지만 수정한다. 상대에게 다시 알리지 않는다 */
 export const updateQuestionMessage = (id: string, messageId: string, body: string) =>
   request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 이 질문의 대화를 지금까지 본 것으로 적는다 */
+export const readQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/read`, { method: "POST" });
 
 export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });
 

@@ -504,6 +504,22 @@ where exists (select 1 from first_run) and 'comment' = any(push_muted) and not (
 -- 소곤소곤 질문 대화의 메시지를 수정한 때. 수정한 적이 없으면 null이다.
 alter table question_messages add column if not exists edited_at timestamptz;
 
+-- 질문마다 내가 대화를 마지막으로 본 때. 상대가 그 뒤에 남긴 메시지가 새 대화다. 행이 없으면 한 번도 보지 않은 것이라 상대 메시지가 모두 새 대화다.
+create table if not exists question_reads (
+    question_id uuid not null references questions(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    read_at timestamptz not null default now(),
+    primary key (question_id, user_id)
+);
+-- 이 표가 생기기 전에 오간 대화는 모두 본 것으로 친다. 안 그러면 표가 생기는 순간 예전 대화가 전부 새 대화로 뜬다.
+with first_run as (
+    insert into data_migrations (name) values ('backfill-question-reads') on conflict do nothing returning 1
+)
+insert into question_reads (question_id, user_id)
+select q.id, u.id from questions q join users u on u.couple_id = q.couple_id
+where exists (select 1 from first_run)
+on conflict do nothing;
+
 -- 실타래(선물을 사는 재화, 코드와 API에서는 points). 쌓이거나 빠진 일을 한 줄씩 둔다.
 -- reason이 entry면 그날(day) 처음 남긴 끄적끄적으로 받은 것이라 사람마다 하루 한 줄만 있다. 글을 지웠다 다시 써도 다시 쌓이지 않는다.
 -- admin이면 관리자가 준(음수면 거둔) 것이고 note에 사유를 둔다. 받은 사람이 화면에서 확인하면 seen_at을 적는다.

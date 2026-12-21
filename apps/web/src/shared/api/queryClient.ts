@@ -70,7 +70,7 @@ export const useInvalidate = () => {
       ]),
     /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 준다 */
     schedules: () => client.invalidateQueries({ queryKey: ["schedules"] }),
-    /** 질문 목록과 앱바 배지(내가 답할 질문 수)가 같이 바뀐다 */
+    /** 질문 목록과 앱바 배지(내가 답하지 않았거나 새 대화가 있는 질문 수)가 같이 바뀐다 */
     questions: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: ["questions"] }),

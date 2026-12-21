@@ -10,6 +10,7 @@ import { MESSAGE_MAX_LENGTH } from "@/features/questions/api";
 import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
+import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
@@ -39,6 +40,7 @@ export const QuestionChat = ({ id, user, partner, colors }: IQuestionChatProps) 
   // 보는 중에 만든 사람이 질문을 지우면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
   const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
   const question = isGone ? undefined : questionQuery.data;
+  useMarkQuestionRead(question);
   const sendMutation = useAddQuestionMessageMutation();
   const [text, setText] = useDraft(`chat.${id}`);
   const [editingId, setEditingId] = useState<string>();

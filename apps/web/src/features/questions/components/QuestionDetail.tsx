@@ -14,6 +14,7 @@ import {
 } from "@/features/questions/mutations";
 import { isJustCreatedQuestion } from "@/features/questions/createdQuestion";
 import { useQuestion } from "@/features/questions/queries";
+import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -84,6 +85,10 @@ const InlineForm = ({
 export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailProps) => {
   const questionQuery = useQuestion(id);
   const question = questionQuery.data;
+  // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
+  const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
+  // 질문 화면은 마지막 메시지만 보여 줘서, 열면서 본 것으로 적은 새 대화가 몇 개였는지 대화로 가는 칸에 남긴다.
+  const newMessageCount = useMarkQuestionRead(isGone ? undefined : question);
   const answerMutation = useAnswerQuestionMutation();
   const optionMutation = useAddQuestionOptionMutation();
   const pokeMutation = usePokeQuestionMutation();
@@ -128,8 +133,6 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     </PageHeader>
   );
 
-  // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
-  const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
   if (!question || isGone) {
     return (
       <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -406,7 +409,12 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           className="mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
         >
           <span className="min-w-0 flex-1">
-            <span className="block font-bold">대화 더 나누기{q.messages.length > 0 && ` (${q.messages.length})`}</span>
+            <span className="block font-bold">
+              대화 더 나누기{q.messages.length > 0 && ` (${q.messages.length})`}
+              {newMessageCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread">새 대화 {newMessageCount}</span>
+              )}
+            </span>
             <span className="mt-0.5 block truncate text-[0.9rem] text-muted">
               {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 대화가 없어요"}
             </span>

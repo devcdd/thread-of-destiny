@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IQuestionAnswer } from "./api";
-import { listStatusOf, resultOf, revealHintOf } from "./questionStatus";
+import { listStatusOf, readMarkOf, resultOf, revealHintOf } from "./questionStatus";
 
 describe("revealHintOf", () => {
   const each = { mode: "each" as const, revealed: false, mineAnswered: false, partnerAnswered: false };
@@ -54,5 +54,28 @@ describe("resultOf", () => {
   it("상대 답이 아직 안 보이거나 직접 쓰기면 알리지 않는다", () => {
     expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: null })).toBeUndefined();
     expect(resultOf({ kind: "text", options: [], mine: answer("o1"), partner: answer("o1") })).toBeUndefined();
+  });
+});
+
+describe("readMarkOf", () => {
+  const messages = [
+    { id: "m1", authorId: "a", body: "바다 가자", createdAt: "2026-12-19T00:00:00Z" },
+    { id: "m2", authorId: "b", body: "좋아", createdAt: "2026-12-19T00:01:00Z" },
+  ];
+
+  it("새 대화가 있으면 마지막 메시지까지 본 것으로 적게 한다", () => {
+    expect(readMarkOf({ unreadCount: 1, messages }, undefined)).toBe("m2");
+  });
+
+  it("새 대화가 없거나 예전 서버라 수를 모르면 적지 않는다", () => {
+    expect(readMarkOf({ unreadCount: 0, messages }, undefined)).toBeUndefined();
+    expect(readMarkOf({ messages }, undefined)).toBeUndefined();
+    expect(readMarkOf(undefined, undefined)).toBeUndefined();
+  });
+
+  it("같은 메시지까지 이미 보냈으면 되풀이하지 않고, 그 뒤에 새 메시지가 오면 다시 적는다", () => {
+    expect(readMarkOf({ unreadCount: 1, messages }, "m2")).toBeUndefined();
+    const next = [...messages, { id: "m3", authorId: "b", body: "몇 시?", createdAt: "2026-12-19T00:02:00Z" }];
+    expect(readMarkOf({ unreadCount: 2, messages: next }, "m2")).toBe("m3");
   });
 });

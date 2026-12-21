@@ -106,6 +106,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/questions/{id}/options", a.RequireCouple(a.Touches(a.Decide.HandleAddOption, core.AreaDecide)))
 	handle("POST /api/questions/{id}/messages", a.RequireCouple(a.Touches(a.Decide.HandleAddQuestionMessage, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/messages/{messageId}", a.RequireCouple(a.Touches(a.Decide.HandleUpdateQuestionMessage, core.AreaDecide)))
+	handle("POST /api/questions/{id}/read", a.RequireCouple(a.Touches(a.Decide.HandleReadQuestion, core.AreaDecide)))
 	handle("POST /api/questions/{id}/poke", a.RequireCouple(a.Touches(a.Decide.HandlePoke, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/pinned", a.RequireCouple(a.Touches(a.Decide.HandlePinQuestion, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/archived", a.RequireCouple(a.Touches(a.Decide.HandleArchiveQuestion, core.AreaDecide)))

@@ -30,6 +30,8 @@ type questionSummary struct {
 	ArchivedAt   *time.Time `json:"archivedAt"`
 	// 고르기 질문에 둘 다 답했을 때만 있다. 같은 선택지를 골랐으면 true다. 각자 답하기도 둘 다 답하면 답이 열려서 알려도 된다.
 	Matched *bool `json:"matched"`
+	// 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수
+	UnreadCount int `json:"unreadCount"`
 }
 
 type questionOption struct {
@@ -66,6 +68,10 @@ type questionDetail struct {
 	Messages []questionMessage `json:"messages"`
 }
 
+// unreadMessages는 질문 q의 대화에서 $1(보는 사람)이 마지막으로 본 뒤에 상대가 남긴 메시지를 고른다. 한 번도 보지 않았으면 상대 메시지 전부다.
+const unreadMessages = `from question_messages m where m.question_id = q.id and m.user_id <> $1
+	and m.created_at > coalesce((select r.read_at from question_reads r where r.question_id = q.id and r.user_id = $1), '-infinity')`
+
 // summaryCols는 $1에 보는 사람 id를 받는다.
 const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
 	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $1),
@@ -73,14 +79,15 @@ const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.c
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
 	q.pinned_at, q.archived_at,
-	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id)`
+	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
+	(select count(*) ` + unreadMessages + `)::int`
 
 func scanSummary(row pgx.Row) (questionSummary, error) {
 	var (
 		s       questionSummary
 		matched bool
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched)
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount)
 	if s.MineAnswered {
 		s.PokedAt = nil
 	}
@@ -561,6 +568,17 @@ func (a *Service) HandleUpdateQuestionMessage(w http.ResponseWriter, r *http.Req
 	})
 }
 
+// POST /api/questions/{id}/read — 이 질문의 대화를 지금까지 본 것으로 적는다. 질문 화면과 대화 화면이 새 대화를 받을 때마다 부른다.
+func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	return a.withQuestion(w, r, func(d questionDetail) error {
+		_, err := a.DB.Exec(r.Context(), `
+			insert into question_reads (question_id, user_id) values ($1, $2)
+			on conflict (question_id, user_id) do update set read_at = now()`, d.ID, u.ID)
+		return err
+	})
+}
+
 // POST /api/questions/{id}/poke — 답하지 않은 상대를 콕 찌른다.
 func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
@@ -620,10 +638,12 @@ func (a *Service) HandleArchiveQuestion(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// WaitingQuestions는 내가 아직 답하지 않은 질문 수다. 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
+// WaitingQuestions는 내가 들여다볼 것이 남은 질문 수다. 아직 답하지 않았거나 상대가 남긴 새 대화가 있는 질문을 한 번씩 센다.
+// 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
 func (a *Service) WaitingQuestions(ctx context.Context, u core.User) (int, error) {
 	var n int
-	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $1 and q.archived_at is null
-		and not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $2)`, u.CoupleID, u.ID).Scan(&n)
+	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null and (
+		not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $1)
+		or exists (select 1 `+unreadMessages+`))`, u.ID, u.CoupleID).Scan(&n)
 	return n, err
 }

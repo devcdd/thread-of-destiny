@@ -30,3 +30,12 @@ export const resultOf = (q: Pick<IQuestion, "kind" | "options" | "mine" | "partn
   const label = q.options.find(option => option.id === mine)?.label;
   return { text: label ? `둘 다 ${josa(label, "을", "를")} 골랐어요!` : "둘 다 같은 걸 골랐어요!", isMatched: true };
 };
+
+/**
+ * 본 것으로 적을 새 대화가 있으면 그 대화의 마지막 메시지 id를 준다.
+ * 그 메시지까지 이미 보냈으면(attemptedId) 요청이 실패했어도 되풀이하지 않게 undefined다
+ */
+export const readMarkOf = (q: Pick<IQuestion, "unreadCount" | "messages"> | undefined, attemptedId: string | undefined) => {
+  const lastId = q?.messages.at(-1)?.id;
+  return q && (q.unreadCount ?? 0) > 0 && lastId !== attemptedId ? lastId : undefined;
+};

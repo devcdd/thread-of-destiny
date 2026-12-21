@@ -384,7 +384,7 @@ const AppBody = () => {
   useEffect(() => {
     if (me === null && HAS_NATIVE_BRIDGE) void clearWidget();
   }, [me]);
-  // 앱 아이콘에 답을 기다리는 질문 수를 띄운다. 로그아웃하면 지운다.
+  // 앱 아이콘에 내가 답하지 않았거나 새 대화가 있는 질문 수를 띄운다. 로그아웃하면 지운다.
   const badge = me ? me.waitingQuestions : me === null ? 0 : undefined;
   useEffect(() => {
     if (badge !== undefined) void nativeApp.setBadge(badge).catch(() => undefined);
