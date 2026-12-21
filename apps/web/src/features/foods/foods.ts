@@ -1,3 +1,4 @@
+import type { IBucketLink } from "@/features/bucket/api";
 import type { IFoodItem, TFoodCategory } from "./api";
 
 /** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
@@ -67,6 +68,10 @@ export const countFoods = (items: IFoodItem[]) => {
   const eaten = items.filter(item => item.eatenOn !== null).length;
   return { total: items.length, eaten, wish: items.length - eaten };
 };
+
+/** 카드의 버킷리스트 표시를 읽어 줄 말. 예전 서버는 체크했는지를 보내지 않아서 그때는 제목만 읽는다 */
+export const linkedBucketLabel = (bucket: IBucketLink) =>
+  `버킷리스트 ${bucket.title}${bucket.done === undefined ? "" : bucket.done ? ", 체크함" : ", 체크 전"}`;
 
 export const formatFoodNo = (no: number) => `No.${String(no).padStart(3, "0")}`;
 

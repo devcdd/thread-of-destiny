@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
-import { BUCKET_CATEGORIES, filterBucket, readBucketFilter, saveBucketFilter, type TBucketFilter } from "@/features/bucket/bucket";
+import { BUCKET_CATEGORIES, filterBucket, isLinkedFoodEaten, readBucketFilter, saveBucketFilter, type TBucketFilter } from "@/features/bucket/bucket";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -161,6 +161,7 @@ const BucketRow = ({
   const isDone = Boolean(item.doneAt);
   const authorColor = item.authorId === people.myId ? people.colors.mine : people.colors.partner;
   const doneByName = item.doneBy === people.myId ? "내가" : josa(people.partnerName, "이", "가");
+  const isFoodEaten = item.food ? isLinkedFoodEaten(item.food) : undefined;
 
   return (
     <div className="flex items-center gap-2.5 py-2.5 pr-3.5 pl-3">
@@ -195,6 +196,16 @@ const BucketRow = ({
                   <BucketCategoryIcon id="eat" />
                   <span className="sr-only">먹도감</span>
                   {item.food.name}
+                  {isFoodEaten !== undefined && (
+                    <span
+                      className={cx(
+                        "ml-0.5 rounded-full border px-1.5 text-[0.7rem] whitespace-nowrap",
+                        isFoodEaten ? "border-[#4a9a52]/50 text-[#3b7d42] dark:text-[#6dbb75]" : "border-line",
+                      )}
+                    >
+                      {isFoodEaten ? "먹은 음식" : "먹을 음식"}
+                    </span>
+                  )}
                 </span>
               )}
               {item.place && (

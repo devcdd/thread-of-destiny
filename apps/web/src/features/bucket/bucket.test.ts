@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { filterBucket, parseBucketFilter, toggleCategory } from "./bucket";
+import { filterBucket, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -44,5 +44,16 @@ describe("parseBucketFilter", () => {
   it("없거나 모르는 값이면 전체로 연다", () => {
     expect(parseBucketFilter(null)).toBe("all");
     expect(parseBucketFilter("sleep")).toBe("all");
+  });
+});
+
+describe("isLinkedFoodEaten", () => {
+  it("먹은 날이 있으면 먹은 음식이다", () => {
+    expect(isLinkedFoodEaten({ id: "f", name: "소금빵", eatenOn: "2026-12-03" })).toBe(true);
+    expect(isLinkedFoodEaten({ id: "f", name: "소금빵", eatenOn: null })).toBe(false);
+  });
+
+  it("먹은 날을 보내지 않는 예전 서버면 알 수 없다", () => {
+    expect(isLinkedFoodEaten({ id: "f", name: "소금빵" })).toBeUndefined();
   });
 });

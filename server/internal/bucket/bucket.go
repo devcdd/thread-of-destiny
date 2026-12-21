@@ -40,6 +40,8 @@ type bucketItem struct {
 type bucketFood struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
+	EatenOn *string `json:"eatenOn"`
 }
 
 // 이은 깃발의 이름과 자리. 깃발 이름을 고치면 label도 따라 바뀐다.
@@ -54,7 +56,7 @@ type bucketPlace struct {
 }
 
 const (
-	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, f.id::text, f.name, g.id::text, g.name, g.address, g.lat, g.lng, g.hidden`
+	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, f.id::text, f.name, f.eaten_on::text, g.id::text, g.name, g.address, g.lat, g.lng, g.hidden`
 	bucketLinks = ` left join food_items f on f.id = b.food_id left join map_flags g on g.id = b.flag_id`
 )
 
@@ -67,14 +69,15 @@ func scanBucket(row pgx.Row) (bucketItem, error) {
 	var (
 		b                bucketItem
 		foodID, foodName *string
+		eatenOn          *string
 		flagID, label    *string
 		address          *string
 		lat, lng         *float64
 		hidden           *bool
 	)
-	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &foodID, &foodName, &flagID, &label, &address, &lat, &lng, &hidden)
+	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &foodID, &foodName, &eatenOn, &flagID, &label, &address, &lat, &lng, &hidden)
 	if foodID != nil && foodName != nil {
-		b.Food = &bucketFood{ID: *foodID, Name: *foodName}
+		b.Food = &bucketFood{ID: *foodID, Name: *foodName, EatenOn: eatenOn}
 	}
 	if flagID != nil && label != nil && address != nil && lat != nil && lng != nil {
 		b.Place = &bucketPlace{FlagID: *flagID, Label: *label, Address: *address, Lat: *lat, Lng: *lng, Hidden: hidden != nil && *hidden}

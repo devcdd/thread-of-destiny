@@ -9,6 +9,7 @@ import {
   formatEatenDay,
   formatFoodNo,
   hasFoodNamed,
+  linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
   buildReel,
@@ -216,5 +217,16 @@ describe("matchesFoodFilter", () => {
     expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["eaten"]))).toEqual([eaten]);
     expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["uneaten"]))).toEqual([uneaten]);
     expect([eaten, uneaten].filter(food => matchesFoodFilter(food, ["eaten", "uneaten"]))).toEqual([eaten, uneaten]);
+  });
+});
+
+describe("linkedBucketLabel", () => {
+  it("이은 버킷리스트를 체크했는지까지 읽어 준다", () => {
+    expect(linkedBucketLabel({ id: "b", title: "소금빵 먹기", done: true })).toBe("버킷리스트 소금빵 먹기, 체크함");
+    expect(linkedBucketLabel({ id: "b", title: "소금빵 먹기", done: false })).toBe("버킷리스트 소금빵 먹기, 체크 전");
+  });
+
+  it("체크했는지를 보내지 않는 예전 서버면 제목만 읽는다", () => {
+    expect(linkedBucketLabel({ id: "b", title: "소금빵 먹기" })).toBe("버킷리스트 소금빵 먹기");
   });
 });

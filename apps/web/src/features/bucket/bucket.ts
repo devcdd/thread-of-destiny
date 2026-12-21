@@ -1,4 +1,4 @@
-import type { IBucketItem, TBucketCategory } from "./api";
+import type { IBucketFood, IBucketItem, TBucketCategory } from "./api";
 
 /** 칩을 보여 주는 순서. server/internal/bucket/bucket.go의 bucketCategories와 같다 */
 export const BUCKET_CATEGORIES: { id: TBucketCategory; label: string }[] = [
@@ -35,6 +35,9 @@ export const saveBucketFilter = (filter: TBucketFilter) => {
 /** 카테고리로 거르면 그 카테고리를 고른 것만 남긴다. 카테고리를 하나도 안 고른 것은 전체에서만 보인다 */
 export const filterBucket = (items: IBucketItem[], filter: TBucketFilter) =>
   filter === "all" ? items : items.filter(item => item.categories.includes(filter));
+
+/** 이은 음식을 같이 먹었는지. 예전 서버는 먹은 날을 보내지 않아서 그때는 undefined다 */
+export const isLinkedFoodEaten = (food: IBucketFood) => (food.eatenOn === undefined ? undefined : food.eatenOn !== null);
 
 /** 고른 카테고리를 켜고 끈다. 순서는 BUCKET_CATEGORIES를 따른다 */
 export const toggleCategory = (selected: TBucketCategory[], id: TBucketCategory) => {

@@ -19,6 +19,14 @@ export interface IBucketPlace extends IPlace {
   hidden?: boolean;
 }
 
+/** 버킷리스트와 이은 먹도감 음식 */
+export interface IBucketFood {
+  id: string;
+  name: string;
+  /** 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null. 예전 서버는 보내지 않는다 */
+  eatenOn?: string | null;
+}
+
 export interface IBucketItem {
   id: string;
   authorId: string;
@@ -30,7 +38,7 @@ export interface IBucketItem {
   doneAt: string | null;
   doneBy: string | null;
   /** 이은 먹도감 음식. 먹은 날은 먹도감이 따로 들고 있어서 체크와 같이 움직이지 않는다. 예전 서버는 보내지 않는다 */
-  food?: { id: string; name: string } | null;
+  food?: IBucketFood | null;
   /** 가기에 붙인 위치. 예전 서버는 보내지 않는다 */
   place?: IBucketPlace | null;
 }

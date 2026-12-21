@@ -119,6 +119,36 @@ func TestBucketLinksFood(t *testing.T) {
 	}
 }
 
+func TestBucketShowsFoodEaten(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	listed := func() bucketItem {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, "/api/bucket", nil)
+		r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, partner))
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleListBucket).ServeHTTP(rec, r)
+		var body struct {
+			Items []bucketItem `json:"items"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+			t.Fatalf("버킷리스트 목록을 읽지 못했다: %v %s", err, rec.Body)
+		}
+		return body.Items[0]
+	}
+
+	_, sushi := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"일본에서 스시 먹기","categories":["eat"],"foodName":"스시"}`)
+	if sushi.Food == nil || sushi.Food.EatenOn != nil || listed().Food.EatenOn != nil {
+		t.Fatalf("아직 안 먹은 음식은 먹은 날이 비어 있어야 한다: %+v", sushi.Food)
+	}
+	if _, err := a.DB.Exec(context.Background(), `update food_items set eaten_on = '2026-12-03' where id::text = $1`, sushi.Food.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed(); got.Food == nil || got.Food.EatenOn == nil || *got.Food.EatenOn != "2026-12-03" || got.DoneAt != nil {
+		t.Fatalf("이은 음식을 먹으면 먹은 날이 보이고 버킷리스트 체크는 그대로여야 한다: %+v", got)
+	}
+}
+
 func TestBucketPlacePlantsFlag(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

@@ -2,9 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFood, deleteFood, deleteFoodPhoto, setFoodEaten, showFoodOnMap, updateFood, uploadFoodPhoto, type IFoodInput, type IFoodItem } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
+// 버킷리스트 줄이 이은 음식의 이름과 먹었는지를 보여 줘서 버킷리스트도 같이 다시 받는다. 지도는 먹도감 목록을 그대로 읽는다.
 const useRefreshFoods = () => {
   const client = useQueryClient();
-  return () => void client.invalidateQueries({ queryKey: queryKeys.foods });
+  return () => {
+    void client.invalidateQueries({ queryKey: queryKeys.foods });
+    void client.invalidateQueries({ queryKey: queryKeys.bucket });
+  };
 };
 
 /** id가 있으면 고치고 없으면 새로 추가한다 */

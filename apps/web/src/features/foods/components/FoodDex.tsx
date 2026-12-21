@@ -10,6 +10,7 @@ import {
   filterFoodsByCategories,
   foodNameKey,
   formatEatenDay,
+  linkedBucketLabel,
   formatFoodNo,
   hasFoodNamed,
   numberFoods,
@@ -293,9 +294,15 @@ const FoodCard = ({
             <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
             {food.bucket && (
               // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-              <span className="flex size-[1.15rem] items-center justify-center rounded-full bg-[#fff6ec]">
+              <span className="relative flex size-[1.15rem] items-center justify-center rounded-full bg-[#fff6ec]">
                 <BucketIcon className="size-[0.95rem]" />
-                <span className="sr-only">버킷리스트 {food.bucket.title}</span>
+                {food.bucket.done && (
+                  <svg viewBox="0 0 12 12" aria-hidden className="absolute -right-1.5 -bottom-1 size-[0.7rem] rounded-full ring-1 ring-card">
+                    <circle cx="6" cy="6" r="6" fill="#4a9a52" />
+                    <path d="m3.3 6.2 1.9 1.9 3.5-3.8" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                <span className="sr-only">{linkedBucketLabel(food.bucket)}</span>
               </span>
             )}
           </span>
