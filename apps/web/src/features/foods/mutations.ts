@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFood, deleteFood, deleteFoodPhoto, showFoodOnMap, updateFood, uploadFoodPhoto, type IFoodInput } from "./api";
+import { createFood, deleteFood, deleteFoodPhoto, setFoodEaten, showFoodOnMap, updateFood, uploadFoodPhoto, type IFoodInput, type IFoodItem } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 const useRefreshFoods = () => {
@@ -12,6 +12,29 @@ export const useSaveFoodMutation = () => {
   const refresh = useRefreshFoods();
   return useMutation({
     mutationFn: ({ id, input }: { id?: string; input: IFoodInput }) => (id ? updateFood(id, input) : createFood(input)),
+    onSettled: refresh,
+  });
+};
+
+/**
+ * 카드의 체크로 먹었는지만 바꾼다. 누르자마자 카드가 바뀌게 목록을 먼저 고쳐 두고, 실패하면 되돌린다.
+ * eatenOn은 카드에 바로 보일 먹은 날이고 null이면 먹을 음식으로 되돌린다. 체크를 푼 것을 되돌릴 때만 isRestore를 켜서 그 날을 서버에 보낸다
+ */
+export const useSetFoodEatenMutation = () => {
+  const client = useQueryClient();
+  const refresh = useRefreshFoods();
+  return useMutation({
+    mutationFn: ({ id, eatenOn, isRestore = false }: { id: string; eatenOn: string | null; isRestore?: boolean }) =>
+      setFoodEaten(id, eatenOn !== null, isRestore && eatenOn !== null ? eatenOn : undefined),
+    onMutate: async ({ id, eatenOn }) => {
+      await client.cancelQueries({ queryKey: queryKeys.foods });
+      const before = client.getQueryData<{ items: IFoodItem[] }>(queryKeys.foods);
+      client.setQueryData<{ items: IFoodItem[] }>(queryKeys.foods, data =>
+        data && { items: data.items.map(item => (item.id === id ? { ...item, eatenOn } : item)) },
+      );
+      return { before };
+    },
+    onError: (_error, _variables, context) => client.setQueryData(queryKeys.foods, context?.before),
     onSettled: refresh,
   });
 };

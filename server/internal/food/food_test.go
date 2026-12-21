@@ -1,12 +1,17 @@
 package food
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
 )
 
 func TestCleanFoodName(t *testing.T) {
@@ -67,5 +72,86 @@ func TestParseEatenOn(t *testing.T) {
 func TestPushKindsIncludeFood(t *testing.T) {
 	if !slices.Contains(core.PushKinds, core.PushFood) {
 		t.Fatal("pushKinds에 food가 없습니다")
+	}
+}
+
+func TestFoodEatenToggle(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	today := core.FormatDay(core.DayOf(a.Now()))
+	eatenNotes := func() int {
+		t.Helper()
+		a.Notifying.Wait()
+		var n int
+		if err := a.DB.QueryRow(ctx, `select count(*) from inbox_items where title like '%채웠어요'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	var foodID, bucketID string
+	if err := a.DB.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng, map_hidden)
+		values ($1, $2, '평양냉면', '을지면옥', '서울 중구', 37.5667, 126.9912, true) returning id::text`, me.CoupleID, me.ID).Scan(&foodID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.DB.QueryRow(ctx, `insert into bucket_items (couple_id, author_id, title, categories, food_id)
+		values ($1, $2, '평양냉면 먹기', '{eat}', $3::uuid) returning id::text`, me.CoupleID, me.ID, foodID).Scan(&bucketID); err != nil {
+		t.Fatal(err)
+	}
+	setEaten := func(u core.User, body string) (int, FoodItem) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPut, "/api/foods/"+foodID+"/eaten", strings.NewReader(body))
+		r.SetPathValue("id", foodID)
+		r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleSetFoodEaten).ServeHTTP(rec, r)
+		var item FoodItem
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec.Code, item
+	}
+
+	code, eaten := setEaten(partner, `{"eaten":true}`)
+	if code != http.StatusOK || eaten.EatenOn == nil || *eaten.EatenOn != today {
+		t.Fatalf("먹었다고 체크하면 오늘이 먹은 날이어야 합니다: %d %+v", code, eaten)
+	}
+	if !eaten.MapHidden || eaten.Place == nil || eaten.Place.Label != "을지면옥" {
+		t.Fatalf("체크는 장소와 지도에서 뽑은 표시를 건드리지 않아야 합니다: %+v", eaten)
+	}
+	if eaten.Bucket == nil || eaten.Bucket.ID != bucketID || eaten.Bucket.Done {
+		t.Fatalf("음식을 체크해도 이은 버킷리스트는 그대로여야 합니다: %+v", eaten.Bucket)
+	}
+	if n := eatenNotes(); n != 1 {
+		t.Fatalf("먹을 음식을 먹었다고 체크하면 상대에게 한 번 알려야 합니다: %d", n)
+	}
+
+	if _, err := a.DB.Exec(ctx, `update food_items set eaten_on = '2026-01-02' where id::text = $1`, foodID); err != nil {
+		t.Fatal(err)
+	}
+	if _, again := setEaten(me, `{"eaten":true}`); again.EatenOn == nil || *again.EatenOn != "2026-01-02" || eatenNotes() != 1 {
+		t.Fatalf("이미 먹은 음식을 다시 체크하면 먹은 날을 바꾸지도 알리지도 않아야 합니다: %+v", again)
+	}
+
+	if _, undone := setEaten(me, `{"eaten":false}`); undone.EatenOn != nil || !undone.MapHidden || undone.Place == nil {
+		t.Fatalf("체크를 풀면 먹은 날만 비워야 합니다: %+v", undone)
+	}
+	code, restored := setEaten(me, `{"eaten":true,"eatenOn":"2026-01-02"}`)
+	if code != http.StatusOK || restored.EatenOn == nil || *restored.EatenOn != "2026-01-02" {
+		t.Fatalf("되돌리면 풀기 전 먹은 날을 다시 적어야 합니다: %d %+v", code, restored)
+	}
+	if n := eatenNotes(); n != 1 {
+		t.Fatalf("되돌릴 때는 다시 알리지 않아야 합니다: %d", n)
+	}
+
+	if code, _ := setEaten(me, `{"eaten":true,"eatenOn":"2999-01-01"}`); code != http.StatusBadRequest {
+		t.Fatalf("앞날로는 되돌리지 못해야 합니다: %d", code)
+	}
+	if code, _ := setEaten(stranger, `{"eaten":true}`); code != http.StatusNotFound {
+		t.Fatalf("다른 커플은 체크하지 못해야 합니다: %d", code)
 	}
 }

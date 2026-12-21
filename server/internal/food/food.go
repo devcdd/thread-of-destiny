@@ -234,6 +234,37 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
+// PUT /api/foods/{id}/eaten — 카드의 체크로 먹었는지만 바꾼다. 장소와 지도에서 뽑은 표시는 건드리지 않는다.
+// 먹었다고 하면 먹은 날이 없을 때만 오늘을 넣고 상대에게 알린다. 안 먹었다고 하면 먹은 날을 비운다.
+// 체크를 푼 것을 되돌릴 때는 eatenOn에 풀기 전 먹은 날을 같이 보낸다. 그 날을 다시 적고 알림은 보내지 않는다.
+func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Eaten   bool    `json:"eaten"`
+		EatenOn *string `json:"eatenOn"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
+		return err
+	}
+	today := core.DayOf(a.Now())
+	eatenOn, err := parseEatenOn(body.EatenOn, today)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
+	u := core.CurrentUser(r)
+	var newlyEaten bool
+	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set eaten_on = case when $3 then coalesce($4, f.eaten_on, $5) end
+		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
+		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
+		r.PathValue("id"), u.CoupleID, body.Eaten, eatenOn, today), &newlyEaten)
+	if err != nil {
+		return httpx.NotFound(err, foodNotFound)
+	}
+	if newlyEaten && eatenOn == nil {
+		a.NotifyPartner(u, foodEatenNote(u, item.Name))
+	}
+	return httpx.WriteJSON(w, http.StatusOK, item)
+}
+
 // foodError는 음식을 쓰다 난 오류를 화면에 보여 줄 답으로 바꾼다.
 func foodError(err error) error {
 	if isUniqueViolation(err) {

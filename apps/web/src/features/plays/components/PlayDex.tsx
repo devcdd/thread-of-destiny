@@ -36,6 +36,7 @@ import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
@@ -312,29 +313,12 @@ const PlayCard = ({
           onClick={toggleSeen}
           className={cx("flex size-8 items-center justify-center rounded-full enabled:active:scale-90 disabled:opacity-60", TAP_AREA)}
         >
-          <SeenCheck isOn={isSeen} />
+          <DexCheck isOn={isSeen} />
         </button>
       </span>
     </div>
   );
 };
-
-/** 카드의 봤다/안 봤다 체크. 켜지면 초록 바탕에 흰 체크, 꺼지면 점선 동그라미다 */
-const SeenCheck = ({ isOn }: { isOn: boolean }) => (
-  <svg viewBox="0 0 24 24" className="size-6 transition-transform" aria-hidden>
-    {isOn ? (
-      <>
-        <circle cx="12" cy="12" r="10" fill="#4a9a52" />
-        <path d="m7.4 12.4 3.1 3.1 6.1-6.6" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-      </>
-    ) : (
-      <>
-        <circle cx="12" cy="12" r="9.4" fill="var(--color-card)" stroke="currentColor" strokeWidth={1.6} strokeDasharray="3 2.4" className="text-muted/60" />
-        <path d="m7.4 12.4 3.1 3.1 6.1-6.6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-muted/40" />
-      </>
-    )}
-  </svg>
-);
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 

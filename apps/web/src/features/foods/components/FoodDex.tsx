@@ -23,13 +23,21 @@ import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa } from "@/shared/lib/josa";
-import { useDeleteFoodMutation, useDeleteFoodPhotoMutation, useSaveFoodMutation, useShowFoodOnMapMutation, useUploadFoodPhotoMutation } from "@/features/foods/mutations";
+import {
+  useDeleteFoodMutation,
+  useDeleteFoodPhotoMutation,
+  useSaveFoodMutation,
+  useSetFoodEatenMutation,
+  useShowFoodOnMapMutation,
+  useUploadFoodPhotoMutation,
+} from "@/features/foods/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
+import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
@@ -40,7 +48,7 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodCategorySelect } from "./FoodCategorySelect";
 import { FoodPicker } from "./FoodPicker";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { Button, cx, DateInput, Modal, PersonDots, Segmented } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -55,7 +63,7 @@ interface IColors {
   partner: string;
 }
 
-/** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감 */
+/** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. 카드의 체크로 먹었는지를 바로 바꾼다 */
 export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
@@ -73,6 +81,25 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
+  const toast = useToast();
+  // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
+  const eatenMutation = useSetFoodEatenMutation();
+  const fail = (reason: unknown) => toast(errorText(reason), "error");
+  const setEaten = (food: IFoodItem, eatenOn: string | null, onSuccess: () => void, isRestore = false) =>
+    eatenMutation.mutate({ id: food.id, eatenOn, isRestore }, { onSuccess, onError: fail });
+  const toggleEaten = (food: IFoodItem) => {
+    if (food.eatenOn === null) {
+      haptic("success");
+      setEaten(food, me.today, () =>
+        toast("먹도감 한 칸을 채웠어요! 누르면 되돌려요", "success", <ConfettiIcon className="size-6" />, () => setEaten(food, null, () => toast("되돌렸어요"))),
+      );
+      return;
+    }
+    const before = food.eatenOn;
+    setEaten(food, null, () =>
+      toast("먹을 음식으로 되돌렸어요. 누르면 되돌려요", "light", undefined, () => setEaten(food, before, () => toast("되돌렸어요"), true)),
+    );
+  };
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -152,7 +179,9 @@ export const FoodDex = ({ me, colors }: { me: IMe; colors: IColors }) => {
                   today={me.today}
                   author={food.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
+                  isToggling={eatenMutation.isPending && eatenMutation.variables.id === food.id}
                   onOpen={() => setEditing(food)}
+                  onToggleEaten={() => toggleEaten(food)}
                 />
               </li>
             ))}
@@ -228,64 +257,85 @@ const Progress = ({
   );
 };
 
+/** 먹도감 카드 하나. 카드를 누르면 수정 창을 열고, 오른쪽 아래 체크는 창을 열지 않고 먹었는지만 바꾼다 */
 const FoodCard = ({
   food,
   today,
   author,
   authorLabel,
+  isToggling,
   onOpen,
+  onToggleEaten,
 }: {
   food: INumberedFood;
   today: string;
   /** PersonDots에 넘길 추가한 사람의 색 */
   author: { mine?: string; partner?: string };
   authorLabel: string;
+  isToggling: boolean;
   onOpen: () => void;
+  onToggleEaten: () => void;
 }) => {
   const isEaten = food.eatenOn !== null;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cx(
-        "flex size-full flex-col rounded-2xl border p-1.5 text-left hover:border-ink/30 active:opacity-60",
-        isEaten ? "border-line bg-card" : "border-dashed border-ink/20",
-      )}
-    >
-      <span className="flex items-center justify-between px-1 pb-1">
-        <span className="flex items-center gap-1">
-          <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
-          {food.bucket && (
-            // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
-            <span className="flex size-[1.15rem] items-center justify-center rounded-full bg-[#fff6ec]">
-              <BucketIcon className="size-[0.95rem]" />
-              <span className="sr-only">버킷리스트 {food.bucket.title}</span>
+    // 체크는 카드를 여는 버튼 안에 넣을 수 없어서 카드 위에 겹쳐 둔다.
+    <div className="relative size-full">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cx(
+          "flex size-full flex-col rounded-2xl border p-1.5 text-left hover:border-ink/30 active:opacity-60",
+          isEaten ? "border-line bg-card" : "border-dashed border-ink/20",
+        )}
+      >
+        <span className="flex items-center justify-between px-1 pb-1">
+          <span className="flex items-center gap-1">
+            <span className="font-sans text-[0.7rem] text-muted tabular-nums">{formatFoodNo(food.no)}</span>
+            {food.bucket && (
+              // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕을 깐다.
+              <span className="flex size-[1.15rem] items-center justify-center rounded-full bg-[#fff6ec]">
+                <BucketIcon className="size-[0.95rem]" />
+                <span className="sr-only">버킷리스트 {food.bucket.title}</span>
+              </span>
+            )}
+          </span>
+          {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
+          <span aria-hidden>
+            <PersonDots {...author} />
+          </span>
+          <span className="sr-only">{authorLabel}</span>
+        </span>
+        <span className={cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4")}>
+          {food.photo ? (
+            // 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다.
+            <img src={food.photo.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isEaten && "opacity-30 grayscale")} />
+          ) : isEaten ? (
+            <span aria-hidden className="-rotate-6 rounded-full bg-[#4a9a52] px-2.5 py-0.5 text-[0.8rem] font-bold whitespace-nowrap text-white">
+              완료
+            </span>
+          ) : (
+            <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
+              ?
             </span>
           )}
         </span>
-        {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
-        <span aria-hidden>
-          <PersonDots {...author} />
-        </span>
-        <span className="sr-only">{authorLabel}</span>
+        <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
+        {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
+        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
+      </button>
+      <span className="absolute right-1 bottom-1">
+        <button
+          type="button"
+          aria-pressed={isEaten}
+          aria-label={`${food.name} 먹었어요`}
+          disabled={isToggling}
+          onClick={onToggleEaten}
+          className={cx("flex size-8 items-center justify-center rounded-full enabled:active:scale-90 disabled:opacity-60", TAP_AREA)}
+        >
+          <DexCheck isOn={isEaten} />
+        </button>
       </span>
-      <span className={cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4")}>
-        {food.photo ? (
-          // 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다.
-          <img src={food.photo.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isEaten && "opacity-30 grayscale")} />
-        ) : isEaten ? (
-          <span aria-hidden className="-rotate-6 rounded-full bg-[#4a9a52] px-2.5 py-0.5 text-[0.8rem] font-bold whitespace-nowrap text-white">
-            완료
-          </span>
-        ) : (
-          <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
-            ?
-          </span>
-        )}
-      </span>
-      <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
-      <span className="mt-auto truncate px-1 pt-0.5 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
-    </button>
+    </div>
   );
 };
 

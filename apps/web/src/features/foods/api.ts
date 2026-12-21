@@ -42,6 +42,13 @@ export const updateFood = (id: string, input: IFoodInput) => request<IFoodItem>(
 
 export const deleteFood = (id: string) => request<void>(`/api/foods/${id}`, { method: "DELETE" });
 
+/**
+ * 카드의 체크로 먹었는지만 바꾼다. 먹었다고 하면 서버가 오늘을 먹은 날로 넣고 상대에게 알린다.
+ * 체크를 푼 것을 되돌릴 때는 restoreOn에 풀기 전 먹은 날을 넘긴다. 서버가 그 날을 다시 적고 상대에게 알리지 않는다
+ */
+export const setFoodEaten = (id: string, eaten: boolean, restoreOn?: string) =>
+  request<IFoodItem>(`/api/foods/${id}/eaten`, { method: "PUT", body: JSON.stringify({ eaten, eatenOn: restoreOn }) });
+
 /** 지도에서 뽑은 음식을 다시 띄운다 */
 export const showFoodOnMap = (id: string) => request<void>(`/api/foods/${id}/shown`, { method: "PUT" });
 
