@@ -1,14 +1,14 @@
 import SwiftUI
 import WidgetKit
 
-/// 가장 가까운 일정과 남은 날. 누르면 캘린더로 간다.
+/// 가장 가까운 함께하는 일정이나 기념일과 남은 날. 누르면 서버가 준 주소(links의 schedule)로 그날의 캘린더를 연다.
 struct ScheduleWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ScheduleWidget", provider: SummaryProvider()) { entry in
             ScheduleWidgetView(entry: entry).widgetCard(opens: entry.content.link("schedule", "/calendar"))
         }
         .configurationDisplayName("다가오는 일정")
-        .description("가장 가까운 일정과 남은 날을 보여 줘요.")
+        .description("가장 가까운 함께하는 일정이나 기념일까지 남은 날을 보여 줘요.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

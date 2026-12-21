@@ -6,7 +6,7 @@ import { useDay, usePrefetchDays } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
 import { useSchedules } from "@/features/calendar/queries";
-import { addDays, daysTogether, formatDayLabel, koreanToday } from "@/shared/lib/dates";
+import { addDays, daysTogether, formatDayLabel, koreanClock, koreanToday } from "@/shared/lib/dates";
 import { nextTogetherDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { peekDraft } from "@/shared/lib/drafts";
 import { formatDistance } from "@/shared/lib/distance";
@@ -75,10 +75,14 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     void queryClient.invalidateQueries({ queryKey: ["day"] });
   }, [me.today]);
   // 화면을 켜 둔 채 자정이 지나면 서버의 오늘을 다시 받는다. 창으로 돌아올 때와 1분마다 본다.
+  // 머리 띠가 끝나는 시각이 지난 오늘 일정을 내리게 지금 시각도 같이 맞춘다.
   const invalidate = useInvalidate();
+  const [clock, setClock] = useState(koreanClock);
   useEffect(() => {
     const check = () => {
-      if (document.visibilityState === "visible" && koreanToday() > me.today) void invalidate.me();
+      if (document.visibilityState !== "visible") return;
+      setClock(koreanClock());
+      if (koreanToday() > me.today) void invalidate.me();
     };
     const timer = window.setInterval(check, 60_000);
     window.addEventListener("focus", check);
@@ -242,7 +246,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     void invalidate.day(selected);
   };
   const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
-  const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today);
+  const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today, clock);
 
   return (
     <main

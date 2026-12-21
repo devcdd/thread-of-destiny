@@ -19,6 +19,11 @@ export const daysTogether = (startedOn: string, today: string) =>
 /** 기기 시간대와 상관없이 한국 시간의 오늘. 서버가 오늘을 알려 주지 않는 화면에서 쓴다 */
 export const koreanToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
 
+const clockFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** 한국 시간의 지금 시각(HH:MM). 일정의 startTime, endTime과 같은 꼴이라 글자로 견준다 */
+export const koreanClock = (now = new Date()) => clockFormat.format(now);
+
 /** 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 서버의 graceDays와 맞춘다 */
 export const GRACE_DAYS = 2;
 

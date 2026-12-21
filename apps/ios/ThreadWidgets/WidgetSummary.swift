@@ -13,7 +13,7 @@ struct WidgetSummary: Codable, Sendable {
         let startsOn: String
         let endsOn: String
         let startTime: String?
-        /// both, me, partner, anniversary
+        /// both, anniversary. 예전 서버는 한 사람 일정(me, partner)도 보냈다
         let owner: String
     }
 

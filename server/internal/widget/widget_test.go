@@ -17,41 +17,59 @@ import (
 )
 
 func TestNextWidgetSchedule(t *testing.T) {
+	// 아래 경우들은 끄적끄적 머리 띠의 dday.test.ts(apps/web/src/shared/lib)와 같은 규칙을 본다.
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	clock := "19:00"
-	trip := schedule.Schedule{AuthorID: "me", Title: "제주도 여행", StartsOn: "2026-12-22", EndsOn: "2026-12-24", Together: true}
-	party := schedule.Schedule{AuthorID: "you", Title: "회사 송년회", StartsOn: "2026-12-15", EndsOn: "2026-12-15", StartTime: &clock}
+	const noon = "12:00"
+	clock := func(s string) *string { return &s }
+	trip := schedule.Schedule{Title: "제주도 여행", StartsOn: "2026-12-22", EndsOn: "2026-12-24", Together: true}
+	party := schedule.Schedule{AuthorID: "you", Title: "회사 송년회", StartsOn: "2026-12-15", EndsOn: "2026-12-15", StartTime: clock("19:00")}
 	mine := schedule.Schedule{AuthorID: "me", Title: "치과", StartsOn: "2026-12-15", EndsOn: "2026-12-15"}
-	ongoing := schedule.Schedule{AuthorID: "me", Title: "출장", StartsOn: "2026-12-08", EndsOn: "2026-12-11"}
-	ended := schedule.Schedule{AuthorID: "me", Title: "지난 일정", StartsOn: "2026-12-01", EndsOn: "2026-12-09"}
+	ongoing := schedule.Schedule{Title: "강릉 여행", StartsOn: "2026-12-08", EndsOn: "2026-12-11", Together: true}
+	brunch := schedule.Schedule{Title: "브런치", StartsOn: "2026-12-10", EndsOn: "2026-12-10", StartTime: clock("10:00"), EndTime: clock("11:30"), Together: true}
+	movie := schedule.Schedule{Title: "영화", StartsOn: "2026-12-10", EndsOn: "2026-12-10", StartTime: clock("10:00"), Together: true}
+	dinner := schedule.Schedule{Title: "저녁 약속", StartsOn: "2026-12-10", EndsOn: "2026-12-10", StartTime: clock("19:00"), EndTime: clock("21:00"), Together: true}
+	leaving := schedule.Schedule{Title: "부산 여행", StartsOn: "2026-12-08", EndsOn: "2026-12-10", StartTime: clock("09:00"), EndTime: clock("10:00"), Together: true}
+	ended := schedule.Schedule{Title: "지난 일정", StartsOn: "2026-12-01", EndsOn: "2026-12-09", Together: true}
+	day300 := core.Anniversary{Day: "2026-12-10", Title: "300일"}
 	day400 := core.Anniversary{Day: "2026-12-13", Title: "400일"}
-	sameDay := core.Anniversary{Day: "2026-12-15", Title: "서연 생일"}
+	birthday := core.Anniversary{Day: "2026-12-22", Title: "서연 생일"}
 
 	cases := []struct {
 		name          string
 		schedules     []schedule.Schedule
 		anniversaries []core.Anniversary
+		clock         string
 		title, owner  string
+		day           string
 		daysLeft      int
 	}{
-		{"기념일이 더 이르면 기념일", []schedule.Schedule{party, trip}, []core.Anniversary{day400}, "400일", "anniversary", 3},
-		{"상대 일정", []schedule.Schedule{party, trip}, nil, "회사 송년회", "partner", 5},
-		{"내 일정", []schedule.Schedule{mine, trip}, nil, "치과", "me", 5},
-		{"함께하는 일정", []schedule.Schedule{trip}, nil, "제주도 여행", "both", 12},
-		{"같은 날이면 기념일이 앞", []schedule.Schedule{party}, []core.Anniversary{sameDay}, "서연 생일", "anniversary", 5},
-		{"이미 시작한 일정은 오늘", []schedule.Schedule{ongoing, party}, []core.Anniversary{day400}, "출장", "me", 0},
-		{"끝난 일정은 건너뜀", []schedule.Schedule{ended, trip}, nil, "제주도 여행", "both", 12},
+		{"기념일이 더 이르면 기념일", []schedule.Schedule{trip}, []core.Anniversary{day400}, noon, "400일", "anniversary", "2026-12-13", 3},
+		{"함께하는 일정이 더 이르면 일정", []schedule.Schedule{trip}, []core.Anniversary{{Day: "2026-12-25", Title: "500일"}}, noon, "제주도 여행", "both", "2026-12-22", 12},
+		{"혼자 하는 일정은 세지 않는다", []schedule.Schedule{party, mine, trip}, nil, noon, "제주도 여행", "both", "2026-12-22", 12},
+		{"같은 날이면 기념일이 앞", []schedule.Schedule{trip}, []core.Anniversary{birthday}, noon, "서연 생일", "anniversary", "2026-12-22", 12},
+		{"오늘도 같은 날이면 기념일이 앞", []schedule.Schedule{ongoing, dinner}, []core.Anniversary{day300}, noon, "300일", "anniversary", "2026-12-10", 0},
+		{"이미 시작한 일정은 오늘", []schedule.Schedule{ongoing, trip}, []core.Anniversary{day400}, noon, "강릉 여행", "both", "2026-12-10", 0},
+		{"오늘 시작하는 일정이 이어지는 일정보다 앞", []schedule.Schedule{ongoing, dinner}, nil, noon, "저녁 약속", "both", "2026-12-10", 0},
+		{"끝나는 시각이 지나면 이어지는 일정", []schedule.Schedule{ongoing, dinner}, nil, "21:00", "강릉 여행", "both", "2026-12-10", 0},
+		{"끝나는 시각 전에는 남는다", []schedule.Schedule{brunch, trip}, nil, "11:29", "브런치", "both", "2026-12-10", 0},
+		{"오늘 끝난 시간 일정은 건너뜀", []schedule.Schedule{brunch, trip}, nil, "11:30", "제주도 여행", "both", "2026-12-22", 12},
+		{"끝나는 시각이 없으면 그날 내내", []schedule.Schedule{movie, trip}, nil, "23:59", "영화", "both", "2026-12-10", 0},
+		{"여러 날 일정은 끝나는 날의 끝나는 시각까지", []schedule.Schedule{leaving, trip}, nil, "09:59", "부산 여행", "both", "2026-12-10", 0},
+		{"여러 날 일정도 끝나는 시각이 지나면 건너뜀", []schedule.Schedule{leaving, trip}, nil, "10:00", "제주도 여행", "both", "2026-12-22", 12},
+		{"끝난 일정은 건너뜀", []schedule.Schedule{ended, trip}, nil, noon, "제주도 여행", "both", "2026-12-22", 12},
 	}
 	for _, c := range cases {
-		got := nextWidgetSchedule(c.schedules, c.anniversaries, "me", today)
-		if got == nil || got.Title != c.title || got.Owner != c.owner || got.DaysLeft != c.daysLeft {
-			t.Errorf("%s: %+v", c.name, got)
+		got, day := nextWidgetSchedule(c.schedules, c.anniversaries, today, c.clock)
+		if got == nil || got.Title != c.title || got.Owner != c.owner || day != c.day || got.DaysLeft != c.daysLeft {
+			t.Errorf("%s: %+v %s", c.name, got, day)
 		}
 	}
-	if got := nextWidgetSchedule([]schedule.Schedule{ended}, nil, "me", today); got != nil {
-		t.Errorf("다가오는 것이 없으면 nil이어야 합니다: %+v", got)
+	for name, schedules := range map[string][]schedule.Schedule{"끝난 일정뿐": {ended}, "혼자 하는 일정뿐": {party, mine}} {
+		if got, day := nextWidgetSchedule(schedules, nil, today, noon); got != nil || day != "" {
+			t.Errorf("%s이면 nil이어야 합니다: %+v %s", name, got, day)
+		}
 	}
-	if got := nextWidgetSchedule([]schedule.Schedule{party}, nil, "me", today); got.StartTime == nil || *got.StartTime != clock {
+	if got, _ := nextWidgetSchedule([]schedule.Schedule{dinner}, nil, today, noon); got.StartTime == nil || *got.StartTime != "19:00" {
 		t.Errorf("시작 시각이 빠졌습니다: %+v", got)
 	}
 }
@@ -209,8 +227,12 @@ func TestWidgetSummary(t *testing.T) {
 	exec(`update users set nickname = '도윤', location_label = '서울', location_lat = 37.5665, location_lng = 126.978 where id = $1`, me.ID)
 	exec(`insert into entries (user_id, day, body) values ($1, $2, '퇴근길에' || chr(10) || '붕어빵 샀어')`, partner.ID, core.DayOf(a.Now()))
 	exec(`insert into comments (entry_id, user_id, body) select id, $1, '맛있겠다' from entries`, me.ID)
+	tripDay := core.DayOf(a.Now()).AddDate(0, 0, 3)
 	exec(`insert into schedules (couple_id, author_id, title, starts_on, ends_on, together) values ($1, $2, '제주도 여행', $3, $3, true)`,
-		*me.CoupleID, me.ID, core.DayOf(a.Now()).AddDate(0, 0, 3))
+		*me.CoupleID, me.ID, tripDay)
+	// 상대 혼자 하는 일정은 더 일러도 고르지 않는다.
+	exec(`insert into schedules (couple_id, author_id, title, starts_on, ends_on, together) values ($1, $2, '회사 송년회', $3, $3, false)`,
+		*me.CoupleID, partner.ID, core.DayOf(a.Now()).AddDate(0, 0, 1))
 	exec(`insert into food_items (couple_id, author_id, name, eaten_on, created_at) values ($1, $2, '떡볶이', current_date, now() - interval '2 hours'),
 		($1, $2, '마라탕', null, now() - interval '1 hour')`, *me.CoupleID, me.ID)
 	exec(`insert into poke_totals (user_id, couple_id, total) values ($1, $2, 12)`, me.ID, *me.CoupleID)
@@ -254,6 +276,13 @@ func TestWidgetSummary(t *testing.T) {
 	}
 	if res.Texts["write.go"] != "쓰러 가 볼까요" || res.Links["write.todo"] != "/?side=mine" || res.RefreshSeconds != widgetRefreshSeconds {
 		t.Errorf("바꿔 쓸 문구와 주소: %+v %+v %d", res.Texts, res.Links, res.RefreshSeconds)
+	}
+	// 일정 위젯을 누르면 고른 날의 캘린더가 열린다. 요청마다 다른 주소라 모두가 같이 쓰는 widgetLinks는 건드리지 않는다.
+	if want := "/calendar?day=" + core.FormatDay(tripDay); res.Links["schedule"] != want {
+		t.Errorf("일정 위젯 주소: %q, want %q", res.Links["schedule"], want)
+	}
+	if _, shared := widgetLinks["schedule"]; shared {
+		t.Errorf("widgetLinks에 한 사람의 일정 주소가 남았습니다: %+v", widgetLinks)
 	}
 }
 

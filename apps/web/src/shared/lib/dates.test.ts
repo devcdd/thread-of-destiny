@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, koreanClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
+  it("지금 시각을 한국 시간 HH:MM으로 준다. 자정은 00:00이다", () => {
+    expect(koreanClock(new Date("2026-12-01T00:05:00Z"))).toBe("09:05");
+    expect(koreanClock(new Date("2026-12-01T15:00:00Z"))).toBe("00:00");
+    expect(koreanClock(new Date("2026-12-01T14:59:00Z"))).toBe("23:59");
+  });
+
   it("글 쓴 시각을 한국 시간 날짜와 함께 보여 주고, 올해가 아니면 연도를 붙인다", () => {
     // Node ICU는 오전/오후를 AM/PM으로 내보내서 시각 부분은 formatTime과 비교한다.
     const at = (iso: string) => formatTime(iso);

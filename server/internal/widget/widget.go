@@ -107,7 +107,7 @@ type widgetSchedule struct {
 	EndsOn   string `json:"endsOn"`
 	// 종일 일정과 기념일은 null이다.
 	StartTime *string `json:"startTime"`
-	// both는 함께하는 일정, me와 partner는 한 사람 일정, anniversary는 기념일과 생일이다.
+	// both는 함께하는 일정, anniversary는 기념일과 생일이다. 한 사람 일정은 고르지 않는다.
 	Owner string `json:"owner"`
 	// 오늘부터 남은 날. 오늘이거나 이미 시작한 일정이면 0이다.
 	DaysLeft int `json:"daysLeft"`
@@ -198,7 +198,7 @@ type widgetSummary struct {
 	Diary widgetDiary          `json:"diary"`
 	Map   widgetMap            `json:"map"`
 	Foods widgetFoods          `json:"foods"`
-	// 위젯이 제 것 대신 쓸 문구와 주소. 예전 앱은 읽지 않는다.
+	// 위젯이 제 것 대신 쓸 문구와 주소. 예전 앱은 읽지 않는다. 일정 위젯의 주소(schedule)는 고른 날의 캘린더로 요청마다 바꿔 준다.
 	Texts          map[string]string `json:"texts"`
 	Links          map[string]string `json:"links"`
 	RefreshSeconds int               `json:"refreshSeconds"`
@@ -235,7 +235,19 @@ func (a *Service) HandleWidgetSummary(w http.ResponseWriter, r *http.Request) er
 			}
 			return err
 		},
-		func() (err error) { res.Schedule, err = a.widgetScheduleOf(ctx, u, core.DayOf(now)); return },
+		func() error {
+			next, day, err := a.widgetScheduleOf(ctx, u, now)
+			if next != nil {
+				res.Schedule = next
+				res.Links = map[string]string{"schedule": "/calendar?day=" + day}
+				for key, link := range widgetLinks {
+					if key != "schedule" {
+						res.Links[key] = link
+					}
+				}
+			}
+			return err
+		},
 		func() (err error) { res.Pets, err = a.widgetPetsOf(ctx, u, partner); return },
 		func() (err error) { res.Diary, err = a.widgetDiaryOf(ctx, u, partner, core.DayOf(now)); return },
 		func() (err error) { res.Map, err = a.widgetMapOf(ctx, u); return },
@@ -256,55 +268,71 @@ func colorOr(color *string, fallback string) string {
 	return *color
 }
 
-func (a *Service) widgetScheduleOf(ctx context.Context, u core.User, today core.Day) (*widgetSchedule, error) {
+// widgetScheduleOf는 위젯에 띄울 다음 함께하는 날과 그날(YYYY-MM-DD)을 돌려준다. 없으면 nil과 빈 글이다.
+func (a *Service) widgetScheduleOf(ctx context.Context, u core.User, now time.Time) (*widgetSchedule, string, error) {
+	today := core.DayOf(now)
 	to := today.AddDate(0, 0, widgetUpcomingDays)
 	schedules, err := a.Schedule.SchedulesBetween(ctx, *u.CoupleID, today, to)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	anniversaries, err := a.Schedule.CoupleAnniversaries(ctx, *u.CoupleID, today, to)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return nextWidgetSchedule(schedules, anniversaries, u.ID, today), nil
+	next, day := nextWidgetSchedule(schedules, anniversaries, today, now.In(core.KST).Format("15:04"))
+	return next, day, nil
 }
 
-// nextWidgetSchedule은 오늘 걸쳐 있거나 오늘 뒤에 시작하는 것 가운데 가장 이른 하나다. 같은 날이면 기념일이 앞이다.
-// schedules와 anniversaries는 날짜순이어야 한다.
-func nextWidgetSchedule(schedules []schedule.Schedule, anniversaries []core.Anniversary, myID string, today core.Day) *widgetSchedule {
-	var next *widgetSchedule
-	var nextDay string
+// 같은 날에 겹쳤을 때의 순서. 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다.
+const (
+	rankAnniversary = iota
+	rankStarting
+	rankOngoing
+)
+
+// nextWidgetSchedule은 끄적끄적 머리 띠(apps/web/src/shared/lib/dday.ts의 nextTogetherDay)와 같은 규칙이라 둘을 같이 고친다.
+// 기념일과 함께하는 일정 가운데 가까운 날이 먼저고, 이미 시작한 일정은 오늘로 친다.
+// 같은 날이면 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다. 오늘 끝나는 시각이 지난 일정은 건너뛴다.
+// clock은 한국 시간의 지금 시각(HH:MM)이고, schedules는 날짜순이어야 한다.
+// 고른 것과 그날(이미 시작한 일정이면 오늘)을 돌려준다. 없으면 nil과 빈 글이다.
+func nextWidgetSchedule(schedules []schedule.Schedule, anniversaries []core.Anniversary, today core.Day, clock string) (*widgetSchedule, string) {
+	var (
+		next     *widgetSchedule
+		nextDay  string
+		nextRank int
+	)
 	todayText := core.FormatDay(today)
-	for _, an := range anniversaries {
-		if an.Day < todayText {
-			continue
+	// 같은 날 같은 순위면 먼저 본 것을 둔다. 일정은 종일 먼저, 그다음 시작 시각순으로 온다.
+	offer := func(day string, rank int, candidate widgetSchedule) {
+		if next == nil || day < nextDay || (day == nextDay && rank < nextRank) {
+			next, nextDay, nextRank = &candidate, day, rank
 		}
-		next, nextDay = &widgetSchedule{Title: an.Title, StartsOn: an.Day, EndsOn: an.Day, Owner: "anniversary"}, an.Day
-		break
+	}
+	for _, an := range anniversaries {
+		if an.Day >= todayText {
+			offer(an.Day, rankAnniversary, widgetSchedule{Title: an.Title, StartsOn: an.Day, EndsOn: an.Day, Owner: "anniversary"})
+		}
 	}
 	for _, s := range schedules {
-		if s.EndsOn < todayText {
+		// 끝나는 시각이 없으면 그날이 지나야 끝난 것으로 본다.
+		over := s.EndsOn < todayText || (s.EndsOn == todayText && s.EndTime != nil && *s.EndTime <= clock)
+		if !s.Together || over {
 			continue
 		}
-		// 이미 시작한 일정은 오늘 일정으로 친다.
-		on := max(s.StartsOn, todayText)
-		if next == nil || on < nextDay {
-			owner := "partner"
-			if s.Together {
-				owner = "both"
-			} else if s.AuthorID == myID {
-				owner = "me"
-			}
-			next, nextDay = &widgetSchedule{Title: s.Title, StartsOn: s.StartsOn, EndsOn: s.EndsOn, StartTime: s.StartTime, Owner: owner}, on
+		day, rank := s.StartsOn, rankStarting
+		if s.StartsOn < todayText {
+			day, rank = todayText, rankOngoing
 		}
-		break
+		offer(day, rank, widgetSchedule{Title: s.Title, StartsOn: s.StartsOn, EndsOn: s.EndsOn, StartTime: s.StartTime, Owner: "both"})
 	}
-	if next != nil {
-		if d, err := core.ParseDay(nextDay); err == nil {
-			next.DaysLeft = int(d.Sub(today).Hours() / 24)
-		}
+	if next == nil {
+		return nil, ""
 	}
-	return next
+	if d, err := core.ParseDay(nextDay); err == nil {
+		next.DaysLeft = int(d.Sub(today).Hours() / 24)
+	}
+	return next, nextDay
 }
 
 func (a *Service) widgetPetsOf(ctx context.Context, me, partner core.User) (map[string]widgetPet, error) {
