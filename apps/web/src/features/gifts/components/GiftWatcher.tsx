@@ -10,7 +10,7 @@ import { navigate, useHasLeaveGuard } from "@/app/router";
 import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME, sanitizeHome } from "@/features/pet/home";
-import { ItemThumb } from "@/features/pet/components/ShopPanel";
+import { ItemThumb } from "@/features/pet/components/shop/ItemThumb";
 import { isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { GiftArt } from "./GiftArt";
 
@@ -142,8 +142,8 @@ const PetGiftItems = ({ items }: { items: string[] }) => {
   return (
     <ul className="flex flex-wrap justify-center gap-2">
       {shown.map(id => (
-        <li key={id} className="flex size-24 items-center justify-center overflow-hidden rounded-2xl bg-paper">
-          <ItemThumb item={{ id, price: 0 }} spec={spec} home={home} size={shown.length > 1 ? 80 : 120} />
+        <li key={id}>
+          <ItemThumb id={id} spec={spec} home={home} className={shown.length > 1 ? "w-24" : "w-36"} />
         </li>
       ))}
     </ul>

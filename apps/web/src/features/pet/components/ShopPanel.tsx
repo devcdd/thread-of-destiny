@@ -1,20 +1,19 @@
 import { useRef, useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
 import { Button, CheckIcon, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
-import { Character } from "./Character";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Chip, ChipRow } from "./ChipRow";
-import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
+import { FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
 import { EarnPointsHint } from "./EarnPointsHint";
 import { FloatingBar } from "./FloatingBar";
-import { Scenery } from "./Scenery";
+import { ItemThumb } from "./shop/ItemThumb";
 import { PriceRow } from "./shop/PriceRow";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
 import { formatNumber, YarnCount } from "./shop/YarnCount";
 import { browseTab, SHOP_TABS, type IShopItem } from "@/features/pet/shop";
-import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, wornItemsOf } from "@/features/pet/wardrobe";
+import { HOME_TABS, isHomeSlot, itemLabelOf, splitItem, wornItemsOf } from "@/features/pet/wardrobe";
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   모자: CapIcon,
@@ -162,7 +161,7 @@ export const ShopPanel = ({
               {section === sections[0] && <span className="text-[0.75rem] font-normal text-muted">같은 자리에는 하나만 놓여요</span>}
             </h3>
           )}
-          <ul className="grid grid-cols-3 gap-2">
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {section.items.map(item => {
               const isPicked = picks.includes(item.id);
               const isOwned = owned.has(item.id);
@@ -176,13 +175,13 @@ export const ShopPanel = ({
                     disabled={isOwned && !isGiftOnly}
                     onClick={() => onToggle(item.id)}
                     className={cx(
-                      "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
+                      "relative flex h-full w-full flex-col items-center rounded-2xl border bg-card p-1 pb-1.5 text-center active:scale-95 disabled:pointer-events-none disabled:opacity-45",
                       isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
                     )}
                   >
-                    <ItemThumb item={item} spec={isGiftOnly ? giftLook.spec : spec} home={isGiftOnly ? giftLook.home : home} />
-                    <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
-                    <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
+                    <ItemThumb id={item.id} spec={isGiftOnly ? giftLook.spec : spec} home={isGiftOnly ? giftLook.home : home} className="w-full" />
+                    <span className="mt-1.5 text-[0.85rem] leading-tight font-bold break-keep">{itemLabelOf(item.id)}</span>
+                    <span className="mt-auto flex h-6 items-center text-[0.78rem] text-muted">
                       {isGiftOnly ? (
                         "내 캐릭터용 선물"
                       ) : worn.has(item.id) ? (
@@ -242,9 +241,7 @@ export const ShopPanel = ({
           <ul className="divide-y divide-line">
             {picked.map(item => (
               <li key={item.id} className="flex items-center gap-3 py-2">
-                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
-                  <ItemThumb item={item} spec={confirming === "gift" ? giftLook.spec : spec} home={confirming === "gift" ? giftLook.home : home} size={44} />
-                </span>
+                <ItemThumb id={item.id} spec={confirming === "gift" ? giftLook.spec : spec} home={confirming === "gift" ? giftLook.home : home} className="w-14" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{itemLabelOf(item.id)}</span>
                   {confirming === "buy" && <ReplacedNote home={home} id={item.id} />}
@@ -280,21 +277,6 @@ export const ShopPanel = ({
         </Modal>
       )}
     </section>
-  );
-};
-
-// 온몸을 그리면 안경과 옷의 핏이 작아서 안 보인다. 썸네일 높이가 모두 같게 가로세로 비율은 온몸 그림과 맞춘다.
-const THUMB_CROP: Record<string, string> = { glasses: "36 18 128 154", top: "13 8 174 209", bottom: "13 8 174 209" };
-
-export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
-  const { slot, part } = splitItem(item.id);
-  if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain crop={THUMB_CROP[slot]} />;
-  // 가구는 그 가구만 놓인 자리를 크게, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
-  const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
-  return (
-    <span className="flex items-center overflow-hidden rounded-xl" style={{ height: Math.round((size * 101) / 84) }}>
-      <Scenery home={preview} focus={slot === "home" ? part : undefined} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
-    </span>
   );
 };
 
