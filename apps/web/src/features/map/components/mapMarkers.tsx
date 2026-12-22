@@ -173,6 +173,24 @@ export const PlaceMark = ({
     </span>
   );
 
+// 고른 마커(지름 42px, 테두리 2px) 바깥에서 선이 시작하는 거리(px)
+const TAIL_START = 24;
+
+/** 펼치거나 비켜 그린 마커를 골랐을 때 실제 자리를 가리키는 선과 점. 크기 없는 상자를 마커 자리에 두고, x와 y는 거기서 실제 자리까지의 거리(px)다 */
+export const TailMark = ({ x, y, color }: { x: number; y: number; color: string }) => {
+  const ratio = TAIL_START / Math.hypot(x, y);
+  const line = { x1: x * ratio, y1: y * ratio, x2: x, y2: y, strokeLinecap: "round" } as const;
+  return (
+    <span aria-hidden className="pointer-events-none relative block size-0">
+      <svg className="absolute top-0 left-0 size-px overflow-visible">
+        <line {...line} stroke="#fff6ec" strokeWidth={5} />
+        <line {...line} stroke="#2d2b28" strokeWidth={2} />
+        <circle cx={x} cy={y} r={5} fill={color} stroke="#fff6ec" strokeWidth={2} />
+      </svg>
+    </span>
+  );
+};
+
 /** 내 위치 점 둘레에 펼치는 방향 부채꼴. 크기 없는 상자의 가운데를 축으로 heading만큼 돌린다 */
 export const HeadingCone = ({ heading, color, className }: { heading: number; color: string; className?: string }) => (
   <svg viewBox="0 0 80 80" className={cx("absolute -top-10 -left-10 size-20", className)} style={{ transform: `rotate(${heading}deg)` }} aria-hidden>

@@ -4,7 +4,7 @@ import type { ILatLng } from "@/shared/api/types";
 import type { IMapTrip } from "@/features/map/api";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
 import { labelAway, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, type IMeetPace } from "@/features/map/travel";
-import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spotSprite, spriteHead, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
+import { headingConeSprite, meetingHeartsSprite, myLocationSprite, meetingPillSprite, pinSprite, placeSprite, spotSprite, spriteHead, tailSprite, tripIconSprite, tripLabelSprite, type ISprite } from "./mapSprites";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TMeeting } from "@/features/map/mapTrip";
 import type { IPulledSpot } from "./MapPlaces";
 import { TRAVELER_ICONS } from "./TravelIcons";
@@ -44,13 +44,20 @@ export interface INativePlace {
   count: number;
   showsName: boolean;
   isSelected: boolean;
+  /** 고르거나 눌러서 펼친 것이라 다른 자리보다 위에 그린다 */
+  isRaised: boolean;
 }
 
 // 깃발을 따로 받지 못하는 예전 앱에는 깃발을 핀에 섞어 보내고, 누른 것이 깃발인지 이 머리말로 가린다.
 export const LEGACY_FLAG_PIN = "flag-";
 
 /** markers로 만드는 층의 그리는 순서. 클수록 위다. 앱이 정한 층은 me 10, pins 20, trips 30, tripLabels 40, meeting 50이라 그 사이에 끼울 수 있다 */
-const MARKER_Z = { flag: 0, spot: 5 } as const;
+const MARKER_Z = { flag: 0, tail: 1, raised: 2, spot: 5 } as const;
+
+/** 다른 자리보다 위에 그릴 자리를 두는 markers 층. 앱은 한 층 안에서 이미 그린 마커의 순서를 바꾸지 못해서 층을 나눈다. 누르면 앱이 "raised:id"로 알린다 */
+export const RAISED_LAYER = "raised";
+
+const TAIL_LAYER = "tail";
 
 /** 고른 곳의 임시 핀을 그리는 markers 층. 누르면 앱이 "spot:spot"으로 알린다 */
 export const SPOT_LAYER = "spot";
@@ -78,6 +85,8 @@ interface INativeMapLayerProps {
   /** 찾아가기를 꺼서 두 사람 사이 실을 긋지 않고, 두 사람에 맞춰 화면을 옮기지도 않는다 */
   hidesThread: boolean;
   places: INativePlace[];
+  /** 고른 마커를 실제 자리에서 비켜 그렸을 때 그 자리를 가리킬 선. lat과 lng은 마커를 그린 자리다. markers를 아는 앱만 그린다 */
+  tail: (ILatLng & { x: number; y: number; color: string }) | undefined;
   /** 검색이나 길게 누르기로 고른 곳. markers를 아는 앱만 그린다. 뽑아 둔 자리(pulled)면 바늘 대신 점선 깃발을 그린다 */
   spot: (ILatLng & { pulled?: IPulledSpot }) | undefined;
   /** 기기 위치에 그리는 내 프로필. 위치를 받는 앱에서만 생긴다 */
@@ -118,6 +127,7 @@ export const NativeMapLayer = ({
   pins,
   hidesThread,
   places,
+  tail,
   spot,
   me,
   heading,
@@ -260,8 +270,13 @@ export const NativeMapLayer = ({
       setFlagChannel(hasMarkers ? "markers" : hasFlags ? "flags" : "pins"),
     );
   }, []);
-  const flagItems = () => places.map(({ id, lat, lng, ...look }) => ({ id, lat, lng, rank: 0, sprite: placeSprite(look) }));
-  const flagsKey = JSON.stringify(places);
+  const itemsOf = (list: INativePlace[]) => list.map(({ id, lat, lng, isRaised: _, ...look }) => ({ id, lat, lng, rank: 0, sprite: placeSprite(look) }));
+  // 고른 마커는 새 그림을 뜨는 동안 사라져 보이지 않게, 고르기 전 모습을 밑에 깔아 둔다. 이름표는 고른 마커의 것과 어긋나서 뺀다.
+  const basePlaces =
+    flagChannel === "markers" ? places.filter(place => !place.isRaised || place.isSelected).map(place => (place.isSelected ? { ...place, isSelected: false, isRaised: false, showsName: false } : place)) : places;
+  const raisedPlaces = places.filter(place => place.isRaised);
+  const flagsKey = JSON.stringify(basePlaces);
+  const raisedKey = JSON.stringify(raisedPlaces);
   // 예전 앱은 핀을 모두 화면에 넣어 맞춰서, 깃발이 멀리 있으면 처음 화면이 그만큼 넓게 잡힌다.
   const legacyFlagsKey = flagChannel === "pins" ? flagsKey : "";
 
@@ -289,7 +304,7 @@ export const NativeMapLayer = ({
           // 좌표가 같으면 사진이 겹쳐서 좌우로 나란히 둔다.
           sprite: pinSprite(pin, isStacked ? 1 - index : 0.5),
         })),
-        ...(legacyFlagsKey ? flagItems().map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
+        ...(legacyFlagsKey ? itemsOf(places).map(flag => ({ ...flag, id: LEGACY_FLAG_PIN + flag.id })) : []),
       ],
       thread: hasThread ? { from: { lat: first.lat, lng: first.lng }, to: { lat: second.lat, lng: second.lng } } : null,
       threadColor: threadColor(),
@@ -329,12 +344,33 @@ export const NativeMapLayer = ({
 
   useEffect(() => {
     // markers 층의 이름이 flag라서 앱이 누른 깃발을 예전 flags와 같은 "flag:id"로 알린다.
-    if (flagChannel === "markers") void nativeApp.map({ action: "markers", layer: "flag", z: MARKER_Z.flag, items: flagItems() });
-    else if (flagChannel === "flags") void nativeApp.map({ action: "flags", items: flagItems() });
+    if (flagChannel === "markers") void nativeApp.map({ action: "markers", layer: "flag", z: MARKER_Z.flag, items: itemsOf(basePlaces) });
+    else if (flagChannel === "flags") void nativeApp.map({ action: "flags", items: itemsOf(places) });
     // places는 그릴 때마다 새 배열이라 바뀐 때를 flagsKey로 가린다.
   }, [flagChannel, flagsKey]);
 
-  // 층을 처음 만들기 전에 빈 층을 보내지 않으려고, 한 번이라도 핀을 그린 뒤에만 지우러 보낸다.
+  // 아래 층들은 처음 만들기 전에 빈 층을 보내지 않으려고, 한 번이라도 그린 뒤에만 지우러 보낸다.
+  const hasRaised = useRef(false);
+  useEffect(() => {
+    if (flagChannel !== "markers" || (raisedPlaces.length === 0 && !hasRaised.current)) return;
+    hasRaised.current = raisedPlaces.length > 0;
+    void nativeApp.map({ action: "markers", layer: RAISED_LAYER, z: MARKER_Z.raised, items: itemsOf(raisedPlaces) });
+    // raisedPlaces는 그릴 때마다 새 배열이라 바뀐 때를 raisedKey로 가린다.
+  }, [flagChannel, raisedKey]);
+
+  const hasTail = useRef(false);
+  const tailKey = JSON.stringify(tail ?? null);
+  useEffect(() => {
+    if (flagChannel !== "markers" || (!tail && !hasTail.current)) return;
+    hasTail.current = Boolean(tail);
+    // 지도를 돌리면 실제 자리도 마커 둘레를 돌아서 선도 지도와 같이 돌린다.
+    const items = tail
+      ? [{ id: TAIL_LAYER, lat: tail.lat, lng: tail.lng, rank: 0, clickable: false, transform: "absoluteRotation", sprite: tailSprite({ x: tail.x, y: tail.y, color: tail.color }) }]
+      : [];
+    void nativeApp.map({ action: "markers", layer: TAIL_LAYER, z: MARKER_Z.tail, items });
+    // tail은 그릴 때마다 새 객체라 바뀐 때를 tailKey로 가린다.
+  }, [flagChannel, tailKey]);
+
   const hasSpot = useRef(false);
   const pulledSpotKey = JSON.stringify(spot?.pulled ?? null);
   useEffect(() => {

@@ -11,7 +11,7 @@ import { autoVisitedBy, isPlaceDone, placeAddress, placeAt, placeName, placeOf, 
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
-import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons, PULLED_FLAG, PULLED_RING } from "./mapMarkers";
+import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons, PULLED_FLAG, PULLED_RING, TailMark } from "./mapMarkers";
 import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
@@ -41,6 +41,7 @@ export const PlaceMarker = ({
   count,
   showsName,
   isSelected,
+  isRaised,
   onPress,
 }: {
   maps: IKakaoMaps;
@@ -52,6 +53,8 @@ export const PlaceMarker = ({
   count: number;
   showsName: boolean;
   isSelected: boolean;
+  /** 고르거나 눌러서 펼친 것이라 다른 자리보다 위에 그린다 */
+  isRaised: boolean;
   onPress: (place: IMapPlace) => void;
 }) => {
   const [holder] = useState(() => document.createElement("div"));
@@ -68,9 +71,9 @@ export const PlaceMarker = ({
     overlayRef.current?.setPosition(new maps.LatLng(lat, lng));
   }, [maps, lat, lng]);
   useEffect(() => {
-    // 고른 것은 다른 깃발에 가리지 않게 올린다. 그래도 두 사람 사진과 가는 수단보다는 밑이다.
-    overlayRef.current?.setZIndex(isSelected ? 1 : 0);
-  }, [isSelected]);
+    // 다른 깃발에 가리지 않게 올려도 두 사람 사진과 가는 수단보다는 밑이다.
+    overlayRef.current?.setZIndex(isRaised ? 1 : 0);
+  }, [isRaised]);
   const name = placeName(place);
   return createPortal(
     <button
@@ -96,6 +99,16 @@ export const PlaceMarker = ({
     </button>,
     holder,
   );
+};
+
+/** 카카오 JavaScript 지도에서 고른 마커와 실제 자리를 잇는 선. at은 마커를 그린 자리다 */
+export const TailMarker = ({ maps, map, at, x, y, color }: { maps: IKakaoMaps; map: IKakaoMap; at: ILatLng; x: number; y: number; color: string }) => {
+  const [holder] = useState(() => document.createElement("div"));
+  useEffect(() => {
+    const overlay = new maps.CustomOverlay({ map, position: new maps.LatLng(at.lat, at.lng), content: holder, xAnchor: 0, yAnchor: 0, zIndex: 1, clickable: false });
+    return () => overlay.setMap(null);
+  }, [maps, map, holder, at.lat, at.lng]);
+  return createPortal(<TailMark x={x} y={y} color={color} />, holder);
 };
 
 /** 고른 곳이 지도에서 뽑아 둔 자리일 때 임시 핀 대신 그릴 점선 깃발의 생김새 */

@@ -21,7 +21,7 @@ import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
-import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPins, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
+import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -31,15 +31,14 @@ import { useLiveShare } from "@/features/map/liveShare";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
-import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker } from "./MapPlaces";
+import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker, TailMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { LocationSetting } from "@/features/account/components/LocationSetting";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
-import { LEGACY_FLAG_PIN, NativeMapLayer, SPOT_LAYER } from "./NativeMapLayer";
-import { goBackOr } from "@/shared/ui/PageHeader";
+import { LEGACY_FLAG_PIN, NativeMapLayer, RAISED_LAYER, SPOT_LAYER } from "./NativeMapLayer";import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
@@ -1170,11 +1169,17 @@ export const MapPage = ({
   // 확대해도 갈라지지 않는 묶음을 눌러 그 자리에서 펼쳐 둔 것. 축척이 바뀌면 펼친 간격이 안 맞아서 다시 모은다.
   const [spread, setSpread] = useState<IPlaceSpread>();
   useEffect(() => setSpread(undefined), [mapLevel]);
-  // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다.
-  const clusters = useMemo(
-    () => nudgeFromPins(layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), pins, mapLevel),
-    [visiblePlaces, mapLevel, selectedPlace?.key, spread, spots],
-  );
+  const laidOut = useMemo(() => layoutPlaces(visiblePlaces, mapLevel, selectedPlace?.key, spread), [visiblePlaces, mapLevel, selectedPlace?.key, spread]);
+  // 등록 위치뿐 아니라 기기 위치로 그린 프로필 밑에서도 비켜 그린다. 가게에 가 있으면 그 가게 깃발이 내 사진에 가려진다.
+  const personSpots: ILatLng[] = [...pins, ...(usesMyPosition && myPosition ? [myPosition] : []), ...(partnerLive ? [partnerLive] : [])];
+  // personSpots는 그릴 때마다 새 배열이라 좌표를 이어 붙인 personSpotsKey로 바뀐 때를 가린다.
+  const personSpotsKey = personSpots.map(({ lat, lng }) => `${lat},${lng}`).join("|");
+  const clusters = useMemo(() => nudgeFromPeople(laidOut, personSpots, mapLevel), [laidOut, mapLevel, personSpotsKey]);
+  const isRaised = (place: IMapPlace) => place.key === selectedPlace?.key || (spread?.keys.includes(place.key) ?? false);
+  // 고른 마커가 실제 자리에서 비켜나 있으면 그 자리까지 선을 긋는다.
+  const selectedCluster = clusters.find(({ lead }) => lead.key === selectedPlace?.key);
+  const offset = selectedCluster && tailOf(selectedCluster, mapLevel);
+  const tail = selectedCluster?.at && offset && { lat: selectedCluster.at.lat, lng: selectedCluster.at.lng, ...offset, color: placeColor(selectedCluster.lead) };
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
   /** 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다 */
@@ -1626,7 +1631,7 @@ export const MapPage = ({
     clearTimeout(nativeTap.current.timer);
     nativeTap.current.at = Date.now();
     const [kind, key] = id.split(":");
-    const placeKey = kind === "flag" ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
+    const placeKey = kind === "flag" || kind === RAISED_LAYER ? key : kind === "pin" && key?.startsWith(LEGACY_FLAG_PIN) ? key.slice(LEGACY_FLAG_PIN.length) : undefined;
     if (placeKey !== undefined) {
       const cluster = clusters.find(candidate => candidate.lead.key === placeKey);
       if (cluster) pressCluster(cluster);
@@ -1996,9 +2001,11 @@ export const MapPage = ({
             count={cluster.others.length}
             showsName={showsNames}
             isSelected={cluster.lead.key === selectedPlace?.key}
+            isRaised={isRaised(cluster.lead)}
             onPress={() => pressCluster(cluster)}
           />
         ))}
+      {maps && map && !notice && tail && <TailMarker maps={maps} map={map} at={tail} x={tail.x} y={tail.y} color={tail.color} />}
       {maps && map && !notice && spot && <SpotMarker maps={maps} map={map} at={spot.at} pulled={pulledSpot} isPending={!spot.place} onPress={reopenSpot} />}
       {maps && map && !notice && usesMyPosition && myPosition && <MyLocationMarker maps={maps} map={map} at={myPosition} heading={myHeading} color={colors.mine} user={me.user} onPress={() => pressLive("me")} />}
       {maps && map && !notice && partnerLive && (
@@ -2013,6 +2020,7 @@ export const MapPage = ({
           pins={lookedPins}
           hidesThread={hidesTravel}
           spot={spot && { lat: spot.at.lat, lng: spot.at.lng, pulled: pulledSpot }}
+          tail={tail}
           places={clusters.map(({ lead: place, others, at = place }) => ({
             id: place.key,
             lat: at.lat,
@@ -2027,6 +2035,7 @@ export const MapPage = ({
             count: others.length,
             showsName: showsNames,
             isSelected: place.key === selectedPlace?.key,
+            isRaised: isRaised(place),
           }))}
           me={usesMyPosition && myPosition ? { ...myPosition, user: me.user, color: colors.mine } : undefined}
           heading={myHeading}

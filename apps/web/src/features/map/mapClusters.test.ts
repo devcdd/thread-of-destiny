@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusterCenter, clusterPlaces, expansionLevel, layoutPlaces, metersPerPixel, nudgeFromPins, spreadSpots } from "./mapClusters";
+import { clusterCenter, clusterPlaces, expansionLevel, layoutPlaces, metersPerPixel, nudgeFromPeople, spreadSpots, tailOf } from "./mapClusters";
 import { metersBetween } from "./mapPlaces";
 import type { IMapPlace } from "./mapPlaces";
 
@@ -116,6 +116,25 @@ describe("layoutPlaces", () => {
     expect(spots).toEqual(spreadSpots(clusterCenter({ lead: four[0]!, others: four.slice(1) }), 4, 6));
   });
 
+  it("펼칠 자리에 다른 마커가 있으면 펼치지 않고 묶어 둔다", () => {
+    // 6단계에서 1px은 7.5m쯤이라 경도 0.004도는 47px이다. 둘을 펼치면 23px씩 벌어져서 옆 마커와 24px까지 가까워진다.
+    const crowded = [place("a", 37.5, 127, true), place("b", 37.5, 127, true), place("near", 37.5, 127.004, true)];
+    expect(layoutPlaces(crowded, 6).map(cluster => [cluster.lead.key, cluster.others.length, cluster.at !== undefined])).toEqual([
+      ["a", 1, false],
+      ["near", 0, false],
+    ]);
+    expect(layoutPlaces(crowded, 5).every(cluster => cluster.others.length === 0)).toBe(true);
+  });
+
+  it("몰려 있어도 따로 그린 마커끼리 겹치지 않는다", () => {
+    const crowd = Array.from({ length: 40 }, (_, index) => place(`p${index}`, 37.5 + ((index * 37) % 40) * 0.0003, 127 + ((index * 17) % 40) * 0.0004, index % 2 === 0));
+    for (const level of [3, 4, 5, 6]) {
+      const spots = layoutPlaces(crowd, level).map(({ lead, at = lead }) => at);
+      const gaps = spots.flatMap((spot, index) => spots.slice(index + 1).map(other => metersBetween(spot, other) / metersPerPixel(level, 37.5)));
+      expect(Math.min(...gaps)).toBeGreaterThan(35);
+    }
+  });
+
   it("+4부터는 펼치지 않고 묶는다", () => {
     const five = ["a", "b", "c", "d", "e"].map((key, index) => place(key, 37.5, 127 + index * 0.0001));
     expect(layoutPlaces(five, 6).map(cluster => cluster.others.length)).toEqual([4]);
@@ -145,13 +164,13 @@ describe("layoutPlaces", () => {
   });
 });
 
-describe("nudgeFromPins", () => {
+describe("nudgeFromPeople", () => {
   const level = 5;
   const pin = { lat: 37.5, lng: 127 };
   const pixelsBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => metersBetween(a, b) / metersPerPixel(level, pin.lat);
 
   it("사진과 좌표가 같은 자리는 사진 바로 위로 올려 그린다", () => {
-    const [cluster] = nudgeFromPins([{ lead: place("a", pin.lat, pin.lng, true), others: [] }], [pin], level);
+    const [cluster] = nudgeFromPeople([{ lead: place("a", pin.lat, pin.lng, true), others: [] }], [pin], level);
     expect(cluster?.at?.lat).toBeGreaterThan(pin.lat);
     expect(cluster?.at?.lng).toBeCloseTo(pin.lng, 10);
     expect(pixelsBetween(cluster!.at!, pin)).toBeCloseTo(44, 0);
@@ -159,16 +178,60 @@ describe("nudgeFromPins", () => {
 
   it("사진에 걸친 자리는 사진에서 멀어지는 쪽으로 민다", () => {
     const east = { lat: pin.lat, lng: pin.lng + (10 * metersPerPixel(level, pin.lat)) / (111_195 * Math.cos((pin.lat * Math.PI) / 180)) };
-    const [cluster] = nudgeFromPins([{ lead: place("a", east.lat, east.lng), others: [] }], [pin], level);
+    const [cluster] = nudgeFromPeople([{ lead: place("a", east.lat, east.lng), others: [] }], [pin], level);
     expect(cluster?.at?.lng).toBeGreaterThan(east.lng);
     expect(cluster?.at?.lat).toBeCloseTo(pin.lat, 10);
     expect(pixelsBetween(cluster!.at!, pin)).toBeCloseTo(44, 0);
   });
 
+  it("사진 한가운데에서 조금 어긋난 자리는 어느 쪽이든 위로 올린다", () => {
+    const south = { lead: place("a", pin.lat - (5 * metersPerPixel(level, pin.lat)) / 111_195, pin.lng), others: [] };
+    expect(nudgeFromPeople([south], [pin], level)[0]?.at?.lat).toBeGreaterThan(pin.lat);
+  });
+
+  it("같은 사진에 깔린 자리가 여럿이면 서로 겹치지 않게 둘레에 나눠 놓는다", () => {
+    const same = ["a", "b", "c"].map(key => ({ lead: place(key, pin.lat, pin.lng), others: [] }));
+    const spots = nudgeFromPeople(same, [pin], level).map(cluster => cluster.at!);
+    for (const spot of spots) expect(pixelsBetween(spot, pin)).toBeCloseTo(44, 0);
+    expect(pixelsBetween(spots[0]!, spots[1]!)).toBeGreaterThan(39);
+    expect(pixelsBetween(spots[0]!, spots[2]!)).toBeGreaterThan(39);
+    expect(pixelsBetween(spots[1]!, spots[2]!)).toBeGreaterThan(39);
+  });
+
+  it("등록 위치와 기기 위치가 같아도 깔린 자리들을 나눠 놓는다", () => {
+    const same = ["a", "b"].map(key => ({ lead: place(key, pin.lat, pin.lng), others: [] }));
+    const [a, b] = nudgeFromPeople(same, [pin, { ...pin }], level);
+    expect(pixelsBetween(a!.at!, b!.at!)).toBeGreaterThan(35);
+  });
+
+  it("비켜난 자리가 다른 사람 사진 밑으로 들어가지 않는다", () => {
+    const north = { lat: pin.lat + (50 * metersPerPixel(level, pin.lat)) / 111_195, lng: pin.lng };
+    const [cluster] = nudgeFromPeople([{ lead: place("a", pin.lat, pin.lng), others: [] }], [pin, north], level);
+    expect(pixelsBetween(cluster!.at!, pin)).toBeCloseTo(44, 0);
+    expect(pixelsBetween(cluster!.at!, north)).toBeGreaterThan(43);
+  });
+
   it("사진에서 떨어진 자리와 확대 단계를 모를 때는 그대로 둔다", () => {
     const far = { lead: place("far", pin.lat + 0.01, pin.lng), others: [] };
-    expect(nudgeFromPins([far], [pin], level)[0]).toBe(far);
+    expect(nudgeFromPeople([far], [pin], level)[0]).toBe(far);
     const near = { lead: place("near", pin.lat, pin.lng), others: [] };
-    expect(nudgeFromPins([near], [pin], undefined)[0]).toBe(near);
+    expect(nudgeFromPeople([near], [pin], undefined)[0]).toBe(near);
+  });
+});
+
+describe("tailOf", () => {
+  const level = 6;
+  const pixel = metersPerPixel(level, 37.5);
+  const lead = place("a", 37.5, 127);
+
+  it("비켜 그린 자리에서 실제 자리까지의 거리를 화면 px로 준다", () => {
+    const at = { lat: 37.5 + (30 * pixel) / 111_195, lng: 127 - (40 * pixel) / (111_195 * Math.cos((37.5 * Math.PI) / 180)) };
+    expect(tailOf({ lead, others: [], at }, level)).toEqual({ x: 40, y: 30 });
+  });
+
+  it("실제 자리에 그렸거나 마커가 덮을 만큼 가까우면 없다", () => {
+    expect(tailOf({ lead, others: [] }, level)).toBeUndefined();
+    expect(tailOf({ lead, others: [], at: { lat: 37.5 + (20 * pixel) / 111_195, lng: 127 } }, level)).toBeUndefined();
+    expect(tailOf({ lead, others: [], at: { lat: 38, lng: 127 } }, undefined)).toBeUndefined();
   });
 });
