@@ -22,7 +22,7 @@ import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
-import { fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
+import { byCellPriority, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
@@ -308,7 +308,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
                   color: "var(--color-thread)",
                   background: "color-mix(in srgb, var(--color-thread) 14%, transparent)",
                 })),
-                ...items.schedules.filter(s => !isMultiDay(s)).map(s => {
+                ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
                   const paint = paintOf(s);
                   return { key: keyOf(s), text: s.title, color: paint.chipColor, background: paint.chipBackground };
                 }),

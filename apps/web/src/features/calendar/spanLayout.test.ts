@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ISchedule } from "./api";
-import { fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
+import { byCellPriority, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -54,6 +54,26 @@ describe("layoutWeek", () => {
     const second = schedule("second", "2026-12-02", "2026-12-04");
     const { giftRowDays } = layoutWeek(week, [first, second], new Set(["2026-12-01"]));
     expect([...giftRowDays].sort()).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+  });
+});
+
+describe("byCellPriority", () => {
+  const day = "2026-12-02";
+  const repeat = { unit: "week" as const, weekdays: [3], until: null, startsOn: day, endsOn: day };
+
+  it("한 번뿐인 일정을 반복하는 일정보다, 함께하는 일정을 혼자 일정보다 앞에 둔다", () => {
+    const list = [
+      { ...schedule("pilates", day, day, "07:00"), repeat },
+      { ...schedule("date-night", day, day, "09:00"), repeat, together: true },
+      schedule("dentist", day, day, "10:00"),
+      { ...schedule("dinner", day, day, "19:00"), together: true },
+    ];
+    expect(list.sort(byCellPriority).map(s => s.id)).toEqual(["dinner", "dentist", "date-night", "pilates"]);
+  });
+
+  it("중요한 정도가 같으면 받은 시간순을 지킨다", () => {
+    const list = [schedule("morning", day, day, "09:00"), schedule("noon", day, day, "12:00"), schedule("night", day, day, "21:00")];
+    expect(list.sort(byCellPriority).map(s => s.id)).toEqual(["morning", "noon", "night"]);
   });
 });
 

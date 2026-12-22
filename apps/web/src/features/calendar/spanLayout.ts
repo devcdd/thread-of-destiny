@@ -20,6 +20,10 @@ export interface IWeekSpans {
 
 export const isMultiDay = (s: ISchedule) => s.startsOn < s.endsOn;
 
+/** 좁은 칸에 먼저 넣을 일정 순서. 매주 반복에 밀려 둘의 약속이 +n에 숨지 않게, 한 번뿐인 일정을 앞에 두고 그 안에서 함께하는 일정을 앞에 둔다 */
+export const byCellPriority = (a: ISchedule, b: ISchedule) =>
+  Number(Boolean(a.repeat)) - Number(Boolean(b.repeat)) || Number(b.together) - Number(a.together);
+
 /** 달력 한 주에서 여러 날 일정이 어느 줄에 놓일지 정한다. 일찍 시작하고 긴 일정이 위 줄을 먼저 갖는다 */
 export const layoutWeek = (week: (string | null)[], schedules: ISchedule[], giftDays: Set<string>): IWeekSpans => {
   const spans = schedules
