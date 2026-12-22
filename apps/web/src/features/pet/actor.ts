@@ -252,6 +252,8 @@ export const createActor = (start: { x: number; ground: number }) => {
   let idleFor = 0;
   let nextIdle = 1.6;
   let blinkAt = 2;
+  /** 1이면 눈을 뜬 것, 0이면 감은 것 */
+  let lid = 1;
   let dizzy = 0;
   let shaken = 0;
   let ouchFor = 0;
@@ -866,10 +868,11 @@ export const createActor = (start: { x: number; ground: number }) => {
     place.stretchY = 1 + stretch;
     place.stretchX = 1 - stretch * 0.72;
 
-    if (time > blinkAt) blinkAt = time + 2.2 + world.random() * 3.6;
-    const sinceBlink = blinkAt - time;
+    // 가끔 두 번 잇달아 깜빡인다.
+    if (time > blinkAt) blinkAt = time + (world.random() < 0.18 ? 0.3 : 2.2 + world.random() * 3.6);
     const isTurning = Math.abs(channels.yaw.v) > 7;
-    pose.blink = (sinceBlink < 0.14 && !isStill) || isTurning ? 0.1 : 1;
+    const isShut = (blinkAt - time < 0.08 && !isStill) || isTurning;
+    lid = clamp(lid + (isShut ? -dt / 0.05 : dt / 0.1), 0, 1);
     pose.breath = isStill ? 0 : (Math.sin(time * (mind.energy < 30 ? 1.7 : 2.5)) + 1) / 2;
     Object.assign(pose, {
       yaw: clamp(channels.yaw.p, -1.1, 1.1),
@@ -891,6 +894,7 @@ export const createActor = (start: { x: number; ground: number }) => {
       itemL: channels.itemL.p,
       itemR: channels.itemR.p,
       itemScale: Math.max(0, channels.itemScale.p),
+      blink: lid,
       bites,
       time,
     });

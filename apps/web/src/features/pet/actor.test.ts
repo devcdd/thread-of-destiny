@@ -164,6 +164,17 @@ describe("actor", () => {
     for (const name of ["wave", "cheer", "yawn", "dance"] as const) expect(highest("right", name).right, name).toBeLessThan(0.75);
   });
 
+  it("눈은 몇 프레임에 걸쳐 감겼다가 뜬다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
+    const blinks: number[] = [];
+    run(actor, world, 2.6, () => blinks.push(actor.pose.blink));
+    expect(blinks).toContain(0);
+    expect(blinks.filter(blink => blink > 0 && blink < 1).length).toBeGreaterThan(4);
+    expect(blinks.at(-1)).toBe(1);
+  });
+
   it("혼자 두면 바닥 안에서만 돌아다니고, 앉을 가구에 앉는다", () => {
     const { world } = createWorld({ spots: [{ x: 274, ground: 303, seat: 9, faces: -1, act: "sit" }] });
     const actor = createActor(START);

@@ -119,6 +119,19 @@ describe("rig", () => {
     }
   });
 
+  it("깜빡이면 눈동자만 접히고 눈썹과 눈물, 감은 눈 선은 그대로 있다", () => {
+    const partsOf = (eyes: string) => figureOf({ ...SPEC, eyes }).groups.map(group => group.part);
+    for (const eyes of ["dot", "big", "sad", "flutter", "anxious", "teary", "gloomy", "tired", "angry", "miss", "wistful"]) expect(figureOf({ ...SPEC, eyes }).lids, eyes).toHaveLength(2);
+    expect(figureOf({ ...SPEC, eyes: "wink" }).lids).toHaveLength(1);
+    for (const eyes of ["smile", "sleepy", "asleep", "squeeze", "sick", "sob", "swirl"]) {
+      expect(figureOf({ ...SPEC, eyes }).lids, eyes).toEqual([]);
+      expect(partsOf(eyes), eyes).not.toContain("eye");
+    }
+    const spec = { ...SPEC, eyes: "sad" };
+    expect(moved("eye", spec, { blink: 0.5 }, 80, 90.5).y).toBeCloseTo(92.5);
+    expect(moved("eye-line", spec, { blink: 0.5 }, 71, 85)).toEqual(moved("eye-line", spec, {}, 71, 85));
+  });
+
   it("번쩍 들려서 팔이 휘둘려도 손이 얼굴을 가로지르지 않는다", () => {
     const pose = { armL: 3.4, armR: 3.4, reachL: 1.26, reachR: 1.26 };
     expect(moved("arm-l", SPEC, pose, 57.5, 163.5).x).toBeLessThan(70);

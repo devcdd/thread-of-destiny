@@ -1,5 +1,5 @@
-import { FAR, fillInk, inkOfSvg, pathOf, shadePath, strokeInk, type IInk, type IPoint, type TWarp } from "./ink";
-import { character, COVERING_HATS, FRONT_HAND, HOLD_HAND, NIBBLE_HAND, type ICharacterSpec } from "./parts.js";
+import { boxOf, FAR, fillInk, inkOfSvg, pathOf, shadePath, strokeInk, type IInk, type IPoint, type TWarp } from "./ink";
+import { character, COVERING_HATS, FRONT_HAND, HOLD_HAND, INK, NIBBLE_HAND, type ICharacterSpec } from "./parts.js";
 
 /**
  * parts.js가 정면으로 그린 캐릭터를 관절이 있는 인형처럼 움직인다. 부위마다 제어점을 옮기는 방법만 다르고 그림은 그대로 쓴다.
@@ -129,6 +129,8 @@ export interface IFigure {
   /** 그리는 순서대로 모은 부위 */
   groups: { part: string; inks: IInk[] }[];
   head?: IInk;
+  /** 뜬 눈이 감겼을 때 눈동자 대신 긋는 선 */
+  lids: IInk[];
   hairBack: IInk[];
   arms: readonly [TArm, TArm];
   /** 소매 아래쪽이 몸통에 붙는 자리. 옷마다 품이 달라서 그림에서 읽고, 오른쪽은 왼쪽으로 뒤집은 좌표다 */
@@ -157,8 +159,25 @@ const pitOf = (inks: IInk[], part: "arm-l" | "arm-r"): IPoint => {
   return { x: part === "arm-r" ? 200 - x : x, y: sleeve.points.at(-1)! };
 };
 
+/** 눈 묶음에는 눈썹, 눈물, 감은 눈 선도 들어 있다. 깜빡일 때 눈동자만 접히게 나머지를 다른 부위로 나눈다 */
+const splitEyes = (inks: IInk[]) => {
+  const pupils = inks.filter(ink => {
+    if (ink.part !== "eye" || !ink.fill) return false;
+    const { left, top, right, bottom } = boxOf([ink]);
+    return Math.abs(Math.abs((left + right) / 2 - 100) - 20) < 10 && Math.abs((top + bottom) / 2 - 94.5) < 7;
+  });
+  for (const ink of inks) if (ink.part === "eye" && !pupils.includes(ink)) ink.part = "eye-line";
+  return [-1, 1].flatMap(side => {
+    const own = pupils.filter(ink => Math.sign(ink.points[0]! - 100) === side);
+    if (own.length === 0) return [];
+    const { left, right } = boxOf(own);
+    return inkOfSvg(`<path d="M${left - 1} 94.6 Q${(left + right) / 2} 98.6 ${right + 1} 94.6" stroke-width="3.6"/>`, { stroke: INK });
+  });
+};
+
 const buildFigure = (spec: ICharacterSpec): IFigure => {
   const inks = inkOfSvg(character(spec));
+  const lids = splitEyes(inks);
   const groups: IFigure["groups"] = [];
   for (const ink of inks) {
     const last = groups.at(-1);
@@ -173,6 +192,7 @@ const buildFigure = (spec: ICharacterSpec): IFigure => {
   return {
     groups,
     head: inks.find(ink => ink.part === "head"),
+    lids,
     hairBack,
     arms: isBoth ? ["front", "front"] : [spec.left ? "hold" : "down", spec.right ? "hold" : "down"],
     pits: [pitOf(inks, "arm-l"), pitOf(inks, "arm-r")],
@@ -219,6 +239,8 @@ const ARM_FRONT = 1.15;
 const ARM_LIMIT = 2;
 /** 팔을 들 때 손에 든 물건이 따라 기우는 비율. 팔과 똑같이 돌리면 물건이 누워서 얼굴을 덮는다 */
 const ITEM_FOLLOW = 0.15;
+/** 눈을 이보다 감으면 눈동자를 지우고 감은 선을 긋는다 */
+const LID_AT = 0.35;
 const HANDS: Record<TArm, IPoint> = {
   down: { x: 57.5, y: 163.5 },
   hold: { x: HOLD_HAND[0], y: HOLD_HAND[1] },
@@ -253,6 +275,7 @@ const DEPTH: Record<string, number> = {
   head: 0.12,
   cheek: 0.9,
   eye: 1,
+  "eye-line": 1,
   mouth: 1.06,
   glasses: 1.1,
   "hair-front": 0.62,
@@ -371,12 +394,12 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           // 모자에 눌린 정수리 머리는 모자와 같이 밀려야 모자 밖으로 삐져나오지 않는다.
           const under = isBackHair && figure.isCovered ? ramp(92, 56, y) : 0;
           const front = bulge(x, y) * (depth + (DEPTH.hat! - depth) * under);
-          if (part === "eye" || part === "mouth") {
-            const middle = part === "eye" ? 94.5 : 108;
-            y = middle + (y - middle) * (part === "eye" ? pose.blink : pose.mouthOpen);
-            // 옆을 볼수록 얼굴이 조금 좁아 보인다.
-            x = 100 + (x - 100) * (1 - 0.07 * pose.yaw * pose.yaw);
+          if (part === "eye") y = 94.5 + (y - 94.5) * pose.blink;
+          else if (part === "mouth") {
+            y = 108 + (y - 108) * pose.mouthOpen;
           }
+          // 옆을 볼수록 얼굴이 조금 좁아 보인다.
+          if (part === "eye" || part === "eye-line" || part === "mouth") x = 100 + (x - 100) * (1 - 0.07 * pose.yaw * pose.yaw);
           if (under > 0) {
             x = 100 + (x - 100) * (1 - 0.13 * under);
             y += Math.max(0, 62 - y) * 0.5 * under;
@@ -499,9 +522,10 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
   let bodyPaths: Path2D[] = [];
 
   const drawGroup = ({ part, inks }: IFigure["groups"][number]) => {
-    const warp = warpOf(part, figure, pose, place);
+    const isShut = part === "eye" && pose.blink < LID_AT;
+    const warp = warpOf(isShut ? "eye-line" : part, figure, pose, place);
     // 어깨 테두리를 옷 색으로 덮는 선은 팔이 얼굴 앞으로 나오면 볼 위에 얹혀 보인다.
-    const drawn = (raised.has(part) ? inks.filter(ink => ink.cap !== "butt") : inks).map(ink => ({ ink, path: pathOf(ink, warp) }));
+    const drawn = (isShut ? figure.lids : raised.has(part) ? inks.filter(ink => ink.cap !== "butt") : inks).map(ink => ({ ink, path: pathOf(ink, warp) }));
     const isSkin = part === "head" || part === "ear" || part.startsWith("leg");
 
     if (part === "head" && figure.head) {
