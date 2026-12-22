@@ -6,7 +6,7 @@ import { SuperPokeResetBuyModal } from "@/features/gifts/components/PassShop";
 import { useGifts } from "@/features/gifts/queries";
 import { useSuperPoke } from "@/features/poke/queries";
 import { useSendSuperPokeMutation } from "@/features/poke/mutations";
-import { SUPER_POKE_MAX } from "@/features/poke/superPoke";
+import { SUPER_POKE_MAX, superPokeAmount } from "@/features/poke/superPoke";
 import { PokePad } from "./PokePad";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -53,8 +53,9 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
           label={`${partnerName} 슈퍼 찌르기`}
           style={style}
           holdMax={Math.max(1, SUPER_POKE_MAX - count)}
+          holdAmountOf={superPokeAmount}
           disabled={isUsedUp || count >= SUPER_POKE_MAX}
-          onPoke={() => setCount(value => Math.min(SUPER_POKE_MAX, value + 1))}
+          onPoke={amount => setCount(value => Math.min(SUPER_POKE_MAX, value + amount))}
         />
         <p className="text-[1.6rem] leading-none font-bold text-thread tabular-nums" aria-live="polite">
           {count.toLocaleString("ko-KR")}

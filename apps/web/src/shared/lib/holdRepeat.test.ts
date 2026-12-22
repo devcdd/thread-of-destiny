@@ -39,6 +39,15 @@ describe("startHoldRepeat", () => {
     expect(onStep).toHaveBeenCalledTimes(199);
   });
 
+  it("한 번에 여럿씩 올려도 모두 합쳐 max에서 멈춘다", () => {
+    const amounts: number[] = [];
+    const onMax = vi.fn();
+    startHoldRepeat(amount => amounts.push(amount), onMax, 1, 10, step => (step < 3 ? 1 : 4));
+    vi.runAllTimers();
+    expect(amounts).toEqual([1, 1, 4, 3]);
+    expect(onMax).toHaveBeenCalledTimes(1);
+  });
+
   it("멈추면 더 되풀이하지 않는다", () => {
     const onStep = vi.fn();
     const stop = startHoldRepeat(onStep, () => {});
