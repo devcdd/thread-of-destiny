@@ -9,7 +9,7 @@ import { formatDDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
-import { useSchedules } from "@/features/calendar/queries";
+import { useFindSchedule, useSchedules } from "@/features/calendar/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { navigate } from "@/app/router";
 import { useCalendarMarks } from "@/shared/lib/settings";
@@ -155,6 +155,24 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
     gifts: gifts.filter(g => g.day === day),
   });
   const selectedItems = itemsOf(selected);
+  const findSchedule = useFindSchedule();
+  /** 알림이 가리킨 날에 그 일정이 없으면 옮긴 날로 간다 */
+  const followMoved = async (id: string) => {
+    try {
+      const found = await findSchedule(id);
+      // 찾는 사이 다른 화면으로 옮겼으면 그대로 둔다.
+      if (location.pathname !== "/calendar") return;
+      if (!found) return toast("지워진 일정이에요", "light");
+      // 반복하는 일정은 첫 회차 대신 앞으로 올 회차로 간다.
+      const next = found.repeat && upcomingQuery.data?.schedules.find(s => s.id === id && s.startsOn !== initialDay);
+      const day = (next || found).startsOn;
+      if (day === initialDay) return;
+      navigate(`/calendar?day=${day}&schedule=${id}`, { replace: true });
+      toast("다른 날로 옮긴 일정이에요", "light");
+    } catch (reason) {
+      toast(errorText(reason), "error");
+    }
+  };
   useFocusItem({
     id: initialDay && focusScheduleId,
     param: "schedule",
@@ -170,6 +188,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
       setMonth(monthOf(initialDay));
       setSelected(initialDay);
     },
+    onMissing: id => void followMoved(id),
     elementId: scheduleElementId,
   });
   const selectedMarks = [

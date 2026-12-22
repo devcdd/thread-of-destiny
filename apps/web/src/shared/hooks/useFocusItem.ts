@@ -27,7 +27,7 @@ interface IFocusQuery {
 /**
  * 알림 주소로 받은 항목까지 내려가 잠깐 강조한다. 목록을 받을 때까지 기다리고, 거르기에 가려 있으면 reveal로 보이게 한 뒤 내려간다.
  * 받은 id는 주소에서 바로 빼고 따로 들어서, 새로 고치거나 다른 화면에 다녀와도 다시 강조하지 않는다.
- * 지워진 항목이거나 내려가기 전에 화면을 떠나면 조용히 그만둔다
+ * 지워진 항목이면 onMissing을 부르고, 내려가기 전에 화면을 떠나면 조용히 그만둔다
  */
 export const useFocusItem = ({
   id,
@@ -35,6 +35,7 @@ export const useFocusItem = ({
   stateOf,
   query,
   reveal,
+  onMissing,
   elementId,
 }: {
   /** 주소에서 받은 항목 id */
@@ -46,6 +47,8 @@ export const useFocusItem = ({
   query: IFocusQuery;
   /** 거르기나 탭을 풀어 항목이 그려지게 한다 */
   reveal?: () => void;
+  /** 다시 받은 목록에도 항목이 없을 때. 주지 않으면 조용히 그만둔다 */
+  onMissing?: (id: string) => void;
   elementId: (id: string) => string;
 }) => {
   const isActive = useIsScreenActive();
@@ -70,6 +73,7 @@ export const useFocusItem = ({
     if (!pending || !step) return;
     if (!isActive || step === "drop") {
       setPending(undefined);
+      if (isActive) onMissing?.(pending.id);
       return;
     }
     if (step === "refetch") void query.refetch();
