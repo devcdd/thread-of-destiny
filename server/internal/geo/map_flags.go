@@ -178,7 +178,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	if !body.Quiet {
-		a.flagPushes.add(u, id, a.Now(), a.sendFlagPush)
+		a.flagPushes.Add(u.ID, flagPush{from: u, id: id}, a.Now(), a.sendFlagPush)
 	}
 	return a.writePlantedFlag(w, r, id)
 }
