@@ -131,6 +131,8 @@ export interface IFigure {
   head?: IInk;
   hairBack: IInk[];
   arms: readonly [TArm, TArm];
+  /** 소매 아래쪽이 몸통에 붙는 자리. 옷마다 품이 달라서 그림에서 읽고, 오른쪽은 왼쪽으로 뒤집은 좌표다 */
+  pits: readonly [IPoint, IPoint];
   isSkirt: boolean;
   /** 바지나 치마, 긴 상의가 정강이를 덮어서 앉으면 신발만 앞으로 나온다 */
   coversShins: boolean;
@@ -146,6 +148,14 @@ export interface IFigure {
 const LONG_TOPS = new Set(["dress", "raincoat", "coat", "doublecoat", "trench", "duffle", "asym"]);
 const SKIRTS = new Set(["skirt", "checkskirt", "leatherskirt", "midiskirt", "denimskirt"]);
 const SHORT_BOTTOMS = new Set(["none", "shorts"]);
+
+/** 소매는 어깨에서 시작해 겨드랑이에서 끝나는 열린 선이다. 엎어진 그림에는 소매가 없고 팔도 움직이지 않는다 */
+const pitOf = (inks: IInk[], part: "arm-l" | "arm-r"): IPoint => {
+  const sleeve = inks.findLast(ink => ink.part === part && ink.fill && !ink.ops.includes(2));
+  if (!sleeve) return SHOULDER;
+  const x = sleeve.points.at(-2)!;
+  return { x: part === "arm-r" ? 200 - x : x, y: sleeve.points.at(-1)! };
+};
 
 const buildFigure = (spec: ICharacterSpec): IFigure => {
   const inks = inkOfSvg(character(spec));
@@ -165,6 +175,7 @@ const buildFigure = (spec: ICharacterSpec): IFigure => {
     head: inks.find(ink => ink.part === "head"),
     hairBack,
     arms: isBoth ? ["front", "front"] : [spec.left ? "hold" : "down", spec.right ? "hold" : "down"],
+    pits: [pitOf(inks, "arm-l"), pitOf(inks, "arm-r")],
     isSkirt,
     coversShins: isSkirt || !SHORT_BOTTOMS.has(spec.bottom[0]),
     isNibbling: !!spec.nibble,
@@ -200,9 +211,12 @@ const ramp = (from: number, to: number, v: number) => {
 };
 
 const SHOULDER: IPoint = { x: 78, y: 135 };
-// 소매가 몸통에 붙는 두 끝. 이 선에 가까운 점은 팔을 들어도 거의 움직이지 않아서 어깨가 끊기지 않는다.
+// 소매가 몸통에 붙는 위쪽 끝. 여기서 겨드랑이까지 이은 선에 가까운 점은 팔을 들어도 거의 움직이지 않아서 어깨가 끊기지 않는다.
 const SLEEVE_TOP: IPoint = { x: 82, y: 128 };
-const SLEEVE_PIT: IPoint = { x: 72.6, y: 146 };
+/** 팔을 이보다 높이 들면 손이 볼에 가려서 얼굴 앞에 그린다 */
+const ARM_FRONT = 1.15;
+/** 팔을 이보다 들면 얼굴을 가로지르고 소매가 뒤집힌다 */
+const ARM_LIMIT = 2;
 const HANDS: Record<TArm, IPoint> = {
   down: { x: 57.5, y: 163.5 },
   hold: { x: HOLD_HAND[0], y: HOLD_HAND[1] },
@@ -210,16 +224,16 @@ const HANDS: Record<TArm, IPoint> = {
 };
 const NIBBLE_SHIFT: IPoint = { x: NIBBLE_HAND[0] - FRONT_HAND[0], y: NIBBLE_HAND[1] - FRONT_HAND[1] };
 
-const distanceToSleeve = (x: number, y: number) => {
-  const vx = SLEEVE_PIT.x - SLEEVE_TOP.x;
-  const vy = SLEEVE_PIT.y - SLEEVE_TOP.y;
+const distanceToSleeve = (x: number, y: number, pit: IPoint) => {
+  const vx = pit.x - SLEEVE_TOP.x;
+  const vy = pit.y - SLEEVE_TOP.y;
   const t = clamp(((x - SLEEVE_TOP.x) * vx + (y - SLEEVE_TOP.y) * vy) / (vx * vx + vy * vy), 0, 1);
   return Math.hypot(x - SLEEVE_TOP.x - vx * t, y - SLEEVE_TOP.y - vy * t);
 };
 
 /** 팔의 한 점이 손을 얼마나 따라가는지. 어깨는 0, 손은 1이다 */
-const armWeight = (x: number, y: number, hand: IPoint) => {
-  const near = distanceToSleeve(x, y);
+const armWeight = (x: number, y: number, hand: IPoint, pit: IPoint) => {
+  const near = distanceToSleeve(x, y, pit);
   const far = Math.max(0, Math.hypot(x - hand.x, y - hand.y) - 7);
   return near + far === 0 ? 0 : near / (near + far * 0.55);
 };
@@ -253,7 +267,7 @@ const DEPTH: Record<string, number> = {
 const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPTH).filter(part => part !== "food")]);
 
 /** 부위의 제어점을 자세에 맞춰 옮긴 뒤 화면에 놓는다 */
-const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
+export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
   const isHead = HEAD_PARTS.has(part) && !figure.isCollapsed;
   const depth = DEPTH[part] ?? 0;
   const tiltCos = Math.cos(pose.tilt);
@@ -267,8 +281,10 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
   const isRight = part === "arm-r" || part === "held-r";
   const armPose = figure.arms[isRight ? 1 : 0];
   const hand = HANDS[armPose];
-  const armAngle = isRight ? pose.armR : pose.armL;
+  const armAngle = Math.min(ARM_LIMIT, isRight ? pose.armR : pose.armL);
   const reach = isRight ? pose.reachR : pose.reachL;
+  const pit = figure.pits[isRight ? 1 : 0];
+  const raise = ramp(0.75, ARM_FRONT, armAngle);
   const itemCos = Math.cos(isRight ? pose.itemR : pose.itemL);
   const itemSin = Math.sin(isRight ? pose.itemR : pose.itemL);
   const boilAt = Math.floor(pose.time * 7) * 2.4;
@@ -285,7 +301,11 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
           x = hand.x + ix * itemCos - iy * itemSin;
           y = hand.y + ix * itemSin + iy * itemCos;
         }
-        const w = isHeld ? 1 : armWeight(x, y, hand);
+        const w = isHeld ? 1 : armWeight(x, y, hand, pit);
+        // 팔을 들면 어깨 쪽을 겨드랑이로 모은다. 그대로 두면 소매의 잘린 단면이 턱 위에 드러난다.
+        const gather = 0.5 * raise * (1 - w);
+        x += (pit.x - x) * gather;
+        y += (pit.y - y) * gather;
         const angle = armAngle * w;
         const long = 1 + (reach - 1) * w;
         const dx = (x - SHOULDER.x) * long;
@@ -452,9 +472,6 @@ const clipBites = (ctx: CanvasRenderingContext2D, bites: number, warp: TWarp, sc
     ctx.clip(rest, "evenodd");
   }
 };
-
-/** 팔을 이보다 높이 들면 손이 볼에 가려서 얼굴 앞에 그린다 */
-const ARM_FRONT = 1.15;
 
 export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose: IPose, place: IPlace) => {
   const { scale } = place;

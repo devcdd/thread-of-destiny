@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { figureOf, toRest, toStage, type IPlace } from "./rig";
+import { figureOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
+
+/** 그림판 좌표를 그대로 돌려주는 자리 */
+const FLAT: IPlace = { anchorX: 0, anchorY: 0, x: 0, y: 0, angle: 0, scale: 1, stretchX: 1, stretchY: 1 };
+const moved = (part: string, spec: ICharacterSpec, pose: Partial<IPose>, x: number, y: number) => {
+  const out = { x: 0, y: 0 };
+  warpOf(part, figureOf(spec), { ...restPose(), ...pose }, FLAT)(x, y, out);
+  return out;
+};
 
 const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], back: ["long", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] };
 
@@ -49,6 +57,31 @@ describe("rig", () => {
       }
       expect(figureOf({ ...SPEC, back: ["buns", "#3a312b"], hat: [hat, "#f6cf5f"] }).hairBack).toEqual([]);
     }
+  });
+
+  it("손을 흔들어도 모든 상의의 소매가 겨드랑이에 붙어 있고 어깨 쪽 끝이 턱 위로 올라오지 않는다", () => {
+    for (const name of Object.keys(parts.TOP)) {
+      const spec: ICharacterSpec = { ...SPEC, top: [name, "#a9c8ef", "#ffffff"] };
+      const { groups, head } = figureOf(spec);
+      for (const part of ["arm-l", "arm-r"]) {
+        const sleeve = groups.filter(group => group.part === part).flatMap(group => group.inks).findLast(ink => ink.fill && !ink.ops.includes(2))!;
+        const [topX, topY] = sleeve.points as unknown as [number, number];
+        const [pitX, pitY] = sleeve.points.slice(-2) as unknown as [number, number];
+        const chin = Math.max(...Array.from({ length: head!.points.length / 2 }, (_, i) => (Math.abs(head!.points[i * 2]! - topX) < 8 ? head!.points[i * 2 + 1]! : 0)));
+        for (const angle of [1.15, 1.35, 1.6]) {
+          const pose = { armL: angle, armR: angle, reachL: 1.5, reachR: 1.5 };
+          const pit = moved(part, spec, pose, pitX, pitY);
+          expect(Math.hypot(pit.x - pitX, pit.y - pitY), `${name} ${part} ${angle} 겨드랑이`).toBeLessThan(1);
+          expect(moved(part, spec, pose, topX, topY).y, `${name} ${part} ${angle} 어깨`).toBeGreaterThan(chin - 2);
+        }
+      }
+    }
+  });
+
+  it("번쩍 들려서 팔이 휘둘려도 손이 얼굴을 가로지르지 않는다", () => {
+    const pose = { armL: 3.4, armR: 3.4, reachL: 1.26, reachR: 1.26 };
+    expect(moved("arm-l", SPEC, pose, 57.5, 163.5).x).toBeLessThan(70);
+    expect(moved("arm-r", SPEC, pose, 142.5, 163.5).x).toBeGreaterThan(130);
   });
 
   it("같은 차림은 다시 읽지 않는다", () => {
