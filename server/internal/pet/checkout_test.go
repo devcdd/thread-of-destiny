@@ -31,6 +31,19 @@ func grantTestPoints(t *testing.T, a *Service, userID string, amount int) {
 	}
 }
 
+func testPriceOf(t *testing.T, ids ...string) int {
+	t.Helper()
+	total := 0
+	for _, id := range ids {
+		item, ok := FindShopItem(id)
+		if !ok {
+			t.Fatalf("상점에 없는 물건입니다: %s", id)
+		}
+		total += item.Price
+	}
+	return total
+}
+
 func testItemsOf(t *testing.T, a *Service, userID string) []string {
 	t.Helper()
 	owned, err := ownedItemsOf(context.Background(), a.DB, userID)
@@ -54,7 +67,8 @@ func testPointsOf(t *testing.T, a *Service, userID string) int {
 func TestPetCheckoutBuysAndDresses(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
-	grantTestPoints(t, a, me.ID, 1000)
+	left := 350
+	grantTestPoints(t, a, me.ID, testPriceOf(t, "hat:cap", "home:sofa")+left)
 	rec := checkout(t, a, me, `{"ids":["hat:cap","home:sofa","hat:cap"],"character":`+testCharacterWithCap+`,"home":{"wall":"cream","pattern":"none","floor":"wood","curtain":"pink","furniture":["sofa"]}}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -68,7 +82,7 @@ func TestPetCheckoutBuysAndDresses(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Points != 350 || got.Bought != 2 || got.Home == nil {
+	if got.Points != left || got.Bought != 2 || got.Home == nil {
 		t.Fatalf("checkout = %+v", got)
 	}
 	if items := testItemsOf(t, a, partner.ID); !slices.Equal(items, []string{"hat:cap", "home:sofa"}) {
@@ -81,7 +95,7 @@ func TestPetCheckoutBuysAndDresses(t *testing.T) {
 	if !strings.Contains(character, `"cap"`) || !strings.Contains(home, `"sofa"`) {
 		t.Fatalf("산 것을 입히고 놓아야 합니다: %s %s", character, home)
 	}
-	if points := testPointsOf(t, a, me.ID); points != 350 {
+	if points := testPointsOf(t, a, me.ID); points != left {
 		t.Fatalf("남은 실타래 = %d", points)
 	}
 }
@@ -89,7 +103,8 @@ func TestPetCheckoutBuysAndDresses(t *testing.T) {
 func TestPetCheckoutBuysNothingOnFailure(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
-	grantTestPoints(t, a, me.ID, 600)
+	points := testPriceOf(t, "hat:cap", "home:sofa") - 50
+	grantTestPoints(t, a, me.ID, points)
 	cases := []struct {
 		name, body string
 		status     int
@@ -108,8 +123,8 @@ func TestPetCheckoutBuysNothingOnFailure(t *testing.T) {
 		if items := testItemsOf(t, a, partner.ID); len(items) != 0 {
 			t.Fatalf("%s: 하나라도 실패하면 아무것도 사지 않아야 합니다: %v", c.name, items)
 		}
-		if points := testPointsOf(t, a, me.ID); points != 600 {
-			t.Fatalf("%s: 실타래가 빠졌습니다: %d", c.name, points)
+		if left := testPointsOf(t, a, me.ID); left != points {
+			t.Fatalf("%s: 실타래가 빠졌습니다: %d", c.name, left)
 		}
 	}
 	var character *string
@@ -133,7 +148,7 @@ func TestPetCheckoutSkipsAlreadyOwned(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if points := testPointsOf(t, a, me.ID); points != 850 {
+	if points := testPointsOf(t, a, me.ID); points != 1000-testPriceOf(t, "hat:beanie") {
 		t.Fatalf("비니 값만 빠져야 합니다: %d", points)
 	}
 }
@@ -141,7 +156,8 @@ func TestPetCheckoutSkipsAlreadyOwned(t *testing.T) {
 func TestPetCheckoutGift(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
-	grantTestPoints(t, a, me.ID, 1000)
+	granted := testPriceOf(t, "hat:beanie", "home:plant", "hat:cap")
+	grantTestPoints(t, a, me.ID, granted)
 	ctx := context.Background()
 	// 상대가 내 캐릭터에 이미 사 준 모자가 섞이면 아무것도 선물하지 않는다.
 	if _, err := a.DB.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, 'hat:cap', 150)`, me.ID, partner.ID); err != nil {
@@ -157,7 +173,7 @@ func TestPetCheckoutGift(t *testing.T) {
 	if rec := checkout(t, a, me, `{"ids":["hat:beanie","hat:cap"],"gift":true}`); rec.Code != http.StatusConflict {
 		t.Fatalf("이미 받은 것을 선물했습니다: %d %s", rec.Code, rec.Body)
 	}
-	if items := testItemsOf(t, a, me.ID); !slices.Equal(items, []string{"hat:cap"}) || countGifts() != 0 || testPointsOf(t, a, me.ID) != 1000 {
+	if items := testItemsOf(t, a, me.ID); !slices.Equal(items, []string{"hat:cap"}) || countGifts() != 0 || testPointsOf(t, a, me.ID) != granted {
 		t.Fatalf("실패한 선물이 남았습니다: %v", items)
 	}
 
@@ -173,7 +189,7 @@ func TestPetCheckoutGift(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Points != 700 || len(got.MineOwned) != 3 || len(got.Owned) != 0 {
+	if got.Points != testPriceOf(t, "hat:cap") || len(got.MineOwned) != 3 || len(got.Owned) != 0 {
 		t.Fatalf("checkout = %+v", got)
 	}
 	if countGifts() != 2 {

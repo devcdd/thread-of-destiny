@@ -18,8 +18,8 @@ func TestShopCatalog(t *testing.T) {
 			t.Errorf("%s의 칸이 이상합니다", item.ID)
 		}
 		// 요술봉은 일부러 99999로 둔 장난 가격이라 50 단위에서 뺀다.
-		if item.Price <= 0 || (item.Price%50 != 0 && item.ID != "held:wand") {
-			t.Errorf("%s 가격 %d는 50 단위 양수여야 합니다", item.ID, item.Price)
+		if item.Price < 500 || (item.Price%50 != 0 && item.ID != "held:wand") {
+			t.Errorf("%s 가격 %d는 500 이상이고 50 단위여야 합니다", item.ID, item.Price)
 		}
 		if freeItems[item.ID] {
 			t.Errorf("%s는 기본 옷인데 상점에도 있습니다", item.ID)

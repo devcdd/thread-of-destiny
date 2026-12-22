@@ -142,7 +142,7 @@ func (a *Service) Seed(ctx context.Context, reset bool) error {
 		}
 	}
 	for _, id := range ids {
-		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, seen_at) values ($1, 2000, 'admin', '연인 키우기 시험용', now())`, id); err != nil {
+		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note, seen_at) values ($1, 10000, 'admin', '연인 키우기 시험용', now())`, id); err != nil {
 			return err
 		}
 	}
