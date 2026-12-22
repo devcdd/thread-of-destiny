@@ -30,20 +30,34 @@ const srcSetOf = ({ url, thumbUrl, width, height }: IPhoto) => {
 const SWIPER_ARROW =
   "absolute top-1/2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white after:absolute after:-inset-1 hover:bg-black/65 active:opacity-60 [@media(hover:hover)]:flex";
 
-/** 두 장 이상을 한 장씩 옆으로 넘겨 본다. 칸 높이는 첫 사진 비율을 따르고, 너무 길거나 납작하지 않게 묶는다 */
+const PHOTOS_PER_PAGE = 2;
+
+// 사진 사이 간격(px). 아래 줄의 gap-1.5와 맞춘다.
+const PHOTO_GAP = 6;
+
+/** order번째 사진이 든 쪽까지 넘긴다. 마지막 쪽이 한 장뿐이면 줄 끝까지만 가서 앞 사진과 나란히 보인다 */
+const scrollToPhoto = (scroller: HTMLElement | null, order: number, behavior?: ScrollBehavior) =>
+  scroller?.scrollTo({ left: Math.floor(order / PHOTOS_PER_PAGE) * (scroller.clientWidth + PHOTO_GAP), behavior });
+
+/** 두 장 이상을 두 장씩 나란히 놓고 옆으로 넘겨 본다. 칸 높이는 첫 사진 비율을 따르고, 너무 길거나 납작하지 않게 묶는다 */
 const PhotoSwiper = ({ photos, onOpen, scrollerRef }: { photos: IPhoto[]; onOpen: (index: number) => void; scrollerRef: RefObject<HTMLDivElement | null> }) => {
-  const [scrolledIndex, setScrolledIndex] = useState(0);
-  const index = Math.min(scrolledIndex, photos.length - 1);
+  const [scrolledPage, setScrolledPage] = useState(0);
+  const pageCount = Math.ceil(photos.length / PHOTOS_PER_PAGE);
+  const page = Math.min(scrolledPage, pageCount - 1);
+  const firstShown = Math.min(page * PHOTOS_PER_PAGE, photos.length - PHOTOS_PER_PAGE);
   const first = photos[0]!;
-  const ratio = Math.min(4 / 3, Math.max(4 / 5, first.width / first.height));
-  const go = (to: number) => scrollerRef.current?.scrollTo({ left: to * scrollerRef.current.clientWidth, behavior: smoothScroll() });
+  const ratio = Math.min(1, Math.max(3 / 4, first.width / first.height));
+  const go = (to: number) => scrollToPhoto(scrollerRef.current, to * PHOTOS_PER_PAGE, smoothScroll());
   return (
     <div role="group" aria-label={`사진 ${photos.length}장`} data-swiper className="mt-3">
       <div className="relative overflow-hidden rounded-2xl">
         <div
           ref={scrollerRef}
-          onScroll={({ currentTarget }) => setScrolledIndex(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))}
-          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onScroll={({ currentTarget: { scrollLeft, clientWidth, scrollWidth } }) =>
+            // 사진이 홀수면 마지막 쪽은 반만 넘어가서, 줄 끝에 닿았는지로 가린다.
+            setScrolledPage(scrollLeft + clientWidth >= scrollWidth - 1 ? pageCount - 1 : Math.round(scrollLeft / (clientWidth + PHOTO_GAP)))
+          }
+          className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {photos.map((photo, order) => (
             <button
@@ -51,37 +65,41 @@ const PhotoSwiper = ({ photos, onOpen, scrollerRef }: { photos: IPhoto[]; onOpen
               type="button"
               aria-label={`사진 ${order + 1} 크게 보기`}
               onClick={() => onOpen(order)}
-              className="w-full shrink-0 snap-center snap-always bg-line"
+              className={cx("w-[calc((100%-0.375rem)/2)] shrink-0 bg-line", order % PHOTOS_PER_PAGE === 0 && "snap-start snap-always")}
               style={{ aspectRatio: ratio }}
             >
-              <img src={photo.thumbUrl} srcSet={srcSetOf(photo)} sizes="(min-width: 640px) 22rem, 90vw" alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+              <img src={photo.thumbUrl} srcSet={srcSetOf(photo)} sizes="(min-width: 640px) 11rem, 45vw" alt="" loading="lazy" draggable={false} className="size-full object-cover" />
             </button>
           ))}
         </div>
-        <span aria-hidden className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/45 px-2 py-0.5 font-sans text-[11px] text-white tabular-nums">
-          {index + 1} / {photos.length}
-        </span>
-        {index > 0 && (
-          <button type="button" aria-label="이전 사진" onClick={() => go(index - 1)} className={cx(SWIPER_ARROW, "left-2")}>
+        {pageCount > 1 && (
+          <span aria-hidden className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/45 px-2 py-0.5 font-sans text-[11px] text-white tabular-nums">
+            {firstShown + 1}-{firstShown + PHOTOS_PER_PAGE} / {photos.length}
+          </span>
+        )}
+        {page > 0 && (
+          <button type="button" aria-label="이전 사진" onClick={() => go(page - 1)} className={cx(SWIPER_ARROW, "left-2")}>
             <ChevronIcon direction="left" />
           </button>
         )}
-        {index < photos.length - 1 && (
-          <button type="button" aria-label="다음 사진" onClick={() => go(index + 1)} className={cx(SWIPER_ARROW, "right-2")}>
+        {page < pageCount - 1 && (
+          <button type="button" aria-label="다음 사진" onClick={() => go(page + 1)} className={cx(SWIPER_ARROW, "right-2")}>
             <ChevronIcon direction="right" />
           </button>
         )}
       </div>
-      <div aria-hidden className="mt-2 flex justify-center gap-1.5">
-        {photos.map((photo, order) => (
-          <span key={photo.id} className={cx("size-1.5 rounded-full transition-colors", order === index ? "bg-ink/70" : "bg-ink/20")} />
-        ))}
-      </div>
+      {pageCount > 1 && (
+        <div aria-hidden className="mt-2 flex justify-center gap-1.5">
+          {Array.from({ length: pageCount }, (_, order) => (
+            <span key={order} className={cx("size-1.5 rounded-full transition-colors", order === page ? "bg-ink/70" : "bg-ink/20")} />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
 
-/** 한 장이면 원래 비율로, 여러 장이면 옆으로 넘기는 줄로 보여 준다. 누르면 크게 연다 */
+/** 한 장이면 원래 비율로, 여러 장이면 두 장씩 옆으로 넘기는 줄로 보여 준다. 누르면 크게 연다 */
 export const EntryPhotos = ({ photos }: { photos: IPhoto[] }) => {
   const [openedIndex, setOpenedIndex] = useState<number>();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -103,7 +121,7 @@ export const EntryPhotos = ({ photos }: { photos: IPhoto[] }) => {
           onIndexChange={next => {
             setOpenedIndex(next);
             // 닫았을 때 크게 보던 사진이 그대로 보이게 뒤의 줄도 넘겨 둔다.
-            scrollerRef.current?.scrollTo({ left: next * scrollerRef.current.clientWidth });
+            scrollToPhoto(scrollerRef.current, next);
           }}
           onClose={() => setOpenedIndex(undefined)}
         />
