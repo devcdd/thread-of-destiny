@@ -2,14 +2,14 @@ import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
 import { Button, CheckIcon, cx, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character } from "./Character";
-import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, type IHome } from "@/features/pet/home";
+import { applyHomeItem, FURNITURE_LABELS, FURNITURE_ZONES, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
+import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon, VaseIcon } from "./PetIcons";
 import { EarnPointsHint } from "./EarnPointsHint";
 import { FloatingBar } from "./FloatingBar";
 import { Scenery } from "./Scenery";
-import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf } from "@/features/pet/wardrobe";
+import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf, type IShopTab } from "@/features/pet/wardrobe";
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   모자: CapIcon,
@@ -21,12 +21,13 @@ const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = 
   바닥: FloorIcon,
   커튼: CurtainIcon,
   가구: LampIcon,
+  오브제: VaseIcon,
 };
 
-const GROUPS = [
+const GROUPS: { key: "wear" | "home"; label: string; tabs: IShopTab[] }[] = [
   { key: "wear", label: "옷", tabs: WEAR_TABS },
   { key: "home", label: "집", tabs: HOME_TABS },
-] as const;
+];
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -96,6 +97,10 @@ export const ShopPanel = ({
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
   const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const items = tab ? shop.filter(item => tab.slots.includes(splitItem(item.id).slot)) : [];
+  // 같은 자리에는 하나만 놓여서 가구는 자리별로 묶어 보여 준다.
+  const sections = (
+    tab?.zones?.map(zone => ({ title: ZONE_LABELS[zone], items: items.filter(item => FURNITURE_ZONES[splitItem(item.id).part] === zone) })) ?? [{ title: undefined, items }]
+  ).filter(section => section.items.length > 0);
   const picked = shop.filter(item => picks.includes(item.id));
   const total = picked.reduce((sum, item) => sum + item.price, 0);
   const canBuy = picked.every(item => !owned.has(item.id));
@@ -183,52 +188,56 @@ export const ShopPanel = ({
         </div>
       )}
 
-      {items.length > 0 && (
-        <ul className="mt-3 grid grid-cols-3 gap-2">
-          {items.map(item => {
-            const isPicked = picks.includes(item.id);
-            const isOwned = owned.has(item.id);
-            const isGiftOnly = isOwned && !giftOwned.has(item.id);
-            return (
-              <li key={item.id}>
-                {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 내 캐릭터의 외형에 없으면 선물만 할 수 있다. */}
-                <button
-                  type="button"
-                  aria-pressed={isPicked}
-                  disabled={isOwned && !isGiftOnly}
-                  onClick={() => onToggle(item.id)}
-                  className={cx(
-                    "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
-                    isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
-                  )}
-                >
-                  <ItemThumb item={item} spec={isGiftOnly ? giftLook.spec : spec} home={isGiftOnly ? giftLook.home : home} />
-                  <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
-                  <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
-                    {isGiftOnly ? (
-                      "내 캐릭터용 선물"
-                    ) : worn.has(item.id) ? (
-                      isHomeSlot(splitItem(item.id).slot) ? "놓여 있음" : "입고 있음"
-                    ) : isOwned ? (
-                      "갖고 있음"
-                    ) : (
-                      <>
-                        <YarnIcon className="size-3.5" />
-                        {formatNumber(item.price)}
-                      </>
+      {tab?.zones && <p className="mt-3 px-0.5 text-[0.8rem] text-muted">같은 자리에는 하나만 놓을 수 있어요</p>}
+      {sections.map(section => (
+        <section key={section.title ?? "all"} aria-label={section.title} className="mt-3">
+          {section.title && <h3 className="mb-1.5 px-0.5 text-[0.85rem] font-bold">{section.title}</h3>}
+          <ul className="grid grid-cols-3 gap-2">
+            {section.items.map(item => {
+              const isPicked = picks.includes(item.id);
+              const isOwned = owned.has(item.id);
+              const isGiftOnly = isOwned && !giftOwned.has(item.id);
+              return (
+                <li key={item.id}>
+                  {/* 이미 산 것은 다시 사지 못한다. 입히는 것은 외형이나 집 꾸미기에서 하고, 내 캐릭터의 외형에 없으면 선물만 할 수 있다. */}
+                  <button
+                    type="button"
+                    aria-pressed={isPicked}
+                    disabled={isOwned && !isGiftOnly}
+                    onClick={() => onToggle(item.id)}
+                    className={cx(
+                      "relative flex w-full flex-col items-center rounded-2xl border bg-paper px-1 pt-1 pb-2 active:scale-95 disabled:pointer-events-none disabled:opacity-45",
+                      isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
                     )}
-                  </span>
-                  {isPicked && (
-                    <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
-                      <CheckIcon className="size-3.5" />
+                  >
+                    <ItemThumb item={item} spec={isGiftOnly ? giftLook.spec : spec} home={isGiftOnly ? giftLook.home : home} />
+                    <span className="mt-0.5 text-[0.85rem] font-bold whitespace-nowrap">{itemLabelOf(item.id)}</span>
+                    <span className="flex h-5 items-center gap-0.5 text-[0.78rem] text-muted tabular-nums">
+                      {isGiftOnly ? (
+                        "내 캐릭터용 선물"
+                      ) : worn.has(item.id) ? (
+                        isHomeSlot(splitItem(item.id).slot) ? "놓여 있음" : "입고 있음"
+                      ) : isOwned ? (
+                        "갖고 있음"
+                      ) : (
+                        <>
+                          <YarnIcon className="size-3.5" />
+                          {formatNumber(item.price)}
+                        </>
+                      )}
                     </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    {isPicked && (
+                      <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[0.7rem] font-bold text-paper">
+                        <CheckIcon className="size-3.5" />
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
 
       {picked.length > 0 && (
         <FloatingBar
@@ -347,11 +356,11 @@ const THUMB_CROP: Record<string, string> = { glasses: "36 18 128 154", top: "13 
 export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
   const { slot, part } = splitItem(item.id);
   if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain crop={THUMB_CROP[slot]} />;
-  // 가구는 그 가구만 놓인 방으로, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
+  // 가구는 그 가구만 놓인 자리를 크게, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
   const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
   return (
     <span className="flex items-center overflow-hidden rounded-xl" style={{ height: Math.round((size * 101) / 84) }}>
-      <Scenery home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
+      <Scenery home={preview} focus={slot === "home" ? part : undefined} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
     </span>
   );
 };

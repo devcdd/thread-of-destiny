@@ -1,11 +1,21 @@
 import { useState, type ReactNode } from "react";
 import { cx } from "@/shared/ui/ui";
-import { applyHomeItem, HOME_LABELS, type IHome, type THomeSlot } from "@/features/pet/home";
+import { applyHomeItem, FURNITURE_TAB_ZONES, FURNITURE_ZONES, HOME_LABELS, OBJET_TAB_ZONES, ZONE_LABELS, type IHome, type TFurnitureZone, type THomeSlot } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
-import { CurtainIcon, FloorIcon, LampIcon, RollerIcon } from "./PetIcons";
+import { CurtainIcon, FloorIcon, LampIcon, RollerIcon, VaseIcon } from "./PetIcons";
 import { Scenery } from "./Scenery";
 
-const TABS: { label: string; icon: (props: { className?: string }) => ReactNode; fields: { slot: THomeSlot; label: string }[] }[] = [
+interface IField {
+  slot: THomeSlot;
+  label: string;
+  /** 가구는 놓는 자리별로 묶어 보여 준다 */
+  zone?: TFurnitureZone;
+}
+
+const ZONE_HINT = "여러 개 놓을 수 있어요. 같은 자리에는 하나만 놓여요";
+const zoneFieldsOf = (zones: TFurnitureZone[]): IField[] => zones.map(zone => ({ slot: "home", label: ZONE_LABELS[zone], zone }));
+
+const TABS: { label: string; icon: (props: { className?: string }) => ReactNode; fields: IField[]; hint?: string }[] = [
   {
     label: "벽지",
     icon: RollerIcon,
@@ -16,7 +26,8 @@ const TABS: { label: string; icon: (props: { className?: string }) => ReactNode;
   },
   { label: "바닥", icon: FloorIcon, fields: [{ slot: "floor", label: "바닥" }] },
   { label: "커튼", icon: CurtainIcon, fields: [{ slot: "curtain", label: "커튼" }] },
-  { label: "가구", icon: LampIcon, fields: [{ slot: "home", label: "가구는 여러 개 놓을 수 있어요. 자리가 겹치는 가구는 하나만 놓여요" }] },
+  { label: "가구", icon: LampIcon, fields: zoneFieldsOf(FURNITURE_TAB_ZONES), hint: ZONE_HINT },
+  { label: "오브제", icon: VaseIcon, fields: zoneFieldsOf(OBJET_TAB_ZONES), hint: ZONE_HINT },
 ];
 
 /**
@@ -33,7 +44,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
   };
   const isOn = (slot: THomeSlot, part: string) => (slot === "home" ? home.furniture.includes(part) : home[slot] === part);
   const fields = current.fields
-    .map(field => ({ ...field, parts: Object.entries(HOME_LABELS[field.slot]).filter(([part]) => canUse(`${field.slot}:${part}`)) }))
+    .map(field => ({ ...field, parts: Object.entries(HOME_LABELS[field.slot]).filter(([part]) => canUse(`${field.slot}:${part}`) && (!field.zone || FURNITURE_ZONES[part] === field.zone)) }))
     .filter(field => field.parts.length > 0);
 
   return (
@@ -47,13 +58,14 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
       </div>
       <div className="mt-2 min-h-56">
         {fields.length === 0 && <p className="py-16 text-center text-[0.85rem] text-muted">아직 가진 것이 없어요</p>}
-        {fields.map(({ slot, label, parts }) => (
-          <div key={slot} className="mt-3 first:mt-0">
+        {current.hint && fields.length > 0 && <p className="mb-2 px-0.5 text-[0.8rem] text-muted">{current.hint}</p>}
+        {fields.map(({ slot, label, zone, parts }) => (
+          <div key={zone ?? slot} className="mt-3 first:mt-0">
             <p className="mb-1.5 px-0.5 text-[0.8rem] text-muted">{label}</p>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
               {parts.map(([part, name]) => {
                 const on = isOn(slot, part);
-                // 가구는 그 가구만 놓인 방으로, 나머지는 지금 방에 바꿔 본 모습으로 보여 준다.
+                // 가구는 그 가구만 놓인 자리를 크게, 나머지는 지금 방에 바꿔 본 모습으로 보여 준다.
                 const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
                 return (
                   <button
@@ -68,7 +80,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
                     )}
                   >
                     <span className="flex h-[70px] w-full items-center justify-center overflow-hidden rounded-xl">
-                      <Scenery home={preview} width={76} className="pointer-events-none" />
+                      <Scenery home={preview} focus={slot === "home" ? part : undefined} width={76} className="pointer-events-none" />
                     </span>
                     <span className={cx("mt-0.5 w-full truncate text-center text-[0.75rem]", on && "font-bold")}>{name}</span>
                   </button>

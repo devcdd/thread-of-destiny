@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { ZONE_FURNITURE_ART } from "./furnitureArt";
-import { CURTAINS, DEFAULT_HOME, FLOORS, FURNITURE_ZONES, WALLS, type IHome, type TFloorMaterial, type TFurnitureZone } from "@/features/pet/home";
+import { OBJET_ART } from "./objetArt";
+import { CURTAINS, DEFAULT_HOME, FLOORS, FURNITURE_ZONES, inDrawOrder, WALLS, type IHome, type TFloorMaterial, type TFurnitureZone } from "@/features/pet/home";
 import type { IWeather } from "@/features/map/api";
 
 const INK = "#2d2b28";
@@ -13,14 +14,16 @@ export const RIGHT = 360 + BLEED_X;
 
 /**
  * 연인 키우기 방의 작은 미리보기. 상점과 집 꾸미기의 칸에 쓴다. 살아 움직이는 방은 stageRoom이 여기 그림을 읽어 canvas에 그린다.
- * 캐릭터와 같은 흔들림 필터를 걸어서 선이 삐뚤빼뚤하게 보인다
+ * 캐릭터와 같은 흔들림 필터를 걸어서 선이 삐뚤빼뚤하게 보인다. focus에 가구 이름을 주면 그 가구가 놓이는 자리만 크게 보여 준다
  */
-export const Scenery = ({ home = DEFAULT_HOME, width = 360, className }: { home?: IHome; width?: number; className?: string }) => {
+export const Scenery = ({ home = DEFAULT_HOME, width = 360, focus, className }: { home?: IHome; width?: number; focus?: string; className?: string }) => {
   const id = `scene${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const sky = skyOf(false);
+  const crop = focus ? cropOf(focus) : undefined;
+  const [x, y, w, h] = crop ?? [-10, -10, 380, 350];
   return (
     <svg
-      viewBox="0 0 360 330"
+      viewBox={crop ? crop.join(" ") : "0 0 360 330"}
       width={width}
       height={Math.round((width * 330) / 360)}
       className={className}
@@ -33,7 +36,7 @@ export const Scenery = ({ home = DEFAULT_HOME, width = 360, className }: { home?
     >
       <defs>
         {/* 벽은 그림 바깥까지 이어지므로 보이는 자리만 흔든다. */}
-        <filter id={id} filterUnits="userSpaceOnUse" x="-10" y="-10" width="380" height="350">
+        <filter id={id} filterUnits="userSpaceOnUse" x={x} y={y} width={w} height={h}>
           <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves={2} seed={7} result="n" />
           <feDisplacementMap in="SourceGraphic" in2="n" scale={3.4} xChannelSelector="R" yChannelSelector="G" />
         </filter>
@@ -50,6 +53,25 @@ export const Scenery = ({ home = DEFAULT_HOME, width = 360, className }: { home?
     </svg>
   );
 };
+
+// 자리마다 가구가 다 들어오는 만큼만 보인다. 가로세로 비율은 방 전체 그림과 같다.
+const ZONE_CROPS: Record<TFurnitureZone, readonly [number, number, number, number]> = {
+  sill: [61, 97, 72, 66],
+  under: [58, 172, 88, 80.7],
+  wall: [148, 40, 108, 99],
+  art: [247, 40, 90, 82.5],
+  ceiling: [146, -21, 116, 106.3],
+  corner: [286, -8, 108, 99],
+  stand: [-27, 97, 134, 122.8],
+  shelf: [206, 105, 124, 113.7],
+  green: [257, 106, 122, 111.8],
+  rug: [80, 156, 200, 183.3],
+  left: [-24, 166, 160, 146.7],
+  right: [220, 166, 160, 146.7],
+};
+/** 방 너비만큼 길게 매달려서 자리만 잘라 보면 일부만 보이는 것 */
+const WIDE = new Set(["garland", "lights"]);
+const cropOf = (name: string) => (WIDE.has(name) ? undefined : ZONE_CROPS[FURNITURE_ZONES[name]!]);
 
 /** 바닥 재질마다 다른 선. 방 안쪽으로 갈수록 좁아지게 그어서 바닥이 누워 보인다 */
 const floorLinesOf = (material: TFloorMaterial, y: number) => {
@@ -204,8 +226,8 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
   return null;
 };
 
-/** 가구 하나씩. 자리가 정해져 있어서 여러 개를 놓아도 겹치지 않는다 */
-export const FURNITURE: Record<string, ReactNode> = {
+/** 처음부터 있던 가구 다섯 개. 벽과 바닥 경계를 올리기 전 좌표라 ROOM_LIFT만큼 올려서 그린다 */
+const FURNITURE: Record<string, ReactNode> = {
   frame: (
     <>
       <path d="M262 74 C282 72 304 72 322 75 C324 92 323 108 321 122 C302 124 282 124 263 122 C261 106 261 90 262 74 Z" fill="#fff6ec" />
@@ -240,20 +262,17 @@ export const FURNITURE: Record<string, ReactNode> = {
 
 export const ROOM_LIFT = 18;
 
-const isFloorZone = (zone: TFurnitureZone) => zone === "left" || zone === "right";
+/** 제자리에 놓인 가구 그림. 모르는 이름이면 undefined다 */
+export const furnitureArtOf = (name: string): ReactNode | undefined =>
+  FURNITURE[name] ? <g transform={`translate(0 ${-ROOM_LIFT})`}>{FURNITURE[name]}</g> : (ZONE_FURNITURE_ART[name] ?? OBJET_ART[name]);
 
-/** 자리가 정해진 가구. 벽 가구는 창문 옆에, 바닥 가구는 처음부터 있던 가구 앞에, 천장 가구는 맨 앞에 그린다 */
-const ZoneFurniture = ({ furniture, layer }: { furniture: string[]; layer: "wall" | "floor" | "ceiling" }) => (
+/** 그 자리에 놓인 가구만 그린다 */
+const Placed = ({ furniture, zones }: { furniture: string[]; zones: TFurnitureZone[] }) => (
   <>
-    {furniture
-      .filter(name => {
-        const zone = FURNITURE_ZONES[name];
-        if (!zone) return false;
-        if (layer === "floor") return isFloorZone(zone);
-        return layer === "wall" ? zone === "wall" : zone === "ceiling" || zone === "corner";
-      })
+    {inDrawOrder(furniture)
+      .filter(name => zones.includes(FURNITURE_ZONES[name]!))
       .map(name => (
-        <g key={name}>{ZONE_FURNITURE_ART[name]}</g>
+        <g key={name}>{furnitureArtOf(name)}</g>
       ))}
   </>
 );
@@ -270,20 +289,10 @@ export const Wall = ({ home }: { home: IHome }) => (
 const RoomFront = ({ home }: { home: IHome }) => (
   <>
     <WindowFrame curtain={CURTAINS[home.curtain].color} />
-    <ZoneFurniture furniture={home.furniture} layer="wall" />
-    {/* 캐릭터를 올린 만큼 벽과 바닥 경계와 가구도 같이 올려서, 가구가 캐릭터 발보다 너무 아래로 보이지 않게 한다. */}
-    <g transform={`translate(0 ${-ROOM_LIFT})`}>
-      {home.furniture.includes("frame") && FURNITURE.frame}
-      {home.furniture.includes("shelf") && FURNITURE.shelf}
-    </g>
+    <Placed furniture={home.furniture} zones={["wall", "art", "sill"]} />
+    {/* 캐릭터를 올린 만큼 벽과 바닥 경계도 같이 올려서, 가구가 캐릭터 발보다 너무 아래로 보이지 않게 한다. */}
     <Floor y={224 - ROOM_LIFT} {...FLOORS[home.floor]} />
-    <g transform={`translate(0 ${-ROOM_LIFT})`}>
-      {home.furniture.includes("rug") && FURNITURE.rug}
-      {home.furniture.includes("lamp") && FURNITURE.lamp}
-      {home.furniture.includes("plant") && FURNITURE.plant}
-    </g>
-    <ZoneFurniture furniture={home.furniture} layer="floor" />
-    <ZoneFurniture furniture={home.furniture} layer="ceiling" />
+    <Placed furniture={home.furniture} zones={["rug", "stand", "shelf", "green", "under", "left", "right", "ceiling", "corner"]} />
   </>
 );
 

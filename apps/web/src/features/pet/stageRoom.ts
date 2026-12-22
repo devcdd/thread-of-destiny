@@ -1,9 +1,8 @@
 import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
-import { ZONE_FURNITURE_ART } from "./components/furnitureArt";
-import { Floor, FURNITURE, GLASS, ROOM_LIFT, skyOf, Wall, WindowFrame, WindowGlass } from "./components/Scenery";
-import { springTo, type ISpot, type ISpring, type IWorld } from "./actor";
-import { CURTAINS, FLOORS, FURNITURE_ZONES, isSameHome, type IHome } from "./home";
+import { Floor, furnitureArtOf, GLASS, ROOM_LIFT, skyOf, Wall, WindowFrame, WindowGlass } from "./components/Scenery";
+import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
+import { CURTAINS, FLOORS, FURNITURE_ZONES, inDrawOrder, isSameHome, type IHome, type TFurnitureZone } from "./home";
 import { boxOf, drawInks, inkOfNode, inkOfSvg, pathOf, type IBox, type IInk } from "./ink";
 
 /** 창밖에 보일 하늘 */
@@ -46,14 +45,20 @@ const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) =>
 
 const stamp = (ctx: CanvasRenderingContext2D, sprite: ISprite) => ctx.drawImage(sprite.image, sprite.left, sprite.top, sprite.width, sprite.height);
 
-type TLayer = "wall" | "low" | "rug" | "back" | "floor" | "ceiling";
+type TLayer = "wall" | "rug" | "back" | "floor" | "ceiling";
+
+/** 그림에서 따로 움직이는 조각. 물고기, 촛불, 시계추 같은 것이다 */
+interface IMovingPart {
+  part: string;
+  inks: IInk[];
+  box: IBox;
+}
 
 interface IItem {
   name: string;
   layer: TLayer;
   sprite: ISprite;
-  /** 그림에서 따로 움직이는 조각. 시곗바늘, 물고기, 고양이 꼬리다 */
-  moving: IInk[];
+  moving: IMovingPart[];
   box: IBox;
   /** 걸려 있는 것은 위, 바닥에 놓인 것은 아래가 고정되어 흔들린다 */
   pivotX: number;
@@ -68,37 +73,194 @@ interface IItem {
   playing: number;
 }
 
-const BASE_LAYERS: Record<string, TLayer> = { frame: "low", shelf: "low", rug: "rug", lamp: "back", plant: "back" };
-const BASE_HUNG = new Set(["frame"]);
-const ZONE_LAYERS = { wall: "wall", ceiling: "ceiling", corner: "ceiling", left: "floor", right: "floor" } as const;
+const ZONE_LAYERS: Record<TFurnitureZone, TLayer> = {
+  wall: "wall",
+  art: "wall",
+  sill: "wall",
+  rug: "rug",
+  stand: "back",
+  shelf: "back",
+  green: "back",
+  under: "back",
+  left: "floor",
+  right: "floor",
+  ceiling: "ceiling",
+  corner: "ceiling",
+};
+const HUNG_ZONES = new Set<TFurnitureZone>(["wall", "art", "ceiling", "corner"]);
 /** 바닥 가구의 밑변. 캐릭터가 이보다 뒤에 서면 가구에 가린다 */
 const FLOOR_BASE = 300;
-const MOVING_PARTS = new Set(["hands", "fish", "tail", "steam"]);
 
-const LIGHTS: Record<string, { x: number; y: number; r: number }[]> = {
+/** 시계마다 바늘이 도는 가운데와 시침, 분침 길이 */
+const CLOCKS: Record<string, readonly [x: number, y: number, hour: number, minute: number]> = {
+  clock: [202, 90, 8, 13],
+  cuckoo: [292, 83, 4, 6.6],
+  longclock: [268, 143, 4.4, 7.4],
+};
+
+type TMotion = (ctx: CanvasRenderingContext2D, box: IBox, time: number, isPlaying: boolean) => void;
+
+const turnAt = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) => {
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.translate(-x, -y);
+};
+const middleOf = (box: IBox) => (box.left + box.right) / 2;
+
+/** 촛불마다 박자를 달리해서 여럿이 한꺼번에 일렁이지 않게 한다 */
+const flicker =
+  (phase: number): TMotion =>
+  (ctx, box, time) => {
+    const x = middleOf(box);
+    ctx.translate(x, box.bottom);
+    ctx.rotate(Math.sin(time * 5.1 + phase) * 0.07);
+    ctx.scale(1 + Math.sin(time * 8.3 + phase * 2) * 0.05, 1 + Math.sin(time * 6.7 + phase) * 0.13);
+    ctx.translate(-x, -box.bottom);
+  };
+
+/** data-part마다 움직이는 방법. 여기 없는 조각은 움직이지 않는 그림에 같이 굽는다 */
+const MOTIONS: Record<string, TMotion> = {
+  // 바늘은 그림 대신 지금 시각으로 직접 긋는다.
+  hands: () => {},
+  fish: (ctx, _box, time, isPlaying) => {
+    const speed = isPlaying ? 3.4 : 0.9;
+    ctx.translate(54 + Math.sin(time * speed) * 9, 246 + Math.sin(time * speed * 2.3) * 2.4 - (isPlaying ? 5 : 0));
+    ctx.scale(Math.cos(time * speed) >= 0 ? 1 : -1, 1);
+    ctx.translate(-52, -246);
+  },
+  tail: (ctx, _box, time, isPlaying) => turnAt(ctx, 322, 286, Math.sin(time * (isPlaying ? 9 : 1.6)) * 0.16),
+  steam: (ctx, _box, time) => {
+    ctx.globalAlpha = 0.6;
+    ctx.translate(Math.sin(time * 2) * 1.6, -((time * 5) % 5));
+  },
+  flame: flicker(0),
+  "flame-b": flicker(1.7),
+  "flame-c": flicker(3.1),
+  "flame-d": flicker(4.6),
+  pendulum: (ctx, box, time) => turnAt(ctx, middleOf(box), box.top, Math.sin(time * 3.1) * 0.12),
+  sway: (ctx, box, time, isPlaying) => turnAt(ctx, middleOf(box), box.top, Math.sin(time * (isPlaying ? 4.4 : 1.1)) * (isPlaying ? 0.13 : 0.045)),
+  blob: (ctx, box, time) => {
+    ctx.translate(middleOf(box), box.bottom);
+    ctx.scale(1 + Math.sin(time * 1.3) * 0.1, 1 - Math.sin(time * 0.9) * 0.13);
+    ctx.translate(-middleOf(box), -box.bottom);
+  },
+  snow: (ctx, _box, time, isPlaying) => ctx.translate(Math.sin(time * (isPlaying ? 7 : 0.9)) * (isPlaying ? 2.6 : 1.4), Math.sin(time * (isPlaying ? 9.4 : 0.6)) * (isPlaying ? 3 : 1.6)),
+  spin: (ctx, _box, time, isPlaying) => ctx.translate(Math.sin(time * (isPlaying ? 2.6 : 0.6)) * 3.4, -Math.abs(Math.sin(time * (isPlaying ? 5.2 : 1.2))) * 1.8),
+  paw: (ctx, box, time, isPlaying) => turnAt(ctx, box.left + 4, box.bottom, Math.sin(time * (isPlaying ? 9 : 2.2)) * 0.13),
+  wag: (ctx, box, time, isPlaying) => turnAt(ctx, box.left, box.bottom, Math.sin(time * (isPlaying ? 13 : 2.4)) * (isPlaying ? 0.24 : 0.12)),
+  twinkle: (ctx, _box, time) => {
+    ctx.globalAlpha = 0.35 + Math.abs(Math.sin(time * 1.8)) * 0.65;
+  },
+  blink: (ctx, _box, time, isPlaying) => {
+    ctx.globalAlpha = Math.sin(time * (isPlaying ? 9 : 2.4)) > -0.5 ? 1 : 0.35;
+  },
+  bird: (ctx, box, time, isPlaying) => {
+    if (isPlaying) ctx.translate(Math.sin(time * 4) * 3, -Math.abs(Math.sin(time * 8)) * 4);
+    else turnAt(ctx, middleOf(box), box.bottom, Math.sin(time * 1.4) * 0.06);
+  },
+  pop: (ctx, _box, time, isPlaying) => ctx.translate(0, isPlaying ? -Math.abs(Math.sin(time * 9)) * 7 + 3 : 0),
+};
+/** 몸통 뒤에 붙어서 몸통보다 먼저 그리는 조각 */
+const BEHIND = new Set(["tail", "wag", "paw", "bird"]);
+
+interface ILight {
+  x: number;
+  y: number;
+  r: number;
+  /** 빛 색(rgb). 없으면 전구색이다 */
+  tint?: string;
+}
+const PINK = "255, 140, 178";
+const BLUE = "140, 190, 255";
+
+const LIGHTS: Record<string, ILight[]> = {
   lamp: [{ x: 40, y: 128, r: 86 }],
   pendant: [{ x: 204, y: 42, r: 120 }],
   moon: [{ x: 56, y: 237, r: 78 }],
   lights: [31, 61, 91, 150, 180, 211, 269, 299, 329].map(x => ({ x, y: 33, r: 26 })),
   tree: [{ x: 42, y: 278, r: 22 }, { x: 60, y: 281, r: 22 }, { x: 76, y: 276, r: 22 }, { x: 48, y: 250, r: 22 }, { x: 66, y: 249, r: 22 }, { x: 56, y: 176, r: 34 }],
+  mushroom: [{ x: 97, y: 124, r: 54 }, { x: 97, y: 138, r: 22 }],
+  lava: [{ x: 97, y: 125, r: 44, tint: PINK }, { x: 97, y: 126, r: 20 }],
+  candles: [{ x: 84, y: 111, r: 24 }, { x: 97, y: 121, r: 24 }, { x: 110, y: 128, r: 24 }],
+  goose: [{ x: 102, y: 218, r: 60 }, { x: 98, y: 224, r: 30 }, { x: 116, y: 192, r: 18 }],
+  heater: [{ x: 102, y: 213, r: 54 }],
+  neon: [{ x: 292, y: 76, r: 66, tint: PINK }, { x: 292, y: 76, r: 36, tint: PINK }],
+  disco: [
+    { x: 204, y: 31, r: 48 }, { x: 150, y: 74, r: 20, tint: PINK }, { x: 178, y: 104, r: 16 }, { x: 236, y: 88, r: 20, tint: BLUE }, { x: 266, y: 128, r: 18, tint: PINK },
+    { x: 118, y: 34, r: 18, tint: BLUE }, { x: 294, y: 26, r: 18 }, { x: 96, y: 262, r: 18, tint: PINK }, { x: 258, y: 254, r: 18, tint: BLUE },
+  ],
+  paperlamp: [{ x: 204, y: 31, r: 116 }, { x: 204, y: 30, r: 42 }],
+  chandelier: [{ x: 171, y: 9, r: 40 }, { x: 187, y: 6, r: 40 }, { x: 221, y: 6, r: 40 }, { x: 237, y: 9, r: 40 }],
+  petallamp: [{ x: 204, y: 47, r: 112 }, { x: 204, y: 45, r: 26 }],
+  washi: [{ x: 40, y: 164, r: 84 }, { x: 40, y: 136, r: 30 }, { x: 40, y: 164, r: 30 }, { x: 40, y: 192, r: 30 }],
+  kokeshi: [{ x: 40, y: 137, r: 66 }, { x: 40, y: 137, r: 28 }],
+  tuliplamp: [{ x: 40, y: 130, r: 52 }, { x: 25, y: 148, r: 34 }, { x: 56, y: 160, r: 34 }],
+  vanity: [{ x: 34, y: 236, r: 30 }, { x: 56, y: 208, r: 34 }, { x: 78, y: 236, r: 30 }],
+  fireplace: [{ x: 300, y: 282, r: 74 }],
+};
+/** 불꽃이 있는 것. 낮에도 켜져 있고, 끄면 불꽃까지 사라진다 */
+const BURNING = new Set(["candles", "heater", "chandelier", "fireplace"]);
+/** 불빛이 반짝이는 조명. 나머지는 거의 일정하게 빛난다 */
+const TWINKLING = new Set(["tree", "lights", "candles", "heater", "disco", "chandelier", "fireplace"]);
+/** 누르면 연주하고, 그동안 캐릭터가 춤춘다 */
+const MUSIC = new Set(["turntable", "guitar", "musicbox", "cassette", "piano", "drums"]);
+const MUSIC_SECONDS = 9;
+/** 누르면 잠깐 신나게 움직이는 시간(초) */
+const PLAY_SECONDS: Record<string, number> = {
+  fishbowl: 2.4,
+  cat: 1.6,
+  dachshund: 1.8,
+  luckycat: 2,
+  snowglobe: 2.6,
+  birdcage: 1.8,
+  popcorn: 2.2,
+  mobile: 2.4,
+  dreamcatcher: 2.4,
+  windchime: 2.4,
+  retrotv: 1.6,
+  arcade: 1.8,
+};
+/** 앉거나 안을 만큼 푹신해서 더 깊이 눌리는 것 */
+const SOFT = new Set(["beanbag", "sofa", "teddy", "armchair"]);
+/** 누르면 튀어나오는 것. 여기 없으면 반짝이다 */
+const REPLIES: Partial<Record<TMark, string[]>> = {
+  heart: ["cat", "teddy", "calendar", "frame", "photos", "sofa", "balloons", "dachshund", "luckycat", "bigbear", "quilt", "map", "balloondog", "lpframe", "glassdome", "bouquet", "armchair", "fridge", "retrotv"],
+  leaf: ["plant", "hanging", "monstera", "olive", "bigcactus", "cacti", "pampas"],
+  flower: ["tulips", "berryvase", "giantflower"],
+  note: ["clock", "cuckoo", "longclock", "windchime", "birdcage", "lpbox"],
+  star: ["telescope", "moons", "starfall", "arcade", "dart", "cranes", "board"],
+  crumb: ["popcorn", "vending", "cafecart", "gumball"],
+};
+const REPLY_OF = Object.fromEntries(Object.entries(REPLIES).flatMap(([mark, names]) => names.map(name => [name, mark as TMark])));
+/** 둘 이상을 양옆으로 흩뿌리는 것 */
+const SCATTERED = new Set<TMark>(["leaf", "flower", "crumb"]);
+/** 캐릭터가 올라앉는 가구 */
+const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
+  beanbag: { x: 56, ground: 303, seat: 5, faces: 1 },
+  armchair: { x: 56, ground: 303, seat: 6, faces: 1 },
+  sofa: { x: 274, ground: 303, seat: 4, faces: -1 },
 };
 
 const buildItem = (name: string, ratio: number): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
-  const node = zone ? ZONE_FURNITURE_ART[name] : FURNITURE[name];
-  if (!node) return undefined;
-  const lifted = zone ? node : createElement("g", { transform: `translate(0 ${-ROOM_LIFT})` }, node);
-  const inks = inkOfNode(lifted, { width: ROOM_WIDTH, seed: 7, wobble: 1.4 });
-  const still = inks.filter(ink => !MOVING_PARTS.has(ink.part));
-  const box = boxOf(still);
-  const layer = zone ? ZONE_LAYERS[zone] : (BASE_LAYERS[name] ?? "back");
-  const isHung = zone ? zone === "wall" || zone === "ceiling" || zone === "corner" : BASE_HUNG.has(name);
+  const node = furnitureArtOf(name);
+  if (!zone || !node) return undefined;
+  const inks = inkOfNode(node, { width: ROOM_WIDTH, seed: 7, wobble: 1.4 });
+  // 불빛 번짐은 drawLights가 켜졌을 때만 그린다.
+  const still = inks.filter(ink => !MOTIONS[ink.part] && ink.part !== "glow");
+  const isHung = HUNG_ZONES.has(zone);
+  // 걸린 것은 아래쪽 장식이 통째로 흔들리는 조각이라, 그것까지 재야 장식을 눌러도 반응한다.
+  const box = boxOf(isHung ? inks.filter(ink => ink.part !== "glow") : still);
   const isWide = name === "garland" || name === "lights";
+  const parts = [...new Set(inks.filter(ink => MOTIONS[ink.part]).map(ink => ink.part))];
   return {
     name,
-    layer,
+    layer: ZONE_LAYERS[zone],
     sprite: bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE })),
-    moving: inks.filter(ink => MOVING_PARTS.has(ink.part)),
+    moving: parts.map(part => {
+      const own = inks.filter(ink => ink.part === part);
+      return { part, inks: own, box: boxOf(own) };
+    }),
     box,
     pivotX: isWide ? 180 : (box.left + box.right) / 2,
     pivotY: isHung ? Math.max(box.top, -60) : box.bottom,
@@ -180,50 +342,39 @@ export const createRoom = () => {
     });
   };
 
-  const isLit = (item: IItem) => !!LIGHTS[item.name] && (item.isLit ?? isNight);
+  const isLit = (item: IItem) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
 
-  const drawMoving = (ctx: CanvasRenderingContext2D, item: IItem, part: string) => {
-    const inks = item.moving.filter(ink => ink.part === part);
-    if (inks.length === 0) return;
-    ctx.save();
-    if (part === "hands") {
-      // 벽시계는 지금 시각을 가리킨다.
-      const now = new Date();
-      const minute = (now.getMinutes() / 60) * Math.PI * 2;
-      const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
-      ctx.translate(202, 90);
-      ctx.strokeStyle = "#2d2b28";
-      ctx.lineCap = "round";
-      for (const [angle, length, width] of [
-        [hour, 8, 3],
-        [minute, 13, 2.2],
-      ] as const) {
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.sin(angle) * length, -Math.cos(angle) * length);
-        ctx.stroke();
+  /** 시계는 지금 시각을 가리킨다 */
+  const drawHands = (ctx: CanvasRenderingContext2D, [x, y, hourLength, minuteLength]: (typeof CLOCKS)[string]) => {
+    const now = new Date();
+    const minute = (now.getMinutes() / 60) * Math.PI * 2;
+    const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
+    ctx.strokeStyle = "#2d2b28";
+    ctx.lineCap = "round";
+    for (const [angle, length, width] of [
+      [hour, hourLength, 3],
+      [minute, minuteLength, 2.2],
+    ] as const) {
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.sin(angle) * length, y - Math.cos(angle) * length);
+      ctx.stroke();
+    }
+  };
+
+  const drawMoving = (ctx: CanvasRenderingContext2D, item: IItem, isBehind: boolean) => {
+    for (const { part, inks, box } of item.moving) {
+      if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isLit(item))) continue;
+      ctx.save();
+      const clock = CLOCKS[item.name];
+      if (part === "hands" && clock) drawHands(ctx, clock);
+      else {
+        MOTIONS[part]!(ctx, box, time, item.playing > 0);
+        drawInks(ctx, inks);
       }
       ctx.restore();
-      return;
     }
-    if (part === "fish") {
-      const speed = item.playing > 0 ? 3.4 : 0.9;
-      const swim = Math.sin(time * speed);
-      const side = Math.cos(time * speed) >= 0 ? 1 : -1;
-      ctx.translate(54 + swim * 9, 246 + Math.sin(time * speed * 2.3) * 2.4 - Math.min(1, item.playing) * 5);
-      ctx.scale(side, 1);
-      ctx.translate(-52, -246);
-    } else if (part === "tail") {
-      ctx.translate(322, 286);
-      ctx.rotate(Math.sin(time * (item.playing > 0 ? 9 : 1.6)) * 0.16);
-      ctx.translate(-322, -286);
-    } else {
-      ctx.globalAlpha = 0.6;
-      ctx.translate(Math.sin(time * 2) * 1.6, -((time * 5) % 5));
-    }
-    drawInks(ctx, inks);
-    ctx.restore();
   };
 
   const drawItem = (ctx: CanvasRenderingContext2D, item: IItem) => {
@@ -232,11 +383,9 @@ export const createRoom = () => {
     ctx.rotate(item.swing.p);
     ctx.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
     ctx.translate(-item.pivotX, -item.pivotY);
-    drawMoving(ctx, item, "tail");
+    drawMoving(ctx, item, true);
     stamp(ctx, item.sprite);
-    drawMoving(ctx, item, "hands");
-    drawMoving(ctx, item, "fish");
-    drawMoving(ctx, item, "steam");
+    drawMoving(ctx, item, false);
     ctx.restore();
   };
 
@@ -313,7 +462,7 @@ export const createRoom = () => {
       );
     },
     get hasMusic() {
-      return items.some(item => (item.name === "turntable" || item.name === "guitar") && item.playing > 0);
+      return items.some(item => MUSIC.has(item.name) && item.playing > 0);
     },
     /** 방이나 날씨, 화면 크기가 바뀌면 다시 그려 둔다. 새로 놓은 가구는 위에서 떨어진다 */
     set(nextView: IView, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
@@ -331,7 +480,7 @@ export const createRoom = () => {
       isNight = !!nextWeather?.night;
       if (!isSameView || !isSameWeather || hasNewWalls) paintWalls(nextView, nextHome);
       const kept = new Map(items.map(item => [item.name, item]));
-      items = nextHome.furniture.flatMap(name => {
+      items = inDrawOrder(nextHome.furniture).flatMap(name => {
         const old = kept.get(name);
         if (old && isSameView) return [old];
         const item = buildItem(name, nextView.ratio);
@@ -369,7 +518,7 @@ export const createRoom = () => {
             for (const side of [-1, 1]) world.emit("dust", item.pivotX + side * 26, item.box.bottom - 2, { vx: side * 44 });
           }
         }
-        if (wasPlaying > 0 && (item.name === "turntable" || item.name === "guitar")) {
+        if (wasPlaying > 0 && MUSIC.has(item.name)) {
           item.squash.p += (Math.abs(Math.sin(time * 6.6)) * 0.05 - 0.025 - item.squash.p) * Math.min(1, dt * 14);
           if (Math.floor(time / 0.42) !== Math.floor((time - dt) / 0.42)) world.emit("note", item.pivotX + (world.random() - 0.5) * 50, item.box.top + 14);
           continue;
@@ -409,7 +558,6 @@ export const createRoom = () => {
               : undefined,
         });
       drawLayer(ctx, "wall");
-      drawLayer(ctx, "low");
       stamp(ctx, floor);
       if (fading?.floor) {
         ctx.globalAlpha = Math.max(0, fading.left);
@@ -434,12 +582,13 @@ export const createRoom = () => {
       for (const item of items) {
         if (!isLit(item)) continue;
         for (const [i, light] of LIGHTS[item.name]!.entries()) {
-          const twinkle = item.name === "tree" || item.name === "lights" ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.94 + Math.sin(time * 1.7) * 0.06;
+          const twinkle = TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.94 + Math.sin(time * 1.7) * 0.06;
           const glow = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r);
           const strength = (0.26 + darkness * 0.42) * twinkle;
-          glow.addColorStop(0, `rgba(255, 220, 140, ${strength})`);
-          glow.addColorStop(0.45, `rgba(255, 206, 120, ${strength * 0.42})`);
-          glow.addColorStop(1, "rgba(255, 200, 110, 0)");
+          const tint = light.tint ?? "255, 210, 126";
+          glow.addColorStop(0, `rgba(${tint}, ${strength})`);
+          glow.addColorStop(0.45, `rgba(${tint}, ${strength * 0.42})`);
+          glow.addColorStop(1, `rgba(${tint}, 0)`);
           ctx.fillStyle = glow;
           ctx.fillRect(light.x - light.r, light.y - light.r, light.r * 2, light.r * 2);
         }
@@ -447,7 +596,7 @@ export const createRoom = () => {
       ctx.restore();
     },
     hit(x: number, y: number): TRoomSpot | undefined {
-      const order: TLayer[] = ["floor", "ceiling", "back", "wall", "low"];
+      const order: TLayer[] = ["floor", "ceiling", "back", "wall"];
       for (const layer of order)
         for (const item of items)
           if (item.layer === layer && x > item.box.left - 6 && x < item.box.right + 6 && y > Math.max(item.box.top, -40) - 6 && y < item.box.bottom + 6) return { kind: "item", name: item.name };
@@ -465,7 +614,7 @@ export const createRoom = () => {
       if (!item) return;
       world.haptic("light");
       if (item.isHung) item.swing.v += (world.random() < 0.5 ? -1 : 1) * (item.name === "garland" || item.name === "lights" ? 0.5 : 2);
-      else item.squash.v -= item.name === "beanbag" || item.name === "sofa" || item.name === "teddy" ? 3 : 1.9;
+      else item.squash.v -= SOFT.has(item.name) ? 3 : 1.9;
       const x = item.pivotX;
       const top = Math.max(0, item.box.top) + 8;
       if (LIGHTS[item.name]) {
@@ -473,15 +622,16 @@ export const createRoom = () => {
         if (item.isLit) world.emit("sparkle", x, top);
         return;
       }
-      if (item.name === "turntable" || item.name === "guitar") item.playing = item.playing > 0 ? 0 : 9;
-      else if (item.name === "fishbowl") item.playing = 2.4;
-      else if (item.name === "cat") {
-        item.playing = 1.6;
-        world.emit("heart", x - 14, top, { size: 0.9 });
-      } else if (item.name === "plant" || item.name === "hanging") for (let i = 0; i < 3; i++) world.emit("leaf", x + (i - 1) * 12, top + 14, { vx: (i - 1) * 46, vy: -50 });
-      else if (item.name === "teddy" || item.name === "calendar" || item.name === "frame" || item.name === "photos" || item.name === "sofa" || item.name === "balloons") world.emit("heart", x, top, { size: 0.95 });
-      else if (item.name === "clock") for (const side of [-1, 1]) world.emit("note", x + side * 24, top);
-      else world.emit("sparkle", x, top);
+      if (MUSIC.has(item.name)) {
+        item.playing = item.playing > 0 ? 0 : MUSIC_SECONDS;
+        return;
+      }
+      item.playing = PLAY_SECONDS[item.name] ?? 0;
+      const mark = REPLY_OF[item.name] ?? "sparkle";
+      if (item.name === "fishbowl") return;
+      if (SCATTERED.has(mark)) for (let i = 0; i < 3; i++) world.emit(mark, x + (i - 1) * 12, top + 14, { vx: (i - 1) * 46, vy: -50 });
+      else if (mark === "note") for (const side of [-1, 1]) world.emit("note", x + side * 24, top);
+      else world.emit(mark, item.name === "cat" ? x - 14 : x, top, { size: 0.95 });
     },
     /** 캐릭터가 밟거나 앉으면 가구도 눌린다 */
     press(name: string) {
@@ -489,22 +639,18 @@ export const createRoom = () => {
       if (item) item.squash.v -= 3.2;
     },
     spots(world: IWorld): ISpot[] {
-      const has = (name: string) => items.some(item => item.name === name);
       const spots: ISpot[] = [];
       // 캐릭터가 혼자 구경하는 것이라 휴대폰을 울리지 않고, 사용자가 켜고 끈 조명도 바꾸지 않는다.
       const quiet = { ...world, haptic: () => {} };
       const visit = (name: string) => (LIGHTS[name] ? this.press(name) : this.poke({ kind: "item", name }, quiet));
-      const left = items.find(item => item.layer === "floor" && FURNITURE_ZONES[item.name] === "left");
-      const right = items.find(item => item.layer === "floor" && FURNITURE_ZONES[item.name] === "right");
-      if (left) {
-        if (left.name === "beanbag") spots.push({ x: 56, ground: 303, seat: 5, faces: 1, act: "sit", onArrive: () => this.press("beanbag") });
-        else spots.push({ x: 126, ground: 298, faces: -1, act: "admire", onArrive: () => visit(left.name) });
+      for (const zone of ["left", "right"] as const) {
+        const item = items.find(each => FURNITURE_ZONES[each.name] === zone);
+        if (!item) continue;
+        const seat = SEATS[item.name];
+        if (seat) spots.push({ ...seat, act: "sit", onArrive: () => this.press(item.name) });
+        else spots.push({ x: zone === "left" ? 126 : 234, ground: 298, faces: zone === "left" ? -1 : 1, act: "admire", onArrive: () => visit(item.name) });
       }
-      if (right) {
-        if (right.name === "sofa") spots.push({ x: 274, ground: 303, seat: 4, faces: -1, act: "sit", onArrive: () => this.press("sofa") });
-        else spots.push({ x: 234, ground: 298, faces: 1, act: "admire", onArrive: () => visit(right.name) });
-      }
-      if (has("rug")) spots.push({ x: 180, ground: 290, seat: -9, faces: 1, act: "sit" });
+      if (items.some(item => item.layer === "rug")) spots.push({ x: 180, ground: 290, seat: -9, faces: 1, act: "sit" });
       spots.push({ x: 108, ground: world.back + 3, faces: -1, act: "admire" });
       return spots;
     },

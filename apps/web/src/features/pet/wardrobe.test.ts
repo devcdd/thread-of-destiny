@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
+import { FURNITURE_LABELS } from "./home";
 import { CLOTH_COLOR_HEX } from "./options";
 import { applyItem, isSameLook, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
@@ -66,6 +67,10 @@ describe("서버 상점 목록", () => {
   it("옷 색 팔레트가 서버와 같다", () => {
     const block = source.slice(source.indexOf("var clothColors"), source.indexOf("var hairColors"));
     expect(Object.fromEntries([...block.matchAll(/\{"([a-z]+)", "(#[0-9a-f]{6})"\}/g)].map(match => [match[1], match[2]]))).toEqual(CLOTH_COLOR_HEX);
+  });
+
+  it("웹에 그림이 있는 가구는 모두 상점에서 판다", () => {
+    expect(ids.filter(id => id.startsWith("home:")).map(id => id.slice(5)).sort()).toEqual(Object.keys(FURNITURE_LABELS).sort());
   });
 
   it.each(ids)("%s는 웹 파츠와 이름표가 있다", id => {

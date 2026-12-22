@@ -283,6 +283,18 @@ export const LampIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 오브제 분류. 튤립을 꽂은 둥근 화병 */
+export const VaseIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M24 24c0-4 0-6.6-.2-9.4M21 24c-1-3.4-2.8-5-5-6.8M27 24c1-3 3-4.6 5.4-6" stroke="#5f9a5c" />
+    <path d="M20 13.6c-1-3-.6-5.6 0-7.2l2.2 2.2L24 5.6l1.8 3L28 6.4c.6 1.6 1 4.2 0 7.2-2 1.6-6 1.6-8 0Z" fill="#e8695a" strokeWidth={2.2} />
+    <circle cx="14.4" cy="15.8" r="3.4" fill="#f7b2c4" strokeWidth={2.2} />
+    <circle cx="34" cy="16" r="3.4" fill="#f6cf5f" strokeWidth={2.2} />
+    <path d="M17.6 41.6c-8.8-4-7.2-13 .8-15.6L18 23.4h12l-.4 2.6c8 2.6 9.6 11.6.8 15.6-4 1-8.8 1-12.8 0Z" fill="#8fb4e3" />
+    <path d="M15.4 34.6c.2-2 1.4-3.4 3-4.2" stroke="#ffffff" />
+  </Doodle>
+);
+
 /** 돌보기 통계. 웃는 얼굴을 단 막대 셋과 반짝이 */
 export const ChartIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

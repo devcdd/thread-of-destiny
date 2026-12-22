@@ -1,4 +1,4 @@
-import { HOME_LABELS, HOME_SLOTS, type THomeSlot } from "./home";
+import { FURNITURE_TAB_ZONES, HOME_LABELS, HOME_SLOTS, OBJET_TAB_ZONES, type TFurnitureZone, type THomeSlot } from "./home";
 import {
   BOTTOM_LABELS,
   CLOTH_COLOR_HEX,
@@ -40,8 +40,15 @@ export const colorItemId = (slot: TColorSlot, hex: string) => {
 
 export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSlot[]).includes(slot);
 
+export interface IShopTab {
+  label: string;
+  slots: TSlot[];
+  /** 있으면 그 자리에 놓는 가구만 자리별로 묶어 보여 준다 */
+  zones?: TFurnitureZone[];
+}
+
 /** 상점과 꾸미기 화면의 분류. 벽지 분류는 벽지 색과 무늬를 같이 보여 준다 */
-export const WEAR_TABS: { label: string; slots: TSlot[] }[] = [
+export const WEAR_TABS: IShopTab[] = [
   { label: "모자", slots: ["hat"] },
   { label: "안경", slots: ["glasses"] },
   { label: "상의", slots: ["top"] },
@@ -49,11 +56,12 @@ export const WEAR_TABS: { label: string; slots: TSlot[] }[] = [
   { label: "소품", slots: ["held"] },
 ];
 
-export const HOME_TABS: { label: string; slots: TSlot[] }[] = [
+export const HOME_TABS: IShopTab[] = [
   { label: "벽지", slots: ["wall", "pattern"] },
   { label: "바닥", slots: ["floor"] },
   { label: "커튼", slots: ["curtain"] },
-  { label: "가구", slots: ["home"] },
+  { label: "가구", slots: ["home"], zones: FURNITURE_TAB_ZONES },
+  { label: "오브제", slots: ["home"], zones: OBJET_TAB_ZONES },
 ];
 
 const LABELS: Record<TSlot, Record<string, string>> = {

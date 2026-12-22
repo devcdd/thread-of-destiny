@@ -16,14 +16,14 @@ import (
 
 // 연인 키우기 의상 상점. 내가 산 옷은 상대 캐릭터의 옷장에 들어가고, 값은 내 실타래에서 빠진다.
 // 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다. 머리, 모자, 안경, 옷 색은 haircolor, hatcolor, glassescolor, topcolor, accent, bottomcolor, shoes 칸의 "칸:색 이름"(예: shoes:red)이다.
-// held 칸은 한 손(right)과 두 손(both)에 드는 물건을 같이 담는다. home 칸은 옷이 아니라 방에 놓는 가구이고, wall, pattern, floor, curtain은 방의 벽지 색, 벽지 무늬, 바닥, 커튼이다.
+// held 칸은 한 손(right)과 두 손(both)에 드는 물건을 같이 담는다. home 칸은 옷이 아니라 방에 놓는 가구와 오브제이고, wall, pattern, floor, curtain은 방의 벽지 색, 벽지 무늬, 바닥, 커튼이다.
 
 type shopItem struct {
 	ID    string `json:"id"`
 	Price int    `json:"price"`
 }
 
-// 상점 화면은 칸마다 이 순서대로 보여 준다.
+// 상점 화면은 칸마다 이 순서대로 보여 주고, 가구는 웹 home.ts의 자리별로 나눠 보여 준다.
 var shopCatalog = []shopItem{
 	{"hat:flower", 100}, {"hat:sprout", 100}, {"hat:ribbon", 150}, {"hat:cap", 150}, {"hat:beanie", 150}, {"hat:bucket", 150},
 	{"hat:beret", 200}, {"hat:straw", 200}, {"hat:party", 200}, {"hat:catears", 300}, {"hat:bunny", 300}, {"hat:headphones", 300},
@@ -49,6 +49,18 @@ var shopCatalog = []shopItem{
 	{"home:clock", 200}, {"home:mirror", 250}, {"home:calendar", 150}, {"home:photos", 250}, {"home:garland", 200}, {"home:lights", 300}, {"home:pendant", 300},
 	{"home:hanging", 250}, {"home:beanbag", 350}, {"home:turntable", 450}, {"home:fishbowl", 400}, {"home:easel", 350}, {"home:tree", 500}, {"home:moon", 300},
 	{"home:sofa", 500}, {"home:tea", 350}, {"home:teddy", 250}, {"home:cat", 400}, {"home:guitar", 350}, {"home:balloons", 200},
+	{"home:candles", 600}, {"home:cacti", 600}, {"home:tulips", 650}, {"home:berryvase", 650}, {"home:snowglobe", 700}, {"home:luckycat", 700}, {"home:mushroom", 750}, {"home:lava", 750}, {"home:cassette", 800}, {"home:glassdome", 850}, {"home:musicbox", 900},
+	{"home:books", 600}, {"home:lpbox", 700}, {"home:snowman", 700}, {"home:balloondog", 800}, {"home:chess", 800}, {"home:gumball", 850}, {"home:goose", 850}, {"home:heater", 900},
+	{"home:plates", 650}, {"home:moons", 700}, {"home:quilt", 750}, {"home:map", 750}, {"home:board", 800}, {"home:sunmirror", 850},
+	{"home:cutout", 600}, {"home:fruitart", 650}, {"home:lpframe", 750}, {"home:dart", 750}, {"home:wavymirror", 850}, {"home:cuckoo", 900}, {"home:neon", 950},
+	{"home:starfall", 750}, {"home:mobile", 800}, {"home:paperlamp", 900}, {"home:petallamp", 1000}, {"home:disco", 1200}, {"home:chandelier", 1500},
+	{"home:bouquet", 600}, {"home:cranes", 650}, {"home:windchime", 700}, {"home:dreamcatcher", 750}, {"home:birdcage", 900},
+	{"home:coatrack", 700}, {"home:washi", 900}, {"home:kokeshi", 1000}, {"home:tuliplamp", 1100},
+	{"home:longmirror", 900}, {"home:fridge", 1100}, {"home:cabinet", 1200}, {"home:longclock", 1300}, {"home:vending", 1500}, {"home:arcade", 1600},
+	{"home:monstera", 650}, {"home:bigcactus", 700}, {"home:pampas", 800}, {"home:olive", 900}, {"home:giantflower", 1000},
+	{"home:flowerrug", 700}, {"home:heartrug", 700}, {"home:checkrug", 800}, {"home:cloudrug", 800}, {"home:bearrug", 900},
+	{"home:telescope", 1000}, {"home:retrotv", 1100}, {"home:armchair", 1200}, {"home:vanity", 1300}, {"home:popcorn", 1400}, {"home:bigbear", 1800},
+	{"home:tent", 1100}, {"home:dachshund", 1300}, {"home:cafecart", 1400}, {"home:drums", 1500}, {"home:fireplace", 1600}, {"home:piano", 1800},
 	{"wall:pink", 150}, {"wall:mint", 150}, {"wall:sky", 150}, {"wall:lavender", 150}, {"wall:butter", 150},
 	{"pattern:dots", 200}, {"pattern:stripes", 200}, {"pattern:hearts", 250}, {"pattern:check", 250},
 	{"floor:pink", 200}, {"floor:mint", 200}, {"floor:gray", 200}, {"floor:lavender", 200},
