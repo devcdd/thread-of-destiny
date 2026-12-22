@@ -7,6 +7,7 @@ import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { registerPush } from "@/features/account/push";
 import { useMe } from "@/features/account/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
+import { Toggle } from "@/shared/ui/Toggle";
 import { Button, ChevronIcon, cx } from "@/shared/ui/ui";
 
 type TRow = (props: { label?: string; children: ReactNode }) => ReactNode;
@@ -58,36 +59,6 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     ],
   },
 ];
-
-// 손잡이 위치는 글꼴 설정에 따라 크기가 바뀌는 트랙(rem)에 맞춰 오른쪽 끝에서 손잡이 폭과 여백을 뺀다.
-const SwitchTrack = ({ checked }: { checked: boolean }) => (
-  <span aria-hidden className={cx("relative block h-6 w-10 shrink-0 rounded-full transition-colors", checked ? "bg-thread" : "bg-line")}>
-    <span
-      className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", checked ? "left-[calc(100%-1.25rem-0.125rem)]" : "left-0.5")}
-    />
-  </span>
-);
-
-/**
- * 이름까지 줄 전체가 스위치라 글자를 눌러도 켜고 끈다. 줄이 붙어 있어서 누르는 자리를 after로 넓히면 이웃 줄과 겹치니 줄 높이를 44px로 둔다.
- * hint는 이름 아래 작은 글씨로, 스크린 리더는 이름에 이어 읽는다
- */
-const Toggle = ({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled: boolean; onChange: () => void }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    disabled={disabled}
-    onClick={onChange}
-    className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 py-2 text-left enabled:active:opacity-60 disabled:opacity-60"
-  >
-    <span className="flex min-w-0 flex-col">
-      <span>{label}</span>
-      {hint && <span className="text-[0.8rem] text-muted">{hint}</span>}
-    </span>
-    <SwitchTrack checked={checked} />
-  </button>
-);
 
 // 여러 종류 묶음의 자세히 버튼 자리. 종류가 하나인 줄도 같은 폭을 비워서 스위치가 한 줄로 선다.
 const EXPAND_SLOT = "w-10 shrink-0";
