@@ -132,7 +132,7 @@ export interface IFigure {
   hairBack: IInk[];
   arms: readonly [TArm, TArm];
   isSkirt: boolean;
-  /** 바지가 정강이를 덮어서 앉아도 신발만 앞으로 나온다 */
+  /** 바지나 치마, 긴 상의가 정강이를 덮어서 앉으면 신발만 앞으로 나온다 */
   coversShins: boolean;
   isNibbling: boolean;
   isCollapsed: boolean;
@@ -143,9 +143,9 @@ export interface IFigure {
   hasShine: boolean;
 }
 
-const LONG_TOPS = new Set(["dress", "raincoat", "coat"]);
-const SKIRTS = new Set(["skirt", "checkskirt"]);
-const SHORT_BOTTOMS = new Set(["none", "shorts", ...SKIRTS]);
+const LONG_TOPS = new Set(["dress", "raincoat", "coat", "doublecoat", "trench", "duffle", "asym"]);
+const SKIRTS = new Set(["skirt", "checkskirt", "leatherskirt", "midiskirt", "denimskirt"]);
+const SHORT_BOTTOMS = new Set(["none", "shorts"]);
 
 const buildFigure = (spec: ICharacterSpec): IFigure => {
   const inks = inkOfSvg(character(spec));
@@ -159,13 +159,14 @@ const buildFigure = (spec: ICharacterSpec): IFigure => {
   const isCovered = COVERING_HATS.has(spec.hat?.[0] ?? "");
   const hairBack = inks.filter(ink => ink.part === "hair-back" && ink.fill?.toLowerCase() === spec.hair[1]?.toLowerCase());
   const isBoth = !!spec.both || !!spec.nibble;
+  const isSkirt = SKIRTS.has(spec.bottom[0]) || LONG_TOPS.has(spec.top[0]);
   return {
     groups,
     head: inks.find(ink => ink.part === "head"),
     hairBack,
     arms: isBoth ? ["front", "front"] : [spec.left ? "hold" : "down", spec.right ? "hold" : "down"],
-    isSkirt: SKIRTS.has(spec.bottom[0]) || LONG_TOPS.has(spec.top[0]),
-    coversShins: !SHORT_BOTTOMS.has(spec.bottom[0]),
+    isSkirt,
+    coversShins: isSkirt || !SHORT_BOTTOMS.has(spec.bottom[0]),
     isNibbling: !!spec.nibble,
     isCollapsed: !!spec.collapsed,
     isCovered,
@@ -323,6 +324,7 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
         x += Math.sin(pose.time * 9 + y * 0.07) * 7 * up;
         y -= (Math.sin(pose.time * 13 + x * 0.09) + 1) * 6 * up;
       }
+      if (part === "bottom" && figure.isSkirt) y -= Math.max(0, y - 164) * 0.32 * pose.sit;
       if (part === "torso" || part === "bottom") {
         x += pose.skirt * ramp(162, 190, y) * (figure.isSkirt || part === "torso" ? 1 : 0);
         x += pose.yaw * 4.5 * Math.sqrt(Math.max(0, 1 - ((x - 100) / 40) ** 2)) * ramp(190, 130, y);
@@ -395,7 +397,7 @@ const LIGHT = "rgba(255, 255, 255, 0.24)";
 
 const isLightColor = (hex: string | undefined) => !!hex && /^#[0-9a-f]{6}$/i.test(hex) && parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 690;
 
-const SHINE = inkOfSvg('<path d="M50 60 C56 43 73 31.5 94 29" stroke-width="5"/><path d="M103 28.8 C106.500 29 109 29.300 112 29.900" stroke-width="4.6"/>', { stroke: "#ffffff" });
+const SHINE = inkOfSvg('<path d="M50 60 C56 43 73 31.5 94 29" stroke-width="5"/><path d="M103 28.8 C106.5 29 109 29.3 112 29.9" stroke-width="4.6"/>', { stroke: "#ffffff" });
 
 /** 앞머리를 그리되, 뒷머리와 겹쳐 정수리에 남는 선은 얼굴 위와 뒷머리 바깥에서만 긋는다. 한 덩어리 머리로 보인다 */
 const strokeHairWithoutSeam = (ctx: CanvasRenderingContext2D, figure: IFigure, inks: { ink: IInk; path: Path2D }[], pose: IPose, place: IPlace) => {
@@ -506,7 +508,8 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
       fillInk(ctx, ink, path);
       if (ink.fill && ink.area > SHADE_AREA && SHADED.has(part) && ink.fillOpacity > 0.9) {
         shadePath(ctx, path, ink.rule, (part === "head" ? 7 : 4.2) * scale, isSkin && ink.fill !== "#ffffff" ? SKIN_SHADE : CLOTH_SHADE);
-        if (part !== "head" && !isLightColor(ink.fill)) shadePath(ctx, path, ink.rule, -2.4 * scale, LIGHT);
+        // 오른팔은 왼쪽 가장자리가 어깨 솔기라서 빛을 넣으면 옷 한가운데에 밝은 금이 생긴다.
+        if (part !== "head" && part !== "arm-r" && !isLightColor(ink.fill)) shadePath(ctx, path, ink.rule, -2.4 * scale, LIGHT);
       }
       if (!isSeamless) strokeInk(ctx, ink, path, scale);
       if (ink.clip) ctx.restore();

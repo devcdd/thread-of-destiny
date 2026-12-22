@@ -2,7 +2,7 @@
 // PNG가 필요하면 rsvg-convert design/tamagotchi/preview.svg -o design/tamagotchi/preview.png
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOYS, EYES, GIRLS, HAIRS, HOLDS, NEW_CLOTHES, NEW_OUTFITS, SWAPS } from "./cast.mjs";
+import { BOYS, EYES, FITS, GIRLS, HAIRS, HOLDS, NEW_CLOTHES, NEW_OUTFITS, SWAPS } from "./cast.mjs";
 import { svgOf } from "../../apps/web/src/features/pet/parts.js";
 
 const COLS = 5, CELL_W = 230, CELL_H = 300, TITLE_H = 56;
@@ -15,6 +15,7 @@ const SECTIONS = [
   ["머리 모양", HAIRS],
   ["상점에 새로 넣거나 다시 그린 옷", NEW_CLOTHES],
   ["새 옷끼리 맞춰 입기", NEW_OUTFITS],
+  ["핏이 다른 상의와 하의", FITS],
 ];
 
 let y = 0, count = 0, body = "";

@@ -1,6 +1,6 @@
 // 시안 보드에 올린 캐릭터 조합. 한 줄이 캐릭터 한 명이고, 값은 [파츠 이름, 색, 보조 색] 순서다.
 const H = { black: "#3a312b", brown: "#7a5238", light: "#c98b4f", blond: "#f2c66d", coral: "#e58a6f", gray: "#8a8fa8", pink: "#f3a6b8", navy: "#4b5878" };
-const K = { red: "#e8695a", blue: "#8fb4e3", navy: "#44567a", yellow: "#f6cf5f", green: "#9ccf9a", pink: "#f7b2c4", purple: "#b9a4e6", cream: "#fff6ec", denim: "#7f9ccb", brown: "#b98a62", white: "#ffffff", mint: "#a8ddd0", orange: "#f5a55a", gray: "#b9bcc6" };
+const K = { red: "#e8695a", blue: "#8fb4e3", navy: "#44567a", yellow: "#f6cf5f", green: "#9ccf9a", pink: "#f7b2c4", purple: "#b9a4e6", cream: "#fff6ec", denim: "#7f9ccb", brown: "#b98a62", white: "#ffffff", mint: "#a8ddd0", orange: "#f5a55a", gray: "#b9bcc6", beige: "#e0c9a6", khaki: "#8b8f64", wine: "#94495a", black: "#4a4b55" };
 export const BOYS = [
   { name: "줄무늬 티와 반바지", hair: ["spiky", H.black], top: ["stripe", K.white, K.red], bottom: ["shorts", K.denim], shoes: K.red, items: "줄무늬 티, 청반바지" },
   { name: "야구 모자와 후드", hair: ["bowl", H.brown], hat: ["cap", K.red], top: ["hoodie", K.gray], bottom: ["shorts", K.navy], eyes: "smile", items: "빨간 모자, 회색 후드" },
@@ -121,4 +121,24 @@ export const NEW_OUTFITS = [
   { ...boyB, name: "청자켓과 청바지", top: ["denim", K.white], bottom: ["jeans", K.denim], shoes: K.brown, items: "청청" },
   { ...girlB, name: "후드와 청바지", top: ["hoodie", K.purple], bottom: ["jeans", K.navy], items: "보라 후드" },
   { ...boy, name: "곰돌이 후드와 맨투맨", hat: ["bearhood", K.gray], top: ["sweatshirt", K.gray, K.red], bottom: ["joggers", K.gray], items: "회색 곰" },
+];
+
+// 핏이 다른 상의와 하의. items에는 칸과 실타래 값, 핏을 적는다.
+export const FITS = [
+  { ...boyB, name: "테일러드 자켓", top: ["blazer", K.gray, K.white], bottom: ["slacks", K.black], items: "상의 450, 허리를 살짝 잡은 핏" },
+  { ...girlB, name: "더블 코트", top: ["doublecoat", K.navy, K.white], bottom: ["slacks", K.black], items: "상의 550, 높게 잠근 긴 코트" },
+  { ...boyB, name: "트렌치코트", top: ["trench", K.beige, K.wine], bottom: ["slacks", K.black], items: "상의 550, 허리띠와 체크 안감" },
+  { ...girlB, name: "더플코트", top: ["duffle", K.wine, K.cream], bottom: ["checkskirt", K.brown], items: "상의 500, 뿔 단추" },
+  { ...boyB, name: "언밸런스 코트", top: ["asym", K.black, K.orange], bottom: ["bootcut", K.black], items: "상의 600, 한쪽으로 감은 앞판" },
+  { ...girlB, name: "무스탕", top: ["shearling", K.brown, K.cream], bottom: ["widedenim", K.denim], items: "상의 500, 부푼 품과 양털" },
+  { ...boyB, name: "워크 자켓", top: ["worker", K.brown, K.black], bottom: ["doubleknee", K.brown], items: "상의 400, 허리에서 끊긴 박시한 핏" },
+  { ...girlB, name: "트위드 자켓", top: ["tweed", K.pink, K.white], bottom: ["leatherskirt", K.black], items: "상의 400, 짧은 기장" },
+  { ...boyB, name: "바람막이", top: ["wind", K.blue, K.navy], bottom: ["camo", K.khaki], items: "상의 300, 밑단을 조인 품" },
+  { ...girlB, name: "페플럼 자켓", top: ["peplum", K.red, K.white], bottom: ["midiskirt", K.black], items: "상의 400, 조인 허리와 퍼지는 자락" },
+  { ...boyB, name: "플리스", top: ["fleece", K.cream, K.green], bottom: ["corduroy", K.brown], items: "상의 350, 보송한 박시 핏" },
+  { ...girlB, name: "퍼 자켓", top: ["fur", K.cream, K.black], bottom: ["midiskirt", K.wine], items: "상의 500, 짧고 풍성한 품" },
+  { ...boyB, name: "후드 집업", top: ["ziphood", K.gray, K.white], bottom: ["widedenim", K.blue], items: "상의 300, 어깨가 내려온 핏" },
+  { ...girlB, name: "패딩 조끼", top: ["puffervest", K.green, K.cream], bottom: ["bootcut", K.denim], items: "상의 350, 포인트 색 긴팔" },
+  { ...boyB, name: "럭비 티", top: ["rugby", K.navy, K.white], bottom: ["checkpants", K.gray], items: "상의 250, 굵은 줄과 흰 깃" },
+  { ...girlB, name: "노르딕 니트", top: ["nordic", K.wine, K.white], bottom: ["denimskirt", K.denim], items: "상의 300, 가슴 무늬" },
 ];

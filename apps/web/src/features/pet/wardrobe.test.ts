@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
+import { CLOTH_COLOR_HEX } from "./options";
 import { applyItem, isSameLook, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
@@ -52,6 +53,11 @@ describe("서버 상점 목록", () => {
 
   it("상점 목록을 읽는다", () => {
     expect(ids.length).toBeGreaterThan(30);
+  });
+
+  it("옷 색 팔레트가 서버와 같다", () => {
+    const block = source.slice(source.indexOf("var clothColors"), source.indexOf("var hairColors"));
+    expect(Object.fromEntries([...block.matchAll(/\{"([a-z]+)", "(#[0-9a-f]{6})"\}/g)].map(match => [match[1], match[2]]))).toEqual(CLOTH_COLOR_HEX);
   });
 
   it.each(ids)("%s는 웹 파츠와 이름표가 있다", id => {

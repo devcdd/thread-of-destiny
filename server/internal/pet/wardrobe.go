@@ -23,14 +23,20 @@ type shopItem struct {
 	Price int    `json:"price"`
 }
 
+// 상점 화면은 칸마다 이 순서대로 보여 준다.
 var shopCatalog = []shopItem{
 	{"hat:flower", 100}, {"hat:sprout", 100}, {"hat:ribbon", 150}, {"hat:cap", 150}, {"hat:beanie", 150}, {"hat:bucket", 150},
 	{"hat:beret", 200}, {"hat:straw", 200}, {"hat:party", 200}, {"hat:catears", 300}, {"hat:bunny", 300}, {"hat:headphones", 300},
 	{"hat:crown", 400}, {"hat:bearhood", 500},
+	{"top:rugby", 250}, {"top:nordic", 300}, {"top:ziphood", 300}, {"top:wind", 300}, {"top:fleece", 350}, {"top:puffervest", 350},
+	{"top:worker", 400}, {"top:tweed", 400}, {"top:peplum", 400}, {"top:blazer", 450}, {"top:shearling", 500}, {"top:fur", 500},
+	{"top:duffle", 500}, {"top:trench", 550}, {"top:doublecoat", 550}, {"top:asym", 600},
 	{"top:stripe", 150}, {"top:long", 150}, {"top:hoodie", 250}, {"top:shirt", 250}, {"top:sweater", 250},
 	{"top:raincoat", 500}, {"top:sailor", 350}, {"top:dress", 350},
 	{"top:tank", 150}, {"top:sweatshirt", 200}, {"top:turtleneck", 200}, {"top:flannel", 250}, {"top:cardigan", 250}, {"top:jersey", 250},
 	{"top:vest", 300}, {"top:varsity", 350}, {"top:denim", 350}, {"top:padding", 400}, {"top:leather", 450}, {"top:coat", 450},
+	{"bottom:corduroy", 250}, {"bottom:checkpants", 250}, {"bottom:midiskirt", 250}, {"bottom:widedenim", 300}, {"bottom:bootcut", 300}, {"bottom:denimskirt", 300},
+	{"bottom:doubleknee", 350}, {"bottom:camo", 350}, {"bottom:leatherskirt", 350},
 	{"bottom:overall", 200}, {"bottom:jeans", 200}, {"bottom:joggers", 200}, {"bottom:slacks", 200},
 	{"bottom:cargo", 250}, {"bottom:checkskirt", 250}, {"bottom:leatherpants", 350},
 	{"held:icecream", 100}, {"held:lollipop", 100}, {"held:donut", 100}, {"held:fishbread", 100}, {"held:onigiri", 100},
@@ -52,6 +58,7 @@ type namedColor struct{ name, hex string }
 var clothColors = []namedColor{
 	{"white", "#ffffff"}, {"ivory", "#fff6ec"}, {"gray", "#b9bcc6"}, {"red", "#e8695a"}, {"orange", "#f5a55a"}, {"yellow", "#f6cf5f"}, {"green", "#9ccf9a"},
 	{"mint", "#a8ddd0"}, {"sky", "#8fb4e3"}, {"blue", "#7f9ccb"}, {"navy", "#44567a"}, {"purple", "#b9a4e6"}, {"pink", "#f7b2c4"}, {"brown", "#b98a62"},
+	{"beige", "#e0c9a6"}, {"khaki", "#8b8f64"}, {"wine", "#94495a"}, {"black", "#4a4b55"},
 }
 
 // 머리 색 팔레트. 웹 options.ts의 HAIR_COLOR_HEX와 같다.

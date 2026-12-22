@@ -55,8 +55,10 @@ describe("rig", () => {
     expect(figureOf({ ...SPEC })).toBe(figureOf({ ...SPEC }));
   });
 
-  it("바지만 다리를 덮은 것으로 본다", () => {
+  it("반바지와 맨다리만 앉을 때 정강이가 드러난다", () => {
     expect(figureOf(SPEC).coversShins).toBe(true);
-    expect(figureOf({ ...SPEC, bottom: ["skirt", "#f7b2c4"] })).toMatchObject({ coversShins: false, isSkirt: true });
+    expect(figureOf({ ...SPEC, bottom: ["shorts", "#f7b2c4"] })).toMatchObject({ coversShins: false, isSkirt: false });
+    expect(figureOf({ ...SPEC, bottom: ["skirt", "#f7b2c4"] })).toMatchObject({ coversShins: true, isSkirt: true });
+    expect(figureOf({ ...SPEC, top: ["trench", "#e0c9a6"], bottom: ["none"] })).toMatchObject({ coversShins: true, isSkirt: true });
   });
 });

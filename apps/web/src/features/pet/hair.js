@@ -1,5 +1,5 @@
 // 머리 모양. 앞머리(HAIR_FRONT)와 뒷머리(HAIR_BACK)를 따로 고르고, 뒷머리를 고르지 않아도 목덜미가 보이는 앞머리는 HAIR_NAPE를 같이 그린다.
-import { C, dark, E, INK, light, mirror, P, thin } from "./draw.js";
+import { C, dark, E, isDeep, light, mirror, P, thin } from "./draw.js";
 
 // 점 [x, y, 휨]을 차례로 잇는다. 휨은 두 점 사이 길이에 대한 비율이고, 양수면 머리 바깥쪽으로 볼록하다. 머리 윤곽을 시계 방향으로 돈다.
 const run = (from, points) => {
@@ -18,9 +18,8 @@ const both = (half) => [...half.slice(1).map(([, , bend], i) => [200 - half[i][0
 const CROWN = "M35 90 C30 43 62 17 100 17 C138 17 170 43 165 90";
 const TOUSLED = "M35 90 C31 60 43 37 63 26 C65 20 70 14 78 11 C77 14.5 78 17 81 18.5 C86 13 93 8 103 6 C101 10 101.5 13 104 15.5 C109 12.5 115 11.5 122 12.5 C119 14.5 118 17 119.5 19.5 C149 27 169 52 165 90";
 const front = (crown, points, c) => P(`${crown} ${run([165, 90], points)} Z`, c);
-const isDeep = (hex) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 < 72;
 // 머릿결 선. 검은 머리에 어두운 선을 그으면 안 보여서 밝은 선을 긋는다.
-const strand = (d, c, w = 2.2, op = 0.6) => thin(d, isDeep(c) ? light(c, 0.3) : dark(c, 0.68), w, op);
+const strand = (d, c, w = 2.2, op = 0.6) => thin(d, isDeep(c, 72) ? light(c, 0.3) : dark(c, 0.68), w, op);
 
 const BOWL = [[159, 91, 0.4], [128, 82.5, 0.06], [123, 74, -0.12], [118, 81.6, -0.12], [82, 81.6, 0.05], [77, 73.5, -0.12], [72, 82.4, -0.12], [41, 91, 0.06], [35, 90, 0.4]];
 const FULL = [[157, 93, 0.4], [151, 77, -0.1], [139, 87, 0.25], [132, 73.5, 0.15], [120, 83.5, 0.22], [112, 71.5, 0.15], [100, 81.5, 0.2], [88, 71.5, 0.2], [80, 83.5, 0.15], [68, 73.5, 0.22], [61, 87, 0.15], [49, 77, 0.25], [43, 93, 0.1], [35, 90, 0.4]];

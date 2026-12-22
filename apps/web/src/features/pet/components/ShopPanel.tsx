@@ -340,9 +340,12 @@ export const ShopPanel = ({
   );
 };
 
+// 온몸을 그리면 옷의 핏이 작아서 안 보인다. 썸네일 높이가 모두 같게 가로세로 비율은 온몸 그림과 맞춘다.
+const THUMB_CROP: Record<string, string> = { top: "13 8 174 209", bottom: "13 8 174 209" };
+
 export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
   const { slot, part } = splitItem(item.id);
-  if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain />;
+  if (!isHomeSlot(slot)) return <Character spec={applyItem(spec, item.id)} label={itemLabelOf(item.id)} size={size} plain crop={THUMB_CROP[slot]} />;
   // 가구는 그 가구만 놓인 방으로, 벽지나 바닥은 지금 방에 바꿔 본 모습으로 보여 준다.
   const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
   return (

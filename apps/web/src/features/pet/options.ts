@@ -90,6 +90,22 @@ export const TOP_LABELS: Record<string, string> = {
   sailor: "세일러",
   dress: "원피스",
   raincoat: "우비",
+  rugby: "럭비 티",
+  nordic: "노르딕 니트",
+  ziphood: "후드 집업",
+  wind: "바람막이",
+  fleece: "플리스",
+  puffervest: "패딩 조끼",
+  worker: "워크 자켓",
+  tweed: "트위드 자켓",
+  peplum: "페플럼 자켓",
+  blazer: "테일러드 자켓",
+  shearling: "무스탕",
+  fur: "퍼 자켓",
+  duffle: "더플코트",
+  trench: "트렌치코트",
+  doublecoat: "더블 코트",
+  asym: "언밸런스 코트",
 };
 
 export const BOTTOM_LABELS: Record<string, string> = {
@@ -103,6 +119,15 @@ export const BOTTOM_LABELS: Record<string, string> = {
   skirt: "치마",
   checkskirt: "체크 치마",
   overall: "멜빵",
+  corduroy: "골덴 바지",
+  checkpants: "체크 바지",
+  widedenim: "와이드 데님",
+  bootcut: "부츠컷",
+  doubleknee: "더블니 바지",
+  camo: "카모 바지",
+  midiskirt: "미디 치마",
+  denimskirt: "데님 롱치마",
+  leatherskirt: "가죽 치마",
   none: "없음",
 };
 
@@ -180,6 +205,10 @@ export const CLOTH_COLOR_HEX: Record<string, string> = {
   purple: "#b9a4e6",
   pink: "#f7b2c4",
   brown: "#b98a62",
+  beige: "#e0c9a6",
+  khaki: "#8b8f64",
+  wine: "#94495a",
+  black: "#4a4b55",
 };
 export const CLOTH_COLORS = Object.values(CLOTH_COLOR_HEX);
 export const CLOTH_COLOR_LABELS: Record<string, string> = {
@@ -197,6 +226,10 @@ export const CLOTH_COLOR_LABELS: Record<string, string> = {
   purple: "보라",
   pink: "분홍",
   brown: "갈색",
+  beige: "베이지",
+  khaki: "카키",
+  wine: "와인",
+  black: "검정",
 };
 
 /** 옷 색 버튼이 읽어 줄 이름. 키는 색 값이다 */
