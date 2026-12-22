@@ -2036,7 +2036,6 @@ export const MapPage = ({
             name: placeName(place),
             color: placeColor(place),
             isDone: isPlaceDone(place),
-            hasFlag: place.flag !== undefined,
             hasFood: place.foods.length > 0,
             hasSchedule: place.schedules.length > 0,
             isScheduleOver: place.schedules.every(schedule => isScheduleOver(schedule, me.today)),

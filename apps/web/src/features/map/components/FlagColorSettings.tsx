@@ -35,7 +35,7 @@ export const FlagColorSettings = ({
   ];
   return (
     <Modal label="깃발 색" title="깃발 색" onClose={onClose}>
-      <p className="text-[0.85rem] leading-snug break-keep text-muted">두 사람 지도에 같이 바뀌어요. 깃발마다 따로 고른 색은 그대로 남아요.</p>
+      <p className="text-[0.85rem] leading-snug break-keep text-muted">두 사람 지도에 같이 바뀌어요. 깃발마다 따로 고른 색은 그대로 남아요. 먹도감, 일정, 버킷리스트 가운데 하나만 있는 곳은 깃발 대신 그 그림으로 보여요.</p>
       <ul className="mt-3 overflow-hidden rounded-xl border border-line">
         {rows.map(({ rule, label, hint }) => {
           const isOpen = opened === rule;

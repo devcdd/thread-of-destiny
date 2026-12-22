@@ -92,7 +92,6 @@ export const PlaceMarker = ({
         name={name}
         color={color}
         isDone={isPlaceDone(place)}
-        hasFlag={place.flag !== undefined}
         hasFood={place.foods.length > 0}
         hasSchedule={place.schedules.length > 0}
         isScheduleOver={place.schedules.every(schedule => isScheduleOver(schedule, today))}
@@ -177,11 +176,11 @@ export const SpotMarker = ({
 
 /**
  * 목록과 카드에서 그 자리를 알리는 작은 그림. 지도 마커와 같은 그림을 가운데와 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다.
- * 뽑아 둔 자리는 점선 테두리로 그린다. showsFlag면 깃발이 없는 자리도 깃발로 그린다
+ * 뽑아 둔 자리는 점선 테두리로 그린다. showsFlag면 늘 깃발로 그린다
  */
 export const PlaceBadge = ({ place, color, isSmall = false, showsFlag = false }: { place: IMapPlace; color: string; isSmall?: boolean; showsFlag?: boolean }) => {
   const { center, badges } = placeIconsOf({
-    hasFlag: showsFlag || place.isPulled === true || place.flag !== undefined,
+    showsFlag: showsFlag || place.isPulled === true,
     hasFood: place.foods.length > 0,
     hasSchedule: place.schedules.length > 0,
     hasBucket: place.buckets.length > 0,
@@ -392,7 +391,7 @@ export const PlaceCard = (props: IPlaceCardProps) => {
       >
         <div ref={colorRef} className="relative shrink-0">
           <button type="button" aria-label="깃발 색 고르기" aria-haspopup="true" aria-expanded={isColorOpen} onClick={() => setColorOpen(open => !open)} className="block rounded-full active:opacity-60">
-            {/* 깃발 색을 고르는 버튼이라 깃발이 없는 자리도 깃발로 그린다. */}
+            {/* 깃발 색을 고르는 버튼이라 지도에서 다른 그림으로 보이는 자리도 깃발로 그린다. */}
             <PlaceBadge place={place} color={color} isSmall showsFlag />
           </button>
           {isColorOpen && (
