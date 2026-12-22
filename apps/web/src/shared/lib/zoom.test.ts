@@ -35,4 +35,13 @@ describe("keepInView", () => {
     // 2배면 가로 800px로 화면보다 400px 넓어서 좌우로 200px씩 움직인다. 세로 600px은 화면보다 작아 가운데에 둔다.
     expect(keepInView({ scale: 2, x: 500, y: 90 }, photo, view)).toEqual({ scale: 2, x: 200, y: 0 });
   });
+
+  it("가운데보다 위에 놓인 사진은 제자리에 두고, 커져서 위로 넘치면 가장자리까지만 내린다", () => {
+    expect(keepInView({ scale: 1, x: 0, y: 40 }, photo, view, -80)).toEqual(NO_ZOOM);
+    // 2.5배면 세로 750px이라 위아래로 25px씩 남는다. 80px 위에 있던 사진을 55px 내려야 위가 잘리지 않는다.
+    expect(keepInView({ scale: 2.5, x: 0, y: 0 }, photo, view, -80).y).toBe(55);
+    // 4배면 세로 1200px이라 화면 가운데를 기준으로 200px씩 움직인다.
+    expect(keepInView({ scale: 4, x: 0, y: 999 }, photo, view, -80).y).toBe(280);
+    expect(keepInView({ scale: 4, x: 0, y: -999 }, photo, view, -80).y).toBe(-120);
+  });
 });

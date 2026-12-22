@@ -32,10 +32,16 @@ export const zoomBetween = (start: IZoom, from: IPoint, to: IPoint, scale: numbe
   return { scale: next, x: to.x - center.x - next * photoX, y: to.y - center.y - next * photoY };
 };
 
-/** 확대한 사진이 화면 가장자리 안쪽으로 들어와 빈 곳이 보이지 않게 옮긴 거리를 줄인다 */
-export const keepInView = (zoom: IZoom, photo: ISize, view: ISize): IZoom => {
+/**
+ * 확대한 사진이 화면 가장자리 안쪽으로 들어와 빈 곳이 보이지 않게 옮긴 거리를 줄인다.
+ * restY는 옮기기 전 사진 가운데가 화면 가운데에서 떨어진 거리(px)다. 위에 있으면 음수다
+ */
+export const keepInView = (zoom: IZoom, photo: ISize, view: ISize, restY = 0): IZoom => {
   const maxX = Math.max(0, (photo.width * zoom.scale - view.width) / 2);
-  const maxY = Math.max(0, (photo.height * zoom.scale - view.height) / 2);
+  const overY = (photo.height * zoom.scale - view.height) / 2;
+  const maxY = Math.abs(overY);
+  // 세로가 화면보다 작으면 제자리에 두고, 제자리에서 커지다 가장자리를 넘을 때만 안으로 민다.
+  const y = clamp(overY > 0 ? zoom.y : 0, -maxY - restY, maxY - restY);
   // || 0은 -0을 0으로 맞춘다.
-  return { scale: zoom.scale, x: clamp(zoom.x, -maxX, maxX) || 0, y: clamp(zoom.y, -maxY, maxY) || 0 };
+  return { scale: zoom.scale, x: clamp(zoom.x, -maxX, maxX) || 0, y: y || 0 };
 };

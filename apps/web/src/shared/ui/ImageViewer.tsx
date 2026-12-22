@@ -18,7 +18,7 @@ export interface IViewerImage {
 }
 
 const ARROW =
-  "absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65 active:opacity-60";
+  "absolute top-[42%] flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65 active:opacity-60";
 const HEADER_BUTTON = "flex size-10 items-center justify-center rounded-full hover:bg-white/15 enabled:active:opacity-60 disabled:opacity-50";
 
 // 두 번 탭으로 볼 간격과 거리
@@ -141,17 +141,24 @@ export const ImageViewer = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [overlay]);
 
-  // 이미지는 머리줄 아래 영역의 가운데에 놓이므로 확대 기준과 가장자리도 그 영역으로 잡는다.
+  // 가장자리는 머리줄 아래 영역으로, 확대 기준은 그 안에서 이미지가 놓인 자리의 가운데로 잡는다.
   const stageBox = () => stageRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
-  const stageCenter = (): IPoint => {
+  /** 확대하기 전 이미지 가운데가 영역 가운데에서 떨어진 거리. offsetTop은 transform을 빼고 재서 확대 중에도 같다 */
+  const restY = () => {
+    const image = imageRef.current;
+    const frame = image?.offsetParent;
+    if (!image || !(frame instanceof HTMLElement)) return 0;
+    return frame.offsetTop + image.offsetTop + image.offsetHeight / 2 - stageBox().height / 2;
+  };
+  const imageCenter = (): IPoint => {
     const box = stageBox();
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 + restY() };
   };
   const fit = (next: IZoom) => {
     const image = imageRef.current;
     if (!image) return next;
     const box = stageBox();
-    return keepInView(next, { width: image.offsetWidth, height: image.offsetHeight }, { width: box.width, height: box.height });
+    return keepInView(next, { width: image.offsetWidth, height: image.offsetHeight }, { width: box.width, height: box.height }, restY());
   };
 
   const settle = (next: IZoom) => {
@@ -183,7 +190,7 @@ export const ImageViewer = ({
     }
     lastTapRef.current = undefined;
     haptic("light");
-    settle(zoomRef.current.scale > 1 ? NO_ZOOM : fit(zoomBetween(NO_ZOOM, point, point, ZOOM_DOUBLE_TAP, stageCenter())));
+    settle(zoomRef.current.scale > 1 ? NO_ZOOM : fit(zoomBetween(NO_ZOOM, point, point, ZOOM_DOUBLE_TAP, imageCenter())));
   };
 
   const closeOnBackdrop = (event: { target: EventTarget; currentTarget: EventTarget }) => {
@@ -254,7 +261,7 @@ export const ImageViewer = ({
             const a = pointOf(first);
             const b = pointOf(second);
             const scale = (gesture.zoom.scale * distanceOf(a, b)) / gesture.distance;
-            setZoom(zoomBetween(gesture.zoom, gesture.from, middleOf(a, b), scale, stageCenter()));
+            setZoom(zoomBetween(gesture.zoom, gesture.from, middleOf(a, b), scale, imageCenter()));
           } else if (gesture.kind === "pan") {
             const point = pointOf(first);
             setZoom(fit({ ...gesture.zoom, x: gesture.zoom.x + point.x - gesture.from.x, y: gesture.zoom.y + point.y - gesture.from.y }));
@@ -284,9 +291,9 @@ export const ImageViewer = ({
           go(dx < 0 ? 1 : -1);
         }}
       >
-        {/* 위아래 여백이 같아야 이미지 가운데가 영역 가운데와 맞아서 확대 기준이 어긋나지 않는다. */}
+        {/* 머리줄만큼 영역이 내려와 있어서 가운데에 두면 낮아 보인다. 남는 여백을 위아래 1:2로 나눠 올리고, 꽉 차는 이미지는 그대로 둔다. */}
         <div
-          className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-bottom))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-center"
+          className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-bottom))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center before:grow after:grow-2"
           onClick={closeOnBackdrop}
         >
           <img
@@ -295,7 +302,7 @@ export const ImageViewer = ({
             src={image.url}
             alt=""
             draggable={false}
-            className="max-h-full max-w-full rounded-xl object-contain will-change-transform"
+            className="max-h-full max-w-full shrink-0 rounded-xl object-contain will-change-transform"
             style={{
               transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
               transition: isSettling ? "transform 200ms ease-out" : undefined,
