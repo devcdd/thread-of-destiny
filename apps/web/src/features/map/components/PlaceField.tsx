@@ -42,7 +42,7 @@ export const PlaceField = ({
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[0.9rem] font-bold">
-        {label} <span className="font-normal text-muted">안 골라도 돼요</span>
+        {label} {!place && !writtenText && <span className="font-normal text-muted">안 골라도 돼요</span>}
       </span>
       {isSearching ? (
         <PlaceFieldSearch
