@@ -78,6 +78,27 @@ describe("rig", () => {
     }
   });
 
+  it("두 손으로 든 물건은 손을 흔들어도 소매 끝, 주먹과 같이 움직인다", () => {
+    const [handX, handY] = parts.FRONT_HAND as [number, number];
+    for (const name of Object.keys(parts.FRONT)) {
+      const spec: ICharacterSpec = { ...SPEC, both: [name, "#e8695a"] };
+      for (const pose of [
+        { armR: 1.35, reachR: 1.5 },
+        { armL: 1.3, armR: 1.3, reachL: 1.42, reachR: 1.42 },
+      ]) {
+        for (const [part, x] of [
+          ["arm-l", handX],
+          ["arm-r", 200 - handX],
+        ] as const) {
+          const sleeve = moved(part, spec, pose, x, handY);
+          const fist = moved("front", spec, pose, x, handY);
+          expect(fist.y, `${name} ${part}`).toBeLessThan(handY - 1);
+          expect(Math.hypot(sleeve.x - fist.x, sleeve.y - fist.y), `${name} ${part}`).toBeLessThan(0.01);
+        }
+      }
+    }
+  });
+
   it("번쩍 들려서 팔이 휘둘려도 손이 얼굴을 가로지르지 않는다", () => {
     const pose = { armL: 3.4, armR: 3.4, reachL: 1.26, reachR: 1.26 };
     expect(moved("arm-l", SPEC, pose, 57.5, 163.5).x).toBeLessThan(70);

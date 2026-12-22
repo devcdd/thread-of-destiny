@@ -266,6 +266,12 @@ const DEPTH: Record<string, number> = {
 };
 const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPTH).filter(part => part !== "food")]);
 
+/** 두 손으로 든 물건에는 주먹이 붙어 있어서, 팔을 돌리지 않고 팔과 주먹과 물건을 같이 옮긴다 */
+const liftOfBoth = (pose: IPose): IPoint => ({
+  x: clamp((pose.armR - pose.armL) * 6, -7, 7),
+  y: clamp((pose.armL + pose.armR) * -5, -13, 3),
+});
+
 /** 부위의 제어점을 자세에 맞춰 옮긴 뒤 화면에 놓는다 */
 export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
   const isHead = HEAD_PARTS.has(part) && !figure.isCollapsed;
@@ -281,8 +287,9 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const isRight = part === "arm-r" || part === "held-r";
   const armPose = figure.arms[isRight ? 1 : 0];
   const hand = HANDS[armPose];
-  const armAngle = Math.min(ARM_LIMIT, isRight ? pose.armR : pose.armL);
-  const reach = isRight ? pose.reachR : pose.reachL;
+  const both = figure.arms[0] === "front" ? liftOfBoth(pose) : undefined;
+  const armAngle = both ? 0 : Math.min(ARM_LIMIT, isRight ? pose.armR : pose.armL);
+  const reach = both ? 1 : isRight ? pose.reachR : pose.reachL;
   const pit = figure.pits[isRight ? 1 : 0];
   const raise = ramp(0.75, ARM_FRONT, armAngle);
   const itemCos = Math.cos(isRight ? pose.itemR : pose.itemL);
@@ -316,6 +323,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           x += NIBBLE_SHIFT.x * w;
           y += NIBBLE_SHIFT.y * w;
         }
+        if (both) {
+          x += (isRight ? -both.x : both.x) * w;
+          y += both.y * w;
+        }
         if (isRight) x = 200 - x;
       } else if (isLeg || (part === "bottom" && !figure.isSkirt)) {
         // 바지는 한 장이라 가운데 솔기에서 두 다리의 움직임을 섞는다.
@@ -343,6 +354,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         const up = ramp(150, 0, y);
         x += Math.sin(pose.time * 9 + y * 0.07) * 7 * up;
         y -= (Math.sin(pose.time * 13 + x * 0.09) + 1) * 6 * up;
+      }
+      if (both && (part === "front" || part === "food")) {
+        x += both.x;
+        y += both.y;
       }
       if (part === "bottom" && figure.isSkirt) y -= Math.max(0, y - 164) * 0.32 * pose.sit;
       if (part === "torso" || part === "bottom") {
