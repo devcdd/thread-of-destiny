@@ -13,6 +13,8 @@ export const queryClient = new QueryClient({
       // 4xx는 다시 해 봐야 같아서 바로 실패로 본다. 연결 실패(0)와 서버 오류는 한 번만 다시 해 본다.
       retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
     },
+    // 기본값(online)은 오프라인에서 누른 저장을 실패시키지 않고 붙잡아 뒀다가, 버린 뒤에도 다시 연결되면 보낸다. 바로 실패하게 해서 화면이 알리게 한다.
+    mutations: { networkMode: "always" },
   },
 });
 
