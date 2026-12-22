@@ -35,13 +35,16 @@ export interface INativePlace {
   color: string;
   /** 다녀온 자리(isPlaceDone)인지 */
   isDone: boolean;
+  hasFlag: boolean;
   hasFood: boolean;
   hasSchedule: boolean;
+  /** 붙은 일정이 모두 지났는지 */
+  isScheduleOver: boolean;
   hasBucket: boolean;
   /** 깃발에 단 표시에 저절로 붙는 갔던 곳을 더한 것(shownMarksOf) */
   marks: readonly TFlagMark[];
-  /** 가까이 붙어서 이 마커로 묶어 그린 다른 자리의 수 */
-  count: number;
+  /** 가까이 붙어서 이 마커로 묶어 그린 자리들의 색. 묶음이 아니면 비어 있다 */
+  clusterColors: readonly string[];
   showsName: boolean;
   isSelected: boolean;
   /** 고르거나 눌러서 펼친 것이라 다른 자리보다 위에 그린다 */

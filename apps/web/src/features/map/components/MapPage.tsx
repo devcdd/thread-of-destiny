@@ -38,7 +38,9 @@ import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { LocationSetting } from "@/features/account/components/LocationSetting";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
-import { LEGACY_FLAG_PIN, NativeMapLayer, RAISED_LAYER, SPOT_LAYER } from "./NativeMapLayer";import { goBackOr } from "@/shared/ui/PageHeader";
+import { LEGACY_FLAG_PIN, NativeMapLayer, RAISED_LAYER, SPOT_LAYER } from "./NativeMapLayer";
+import { isScheduleOver } from "@/features/calendar/scheduleTime";
+import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
@@ -1176,6 +1178,7 @@ export const MapPage = ({
   const personSpotsKey = personSpots.map(({ lat, lng }) => `${lat},${lng}`).join("|");
   const clusters = useMemo(() => nudgeFromPeople(laidOut, personSpots, mapLevel), [laidOut, mapLevel, personSpotsKey]);
   const isRaised = (place: IMapPlace) => place.key === selectedPlace?.key || (spread?.keys.includes(place.key) ?? false);
+  const clusterColorsOf = ({ lead, others }: IPlaceCluster) => (others.length > 0 ? [lead, ...others].map(placeColor) : []);
   // 고른 마커가 실제 자리에서 비켜나 있으면 그 자리까지 선을 긋는다.
   const selectedCluster = clusters.find(({ lead }) => lead.key === selectedPlace?.key);
   const offset = selectedCluster && tailOf(selectedCluster, mapLevel);
@@ -1998,7 +2001,8 @@ export const MapPage = ({
             place={cluster.lead}
             at={cluster.at ?? cluster.lead}
             color={placeColor(cluster.lead)}
-            count={cluster.others.length}
+            clusterColors={clusterColorsOf(cluster)}
+            today={me.today}
             showsName={showsNames}
             isSelected={cluster.lead.key === selectedPlace?.key}
             isRaised={isRaised(cluster.lead)}
@@ -2028,11 +2032,13 @@ export const MapPage = ({
             name: placeName(place),
             color: placeColor(place),
             isDone: isPlaceDone(place),
+            hasFlag: place.flag !== undefined,
             hasFood: place.foods.length > 0,
             hasSchedule: place.schedules.length > 0,
+            isScheduleOver: place.schedules.every(schedule => isScheduleOver(schedule, me.today)),
             hasBucket: place.buckets.length > 0,
             marks: shownMarksOf(place),
-            count: others.length,
+            clusterColors: clusterColorsOf({ lead: place, others }),
             showsName: showsNames,
             isSelected: place.key === selectedPlace?.key,
             isRaised: isRaised(place),

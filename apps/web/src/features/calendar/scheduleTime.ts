@@ -2,6 +2,10 @@ import { formatClock } from "@/shared/lib/dates";
 import type { ISchedule } from "./api";
 import { daysBetween } from "./scheduleForm";
 
+/** 다 지난 일정인지. 반복하는 일정은 반복이 끝나는 날까지 지나야 지난 것으로 본다 */
+export const isScheduleOver = ({ endsOn, repeat }: Pick<ISchedule, "endsOn" | "repeat">, today: string) =>
+  repeat ? repeat.until !== null && repeat.until < today && endsOn < today : endsOn < today;
+
 /**
  * 날짜 목록에서 day에 걸친 일정이 그날 언제인지. 하루 일정은 "오후 7:00 ~ 오후 9:00"처럼 쓰고,
  * 여러 날 일정은 시작하는 날과 끝나는 날의 시각과 "3일 중 2일째"를 써서 그날 시각으로 읽히지 않게 한다

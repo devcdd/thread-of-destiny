@@ -66,49 +66,82 @@ export const FLAG_MARK_ICONS: Record<TFlagMark, TIcon> = { visited: VisitedMarkI
 export const PULLED_RING = "border-2 border-dashed border-[#8a857c] bg-[#fff6ec]";
 export const PULLED_FLAG = "opacity-45";
 
-/** 마커 오른쪽 아래에 다는 붙은 것들. 여럿이면 조금씩 겹쳐 놓는다 */
-const PlaceMarkBadges = ({ icons, className }: { icons: TIcon[]; className: string }) =>
-  icons.length > 0 && (
-    <span className="absolute -right-1.5 -bottom-1.5 flex">
-      {icons.map((Icon, index) => (
-        <Icon key={index} className={cx(className, index > 0 && "-ml-2")} />
-      ))}
-    </span>
+export interface IPlaceIcon {
+  Icon: TIcon;
+  /** 지난 일정처럼 흐리게 그린다 */
+  isDim?: boolean;
+}
+
+export const DIM_ICON = "opacity-55 grayscale";
+
+/**
+ * 마커와 카드가 같이 쓰는 그림. 깃발이 있으면 center를 비우고 붙은 것을 모두 배지로 단다.
+ * 깃발 없이 먹도감 음식이나 일정만 있는 자리는 먹도감, 일정 순으로 첫 그림을 깃발 대신 가운데에 둔다
+ */
+export const placeIconsOf = ({
+  hasFlag,
+  hasFood,
+  hasSchedule,
+  hasBucket,
+  isScheduleOver = false,
+}: {
+  hasFlag: boolean;
+  hasFood: boolean;
+  hasSchedule: boolean;
+  hasBucket: boolean;
+  isScheduleOver?: boolean;
+}): { center?: IPlaceIcon; badges: IPlaceIcon[] } => {
+  const linked = [hasFood && { Icon: FoodBookIcon }, hasSchedule && { Icon: ScheduleDoodleIcon, isDim: isScheduleOver }, hasBucket && { Icon: BucketIcon }].filter(
+    (icon): icon is IPlaceIcon => Boolean(icon),
   );
+  return hasFlag ? { badges: linked } : { center: linked[0], badges: linked.slice(1) };
+};
 
-/** 붙은 먹도감 음식, 일정, 버킷리스트 아이콘을 마커와 카드가 같은 순서로 단다 */
-export const placeBadgeIcons = ({ hasFood, hasSchedule, hasBucket }: { hasFood: boolean; hasSchedule: boolean; hasBucket: boolean }): TIcon[] =>
-  [hasFood && FoodBookIcon, hasSchedule && ScheduleDoodleIcon, hasBucket && BucketIcon].filter((Icon): Icon is TIcon => Boolean(Icon));
+/** 묶인 자리들의 색을 많은 것부터 이어 칠한 고리. 색이 같은 자리는 한 덩어리로 모은다 */
+const ringOf = (colors: readonly string[]) => {
+  const counts = new Map<string, number>();
+  for (const color of colors) counts.set(color, (counts.get(color) ?? 0) + 1);
+  let end = 0;
+  const stops = [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([color, count]) => {
+      const start = end;
+      end += (count / colors.length) * 360;
+      return `${color} ${start.toFixed(1)}deg ${end.toFixed(1)}deg`;
+    });
+  return `conic-gradient(${stops.join(", ")})`;
+};
 
-/** 가까이 붙은 자리를 하나로 묶은 마커. 깃발 하나로 보이지 않게 깃발 대신 묶인 수만 적고, 열 곳부터는 조금 크게 그린다 */
-const ClusterMark = ({ total }: { total: number }) => (
+/** 가까이 붙은 자리를 하나로 묶은 마커. 깃발 하나로 보이지 않게 깃발 대신 묶인 수를 적고 둘레에 묶인 자리들의 색을 두른다. 열 곳부터는 조금 크게 그린다 */
+const ClusterMark = ({ total, colors }: { total: number; colors: readonly string[] }) => (
   <span className="relative block size-[34px]">
     <span
-      className={cx(
-        "absolute flex items-center justify-center rounded-full border-2 border-[#fff6ec] bg-[#2d2b28] font-bold text-[#fff6ec] tabular-nums shadow-[0_1px_4px_rgb(0_0_0/0.35)]",
-        total < 10 ? "inset-0 text-[0.9rem]" : "-inset-[3px] text-[0.85rem]",
-      )}
+      className={cx("absolute flex rounded-full bg-[#fff6ec] p-[1.5px] shadow-[0_1px_4px_rgb(0_0_0/0.35)]", total < 10 ? "-inset-px text-[0.9rem]" : "-inset-1 text-[0.85rem]")}
     >
-      {total}
+      <span className="flex size-full rounded-full p-1" style={{ background: ringOf(colors) }}>
+        <span className="flex size-full items-center justify-center rounded-full bg-[#2d2b28] font-bold text-[#fff6ec] tabular-nums">{total}</span>
+      </span>
     </span>
   </span>
 );
 
 /**
- * 지도의 한 자리를 그리는 깃발 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다.
+ * 지도의 한 자리를 그리는 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다. 가운데에는 깃발을, 깃발이 없으면 붙은 것의 그림을 둔다.
  * 깃발에 단 표시는 동그라미 위 가장자리에 작게 얹고, 먹도감 음식이나 일정, 버킷리스트가 붙어 있으면 오른쪽 아래에 그 아이콘을 단다.
- * count가 있으면 묶음이라 대표 자리의 깃발과 이름, 표시를 빼고 묶인 수만 그린다
+ * clusterColors가 있으면 묶음이라 대표 자리의 깃발과 이름, 표시를 빼고 묶인 수와 색만 그린다
  */
 export const PlaceMark = ({
   name,
   color,
   isDone = false,
   isPulled = false,
+  hasFlag = true,
   hasFood = false,
   hasSchedule = false,
+  isScheduleOver = false,
   hasBucket = false,
   marks = [],
-  count = 0,
+  clusterColors = [],
   showsName = false,
   isSelected,
 }: {
@@ -118,20 +151,25 @@ export const PlaceMark = ({
   isDone?: boolean;
   /** 지도에서 뽑아 둔 자리면 점선 테두리로 그린다. 다녀온 자리여도 초록 테두리 대신 점선을 쓴다 */
   isPulled?: boolean;
+  hasFlag?: boolean;
   hasFood?: boolean;
   hasSchedule?: boolean;
+  /** 붙은 일정이 모두 지났으면 일정 아이콘을 흐리게 그린다 */
+  isScheduleOver?: boolean;
   hasBucket?: boolean;
-  /** 깃발에 단 표시에 저절로 붙는 갔던 곳을 더한 것(shownMarksOf) */
+  /** 깃발에 단 표시(shownMarksOf). 갔던 곳은 초록 테두리(isDone)로 보여 줘서 아이콘을 얹지 않는다 */
   marks?: readonly TFlagMark[];
-  /** 가까이 붙어서 이 마커 하나로 묶어 그린 다른 자리의 수. 있으면 깃발 대신 묶인 수를 그린다 */
-  count?: number;
+  /** 가까이 붙어서 이 마커 하나로 묶어 그린 자리들의 색. 대표 자리도 들어 있다 */
+  clusterColors?: readonly string[];
   /** 고르지 않아도 이름을 띄운다. 많이 확대했을 때 쓴다 */
   showsName?: boolean;
   isSelected: boolean;
-}) =>
-  count > 0 ? (
-    <ClusterMark total={count + 1} />
-  ) : (
+}) => {
+  if (clusterColors.length > 0) return <ClusterMark total={clusterColors.length} colors={clusterColors} />;
+  const shownMarks = FLAG_MARKS.filter(mark => mark !== "visited" && marks.includes(mark));
+  // 뽑아 둔 자리는 다시 꽂을 깃발이라 깃발이 없던 자리여도 깃발로 그린다.
+  const { center, badges } = placeIconsOf({ hasFlag: hasFlag || isPulled, hasFood, hasSchedule, hasBucket, isScheduleOver });
+  return (
     <span className="relative block size-[34px]">
       {(isSelected || showsName) && (
         <span
@@ -140,7 +178,7 @@ export const PlaceMark = ({
             isSelected ? "max-w-48" : "max-w-32",
             "rounded-full px-2 py-0.5 text-[0.75rem] font-bold whitespace-nowrap text-ink shadow-[0_1px_4px_rgb(0_0_0/0.3)]",
             // 표시 아이콘이 동그라미 위로 삐져나오고 고른 마커는 커져서, 그만큼 이름표를 더 띄운다.
-            isSelected ? (marks.length > 0 ? "mb-4" : "mb-1.5") : marks.length > 0 ? "mb-2.5" : "mb-0.5",
+            isSelected ? (shownMarks.length > 0 ? "mb-4" : "mb-1.5") : shownMarks.length > 0 ? "mb-2.5" : "mb-0.5",
           )}
           // 지도가 비치지 않게 투명도 대신 카드 색에 깃발 색을 조금 섞는다.
           style={{ background: `color-mix(in srgb, ${color} 5%, var(--color-card))` }}
@@ -158,20 +196,27 @@ export const PlaceMark = ({
             isSelected && "ring-2 ring-[#2d2b28]",
           )}
         >
-          <FlagIcon color={color} className={cx("size-[26px]", isPulled && PULLED_FLAG)} />
+          {center ? <center.Icon className={cx("size-6", center.isDim && DIM_ICON)} /> : <FlagIcon color={color} className={cx("size-[26px]", isPulled && PULLED_FLAG)} />}
         </span>
-        {marks.length > 0 && (
+        {shownMarks.length > 0 && (
           <span className="absolute -top-2.5 left-1/2 flex -translate-x-1/2">
-            {FLAG_MARKS.filter(mark => marks.includes(mark)).map(mark => {
+            {shownMarks.map(mark => {
               const Icon = FLAG_MARK_ICONS[mark];
               return <Icon key={mark} className="-mx-px size-[14px]" />;
             })}
           </span>
         )}
-        <PlaceMarkBadges icons={placeBadgeIcons({ hasFood, hasSchedule, hasBucket })} className="size-[18px]" />
+        {badges.length > 0 && (
+          <span className="absolute -right-1.5 -bottom-1.5 flex">
+            {badges.map(({ Icon, isDim }, index) => (
+              <Icon key={index} className={cx("size-[18px]", index > 0 && "-ml-2", isDim && DIM_ICON)} />
+            ))}
+          </span>
+        )}
       </span>
     </span>
   );
+};
 
 // 고른 마커(지름 42px, 테두리 2px) 바깥에서 선이 시작하는 거리(px)
 const TAIL_START = 24;

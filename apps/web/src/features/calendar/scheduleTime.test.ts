@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { dayTimeLabel } from "./scheduleTime";
+import { dayTimeLabel, isScheduleOver } from "./scheduleTime";
+
+describe("isScheduleOver", () => {
+  const today = "2026-12-22";
+  const weekly = { unit: "week", weekdays: [1], startsOn: "2026-11-02", endsOn: "2026-11-02" } as const;
+
+  it("끝나는 날이 지나야 지난 일정이다", () => {
+    expect(isScheduleOver({ endsOn: "2026-12-21" }, today)).toBe(true);
+    expect(isScheduleOver({ endsOn: "2026-12-22" }, today)).toBe(false);
+  });
+
+  it("반복하는 일정은 첫 회차가 지났어도 반복이 끝나는 날까지는 지난 일정이 아니다", () => {
+    expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: null } }, today)).toBe(false);
+    expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: "2026-12-28" } }, today)).toBe(false);
+    expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: "2026-12-14" } }, today)).toBe(true);
+  });
+});
 
 describe("dayTimeLabel", () => {
   it("하루 일정은 시각만 쓴다", () => {

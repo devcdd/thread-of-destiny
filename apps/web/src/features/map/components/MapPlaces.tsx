@@ -11,12 +11,13 @@ import { autoVisitedBy, isPlaceDone, placeAddress, placeAt, placeName, placeOf, 
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
-import { FLAG_MARK_ICONS, PlaceMark, placeBadgeIcons, PULLED_FLAG, PULLED_RING, TailMark } from "./mapMarkers";
+import { FLAG_MARK_ICONS, PlaceMark, placeIconsOf, PULLED_FLAG, PULLED_RING, TailMark } from "./mapMarkers";
 import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
+import { isScheduleOver } from "@/features/calendar/scheduleTime";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_Y } from "@/shared/ui/ui";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
@@ -31,14 +32,15 @@ const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
 
-/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄운다. count가 있으면 가까운 자리를 묶어 그린 것이라 누르면 풀린다 */
+/** 카카오 JavaScript 지도 위의 한 자리. 누르면 카드를 띄운다. clusterColors가 있으면 가까운 자리를 묶어 그린 것이라 누르면 풀린다 */
 export const PlaceMarker = ({
   maps,
   map,
   place,
   at,
   color,
-  count,
+  clusterColors,
+  today,
   showsName,
   isSelected,
   isRaised,
@@ -50,7 +52,8 @@ export const PlaceMarker = ({
   /** 그릴 자리. 펼친 묶음의 자리는 실제 좌표에서 비켜나 있다 */
   at: ILatLng;
   color: string;
-  count: number;
+  clusterColors: readonly string[];
+  today: string;
   showsName: boolean;
   isSelected: boolean;
   /** 고르거나 눌러서 펼친 것이라 다른 자리보다 위에 그린다 */
@@ -75,10 +78,11 @@ export const PlaceMarker = ({
     overlayRef.current?.setZIndex(isRaised ? 1 : 0);
   }, [isRaised]);
   const name = placeName(place);
+  const count = clusterColors.length;
   return createPortal(
     <button
       type="button"
-      aria-label={count > 0 ? `장소 ${count + 1}곳 묶음` : place.flag ? `${name} 깃발` : name}
+      aria-label={count > 0 ? `장소 ${count}곳 묶음` : place.flag ? `${name} 깃발` : name}
       aria-pressed={count > 0 ? undefined : isSelected}
       onClick={() => onPress(place)}
       // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀리거나 펼쳐져 새로 나타날 때는 짧게 커지며 뜬다.
@@ -88,11 +92,13 @@ export const PlaceMarker = ({
         name={name}
         color={color}
         isDone={isPlaceDone(place)}
+        hasFlag={place.flag !== undefined}
         hasFood={place.foods.length > 0}
         hasSchedule={place.schedules.length > 0}
+        isScheduleOver={place.schedules.every(schedule => isScheduleOver(schedule, today))}
         hasBucket={place.buckets.length > 0}
         marks={shownMarksOf(place)}
-        count={count}
+        clusterColors={clusterColors}
         showsName={showsName}
         isSelected={isSelected}
       />
@@ -169,18 +175,26 @@ export const SpotMarker = ({
   );
 };
 
-/** 목록과 카드에서 그 자리를 알리는 작은 깃발. 지도 마커처럼 붙은 것을 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다. 뽑아 둔 자리는 점선 테두리로 그린다 */
-export const PlaceBadge = ({ place, color, isSmall = false }: { place: IMapPlace; color: string; isSmall?: boolean }) => {
-  const icons = placeBadgeIcons({ hasFood: place.foods.length > 0, hasSchedule: place.schedules.length > 0, hasBucket: place.buckets.length > 0 });
+/**
+ * 목록과 카드에서 그 자리를 알리는 작은 그림. 지도 마커와 같은 그림을 가운데와 오른쪽 아래에 단다. isSmall이면 알약 높이에 맞게 줄인다.
+ * 뽑아 둔 자리는 점선 테두리로 그린다. showsFlag면 깃발이 없는 자리도 깃발로 그린다
+ */
+export const PlaceBadge = ({ place, color, isSmall = false, showsFlag = false }: { place: IMapPlace; color: string; isSmall?: boolean; showsFlag?: boolean }) => {
+  const { center, badges } = placeIconsOf({
+    hasFlag: showsFlag || place.isPulled === true || place.flag !== undefined,
+    hasFood: place.foods.length > 0,
+    hasSchedule: place.schedules.length > 0,
+    hasBucket: place.buckets.length > 0,
+  });
   return (
     // 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다.
     <span
       className={cx("relative flex shrink-0 items-center justify-center rounded-full", isSmall ? "size-8" : "size-10", place.isPulled ? PULLED_RING : isPlaceDone(place) ? DONE_RING : "bg-[#fff6ec]")}
     >
-      <FlagIcon color={color} className={cx(isSmall ? "size-6" : "size-7", place.isPulled && PULLED_FLAG)} />
-      {icons.length > 0 && (
+      {center ? <center.Icon className={isSmall ? "size-6" : "size-7"} /> : <FlagIcon color={color} className={cx(isSmall ? "size-6" : "size-7", place.isPulled && PULLED_FLAG)} />}
+      {badges.length > 0 && (
         <span className="absolute -right-1.5 -bottom-1 flex">
-          {icons.map((Icon, index) => (
+          {badges.map(({ Icon }, index) => (
             <Icon key={index} className={cx(isSmall ? "size-4" : "size-[1.15rem]", index > 0 && "-ml-2")} />
           ))}
         </span>
@@ -220,7 +234,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         key: schedule.id,
         title: schedule.title,
         detail: `${formatDayLabel(schedule.startsOn)}${schedule.repeat ? " · 반복" : ""}`,
-        isDim: !schedule.repeat && schedule.endsOn < today,
+        isDim: isScheduleOver(schedule, today),
         onOpen: () => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`),
       })),
     },
@@ -391,7 +405,8 @@ export const PlaceCard = (props: IPlaceCardProps) => {
       >
         <div ref={colorRef} className="relative shrink-0">
           <button type="button" aria-label="깃발 색 고르기" aria-haspopup="true" aria-expanded={isColorOpen} onClick={() => setColorOpen(open => !open)} className="block rounded-full active:opacity-60">
-            <PlaceBadge place={place} color={color} isSmall />
+            {/* 깃발 색을 고르는 버튼이라 깃발이 없는 자리도 깃발로 그린다. */}
+            <PlaceBadge place={place} color={color} isSmall showsFlag />
           </button>
           {isColorOpen && (
             // 카드 위로 넘쳐 나와서 카드의 data-map-block 사각형에 들지 않는다. 따로 달아야 앱 지도가 이 자리의 터치를 가져가지 않는다.
