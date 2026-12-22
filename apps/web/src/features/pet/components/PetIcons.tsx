@@ -141,6 +141,17 @@ export const HairIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 안경 분류. 짙은 알이 반짝이는 선글라스 */
+export const GlassesIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M6.4 18.6c-.8-2.6-.4-5 1.4-6.6M41.6 18.6c.8-2.6.4-5-1.4-6.6" />
+    <path d="M6.6 18.4c4.6-1 9.6-1 14.2 0 .8 7.4-1.4 13.4-7.2 13.4S5.8 25.8 6.6 18.4Z" fill="#7f9ccb" />
+    <path d="M27.2 18.4c4.6-1 9.6-1 14.2 0 .8 7.4-1.4 13.4-7.2 13.4s-7.8-6-7-13.4Z" fill="#7f9ccb" />
+    <path d="M20.8 20.6c2-1.4 4.4-1.4 6.4 0" />
+    <path d="M11 26.4l3.4-5M31.6 26.4l3.4-5" stroke="#ffffff" strokeWidth={2} opacity={0.85} />
+  </Doodle>
+);
+
 /** 꾸미기 탭: 모자. 챙이 있는 야구 모자 */
 export const CapIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

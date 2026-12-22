@@ -15,7 +15,7 @@ import (
 )
 
 // 연인 키우기 의상 상점. 내가 산 옷은 상대 캐릭터의 옷장에 들어가고, 값은 내 실타래에서 빠진다.
-// 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다. 머리, 모자, 옷 색은 haircolor, hatcolor, topcolor, accent, bottomcolor, shoes 칸의 "칸:색 이름"(예: shoes:red)이다.
+// 옷 id는 "칸:파츠"(예: top:hoodie)이고 파츠 이름은 웹 parts.js의 표 키와 같다. 머리, 모자, 안경, 옷 색은 haircolor, hatcolor, glassescolor, topcolor, accent, bottomcolor, shoes 칸의 "칸:색 이름"(예: shoes:red)이다.
 // held 칸은 한 손(right)과 두 손(both)에 드는 물건을 같이 담는다. home 칸은 옷이 아니라 방에 놓는 가구이고, wall, pattern, floor, curtain은 방의 벽지 색, 벽지 무늬, 바닥, 커튼이다.
 
 type shopItem struct {
@@ -28,6 +28,9 @@ var shopCatalog = []shopItem{
 	{"hat:flower", 100}, {"hat:sprout", 100}, {"hat:ribbon", 150}, {"hat:cap", 150}, {"hat:beanie", 150}, {"hat:bucket", 150},
 	{"hat:beret", 200}, {"hat:straw", 200}, {"hat:party", 200}, {"hat:catears", 300}, {"hat:bunny", 300}, {"hat:headphones", 300},
 	{"hat:crown", 400}, {"hat:bearhood", 500},
+	{"glasses:horn", 200}, {"glasses:slim", 200}, {"glasses:oval", 200}, {"glasses:metal", 250}, {"glasses:clear", 250}, {"glasses:browline", 250}, {"glasses:cateye", 250},
+	{"glasses:square", 300}, {"glasses:slimsun", 300}, {"glasses:ovalsun", 300}, {"glasses:aviator", 350}, {"glasses:tint", 350}, {"glasses:heart", 350},
+	{"glasses:goggle", 400}, {"glasses:petal", 400},
 	{"top:rugby", 250}, {"top:nordic", 300}, {"top:ziphood", 300}, {"top:wind", 300}, {"top:fleece", 350}, {"top:puffervest", 350},
 	{"top:worker", 400}, {"top:tweed", 400}, {"top:peplum", 400}, {"top:blazer", 450}, {"top:shearling", 500}, {"top:fur", 500},
 	{"top:duffle", 500}, {"top:trench", 550}, {"top:doublecoat", 550}, {"top:asym", 600},
@@ -74,6 +77,7 @@ var colorSlots = []struct {
 }{
 	{"haircolor", "black", hairColors},
 	{"hatcolor", "red", clothColors},
+	{"glassescolor", "black", clothColors},
 	{"topcolor", "white", clothColors},
 	{"accent", "red", clothColors},
 	{"bottomcolor", "blue", clothColors},
@@ -95,7 +99,7 @@ func init() {
 
 // 처음부터 입을 수 있는 옷. 상점에 없다. 색 칸의 기본색은 init에서 더한다.
 var freeItems = map[string]bool{
-	"hat:none": true, "top:tee": true, "bottom:shorts": true, "bottom:pants": true, "bottom:skirt": true, "bottom:none": true, "held:none": true,
+	"hat:none": true, "glasses:none": true, "glasses:round": true, "top:tee": true, "bottom:shorts": true, "bottom:pants": true, "bottom:skirt": true, "bottom:none": true, "held:none": true,
 	"wall:cream": true, "pattern:none": true, "floor:wood": true, "curtain:pink": true,
 }
 
@@ -114,17 +118,35 @@ func colorItemID(slot, hex string) string {
 	return slot + ":" + hex
 }
 
-// wornColorsOf는 캐릭터가 쓰는 머리 색, 모자 색, 상의 색, 포인트 색, 하의 색, 신발 색을 색 상품 id로 뽑는다. 신발 색이 없으면 웹이 그리는 흰색으로 본다.
+// glassesOf는 안경 값을 파츠 값으로 바꾼다. 안경을 쓰고 벗기만 하던 때 저장한 true는 동글 안경이고, false는 벗은 것이다.
+func glassesOf(raw json.RawMessage) json.RawMessage {
+	switch string(bytes.TrimSpace(raw)) {
+	case "true":
+		return json.RawMessage(`["round"]`)
+	case "false":
+		return json.RawMessage("null")
+	}
+	return raw
+}
+
+// wornColorsOf는 캐릭터가 쓰는 머리 색, 모자 색, 안경 색, 상의 색, 포인트 색, 하의 색, 신발 색을 색 상품 id로 뽑는다. 신발 색이 없으면 웹이 그리는 흰색으로 본다.
 func wornColorsOf(raw json.RawMessage) ([]string, error) {
 	var spec struct {
-		Hair   []any  `json:"hair"`
-		Hat    []any  `json:"hat"`
-		Top    []any  `json:"top"`
-		Bottom []any  `json:"bottom"`
-		Shoes  string `json:"shoes"`
+		Hair    []any           `json:"hair"`
+		Hat     []any           `json:"hat"`
+		Glasses json.RawMessage `json:"glasses"`
+		Top     []any           `json:"top"`
+		Bottom  []any           `json:"bottom"`
+		Shoes   string          `json:"shoes"`
 	}
 	if err := json.Unmarshal(raw, &spec); err != nil {
 		return nil, err
+	}
+	var glasses []any
+	if len(spec.Glasses) > 0 {
+		if err := json.Unmarshal(glassesOf(spec.Glasses), &glasses); err != nil {
+			return nil, err
+		}
 	}
 	colorAt := func(values []any, i int) string {
 		if i < len(values) {
@@ -143,6 +165,9 @@ func wornColorsOf(raw json.RawMessage) ([]string, error) {
 	add("haircolor", colorAt(spec.Hair, 1))
 	if name := colorAt(spec.Hat, 0); name != "" && name != "none" {
 		add("hatcolor", colorAt(spec.Hat, 1))
+	}
+	if name := colorAt(glasses, 0); name != "" && name != "none" {
+		add("glassescolor", colorAt(glasses, 1))
 	}
 	add("topcolor", colorAt(spec.Top, 1))
 	add("accent", colorAt(spec.Top, 2))
@@ -172,10 +197,13 @@ func wornItemsOf(raw json.RawMessage) ([]string, error) {
 	if err := json.Unmarshal(raw, &spec); err != nil {
 		return nil, err
 	}
-	slots := []struct{ key, slot string }{{"hat", "hat"}, {"top", "top"}, {"bottom", "bottom"}, {"left", "held"}, {"right", "held"}, {"both", "held"}}
+	slots := []struct{ key, slot string }{{"hat", "hat"}, {"glasses", "glasses"}, {"top", "top"}, {"bottom", "bottom"}, {"left", "held"}, {"right", "held"}, {"both", "held"}}
 	var items []string
 	for _, s := range slots {
 		part, ok := spec[s.key]
+		if s.key == "glasses" {
+			part = glassesOf(part)
+		}
 		if !ok || string(part) == "null" {
 			continue
 		}

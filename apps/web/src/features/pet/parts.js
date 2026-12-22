@@ -2,10 +2,12 @@
 // 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다. 왼쪽만 그리고 mirror나 flipG로 오른쪽을 만든다.
 import { BOTTOM, FIXED_BODY, TOP } from "./clothes.js";
 import { C, dark, E, heart, INK, isDeep, light, mirror, NOSTROKE, P, star, thin } from "./draw.js";
+import { GLASSES } from "./eyewear.js";
 import { BACK_UNDER_HAT, COVERS_EARS, HAIR_BACK, HAIR_FRONT, HAIR_LINES, HAIR_NAPE, HAIR_TIE, HOOD_DROP, pressBack, underHat } from "./hair.js";
 
 export { BOTTOM, TOP } from "./clothes.js";
 export { INK } from "./draw.js";
+export { GLASSES } from "./eyewear.js";
 export { HAIR_BACK, HAIR_FRONT } from "./hair.js";
 export const BLUSH = "#ffb3b8";
 // 부위 이름을 단 묶음. canvas에서 그릴 때(rig.ts) 이 이름으로 관절을 나눠 움직인다. 이름을 바꾸면 rig.ts도 같이 바꾼다.
@@ -271,9 +273,8 @@ const lashes = (eyes = "dot", kind = "sparkle") => {
   return C(81.8, 92.2, 1.7, "#ffffff", NOSTROKE) + (eyes === "dot" ? C(121.8, 92.2, 1.7, "#ffffff", NOSTROKE) : "");
 };
 
-const glasses = () => C(80, 94, 13, "none", 'stroke-width="3"') + C(120, 94, 13, "none", 'stroke-width="3"') + thin("M93 94 h14", INK, 3);
-// 색 없이 저장된 하의를 그리는 색
-const DENIM_BLUE = "#7f9ccb";
+// 색 없이 저장된 하의와 안경을 그리는 색
+const DENIM_BLUE = "#7f9ccb", BLACK_RIM = "#4a4b55";
 const PALE_EYES = new Set(["gloomy"]);
 // 뜬 눈만 깜빡인다. 웃는 눈이나 감은 눈은 이미 닫힌 선이라 접으면 어색하다.
 const BLINK_EYES = new Set(["dot", "big", "sad"]);
@@ -351,7 +352,7 @@ export const character = (s) => {
     hasEars ? part("ear", mirror(C(42, 94, 9, skin))) : "",
     part("head", P(HEAD, skin)),
     PALE_EYES.has(s.eyes) ? "" : part("cheek", E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),
-    part("eye", blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : ""))), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", glasses()) : "",
+    part("eye", blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : ""))), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", GLASSES[s.glasses[0]](s.glasses[1] ?? BLACK_RIM)) : "",
     hood ? part("hood-front", hoodFront(hoodColor, `<g transform="translate(0 ${HOOD_DROP[style] ?? 0})">${hair}${lines}</g>`, bear)) : part("hair-front", onHead(hair)),
     hood ? "" : hideHairSeam(back, covered ? "" : style, color, hasEars) + part("hair-line", onHead(lines)) + part("hair-tie", HAIR_TIE[backStyle]?.(tieColor)),
     bear ? "" : part("hat", HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2])),

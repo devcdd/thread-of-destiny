@@ -4,6 +4,7 @@ import {
   CLOTH_COLOR_HEX,
   CLOTH_COLOR_LABELS,
   FRONT_LABELS,
+  GLASSES_LABELS,
   HAIR_COLOR_HEX,
   HAIR_COLOR_LABELS,
   HAT_LABELS,
@@ -13,15 +14,16 @@ import {
 import type { ICharacterSpec } from "./parts.js";
 
 /** 색 칸. 상품 id는 "칸:색 이름"(예: shoes:red)이고, 칸마다 기본색 하나만 처음부터 쓸 수 있다. 나머지는 외형에서 연다 */
-export type TColorSlot = "haircolor" | "hatcolor" | "topcolor" | "accent" | "bottomcolor" | "shoes";
+export type TColorSlot = "haircolor" | "hatcolor" | "glassescolor" | "topcolor" | "accent" | "bottomcolor" | "shoes";
 
 /** 상점 칸. 상품 id는 "칸:파츠"(예: top:hoodie, wall:pink)이고 서버 server/internal/pet/wardrobe.go와 같다. 방 칸은 home.ts의 THomeSlot이다 */
-export type TSlot = "hat" | "top" | "bottom" | "held" | TColorSlot | THomeSlot;
+export type TSlot = "hat" | "glasses" | "top" | "bottom" | "held" | TColorSlot | THomeSlot;
 
-const COLOR_SLOTS: TColorSlot[] = ["haircolor", "hatcolor", "topcolor", "accent", "bottomcolor", "shoes"];
+const COLOR_SLOTS: TColorSlot[] = ["haircolor", "hatcolor", "glassescolor", "topcolor", "accent", "bottomcolor", "shoes"];
 const COLOR_SLOT_LABELS: Record<TColorSlot, string> = {
   haircolor: "머리",
   hatcolor: "모자",
+  glassescolor: "안경",
   topcolor: "상의",
   accent: "포인트",
   bottomcolor: "하의",
@@ -41,6 +43,7 @@ export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSl
 /** 상점과 꾸미기 화면의 분류. 벽지 분류는 벽지 색과 무늬를 같이 보여 준다 */
 export const WEAR_TABS: { label: string; slots: TSlot[] }[] = [
   { label: "모자", slots: ["hat"] },
+  { label: "안경", slots: ["glasses"] },
   { label: "상의", slots: ["top"] },
   { label: "하의", slots: ["bottom"] },
   { label: "소품", slots: ["held"] },
@@ -55,6 +58,7 @@ export const HOME_TABS: { label: string; slots: TSlot[] }[] = [
 
 const LABELS: Record<TSlot, Record<string, string>> = {
   hat: HAT_LABELS,
+  glasses: GLASSES_LABELS,
   top: TOP_LABELS,
   bottom: BOTTOM_LABELS,
   held: { ...HELD_LABELS, ...FRONT_LABELS },
@@ -71,6 +75,8 @@ const LABELS: Record<TSlot, Record<string, string>> = {
 
 // 처음 사서 입힐 때 쓰는 색. 꾸미기에서 바꿀 수 있다.
 const NEW_COLOR = "#e8695a";
+/** 안경을 처음 쓸 때의 색. 안경 색 칸에서 처음부터 쓸 수 있는 색이다 */
+export const NEW_GLASSES_COLOR = CLOTH_COLOR_HEX.black!;
 
 export const itemId = (slot: TSlot, part: string) => `${slot}:${part}`;
 
@@ -90,6 +96,8 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
   switch (slot) {
     case "hat":
       return { ...spec, hat: [part, spec.hat?.[1] ?? NEW_COLOR, spec.hat?.[2]] };
+    case "glasses":
+      return { ...spec, glasses: [part, spec.glasses?.[1] ?? NEW_GLASSES_COLOR] };
     case "top":
       return { ...spec, top: [part, spec.top[1], spec.top[2] ?? NEW_COLOR] };
     case "bottom":
@@ -98,6 +106,8 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
       return { ...spec, hair: [spec.hair[0], HAIR_COLOR_HEX[part] ?? spec.hair[1]] };
     case "hatcolor":
       return spec.hat ? { ...spec, hat: [spec.hat[0], CLOTH_COLOR_HEX[part] ?? spec.hat[1], spec.hat[2]] } : spec;
+    case "glassescolor":
+      return spec.glasses ? { ...spec, glasses: [spec.glasses[0], CLOTH_COLOR_HEX[part] ?? spec.glasses[1]] } : spec;
     case "topcolor":
       return { ...spec, top: [spec.top[0], CLOTH_COLOR_HEX[part] ?? spec.top[1], spec.top[2]] };
     case "accent":
@@ -121,15 +131,17 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
 export const wornItemsOf = (spec: ICharacterSpec) =>
   [
     itemId("hat", spec.hat?.[0] ?? "none"),
+    itemId("glasses", spec.glasses?.[0] ?? "none"),
     itemId("top", spec.top[0]),
     itemId("bottom", spec.bottom[0]),
     itemId("held", spec.both?.[0] ?? spec.right?.[0] ?? spec.left?.[0] ?? "none"),
   ];
 
-/** spec이 쓰는 머리, 모자, 옷 색의 색 상품 id. 서버 wornColorsOf와 같고, 신발 색이 없으면 흰색으로 본다 */
+/** spec이 쓰는 머리, 모자, 안경, 옷 색의 색 상품 id. 서버 wornColorsOf와 같고, 신발 색이 없으면 흰색으로 본다 */
 export const wornColorsOf = (spec: ICharacterSpec) => [
   ...(spec.hair[1] ? [colorItemId("haircolor", spec.hair[1])] : []),
   ...(spec.hat && spec.hat[0] !== "none" && spec.hat[1] ? [colorItemId("hatcolor", spec.hat[1])] : []),
+  ...(spec.glasses && spec.glasses[0] !== "none" && spec.glasses[1] ? [colorItemId("glassescolor", spec.glasses[1])] : []),
   ...(spec.top[1] ? [colorItemId("topcolor", spec.top[1])] : []),
   ...(spec.top[2] ? [colorItemId("accent", spec.top[2])] : []),
   ...(spec.bottom[0] !== "none" && spec.bottom[1] ? [colorItemId("bottomcolor", spec.bottom[1])] : []),

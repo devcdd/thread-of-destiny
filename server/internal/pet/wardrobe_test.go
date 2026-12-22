@@ -14,7 +14,7 @@ func TestShopCatalog(t *testing.T) {
 		}
 		seen[item.ID] = true
 		slot, _, ok := strings.Cut(item.ID, ":")
-		if !ok || !slices.Contains([]string{"hat", "top", "bottom", "held", "haircolor", "hatcolor", "topcolor", "accent", "bottomcolor", "shoes", "home", "wall", "pattern", "floor", "curtain"}, slot) {
+		if !ok || !slices.Contains([]string{"hat", "glasses", "top", "bottom", "held", "haircolor", "hatcolor", "glassescolor", "topcolor", "accent", "bottomcolor", "shoes", "home", "wall", "pattern", "floor", "curtain"}, slot) {
 			t.Errorf("%s의 칸이 이상합니다", item.ID)
 		}
 		// 요술봉은 일부러 99999로 둔 장난 가격이라 50 단위에서 뺀다.
@@ -40,6 +40,36 @@ func TestWornAndMissingItems(t *testing.T) {
 	}
 	if _, err := wornItemsOf([]byte(`{"top":"tee"}`)); err == nil {
 		t.Fatal("배열이 아닌 파츠 값을 받았습니다")
+	}
+}
+
+func TestWornGlasses(t *testing.T) {
+	cases := []struct {
+		name, spec    string
+		items, colors []string
+	}{
+		{"예전에 켠 안경은 동글 안경", `{"glasses":true}`, []string{"glasses:round"}, []string{"shoes:white"}},
+		{"예전에 끈 안경", `{"glasses":false}`, nil, []string{"shoes:white"}},
+		{"빈 값", `{"glasses":null}`, nil, []string{"shoes:white"}},
+		{"색을 고른 선글라스", `{"glasses":["aviator","#b98a62"]}`, []string{"glasses:aviator"}, []string{"glassescolor:brown", "shoes:white"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			items, err := wornItemsOf([]byte(c.spec))
+			if err != nil || !slices.Equal(items, c.items) {
+				t.Errorf("wornItemsOf = %v, %v, want %v", items, err, c.items)
+			}
+			colors, err := wornColorsOf([]byte(c.spec))
+			if err != nil || !slices.Equal(colors, c.colors) {
+				t.Errorf("wornColorsOf = %v, %v, want %v", colors, err, c.colors)
+			}
+		})
+	}
+	if missing := missingItemsOf([]string{"glasses:round", "glasses:aviator", "glassescolor:black"}, nil); !slices.Equal(missing, []string{"glasses:aviator"}) {
+		t.Fatalf("동글 안경과 검은 테만 공짜여야 합니다: %v", missing)
+	}
+	if _, err := wornItemsOf([]byte(`{"glasses":"round"}`)); err == nil {
+		t.Fatal("배열이 아닌 안경 값을 받았습니다")
 	}
 }
 

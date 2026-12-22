@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
-import { Button, cx, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, Modal, TAP_AREA, YarnIcon } from "@/shared/ui/ui";
 import {
   BOTTOM_LABELS,
   CLOTH_COLOR_NAMES,
   CLOTH_COLORS,
   EYES_LABELS,
   FRONT_LABELS,
+  GLASSES_LABELS,
   HAIR_BACK_LABELS,
   HAIR_COLOR_NAMES,
   HAIR_COLORS,
@@ -23,12 +24,12 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { Character } from "./Character";
 import { EarnPointsHint } from "./EarnPointsHint";
 import { IconTab } from "./IconTab";
-import { CapIcon, FaceIcon, HairIcon, HandIcon, LockIcon, ShirtIcon } from "./PetIcons";
-import { colorItemId, itemId, itemLabelOf, type TColorSlot, type TSlot } from "@/features/pet/wardrobe";
+import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon } from "./PetIcons";
+import { colorItemId, itemId, itemLabelOf, NEW_GLASSES_COLOR, type TColorSlot, type TSlot } from "@/features/pet/wardrobe";
 
-const TABS = ["머리", "모자", "옷", "손", "얼굴"] as const;
+const TABS = ["머리", "모자", "안경", "옷", "손", "얼굴"] as const;
 type TTab = (typeof TABS)[number];
-const TAB_ICONS: Record<TTab, (props: { className?: string }) => ReactNode> = { 머리: HairIcon, 모자: CapIcon, 옷: ShirtIcon, 손: HandIcon, 얼굴: FaceIcon };
+const TAB_ICONS: Record<TTab, (props: { className?: string }) => ReactNode> = { 머리: HairIcon, 모자: CapIcon, 안경: GlassesIcon, 옷: ShirtIcon, 손: HandIcon, 얼굴: FaceIcon };
 
 // 리본이나 줄무늬처럼 두 번째 색이 필요한 파츠로 바꿨는데 아직 색을 고르지 않았으면 이 색으로 그린다.
 const DEFAULT_ACCENT = "#e8695a";
@@ -101,6 +102,7 @@ export const CharacterEditor = ({
   };
 
   const hatName = spec.hat?.[0] ?? "none";
+  const glassesName = spec.glasses?.[0] ?? "none";
   const heldName = spec.both?.[0] ?? spec.right?.[0] ?? "none";
   const hasBottom = !TOPS_WITHOUT_BOTTOM.has(spec.top[0]);
   // 모자와 후드는 머리를 가려서 머리 모양 아이콘에서는 벗겨 보여 준다.
@@ -149,6 +151,22 @@ export const CharacterEditor = ({
               <Field label="모자 색">
                 {swatches("hatcolor", CLOTH_COLORS, spec.hat?.[1], color => set({ hat: [hatName, color, spec.hat?.[2]] }))}
               </Field>
+            )}
+          </>
+        )}
+        {tab === "안경" && (
+          <>
+            <Field label="안경">
+              {tiles(
+                GLASSES_LABELS,
+                glassesName,
+                name => ({ glasses: name === "none" ? undefined : [name, spec.glasses?.[1] ?? NEW_GLASSES_COLOR] }),
+                CROP.face,
+                lockedIn("glasses"),
+              )}
+            </Field>
+            {glassesName !== "none" && (
+              <Field label="안경 색">{swatches("glassescolor", CLOTH_COLORS, spec.glasses?.[1], color => set({ glasses: [glassesName, color] }))}</Field>
             )}
           </>
         )}
@@ -205,11 +223,6 @@ export const CharacterEditor = ({
             <Field label="입">
               {tiles(MOUTH_LABELS, spec.mouth ?? "smile", name => ({ mouth: name }), CROP.face)}
             </Field>
-            <Field label="꾸미기">
-              <div className="flex flex-wrap gap-1.5">
-                <Toggle label="안경" on={spec.glasses ?? false} onToggle={on => set({ glasses: on })} />
-              </div>
-            </Field>
           </>
         )}
       </div>
@@ -256,8 +269,6 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
     {children}
   </div>
 );
-
-const CHIP = cx("rounded-full border px-3 py-1 text-[0.85rem] active:opacity-60", TAP_AREA_Y);
 
 // 아이콘에서 보여 줄 부분(SVG viewBox). 캐릭터 그림판은 200 x 220이고 얼굴 가운데가 x = 100이다.
 const CROP = {
@@ -324,17 +335,6 @@ const Tiles = ({
       );
     })}
   </div>
-);
-
-const Toggle = ({ label, on, onToggle }: { label: string; on: boolean; onToggle: (on: boolean) => void }) => (
-  <button
-    type="button"
-    aria-pressed={on}
-    onClick={() => onToggle(!on)}
-    className={cx(CHIP, on ? "border-ink bg-ink font-bold text-paper" : "border-line text-ink hover:border-ink/30")}
-  >
-    {label}
-  </button>
 );
 
 // 버튼 사이 gap-2만큼 누르는 자리를 사방으로 넓혀서, 넓힌 자리가 이웃 버튼의 보이는 곳까지 덮지 않는다.

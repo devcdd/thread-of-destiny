@@ -1,6 +1,7 @@
 import { useId, useMemo, type CSSProperties } from "react";
 import { cx } from "@/shared/ui/ui";
-import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
+import { CLOTH_COLOR_HEX } from "@/features/pet/options";
+import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -8,6 +9,8 @@ export const DEFAULT_CHARACTER: ICharacterSpec = {
   top: ["tee", "#ffffff"],
   bottom: ["shorts", "#7f9ccb"],
 };
+
+const BLACK = CLOTH_COLOR_HEX.black!;
 
 const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const isKeyOf = (table: Record<string, unknown>, v: unknown): v is string => typeof v === "string" && Object.hasOwn(table, v);
@@ -41,7 +44,8 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
     mouth: isKeyOf(FACE.mouth, r.mouth) ? r.mouth : undefined,
     lashes: r.lashes === true,
     lash: r.lash === "short" ? "short" : undefined,
-    glasses: r.glasses === true,
+    // 안경을 쓰고 벗기만 하던 때 저장한 true는 동글 안경이다.
+    glasses: r.glasses === true ? ["round", BLACK] : partOf(GLASSES, r.glasses),
     effect: isKeyOf(EFFECT, r.effect) ? r.effect : undefined,
   };
 };

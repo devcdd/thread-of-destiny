@@ -5,7 +5,7 @@ export const BOYS = [
   { name: "줄무늬 티와 반바지", hair: ["spiky", H.black], top: ["stripe", K.white, K.red], bottom: ["shorts", K.denim], shoes: K.red, items: "줄무늬 티, 청반바지" },
   { name: "야구 모자와 후드", hair: ["bowl", H.brown], hat: ["cap", K.red], top: ["hoodie", K.gray], bottom: ["shorts", K.navy], eyes: "smile", items: "빨간 모자, 회색 후드" },
   { name: "멜빵바지", hair: ["curly", H.light], top: ["tee", K.yellow], bottom: ["overall", K.denim], mouth: "open", shoes: K.brown, items: "노란 티, 청멜빵바지" },
-  { name: "셔츠와 넥타이", hair: ["part", H.black], top: ["shirt", K.blue, K.red], bottom: ["pants", K.navy], glasses: true, mouth: "flat", shoes: K.brown, items: "안경, 셔츠, 넥타이" },
+  { name: "셔츠와 넥타이", hair: ["part", H.black], top: ["shirt", K.blue, K.red], bottom: ["pants", K.navy], glasses: ["round", K.black], mouth: "flat", shoes: K.brown, items: "안경, 셔츠, 넥타이" },
   { name: "비니와 스웨터", hair: ["bowl", H.brown], hat: ["beanie", K.green], top: ["sweater", K.cream, K.green], bottom: ["pants", K.brown], eyes: "wink", items: "초록 비니, 스웨터" },
   { name: "곰돌이 잠옷", hair: ["bowl", H.brown], hat: ["bearhood", K.brown], top: ["long", K.brown], bottom: ["pants", K.brown], shoes: K.brown, mouth: "cat", items: "곰돌이 후드 잠옷" },
   { name: "노란 우비", hair: ["swept", H.black], hat: ["bucket", K.yellow], top: ["raincoat", K.yellow], bottom: ["none"], shoes: K.blue, items: "우비, 벙거지, 장화" },
@@ -19,7 +19,7 @@ export const GIRLS = [
   { name: "긴 머리와 밀짚모자", hair: ["locks", H.light], back: ["long"], hat: ["straw", K.yellow, K.red], top: ["dress", K.white, K.blue], bottom: ["none"], lashes: true, shoes: K.brown, items: "밀짚모자, 흰 원피스" },
   { name: "당고 머리와 후드", hair: ["fringe", H.pink], back: ["buns"], top: ["hoodie", K.purple], bottom: ["shorts", K.cream], lashes: true, mouth: "cat", items: "보라 후드, 반바지" },
   { name: "포니테일과 멜빵", hair: ["part", H.brown], back: ["pony", K.yellow], top: ["stripe", K.white, K.blue], bottom: ["overall", K.pink], lashes: true, mouth: "open", items: "줄무늬 티, 분홍 멜빵" },
-  { name: "땋은 머리와 베레모", hair: ["fringe", H.coral], back: ["braids", K.green], hat: ["beret", K.green], top: ["sweater", K.cream, K.green], bottom: ["skirt", K.brown], lashes: true, glasses: true, items: "베레모, 안경, 스웨터" },
+  { name: "땋은 머리와 베레모", hair: ["fringe", H.coral], back: ["braids", K.green], hat: ["beret", K.green], top: ["sweater", K.cream, K.green], bottom: ["skirt", K.brown], lashes: true, glasses: ["round", K.black], items: "베레모, 안경, 스웨터" },
   { name: "토끼 귀 머리띠", hair: ["locks", H.black], back: ["bob"], hat: ["bunny"], top: ["long", K.pink], bottom: ["skirt", K.white], lashes: true, eyes: "big", items: "토끼 귀, 분홍 긴팔" },
   { name: "웨이브와 리본", hair: ["locks", H.blond], back: ["wavy"], hat: ["ribbon", K.red], top: ["shirt", K.white, null], bottom: ["skirt", K.red], lashes: true, eyes: "wink", items: "리본, 셔츠, 빨간 치마" },
   { name: "올림머리와 우비", hair: ["fringe", H.navy], back: ["topbun"], top: ["raincoat", K.mint], bottom: ["none"], lashes: true, shoes: K.yellow, mouth: "open", items: "민트 우비, 노란 장화" },
@@ -141,4 +141,25 @@ export const FITS = [
   { ...girlB, name: "패딩 조끼", top: ["puffervest", K.green, K.cream], bottom: ["bootcut", K.denim], items: "상의 350, 포인트 색 긴팔" },
   { ...boyB, name: "럭비 티", top: ["rugby", K.navy, K.white], bottom: ["checkpants", K.gray], items: "상의 250, 굵은 줄과 흰 깃" },
   { ...girlB, name: "노르딕 니트", top: ["nordic", K.wine, K.white], bottom: ["denimskirt", K.denim], items: "상의 300, 가슴 무늬" },
+];
+
+// 안경과 선글라스. 외형의 안경 칸에서 테 색을 고른다.
+const wear = (base, name, glasses, items) => ({ ...base, name, glasses, top: ["turtleneck", K.black], bottom: ["slacks", K.gray], items });
+export const EYEWEAR = [
+  wear(boyB, "동글 안경", ["round", K.black], "처음부터 쓸 수 있음"),
+  wear(girlB, "뿔테 안경", ["horn", K.brown], "안경 200"),
+  wear(boyB, "슬림 안경", ["slim", K.black], "안경 200"),
+  wear(girlB, "오벌 안경", ["oval", K.wine], "안경 200"),
+  wear(boyB, "메탈 안경", ["metal", K.yellow], "안경 250"),
+  wear(girlB, "투명 뿔테", ["clear", K.pink], "안경 250"),
+  wear(boyB, "하금테 안경", ["browline", K.black], "안경 250"),
+  wear(girlB, "캣아이 안경", ["cateye", K.wine], "안경 250"),
+  wear(boyB, "사각 선글라스", ["square", K.black], "안경 300"),
+  wear(girlB, "슬림 선글라스", ["slimsun", K.red], "안경 300"),
+  wear(boyB, "오벌 선글라스", ["ovalsun", K.cream], "안경 300"),
+  wear(girlB, "보잉 선글라스", ["aviator", K.yellow], "안경 350"),
+  wear(boyB, "틴트 선글라스", ["tint", K.black], "안경 350, 색을 고르면 알 색이 바뀜"),
+  wear(girlB, "하트 선글라스", ["heart", K.red], "안경 350"),
+  wear(boyB, "고글 선글라스", ["goggle", K.gray], "안경 400"),
+  wear(girlB, "꽃 선글라스", ["petal", K.pink], "안경 400"),
 ];

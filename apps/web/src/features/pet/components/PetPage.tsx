@@ -107,7 +107,7 @@ const ACTIONS: IActionInfo[] = [
       {
         ...EMPTY_HANDS,
         hat: undefined,
-        glasses: false,
+        glasses: undefined,
         top: ["stripe", "#a9c8ef", "#ffffff"],
         bottom: ["pants", "#a9c8ef"],
         eyes: "asleep",

@@ -6,6 +6,7 @@ import {
   CLOTH_COLOR_LABELS,
   CLOTH_COLOR_NAMES,
   FRONT_LABELS,
+  GLASSES_LABELS,
   HAIR_BACK_LABELS,
   HAIR_COLOR_HEX,
   HAIR_COLOR_LABELS,
@@ -16,7 +17,7 @@ import {
   HELD_LABELS,
   TOP_LABELS,
 } from "./options";
-import { BOTTOM, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP } from "./parts.js";
+import { BOTTOM, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP } from "./parts.js";
 
 describe("꾸미기 파츠 이름", () => {
   it.each([
@@ -24,6 +25,7 @@ describe("꾸미기 파츠 이름", () => {
     ["남자 앞머리", HAIR_FRONT, HAIR_FRONT_LABELS_MALE],
     ["뒷머리", HAIR_BACK, HAIR_BACK_LABELS],
     ["모자", HAT, HAT_LABELS],
+    ["안경", GLASSES, GLASSES_LABELS],
     ["상의", TOP, TOP_LABELS],
     ["하의", BOTTOM, BOTTOM_LABELS],
     ["한 손", HELD, HELD_LABELS],
@@ -56,6 +58,14 @@ describe("sanitizeCharacter", () => {
     expect(spec.shoes).toBeUndefined();
     expect(spec.bottom).toEqual(["shorts", undefined, null]);
     expect(svgOf(spec)).not.toContain("onload");
+  });
+
+  it("안경을 켜고 끄기만 하던 때 저장한 값은 동글 안경으로 읽는다", () => {
+    const base = { hair: ["bowl", "#3a312b"], top: ["tee", "#ffffff"] };
+    expect(sanitizeCharacter({ ...base, glasses: true }).glasses).toEqual(["round", CLOTH_COLOR_HEX.black]);
+    expect(sanitizeCharacter({ ...base, glasses: false }).glasses).toBeUndefined();
+    expect(sanitizeCharacter({ ...base, glasses: ["aviator", "#b98a62"] }).glasses).toEqual(["aviator", "#b98a62", null]);
+    expect(sanitizeCharacter({ ...base, glasses: ["<script>", "#b98a62"] }).glasses).toBeUndefined();
   });
 
   it("값이 없거나 머리와 상의가 없으면 기본 캐릭터로 그린다", () => {

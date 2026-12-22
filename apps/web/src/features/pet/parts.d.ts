@@ -16,7 +16,7 @@ export interface ICharacterSpec {
   mouth?: string;
   lashes?: boolean;
   lash?: string;
-  glasses?: boolean;
+  glasses?: TPart;
   /** 머리와 모자 위에 덧그리는 효과(EFFECT). 저장하는 값이 아니고 캐릭터의 기분 표정에만 쓴다 */
   effect?: string;
   /** 있으면 눈을 깜빡인다. 값(초)만큼 깜빡임을 앞당겨 여러 명이 같이 깜빡이지 않게 한다 */
@@ -41,6 +41,7 @@ export const BLUSH: string;
 export const HAIR_FRONT: Record<string, unknown>;
 export const HAIR_BACK: Record<string, unknown>;
 export const HAT: Record<string, unknown>;
+export const GLASSES: Record<string, unknown>;
 export const TOP: Record<string, unknown>;
 export const BOTTOM: Record<string, unknown>;
 export const HELD: Record<string, unknown>;

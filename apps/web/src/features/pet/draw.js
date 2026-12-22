@@ -1,4 +1,4 @@
-// 캐릭터 파츠를 그리는 SVG 조각 도구. parts.js, hair.js, clothes.js가 같이 쓴다. 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다.
+// 캐릭터 파츠를 그리는 SVG 조각 도구. parts.js, hair.js, clothes.js, eyewear.js가 같이 쓴다. 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다.
 export const INK = "#2d2b28";
 export const NOSTROKE = 'stroke="none"';
 export const P = (d, fill = "none", extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`;

@@ -5,7 +5,7 @@ import { Character } from "./Character";
 import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, type IHome } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
+import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon } from "./PetIcons";
 import { EarnPointsHint } from "./EarnPointsHint";
 import { FloatingBar } from "./FloatingBar";
 import { Scenery } from "./Scenery";
@@ -13,6 +13,7 @@ import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wo
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   모자: CapIcon,
+  안경: GlassesIcon,
   상의: ShirtIcon,
   하의: ShortsIcon,
   소품: HandIcon,
@@ -340,8 +341,8 @@ export const ShopPanel = ({
   );
 };
 
-// 온몸을 그리면 옷의 핏이 작아서 안 보인다. 썸네일 높이가 모두 같게 가로세로 비율은 온몸 그림과 맞춘다.
-const THUMB_CROP: Record<string, string> = { top: "13 8 174 209", bottom: "13 8 174 209" };
+// 온몸을 그리면 안경과 옷의 핏이 작아서 안 보인다. 썸네일 높이가 모두 같게 가로세로 비율은 온몸 그림과 맞춘다.
+const THUMB_CROP: Record<string, string> = { glasses: "36 18 128 154", top: "13 8 174 209", bottom: "13 8 174 209" };
 
 export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; spec: ICharacterSpec; home: IHome; size?: number }) => {
   const { slot, part } = splitItem(item.id);

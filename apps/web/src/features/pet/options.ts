@@ -68,6 +68,27 @@ export const HAT_LABELS: Record<string, string> = {
   bearhood: "곰돌이 후드",
 };
 
+/** 동글 안경은 처음부터 쓸 수 있다 */
+export const GLASSES_LABELS: Record<string, string> = {
+  none: "없음",
+  round: "동글 안경",
+  horn: "뿔테 안경",
+  slim: "슬림 안경",
+  oval: "오벌 안경",
+  metal: "메탈 안경",
+  clear: "투명 뿔테",
+  browline: "하금테 안경",
+  cateye: "캣아이 안경",
+  square: "사각 선글라스",
+  slimsun: "슬림 선글라스",
+  ovalsun: "오벌 선글라스",
+  aviator: "보잉 선글라스",
+  tint: "틴트 선글라스",
+  goggle: "고글 선글라스",
+  heart: "하트 선글라스",
+  petal: "꽃 선글라스",
+};
+
 export const TOP_LABELS: Record<string, string> = {
   tee: "반팔 티",
   stripe: "줄무늬 티",

@@ -20,7 +20,7 @@ describe("wardrobe", () => {
   });
 
   it("입은 옷 id를 서버와 같은 모양으로 뽑는다", () => {
-    expect(wornItemsOf(applyItem(DEFAULT_CHARACTER, "held:heart"))).toEqual(["hat:none", "top:tee", "bottom:shorts", "held:heart"]);
+    expect(wornItemsOf(applyItem(DEFAULT_CHARACTER, "held:heart"))).toEqual(["hat:none", "glasses:none", "top:tee", "bottom:shorts", "held:heart"]);
   });
 
   it("옷 색을 색 상품으로 입히고 뽑는다", () => {
@@ -32,9 +32,17 @@ describe("wardrobe", () => {
     expect(itemLabelOf("haircolor:blonde")).toBe("머리 금발");
   });
 
+  it("안경은 검은 테로 쓰고, 고른 색은 다른 안경으로 바꿔도 남는다", () => {
+    const spec = applyItem(DEFAULT_CHARACTER, "glasses:aviator");
+    expect(spec.glasses).toEqual(["aviator", CLOTH_COLOR_HEX.black]);
+    expect(wornColorsOf(spec)).toContain("glassescolor:black");
+    expect(applyItem(applyItem(spec, "glassescolor:wine"), "glasses:horn").glasses).toEqual(["horn", CLOTH_COLOR_HEX.wine]);
+    expect(applyItem(DEFAULT_CHARACTER, "glassescolor:wine").glasses).toBeUndefined();
+  });
+
   it("그림이 같은 모습은 고친 것으로 보지 않는다", () => {
     const spec = { ...DEFAULT_CHARACTER, hat: ["cap", "#8fb4e3"] as [string, string] };
-    expect(isSameLook(spec, { ...spec, hat: ["cap", "#8fb4e3", undefined] as unknown as [string, string], glasses: false })).toBe(true);
+    expect(isSameLook(spec, { ...spec, hat: ["cap", "#8fb4e3", undefined] as unknown as [string, string], glasses: undefined })).toBe(true);
     expect(isSameLook(Object.fromEntries(Object.entries(spec).reverse()) as typeof spec, spec)).toBe(true);
     expect(isSameLook(spec, { ...spec, hat: undefined })).toBe(false);
     expect(isSameLook(spec, applyItem(spec, "shoes:red"))).toBe(false);
@@ -49,7 +57,7 @@ describe("wardrobe", () => {
 describe("서버 상점 목록", () => {
   // 상점 목록은 서버(server/internal/pet/wardrobe.go)에 있어서, 웹에 없는 파츠를 팔면 썸네일이 비고 이름표가 영어로 나온다.
   const source = readFileSync(new URL("../../../../../server/internal/pet/wardrobe.go", import.meta.url), "utf8");
-  const ids = [...source.matchAll(/\{"((?:hat|top|bottom|held|home|wall|pattern|floor|curtain):[a-z]+)", \d+\}/g)].map(match => match[1]!);
+  const ids = [...source.matchAll(/\{"((?:hat|glasses|top|bottom|held|home|wall|pattern|floor|curtain):[a-z]+)", \d+\}/g)].map(match => match[1]!);
 
   it("상점 목록을 읽는다", () => {
     expect(ids.length).toBeGreaterThan(30);
