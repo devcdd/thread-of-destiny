@@ -17,7 +17,7 @@ import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
@@ -41,7 +41,8 @@ const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,b
 // 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
 const CELL_GIFTS = 3;
 
-const HEADER_ICON_BUTTON = cx("rounded-full p-2.5 text-muted hover:bg-paper hover:text-ink active:opacity-60", TAP_AREA);
+// 휴대폰에서는 달력 카드의 옆 여백이 4px뿐이라 TAP_AREA만큼 넓히면 화면 밖으로 나가 가로 스크롤이 생긴다.
+const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60";
 
 /** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
 interface ICellLabel {
