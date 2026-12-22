@@ -91,13 +91,14 @@ export const Segmented = <T extends string>({
   value,
   onChange,
 }: {
-  options: { id: T; label: string }[];
+  /** badge는 이름 옆에 붙는 숫자. 0이면 붙이지 않는다 */
+  options: { id: T; label: string; badge?: number }[];
   value: T;
   onChange: (value: T) => void;
 }) => (
   // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
   <div className="inline-flex max-w-full self-start rounded-full border border-line bg-paper p-0.5">
-    {options.map(({ id, label }) => (
+    {options.map(({ id, label, badge = 0 }) => (
       <button
         key={id}
         type="button"
@@ -112,6 +113,9 @@ export const Segmented = <T extends string>({
         )}
       >
         <span className="truncate">{label}</span>
+        {badge > 0 && (
+          <span className="ml-1.5 min-w-4.5 shrink-0 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">{badge}</span>
+        )}
       </button>
     ))}
   </div>

@@ -11,6 +11,7 @@ import { colorsOf } from "@/shared/lib/colors";
 import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
 import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
 import { appTabPathOf } from "./tabs";
+import { openAppTab } from "./openAppTab";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
 import { BalancePage } from "@/features/balance/components/BalancePage";
@@ -64,7 +65,6 @@ import {
   isTabRoot,
   lastLeavingScrollY,
   navigate,
-  openTab,
   parseRoute,
   rememberedTabScroll,
   useHasLeaveGuard,
@@ -405,7 +405,7 @@ const AppBody = () => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void };
     // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 탭으로 열고, 알림이나 링크가 여는 주소는 쌓는다.
-    target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openTab(path) : navigate(path));
+    target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openAppTab(path) : navigate(path));
     return () => {
       delete target.todNavigate;
     };

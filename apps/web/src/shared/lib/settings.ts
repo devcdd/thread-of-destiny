@@ -25,6 +25,7 @@ const FONT_KEY = "tod.font";
 const HAND_FONT_KEY = "tod.handFont";
 const TEXT_SIZE_KEY = "tod.textSize";
 const SCHEDULE_TOGETHER_KEY = "tod.scheduleTogether";
+const WHISPER_TAB_KEY = "tod.whisperTab";
 const SPLIT_FEED_KEY = "tod.splitCalendarFeed";
 const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
@@ -46,6 +47,13 @@ const write = storage.set;
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+
+export type TWhisperTab = "decide" | "balance";
+
+/** 소곤소곤 탭에서 마지막으로 본 쪽. 이 기기에서만 기억하고, 처음에는 정하자다 */
+export const lastWhisperTab = (): TWhisperTab => (read(WHISPER_TAB_KEY) === "balance" ? "balance" : "decide");
+
+export const rememberWhisperTab = (tab: TWhisperTab) => write(WHISPER_TAB_KEY, tab);
 
 /** 캘린더 구독 창에서 일정별로 나눈 주소를 보여 줄지. 기기마다 따로 기억한다 */
 export const isCalendarFeedSplit = () => read(SPLIT_FEED_KEY) === "true";

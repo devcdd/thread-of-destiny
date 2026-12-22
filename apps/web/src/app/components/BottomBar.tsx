@@ -1,5 +1,6 @@
 import { haptic } from "@/shared/lib/haptics";
-import { openTab, type TRoute } from "@/app/router";
+import { openAppTab } from "@/app/openAppTab";
+import type { TRoute } from "@/app/router";
 import { activeTabOf, type TTabPath } from "@/app/tabs";
 import { TAB_ICON_STROKE, TAB_ICONS } from "@/app/tabIcons";
 import { cx } from "@/shared/ui/ui";
@@ -40,7 +41,7 @@ export const BottomBar = ({ route, waiting, unopened }: { route: TRoute; waiting
               aria-current={isActive ? "page" : undefined}
               onClick={() => {
                 if (!isActive) haptic("selection");
-                openTab(path);
+                openAppTab(path);
               }}
               className={cx("relative flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[0.8rem]", isActive ? "text-ink" : "text-muted")}
             >
