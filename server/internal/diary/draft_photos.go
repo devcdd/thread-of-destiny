@@ -159,7 +159,8 @@ func attachDraftPhotos(ctx context.Context, tx pgx.Tx, entryID, userID string, d
 	}
 	moved, err := tx.Exec(ctx, `
 		with moved as (delete from draft_photos where user_id = $2 and day = $3 and id::text = any($4) returning id, width, height, bytes, created_at)
-		insert into entry_photos (id, entry_id, width, height, bytes, created_at) select id, $1, width, height, bytes, created_at from moved`,
+		insert into entry_photos (id, entry_id, width, height, bytes, created_at, position)
+		select id, $1, width, height, bytes, created_at, (select coalesce(max(position), 0) from entry_photos where entry_id = $1) from moved`,
 		entryID, userID, d, draftIDs)
 	if err != nil {
 		return nil, err
@@ -175,6 +176,15 @@ func attachDraftPhotos(ctx context.Context, tx pgx.Tx, entryID, userID string, d
 		return nil, tooManyPhotosError(limit)
 	}
 	return removed, nil
+}
+
+// orderPhotos는 글의 사진을 ids 차례대로 둔다. ids에 없는 사진은 뒤로 간다. ids를 보내지 않는 예전 웹이면 차례를 건드리지 않는다.
+func orderPhotos(ctx context.Context, tx pgx.Tx, entryID string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `update entry_photos set position = coalesce(array_position($2::text[], id::text), cardinality($2::text[]) + 1) where entry_id = $1`, entryID, ids)
+	return err
 }
 
 // discardDraftPhotos는 그날 올려 둔 사진을 모두 지운다. 임시저장한 글을 지울 때 같이 비운다.

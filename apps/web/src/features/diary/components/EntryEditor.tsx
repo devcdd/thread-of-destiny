@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
 import { formatDayLabel, formatTime } from "@/shared/lib/dates";
 import { useDraftPhotos } from "@/features/diary/draftPhotos";
-import { useDraft } from "@/shared/lib/drafts";
+import { clearDraft, peekDraft, saveDraft as keepDraft, useDraft } from "@/shared/lib/drafts";
+import { moveItem, sortByKeys } from "@/shared/lib/reorder";
 import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { useDeleteEntryDraftMutation } from "@/features/diary/mutations";
 import { decodeRich, encodeRich, lengthOf, sameRich, trimRich, type IRichText, type TMarkType } from "@/features/diary/richText";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CharCount, ENTRY_MAX_LENGTH } from "@/shared/ui/CountedTextarea";
-import { PhotoPicker } from "./Photos";
+import { PhotoPicker, type IPickedPhoto } from "./Photos";
 import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, CloseIcon, cx, KeyboardHideIcon, TAP_AREA_Y, useScrollLock } from "@/shared/ui/ui";
@@ -19,6 +20,9 @@ import { copyText } from "@/shared/lib/nativeApp";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 const NO_PHOTOS: IPhoto[] = [];
+
+/** 새 글에서 바꾼 사진 차례를 이 기기에 남기는 이름. 값은 사진 id를 쉼표로 이은 것이다 */
+const photoOrderKey = (day: string) => `photo-order.${day}`;
 
 const richOf = (draft: IEntryDraft): IRichText => ({ body: draft.body, marks: draft.marks ?? [] });
 
@@ -124,12 +128,26 @@ export const EntryEditor = ({
   const [isRejected, setIsRejected] = useState(false);
   const toast = useToast();
   const draftPhotoState = useDraftPhotos(day, draftPhotos, setError);
+  // 끌어서 바꾼 차례(칸의 key). 바꾼 적이 없으면 비어 있고, 뒤에 더한 사진은 맨 뒤에 온다.
+  const [order, setOrder] = useState<string[]>(() => (onSaveDraft ? (peekDraft(photoOrderKey(day))?.split(",") ?? []) : []));
+  const unsortedItems: IPickedPhoto[] = [
+    ...photos.filter(photo => !removedPhotoIds.includes(photo.id)).map(photo => ({ key: photo.id, photo })),
+    ...draftPhotoState.tiles.map(tile => ({ key: tile.key, photo: tile.photo, tile })),
+  ];
+  const photoItems = sortByKeys(unsortedItems, order);
+  const isReordered = photoItems.some((item, index) => item.key !== unsortedItems[index]?.key);
+  const photoOrder = photoItems.flatMap(({ photo }) => (photo ? [photo.id] : []));
+  // 새 글은 닫아도 올려 둔 사진이 남아서 바꾼 차례도 같이 남긴다. 고치는 글은 닫으면 버린다.
+  const keptOrder = onSaveDraft && order.length > 0 ? photoOrder.join(",") : "";
+  useEffect(() => {
+    if (keptOrder) keepDraft(photoOrderKey(day), keptOrder);
+  }, [day, keptOrder]);
   const isUploading = draftPhotoState.tiles.some(tile => tile.status === "uploading");
   const trimmed = trimRich(text);
   const isBlank = !trimmed.body;
   const isTooLong = lengthOf(trimmed.body) > ENTRY_MAX_LENGTH;
   const isEdit = !onSaveDraft;
-  const isEdited = isEdit && (!sameRich(text, initial) || removedPhotoIds.length > 0 || draftPhotoState.tiles.length > 0);
+  const isEdited = isEdit && (!sameRich(text, initial) || removedPhotoIds.length > 0 || isReordered || draftPhotoState.tiles.length > 0);
 
   const submit = () => {
     if (draftPhotoState.tiles.some(tile => tile.status === "failed")) {
@@ -140,8 +158,11 @@ export const EntryEditor = ({
     setIsSaving(true);
     setError(undefined);
     setIsRejected(false);
-    onSubmit(trimmed, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])) })
-      .then(clearLocal)
+    onSubmit(trimmed, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])), photoOrder })
+      .then(() => {
+        clearLocal();
+        clearDraft(photoOrderKey(day));
+      })
       .catch(reason => {
         setError(errorText(reason));
         setIsRejected(reason instanceof ApiError && reason.status === 403);
@@ -283,8 +304,8 @@ export const EntryEditor = ({
           )}
           {isTooLong && <p className="text-[0.85rem] text-thread">{ENTRY_MAX_LENGTH}자까지 남길 수 있어요. 조금 줄여 주세요.</p>}
           <PhotoPicker
-            existing={photos}
-            removedIds={removedPhotoIds}
+            items={photoItems}
+            onMove={(from, to) => setOrder(moveItem(photoItems, from, to).map(({ key }) => key))}
             onRemoveExisting={photoId => setRemovedPhotoIds(current => [...current, photoId])}
             drafts={draftPhotoState}
             onError={setError}
@@ -316,6 +337,8 @@ export const EntryEditor = ({
           onConfirm={() =>
             onDiscardDraft().then(() => {
               draftPhotoState.forget();
+              setOrder([]);
+              clearDraft(photoOrderKey(day));
               setSaved(null);
               replaceText({ body: "", marks: [] });
               toast("임시저장한 글을 지웠어요");

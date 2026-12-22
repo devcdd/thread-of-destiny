@@ -231,6 +231,8 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 		// 고치면서 빼기로 한 사진과, 미리 올려 둔 사진 가운데 이 글에 붙일 사진
 		RemovePhotoIDs []string `json:"removePhotoIds"`
 		DraftPhotoIDs  []string `json:"draftPhotoIds"`
+		// 빼고 붙인 뒤에 남는 사진의 차례
+		PhotoOrder []string `json:"photoOrder"`
 	}
 	if err := httpx.ReadJSON(r, &body, 256<<10); err != nil {
 		return err
@@ -313,6 +315,9 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Error(http.StatusUnprocessableEntity, err.Error())
 	}
 	if err != nil {
+		return err
+	}
+	if err := orderPhotos(ctx, tx, existing.ID, body.PhotoOrder); err != nil {
 		return err
 	}
 	earned := 0

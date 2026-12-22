@@ -104,10 +104,11 @@ export const getDay = (day: string) => request<IDay>(`/api/days/${day}`);
  * 그 사이 다른 기기에서 쓰거나 고쳤으면 서버가 409로 막아서 모르고 덮어쓰지 않는다.
  * 화면을 켜 둔 채 자정이 지나 clientToday가 서버의 오늘과 다르면 412로 막는다
  */
-/** 글과 함께 바꿀 사진. 고치면서 뺀 사진과, 미리 올려 둔 사진 가운데 글에 붙일 사진이다 */
+/** 글과 함께 바꿀 사진. 고치면서 뺀 사진과, 미리 올려 둔 사진 가운데 글에 붙일 사진, 그리고 글에 남을 모든 사진의 차례다 */
 export interface IEntryPhotoChange {
   removePhotoIds: string[];
   draftPhotoIds: string[];
+  photoOrder: string[];
 }
 
 export const saveEntry = (

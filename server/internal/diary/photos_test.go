@@ -101,3 +101,51 @@ func TestPhotoLimitAndGradeFollowTier(t *testing.T) {
 		t.Fatalf("슈퍼 프리미엄은 열 장을 붙여야 한다: %d %d장", code, len(e.Photos))
 	}
 }
+
+func TestPhotoOrder(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	day := core.FormatDay(core.DayOf(a.Now()))
+	addDraft := func() string {
+		t.Helper()
+		var id string
+		if err := a.DB.QueryRow(ctx, `insert into draft_photos (user_id, day, width, height, bytes, created_at) values ($1, $2, 60, 40, 1, clock_timestamp()) returning id::text`, me.ID, day).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	var saved entry
+	save := func(fields map[string]any) []string {
+		t.Helper()
+		fields["body"] = "사진 순서"
+		body, _ := json.Marshal(fields)
+		req := httptest.NewRequest(http.MethodPut, "/api/days/"+day, bytes.NewReader(body))
+		req.SetPathValue("day", day)
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandlePutEntry).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
+		saved = entry{}
+		if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("저장: %d %s", rec.Code, rec.Body)
+		}
+		ids := []string{}
+		for _, p := range saved.Photos {
+			ids = append(ids, p.ID)
+		}
+		return ids
+	}
+	check := func(name string, got []string, want ...string) {
+		t.Helper()
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s = %v, want %v", name, got, want)
+		}
+	}
+
+	first, second := addDraft(), addDraft()
+	check("새 글", save(map[string]any{"create": true, "clientToday": day, "draftPhotoIds": []string{first, second}, "photoOrder": []string{second, first}}), second, first)
+	check("순서를 보내지 않는 예전 웹", save(map[string]any{}), second, first)
+	third := addDraft()
+	check("빼고 더하며 고치기", save(map[string]any{"removePhotoIds": []string{second}, "draftPhotoIds": []string{third}, "photoOrder": []string{third, first}}), third, first)
+	fourth := addDraft()
+	check("순서 없이 더한 사진은 뒤로", save(map[string]any{"removePhotoIds": []string{third}, "draftPhotoIds": []string{fourth}}), first, fourth)
+}

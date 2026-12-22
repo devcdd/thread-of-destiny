@@ -64,7 +64,7 @@ export const useDraftPhotos = (day: string, saved: IPhoto[], onError: (message: 
   };
 
   const upload = (key: string, file: File) => {
-    // 서버는 올라온 차례대로 글에 붙여서, 고른 차례를 지키려고 한 장씩 올린다.
+    // 화면을 나갔다 와도 고른 차례대로 보이게 한 장씩 올린다. 서버는 올라온 차례대로 목록을 준다.
     queueRef.current = queueRef.current.then(async () => {
       if (droppedRef.current.delete(key)) return;
       try {
@@ -124,8 +124,7 @@ export const useDraftPhotos = (day: string, saved: IPhoto[], onError: (message: 
     if (!tile?.file || tile.status !== "failed") return;
     const { file } = tile;
     onErrorRef.current(undefined);
-    // 다시 올리면 차례가 맨 뒤가 돼서 화면에서도 뒤로 보낸다.
-    setTiles(current => [...current.filter(item => item.key !== key), { ...tile, status: "uploading" }]);
+    setTiles(current => current.map(item => (item.key === key ? { ...item, status: "uploading" } : item)));
     upload(key, file);
   };
 

@@ -256,6 +256,8 @@ create table if not exists entry_photos (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_entry_photos_entry_id on entry_photos (entry_id, created_at);
+-- 글 안에서 보여 줄 차례. 순서를 정한 적이 없는 글은 모두 0이라 올린 차례(created_at)를 따른다.
+alter table entry_photos add column if not exists position int not null default 0;
 
 -- 글을 남기기 전에 미리 올려 둔 사진. 남기면 같은 id로 entry_photos에 옮긴다. 파일 이름이 id라 파일은 그대로 둔다.
 create table if not exists draft_photos (

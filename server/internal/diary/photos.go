@@ -43,7 +43,7 @@ func (e tooManyPhotosError) Error() string {
 }
 
 func (a *Service) loadPhotos(ctx context.Context, e *entry) error {
-	rows, err := a.DB.Query(ctx, `select id::text, width, height from entry_photos where entry_id = $1 order by created_at`, e.ID)
+	rows, err := a.DB.Query(ctx, `select id::text, width, height from entry_photos where entry_id = $1 order by position, created_at`, e.ID)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,8 @@ func (a *Service) HandleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Error(http.StatusConflict, tooManyPhotosError(limit).Error())
 	}
 	var id string
-	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes) values ($1, $2, $3, $4) returning id::text`,
+	if err := tx.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes, position)
+		values ($1, $2, $3, $4, (select coalesce(max(position), 0) from entry_photos where entry_id = $1)) returning id::text`,
 		entryID, processed.Width, processed.Height, processed.Size()).Scan(&id); err != nil {
 		return err
 	}
