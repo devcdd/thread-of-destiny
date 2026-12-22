@@ -53,6 +53,7 @@ export interface IPose {
   itemScale: number;
   /** 1이면 눈을 뜬 것, 0이면 감은 것 */
   blink: number;
+  /** 입을 위아래로 벌린 정도. 1이 그려 둔 그대로다 */
   mouthOpen: number;
   /** 음식을 베어 문 횟수 */
   bites: number;
@@ -397,6 +398,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           if (part === "eye") y = 94.5 + (y - 94.5) * pose.blink;
           else if (part === "mouth") {
             y = 108 + (y - 108) * pose.mouthOpen;
+            x = 100 + (x - 100) * (1 + Math.max(0, pose.mouthOpen - 1) * 0.9);
           }
           // 옆을 볼수록 얼굴이 조금 좁아 보인다.
           if (part === "eye" || part === "eye-line" || part === "mouth") x = 100 + (x - 100) * (1 - 0.07 * pose.yaw * pose.yaw);

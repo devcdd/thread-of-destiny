@@ -43,6 +43,10 @@ export const springTo = (s: ISpring, target: number, hz: number, zeta: number, d
 };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const ease = (v: number) => {
+  const t = clamp(v, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 const wrap = (angle: number) => {
   const turn = (angle + Math.PI) % (Math.PI * 2);
   return (turn < 0 ? turn + Math.PI * 2 : turn) - Math.PI;
@@ -189,6 +193,7 @@ const CHANNELS = {
   itemL: [1.9, 0.18],
   itemR: [1.9, 0.18],
   itemScale: [4, 0.42],
+  mouth: [7, 0.7],
   stretch: [3.8, 0.24],
   sway: [2.4, 0.5],
 } as const satisfies Record<string, readonly [number, number]>;
@@ -217,6 +222,7 @@ const REST: Record<TChannel, number> = {
   itemL: 0,
   itemR: 0,
   itemScale: 1,
+  mouth: 1,
   stretch: 0,
   sway: 0,
 };
@@ -354,17 +360,15 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       case "cheer":
       case "hop":
       case "show": {
-        if (passed(0.04, dt)) {
-          target.stretch = -0.14;
-          channels.stretch.v -= 1.6;
-        }
-        if (passed(0.16, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= 1.8));
+        // 뛰기 전에 무릎을 굽히듯 납작해졌다가 튀어 오른다.
+        const isCrouching = t < 0.16 || (name === "cheer" && t > 0.62 && t < 0.76);
+        if (isCrouching) target.stretch = -0.17;
+        if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= 1.8));
         const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
-        target.armL = 1.05 * up;
-        target.armR = 1.05 * up;
+        target.armL = target.armR = t < 0.16 ? -0.16 : 0.92 * up;
         target.reachL = target.reachR = 1 + 0.3 * up;
         if (name === "show" && passed(0.45, dt)) for (const dx of [-46, 44]) world.emit("sparkle", at.x + dx * place.scale, at.y + 26 * place.scale);
-        if (name === "cheer" && passed(0.62, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= 1.8));
+        if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= 1.8));
         break;
       }
       case "dance": {
@@ -372,20 +376,26 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.sway = Math.sin(beat) * 0.09 * fade;
         target.tilt = Math.sin(beat + 0.6) * 0.13 * fade;
         target.stretch = Math.abs(Math.sin(beat)) * 0.07 * fade - 0.02;
-        target.armL = (0.5 + Math.sin(beat) * 0.6) * fade;
-        target.armR = (0.5 - Math.sin(beat) * 0.6) * fade;
+        target.armL = (0.5 + Math.sin(beat) * 0.55) * fade;
+        target.armR = (0.5 - Math.sin(beat) * 0.55) * fade;
         target.legLy = Math.max(0, Math.sin(beat)) * -7 * fade;
         target.legRy = Math.max(0, -Math.sin(beat)) * -7 * fade;
         target.yaw = Math.sin(beat * 0.5) * 0.45 * fade;
         if (every(0.75, dt)) world.emit("note", at.x + (world.random() - 0.5) * 110 * place.scale, at.y + 14);
         break;
       }
-      case "yawn":
-        target.armL = target.armR = 1.3 * fade;
-        target.reachL = target.reachR = 1 + 0.42 * fade;
-        target.stretch = 0.07 * fade;
-        target.pitch = -0.5 * fade;
+      case "yawn": {
+        // 숨을 들이쉬며 천천히 기지개를 켰다가 내쉬면서 툭 내려온다.
+        const up = ease(t / 0.75) * (1 - ease((t - 1.4) / 0.3));
+        const after = ease((t - 1.45) / 0.2) * clamp(left / 0.3, 0, 1);
+        target.armL = target.armR = 1.32 * up + Math.sin(t * 24) * 0.03 * up;
+        target.reachL = target.reachR = 1 + 0.42 * up;
+        target.stretch = 0.09 * up - 0.05 * after;
+        target.pitch = -0.6 * up + 0.35 * after;
+        target.tilt = 0.07 * up;
+        target.mouth = 0.3 + up;
         break;
+      }
       case "look":
         target.yaw = Math.sin((t / seconds) * Math.PI * 2) * 0.95;
         target.pitch = -0.25 * fade;
@@ -440,6 +450,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
             const from = mouth();
             for (let n = 0; n < 4; n++) world.emit("crumb", from.x + (n - 1.5) * 4, from.y + 6, { vx: (world.random() - 0.5) * 90, vy: -40 - world.random() * 60 });
           }
+        // 베어 물기 직전에 입을 크게 벌리고, 그 사이에는 오물오물 씹는다.
+        const next = chew.find(at => at > t);
+        target.mouth = next !== undefined && next - t < 0.15 ? 1.2 : 0.5 + Math.sin(t * 22) * 0.2;
         target.pitch = 0.28 * fade;
         target.tilt = Math.sin(t * 8.5) * 0.035;
         target.itemScale = left < 0.32 ? 0 : 1;
@@ -913,6 +926,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       itemR: channels.itemR.p,
       itemScale: Math.max(0, channels.itemScale.p),
       blink: lid,
+      mouthOpen: clamp(channels.mouth.p, 0.1, 1.5),
       bites,
       time,
     });

@@ -185,6 +185,17 @@ describe("actor", () => {
     for (const name of ["wave", "cheer", "yawn", "dance"] as const) expect(highest("right", name).right, name).toBeLessThan(0.75);
   });
 
+  it("하품하면 입이 천천히 벌어졌다 닫힌다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.begin("yawn");
+    const mouths: number[] = [];
+    run(actor, world, 2.1, () => mouths.push(actor.pose.mouthOpen));
+    expect(Math.max(...mouths)).toBeGreaterThan(1.2);
+    expect(mouths.indexOf(Math.max(...mouths))).toBeGreaterThan(40);
+    expect(mouths.at(-1)).toBeLessThan(0.5);
+  });
+
   it("눈은 몇 프레임에 걸쳐 감겼다가 뜬다", () => {
     const { world } = createWorld();
     const actor = createActor(START);
