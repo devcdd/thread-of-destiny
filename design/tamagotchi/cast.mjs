@@ -63,6 +63,32 @@ export const HOLDS = [
   { ...GIRLS[1], name: "하트", both: ["heart"], items: "두 손으로 앞에 들기" },
 ];
 
+// 머리 모양. 앞 줄은 남자, 뒷줄은 여자가 주로 고르는 것이고 여자는 앞머리와 뒷머리를 짝지어 보여 준다.
+const hairBoy = (name, key, color, items) => ({ name, hair: [key, color], top: ["tee", K.white], bottom: ["shorts", K.denim], items });
+const hairGirl = (name, front, back, color, items) => ({ name, hair: [front, color], back: back && [back, K.red], top: ["tee", K.pink], bottom: ["skirt", K.denim], lashes: true, items });
+export const HAIRS = [
+  hairBoy("쉼표머리", "comma", H.black, "눈썹 위에서 안으로 말린 앞머리"),
+  hairBoy("애즈펌", "asperm", H.brown, "이마를 살짝 연 물결 펌"),
+  hairBoy("리프컷", "leaf", H.gray, "뒤로 넘어가는 옆머리와 목덜미"),
+  hairBoy("울프컷", "wolf", H.black, "층을 낸 옆머리와 긴 목덜미"),
+  hairBoy("멀릿", "mullet", H.light, "짧은 앞머리와 뻗친 목덜미"),
+  hairBoy("크롭컷", "crop", H.black, "짧은 일자 앞머리, 민 옆머리"),
+  hairBoy("넘긴 머리", "swept", H.brown, "볼륨을 세운 윗머리, 민 옆머리"),
+  hairBoy("가르마", "part", H.blond, "옆 가르마"),
+  hairBoy("곱슬", "curly", H.brown, "동글동글한 컬"),
+  hairBoy("까까", "buzz", H.black, "버즈컷"),
+  hairGirl("시스루뱅과 태슬컷", "bang", "tassel", H.brown, "바깥으로 뻗친 끝"),
+  hairGirl("커튼뱅과 중단발", "curtain", "lob", H.light, "안으로 말린 C컬"),
+  hairGirl("히메컷과 긴 머리", "hime", "long", H.black, "일자로 자른 옆머리"),
+  hairGirl("처피뱅과 단발", "choppy", "bob", H.coral, "눈썹 위 짧은 앞머리"),
+  hairGirl("앞가르마와 글램펌", "center", "glam", H.brown, "큰 컬"),
+  hairGirl("풀뱅과 레이어드", "fringe", "layered", H.pink, "단마다 뻗친 끝"),
+  hairGirl("옆머리와 허쉬컷", "locks", "hush", H.navy, "가벼운 끝"),
+  hairGirl("커튼뱅과 반묶음", "curtain", "halfup", H.black, "위만 묶은 머리"),
+  hairGirl("시스루뱅과 옆묶음", "bang", "lowpony", H.light, "귀 아래로 묶은 머리"),
+  hairGirl("앞가르마와 로우번", "center", "lowbun", H.brown, "귀 옆에 말아 올린 머리"),
+];
+
 // 상점에 새로 넣거나 다시 그린 옷. 한 칸에 옷 하나씩 보여 주고, items에는 칸과 실타래 값을 적는다.
 const boyB = { hair: ["part", H.brown] };
 const girlB = { hair: ["locks", H.brown], back: ["long"], lashes: true };

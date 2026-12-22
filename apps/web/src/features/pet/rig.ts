@@ -239,9 +239,11 @@ const DEPTH: Record<string, number> = {
   mouth: 1.06,
   glasses: 1.1,
   "hair-front": 0.62,
+  "hair-line": 0.62,
   "hood-front": 0.5,
   hat: 0.42,
   "hair-back": -0.35,
+  "hair-tie": -0.35,
   // 모자 앞면과 바깥 선이 같은 그림이라 같이 밀려야 선이 두 겹으로 갈라지지 않는다.
   "hood-back": 0.5,
   effect: 0,
@@ -257,6 +259,7 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
   const tiltSin = Math.sin(pose.tilt);
   const cos = Math.cos(place.angle) * place.scale;
   const sin = Math.sin(place.angle) * place.scale;
+  const isBackHair = part === "hair-back" || part === "hair-tie";
   const isLeg = part === "leg-l" || part === "leg-r";
   const isArm = part === "arm-l" || part === "arm-r";
   const isHeld = part === "held-l" || part === "held-r";
@@ -328,7 +331,7 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
         if (part === "ear") x += (x < 100 ? Math.min(0, pose.yaw) * -9 : -Math.max(0, pose.yaw) * 9) + pose.yaw * 1.5;
         else {
           // 모자에 눌린 정수리 머리는 모자와 같이 밀려야 모자 밖으로 삐져나오지 않는다.
-          const under = part === "hair-back" && figure.isCovered ? ramp(92, 56, y) : 0;
+          const under = isBackHair && figure.isCovered ? ramp(92, 56, y) : 0;
           const front = bulge(x, y) * (depth + (DEPTH.hat! - depth) * under);
           if (part === "eye" || part === "mouth") {
             const middle = part === "eye" ? 94.5 : 108;
@@ -344,11 +347,11 @@ const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWar
           y += pose.pitch * NOD * front;
           if (part === "head") x += pose.yaw * 3 * ramp(96, 138, y);
         }
-        if (part === "hair-back") {
+        if (isBackHair) {
           const free = ramp(74, 176, y) + ramp(20, -10, y) * 0.6;
           x += pose.hairX * free;
           y += pose.hairY * free;
-        } else if (part === "hair-front") {
+        } else if (part === "hair-front" || part === "hair-line") {
           const free = ramp(84, 150, y) * 0.8 + ramp(26, 0, y) * 0.5;
           x += pose.hairX * free;
           y += pose.hairY * free;
@@ -392,7 +395,7 @@ const LIGHT = "rgba(255, 255, 255, 0.24)";
 
 const isLightColor = (hex: string | undefined) => !!hex && /^#[0-9a-f]{6}$/i.test(hex) && parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 690;
 
-const SHINE = inkOfSvg('<path d="M57 57 C64 43 80 36 99 35" stroke-width="5.5"/><path d="M107 35.5 C110 35.8 112 36.2 114 36.8" stroke-width="5"/>', { stroke: "#ffffff" });
+const SHINE = inkOfSvg('<path d="M50 60 C56 43 73 31.5 94 29" stroke-width="5"/><path d="M103 28.8 C106.500 29 109 29.300 112 29.900" stroke-width="4.6"/>', { stroke: "#ffffff" });
 
 /** 앞머리를 그리되, 뒷머리와 겹쳐 정수리에 남는 선은 얼굴 위와 뒷머리 바깥에서만 긋는다. 한 덩어리 머리로 보인다 */
 const strokeHairWithoutSeam = (ctx: CanvasRenderingContext2D, figure: IFigure, inks: { ink: IInk; path: Path2D }[], pose: IPose, place: IPlace) => {
@@ -417,7 +420,12 @@ const strokeHairWithoutSeam = (ctx: CanvasRenderingContext2D, figure: IFigure, i
   ] as const) {
     ctx.save();
     ctx.clip(clip, rule);
-    for (const { ink, path } of inks) strokeInk(ctx, ink, path, place.scale);
+    for (const { ink, path } of inks) {
+      ctx.save();
+      for (const under of ink.clip ?? []) ctx.clip(pathOf(under, warpOf("hair-front", figure, pose, place)), under.rule);
+      strokeInk(ctx, ink, path, place.scale);
+      ctx.restore();
+    }
     ctx.restore();
   }
 };
@@ -461,7 +469,7 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     const drawn = (raised.has(part) ? inks.filter(ink => ink.cap !== "butt") : inks).map(ink => ({ ink, path: pathOf(ink, warp) }));
     const isSkin = part === "head" || part === "ear" || part.startsWith("leg");
 
-    if (part === "ear" && figure.head) {
+    if (part === "head" && figure.head) {
       // 머리가 몸통 위에 드리우는 그늘. 몸통을 다 그린 뒤, 머리를 그리기 전에 얹는다.
       const shadow = new Path2D();
       shadow.addPath(pathOf(figure.head, warpOf("head", figure, pose, place)), new DOMMatrix([1, 0, 0, 1, 0, 7 * scale]));

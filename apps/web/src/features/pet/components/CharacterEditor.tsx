@@ -11,6 +11,7 @@ import {
   HAIR_COLOR_NAMES,
   HAIR_COLORS,
   HAIR_FRONT_LABELS,
+  HAIR_FRONT_LABELS_MALE,
   HAT_LABELS,
   HELD_LABELS,
   MOUTH_LABELS,
@@ -120,17 +121,17 @@ export const CharacterEditor = ({
       <div className="mt-2 min-h-56">
         {tab === "머리" && (
           <>
+            <Field label="머리 색">
+              {swatches("haircolor", HAIR_COLORS, spec.hair[1], color => set({ hair: [spec.hair[0], color] }))}
+            </Field>
             <Field label="앞머리">
-              {tiles(HAIR_FRONT_LABELS, spec.hair[0], name => ({ hair: [name, spec.hair[1]] }), CROP.head, undefined, bareHead)}
+              {tiles(hasBackHair ? HAIR_FRONT_LABELS : HAIR_FRONT_LABELS_MALE, spec.hair[0], name => ({ hair: [name, spec.hair[1]] }), CROP.hair, undefined, bareHead)}
             </Field>
             {hasBackHair && (
               <Field label="뒷머리">
                 {tiles(HAIR_BACK_LABELS, spec.back?.[0] ?? "none", name => ({ back: name === "none" ? undefined : [name, spec.back?.[1] ?? DEFAULT_ACCENT] }), CROP.back, undefined, bareHead)}
               </Field>
             )}
-            <Field label="머리 색">
-              {swatches("haircolor", HAIR_COLORS, spec.hair[1], color => set({ hair: [spec.hair[0], color] }))}
-            </Field>
           </>
         )}
         {tab === "모자" && (
@@ -260,11 +261,18 @@ const CHIP = cx("rounded-full border px-3 py-1 text-[0.85rem] active:opacity-60"
 
 // 아이콘에서 보여 줄 부분(SVG viewBox). 캐릭터 그림판은 200 x 220이고 얼굴 가운데가 x = 100이다.
 const CROP = {
+  hair: "8 -14 184 162",
   head: "4 -36 192 192",
-  back: "-14 -30 228 228",
+  back: "-10 -24 220 220",
   body: "36 104 128 128",
   hand: "-4 24 208 208",
   face: "44 58 112 72",
+};
+
+const TILE_HEIGHT = 56;
+const tileWidthOf = (crop: string) => {
+  const [, , w = 1, h = 1] = crop.split(" ").map(Number);
+  return Math.round((TILE_HEIGHT * w) / h);
 };
 
 /** 파츠 하나를 입혀 본 캐릭터를 잘라 보여 주는 아이콘 고르개 */
@@ -304,7 +312,7 @@ const Tiles = ({
           )}
         >
           <span className={cx("flex h-14 items-center justify-center", locked && "opacity-40")}>
-            <Character spec={previewOf(name)} label={label} size={56} plain crop={crop} />
+            <Character spec={previewOf(name)} label={label} size={tileWidthOf(crop)} plain crop={crop} />
           </span>
           <span className={cx("w-full truncate text-center text-[0.75rem]", isOn ? "font-bold" : locked ? "text-muted" : "")}>{label}</span>
           {locked && (

@@ -1,38 +1,13 @@
 // 연인 키우기 캐릭터 파츠. 머리, 모자, 상의, 하의, 신발, 손에 든 물건을 따로 그려서 겹친다.
 // 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다. 왼쪽만 그리고 mirror나 flipG로 오른쪽을 만든다.
-export const INK = "#2d2b28", BLUSH = "#ffb3b8";
-const P = (d, fill = "none", extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`;
-const C = (cx, cy, r, fill, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
-const E = (cx, cy, rx, ry, fill, extra = "") => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
-const thin = (d, color = INK, w = 2.5, op = 1) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" opacity="${op}"/>`;
-const mirror = (s) => s + `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
-const NOSTROKE = 'stroke="none"';
+import { C, dark, E, INK, light, mirror, NOSTROKE, P, thin } from "./draw.js";
+import { BACK_UNDER_HAT, COVERS_EARS, HAIR_BACK, HAIR_FRONT, HAIR_LINES, HAIR_NAPE, HAIR_TIE, HOOD_DROP, pressBack, underHat } from "./hair.js";
+
+export { INK } from "./draw.js";
+export { HAIR_BACK, HAIR_FRONT } from "./hair.js";
+export const BLUSH = "#ffb3b8";
 // 부위 이름을 단 묶음. canvas에서 그릴 때(rig.ts) 이 이름으로 관절을 나눠 움직인다. 이름을 바꾸면 rig.ts도 같이 바꾼다.
 const part = (name, svg) => (svg ? `<g data-part="${name}">${svg}</g>` : "");
-const light = (hex, k = 0.5) => "#" + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join("");
-const dark = (hex, k = 0.82) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
-
-const CAP = "M38 86 C34 42 64 22 100 22 C136 22 166 42 162 86";
-export const HAIR_FRONT = {
-  spiky: (c) => P(`${CAP} C158 74 154 66 148 60 L138 74 L128 60 L114 74 L100 60 L86 74 L72 60 L62 74 L52 60 C46 66 42 74 38 86 Z`, c),
-  bowl: (c) => P(`${CAP} C162 74 160 70 156 66 C120 74 80 74 44 66 C40 70 38 74 38 86 Z`, c),
-  part: (c) => P(`${CAP} C160 70 152 58 140 52 C120 68 86 74 50 68 C44 72 40 78 38 86 Z`, c),
-  swept: (c) => P(`${CAP} C160 72 154 62 146 58 C132 70 112 70 102 50 C96 68 70 72 54 60 C46 66 40 76 38 86 Z`, c),
-  buzz: (c) => P("M42 76 C40 44 66 26 100 26 C134 26 160 44 158 76 C150 58 130 50 100 50 C70 50 50 58 42 76 Z", c) + thin("M70 40 v5 M86 34 v5 M100 38 v5 M114 34 v5 M130 40 v5", INK, 2, 0.35),
-  tuft: (c) => P("M38 86 C34 54 54 36 72 32 L66 14 L88 26 L98 6 L112 26 L134 14 L128 32 C146 36 166 54 162 86 C156 70 146 62 134 58 C112 68 88 68 66 58 C54 62 44 70 38 86 Z", c),
-  curly: (c) => [[50, 66], [56, 46], [72, 32], [92, 24], [112, 24], [130, 32], [146, 46], [152, 66], [74, 54], [100, 48], [126, 54]].map(([x, y]) => C(x, y, 15, c)).join("") + P("M60 60 C70 40 130 40 142 60 C120 50 80 50 60 60 Z", c, NOSTROKE),
-  ahoge: (c) => HAIR_FRONT.bowl(c) + thin("M100 22 C94 8 106 0 114 8", INK, 4),
-  fringe: (c) => P(`${CAP} C162 78 160 72 158 68 C146 60 124 70 100 70 C76 70 54 60 42 68 C40 72 38 78 38 86 Z`, c),
-  locks: (c) => HAIR_FRONT.fringe(c) + mirror(P("M40 76 C34 96 36 114 44 128 C52 116 52 98 48 80 Z", c)),
-  // 장발. 가운데 가르마에서 이마 양옆으로 갈라져 내려와 귀를 덮고 어깨에 닿는다.
-  longhair: (c) =>
-    P(`${CAP} C156 64 132 50 100 44 C68 50 44 64 38 86 Z`, c) + mirror(LONG_SIDE(c)) + thin("M100 24 C99 32 100 38 100 44", dark(c, 0.7), 2, 0.6),
-  // 숱을 친 일자 뱅(시스루뱅). 눈썹 위까지 내려온 다섯 묶음 사이로 이마가 비친다. 옆머리는 내리지 않는다.
-  bang: (c) =>
-    P(`${CAP} C162 80 160 74 155 68 C155 77 151 81 147 81 C143 81 139 77 139 68 Q136 65 133 68 C133 77 129 82 125 82 C121 82 117 77 117 68 Q114 65 111 68 C111 77 107 81.5 103 81.5 C99 81.5 95 77 95 68 Q92 65 89 68 C89 77 85 82 81 82 C77 82 73 77 73 68 Q70 65 67 68 C67 77 63 81 59 81 C55 81 51 77 51 68 C44 72 40 78 38 86 Z`, c) +
-    thin("M104 54 C104 61 104.5 65 104 69 M80 55 C80 61 80.5 65 80 69 M128 55 C128 61 128.5 65 128 69", dark(c, 0.7), 1.8, 0.45),
-};
-// 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
 // 멜빵 가슴판. 허리선까지 한 덩어리로 칠해서 바지와 이어 보이게 하고, 테두리는 아래쪽을 비워 둔다.
 const overallBib = (c) =>
   thin("M84 143 C82 137 80 132 79 127 M116 143 C118 137 120 132 121 127", INK, 9) +
@@ -42,32 +17,8 @@ const overallBib = (c) =>
   P("M93 147.5 h14 v5.5 c0 4 -14 4 -14 0 Z", dark(c, 0.92), 'stroke-width="2.4"') +
   C(86.4, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"') + C(113.6, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"');
 
+// 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
 export const COVERING_HATS = new Set(["cap", "beanie", "straw", "bucket"]);
-// 장발의 얼굴 옆 머리. 모자를 써도 모자 밑으로 그대로 보인다.
-function LONG_SIDE(c) {
-  return P("M40 70 C32 94 32 124 28 152 C36 158 48 157 55 149 C50 126 48 102 52 80 Z", c);
-}
-const UNDER_HAT_SIDE = "M38 88 C35 76 36 66 40 58 L56 60 C50 68 47 78 46 90 Z";
-const underHat = (style, c) =>
-  style === "curly"
-    ? mirror(C(42, 70, 11, c) + C(41, 86, 9, c))
-    : style === "longhair"
-      ? mirror(LONG_SIDE(c))
-      : style === "buzz"
-        ? ""
-        : mirror(P(UNDER_HAT_SIDE, c));
-
-export const HAIR_BACK = {
-  none: () => "",
-  bob: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 C172 112 172 128 166 140 C140 148 60 148 34 140 C28 128 28 112 32 86 Z", c),
-  long: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 L174 178 C162 190 146 188 138 180 L62 180 C54 188 38 190 26 178 Z", c),
-  wavy: (c) => P("M32 86 C28 40 62 18 100 18 C138 18 172 40 168 86 C182 110 166 124 178 146 C186 166 170 184 152 178 Q144 190 132 180 L68 180 Q56 190 48 178 C30 184 14 166 22 146 C34 124 18 110 32 86 Z", c),
-  twintail: (c, tie = "#e8695a") => mirror(P("M44 60 C18 62 2 96 12 140 C16 150 24 150 28 142 C42 124 50 100 48 78 Z", c) + C(42, 66, 7, tie)),
-  buns: (c) => mirror(C(52, 28, 18, c) + thin("M44 24 q8 -6 14 2", INK, 2, 0.4)),
-  topbun: (c) => C(100, 14, 20, c) + thin("M90 10 q10 -8 18 2", INK, 2, 0.4),
-  pony: (c, tie = "#f6cf5f") => P("M148 40 C178 30 196 60 188 100 C186 116 176 126 166 128 C174 104 168 78 150 64 Z", c) + C(152, 50, 7, tie),
-  braids: (c, tie = "#e8695a") => mirror([[42, 128], [40, 143], [38, 158]].map(([x, y]) => E(x, y, 10, 9, c)).join("") + C(37, 172, 6, tie) + P("M32 176 L30 190 L37 184 L44 190 L42 176 Z", c)),
-};
 
 const TORSO = "M80 128 C73 140 71 152 71 166 L129 166 C129 152 127 140 120 128 Z";
 // 팔은 어깨에서 겨드랑이까지 열린 선으로 그린다. 몸통 테두리의 어깨 구간은 옷 색으로 덮어서, 어깨선이 팔 바깥선으로 그대로 이어지고 겨드랑이에서만 몸과 만난다.
@@ -282,6 +233,12 @@ const hoodFront = (c, hair, bear) => {
       : thin("M100 16 V46", INK, 2, 0.25));
 };
 
+// 베레모 가운데를 지나는 선. 솟은 앞머리가 모자 위로 나오지 않게 이 선 아래만 그린다.
+const underBeret = (svg) => {
+  const id = `ub${seamCount++}`;
+  return svg && `<clipPath id="${id}"><path d="M-60 62 L260 17 V260 H-60 Z"/></clipPath><g clip-path="url(#${id})">${svg}</g>`;
+};
+
 const star = (cx, cy, r) => { let d = ""; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, an = -Math.PI / 2 + i * Math.PI / 5; d += `${i ? "L" : "M"}${(cx + rr * Math.cos(an)).toFixed(1)} ${(cy + rr * Math.sin(an)).toFixed(1)} `; } return d + "Z"; };
 // 한 손에 드는 물건. 손이 (0, 0)에 있고 물건은 위로 뻗는다.
 export const HELD = {
@@ -484,19 +441,19 @@ const HEAD = "M100 30 C140 30 160 52 160 86 C160 120 138 138 100 138 C62 138 40 
 let seamCount = 0;
 // 앞머리 테두리가 뒷머리 위에 그대로 그려지면 정수리와 관자놀이에 경계선이 남는다.
 // 앞머리를 그린 뒤 뒷머리 색을 한 번 더 덮어서 그 선만 지운다. 얼굴과 귀, 목 아래는 덮지 않고, 뒷머리 바깥 테두리는 남기려고 덮는 범위를 테두리 두께만큼 줄인다.
-// 머리끈처럼 머리 색이 아닌 조각은 앞머리 밑에 가려져 있어야 해서 덮개에서 뺀다.
-const hairOnly = (svg, color) =>
-  svg.replace(/ stroke(-width)?="[^"]*"/g, "").replace(/ fill="([^"]*)"/g, (all, fill) => (fill === color ? all : ' fill="none"'));
+// 머리끈이나 머릿결처럼 머리 색으로 칠하지 않은 조각은 앞머리 밑에 가려져 있어야 해서 덮개에서 뺀다.
+const hairOnly = (svg, color) => svg.replace(/<(?:path|circle|ellipse)\b[^>]*>/g, (shape) => (shape.includes(`fill="${color}"`) ? shape.replace(/ stroke(-width)?="[^"]*"/g, "") : ""));
 // 곱슬머리는 동글동글한 테두리가 무늬라서 지우지 않는다.
-const hideHairSeam = (back, front, color) => {
+const hideHairSeam = (back, front, color, hasEars) => {
   if (!back || front === "curly") return "";
   const id = `hs${seamCount++}`;
-  const shape = back.replace(/ (fill|stroke|stroke-width|opacity)="[^"]*"/g, "");
+  const cover = hairOnly(back, color);
+  const shape = cover.replace(/ (fill|opacity)="[^"]*"/g, "");
   return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-60" y="-80" width="320" height="400">`
     + `<rect x="-60" y="-80" width="320" height="174" fill="#fff" stroke="none"/>`
     + `<g fill="none" stroke="#000" stroke-width="7">${shape}</g>`
-    + `<g stroke="#000" stroke-width="4">${P(HEAD, "#000")}${mirror(C(42, 94, 9, "#000"))}</g>`
-    + `</mask><g mask="url(#${id})" stroke="none">${hairOnly(back, color)}</g>`;
+    + `<g stroke="#000" stroke-width="4">${P(HEAD, "#000")}${hasEars ? mirror(C(42, 94, 9, "#000")) : ""}</g>`
+    + `</mask><g mask="url(#${id})" stroke="none">${cover}</g>`;
 };
 
 // 엎어진 모습. 앞에서 보면 정수리가 바닥에 닿아 있고, 몸은 머리 뒤로 조금, 팔은 양옆으로 뻗고, 신발 밑창이 머리 너머로 보인다.
@@ -528,10 +485,19 @@ export const character = (s) => {
   const bear = s.hat?.[0] === "bearhood";
   const hood = bear || s.top[0] === "hoodie";
   const hoodColor = bear ? s.hat[1] : s.top[1];
-  const hair = COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]);
+  const [style, color] = s.hair;
+  const covered = COVERING_HATS.has(s.hat?.[0]);
+  const hair = covered ? underHat(style, color) : HAIR_FRONT[style](color);
+  const lines = covered ? "" : HAIR_LINES[style](color);
   const po = s.both || s.nibble ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
   const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${(HELD[item[0]] ?? FOOD[item[0]])(item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
-  const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
+  const pickedBack = s.back?.[0] ?? "none";
+  const backStyle = (covered && BACK_UNDER_HAT[pickedBack]) || pickedBack;
+  const tieColor = s.back?.[1] ?? "#e8695a";
+  const loose = backStyle === "none" ? (HAIR_NAPE[style]?.(color) ?? "") : HAIR_BACK[backStyle](color, tieColor);
+  const back = covered ? pressBack(loose) : loose;
+  const hasEars = !COVERS_EARS.has(style);
+  const onHead = s.hat?.[0] === "beret" ? underBeret : (svg) => svg;
   return [
     s.effect && BACK_EFFECT[s.effect] ? part("back-effect", BACK_EFFECT[s.effect]()) : "",
     part("hair-back", back),
@@ -540,12 +506,12 @@ export const character = (s) => {
     s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : part("bottom", BOTTOM[s.bottom[0]](s.bottom[1])),
     part("torso", TOP[s.top[0]](s.top[1], s.top[2], skin, po)),
     s.bottom?.[0] === "overall" ? part("torso", overallBib(s.bottom[1])) : "",
-    part("ear", mirror(C(42, 94, 9, skin))),
+    hasEars ? part("ear", mirror(C(42, 94, 9, skin))) : "",
     part("head", P(HEAD, skin)),
     PALE_EYES.has(s.eyes) ? "" : part("cheek", E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),
     part("eye", blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : ""))), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", glasses()) : "",
-    hood ? part("hood-front", hoodFront(hoodColor, hair, bear)) : part("hair-front", hair),
-    hood ? "" : hideHairSeam(back, COVERING_HATS.has(s.hat?.[0]) ? "" : s.hair[0], s.hair[1]),
+    hood ? part("hood-front", hoodFront(hoodColor, `<g transform="translate(0 ${HOOD_DROP[style] ?? 0})">${hair}${lines}</g>`, bear)) : part("hair-front", onHead(hair)),
+    hood ? "" : hideHairSeam(back, covered ? "" : style, color, hasEars) + part("hair-line", onHead(lines)) + part("hair-tie", HAIR_TIE[backStyle]?.(tieColor)),
     bear ? "" : part("hat", HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2])),
     s.left ? part("held-l", held(s.left, false)) : "", s.right ? part("held-r", held(s.right, true)) : "",
     s.both ? part("front", FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin))) : "",

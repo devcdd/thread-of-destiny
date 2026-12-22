@@ -11,6 +11,7 @@ import {
   HAIR_COLOR_LABELS,
   HAIR_COLOR_NAMES,
   HAIR_FRONT_LABELS,
+  HAIR_FRONT_LABELS_MALE,
   HAT_LABELS,
   HELD_LABELS,
   TOP_LABELS,
@@ -20,6 +21,7 @@ import { BOTTOM, FRONT, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP } from "./p
 describe("꾸미기 파츠 이름", () => {
   it.each([
     ["앞머리", HAIR_FRONT, HAIR_FRONT_LABELS],
+    ["남자 앞머리", HAIR_FRONT, HAIR_FRONT_LABELS_MALE],
     ["뒷머리", HAIR_BACK, HAIR_BACK_LABELS],
     ["모자", HAT, HAT_LABELS],
     ["상의", TOP, TOP_LABELS],

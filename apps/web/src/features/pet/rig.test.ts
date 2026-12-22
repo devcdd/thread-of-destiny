@@ -31,6 +31,26 @@ describe("rig", () => {
     }
   });
 
+  it("뒷머리가 없으면 목덜미가 보이는 앞머리만 뒷머리를 그리고, 뒷머리를 고르면 그것만 그린다", () => {
+    const backOf = (hair: string, back?: string) =>
+      figureOf({ ...SPEC, hair: [hair, "#3a312b"], back: back ? [back, "#3a312b"] : undefined }).hairBack.map(ink => ink.points.join());
+    for (const name of ["wolf", "mullet", "leaf", "longhair"]) {
+      expect(backOf(name), name).toHaveLength(1);
+      expect(backOf(name, "bob"), name).toEqual(backOf("bowl", "bob"));
+    }
+    expect(backOf("bowl")).toEqual([]);
+  });
+
+  it("덮는 모자를 쓰면 머릿결과 묶은 머리가 모자 밖으로 나오지 않는다", () => {
+    for (const hat of parts.COVERING_HATS) {
+      for (const back of Object.keys(parts.HAIR_BACK)) {
+        const { groups } = figureOf({ ...SPEC, back: [back, "#3a312b"], hat: [hat, "#f6cf5f"] });
+        expect(groups.map(group => group.part)).not.toContain("hair-line");
+      }
+      expect(figureOf({ ...SPEC, back: ["buns", "#3a312b"], hat: [hat, "#f6cf5f"] }).hairBack).toEqual([]);
+    }
+  });
+
   it("같은 차림은 다시 읽지 않는다", () => {
     expect(figureOf({ ...SPEC })).toBe(figureOf({ ...SPEC }));
   });
