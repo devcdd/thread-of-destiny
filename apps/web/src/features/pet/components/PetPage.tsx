@@ -417,7 +417,9 @@ const PetGame = ({
     sendCare(pending.action, pending.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
   }, RAPID_DEBOUNCE_MS);
 
-  const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - Math.floor((now - loadedAt) / 1000));
+  // now는 1초마다 바뀌어서, 돌본 직후에는 방금 받은 loadedAt보다 이르다. 음수로 두면 기다릴 것이 없는 칸까지 1초 남은 것으로 나온다.
+  const elapsed = Math.max(0, Math.floor((now - loadedAt) / 1000));
+  const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - elapsed);
 
   const say = (line: string) => {
     setBusyLine(line);
