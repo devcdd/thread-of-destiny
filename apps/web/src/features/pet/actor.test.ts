@@ -146,6 +146,27 @@ describe("actor", () => {
     expect(arrivedAt).toBeCloseTo(90, -1);
   });
 
+  it("걸을 때 한 발씩 들고 두 신발이 겹치지 않는다", () => {
+    const { world } = createWorld({ left: -2000, right: 2000 });
+    for (const [x, isHurry] of [
+      [900, false],
+      [-900, true],
+    ] as const) {
+      const actor = createActor(START);
+      actor.walkTo({ x, ground: 296 }, undefined, isHurry);
+      const lifted = { left: false, right: false };
+      run(actor, world, 4, () => {
+        const { legL, legR } = actor.pose;
+        // 그림판에서 두 신발은 28만큼 떨어져 있다.
+        expect(28 + legR.x - legL.x).toBeGreaterThan(17);
+        expect(Math.max(legL.y, legR.y)).toBeGreaterThan(-3.5);
+        lifted.left ||= legL.y < -6;
+        lifted.right ||= legR.y < -6;
+      });
+      expect(lifted).toEqual({ left: true, right: true });
+    }
+  });
+
   it("물건을 든 팔은 낮게 두고 빈손을 흔든다", () => {
     const highest = (holding: THolding, name: TAct) => {
       const { world } = createWorld();

@@ -221,11 +221,15 @@ const REST: Record<TChannel, number> = {
   sway: 0,
 };
 
+/** 산책할 때 배경이 흘러가는 빠르기. 발걸음도 여기에 맞춘다 */
+export const STROLL_PACE = 66;
+
 const pick = <T,>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]!;
 
 export type TActorMode = "free" | "pinched" | "held" | "air" | "fallen";
 
-export const createActor = (start: { x: number; ground: number }) => {
+/** phase는 걸음을 시작하는 때다. 둘이 나란히 걸을 때 발이 똑같이 움직이지 않게 다르게 준다 */
+export const createActor = (start: { x: number; ground: number; phase?: number }) => {
   const channels = Object.fromEntries(Object.keys(CHANNELS).map(key => [key, spring(REST[key as TChannel])])) as Record<TChannel, ISpring>;
   const target: Record<TChannel, number> = { ...REST };
   const pose: IPose = restPose();
@@ -240,7 +244,7 @@ export const createActor = (start: { x: number; ground: number }) => {
   let vy = 0;
   let spin = 0;
   let speed = 0;
-  let phase = 0;
+  let phase = start.phase ?? 0;
   let isSeated = false;
   let act: { name: TAct; t: number; seconds: number; side: -1 | 1 } | undefined;
   let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean } | undefined;
@@ -504,20 +508,35 @@ export const createActor = (start: { x: number; ground: number }) => {
     }
   };
 
-  const gait = (dt: number, cadence: number, side: number) => {
+  /**
+   * 뒤뚱뒤뚱 걷는 걸음. 몸이 정면을 보고 있어서 다리를 앞뒤로 엇갈리는 대신 한 발씩 들고, 디딘 발 쪽으로 몸을 기울인다.
+   * towardX와 towardY는 나아가는 방향이고, 몸이 튀어 오른 높이를 돌려준다
+   */
+  const gait = (dt: number, pace: number, towardX: number, towardY: number) => {
+    const cadence = 7 + pace * 0.07;
     phase += cadence * dt;
     const s = Math.sin(phase);
     const c = Math.cos(phase);
-    target.legLx = s * 9;
-    target.legRx = -s * 9;
-    target.legLy = Math.max(0, c * side) * -8;
-    target.legRy = Math.max(0, -c * side) * -8;
-    target.armL = 0.12 + s * 0.42;
-    target.armR = 0.12 - s * 0.42;
-    target.bend = 2.5 * side;
-    target.tilt = s * 0.035;
+    // 바닥을 디딘 발은 몸이 나아간 만큼 뒤로 밀려야 미끄러져 보이지 않는다.
+    const stride = Math.min(10, pace / (cadence * place.scale));
+    // 가운데로 모이는 쪽은 반만 옮긴다. 그대로 옮기면 두 신발이 겹쳐 하나로 보인다.
+    const left = s * stride * towardX;
+    const inward = left > 0 ? 0.5 : 1;
+    target.legLx = left * inward;
+    target.legRx = -left * inward;
+    target.legLy = Math.max(0, c) * -8.5 + s * stride * 0.5 * towardY;
+    target.legRy = Math.max(0, -c) * -8.5 - s * stride * 0.5 * towardY;
+    // 용수철이 늦게 따라오는 만큼 앞당겨서, 발을 가장 높이 들었을 때 몸이 가장 많이 기운다.
+    const roll = Math.cos(phase + cadence * 0.09);
+    const swing = Math.cos(phase + cadence * 0.045);
+    target.sway = roll * 0.045;
+    target.tilt = roll * -0.028;
+    const spread = clamp(0.1 + pace * 0.0035, 0.2, 0.5);
+    target.armL = spread + swing * 0.18;
+    target.armR = spread - swing * 0.18;
+    target.bend = 2.5 * towardX;
     target.stretch = Math.abs(c) * 0.035 - 0.012;
-    return Math.abs(c) * 3.2;
+    return Math.abs(c) * (2.6 + pace * 0.016);
   };
 
   const stepWalk = (dt: number, world: IWorld) => {
@@ -541,10 +560,9 @@ export const createActor = (start: { x: number; ground: number }) => {
     const step = Math.min(distance, speed * dt);
     x += (dx / distance) * step;
     ground += ((dy / distance) * step) / 1.8;
-    const side = Math.abs(dx) < 4 ? Math.sign(channels.yaw.p) || 1 : Math.sign(dx);
+    const bob = gait(dt, speed, dx / distance, dy / distance);
     target.yaw = clamp(dx / 14, -0.9, 0.9);
     target.pitch = dy < -6 ? -0.2 : 0;
-    const bob = gait(dt, speed * 0.165, side);
     if (isTired) target.pitch = 0.45;
     return bob;
   };
@@ -828,7 +846,7 @@ export const createActor = (start: { x: number; ground: number }) => {
           then?.();
         }
       } else if (act) {
-        if (act.name === "stroll") bob = gait(dt, 9.4, 1);
+        if (act.name === "stroll") bob = gait(dt, STROLL_PACE, 1, 0);
         stepAct(dt, world);
       } else if (goal) bob = stepWalk(dt, world);
       else {

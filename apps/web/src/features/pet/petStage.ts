@@ -1,6 +1,6 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { createActor, springTo, type ISpring, type IWorld, type TAct, type TActor, type TFace, type THolding } from "./actor";
+import { createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TActor, type TFace, type THolding } from "./actor";
 import { BED_BACK, BED_FRONT, CHAIR, HALL, PARK, PARK_SKY, PARK_TILE, PAT_HAND } from "./components/stageArt";
 import type { IHome } from "./home";
 import { drawInks, inkOfNode, type IInk } from "./ink";
@@ -95,7 +95,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const room = createRoom();
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
-  const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND });
+  const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND, phase: 2.2 });
   actor.setStill(isStill);
   mate.setStill(isStill);
 
@@ -476,7 +476,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     actor.update(dt, world);
     if (scene === "park") {
       mate.update(dt, world);
-      strolled += dt * 66;
+      strolled += dt * STROLL_PACE;
       if (Math.floor(time / 0.7) !== Math.floor((time - dt) / 0.7)) marks.emit("flower", 60 + Math.random() * 240, 120 + Math.random() * 60, { vx: -50, vy: -8, size: 0.7 });
     }
     if (scene === "stage" && input?.reaction && Math.floor(time / 0.2) !== Math.floor((time - dt) / 0.2)) {
