@@ -27,7 +27,7 @@ import {
   useSaveEntryMutation,
   useUpdateCommentMutation,
 } from "@/features/diary/mutations";
-import { PhotoGrid } from "./Photos";
+import { EntryPhotos } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, cx, Modal, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
@@ -496,7 +496,7 @@ export const EntryColumn = ({
     content = (
       <>
         <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
-        <PhotoGrid photos={entry.photos} />
+        <EntryPhotos key={entry.id} photos={entry.photos} />
         {hasEditDraft && (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
             <span>수정하던 내용이 남아 있어요</span>

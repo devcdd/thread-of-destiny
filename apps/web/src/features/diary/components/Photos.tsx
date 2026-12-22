@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { IPhoto } from "@/features/diary/api";
 import type { TDraftPhotos } from "@/features/diary/draftPhotos";
 import { haptic } from "@/shared/lib/haptics";
@@ -7,7 +7,7 @@ import { hasPremiumLevel } from "@/shared/lib/premium";
 import { shrinkPhoto, SUPER_PHOTO } from "@/shared/lib/resizePhoto";
 import { useMe } from "@/features/account/queries";
 import { ImageViewer, type IViewerImage } from "@/shared/ui/ImageViewer";
-import { CloseIcon, cx } from "@/shared/ui/ui";
+import { ChevronIcon, CloseIcon, cx, smoothScroll } from "@/shared/ui/ui";
 
 /** 사람마다 하루(글 하나)에 올릴 수 있는 사진 수와 슈퍼 프리미엄의 수. 서버 diary/photos.go의 PhotosPerEntry, SuperPhotosPerEntry와 맞춘다 */
 const PHOTOS_PER_ENTRY = 2;
@@ -17,33 +17,95 @@ export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 // 아이폰 사진(HEIC)은 고를 수 있는 형식을 이렇게 좁혀 두면 기기가 JPEG로 바꿔서 넘긴다. PC는 HEIC를 골라 브라우저에서 바꾼다.
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp" + HEIC_ACCEPT;
 
-/** 한 장이면 원래 비율로, 두 장이면 정사각형 두 칸으로, 더 많으면 세 칸씩 보여 준다. 누르면 크게 연다 */
-export const PhotoGrid = ({ photos }: { photos: IPhoto[] }) => {
-  const [openedIndex, setOpenedIndex] = useState<number>();
-  if (photos.length === 0) return null;
+// 썸네일의 긴 변. 서버 imaging의 썸네일 크기와 맞춘다.
+const THUMB_SIDE = 480;
+
+/** 폭을 꽉 채우면 썸네일이 흐린 화면이 있어서, 화면 밀도에 맞춰 브라우저가 큰 사진을 고를 수 있게 한다 */
+const srcSetOf = ({ url, thumbUrl, width, height }: IPhoto) => {
+  const thumbWidth = Math.round((width * Math.min(THUMB_SIDE, Math.max(width, height))) / Math.max(width, height));
+  return `${thumbUrl} ${thumbWidth}w, ${url} ${width}w`;
+};
+
+const SWIPER_ARROW =
+  "absolute top-1/2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white after:absolute after:-inset-1 hover:bg-black/65 active:opacity-60 [@media(hover:hover)]:flex";
+
+/** 두 장 이상을 한 장씩 옆으로 넘겨 본다. 칸 높이는 첫 사진 비율을 따르고, 너무 길거나 납작하지 않게 묶는다 */
+const PhotoSwiper = ({ photos, onOpen, scrollerRef }: { photos: IPhoto[]; onOpen: (index: number) => void; scrollerRef: RefObject<HTMLDivElement | null> }) => {
+  const [scrolledIndex, setScrolledIndex] = useState(0);
+  const index = Math.min(scrolledIndex, photos.length - 1);
+  const first = photos[0]!;
+  const ratio = Math.min(4 / 3, Math.max(4 / 5, first.width / first.height));
+  const go = (to: number) => scrollerRef.current?.scrollTo({ left: to * scrollerRef.current.clientWidth, behavior: smoothScroll() });
   return (
-    <>
-      <div className={cx("mt-3 grid gap-1.5", photos.length === 2 && "grid-cols-2", photos.length > 2 && "grid-cols-3")}>
-        {photos.map((photo, index) => (
-          <button
-            key={photo.id}
-            type="button"
-            aria-label={photos.length > 1 ? `사진 ${index + 1} 크게 보기` : "사진 크게 보기"}
-            onClick={() => setOpenedIndex(index)}
-            className="overflow-hidden rounded-2xl bg-line"
-          >
-            <img
-              src={photo.thumbUrl}
-              alt=""
-              loading="lazy"
-              className={cx("w-full object-cover", photos.length > 1 ? "aspect-square" : "max-h-80")}
-              style={photos.length > 1 ? undefined : { aspectRatio: `${photo.width} / ${photo.height}` }}
-            />
+    <div role="group" aria-label={`사진 ${photos.length}장`} data-swiper className="mt-3">
+      <div className="relative overflow-hidden rounded-2xl">
+        <div
+          ref={scrollerRef}
+          onScroll={({ currentTarget }) => setScrolledIndex(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {photos.map((photo, order) => (
+            <button
+              key={photo.id}
+              type="button"
+              aria-label={`사진 ${order + 1} 크게 보기`}
+              onClick={() => onOpen(order)}
+              className="w-full shrink-0 snap-center snap-always bg-line"
+              style={{ aspectRatio: ratio }}
+            >
+              <img src={photo.thumbUrl} srcSet={srcSetOf(photo)} sizes="(min-width: 640px) 22rem, 90vw" alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+        <span aria-hidden className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/45 px-2 py-0.5 font-sans text-[11px] text-white tabular-nums">
+          {index + 1} / {photos.length}
+        </span>
+        {index > 0 && (
+          <button type="button" aria-label="이전 사진" onClick={() => go(index - 1)} className={cx(SWIPER_ARROW, "left-2")}>
+            <ChevronIcon direction="left" />
           </button>
+        )}
+        {index < photos.length - 1 && (
+          <button type="button" aria-label="다음 사진" onClick={() => go(index + 1)} className={cx(SWIPER_ARROW, "right-2")}>
+            <ChevronIcon direction="right" />
+          </button>
+        )}
+      </div>
+      <div aria-hidden className="mt-2 flex justify-center gap-1.5">
+        {photos.map((photo, order) => (
+          <span key={photo.id} className={cx("size-1.5 rounded-full transition-colors", order === index ? "bg-ink/70" : "bg-ink/20")} />
         ))}
       </div>
+    </div>
+  );
+};
+
+/** 한 장이면 원래 비율로, 여러 장이면 옆으로 넘기는 줄로 보여 준다. 누르면 크게 연다 */
+export const EntryPhotos = ({ photos }: { photos: IPhoto[] }) => {
+  const [openedIndex, setOpenedIndex] = useState<number>();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [only] = photos;
+  if (!only) return null;
+  return (
+    <>
+      {photos.length > 1 ? (
+        <PhotoSwiper photos={photos} onOpen={setOpenedIndex} scrollerRef={scrollerRef} />
+      ) : (
+        <button type="button" aria-label="사진 크게 보기" onClick={() => setOpenedIndex(0)} className="mt-3 block w-full overflow-hidden rounded-2xl bg-line">
+          <img src={only.thumbUrl} alt="" loading="lazy" className="max-h-80 w-full object-cover" style={{ aspectRatio: `${only.width} / ${only.height}` }} />
+        </button>
+      )}
       {openedIndex !== undefined && (
-        <ImageViewer images={photos.map(toViewerImage)} index={openedIndex} onIndexChange={setOpenedIndex} onClose={() => setOpenedIndex(undefined)} />
+        <ImageViewer
+          images={photos.map(toViewerImage)}
+          index={openedIndex}
+          onIndexChange={next => {
+            setOpenedIndex(next);
+            // 닫았을 때 크게 보던 사진이 그대로 보이게 뒤의 줄도 넘겨 둔다.
+            scrollerRef.current?.scrollTo({ left: next * scrollerRef.current.clientWidth });
+          }}
+          onClose={() => setOpenedIndex(undefined)}
+        />
       )}
     </>
   );
