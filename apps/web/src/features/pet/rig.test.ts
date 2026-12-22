@@ -99,6 +99,26 @@ describe("rig", () => {
     }
   });
 
+  it("팔을 들어도 손에 든 물건은 주먹에 붙은 채 거의 세워져 있다", () => {
+    const [handX, handY] = parts.HOLD_HAND;
+    for (const name of Object.keys(parts.HELD)) {
+      const spec: ICharacterSpec = { ...SPEC, left: [name, "#e8695a"], right: [name, "#e8695a"] };
+      for (const angle of [-0.12, 0.3, 0.6]) {
+        const pose = { armL: angle, armR: angle, reachL: 1.15, reachR: 1.15 };
+        for (const [arm, held, x] of [
+          ["arm-l", "held-l", handX],
+          ["arm-r", "held-r", 200 - handX],
+        ] as const) {
+          const sleeve = moved(arm, spec, pose, x, handY);
+          const fist = moved(held, spec, pose, x, handY);
+          const top = moved(held, spec, pose, x, handY - 40);
+          expect(Math.hypot(sleeve.x - fist.x, sleeve.y - fist.y), `${name} ${held} ${angle} 주먹`).toBeLessThan(0.01);
+          expect(Math.abs(Math.atan2(top.x - fist.x, fist.y - top.y)), `${name} ${held} ${angle} 기울기`).toBeLessThan(0.12);
+        }
+      }
+    }
+  });
+
   it("번쩍 들려서 팔이 휘둘려도 손이 얼굴을 가로지르지 않는다", () => {
     const pose = { armL: 3.4, armR: 3.4, reachL: 1.26, reachR: 1.26 };
     expect(moved("arm-l", SPEC, pose, 57.5, 163.5).x).toBeLessThan(70);

@@ -1,6 +1,6 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { createActor, springTo, type ISpring, type IWorld, type TAct, type TActor, type TFace } from "./actor";
+import { createActor, springTo, type ISpring, type IWorld, type TAct, type TActor, type TFace, type THolding } from "./actor";
 import { BED_BACK, BED_FRONT, CHAIR, HALL, PARK, PARK_SKY, PARK_TILE, PAT_HAND } from "./components/stageArt";
 import type { IHome } from "./home";
 import { drawInks, inkOfNode, type IInk } from "./ink";
@@ -86,6 +86,9 @@ const THROW_LINES = ["우와아아앙!", "나 날아간다~!", "꺄아아!"];
 const PULL_LINES = ["아야야, 늘어나!", "볼은 안 돼애~", "쭈우욱…", "간지러워!"];
 
 const lookKeyOf = ({ hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses }: ICharacterSpec) => JSON.stringify([hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses]);
+
+const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
+const holdingOf = ({ left, right, both }: ICharacterSpec): THolding => (both ? "both" : left && right ? "each" : left ? "left" : right ? "right" : "none");
 
 export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, isStill: boolean) => {
   const ctx = canvas.getContext("2d")!;
@@ -226,6 +229,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const previous = input;
     input = next;
     actor.setMind({ ...next.stats, staysPut: next.staysPut, isDown: !!next.spec?.collapsed && !next.reaction });
+    actor.setHolding(next.spec ? holdingOf(next.spec) : "none");
     enter(next.reaction || !previous ? next.scene : "room");
     paintRoom(!!previous && !isStill);
     world.spots = room.spots(world);
@@ -236,6 +240,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       const isDone = time - reactedAt > ms / 1000 - 0.4;
       if (!actor.isGrabbed && actor.mode === "free") {
         actor.settle(world);
+        if (action === "sleep") actor.popItem();
         if (isDone && action === "sleep") actor.begin("yawn");
         else if (isDone && (action === "walk" || action === "feed" || action === "snack")) actor.begin("cheer");
       } else if (actor.mode === "pinched") actor.dropAct();
@@ -253,7 +258,9 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const action = input?.reaction?.action;
     const isPlaying = actor.mode !== "free" || !!actor.face;
     let shown: ICharacterSpec = spec.collapsed && (isPlaying ? actor.mode !== "pinched" : false) ? { ...spec, collapsed: false } : spec;
-    if ((action === "feed" || action === "snack") && spec.right) shown = { ...shown, nibble: spec.right[0], right: undefined, left: undefined, both: undefined };
+    if ((action === "feed" || action === "snack") && spec.right) shown = { ...shown, ...EMPTY_HANDS, nibble: spec.right[0] };
+    // 이불 속에서까지 물건을 들고 있지 않는다.
+    if (action === "sleep") shown = { ...shown, ...EMPTY_HANDS };
     if (!input?.reaction && actor.face) shown = { ...shown, ...FACES[actor.face] };
     return shown;
   };
@@ -305,7 +312,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     drawTiled(art.hills, strolled * 0.25);
     drawTiled(art.trees, strolled * 0.6);
     drawTiled(art.path, strolled);
-    if (input?.mate) drawActor(mate, { ...input.mate, left: undefined, right: undefined, both: undefined, eyes: "smile", mouth: "open" });
+    if (input?.mate) drawActor(mate, { ...input.mate, ...EMPTY_HANDS, eyes: "smile", mouth: "open" });
     if (spec) drawActor(actor, spec);
     drawTiled(art.front, strolled * 1.25);
   };

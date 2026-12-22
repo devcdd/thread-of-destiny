@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActor, type IWorld, type TMark } from "./actor";
+import { createActor, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
   const marks: TMark[] = [];
@@ -144,6 +144,24 @@ describe("actor", () => {
     expect(actor.isWalking).toBe(true);
     run(actor, world, 3);
     expect(arrivedAt).toBeCloseTo(90, -1);
+  });
+
+  it("물건을 든 팔은 낮게 두고 빈손을 흔든다", () => {
+    const highest = (holding: THolding, name: TAct) => {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.setHolding(holding);
+      actor.begin(name);
+      const high = { left: 0, right: 0 };
+      run(actor, world, 1.4, () => {
+        high.left = Math.max(high.left, actor.pose.armL);
+        high.right = Math.max(high.right, actor.pose.armR);
+      });
+      return high;
+    };
+    expect(highest("none", "wave").right).toBeGreaterThan(1.3);
+    expect(highest("right", "wave").left).toBeGreaterThan(1.3);
+    for (const name of ["wave", "cheer", "yawn", "dance"] as const) expect(highest("right", name).right, name).toBeLessThan(0.75);
   });
 
   it("혼자 두면 바닥 안에서만 돌아다니고, 앉을 가구에 앉는다", () => {

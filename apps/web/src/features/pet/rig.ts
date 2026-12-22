@@ -217,6 +217,8 @@ const SLEEVE_TOP: IPoint = { x: 82, y: 128 };
 const ARM_FRONT = 1.15;
 /** 팔을 이보다 들면 얼굴을 가로지르고 소매가 뒤집힌다 */
 const ARM_LIMIT = 2;
+/** 팔을 들 때 손에 든 물건이 따라 기우는 비율. 팔과 똑같이 돌리면 물건이 누워서 얼굴을 덮는다 */
+const ITEM_FOLLOW = 0.15;
 const HANDS: Record<TArm, IPoint> = {
   down: { x: 57.5, y: 163.5 },
   hold: { x: HOLD_HAND[0], y: HOLD_HAND[1] },
@@ -292,8 +294,9 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const reach = both ? 1 : isRight ? pose.reachR : pose.reachL;
   const pit = figure.pits[isRight ? 1 : 0];
   const raise = ramp(0.75, ARM_FRONT, armAngle);
-  const itemCos = Math.cos(isRight ? pose.itemR : pose.itemL);
-  const itemSin = Math.sin(isRight ? pose.itemR : pose.itemL);
+  const itemAngle = (isRight ? pose.itemR : pose.itemL) + armAngle * ITEM_FOLLOW;
+  const itemCos = Math.cos(itemAngle);
+  const itemSin = Math.sin(itemAngle);
   const boilAt = Math.floor(pose.time * 7) * 2.4;
 
   return (restX, restY, out) => {
@@ -302,12 +305,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
     if (!figure.isCollapsed) {
       if (isArm || isHeld) {
         if (isRight) x = 200 - x;
-        if (isHeld) {
-          const ix = (x - hand.x) * pose.itemScale;
-          const iy = (y - hand.y) * pose.itemScale;
-          x = hand.x + ix * itemCos - iy * itemSin;
-          y = hand.y + ix * itemSin + iy * itemCos;
-        }
+        // 물건은 손을 따라 옮겨 가기만 하고 거의 세워 둔다.
+        const ix = isHeld ? (x - hand.x) * pose.itemScale : 0;
+        const iy = isHeld ? (y - hand.y) * pose.itemScale : 0;
+        if (isHeld) ({ x, y } = hand);
         const w = isHeld ? 1 : armWeight(x, y, hand, pit);
         // 팔을 들면 어깨 쪽을 겨드랑이로 모은다. 그대로 두면 소매의 잘린 단면이 턱 위에 드러난다.
         const gather = 0.5 * raise * (1 - w);
@@ -317,8 +318,8 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         const long = 1 + (reach - 1) * w;
         const dx = (x - SHOULDER.x) * long;
         const dy = (y - SHOULDER.y) * long;
-        x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle);
-        y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle);
+        x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle) + ix * itemCos - iy * itemSin;
+        y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle) + ix * itemSin + iy * itemCos;
         if (figure.isNibbling) {
           x += NIBBLE_SHIFT.x * w;
           y += NIBBLE_SHIFT.y * w;

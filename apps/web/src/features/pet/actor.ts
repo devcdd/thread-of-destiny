@@ -138,6 +138,9 @@ export interface IMindset {
   isDown: boolean;
 }
 
+/** 손에 든 것. each는 두 손에 하나씩, both는 두 손으로 든 큰 물건 하나다 */
+export type THolding = "none" | "left" | "right" | "each" | "both";
+
 interface IGrab {
   /** 잡힌 자리. 캐릭터 그림판 좌표다 */
   at: IPoint;
@@ -256,6 +259,7 @@ export const createActor = (start: { x: number; ground: number }) => {
   let bites = 0;
   let gaze: { x: number; y: number; until: number } | undefined;
   let mind: IMindset = { fullness: 80, energy: 80, happiness: 80, staysPut: false, isDown: false };
+  let holding: THolding = "none";
   let isStill = false;
   let lastSpotX: number | undefined;
 
@@ -323,12 +327,24 @@ export const createActor = (start: { x: number; ground: number }) => {
     const floatAt = () => ({ x: at.x + (world.random() - 0.5) * 90 * place.scale, y: at.y + (30 + world.random() * 40) * place.scale });
 
     switch (name) {
-      case "wave":
-        target.armR = 1.35 * fade + Math.sin(t * 15) * 0.24 * fade;
-        target.reachR = 1 + 0.5 * fade;
-        target.tilt = 0.09 * fade;
-        target.bend = -3 * fade;
+      case "wave": {
+        const swing = Math.sin(t * 15);
+        if (holding === "both") {
+          // 두 손이 다 차 있으면 든 물건을 좌우로 흔들어 인사한다.
+          target.armL = (0.6 + swing * 0.5) * fade;
+          target.armR = (0.6 - swing * 0.5) * fade;
+          target.tilt = Math.sin(t * 7.5) * 0.08 * fade;
+          break;
+        }
+        const isLeft = holding === "right";
+        const lean = isLeft ? -1 : 1;
+        // 팔이 볼 앞뒤를 오가며 깜빡이지 않게 ARM_FRONT보다 늘 높이 들고 흔든다.
+        target[isLeft ? "armL" : "armR"] = (1.42 + swing * 0.2) * fade;
+        target[isLeft ? "reachL" : "reachR"] = 1 + 0.5 * fade;
+        target.tilt = 0.09 * lean * fade;
+        target.bend = -3 * lean * fade;
         break;
+      }
       case "cheer":
       case "hop":
       case "show": {
@@ -721,6 +737,16 @@ export const createActor = (start: { x: number; ground: number }) => {
     target.tilt = -downX * 0.12;
   };
 
+  /** 물건을 든 팔은 조금만 들고 옆으로 뺀다. 빈손처럼 높이 들면 물건이 얼굴을 덮는다 */
+  const steadyHands = () => {
+    const steady = (arm: "armL" | "armR", reach: "reachL" | "reachR") => {
+      target[reach] = 1 + Math.max(0, target[arm]) * 0.25;
+      target[arm] = clamp(target[arm] * 0.45, -0.12, 0.6);
+    };
+    if (holding === "left" || holding === "each") steady("armL", "reachL");
+    if (holding === "right" || holding === "each") steady("armR", "reachR");
+  };
+
   const updatePulls = (dt: number) => {
     pose.pulls = [];
     if (grab) {
@@ -828,6 +854,7 @@ export const createActor = (start: { x: number; ground: number }) => {
     } else place.scale = world.scaleAt(ground);
 
     if (isSeated && act?.name !== "sit") isSeated = false;
+    steadyHands();
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;
@@ -945,6 +972,13 @@ export const createActor = (start: { x: number; ground: number }) => {
       if (next.isDown) {
         act = goal = undefined;
       }
+    },
+    setHolding(next: THolding) {
+      holding = next;
+    },
+    /** 손에 다시 든 물건이 작게 나타나 제 크기로 커진다 */
+    popItem() {
+      channels.itemScale.p = 0.2;
     },
     setStill(next: boolean) {
       isStill = next;
