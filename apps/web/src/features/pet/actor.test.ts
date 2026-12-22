@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+import { createActor, type IWorld, type TMark } from "./actor";
+
+const createWorld = (overrides: Partial<IWorld> = {}) => {
+  const marks: TMark[] = [];
+  let seed = 7;
+  const world: IWorld = {
+    left: 60,
+    right: 300,
+    back: 264,
+    front: 312,
+    top: 0,
+    scaleAt: () => 0.83,
+    emit: mark => marks.push(mark),
+    say: () => {},
+    haptic: () => {},
+    spots: [],
+    hasMusic: false,
+    random: () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    },
+    ...overrides,
+  };
+  return { world, marks };
+};
+
+const START = { x: 180, ground: 296 };
+const FACE = { x: 180, y: 190 };
+
+type TActor = ReturnType<typeof createActor>;
+
+const run = (actor: TActor, world: IWorld, seconds: number, each?: () => void) => {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    actor.update(1 / 60, world);
+    each?.();
+  }
+};
+
+/** 얼굴을 잡고 from에서 to까지 0.2초 동안 끈다. 끝난 시각(ms)을 돌려준다 */
+const dragFace = (actor: TActor, world: IWorld, to: { x: number; y: number }) => {
+  actor.update(1 / 60, world);
+  actor.grab(FACE.x, FACE.y, 0);
+  for (let i = 1; i <= 12; i++) {
+    actor.drag(FACE.x + ((to.x - FACE.x) * i) / 12, FACE.y + ((to.y - FACE.y) * i) / 12, i * 16, world);
+    actor.update(1 / 60, world);
+  }
+  return 12 * 16;
+};
+
+describe("actor", () => {
+  it("움직이지 않고 떼면 누른 것이다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.update(1 / 60, world);
+    expect(actor.contains(FACE.x, FACE.y)).toBe(true);
+    actor.grab(FACE.x, FACE.y, 0);
+    expect(actor.release(80, world)).toBe("tap");
+  });
+
+  it("볼을 조금 당기면 들리지 않고 늘어났다가 돌아온다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    const now = dragFace(actor, world, { x: FACE.x + 30, y: FACE.y });
+    expect(actor.mode).toBe("pinched");
+    expect(actor.pose.pulls[0]!.dx).toBeGreaterThan(20);
+    expect(actor.release(now, world)).toBe("snapped");
+    run(actor, world, 3);
+    expect(actor.pose.pulls).toEqual([]);
+    expect(actor.mode).toBe("free");
+  });
+
+  it("위로 끌면 들리고, 가만히 놓으면 떨어져서 다시 선다", () => {
+    const { world, marks } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 180, y: 90 });
+    expect(actor.mode).toBe("held");
+    expect(actor.lift).toBeGreaterThan(20);
+    run(actor, world, 1);
+    expect(actor.release(5000, world)).toBe("dropped");
+    run(actor, world, 5);
+    expect(actor.mode).toBe("free");
+    expect(marks).toContain("dust");
+    expect(actor.ground).toBeLessThanOrEqual(world.front);
+  });
+
+  it("어떻게 놓아도 착지한 뒤 발이 바닥에서 뜨지 않는다", () => {
+    const { world } = createWorld();
+    for (let i = 0; i < 40; i++) {
+      const actor = createActor(START);
+      actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
+      const now = dragFace(actor, world, { x: 130 + i * 3, y: 120 + (i % 7) * 12 });
+      run(actor, world, (i % 5) * 0.13);
+      actor.release(now + (i % 2) * 400, world);
+      let landedFor = 0;
+      run(actor, world, 5, () => {
+        landedFor = actor.mode === "free" && !actor.act ? landedFor + 1 : 0;
+        if (landedFor > 12) expect(actor.lift).toBeCloseTo(0);
+      });
+    }
+  });
+
+  it("뛰는 중에 눌렀다 떼도 공중에 멈추지 않는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
+    actor.begin("show");
+    run(actor, world, 0.35);
+    expect(actor.lift).toBeGreaterThan(5);
+    actor.grab(FACE.x, FACE.y - 10, 0);
+    actor.release(60, world);
+    run(actor, world, 1.5);
+    expect(actor.lift).toBe(0);
+  });
+
+  it("세게 던져도 벽 밖으로 나가지 않고 결국 일어선다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 180, y: 100 });
+    for (let i = 1; i <= 6; i++) actor.drag(180 + i * 30, 100 - i * 6, 200 + i * 12, world);
+    expect(actor.release(272, world)).toBe("thrown");
+    let far = 0;
+    run(actor, world, 8, () => (far = Math.max(far, actor.place.x)));
+    expect(far).toBeGreaterThan(290);
+    expect(far).toBeLessThanOrEqual(world.right + 46);
+    expect(actor.mode).toBe("free");
+  });
+
+  it("머리를 좌우로 문지르면 들지 않고 쓰다듬는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.update(1 / 60, world);
+    actor.grab(180, 170, 0);
+    const results = Array.from({ length: 24 }, (_, i) => actor.drag(180 + (i % 4 < 2 ? 14 : -14), 170, i * 40, world));
+    expect(results).toContain("rubbed");
+    expect(results).not.toContain("lifted");
+  });
+
+  it("부른 자리까지 걸어가서 할 일을 한다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    let arrivedAt: number | undefined;
+    actor.walkTo({ x: 90, ground: 280 }, () => (arrivedAt = actor.place.x), true);
+    expect(actor.isWalking).toBe(true);
+    run(actor, world, 3);
+    expect(arrivedAt).toBeCloseTo(90, -1);
+  });
+
+  it("혼자 두면 바닥 안에서만 돌아다니고, 앉을 가구에 앉는다", () => {
+    const { world } = createWorld({ spots: [{ x: 274, ground: 303, seat: 9, faces: -1, act: "sit" }] });
+    const actor = createActor(START);
+    let sat = false;
+    const seen = new Set<number>();
+    run(actor, world, 180, () => {
+      sat ||= actor.isSeated;
+      seen.add(Math.round(actor.place.x / 20));
+      expect(actor.place.x).toBeGreaterThanOrEqual(world.left - 1);
+      expect(actor.place.x).toBeLessThanOrEqual(world.right + 1);
+    });
+    expect(sat).toBe(true);
+    expect(seen.size).toBeGreaterThan(4);
+  });
+
+  it("꾸미는 동안과 엎어져 있을 때는 돌아다니지 않는다", () => {
+    const stats = { fullness: 80, energy: 80, happiness: 80 };
+    for (const mind of [{ ...stats, staysPut: true, isDown: false }, { ...stats, staysPut: false, isDown: true }]) {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.setMind(mind);
+      run(actor, world, 40, () => expect(Math.abs(actor.place.x - START.x)).toBeLessThan(8));
+    }
+  });
+
+  it("돌보기를 시작하면 들려 있던 캐릭터를 바닥에 세운다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 200, y: 80 });
+    actor.settle(world);
+    actor.begin("eat", 2.2);
+    run(actor, world, 1);
+    expect(actor.isGrabbed).toBe(false);
+    expect(actor.lift).toBeCloseTo(0);
+    expect(actor.pose.bites).toBeGreaterThan(0);
+  });
+
+  it("프레임이 끊겨도 값이 튀지 않는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 260, y: 60 });
+    actor.release(220, world);
+    for (let i = 0; i < 60; i++) {
+      actor.update(0.5, world);
+      expect(Object.values(actor.place).every(Number.isFinite)).toBe(true);
+    }
+  });
+});

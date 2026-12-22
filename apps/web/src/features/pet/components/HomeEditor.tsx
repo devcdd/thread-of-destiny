@@ -68,7 +68,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
                     )}
                   >
                     <span className="flex h-[70px] w-full items-center justify-center overflow-hidden rounded-xl">
-                      <Scenery scene="room" home={preview} width={76} className="pointer-events-none" />
+                      <Scenery home={preview} width={76} className="pointer-events-none" />
                     </span>
                     <span className={cx("mt-0.5 w-full truncate text-center text-[0.75rem]", on && "font-bold")}>{name}</span>
                   </button>

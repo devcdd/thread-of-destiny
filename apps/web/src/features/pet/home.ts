@@ -14,13 +14,15 @@ export const WALLS = {
 
 export const PATTERNS = { none: "무늬 없음", dots: "물방울", stripes: "줄무늬", hearts: "하트", check: "체크" } as const;
 
+export type TFloorMaterial = "plank" | "tile" | "sheet" | "carpet";
+
 export const FLOORS = {
-  wood: { label: "나무", color: "#ecd6bb", line: "#d9b893" },
-  pink: { label: "분홍 타일", color: "#f3c9d3", line: "#e6a9b8" },
-  mint: { label: "민트 장판", color: "#cfe8d8", line: "#a9d0b8" },
-  gray: { label: "회색 카펫", color: "#dcdbe0", line: "#c3c1ca" },
-  lavender: { label: "보라 카펫", color: "#ddd3f0", line: "#c4b6e3" },
-} as const;
+  wood: { label: "나무", color: "#ecd6bb", line: "#d9b893", material: "plank" },
+  pink: { label: "분홍 타일", color: "#f3c9d3", line: "#e6a9b8", material: "tile" },
+  mint: { label: "민트 장판", color: "#cfe8d8", line: "#a9d0b8", material: "sheet" },
+  gray: { label: "회색 카펫", color: "#dcdbe0", line: "#c3c1ca", material: "carpet" },
+  lavender: { label: "보라 카펫", color: "#ddd3f0", line: "#c4b6e3", material: "carpet" },
+} as const satisfies Record<string, { label: string; color: string; line: string; material: TFloorMaterial }>;
 
 export const CURTAINS = {
   pink: { label: "분홍 커튼", color: "#f7b2c4" },

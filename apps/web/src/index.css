@@ -225,27 +225,6 @@ body {
 }
 
 /* 좋아요를 누를 때마다 작은 하트가 버튼 위로 피어오른다. 옆으로 퍼지는 정도는 하트마다 --drift로 준다 */
-/* 노래 불러주기에서 화면 아래, 부르는 사람 쪽에서 음표가 흔들리며 올라온다. */
-@keyframes note-rise {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-8deg) scale(0.7);
-  }
-  15% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10px, -110px) rotate(8deg) scale(1);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-6px, -210px) rotate(-6deg) scale(0.9);
-  }
-}
-
 @keyframes like-float {
   0% {
     opacity: 0;
@@ -470,31 +449,6 @@ body {
   }
   50% {
     transform: translateY(-3px) scale(1.015, 0.985);
-  }
-}
-
-/* 캐릭터에게 밥을 줄 때 오물오물 씹듯이 위아래로 눌렸다 펴진다 */
-@keyframes pet-chomp {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(1.03, 0.96);
-  }
-}
-
-/* 쓰다듬으면 고개를 좌우로 갸웃거린다 */
-@keyframes pet-tilt {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  25% {
-    transform: rotate(-4deg);
-  }
-  75% {
-    transform: rotate(4deg);
   }
 }
 
@@ -1021,41 +975,6 @@ body {
   }
 }
 
-/* 산책하면 공원을 왼쪽 끝에서 오른쪽 끝까지 통통 튀며 오간다 */
-@keyframes pet-walk {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  10% {
-    transform: translate(-22px, -6px);
-  }
-  20% {
-    transform: translate(-45px, 0);
-  }
-  30% {
-    transform: translate(-22px, -6px);
-  }
-  40% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(22px, -6px);
-  }
-  60% {
-    transform: translate(45px, 0);
-  }
-  70% {
-    transform: translate(22px, -6px);
-  }
-  80% {
-    transform: translate(0, 0);
-  }
-  90% {
-    transform: translate(0, -6px);
-  }
-}
-
 /* 연인 키우기 화면에서 상대와 나를 바꿀 때 두 화면이 천천히 겹쳐 바뀌게 한다. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -1122,84 +1041,6 @@ body {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-/* 연인 키우기 방 창밖에 내리는 비와 눈. 같은 무늬를 두 벌 두어 96만큼 내리면 처음과 같아진다(Scenery.tsx의 FALL). */
-.scenery-rain {
-  animation: scenery-fall 0.55s linear infinite;
-}
-.scenery-snow {
-  animation: scenery-fall 5s linear infinite;
-}
-.scenery-snow-sway {
-  animation: scenery-sway 2.4s ease-in-out infinite alternate;
-}
-/* 창밖 해는 햇살이 천천히 돌고, 구름은 좌우로 떠다니고, 밤에는 별이 반짝인다. */
-.scenery-sun-rays {
-  animation: scenery-spin 24s linear infinite;
-}
-.scenery-drift {
-  animation: scenery-drift 7s ease-in-out infinite alternate;
-}
-.scenery-drift-slow {
-  animation: scenery-drift 10s ease-in-out infinite alternate-reverse;
-}
-.scenery-twinkle {
-  animation: scenery-twinkle 2.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .scenery-rain,
-  .scenery-snow,
-  .scenery-snow-sway,
-  .scenery-sun-rays,
-  .scenery-drift,
-  .scenery-drift-slow,
-  .scenery-twinkle {
-    animation: none;
-  }
-}
-.scenery-still * {
-  animation: none;
-}
-@keyframes scenery-fall {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(96px);
-  }
-}
-@keyframes scenery-sway {
-  from {
-    transform: translateX(-3px);
-  }
-  to {
-    transform: translateX(3px);
-  }
-}
-@keyframes scenery-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes scenery-drift {
-  from {
-    transform: translateX(-6px);
-  }
-  to {
-    transform: translateX(6px);
-  }
-}
-@keyframes scenery-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(0.7);
   }
 }
 

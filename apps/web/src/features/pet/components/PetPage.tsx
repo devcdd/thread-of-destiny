@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
 import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMood, type TPetAction, type TPetMood } from "@/features/pet/api";
@@ -29,16 +29,17 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { storage } from "@/shared/lib/storage";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
-import { CharacterPlaceholder, Character, sanitizeCharacter, withGender } from "./Character";
+import { Character, sanitizeCharacter, withGender } from "./Character";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, FloatMark, ShopIcon, SingIcon, WalkIcon, type TFloatMark } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, CookieIcon, HangerIcon, HouseIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, SingIcon, WalkIcon } from "./PetIcons";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
-import { applyHomeItem, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
-import { Scenery, sceneFillOf, type TScene } from "./Scenery";
+import { applyHomeItem, isSameFurnitureZone, isSameHome, sanitizeHome, WALLS, type IHome } from "@/features/pet/home";
+import type { TScene } from "@/features/pet/petStage";
+import { PetStage } from "./PetStage";
 import { FloatingBar } from "./FloatingBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel } from "./ShopPanel";
@@ -54,10 +55,6 @@ interface IActionInfo {
   icon: ReactNode;
   /** 돌보는 동안 잠깐 바꿔 입히는 얼굴과 손. 여럿이면 그중 하나를 고른다 */
   poses: Partial<ICharacterSpec>[];
-  /** 캐릭터에 거는 CSS 애니메이션 */
-  motion: string;
-  /** 캐릭터 둘레로 떠오르는 것 */
-  floats: TFloatMark[];
   lines: string[];
   ms: number;
   scene?: TScene;
@@ -81,8 +78,6 @@ const ACTIONS: IActionInfo[] = [
       mouth: "open",
       eyes: "smile",
     })),
-    motion: "animate-[pet-chomp_0.5s_ease-in-out_4]",
-    floats: ["sparkle", "sparkleOutline", "sparkle"],
     lines: ["냠냠, 맛있다!", "배불러~", "이거 최고!", "밥 먹으니 힘난다!", "잘 먹겠습니다!"],
     ms: 2200,
     busy: "아직 배불러요",
@@ -98,8 +93,6 @@ const ACTIONS: IActionInfo[] = [
       mouth: "open",
       eyes: "big",
     })),
-    motion: "animate-[pet-chomp_0.4s_ease-in-out_4]",
-    floats: ["sparkle", "note", "sparkle"],
     lines: ["와, 간식이다!", "달콤해~", "하나 더 없어?", "바삭바삭!", "이건 비밀 간식이야"],
     ms: 2000,
     busy: "간식은 조금 있다가요",
@@ -109,19 +102,18 @@ const ACTIONS: IActionInfo[] = [
     raises: "energy",
     label: "재우기",
     icon: <MoonIcon />,
-    // 잘 때는 모자를 벗기고 늘 같은 줄무늬 잠옷으로 갈아입혀 침대에 눕힌다.
+    // 잘 때는 모자와 안경을 벗기고 늘 같은 줄무늬 잠옷으로 갈아입혀 침대에 눕힌다.
     poses: [
       {
         ...EMPTY_HANDS,
         hat: undefined,
+        glasses: false,
         top: ["stripe", "#a9c8ef", "#ffffff"],
         bottom: ["pants", "#a9c8ef"],
-        eyes: "smile",
-        mouth: "flat",
+        eyes: "asleep",
+        mouth: "cat",
       },
     ],
-    motion: "",
-    floats: ["sleep", "sleepSmall", "sleep"],
     lines: ["쿨쿨…", "음냐음냐…", "잘 자…", "꿈에서 만나…", "드르렁…"],
     ms: 4200,
     scene: "night",
@@ -133,8 +125,6 @@ const ACTIONS: IActionInfo[] = [
     label: "산책가기",
     icon: <WalkIcon />,
     poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "open" }],
-    motion: "animate-[pet-walk_3.6s_ease-in-out_1]",
-    floats: ["flower", "note", "flower"],
     lines: ["바람 시원하다!", "같이 걸으니까 좋아", "저기 꽃 핀 것 좀 봐", "날씨 최고야!", "손 잡고 걷자"],
     ms: 3800,
     scene: "park",
@@ -146,8 +136,6 @@ const ACTIONS: IActionInfo[] = [
     label: "안아주기",
     icon: <HugIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "open" }],
-    motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
-    floats: ["heart", "heart", "heart", "heart"],
     lines: ["따뜻해!", "나도 꼭!", "보고 싶었어", "조금만 더 안아 줘", "포근해~"],
     ms: 2200,
     busy: "조금만 천천히요",
@@ -158,8 +146,6 @@ const ACTIONS: IActionInfo[] = [
     label: "쓰다듬기",
     icon: <PatIcon />,
     poses: [{ eyes: "smile", mouth: "cat" }],
-    motion: "animate-[pet-tilt_0.6s_ease-in-out_3]",
-    floats: ["note", "sparkleOutline", "note"],
     lines: ["헤헤, 좋아", "더 해 줘!", "기분 좋아~", "간지러워!", "스르르 졸려…"],
     ms: 2000,
     busy: "조금만 천천히요",
@@ -171,8 +157,6 @@ const ACTIONS: IActionInfo[] = [
     icon: <SingIcon />,
     // 노래는 내가 부르고 캐릭터는 의자에 앉아 듣는다. 음표는 화면 아래, 부르는 사람 쪽에서 올라온다.
     poses: [{ ...EMPTY_HANDS, eyes: "smile", mouth: "smile" }],
-    motion: "animate-[pet-tilt_1.4s_ease-in-out_2]",
-    floats: ["note", "notes", "note", "notes", "note"],
     lines: ["노래 좋다~", "목소리 예뻐!", "한 곡 더 불러 줘!", "앙코르! 앙코르!", "이 노래 내 최애야"],
     ms: 3000,
     scene: "stage",
@@ -184,8 +168,6 @@ const ACTIONS: IActionInfo[] = [
     label: "사랑해",
     icon: <LoveIcon />,
     poses: [{ ...EMPTY_HANDS, both: ["heart"], eyes: "smile", mouth: "cat" }],
-    motion: "animate-[poke-jelly-y_0.7s_ease-out_2]",
-    floats: ["heart", "heart", "heart", "heart", "heart"],
     lines: ["나도 사랑해!", "헤헤, 알아~", "나도 나도!", "더 많이 사랑해!", "부끄러워…"],
     ms: 2400,
     scene: "love",
@@ -603,6 +585,10 @@ const PetGame = ({
     }
   };
 
+  const pat = () => {
+    if (mode === "care") void care(ACTIONS.find(info => info.action === "pat")!);
+  };
+
   // 예전 서버는 상점 정보를 보내지 않아서 모든 옷을 입힐 수 있게 둔다.
   const free = new Set(pet.free ?? []);
   const owned = new Set(pet.owned ?? []);
@@ -770,7 +756,10 @@ const PetGame = ({
         bubble={bubble}
         reaction={reaction}
         tapLabel={`${partnerName} 쓰다듬기`}
-        onTap={() => mode === "care" && void care(ACTIONS.find(info => info.action === "pat")!)}
+        onTap={pat}
+        onRub={pat}
+        stats={pet.stats}
+        staysPut={mode === "dress" || mode === "shop"}
       />
 
       <AffectionBar affection={pet.affection} onOpen={onOpenLevel} />
@@ -1155,7 +1144,7 @@ const MyPetStatus = ({
   if (isEmpty) {
     return (
       <>
-        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} weatherOf="mine" label="내 캐릭터" tapLabel="내 캐릭터" isEmpty />
+        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} weatherOf="mine" label="내 캐릭터" tapLabel="내 캐릭터" stats={stats} isEmpty />
         <PanelScroll>
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(partnerName, "이", "가")} 아직 내 캐릭터의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
@@ -1176,6 +1165,7 @@ const MyPetStatus = ({
         bubble={line}
         tapLabel="지금 내 상태 고르기"
         onTap={() => setIsPickingMood(true)}
+        stats={stats}
         badge={
           <MoodBadge at={mood?.at} onClick={() => setIsPickingMood(true)}>
             {moodInfo?.label ?? "상태 고르기"}
@@ -1570,7 +1560,8 @@ const GaugeHint = ({ gauge, className }: { gauge: TGaugeKey; className?: string 
 const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => (
   <Modal label="연인 키우기 안내" title="연인 키우기는 이렇게 해요" onClose={onClose}>
     <ul className="space-y-2.5 text-[0.9rem] break-keep">
-      <li>캐릭터를 누르면 쓰다듬어요.</li>
+      <li>캐릭터를 누르거나 머리를 문지르면 쓰다듬어요. 볼을 잡아당기거나, 집어 들었다가 놓거나, 던지며 놀 수도 있어요.</li>
+      <li>방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요.</li>
       <li>아래 돌보기로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요.</li>
       <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요. 왼쪽 위 레벨 표시나 방 아래 초록 막대를 누르면 볼 수 있어요.</li>
       <li>받은 실타래로 상점에서 {partnerName}님 캐릭터의 옷과 방을 사서 꾸며 줄 수 있어요.</li>
@@ -1610,7 +1601,7 @@ const Gauges = ({ stats, onDrain }: { stats: IPet["stats"]; onDrain?: (gauge: TG
   </section>
 );
 
-/** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 재우면 밤으로 바뀐다 */
+/** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다 */
 const Room = ({
   topBar,
   corner,
@@ -1622,13 +1613,16 @@ const Room = ({
   reaction,
   tapLabel,
   onTap,
+  onRub,
+  stats,
+  staysPut = false,
   badge,
   nameTag,
   isEmpty = false,
   weatherOf,
 }: {
   /** 창밖에 누구 날씨를 보일지. 각자 캐릭터 방은 그 사람이 있는 곳의 날씨다 */
-  weatherOf?: "mine" | "partner";
+  weatherOf: "mine" | "partner";
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
   /** 방 오른쪽 아래에 띄우는 버튼 */
@@ -1643,6 +1637,12 @@ const Room = ({
   reaction?: IReaction;
   tapLabel: string;
   onTap?: () => void;
+  /** 머리를 문질러 쓰다듬었을 때 */
+  onRub?: () => void;
+  /** 게이지가 낮으면 느리게 걷고 배고파하거나 하품한다 */
+  stats: IPet["stats"];
+  /** 꾸미는 동안처럼 돌아다니지 않고 가운데 서 있게 한다 */
+  staysPut?: boolean;
   /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
@@ -1650,190 +1650,35 @@ const Room = ({
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
-  const isSleeping = reaction?.info.action === "sleep";
-  const isListening = reaction?.info.action === "sing";
-  const scene: TScene = reaction?.info.scene ?? "room";
   const weather = useMapWeather(undefined, undefined);
-  const mate = reaction?.info.action === "walk" && !isEmpty ? walkMate : undefined;
-  // 둘이 걸을 때는 캐릭터를 왼쪽으로 비켜 세우고 오른쪽에 같이 걷는 캐릭터를 둔다.
-  const centerX = mate ? "left-[calc(50%-58px)]" : "left-1/2";
+  const mate = reaction?.info.action === "walk" ? walkMate : undefined;
   return (
     <section
-      className={cx(
-        // 화면 맨 위(노치 영역 포함)까지 채운다. 낮은 화면에서는 방을 줄이는데, 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
-        "relative h-[calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))] shrink-0 overflow-hidden border-b border-line transition-[filter] duration-700",
-        isSleeping && "brightness-[0.62]",
-      )}
-      style={{ background: sceneFillOf(scene, home) }}
+      // 화면 맨 위(노치 영역 포함)까지 채운다. 낮은 화면에서는 방을 줄이는데, 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
+      className="relative h-[calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))] shrink-0 overflow-hidden border-b border-line"
+      style={{ background: WALLS[home.wall].color }}
     >
-      <Scenery scene={scene} home={home} weather={weatherOf && weather?.[weatherOf]} bleed className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" />
-      {isListening && <ListeningChair />}
-      {/* 캐릭터 그림판 아래 여백만큼 올려서 그림자 가운데가 신발 바닥에 오게 한다. */}
-      {!isSleeping && !isListening && !isEmpty && <span className={cx("absolute bottom-[31px] h-4 w-28 -translate-x-1/2 rounded-[50%] bg-black/10", centerX)} />}
-      {mate && <span className="absolute bottom-[31px] left-[calc(50%+58px)] h-3.5 w-24 -translate-x-1/2 rounded-[50%] bg-black/10" />}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">{topBar}</div>
-      {/* 캐릭터 머리 바로 위에 이름표를 붙이고 그 위에 말풍선을 띄운다. 방이 낮으면 위쪽 버튼과 겹치지 않게 아래로 내려온다. */}
-      {/* 잘 때와 엎어졌을 때는 낮아진 머리 쪽으로 옮긴다. 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다. */}
-      <div
-        className={cx(
-          "absolute z-[1] flex -translate-x-1/2 flex-col items-center gap-2.5",
-          isSleeping
-            ? "bottom-[140px] left-[calc(50%-50px)]"
-            : isListening
-              ? "bottom-[min(236px,calc(100%-6.75rem-env(safe-area-inset-top)))] left-1/2"
-              : spec.collapsed
-                ? cx("bottom-[118px]", centerX)
-                : cx("bottom-[min(212px,calc(100%-6.75rem-env(safe-area-inset-top)))]", centerX),
-        )}
-      >
-        {/* 산책할 때는 캐릭터와 같은 움직임으로 말풍선도 따라가게 한다. */}
-        <div key={reaction?.key ?? "idle"} className={reaction?.info.action === "walk" ? reaction.info.motion : undefined}>
-          {bubble && <DoodleBubble key={bubble} text={bubble} />}
-        </div>
-        {nameTag && !mate && !isEmpty && nameTag}
-      </div>
-      {isEmpty ? (
-        <span className="absolute bottom-[30px] left-1/2 -translate-x-1/2">
-          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={190} />
-        </span>
-      ) : isSleeping ? (
-        <SleepingInBed spec={spec} label={label} />
-      ) : (
-        <button type="button" aria-label={tapLabel} onClick={onTap} disabled={!onTap} className={cx("absolute -translate-x-1/2", centerX, isListening ? "bottom-[54px]" : "bottom-[30px]")}>
-          <Character
-            key={reaction?.key ?? "idle"}
-            spec={spec}
-            collapsed={spec.collapsed}
-            label={label}
-            size={190}
-            // 엎어져 있을 때는 들썩이지 않고 가만히 있는다.
-            className={cx("origin-bottom", reaction ? reaction.info.motion : !spec.collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
-          />
-        </button>
-      )}
-      {mate && reaction && (
-        <span className="pointer-events-none absolute bottom-[30px] left-[calc(50%+58px)] -translate-x-1/2">
-          {/* 반 박자 늦게 따라 걸어서 둘이 나란히 걷는 것처럼 보이게 한다. 산책 반응 시간(ms) 안에 끝나도록 지연을 짧게 둔다. */}
-          <Character
-            key={reaction.key}
-            spec={{ ...mate, ...reaction.pose }}
-            label="같이 산책하는 내 캐릭터"
-            size={170}
-            className={cx("origin-bottom", reaction.info.motion)}
-            style={{ animationDelay: "0.15s" }}
-          />
-        </span>
-      )}
+      <PetStage
+        spec={isEmpty ? undefined : spec}
+        home={home}
+        scene={reaction?.info.scene ?? "room"}
+        weather={weather?.[weatherOf]}
+        reaction={reaction && { action: reaction.info.action, key: reaction.key, ms: reaction.info.ms }}
+        mate={mate}
+        stats={stats}
+        staysPut={staysPut}
+        label={label}
+        tapLabel={tapLabel}
+        onTap={onTap}
+        onRub={onRub}
+        bubble={bubble}
+        // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
+        nameTag={mate ? undefined : nameTag}
+      />
+      {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">{topBar}</div>
       {badge && <div className="absolute bottom-3 left-3 z-10">{badge}</div>}
       {corner && <div className="absolute right-3 bottom-3 z-10">{corner}</div>}
-      {reaction &&
-        reaction.info.floats.map((mark, i) => (
-          <span
-            key={`${reaction.key}-${i}`}
-            className={cx(
-              "pointer-events-none absolute font-bold opacity-0",
-              isListening ? "bottom-1 text-[1.8rem] animate-[note-rise_2.4s_ease-out_forwards]" : "text-[1.4rem] animate-[like-float_1.6s_ease-out_forwards]",
-            )}
-            style={
-              {
-                left: isListening ? `${[6, 80, 18, 90, 30][i % 5]}%` : `${36 + i * 8}%`,
-                top: isListening ? undefined : `${isSleeping ? 30 : 45}%`,
-                color: reaction.info.action === "hug" || reaction.info.action === "love" ? "#e8695a" : isSleeping ? "#ffffff" : isListening ? ["#f3a6b8", "#8fb4e3", "#b9a4e6", "#f6cf5f", "#9ccf9a"][i % 5] : "#f5a55a",
-                animationDelay: `${i * (isListening ? 0.4 : 0.25)}s`,
-                "--drift": `${(i - (reaction.info.floats.length - 1) / 2) * 14}px`,
-              } as CSSProperties
-            }
-          >
-            <FloatMark kind={mark} />
-          </span>
-        ))}
     </section>
   );
 };
-
-/** 손그림 테두리를 두른 말풍선. 꼬리는 아래 가운데에서 캐릭터 머리를 가리킨다 */
-const DoodleBubble = ({ text }: { text: string }) => {
-  const id = `bubble${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  return (
-    <p className="relative -rotate-2 px-4 pt-1.5 pb-2 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]">
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
-        <defs>
-          <filter id={id} x="-10%" y="-20%" width="120%" height="160%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves={2} seed={7} result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale={2.4} xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </defs>
-        <path
-          d="M8 2.6C30 1.2 70 1.4 92 2.8c5 .4 7 3 7.2 9 .3 7 .3 13-.4 19-.6 4.6-3 6.6-8 6.8-9 .3-20 .4-31 .3L52 46l-1.6-8.2C34 38 18 38 8.6 37.4 3.4 37 1.2 35 .9 30 .5 23 .6 16 1 10.4 1.4 5 3.4 2.9 8 2.6Z"
-          fill="#ffffff"
-          stroke="#2d2b28"
-          strokeWidth={2.6}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-          filter={`url(#${id})`}
-        />
-      </svg>
-      <span className="relative">{text}</span>
-    </p>
-  );
-};
-
-/**
- * 침대를 옆에서 본 잠자는 모습. 천장을 보고 누운 옆얼굴을 베개에 올리고 몸은 이불로 덮는다.
- * 캐릭터 파츠는 정면 그림뿐이라 옆얼굴은 머리 색과 피부색만 가져와 따로 그린다
- */
-const SleepingInBed = ({ spec, label }: { spec: ICharacterSpec; label: string }) => {
-  const hair = spec.hair[1] ?? "#3a312b";
-  const skin = spec.skin ?? "#ffe3cf";
-  return (
-    <div role="img" aria-label={`${label}, 자는 중`} className="pointer-events-none absolute bottom-3 left-1/2 h-[150px] w-[300px] -translate-x-1/2">
-      <svg viewBox="0 0 300 150" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="#2d2b28" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round">
-        <path d="M14 132 C12 90 12 50 16 26 C18 12 44 10 48 26 C51 50 50 90 50 132 Z" fill="#c9966b" />
-        <path d="M40 88 C110 84 220 84 290 88 C294 100 294 112 290 122 C220 126 110 126 40 122 Z" fill="#ffffff" />
-        <path d="M42 122 L42 140 M286 122 L286 140" strokeWidth={6} />
-        <path d="M50 80 C54 64 122 62 128 78 C132 90 120 96 88 96 C60 96 46 92 50 80 Z" fill="#fdfbf7" />
-        {/* 정수리는 머리판 쪽, 얼굴은 위를 본다. 뒤통수와 정수리를 머리카락이 덮는다. */}
-        <circle cx={92} cy={58} r={28} fill={skin} />
-        <path d="M66 70 C58 50 66 30 86 28 C96 27 102 30 104 34 C92 36 84 44 82 56 C80 66 74 72 66 70 Z" fill={hair} />
-        <path d="M64 68 C62 78 70 86 82 86 C90 86 96 84 100 80 C90 82 80 80 72 74 Z" fill={hair} />
-        <circle cx={90} cy={62} r={5.5} fill={skin} strokeWidth={3} />
-        <path d="M100 42 Q106 46 112 42" strokeWidth={3.4} />
-        <path d="M118 36 C121 34 123 36 121 39" strokeWidth={3} />
-        <ellipse cx={110} cy={52} rx={5.5} ry={3.4} fill="#ffb3b8" stroke="none" />
-        <path d="M117 48 q2.6 1 3.4 3.4" strokeWidth={2.6} />
-      </svg>
-      <svg viewBox="0 0 300 150" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="#2d2b28" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" aria-hidden>
-        {/* 이불 밑으로 몸과 발끝이 볼록하게 보인다. */}
-        <path d="M114 78 C130 60 160 62 190 66 C220 70 236 64 252 60 C266 56 280 62 288 72 C296 88 296 106 292 120 C220 126 160 126 112 122 C104 106 104 90 114 78 Z" fill="#f7b2c4" />
-        <path d="M116 86 C160 76 230 74 292 80" stroke="#ffffff" strokeWidth={5} opacity={0.8} />
-        <g fill="#ffffff" stroke="none" opacity={0.75}>
-          <circle cx={146} cy={102} r={4} />
-          <circle cx={186} cy={112} r={4} />
-          <circle cx={226} cy={98} r={4} />
-          <circle cx={264} cy={110} r={4} />
-        </g>
-      </svg>
-    </div>
-  );
-};
-
-/** 노래를 들을 때 앉는 의자. 등받이와 앉는 판은 캐릭터 뒤에 두어 다리가 앞으로 내려와 보이게 한다 */
-const ListeningChair = () => (
-  <svg
-    viewBox="0 0 150 160"
-    className="pointer-events-none absolute bottom-[24px] left-1/2 w-[150px] -translate-x-1/2 overflow-visible"
-    fill="none"
-    stroke="#2d2b28"
-    strokeWidth={4}
-    strokeLinejoin="round"
-    strokeLinecap="round"
-    aria-hidden
-  >
-    <ellipse cx={75} cy={156} rx={64} ry={6} fill="#000000" fillOpacity={0.1} stroke="none" />
-    <path d="M36 104 L33 154 M114 104 L117 154 M50 104 L49 140 M100 104 L101 140" strokeWidth={5} />
-    <path d="M30 92 C28 60 30 30 36 16 C44 6 106 6 114 16 C120 30 122 60 120 92 Z" fill="#c9966b" />
-    <path d="M50 26 C66 20 84 20 100 26" stroke="#ffffff" strokeOpacity={0.5} strokeWidth={4} />
-    <path d="M18 92 C40 86 110 86 132 92 C134 97 134 101 132 106 C110 109 40 109 18 106 C16 101 16 97 18 92 Z" fill="#f7b2c4" />
-  </svg>
-);
-

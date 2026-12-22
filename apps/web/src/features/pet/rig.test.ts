@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { figureOf, toRest, toStage, type IPlace } from "./rig";
+import * as parts from "./parts.js";
+import type { ICharacterSpec } from "./parts.js";
+
+const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], back: ["long", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] };
+
+describe("rig", () => {
+  it("화면 좌표를 그림판 좌표로 되돌린다", () => {
+    const place: IPlace = { anchorX: 100, anchorY: 211, x: 180, y: 290, angle: 0.7, scale: 0.83, stretchX: 1.1, stretchY: 0.9 };
+    const { x, y } = toStage(place, 62, 88);
+    const rest = toRest(place, x, y);
+    expect(rest.x).toBeCloseTo(62);
+    expect(rest.y).toBeCloseTo(88);
+  });
+
+  it("고를 수 있는 머리, 모자, 옷, 소품을 모두 부위 이름이 붙은 선으로 읽는다", () => {
+    const specs: ICharacterSpec[] = [
+      ...Object.keys(parts.HAIR_FRONT).map(name => ({ ...SPEC, hair: [name, "#3a312b"] as ICharacterSpec["hair"] })),
+      ...Object.keys(parts.HAIR_BACK).map(name => ({ ...SPEC, back: [name, "#3a312b"] as ICharacterSpec["back"] })),
+      ...Object.keys(parts.HAT).map(name => ({ ...SPEC, hat: [name, "#f6cf5f"] as ICharacterSpec["hat"] })),
+      ...Object.keys(parts.TOP).map(name => ({ ...SPEC, top: [name, "#a9c8ef", "#ffffff"] as ICharacterSpec["top"] })),
+      ...Object.keys(parts.BOTTOM).map(name => ({ ...SPEC, bottom: [name, "#5b6b8c"] as ICharacterSpec["bottom"] })),
+      ...Object.keys(parts.HELD).map(name => ({ ...SPEC, left: [name, "#e8695a"] as ICharacterSpec["left"], right: [name, "#e8695a"] as ICharacterSpec["right"] })),
+    ];
+    for (const spec of specs) {
+      const { groups } = figureOf(spec);
+      expect(groups.filter(group => !group.part), JSON.stringify(spec)).toEqual([]);
+      for (const part of ["head", "torso", "arm-l", "arm-r", "leg-l", "leg-r", "eye", "mouth"]) expect(groups.map(group => group.part), JSON.stringify(spec)).toContain(part);
+      expect(groups.flatMap(group => group.inks).every(ink => ink.points.every(Number.isFinite))).toBe(true);
+    }
+  });
+
+  it("같은 차림은 다시 읽지 않는다", () => {
+    expect(figureOf({ ...SPEC })).toBe(figureOf({ ...SPEC }));
+  });
+
+  it("바지만 다리를 덮은 것으로 본다", () => {
+    expect(figureOf(SPEC).coversShins).toBe(true);
+    expect(figureOf({ ...SPEC, bottom: ["skirt", "#f7b2c4"] })).toMatchObject({ coversShins: false, isSkirt: true });
+  });
+});

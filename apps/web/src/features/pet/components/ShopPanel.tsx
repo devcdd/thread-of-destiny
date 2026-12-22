@@ -347,7 +347,7 @@ export const ItemThumb = ({ item, spec, home, size = 84 }: { item: IShopItem; sp
   const preview = slot === "home" ? { ...home, furniture: [part] } : applyHomeItem(home, slot, part);
   return (
     <span className="flex items-center overflow-hidden rounded-xl" style={{ height: Math.round((size * 101) / 84) }}>
-      <Scenery scene="room" home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
+      <Scenery home={preview} width={Math.round((size * 100) / 84)} className="pointer-events-none" />
     </span>
   );
 };

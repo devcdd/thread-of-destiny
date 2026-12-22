@@ -7,6 +7,8 @@ const E = (cx, cy, rx, ry, fill, extra = "") => `<ellipse cx="${cx}" cy="${cy}" 
 const thin = (d, color = INK, w = 2.5, op = 1) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" opacity="${op}"/>`;
 const mirror = (s) => s + `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
 const NOSTROKE = 'stroke="none"';
+// 부위 이름을 단 묶음. canvas에서 그릴 때(rig.ts) 이 이름으로 관절을 나눠 움직인다. 이름을 바꾸면 rig.ts도 같이 바꾼다.
+const part = (name, svg) => (svg ? `<g data-part="${name}">${svg}</g>` : "");
 const light = (hex, k = 0.5) => "#" + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join("");
 const dark = (hex, k = 0.82) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 
@@ -84,7 +86,7 @@ const ARM = {
     ? OPEN("M82 128 C68 130 54 140 55 152 C56 162 64 165.5 76 164.5 L76 151 L72.6 146", sleeve)
     : OPEN("M64 140 C54 146 53 160 64 164.5 L76 164.5 L76 151 L72.6 146", skin) + OPEN("M82 128 C70 130 61 136 58.5 145 L71.5 149.5 C71.9 148.3 72.2 147.1 72.6 146", sleeve)),
 };
-const HOLD_HAND = [44, 150.5], FRONT_HAND = [78.5, 158];
+export const HOLD_HAND = [44, 150.5], FRONT_HAND = [78.5, 158], NIBBLE_HAND = [84, 147];
 const flipG = (inner) => `<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
 // 긴 소매 위에 덧그리는 장식. 소매 끝단(cuff), 소매를 따라 내려가는 줄(stripe), 소매를 가로지르는 줄(cross)이고 줄은 [색, 굵기, 투명도]다.
 // shine은 가죽처럼 반들거리는 소매에 긋는 끊어진 광택선이고, hem은 짧은 소매의 밑단 줄이다.
@@ -100,7 +102,7 @@ const sleeveTrim = (pose, trim) =>
   (trim.shine ? `<path d="${SLEEVE_LINE[pose]}" fill="none" stroke="${trim.shine}" stroke-width="2.8" stroke-dasharray="15 4.5 3 80"/>` : "") +
   (trim.cuff && CUFF[pose] ? P(CUFF[pose], trim.cuff, 'stroke-width="3"') : "");
 const arm = (pose, sleeve, skin, long, trim) => shoulderCover(sleeve) + ARM[pose](sleeve, skin, long) + (trim ? sleeveTrim(pose, trim) : "");
-const arms = (sleeve, skin, long, po = ["down", "down"], trim) => arm(po[0], sleeve, skin, long, trim) + flipG(arm(po[1], sleeve, skin, long, trim));
+const arms = (sleeve, skin, long, po = ["down", "down"], trim) => part("arm-l", arm(po[0], sleeve, skin, long, trim)) + part("arm-r", flipG(arm(po[1], sleeve, skin, long, trim)));
 const LEATHER = "#42444d", LEATHER_LIGHT = "#5b5d69", LEATHER_SHINE = "#a3a5b3", SILVER = "#e4e5ea", DENIM = "#6f8ec6", STITCH = "#f7e3a6";
 // 상의 색을 안에 받쳐 입은 티에 쓰고 겉옷은 정해진 색으로 그리는 상의
 const FIXED_BODY = { leather: LEATHER, denim: DENIM };
@@ -236,7 +238,10 @@ Object.assign(BOTTOM, {
     thin("M100 160 V193 M66 182.5 Q100 191.5 134 182.5", "#ffffff", 1.8, 0.85) +
     P("M76 158 L124 158 L138 187 Q100 197 62 187 Z"),
 });
-const legs = (skin, shoes) => mirror(P("M80 172 L80 200 L97 200 L97 172 Z", skin) + E(86, 203, 14, 8, shoes));
+const legs = (skin, shoes) => {
+  const leg = P("M80 172 L80 200 L97 200 L97 172 Z", skin) + E(86, 203, 14, 8, shoes);
+  return part("leg-l", leg) + part("leg-r", flipG(leg));
+};
 
 export const HAT = {
   none: () => "",
@@ -347,6 +352,8 @@ export const FACE = {
     sleepy: () => thin("M73 95 Q80 99 87 95 M113 95 Q120 99 127 95", INK, 4) + thin("M74 90 h11 M115 90 h11", INK, 2.4, 0.35),
     sad: () => C(80, 95, 4.4, INK, NOSTROKE) + C(120, 95, 4.4, INK, NOSTROKE) + thin("M71 85 L86 80 M129 85 L114 80", INK, 3.4),
     // 아래 눈은 외형에서 고르지 않고 캐릭터의 게이지, 반응, 기분에만 쓴다(EYES_LABELS에 없다).
+    // asleep은 잘 때 편안히 내려 감은 눈이다.
+    asleep: () => thin("M73 93 Q80 100 87 93 M113 93 Q120 100 127 93", INK, 4),
     // teary는 배고픔: 글썽한 큰 눈 아래로 눈물이 고였다가 볼을 따라 한 줄 흐른다.
     // squeeze는 콕 찔렸을 때 질끈 감은 > < 눈이다.
     squeeze: () => thin("M73 88 L85 94 L73 100 M127 88 L115 94 L127 100", INK, 4),
@@ -522,27 +529,28 @@ export const character = (s) => {
   const hood = bear || s.top[0] === "hoodie";
   const hoodColor = bear ? s.hat[1] : s.top[1];
   const hair = COVERING_HATS.has(s.hat?.[0]) ? underHat(s.hair[0], s.hair[1]) : HAIR_FRONT[s.hair[0]](s.hair[1]);
-  const po = s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
+  const po = s.both || s.nibble ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
   const held = (item, flipped) => { const g = `<g transform="translate(${HOLD_HAND[0]} ${HOLD_HAND[1]}) scale(1.2)" stroke-width="3.4">${(HELD[item[0]] ?? FOOD[item[0]])(item[1])}</g>` + C(HOLD_HAND[0], HOLD_HAND[1], 7.5, skin); return flipped ? flipG(g) : g; };
   const back = HAIR_BACK[s.back?.[0] ?? "none"](s.hair[1], s.back?.[1]);
   return [
-    s.effect && BACK_EFFECT[s.effect] ? BACK_EFFECT[s.effect]() : "",
-    back,
-    hood ? hoodBack(hoodColor, bear) : "",
+    s.effect && BACK_EFFECT[s.effect] ? part("back-effect", BACK_EFFECT[s.effect]()) : "",
+    part("hair-back", back),
+    hood ? part("hood-back", hoodBack(hoodColor, bear)) : "",
     legs(skin, s.shoes ?? "#ffffff"),
-    s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : BOTTOM[s.bottom[0]](s.bottom[1]),
-    TOP[s.top[0]](s.top[1], s.top[2], skin, po),
-    s.bottom?.[0] === "overall" ? overallBib(s.bottom[1]) : "",
-    mirror(C(42, 94, 9, skin)),
-    P(HEAD, skin),
-    PALE_EYES.has(s.eyes) ? "" : E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE),
-    blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : "")), FACE.mouth[s.mouth ?? "smile"](), s.glasses ? glasses() : "",
-    hood ? hoodFront(hoodColor, hair, bear) : hair,
+    s.top[0] === "dress" || s.top[0] === "raincoat" ? "" : part("bottom", BOTTOM[s.bottom[0]](s.bottom[1])),
+    part("torso", TOP[s.top[0]](s.top[1], s.top[2], skin, po)),
+    s.bottom?.[0] === "overall" ? part("torso", overallBib(s.bottom[1])) : "",
+    part("ear", mirror(C(42, 94, 9, skin))),
+    part("head", P(HEAD, skin)),
+    PALE_EYES.has(s.eyes) ? "" : part("cheek", E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),
+    part("eye", blinking(s, FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : ""))), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", glasses()) : "",
+    hood ? part("hood-front", hoodFront(hoodColor, hair, bear)) : part("hair-front", hair),
     hood ? "" : hideHairSeam(back, COVERING_HATS.has(s.hat?.[0]) ? "" : s.hair[0], s.hair[1]),
-    bear ? "" : HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2]),
-    s.left ? held(s.left, false) : "", s.right ? held(s.right, true) : "",
-    s.both ? FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin)) : "",
-    s.effect && EFFECT[s.effect] ? EFFECT[s.effect]() : "",
+    bear ? "" : part("hat", HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2])),
+    s.left ? part("held-l", held(s.left, false)) : "", s.right ? part("held-r", held(s.right, true)) : "",
+    s.both ? part("front", FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin))) : "",
+    s.nibble ? part("food", `<g transform="translate(100 149) scale(1.15)" stroke-width="3.4">${(HELD[s.nibble] ?? FOOD[s.nibble])()}</g>`) + part("front", mirror(C(NIBBLE_HAND[0], NIBBLE_HAND[1], 7.5, skin))) : "",
+    s.effect && EFFECT[s.effect] ? part("effect", EFFECT[s.effect]()) : "",
   ].join("");
 };
 /** s.blink가 있으면 눈을 깜빡이는 묶음으로 감싼다. 값(초)만큼 깜빡임을 앞당겨서 여러 명이 같이 깜빡이지 않게 한다 */

@@ -21,6 +21,8 @@ export interface ICharacterSpec {
   effect?: string;
   /** 있으면 눈을 깜빡인다. 값(초)만큼 깜빡임을 앞당겨 여러 명이 같이 깜빡이지 않게 한다 */
   blink?: number;
+  /** 두 손으로 입에 대고 먹는 음식(FOOD). 팔을 입까지 올리는 것은 rig.ts가 해서 canvas에서만 쓴다 */
+  nibble?: string;
   /** 눈물 웅덩이에 엎어진 모습. 연인 키우기 게이지가 모두 0일 때만 쓴다 */
   collapsed?: boolean;
   left?: TPart;
@@ -29,6 +31,12 @@ export interface ICharacterSpec {
 }
 
 export const INK: string;
+/** 물건을 든 왼손 자리. 옆으로 들 때, 가슴 앞에 두 손으로 들 때, 입에 대고 먹을 때다 */
+export const HOLD_HAND: readonly [number, number];
+export const FRONT_HAND: readonly [number, number];
+export const NIBBLE_HAND: readonly [number, number];
+/** 덮는 모자를 쓰면 앞머리 대신 모자 밑 옆머리만 그린다 */
+export const COVERING_HATS: Set<string>;
 export const BLUSH: string;
 export const HAIR_FRONT: Record<string, unknown>;
 export const HAIR_BACK: Record<string, unknown>;
