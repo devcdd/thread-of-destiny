@@ -402,7 +402,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
         ) : selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-1.5">
             {selectedItems.anniversaries.map(a => (
               <AnniversaryRow key={a.key} anniversary={a} />
             ))}
@@ -424,14 +424,14 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
         )}
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5">
         <h2 className="mb-2 flex items-baseline gap-2 px-1 font-bold">
           다가오는 일정
           <span className="text-[0.8rem] font-normal text-muted">앞으로 {UPCOMING_DAYS}일</span>
         </h2>
         {!upcomingQuery.data && <LoadState query={upcomingQuery} className="py-6" />}
         {upcomingQuery.data && upcoming.length === 0 && <p className="px-1 text-[0.9rem] text-muted">앞으로 {UPCOMING_DAYS}일 동안은 일정이 없어요</p>}
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-1.5">
           {upcoming.map(item =>
             item.kind === "anniversary" ? (
               <AnniversaryRow
@@ -598,7 +598,7 @@ const AnniversaryRow = ({
       </span>
     </>
   );
-  const box = "flex w-full items-stretch gap-3 rounded-2xl border border-line px-4 py-3 text-left";
+  const box = "flex w-full items-stretch gap-2.5 rounded-xl border border-line px-3 py-1.5 text-left leading-snug";
   const style = { backgroundColor: tintOf("var(--color-thread)") };
   return (
     <li>
@@ -637,11 +637,11 @@ const ScheduleRow = ({
   dDay?: string;
   onOpen: () => void;
 }) => (
-  <li id={elementId} className="[--flash-radius:1rem]">
+  <li id={elementId} className="[--flash-radius:0.75rem]">
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left hover:border-ink/30"
+      className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
     >
       <ColorBar color={bar} label={owner.label} />
       <span className="min-w-0 flex-1">
@@ -676,9 +676,9 @@ const GiftRow = ({ gift, partnerName, accent }: { gift: IGift; partnerName: stri
     <button
       type="button"
       onClick={() => navigate(gift.fromMe ? "/gifts" : `/gifts/box?item=${gift.id}`)}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-left hover:border-ink/30"
+      className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
     >
-      <GiftArt kind={gift.kind} still accent={accent} className="size-9" />
+      <GiftArt kind={gift.kind} still accent={accent} className="size-8" />
       <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
         {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 선물했어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
       </span>
