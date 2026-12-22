@@ -276,17 +276,7 @@ func schedulePath(day, id string) string {
 
 // scheduleNoteBody는 "12월 24일 오후 7:00 크리스마스 저녁"처럼 언제 무엇인지 한 줄로 쓴다. 반복하는 일정은 "매주 월, 수요일 오후 7:00 운동"처럼 쓴다.
 func scheduleNoteBody(f scheduleFields) string {
-	when := fmt.Sprintf("%d월 %d일", int(f.StartsOn.Month()), f.StartsOn.Day())
-	switch {
-	case f.Repeat != nil:
-		when = repeatLabel(f)
-	case !f.EndsOn.Equal(f.StartsOn):
-		when += fmt.Sprintf("~%d월 %d일", int(f.EndsOn.Month()), f.EndsOn.Day())
-	}
-	if f.StartTime != nil {
-		when += " " + clockLabel(*f.StartTime)
-	}
-	return when + " " + f.Title
+	return f.whenLabel() + " " + f.Title
 }
 
 func findSchedule(ctx context.Context, q core.Queryer, id, coupleID string) (Schedule, error) {
@@ -307,37 +297,33 @@ func (a *Service) HandleGetSchedule(w http.ResponseWriter, r *http.Request) erro
 	return httpx.WriteJSON(w, http.StatusOK, one[0])
 }
 
-// PUT /api/schedules/{id} — 둘 중 누구나 고친다.
+// PUT /api/schedules/{id} — 둘 중 누구나 고친다. 날짜나 이름, 장소처럼 상대가 알아야 할 것이 바뀌면 알린다.
 func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) error {
 	in, f, err := readScheduleInput(r)
 	if err != nil {
 		return err
 	}
 	ctx := r.Context()
-	coupleID := core.CurrentUser(r).CoupleID
+	u := core.CurrentUser(r)
 	unit, weekdays, until := f.repeatArgs()
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	before, err := scanSchedule(tx.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id = $2 for update`, r.PathValue("id"), u.CoupleID))
+	if err != nil {
+		return httpx.NotFound(err, "일정이 지워졌어요")
+	}
 	s, err := scanSchedule(tx.QueryRow(ctx, `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = case when $17 then $8 else location end, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now()
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
-		r.PathValue("id"), coupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,
+		before.ID, u.CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,
 		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent))
 	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		if err := a.DB.QueryRow(ctx, `select exists (select 1 from schedules where id::text = $1 and couple_id = $2)`, r.PathValue("id"), coupleID).
-			Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
-			return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
-		}
-		return httpx.Error(http.StatusNotFound, "일정이 지워졌어요")
+		return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
 	if err != nil {
 		return err
@@ -355,14 +341,25 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.edits.Add(s.ID, scheduleEdit{from: u, before: before}, a.Now(), a.sendScheduleEdit)
 	return httpx.WriteJSON(w, http.StatusOK, s)
 }
 
-// DELETE /api/schedules/{id} — 둘 중 누구나 지운다.
+// DELETE /api/schedules/{id} — 둘 중 누구나 지우고 상대에게 알린다.
 func (a *Service) HandleDeleteSchedule(w http.ResponseWriter, r *http.Request) error {
-	tag, err := a.DB.Exec(r.Context(), `delete from schedules where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
-	if err := httpx.Affected(tag, err, "일정을 찾지 못했어요"); err != nil {
-		return err
+	u := core.CurrentUser(r)
+	s, err := scanSchedule(a.DB.QueryRow(r.Context(), `delete from schedules where id::text = $1 and couple_id = $2 returning `+scheduleCols, r.PathValue("id"), u.CoupleID))
+	if err != nil {
+		return httpx.NotFound(err, "일정을 찾지 못했어요")
+	}
+	// 고치고 바로 지우면 고친 것은 아직 알리지 않아서, 상대가 아는 고치기 전의 일정으로 알린다.
+	if edits := a.edits.Take(s.ID); edits != nil {
+		if edit := lastEditOf(edits); edit.from.ID == u.ID {
+			s = edit.before
+		}
+	}
+	if note, ok := scheduleDeleteNote(u, s, core.DayOf(a.Now())); ok {
+		a.NotifyPartner(u, note)
 	}
 	return httpx.NoContent(w)
 }

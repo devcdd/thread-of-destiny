@@ -1,0 +1,206 @@
+package schedule
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"thread-of-destiny/server/internal/core"
+)
+
+// scheduleEdit은 일정을 한 번 고친 것이다. 일정마다 모았다가 조용해지면 고치기 전과 지금을 견줘 알림 하나로 보낸다.
+type scheduleEdit struct {
+	from   core.User
+	before Schedule
+}
+
+// lastEditOf는 마지막에 고친 사람이 이어서 고친 것 중 첫 번째다. 그 앞에 상대가 고친 것은 마지막 사람이 이미 보고 고친 것이라 알리지 않는다.
+func lastEditOf(edits []scheduleEdit) scheduleEdit {
+	first := len(edits) - 1
+	for first > 0 && edits[first-1].from.ID == edits[first].from.ID {
+		first--
+	}
+	return edits[first]
+}
+
+func (a *Service) sendScheduleEdit(edits []scheduleEdit) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	edit := lastEditOf(edits)
+	after, err := findSchedule(ctx, a.DB, edit.before.ID, *edit.from.CoupleID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		log.Printf("schedule push: %v", err)
+		return
+	}
+	if note, ok := scheduleEditNote(edit.from, edit.before, after, core.DayOf(a.Now())); ok {
+		a.NotifyPartner(edit.from, note)
+	}
+}
+
+// scheduleEditNote는 상대가 알아야 할 것이 바뀌었을 때만 알림을 만든다. 메모와 알림 시각만 바꿨거나 고쳤다가 되돌렸거나 이미 끝난 일정이면 false다.
+func scheduleEditNote(from core.User, before, after Schedule, today core.Day) (core.PushNote, bool) {
+	old, now := before.fields(), after.fields()
+	if old.endsBefore(today) && now.endsBefore(today) {
+		return core.PushNote{}, false
+	}
+	oldWhen, nowWhen, isWhenChanged := whenChange(old, now)
+	isRenamed := old.Title != now.Title
+	isPlaceChanged := old.Location != now.Location
+	isTogetherChanged := old.Together != now.Together
+
+	did := []string{}
+	if isWhenChanged && old.startsAt() != now.startsAt() {
+		did = append(did, "일정을 옮겼어요")
+	} else if isWhenChanged {
+		did = append(did, "일정을 수정했어요")
+	}
+	if isRenamed {
+		did = append(did, "일정 이름을 바꿨어요")
+	}
+	if isPlaceChanged {
+		did = append(did, "일정 장소를 바꿨어요")
+	}
+	if isTogetherChanged && now.Together {
+		did = append(did, "함께하는 일정으로 바꿨어요")
+	} else if isTogetherChanged {
+		did = append(did, "함께하는 일정에서 뺐어요")
+	}
+	if len(did) == 0 {
+		return core.PushNote{}, false
+	}
+	title := did[0]
+	if len(did) > 1 {
+		title = "일정을 수정했어요"
+	}
+
+	body := nowWhen + " " + now.Title
+	var was []string
+	if isWhenChanged {
+		was = append(was, oldWhen)
+	}
+	if isRenamed {
+		was = append(was, old.Title)
+	}
+	if len(was) > 0 {
+		body += " (원래 " + strings.Join(was, " ") + ")"
+	}
+	if isPlaceChanged && now.Location == "" {
+		body += ", 장소 없음"
+	} else if isPlaceChanged {
+		body += ", 장소 " + now.Location
+	}
+	return core.PushNote{
+		Kind:   core.PushSchedule,
+		Title:  from.Nickname + "님이 " + title,
+		Body:   core.Clip(body),
+		Path:   schedulePath(core.FormatDay(now.nearestStart(today)), after.ID),
+		Thread: "calendar",
+	}, true
+}
+
+// scheduleDeleteNote는 지운 일정이 언제 무엇이었는지 알린다. 이미 끝난 일정이면 false다.
+func scheduleDeleteNote(from core.User, deleted Schedule, today core.Day) (core.PushNote, bool) {
+	f := deleted.fields()
+	if f.endsBefore(today) {
+		return core.PushNote{}, false
+	}
+	title := from.Nickname + "님이 일정을 지웠어요"
+	if f.Together {
+		title = from.Nickname + "님이 함께하는 일정을 지웠어요"
+	}
+	return core.PushNote{
+		Kind:   core.PushSchedule,
+		Title:  title,
+		Body:   core.Clip(scheduleNoteBody(f)),
+		Path:   "/calendar?day=" + core.FormatDay(f.nearestStart(today)),
+		Thread: "calendar",
+	}, true
+}
+
+// endsBefore는 마지막 회차까지 day 전에 끝나는지다.
+func (f scheduleFields) endsBefore(day core.Day) bool {
+	if f.Repeat == nil {
+		return f.EndsOn.Before(day)
+	}
+	return f.Repeat.Until != nil && f.Repeat.Until.Add(f.EndsOn.Sub(f.StartsOn)).Before(day)
+}
+
+// nearestStart는 today에 걸쳤거나 그 뒤에 처음 오는 회차의 시작일이다. 남은 회차가 없거나 반복하지 않으면 첫 회차의 시작일이다.
+func (f scheduleFields) nearestStart(today core.Day) core.Day {
+	if f.Repeat == nil {
+		return f.StartsOn
+	}
+	starts := f.startsBetween(today, today.AddDate(0, 0, repeatLookaheadDays))
+	if len(starts) == 0 {
+		return f.StartsOn
+	}
+	return starts[0]
+}
+
+func (f scheduleFields) startsAt() string {
+	if f.StartTime == nil {
+		return core.FormatDay(f.StartsOn)
+	}
+	return core.FormatDay(f.StartsOn) + " " + *f.StartTime
+}
+
+func dayLabel(d core.Day) string {
+	return fmt.Sprintf("%d월 %d일", int(d.Month()), d.Day())
+}
+
+func (f scheduleFields) daysLabel() string {
+	if f.EndsOn.Equal(f.StartsOn) {
+		return dayLabel(f.StartsOn)
+	}
+	return dayLabel(f.StartsOn) + "~" + dayLabel(f.EndsOn)
+}
+
+// whenLabel은 "12월 24일 오후 7:00", "매주 월, 수요일 오후 7:00"처럼 언제인지 짧게 쓴다.
+func (f scheduleFields) whenLabel() string {
+	when := f.daysLabel()
+	if f.Repeat != nil {
+		when = repeatLabel(f)
+	}
+	if f.StartTime != nil {
+		when += " " + clockLabel(*f.StartTime)
+	}
+	return when
+}
+
+// whenDetail은 whenLabel이 줄여 쓴 끝 시각과 반복하는 기간까지 쓴다.
+func (f scheduleFields) whenDetail() string {
+	when := f.whenLabel()
+	if f.EndTime != nil {
+		when += "~" + clockLabel(*f.EndTime)
+	}
+	if f.Repeat == nil {
+		return when
+	}
+	when += ", " + f.daysLabel() + "부터"
+	if until := f.Repeat.Until; until != nil {
+		when += fmt.Sprintf(" %d년 %s까지", until.Year(), dayLabel(*until))
+	}
+	return when
+}
+
+func (f scheduleFields) whenWithYear() string {
+	return fmt.Sprintf("%d년 %s", f.StartsOn.Year(), f.whenDetail())
+}
+
+// whenChange는 언제가 바뀌었는지 보고, 바뀐 것이 드러나는 가장 짧은 표기로 전과 지금을 준다.
+func whenChange(before, after scheduleFields) (old, now string, isChanged bool) {
+	for _, label := range []func(scheduleFields) string{scheduleFields.whenLabel, scheduleFields.whenDetail, scheduleFields.whenWithYear} {
+		if old, now = label(before), label(after); old != now {
+			return old, now, true
+		}
+	}
+	return before.whenLabel(), after.whenLabel(), false
+}

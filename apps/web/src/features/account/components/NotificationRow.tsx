@@ -53,7 +53,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   {
     label: "캘린더",
     kinds: [
-      { kind: "schedule", label: "상대가 등록한 일정" },
+      { kind: "schedule", label: "상대가 등록하거나 바꾼 일정" },
       { kind: "reminder", label: "일정 알림" },
     ],
   },
