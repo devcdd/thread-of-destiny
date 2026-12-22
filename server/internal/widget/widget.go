@@ -38,7 +38,7 @@ const (
 // 열쇠와 원래 값은 apps/ios/ThreadWidgets에서 text("…")와 link("…")로 찾는다. 문구의 {이름} 자리는 위젯이 채운다.
 // 화면에 음식 카테고리를 더하면 widgetTexts에 "food.category.<id>"로 이름을 넣는다.
 var (
-	widgetTexts = map[string]string{}
+	widgetTexts = map[string]string{"food.category.alcohol": "주류"}
 	widgetLinks = map[string]string{}
 )
 

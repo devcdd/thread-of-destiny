@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -26,7 +27,12 @@ const (
 const foodNotFound = "음식을 찾지 못했어요"
 
 // 편집 화면에 보이는 순서. apps/web/src/features/foods/foods.ts의 FOOD_CATEGORIES와 같다.
-var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
+var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert", foodAlcohol}
+
+// 주류. 슈퍼 프리미엄만 새로 달 수 있다. 화면의 SUPER_FOOD_CATEGORIES와 같다.
+const foodAlcohol = "alcohol"
+
+var errAlcoholSuperOnly = httpx.Error(http.StatusForbidden, "주류는 슈퍼 프리미엄에서만 고를 수 있어요")
 
 type FoodItem struct {
 	ID        string    `json:"id"`
@@ -165,6 +171,10 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	return in, nil
 }
 
+func canAddCategories(u core.User, categories []string) bool {
+	return u.PremiumLevel.AtLeast(core.LevelSuper) || !slices.Contains(categories, foodAlcohol)
+}
+
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
@@ -200,6 +210,9 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	name, eatenOn := in.name, in.eatenOn
 	u := core.CurrentUser(r)
+	if !canAddCategories(u, in.categories) {
+		return errAlcoholSuperOnly
+	}
 	item, err := scanFood(a.DB.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10) returning `+foodCols,
 		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.place.Args()...)...))
@@ -222,6 +235,17 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	name := in.name
 	u := core.CurrentUser(r)
+	if !canAddCategories(u, in.categories) {
+		// 음식은 두 사람이 같이 고쳐서, 상대가 이미 단 주류는 슈퍼 프리미엄이 아니어도 그대로 두고 고칠 수 있다.
+		var kept bool
+		if err := a.DB.QueryRow(r.Context(), `select $3 = any(categories) from food_items where id::text = $1 and couple_id = $2`,
+			r.PathValue("id"), u.CoupleID, foodAlcohol).Scan(&kept); err != nil {
+			return httpx.NotFound(err, foodNotFound)
+		}
+		if !kept {
+			return errAlcoholSuperOnly
+		}
+	}
 	var newlyEaten bool
 	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories),
 			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,

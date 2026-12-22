@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type TransitionEvent } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
-import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type INumberedFood } from "@/features/foods/foods";
+import { buildReel, filterFoodsByCategories, REEL_START_INDEX, REEL_WINNER_INDEX, reelOffset, type IFoodCategoryOption, type INumberedFood } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { Button, CheckIcon, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { FoodCategorySelect } from "./FoodCategorySelect";
@@ -39,7 +39,17 @@ const newReel = (items: INumberedFood[], first?: INumberedFood) => {
 };
 
 /** 먹도감에서 무엇을 먹을지 카드 띠를 흘려서 하나 뽑는다. 기본은 아직 안 먹은 음식 중에서 뽑는다 */
-export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[]; onOpen: (food: INumberedFood) => void; onClose: () => void }) => {
+export const FoodPicker = ({
+  items,
+  categoryOptions,
+  onOpen,
+  onClose,
+}: {
+  items: INumberedFood[];
+  categoryOptions: IFoodCategoryOption[];
+  onOpen: (food: INumberedFood) => void;
+  onClose: () => void;
+}) => {
   const [includeEaten, setIncludeEaten] = useState(false);
   const [categories, setCategories] = useState<TFoodCategory[]>([]);
   const pool = includeEaten ? items : items.filter(item => item.eatenOn === null);
@@ -140,6 +150,7 @@ export const FoodPicker = ({ items, onOpen, onClose }: { items: INumberedFood[];
           <FoodCategorySelect
             label="뽑을 카테고리"
             placeholder="모든 카테고리"
+            options={categoryOptions}
             value={categories}
             disabled={isBusy}
             onChange={next => changeFilter(includeEaten, next)}

@@ -729,15 +729,15 @@ create table if not exists food_items (
 drop index if exists food_items_couple_name;
 create unique index if not exists food_items_couple_name_key on food_items (couple_id, lower(replace(name, ' ', '')));
 create index if not exists food_items_couple on food_items (couple_id, created_at);
--- 한식(korean), 양식(western), 중식(chinese), 일식(japanese), 아시안(asian), 디저트(dessert) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
+-- 한식(korean), 양식(western), 중식(chinese), 일식(japanese), 아시안(asian), 디저트(dessert), 주류(alcohol) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
 alter table food_items add column if not exists categories text[] not null default '{}';
--- 열을 먼저 만든 DB에는 asian이 없는 제약이 걸려 있어서, asian이 없을 때만 다시 건다.
+-- 열을 먼저 만든 DB에는 alcohol이 없는 제약이 걸려 있어서, alcohol이 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conrelid = 'food_items'::regclass and conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%asian%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'food_items'::regclass and conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%alcohol%') then
         alter table food_items drop constraint if exists food_items_categories_check;
         alter table food_items add constraint food_items_categories_check
-            check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'asian', 'dessert']);
+            check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'asian', 'dessert', 'alcohol']);
     end if;
 end $$;
 

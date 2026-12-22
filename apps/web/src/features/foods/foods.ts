@@ -15,15 +15,28 @@ export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((i
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
 
+export interface IFoodCategoryOption {
+  id: TFoodCategory;
+  label: string;
+}
+
 /** 편집 화면에 보이는 순서. server/internal/food/food.go의 FoodCategories와 같다 */
-export const FOOD_CATEGORIES: { id: TFoodCategory; label: string }[] = [
+export const FOOD_CATEGORIES: IFoodCategoryOption[] = [
   { id: "korean", label: "한식" },
   { id: "western", label: "양식" },
   { id: "chinese", label: "중식" },
   { id: "japanese", label: "일식" },
   { id: "asian", label: "아시안" },
   { id: "dessert", label: "디저트" },
+  { id: "alcohol", label: "주류" },
 ];
+
+/** 슈퍼 프리미엄만 새로 달 수 있는 카테고리. 서버도 같은 것을 막는다 */
+const SUPER_FOOD_CATEGORIES: TFoodCategory[] = ["alcohol"];
+
+/** 고를 수 있게 보여 줄 카테고리. 슈퍼 프리미엄이 아니어도 상대가 단 것은 걸러 보거나 뺄 수 있게, used에 있으면 남긴다 */
+export const pickableFoodCategories = (isSuper: boolean, used: TFoodCategory[]) =>
+  FOOD_CATEGORIES.filter(({ id }) => isSuper || !SUPER_FOOD_CATEGORIES.includes(id) || used.includes(id));
 
 /** 고른 카테고리를 켜고 끈다. 순서는 FOOD_CATEGORIES를 따른다 */
 export const toggleFoodCategory = (selected: TFoodCategory[], id: TFoodCategory) => {

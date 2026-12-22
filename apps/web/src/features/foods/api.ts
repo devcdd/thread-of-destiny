@@ -23,7 +23,7 @@ export interface IFoodItem {
   bucket?: IBucketLink | null;
 }
 
-export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "asian" | "dessert";
+export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "asian" | "dessert" | "alcohol";
 
 export interface IFoodInput {
   name: string;

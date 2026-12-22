@@ -16,6 +16,7 @@ import {
   formatFoodNo,
   hasFoodNamed,
   numberFoods,
+  pickableFoodCategories,
   searchFoods,
   sortFoods,
   suggestFoods,
@@ -26,6 +27,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa } from "@/shared/lib/josa";
+import { hasPremiumLevel } from "@/shared/lib/premium";
 import {
   useDeleteFoodMutation,
   useDeleteFoodPhotoMutation,
@@ -100,6 +102,8 @@ export const FoodDex = ({
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
+  const isSuper = hasPremiumLevel(me.user, "super");
+  const categoryOptions = pickableFoodCategories(isSuper, (items ?? []).flatMap(item => item.categories));
   const inCategories = numbered && filterFoodsByCategories(numbered, categoryFilter);
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
@@ -171,7 +175,7 @@ export const FoodDex = ({
           {counts.total > 0 && (
             <FilterTags
               label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
-              tags={FOOD_CATEGORIES}
+              tags={categoryOptions}
               total={counts.total}
               counts={countFoodCategories(numbered)}
               value={categoryFilter}
@@ -242,6 +246,7 @@ export const FoodDex = ({
       {isPicking && numbered && (
         <FoodPicker
           items={numbered}
+          categoryOptions={categoryOptions}
           onOpen={food => {
             setIsPicking(false);
             setEditing(food);
@@ -277,6 +282,7 @@ export const FoodDex = ({
           item={editing}
           items={numbered ?? []}
           today={me.today}
+          isSuper={isSuper}
           onOpen={setEditing}
           onClose={() => setEditing(undefined)}
         />
@@ -453,6 +459,7 @@ export const FoodEditor = ({
   initialPlace,
   items,
   today,
+  isSuper,
   onOpen,
   onClose,
   onShowPlace = food => navigate(`/settings/map?food=${food.id}`),
@@ -463,6 +470,8 @@ export const FoodEditor = ({
   initialPlace?: IPlace;
   items: INumberedFood[];
   today: string;
+  /** 지금 쓰는 사람이 슈퍼 프리미엄인지 */
+  isSuper: boolean;
   onOpen: (food: INumberedFood) => void;
   onClose: () => void;
   onShowPlace?: (food: IFoodItem) => void;
@@ -714,7 +723,7 @@ export const FoodEditor = ({
               <DateInput isPill value={eatenOn} max={today} aria-label="같이 먹은 날" onChange={event => setEatenOn(event.target.value)} />
             </FormRow>
           )}
-          <FoodCategoryRow value={categories} onChange={setCategories} />
+          <FoodCategoryRow options={pickableFoodCategories(isSuper, initial.categories)} value={categories} onChange={setCategories} />
         </FormCard>
         {!isPhotoFirst && photoField}
         {isMemoOpen && (

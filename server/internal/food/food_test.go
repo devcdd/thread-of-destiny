@@ -194,3 +194,46 @@ func TestFoodNotesPointAtItem(t *testing.T) {
 		t.Fatalf("추가, 체크, 먹은 날 적기 알림이 모두 그 음식을 가리켜야 합니다: %v", paths)
 	}
 }
+
+func TestAlcoholOnlySuperPremium(t *testing.T) {
+	a := newDBApp(t)
+	super, partner := newTestCouple(t, a)
+	super.PremiumLevel, partner.PremiumLevel = core.LevelSuper, core.LevelPremium
+	send := func(h httpx.Handler, u core.User, method, id, body string) (int, FoodItem) {
+		t.Helper()
+		r := httptest.NewRequest(method, "/api/foods/"+id, strings.NewReader(body))
+		r.SetPathValue("id", id)
+		r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		var item FoodItem
+		if rec.Code < 300 {
+			if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec.Code, item
+	}
+
+	if code, _ := send(a.HandleCreateFood, partner, http.MethodPost, "", `{"name":"하이볼","categories":["alcohol"]}`); code != http.StatusForbidden {
+		t.Fatalf("슈퍼 프리미엄이 아니면 주류를 달지 못해야 합니다: %d", code)
+	}
+	code, wine := send(a.HandleCreateFood, super, http.MethodPost, "", `{"name":"와인","categories":["alcohol","western"]}`)
+	if code != http.StatusCreated || !slices.Equal(wine.Categories, []string{"western", "alcohol"}) {
+		t.Fatalf("슈퍼 프리미엄은 주류를 달 수 있어야 합니다: %d %v", code, wine.Categories)
+	}
+
+	code, kept := send(a.HandleUpdateFood, partner, http.MethodPut, wine.ID, `{"name":"레드 와인","categories":["alcohol"]}`)
+	if code != http.StatusOK || kept.Name != "레드 와인" || !slices.Equal(kept.Categories, []string{"alcohol"}) {
+		t.Fatalf("상대가 단 주류는 그대로 두고 고칠 수 있어야 합니다: %d %+v", code, kept)
+	}
+	if code, removed := send(a.HandleUpdateFood, partner, http.MethodPut, wine.ID, `{"name":"레드 와인","categories":[]}`); code != http.StatusOK || len(removed.Categories) != 0 {
+		t.Fatalf("상대가 단 주류를 뺄 수 있어야 합니다: %d %v", code, removed.Categories)
+	}
+	if code, _ := send(a.HandleUpdateFood, partner, http.MethodPut, wine.ID, `{"name":"레드 와인","categories":["alcohol"]}`); code != http.StatusForbidden {
+		t.Fatalf("슈퍼 프리미엄이 아니면 뺀 주류를 다시 달지 못해야 합니다: %d", code)
+	}
+	if code, _ := send(a.HandleUpdateFood, partner, http.MethodPut, "00000000-0000-0000-0000-000000000000", `{"name":"소주","categories":["alcohol"]}`); code != http.StatusNotFound {
+		t.Fatalf("없는 음식은 못 찾았다고 해야 합니다: %d", code)
+	}
+}

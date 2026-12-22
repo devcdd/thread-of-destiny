@@ -12,6 +12,7 @@ import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
+import { hasPremiumLevel } from "@/shared/lib/premium";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFoods } from "@/features/foods/queries";
 import { useSchedulePlaces } from "@/features/calendar/queries";
@@ -2082,6 +2083,7 @@ export const MapPage = ({
           initialPlace={foodDraft.place}
           items={numberedFoods}
           today={me.today}
+          isSuper={hasPremiumLevel(me.user, "super")}
           onOpen={food => setFoodDraft(current => ({ id: food.id, ...(current?.place && { place: current.place }) }))}
           onClose={() => setFoodDraft(undefined)}
           onShowPlace={showFood}

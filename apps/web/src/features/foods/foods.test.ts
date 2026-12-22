@@ -13,6 +13,7 @@ import {
   linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
+  pickableFoodCategories,
   buildReel,
   REEL_LENGTH,
   REEL_START_INDEX,
@@ -202,7 +203,15 @@ describe("searchFoods", () => {
     expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "쌀국수"]);
     expect(filterFoodsByCategories(items, ["dessert", "chinese"]).map(item => item.name)).toEqual(["와플", "짜장면"]);
     expect(filterFoodsByCategories(items, ["korean"])).toEqual([]);
-    expect(countFoodCategories(items)).toEqual({ korean: 0, western: 1, chinese: 1, japanese: 0, asian: 0, dessert: 1 });
+    expect(countFoodCategories(items)).toEqual({ korean: 0, western: 1, chinese: 1, japanese: 0, asian: 0, dessert: 1, alcohol: 0 });
+  });
+
+  it("주류는 슈퍼 프리미엄에게만 보이고, 이미 단 음식이 있으면 누구에게나 보인다", () => {
+    const ids = (isSuper: boolean, used: IFoodItem["categories"]) => pickableFoodCategories(isSuper, used).map(each => each.id);
+    const base = ["korean", "western", "chinese", "japanese", "asian", "dessert"];
+    expect(ids(true, [])).toEqual([...base, "alcohol"]);
+    expect(ids(false, ["korean"])).toEqual(base);
+    expect(ids(false, ["korean", "alcohol"])).toEqual([...base, "alcohol"]);
   });
 });
 

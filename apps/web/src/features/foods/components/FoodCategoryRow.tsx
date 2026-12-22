@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
-import { FOOD_CATEGORIES, toggleFoodCategory } from "@/features/foods/foods";
+import { toggleFoodCategory, type IFoodCategoryOption } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
@@ -8,10 +8,18 @@ import { ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
  * 먹도감 폼의 카테고리 줄. 접혀 있으면 고른 이름만 보이고, 누르면 줄 아래로 카테고리를 모두 펼친다.
  * 팝업이 짧아서 드롭다운으로 띄우면 목록이 세 줄에서 잘린다
  */
-export const FoodCategoryRow = ({ value, onChange }: { value: TFoodCategory[]; onChange: (next: TFoodCategory[]) => void }) => {
+export const FoodCategoryRow = ({
+  options,
+  value,
+  onChange,
+}: {
+  options: IFoodCategoryOption[];
+  value: TFoodCategory[];
+  onChange: (next: TFoodCategory[]) => void;
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
-  const picked = FOOD_CATEGORIES.filter(({ id }) => value.includes(id));
+  const picked = options.filter(({ id }) => value.includes(id));
   return (
     <div>
       <button
@@ -31,7 +39,7 @@ export const FoodCategoryRow = ({ value, onChange }: { value: TFoodCategory[]; o
       </button>
       {isOpen && (
         <div id={panelId} role="group" aria-label="카테고리" className="flex flex-wrap gap-x-1.5 gap-y-3 px-4 pt-1 pb-4">
-          {FOOD_CATEGORIES.map(({ id, label }) => {
+          {options.map(({ id, label }) => {
             const isOn = value.includes(id);
             return (
               <button

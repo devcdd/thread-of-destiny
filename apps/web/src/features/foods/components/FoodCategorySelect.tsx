@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
-import { FOOD_CATEGORIES, toggleFoodCategory } from "@/features/foods/foods";
+import { toggleFoodCategory, type IFoodCategoryOption } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { cx, TAP_AREA } from "@/shared/ui/ui";
 import { useDismiss } from "@/shared/hooks/useDismiss";
@@ -28,12 +28,14 @@ const XIcon = ({ className }: { className?: string }) => (
 
 /** 음식 카테고리를 여러 개 고르는 드롭다운. 고른 것은 칸 안에 태그로 남고, 태그의 x로 하나씩 뺀다 */
 export const FoodCategorySelect = ({
+  options,
   value,
   onChange,
   label,
   placeholder,
   disabled,
 }: {
+  options: IFoodCategoryOption[];
   value: TFoodCategory[];
   onChange: (next: TFoodCategory[]) => void;
   label: string;
@@ -47,7 +49,7 @@ export const FoodCategorySelect = ({
   // 목록이 팝업 본문을 늘리지 않게 남은 높이까지만 쓰고 안에서 스크롤한다. 남은 곳이 좁아도 MIN_ROWS줄은 보인다.
   const [maxHeight, setMaxHeight] = useState<number>();
   const listId = useId();
-  const selected = FOOD_CATEGORIES.filter(each => value.includes(each.id));
+  const selected = options.filter(each => value.includes(each.id));
   const open = isOpen && !disabled;
 
   useDismiss(rootRef, open, () => setIsOpen(false), { escape: true });
@@ -138,7 +140,7 @@ export const FoodCategorySelect = ({
           style={{ maxHeight }}
           className="absolute inset-x-0 top-full z-30 mt-1 flex animate-[fade-in_120ms_ease-out] flex-col overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-1 shadow-lg shadow-ink/10"
         >
-          {FOOD_CATEGORIES.map(each => {
+          {options.map(each => {
             const isOn = value.includes(each.id);
             return (
               <button
