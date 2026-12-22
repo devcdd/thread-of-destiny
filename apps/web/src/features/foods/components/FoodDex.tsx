@@ -42,7 +42,7 @@ import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
-import { PlaceField } from "@/features/map/components/PlaceField";
+import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -51,10 +51,11 @@ import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photo
 import { useToast } from "@/shared/ui/Toast";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
-import { FoodCategorySelect } from "./FoodCategorySelect";
+import { FoodCategoryRow } from "./FoodCategoryRow";
 import { FoodPicker } from "./FoodPicker";
 import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
 import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { errorText } from "@/shared/lib/errorText";
@@ -422,8 +423,6 @@ const FoodCard = ({
   );
 };
 
-const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
-
 /** 이름을 치는 동안 보여 주는, 이미 추가한 비슷한 음식. 누르면 그 음식을 연다 */
 const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; name: string; today: string; onOpen: (food: INumberedFood) => void }) => (
   <ul aria-label="이미 추가한 비슷한 음식" className="overflow-hidden rounded-xl border border-line">
@@ -486,6 +485,10 @@ export const FoodEditor = ({
   const [place, setPlace] = useState<IPlace | null>(initial.place);
   const [status, setStatus] = useState<"wish" | "eaten">(initial.status);
   const [eatenOn, setEatenOn] = useState(initial.eatenOn);
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
+  const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
+  const [touchedField, setTouchedField] = useState<"memo" | "place">();
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
   // 사진이 있는 음식은 사진을 맨 위에 보여 준다. 창을 연 뒤에 사진을 넣거나 빼도 자리가 옮겨 가지 않게 열 때 한 번만 정한다.
@@ -617,7 +620,7 @@ export const FoodEditor = ({
       type="button"
       disabled={isConverting}
       onClick={() => fileRef.current?.click()}
-      className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+      className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
     >
       {isConverting ? (
         "사진 바꾸는 중"
@@ -631,12 +634,17 @@ export const FoodEditor = ({
   );
 
   const linkedBucket = item?.bucket;
+  const placeLabel = isEaten ? "먹은 곳" : "먹으러 갈 곳";
+  const foldedFields = [
+    ...(isMemoOpen ? [] : [{ id: "memo" as const, label: "한 줄 메모" }]),
+    ...(place || isSearchingPlace ? [] : [{ id: "place" as const, label: placeLabel }]),
+  ];
 
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
     <Modal label={item ? "음식 수정하기" : "먹도감에 추가"} title={item ? "음식 수정하기" : "먹도감에 추가"} dismissible={!isViewing} isDirty={isDirty} onClose={onClose}>
       <form
-        className="flex flex-col gap-4"
+        className={FORM_STACK}
         onSubmit={event => {
           event.preventDefault();
           void save();
@@ -654,8 +662,40 @@ export const FoodEditor = ({
             }}
           />
         )}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col">
+          <label className="relative block">
+            <span className="sr-only">음식 이름</span>
+            <input
+              autoFocus={!item}
+              value={name}
+              maxLength={NAME_MAX}
+              enterKeyHint="next"
+              placeholder="예: 마라탕"
+              autoComplete="off"
+              onChange={event => setName(event.target.value)}
+              onKeyDown={focusNextOnEnter}
+              className={cx(FIELD, "h-12 pr-16 font-bold")}
+            />
+            {name !== "" && (
+              <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-[0.75rem] text-muted tabular-nums">
+                {[...name].length}/{NAME_MAX}
+              </span>
+            )}
+          </label>
+          {/* 스크린 리더가 바뀐 글을 읽게 글이 없을 때도 빈 줄을 남긴다. */}
+          <p aria-live="polite" className={cx("text-[0.8rem] break-keep", isDuplicate ? "text-thread" : "text-muted", (isDuplicate || similar.length > 0) && "mt-1.5")}>
+            {isDuplicate ? "이미 먹도감에 있는 음식이에요." : similar.length > 0 && "비슷한 음식이 이미 있어요. 누르면 그 음식을 열어요."}
+          </p>
+          {similar.length > 0 && (
+            <div className="mt-1.5">
+              <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />
+            </div>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
           <Segmented
+            isWide
+            label="먹었는지"
             options={[
               { id: "wish", label: "먹을 음식" },
               { id: "eaten", label: "먹은 음식" },
@@ -667,86 +707,84 @@ export const FoodEditor = ({
             }}
           />
           {!isEaten && photoUrl && <p className="text-[0.8rem] break-keep text-muted">먹을 음식으로 저장하면 사진은 빠져요.</p>}
+        </div>
+        <FormCard>
           {isEaten && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[0.9rem] font-bold">같이 먹은 날</span>
-              <DateInput value={eatenOn} max={today} onChange={event => setEatenOn(event.target.value)} />
-            </label>
+            <FormRow label="같이 먹은 날">
+              <DateInput isPill value={eatenOn} max={today} aria-label="같이 먹은 날" onChange={event => setEatenOn(event.target.value)} />
+            </FormRow>
           )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="flex flex-col">
-            <span className="sr-only">음식 이름</span>
-            <input
-              autoFocus={!item}
-              value={name}
-              maxLength={NAME_MAX}
-              enterKeyHint="next"
-              placeholder="예: 마라탕"
-              autoComplete="off"
-              onChange={event => setName(event.target.value)}
-              onKeyDown={focusNextOnEnter}
-              className={FIELD}
-            />
-          </label>
-          <span className="flex justify-between gap-2 text-[0.75rem] text-muted">
-            <span aria-live="polite" className={cx("break-keep", isDuplicate && "text-thread")}>
-              {isDuplicate ? "이미 먹도감에 있는 음식이에요." : similar.length > 0 && "비슷한 음식이 이미 있어요. 누르면 그 음식을 열어요."}
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {[...name].length}/{NAME_MAX}
-            </span>
-          </span>
-          {similar.length > 0 && <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span aria-hidden className="text-[0.9rem] font-bold">
-            카테고리 <span className="font-normal text-muted">여러 개 골라도 돼요</span>
-          </span>
-          <FoodCategorySelect label="카테고리" placeholder="카테고리 고르기" value={categories} onChange={setCategories} />
-        </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[0.9rem] font-bold">
-            한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>
-          </span>
-          <input
-            value={memo}
-            maxLength={MEMO_MAX}
-            enterKeyHint="next"
-            placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
-            onChange={event => setMemo(event.target.value)}
-            onKeyDown={focusNextOnEnter}
-            className={FIELD}
-          />
-        </label>
-        <PlaceField
-          label={isEaten ? "먹은 곳" : "먹으러 갈 곳"}
-          place={place}
-          replant={
-            item?.mapHidden && place === item.place && !showOnMapMutation.isSuccess
-              ? {
-                  isPending: showOnMapMutation.isPending,
-                  onClick: () =>
-                    showOnMapMutation.mutate(item.id, {
-                      onSuccess: () => toast("지도에 다시 꽂았어요"),
-                      onError: reason => setError(errorText(reason)),
-                    }),
-                }
-              : undefined
-          }
-          // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
-          onShowOnMap={
-            item?.place && place === item.place
-              ? () => {
-                  // 먹도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
-                  onClose();
-                  onShowPlace(item);
-                }
-              : undefined
-          }
-          onChange={setPlace}
-        />
+          <FoodCategoryRow value={categories} onChange={setCategories} />
+        </FormCard>
         {!isPhotoFirst && photoField}
+        {isMemoOpen && (
+          <FormField label="한 줄 메모">
+            <input
+              autoFocus={touchedField === "memo"}
+              value={memo}
+              maxLength={MEMO_MAX}
+              enterKeyHint="next"
+              aria-label="한 줄 메모"
+              placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
+              onChange={event => setMemo(event.target.value)}
+              onKeyDown={focusNextOnEnter}
+              className={cx(FIELD, "h-12")}
+            />
+          </FormField>
+        )}
+        {place ? (
+          <PlaceField
+            label={placeLabel}
+            place={place}
+            replant={
+              item?.mapHidden && place === item.place && !showOnMapMutation.isSuccess
+                ? {
+                    isPending: showOnMapMutation.isPending,
+                    onClick: () =>
+                      showOnMapMutation.mutate(item.id, {
+                        onSuccess: () => toast("지도에 다시 꽂았어요"),
+                        onError: reason => setError(errorText(reason)),
+                      }),
+                  }
+                : undefined
+            }
+            // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
+            onShowOnMap={
+              item?.place && place === item.place
+                ? () => {
+                    // 먹도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
+                    onClose();
+                    onShowPlace(item);
+                  }
+                : undefined
+            }
+            onChange={setPlace}
+          />
+        ) : (
+          isSearchingPlace && (
+            <FormField label={placeLabel}>
+              <PlaceFieldSearch
+                initialQuery=""
+                onPick={next => {
+                  haptic("soft");
+                  setPlace(next);
+                  setIsSearchingPlace(false);
+                }}
+                onWrite={undefined}
+                onCancel={() => setIsSearchingPlace(false)}
+              />
+            </FormField>
+          )
+        )}
+        <AddFieldChips
+          fields={foldedFields}
+          focusId={touchedField}
+          onAdd={id => {
+            setTouchedField(id);
+            if (id === "memo") setIsMemoOpen(true);
+            else setIsSearchingPlace(true);
+          }}
+        />
         <input
           ref={fileRef}
           type="file"
