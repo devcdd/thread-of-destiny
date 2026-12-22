@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
@@ -161,6 +162,7 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
 export const ScheduleForm = ({
   initial,
   ownerName,
+  isDeleted = false,
   hasHeading = true,
   onSaved,
   onCancel,
@@ -169,6 +171,8 @@ export const ScheduleForm = ({
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 상대가 등록한 일정이면 상대 이름. 내 일정이나 새 일정이면 비운다 */
   ownerName?: string;
+  /** 고치는 동안 지워진 일정이면 true. 쓰던 내용은 새 일정으로 등록한다 */
+  isDeleted?: boolean;
   /** 폼 위에 "새 일정" 제목을 그릴지. 화면 머리에 제목이 따로 있으면 끈다 */
   hasHeading?: boolean;
   onSaved: () => void;
@@ -184,6 +188,9 @@ export const ScheduleForm = ({
   // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
   const baseUpdatedAtRef = useRef(initial.updatedAt);
   const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
+  // 팝업은 지워진 것을 미리 알지 못해서, 저장하다 404를 받으면 그때 안다.
+  const [isGoneOnSave, setIsGoneOnSave] = useState(false);
+  const isGone = isDeleted || isGoneOnSave;
   // 장소 검색칸에 적어 두고 고르지 않은 글. 등록할 때 글로 적은 장소로 붙인다.
   const [pendingPlace, setPendingPlace] = useState("");
   // repeat는 객체라서 내용으로 견준다.
@@ -193,7 +200,9 @@ export const ScheduleForm = ({
   const saveMutation = useSaveScheduleMutation();
   const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
   const isSaving = saveMutation.isPending;
-  const error = (saveMutation.error ?? showOnMapMutation.error)?.message;
+  // 저장이 409로 막힌 뒤에 일정이 지워지면, 다시 수정하라는 문구가 지워졌다는 안내와 어긋난다.
+  const isStaleConflict = isGone && saveMutation.error instanceof ApiError && saveMutation.error.status === 409;
+  const error = isStaleConflict ? undefined : (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(draft ? draft.isAllDay : !initial.startTime);
@@ -223,30 +232,36 @@ export const ScheduleForm = ({
   const whenProblem = whenProblemOf(form, isAllDay);
 
   const save = () => {
+    const id = isGone ? undefined : initial.id;
     const start = baseOf(initial);
     const remindAt = reminderAt(form.startsOn, isAllDay ? "" : form.startTime, form.remindMinutes);
     // 손대지 않은 지난 일정의 알림까지 매번 알리지 않게, 새 일정이거나 언제와 알림을 바꿨을 때만 본다.
-    const isRemindTouched = !initial.id || start !== baseOf(form) || initial.remindMinutes !== form.remindMinutes;
+    const isRemindTouched = !id || start !== baseOf(form) || initial.remindMinutes !== form.remindMinutes;
     // 반복하는 일정은 첫 회차의 알림이 지났어도 다음 회차부터 알림이 간다.
     const isRemindPast = !form.repeat && isRemindTouched && remindAt !== undefined && remindAt <= Date.now();
     saveMutation.mutate(
-      { id: initial.id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: baseUpdatedAtRef.current },
+      { id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: baseUpdatedAtRef.current },
       {
         onSuccess: saved => {
           haptic("success");
           isSavedRef.current = true;
           clearDraft(draftKey);
           // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
-          const day = dayAfterSave(initial, saved);
+          const day = dayAfterSave({ id, startsOn: initial.startsOn }, saved);
           if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
-          if (!initial.id) rememberScheduleTogether(form.together);
-          const done = initial.id ? "일정을 수정했어요" : "일정을 등록했어요";
+          if (!id) rememberScheduleTogether(form.together);
+          const done = id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
           else toast(done);
           onSaved();
         },
-        onError: () => haptic("error"),
+        onError: reason => {
+          haptic("error");
+          if (!id || !(reason instanceof ApiError) || reason.status !== 404) return;
+          setIsGoneOnSave(true);
+          saveMutation.reset();
+        },
       },
     );
   };
@@ -487,9 +502,11 @@ export const ScheduleForm = ({
         onChange={event => set({ memo: event.target.value })}
         className={cx(FIELD, "resize-none py-2.5 leading-relaxed")}
       />
-      {isChangedByOther && (
-        <p className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
-          상대가 방금 이 일정을 수정했어요. 취소하면 바뀐 내용을 볼 수 있어요.
+      {(isGone || isChangedByOther) && (
+        <p role="status" className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
+          {isGone
+            ? "그 사이 이 일정이 지워졌어요. 쓰던 내용은 새 일정으로 등록할 수 있어요."
+            : "상대가 방금 이 일정을 수정했어요. 취소하면 바뀐 내용을 볼 수 있어요."}
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
@@ -498,7 +515,7 @@ export const ScheduleForm = ({
           취소
         </Button>
         <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
-          {isSaving ? "저장하는 중" : initial.id ? "수정하기" : "등록"}
+          {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id ? "수정하기" : "등록"}
         </Button>
       </div>
     </form>

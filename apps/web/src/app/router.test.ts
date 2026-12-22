@@ -222,12 +222,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
     expect(parseRoute("/calendar/new")).toEqual({ name: "calendar-new" });
     expect(parseRoute("/calendar/new?day=2026-12-24")).toEqual({ name: "calendar-new", day: "2026-12-24" });
-    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit?day=2026-12-24")).toEqual({
-      name: "calendar-edit",
-      id: "24450450-378a-47c6-b306-acc8e5479e03",
-      day: "2026-12-24",
-    });
-    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit")).toEqual({ name: "calendar" });
+    const edit = { name: "calendar-edit", id: "24450450-378a-47c6-b306-acc8e5479e03" };
+    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit")).toEqual(edit);
+    // 새 버전으로 바뀔 때 열려 있던 화면은 날짜가 붙은 예전 주소로 다시 불러온다.
+    expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit?day=2026-12-24")).toEqual(edit);
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });

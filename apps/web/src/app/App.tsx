@@ -437,7 +437,7 @@ const AppBody = () => {
       case "calendar-new":
         return <NewSchedulePage day={route.day ?? current.today} />;
       case "calendar-edit":
-        return <EditSchedulePage key={route.id} id={route.id} day={route.day} me={current} />;
+        return <EditSchedulePage key={route.id} id={route.id} me={current} />;
       case "settings":
         return (
           <SettingsPage

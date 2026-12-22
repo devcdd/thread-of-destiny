@@ -18,13 +18,15 @@ func scheduleRequest(t *testing.T, a *Service, u core.User, method, id, body str
 	r.SetPathValue("id", id)
 	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
 	rec := httptest.NewRecorder()
-	if method == http.MethodPut {
-		httpx.Handler(a.HandleUpdateSchedule).ServeHTTP(rec, r)
-	} else {
-		httpx.Handler(a.HandleCreateSchedule).ServeHTTP(rec, r)
-	}
+	handler := map[string]httpx.Handler{
+		http.MethodGet:    a.HandleGetSchedule,
+		http.MethodPost:   a.HandleCreateSchedule,
+		http.MethodPut:    a.HandleUpdateSchedule,
+		http.MethodDelete: a.HandleDeleteSchedule,
+	}[method]
+	handler.ServeHTTP(rec, r)
 	var s Schedule
-	if rec.Code < 300 {
+	if rec.Code < 300 && rec.Code != http.StatusNoContent {
 		if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
 			t.Fatal(err)
 		}
@@ -103,6 +105,27 @@ func TestSchedulePlaces(t *testing.T) {
 		if code, _ := scheduleRequest(t, a, me, http.MethodPost, "", body); code != http.StatusBadRequest {
 			t.Fatalf("올바르지 않은 장소는 막아야 한다: %d %s", code, body)
 		}
+	}
+}
+
+func TestGetSchedule(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	_, s := scheduleRequest(t, a, me, http.MethodPost, "", `{"title":"운동","startsOn":"2026-12-07","places":[{"label":"체육관"}],"repeat":{"unit":"week"}}`)
+
+	code, found := scheduleRequest(t, a, partner, http.MethodGet, s.ID, "")
+	if code != http.StatusOK || found.ID != s.ID || found.StartsOn != "2026-12-07" || found.Repeat == nil || len(found.Places) != 1 {
+		t.Fatalf("상대도 일정 하나를 첫 회차의 날짜와 장소까지 받아야 한다: %d %+v", code, found)
+	}
+	if code, _ := scheduleRequest(t, a, stranger, http.MethodGet, s.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("다른 커플의 일정은 404여야 한다: %d", code)
+	}
+	if code, _ := scheduleRequest(t, a, me, http.MethodDelete, s.ID, ""); code != http.StatusNoContent {
+		t.Fatalf("일정 지우기: %d", code)
+	}
+	if code, _ := scheduleRequest(t, a, me, http.MethodGet, s.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("지운 일정은 404여야 한다: %d", code)
 	}
 }
 

@@ -289,6 +289,24 @@ func scheduleNoteBody(f scheduleFields) string {
 	return when + " " + f.Title
 }
 
+func findSchedule(ctx context.Context, q core.Queryer, id, coupleID string) (Schedule, error) {
+	return scanSchedule(q.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id::text = $2`, id, coupleID))
+}
+
+// GET /api/schedules/{id} — 일정 하나. 반복하는 일정이면 날짜는 첫 회차다. 상대가 다른 날로 옮긴 일정도 id로 찾는다.
+func (a *Service) HandleGetSchedule(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	s, err := findSchedule(ctx, a.DB, r.PathValue("id"), *core.CurrentUser(r).CoupleID)
+	if err != nil {
+		return httpx.NotFound(err, "일정을 찾지 못했어요")
+	}
+	one := []Schedule{s}
+	if err := withPlaces(ctx, a.DB, one); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, one[0])
+}
+
 // PUT /api/schedules/{id} — 둘 중 누구나 고친다.
 func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) error {
 	in, f, err := readScheduleInput(r)
@@ -388,7 +406,7 @@ func (a *Service) HandleDownloadICS(w http.ResponseWriter, r *http.Request) erro
 	if claims.ScheduleID == "" {
 		return a.writeCoupleICS(w, r, claims.Subject, feedAll, "attachment")
 	}
-	s, err := scanSchedule(a.DB.QueryRow(ctx, `select `+scheduleCols+` from schedules where id::text = $1 and couple_id::text = $2`, claims.ScheduleID, claims.Subject))
+	s, err := findSchedule(ctx, a.DB, claims.ScheduleID, claims.Subject)
 	if err != nil {
 		return httpx.NotFound(err, "일정을 찾지 못했어요")
 	}

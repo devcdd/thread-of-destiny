@@ -100,9 +100,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
   const openNew = () => (isPhone ? navigate(`/calendar/new?day=${selected}`) : setDialog({ kind: "new", day: selected }));
   const editInPage = (schedule: ISchedule) => {
     // 고치기 화면이 다시 받아 오기 전에 바로 그릴 수 있게 넣어 둔다.
-    queryClient.setQueryData(queryKeys.schedule(schedule.id, schedule.startsOn), schedule);
+    queryClient.setQueryData(queryKeys.schedule(schedule.id), schedule);
     setDialog(undefined);
-    setPagePath(`/calendar/${schedule.id}/edit?day=${schedule.startsOn}`);
+    setPagePath(`/calendar/${schedule.id}/edit`);
   };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();

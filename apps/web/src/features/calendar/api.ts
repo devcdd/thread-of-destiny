@@ -91,6 +91,9 @@ export const listSchedules = (from: string, to: string) =>
 /** 장소 검색으로 고른 장소가 하나라도 있는 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
 export const listSchedulePlaces = () => request<{ schedules: ISchedule[] }>("/api/schedules/places");
 
+/** 반복하는 일정이면 startsOn과 endsOn이 첫 회차의 날짜다 */
+export const getSchedule = (id: string) => request<ISchedule>(`/api/schedules/${id}`);
+
 export const createSchedule = (input: IScheduleInput) => request<ISchedule>("/api/schedules", { method: "POST", body: JSON.stringify(input) });
 
 /** baseUpdatedAt은 고치기 시작할 때의 값이다. 그 사이 상대가 고쳤으면 서버가 409로 막는다 */

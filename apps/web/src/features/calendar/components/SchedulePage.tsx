@@ -21,11 +21,14 @@ const ScheduleFormPage = ({
   title,
   initial,
   ownerName,
+  isDeleted,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 상대가 등록한 일정이면 상대 이름 */
   ownerName?: string;
+  /** 고치는 동안 지워진 일정이면 true */
+  isDeleted?: boolean;
 }) => {
   const [isDirty, setIsDirty] = useState(false);
   const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
@@ -40,6 +43,7 @@ const ScheduleFormPage = ({
         <ScheduleForm
           initial={initial}
           ownerName={ownerName}
+          isDeleted={isDeleted}
           hasHeading={false}
           onSaved={() => {
             // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
@@ -61,17 +65,21 @@ export const NewSchedulePage = ({ day }: { day: string }) => {
   return <ScheduleFormPage title="새 일정" initial={initial} />;
 };
 
-/** day는 그 일정이 걸친 날이다. 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
-export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me: IMe }) => {
-  const scheduleQuery = useSchedule(id, day);
-  const schedule = scheduleQuery.data;
+/** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
+export const EditSchedulePage = ({ id, me }: { id: string; me: IMe }) => {
+  const scheduleQuery = useSchedule(id);
+  const latest = scheduleQuery.data;
+  // 고치는 동안 상대가 지워도 폼이 내려가 쓰던 내용이 사라지지 않게, 마지막으로 받은 일정을 남긴다.
+  const [kept, setKept] = useState(latest);
+  if (latest && latest !== kept) setKept(latest);
+  const schedule = latest ?? kept;
   if (!schedule) {
     return (
       <main className={MAIN}>
         <PageHeader>
           <BackTitle title="일정 수정하기" onBack={goBack} />
         </PageHeader>
-        {schedule === null ? (
+        {latest === null ? (
           <p className="mt-10 text-center break-keep text-muted">일정을 찾지 못했어요. 지워졌을 수 있어요.</p>
         ) : (
           <LoadState query={scheduleQuery} />
@@ -87,6 +95,7 @@ export const EditSchedulePage = ({ id, day, me }: { id: string; day: string; me:
       title="일정 수정하기"
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
       ownerName={isOwn ? undefined : partnerName}
+      isDeleted={latest === null}
     />
   );
 };
