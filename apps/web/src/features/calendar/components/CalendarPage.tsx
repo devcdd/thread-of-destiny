@@ -320,9 +320,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
                 <button
                   key={day}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     haptic("selection");
-                    setSelected(day);
+                    if (isSelected) openNew();
+                    else setSelected(day);
                   }}
                   className={cx(
                     "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
@@ -400,7 +402,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
         {!monthQuery.data || monthQuery.isPlaceholderData ? (
           <LoadState query={monthQuery} className="py-6" />
         ) : selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-line py-6 text-center text-[0.9rem] text-muted">이 날은 일정이 없어요</p>
+          <p className="rounded-3xl border border-dashed border-line py-4 text-center text-[0.9rem] text-muted">
+            이 날은 일정이 없어요
+            <span className="mt-0.5 block text-[0.8rem]">달력에서 날짜를 한 번 더 누르면 추가할 수 있어요</span>
+          </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {selectedItems.anniversaries.map(a => (
