@@ -235,6 +235,16 @@ create table if not exists question_pokes (
     primary key (question_id, from_user_id)
 );
 
+-- 밸런스게임에서 고른 것. 게임 목록은 internal/balance/games.json에 있고 game_id가 그 id다.
+create table if not exists balance_answers (
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    game_id text not null,
+    choice text not null check (choice in ('a', 'b')),
+    updated_at timestamptz not null default now(),
+    primary key (couple_id, user_id, game_id)
+);
+
 -- 끄적끄적 사진. 원본은 서버가 줄여서 PHOTO_DIR에 <id>.jpg(긴 변 1600px)와 <id>_thumb.jpg(480px)로 둔다.
 -- 글 하나(사람마다 하루 하나)에 두 장, 슈퍼 프리미엄은 열 장까지다.
 create table if not exists entry_photos (

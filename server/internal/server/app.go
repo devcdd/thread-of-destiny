@@ -11,6 +11,7 @@ import (
 
 	"thread-of-destiny/server/internal/account"
 	"thread-of-destiny/server/internal/admin"
+	"thread-of-destiny/server/internal/balance"
 	"thread-of-destiny/server/internal/bucket"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
@@ -75,6 +76,7 @@ func newServices(c *core.App) *Service {
 		App:      c,
 		Account:  acc,
 		Admin:    &admin.Service{App: c, Account: acc, Media: m},
+		Balance:  &balance.Service{App: c},
 		Bucket:   &bucket.Service{App: c, Food: f},
 		Decide:   dec,
 		Diary:    &diary.Service{App: c, Media: m},

@@ -6,6 +6,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
 
 const TABS = [
@@ -38,6 +39,7 @@ export const DecideList = ({
       <PageHeader hasActions>
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">소곤소곤</h1>
       </PageHeader>
+      <WhisperTabs value="decide" />
       <div className="flex gap-2">
         <input
           data-search

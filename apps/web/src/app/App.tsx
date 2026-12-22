@@ -13,6 +13,7 @@ import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
 import { appTabPathOf } from "./tabs";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
+import { BalancePage } from "@/features/balance/components/BalancePage";
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
@@ -427,6 +428,8 @@ const AppBody = () => {
     switch (route.name) {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
+      case "balance":
+        return <BalancePage myName={user.nickname} partnerName={partner.nickname} colors={colors} />;
       case "bucket":
         return <BucketList partnerName={partner.nickname} colors={colors} focusItemId={route.item} />;
       case "calendar":

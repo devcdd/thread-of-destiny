@@ -40,7 +40,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     ],
   },
   {
-    label: "정하자",
+    label: "정하자, 밸런스게임",
     kinds: [
       { kind: "question", label: "새 질문" },
       { kind: "answer", label: "상대의 답" },

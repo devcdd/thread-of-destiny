@@ -3,6 +3,7 @@ package server
 import (
 	"thread-of-destiny/server/internal/account"
 	"thread-of-destiny/server/internal/admin"
+	"thread-of-destiny/server/internal/balance"
 	"thread-of-destiny/server/internal/bucket"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
@@ -23,6 +24,7 @@ type Service struct {
 	*core.App
 	Account  *account.Service
 	Admin    *admin.Service
+	Balance  *balance.Service
 	Bucket   *bucket.Service
 	Decide   *decide.Service
 	Diary    *diary.Service

@@ -191,6 +191,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/")).toEqual({ name: "diary" });
     expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
+    expect(parseRoute("/decide/balance")).toEqual({ name: "balance" });
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/settings")).toEqual({ name: "settings" });
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });
@@ -322,6 +323,7 @@ describe("isTabRoot", () => {
     expect(isTabRoot(parseRoute("/calendar/new"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide?view=archived"))).toBe(true);
     expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
+    expect(isTabRoot(parseRoute("/decide/balance"))).toBe(true);
     expect(isTabRoot(parseRoute("/settings"))).toBe(false);
     expect(isTabRoot(parseRoute("/gifts/bucket"))).toBe(false);
   });

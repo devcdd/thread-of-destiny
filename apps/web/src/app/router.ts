@@ -21,6 +21,7 @@ export type TRoute =
   | { name: "calendar-edit"; id: string; day: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
+  | { name: "balance" }
   | { name: "bucket"; item?: string }
   | { name: "question"; id: string }
   | { name: "question-chat"; id: string; message?: string }
@@ -72,6 +73,7 @@ export const parseRoute = (url: string): TRoute => {
   if (schedule) return validDay ? { name: "calendar-edit", id: schedule[1]!, day: validDay } : { name: "calendar" };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
+  if (path === "/decide/balance") return { name: "balance" };
   // 버킷리스트는 소곤소곤 탭에 있었다. 예전 주소가 이미 보낸 알림과 소식에 남아 있어서 계속 받는다.
   if (path === "/gifts/bucket" || path === "/decide/bucket" || path === "/decide/bucket/") return { name: "bucket", ...validItem };
   if (path === "/auth/kakao") return { name: "kakao-callback" };
@@ -133,8 +135,8 @@ export const historyDepth = () => {
 /** 뒤로 가면 이 문서의 앞 화면으로 돌아가는지. 처음 연 화면이면 false다 */
 export const canGoBack = () => historyDepth() > 0;
 
-/** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => route.name === "diary" || route.name === "calendar" || route.name === "decide" || route.name === "gifts";
+/** 탭의 첫 화면. 밸런스게임은 정하자와 나란히 오가는 화면이라 같이 본다. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
+export const isTabRoot = (route: TRoute) => ["diary", "calendar", "decide", "balance", "gifts"].includes(route.name);
 
 let leavingScrollY = 0;
 

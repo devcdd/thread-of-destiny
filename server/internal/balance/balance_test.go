@@ -1,0 +1,122 @@
+package balance
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/testutil"
+)
+
+func TestGames(t *testing.T) {
+	ids, labels, counts := map[string]bool{}, map[string]string{}, map[string]int{}
+	for _, g := range games {
+		if g.ID == "" || ids[g.ID] {
+			t.Errorf("id가 비었거나 겹친다: %q", g.ID)
+		}
+		ids[g.ID] = true
+		counts[g.Category]++
+		for _, label := range []string{g.A, g.B} {
+			if label == "" || label != strings.TrimSpace(label) || len([]rune(label)) > 30 {
+				t.Errorf("%s 선택지가 비었거나 길다: %q", g.ID, label)
+			}
+			if other, ok := labels[label]; ok {
+				t.Errorf("%s와 %s의 선택지가 겹친다: %q", other, g.ID, label)
+			}
+			labels[label] = g.ID
+		}
+	}
+	if counts["love"] < 100 || counts["fun"] < 100 || len(counts) != 2 {
+		t.Errorf("종류별 개수 = %v", counts)
+	}
+}
+
+func call(t *testing.T, h httpx.Handler, u core.User, id, body string, out any) int {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodPut, "/api/balance/"+id+"/answer", strings.NewReader(body))
+	r.SetPathValue("id", id)
+	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Code == http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return rec.Code
+}
+
+func TestAnswerGame(t *testing.T) {
+	a := &Service{App: testutil.NewDBApp(t)}
+	me, partner := testutil.NewTestCouple(t, a.App)
+	id := games[0].ID
+
+	var s gameState
+	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"a"}`, &s); code != http.StatusOK || s.Mine == nil || *s.Mine != "a" || s.PartnerAnswered {
+		t.Fatalf("처음 고르기 = %d %+v", code, s)
+	}
+	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"b"}`, &s); code != http.StatusOK || *s.Mine != "b" {
+		t.Fatalf("상대가 고르기 전 바꾸기 = %d %+v", code, s)
+	}
+
+	var list struct{ Games []gameState }
+	if code := call(t, a.HandleListGames, partner, "", "", &list); code != http.StatusOK || len(list.Games) != len(games) {
+		t.Fatalf("목록 = %d, %d개", code, len(list.Games))
+	}
+	if g := list.Games[0]; !g.PartnerAnswered || g.Partner != nil {
+		t.Errorf("내가 고르기 전에는 상대 답을 가려야 한다: %+v", g)
+	}
+
+	var p gameState
+	if code := call(t, a.HandleAnswerGame, partner, id, `{"choice":"a"}`, &p); code != http.StatusOK || p.Partner == nil || *p.Partner != "b" {
+		t.Fatalf("둘 다 고른 뒤 = %d %+v", code, p)
+	}
+	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"a"}`, &s); code != http.StatusConflict {
+		t.Errorf("답이 열린 뒤 바꾸기 = %d, want 409", code)
+	}
+	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"c"}`, &s); code != http.StatusBadRequest {
+		t.Errorf("없는 선택지 = %d, want 400", code)
+	}
+	if code := call(t, a.HandleAnswerGame, me, "love-999", `{"choice":"a"}`, &s); code != http.StatusNotFound {
+		t.Errorf("없는 게임 = %d, want 404", code)
+	}
+
+	other, _ := testutil.NewTestCouple(t, a.App)
+	list.Games = nil
+	call(t, a.HandleListGames, other, "", "", &list)
+	if g := list.Games[0]; g.PartnerAnswered || g.Mine != nil {
+		t.Errorf("다른 커플의 답이 보인다: %+v", g)
+	}
+}
+
+func TestAnswerNotifiesOncePerSitting(t *testing.T) {
+	a := &Service{App: testutil.NewDBApp(t)}
+	me, partner := testutil.NewTestCouple(t, a.App)
+	now := time.Now()
+	a.Now = func() time.Time { return now }
+	count := func() (n int) {
+		a.Notifying.Wait()
+		if err := a.DB.QueryRow(context.Background(), `select count(*) from inbox_items where user_id = $1 and path = '/decide/balance'`, partner.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	var s gameState
+	for _, g := range games[:3] {
+		call(t, a.HandleAnswerGame, me, g.ID, `{"choice":"a"}`, &s)
+	}
+	if n := count(); n != 1 {
+		t.Errorf("이어서 세 개를 고르면 알림 = %d개, want 1", n)
+	}
+	now = now.Add(notifyGap)
+	call(t, a.HandleAnswerGame, me, games[3].ID, `{"choice":"a"}`, &s)
+	if n := count(); n != 2 {
+		t.Errorf("쉬었다 다시 고르면 알림 = %d개, want 2", n)
+	}
+}

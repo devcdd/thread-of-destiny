@@ -40,7 +40,7 @@
   - `httpx`: 핸들러 형(`Handler`), `Error`, `ReadJSON`, `WriteJSON`, 로그 미들웨어
   - `core`: 여러 기능이 같이 쓰는 것. `App`(DB, 설정, 알림, 변경 알림), 인증 미들웨어, 사용자와 커플, 실타래, 기념일, 장소 값, 날짜 규칙, `schema.sql`
   - `media`: 사진과 녹음 파일 저장, 내려 주기, 정리
-  - 기능 패키지: `account`(로그인, 초대, 내 정보, 탈퇴), `diary`(끄적끄적, 댓글, 사진, 녹음 댓글, 통계), `pet`(연인 키우기, 옷장), `gifts`(선물, 이용권, 출석), `geo`(지도, 찾아가기, 깃발, 위치, 날씨), `schedule`(일정, 기념일, 공휴일), `bucket`(버킷리스트), `food`(먹도감), `decide`(정하기)
+  - 기능 패키지: `account`(로그인, 초대, 내 정보, 탈퇴), `diary`(끄적끄적, 댓글, 사진, 녹음 댓글, 통계), `pet`(연인 키우기, 옷장), `gifts`(선물, 이용권, 출석), `geo`(지도, 찾아가기, 깃발, 위치, 날씨), `schedule`(일정, 기념일, 공휴일), `bucket`(버킷리스트), `food`(먹도감), `decide`(정하기), `balance`(밸런스게임)
   - `admin`, `widget`, `seed`는 여러 기능을 가로질러 읽는다. `server`는 기능을 조립하고 라우트(`routes.go`)와 주기 작업(`jobs.go`)을 둔다.
   - `imaging`, `ratelimit`, `dotenv`는 `core`도 모르는 부품이다.
 - 기능 패키지마다 `service.go`에 `Service`가 있다. `*core.App`을 끼워 넣어서 `a.DB`, `a.NotifyPartner`처럼 바로 쓰고, 다른 기능은 `a.Media.RemovePhotoFiles`처럼 필드로 받는다. 필드는 `server/app.go`의 `newServices`가 채운다.
