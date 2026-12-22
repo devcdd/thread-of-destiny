@@ -78,15 +78,16 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
   const [month, setMonth] = useState(() => monthOf(selected));
+  // 달력에서 직접 누른 날. 오늘이나 넘긴 달의 1일처럼 저절로 골라진 날은 처음 눌렀을 때 새 일정이 열리지 않게 가른다.
+  const [tappedDay, setTappedDay] = useState<string>();
+  /** 달력 칸을 누르지 않고 고른 날을 옮긴다 */
+  const moveTo = (day: string) => {
+    setMonth(monthOf(day));
+    setSelected(day);
+    setTappedDay(undefined);
+  };
   useEffect(() => rememberViewedDay(selected), [selected]);
-  useEffect(
-    () =>
-      onCalendarFocus(day => {
-        setMonth(monthOf(day));
-        setSelected(day);
-      }),
-    [],
-  );
+  useEffect(() => onCalendarFocus(moveTo), []);
   const [dialog, setDialog] = useState<TDialog>();
   const queryClient = useQueryClient();
   const isPhone = window.matchMedia(PHONE_WIDTH).matches;
@@ -183,11 +184,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
       if (!monthQuery.data || monthQuery.isPlaceholderData) return "loading";
       return selectedItems.schedules.some(s => s.id === id) ? "shown" : "missing";
     },
-    reveal: () => {
-      if (!initialDay) return;
-      setMonth(monthOf(initialDay));
-      setSelected(initialDay);
-    },
+    reveal: () => initialDay && moveTo(initialDay),
     onMissing: id => void followMoved(id),
     elementId: scheduleElementId,
   });
@@ -208,10 +205,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
 
   // 선택한 날도 넘긴 달로 옮겨서, 일정 추가가 보이지 않는 달의 날짜로 열리지 않게 한다.
-  const showMonth = (next: string) => {
-    setMonth(next);
-    setSelected(next === monthOf(today) ? today : `${next}-01`);
-  };
+  const showMonth = (next: string) => moveTo(next === monthOf(today) ? today : `${next}-01`);
   const moveMonth = (delta: number) => {
     haptic("selection");
     showMonth(addMonths(month, delta));
@@ -220,20 +214,17 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
   /** 다가오는 기념일을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {
     haptic("selection");
-    setMonth(monthOf(day));
-    setSelected(day);
+    moveTo(day);
     calendarRef.current?.scrollIntoView({ behavior: smoothScroll(), block: "start" });
   };
   // 일정은 보기 창을 바로 연다. 창을 닫으면 목록을 보던 자리로 돌아오게 스크롤은 그대로 두고 달력만 그날로 옮겨 둔다.
   const openUpcoming = (schedule: ISchedule, day: string) => {
-    setMonth(monthOf(day));
-    setSelected(day);
+    moveTo(day);
     setDialog({ kind: "view", schedule });
   };
   const goToday = () => {
     haptic("selection");
-    setMonth(monthOf(today));
-    setSelected(today);
+    moveTo(today);
   };
   const download = () => {
     setIsDownloading(true);
@@ -342,8 +333,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
                   aria-pressed={isSelected}
                   onClick={() => {
                     haptic("selection");
-                    if (isSelected) openNew();
-                    else setSelected(day);
+                    if (tappedDay === day) return openNew();
+                    setSelected(day);
+                    setTappedDay(day);
                   }}
                   className={cx(
                     "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
@@ -423,7 +415,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
         ) : selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.gifts.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line py-4 text-center text-[0.9rem] text-muted">
             이 날은 일정이 없어요
-            <span className="mt-0.5 block text-[0.8rem]">달력에서 날짜를 한 번 더 누르면 추가할 수 있어요</span>
+            <span className="mt-0.5 block text-[0.8rem]">{tappedDay === selected ? "달력에서 날짜를 한 번 더 누르면 추가할 수 있어요" : "달력에서 날짜를 두 번 누르면 추가할 수 있어요"}</span>
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
