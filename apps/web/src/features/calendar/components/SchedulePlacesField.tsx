@@ -3,6 +3,7 @@ import type { ISchedulePlace } from "@/features/calendar/api";
 import { PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { haptic } from "@/shared/lib/haptics";
+import { FormField } from "@/shared/ui/form";
 import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { PLACES_MAX, writtenPlace } from "@/features/calendar/scheduleForm";
 
@@ -17,21 +18,25 @@ const isSameSpot = (a: ISchedulePlace, b: ISchedulePlace) => a.label === b.label
 export const SchedulePlacesField = ({
   places,
   onChange,
+  isSearching,
+  onSearchingChange,
   onReplant,
   onPendingChange,
 }: {
   places: ISchedulePlace[];
   onChange: (places: ISchedulePlace[]) => void;
+  /** 검색칸을 펼쳤는지. 고른 장소도 없고 찾지도 않으면 폼이 이 칸을 접어서 폼이 들고 있다 */
+  isSearching: boolean;
+  onSearchingChange: (isSearching: boolean) => void;
   /** 검색칸에 적어 두고 아직 고르지 않은 글. 검색칸을 닫으면 빈 글로 알린다 */
   onPendingChange: (text: string) => void;
   /** 지도에서 뽑은 채 저장된 장소를 다시 꽂는다. 저장하지 않고 바로 꽂는다 */
   onReplant: { run: (placeId: string, onDone: () => void) => void; pendingId?: string };
 }) => {
-  const [isSearching, setIsSearching] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number>();
   const [replantedIds, setReplantedIds] = useState<string[]>([]);
   const closeSearch = () => {
-    setIsSearching(false);
+    onSearchingChange(false);
     onPendingChange("");
   };
   const add = (place: ISchedulePlace) => {
@@ -51,10 +56,7 @@ export const SchedulePlacesField = ({
   const preview = previewIndex === undefined ? undefined : places[previewIndex];
   const hasNewPicked = places.some(place => !place.id && isPicked(place));
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[0.9rem] font-bold">
-        장소 <span className="font-normal text-muted">안 골라도 돼요{places.length > 0 && ` · ${places.length}곳`}</span>
-      </span>
+    <FormField label="장소" hint={places.length > 0 ? `${places.length}곳` : undefined}>
       {places.length > 0 && (
         <ol className="flex flex-col gap-1.5">
           {places.map((place, index) => {
@@ -108,18 +110,18 @@ export const SchedulePlacesField = ({
         places.length < PLACES_MAX && (
           <button
             type="button"
-            onClick={() => setIsSearching(true)}
+            onClick={() => onSearchingChange(true)}
             className={cx(
-              "flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink",
-              places.length > 0 ? cx("h-10", TAP_AREA_Y) : "h-12",
+              "flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink",
+              TAP_AREA_Y,
             )}
           >
             <span className="text-[1.2rem] leading-none">+</span>
-            {places.length > 0 ? "장소 더하기" : "장소 찾기"}
+            장소 더하기
           </button>
         )
       )}
       {hasNewPicked && !isSearching && <p className="text-[0.8rem] break-keep text-muted">저장하면 지도에서 새로 고른 장소에 일정이 보여요.</p>}
-    </div>
+    </FormField>
   );
 };

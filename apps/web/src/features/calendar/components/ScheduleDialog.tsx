@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
@@ -22,7 +22,9 @@ import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlac
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, SelectRow, TimeInput } from "@/shared/ui/form";
+import { Toggle } from "@/shared/ui/Toggle";
+import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { downloadICS } from "@/features/calendar/download";
@@ -81,6 +83,9 @@ const TIMED_REMIND_OPTIONS = [
 // 종일 일정 알림을 처음 켤 때의 시각. 0시로 두면 자는 동안 알림이 가고, 오늘 일정은 저장하자마자 지난 알림이 된다.
 const ALL_DAY_REMIND_DEFAULT = -9 * 60;
 
+/** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다 */
+const defaultRemindOf = (isAllDay: boolean) => (isAllDay ? ALL_DAY_REMIND_DEFAULT : 0);
+
 /** 종일 일정의 remindMinutes(그날 0시보다 몇 분 먼저, 0 이하)와 "HH:MM"을 서로 바꾼다 */
 const allDayClockOf = (remindMinutes: number) => {
   const minutes = -remindMinutes;
@@ -97,37 +102,6 @@ const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
   return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
 
-const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
-
-const TimeInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => (
-  // DateInput과 같은 까닭으로 iOS 기본 모양을 끄고 줄 높이로 가운데에 둔다.
-  <input
-    type="time"
-    // PC에서 시각을 적고 Enter를 누르면 나머지 칸을 채우기 전에 등록되지 않게 한다.
-    onKeyDown={focusNextOnEnter}
-    className={cx(FIELD, "block h-12 min-w-0 appearance-none text-left leading-[calc(3rem-2px)]", className)}
-    {...props}
-  />
-);
-
-const Select = ({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => (
-  <span className="relative block">
-    <select className={cx(FIELD, "h-12 appearance-none pr-10", className)} {...props}>
-      {children}
-    </select>
-    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rotate-90 text-muted">
-      <ChevronIcon direction="right" />
-    </span>
-  </span>
-);
-
-const Label = ({ text, children }: { text: string; children: ReactNode }) => (
-  <label className="flex flex-col gap-1">
-    <span className="text-[0.8rem] text-muted">{text}</span>
-    {children}
-  </label>
-);
-
 // 반복하는 일정은 회차의 날짜가 아니라 첫 회차의 날짜로 고친다.
 export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   title: s.title,
@@ -143,6 +117,16 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
 });
 
 const baseOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
+
+type TExtraField = "repeat" | "remind" | "places" | "memo";
+
+// 펼쳤을 때 보이는 순서와 같게 둔다.
+const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
+  { id: "repeat", label: "반복" },
+  { id: "remind", label: "알림" },
+  { id: "places", label: "장소" },
+  { id: "memo", label: "메모" },
+];
 
 /** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 둔다 */
 export const emptySchedule = (newDay: string): IScheduleInput => ({
@@ -163,7 +147,6 @@ export const ScheduleForm = ({
   initial,
   ownerName,
   isDeleted = false,
-  hasHeading = true,
   onSaved,
   onCancel,
   onDirtyChange,
@@ -173,8 +156,6 @@ export const ScheduleForm = ({
   ownerName?: string;
   /** 고치는 동안 지워진 일정이면 true. 쓰던 내용은 새 일정으로 등록한다 */
   isDeleted?: boolean;
-  /** 폼 위에 "새 일정" 제목을 그릴지. 화면 머리에 제목이 따로 있으면 끈다 */
-  hasHeading?: boolean;
   onSaved: () => void;
   onCancel: () => void;
   /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
@@ -208,6 +189,10 @@ export const ScheduleForm = ({
   const [isAllDay, setIsAllDay] = useState(draft ? draft.isAllDay : !initial.startTime);
   // 처음부터 다시 쓸 때 장소 칸의 펼친 검색과 미리보기도 비우려고 새로 그린다.
   const [placesFieldKey, setPlacesFieldKey] = useState(0);
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
+  const [isMemoOpen, setIsMemoOpen] = useState(form.memo !== "");
+  const [touchedField, setTouchedField] = useState<TExtraField>();
   const isSavedRef = useRef(false);
   useEffect(() => {
     if (isSavedRef.current) return;
@@ -222,6 +207,9 @@ export const ScheduleForm = ({
     setIsAllDay(!initial.startTime);
     setPendingPlace("");
     setPlacesFieldKey(key => key + 1);
+    setIsSearchingPlace(false);
+    setIsMemoOpen(initial.memo !== "");
+    setTouchedField(undefined);
     setIsDraftNoteShown(false);
   };
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
@@ -230,6 +218,23 @@ export const ScheduleForm = ({
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
+  const isFieldOpen: Record<TExtraField, boolean> = {
+    repeat: form.repeat !== null,
+    remind: form.remindMinutes !== null,
+    places: form.places.length > 0 || isSearchingPlace,
+    memo: isMemoOpen,
+  };
+  const openField = (id: TExtraField) => {
+    setTouchedField(id);
+    if (id === "repeat") set({ repeat: { unit: "week", weekdays: weekdaysWith([], form.startsOn), until: null } });
+    if (id === "remind") set({ remindMinutes: defaultRemindOf(isAllDay) });
+    if (id === "places") setIsSearchingPlace(true);
+    if (id === "memo") setIsMemoOpen(true);
+  };
+  const removeField = (id: "repeat" | "remind") => {
+    setTouchedField(id);
+    set(id === "repeat" ? { repeat: null } : { remindMinutes: null });
+  };
 
   const save = () => {
     const id = isGone ? undefined : initial.id;
@@ -268,14 +273,13 @@ export const ScheduleForm = ({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className={FORM_STACK}
       onSubmit={event => {
         event.preventDefault();
         save();
       }}
     >
-      {hasHeading && <h2 className="text-[1.1rem] font-bold">{initial.id ? "일정 수정하기" : "새 일정"}</h2>}
-      {initial.id && initial.repeat && <p className={cx("text-[0.8rem] break-keep text-muted", hasHeading && "-mt-2")}>반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
+      {initial.id && initial.repeat && <p className="text-[0.8rem] break-keep text-muted">반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
       {isDraftNoteShown && (
         <div className="flex items-center gap-2 rounded-xl bg-paper/60 py-1 pr-1 pl-3 text-[0.85rem]">
           <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "수정하던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
@@ -295,6 +299,8 @@ export const ScheduleForm = ({
         className={cx(FIELD, "h-12 font-bold")}
       />
       <Segmented
+        isWide
+        label="누구의 일정인지"
         options={[
           { id: "together", label: "함께하는 일정" },
           { id: "own", label: ownerName ? `${ownerName}의 일정` : "내 일정" },
@@ -302,73 +308,62 @@ export const ScheduleForm = ({
         value={form.together ? "together" : "own"}
         onChange={value => set({ together: value === "together" })}
       />
-      <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
-        <input
-          type="checkbox"
-          checked={isAllDay}
-          onChange={event => {
-            setIsAllDay(event.target.checked);
-            set({
-              ...(event.target.checked ? { startTime: "", endTime: "" } : { startTime: "12:00", endTime: "13:00" }),
-              // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 켜 두었던 알림은 종일이면 그날 아침, 시간 일정이면 정각으로 맞춘다.
-              remindMinutes: form.remindMinutes === null ? null : event.target.checked ? ALL_DAY_REMIND_DEFAULT : 0,
-            });
-          }}
-          className="size-4 accent-ink"
-        />
-        하루 종일
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <Label text="시작">
-          <DateInput value={form.startsOn} required onKeyDown={focusNextOnEnter} onChange={event => set(moveStartsOn(form, event.target.value))} />
-        </Label>
-        <Label text="끝">
-          <DateInput value={form.endsOn} min={form.startsOn} onKeyDown={focusNextOnEnter} onChange={event => set({ endsOn: event.target.value })} />
-        </Label>
-        {!isAllDay && (
-          <>
-            <TimeInput value={form.startTime} required onChange={event => set(moveStartTime(form, event.target.value))} aria-label="시작 시각" />
-            <TimeInput value={form.endTime} onChange={event => set({ endTime: event.target.value })} aria-label="끝나는 시각" />
-          </>
-        )}
+      <div className="flex flex-col gap-1.5">
+        <FormCard>
+          <div className="px-4 py-0.5">
+            <Toggle
+              label="하루 종일"
+              checked={isAllDay}
+              onChange={() => {
+                haptic("selection");
+                setIsAllDay(!isAllDay);
+                set({
+                  ...(isAllDay ? { startTime: "12:00", endTime: "13:00" } : { startTime: "", endTime: "" }),
+                  remindMinutes: form.remindMinutes === null ? null : defaultRemindOf(!isAllDay),
+                });
+              }}
+            />
+          </div>
+          <FormRow label="시작">
+            <DateInput
+              isPill
+              value={form.startsOn}
+              required
+              aria-label="시작하는 날"
+              onKeyDown={focusNextOnEnter}
+              onChange={event => set(moveStartsOn(form, event.target.value))}
+            />
+            {!isAllDay && <TimeInput value={form.startTime} required aria-label="시작 시각" onChange={event => set(moveStartTime(form, event.target.value))} />}
+          </FormRow>
+          <FormRow label="끝">
+            <DateInput
+              isPill
+              value={form.endsOn}
+              min={form.startsOn}
+              aria-label="끝나는 날"
+              onKeyDown={focusNextOnEnter}
+              onChange={event => set({ endsOn: event.target.value })}
+            />
+            {!isAllDay && <TimeInput value={form.endTime} aria-label="끝나는 시각" onChange={event => set({ endTime: event.target.value })} />}
+          </FormRow>
+        </FormCard>
         {whenProblem && (
-          <p role="alert" className="col-span-2 text-[0.8rem] break-keep text-thread">
+          <p role="alert" className="text-[0.8rem] break-keep text-thread">
             {whenProblem}
           </p>
         )}
       </div>
-      <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
-        <input
-          type="checkbox"
-          checked={form.repeat !== null}
-          onChange={event => set({ repeat: event.target.checked ? { unit: "week", weekdays: weekdaysWith([], form.startsOn), until: null } : null })}
-          className="size-4 accent-ink"
-        />
-        반복
-      </label>
       {form.repeat && (
-        // 칸을 들여 넣으면 반으로 나눈 날짜 칸에 연도가 다 안 들어가서, 위의 시작과 끝 칸과 같은 폭으로 둔다.
-        <div className="flex flex-col gap-2.5">
-          {/* Segmented는 선택지마다 최소 폭이 있어서 넷을 넣으면 팝업 밖으로 밀려난다. 폭을 넷으로 똑같이 나눈다. */}
-          <div role="group" aria-label="반복 주기" className="grid grid-cols-4 rounded-full border border-line bg-paper p-0.5">
-            {REPEAT_UNITS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === form.repeat!.unit}
-                onClick={() => setRepeat({ unit: id, weekdays: id === "week" ? weekdaysWith([], form.startsOn) : [] })}
-                className={cx(
-                  "h-8 rounded-full text-[0.9rem] transition-colors",
-                  TAP_AREA_Y,
-                  id === form.repeat!.unit ? "bg-ink text-paper" : "text-muted hover:text-ink",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <FormField label="반복" takesFocus={touchedField === "repeat"} onRemove={() => removeField("repeat")}>
+          <Segmented
+            isWide
+            label="반복 주기"
+            options={REPEAT_UNITS}
+            value={form.repeat.unit}
+            onChange={unit => setRepeat({ unit, weekdays: unit === "week" ? weekdaysWith([], form.startsOn) : [] })}
+          />
           {form.repeat.unit === "week" && (
-            <div role="group" aria-label="반복할 요일" className="grid grid-cols-7 gap-1">
+            <div role="group" aria-label="반복할 요일" className="grid grid-cols-7 gap-1 py-0.5">
               {WEEKDAY_LABELS.map((label, weekday) => {
                 const isOn = form.repeat!.weekdays.includes(weekday);
                 // 첫 회차가 시작하는 날의 요일은 뺄 수 없다.
@@ -395,22 +390,20 @@ export const ScheduleForm = ({
               })}
             </div>
           )}
-          {form.startsOn && (
-            <p className="text-[0.8rem] break-keep text-muted">
-              {repeatLabel(form.repeat, form.startsOn)}마다 반복해요. {repeatClampNote(form.repeat, form.startsOn)}
-            </p>
-          )}
-          <Label text="반복 끝">
-            <span className={cx("grid gap-2", form.repeat.until !== null && "grid-cols-2")}>
-              <Select
-                value={form.repeat.until === null ? "" : "until"}
-                onChange={event => setRepeat({ until: event.target.value === "" ? null : addDays(form.startsOn, DEFAULT_REPEAT_DAYS) })}
-              >
-                <option value="">계속 반복</option>
-                <option value="until">날짜 정하기</option>
-              </Select>
-              {form.repeat.until !== null && (
+          <FormCard>
+            <SelectRow
+              label="반복 끝"
+              options={[
+                { id: "never", label: "계속 반복" },
+                { id: "until", label: "날짜 정하기" },
+              ]}
+              value={form.repeat.until === null ? "never" : "until"}
+              onChange={next => setRepeat({ until: next === "never" ? null : addDays(form.startsOn, DEFAULT_REPEAT_DAYS) })}
+            />
+            {form.repeat.until !== null && (
+              <FormRow label="끝나는 날">
                 <DateInput
+                  isPill
                   value={form.repeat.until}
                   min={form.startsOn}
                   required
@@ -418,90 +411,95 @@ export const ScheduleForm = ({
                   onKeyDown={focusNextOnEnter}
                   onChange={event => setRepeat({ until: event.target.value })}
                 />
-              )}
-            </span>
-          </Label>
-        </div>
-      )}
-      <Label text="알림">
-        <span className={cx("grid gap-2", isAllDay && form.remindMinutes !== null && "grid-cols-2")}>
-          <Select
-            // 종일 일정은 켜고 끄기만 고르고, 시각은 옆 칸에서 정한다.
-            value={form.remindMinutes === null ? "" : isAllDay ? "day" : form.remindMinutes}
-            onChange={event =>
-              set({
-                remindMinutes: event.target.value === "" ? null : event.target.value === "day" ? ALL_DAY_REMIND_DEFAULT : Number(event.target.value),
-              })
-            }
-          >
-            <option value="">알리지 않음</option>
-            {isAllDay ? (
-              <option value="day">그날 알림</option>
-            ) : (
-              TIMED_REMIND_OPTIONS.map(o => (
-                <option key={o.minutes} value={o.minutes}>
-                  {o.label}
-                </option>
-              ))
+              </FormRow>
             )}
-          </Select>
-          {isAllDay && form.remindMinutes !== null && (
-            <TimeInput
-              value={allDayClockOf(form.remindMinutes)}
-              required
-              aria-label="알림 시각"
-              onChange={event => event.target.value && set({ remindMinutes: allDayRemindOf(event.target.value) })}
-            />
+          </FormCard>
+          {form.startsOn && (
+            <p className="text-[0.8rem] break-keep text-muted">
+              {repeatLabel(form.repeat, form.startsOn)}마다 반복해요. {repeatClampNote(form.repeat, form.startsOn)}
+            </p>
           )}
-        </span>
-      </Label>
+        </FormField>
+      )}
       {form.remindMinutes !== null && (
-        <p className="-mt-1.5 text-[0.8rem] break-keep text-muted">
-          {form.together ? "두 사람 모두" : `${ownerName ?? "나"}만`} 받아요.
-          {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
-        </p>
-      )}
-      {form.remindMinutes !== null && isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
-        <p className="-mt-1.5 text-[0.8rem] break-keep text-thread">
-          {isReminderMuted
-            ? "설정의 알림에서 일정 알림을 꺼 둬서 나는 이 알림을 받지 않아요."
-            : "이 기기의 알림이 꺼져 있어서 이 기기로는 알림이 오지 않아요."}
-          {!isReminderMuted && (
-            <button
-              type="button"
-              onClick={() => void nativeApp.openSettings("notifications")}
-              className={cx("ml-1 font-bold underline underline-offset-2", TAP_AREA_Y)}
-            >
-              기기 알림 설정 열기
-            </button>
+        <FormField label="알림" takesFocus={touchedField === "remind"} onRemove={() => removeField("remind")}>
+          <FormCard>
+            {isAllDay ? (
+              <FormRow label="그날">
+                <TimeInput
+                  value={allDayClockOf(form.remindMinutes)}
+                  required
+                  aria-label="알림 시각"
+                  onChange={event => event.target.value && set({ remindMinutes: allDayRemindOf(event.target.value) })}
+                />
+              </FormRow>
+            ) : (
+              <SelectRow
+                label="언제"
+                options={TIMED_REMIND_OPTIONS.map(({ minutes, label }) => ({ id: String(minutes), label }))}
+                value={String(form.remindMinutes)}
+                onChange={minutes => set({ remindMinutes: Number(minutes) })}
+              />
+            )}
+          </FormCard>
+          <p className="text-[0.8rem] break-keep text-muted">
+            {form.together ? "두 사람 모두" : `${ownerName ?? "나"}만`} 받아요.
+            {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
+          </p>
+          {isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
+            <p className="text-[0.8rem] break-keep text-thread">
+              {isReminderMuted
+                ? "설정의 알림에서 일정 알림을 꺼 둬서 나는 이 알림을 받지 않아요."
+                : "이 기기의 알림이 꺼져 있어서 이 기기로는 알림이 오지 않아요."}
+              {!isReminderMuted && (
+                <button
+                  type="button"
+                  onClick={() => void nativeApp.openSettings("notifications")}
+                  className={cx("ml-1 font-bold underline underline-offset-2", TAP_AREA_Y)}
+                >
+                  기기 알림 설정 열기
+                </button>
+              )}
+            </p>
           )}
-        </p>
+        </FormField>
       )}
-      <SchedulePlacesField
-        key={placesFieldKey}
-        places={form.places}
-        onChange={places => set({ places })}
-        onPendingChange={setPendingPlace}
-        onReplant={{
-          pendingId: showOnMapMutation.isPending ? showOnMapMutation.variables : undefined,
-          run: (placeId, onDone) =>
-            showOnMapMutation.mutate(placeId, {
-              onSuccess: () => {
-                toast("지도에 다시 꽂았어요");
-                onDone();
-              },
-              onError: () => haptic("error"),
-            }),
-        }}
-      />
-      <textarea
-        value={form.memo}
-        maxLength={1000}
-        rows={3}
-        placeholder="메모"
-        onChange={event => set({ memo: event.target.value })}
-        className={cx(FIELD, "resize-none py-2.5 leading-relaxed")}
-      />
+      {isFieldOpen.places && (
+        <SchedulePlacesField
+          key={placesFieldKey}
+          places={form.places}
+          onChange={places => set({ places })}
+          isSearching={isSearchingPlace}
+          onSearchingChange={setIsSearchingPlace}
+          onPendingChange={setPendingPlace}
+          onReplant={{
+            pendingId: showOnMapMutation.isPending ? showOnMapMutation.variables : undefined,
+            run: (placeId, onDone) =>
+              showOnMapMutation.mutate(placeId, {
+                onSuccess: () => {
+                  toast("지도에 다시 꽂았어요");
+                  onDone();
+                },
+                onError: () => haptic("error"),
+              }),
+          }}
+        />
+      )}
+      {isFieldOpen.memo && (
+        <FormField label="메모">
+          <textarea
+            autoFocus={touchedField === "memo"}
+            value={form.memo}
+            maxLength={1000}
+            rows={3}
+            aria-label="메모"
+            placeholder="예약 번호나 준비물을 적어 둬요"
+            onChange={event => set({ memo: event.target.value })}
+            className={cx(FIELD, "resize-none py-2.5 leading-relaxed")}
+          />
+        </FormField>
+      )}
+      <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id])} focusId={touchedField} onAdd={openField} />
       {(isGone || isChangedByOther) && (
         <p role="status" className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
           {isGone
@@ -695,8 +693,7 @@ export const ScheduleDialog = ({
     <>
       <Modal
         label={schedule ? schedule.title : "새 일정"}
-        // 보기 화면에만 닫기 버튼을 둔다. 고치는 화면은 취소 버튼으로 닫는다.
-        title={schedule && !isEditing ? <span className="select-text">{schedule.title}</span> : undefined}
+        title={!schedule ? "새 일정" : isEditing ? "일정 수정하기" : <span className="select-text">{schedule.title}</span>}
         onClose={onClose}
         isDirty={isEditing && isDirty}
       >

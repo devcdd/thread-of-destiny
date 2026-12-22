@@ -44,7 +44,6 @@ const ScheduleFormPage = ({
           initial={initial}
           ownerName={ownerName}
           isDeleted={isDeleted}
-          hasHeading={false}
           onSaved={() => {
             // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
             setLeaveGuard(undefined);

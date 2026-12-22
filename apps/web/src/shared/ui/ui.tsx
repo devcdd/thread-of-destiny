@@ -13,26 +13,39 @@ export const cx = (...classes: (string | false | null | undefined)[]) => classes
 export const smoothScroll = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 /**
+ * FormRow 안에 놓는 날짜와 시각 칸. 보이는 높이는 36px로 두고 투명한 위아래 테두리로 누르는 자리만 44px까지 넓힌다.
+ * PC 브라우저의 달력 아이콘은 자리를 많이 차지해서, 숨긴 채 칸 전체로 넓혀 어디를 눌러도 고르는 창이 뜨게 한다
+ */
+export const PICKER_PILL =
+  "relative h-11 border-y-4 border-transparent bg-paper bg-clip-padding px-1 text-center leading-9 outline-none [&::-webkit-date-and-time-value]:text-center [&::-webkit-datetime-edit]:flex [&::-webkit-datetime-edit]:justify-center [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
+
+/**
  * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
  * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(h-12에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.
  * h-12는 글꼴 설정에 따라 바뀌는 rem이라 줄 높이도 rem으로 맞춘다.
  * 빈 칸은 iOS Safari에서 글자 없는 상자로 보여서 "날짜 고르기"를 겹쳐 둔다. PC 브라우저가 그리는 연-월-일 자리는 초점이 없는 동안 숨긴다.
- * className은 칸을 감싼 상자에 붙는다
+ * className은 칸을 감싼 상자에 붙는다. isPill이면 FormRow 오른쪽에 놓는 작은 칸으로 그린다
  */
-export const DateInput = ({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) => {
+export const DateInput = ({ className, isPill = false, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { isPill?: boolean }) => {
   const isEmpty = !props.value;
   return (
-    <span className={cx("relative block w-full min-w-0", className)}>
+    <span className={cx("relative block min-w-0", isPill ? "w-[7.25rem]" : "w-full", className)}>
       <input
         type="date"
         className={cx(
-          "peer block h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] text-ink [&::-webkit-date-and-time-value]:text-left",
+          "peer block w-full min-w-0 appearance-none rounded-xl text-ink",
+          isPill
+            ? PICKER_PILL
+            : "h-12 border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] [&::-webkit-date-and-time-value]:text-left",
           isEmpty && "[&:not(:focus)]:text-transparent",
         )}
         {...props}
       />
       {isEmpty && (
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted peer-focus:hidden">
+        <span
+          aria-hidden
+          className={cx("pointer-events-none absolute inset-y-0 flex items-center text-muted peer-focus:hidden", isPill ? "inset-x-0 justify-center" : "left-4")}
+        >
           날짜 고르기
         </span>
       )}
@@ -90,14 +103,20 @@ export const Segmented = <T extends string>({
   options,
   value,
   onChange,
+  label,
+  isWide = false,
 }: {
   /** badge는 이름 옆에 붙는 숫자. 0이면 붙이지 않는다 */
   options: { id: T; label: string; badge?: number }[];
   value: T;
   onChange: (value: T) => void;
+  /** 무엇을 고르는지 스크린 리더에 알려 준다 */
+  label?: string;
+  /** 칸 폭을 다 쓰고 선택지를 똑같은 폭으로 나눈다 */
+  isWide?: boolean;
 }) => (
   // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
-  <div className="inline-flex max-w-full self-start rounded-full border border-line bg-paper p-0.5">
+  <div role="group" aria-label={label} className={cx("max-w-full rounded-full border border-line bg-paper p-0.5", isWide ? "flex w-full" : "inline-flex self-start")}>
     {options.map(({ id, label, badge = 0 }) => (
       <button
         key={id}
@@ -107,7 +126,8 @@ export const Segmented = <T extends string>({
         // 좁은 화면에서는 최소 폭을 풀어 글자 폭만큼만 차지한다. 80px씩 고집하면 팝업처럼 좁은 칸에서 버튼이 밖으로 밀려난다.
         // 버튼에 truncate를 걸면 넓힌 누르는 자리까지 잘려서 글자에만 건다.
         className={cx(
-          "flex h-8 min-w-20 items-center justify-center rounded-full px-3 text-[0.9rem] transition-colors max-[400px]:min-w-0",
+          "flex h-8 items-center justify-center rounded-full text-[0.9rem] transition-colors",
+          isWide ? "min-w-0 flex-1 px-1.5" : "min-w-20 px-3 max-[400px]:min-w-0",
           TAP_AREA_Y,
           id === value ? "bg-ink text-paper" : "text-muted hover:text-ink",
         )}
