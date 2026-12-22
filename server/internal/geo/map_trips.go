@@ -265,6 +265,8 @@ type mapState struct {
 	MeetBoostSeconds int `json:"meetBoostSeconds"`
 	// 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서다.
 	Flags []MapFlag `json:"flags"`
+	// 색을 따로 고르지 않은 깃발을 칠할 규칙별 색
+	FlagColors flagColors `json:"flagColors"`
 	// 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다.
 	PartnerLive *liveLocation `json:"partnerLive"`
 }
@@ -328,6 +330,9 @@ func (a *Service) MapStateOf(ctx context.Context, q core.Reader, u core.User) (m
 		return state, err
 	}
 	if state.Flags, err = MapFlagsOf(ctx, q, u); err != nil {
+		return state, err
+	}
+	if state.FlagColors, err = flagColorsOf(ctx, q, u); err != nil {
 		return state, err
 	}
 	if state.PartnerLive, err = partnerLiveOf(ctx, q, u, now); err != nil {

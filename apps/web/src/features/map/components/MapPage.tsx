@@ -20,8 +20,9 @@ import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queri
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
-import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagColor, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
+import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
+import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
 import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
@@ -42,7 +43,8 @@ import { LEGACY_FLAG_PIN, NativeMapLayer, RAISED_LAYER, SPOT_LAYER } from "./Nat
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { EyeIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
+import { FlagColorSettings } from "./FlagColorSettings";
+import { EyeIcon, FlagGearIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
@@ -753,8 +755,7 @@ export const MapPage = ({
   useEffect(() => {
     if (opensTravel) setLayers(previous => (previous.travel ? previous : { ...previous, travel: true }));
   }, [opensTravel, setLayers]);
-  // 깃발을 꽂을 때 마지막으로 고른 색. 꽂은 뒤 카드에서 바꾼 색은 상대 깃발에도 쓰여서 세지 않는다.
-  const [plantColor, setPlantColor] = useFlagColor();
+  const [isFlagColorsOpen, setFlagColorsOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   // 검색에서 고르거나 지도를 길게 눌러 고른 곳. 고르면 그 자리에 무엇을 더할지 고르는 팝업을 띄운다.
@@ -1055,7 +1056,6 @@ export const MapPage = ({
 
   const plant = async (flag: TPlantFlag) => {
     const next = await plantFlagMutation.mutateAsync(flag);
-    setPlantColor(flag.color);
     setSearchPicked(undefined);
     setSpot(undefined);
     const planted = plantedFlagOf(next);
@@ -1141,11 +1141,9 @@ export const MapPage = ({
     }
   };
 
-  /** 깃발이 없는 자리는 첫 음식을 추가한 사람, 음식도 없으면 첫 일정을 등록한 사람의 색으로 그린다 */
-  const placeColor = (place: IMapPlace) => {
-    const isMine = place.flag ? place.flag.mine : (place.foods[0] ?? place.schedules[0])?.authorId === me.user.id;
-    return place.flag?.color || (isMine ? colors.mine : colors.partner);
-  };
+  const flagColors = flagColorsOf(mapState?.flagColors, colors);
+  const autoColorOf = (place: IMapPlace) => flagColors[flagColorRuleOf(place, me.user.id, me.today)];
+  const placeColor = (place: IMapPlace) => place.flag?.color || autoColorOf(place);
   // 깃발을 켰으면 깃발이 꽂힌 자리를, 먹도감을 켰으면 음식이 붙은 자리를 보여 준다. 보이는 자리는 붙은 것을 다 단 채로 그린다.
   const visiblePlaces = useMemo(
     () =>
@@ -1716,6 +1714,11 @@ export const MapPage = ({
             near={myPosition}
             nearStatus={positionStatus}
             onAskNear={() => void requestPosition()}
+            trailing={
+              <DoodleButton label="깃발 색 정하기" aria-haspopup="dialog" onClick={() => setFlagColorsOpen(true)} className="size-10! shrink-0">
+                <FlagGearIcon className="size-7" />
+              </DoodleButton>
+            }
           >
             <MapLayerChips
               layers={shown}
@@ -1834,6 +1837,7 @@ export const MapPage = ({
             key={pickKey(picked)}
             place={selectedPlace}
             color={placeColor(selectedPlace)}
+            autoColor={autoColorOf(selectedPlace)}
             today={me.today}
             onColor={recolor}
             onRename={rename}
@@ -2110,8 +2114,7 @@ export const MapPage = ({
           places={places}
           pulledPlaces={pulledPlaces}
           colorOf={placeColor}
-          myColor={colors.mine}
-          plantColor={plantColor}
+          autoColorOf={autoColorOf}
           onPlant={plant}
           onAddFood={place => {
             setSearchPicked(undefined);
@@ -2163,6 +2166,9 @@ export const MapPage = ({
             </Button>
           </div>
         </Modal>
+      )}
+      {isFlagColorsOpen && (
+        <FlagColorSettings saved={mapState?.flagColors} people={colors} myName={me.user.nickname} partnerName={me.partner?.nickname} onClose={() => setFlagColorsOpen(false)} />
       )}
       {isRegistering && (
         <Modal label="내 위치 등록" title="내 위치" onClose={() => setRegistering(false)}>

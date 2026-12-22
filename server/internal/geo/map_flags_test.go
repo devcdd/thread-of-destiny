@@ -120,7 +120,7 @@ func TestMapFlags(t *testing.T) {
 		t.Fatalf("다른 커플이 깃발 색을 바꿨다: %d", code)
 	}
 	if code, state = flagRequest(t, a, me, http.MethodPut, flag.ID, `{"color":""}`); code != http.StatusOK || state.Flags[0].Color != "" {
-		t.Fatalf("빈 색이면 꽂은 사람 색으로 되돌려야 한다: %d %+v", code, state.Flags)
+		t.Fatalf("빈 색이면 깃발 색 규칙을 따르게 되돌려야 한다: %d %+v", code, state.Flags)
 	}
 
 	if code, state = flagRequest(t, a, partner, http.MethodPatch, flag.ID, `{"name":"  우리 첫 데이트 "}`); code != http.StatusOK || state.Flags[0].Name != "우리 첫 데이트" {

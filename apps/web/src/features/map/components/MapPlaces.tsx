@@ -3,7 +3,6 @@ import { useDismiss } from "@/shared/hooks/useDismiss";
 import { createPortal } from "react-dom";
 import { FLAG_MARKS, type TFlagMark, type TPlantFlag } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
-import { PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
@@ -11,6 +10,7 @@ import { autoVisitedBy, isPlaceDone, placeAddress, placeAt, placeName, placeOf, 
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
+import { FlagSwatches } from "./FlagSwatches";
 import { FLAG_MARK_ICONS, PlaceMark, placeIconsOf, PULLED_FLAG, PULLED_RING, TailMark } from "./mapMarkers";
 import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
@@ -316,21 +316,6 @@ const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.sc
 const linkedKinds = (place: IMapPlace) =>
   [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
 
-/** 색 하나를 고르는 동그라미. 보이는 동그라미보다 누르는 자리를 크게 둔다 */
-const ColorSwatch = ({ hex, label, isChecked, disabled, onPick, className }: { hex: string; label: string; isChecked: boolean; disabled?: boolean; onPick: () => void; className: string }) => (
-  <button
-    type="button"
-    role="radio"
-    aria-checked={isChecked}
-    aria-label={label}
-    disabled={disabled}
-    onClick={onPick}
-    className={cx("flex items-center justify-center rounded-full transition-transform active:scale-90", className)}
-  >
-    <span className={cx("size-7 rounded-full", isChecked && "ring-2 ring-ink ring-offset-2 ring-offset-card")} style={{ background: hex }} />
-  </button>
-);
-
 // 작은 카드와 깃발 색 팝오버, 고치기 팝업이 같이 쓰는 저장 흐름. 실패하면 이유를 남긴다.
 const useSaving = () => {
   const [isBusy, setIsBusy] = useState(false);
@@ -353,10 +338,12 @@ const useSaving = () => {
 
 interface IPlaceCardProps {
   place: IMapPlace;
-  /** 지금 그려지는 색. 고른 색이 없으면 꽂은 사람의 색이다 */
+  /** 지금 그려지는 색 */
   color: string;
+  /** 색을 따로 고르지 않았을 때 깃발 색 규칙대로 칠할 색 */
+  autoColor: string;
   today: string;
-  /** 아래 넷은 실패하면 던져서 카드가 이유를 보여 주게 한다 */
+  /** 아래 넷은 실패하면 던져서 카드가 이유를 보여 주게 한다. color가 빈 문자열이면 깃발 색 규칙을 따른다 */
   onColor: (place: IMapPlace, color: string) => Promise<void>;
   onRename: (place: IMapPlace, name: string) => Promise<void>;
   /** 빈 문자열이면 메모를 지운다 */
@@ -384,7 +371,7 @@ export const PLACE_CARD_MAX_REM = 19;
  * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
-  const { place, color, onColor, onClose, onFocus, isWide = false } = props;
+  const { place, color, autoColor, onColor, onClose, onFocus, isWide = false } = props;
   const memo = place.flag?.memo?.trim();
   const [isEditing, setEditing] = useState(false);
   const [isColorOpen, setColorOpen] = useState(false);
@@ -411,26 +398,18 @@ export const PlaceCard = (props: IPlaceCardProps) => {
           {isColorOpen && (
             // 카드 위로 넘쳐 나와서 카드의 data-map-block 사각형에 들지 않는다. 따로 달아야 앱 지도가 이 자리의 터치를 가져가지 않는다.
             <div data-map-block className="absolute bottom-full left-0 mb-2 w-max rounded-2xl bg-card p-1.5 shadow-[0_4px_16px_rgb(0_0_0/0.25)]">
-              <div role="radiogroup" aria-label="깃발 색" className="grid grid-cols-4">
-                {PALETTE.map(swatch => (
-                  <ColorSwatch
-                    key={swatch}
-                    hex={swatch}
-                    label={PALETTE_NAMES[swatch] ?? swatch}
-                    isChecked={swatch === color}
-                    disabled={isBusy}
-                    onPick={() => {
-                      if (swatch === color) return;
-                      void run(async () => {
-                        await onColor(place, swatch);
-                        setColorOpen(false);
-                      });
-                    }}
-                    className="size-11"
-                  />
-                ))}
-              </div>
-              {error && <p className="mt-1 w-[10rem] px-1 text-[0.8rem] leading-snug text-thread">{error}</p>}
+              <FlagSwatches
+                value={place.flag?.color ?? ""}
+                auto={{ hex: autoColor, label: "자동" }}
+                disabled={isBusy}
+                onPick={next =>
+                  void run(async () => {
+                    await onColor(place, next);
+                    setColorOpen(false);
+                  })
+                }
+              />
+              {error && <p className="mt-1 w-[13rem] px-1 text-[0.8rem] leading-snug text-thread">{error}</p>}
             </div>
           )}
         </div>
@@ -507,7 +486,7 @@ const FlagMarkButtons = ({
 );
 
 /** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
-const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
+const PlaceEditor = ({ place, color, autoColor, today, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
   const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
@@ -656,21 +635,7 @@ const PlaceEditor = ({ place, color, today, onColor, onRename, onMemo, onMarks, 
         />
         {autoVisited && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">{AUTO_VISITED_HINTS[autoVisited]}</p>}
         {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
-        <div role="radiogroup" aria-label="깃발 색" className="mt-2 grid grid-cols-8">
-          {PALETTE.map(swatch => (
-            <ColorSwatch
-              key={swatch}
-              hex={swatch}
-              label={PALETTE_NAMES[swatch] ?? swatch}
-              isChecked={swatch === color}
-              disabled={isBusy}
-              onPick={() => {
-                if (swatch !== color) void run(() => onColor(place, swatch));
-              }}
-              className="h-11 w-full"
-            />
-          ))}
-        </div>
+        <FlagSwatches value={flag?.color ?? ""} auto={{ hex: autoColor, label: "자동" }} disabled={isBusy} onPick={next => void run(() => onColor(place, next))} className="mt-2" />
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
           <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 추가하기" : "이미 먹도감에 추가한 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
@@ -725,10 +690,8 @@ interface IPlaceDialogProps {
   /** 지도에서 뽑아 둔 것만 있는 자리 */
   pulledPlaces: IMapPlace[];
   colorOf: (place: IMapPlace) => string;
-  /** 내 색. 꽂을 때 색을 고르지 않으면 이 색을 따른다 */
-  myColor: string;
-  /** 꽂을 때 처음 골라 둘 색. 빈 문자열이면 내 색이다 */
-  plantColor: string;
+  /** 색을 따로 고르지 않은 자리에 깃발 색 규칙대로 칠할 색 */
+  autoColorOf: (place: IMapPlace) => string;
   /** 깃발을 꽂는다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
   onPlant: (flag: TPlantFlag) => Promise<void>;
   /** 고른 장소를 채운 먹도감 창을 연다 */
@@ -751,10 +714,11 @@ interface IPlaceDialogProps {
  * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다.
  * 이미 등록한 곳이면 그 자리로 가는 줄을, 뽑아 둔 곳이면 다시 꽂는 줄을 위에 둔다
  */
-export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor, onPlant, onAddFood, onAddBucket, onShow, onReplant, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
+export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
-  const [color, setColor] = useState(plantColor);
+  // 비워 두면 깃발 색 규칙을 따른다.
+  const [color, setColor] = useState("");
   const [flagMemo, setFlagMemo] = useState("");
   const [marks, setMarks] = useState<TFlagMark[]>([]);
   const [isBusy, setIsBusy] = useState(false);
@@ -774,15 +738,21 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
   };
   const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim(), marks }));
 
+  const found = placeAt(picked, places, pulledPlaces);
+  const here = found?.isPulled ? undefined : found;
+
   if (isPlanting) {
-    // 내 색은 비워 보내야 나중에 내 색을 바꿔도 깃발이 따라 바뀐다. 팔레트에 같은 색이 있으면 한 번만 보인다.
-    const swatches = [{ value: "", hex: myColor, label: "내 색" }, ...PALETTE.filter(hex => hex !== myColor).map(hex => ({ value: hex, hex, label: PALETTE_NAMES[hex] }))];
+    // 이 자리에 먹도감 음식이나 일정이 이미 있으면 꽂은 뒤에 한자리로 묶여서, 자동 색도 묶인 모습으로 고른다.
+    const autoColor = autoColorOf({
+      ...(here ?? { key: "", lat: picked.lat, lng: picked.lng, foods: [], schedules: [], buckets: [] }),
+      flag: { id: "", name, address: picked.address, lat: picked.lat, lng: picked.lng, mine: true, marks },
+    });
     return (
       <Modal
         label="깃발 꽂기"
         title="깃발 꽂기"
         dismissible={false}
-        isDirty={name.trim() !== picked.label.slice(0, FLAG_NAME_MAX).trim() || flagMemo.trim() !== "" || marks.length > 0 || color !== plantColor}
+        isDirty={name.trim() !== picked.label.slice(0, FLAG_NAME_MAX).trim() || flagMemo.trim() !== "" || marks.length > 0 || color !== ""}
         onClose={onClose}
       >
         <form
@@ -825,22 +795,9 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
           <FlagMarkButtons marks={marks} disabled={isBusy} onToggle={mark => setMarks(toggledMarks(marks, mark))} className="mt-1" />
           <p className="mt-4 flex items-center gap-1.5 text-[0.85rem] text-muted">
             깃발 색
-            <FlagIcon color={color || myColor} className="size-5" />
+            <FlagIcon color={color || autoColor} className="size-5" />
           </p>
-          {/* 동그라미는 작아도 칸을 빈틈없이 붙여 깔아서 손가락 너비만큼 누를 자리를 준다. */}
-          <div role="radiogroup" aria-label="깃발 색" className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))]">
-            {swatches.map(swatch => (
-              <ColorSwatch
-                key={swatch.value || "mine"}
-                hex={swatch.hex}
-                label={swatch.label ?? swatch.hex}
-                isChecked={swatch.value === color}
-                disabled={isBusy}
-                onPick={() => setColor(swatch.value)}
-                className="h-11 w-full"
-              />
-            ))}
-          </div>
+          <FlagSwatches value={color} auto={{ hex: autoColor, label: "자동" }} disabled={isBusy} onPick={setColor} className="mt-1" />
           {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <Button
@@ -862,8 +819,6 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, myColor, plantColor
   }
 
   // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
-  const found = placeAt(picked, places, pulledPlaces);
-  const here = found?.isPulled ? undefined : found;
   const pulled = found?.isPulled ? found : undefined;
   // 뽑아 둔 깃발은 다시 꽂기로 띄워서, 같은 깃발을 이름부터 다시 적어 꽂는 길은 뺀다.
   const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !found?.flag : kind === "food" ? !here?.foods.length : true));

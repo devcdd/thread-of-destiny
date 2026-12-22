@@ -55,9 +55,16 @@ export interface IMapState {
   meetBoostSeconds?: number;
   /** 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서이고 예전 서버는 보내지 않는다 */
   flags?: IMapFlag[];
+  /** 색을 따로 고르지 않은 깃발을 칠할 규칙별 색. 고르지 않은 규칙은 빈 문자열이고 예전 서버는 보내지 않는다 */
+  flagColors?: IFlagColors;
   /** 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다. 켠 동안에는 변경 스트림으로 바로 바뀐다(changes.ts) */
   partnerLive?: ILiveLocation | null;
 }
+
+/** 깃발 색을 정하는 규칙. 내가 꽂은 깃발, 상대가 꽂은 깃발, 다녀온 곳, 여러 번 방문한 곳이다 */
+export type TFlagColorRule = "mine" | "partner" | "visited" | "revisited";
+
+export type IFlagColors = Record<TFlagColorRule, string>;
 
 /** 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다 */
 export interface IMapFlag {
@@ -70,7 +77,7 @@ export interface IMapFlag {
   lng: number;
   /** 내가 꽂은 것인지 */
   mine: boolean;
-  /** 깃발을 눌러 고른 색(#rrggbb). 고르지 않았으면 빈 문자열이고 꽂은 사람의 색으로 그린다. 예전 서버는 보내지 않는다 */
+  /** 깃발을 눌러 고른 색(#rrggbb). 고르지 않았으면 빈 문자열이고 깃발 색 규칙(flagColors)대로 그린다. 예전 서버는 보내지 않는다 */
   color?: string;
   /** 두 사람이 남긴 메모. 없으면 빈 문자열이고 예전 서버는 보내지 않는다 */
   memo?: string;
@@ -124,10 +131,15 @@ export type TPlantFlag = Pick<IMapFlag, "name" | "address" | "lat" | "lng"> & { 
 /** 깃발을 꽂은 답. flagId는 꽂았거나 다시 띄운 깃발이고 예전 서버는 보내지 않는다 */
 export type TPlantedFlag = IMapState & { flagId?: string };
 
-/** 깃발을 꽂는다. color가 비었으면 꽂은 사람의 색을 따른다. 뽑아 둔 깃발 자리면 서버가 새로 꽂지 않고 그 깃발을 다시 띄운다 */
+/** 깃발을 꽂는다. color가 비었으면 깃발 색 규칙을 따른다. 뽑아 둔 깃발 자리면 서버가 새로 꽂지 않고 그 깃발을 다시 띄운다 */
 export const plantFlag = (flag: TPlantFlag) =>
   request<TPlantedFlag>("/api/map/flags", { method: "POST", body: JSON.stringify(flag) });
-/** 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */
+
+/** 깃발 색 규칙 하나의 색을 바꾼다. 빈 문자열이면 기본 색으로 되돌린다. 두 사람 지도에 같이 바뀐다 */
+export const setFlagRuleColor = (rule: TFlagColorRule, color: string) =>
+  request<IMapState>("/api/map/flag-colors", { method: "PUT", body: JSON.stringify({ rule, color }) });
+
+/** 깃발 색을 바꾼다. 빈 문자열이면 깃발 색 규칙을 따르게 되돌린다. 상대가 꽂은 것도 바꿀 수 있다 */
 export const setFlagColor = (id: string, color: string) =>
   request<IMapState>(`/api/map/flags/${id}/color`, { method: "PUT", body: JSON.stringify({ color }) });
 

@@ -16,12 +16,24 @@ export const SneakerIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
-/** 지도에 꽂는 깃발. 천은 꽂은 사람의 색으로 칠한다 */
+/** 지도에 꽂는 깃발. 천은 깃발 색으로 칠한다 */
 export const FlagIcon = ({ className, color = "#e8695a" }: { className?: string; color?: string }) => (
   <Doodle className={className}>
     <path d="M13.2 9.4c4.6-2.6 8.6 1.4 13.4-.2 3.2-1 6.2-1.8 9.6-.6-.4 5.2-.4 10.2 0 15.4-3.4-1.2-6.4-.4-9.6.6-4.8 1.6-8.8-2.4-13.4.2Z" fill={color} />
     <path d="M13 6.4v36.4" strokeWidth={3} />
     <path d="M7.6 43h10.8" />
+  </Doodle>
+);
+
+/** 지도 검색창 오른쪽의 깃발 색 정하기 버튼. 깃발 오른쪽 아래에 톱니바퀴를 겹쳐 그린다 */
+export const FlagGearIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M11.2 8.4c4.4-2.4 8.2 1.4 12.8-.2 3-1 6-1.8 9.2-.6-.4 5-.4 9.8 0 14.8-3.2-1.2-6.2-.4-9.2.6-4.6 1.6-8.4-2.2-12.8.2Z" fill="#e8695a" />
+    <path d="M11 5.4v35.4" strokeWidth={3} />
+    <path d="M6 41h10" />
+    <path d="M33 23.6v18.8M23.6 33h18.8M26.4 26.4l13.2 13.2M39.6 26.4 26.4 39.6" strokeWidth={5} />
+    <circle cx="33" cy="33" r="7" fill="#f6cf5f" />
+    <circle cx="33" cy="33" r="2.2" fill="#fffdf8" strokeWidth={2} />
   </Doodle>
 );
 

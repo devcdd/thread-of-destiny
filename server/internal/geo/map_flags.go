@@ -43,7 +43,7 @@ type MapFlag struct {
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
 	Mine    bool    `json:"mine"`
-	// 깃발을 눌러 고른 색. 고르지 않았으면 빈 문자열이고 화면이 꽂은 사람의 색으로 그린다.
+	// 깃발을 눌러 고른 색. 고르지 않았으면 빈 문자열이고 화면이 깃발 색 규칙(flagColors)대로 그린다.
 	Color string `json:"color"`
 	// 두 사람이 남긴 메모. 없으면 빈 문자열이다.
 	Memo string `json:"memo"`
@@ -126,7 +126,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 		Address string  `json:"address"`
 		Lat     float64 `json:"lat"`
 		Lng     float64 `json:"lng"`
-		// 비었거나 없으면 꽂은 사람의 색을 따른다.
+		// 비었거나 없으면 깃발 색 규칙을 따른다.
 		Color string   `json:"color"`
 		Memo  string   `json:"memo"`
 		Marks []string `json:"marks"`
@@ -206,7 +206,7 @@ func (a *Service) HandleRenameFlag(w http.ResponseWriter, r *http.Request) error
 
 const flagColorError = "색이 올바르지 않아요"
 
-// cleanFlagColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 꽂은 사람의 색을 따른다는 뜻이라 그대로 받는다.
+// cleanFlagColor는 #rrggbb를 소문자로 맞춘다. 빈 문자열은 깃발 색 규칙을 따른다는 뜻이라 그대로 받는다.
 func cleanFlagColor(raw string) (string, bool) {
 	color := strings.ToLower(strings.TrimSpace(raw))
 	return color, color == "" || core.HexColor.MatchString(color)
@@ -273,7 +273,7 @@ func (a *Service) HandleMarkFlag(w http.ResponseWriter, r *http.Request) error {
 	return a.updateFlag(w, r, `marks = $3`, marks)
 }
 
-// PUT /api/map/flags/{id}/color — 깃발 색을 바꾼다. 빈 문자열이면 꽂은 사람의 색으로 되돌린다. 상대가 꽂은 것도 바꿀 수 있다.
+// PUT /api/map/flags/{id}/color — 깃발 색을 바꾼다. 빈 문자열이면 깃발 색 규칙을 따르게 되돌린다. 상대가 꽂은 것도 바꿀 수 있다.
 func (a *Service) HandleColorFlag(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Color string `json:"color"`

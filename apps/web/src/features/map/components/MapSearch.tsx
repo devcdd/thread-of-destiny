@@ -108,6 +108,8 @@ export interface IMapSearchProps {
   near: ILatLng | undefined;
   nearStatus: TPositionStatus;
   onAskNear: () => void;
+  /** 검색창 오른쪽에 붙이는 버튼. 검색 화면을 열면 숨긴다 */
+  trailing?: ReactNode;
   /** 검색창 아래에 붙이는 줄. 검색 화면을 열면 가려서 숨긴다 */
   children?: ReactNode;
 }
@@ -116,7 +118,7 @@ export interface IMapSearchProps {
  * 지도 맨 위의 검색창. 누르면 그 자리에 둔 채 아래로 검색 화면을 깔고, 최근에 찾은 말과 등록한 곳을 보여 준다.
  * 서버가 사람마다 찾는 횟수를 막아서 입력할 때마다 찾지 않고 Enter나 돋보기 버튼으로 찾는다. 그 전에는 등록한 곳 중 맞는 것만 추려 보여 준다
  */
-export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, pulledPlaces, colorOf, onShow, onToggleVisited, isMarking, onPick, onBack, near, nearStatus, onAskNear, children }: IMapSearchProps) => {
+export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, inputRef, barRef, places, pulledPlaces, colorOf, onShow, onToggleVisited, isMarking, onPick, onBack, near, nearStatus, onAskNear, trailing, children }: IMapSearchProps) => {
   const recent = useRecentPlaceSearches();
   const { results, searched, isBusy, error, hasNear, search, clear } = usePlaceSearch({ near, onSearched: recent.remember });
   const listRef = useRef<HTMLDivElement>(null);
@@ -216,6 +218,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
               </span>
             )}
           </div>
+          {!isOpen && trailing}
         </div>
         {!isOpen && children}
       </div>

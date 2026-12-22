@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
+import { FLAG_PALETTE, inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
 
 describe("SHELL_COLORS", () => {
   it("앱에 보내는 색이 index.css와 같다", () => {
@@ -37,5 +37,5 @@ describe("onColorOf", () => {
 });
 
 describe("PALETTE_NAMES", () => {
-  it("팔레트 색마다 이름이 있다", () => PALETTE.forEach(color => expect(PALETTE_NAMES[color]).toBeTruthy()));
+  it("팔레트 색마다 이름이 있다", () => FLAG_PALETTE.forEach(color => expect(PALETTE_NAMES[color]).toBeTruthy()));
 });

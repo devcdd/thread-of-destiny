@@ -1,6 +1,7 @@
 import type { IBucketLink } from "@/features/bucket/api";
 import type { IFoodItem } from "@/features/foods/api";
 import type { ISchedule } from "@/features/calendar/api";
+import { pastSpansOf } from "@/features/calendar/scheduleTime";
 import type { ILatLng, IPlace } from "@/shared/api/types";
 import { FLAG_MARKS, type IMapFlag, type TFlagMark, type TPlantedFlag } from "./api";
 
@@ -127,6 +128,25 @@ export const autoVisitedBy = (place: IMapPlace): TAutoVisited | undefined => {
 
 /** 갔던 곳으로 표시했거나 autoVisitedBy가 까닭을 대는 자리 */
 export const isPlaceDone = (place: IMapPlace) => Boolean(place.flag?.marks?.includes("visited")) || autoVisitedBy(place) !== undefined;
+
+/**
+ * 다녀온 자리(isPlaceDone) 가운데 두 번 이상 간 자리. 같이 먹은 날과 지난 함께하는 일정으로 센다.
+ * 여행 중에 먹은 음식처럼 날짜가 겹치는 기록은 한 번 간 것으로 친다
+ */
+export const isPlaceRevisited = (place: IMapPlace, today: string) => {
+  if (!isPlaceDone(place)) return false;
+  const visits = [
+    ...place.foods.flatMap(({ eatenOn }) => (eatenOn === null ? [] : [{ from: eatenOn, to: eatenOn }])),
+    ...place.schedules.filter(schedule => schedule.together).flatMap(schedule => pastSpansOf(schedule, today)),
+  ].sort((a, b) => a.from.localeCompare(b.from));
+  let count = 0;
+  let lastDay = "";
+  for (const { from, to } of visits) {
+    if (from > lastDay) count += 1;
+    if (to > lastDay) lastDay = to;
+  }
+  return count >= 2;
+};
 
 /** 깃발에 단 표시에, 다녀온 자리면 visited를 더한 것. 마커 배지와 깃발 거르기가 깃발의 marks 대신 이것을 본다 */
 export const shownMarksOf = (place: IMapPlace): TFlagMark[] => {

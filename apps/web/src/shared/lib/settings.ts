@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PALETTE, SHELL_COLORS } from "./colors";
+import { SHELL_COLORS } from "./colors";
 import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSize } from "./fonts";
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
@@ -35,7 +35,6 @@ const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
 // 일정은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
 const MAP_SCHEDULE_LAYER_KEY = "tod.mapScheduleLayer";
-const FLAG_COLOR_KEY = "tod.flagColor";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
 const LIVE_SHARE_KEY = "tod.liveShareWhileMap";
@@ -144,16 +143,6 @@ export const useRecentPlaceSearches = () => {
   const remember = (text: string) => setSearches(previous => [text, ...previous.filter(other => other !== text)].slice(0, RECENT_SEARCHES_MAX));
   const forget = (text: string) => setSearches(previous => previous.filter(other => other !== text));
   return { searches, remember, forget, clear: () => setSearches([]) };
-};
-
-/** 깃발을 꽂을 때 마지막으로 고른 색. 빈 문자열이면 꽂은 사람의 색을 따른다. 팔레트에서 빠진 색이 남아 있으면 버린다 */
-export const useFlagColor = () => {
-  const [color, setColor] = useState(() => {
-    const saved = read(FLAG_COLOR_KEY) ?? "";
-    return PALETTE.includes(saved) ? saved : "";
-  });
-  useEffect(() => write(FLAG_COLOR_KEY, color), [color]);
-  return [color, setColor] as const;
 };
 
 export type TPokeStyle ="cheek" | "mochi" | "heart";

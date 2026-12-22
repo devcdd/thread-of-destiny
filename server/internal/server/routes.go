@@ -168,6 +168,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/map/live", a.RequireCouple(a.Geo.HandleShareLive))
 	handle("DELETE /api/map/live", a.RequireCouple(a.Touches(a.Geo.HandleStopLive, core.AreaMap)))
 	handle("POST /api/map/flags", a.RequireCouple(a.Touches(a.Geo.HandlePlantFlag, core.AreaMap, core.AreaBucket)))
+	handle("PUT /api/map/flag-colors", a.RequireCouple(a.Touches(a.Geo.HandleSetFlagColors, core.AreaMap)))
 	handle("PUT /api/map/flags/{id}/color", a.RequireCouple(a.Touches(a.Geo.HandleColorFlag, core.AreaMap)))
 	handle("PUT /api/map/flags/{id}/name", a.RequireCouple(a.Touches(a.Geo.HandleRenameFlag, core.AreaMap, core.AreaBucket)))
 	handle("PUT /api/map/flags/{id}/memo", a.RequireCouple(a.Touches(a.Geo.HandleMemoFlag, core.AreaMap)))

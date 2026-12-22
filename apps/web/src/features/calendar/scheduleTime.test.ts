@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dayTimeLabel, isScheduleOver } from "./scheduleTime";
+import type { IScheduleRepeat } from "./api";
+import { dayTimeLabel, isScheduleOver, pastSpansOf } from "./scheduleTime";
 
 describe("isScheduleOver", () => {
   const today = "2026-12-22";
@@ -14,6 +15,29 @@ describe("isScheduleOver", () => {
     expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: null } }, today)).toBe(false);
     expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: "2026-12-28" } }, today)).toBe(false);
     expect(isScheduleOver({ endsOn: "2026-11-02", repeat: { ...weekly, weekdays: [1], until: "2026-12-14" } }, today)).toBe(true);
+  });
+});
+
+describe("pastSpansOf", () => {
+  const today = "2026-12-22";
+  const starts = (startsOn: string, endsOn = startsOn, repeat?: IScheduleRepeat) =>
+    pastSpansOf({ startsOn, endsOn, repeat: repeat && { ...repeat, startsOn, endsOn } }, today).map(({ from }) => from);
+
+  it("한 번뿐인 일정은 끝난 뒤에만 준다", () => {
+    expect(starts("2026-12-20", "2026-12-21")).toEqual(["2026-12-20"]);
+    expect(starts("2026-12-21", "2026-12-22")).toEqual([]);
+  });
+
+  it("반복하는 일정은 끝난 회차를 두 번째까지 준다", () => {
+    const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
+    expect(starts("2026-12-01", "2026-12-01", every("day"))).toEqual(["2026-12-01", "2026-12-02"]);
+    // 2026-12-01은 화요일이다.
+    expect(starts("2026-12-01", "2026-12-01", every("week", [2, 4]))).toEqual(["2026-12-01", "2026-12-03"]);
+    expect(starts("2026-12-01", "2026-12-01", every("week", [2]))).toEqual(["2026-12-01", "2026-12-08"]);
+    expect(starts("2026-10-31", "2026-10-31", every("month"))).toEqual(["2026-10-31", "2026-11-30"]);
+    expect(starts("2024-02-29", "2024-02-29", every("year"))).toEqual(["2024-02-29", "2025-02-28"]);
+    expect(starts("2026-12-15", "2026-12-15", every("week", [2]))).toEqual(["2026-12-15"]);
+    expect(starts("2026-12-01", "2026-12-01", every("week", [2], "2026-12-07"))).toEqual(["2026-12-01"]);
   });
 });
 

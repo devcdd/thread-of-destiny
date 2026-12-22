@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { IMapFlag } from "./api";
+import type { IMapFlag, TFlagMark } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -149,6 +149,31 @@ describe("isPlaceDone", () => {
     expect(shownMarksOf(checked!)).toEqual(["visited", "star"]);
     expect(isPlaceDone(open!)).toBe(false);
     expect(isPlaceDone(viaFood!)).toBe(true);
+  });
+});
+
+describe("isPlaceRevisited", () => {
+  const today = "2026-12-22";
+  const at = [37.5665, 126.978] as const;
+  const past = (id: string, startsOn: string, endsOn = startsOn, extra: Partial<TPlacedSchedule> = {}) => ({ ...schedule(id, ...at), startsOn, endsOn, ...extra });
+  const isRevisited = (marks: TFlagMark[], foods: TPlacedFood[], schedules: TPlacedSchedule[]) =>
+    isPlaceRevisited(groupMapPlaces([flag("f1", ...at, { marks })], foods, schedules)[0]!, today);
+
+  it("서로 다른 날에 같이 먹었거나 함께하는 일정이 지났으면 여러 번 간 자리다", () => {
+    expect(isRevisited([], [food("스시", ...at, { eatenOn: "2026-12-01" }), food("우동", ...at, { eatenOn: "2026-12-08" })], [])).toBe(true);
+    expect(isRevisited([], [food("스시", ...at, { eatenOn: "2026-12-01" })], [past("저녁", "2026-12-08")])).toBe(true);
+    expect(isRevisited(["visited"], [], [past("전시", "2026-12-01"), past("공연", "2026-12-08")])).toBe(true);
+  });
+
+  it("같은 날이거나 한 여행 안의 기록은 한 번 간 것으로 친다", () => {
+    expect(isRevisited([], [food("스시", ...at, { eatenOn: "2026-12-01" }), food("우동", ...at, { eatenOn: "2026-12-01" })], [past("저녁", "2026-12-01")])).toBe(false);
+    expect(isRevisited([], [food("스시", ...at, { eatenOn: "2026-12-03" }), food("우동", ...at, { eatenOn: "2026-12-04" })], [past("여행", "2026-12-02", "2026-12-05")])).toBe(false);
+  });
+
+  it("다녀온 자리가 아니거나, 남은 일정과 한 사람의 일정뿐이면 세지 않는다", () => {
+    expect(isRevisited([], [], [past("전시", "2026-12-01"), past("공연", "2026-12-08")])).toBe(false);
+    expect(isRevisited(["visited"], [], [past("전시", "2026-12-01"), past("공연", "2026-12-24")])).toBe(false);
+    expect(isRevisited(["visited"], [], [past("전시", "2026-12-01"), past("운동", "2026-12-08", "2026-12-08", { together: false })])).toBe(false);
   });
 });
 

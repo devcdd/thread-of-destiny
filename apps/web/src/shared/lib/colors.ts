@@ -12,6 +12,12 @@ export const SHELL_COLORS = {
 /** 설정에서 고를 수 있는 내 색. 밝은 화면과 어두운 화면 모두에서 글자로 읽히는 채도로 골랐다 */
 export const PALETTE = ["#5b7fa6", "#c4697c", "#6f9a74", "#c58b4b", "#8a6fb0", "#4f9c9c", "#d0735a", "#7d7a74"];
 
+/** 깃발에만 쓰는 노랑. 밝은 화면에서 글자로 읽히지 않아서 내 색(PALETTE)에는 넣지 않는다 */
+export const FLAG_YELLOW = "#e6b93e";
+
+/** 깃발에서 고를 수 있는 색 */
+export const FLAG_PALETTE = [...PALETTE, FLAG_YELLOW];
+
 /** 화면 읽기 프로그램이 읽을 팔레트 색 이름 */
 export const PALETTE_NAMES: Record<string, string> = {
   "#5b7fa6": "파랑",
@@ -22,6 +28,7 @@ export const PALETTE_NAMES: Record<string, string> = {
   "#4f9c9c": "청록",
   "#d0735a": "다홍",
   "#7d7a74": "회색",
+  [FLAG_YELLOW]: "노랑",
 };
 
 // 사람 색은 글자로도 쓰여서 밝은 화면과 어두운 화면의 카드색 모두와 비교한다. index.css의 --color-card와 맞춘다.

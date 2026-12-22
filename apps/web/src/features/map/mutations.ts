@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { claimTrip, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, startTrip, type IMapState, type TFlagMark } from "./api";
+import { claimTrip, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
 import { showSchedulePlaceOnMap } from "@/features/calendar/api";
 import { showFoodOnMap } from "@/features/foods/api";
 import { type IGifts } from "@/features/gifts/api";
@@ -46,6 +46,8 @@ const useFlagChangeMutation = <TVariables>(mutationFn: (variables: TVariables) =
   const client = useQueryClient();
   return useMutation({ mutationFn, onSuccess: next => saveMapState(client, next), onError: () => refetchMap(client) });
 };
+
+export const useSetFlagRuleColorMutation = () => useFlagChangeMutation(({ rule, color }: { rule: TFlagColorRule; color: string }) => setFlagRuleColor(rule, color));
 
 export const useSetFlagColorMutation = () => useFlagChangeMutation(({ id, color }: { id: string; color: string }) => setFlagColor(id, color));
 
