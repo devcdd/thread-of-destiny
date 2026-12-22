@@ -1,15 +1,20 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
-import { Button, CheckIcon, cx, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
+import { Button, CheckIcon, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Character } from "./Character";
-import { applyHomeItem, FURNITURE_LABELS, FURNITURE_ZONES, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
-import { IconTab } from "./IconTab";
+import { CategoryBar, type ICategory } from "./CategoryBar";
+import { Chip, ChipRow } from "./ChipRow";
+import { applyHomeItem, FURNITURE_LABELS, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon, VaseIcon } from "./PetIcons";
+import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
 import { EarnPointsHint } from "./EarnPointsHint";
 import { FloatingBar } from "./FloatingBar";
 import { Scenery } from "./Scenery";
-import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, WEAR_TABS, wornItemsOf, type IShopTab } from "@/features/pet/wardrobe";
+import { PriceRow } from "./shop/PriceRow";
+import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
+import { formatNumber, YarnCount } from "./shop/YarnCount";
+import { browseTab, SHOP_TABS, type IShopItem } from "@/features/pet/shop";
+import { applyItem, HOME_TABS, isHomeSlot, itemLabelOf, splitItem, wornItemsOf } from "@/features/pet/wardrobe";
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   모자: CapIcon,
@@ -24,12 +29,8 @@ const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = 
   오브제: VaseIcon,
 };
 
-const GROUPS: { key: "wear" | "home"; label: string; tabs: IShopTab[] }[] = [
-  { key: "wear", label: "옷", tabs: WEAR_TABS },
-  { key: "home", label: "집", tabs: HOME_TABS },
-];
-
-const formatNumber = (n: number) => n.toLocaleString("ko-KR");
+/** 이름 변경권과 성별 교환권이 있는 분류 */
+const EXTRAS_LABEL = "기타";
 
 /** 산 것을 어떻게 쓰는지. 옷은 입히고 방 물건은 놓는다 */
 const buyVerbOf = (items: IShopItem[]) => {
@@ -41,11 +42,6 @@ const buyVerbOf = (items: IShopItem[]) => {
 export interface IShopStart {
   label: string;
   zone?: TFurnitureZone;
-}
-
-export interface IShopItem {
-  id: string;
-  price: number;
 }
 
 /**
@@ -70,7 +66,7 @@ export const ShopPanel = ({
   onBuy,
   rename,
   genderSwap,
-}: {
+}: IShopExtras & {
   spec: ICharacterSpec;
   home: IHome;
   /** 상대가 키우는 내 캐릭터와 방. 선물할 것은 여기에 입혀 보여 준다 */
@@ -87,28 +83,23 @@ export const ShopPanel = ({
   onToggle: (id: string) => void;
   /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
-  /** 이름 변경권. price가 0이면 처음 한 번이라 무료다. 누르면 onOpen이 이름 짓는 창을 연다 */
-  rename?: { price: number; onOpen: () => void };
-  /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
-  genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }) => {
-  const [group, setGroup] = useState<"wear" | "home" | "etc">(HOME_TABS.some(item => item.label === start?.label) ? "home" : "wear");
+  const rootRef = useRef<HTMLElement>(null);
   // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
-  const hasEtc = Boolean(rename || genderSwap);
-  const tabs = GROUPS.find(item => item.key === group)?.tabs ?? [];
-  const [tabLabel, setTabLabel] = useState(start?.label ?? "모자");
-  const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0];
+  const hasExtras = Boolean(rename || genderSwap);
+  const categories: ICategory[] = [
+    ...SHOP_TABS.map(({ label }) => ({ label, icon: TAB_ICONS[label]!, startsGroup: label === HOME_TABS[0]!.label })),
+    ...(hasExtras ? [{ label: EXTRAS_LABEL, icon: TagIcon, startsGroup: true }] : []),
+  ];
+  const [tabLabel, setTabLabel] = useState(categories.find(({ label }) => label === start?.label)?.label ?? SHOP_TABS[0]!.label);
+  const [zoneChoice, setZoneChoice] = useState(start?.zone);
+  const [isUnownedOnly, setIsUnownedOnly] = useState(false);
+  const tab = SHOP_TABS.find(({ label }) => label === tabLabel);
+  const { zones, zone, sections } = tab ? browseTab(shop, tab, owned, { isUnownedOnly, zone: zoneChoice }) : { zones: [], zone: undefined, sections: [] };
   // 확인 팝업을 연 버튼. 구매하기와 선물하기는 사고 입히는 것이 같고 선물하기만 상대에게 알린다.
   const [confirming, setConfirming] = useState<"buy" | "gift" | null>(null);
-  const [isSwapConfirming, setIsSwapConfirming] = useState(false);
-  const nextGender = genderSwap?.gender === "male" ? "여자" : "남자";
   // 옷은 입고 있는지, 가구는 방에 놓여 있는지를 같은 "쓰는 중"으로 본다.
   const worn = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
-  const items = tab ? shop.filter(item => tab.slots.includes(splitItem(item.id).slot)) : [];
-  // 같은 자리에는 하나만 놓여서 가구는 자리별로 묶어 보여 준다.
-  const sections = (
-    tab?.zones?.map(zone => ({ title: ZONE_LABELS[zone], items: items.filter(item => FURNITURE_ZONES[splitItem(item.id).part] === zone) })) ?? [{ title: undefined, items }]
-  ).filter(section => section.items.length > 0);
   const picked = shop.filter(item => picks.includes(item.id));
   const total = picked.reduce((sum, item) => sum + item.price, 0);
   const canBuy = picked.every(item => !owned.has(item.id));
@@ -121,85 +112,56 @@ export const ShopPanel = ({
     if (await onBuy(gift)) setConfirming(null);
   };
 
+  // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
+  const scrollToTop = () => rootRef.current?.parentElement?.scrollTo({ top: 0 });
+  const changeTab = (label: string) => {
+    setTabLabel(label);
+    setZoneChoice(undefined);
+    scrollToTop();
+  };
+
   return (
-    <section>
-      {/* 남은 실타래는 방 위쪽 나가기 버튼 옆에 늘 떠 있어서 여기서는 안내만 한다. */}
-      {group !== "etc" && <p className="mb-2 px-0.5 text-[0.8rem] text-muted">눌러서 담으면 위에서 미리 볼 수 있어요</p>}
-      <div role="tablist" aria-label="상점 종류" className="mb-2 flex gap-1 rounded-full bg-paper p-1">
-        {[...GROUPS, ...(hasEtc ? ([{ key: "etc", label: "기타", tabs: [] }] as const) : [])].map(({ key, label, tabs: groupTabs }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={group === key}
-            onClick={() => {
-              setGroup(key);
-              if (groupTabs[0]) setTabLabel(groupTabs[0].label);
+    <section ref={rootRef}>
+      <CategoryBar label="상점 분류" items={categories} value={tabLabel} onChange={changeTab}>
+        {tab && (
+          <ChipRow
+            label="놓을 자리"
+            items={zones.length > 0 ? [{ key: "all" as const, label: "전체" }, ...zones.map(key => ({ key, label: ZONE_LABELS[key] }))] : []}
+            value={zone ?? "all"}
+            onChange={key => {
+              setZoneChoice(key === "all" ? undefined : key);
+              scrollToTop();
             }}
-            className={cx("flex-1 rounded-full py-1.5 text-[0.9rem]", TAP_AREA_Y, group === key ? "bg-card font-bold shadow-sm" : "text-muted")}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {group === "etc" ? (
-        <>
-          {rename && (
-            <button
-              type="button"
-              onClick={rename.onOpen}
-              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
-            >
-              <TagIcon className="size-8 shrink-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[0.9rem] font-bold">이름 변경권</span>
-                <span className="block text-[0.78rem] text-muted">캐릭터에게 새 이름을 지어 줘요</span>
-              </span>
-              {rename.price === 0 ? (
-                <span className="text-[0.85rem] font-bold text-thread">처음 한 번 무료</span>
-              ) : (
-                <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
-                  <YarnIcon className="size-4" />
-                  {formatNumber(rename.price)}
-                </span>
-              )}
-            </button>
-          )}
-          {genderSwap && (
-            <button
-              type="button"
-              onClick={() => setIsSwapConfirming(true)}
-              className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-paper px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
-            >
-              <SwapIcon className="size-8 shrink-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[0.9rem] font-bold">성별 교환권</span>
-                <span className="block text-[0.78rem] text-muted">{nextGender}로 바꾸고 기본 옷으로 갈아입어요</span>
-              </span>
-              <span className="flex items-center gap-0.5 text-[0.85rem] font-bold tabular-nums">
-                <YarnIcon className="size-4" />
-                {formatNumber(genderSwap.price)}
-              </span>
-            </button>
-          )}
-        </>
-      ) : (
-        <div role="tablist" aria-label="상점 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
-          {tabs.map(({ label }) => {
-            const Icon = TAB_ICONS[label]!;
-            return (
-              <IconTab key={label} label={label} isOn={tab?.label === label} onClick={() => setTabLabel(label)}>
-                <Icon className="size-7" />
-              </IconTab>
-            );
-          })}
+            lead={
+              <Chip
+                isOn={isUnownedOnly}
+                onClick={() => {
+                  setIsUnownedOnly(!isUnownedOnly);
+                  scrollToTop();
+                }}
+              >
+                안 가진 것만
+              </Chip>
+            }
+          />
+        )}
+      </CategoryBar>
+      {!tab && <ShopExtras rename={rename} genderSwap={genderSwap} points={points} isBusy={isBusy} />}
+      {tab && sections.length === 0 && (
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          {isUnownedOnly && <ClaimedIcon className="size-12" />}
+          <p className="text-[0.9rem] text-muted">{isUnownedOnly ? "여기 것은 모두 모았어요" : "아직 파는 것이 없어요"}</p>
+          {isUnownedOnly && <Button onClick={() => setIsUnownedOnly(false)}>가진 것도 보기</Button>}
         </div>
       )}
-
-      {tab?.zones && <p className="mt-3 px-0.5 text-[0.8rem] text-muted">같은 자리에는 하나만 놓을 수 있어요</p>}
       {sections.map(section => (
-        <section key={section.title ?? "all"} aria-label={section.title} className="mt-3">
-          {section.title && <h3 className="mb-1.5 px-0.5 text-[0.85rem] font-bold">{section.title}</h3>}
+        <section key={section.zone ?? "all"} aria-label={section.zone && ZONE_LABELS[section.zone]} className="mt-3">
+          {section.zone && !zone && (
+            <h3 className="mb-1.5 flex items-baseline gap-2 px-0.5 text-[0.85rem] font-bold">
+              {ZONE_LABELS[section.zone]}
+              {section === sections[0] && <span className="text-[0.75rem] font-normal text-muted">같은 자리에는 하나만 놓여요</span>}
+            </h3>
+          )}
           <ul className="grid grid-cols-3 gap-2">
             {section.items.map(item => {
               const isPicked = picks.includes(item.id);
@@ -228,10 +190,7 @@ export const ShopPanel = ({
                       ) : isOwned ? (
                         "갖고 있음"
                       ) : (
-                        <>
-                          <YarnIcon className="size-3.5" />
-                          {formatNumber(item.price)}
-                        </>
+                        <YarnCount value={item.price} iconClassName="size-3.5" />
                       )}
                     </span>
                     {isPicked && (
@@ -258,10 +217,7 @@ export const ShopPanel = ({
           {canBuy && (
             <Button variant="primary" disabled={isBusy} onClick={() => setConfirming("buy")} className="h-12 flex-1">
               {picked.length}개 구매하기
-              <span className={cx("flex items-center gap-0.5 font-normal", lacks > 0 ? "rounded-full bg-thread px-1.5 text-white" : "opacity-80")}>
-                <YarnIcon className="size-4" />
-                {formatNumber(total)}
-              </span>
+              <YarnCount value={total} className={cx("font-normal", lacks > 0 ? "rounded-full bg-thread px-1.5 text-white" : "opacity-80")} />
             </Button>
           )}
           {!canGift && !canBuy && (
@@ -270,26 +226,6 @@ export const ShopPanel = ({
             </Button>
           )}
         </FloatingBar>
-      )}
-
-      {isSwapConfirming && genderSwap && (
-        <Modal label="성별 교환권" title={`${nextGender}로 바꿀까요?`} onClose={() => !isBusy && setIsSwapConfirming(false)}>
-          <p className="text-[0.9rem] break-keep text-muted">지금 입은 옷은 벗고 {nextGender} 기본 모습으로 바뀌어요. 사 둔 옷은 외형에 그대로 남아요.</p>
-          <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
-            <Row label="성별 교환권" value={genderSwap.price} isBold />
-            <Row label="지금 실타래" value={points} />
-            <Row label="사고 남는 실타래" value={points - genderSwap.price} />
-          </dl>
-          <Button
-            variant="primary"
-            disabled={isBusy || points < genderSwap.price}
-            onClick={() => void genderSwap.onSwap().then(done => done && setIsSwapConfirming(false))}
-            className="mt-4 h-12 w-full"
-          >
-            {points < genderSwap.price ? `실타래가 ${formatNumber(genderSwap.price - points)}개 모자라요` : isBusy ? "바꾸는 중" : `${nextGender}로 바꾸기`}
-          </Button>
-          {points < genderSwap.price && <EarnPointsHint />}
-        </Modal>
       )}
 
       {confirming && picked.length > 0 && (confirming === "gift" ? canGift : canBuy) && (
@@ -313,10 +249,7 @@ export const ShopPanel = ({
                   <span className="block truncate font-bold">{itemLabelOf(item.id)}</span>
                   {confirming === "buy" && <ReplacedNote home={home} id={item.id} />}
                 </span>
-                <span className="flex items-center gap-0.5 tabular-nums">
-                  <YarnIcon className="size-4" />
-                  {formatNumber(item.price)}
-                </span>
+                <YarnCount value={item.price} />
                 <button
                   type="button"
                   aria-label={`${itemLabelOf(item.id)} 빼기`}
@@ -330,9 +263,9 @@ export const ShopPanel = ({
             ))}
           </ul>
           <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem] tabular-nums">
-            <Row label="합계" value={total} isBold />
-            <Row label="지금 실타래" value={points} />
-            <Row label="사고 남는 실타래" value={points - total} />
+            <PriceRow label="합계" value={total} isBold />
+            <PriceRow label="지금 실타래" value={points} />
+            <PriceRow label="사고 남는 실타래" value={points - total} />
           </dl>
           <Button variant="primary" disabled={isBusy || points < total} onClick={() => void buy(confirming === "gift")} className="mt-4 h-12 w-full">
             {points < total
@@ -371,13 +304,3 @@ const ReplacedNote = ({ home, id }: { home: IHome; id: string }) => {
   const replaced = slot === "home" ? furnitureReplacedBy(home, part) : undefined;
   return replaced ? <span className="block truncate text-[0.8rem] text-muted">{FURNITURE_LABELS[replaced]} 대신 놓여요</span> : null;
 };
-
-const Row = ({ label, value, isBold = false }: { label: string; value: number; isBold?: boolean }) => (
-  <div className={cx("flex items-center justify-between", isBold ? "font-bold" : value < 0 ? "text-thread" : "text-muted")}>
-    <dt>{label}</dt>
-    <dd className="flex items-center gap-0.5">
-      <YarnIcon className="size-4" />
-      {formatNumber(value)}
-    </dd>
-  </div>
-);
