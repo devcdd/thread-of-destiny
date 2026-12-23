@@ -8,6 +8,7 @@ import {
   useAddQuestionOptionMutation,
   useAnswerQuestionMutation,
   useArchiveQuestionMutation,
+  useDecideQuestionMutation,
   useDeleteQuestionMutation,
   usePinQuestionMutation,
   usePokeQuestionMutation,
@@ -17,7 +18,7 @@ import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
-import { josa } from "@/shared/lib/josa";
+import { josa, josaRo } from "@/shared/lib/josa";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
@@ -28,6 +29,7 @@ import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
 import { resultOf, revealHintOf } from "@/features/questions/questionStatus";
+import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 
@@ -101,11 +103,12 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const newMessageCount = useMarkQuestionRead(isGone ? undefined : question);
   const answerMutation = useAnswerQuestionMutation();
   const optionMutation = useAddQuestionOptionMutation();
+  const decideMutation = useDecideQuestionMutation();
   const pokeMutation = usePokeQuestionMutation();
   const pinMutation = usePinQuestionMutation();
   const archiveMutation = useArchiveQuestionMutation();
   const deleteMutation = useDeleteQuestionMutation();
-  const actions = [answerMutation, optionMutation, pokeMutation, pinMutation, archiveMutation];
+  const actions = [answerMutation, optionMutation, decideMutation, pokeMutation, pinMutation, archiveMutation];
   const isBusy = actions.some(action => action.isPending);
   const error = actions.find(action => action.error)?.error?.message;
   const [isEditing, setIsEditing] = useState(false);
@@ -180,6 +183,17 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
   const waitingText = revealHintOf(q, partner.nickname);
   const result = resultOf(q);
+  const addOptionForm = q.options.length < 10 && (
+    <InlineForm
+      placeholder="다른 선택지 더하기"
+      submitLabel="더하기"
+      maxLength={30}
+      isSending={optionMutation.isPending}
+      onSubmit={label =>
+        act(optionMutation, { id: q.id, label }, next => (next.options.length > q.options.length ? "선택지를 더했어요" : "이미 있는 선택지예요"))
+      }
+    />
+  );
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -253,23 +267,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                 </Button>
               </li>
             )}
-            {q.canChange && q.options.length < 10 && (
-              <li className="mt-1">
-                <InlineForm
-                  placeholder="다른 선택지 더하기"
-                  submitLabel="더하기"
-                  maxLength={30}
-                  isSending={optionMutation.isPending}
-                  onSubmit={label =>
-                    act(
-                      optionMutation,
-                      { id: q.id, label },
-                      next => (next.options.length > q.options.length ? "선택지를 더했어요" : "이미 있는 선택지예요"),
-                    )
-                  }
-                />
-              </li>
-            )}
+            {q.canChange && addOptionForm && <li className="mt-1">{addOptionForm}</li>}
           </ul>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
@@ -352,9 +350,24 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           </div>
         )}
 
-        {result && <p className={cx("mt-4 text-center text-[1.05rem] font-bold break-keep", result.isMatched && "text-thread")}>{result.text}</p>}
+        {result && <p className={cx("mt-4 text-center text-[1.05rem] font-bold break-keep", result.isSettled && "text-thread")}>{result.text}</p>}
+        {q.matched === false && (
+          <DecisionPicker
+            question={q}
+            userId={user.id}
+            partnerName={partner.nickname}
+            isBusy={isBusy}
+            onDecide={option =>
+              act(decideMutation, { id: q.id, optionId: option.id, baseOptionId: q.decision?.optionId ?? null }, `${josaRo(option.label)} 정했어요`, "medium")
+            }
+          >
+            {!q.canChange && addOptionForm}
+          </DecisionPicker>
+        )}
         {!q.canChange && (
-          <p className="mt-4 border-t border-dashed border-line pt-3 text-[0.9rem] break-keep text-muted">서로 답을 확인해서 이제 바꿀 수 없어요.</p>
+          <p className="mt-4 border-t border-dashed border-line pt-3 text-[0.9rem] break-keep text-muted">
+            서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.
+          </p>
         )}
         {(waitingText || !q.partnerAnswered) && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-[0.9rem] text-muted">

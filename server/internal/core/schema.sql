@@ -223,6 +223,10 @@ create table if not exists question_options (
     created_at timestamptz not null default now(),
     unique (question_id, label)
 );
+-- 둘의 답이 갈렸을 때 한 사람이 고른 결론. 둘이 같은 답을 골랐으면 그 답이 결론이라 비워 둔다.
+alter table questions add column if not exists decided_option_id uuid references question_options(id) on delete set null;
+alter table questions add column if not exists decided_by uuid references users(id) on delete set null;
+alter table questions add column if not exists decided_at timestamptz;
 
 create table if not exists question_answers (
     question_id uuid not null references questions(id) on delete cascade,

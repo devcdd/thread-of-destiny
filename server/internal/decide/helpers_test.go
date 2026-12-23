@@ -50,3 +50,11 @@ func setQuiet(t *testing.T, a *Service, u core.User, on bool) {
 		t.Fatal(err)
 	}
 }
+
+func clearInbox(t *testing.T, a *Service) {
+	t.Helper()
+	a.Notifying.Wait()
+	if _, err := a.DB.Exec(context.Background(), `delete from inbox_items`); err != nil {
+		t.Fatal(err)
+	}
+}

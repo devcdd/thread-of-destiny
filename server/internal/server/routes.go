@@ -110,6 +110,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/questions/{id}", a.RequireCouple(a.Touches(a.Decide.HandleUpdateQuestion, core.AreaDecide)))
 	handle("DELETE /api/questions/{id}", a.RequireCouple(a.Touches(a.Decide.HandleDeleteQuestion, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/answer", a.RequireCouple(a.Touches(a.Decide.HandleAnswerQuestion, core.AreaDecide)))
+	handle("PUT /api/questions/{id}/decision", a.RequireCouple(a.Touches(a.Decide.HandleDecideQuestion, core.AreaDecide)))
 	handle("POST /api/questions/{id}/options", a.RequireCouple(a.Touches(a.Decide.HandleAddOption, core.AreaDecide)))
 	handle("POST /api/questions/{id}/messages", a.RequireCouple(a.Touches(a.Decide.HandleAddQuestionMessage, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/messages/{messageId}", a.RequireCouple(a.Touches(a.Decide.HandleUpdateQuestionMessage, core.AreaDecide)))

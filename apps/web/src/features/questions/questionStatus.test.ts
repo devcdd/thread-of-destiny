@@ -30,6 +30,11 @@ describe("listStatusOf", () => {
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: null }, "서연").text).toBe("둘 다 답했어요");
   });
 
+  it("갈린 뒤에 결론을 골랐으면 무엇으로 정했는지 알린다", () => {
+    const decision = { optionId: "o1", by: "a", at: "2026-12-19T00:00:00Z" };
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: false, decision, result: "떡국 끓여 먹기" }, "서연").text).toBe("떡국 끓여 먹기로 정했어요");
+  });
+
   it("누구 답을 기다리는지 알린다", () => {
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: false }, "서연").text).toBe("서연의 답을 기다려요");
     expect(listStatusOf({ mineAnswered: false, partnerAnswered: true }, "서연").text).toBe("내 답을 기다려요");
@@ -44,11 +49,16 @@ describe("resultOf", () => {
   ];
 
   it("같은 걸 골랐으면 그 선택지를 넣어 알린다", () => {
-    expect(resultOf({ kind: "choice", options, mine: answer("o2"), partner: answer("o2") })).toEqual({ text: "둘 다 목걸이를 골랐어요!", isMatched: true });
+    expect(resultOf({ kind: "choice", options, mine: answer("o2"), partner: answer("o2") })).toEqual({ text: "둘 다 목걸이를 골랐어요!", isSettled: true });
   });
 
   it("다르면 갈렸다고 알린다", () => {
     expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: answer("o2") })?.text).toBe("답이 갈렸어요");
+  });
+
+  it("갈린 뒤에 결론을 골랐으면 그 선택지로 정했다고 알린다", () => {
+    const decision = { optionId: "o1", by: "a", at: "2026-12-19T00:00:00Z" };
+    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: answer("o2"), decision })).toEqual({ text: "반지로 정했어요!", isSettled: true });
   });
 
   it("상대 답이 아직 안 보이거나 직접 쓰기면 알리지 않는다", () => {

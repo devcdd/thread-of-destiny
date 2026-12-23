@@ -30,8 +30,18 @@ type questionSummary struct {
 	ArchivedAt   *time.Time `json:"archivedAt"`
 	// 고르기 질문에 둘 다 답했을 때만 있다. 같은 선택지를 골랐으면 true다. 각자 답하기도 둘 다 답하면 답이 열려서 알려도 된다.
 	Matched *bool `json:"matched"`
+	// 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다.
+	Decision *questionDecision `json:"decision"`
+	// 정해진 선택지의 글자. 둘이 같이 고른 것이거나 결론으로 고른 것이다.
+	Result *string `json:"result"`
 	// 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수
 	UnreadCount int `json:"unreadCount"`
+}
+
+type questionDecision struct {
+	OptionID string    `json:"optionId"`
+	By       *string   `json:"by"`
+	At       time.Time `json:"at"`
 }
 
 type questionOption struct {
@@ -113,19 +123,28 @@ const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.c
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
 	q.pinned_at, q.archived_at,
 	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
-	(select count(*) ` + unreadMessages + `)::int`
+	(select count(*) ` + unreadMessages + `)::int,
+	q.decided_option_id::text, q.decided_by::text, q.decided_at,
+	(select o.label from question_options o where o.id = coalesce((select (array_agg(a.option_id))[1] from question_answers a
+		where a.question_id = q.id having count(a.option_id) = 2 and count(distinct a.option_id) = 1), q.decided_option_id))`
 
 func scanSummary(row pgx.Row) (questionSummary, error) {
 	var (
-		s       questionSummary
-		matched bool
+		s                    questionSummary
+		matched              bool
+		decidedID, decidedBy *string
+		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount)
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount,
+		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
 		s.PokedAt = nil
 	}
 	if s.Kind == "choice" && s.MineAnswered && s.PartnerAnswered {
 		s.Matched = &matched
+	}
+	if decidedID != nil && decidedAt != nil {
+		s.Decision = &questionDecision{OptionID: *decidedID, By: decidedBy, At: *decidedAt}
 	}
 	return s, err
 }
@@ -527,6 +546,12 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 				return nil, err
 			}
 		}
+		// 답을 바꿔서 둘이 같아졌으면 그 답으로 정해진 것이라, 그 전에 고른 결론은 거둔다.
+		if d.Decision != nil && d.Partner != nil && d.Partner.sameAs(answer) {
+			if err := dropDecision(ctx, tx, d, *answer.OptionID); err != nil {
+				return nil, err
+			}
+		}
 		return func() {
 			if before == nil {
 				a.NotifyPartner(u, answerNote(u, d, answerNoteBody(d, answer.OptionID, answer.Body)))
@@ -539,6 +564,60 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 			}
 		}, nil
 	})
+}
+
+// PUT /api/questions/{id}/decision — 둘의 답이 갈렸을 때 결론을 하나 고른다. 각자 고른 답은 그대로 두고, 두 사람 모두 결론을 고르고 바꿀 수 있다.
+// baseOptionId는 고를 때 화면에 보이던 결론이다. 그사이 상대가 다른 결론을 골랐으면 덮어쓰지 않고 409로 알려 주어, 상대가 고른 것을 보고 다시 고르게 한다.
+func (a *Service) HandleDecideQuestion(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		OptionID     string  `json:"optionId"`
+		BaseOptionID *string `json:"baseOptionId"`
+	}
+	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil {
+		return err
+	}
+	u := core.CurrentUser(r)
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
+		label, found := d.labelOf(body.OptionID)
+		if !found {
+			return nil, httpx.Error(http.StatusBadRequest, "선택지를 골라 주세요")
+		}
+		var current *string
+		if d.Decision != nil {
+			current = &d.Decision.OptionID
+		}
+		if err := checkDecision(d.Matched, current, body.BaseOptionID, body.OptionID); err != nil {
+			return nil, httpx.Error(http.StatusConflict, err.Error())
+		}
+		// 둘이 같은 결론을 동시에 골랐으면 먼저 고른 것으로 이미 정해졌으니 또 알리지 않는다.
+		if sameText(current, &body.OptionID) {
+			return nil, nil
+		}
+		ctx := r.Context()
+		if _, err := tx.Exec(ctx, `update questions set decided_option_id = $2, decided_by = $3, decided_at = now() where id = $1`, d.ID, body.OptionID, u.ID); err != nil {
+			return nil, err
+		}
+		if err := dropDecisionNotes(ctx, tx, d); err != nil {
+			return nil, err
+		}
+		return func() {
+			if d.Decision != nil {
+				a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox)
+			}
+			a.NotifyPartner(u, answerNote(u, d, decisionNoteBody(d, label)))
+		}, nil
+	})
+}
+
+// dropDecision은 고른 결론을 거둔다. 둘이 같이 고른 답이 결론과 같으면 결론을 알린 소식은 여전히 맞는 말이라 남긴다.
+func dropDecision(ctx context.Context, tx pgx.Tx, d questionDetail, matchedOptionID string) error {
+	if _, err := tx.Exec(ctx, `update questions set decided_option_id = null, decided_by = null, decided_at = null where id = $1`, d.ID); err != nil {
+		return err
+	}
+	if d.Decision.OptionID == matchedOptionID {
+		return nil
+	}
+	return dropDecisionNotes(ctx, tx, d)
 }
 
 // answerNoteBody는 상대에게 보낼 답 알림 문장이다. 각자 답하기는 둘 다 답할 때까지 답을 숨기므로 내용을 넣지 않는다.

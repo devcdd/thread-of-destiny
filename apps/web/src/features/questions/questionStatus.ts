@@ -1,4 +1,4 @@
-import { josa } from "@/shared/lib/josa";
+import { josa, josaRo } from "@/shared/lib/josa";
 import type { IQuestion, IQuestionSummary } from "./api";
 
 type TRevealState = Pick<IQuestion, "mode" | "revealed" | "mineAnswered" | "partnerAnswered">;
@@ -12,9 +12,10 @@ export const revealHintOf = (q: TRevealState, partnerName: string) => {
 };
 
 /** 목록 카드에 붙는 상태. 내가 답할 차례면 눈에 띄게 칠한다 */
-export const listStatusOf = (q: Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "matched">, partnerName: string) => {
+export const listStatusOf = (q: Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "matched" | "decision" | "result">, partnerName: string) => {
   if (q.mineAnswered && q.partnerAnswered) {
     if (q.matched === true) return { text: "둘 다 같은 걸 골랐어요", tone: "text-thread" };
+    if (q.decision && q.result) return { text: `${josaRo(q.result)} 정했어요`, tone: "text-thread" };
     if (q.matched === false) return { text: "답이 갈렸어요", tone: "text-muted" };
     return { text: "둘 다 답했어요", tone: "text-muted" };
   }
@@ -22,13 +23,17 @@ export const listStatusOf = (q: Pick<IQuestionSummary, "mineAnswered" | "partner
   return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
 };
 
-/** 고르기 질문의 두 답이 보이면 같은 걸 골랐는지 한 줄로 알린다 */
-export const resultOf = (q: Pick<IQuestion, "kind" | "options" | "mine" | "partner">) => {
+/** 고르기 질문의 두 답이 보이면 무엇으로 정해졌는지 한 줄로 알린다. 답이 갈렸으면 결론을 고르기 전까지 정해지지 않은 것이다 */
+export const resultOf = (q: Pick<IQuestion, "kind" | "options" | "mine" | "partner" | "decision">) => {
   const mine = q.mine?.optionId;
   if (q.kind !== "choice" || !mine || !q.partner?.optionId) return undefined;
-  if (mine !== q.partner.optionId) return { text: "답이 갈렸어요", isMatched: false };
-  const label = q.options.find(option => option.id === mine)?.label;
-  return { text: label ? `둘 다 ${josa(label, "을", "를")} 골랐어요!` : "둘 다 같은 걸 골랐어요!", isMatched: true };
+  const labelOf = (id: string) => q.options.find(option => option.id === id)?.label;
+  if (mine === q.partner.optionId) {
+    const label = labelOf(mine);
+    return { text: label ? `둘 다 ${josa(label, "을", "를")} 골랐어요!` : "둘 다 같은 걸 골랐어요!", isSettled: true };
+  }
+  const decided = q.decision && labelOf(q.decision.optionId);
+  return decided ? { text: `${josaRo(decided)} 정했어요!`, isSettled: true } : { text: "답이 갈렸어요", isSettled: false };
 };
 
 /**

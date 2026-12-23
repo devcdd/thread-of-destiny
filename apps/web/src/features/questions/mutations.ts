@@ -5,6 +5,7 @@ import {
   answerQuestion,
   archiveQuestion,
   createQuestion,
+  decideQuestion,
   deleteQuestion,
   pinQuestion,
   pokeQuestion,
@@ -55,6 +56,9 @@ export const useUpdateQuestionMessageMutation = () =>
 
 export const useAnswerQuestionMutation = () =>
   useQuestionActionMutation(({ id, answer }: { id: string; answer: Parameters<typeof answerQuestion>[1] }) => answerQuestion(id, answer));
+
+export const useDecideQuestionMutation = () =>
+  useQuestionActionMutation(({ id, ...input }: { id: string } & Parameters<typeof decideQuestion>[1]) => decideQuestion(id, input));
 
 export const useAddQuestionOptionMutation = () =>
   useQuestionActionMutation(({ id, label }: { id: string; label: string }) => addQuestionOption(id, label));

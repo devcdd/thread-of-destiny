@@ -9,7 +9,10 @@ import (
 	"thread-of-destiny/server/internal/core"
 )
 
-const answerChangePrefix = "답을 바꿨어요: "
+const (
+	answerChangePrefix   = "답을 바꿨어요: "
+	decisionChangePrefix = "결론을 바꿨어요: "
+)
 
 // answerEdit은 같이 정하기에서 둘 다 답한 뒤에 답을 한 번 바꾼 것이다. 모았다가 조용해지면 처음 바꾸기 전과 지금을 견줘 알림 하나로 보낸다.
 type answerEdit struct {
@@ -66,6 +69,27 @@ func correctAnswerNotes(ctx context.Context, db core.Execer, from core.User, d q
 	_, err := db.Exec(ctx, `update inbox_items set body = $5
 		where from_user_id::text = $1 and kind = $2 and path = $3 and (body = $4 or starts_with(body, $6))`,
 		from.ID, core.PushAnswer, questionPath(d.ID), answerNoteBody(d, before.OptionID, before.Body), answerNoteBody(d, now.OptionID, now.Body), answerChangePrefix)
+	return err
+}
+
+// decisionNoteBody는 결론을 label로 정했다는 알림 문장이다. d는 정하기 전의 질문이다.
+func decisionNoteBody(d questionDetail, label string) string {
+	if d.Decision != nil {
+		if was, ok := d.labelOf(d.Decision.OptionID); ok {
+			return core.Clip(decisionChangePrefix + was + "에서 " + withRo(label))
+		}
+	}
+	return core.Clip(withRo(label) + " 정했어요")
+}
+
+// dropDecisionNotes는 두 사람의 종 목록에서 앞의 결론을 알린 소식을 뺀다. 결론이 바뀐 뒤에 남아 있으면 틀린 말이 된다.
+func dropDecisionNotes(ctx context.Context, db core.Execer, d questionDetail) error {
+	if d.Decision == nil {
+		return nil
+	}
+	label, _ := d.labelOf(d.Decision.OptionID)
+	_, err := db.Exec(ctx, `delete from inbox_items where kind = $1 and path = $2 and (body = $3 or starts_with(body, $4))`,
+		core.PushAnswer, questionPath(d.ID), core.Clip(withRo(label)+" 정했어요"), decisionChangePrefix)
 	return err
 }
 

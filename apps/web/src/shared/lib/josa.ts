@@ -5,6 +5,22 @@ const hasFinalConsonant = (word: string) => {
   return (code - 0xac00) % 28 !== 0;
 };
 
+const RIEUL = 8;
+
+const hasRoFinal = (char: string) => {
+  // 영, 삼, 육으로 읽는 숫자만 받침이 있다. 일, 칠, 팔은 받침이 ㄹ이라 "로"를 붙인다.
+  if (["0", "3", "6"].includes(char)) return true;
+  if (char < "가" || char > "힣") return false;
+  const final = (char.charCodeAt(0) - 0xac00) % 28;
+  return final !== 0 && final !== RIEUL;
+};
+
+/** 받침에 맞는 "으로"나 "로"를 붙인다. 이모지나 문장 부호로 끝나면 그 앞 글자를 본다. 알림을 쓰는 서버의 withRo와 같은 규칙이다 */
+export const josaRo = (word: string) => {
+  const last = [...word].findLast(char => /[\p{L}\p{Nd}]/u.test(char)) ?? "";
+  return word + (hasRoFinal(last) ? "으로" : "로");
+};
+
 /** josa("서연", "이", "가") → "서연이" */
 export const josa = (word: string, withFinal: string, withoutFinal: string) =>
   word + (hasFinalConsonant(word) ? withFinal : withoutFinal);

@@ -30,6 +30,21 @@ func canChangeAnswer(mode string, mineAnswered, partnerAnswered bool) bool {
 	return mode == "together" || !(mineAnswered && partnerAnswered)
 }
 
+// checkDecision은 결론을 고를 수 있는지 본다. matched는 둘의 답이 같은지이고, 둘 다 답하기 전이면 nil이다.
+// base는 고르는 사람 화면에 보이던 결론이다. 지금 결론(current)이 그것과도 고른 것과도 다르면 상대가 먼저 고른 것이라 덮어쓰지 않는다.
+func checkDecision(matched *bool, current, base *string, picked string) error {
+	if matched == nil {
+		return errors.New("둘 다 답한 뒤에 결론을 정할 수 있어요")
+	}
+	if *matched {
+		return errors.New("둘이 같은 답을 골라서 이미 정해졌어요")
+	}
+	if !sameText(current, base) && !sameText(current, &picked) {
+		return errors.New("방금 다른 결론이 정해졌어요. 바꾸려면 다시 골라 주세요")
+	}
+	return nil
+}
+
 // canEditQuestion은 만든 사람만, 상대가 답하기 전까지 질문을 고치거나 지울 수 있게 한다. 만든 사람이 먼저 답했어도 된다.
 func canEditQuestion(authorID, userID string, partnerAnswered bool) bool {
 	return authorID == userID && !partnerAnswered

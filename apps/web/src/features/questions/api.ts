@@ -3,6 +3,13 @@ import { request } from "@/shared/api/client";
 export type TQuestionKind = "choice" | "text";
 export type TQuestionMode = "each" | "together";
 
+export interface IQuestionDecision {
+  optionId: string;
+  /** 고른 사람. 탈퇴했으면 null */
+  by: string | null;
+  at: string;
+}
+
 export interface IQuestionSummary {
   id: string;
   title: string;
@@ -21,6 +28,10 @@ export interface IQuestionSummary {
   archivedAt: string | null;
   /** 고르기 질문에 둘 다 답했을 때만 있고, 같은 걸 골랐으면 true다. 예전 서버는 보내지 않는다 */
   matched?: boolean | null;
+  /** 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다. 예전 서버는 보내지 않는다 */
+  decision?: IQuestionDecision | null;
+  /** 정해진 선택지의 글자. 둘이 같이 고른 것이거나 결론으로 고른 것이다. 예전 서버는 보내지 않는다 */
+  result?: string | null;
   /** 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수. 예전 서버는 보내지 않는다 */
   unreadCount?: number;
 }
@@ -76,6 +87,10 @@ export const deleteQuestion = (id: string) => request<void>(`/api/questions/${id
 
 export const answerQuestion = (id: string, answer: { optionId?: string; body?: string }) =>
   request<IQuestion>(`/api/questions/${id}/answer`, { method: "PUT", body: JSON.stringify(answer) });
+
+/** 갈린 답의 결론을 고른다. baseOptionId는 지금 화면에 보이는 결론이고, 그사이 상대가 다른 결론을 골랐으면 덮어쓰지 않고 409가 온다 */
+export const decideQuestion = (id: string, input: { optionId: string; baseOptionId: string | null }) =>
+  request<IQuestion>(`/api/questions/${id}/decision`, { method: "PUT", body: JSON.stringify(input) });
 
 export const addQuestionOption = (id: string, label: string) =>
   request<IQuestion>(`/api/questions/${id}/options`, { method: "POST", body: JSON.stringify({ label }) });
