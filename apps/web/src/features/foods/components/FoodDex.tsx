@@ -87,7 +87,8 @@ interface IColors {
   partner: string;
 }
 
-const EATEN_BADGE = "rounded-full bg-[#4a9a52] font-bold whitespace-nowrap text-white";
+// 흰 글자가 읽히게 체크 동그라미보다 진한 초록을 쓴다.
+const EATEN_BADGE = "rounded-full bg-[#3a7f42] font-bold whitespace-nowrap text-white";
 
 const foodElementId = (id: string) => `food-${id}`;
 
