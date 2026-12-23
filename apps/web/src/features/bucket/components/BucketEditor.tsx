@@ -152,7 +152,7 @@ export const BucketEditor = ({
             maxLength={TITLE_MAX}
             enterKeyHint="next"
             onKeyDown={focusNextOnEnter}
-            placeholder="예: 성수동 소금빵 먹기"
+            placeholder="예: 한강에서 라면 끓여 먹기"
             onChange={event => setTitle(event.target.value)}
             className={FIELD}
           />
