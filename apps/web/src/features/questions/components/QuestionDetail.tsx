@@ -424,13 +424,13 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
       <div className="mt-2 flex flex-wrap justify-end gap-1 text-[0.85rem]">
         {(q.canEdit || q.canEditTitle) && (
-          <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
-            질문 수정하기
+          <Button variant="ghost" aria-label="질문 수정하기" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
+            수정하기
           </Button>
         )}
         {q.canEdit && (
-          <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
-            질문 지우기
+          <Button variant="ghost" aria-label="질문 지우기" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
+            지우기
           </Button>
         )}
         {!q.archivedAt && (
