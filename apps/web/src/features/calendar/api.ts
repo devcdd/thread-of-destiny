@@ -88,6 +88,9 @@ export const listSchedules = (from: string, to: string) =>
     `/api/schedules?from=${from}&to=${to}`,
   );
 
+/** after보다 나중에 시작하는 일정. 반복하는 일정은 첫 회차가 그 뒤에 있는 것만 온다 */
+export const listLaterSchedules = (after: string) => request<{ schedules: ISchedule[] }>(`/api/schedules/later?after=${after}`).then(({ schedules }) => schedules);
+
 /** 장소 검색으로 고른 장소가 하나라도 있는 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
 export const listSchedulePlaces = () => request<{ schedules: ISchedule[] }>("/api/schedules/places");
 

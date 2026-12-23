@@ -173,6 +173,28 @@ func (a *Service) HandleListSchedules(w http.ResponseWriter, r *http.Request) er
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"schedules": list, "anniversaries": anniversaries, "gifts": gifts, "holidays": holidays, "specialDays": specialDays})
 }
 
+// GET /api/schedules/later?after=YYYY-MM-DD — after보다 나중에 시작하는 일정을 날짜순으로 준다. 앞에서부터 이어지는 반복은 들어가지 않는다.
+func (a *Service) HandleListLaterSchedules(w http.ResponseWriter, r *http.Request) error {
+	after, err := core.ParseDay(r.URL.Query().Get("after"))
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
+	ctx := r.Context()
+	rows, err := a.DB.Query(ctx, `select `+scheduleCols+` from schedules where couple_id = $1 and starts_on > $2
+		order by starts_on, start_time nulls first, created_at`, core.CurrentUser(r).CoupleID, after)
+	if err != nil {
+		return err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Schedule, error) { return scanSchedule(row) })
+	if err != nil {
+		return err
+	}
+	if err := withPlaces(ctx, a.DB, list); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"schedules": list})
+}
+
 // SchedulesBetween은 from과 to 사이에 걸친 일정을 회차마다 한 건씩 날짜순으로 준다.
 func (a *Service) SchedulesBetween(ctx context.Context, coupleID string, from, to core.Day) ([]Schedule, error) {
 	rows, err := a.DB.Query(ctx, `select `+scheduleCols+` from schedules

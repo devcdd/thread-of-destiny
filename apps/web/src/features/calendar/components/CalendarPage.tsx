@@ -9,7 +9,7 @@ import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
-import { useFindSchedule, useSchedules } from "@/features/calendar/queries";
+import { useFindSchedule, useLaterSchedules, useSchedules } from "@/features/calendar/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { dropQueryParam, navigate } from "@/app/router";
 import { useCalendarMarks } from "@/shared/lib/settings";
@@ -121,7 +121,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
   const range = monthRange(month);
   const monthQuery = useSchedules(range.from, range.to);
-  const upcomingQuery = useSchedules(today, addDays(today, UPCOMING_DAYS));
+  const upcomingTo = addDays(today, UPCOMING_DAYS);
+  const upcomingQuery = useSchedules(today, upcomingTo);
+  const later = useLaterSchedules(upcomingTo).data ?? [];
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = monthQuery.data?.gifts ?? [];
@@ -153,7 +155,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
   /** 반복하는 일정은 연 회차를 다시 찾는다. 고쳐서 그 회차가 없어졌으면 남은 회차 중 하나를 보여 준다 */
   const latestOf = (opened: ISchedule) => {
-    const same = [...schedules, ...(upcomingQuery.data?.schedules ?? [])].filter(each => each.id === opened.id);
+    const same = [...schedules, ...(upcomingQuery.data?.schedules ?? []), ...later].filter(each => each.id === opened.id);
     return same.find(each => each.startsOn === opened.startsOn) ?? same[0] ?? opened;
   };
 
@@ -214,11 +216,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   ]
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
 
-  const upcomingRow = (schedule: ISchedule, day: string) => (
+  const upcomingRow = (schedule: ISchedule, day: string, yearFrom?: string) => (
     <ScheduleRow
       key={keyOf(schedule)}
       schedule={schedule}
-      when={upcomingTimeLabel(schedule)}
+      when={upcomingTimeLabel(schedule, yearFrom)}
       bar={paintOf(schedule).bar}
       owner={ownerOf(schedule)}
       dDay={formatDDay(day, today)}
@@ -484,6 +486,12 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             ),
           )}
         </ul>
+        {later.length > 0 && (
+          <>
+            <h3 className="mt-4 mb-2 px-1 text-[0.9rem] font-bold">더 먼 일정</h3>
+            <ul className="flex flex-col gap-1.5">{later.map(s => upcomingRow(s, s.startsOn, today))}</ul>
+          </>
+        )}
       </section>
 
       <div className="mt-6 flex flex-wrap justify-center gap-1.5">

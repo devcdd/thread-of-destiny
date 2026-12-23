@@ -93,6 +93,7 @@ func (a *Service) routes() http.Handler {
 	handle("DELETE /api/schedules/{id}", a.RequireCouple(a.Touches(a.Schedule.HandleDeleteSchedule, core.AreaSchedules)))
 	handle("POST /api/schedules/download-link", a.RequireCouple(a.Schedule.HandleScheduleDownloadLink))
 	handle("GET /api/schedules/places", a.RequireCouple(a.Schedule.HandleListSchedulePlaces))
+	handle("GET /api/schedules/later", a.RequireCouple(a.Schedule.HandleListLaterSchedules))
 	handle("GET /api/schedules/feed", a.RequireCouple(a.Schedule.HandleGetFeed))
 	handle("POST /api/schedules/feed", a.RequireCouple(a.Touches(a.Schedule.HandleRenewFeed, core.AreaSchedules)))
 	handle("DELETE /api/schedules/feed", a.RequireCouple(a.Touches(a.Schedule.HandleDeleteFeed, core.AreaSchedules)))

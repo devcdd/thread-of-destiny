@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
+import { formatDDay } from "@/shared/lib/dday";
 import { formatClock, formatDayLabel, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
   ALL_DAY_REMIND_DEFAULT,
@@ -696,6 +697,7 @@ const ScheduleView = ({
   const stopping = useSaveScheduleMutation();
   const isBusy = isDownloading || remove.isPending || stopping.isPending;
   const today = useMe().data?.today ?? koreanToday();
+  const isPast = schedule.endsOn < today;
   const canStop = Boolean(schedule.repeat && canStopRepeat(schedule.repeat, today));
   const fail = (reason: unknown) => {
     haptic("error");
@@ -726,7 +728,10 @@ const ScheduleView = ({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
+          {!isPast && <span className="shrink-0 text-[0.9rem] font-bold text-thread tabular-nums">{formatDDay(schedule.startsOn, today)}</span>}
+        </div>
         {schedule.repeat && (
           <p className="mt-0.5 text-[0.8rem] break-keep text-muted">
             {repeatLabel(schedule.repeat, schedule.repeat.startsOn)} 반복
