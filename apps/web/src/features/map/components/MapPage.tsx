@@ -918,7 +918,6 @@ export const MapPage = ({
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
   };
   const showsHomes = usesMyPosition && myPosition !== undefined;
-  const showsCharacters = !showsHomes && hidesTravel;
   const partnerLive = mapState?.partnerLive ?? undefined;
   const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
   // 캐릭터나 집으로 그릴 때 그 사람 자리에 비나 눈이 오면 그 위로 내리게 한다. 사진 동그라미는 얼굴을 가려서 내리지 않는다.
@@ -926,11 +925,11 @@ export const MapPage = ({
     const kind = weather?.[who]?.kind;
     return kind === "rain" || kind === "snow" ? kind : undefined;
   };
-  const lookedPins: IPin[] = showsHomes
-    ? pins.map(pin => ({ ...pin, isHome: true, falling: fallingOf(pin.who) }))
-    : showsCharacters
-      ? pins.map(pin => ({ ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) }))
-      : pins;
+  const lookedPins: IPin[] = pins.map(pin => {
+    // 상대가 위치를 보여 주는 동안은 상대 얼굴이 지금 있는 곳에 있어서, 내 위치를 켜지 않았어도 상대가 등록한 곳은 집으로 그린다.
+    if (showsHomes || (pin.who === "partner" && partnerLive)) return { ...pin, isHome: true, falling: fallingOf(pin.who) };
+    return hidesTravel ? { ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) } : pin;
+  });
   const pinLookKey = lookedPins.map(pin => (pin.isHome ? `home${pin.falling ?? ""}` : pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
   const fittedSpots = useRef("");
@@ -1597,6 +1596,12 @@ export const MapPage = ({
         : !hidesTravel && trips.some(trip => trip.id === followedId)
           ? followedId
           : undefined;
+  const isPartnerLive = partnerLive !== undefined;
+  useEffect(() => {
+    if (followedId !== FOLLOW_PARTNER || isPartnerLive) return;
+    setFollowedId(undefined);
+    toast(`${partnerName}님이 위치 공유를 멈췄어요`);
+  }, [followedId, isPartnerLive]);
   // 웹 지도는 위치를 받을 때마다 가운데를 옮긴다. 네이티브 지도는 me 동작을 받을 때 앱이 옮긴다.
   useEffect(() => {
     if (isNative || followed !== FOLLOW_ME || !maps || !map || !myPosition) return;
