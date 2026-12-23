@@ -201,10 +201,6 @@ func foodPath(id string) string {
 	return "/gifts/foods?item=" + id
 }
 
-func foodEatenNote(u core.User, item FoodItem) core.PushNote {
-	return core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감 한 칸을 채웠어요", Body: core.Clip(item.Name), Path: foodPath(item.ID), Thread: "food"}
-}
-
 // GET /api/foods — 추가한 순서대로 준다. 직접 추가한 카테고리도 같이 준다.
 func (a *Service) HandleListFoods(w http.ResponseWriter, r *http.Request) error {
 	ctx, coupleID := r.Context(), core.CurrentUser(r).CoupleID
@@ -257,11 +253,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	if len(days) > 0 {
-		a.notifyEaten(u, item, 0)
-	} else {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(in.name), Path: foodPath(id), Thread: "food"})
-	}
+	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsNew: true, IsDone: len(days) > 0})
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
@@ -309,7 +301,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.notifyEaten(u, item, len(before))
+	a.notifyEaten(ctx, u, item, len(before))
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 

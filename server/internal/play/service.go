@@ -15,4 +15,6 @@ type Service struct {
 	TMDBImageBase string
 	// 한 사람이 TMDB 할당량을 다 쓰지 않게 사람마다 센다.
 	MovieSearchLimiter *ratelimit.Limiter
+	// 잇달아 추가하거나 체크한 것을 사람마다 모아 알림 하나로 보낸다.
+	pushes core.Batcher[core.ItemPush]
 }

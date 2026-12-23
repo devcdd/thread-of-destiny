@@ -46,9 +46,9 @@ func TestFoodDaysPileUp(t *testing.T) {
 	ctx := context.Background()
 	titles := func() []string {
 		t.Helper()
-		a.Notifying.Wait()
+		flushPushes(a, me)
 		var got []string
-		if err := a.DB.QueryRow(ctx, `select coalesce(array_agg(title order by title), '{}') from inbox_items where user_id = $1`, partner.ID).Scan(&got); err != nil {
+		if err := a.DB.QueryRow(ctx, `select coalesce(array_agg(title order by created_at), '{}') from inbox_items where user_id = $1`, partner.ID).Scan(&got); err != nil {
 			t.Fatal(err)
 		}
 		return got
@@ -62,6 +62,9 @@ func TestFoodDaysPileUp(t *testing.T) {
 	if code, first := add(me, "2026-02-03"); code != http.StatusOK || daysOf(first) != "2026-02-03" || first.EatenOn == nil || *first.EatenOn != "2026-02-03" {
 		t.Fatalf("처음 먹은 날을 적어야 합니다: %d %+v", code, first)
 	}
+	if got, want := titles(), []string{me.Nickname + "님이 먹도감 한 칸을 채웠어요"}; !slices.Equal(got, want) {
+		t.Fatalf("처음 먹은 날은 칸을 채웠다고 알려야 합니다: %v", got)
+	}
 	add(me, "2026-05-06")
 	_, third := add(me, "2026-03-04")
 	if daysOf(third) != "2026-05-06 2026-03-04 2026-02-03" || *third.EatenOn != "2026-05-06" {
@@ -73,12 +76,9 @@ func TestFoodDaysPileUp(t *testing.T) {
 	if _, same := add(me, "2026-05-06"); daysOf(same) != daysOf(third) {
 		t.Fatalf("하루에 두 번 먹은 것은 하루로 쳐야 합니다: %s", daysOf(same))
 	}
-	want := []string{me.Nickname + "님이 또 먹은 날을 남겼어요", me.Nickname + "님이 또 먹은 날을 남겼어요", me.Nickname + "님이 먹도감 한 칸을 채웠어요"}
-	slices.Sort(want)
-	got := titles()
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Fatalf("처음 먹은 날과 또 먹은 날을 한 번씩만 알려야 합니다: %v", got)
+	want := []string{me.Nickname + "님이 먹도감 한 칸을 채웠어요", me.Nickname + "님이 먹도감에 또 먹은 날을 남겼어요"}
+	if got := titles(); !slices.Equal(got, want) {
+		t.Fatalf("또 먹은 날은 몇 번을 더해도 한 번만 알려야 합니다: %v", got)
 	}
 
 	if _, left := sendDay(t, a.HandleRemoveFoodDay, me, http.MethodDelete, food.ID, "2026-05-06", ""); daysOf(left) != "2026-03-04 2026-02-03" || *left.EatenOn != "2026-03-04" {
@@ -93,7 +93,7 @@ func TestFoodDaysPileUp(t *testing.T) {
 	if code, _ := sendDay(t, a.HandleRemoveFoodDay, stranger, http.MethodDelete, food.ID, "2026-03-04", ""); code != http.StatusNotFound {
 		t.Fatalf("다른 커플의 먹은 날은 빼지 못해야 합니다: %d", code)
 	}
-	if len(titles()) != 3 {
+	if len(titles()) != len(want) {
 		t.Fatalf("먹은 날을 뺀 것은 알리지 않아야 합니다: %v", titles())
 	}
 }
@@ -118,7 +118,8 @@ func TestFoodDaysClearAndRestore(t *testing.T) {
 	if code != http.StatusOK || cleared.EatenOn != nil || len(cleared.EatenDays) != 0 {
 		t.Fatalf("보이던 날 그대로면 모두 지워야 합니다: %d %+v", code, cleared)
 	}
-	a.Notifying.Wait()
+	flushPushes(a, me)
+	flushPushes(a, partner)
 	var before int
 	count := `select count(*) from inbox_items`
 	if err := a.DB.QueryRow(context.Background(), count).Scan(&before); err != nil {
@@ -129,7 +130,8 @@ func TestFoodDaysClearAndRestore(t *testing.T) {
 	if daysOf(restored) != daysOf(full) || *restored.EatenDays[0].By != partner.ID || *restored.EatenDays[1].By != me.ID || !restored.EatenDays[0].At.Equal(*full.EatenDays[0].At) {
 		t.Fatalf("되돌리면 먹은 날마다 체크한 사람과 때까지 돌아와야 합니다: %+v", restored.EatenDays)
 	}
-	a.Notifying.Wait()
+	flushPushes(a, me)
+	flushPushes(a, partner)
 	var after int
 	if err := a.DB.QueryRow(context.Background(), count).Scan(&after); err != nil || after != before {
 		t.Fatalf("되돌릴 때는 알리지 않아야 합니다: %d %d %v", before, after, err)
@@ -149,10 +151,10 @@ func TestFoodUpdateDays(t *testing.T) {
 	me, partner := newTestCouple(t, a)
 	_, food := sendDay(t, a.HandleCreateFood, me, http.MethodPost, "", "", `{"name":"마라탕","memo":"","eatenDays":["2026-02-03"]}`)
 	sendDay(t, a.HandleAddFoodDay, me, http.MethodPost, food.ID, "", `{"day":"2026-05-06"}`)
-	a.Notifying.Wait()
+	flushPushes(a, me)
 	notes := func() int {
 		t.Helper()
-		a.Notifying.Wait()
+		flushPushes(a, partner)
 		var n int
 		if err := a.DB.QueryRow(context.Background(), `select count(*) from inbox_items where user_id = $1`, me.ID).Scan(&n); err != nil {
 			t.Fatal(err)

@@ -246,7 +246,8 @@ func TestPlaySeenMarkAndNote(t *testing.T) {
 	stranger, _ := newTestCouple(t, a)
 	notes := func(to core.User) []string {
 		t.Helper()
-		a.Notifying.Wait()
+		flushPushes(a, me)
+		flushPushes(a, partner)
 		var titles []string
 		if err := a.DB.QueryRow(context.Background(), `select coalesce(array_agg(title order by created_at, id), '{}') from inbox_items where user_id = $1 and title like '%체크했어요'`, to.ID).Scan(&titles); err != nil {
 			t.Fatal(err)
@@ -344,7 +345,7 @@ func TestPlayNotePointsAtItem(t *testing.T) {
 		t.Fatalf("남기기 %d %s", rec.Code, rec.Body)
 	}
 	created := decode[PlayItem](t, rec)
-	a.Notifying.Wait()
+	flushPushes(a, me)
 
 	var path string
 	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushPlay).Scan(&path); err != nil {

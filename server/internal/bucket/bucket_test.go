@@ -471,7 +471,8 @@ func TestBucketDoneRestore(t *testing.T) {
 	ctx := context.Background()
 	doneNotes := func() int {
 		t.Helper()
-		a.Notifying.Wait()
+		flushPushes(a, me)
+		flushPushes(a, partner)
 		var n int
 		if err := a.DB.QueryRow(ctx, `select count(*) from inbox_items where title like '%이뤘어요'`).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -672,10 +673,11 @@ func TestBucketNotesPointAtItem(t *testing.T) {
 	if code != http.StatusCreated || item.Food == nil {
 		t.Fatalf("먹도감에도 담는 버킷리스트: %d %+v", code, item)
 	}
+	flushPushes(a, me)
 	if code, _ := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":true}`); code != http.StatusOK {
 		t.Fatalf("체크: %d", code)
 	}
-	a.Notifying.Wait()
+	flushPushes(a, me)
 
 	var kinds, paths []string
 	if err := a.DB.QueryRow(ctx, `select array_agg(kind), array_agg(path) from inbox_items where user_id = $1`,

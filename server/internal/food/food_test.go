@@ -86,7 +86,8 @@ func TestFoodEatenToggle(t *testing.T) {
 	today := core.FormatDay(core.DayOf(a.Now()))
 	eatenNotes := func() int {
 		t.Helper()
-		a.Notifying.Wait()
+		flushPushes(a, me)
+		flushPushes(a, partner)
 		var n int
 		if err := a.DB.QueryRow(ctx, `select count(*) from inbox_items where title like '%채웠어요'`).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -267,20 +268,22 @@ func TestFoodNotesPointAtItem(t *testing.T) {
 	today := core.FormatDay(core.DayOf(a.Now()))
 
 	wish := send(a.HandleCreateFood, http.MethodPost, "", `{"name":"마라탕","memo":""}`)
+	flushPushes(a, me)
 	send(a.HandleSetFoodEaten, http.MethodPut, wish.ID, `{"eaten":true}`)
+	flushPushes(a, me)
 	other := send(a.HandleCreateFood, http.MethodPost, "", `{"name":"평양냉면","memo":""}`)
+	flushPushes(a, me)
 	send(a.HandleUpdateFood, http.MethodPut, other.ID, `{"name":"평양냉면","memo":"","eatenOn":"`+today+`"}`)
+	flushPushes(a, me)
 	eaten := send(a.HandleCreateFood, http.MethodPost, "", `{"name":"초밥","memo":"","eatenOn":"`+today+`"}`)
-	a.Notifying.Wait()
+	flushPushes(a, me)
 
-	// 알림은 요청 뒤에서 따로 남겨서 남는 순서가 요청 순서와 다를 수 있다.
 	var paths []string
-	if err := a.DB.QueryRow(ctx, `select array_agg(path order by path) from inbox_items where user_id = $1 and kind = $2`,
+	if err := a.DB.QueryRow(ctx, `select array_agg(path order by created_at) from inbox_items where user_id = $1 and kind = $2`,
 		partner.ID, core.PushFood).Scan(&paths); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"/gifts/foods?item=" + wish.ID, "/gifts/foods?item=" + wish.ID, "/gifts/foods?item=" + other.ID, "/gifts/foods?item=" + other.ID, "/gifts/foods?item=" + eaten.ID}
-	slices.Sort(want)
 	if !slices.Equal(paths, want) {
 		t.Fatalf("추가, 체크, 먹은 날 적기 알림이 모두 그 음식을 가리켜야 합니다: %v", paths)
 	}

@@ -155,14 +155,8 @@ func playCreatedTitle(nickname, category string, seen bool) string {
 	return fmt.Sprintf("%s님이 놀도감에 볼 %s 추가했어요", nickname, categoryObjects[category])
 }
 
-func playSeenNote(u core.User, item PlayItem) core.PushNote {
-	return core.PushNote{
-		Kind:   core.PushPlay,
-		Title:  fmt.Sprintf("%s님이 놀도감에 본 %s 체크했어요", u.Nickname, categoryObjects[item.Category]),
-		Body:   core.Clip(item.Title),
-		Path:   playPath(item.ID),
-		Thread: "play",
-	}
+func playSeenTitle(nickname, category string) string {
+	return fmt.Sprintf("%s님이 놀도감에 본 %s 체크했어요", nickname, categoryObjects[category])
 }
 
 // GET /api/plays — 추가한 순서대로 준다.
@@ -192,13 +186,7 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	a.NotifyPartner(u, core.PushNote{
-		Kind:   core.PushPlay,
-		Title:  playCreatedTitle(u.Nickname, in.category, in.seenOn != nil),
-		Body:   core.Clip(in.title),
-		Path:   playPath(item.ID),
-		Thread: "play",
-	})
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsNew: true, IsDone: in.seenOn != nil})
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
@@ -222,7 +210,7 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	if newlySeen {
-		a.NotifyPartner(u, playSeenNote(u, item))
+		a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsDone: true})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
@@ -275,7 +263,7 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	if newlySeen && body.Restore == nil {
-		a.NotifyPartner(u, playSeenNote(u, item))
+		a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsDone: true})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

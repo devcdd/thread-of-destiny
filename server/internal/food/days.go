@@ -103,15 +103,10 @@ func touchFood(ctx context.Context, tx pgx.Tx, id string) (FoodItem, error) {
 }
 
 // notifyEaten은 먹은 날이 늘었을 때만 상대에게 알린다. 날짜를 고치거나 뺀 것은 알리지 않는다.
-func (a *Service) notifyEaten(u core.User, item FoodItem, before int) {
-	if len(item.EatenDays) <= before {
-		return
+func (a *Service) notifyEaten(ctx context.Context, u core.User, item FoodItem, before int) {
+	if len(item.EatenDays) > before {
+		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsDone: true, DaysBefore: before})
 	}
-	note := foodEatenNote(u, item)
-	if before > 0 {
-		note.Title = u.Nickname + "님이 또 먹은 날을 남겼어요"
-	}
-	a.NotifyPartner(u, note)
 }
 
 // changeEatenDays는 음식을 잡아 둔 채 change로 먹은 날을 고치고 답을 쓴다. before는 고치기 전의 먹은 날이고 최근 것부터다.
@@ -137,7 +132,7 @@ func (a *Service) changeEatenDays(w http.ResponseWriter, r *http.Request, isQuie
 		return err
 	}
 	if !isQuiet {
-		a.notifyEaten(u, item, len(before))
+		a.notifyEaten(ctx, u, item, len(before))
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

@@ -9,4 +9,6 @@ import (
 type Service struct {
 	*core.App
 	Media *media.Service
+	// 잇달아 추가하거나 먹은 날을 적은 음식을 사람마다 모아 알림 하나로 보낸다.
+	pushes core.Batcher[core.ItemPush]
 }

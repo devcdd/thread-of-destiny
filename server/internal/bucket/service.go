@@ -11,4 +11,6 @@ type Service struct {
 	*core.App
 	Food  *food.Service
 	Media *media.Service
+	// 잇달아 담거나 이룬 것을 사람마다 모아 알림 하나로 보낸다.
+	pushes core.Batcher[core.ItemPush]
 }
