@@ -75,7 +75,7 @@ func answerNotes(t *testing.T, a *Service, u core.User) []string {
 
 // flushAnswerEdit은 모아 둔 답 바꾸기를 기다리지 않고 바로 보낸다. 모아 둔 것이 없으면 false다.
 func flushAnswerEdit(a *Service, u core.User, questionID string) bool {
-	edits := a.edits.Take(answerEditKey(questionID, u.ID))
+	edits := a.edits.Take(batchKey(questionID, u.ID))
 	if edits == nil {
 		return false
 	}
@@ -190,5 +190,50 @@ func TestSecretAnswerChangeIsNotNotified(t *testing.T) {
 	}
 	if got := answerNotes(t, a, partner); len(got) != 1 || got[0] != "테스트 · 겨울 코트 색: 답했어요. 나도 답하면 서로의 답이 열려요" {
 		t.Fatalf("가려진 답이 소식에 드러나면 안 된다: %q", got)
+	}
+}
+
+func TestAddedOptionsAreNotifiedOnce(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"어디서 만날까?","kind":"choice","mode":"together","options":["홍대","대전"]}`)
+	add := func(u core.User, label string) {
+		t.Helper()
+		if code, _ := call(t, a.HandleAddOption, u, http.MethodPost, q.ID, `{"label":"`+label+`"}`); code != http.StatusOK {
+			t.Fatalf("%s 더하기: %d", label, code)
+		}
+	}
+	flush := func() bool {
+		options := a.added.Take(batchKey(q.ID, me.ID))
+		if options == nil {
+			return false
+		}
+		a.sendAddedOptions(options)
+		return true
+	}
+
+	add(me, "서울")
+	if flush() {
+		t.Fatal("상대가 아직 답하지 않았으면 답할 때 보게 되니 알리지 않아야 한다")
+	}
+	answerWith(t, a, partner, q, "홍대")
+	add(me, "부산")
+	add(me, "부산")
+	if !flush() {
+		t.Fatal("상대가 답한 뒤에 더한 선택지는 알려야 한다")
+	}
+	add(me, "강릉")
+	add(me, "속초")
+	flush()
+	const title = "테스트 · 어디서 만날까?: "
+	if got, want := answerNotes(t, a, partner), []string{title + "선택지를 더했어요: 부산", title + "선택지 2개를 더했어요: 강릉, 속초"}; !slices.Equal(got, want) {
+		t.Fatalf("잇달아 더한 선택지는 하나로 알려야 한다: %q", got)
+	}
+
+	setQuiet(t, a, me, true)
+	add(me, "제주")
+	flush()
+	if got := answerNotes(t, a, partner); len(got) != 2 {
+		t.Fatalf("살금살금 모드면 알리지 않아야 한다: %q", got)
 	}
 }

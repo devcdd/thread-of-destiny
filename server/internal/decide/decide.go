@@ -663,7 +663,7 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 				a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox)
 			}
 			if tellsChange {
-				a.edits.Add(answerEditKey(d.ID, u.ID), answerEdit{from: u, questionID: d.ID, before: *before}, a.Now(), a.sendAnswerEdit)
+				a.edits.Add(batchKey(d.ID, u.ID), answerEdit{from: u, questionID: d.ID, before: *before}, a.Now(), a.sendAnswerEdit)
 			}
 		}, nil
 	})
@@ -752,23 +752,28 @@ func (a *Service) HandleAddOption(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
 		if d.Kind != "choice" {
-			return httpx.Error(http.StatusBadRequest, "선택형 질문에만 선택지를 더할 수 있어요")
+			return nil, httpx.Error(http.StatusBadRequest, "선택형 질문에만 선택지를 더할 수 있어요")
 		}
 		labels, err := cleanOptions([]string{body.Label})
 		if err != nil {
-			return httpx.BadRequest(err)
+			return nil, httpx.BadRequest(err)
 		}
 		if len(labels) == 0 {
-			return httpx.Error(http.StatusBadRequest, "선택지를 적어 주세요")
+			return nil, httpx.Error(http.StatusBadRequest, "선택지를 적어 주세요")
 		}
 		if len(d.Options) >= optionMaxCount {
-			return httpx.Error(http.StatusBadRequest, "선택지는 10개까지 둘 수 있어요")
+			return nil, httpx.Error(http.StatusBadRequest, "선택지는 10개까지 둘 수 있어요")
 		}
-		_, err = a.DB.Exec(r.Context(), `insert into question_options (question_id, author_id, label) values ($1, $2, $3) on conflict do nothing`,
+		tag, err := tx.Exec(r.Context(), `insert into question_options (question_id, author_id, label, created_at) values ($1, $2, $3, clock_timestamp()) on conflict do nothing`,
 			d.ID, u.ID, labels[0])
-		return err
+		if err != nil || tag.RowsAffected() == 0 || !d.PartnerAnswered {
+			return nil, err
+		}
+		return func() {
+			a.added.Add(batchKey(d.ID, u.ID), addedOption{from: u, questionID: d.ID, label: labels[0]}, a.Now(), a.sendAddedOptions)
+		}, nil
 	})
 }
 

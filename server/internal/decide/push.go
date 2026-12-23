@@ -3,7 +3,9 @@ package decide
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"thread-of-destiny/server/internal/core"
@@ -21,7 +23,15 @@ type answerEdit struct {
 	before     questionAnswer
 }
 
-func answerEditKey(questionID, userID string) string { return questionID + " " + userID }
+// addedOption은 상대가 이미 답한 질문에 더한 선택지다. 먼저 답한 사람은 알리지 않으면 고를 것이 늘어난 줄 모른다.
+type addedOption struct {
+	from       core.User
+	questionID string
+	label      string
+}
+
+// batchKey는 한 사람이 한 질문에서 잇달아 한 일을 묶는 key다.
+func batchKey(questionID, userID string) string { return questionID + " " + userID }
 
 func questionPath(id string) string { return "/decide/" + id }
 
@@ -62,6 +72,31 @@ func (a *Service) tellAnswerEdit(ctx context.Context, edit answerEdit) error {
 	}
 	a.NotifyPartner(edit.from, answerNote(edit.from, d, answerChangeNoteBody(d, edit.before, *d.Mine)))
 	return nil
+}
+
+func (a *Service) sendAddedOptions(options []addedOption) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	from := options[0].from
+	d, err := loadQuestion(ctx, a.DB, options[0].questionID, from)
+	if err != nil {
+		if !errors.Is(err, errQuestionNotFound) {
+			log.Printf("option push: %v", err)
+		}
+		return
+	}
+	labels := make([]string, len(options))
+	for i, o := range options {
+		labels[i] = o.label
+	}
+	a.NotifyPartner(from, answerNote(from, d, optionNoteBody(labels)))
+}
+
+func optionNoteBody(labels []string) string {
+	if len(labels) == 1 {
+		return core.Clip("선택지를 더했어요: " + labels[0])
+	}
+	return core.Clip(fmt.Sprintf("선택지 %d개를 더했어요: %s", len(labels), strings.Join(labels, ", ")))
 }
 
 // correctAnswerNotes는 상대의 종 목록에 남은 이 질문의 답 소식을 지금 답으로 고친다. 받은 때는 그대로라서 새 소식으로 다시 뜨지 않는다.

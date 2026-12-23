@@ -141,7 +141,7 @@ const (
 	PushReminder = "reminder"
 	// 기념일과 생일 알림. 일주일 전, 전날, 당일 아침에 보낸다.
 	PushAnniversary = "anniversary"
-	// 정하자에 상대가 처음 답했거나, 같이 정하기에서 둘 다 답한 뒤에 답을 바꿨거나, 갈린 답의 결론을 정했을 때
+	// 정하자에서 상대가 답했거나, 답이나 결론을 바꿨거나, 이따 답한다고 했거나, 내가 답한 질문에 선택지를 더했을 때
 	PushAnswer = "answer"
 	// 내 끄적끄적에 상대가 하트를 보냈을 때
 	PushLike = "like"

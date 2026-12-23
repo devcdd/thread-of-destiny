@@ -9,4 +9,6 @@ type Service struct {
 	*core.App
 	// 잇달아 바꾼 답을 상대에게 알림 하나로 보내려고 질문과 사람마다 모아 둔다(push.go).
 	edits core.Batcher[answerEdit]
+	// 상대가 답한 질문에 더한 선택지도 같은 까닭으로 모아 둔다.
+	added core.Batcher[addedOption]
 }
