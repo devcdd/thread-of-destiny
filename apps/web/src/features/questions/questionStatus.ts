@@ -6,7 +6,7 @@ type TTurnState = Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "a
 
 const isAskOnly = (q: Pick<IQuestionSummary, "authorAnswers">) => q.authorAnswers === false;
 const awaitsMe = (q: TTurnState) => q.awaitsMe ?? !q.mineAnswered;
-const awaitsPartner = (q: TTurnState) => q.awaitsPartner ?? !q.partnerAnswered;
+export const awaitsPartner = (q: TTurnState) => q.awaitsPartner ?? !q.partnerAnswered;
 
 /** 내가 답했거나 묻기만 했는데 상대의 답이 남았으면 콕 찌를 수 있다. 서버의 checkPoke와 맞춘다 */
 export const canPoke = (q: TTurnState) => awaitsPartner(q) && (q.mineAnswered || isAskOnly(q));

@@ -15,6 +15,7 @@ import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
+import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, PencilIcon, smoothScroll, TAP_AREA, usePinnedScreen } from "@/shared/ui/ui";
 import { MessageEditDialog } from "./MessageEditDialog";
 
@@ -47,6 +48,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
   const question = isGone ? undefined : questionQuery.data;
   useMarkQuestionRead(question, "all");
   const sendMutation = useAddQuestionMessageMutation();
+  const toast = useToast();
   const [text, setText] = useDraft(`chat.${id}`);
   const [editingId, setEditingId] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
@@ -90,6 +92,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
         onSuccess: () => {
           haptic("light");
           setText("");
+          if (question?.archivedAt) toast("대화를 남겨서 진행 중으로 옮겼어요");
         },
         onError: () => haptic("error"),
       },

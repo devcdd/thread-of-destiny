@@ -501,3 +501,22 @@ func TestChatCountsAsAnswerInOpenTextQuestion(t *testing.T) {
 		t.Fatalf("대화만 오간 질문은 지금처럼 만든 사람이 고칠 수 있어야 한다: %+v", d)
 	}
 }
+
+func TestNewMessageReopensArchivedQuestion(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"12월 여행","kind":"choice","mode":"together","options":["강릉","부산"]}`)
+	answerWith(t, a, me, q, "강릉")
+	answerWith(t, a, partner, q, "강릉")
+	call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`)
+	if len(listQuestions(t, a, partner)) != 0 {
+		t.Fatal("한 사람이 보관하면 상대 목록에서도 빠져야 한다")
+	}
+	_, said := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"숙소 예약했어"}`)
+	if said.ArchivedAt != nil {
+		t.Fatal("보관한 질문에 새 대화가 오면 진행 중으로 돌아와야 한다")
+	}
+	if list := listQuestions(t, a, partner); len(list) != 1 || list[0].UnreadCount != 1 || waitingOf(t, a, partner) != 1 {
+		t.Fatalf("상대의 목록과 배지에 새 대화가 보여야 한다: %+v", list)
+	}
+}

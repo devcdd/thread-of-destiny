@@ -701,6 +701,7 @@ func chatPath(questionID, messageID string) string {
 }
 
 // POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 일반 채팅은 두지 않는다.
+// 보관한 질문이면 진행 중으로 돌아온다.
 func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Body string `json:"body"`
@@ -709,26 +710,34 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 		return err
 	}
 	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
 		// 각자 답하기는 열리기 전에 대화하면 서로의 답을 묻고 답할 수 있어서 막는다. 같이 정하기는 늘 열려 있다.
 		if !d.Revealed {
-			return httpx.Error(http.StatusBadRequest, "서로의 답이 열린 뒤에 대화할 수 있어요")
+			return nil, httpx.Error(http.StatusBadRequest, "서로의 답이 열린 뒤에 대화할 수 있어요")
 		}
 		text, err := core.CleanBody(body.Body, messageMaxRunes)
 		if err != nil {
-			return httpx.BadRequest(err)
+			return nil, httpx.BadRequest(err)
 		}
+		ctx := r.Context()
 		var messageID string
-		if err = a.DB.QueryRow(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3) returning id::text`, d.ID, u.ID, text).Scan(&messageID); err != nil {
-			return err
+		// 잠금을 기다린 사이에 상대가 본 것으로 적었으면 now()는 그보다 앞서서, 새 대화가 이미 읽은 것이 된다.
+		if err := tx.QueryRow(ctx, `insert into question_messages (question_id, user_id, body, created_at) values ($1, $2, $3, clock_timestamp()) returning id::text`,
+			d.ID, u.ID, text).Scan(&messageID); err != nil {
+			return nil, err
 		}
 		if chatIsAnswer(d.Kind, d.Mode) {
-			if err := dropPoke(r.Context(), a.DB, d, u); err != nil {
-				return err
+			if err := dropPoke(ctx, tx, d, u); err != nil {
+				return nil, err
 			}
 		}
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: chatPath(d.ID, messageID), Thread: "decide-" + d.ID})
-		return nil
+		// 보관함에 두면 배지에도 세지 않아서 상대가 새 대화를 놓친다.
+		if _, err := tx.Exec(ctx, `update questions set archived_at = null where id = $1`, d.ID); err != nil {
+			return nil, err
+		}
+		return func() {
+			a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: chatPath(d.ID, messageID), Thread: "decide-" + d.ID})
+		}, nil
 	})
 }
 

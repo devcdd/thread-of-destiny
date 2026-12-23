@@ -28,12 +28,14 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
-import { canPoke, resultOf, waitingTextOf } from "@/features/questions/questionStatus";
+import { awaitsPartner, canPoke, resultOf, waitingTextOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
+
+const ARCHIVED_TOAST = "두 사람 목록에서 보관함으로 옮겼어요";
 
 interface IQuestionDetailProps {
   id: string;
@@ -112,7 +114,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const isBusy = actions.some(action => action.isPending);
   const error = actions.find(action => action.error)?.error?.message;
   const [isEditing, setIsEditing] = useState(false);
-  const [openDialog, setOpenDialog] = useState<"edit" | "delete">();
+  const [openDialog, setOpenDialog] = useState<"edit" | "delete" | "archive">();
   // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
   const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
   // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
@@ -421,9 +423,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         <Button
           variant="ghost"
           disabled={isBusy}
-          onClick={() =>
-            void act(archiveMutation, { id: q.id, archived: !q.archivedAt }, q.archivedAt ? "보관함에서 꺼냈어요" : "보관함으로 옮겼어요").catch(() => undefined)
-          }
+          onClick={() => {
+            if (!q.archivedAt && awaitsPartner(q)) setOpenDialog("archive");
+            else void act(archiveMutation, { id: q.id, archived: !q.archivedAt }, q.archivedAt ? "보관함에서 꺼냈어요" : ARCHIVED_TOAST).catch(() => undefined);
+          }}
         >
           {q.archivedAt ? "보관함에서 꺼내기" : "보관"}
         </Button>
@@ -463,6 +466,20 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             await deleteMutation.mutateAsync(q.id);
             toast("질문을 지웠어요");
             backToQuestionList(Boolean(q.archivedAt));
+          }}
+          onClose={() => setOpenDialog(undefined)}
+        />
+      )}
+      {openDialog === "archive" && (
+        <ConfirmDialog
+          title="이 질문을 보관할까요?"
+          description={`${josa(partner.nickname, "이", "가")} 아직 답하지 않았어요. 보관하면 ${partner.nickname}의 목록에서도 빠져요.`}
+          confirmLabel="보관하기"
+          workingLabel="보관하는 중"
+          tone="neutral"
+          onConfirm={async () => {
+            await archiveMutation.mutateAsync({ id: q.id, archived: true });
+            toast(ARCHIVED_TOAST);
           }}
           onClose={() => setOpenDialog(undefined)}
         />
