@@ -122,11 +122,11 @@ const useStoredPicks = <T extends string>(key: string, allowed: readonly T[]) =>
   return [picks, setPicks] as const;
 };
 
-/** 지도 아래에 띄우는 안내. register는 내 위치 등록, flag는 깃발 꽂는 방법이다 */
-export type TMapHint = "register" | "flag";
+/** 지도 아래에 띄우는 안내. register는 내 위치 등록, invite는 상대에게 등록 부탁하기, flag는 깃발 꽂는 방법이다 */
+export type TMapHint = "register" | "invite" | "flag";
 
 /** 한 번에 하나만 띄워서 먼저 할 일부터 늘어놓는다 */
-export const MAP_HINTS: readonly TMapHint[] = ["register", "flag"];
+export const MAP_HINTS: readonly TMapHint[] = ["register", "invite", "flag"];
 
 /** 지도에서 닫은 안내. 이 기기에서는 다시 띄우지 않는다 */
 export const useClosedMapHints = () => useStoredPicks<TMapHint>(MAP_HINTS_CLOSED_KEY, MAP_HINTS);

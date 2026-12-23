@@ -50,6 +50,7 @@ func newServices(c *core.App) *Service {
 		App:            c,
 		KakaoLocalBase: "https://dapi.kakao.com",
 		SearchLimiter:  ratelimit.New(30, time.Minute),
+		AskLimiter:     ratelimit.New(1, 24*time.Hour),
 	}
 	gf := &gifts.Service{App: c}
 	sc := &schedule.Service{App: c, Gifts: gf}

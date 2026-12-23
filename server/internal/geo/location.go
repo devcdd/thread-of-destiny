@@ -310,6 +310,36 @@ func (a *Service) HandleDeleteLocation(w http.ResponseWriter, r *http.Request) e
 	return httpx.NoContent(w)
 }
 
+// 위치를 등록해 달라는 알림을 누르면 지도에서 내 위치를 등록하는 창을 바로 연다(apps/web/src/app/router.ts의 register).
+const registerPath = "/settings/map?register=1"
+
+// POST /api/map/ask-location — 위치를 아직 등록하지 않은 상대에게 등록해 달라고 알린다.
+func (a *Service) HandleAskLocation(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	var isQuiet, isRegistered bool
+	err := a.DB.QueryRow(r.Context(), `select me.quiet_mode, p.location_lat is not null
+		from users me join users p on p.couple_id = me.couple_id and p.id <> me.id where me.id = $1`, u.ID).Scan(&isQuiet, &isRegistered)
+	if err != nil {
+		return httpx.NotFound(err, "알릴 상대가 없어요")
+	}
+	if isRegistered {
+		return httpx.Error(http.StatusConflict, "상대가 이미 위치를 등록했어요")
+	}
+	if isQuiet {
+		return httpx.Error(http.StatusConflict, "살금살금 모드를 켜 두어서 알릴 수 없어요. 설정에서 끄고 다시 눌러 주세요")
+	}
+	if wait, ok := a.AskLimiter.Allow(u.ID, a.Now()); !ok {
+		return httpx.TooManyRequests(wait, "이미 알렸어요. 하루에 한 번만 알릴 수 있어요")
+	}
+	a.NotifyPartner(u, core.PushNote{
+		Kind:   core.PushMap,
+		Body:   u.Nickname + "님이 위치를 등록해 달라고 했어요. 등록하면 운명의 실이 이어지고 찾아가기를 쓸 수 있어요",
+		Path:   registerPath,
+		Thread: "map",
+	})
+	return httpx.NoContent(w)
+}
+
 func endsTrips(r *http.Request) bool { return r.URL.Query().Get("endsTrips") == "true" }
 
 func sameCoordinate(a, b *float64) bool {
@@ -321,6 +351,7 @@ func sameCoordinate(a, b *float64) bool {
 
 // saveLocation은 내 위치를 loc으로 바꾸고(nil이면 지운다), 좌표가 달라져 실이 바뀌면 가는 중인 찾아가기를 끝낸다.
 // 끝낼 것이 있는데 canEndTrips가 아니면 아무것도 바꾸지 않고, 무엇이 끝나는지 적은 409를 돌려준다.
+// 먼저 등록하고 기다리던 상대가 있어 실이 새로 이어지면 상대의 종 목록에 남긴다.
 func (a *Service) saveLocation(ctx context.Context, u core.User, loc *UserLocation, canEndTrips bool) error {
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
@@ -353,8 +384,17 @@ func (a *Service) saveLocation(ctx context.Context, u core.User, loc *UserLocati
 		}
 		return httpx.Error(http.StatusConflict, endingTripsText(ended, u.ID, partnerName, loc == nil))
 	}
+	connects := false
+	if loc != nil && oldLat == nil && u.CoupleID != nil {
+		if err := tx.QueryRow(ctx, `select exists (select 1 from users where couple_id = $1 and id <> $2 and location_lat is not null)`, *u.CoupleID, u.ID).Scan(&connects); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
+	}
+	if connects {
+		a.LeaveForPartner(u, core.PushNote{Kind: core.PushMap, Body: u.Nickname + "님도 위치를 등록해서 운명의 실이 이어졌어요", Path: travelPath})
 	}
 	if len(ended) > 0 {
 		how := "바꿔서"

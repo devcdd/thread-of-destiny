@@ -19,7 +19,7 @@ import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
-import { useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
+import { useAskPartnerLocationMutation, useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
@@ -747,6 +747,7 @@ export const MapPage = ({
   focusFlagId,
   focusSchedulePlaceId,
   opensTravel = false,
+  opensRegister = false,
 }: {
   me: IMe;
   colors: { mine: string; partner: string };
@@ -756,6 +757,8 @@ export const MapPage = ({
   focusSchedulePlaceId?: string;
   /** 찾아가기 알림을 눌러 들어왔다. 꺼 둔 운명의 실을 켜서 알림이 말한 수단이 보이게 한다 */
   opensTravel?: boolean;
+  /** 위치를 등록해 달라는 알림을 눌러 들어왔다. 내 위치를 등록하는 창을 바로 연다 */
+  opensRegister?: boolean;
 }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
     { who: "mine", user: me.user, color: colors.mine, location: me.location },
@@ -797,6 +800,12 @@ export const MapPage = ({
     // 주소에 남겨 두면 다음 찾아가기 알림을 눌러도 주소가 그대로라 아무 일도 일어나지 않는다.
     dropQueryParam("travel");
   }, [opensTravel, setLayers]);
+  useEffect(() => {
+    if (!opensRegister) return;
+    if (!me.location) setRegistering(true);
+    dropQueryParam("register");
+    // 알림을 누른 때만 본다. 등록한 뒤에 다시 열리지 않게 위치는 보지 않는다.
+  }, [opensRegister]);
   const [isFlagColorsOpen, setFlagColorsOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -847,6 +856,7 @@ export const MapPage = ({
   const queryClient = useQueryClient();
   const startTripMutation = useStartTripMutation();
   const claimTripMutation = useClaimTripMutation();
+  const askLocationMutation = useAskPartnerLocationMutation();
   const plantFlagMutation = usePlantFlagMutation();
   const setFlagColorMutation = useSetFlagColorMutation();
   const setFlagMarksMutation = useSetFlagMarksMutation();
@@ -1787,13 +1797,26 @@ export const MapPage = ({
   const showsPositionButtons = isMapReady && !notice && usesMyPosition;
   // 깃발 카드를 띄운 동안은 찾아가기 버튼을 감춘다. 좁은 화면에서는 찾아가기 알약도 감추고 그 자리에 카드를 띄운다.
   const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen && !selectedPlace;
-  const wantedHints: Record<TMapHint, boolean> = { register: !mine, flag: showsFlags && mapState?.flags?.length === 0 };
+  const wantedHints: Record<TMapHint, boolean> = { register: !mine, invite: mine !== undefined && !partner && me.partner != null, flag: showsFlags && mapState?.flags?.length === 0 };
   const hint = isMapReady && !notice && !selectedPlace && !isHintClosed ? MAP_HINTS.find(id => wantedHints[id] && !closedHints.includes(id)) : undefined;
   const isHintRaised = showsTravelButton || (trips.length > 0 && !hidesTravel);
   const closeHint = (id: TMapHint) => {
     setHintClosed(true);
     setClosedHints(previous => [...previous, id]);
   };
+  const reopenHint = (id: TMapHint) => {
+    setPicked(undefined);
+    setHintClosed(false);
+    setClosedHints(previous => previous.filter(other => other !== id));
+  };
+  const askLocation = () =>
+    askLocationMutation.mutate(undefined, {
+      onSuccess: () => {
+        toast(`${partnerName}님에게 등록해 달라고 알렸어요`);
+        closeHint("invite");
+      },
+      onError: reason => toast(errorText(reason), "error"),
+    });
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
@@ -1933,6 +1956,11 @@ export const MapPage = ({
             내 위치를 등록하면 {partnerName}님과 이어진 운명의 실이 보이고 찾아가기를 쓸 수 있어요.
           </MapHint>
         )}
+        {hint === "invite" && (
+          <MapHint label="상대 위치 등록 안내" action="등록해 달라고 알리기" isBusy={askLocationMutation.isPending} isRaised={isHintRaised} onAction={askLocation} onClose={() => closeHint("invite")}>
+            {partnerName}님도 위치를 등록하면 운명의 실이 이어져요.
+          </MapHint>
+        )}
         {hint === "flag" && (
           <MapHint label="깃발 꽂기 안내" action="장소 찾기" isRaised={isHintRaised} onAction={startSearch} onClose={() => closeHint("flag")}>
             아직 꽂은 깃발이 없어요. 장소를 찾거나 지도를 길게 눌러 꽂아 보세요.
@@ -1994,13 +2022,16 @@ export const MapPage = ({
             const isShared = isMine ? isShowingMe : live !== undefined;
             // 내 위치를 아직 등록하지 않았으면 이 칸이 등록하는 길이다. 따라가기는 내 위치 버튼으로 한다. 위치를 보여 주는 동안은 그 표시를 먼저 둔다.
             const needsRegister = isMine && !location && !isShared;
+            // 등록해 달라고 알리는 안내를 닫았으면 상대 칸이 그 안내를 다시 여는 길이다.
+            const reopensInvite = !isMine && !live && wantedHints.invite && hint !== "invite";
             return (
               <button
                 key={who}
                 type="button"
-                disabled={needsRegister ? false : !(live ?? pin) || !isMapReady}
+                disabled={needsRegister || reopensInvite ? false : !(live ?? pin) || !isMapReady}
                 onClick={() => {
                   if (needsRegister) setRegistering(true);
+                  else if (reopensInvite) reopenHint("invite");
                   else if (live) pressLive(isMine ? "me" : "partner");
                   else if (pin) pressPin(pin);
                 }}
@@ -2024,7 +2055,7 @@ export const MapPage = ({
                     )}
                   </span>
                   {needsRegister ? (
-                    <span className="flex items-center text-[0.8rem] font-bold text-thread [&_svg]:size-3.5">
+                    <span className="flex items-center text-[0.8rem] font-bold break-keep text-thread [&_svg]:size-3.5">
                       내 위치 등록하기
                       <ChevronIcon direction="right" />
                     </span>
@@ -2036,7 +2067,14 @@ export const MapPage = ({
                       따라가는 중
                     </span>
                   ) : (
-                    <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
+                    <span className={cx("flex items-center text-[0.8rem]", !isMine && "justify-end", !location && "text-muted")}>
+                      <span className="truncate">{location?.label ?? "아직 등록 전이에요"}</span>
+                      {reopensInvite && (
+                        <span className="shrink-0 [&_svg]:size-3.5">
+                          <ChevronIcon direction="right" />
+                        </span>
+                      )}
+                    </span>
                   )}
                 </span>
               </button>

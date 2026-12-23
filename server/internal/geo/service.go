@@ -17,4 +17,6 @@ type Service struct {
 	flagPushes core.Batcher[flagPush]
 	// 카카오 로컬 API 할당량을 한 사람이 다 쓰지 않게 사람마다 센다.
 	SearchLimiter *ratelimit.Limiter
+	// 위치를 등록해 달라는 알림이 상대에게 거듭 가지 않게 보내는 사람마다 센다.
+	AskLimiter *ratelimit.Limiter
 }

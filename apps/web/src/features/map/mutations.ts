@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { claimTrip, deletePulledFlag, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
+import { askPartnerLocation, claimTrip, deletePulledFlag, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
 import { showSchedulePlaceOnMap } from "@/features/calendar/api";
 import { showFoodOnMap } from "@/features/foods/api";
 import { type IGifts } from "@/features/gifts/api";
@@ -7,6 +7,8 @@ import { queryKeys } from "@/shared/api/queryClient";
 
 const saveMapState = (client: QueryClient, next: IMapState) => client.setQueryData(queryKeys.map, next);
 const refetchMap = (client: QueryClient) => void client.invalidateQueries({ queryKey: queryKeys.map });
+
+export const useAskPartnerLocationMutation = () => useMutation({ mutationFn: askPartnerLocation });
 
 export const useStartTripMutation = () => {
   const client = useQueryClient();

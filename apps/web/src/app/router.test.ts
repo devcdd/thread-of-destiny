@@ -220,6 +220,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/settings/map?place=nope")).toEqual({ name: "map" });
     expect(parseRoute("/settings/map?travel=1")).toEqual({ name: "map", travel: true });
     expect(parseRoute("/settings/map?travel=0")).toEqual({ name: "map" });
+    expect(parseRoute("/settings/map?register=1")).toEqual({ name: "map", register: true });
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });

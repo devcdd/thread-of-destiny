@@ -40,7 +40,7 @@ export type TRoute =
   | { name: "stats" }
   | { name: "stats-photos"; who?: TStatsWho }
   | { name: "stats-voices"; who?: TStatsWho }
-  | { name: "map"; food?: string; flag?: string; place?: string; travel?: true }
+  | { name: "map"; food?: string; flag?: string; place?: string; travel?: true; register?: true }
   | { name: "gifts" }
   | { name: "gift-box"; item?: string }
   | { name: "gift-shop" }
@@ -57,8 +57,8 @@ const MAP_PATH = "/settings/map";
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
- * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소).
- * 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소).
+ * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
+ * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소).
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
@@ -112,7 +112,10 @@ export const parseRoute = (url: string): TRoute => {
   const validFlag = flag ? { flag } : {};
   const place = idOf("place");
   const validPlace = place ? { place } : {};
-  if (path === MAP_PATH) return { name: "map", ...validFood, ...validFlag, ...validPlace, ...(params.get("travel") === "1" ? { travel: true as const } : {}) };
+  if (path === MAP_PATH) {
+    const opens = { ...(params.get("travel") === "1" ? { travel: true as const } : {}), ...(params.get("register") === "1" ? { register: true as const } : {}) };
+    return { name: "map", ...validFood, ...validFlag, ...validPlace, ...opens };
+  }
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box", ...validItem };
   if (path === "/gifts/shop") return { name: "gift-shop" };
