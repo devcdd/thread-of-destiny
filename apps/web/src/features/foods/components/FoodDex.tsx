@@ -632,6 +632,8 @@ export const FoodEditor = ({
   const [isViewing, setIsViewing] = useState(false);
   // 저장은 끝났고, 이은 버킷리스트도 체크할지 묻는 동안만 있다.
   const [askingBucket, setAskingBucket] = useState<{ saved: IFoodItem; bucket: IBucketLink }>();
+  // 이름 말고도 적던 것이 있어서, 버리고 다른 음식을 열지 묻는 동안만 있다.
+  const [leavingFor, setLeavingFor] = useState<INumberedFood>();
 
   const isEaten = status === "eaten";
   const eatenDays = dayRows.map(row => row.day);
@@ -645,18 +647,19 @@ export const FoodEditor = ({
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
   const canSave = cleanFoodName(name) !== "" && (!sameNamed || eatenAgain !== undefined) && (!isEaten || !eatenDays.includes("")) && !isBusy && !isConverting;
-  const isDirty =
-    name !== initial.name ||
+  const areDaysDirty = status !== initial.status || eatenDays.join() !== initial.dayRows.map(row => row.day).join();
+  const areDetailsDirty =
     memo !== initial.memo ||
     categories.join() !== initial.categories.join() ||
     place !== initial.place ||
     pendingPlace.isWritten ||
-    status !== initial.status ||
-    eatenDays.join() !== initial.dayRows.map(row => row.day).join() ||
     picked !== undefined ||
     removesPhoto;
+  const isDirty = name !== initial.name || areDaysDirty || areDetailsDirty;
 
-  const openOther = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? lastEatenOn : undefined);
+  const leaveFor = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? lastEatenOn : undefined);
+  // 추가하던 음식의 먹은 날은 들고 가서 묻지 않는다.
+  const openOther = (food: INumberedFood) => (areDetailsDirty || (item && areDaysDirty) ? setLeavingFor(food) : leaveFor(food));
 
   const finish = (saved: IFoodItem, isBucketChecked: boolean) => {
     if (isEaten && !item?.eatenOn) {
@@ -944,6 +947,15 @@ export const FoodEditor = ({
           workingLabel="지우는 중"
           onConfirm={() => remove(item.id)}
           onClose={() => setIsConfirming(false)}
+        />
+      )}
+      {leavingFor && (
+        <ConfirmDialog
+          title="쓰던 내용을 버릴까요?"
+          description={`${quotedJosa(leavingFor.name, "을", "를")} 열면 이 창에 쓰던 내용이 사라져요.`}
+          confirmLabel="버리고 열기"
+          onConfirm={() => leaveFor(leavingFor)}
+          onClose={() => setLeavingFor(undefined)}
         />
       )}
       {isViewing && photoUrl && (
