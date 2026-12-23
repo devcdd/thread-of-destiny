@@ -51,11 +51,10 @@ const BUNDLE_GIFTS = 3;
 // 휴대폰에서는 달력 카드의 옆 여백이 4px뿐이라 TAP_AREA만큼 넓히면 화면 밖으로 나가 가로 스크롤이 생긴다.
 const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60";
 
-/** 달력 칸 이름표의 색. 막대 조각끼리 겹쳐도 같은 색이 되게 배경은 불투명한 색을 쓴다. outline은 테두리 색이다 */
+/** 달력 칸 이름표의 색. 막대 조각끼리 겹쳐도 같은 색이 되게 배경은 불투명한 색을 쓴다 */
 interface IChipPaint {
   color: string;
   background: string;
-  outline?: string;
 }
 
 /** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
@@ -149,11 +148,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
   const togetherBar = `linear-gradient(to bottom, ${colors.mine}, ${colors.partner})`;
   const togetherText = `linear-gradient(90deg, ${inkOf(colors.mine)}, ${inkOf(colors.partner)})`;
-  // 두 사람 색이 비슷해도 가릴 수 있게 채우는 방식을 다르게 한다. 함께하는 일정이 가장 진하고, 상대 일정은 테두리만 두른다.
+  // 함께하는 일정은 한 사람의 일정과 바로 가려지게 더 진하게 칠한다.
   const chips: Record<"together" | "mine" | "partner", IChipPaint> = {
     together: { color: "var(--color-ink)", background: `linear-gradient(90deg, ${mixWithCard(colors.mine, 36)}, ${mixWithCard(colors.partner, 36)})` },
     mine: { color: inkOf(colors.mine), background: mixWithCard(colors.mine, 14) },
-    partner: { color: inkOf(colors.partner), background: "var(--color-card)", outline: mixWithCard(colors.partner, 55) },
+    partner: { color: inkOf(colors.partner), background: mixWithCard(colors.partner, 14) },
   };
   /** 함께하는 일정은 두 사람 색을 잇고, 아니면 일정 주인의 색으로 칠한다 */
   const paintOf = (s: ISchedule): { bar: string; chip: IChipPaint } => {
@@ -416,7 +415,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     ) : "schedule" in entry ? (
                       <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
                     ) : (
-                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: outlineOf(entry.outline) }}>
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
                         <span className={FADE_CLASS}>{entry.text}</span>
                       </span>
                     ),
@@ -436,7 +435,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
               { name: user.nickname, chip: chips.mine },
               { name: partner.nickname, chip: chips.partner },
             ].map(({ name, chip }, index) => (
-              <span key={index} className={cx(LABEL_CLASS, "px-1.5")} style={{ color: chip.color, background: chip.background, boxShadow: outlineOf(chip.outline) }}>
+              <span key={index} className={cx(LABEL_CLASS, "px-1.5")} style={{ color: chip.color, background: chip.background }}>
                 {name}
               </span>
             ))}
@@ -605,11 +604,6 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
 
 const mixWithCard = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
 
-/** 이름표 테두리. border를 쓰면 이름표마다 높이가 달라져서 안쪽 그림자로 긋는다. 막대가 이어지는 쪽에는 세로줄을 긋지 않는다 */
-const outlineOf = (color: string | undefined, joinsPrev = false, joinsNext = false) =>
-  color &&
-  [`inset 0 1px ${color}`, `inset 0 -1px ${color}`, !joinsPrev && `inset 1px 0 ${color}`, !joinsNext && `inset -1px 0 ${color}`].filter(Boolean).join(", ");
-
 // 달력 칸의 좌우 안쪽 여백(px-0.5)과 칸 사이 틈(gap-px)
 const CELL_PADDING = 2;
 const CELL_GAP = 1;
@@ -632,7 +626,6 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
         // 함께하는 일정의 두 색이 조각마다 되풀이되지 않고 막대 전체에 한 번 이어지게 한다.
         backgroundSize: `${slot.length * 100}% 100%`,
         backgroundPositionX: slot.length > 1 ? `${(slot.index / (slot.length - 1)) * 100}%` : undefined,
-        boxShadow: outlineOf(paint.outline, slot.joinsPrev, slot.joinsNext),
         marginLeft: -reachLeft,
         marginRight: -reachRight,
         // 앞뒤 달이나 앞뒤 주에서 이어지는 쪽은 모서리를 각지게 둬서 끊긴 게 아니라 이어진다는 걸 보인다.
