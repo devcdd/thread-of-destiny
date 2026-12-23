@@ -24,6 +24,7 @@ func seedTestPet(t *testing.T, a *Service, owner, caretaker core.User) {
 		`insert into pet_alerts (user_id, gauge, sent_at) values ($1, 'energy', now())`,
 		`insert into pet_daily_notes (user_id, kind, day) values ($1, 'ask-play', current_date)`,
 		`insert into pet_makeovers (user_id, items, made_at) values ($1, '{hat:cap}', now())`,
+		`insert into pet_mood_replies (user_id, mood_at, reply, created_at) values ($1, now(), 'hug', now())`,
 	} {
 		if _, err := a.DB.Exec(ctx, step, owner.ID); err != nil {
 			t.Fatalf("%s: %v", step, err)
@@ -67,6 +68,7 @@ func assertPetReset(t *testing.T, a *Service, userID string) {
 		+ (select count(*) from pet_alerts where user_id = $1)
 		+ (select count(*) from pet_daily_notes where user_id = $1)
 		+ (select count(*) from pet_makeovers where user_id = $1)
+		+ (select count(*) from pet_mood_replies where user_id = $1)
 		+ (select count(*) from pet_level_rewards where pet_id = $1 or claimed_by = $1)`, userID).Scan(&left)
 	if err != nil {
 		t.Fatal(err)

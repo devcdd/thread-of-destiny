@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
-import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood } from "@/features/pet/api";
+import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood, type TPetMoodReply } from "@/features/pet/api";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
@@ -17,6 +17,7 @@ import {
   usePutPartnerCharacterMutation,
   usePutPartnerHomeMutation,
   useRenamePetMutation,
+  useReplyPetMoodMutation,
   useSetPetMoodMutation,
   useSwapPetGenderMutation,
   useThankPetMakeoverMutation,
@@ -39,8 +40,9 @@ import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon
 import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
+import { MoodReplyModal } from "./MoodReplyModal";
 import { IconTab } from "./IconTab";
-import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
+import { bottomedGaugeOf, isCollapsed, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { useFullView, type IFullView } from "@/features/pet/useFullView";
@@ -275,6 +277,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           pet={pet}
           loadedAt={petQuery.dataUpdatedAt}
           partnerName={partnerName}
+          isQuiet={me.quietMode ?? false}
           topBar={topBar}
           fullView={fullView}
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
@@ -323,6 +326,7 @@ const PetGame = ({
   pet,
   loadedAt,
   partnerName,
+  isQuiet,
   topBar,
   fullView,
   onDrain,
@@ -336,6 +340,8 @@ const PetGame = ({
   pet: IPet;
   loadedAt: number;
   partnerName: string;
+  /** 살금살금 모드라 알림이 가지 않는다 */
+  isQuiet: boolean;
   topBar: ReactNode;
   fullView: IFullView;
   onDrain?: (gauge: TGaugeKey) => void;
@@ -361,6 +367,7 @@ const PetGame = ({
   const [picks, setPicks] = useState<string[]>([]);
   const [shopStart, setShopStart] = useState<IShopStart>();
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(() => !hasSeenPetGuide());
   const look = useDraftHistory(saved, isSameLook);
@@ -445,6 +452,20 @@ const PetGame = ({
     timerRef.current = setTimeout(() => setBusyLine(undefined), 1800);
   };
 
+  const react = (info: IActionInfo) => {
+    haptic("light");
+    setBusyLine(undefined);
+    setReaction({
+      info,
+      pose: pickPose(info),
+      line: pick(info.lines),
+      key: Date.now(),
+      count: 1,
+    });
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
+  };
+
   const care = async (info: IActionInfo) => {
     // 반응이 재생되는 동안에는 다른 돌보기를 받지 않는다. 연타하는 돌보기는 같은 버튼만 계속 누를 수 있다.
     if (reaction && reaction.info.action !== info.action) return;
@@ -473,17 +494,7 @@ const PetGame = ({
       say(info.busy);
       return;
     }
-    haptic("light");
-    setBusyLine(undefined);
-    setReaction({
-      info,
-      pose: pickPose(info),
-      line: pick(info.lines),
-      key: Date.now(),
-      count: 1,
-    });
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
+    react(info);
     try {
       await sendCare(info.action);
     } catch (error) {
@@ -496,6 +507,25 @@ const PetGame = ({
 
   const pat = () => {
     if (mode === "care") void care(ACTIONS.find(info => info.action === "pat")!);
+  };
+
+  const sentReplies = pet.mood?.replies ?? [];
+  const replyMoodMutation = useReplyPetMoodMutation();
+  const replyMood = async (mood: TPetMood, reply: TPetMoodReply) => {
+    const { text } = MOOD_REPLIES.find(each => each.reply === reply)!;
+    try {
+      await replyMoodMutation.mutateAsync({ mood, reply });
+      toast(reply === "hug" ? `${josa(partnerName, "을", "를")} ${text}` : `${partnerName}에게 ${text}`, "success");
+      if (reply === "hug") {
+        const hug = ACTIONS.find(info => info.action === "hug")!;
+        // 방금 안아 준 뒤라 기다리는 중이면 돌보기로 세지 않고 안기는 모습만 보여 준다.
+        if (waitOf("hug") > 0 && !pet.devMode) react(hug);
+        else void care(hug);
+      }
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "답하지 못했어요", error instanceof ApiError && error.status === 409 ? "light" : "error");
+    }
+    setIsReplying(false);
   };
 
   // 예전 서버는 상점 정보를 보내지 않아서 모든 옷을 입힐 수 있게 둔다.
@@ -644,7 +674,7 @@ const PetGame = ({
   const shown = reaction
     ? { ...base, ...reaction.pose }
     : mode === "care"
-      ? { ...base, ...(isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
+      ? { ...base, ...(!partnerMood && isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const [ambientLine] = useBriefly(
     mode === "home" || pickedHome.length > 0
@@ -653,7 +683,7 @@ const PetGame = ({
         ? "어때, 잘 어울려?"
         : mode === "shop"
           ? "뭐 사 줄 거야?"
-          : isCollapsed(pet.stats)
+          : !partnerMood && isCollapsed(pet.stats)
             ? "흑흑… 아무도 안 돌봐 줘"
             : pet.history?.length === 0 && !partnerMood
               ? "반가워! 배고픈데 밥 줄래?"
@@ -676,7 +706,15 @@ const PetGame = ({
         }
         spec={shown}
         walkMate={walkMate}
-        badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
+        badge={
+          partnerMood &&
+          pet.mood && (
+            // 예전 서버는 답을 받지 않는다. 세 가지를 모두 보냈으면 더 누를 것이 없다.
+            <MoodBadge at={pet.mood.at} action="답하기" onClick={pet.mood.replies && sentReplies.length < MOOD_REPLIES.length ? () => setIsReplying(true) : undefined}>
+              {partnerMood.label}
+            </MoodBadge>
+          )
+        }
         // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
         nameTag={pet.name ? <NameTag name={pet.name} /> : undefined}
         hasBar={hasBar}
@@ -804,6 +842,19 @@ const PetGame = ({
           isBusy={isSaving}
           onSubmit={rename}
           onClose={() => setIsRenaming(false)}
+        />
+      )}
+      {isReplying && partnerMood && pet.mood && (
+        <MoodReplyModal
+          character={saved}
+          info={partnerMood}
+          ago={agoOf(pet.mood.at)}
+          sent={sentReplies}
+          partnerName={partnerName}
+          isQuiet={isQuiet}
+          isSending={replyMoodMutation.isPending}
+          onReply={reply => void replyMood(partnerMood.mood, reply)}
+          onClose={() => setIsReplying(false)}
         />
       )}
       {isStatsOpen && (
@@ -1162,6 +1213,18 @@ const MyPetStatus = ({
         }
       >
         <PanelScroll>
+          {moodInfo && !!mood?.replies?.length && (
+            <div className="mb-4 rounded-2xl border border-line bg-card px-4 py-3">
+              <p className="text-[0.85rem] break-keep text-muted">
+                {partnerIs} '{moodInfo.label}' 상태를 보고
+              </p>
+              {MOOD_REPLIES.filter(({ reply }) => mood.replies?.includes(reply)).map(({ reply, text }) => (
+                <p key={reply} className="mt-0.5 text-[0.95rem] font-bold break-keep">
+                  {text}
+                </p>
+              ))}
+            </div>
+          )}
           {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
@@ -1181,9 +1244,6 @@ const MyPetStatus = ({
     </>
   );
 };
-
-// 얼굴 둘레만 잘라서 작은 칸에서도 표정이 잘 보이게 한다. 모자 윗부분은 잘린다.
-const MOOD_CROP = "20 6 160 150";
 
 /**
  * 지금 내 기분을 고르는 팝업. 화면 문구에서는 기분을 "상태"라고 부른다. 칸마다 내 캐릭터가 그 기분의 표정을 짓는다.
@@ -1246,14 +1306,16 @@ const MoodPicker = ({
   );
 };
 
-/** 방 왼쪽 아래에 띄우는 지금 기분 표시. 게이지 "기분"과 헷갈리지 않게 "지금 설렘"처럼 쓴다. onClick을 주면 눌러서 기분을 고른다 */
-const MoodBadge = ({ at, onClick, children }: { at?: string; onClick?: () => void; children: ReactNode }) => {
+/** 방 왼쪽 아래에 띄우는 지금 기분 표시. 게이지 "기분"과 헷갈리지 않게 "지금 설렘"처럼 쓴다. onClick을 주면 누를 수 있고, action은 누르면 할 일이다 */
+const MoodBadge = ({ at, action, onClick, children }: { at?: string; action?: string; onClick?: () => void; children: ReactNode }) => {
   const className = "flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/85 px-3 py-1.5 text-[0.85rem] text-[#2d2b28] shadow-sm backdrop-blur";
   const content = (
     <>
-      <span className="text-[#2d2b28]/60">지금</span>
+      <span className="text-[#2d2b28]/70">지금</span>
       <span className="font-bold">{children}</span>
-      {at && <span className="text-[0.75rem] text-[#2d2b28]/50">{agoOf(at)}</span>}
+      {/* 좁은 화면에서는 배지가 캐릭터 발을 가려서 시각을 뺀다. 시각은 누르면 열리는 창에도 있다. */}
+      {at && <span className={cx("text-[0.75rem] text-[#2d2b28]/70", action && onClick && "max-[359px]:hidden")}>{agoOf(at)}</span>}
+      {action && onClick && <span className="ml-0.5 border-l border-[#2d2b28]/20 pl-2 font-bold">{action}</span>}
     </>
   );
   return onClick ? (

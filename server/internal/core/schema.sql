@@ -505,6 +505,14 @@ create table if not exists pet_makeovers (
     made_at timestamptz not null,
     thanked_at timestamptz
 );
+-- user_id가 고른 상태(users.pet_mood)에 상대가 보낸 답. mood_at은 답한 상태를 고른 때라서, 그새 상태를 바꾸면 보이지 않는다. 상태를 고르거나 지우면 비운다.
+create table if not exists pet_mood_replies (
+    user_id uuid not null references users(id) on delete cascade,
+    mood_at timestamptz not null,
+    reply text not null,
+    created_at timestamptz not null,
+    primary key (user_id, mood_at, reply)
+);
 -- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

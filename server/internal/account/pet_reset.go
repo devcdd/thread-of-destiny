@@ -33,6 +33,7 @@ func resetPets(ctx context.Context, tx pgx.Tx, members []string) error {
 		{`delete from pet_alerts where user_id::text = any($1)`, []any{members}},
 		{`delete from pet_daily_notes where user_id::text = any($1)`, []any{members}},
 		{`delete from pet_makeovers where user_id::text = any($1)`, []any{members}},
+		{`delete from pet_mood_replies where user_id::text = any($1)`, []any{members}},
 		{`update users set character = null, home = null, pet_gender = null, pet_started_at = null, pet_name = null, pet_mood = null, pet_mood_at = null
 			where id::text = any($1)`, []any{members}},
 	}

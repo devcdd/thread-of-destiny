@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
+import { askPet, buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -95,6 +95,16 @@ export const useSetPetMoodMutation = () => {
   return useMutation({
     mutationFn: (mood: TPetMood | null) => setPetMood(mood),
     onSuccess: result => patchPet(client, prev => (prev.mine ? { ...prev, mine: { ...prev.mine, mood: result.mood } } : prev)),
+  });
+};
+
+export const useReplyPetMoodMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mood, reply }: { mood: TPetMood; reply: TPetMoodReply }) => replyPetMood(mood, reply),
+    onSuccess: (_, { reply }) => patchPet(client, prev => (prev.mood ? { ...prev, mood: { ...prev.mood, replies: [...new Set([...(prev.mood.replies ?? []), reply])] } } : prev)),
+    // 그새 상태가 바뀌었으면 새 상태를 보여 준다.
+    onError: () => void refetchPet(client),
   });
 };
 

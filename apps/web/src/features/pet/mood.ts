@@ -1,4 +1,4 @@
-import type { IPet, TPetMood } from "./api";
+import type { IPet, TPetMood, TPetMoodReply } from "./api";
 import { GAUGES, PET_STAT_LOW } from "./gauges";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -29,6 +29,16 @@ export const MOODS: IMoodInfo[] = [
   { mood: "sob", label: "뿌엥", face: { eyes: "sob", mouth: "yawn" }, line: "뿌엥… 눈물 나…" },
   { mood: "busy", label: "바쁨", face: { eyes: "swirl", mouth: "shout", effect: "sweat" }, line: "지금 정신없이 바빠!" },
 ];
+
+/** 상대가 고른 상태에 하는 답. text는 한 일을 말할 때 상대 이름 뒤에 붙인다. 키와 text는 서버 petMoodReplies와 같다 */
+export const MOOD_REPLIES: { reply: TPetMoodReply; label: string; text: string }[] = [
+  { reply: "hug", label: "안아 주기", text: "꼭 안아 줬어요" },
+  { reply: "ask", label: "무슨 일이야?", text: "'무슨 일이야?'라고 물었어요" },
+  { reply: "same", label: "나도!", text: "'나도!'라고 했어요" },
+];
+
+/** 기분 표정을 작은 칸에 보여 줄 때 얼굴 둘레만 자르는 범위. 모자 윗부분은 잘린다 */
+export const MOOD_CROP = "20 6 160 150";
 
 /** 예전 화면이 모르는 새 기분이 오면 undefined라서 고르지 않은 것처럼 그린다 */
 export const moodInfoOf = (mood: TPetMood | undefined) => MOODS.find(info => info.mood === mood);

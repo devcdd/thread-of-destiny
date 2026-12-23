@@ -43,10 +43,15 @@ export type TPetGender = "male" | "female";
 /** 캐릭터 주인이 고른 지금 기분. 키는 서버 petMoods와 같다 */
 export type TPetMood = "calm" | "happy" | "flutter" | "excited" | "cheer" | "anxious" | "sad" | "gloomy" | "sick" | "tired" | "angry" | "rage" | "miss" | "wistful" | "sob" | "busy";
 
+/** 상대가 고른 상태에 하는 답. 키는 서버 petMoodReplies와 같다 */
+export type TPetMoodReply = "hug" | "ask" | "same";
+
 /** 고른 기분과 고른 때. 서버는 고른 지 4시간이 지나면 보내지 않는다 */
 export interface IPetMood {
   mood: TPetMood;
   at: string;
+  /** 이 상태에 상대가 보낸 답. 내가 돌보는 캐릭터의 기분이면 내가 보낸 답이다. 예전 서버는 보내지 않는다 */
+  replies?: TPetMoodReply[];
 }
 
 export interface IPet extends IPetState {
@@ -152,6 +157,9 @@ export const renamePet = (name: string) =>
 /** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
 export const setPetMood = (mood: TPetMood | null) =>
   request<{ mood: IPetMood | null }>("/api/pet/mood", { method: "POST", body: JSON.stringify({ mood: mood ?? "" }) });
+
+/** 상대가 고른 상태에 답한다. 상태마다 같은 답은 한 번만 상대에게 알림이 간다. 그새 상태가 바뀌었으면 409와 함께 이유가 온다 */
+export const replyPetMood = (mood: TPetMood, reply: TPetMoodReply) => request<void>("/api/pet/mood-reply", { method: "POST", body: JSON.stringify({ mood, reply }) });
 
 /** 상대에게 내 캐릭터와 놀아 달라고 부른다. 상대에게 알림이 가고, 하루에 한 번이라 이미 불렀거나 살금살금 모드면 409와 함께 이유가 온다 */
 export const askPet = () => request<void>("/api/pet/ask", { method: "POST" });
