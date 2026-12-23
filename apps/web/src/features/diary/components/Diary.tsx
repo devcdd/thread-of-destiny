@@ -21,6 +21,7 @@ import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { newEntryKey } from "@/features/diary/entryDrafts";
+import { sideForDay } from "@/features/diary/daySide";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
 import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
@@ -121,8 +122,13 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   const upcomingQuery = useSchedules(me.today, addDays(me.today, UPCOMING_DAYS));
   const day = dayQuery.data;
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  // 좁은 화면은 한 사람씩 본다. 날짜를 바꿔도 보던 쪽을 그대로 둔다.
+  // 좁은 화면은 한 사람씩 본다. 날짜를 바꾸면 sideForDay가 먼저 보여 줄 쪽을 고른다.
   const [side, setSide] = useState<TDiarySide>(initialSide ?? "mine");
+  const pickedSideRef = useRef(initialSide);
+  const pickSide = (next: TDiarySide) => {
+    pickedSideRef.current = next;
+    setSide(next);
+  };
   // 주소는 곧 ?day=만 남게 바뀌어서 글쓰기로 들어온 것을 따로 둔다. 내 칸이 에디터를 열면 지운다.
   const [wantsWrite, setWantsWrite] = useState(false);
   // 답 창은 연 날짜에 묶어 둔다. 다른 날짜로 옮기면 그 날의 창이 따라 열리지 않는다.
@@ -187,18 +193,19 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     toast("좌우로 밀면 날짜를 넘겨요", "selection");
   });
 
-  // 날짜를 옮겼을 때 한 사람만 썼으면 그 글부터 보여 준다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
+  // 날짜를 옮겼을 때만 칸을 고른다. 글을 남기거나 댓글을 달아 다시 불러올 때는 보던 쪽을 그대로 둔다.
   // 주소로 칸을 정해 들어왔으면 그 날짜는 자동으로 고르지 않는다.
   const sideSetForRef = useRef<string>(initialSide ? selected : undefined);
   useEffect(() => {
     if (!initialSide) return;
-    setSide(initialSide);
+    pickSide(initialSide);
     sideSetForRef.current = pickDay(initialDay);
   }, [initialDay, initialSide]);
   useEffect(() => {
     if (!day || sideSetForRef.current === selected) return;
     sideSetForRef.current = selected;
-    if (Boolean(day.mine) !== Boolean(day.partner)) setSide(day.mine ? "mine" : "partner");
+    const next = sideForDay({ hasMine: Boolean(day.mine), hasPartner: Boolean(day.partner), picked: pickedSideRef.current });
+    if (next) setSide(next);
   }, [day, selected]);
 
   // 주소는 곧 ?day=만 남게 바뀌어서 받은 댓글 id를 따로 둔다. since 뒤에 받은 글에도 없으면 지워진 댓글로 보고 그만둔다.
@@ -365,7 +372,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
               type="button"
               role="tab"
               aria-selected={side === each}
-              onClick={() => setSide(each)}
+              onClick={() => pickSide(each)}
               className={cx(
                 "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 transition-colors",
                 side === each ? "bg-paper font-bold" : "text-muted",
