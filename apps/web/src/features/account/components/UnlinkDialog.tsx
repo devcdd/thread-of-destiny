@@ -7,7 +7,7 @@ import { useToast } from "@/shared/ui/Toast";
 export type TUnlinkStep = "request" | "cancel" | "agree";
 
 /** 연결이 끊기면 지워지는 것. 서버의 DeleteCoupleRecords와 맞춘다 */
-export const UNLINK_ERASED = "글과 댓글, 사진, 질문, 일정, 버킷리스트, 먹도감과 놀도감, 지도의 깃발, 선물, 연인 키우기";
+export const UNLINK_ERASED = "글과 댓글, 사진, 질문, 밸런스게임, 일정, 버킷리스트, 먹도감과 놀도감, 지도의 깃발, 선물, 연인 키우기";
 
 const Facts = ({ children }: { children: ReactNode }) => (
   <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-[0.9rem] leading-relaxed break-keep marker:text-muted">
