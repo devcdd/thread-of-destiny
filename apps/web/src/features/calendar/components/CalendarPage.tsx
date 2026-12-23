@@ -58,8 +58,8 @@ const RED_INK = "color-mix(in srgb, var(--color-thread) 80%, var(--color-ink))";
 // 칸이 좁아 "…"도 자리를 차지해서, 넘치는 글자는 끝을 흐리게 지운다. 라벨 배경까지 흐려지지 않게 글자를 감싼 안쪽 요소에 건다.
 const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
 
-// 이름표의 글자 앞에 붙는 도감 그림
-const LABEL_ICON = "-ml-0.5 mr-px inline-block size-3 align-[-0.125rem] sm:size-3.5";
+// 이름표의 글자 앞에 붙는 도감 그림. 그림 둘레의 빈 곳만큼 다 당기면 FADE_CLASS가 왼쪽 테두리를 잘라서 1px만 당긴다.
+const LABEL_ICON = "-ml-px mr-px inline-block size-3 align-[-0.125rem] sm:size-3.5";
 
 // 그날 주고받은 선물을 묶은 줄에 겹쳐 넣는 그림 수
 const BUNDLE_GIFTS = 3;
