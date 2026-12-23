@@ -15,12 +15,11 @@ export const playCategoryOf = (id: TPlayCategory) => PLAY_CATEGORIES.find(each =
 export type TPlayFilter = "all" | TPlayCategory;
 
 export interface INumberedPlay extends IPlayItem {
-  /** 도감 번호. 남긴 순서대로 1부터 센다 */
   no: number;
 }
 
-/** 걸러 보는 중에도 번호가 바뀌지 않게, 거르기 전의 전체 목록에 번호를 붙인다 */
-export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((item, index) => ({ ...item, no: index + 1 }));
+/** 서버가 번호를 보내지 않으면 추가한 순서로 붙인다. 걸러 보는 중에도 바뀌지 않게, 거르기 전의 전체 목록을 넘긴다 */
+export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((item, index) => ({ ...item, no: item.no ?? index + 1 }));
 
 /** 위쪽 태그로 고른 카테고리 중 하나에 맞는 것만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
 export const filterPlays = <T extends IPlayItem>(items: T[], filter: readonly TPlayCategory[]) =>

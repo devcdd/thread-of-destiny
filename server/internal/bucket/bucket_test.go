@@ -123,6 +123,18 @@ func TestBucketLinksFood(t *testing.T) {
 	}
 }
 
+func TestBucketFoodTakesNextNumber(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	bucketRequest(t, a, me, http.MethodPost, "", `{"title":"일본에서 스시 먹기","categories":["eat"],"foodName":"스시"}`)
+	bucketRequest(t, a, partner, http.MethodPost, "", `{"title":"오마카세 가 보기","categories":["eat"],"foodName":"스 시"}`)
+	bucketRequest(t, a, me, http.MethodPost, "", `{"title":"후쿠오카 라멘 먹기","categories":["eat"],"foodName":"라멘"}`)
+	foods := listedFoods(t, a, me)
+	if len(foods) != 2 || foods[0].No != 1 || foods[1].No != 2 {
+		t.Fatalf("이미 있는 음식을 이을 때는 번호를 쓰지 않아야 한다: %+v", foods)
+	}
+}
+
 func TestBucketShowsFoodEaten(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

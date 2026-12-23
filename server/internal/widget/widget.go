@@ -420,16 +420,18 @@ func (a *Service) widgetMapOf(ctx context.Context, u core.User) (widgetMap, erro
 
 func (a *Service) widgetFoodsOf(ctx context.Context, coupleID string, today core.Day) (widgetFoods, error) {
 	var res widgetFoods
-	rows, err := a.DB.Query(ctx, `select name, categories || custom_categories::text[], eaten_on is not null from food_items where couple_id = $1 order by created_at, id`, coupleID)
+	rows, err := a.DB.Query(ctx, `select no, name, categories || custom_categories::text[], eaten_on is not null from food_items where couple_id = $1 order by created_at, id`, coupleID)
 	if err != nil {
 		return res, err
 	}
 	defer rows.Close()
 	var todo []widgetFood
-	for no := 1; rows.Next(); no++ {
-		food := widgetFood{No: no}
-		var eaten bool
-		if err := rows.Scan(&food.Name, &food.Categories, &eaten); err != nil {
+	for rows.Next() {
+		var (
+			food  widgetFood
+			eaten bool
+		)
+		if err := rows.Scan(&food.No, &food.Name, &food.Categories, &eaten); err != nil {
 			return res, err
 		}
 		if eaten {

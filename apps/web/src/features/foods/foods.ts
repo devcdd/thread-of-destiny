@@ -13,12 +13,11 @@ export type TFoodFilter = (typeof FOOD_FILTERS)[number];
 export const parseFoodFilter = (raw: string | null): TFoodFilter => FOOD_FILTERS.find(each => each === raw) ?? "all";
 
 export interface INumberedFood extends IFoodItem {
-  /** 도감 번호. 추가한 순서대로 1부터 센다 */
   no: number;
 }
 
-/** 걸러 보는 중에도 번호가 바뀌지 않게, 거르기 전의 전체 목록에 번호를 붙인다 */
-export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((item, index) => ({ ...item, no: index + 1 }));
+/** 서버가 번호를 보내지 않으면 추가한 순서로 붙인다. 걸러 보는 중에도 바뀌지 않게, 거르기 전의 전체 목록을 넘긴다 */
+export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((item, index) => ({ ...item, no: item.no ?? index + 1 }));
 
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));

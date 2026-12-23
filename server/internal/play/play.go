@@ -33,6 +33,8 @@ var categoryObjects = map[string]string{"movie": "영화를", "series": "시리�
 type PlayItem struct {
 	ID       string `json:"id"`
 	AuthorID string `json:"authorId"`
+	// 도감 번호. 추가할 때 정하고, 앞의 것을 지워도 바뀌지 않는다.
+	No       int    `json:"no"`
 	Title    string `json:"title"`
 	Category string `json:"category"`
 	Memo     string `json:"memo"`
@@ -48,7 +50,7 @@ type PlayItem struct {
 	Poster    *media.Photo `json:"poster"`
 }
 
-const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
+const playCols = `p.id::text, p.author_id::text, p.no, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
 
 // scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
 func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
@@ -57,7 +59,7 @@ func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 		photoID       *string
 		width, height *int
 	)
-	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
+	dest := []any{&p.ID, &p.AuthorID, &p.No, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return p, err
 	}
@@ -163,7 +165,7 @@ func playSeenNote(u core.User, item PlayItem) core.PushNote {
 	}
 }
 
-// GET /api/plays — 남긴 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
+// GET /api/plays — 추가한 순서대로 준다.
 func (a *Service) HandleListPlays(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.DB.Query(r.Context(), `select `+playCols+` from play_items p where p.couple_id = $1 order by p.created_at, p.id`, core.CurrentUser(r).CoupleID)
 	if err != nil {
@@ -183,8 +185,10 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at)
-		values ($1, $2, $3, $4, $5, $6, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end) returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `with numbered as (update couples set play_no = play_no + 1 where id = $1 returning play_no)
+		insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at, no)
+		select $1, $2::uuid, $3, $4, $5, $6::date, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end, play_no from numbered
+		returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
 	if err != nil {
 		return err
 	}

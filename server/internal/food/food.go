@@ -30,8 +30,10 @@ const foodNotFound = "음식을 찾지 못했어요"
 var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
 
 type FoodItem struct {
-	ID        string    `json:"id"`
-	AuthorID  string    `json:"authorId"`
+	ID       string `json:"id"`
+	AuthorID string `json:"authorId"`
+	// 도감 번호. 추가할 때 정하고, 앞의 음식을 지워도 바뀌지 않는다.
+	No        int       `json:"no"`
 	Name      string    `json:"name"`
 	Memo      string    `json:"memo"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -53,7 +55,7 @@ type FoodItem struct {
 }
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text,
+const foodCols = `f.id::text, f.author_id::text, f.no, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text,
 	(select coalesce(json_agg(json_build_object('day', d.day::text, 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
 	f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
@@ -69,7 +71,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
+	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -204,7 +206,7 @@ func foodEatenNote(u core.User, item FoodItem) core.PushNote {
 	return core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감 한 칸을 채웠어요", Body: core.Clip(item.Name), Path: foodPath(item.ID), Thread: "food"}
 }
 
-// GET /api/foods — 담은 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다. 직접 추가한 카테고리도 같이 준다.
+// GET /api/foods — 추가한 순서대로 준다. 직접 추가한 카테고리도 같이 준다.
 func (a *Service) HandleListFoods(w http.ResponseWriter, r *http.Request) error {
 	ctx, coupleID := r.Context(), core.CurrentUser(r).CoupleID
 	categories, err := a.categoriesOf(ctx, coupleID)
@@ -239,8 +241,9 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	defer tx.Rollback(ctx)
 	var id string
-	err = tx.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, memo, categories, custom_categories, place_label, place_address, place_lat, place_lng)
-		values ($1, $2, $3, $4, coalesce($5::text[], '{}'), `+pickCategories("$1", "$6")+`, $7, $8, $9, $10) returning id::text`,
+	err = tx.QueryRow(ctx, `with numbered as (update couples set food_no = food_no + 1 where id = $1 returning food_no)
+		insert into food_items (couple_id, author_id, name, memo, categories, custom_categories, place_label, place_address, place_lat, place_lng, no)
+		select $1, $2, $3, $4, coalesce($5::text[], '{}'), `+pickCategories("$1", "$6")+`, $7, $8, $9::double precision, $10::double precision, food_no from numbered returning id::text`,
 		append([]any{u.CoupleID, u.ID, in.name, in.memo, in.fixedCategories, in.categories}, in.place.Args()...)...).Scan(&id)
 	if err != nil {
 		return foodError(err)

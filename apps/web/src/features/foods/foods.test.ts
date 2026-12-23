@@ -56,6 +56,11 @@ describe("numberFoods", () => {
     ]);
   });
 
+  it("서버가 준 번호가 있으면 지운 번호를 비워 두고 그대로 쓴다", () => {
+    const kept = [{ ...food("마라탕", null), no: 1 }, { ...food("소금빵", null), no: 3 }];
+    expect(numberFoods(kept).map(item => item.no)).toEqual([1, 3]);
+  });
+
   it("거른 뒤에도 번호가 그대로다", () => {
     expect(filterFoods(numberFoods(foods), "eaten").map(item => item.no)).toEqual([1, 3]);
     expect(filterFoods(numberFoods(foods), "wish").map(item => item.no)).toEqual([2]);

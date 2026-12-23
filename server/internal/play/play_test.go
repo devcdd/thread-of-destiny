@@ -138,6 +138,41 @@ func TestPlayCRUD(t *testing.T) {
 	}
 }
 
+func TestPlayNumbersStay(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	create := func(u core.User, title string) PlayItem {
+		t.Helper()
+		return decode[PlayItem](t, call(t, a.HandleCreatePlay, u, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"`+title+`","category":"movie","seenOn":null}`)))
+	}
+	// 번호를 저장하기 전에 추가한 것은 추가한 순서대로 번호가 붙는다.
+	ctx := context.Background()
+	if _, err := a.DB.Exec(ctx, `insert into play_items (couple_id, author_id, title, category, created_at) values
+		($1, $2, '둘째', 'movie', now() - interval '1 day'), ($1, $2, '첫째', 'show', now() - interval '2 days')`, me.CoupleID, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
+			t.Fatal(err)
+		}
+	}
+	third := create(me, "셋째")
+	if rec := call(t, a.HandleDeletePlay, me, http.MethodDelete, "/api/plays/"+third.ID, third.ID, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("지우기 %d", rec.Code)
+	}
+	create(partner, "넷째")
+	want := map[string]int{"첫째": 1, "둘째": 2, "넷째": 4}
+	got := listPlays(t, a, me)
+	if len(got) != len(want) {
+		t.Fatalf("목록 = %+v", got)
+	}
+	for _, item := range got {
+		if item.No != want[item.Title] {
+			t.Errorf("%s: %d번이어야 하는데 %d번입니다", item.Title, want[item.Title], item.No)
+		}
+	}
+}
+
 func testJPEG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 20, 30))

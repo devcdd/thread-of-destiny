@@ -882,6 +882,27 @@ create table if not exists food_eaten_days (
 delete from food_eaten_days d using food_items f where f.id = d.food_id and (f.eaten_on is null or d.day > f.eaten_on);
 insert into food_eaten_days (food_id, day) select id, eaten_on from food_items where eaten_on is not null on conflict do nothing;
 
+-- 도감 번호. 추가할 때 couples의 food_no, play_no를 하나 올려서 적고, 지운 번호는 다시 쓰지 않는다. 0이면 아직 번호를 안 붙인 것이다.
+alter table couples add column if not exists food_no int not null default 0;
+alter table couples add column if not exists play_no int not null default 0;
+alter table food_items add column if not exists no int not null default 0;
+alter table play_items add column if not exists no int not null default 0;
+-- 번호가 없는 것에 추가한 순서대로 이어 붙인다. 번호를 모르는 버전으로 되돌렸다가 다시 올려도 그동안 추가한 것만 뒤에 붙는다.
+with numbered as (
+    select f.id, f.couple_id, c.food_no + row_number() over (partition by f.couple_id order by f.created_at, f.id) as no
+    from food_items f join couples c on c.id = f.couple_id where f.no = 0
+), counted as (
+    update couples c set food_no = n.last from (select couple_id, max(no) as last from numbered group by couple_id) n where c.id = n.couple_id
+)
+update food_items f set no = n.no from numbered n where f.id = n.id;
+with numbered as (
+    select p.id, p.couple_id, c.play_no + row_number() over (partition by p.couple_id order by p.created_at, p.id) as no
+    from play_items p join couples c on c.id = p.couple_id where p.no = 0
+), counted as (
+    update couples c set play_no = n.last from (select couple_id, max(no) as last from numbered group by couple_id) n where c.id = n.couple_id
+)
+update play_items p set no = n.no from numbered n where p.id = n.id;
+
 -- 공휴일. 서버가 천문연 특일 정보에서 받아 해마다 통째로 바꾼다(holidays.go). 캘린더 화면에만 보이고 ics에는 넣지 않는다.
 -- 어린이날과 부처님오신날처럼 하루에 둘이 겹칠 수 있어서 날짜와 이름을 함께 키로 쓴다.
 create table if not exists holidays (

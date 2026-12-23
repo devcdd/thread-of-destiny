@@ -7,6 +7,8 @@ export type TPlayCategory = "movie" | "series" | "show" | "exhibition";
 export interface IPlayItem {
   id: string;
   authorId: string;
+  /** 도감 번호. 추가할 때 정해지고, 앞의 것을 지워도 바뀌지 않는다. 예전 서버는 보내지 않는다 */
+  no?: number;
   title: string;
   category: TPlayCategory;
   /** 안 적었으면 빈 문자열이다 */
@@ -29,7 +31,7 @@ export interface IPlayInput {
   seenOn: string | null;
 }
 
-/** 남긴 순서대로 온다. 이 순서가 도감 번호다 */
+/** 추가한 순서대로 온다 */
 export const listPlays = () => request<{ items: IPlayItem[] }>("/api/plays");
 
 export const createPlay = (input: IPlayInput) => request<IPlayItem>("/api/plays", { method: "POST", body: JSON.stringify(input) });

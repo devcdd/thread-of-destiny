@@ -15,6 +15,8 @@ export interface IEatenDay {
 export interface IFoodItem {
   id: string;
   authorId: string;
+  /** 도감 번호. 추가할 때 정해지고, 앞의 음식을 지워도 바뀌지 않는다. 예전 서버는 보내지 않는다 */
+  no?: number;
   name: string;
   /** 안 적었으면 빈 문자열이다 */
   memo: string;
@@ -45,7 +47,7 @@ export interface IFoodCategory {
 }
 
 export interface IFoodList {
-  /** 추가한 순서대로 온다. 이 순서가 도감 번호다 */
+  /** 추가한 순서대로 온다 */
   items: IFoodItem[];
   /** 추가한 순서대로 온다. 예전 서버는 보내지 않는다 */
   categories?: IFoodCategory[];

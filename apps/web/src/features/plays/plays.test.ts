@@ -52,6 +52,10 @@ describe("놀도감", () => {
     expect(filterPlays(items, ["movie", "exhibition"]).map(item => item.title)).toEqual(["호프", "어벤져스: 둠스데이", "모네 전"]);
   });
 
+  it("서버가 준 번호가 있으면 지운 번호를 비워 두고 그대로 쓴다", () => {
+    expect(numberPlays([{ ...play("호프", "movie", null), no: 2 }, { ...play("위키드", "show", null), no: 5 }]).map(item => item.no)).toEqual([2, 5]);
+  });
+
   it("안 본 것을 앞에 두고, 본 것은 최근에 본 것부터 두며 같은 날이면 나중에 남긴 것이 앞이다", () => {
     expect(sortPlays(items).map(item => item.title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
   });

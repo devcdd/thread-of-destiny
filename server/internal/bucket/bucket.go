@@ -217,7 +217,13 @@ type bucketSaved struct {
 // place는 버킷리스트의 갈 곳이다. 새로 담는 음식과 장소가 없던 음식에 먹으러 갈 곳으로 넣고, 이미 장소가 있는 음식은 그대로 둔다.
 func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string, place *core.PickedPlace) (id *string, added bool, err error) {
 	var found string
-	err = tx.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng) values ($1, $2, $3, $4, $5, $6, $7)
+	// 이미 있는 이름이면 도감 번호를 올리지 않는다. 올리면 넣지도 않은 번호가 빈다.
+	err = tx.QueryRow(ctx, `with numbered as (
+			update couples set food_no = food_no + 1
+			where id = $1 and not exists (select 1 from food_items where couple_id = $1 and lower(replace(name, ' ', '')) = lower(replace($3, ' ', '')))
+			returning food_no)
+		insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng, no)
+		select $1, $2, $3, $4, $5, $6::double precision, $7::double precision, food_no from numbered
 		on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing returning id::text`, append([]any{u.CoupleID, u.ID, name}, place.Args()...)...).Scan(&found)
 	if err == nil {
 		return &found, true, nil

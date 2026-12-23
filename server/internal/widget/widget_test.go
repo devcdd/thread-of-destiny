@@ -233,8 +233,8 @@ func TestWidgetSummary(t *testing.T) {
 	// 상대 혼자 하는 일정은 더 일러도 고르지 않는다.
 	exec(`insert into schedules (couple_id, author_id, title, starts_on, ends_on, together) values ($1, $2, '회사 송년회', $3, $3, false)`,
 		*me.CoupleID, partner.ID, core.DayOf(a.Now()).AddDate(0, 0, 1))
-	exec(`insert into food_items (couple_id, author_id, name, eaten_on, created_at) values ($1, $2, '떡볶이', current_date, now() - interval '2 hours'),
-		($1, $2, '마라탕', null, now() - interval '1 hour')`, *me.CoupleID, me.ID)
+	exec(`insert into food_items (couple_id, author_id, name, eaten_on, created_at, no) values ($1, $2, '떡볶이', current_date, now() - interval '2 hours', 1),
+		($1, $2, '마라탕', null, now() - interval '1 hour', 4)`, *me.CoupleID, me.ID)
 	exec(`insert into food_categories (couple_id, name) values ($1, '야식')`, *me.CoupleID)
 	exec(`update food_items set categories = '{chinese}', custom_categories = array(select id from food_categories) where name = '마라탕'`)
 	exec(`insert into poke_totals (user_id, couple_id, total) values ($1, $2, 12)`, me.ID, *me.CoupleID)
@@ -273,7 +273,7 @@ func TestWidgetSummary(t *testing.T) {
 	if track := res.Map.Trips[0].Track; len(track) != 2 || track[0].Progress != res.Map.Trips[0].Progress || track[1].Progress != 1 {
 		t.Errorf("멈추지 않는 것은 지금과 도착, 두 점이어야 합니다: %+v", track)
 	}
-	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 2 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
+	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 4 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
 		t.Errorf("먹도감: %+v %+v", res.Foods, res.Foods.Today)
 	} else if got := res.Foods.Today.Categories; len(got) != 2 || got[0] != "chinese" || res.Texts["food.category."+got[1]] != "야식" {
 		t.Errorf("직접 추가한 카테고리는 이름을 같이 보내야 합니다: %v %+v", got, res.Texts)

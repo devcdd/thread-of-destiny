@@ -508,16 +508,19 @@ var seedFoodCategories = map[string][]string{
 
 func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
 	today := core.DayOf(now)
-	for _, f := range seedFoodList {
+	for i, f := range seedFoodList {
 		var eatenOn *core.Day
 		if f.eatenDaysAgo >= 0 {
 			d := today.AddDate(0, 0, -f.eatenDaysAgo)
 			eatenOn = &d
 		}
-		if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, memo, created_at, eaten_on, categories) values ($1, $2, $3, $4, $5, $6, $7)`,
-			coupleID, ids[f.author], f.name, f.memo, now.AddDate(0, 0, -f.daysAgo), eatenOn, append([]string{}, seedFoodCategories[f.name]...)); err != nil {
+		if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, memo, created_at, eaten_on, categories, no) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			coupleID, ids[f.author], f.name, f.memo, now.AddDate(0, 0, -f.daysAgo), eatenOn, append([]string{}, seedFoodCategories[f.name]...), i+1); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(ctx, `update couples set food_no = $2 where id = $1`, coupleID, len(seedFoodList)); err != nil {
+		return err
 	}
 	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at)
 		select id, eaten_on, author_id, (eaten_on + time '21:00') at time zone 'Asia/Seoul' from food_items where couple_id = $1 and eaten_on is not null`, coupleID)
