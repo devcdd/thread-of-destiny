@@ -29,6 +29,7 @@ import { MapIcon } from "@/features/map/components/TravelIcons";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { StarterList } from "@/features/onboarding/components/StarterList";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
 import { Avatar, Button, CalendarIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
@@ -337,6 +338,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           </p>
         ))}
 
+      {selected === today && <StarterList me={me} />}
       <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">
         {(["mine", "partner"] as const).map(each => {
           const owner = each === "mine" ? user : partner;

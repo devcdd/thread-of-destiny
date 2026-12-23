@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { registerPush } from "@/features/account/push";
+import { canAskPush } from "@/features/account/pushTiming";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { haptic } from "@/shared/lib/haptics";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
@@ -26,7 +27,7 @@ export const InviteWaiting = () => {
         상대가 받으면 {willNotify && "알림으로 알려 드리고 "}이 화면이 저절로 넘어가요. {IS_NATIVE_SHELL ? "앱을" : "이 창을"} 닫아도 괜찮아요. 다시 열면 이어져
         있어요.
       </p>
-      {permission === "notDetermined" && (
+      {canAskPush(info) && (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card py-2.5 pr-2.5 pl-4">
           <p className="min-w-0 text-[0.9rem] break-keep">상대가 초대를 받으면 알려 드릴까요?</p>
           <Button disabled={isAsking} onClick={ask}>

@@ -36,3 +36,6 @@ export const getInvite = (code: string) => request<TPublicInvite>(`/api/invites/
 
 export const acceptInvite = (code: string) =>
   request<void>(`/api/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });
+
+/** 이어진 뒤 처음 여는 화면을 봤다고 남긴다 */
+export const seeLink = () => request<void>("/api/couple/link/seen", { method: "POST" });

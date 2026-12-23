@@ -19,6 +19,12 @@ import (
 
 type coupleInfo struct {
 	StartedOn string `json:"startedOn"`
+	// 초대를 받아 이어진 날. 이 값을 남기기 전에 이어진 커플은 없다.
+	LinkedOn string `json:"linkedOn,omitempty"`
+	// 이어진 뒤 처음 여는 화면을 아직 보지 않았는지
+	JustLinked bool `json:"justLinked"`
+	// 내가 끄적끄적을 한 번이라도 남겼는지. 화면은 첫 글을 남긴 다음에 알림 권한을 묻는다.
+	HasWritten bool `json:"hasWritten"`
 }
 
 type meResponse struct {
@@ -69,7 +75,7 @@ func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
 		if err == nil {
 			res.Partner = &partner
 		}
-		started, err := a.StartedOn(ctx, *u.CoupleID)
+		couple, started, err := a.coupleInfoOf(ctx, u)
 		if err != nil {
 			return err
 		}
@@ -81,11 +87,39 @@ func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		res.Couple = &coupleInfo{StartedOn: core.FormatDay(started)}
+		res.Couple = &couple
 		res.Passes = &passes
 		res.WaitingQuestions = waiting
 	}
 	return httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (a *Service) coupleInfoOf(ctx context.Context, u core.User) (coupleInfo, core.Day, error) {
+	var (
+		info     coupleInfo
+		started  core.Day
+		linkedAt *time.Time
+	)
+	err := a.DB.QueryRow(ctx, `select c.started_on, c.linked_at,
+			c.linked_at is not null and (u.link_seen_at is null or u.link_seen_at < c.linked_at),
+			exists (select 1 from entries where user_id = u.id)
+		from users u join couples c on c.id = u.couple_id where u.id = $1`, u.ID).Scan(&started, &linkedAt, &info.JustLinked, &info.HasWritten)
+	if err != nil {
+		return info, started, err
+	}
+	info.StartedOn = core.FormatDay(started)
+	if linkedAt != nil {
+		info.LinkedOn = core.FormatDay(core.DayOf(*linkedAt))
+	}
+	return info, started, nil
+}
+
+// POST /api/couple/link/seen — 이어진 뒤 처음 여는 화면을 봤다고 남긴다. 앱을 다시 열거나 다른 기기로 들어와도 또 뜨지 않는다.
+func (a *Service) HandleSeeLink(w http.ResponseWriter, r *http.Request) error {
+	if _, err := a.DB.Exec(r.Context(), `update users set link_seen_at = $2 where id = $1`, core.CurrentUser(r).ID, a.Now()); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
 }
 
 // PATCH /api/me — 보낸 필드만 바꾼다. color를 빈 문자열로 보내면 기본 색으로 돌아간다.

@@ -270,7 +270,7 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 	if startedOn != nil {
 		started = *startedOn
 	}
-	if err := tx.QueryRow(ctx, `insert into couples (started_on) values ($1) returning id::text`, started).Scan(&coupleID); err != nil {
+	if err := tx.QueryRow(ctx, `insert into couples (started_on, linked_at) values ($1, $2) returning id::text`, started, a.Now()).Scan(&coupleID); err != nil {
 		return err
 	}
 	// 예전 상대가 탈퇴했다는 안내는 새 상대와 이어지면 더 보이지 않게 지운다.

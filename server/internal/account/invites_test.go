@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -110,4 +111,51 @@ func TestAcceptInviteTellsInviter(t *testing.T) {
 		t.Fatalf("쓴 초대 다시 받기 = %d, want 409", status)
 	}
 	wantInbox(t, a, inviter.ID, "바다님과 이어졌어요")
+}
+
+func coupleOf(t *testing.T, a *Service, userID string) coupleInfo {
+	t.Helper()
+	u, err := a.GetUser(context.Background(), userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var me struct{ Couple *coupleInfo }
+	rec := call(a.HandleMe, u, http.MethodGet, "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil || me.Couple == nil {
+		t.Fatalf("내 정보 = %d %s", rec.Code, rec.Body)
+	}
+	return *me.Couple
+}
+
+// 이어진 화면은 두 사람이 저마다 한 번씩 본다. 이 화면이 생기기 전에 이어진 커플에게는 뜨지 않는다.
+func TestJustLinkedUntilSeen(t *testing.T) {
+	a := newDBApp(t)
+	inviter, invitee := newTestUser(t, a), newTestUser(t, a)
+	if status := accept(a, invitee, invite(t, a, inviter, "2026-01-01")); status != http.StatusNoContent {
+		t.Fatalf("초대 받기 = %d, want 204", status)
+	}
+	today := core.FormatDay(core.DayOf(time.Now()))
+	for _, u := range []core.User{inviter, invitee} {
+		if c := coupleOf(t, a, u.ID); !c.JustLinked || c.LinkedOn != today || c.HasWritten {
+			t.Fatalf("막 이어진 사람의 커플 정보 = %+v", c)
+		}
+	}
+
+	call(a.HandleSeeLink, inviter, http.MethodPost, "")
+	if coupleOf(t, a, inviter.ID).JustLinked {
+		t.Error("이어진 화면을 봤는데 또 띄운다")
+	}
+	if !coupleOf(t, a, invitee.ID).JustLinked {
+		t.Error("한 사람이 봤다고 상대에게도 띄우지 않는다")
+	}
+
+	mustExec(t, a, `insert into entries (user_id, day, body) values ($1, current_date, '첫 글')`, inviter.ID)
+	if !coupleOf(t, a, inviter.ID).HasWritten || coupleOf(t, a, invitee.ID).HasWritten {
+		t.Error("글을 남긴 사람만 hasWritten이어야 한다")
+	}
+
+	before, _ := newTestCouple(t, a)
+	if c := coupleOf(t, a, before.ID); c.JustLinked || c.LinkedOn != "" {
+		t.Errorf("전부터 이어져 있던 커플의 정보 = %+v", c)
+	}
 }

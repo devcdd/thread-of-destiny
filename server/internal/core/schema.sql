@@ -6,6 +6,9 @@ create table if not exists couples (
     started_on date not null,
     created_at timestamptz not null default now()
 );
+-- 초대를 받아 이어진 때. 이어진 뒤 처음 여는 화면과 첫 주의 할 일 목록을 띄우는 데 쓴다.
+-- 이 칸이 생기기 전에 이어진 커플과 더미 커플은 비어 있고, 둘 다 띄우지 않는다.
+alter table couples add column if not exists linked_at timestamptz;
 
 create table if not exists users (
     id uuid primary key default gen_random_uuid(),
@@ -388,6 +391,8 @@ alter table users add column if not exists deletion_requested_at timestamptz;
 alter table users add column if not exists deletion_warned_at timestamptz;
 -- 상대가 탈퇴하거나 운영자가 연결을 끊어서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
 alter table users add column if not exists partner_left_on date;
+-- 이어진 뒤 처음 여는 화면을 본 때. 비어 있거나 couples.linked_at보다 앞서면 지금 상대와 이어진 것을 아직 보지 않았다.
+alter table users add column if not exists link_seen_at timestamptz;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.
 alter table users add column if not exists birthday date;
 -- 살금살금 모드. 켜 두면 이 사람이 무엇을 해도(글, 댓글, 하트, 콕 찌르기, 선물 등) 상대에게 푸시가 가지 않는다.

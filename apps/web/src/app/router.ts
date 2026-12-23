@@ -9,6 +9,9 @@ import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 /** 휴대폰 폭에서 끄적끄적의 어느 사람 칸을 볼지 */
 export type TDiarySide = "mine" | "partner";
 
+/** 설정을 열 때 바로 내려갈 칸 */
+export type TSettingsFocus = "location" | "birthday";
+
 export type TPolicyPage = "privacy" | "terms" | "support" | "account-deletion";
 
 /** 연인 키우기를 열 때 바로 펼칠 꾸미기 탭. look은 외형, home은 집 꾸미기다 */
@@ -33,7 +36,7 @@ export type TRoute =
   | { name: "patch-notes" }
   | { name: "policy"; page: TPolicyPage }
   | { name: "admin" }
-  | { name: "settings" }
+  | { name: "settings"; focus?: TSettingsFocus }
   | { name: "stats" }
   | { name: "stats-photos"; who?: TStatsWho }
   | { name: "stats-voices"; who?: TStatsWho }
@@ -54,6 +57,7 @@ const ID_PATTERN = /^[0-9a-f-]{36}$/;
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 찾아가기를 켜고 연다(만남 푸시 주소). 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소).
+ * 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소).
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  */
 export const parseRoute = (url: string): TRoute => {
@@ -91,7 +95,10 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
   if (path === "/privacy" || path === "/terms" || path === "/support" || path === "/account-deletion") return { name: "policy", page: path.slice(1) as TPolicyPage };
-  if (path === "/settings" || path === "/settings/") return { name: "settings" };
+  if (path === "/settings" || path === "/settings/") {
+    const focus = params.get("focus");
+    return { name: "settings", ...(focus === "location" || focus === "birthday" ? { focus } : {}) };
+  }
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
   const who = params.get("who");

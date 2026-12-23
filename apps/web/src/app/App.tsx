@@ -44,6 +44,7 @@ import { InviteCreate, type IJoinError } from "@/features/onboarding/components/
 import { InviteLanding } from "@/features/onboarding/components/InviteLanding";
 import { KakaoCallback } from "@/features/onboarding/components/KakaoCallback";
 import { LeavingScreen } from "@/features/onboarding/components/LeavingScreen";
+import { LinkedScreen } from "@/features/onboarding/components/LinkedScreen";
 import { NicknameSetup } from "@/features/onboarding/components/NicknameSetup";
 import { SettingsPage } from "@/features/account/components/SettingsPage";
 import { StatsPhotosPage, StatsVoicesPage } from "@/features/stats/components/StatsCollections";
@@ -56,6 +57,7 @@ import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
 import { dropDeniedPush, registerPush, registerPushIfDecided, unregisterPush } from "@/features/account/push";
+import { isTimeToAskPush } from "@/features/account/pushTiming";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useMe } from "@/features/account/queries";
 import { useProviders } from "@/features/auth/queries";
@@ -250,23 +252,16 @@ const AppBody = () => {
 
   // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
   const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
-  // 내가 초대를 받아서 이어진 것인지 표시한다. 상대가 내 초대를 받은 경우와 알림 문구를 나눈다.
-  const joinedByMeRef = useRef(false);
   useEffect(() => {
     if (!pendingCode) return;
     const inviterName = pendingInvite.inviterName();
     pendingInvite.set(null);
-    joinedByMeRef.current = true;
     acceptInvite(pendingCode)
       .then(async () => {
         await reloadMe();
-        toast("연결됐어요. 이제 우리 둘의 실이 이어졌어요");
         navigate("/", { replace: true });
       })
-      .catch(reason => {
-        joinedByMeRef.current = false;
-        setJoinError({ message: errorText(reason), inviterName });
-      });
+      .catch(reason => setJoinError({ message: errorText(reason), inviterName }));
   }, [pendingCode]);
 
   const clearJoinError = useCallback(() => setJoinError(undefined), []);
@@ -274,25 +269,15 @@ const AppBody = () => {
   // 초대를 받기로 했으면 초대 화면을 떠나 닉네임 설정과 연결 순서로 넘어간다.
   const continueJoin = useCallback(() => navigate("/", { replace: true }), []);
 
-  // 상대가 내 초대를 받으면 폴링하던 내 정보에 couple이 생긴다. 같은 사람인 채로 생겼을 때만 알린다.
-  const coupledRef = useRef<{ userId: string; coupled: boolean }>(undefined);
-  useEffect(() => {
-    if (!me) return;
-    const prev = coupledRef.current;
-    const coupled = Boolean(me.couple);
-    if (prev?.userId === me.user.id && !prev.coupled && coupled && !joinedByMeRef.current) {
-      toast(`${me.partner?.nickname ?? "상대"}님과 연결됐어요`);
-    }
-    coupledRef.current = { userId: me.user.id, coupled };
-  }, [me, toast]);
-
   const handleSignedIn = () => {
     setDevKey(undefined);
     void resetAll();
   };
 
+  // 이어지고 처음 여는 화면을 볼 차례인지. 봤다고 남길 때까지 다른 화면과 팝업보다 먼저 보여 주고, 링크로 바로 여는 화면만 가리지 않는다.
+  const isLinkedScreen = Boolean(me?.partner && me.couple?.justLinked && !me.user.leavingOn) && !["invite", "policy", "admin"].includes(route.name);
   // 탈퇴를 신청한 계정도 되돌리기 전까지는 온보딩처럼 탭바와 푸시 등록을 건너뛴다.
-  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn);
+  const isOnboarding = !me || route.name === "invite" || !me.user.nickname.trim() || !me.couple || Boolean(me.user.leavingOn) || isLinkedScreen;
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
@@ -302,7 +287,7 @@ const AppBody = () => {
   const hasLeaveGuard = useHasLeaveGuard();
   const topOverlay = useTopOverlay();
   // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
-  const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite";
+  const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite" && !isLinkedScreen;
   // 앱에서는 앞 화면을 쌓아 뒀으면 WKWebView의 스와이프 대신 그 화면을 밑에 깔고 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.
   const webSwipe = IS_NATIVE_SHELL && isStacked && underScreenOf(screens) !== undefined && !isFullScreen && !isTabRoot(route);
   // 웹뷰는 웹이 옮기는 화면을 60Hz로만 그려서, 할 줄 아는 앱에는 움직임을 맡긴다.
@@ -377,19 +362,18 @@ const AppBody = () => {
     lastStateRef.current = key;
     notifyNative(message);
   }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe, hasLeaveGuard, slideBack]);
-  // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 초대 화면에서 고른 사람만 받고, 이미 정한 사람은 묻지 않고 기기만 등록해 상대가 초대를 받으면 알린다.
-  const linkedUserId = me && !isOnboarding ? me.user.id : undefined;
-  const invitingUserId = me && !me.couple && me.user.nickname.trim() && !me.user.leavingOn ? me.user.id : undefined;
+  // 상대를 기다리는 사람은 초대 화면(InviteWaiting)에서 알림을 받을지 고른다. 물을 때가 아니어도 이미 허락한 기기는 등록해 둬야 소식이 간다.
+  const pushUserId = me && me.user.nickname.trim() && !me.user.leavingOn ? me.user.id : undefined;
+  const asksPush = Boolean(me && isTimeToAskPush(me));
   useEffect(() => {
-    if (invitingUserId) void registerPushIfDecided();
-  }, [invitingUserId]);
+    if (pushUserId) void (asksPush ? registerPush() : registerPushIfDecided());
+  }, [pushUserId, asksPush]);
+  const linkedUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
     if (!linkedUserId) return;
-    void registerPush();
     // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
     void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
   }, [linkedUserId, queryClient]);
-  const pushUserId = linkedUserId ?? invitingUserId;
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
     const sync = () => {
@@ -460,6 +444,7 @@ const AppBody = () => {
       case "settings":
         return (
           <SettingsPage
+            focus={route.focus}
             user={user}
             color={colors.mine}
             partnerColor={colors.partner}
@@ -568,7 +553,10 @@ const AppBody = () => {
         ) : (
           <LoginScreen providers={providers} onSignedIn={handleSignedIn} />
         ))}
-      {me && (
+      {isLinkedScreen && me?.partner && me.couple && (
+        <LinkedScreen user={me.user} partner={me.partner} startedOn={me.couple.startedOn} today={me.today} colors={colorsOf(me.user, me.partner, devKey)} />
+      )}
+      {me && !isLinkedScreen && (
         // 사람이 바뀌면 화면 상태를 처음부터 다시 만든다.
         <div key={me.user.id} className={tabSpace}>
           {isStacked ? (

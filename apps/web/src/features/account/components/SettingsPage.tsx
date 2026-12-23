@@ -7,7 +7,7 @@ import { POLICY_LINKS } from "@/shared/lib/links";
 import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
 import { usePatchNotes } from "@/features/patch-notes/queries";
 import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
-import { navigate } from "@/app/router";
+import { goBackOr, navigate, type TSettingsFocus } from "@/app/router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
@@ -17,11 +17,14 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { hasAnyDraft } from "@/shared/lib/drafts";
 import { copyText } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { versionLabel } from "@/features/account/versionLabel";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 interface ISettingsPageProps {
+  /** 주소의 ?focus=. 끄적끄적의 할 일 목록에서 들어오면 그 칸까지 내려가 잠깐 강조한다 */
+  focus?: TSettingsFocus;
   user: IUser;
   color: string;
   /** 상대와 연결됐을 때만 있다. 내 색이 같으면 알린다 */
@@ -57,8 +60,8 @@ interface ISettingsPageProps {
 }
 
 /** label이 없으면 이름 줄 없이 내용만 둔다. 스위치처럼 이름을 안에 들고 있는 칸이 쓴다 */
-const Row = ({ label, action, children }: { label?: string; action?: ReactNode; children: ReactNode }) => (
-  <div className="border-b border-line py-4 last:border-b-0">
+const Row = ({ id, label, action, children }: { id?: string; label?: string; action?: ReactNode; children: ReactNode }) => (
+  <div id={id} className="border-b border-line py-4 last:border-b-0">
     {label !== undefined && (
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="text-[0.85rem] text-muted">{label}</p>
@@ -147,7 +150,12 @@ const CUSTOM_COLOR_SAVE_MS = 600;
 // 설정은 어디서 열었든 이것저것 탭으로 돌아간다.
 const goBack = () => goUpTo("/gifts");
 
+const rowIdOf = (focus: string) => `settings-${focus}`;
+// 설정의 칸은 서버에서 받는 목록이 아니라 늘 그려져 있다.
+const ALWAYS_SHOWN = { isFetching: false, dataUpdatedAt: 0, errorUpdatedAt: 0, refetch: () => undefined };
+
 export const SettingsPage = ({
+  focus,
   user,
   color,
   partnerColor,
@@ -172,6 +180,9 @@ export const SettingsPage = ({
   isAdmin,
 }: ISettingsPageProps) => {
   const toast = useToast();
+  useFocusItem({ id: focus, param: "focus", stateOf: () => "shown", query: ALWAYS_SHOWN, elementId: rowIdOf });
+  // 할 일 목록에서 들어왔으면 남은 일을 이어서 하게 끄적끄적으로 돌아간다. focus는 내려간 뒤 주소에서 빠져서 처음 값을 둔다.
+  const [isFromList] = useState(focus !== undefined);
   const [nickname, setNickname] = useState(user.nickname);
   const profile = useSaveProfileMutation();
   const busy = profile.isPending ? profile.variables.kind : undefined;
@@ -231,7 +242,7 @@ export const SettingsPage = ({
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="설정" onBack={goBack} />
+        <BackTitle title="설정" onBack={isFromList ? goBackOr("/gifts") : goBack} />
       </PageHeader>
       <Section title="프로필">
         <Row label="사진과 닉네임">
@@ -415,7 +426,7 @@ export const SettingsPage = ({
           </Row>
         )}
         {partner && (
-          <Row label="생일">
+          <Row id={rowIdOf("birthday")} label="생일">
             <div className="space-y-2">
               <BirthdayField label="나" user={user} today={today} />
               <BirthdayField label={partner.nickname} user={partner} today={today} />
@@ -424,6 +435,7 @@ export const SettingsPage = ({
           </Row>
         )}
         <Row
+          id={rowIdOf("location")}
           label="내 위치"
           action={
             hasMap && (

@@ -25,10 +25,20 @@ export interface ILocation {
   lng?: number;
 }
 
+export interface ICouple {
+  startedOn: string;
+  /** 초대를 받아 이어진 날(YYYY-MM-DD). 이 값을 남기기 전에 이어진 커플과 예전 서버는 보내지 않는다 */
+  linkedOn?: string;
+  /** 이어진 뒤 처음 여는 화면(LinkedScreen)을 아직 보지 않았는지 */
+  justLinked?: boolean;
+  /** 내가 끄적끄적을 한 번이라도 남겼는지 */
+  hasWritten?: boolean;
+}
+
 export interface IMe {
   user: IUser;
   partner: IUser | null;
-  couple: { startedOn: string } | null;
+  couple: ICouple | null;
   passes: { granted: number; used: number; left: number } | null;
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;

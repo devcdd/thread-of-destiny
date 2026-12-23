@@ -13,7 +13,7 @@ export const APP_TABS: { path: TTabPath; label: string; symbol: string; activeSy
   { path: "/gifts", label: "이것저것", symbol: "star", activeSymbol: "star.fill" },
 ];
 
-const TabIcon = ({ path }: { path: TTabPath }) => (
+export const TabIcon = ({ path }: { path: TTabPath }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TAB_ICON_STROKE} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
     {TAB_ICONS[path].map(({ d, width }) => (
       <path key={d} d={d} strokeWidth={width} />
