@@ -1,3 +1,5 @@
+export const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
+
 // 서버 newInviteCode가 만드는 코드는 숫자와 영문 대문자다. 예전 코드는 길이가 달라서 길이는 넉넉히 받는다.
 const BARE_CODE = /^[0-9A-Z]{4,16}$/;
 

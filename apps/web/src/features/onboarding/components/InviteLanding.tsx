@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ApiError } from "@/shared/api/client";
 import type { IMe } from "@/shared/api/types";
 import type { IProviders } from "@/features/auth/api";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
@@ -10,6 +11,7 @@ import { Avatar, Button } from "@/shared/ui/ui";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Centered } from "./Centered";
+import { InviteSendButtons } from "./InviteSendButtons";
 import { OpenInApp } from "./OpenInApp";
 
 const formatFullDate = (day: string) => {
@@ -57,10 +59,15 @@ export const InviteLanding = ({
     navigate("/", { replace: true });
   }, [linkedName, isJustLinked, toast]);
 
-  // "맞아요"를 누르고 로그인하고 돌아왔으면 다시 묻지 않고 닉네임 설정과 연결로 넘긴다.
+  const isMine = invite?.status === "valid" && invite.mine === true;
+  // "맞아요"를 누르고 로그인하고 돌아왔으면 다시 묻지 않고 닉네임 설정과 연결로 넘긴다. 로그인해 보니 내가 보낸 초대면 받지 않고 상대에게 보내게 한다.
+  const isReturning = Boolean(me && !me.couple && code) && pendingInvite.get() === code.toUpperCase();
+  const isChecked = !inviteQuery.isPending;
   useEffect(() => {
-    if (me && !me.couple && code && pendingInvite.get() === code.toUpperCase()) onConfirm();
-  }, [me, code, onConfirm]);
+    if (!isReturning || !isChecked) return;
+    if (isMine) pendingInvite.set(null);
+    else onConfirm();
+  }, [isReturning, isChecked, isMine, onConfirm]);
 
   // 이어질 때 쓴 링크를 로그인하지 않은 브라우저에서 다시 열면 누구인지 몰라서, 로그인하러 가게 한다.
   const isUsedForGuest = invite?.status === "used" && !me;
@@ -78,8 +85,18 @@ export const InviteLanding = ({
       </Centered>
     );
   }
-  if (!invite || linkedPartner) {
-    // 끊겨서 못 받은 것은 다시 시도로 받고, 없는 초대처럼 다시 해도 안 되는 것은 처음으로 나간다.
+  // 없는 초대는 다시 받아도 같아서 다시 시도를 두지 않는다.
+  if (inviteQuery.error instanceof ApiError && inviteQuery.error.status === 404) {
+    return (
+      <Centered>
+        <p role="alert" className="text-center break-keep text-thread">
+          {inviteQuery.error.message}
+        </p>
+        {home}
+      </Centered>
+    );
+  }
+  if (!invite || linkedPartner || (isReturning && !isMine)) {
     return (
       <Centered>
         <LoadState query={inviteQuery} loadingText="초대를 확인하는 중" className="" />
@@ -100,10 +117,11 @@ export const InviteLanding = ({
     );
   }
   const name = invite.inviter.nickname;
-  if (me && invite.mine) {
+  if (me && isMine) {
     return (
       <Centered>
-        <p className="text-center">내가 보낸 초대예요. 이 링크를 상대에게 보내 주세요.</p>
+        <p className="mb-6 text-center break-keep">내가 보낸 초대예요. 이 링크를 상대에게 보내 주세요.</p>
+        <InviteSendButtons code={invite.code} inviterName={name} expiresAt={invite.expiresAt} />
         {home}
       </Centered>
     );

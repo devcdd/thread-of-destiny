@@ -251,7 +251,8 @@ const AppBody = () => {
   }, [isAdminRoute, isMeLoaded, isAdmin]);
 
   // 받은 초대가 있고 로그인과 닉네임 설정까지 마쳤으면 연결한다. 실패하면 초대를 버리고 내 초대 화면으로 간다.
-  const pendingCode = me && !me.couple && me.user.nickname ? pendingInvite.get() : null;
+  // 초대 화면에서는 로그인한 사람이 보낸 초대는 아닌지 InviteLanding이 먼저 본다.
+  const pendingCode = me && !me.couple && me.user.nickname && route.name !== "invite" ? pendingInvite.get() : null;
   useEffect(() => {
     if (!pendingCode) return;
     const inviterName = pendingInvite.inviterName();

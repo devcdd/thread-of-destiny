@@ -1,25 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { getMyInvite, type IInvite } from "@/features/onboarding/api";
 import { type IUser } from "@/shared/api/types";
-import { formatDayLabel, formatWrittenAt, koreanToday } from "@/shared/lib/dates";
-import { KAKAO_JS_KEY, shareInviteToKakao } from "@/shared/lib/kakaoShare";
+import { formatDayLabel, koreanToday } from "@/shared/lib/dates";
 import { useCreateInviteMutation } from "@/features/onboarding/mutations";
 import { useSaveProfileMutation } from "@/features/account/mutations";
-import { copyText, nativeApp, supports } from "@/shared/lib/nativeApp";
 import { haptic } from "@/shared/lib/haptics";
-import { KAKAO_BUTTON } from "@/features/auth/components/LoginScreen";
 import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, cx, DateInput, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
+import { InviteSendButtons } from "./InviteSendButtons";
 import { InviteWaiting } from "./InviteWaiting";
 import { OpenInApp } from "./OpenInApp";
-import { inviteCodeFrom } from "@/features/onboarding/inviteCode";
+import { inviteCodeFrom, inviteUrl } from "@/features/onboarding/inviteCode";
 import { inviteTimeLeft } from "@/features/onboarding/inviteTime";
-import { errorText } from "@/shared/lib/errorText";
 import { useNow } from "@/shared/hooks/useNow";
-
-const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
 
 const FIELD = "h-12 w-full min-w-0 rounded-xl border border-line bg-card px-4 outline-none focus:border-ink/40";
 
@@ -181,15 +176,6 @@ const ReceivedInvite = ({ onReceive }: { onReceive: () => void }) => {
   );
 };
 
-/** 앱에서는 앱의 공유 창을, Safari에서는 브라우저 공유 창을 쓴다. 둘 다 없으면 undefined라 버튼을 숨긴다 */
-const useShareTarget = () => {
-  const [target, setTarget] = useState<"app" | "browser">();
-  useEffect(() => {
-    void supports("share").then(native => setTarget(native ? "app" : typeof navigator.share === "function" ? "browser" : undefined));
-  }, []);
-  return target;
-};
-
 /**
  * 상대가 없을 때 나오는 화면. 하루 안에 한 번 쓸 수 있는 초대 링크를 만들어 카카오톡이나 다른 앱, 복사로 보낸다.
  * 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다
@@ -216,8 +202,6 @@ export const InviteCreate = ({
   const [startedOn, setStartedOn] = useState("");
   const [isConfirmingRenew, setIsConfirmingRenew] = useState(false);
   const dateFieldRef = useRef<HTMLLabelElement>(null);
-  const shareTarget = useShareTarget();
-  const toast = useToast();
   const today = koreanToday();
 
   const make = () => {
@@ -257,27 +241,6 @@ export const InviteCreate = ({
   }, []);
 
   const isExpired = invite ? Date.parse(invite.expiresAt) <= now : false;
-  const url = invite ? inviteUrl(invite.code) : "";
-
-  const copy = () => {
-    void copyText(url)
-      .then(() => toast("초대 링크를 복사했어요"))
-      .catch(() => setError("복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요."));
-  };
-
-  const shareElsewhere = async () => {
-    if (!invite) return;
-    // 받은 사람이 나중에 읽어도 맞게 남은 시간 대신 닫히는 시각을 보낸다.
-    const text = `${user.nickname}님이 운명의 실로 초대했어요. 링크는 ${formatWrittenAt(invite.expiresAt)}까지 열 수 있어요.`;
-    try {
-      if (shareTarget === "app") await nativeApp.share({ text, url });
-      else await navigator.share({ title: "운명의 실 초대", text, url });
-    } catch (reason) {
-      // 공유 창을 그냥 닫은 것은 실패가 아니다.
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setError(errorText(reason));
-    }
-  };
 
   return (
     <Centered onSignOut={onSignOut} onDeleteAccount={onDeleteAccount}>
@@ -328,31 +291,11 @@ export const InviteCreate = ({
             <p className="text-center text-[0.85rem] text-thread">사귄 날을 바꿨어요. 새 링크로 바꿔야 반영돼요.</p>
           )}
           <div className="rounded-2xl border border-line bg-card px-4 py-3">
-            <p className="font-sans text-[13px] break-all select-all">{url}</p>
+            <p className="font-sans text-[13px] break-all select-all">{inviteUrl(invite.code)}</p>
             <p className="mt-1 text-[0.8rem] text-muted">{inviteTimeLeft(invite.expiresAt, now)} 남음</p>
           </div>
           <InviteWaiting />
-          {KAKAO_JS_KEY && (
-            <button
-              type="button"
-              onClick={() =>
-                void shareInviteToKakao(url, user.nickname, invite.expiresAt).catch(reason =>
-                  setError(errorText(reason)),
-                )
-              }
-              className={KAKAO_BUTTON}
-            >
-              카카오톡으로 보내기
-            </button>
-          )}
-          {shareTarget && (
-            <Button size="lg" onClick={() => void shareElsewhere()}>
-              다른 앱으로 보내기
-            </Button>
-          )}
-          <Button size="lg" onClick={copy}>
-            링크 복사하기
-          </Button>
+          <InviteSendButtons code={invite.code} inviterName={user.nickname} expiresAt={invite.expiresAt} />
           {isConfirmingRenew ? (
             <div className="flex flex-wrap items-center justify-end gap-1 border-t border-dashed border-line pt-3">
               <span className="mr-auto text-[0.85rem] break-keep">앞에 보낸 링크는 못 쓰게 돼요.</span>
