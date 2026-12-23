@@ -1,7 +1,7 @@
+import type { ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
 import { Button, Modal, YarnIcon } from "@/shared/ui/ui";
 import { itemLabelOf } from "@/features/pet/wardrobe";
-import { EarnPointsHint } from "./EarnPointsHint";
 
 /** 잠긴 색을 실타래로 여는 창. id는 색 상품 id이고 hex는 보여 줄 색이다 */
 export const UnlockColorModal = ({
@@ -9,6 +9,7 @@ export const UnlockColorModal = ({
   hex,
   price,
   points,
+  earnHint,
   isBusy,
   onUnlock,
   onClose,
@@ -17,6 +18,8 @@ export const UnlockColorModal = ({
   hex: string;
   price: number;
   points: number;
+  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
+  earnHint: ReactNode;
   isBusy: boolean;
   onUnlock: () => void;
   onClose: () => void;
@@ -47,7 +50,7 @@ export const UnlockColorModal = ({
           </>
         )}
       </Button>
-      {lacks > 0 && <EarnPointsHint />}
+      {lacks > 0 && earnHint}
     </Modal>
   );
 };

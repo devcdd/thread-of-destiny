@@ -1,11 +1,10 @@
-import { useState } from "react";
-import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
-import { EarnPointsHint } from "./EarnPointsHint";
+import { useState, type ReactNode } from "react";
+import { Button, cx, Modal } from "@/shared/ui/ui";
+import { PriceRow } from "./shop/PriceRow";
+import { formatNumber } from "./shop/YarnCount";
 
 // 서버 petNameMaxRunes와 같다.
 const NAME_MAX = 4;
-
-const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
 /** 상대 캐릭터의 이름을 짓거나 바꾼다. price가 0이면 처음 한 번이라 실타래가 들지 않는다. onSubmit은 바꿨으면 true */
 export const RenameModal = ({
@@ -13,6 +12,7 @@ export const RenameModal = ({
   partnerName,
   price,
   points,
+  earnHint,
   isBusy,
   onSubmit,
   onClose,
@@ -21,6 +21,8 @@ export const RenameModal = ({
   partnerName: string;
   price: number;
   points: number;
+  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
+  earnHint: ReactNode;
   isBusy: boolean;
   onSubmit: (name: string) => Promise<boolean>;
   onClose: () => void;
@@ -71,18 +73,8 @@ export const RenameModal = ({
         <Button type="submit" variant="primary" size="lg" disabled={!canSubmit} className="mt-4 w-full">
           {lacks > 0 ? `실타래가 ${formatNumber(lacks)}개 모자라요` : isBusy ? "바꾸는 중" : current ? "이름 바꾸기" : "이름 짓기"}
         </Button>
-        {lacks > 0 && <EarnPointsHint />}
+        {lacks > 0 && earnHint}
       </form>
     </Modal>
   );
 };
-
-const PriceRow = ({ label, value, isBold = false }: { label: string; value: number; isBold?: boolean }) => (
-  <div className={cx("flex items-center justify-between", isBold ? "font-bold" : value < 0 ? "text-thread" : "text-muted")}>
-    <dt>{label}</dt>
-    <dd className="flex items-center gap-0.5">
-      <YarnIcon className="size-4" />
-      {formatNumber(value)}
-    </dd>
-  </div>
-);

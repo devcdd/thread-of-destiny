@@ -6,7 +6,6 @@ import { Chip, ChipRow } from "./ChipRow";
 import { homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
-import { EarnPointsHint } from "./EarnPointsHint";
 import { CheckoutModal } from "./shop/CheckoutModal";
 import { ItemTile } from "./shop/ItemTile";
 import { PickBar } from "./shop/PickBar";
@@ -59,8 +58,7 @@ export const ShopPanel = ({
   owned,
   giftOwned,
   points,
-  hasReward,
-  onOpenLevel,
+  earnHint,
   picks,
   isBusy,
   start,
@@ -79,9 +77,8 @@ export const ShopPanel = ({
   /** 상대가 키우는 내 캐릭터의 외형에 있는 것. 선물은 여기로 간다 */
   giftOwned: Set<string>;
   points: number;
-  /** 아직 안 받은 레벨 보상이 있다. 실타래가 모자랄 때 onOpenLevel로 보상 창을 연다 */
-  hasReward: boolean;
-  onOpenLevel: () => void;
+  /** 실타래가 모자랄 때 꺼진 버튼 아래에 붙이는 모으는 법 */
+  earnHint: ReactNode;
   picks: string[];
   isBusy: boolean;
   start?: IShopStart;
@@ -118,8 +115,6 @@ export const ShopPanel = ({
   if (confirming && !(confirming === "gift" ? summary.canGift : summary.items.length > 0)) setConfirming(undefined);
   // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
   const confirmLook = (confirming === "gift" && mine) || { spec, home };
-
-  const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
   const listKey = `${tabLabel} ${zone ?? ""} ${isUnownedOnly}`;
   const rootRef = useScrollTopOn<HTMLElement>(listKey);

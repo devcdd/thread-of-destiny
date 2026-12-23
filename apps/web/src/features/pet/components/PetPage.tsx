@@ -45,6 +45,7 @@ import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
+import { EarnPointsHint } from "./EarnPointsHint";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
@@ -640,6 +641,7 @@ const PetGame = ({
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
   const hasBar = draftKind !== undefined || (mode === "dress" && look.canUndo) || (mode === "home" && room.canUndo);
+  const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
   return (
     <>
@@ -713,8 +715,7 @@ const PetGame = ({
                 owned={owned}
                 giftOwned={giftOwned}
                 points={pet.points ?? 0}
-                hasReward={hasReward}
-                onOpenLevel={onOpenLevel}
+                earnHint={earnHint}
                 picks={picks}
                 isBusy={isSaving}
                 start={shopStart}
@@ -748,6 +749,7 @@ const PetGame = ({
                     pet.shop
                       ? {
                           points: pet.points ?? 0,
+                          earnHint,
                           priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
                           isUnlocking: unlockItem.isPending,
                           onUnlock: unlockColor,
@@ -777,6 +779,7 @@ const PetGame = ({
           partnerName={partnerName}
           price={pet.renamePrice ?? 0}
           points={pet.points ?? 0}
+          earnHint={earnHint}
           isBusy={isSaving}
           onSubmit={rename}
           onClose={() => setIsRenaming(false)}

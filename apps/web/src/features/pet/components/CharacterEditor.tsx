@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
@@ -49,8 +49,8 @@ export const CharacterEditor = ({
   openShop?: (start: IShopStart) => void;
   /** false면 뒷머리를 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
   hasBackHair?: boolean;
-  /** 잠긴 색을 실타래로 연다. onUnlock은 열었으면 true */
-  unlock?: { points: number; priceOf: (id: string) => number; isUnlocking: boolean; onUnlock: (id: string) => Promise<boolean> };
+  /** 잠긴 색을 실타래로 연다. earnHint는 실타래가 모자랄 때 보여 주는 모으는 법이고, onUnlock은 열었으면 true */
+  unlock?: { points: number; earnHint: ReactNode; priceOf: (id: string) => number; isUnlocking: boolean; onUnlock: (id: string) => Promise<boolean> };
 }) => {
   const [tab, setTab] = useState(TABS[0]!);
   const [last, setLast] = useState<TLastWorn>({});
@@ -104,6 +104,7 @@ export const CharacterEditor = ({
           hex={unlocking.hex}
           price={unlock.priceOf(unlocking.id)}
           points={unlock.points}
+          earnHint={unlock.earnHint}
           isBusy={unlock.isUnlocking}
           onUnlock={() => void confirmUnlock()}
           onClose={() => setUnlocking(undefined)}
