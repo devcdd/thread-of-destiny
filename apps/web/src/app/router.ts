@@ -49,6 +49,7 @@ export type TRoute =
   | { name: "pet"; mine: boolean; tab?: TPetTab };
 
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
+const MAP_PATH = "/settings/map";
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를, 일정 고치기는 ?day=로 지금 연 회차의 날짜를,
@@ -111,7 +112,7 @@ export const parseRoute = (url: string): TRoute => {
   const validFlag = flag ? { flag } : {};
   const place = idOf("place");
   const validPlace = place ? { place } : {};
-  if (path === "/settings/map") return { name: "map", ...validFood, ...validFlag, ...validPlace, ...(params.get("travel") === "1" ? { travel: true as const } : {}) };
+  if (path === MAP_PATH) return { name: "map", ...validFood, ...validFlag, ...validPlace, ...(params.get("travel") === "1" ? { travel: true as const } : {}) };
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box", ...validItem };
   if (path === "/gifts/shop") return { name: "gift-shop" };
@@ -234,7 +235,9 @@ const go = (path: string, { replace, remembersScroll }: { replace: boolean; reme
   leavingScrollY = window.scrollY;
   if (remembersScroll && isTabRoot(parseRoute(currentPath))) tabRootScrolls.set(currentPath, window.scrollY);
   const depth = historyDepth();
-  if (replace) history.replaceState({ depth }, "", path);
+  // 지도를 보다가 누른 지도 알림은 같은 지도에서 자리만 옮긴다. 기록을 쌓으면 나가기를 두 번 눌러야 지도를 떠난다.
+  const staysOnMap = previousPathname === MAP_PATH && path.split("?")[0] === MAP_PATH;
+  if (replace || staysOnMap) history.replaceState({ depth }, "", path);
   else history.pushState({ depth: depth + 1 }, "", path);
   // 새 배포가 있으면 화면을 옮기는 김에 새로 불러온다. 기록을 먼저 쌓고 그 자리를 다시 불러와서 새 문서도 depth를 이어받는다.
   // 주소로 새 문서를 열면 depth가 0이 되어 밀어서 뒤로 가기가 꺼지고, 머리의 뒤로 가기가 윗 단계를 새로 쌓는다.

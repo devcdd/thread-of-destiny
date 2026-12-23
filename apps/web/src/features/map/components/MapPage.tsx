@@ -53,6 +53,7 @@ import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useNow } from "@/shared/hooks/useNow";
+import { dropQueryParam } from "@/app/router";
 
 const goBack = goBackOr("/settings");
 
@@ -754,7 +755,12 @@ export const MapPage = ({
   const [switching, setSwitching] = useState<ISwitching>();
   const [layers, setLayers] = useMapLayers();
   useEffect(() => {
-    if (opensTravel) setLayers(previous => (previous.travel ? previous : { ...previous, travel: true }));
+    if (!opensTravel) return;
+    setLayers(previous => (previous.travel ? previous : { ...previous, travel: true }));
+    // 지도를 보다가 알림을 눌렀으면 다른 곳을 보고 있을 수 있어서 두 사람 사이로 옮긴다. 막 열었으면 처음 화면 맞추기가 옮긴다.
+    if (isMapReady) resetView();
+    // 주소에 남겨 두면 다음 찾아가기 알림을 눌러도 주소가 그대로라 아무 일도 일어나지 않는다.
+    dropQueryParam("travel");
   }, [opensTravel, setLayers]);
   const [isFlagColorsOpen, setFlagColorsOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);

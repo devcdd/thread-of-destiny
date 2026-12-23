@@ -72,6 +72,13 @@ describe("navigate", () => {
     expect(history.reload).toHaveBeenCalledOnce();
   });
 
+  it("지도를 보다가 지도 알림을 누르면 기록을 쌓지 않아서 나가기 한 번으로 지도를 떠난다", () => {
+    const history = fakeHistory(["/gifts", "/settings/map"]);
+    navigate("/settings/map?travel=1");
+    expect(history.paths()).toEqual(["/gifts", "/settings/map?travel=1"]);
+    expect(historyDepth()).toBe(1);
+  });
+
   it("새 배포가 없으면 새로 불러오지 않는다", () => {
     const history = fakeHistory(["/decide"]);
     navigate("/settings");
