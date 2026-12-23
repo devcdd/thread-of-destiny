@@ -49,15 +49,16 @@ const AppleButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => 
     <button
       ref={ref}
       type="button"
-      aria-label="Apple로 계속하기"
       disabled={disabled}
       onClick={onClick}
-      className="relative h-[48px] overflow-hidden rounded-xl bg-black enabled:active:opacity-60 disabled:opacity-60 dark:bg-white"
+      className="relative h-[48px] overflow-hidden rounded-xl bg-black font-sans text-[20px] font-medium text-white enabled:active:opacity-60 disabled:opacity-60 dark:bg-white dark:text-black"
     >
+      {/* 공식 버튼 그림이 이 글자를 덮는다. 그림을 받지 못하면 글자가 남아서 무슨 버튼인지 알 수 있다. */}
+      Apple로 계속하기
       {width && (
         <>
-          <img src={appleButtonImage(width, "black")} alt="" className="absolute inset-0 size-full dark:hidden" />
-          <img src={appleButtonImage(width, "white")} alt="" className="absolute inset-0 hidden size-full dark:block" />
+          <span className="absolute inset-0 bg-size-[100%_100%] dark:hidden" style={{ backgroundImage: `url("${appleButtonImage(width, "black")}")` }} />
+          <span className="absolute inset-0 hidden bg-size-[100%_100%] dark:block" style={{ backgroundImage: `url("${appleButtonImage(width, "white")}")` }} />
         </>
       )}
     </button>
