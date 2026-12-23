@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "./shop";
+import { browseTab, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, unseenIdsOf, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -89,5 +89,29 @@ describe("담은 것 요약", () => {
 
   it("실타래가 모자라면 모자라는 만큼 알려 준다", () => {
     expect(summarize(["home:sofa", "hat:cap"], { points: 1000 }).lacks).toBe(750);
+  });
+});
+
+describe("새 상품", () => {
+  const added: IShopItem[] = [...shop, { id: "hat:beanie", price: 550 }, { id: "home:lamp", price: 600 }, { id: "hatcolor:sky", price: 500 }];
+
+  it("처음 온 기기에서는 지금 파는 것을 모두 본 것으로 치고 새것을 알리지 않는다", () => {
+    expect(unseenIdsOf(shop, undefined).size).toBe(0);
+    expect(unseenIdsOf(shop, seenAfter(shop, undefined, tabOf("모자"))).size).toBe(0);
+  });
+
+  it("그 뒤에 늘어난 것만 새것이고 외형에서 여는 색은 알리지 않는다", () => {
+    const seen = seenAfter(shop, undefined, undefined);
+    expect([...unseenIdsOf(added, seen)]).toEqual(["hat:beanie", "home:lamp"]);
+  });
+
+  it("펼쳐 본 분류의 것만 본 것으로 남긴다", () => {
+    const seen = seenAfter(added, seenAfter(shop, undefined, undefined), tabOf("모자"));
+    expect([...unseenIdsOf(added, seen)]).toEqual(["home:lamp"]);
+  });
+
+  it("기타처럼 상품이 없는 분류를 봐도 그대로 둔다", () => {
+    const seen = seenAfter(shop, undefined, undefined);
+    expect(seenAfter(added, seen, undefined)).toEqual(seen);
   });
 });

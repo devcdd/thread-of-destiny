@@ -13,6 +13,7 @@ export const ItemTile = ({
   home,
   isOwned,
   isInUse,
+  isNew,
   isPicked,
   onToggle,
 }: {
@@ -22,6 +23,7 @@ export const ItemTile = ({
   isOwned: boolean;
   /** 지금 입고 있거나 방에 놓여 있다 */
   isInUse: boolean;
+  isNew: boolean;
   isPicked: boolean;
   onToggle: (id: string) => void;
 }) => (
@@ -44,6 +46,7 @@ export const ItemTile = ({
           <span className="text-muted">{!isInUse ? "갖고 있음" : isHomeSlot(splitItem(id).slot) ? "놓여 있음" : "입고 있음"}</span>
         )}
       </span>
+      {isNew && <span className="absolute top-2 left-2 rounded-full bg-thread px-1.5 text-[0.65rem] leading-5 font-bold text-paper">새로 나옴</span>}
       {isPicked && (
         // 그림 바탕이 늘 밝아서 어두운 화면에서도 색을 뒤집지 않는다.
         <span className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-[#2d2b28] text-white">

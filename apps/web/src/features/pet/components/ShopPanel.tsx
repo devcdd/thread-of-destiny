@@ -10,7 +10,8 @@ import { CheckoutModal } from "./shop/CheckoutModal";
 import { ItemTile } from "./shop/ItemTile";
 import { PickBar } from "./shop/PickBar";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
-import { browseTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
+import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
+import { useNewShopItems } from "@/features/pet/useNewShopItems";
 import { HOME_TABS, wornItemsOf } from "@/features/pet/wardrobe";
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
@@ -80,17 +81,22 @@ export const ShopPanel = ({
   onBuy: (gift: boolean) => Promise<boolean>;
 }) => {
   const rootRef = useRef<HTMLElement>(null);
-  // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
-  const hasExtras = Boolean(rename || genderSwap);
-  const categories: ICategory[] = [
-    ...SHOP_TABS.map(({ label }) => ({ label, icon: TAB_ICONS[label]!, startsGroup: label === HOME_TABS[0]!.label })),
-    ...(hasExtras ? [{ label: EXTRAS_LABEL, icon: TagIcon, startsGroup: true }] : []),
-  ];
-  const [tabLabel, setTabLabel] = useState(categories.find(({ label }) => label === start?.label)?.label ?? SHOP_TABS[0]!.label);
+  const [tabLabel, setTabLabel] = useState((SHOP_TABS.find(({ label }) => label === start?.label) ?? SHOP_TABS[0]!).label);
   const [zoneChoice, setZoneChoice] = useState(start?.zone);
   const [isUnownedOnly, setIsUnownedOnly] = useState(false);
   const tab = SHOP_TABS.find(({ label }) => label === tabLabel);
   const { zones, zone, sections } = tab ? browseTab(shop, tab, owned, { isUnownedOnly, zone: zoneChoice }) : { zones: [], zone: undefined, sections: [] };
+  const { newIds, markSeen } = useNewShopItems(shop, tab);
+  const categories: ICategory[] = [
+    ...SHOP_TABS.map(each => ({
+      label: each.label,
+      icon: TAB_ICONS[each.label]!,
+      hasNew: itemsInTab(shop, each).some(({ id }) => newIds.has(id)),
+      startsGroup: each.label === HOME_TABS[0]!.label,
+    })),
+    // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
+    ...(rename || genderSwap ? [{ label: EXTRAS_LABEL, icon: TagIcon, startsGroup: true }] : []),
+  ];
   const inUse = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const summary = summarizePicks(shop, picks, { owned, inUse, giftOwned, points });
   const [confirming, setConfirming] = useState<"buy" | "gift">();
@@ -104,6 +110,7 @@ export const ShopPanel = ({
   // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
   const scrollToTop = () => rootRef.current?.parentElement?.scrollTo({ top: 0 });
   const changeTab = (label: string) => {
+    if (label !== tabLabel) markSeen();
     setTabLabel(label);
     setZoneChoice(undefined);
     scrollToTop();
@@ -160,6 +167,7 @@ export const ShopPanel = ({
                 home={home}
                 isOwned={owned.has(item.id)}
                 isInUse={inUse.has(item.id)}
+                isNew={newIds.has(item.id)}
                 isPicked={picks.includes(item.id)}
                 onToggle={onToggle}
               />

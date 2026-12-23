@@ -84,3 +84,13 @@ export const summarizePicks = (
     giftCost: priceOf(items),
   };
 };
+
+/** 아직 안 본 상품의 id. seen이 없으면 처음 온 기기라서 새것으로 치지 않는다. 분류에 없는 색은 상점에서 볼 수 없어서 뺀다 */
+export const unseenIdsOf = (shop: IShopItem[], seen: ReadonlySet<string> | undefined): ReadonlySet<string> => {
+  const shown = SHOP_TABS.flatMap(tab => itemsInTab(shop, tab)).map(({ id }) => id);
+  return new Set(seen ? shown.filter(id => !seen.has(id)) : []);
+};
+
+/** tab을 펼쳐 본 뒤에 본 것으로 남길 id. 처음 온 기기면 지금 파는 것을 모두 본 것으로 친다 */
+export const seenAfter = (shop: IShopItem[], seen: ReadonlySet<string> | undefined, tab: IShopTab | undefined): ReadonlySet<string> =>
+  new Set([...(seen ?? shop.map(({ id }) => id)), ...(tab ? itemsInTab(shop, tab).map(({ id }) => id) : [])]);
