@@ -283,6 +283,7 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.AnnounceLinked(u.ID)
 	return httpx.NoContent(w)
 }
 

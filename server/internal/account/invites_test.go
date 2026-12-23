@@ -2,6 +2,7 @@ package account
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -73,4 +74,40 @@ func TestPublicInviteOf(t *testing.T) {
 			t.Fatalf("쓸 수 없는 초대는 상태만 준다: %s", raw)
 		}
 	}
+}
+
+// invite는 from이 만든 초대의 코드를 돌려준다.
+func invite(t *testing.T, a *Service, from core.User, startedOn string) string {
+	t.Helper()
+	rec := call(a.HandleCreateInvite, from, http.MethodPost, `{"startedOn":"`+startedOn+`"}`)
+	var res inviteResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusCreated {
+		t.Fatalf("초대 만들기 = %d %s", rec.Code, rec.Body)
+	}
+	return res.Code
+}
+
+func accept(a *Service, u core.User, code string) int {
+	return call(a.HandleAcceptInvite, u, http.MethodPost, "", "code", code).Code
+}
+
+// 링크를 보내고 앱을 닫아 둔 사람도 상대가 초대를 받은 것을 안다.
+func TestAcceptInviteTellsInviter(t *testing.T) {
+	a := newDBApp(t)
+	inviter, invitee := newTestUser(t, a), newTestUser(t, a)
+	mustExec(t, a, `update users set nickname = '바다', quiet_mode = true where id::text = $1`, invitee.ID)
+	code := invite(t, a, inviter, "2026-01-01")
+
+	if status := accept(a, inviter, code); status != http.StatusBadRequest {
+		t.Fatalf("내 초대 받기 = %d, want 400", status)
+	}
+	if status := accept(a, invitee, code); status != http.StatusNoContent {
+		t.Fatalf("초대 받기 = %d, want 204", status)
+	}
+	wantInbox(t, a, inviter.ID, "바다님과 이어졌어요")
+	wantInbox(t, a, invitee.ID)
+	if status := accept(a, newTestUser(t, a), code); status != http.StatusConflict {
+		t.Fatalf("쓴 초대 다시 받기 = %d, want 409", status)
+	}
+	wantInbox(t, a, inviter.ID, "바다님과 이어졌어요")
 }

@@ -12,6 +12,7 @@ import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, cx, DateInput, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Centered } from "./Centered";
+import { InviteWaiting } from "./InviteWaiting";
 import { OpenInApp } from "./OpenInApp";
 import { inviteCodeFrom } from "@/features/onboarding/inviteCode";
 import { errorText } from "@/shared/lib/errorText";
@@ -334,6 +335,7 @@ export const InviteCreate = ({
             <p className="font-sans text-[13px] break-all select-all">{url}</p>
             <p className="mt-1 text-[0.8rem] text-muted">{remainingText(invite.expiresAt, now)} 남음</p>
           </div>
+          <InviteWaiting />
           {KAKAO_JS_KEY && (
             <button
               type="button"
@@ -379,9 +381,8 @@ export const InviteCreate = ({
       {error && <p className="mt-4 text-center text-[0.9rem] text-thread">{error}</p>}
       <ReceivedInvite onReceive={onJoinErrorDone} />
       <OpenInApp path="/" label="앱에서 이어 하기" description="iPhone 앱에서 쓰면 알림도 받을 수 있어요. 앱에서는 같은 방법으로 한 번 더 로그인해 주세요." />
-      <p className="mt-8 text-center text-[0.8rem] text-muted">상대가 초대를 받으면 이 화면이 저절로 넘어가요.</p>
       {!user.partnerLeftOn && (
-        <p className="mt-2 text-center text-[0.8rem] break-keep text-muted">쓰던 계정이 있다면 로그아웃하고 그때 쓴 로그인 방법으로 들어와 주세요.</p>
+        <p className="mt-8 text-center text-[0.8rem] break-keep text-muted">쓰던 계정이 있다면 로그아웃하고 그때 쓴 로그인 방법으로 들어와 주세요.</p>
       )}
     </Centered>
   );

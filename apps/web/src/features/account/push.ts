@@ -22,6 +22,12 @@ export const registerPush = async () => {
   }
 };
 
+/** 알림 권한을 이미 정한 기기만 토큰을 올린다. 아직 정하지 않았으면 iOS가 허락할지 묻는 창을 띄우지 않고 넘어간다 */
+export const registerPushIfDecided = async () => {
+  const permission = (await getAppInfo({ fresh: true }))?.pushPermission;
+  if (permission && permission !== "notDetermined") await registerPush();
+};
+
 /** 서버와 앱에서 이 기기의 등록을 지운다. 하나라도 실패하면 토큰을 남겨서 다음에 다시 지운다 */
 export const unregisterPush = async () => {
   const token = storage.get(TOKEN_KEY);

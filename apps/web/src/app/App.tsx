@@ -55,7 +55,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
-import { dropDeniedPush, registerPush, unregisterPush } from "@/features/account/push";
+import { dropDeniedPush, registerPush, registerPushIfDecided, unregisterPush } from "@/features/account/push";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useMe } from "@/features/account/queries";
 import { useProviders } from "@/features/auth/queries";
@@ -377,14 +377,19 @@ const AppBody = () => {
     lastStateRef.current = key;
     notifyNative(message);
   }, [route, showTabs, hidesTabBar, nativeBar, topOverlay, waiting, unopened, isOverlayOpen, webSwipe, hasLeaveGuard, slideBack]);
-  // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 알릴 상대가 없다.
-  const pushUserId = me && !isOnboarding ? me.user.id : undefined;
+  // 연결까지 마친 뒤에 알림 권한을 묻는다. 그 전에는 초대 화면에서 고른 사람만 받고, 이미 정한 사람은 묻지 않고 기기만 등록해 상대가 초대를 받으면 알린다.
+  const linkedUserId = me && !isOnboarding ? me.user.id : undefined;
+  const invitingUserId = me && !me.couple && me.user.nickname.trim() && !me.user.leavingOn ? me.user.id : undefined;
   useEffect(() => {
-    if (!pushUserId) return;
+    if (invitingUserId) void registerPushIfDecided();
+  }, [invitingUserId]);
+  useEffect(() => {
+    if (!linkedUserId) return;
     void registerPush();
     // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
     void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
-  }, [pushUserId, queryClient]);
+  }, [linkedUserId, queryClient]);
+  const pushUserId = linkedUserId ?? invitingUserId;
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
     const sync = () => {

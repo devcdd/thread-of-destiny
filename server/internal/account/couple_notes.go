@@ -55,6 +55,13 @@ func (a *Service) notifyPartnerOf(ctx context.Context, u core.User, note core.Pu
 	return nil
 }
 
+// AnnounceLinked는 초대를 받은 userID와 이어진 것을 초대한 사람에게 알린다. 링크를 보내고 앱을 닫아 둔 사람은 알림이 없으면 모른다.
+func (a *Service) AnnounceLinked(userID string) {
+	a.tellPartner(userID, func(u core.User) core.PushNote {
+		return coupleNote(u.Nickname+"님과 이어졌어요", u.Nickname+"님이 초대를 받았어요. 오늘 첫 글을 남겨 볼까요?")
+	})
+}
+
 // AnnounceLeaving은 방금 탈퇴를 신청한 userID의 상대에게 기록이 지워지는 날을 알린다. 어드민이 대신 신청했을 때도 부른다.
 func (a *Service) AnnounceLeaving(userID string) {
 	leavingDay := core.DayOf(a.Now().AddDate(0, 0, core.AccountGraceDays))
