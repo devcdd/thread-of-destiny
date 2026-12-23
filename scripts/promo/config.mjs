@@ -427,7 +427,7 @@ select '${ARRIVED_TRIP_ID}', u.c, u.f, 'train', 37.5563, 126.9236, 35.1631, 129.
       pages: [
         { name: "cover", cover: true, title: "둘이 하고 싶은 걸<br><em>버킷리스트</em>에", sub: "담고, 이루고, 하나씩 체크해요", shot: { viewer: "male", path: "/decide/bucket" } },
         { name: "list", title: "하고 싶은 걸<br>하나씩 <em>이뤄요</em>", sub: "누가 언제 이뤘는지 남아요", shot: { viewer: "female", path: "/decide/bucket", scrollY: 400 } },
-        { name: "new", title: "떠오르면 바로<br><em>새 버킷</em>", sub: "먹기, 가기, 하기로 나눠 담아요", shot: { viewer: "female", path: "/decide/bucket", clickText: "새 버킷" } },
+        { name: "new", title: "떠오르면 바로<br><em>담아요</em>", sub: "먹기, 가기, 하기로 나눠 두고 골라 봐요", shot: { viewer: "female", path: "/decide/bucket", clickText: "담기" } },
         { name: "eat", title: "먹고 싶은 건<br><em>먹도감</em>까지", sub: "먹기로 담으면 먹도감에도 담을 수 있어요", shot: { viewer: "female", path: "/decide/bucket", clickText: "먹기" } },
       ],
     },

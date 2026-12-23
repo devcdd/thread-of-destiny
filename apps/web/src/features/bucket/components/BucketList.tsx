@@ -134,7 +134,7 @@ export const BucketList = ({
       <PageHeader
         end={
           <Button variant="primary" onClick={() => setEditing(null)}>
-            새 버킷
+            담기
           </Button>
         }
       >
@@ -350,7 +350,7 @@ const BucketRow = ({
           </span>
         )}
         {item.memo && <span className="mt-0.5 block text-[0.85rem] break-keep">{item.memo}</span>}
-        <span className="sr-only">{item.authorId === people.myId ? "내가 넣음" : `${josa(people.partnerName, "이", "가")} 넣음`}</span>
+        <span className="sr-only">{item.authorId === people.myId ? "내가 담음" : `${josa(people.partnerName, "이", "가")} 담음`}</span>
       </button>
       {item.photo && (
         <button type="button" aria-label={`${item.title} 사진 크게 보기`} onClick={onViewPhoto} className="size-14 shrink-0 overflow-hidden rounded-xl bg-line active:opacity-60">

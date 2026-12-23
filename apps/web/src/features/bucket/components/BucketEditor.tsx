@@ -197,8 +197,8 @@ export const BucketEditor = ({
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
     <Modal
-      label={item ? "버킷리스트 수정하기" : "새 버킷리스트"}
-      title={item ? "버킷리스트 수정하기" : "같이 하고 싶은 것"}
+      label={item ? "버킷리스트 수정하기" : "버킷리스트에 담기"}
+      title={item ? "버킷리스트 수정하기" : "버킷리스트에 담기"}
       dismissible={!isViewing}
       isDirty={isDirty}
       onClose={onClose}
