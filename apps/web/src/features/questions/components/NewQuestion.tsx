@@ -7,6 +7,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { navigate } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
+import { FIELD } from "@/shared/ui/form";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { Toggle } from "@/shared/ui/Toggle";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
@@ -46,9 +47,6 @@ const parseForm = (raw: string): IFormDraft => {
   }
   return EMPTY_FORM;
 };
-
-const INPUT =
-  "h-10 w-full rounded-2xl border border-line bg-card px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 export const NewQuestion = () => {
   const [title, setTitle, clearTitle] = useDraft("new-question");
@@ -122,7 +120,7 @@ export const NewQuestion = () => {
             placeholder="우리 커플템 뭐 맞출까?"
             onKeyDown={focusNextOnEnter}
             onChange={event => setTitle(event.target.value)}
-            className={INPUT}
+            className={cx(FIELD, "h-12 font-bold")}
           />
         </label>
         <div className="flex flex-col gap-1.5">
@@ -165,7 +163,7 @@ export const NewQuestion = () => {
                   placeholder={`선택지 ${index + 1}`}
                   onKeyDown={focusNextOnEnter}
                   onChange={event => setOptions(current => current.map((each, i) => (i === index ? event.target.value : each)))}
-                  className={INPUT}
+                  className={cx(FIELD, "h-12 min-w-0")}
                 />
                 {options.length > 2 && (
                   <Button variant="ghost" size="sm" onClick={() => removeOption(index)}>

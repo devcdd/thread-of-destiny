@@ -337,7 +337,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                         </Button>
                       )}
                       <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
-                        {q.mine ? "저장" : "답하기"}
+                        {q.mine ? "수정하기" : "답하기"}
                       </Button>
                     </div>
                   </form>

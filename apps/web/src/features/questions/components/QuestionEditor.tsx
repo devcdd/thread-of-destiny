@@ -4,9 +4,8 @@ import { useUpdateQuestionMutation } from "@/features/questions/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, Modal } from "@/shared/ui/ui";
-
-const INPUT = "h-10 w-full min-w-0 rounded-2xl border border-line bg-paper/60 px-3 outline-none placeholder:text-muted/70 focus:border-ink/40";
+import { FIELD } from "@/shared/ui/form";
+import { Button, cx, Modal } from "@/shared/ui/ui";
 
 /** 상대가 답하기 전까지 만든 사람이 질문과 선택지를 고친다 */
 export const QuestionEditor = ({ question, partnerName, onClose }: { question: IQuestion; partnerName: string; onClose: () => void }) => {
@@ -54,7 +53,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
             enterKeyHint={isChoice ? "next" : "done"}
             onKeyDown={focusNextOnEnter}
             onChange={event => setTitle(event.target.value)}
-            className={INPUT}
+            className={cx(FIELD, "h-12 font-bold")}
           />
         </label>
         {isChoice && (
@@ -70,7 +69,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
                   aria-label={`선택지 ${index + 1}`}
                   onKeyDown={focusNextOnEnter}
                   onChange={event => setLabel(index, event.target.value)}
-                  className={INPUT}
+                  className={cx(FIELD, "h-12 min-w-0")}
                 />
                 {options.length > 2 && (
                   <Button variant="ghost" size="sm" onClick={() => setOptions(current => current.filter((_, i) => i !== index))}>
@@ -92,7 +91,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
         </p>
         {updateMutation.error && <p className="text-[0.85rem] text-thread">{updateMutation.error.message}</p>}
         <Button type="submit" variant="primary" className="self-end" disabled={!canSave}>
-          {updateMutation.isPending ? "저장하는 중" : "저장"}
+          {updateMutation.isPending ? "수정하는 중" : "수정하기"}
         </Button>
       </form>
     </Modal>
