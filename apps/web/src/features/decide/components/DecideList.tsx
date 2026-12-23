@@ -117,8 +117,9 @@ export const DecideList = ({
       {groups === undefined && <LoadState query={questionsQuery} />}
       {groups?.length === 0 &&
         (query || archived ? (
-          <p className={cx("text-center text-muted", elsewhere > 0 ? "pt-16" : "py-16")}>
+          <p className={cx("text-center break-keep text-muted", elsewhere > 0 ? "pt-16" : "py-16")}>
             {elsewhere > 0 ? `${PLACES[place].name}에는 없어요` : query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}
+            {archived && !query && <span className="mt-1 block text-[0.85rem]">다 정한 질문을 열고 보관을 누르면 여기로 옮겨요.</span>}
           </p>
         ) : (
           <EmptyDecide partnerName={partnerName} />
