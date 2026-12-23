@@ -12,16 +12,18 @@ import (
 
 func TestThanksMessage(t *testing.T) {
 	for _, c := range []struct {
-		gift  string
+		kind  string
 		count int
 		want  string
 	}{
-		{"하트 초콜릿", 1, "서연님이 하트 초콜릿을 받고 고맙다고 했어요"},
-		{"쿠키", 1, "서연님이 쿠키를 받고 고맙다고 했어요"},
-		{"하트 초콜릿", 3, "서연님이 하트 초콜릿 외 2개를 받고 고맙다고 했어요"},
+		{"heart-chocolate", 1, "서연님이 하트 초콜릿을 받고 고맙다고 했어요"},
+		{"cookie", 1, "서연님이 쿠키를 받고 고맙다고 했어요"},
+		{"heart-chocolate", 3, "서연님이 하트 초콜릿 외 2개를 받고 고맙다고 했어요"},
+		{"", 1, "서연님이 연인 키우기 선물을 받고 고맙다고 했어요"},
+		{"", 3, "서연님이 연인 키우기 선물 3개를 받고 고맙다고 했어요"},
 	} {
-		if got := thanksMessage("서연", c.gift, c.count); got != c.want {
-			t.Errorf("thanksMessage(%s, %d) = %q, want %q", c.gift, c.count, got, c.want)
+		if got := thanksMessage("서연", c.kind, c.count); got != c.want {
+			t.Errorf("thanksMessage(%q, %d) = %q, want %q", c.kind, c.count, got, c.want)
 		}
 	}
 }
@@ -81,7 +83,7 @@ func TestThanksReachesSenderOnce(t *testing.T) {
 		ids = append(ids, id)
 	}
 	var petID string
-	if err := a.DB.QueryRow(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, 'rug:round') returning id::text`, sender.ID, receiver.ID).Scan(&petID); err != nil {
+	if err := a.DB.QueryRow(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, 'home:rug') returning id::text`, sender.ID, receiver.ID).Scan(&petID); err != nil {
 		t.Fatal(err)
 	}
 	inbox := func() (bodies []string, path string) {

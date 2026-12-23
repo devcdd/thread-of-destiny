@@ -5,6 +5,7 @@ import { cheapestGiftPrice, groupGifts } from "@/features/gifts/giftGroups";
 import { josa } from "@/shared/lib/josa";
 import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
+import { navigate } from "@/app/router";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { FIELD } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -123,6 +124,19 @@ export const GiftShopPage = ({
           <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
             받은 선물을 {partnerName}님이 쓰면 {partnerName}님이 키우는 내 캐릭터에 애정 경험치가 쌓여요.
           </p>
+          <button
+            type="button"
+            onClick={() => navigate("/gifts/pet")}
+            className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/30 active:opacity-60"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold break-keep">옷과 방 물건도 선물할 수 있어요</span>
+              <span className="block text-[0.85rem] break-keep text-muted">연인 키우기의 상점에서 골라요.</span>
+            </span>
+            <span className="shrink-0 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
           <PassShop points={data.points} pass={me.passes && data.passPrice ? { price: data.passPrice, left: me.passes.left } : undefined} />
         </>
       )}

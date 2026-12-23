@@ -1,22 +1,18 @@
 import { useEffect, useState } from "react";
-import { type IPetItemGift } from "@/features/gifts/api";
 import { giftMessage } from "@/features/gifts/giftMessage";
+import { petGiftNameOf, petGiftPathOf, petGiftUseOf } from "@/features/gifts/petGift";
 import { seenIdsOf, unopenedOf, type TUnopened } from "@/features/gifts/unopened";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useMarkGiftsSeenMutation } from "@/features/gifts/mutations";
-import { usePet } from "@/features/pet/queries";
 import { useUnseenGifts } from "@/features/gifts/queries";
 import { useMe } from "@/features/account/queries";
 import { navigate, useHasLeaveGuard } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
-import { sanitizeCharacter } from "@/features/pet/components/Character";
-import { DEFAULT_HOME, sanitizeHome } from "@/features/pet/home";
-import { ItemThumb } from "@/features/pet/components/shop/ItemThumb";
-import { isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { GiftArt } from "./GiftArt";
 import { GiftNote } from "./GiftNote";
+import { PetGiftThumb } from "./PetGiftThumb";
 
 /**
  * 받았지만 열어 보지 않은 선물과 운영자가 준 실타래를 앱을 열자마자 한 창에 모아 보여 준다. 푸시를 받았든 아니든 열어 볼 때까지 보여 준다.
@@ -63,7 +59,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   const goToPet = () => {
     close();
     // 연인 키우기에 있으면 탭만 바꿔서, 나가기를 눌렀을 때 같은 화면으로 돌아가지 않게 한다.
-    navigate(`/gifts/pet?tab=${hasPetClothes(petGifts) ? "look" : "home"}`, { replace: location.pathname === "/gifts/pet" });
+    navigate(petGiftPathOf(petGifts), { replace: location.pathname === "/gifts/pet" });
   };
   const hasGift = seenIds.giftIds.length > 0;
   const hasOnlyGrants = opened.every(({ type }) => type === "grant");
@@ -123,12 +119,10 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   );
 };
 
-/** 받은 것의 이름. 연인 키우기 선물이 여럿이면 "고양이 귀 외 2개"로 줄인다 */
 const nameOf = (unopened: TUnopened) => {
   if (unopened.type === "gift") return unopened.item.name;
   if (unopened.type === "grant") return `실타래 ${unopened.item.amount.toLocaleString("ko-KR")}개`;
-  const first = itemLabelOf(unopened.item.item);
-  return unopened.items.length > 1 ? `${first} 외 ${unopened.items.length - 1}개` : first;
+  return petGiftNameOf(unopened.items);
 };
 
 const messageOf = (partnerName: string, unopened: TUnopened) => {
@@ -149,28 +143,15 @@ const UnopenedArt = ({ unopened, accent, isSmall = false }: { unopened: TUnopene
   return <PetGiftItems items={unopened.items.map(gift => gift.item)} isSmall={isSmall} />;
 };
 
-const hasPetClothes = (gifts: IPetItemGift[]) => gifts.some(gift => !isHomeSlot(splitItem(gift.item).slot));
-
-/** 받은 선물을 어디서 쓰는지. 선물은 보낸 사람 캐릭터, 곧 내가 키우는 상대 캐릭터의 외형에 들어온다 */
-const petGiftUseOf = (partnerName: string, gifts: IPetItemGift[]) => {
-  const hasHome = gifts.some(gift => isHomeSlot(splitItem(gift.item).slot));
-  if (!hasHome) return `${partnerName}님 캐릭터의 외형에서 입혀 줄 수 있어요`;
-  if (!hasPetClothes(gifts)) return `${partnerName}님 캐릭터의 집 꾸미기에서 놓아 줄 수 있어요`;
-  return `${partnerName}님 캐릭터의 외형과 집 꾸미기에서 쓸 수 있어요`;
-};
-
-/** 받은 옷은 내가 키우는 상대 캐릭터에 입혀 보고, 가구는 그것만 놓인 방으로 보여 준다. isSmall이면 첫 물건만 작게 그린다 */
+/** 받은 연인 키우기 선물을 네 개까지 보여 준다. isSmall이면 첫 물건만 작게 그린다 */
 const PetGiftItems = ({ items, isSmall }: { items: string[]; isSmall: boolean }) => {
-  const pet = usePet().data;
-  const spec = sanitizeCharacter(pet?.character);
-  const home = pet?.home ? sanitizeHome(pet.home) : DEFAULT_HOME;
-  if (isSmall) return <ItemThumb id={items[0]!} spec={spec} home={home} className="w-14" />;
+  if (isSmall) return <PetGiftThumb item={items[0]!} className="w-14" />;
   const shown = items.slice(0, 4);
   return (
     <ul className="flex flex-wrap justify-center gap-2">
-      {shown.map(id => (
-        <li key={id}>
-          <ItemThumb id={id} spec={spec} home={home} className={shown.length > 1 ? "w-24" : "w-36"} />
+      {shown.map(item => (
+        <li key={item}>
+          <PetGiftThumb item={item} className={shown.length > 1 ? "w-24" : "w-36"} />
         </li>
       ))}
     </ul>

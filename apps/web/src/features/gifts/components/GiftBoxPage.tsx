@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { type IGift, type TGiftKind } from "@/features/gifts/api";
 import { kindCountsOf, receivedTotalOf } from "@/features/gifts/giftBox";
+import { historyOf, rowIdsOf } from "@/features/gifts/giftHistory";
+import { petGiftPathOf } from "@/features/gifts/petGift";
 import { type IMe } from "@/shared/api/types";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
@@ -54,13 +56,15 @@ export const GiftBoxPage = ({
   const [showsAllReceived, setShowsAllReceived] = useState(false);
   const [showsAllHistory, setShowsAllHistory] = useState(false);
   const received = receivedQuery.data?.gifts;
-  const history = giftsData?.gifts ?? [];
+  const history = historyOf(giftsData?.gifts ?? [], giftsData?.petGifts);
+  const receivedPetGifts = giftsData?.petGifts?.filter(gift => !gift.fromMe) ?? [];
   const partnerName = me.partner?.nickname ?? "상대";
   // 고른 종류의 마지막 하나를 쓰면 보여 줄 것이 없으니 고르기도 푼다.
   if (picked && received && !received.some(gift => gift.kind === picked)) setPicked(undefined);
   const matched = picked ? received?.filter(gift => gift.kind === picked) : received;
   const shown = showsAllReceived ? matched : matched?.slice(0, RECEIVED_PREVIEW);
   const has = (gifts: IGift[] | undefined, id: string) => gifts?.some(gift => gift.id === id) ?? false;
+  const historyRowOf = (id: string) => history.find(row => rowIdsOf(row).includes(id));
   useFocusItem({
     id: focusGiftId,
     param: "item",
@@ -68,15 +72,17 @@ export const GiftBoxPage = ({
     stateOf: id => {
       if (!received || !catalog) return "loading";
       if (has(received, id)) return has(shown, id) ? "shown" : "hidden";
-      if (has(history, id)) return has(shownHistoryOf(history, showsAllHistory), id) ? "shown" : "hidden";
-      return "missing";
+      const row = historyRowOf(id);
+      if (!row) return "missing";
+      return shownHistoryOf(history, showsAllHistory).includes(row) ? "shown" : "hidden";
     },
     reveal: id => {
       if (!has(received, id)) return setShowsAllHistory(true);
       setPicked(undefined);
       setShowsAllReceived(true);
     },
-    elementId: giftElementId,
+    // 한 줄에 모인 연인 키우기 선물은 첫 물건의 id가 그 줄에 붙어 있다.
+    elementId: id => giftElementId(historyRowOf(id)?.item.id ?? id),
   });
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
   const kinds = catalog && receivedQuery.data ? kindCountsOf(catalog, receivedQuery.data) : [];
@@ -156,11 +162,21 @@ export const GiftBoxPage = ({
             ) : (
               <div className="mt-3 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-6 text-center">
                 <p className="text-[0.9rem] text-balance break-keep text-muted">
-                  {receivedTotal > 0 ? "받은 선물을 모두 썼어요. 주고받은 기록에는 그대로 남아 있어요." : "아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?"}
+                  {receivedTotal > 0
+                    ? "받은 선물을 모두 썼어요. 주고받은 기록에는 그대로 남아 있어요."
+                    : receivedPetGifts.length > 0
+                      ? "받은 옷과 방 물건은 연인 키우기에서 쓸 수 있어요."
+                      : "아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?"}
                 </p>
-                <Button variant="primary" onClick={() => navigate("/gifts/shop", { replace: true })}>
-                  선물하러 가기
-                </Button>
+                {receivedTotal === 0 && receivedPetGifts.length > 0 ? (
+                  <Button variant="primary" onClick={() => navigate(petGiftPathOf(receivedPetGifts))}>
+                    꾸미러 가기
+                  </Button>
+                ) : (
+                  <Button variant="primary" onClick={() => navigate("/gifts/shop", { replace: true })}>
+                    선물하러 가기
+                  </Button>
+                )}
               </div>
             )}
             {matched && matched.length > RECEIVED_PREVIEW && (
@@ -175,7 +191,7 @@ export const GiftBoxPage = ({
             )}
           </section>
           <GiftHistory
-            gifts={history}
+            rows={history}
             partnerName={partnerName}
             colors={colors}
             isExpanded={showsAllHistory}

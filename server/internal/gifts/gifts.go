@@ -142,12 +142,20 @@ func giftMessage(name, gift string) string {
 	return name + "님이 " + gift + " 선물을 보냈어요"
 }
 
-// thanksMessage는 받은 사람이 "고마워요"를 눌렀을 때 보낸 사람의 종 목록에 남기는 문장이다. gift는 처음 받은 것의 이름이고 count는 한꺼번에 받은 수다.
-func thanksMessage(name, gift string, count int) string {
-	if count > 1 {
-		gift = fmt.Sprintf("%s 외 %d개", gift, count-1)
+// thanksMessage는 받은 사람이 "고마워요"를 눌렀을 때 보낸 사람의 종 목록에 남기는 문장이다.
+// kind는 처음 받은 선물의 종류이고 count는 한꺼번에 받은 수다. 모두 연인 키우기 선물이면 kind가 비어 있고, 물건 이름은 웹만 알아서 수만 적는다.
+func thanksMessage(name, kind string, count int) string {
+	what := "연인 키우기 선물"
+	if kind != "" {
+		what = giftName(kind)
 	}
-	return name + "님이 " + withObject(gift) + " 받고 고맙다고 했어요"
+	switch {
+	case count > 1 && kind == "":
+		what = fmt.Sprintf("%s %d개", what, count)
+	case count > 1:
+		what = fmt.Sprintf("%s 외 %d개", what, count-1)
+	}
+	return name + "님이 " + withObject(what) + " 받고 고맙다고 했어요"
 }
 
 // withObject는 word의 받침에 맞춰 "을"이나 "를"을 붙인다.
@@ -225,6 +233,10 @@ func (a *Service) HandleListGifts(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	petGifts, err := a.petGiftsWith(ctx, u, partner)
+	if err != nil {
+		return err
+	}
 	var myCharacter, partnerCharacter json.RawMessage
 	if err := a.DB.QueryRow(ctx, `select (select character from users where id = $1), (select character from users where id = $2)`,
 		u.ID, partner).Scan(&myCharacter, &partnerCharacter); err != nil {
@@ -247,8 +259,33 @@ func (a *Service) HandleListGifts(w http.ResponseWriter, r *http.Request) error 
 		"feverToday": feverTitle,
 		"catalog":    giftCatalog,
 		"gifts":      gifts,
+		"petGifts":   petGifts,
 		// 연인 키우기 캐릭터의 파츠 조합. 아직 고르지 않았으면 null이다.
 		"characters": map[string]json.RawMessage{"mine": myCharacter, "partner": partnerCharacter},
+	})
+}
+
+// petGiftRecord는 주고받은 기록에 섞어 보여 주는 연인 키우기 선물 하나다. 물건 이름은 웹이 Item으로 찾는다.
+type petGiftRecord struct {
+	ID        string     `json:"id"`
+	Item      string     `json:"item"`
+	FromMe    bool       `json:"fromMe"`
+	CreatedAt time.Time  `json:"createdAt"`
+	SeenAt    *time.Time `json:"seenAt"`
+	ThankedAt *time.Time `json:"thankedAt"`
+}
+
+// petGiftsWith는 u와 상대가 연인 키우기 상점에서 주고받은 선물이다(최근 것부터).
+func (a *Service) petGiftsWith(ctx context.Context, u core.User, partner string) ([]petGiftRecord, error) {
+	rows, err := a.DB.Query(ctx, `select id::text, item, from_user_id = $1, created_at, seen_at, thanked_at from pet_item_gifts
+		where (from_user_id = $1 and to_user_id = $2) or (from_user_id = $2 and to_user_id = $1)
+		order by created_at desc, id limit $3`, u.ID, partner, giftListMax)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (petGiftRecord, error) {
+		var g petGiftRecord
+		return g, row.Scan(&g.ID, &g.Item, &g.FromMe, &g.CreatedAt, &g.SeenAt, &g.ThankedAt)
 	})
 }
 
@@ -347,8 +384,9 @@ func (a *Service) HandleUnseenGifts(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	// 상점에서 한꺼번에 선물한 것은 받은 때가 같다. 주고받은 기록과 같은 물건이 앞에 오게 id까지 맞춘다.
 	rows, err = a.DB.Query(ctx, `select id::text, item, created_at from pet_item_gifts
-		where to_user_id = $1 and from_user_id = $2 and seen_at is null order by created_at limit 20`, u.ID, partner)
+		where to_user_id = $1 and from_user_id = $2 and seen_at is null order by created_at, id limit 20`, u.ID, partner)
 	if err != nil {
 		return err
 	}
@@ -426,12 +464,7 @@ func (a *Service) thankPartner(ctx context.Context, u core.User, giftIDs, petGif
 	if err != nil || len(gifts) == 0 {
 		return err
 	}
-	// 연인 키우기 물건의 이름은 웹만 안다.
-	name := "연인 키우기 선물"
-	if gifts[0].kind != "" {
-		name = giftName(gifts[0].kind)
-	}
-	a.LeaveForPartner(u, core.PushNote{Kind: core.PushThanks, Body: thanksMessage(u.Nickname, name, len(gifts)), Path: giftPath(gifts[0].id)})
+	a.LeaveForPartner(u, core.PushNote{Kind: core.PushThanks, Body: thanksMessage(u.Nickname, gifts[0].kind, len(gifts)), Path: giftPath(gifts[0].id)})
 	return nil
 }
 

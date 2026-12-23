@@ -92,8 +92,10 @@ export interface IGifts {
   /** 오늘이 기념일이면 그 이름(예: 300일, 1주년, 도윤 생일) */
   feverToday: string | null;
   catalog: IGiftItem[];
-  /** 두 사람이 주고받은 선물. 최근 것이 앞에 온다 */
+  /** 두 사람이 주고받은 선물. 최근 것부터 100개까지 온다 */
   gifts: IGift[];
+  /** 두 사람이 연인 키우기 상점에서 주고받은 선물. 최근 것부터 100개까지 온다. 예전 서버는 보내지 않는다 */
+  petGifts?: IPetGiftRecord[];
   /** 연인 키우기 캐릭터의 파츠 조합(그리기 전에 sanitizeCharacter로 거른다). 고르지 않았으면 null이고, 예전 서버는 보내지 않는다 */
   characters?: { mine: unknown; partner: unknown };
 }
@@ -153,6 +155,16 @@ export interface IPetItemGift {
   /** 상품 id(예: hat:catears) */
   item: string;
   createdAt: string;
+}
+
+/** 주고받은 기록에 넣는 연인 키우기 선물 하나 */
+export interface IPetGiftRecord extends IPetItemGift {
+  /** 내가 보냈으면 true, 받았으면 false */
+  fromMe: boolean;
+  /** 받은 사람이 열어 본 때. 아직이면 null */
+  seenAt: string | null;
+  /** 받은 사람이 받은 선물 창에서 "고마워요"를 누른 때 */
+  thankedAt: string | null;
 }
 
 /** 받았지만 아직 열어 보지 않은 것. 먼저 받은 것이 앞에 온다. 예전 서버는 grants와 petGifts를 보내지 않는다 */
