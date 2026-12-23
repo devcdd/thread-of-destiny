@@ -209,8 +209,10 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     if (!commentSide) {
       // 알림을 받으면 캐시를 다시 받지만, 그 전에 남아 있던 글이 먼저 그려질 수 있다.
       if (dayQuery.isFetching) return;
-      if (Math.max(dayQuery.dataUpdatedAt, dayQuery.errorUpdatedAt) >= pendingComment.since) setPendingComment(undefined);
-      else void dayQuery.refetch();
+      if (Math.max(dayQuery.dataUpdatedAt, dayQuery.errorUpdatedAt) >= pendingComment.since) {
+        setPendingComment(undefined);
+        if (!dayQuery.isError) toast("지워진 댓글이에요", "light");
+      } else void dayQuery.refetch();
       return;
     }
     // 선물 팝업처럼 앱을 열 때 뜬 팝업이 body를 붙잡고 있으면 스크롤되지 않아서 닫힐 때까지 기다린다.
