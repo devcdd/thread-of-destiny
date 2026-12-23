@@ -18,7 +18,7 @@ export const formatDDay = (day: string, today: string) => {
 const RANK = { anniversary: 0, starting: 1, ongoing: 2 };
 
 /** 끝나는 시각을 적은 일정이 오늘 그 시각을 지났는지. 끝나는 시각이 없으면 그날이 지나야 끝난 것으로 본다 */
-const isOver = (s: ISchedule, today: string, clock: string) => s.endsOn < today || (s.endsOn === today && s.endTime !== null && s.endTime <= clock);
+export const isOver = (s: ISchedule, today: string, clock: string) => s.endsOn < today || (s.endsOn === today && s.endTime !== null && s.endTime <= clock);
 
 /**
  * 끄적끄적 머리에 띄울 다음 함께하는 날. 홈 화면 위젯(server/internal/widget/widget.go의 nextWidgetSchedule)과 같은 규칙이라 둘을 같이 고친다.

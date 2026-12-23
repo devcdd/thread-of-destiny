@@ -4,8 +4,8 @@ import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
-import { addDays, addMonths, formatDayLabel, formatMonthLabel, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
-import { formatDDay, UPCOMING_DAYS } from "@/shared/lib/dday";
+import { addDays, addMonths, formatDayLabel, formatMonthLabel, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -19,11 +19,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
+import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
-import { ScheduleDialog, formatWhen, repeatLabel } from "./ScheduleDialog";
+import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
 import { byCellPriority, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
-import { dayTimeLabel } from "@/features/calendar/scheduleTime";
+import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
 import { MonthPickerDialog } from "./MonthPickerDialog";
@@ -201,16 +202,29 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     ...selectedItems.specialDays.map(h => ({ name: h.name, isHoliday: false })),
   ];
 
+  const clock = koreanClock(new Date(useNow(60_000)));
   // 반복하는 일정은 목록이 같은 일정으로 덮이지 않게 가장 가까운 회차 하나만 둔다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다.
-  const upcomingSchedules = (upcomingQuery.data?.schedules ?? []).filter(
-    (s, index, list) => !s.repeat || list.findIndex(each => each.id === s.id) === index,
-  );
+  const upcomingSchedules = (upcomingQuery.data?.schedules ?? [])
+    .filter(s => !isOver(s, today, clock))
+    .filter((s, index, list) => !s.repeat || list.findIndex(each => each.id === s.id) === index);
   const upcoming = [
     ...(upcomingQuery.data?.anniversaries ?? []).map(a => ({ kind: "anniversary" as const, day: a.day, anniversary: a })),
     // 이미 시작한 여러 날 일정은 오늘 칸에 둔다.
     ...upcomingSchedules.map(s => ({ kind: "schedule" as const, day: s.startsOn < today ? today : s.startsOn, schedule: s })),
   ]
     .sort((a, b) => a.day.localeCompare(b.day) || (a.kind === "anniversary" ? -1 : 1));
+
+  const upcomingRow = (schedule: ISchedule, day: string) => (
+    <ScheduleRow
+      key={keyOf(schedule)}
+      schedule={schedule}
+      when={upcomingTimeLabel(schedule)}
+      bar={paintOf(schedule).bar}
+      owner={ownerOf(schedule)}
+      dDay={formatDDay(day, today)}
+      onOpen={() => openUpcoming(schedule, day)}
+    />
+  );
 
   // 선택한 날도 넘긴 달로 옮겨서, 일정 추가가 보이지 않는 달의 날짜로 열리지 않게 한다.
   const showMonth = (next: string) => moveTo(next === monthOf(today) ? today : `${next}-01`);
@@ -435,7 +449,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 key={keyOf(s)}
                 elementId={scheduleElementId(s.id)}
                 schedule={s}
-                day={selected}
+                when={dayTimeLabel(s, selected)}
                 bar={paintOf(s).bar}
                 owner={ownerOf(s)}
                 onOpen={() => setDialog({ kind: "view", schedule: s })}
@@ -466,14 +480,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 onOpen={() => focusDay(item.day)}
               />
             ) : (
-              <ScheduleRow
-                key={keyOf(item.schedule)}
-                schedule={item.schedule}
-                bar={paintOf(item.schedule).bar}
-                owner={ownerOf(item.schedule)}
-                dDay={formatDDay(item.day, today)}
-                onOpen={() => openUpcoming(item.schedule, item.day)}
-              />
+              upcomingRow(item.schedule, item.day)
             ),
           )}
         </ul>
@@ -618,7 +625,7 @@ const AnniversaryRow = ({
       <ColorBar color="var(--color-thread)" label="기념일" />
       <span className="min-w-0 flex-1">
         <span className="block font-bold text-thread">{anniversary.title}</span>
-        {showDay && <span className="block text-[0.8rem] text-muted">{formatDayLabel(anniversary.day)}</span>}
+        {showDay && <span className="block text-[0.8rem] text-muted">{formatDayLabel(anniversary.day, anniversary.day)}</span>}
       </span>
     </>
   );
@@ -643,11 +650,11 @@ const AnniversaryRow = ({
   );
 };
 
-/** day를 주면 그날 목록의 행이라 그날 언제인지 쓰고, 주지 않으면 다가오는 일정 목록의 행이라 날짜까지 쓴다. elementId는 그날 목록의 행에만 준다 */
+/** dDay를 주면 다가오는 일정 목록의 행이다. 날짜까지 써서 줄이 길어, 반복과 장소는 다음 줄에 쓴다. elementId는 그날 목록의 행에만 준다 */
 const ScheduleRow = ({
   elementId,
   schedule,
-  day,
+  when,
   bar,
   owner,
   dDay,
@@ -655,44 +662,47 @@ const ScheduleRow = ({
 }: {
   elementId?: string;
   schedule: ISchedule;
-  day?: string;
+  when: string;
   bar: string;
   owner: IScheduleOwner;
   dDay?: string;
   onOpen: () => void;
-}) => (
-  <li id={elementId} className="[--flash-radius:0.75rem]">
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
-    >
-      <ColorBar color={bar} label={owner.label} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{schedule.title}</span>
-        <span className="block truncate text-[0.8rem] text-muted">
-          {/* 스크린 리더는 색 띠의 글로 읽어서 여기서는 건너뛴다. */}
-          <span aria-hidden>
-            <span
-              className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")}
-              style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}
-            >
-              {owner.name}
+}) => {
+  const detail = [schedule.repeat && repeatLabel(schedule.repeat, schedule.repeat.startsOn), schedule.location].filter(Boolean).join(" · ");
+  return (
+    <li id={elementId} className="[--flash-radius:0.75rem]">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
+      >
+        <ColorBar color={bar} label={owner.label} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-bold">{schedule.title}</span>
+          <span className={cx("block text-[0.8rem] text-muted", dDay ? "break-keep" : "truncate")}>
+            {/* 스크린 리더는 색 띠의 글로 읽어서 여기서는 건너뛴다. */}
+            <span aria-hidden>
+              <span
+                className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")}
+                style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}
+              >
+                {owner.name}
+              </span>
+              {" · "}
             </span>
-            {" · "}
+            {when}
+            {!dDay && detail && ` · ${detail}`}
           </span>
-          {day ? dayTimeLabel(schedule, day) : formatWhen(schedule)}
-          {schedule.repeat && ` · ${repeatLabel(schedule.repeat, schedule.repeat.startsOn)}`}
-          {schedule.location && ` · ${schedule.location}`}
+          {dDay && detail && <span className="block truncate text-[0.8rem] text-muted">{detail}</span>}
         </span>
-      </span>
-      {dDay && <DDay text={dDay} />}
-      <span className="shrink-0 text-muted">
-        <ChevronIcon direction="right" />
-      </span>
-    </button>
-  </li>
-);
+        {dDay && <DDay text={dDay} />}
+        <span className="shrink-0 text-muted">
+          <ChevronIcon direction="right" />
+        </span>
+      </button>
+    </li>
+  );
+};
 
 /** 그날 주고받은 선물. 누르면 선물 화면으로 간다 */
 const GiftRow = ({ gift, partnerName, accent }: { gift: IGift; partnerName: string; accent: string }) => (

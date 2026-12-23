@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleRepeat } from "./api";
-import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween } from "./scheduleTime";
+import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween, upcomingTimeLabel } from "./scheduleTime";
 
 const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
 const from = (startsOn: string, repeat: IScheduleRepeat | null = null, endsOn = startsOn) => ({ startsOn, endsOn, repeat });
@@ -102,6 +102,28 @@ describe("pastSpansOf", () => {
     expect(starts("2024-02-29", "2024-02-29", every("year"))).toEqual(["2024-02-29", "2025-02-28"]);
     expect(starts("2026-12-15", "2026-12-15", every("week", [2]))).toEqual(["2026-12-15"]);
     expect(starts("2026-12-01", "2026-12-01", every("week", [2], "2026-12-07"))).toEqual(["2026-12-01"]);
+  });
+});
+
+describe("upcomingTimeLabel", () => {
+  const at = (startsOn: string, endsOn = startsOn, startTime: string | null = null, endTime: string | null = null) => ({ startsOn, endsOn, startTime, endTime });
+
+  it("연도를 빼고, 끝나는 날이 같은 달이면 날짜만 쓴다", () => {
+    expect(upcomingTimeLabel(at("2027-01-04", "2027-01-06"))).toBe("1월 4일 (월) ~ 6일 (수)");
+    expect(upcomingTimeLabel(at("2027-01-04", "2027-01-06", "14:00", "18:00"))).toBe("1월 4일 (월) 오후 2:00 ~ 6일 (수) 오후 6:00");
+    expect(upcomingTimeLabel(at("2026-12-30", "2027-01-02"))).toBe("12월 30일 (수) ~ 1월 2일 (토)");
+  });
+
+  it("하루 일정은 하루 종일이나 시각을 쓴다", () => {
+    expect(upcomingTimeLabel(at("2027-01-05"))).toBe("1월 5일 (화) 하루 종일");
+    expect(upcomingTimeLabel(at("2027-01-12", "2027-01-12", "12:00", "13:00"))).toBe("1월 12일 (화) 오후 12:00 ~ 오후 1:00");
+    expect(upcomingTimeLabel(at("2027-01-12", "2027-01-12", "12:00"))).toBe("1월 12일 (화) 오후 12:00");
+  });
+
+  it("더 먼 일정은 올해가 아닌 날에 연도를 붙인다", () => {
+    expect(upcomingTimeLabel(at("2027-07-11"), "2026-12-23")).toBe("2027년 7월 11일 (일) 하루 종일");
+    expect(upcomingTimeLabel(at("2027-07-31", "2027-08-02"), "2026-12-23")).toBe("2027년 7월 31일 (토) ~ 8월 2일 (월)");
+    expect(upcomingTimeLabel(at("2027-07-11"), "2027-01-02")).toBe("7월 11일 (일) 하루 종일");
   });
 });
 
