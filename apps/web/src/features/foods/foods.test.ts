@@ -6,11 +6,13 @@ import {
   cleanFoodName,
   countFoodCategories,
   countFoods,
+  eatenDaysOf,
   filterFoods,
   filterFoodsByCategories,
   foodCategoryOptions,
   foodFilterLabel,
   formatCardDay,
+  formatDayInSentence,
   formatEatenDay,
   formatFoodNo,
   hasFoodCategoryNamed,
@@ -18,6 +20,7 @@ import {
   linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
+  parseFoodFilter,
   buildReel,
   REEL_LENGTH,
   REEL_START_INDEX,
@@ -27,6 +30,7 @@ import {
   sortFoods,
   suggestFoods,
   toggleFoodCategory,
+  withDaysChanged,
 } from "./foods";
 
 const food = (name: string, eatenOn: string | null): IFoodItem => ({
@@ -99,6 +103,48 @@ describe("formatCardDay", () => {
     const shown = (day: string) => formatCardDay(day, "2027-01-01").replace("\u200b", "");
     expect(shown("2026-12-23")).toBe("26.12.23");
     expect(shown("2009-04-03")).toBe("09.4.3");
+  });
+});
+
+describe("formatDayInSentence", () => {
+  it("오늘은 오늘이라고 부른다", () => {
+    expect(formatDayInSentence("2026-12-23", "2026-12-23")).toBe("오늘");
+    expect(formatDayInSentence("2026-12-07", "2026-12-23")).toBe("12월 7일에");
+  });
+});
+
+describe("withDaysChanged", () => {
+  const by = (day: string) => ({ day, by: "me", at: `${day}T12:00:00Z` });
+  const eaten = { ...food("마라탕", "2026-12-03"), eatenDays: [by("2026-12-03"), by("2026-10-29")] };
+  const daysOf = (item: IFoodItem) => [item.eatenOn, ...(item.eatenDays ?? []).map(each => each.day)];
+
+  it("더한 날을 최근 것부터 끼워 넣고 eatenOn을 가장 최근 날로 맞춘다", () => {
+    expect(daysOf(withDaysChanged(eaten, { kind: "add", day: "2026-11-02" }))).toEqual(["2026-12-03", "2026-12-03", "2026-11-02", "2026-10-29"]);
+    expect(daysOf(withDaysChanged(eaten, { kind: "add", day: "2026-12-23" }))[0]).toBe("2026-12-23");
+  });
+
+  it("이미 있는 날을 더하면 적은 사람까지 그대로 둔다", () => {
+    expect(withDaysChanged(eaten, { kind: "add", day: "2026-10-29" }).eatenDays).toEqual(eaten.eatenDays);
+  });
+
+  it("빼거나 모두 지우면 남은 날로 맞추고, 되돌리면 지우기 전과 같다", () => {
+    expect(daysOf(withDaysChanged(eaten, { kind: "remove", day: "2026-12-03" }))).toEqual(["2026-10-29", "2026-10-29"]);
+    const cleared = withDaysChanged(eaten, { kind: "clear", days: ["2026-12-03", "2026-10-29"] });
+    expect(daysOf(cleared)).toEqual([null]);
+    expect(withDaysChanged(cleared, { kind: "restore", days: eaten.eatenDays })).toEqual(eaten);
+  });
+
+  it("먹은 날을 하나만 보내는 예전 서버면 그 하나로 본다", () => {
+    expect(eatenDaysOf(food("마라탕", "2026-12-03"))).toEqual([{ day: "2026-12-03", by: null, at: null }]);
+    expect(eatenDaysOf(food("마라탕", null))).toEqual([]);
+  });
+});
+
+describe("parseFoodFilter", () => {
+  it("없거나 모르는 값이면 전체로 연다", () => {
+    expect(parseFoodFilter("wish")).toBe("wish");
+    expect(parseFoodFilter(null)).toBe("all");
+    expect(parseFoodFilter("eating")).toBe("all");
   });
 });
 

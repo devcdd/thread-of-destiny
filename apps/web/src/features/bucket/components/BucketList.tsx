@@ -15,6 +15,7 @@ import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
+import { useChangeFoodDaysMutation } from "@/features/foods/mutations";
 import { useBucket } from "@/features/bucket/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useMe } from "@/features/account/queries";
@@ -22,6 +23,7 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
@@ -60,12 +62,34 @@ export const BucketList = ({
   const toast = useToast();
   // 체크를 풀면 줄이 이룬 것에서 할 것으로 옮겨 가며 새로 그려져서, 되돌리기가 줄보다 오래 살게 목록에서 부른다.
   const doneMutation = useSetBucketDoneMutation();
-  const [eatingFood, setEatingFood] = useState<IBucketFood>();
+  const foodDaysMutation = useChangeFoodDaysMutation();
+  const today = me?.today ?? koreanToday();
+  // 할 것을 체크해서 이룬 날을 묻는 동안만 있다.
+  const [askingDay, setAskingDay] = useState<IBucketItem>();
+  const [askingFood, setAskingFood] = useState<{ done: IBucketItem; food: IBucketFood; day: string }>();
   // 지난 날 이룬 것의 체크를 풀지 묻는 동안만 있다.
   const [unchecking, setUnchecking] = useState<{ item: IBucketItem; doneAt: string }>();
   const fail = (reason: unknown) => toast(errorText(reason), "error");
-  const announceDone = (isFoodEaten: boolean) =>
-    toast(isFoodEaten ? "버킷리스트를 이루고 먹도감 한 칸도 채웠어요!" : "버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
+  const announceDone = (done: IBucketItem, eaten?: { food: IBucketFood; day: string }) =>
+    toast(
+      eaten ? "버킷리스트를 이루고 먹도감 한 칸도 채웠어요! 누르면 되돌려요" : "버킷리스트 하나를 이뤘어요! 누르면 되돌려요",
+      "success",
+      <ConfettiIcon className="size-6" />,
+      () => {
+        doneMutation
+          .mutateAsync({ id: done.id, done: false, shownDoneAt: done.doneAt ?? undefined })
+          .then(() => toast("되돌렸어요"))
+          .catch(fail);
+        // 되돌리기는 방금 누른 한 번이 바꾼 것을 모두 되돌려서, 같이 채운 먹도감의 날도 뺀다.
+        if (eaten) foodDaysMutation.mutate({ id: eaten.food.id, change: { kind: "remove", day: eaten.day } }, { onError: fail });
+      },
+    );
+  const check = async (item: IBucketItem, day: string) => {
+    const done = await doneMutation.mutateAsync({ id: item.id, done: true, doneOn: day });
+    const food = foodToEatWith(done);
+    if (food) setAskingFood({ done, food, day });
+    else announceDone(done);
+  };
   const uncheck = async (item: IBucketItem, doneAt: string) => {
     await doneMutation.mutateAsync({ id: item.id, done: false, shownDoneAt: doneAt });
     toast("체크를 풀었어요. 누르면 되돌려요", "light", undefined, () =>
@@ -73,23 +97,9 @@ export const BucketList = ({
     );
   };
   const toggleDone = (item: IBucketItem) => {
-    if (item.doneAt === null) {
-      haptic("success");
-      doneMutation.mutate(
-        { id: item.id, done: true },
-        {
-          onSuccess: updated => {
-            const food = foodToEatWith(updated);
-            if (food) setEatingFood(food);
-            else announceDone(false);
-          },
-          onError: fail,
-        },
-      );
-      return;
-    }
+    if (item.doneAt === null) setAskingDay(item);
     // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
-    if (koreanDayOf(item.doneAt) === koreanToday()) uncheck(item, item.doneAt).catch(fail);
+    else if (koreanDayOf(item.doneAt) === today) uncheck(item, item.doneAt).catch(fail);
     else setUnchecking({ item, doneAt: item.doneAt });
   };
   const isToggling = (item: IBucketItem) => doneMutation.isPending && doneMutation.variables.id === item.id;
@@ -157,7 +167,7 @@ export const BucketList = ({
       {unchecking && (
         <ConfirmDialog
           title="체크를 풀까요?"
-          description={`“${unchecking.item.title}”의 이룬 날 ${formatEatenDay(koreanDayOf(unchecking.doneAt), koreanToday())}이 지워져요.`}
+          description={`“${unchecking.item.title}”의 이룬 날 ${formatEatenDay(koreanDayOf(unchecking.doneAt), today)}이 지워져요.`}
           confirmLabel="체크 풀기"
           cancelLabel="그대로 두기"
           workingLabel="푸는 중"
@@ -165,13 +175,29 @@ export const BucketList = ({
           onClose={() => setUnchecking(undefined)}
         />
       )}
-      {eatingFood && me && (
+      {askingDay && (
+        <DayPrompt
+          title="언제 이뤘어요?"
+          name={askingDay.title}
+          dayLabel="이룬 날"
+          confirmLabel="이뤘어요"
+          today={today}
+          onClose={() => setAskingDay(undefined)}
+          onPick={day => {
+            haptic("success");
+            check(askingDay, day).catch(fail);
+            setAskingDay(undefined);
+          }}
+        />
+      )}
+      {askingFood && (
         <LinkedFoodEat
-          food={eatingFood}
-          today={me.today}
+          food={askingFood.food}
+          day={askingFood.day}
+          today={today}
           onClose={isEaten => {
-            setEatingFood(undefined);
-            announceDone(isEaten);
+            setAskingFood(undefined);
+            announceDone(askingFood.done, isEaten ? askingFood : undefined);
           }}
         />
       )}

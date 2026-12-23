@@ -2,10 +2,15 @@ import type { IBucketLink } from "@/features/bucket/api";
 import type { IUser } from "@/shared/api/types";
 import { koreanDayOf } from "@/shared/lib/dates";
 import { josa } from "@/shared/lib/josa";
-import type { IFoodCategory, IFoodItem, TFoodCategory } from "./api";
+import type { IEatenDay, IFoodCategory, IFoodItem, TFoodCategory, TFoodDaysChange } from "./api";
+
+const FOOD_FILTERS = ["all", "eaten", "wish"] as const;
 
 /** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
-export type TFoodFilter = "all" | "eaten" | "wish";
+export type TFoodFilter = (typeof FOOD_FILTERS)[number];
+
+/** 저장해 둔 거르기를 되살린다. 저장한 적이 없거나 모르는 값이면 전체다 */
+export const parseFoodFilter = (raw: string | null): TFoodFilter => FOOD_FILTERS.find(each => each === raw) ?? "all";
 
 export interface INumberedFood extends IFoodItem {
   /** 도감 번호. 추가한 순서대로 1부터 센다 */
@@ -17,6 +22,18 @@ export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((i
 
 export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
   filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
+
+/** 같이 먹은 날 모두를 최근 것부터 준다. 예전 서버는 eatenOn 하나만 보낸다 */
+export const eatenDaysOf = (food: Pick<IFoodItem, "eatenOn" | "eatenDays">): IEatenDay[] =>
+  food.eatenDays ?? (food.eatenOn === null ? [] : [{ day: food.eatenOn, by: null, at: null }]);
+
+/** 서버의 답을 기다리는 동안 카드에 먼저 보일 음식. 새로 더한 날을 적은 사람과 때는 서버가 채운다 */
+export const withDaysChanged = (food: IFoodItem, change: TFoodDaysChange): IFoodItem => {
+  const kept = change.kind === "clear" ? [] : eatenDaysOf(food).filter(each => change.kind !== "remove" || each.day !== change.day);
+  const added = change.kind === "add" ? [{ day: change.day, by: null, at: null }] : change.kind === "restore" ? change.days : [];
+  const eatenDays = [...kept, ...added.filter(({ day }) => kept.every(each => each.day !== day))].sort((a, b) => (a.day < b.day ? 1 : -1));
+  return { ...food, eatenDays, eatenOn: eatenDays[0]?.day ?? null };
+};
 
 export interface IFoodCategoryOption {
   id: TFoodCategory;
@@ -105,6 +122,9 @@ export const formatEatenDay = (day: string, today: string) => {
   const label = `${Number(month)}월 ${Number(date)}일`;
   return year === today.slice(0, 4) ? label : `${year.slice(2)}년 ${label}`;
 };
+
+/** 문장 안에서 부르는 날. "오늘"이나 "12월 7일에"처럼 읽힌다 */
+export const formatDayInSentence = (day: string, today: string) => (day === today ? "오늘" : `${formatEatenDay(day, today)}에`);
 
 // 글자를 키워 한 줄에 안 들어가면 날짜 한가운데가 아니라 연도 뒤에서 줄이 바뀌게 한다.
 const WRAP_POINT = "\u200b";

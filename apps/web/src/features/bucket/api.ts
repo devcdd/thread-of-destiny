@@ -69,10 +69,14 @@ export const updateBucket = (id: string, input: { title: string; categories: TBu
   request<TBucketSaved>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 /**
+ * 체크할 때는 doneOn에 이룬 날(YYYY-MM-DD)을 넘긴다. 이미 이룬 것이면 처음 적은 때와 사람을 그대로 둔다.
  * 체크를 푼 것을 되돌릴 때는 restore에 풀기 전 값을 넘긴다. 서버가 그 값을 그대로 다시 적고 상대에게 알리지 않는다.
  * 체크를 풀 때는 shownDoneAt에 화면에 보이던 이룬 때를 넘긴다. 그사이 상대가 다른 때로 고쳤으면 지우지 않고 409가 온다
  */
-export const setBucketDone = (id: string, done: boolean, { restore, shownDoneAt }: { restore?: { doneAt: string; doneBy: string | null }; shownDoneAt?: string } = {}) =>
-  request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done, doneAt: shownDoneAt, ...restore }) });
+export const setBucketDone = (
+  id: string,
+  done: boolean,
+  { doneOn, restore, shownDoneAt }: { doneOn?: string; restore?: { doneAt: string; doneBy: string | null }; shownDoneAt?: string } = {},
+) => request<IBucketItem>(`/api/bucket/${id}/done`, { method: "PUT", body: JSON.stringify({ done, doneOn, doneAt: shownDoneAt, ...restore }) });
 
 export const deleteBucket = (id: string) => request<void>(`/api/bucket/${id}`, { method: "DELETE" });

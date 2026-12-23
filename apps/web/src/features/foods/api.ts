@@ -70,12 +70,29 @@ export const updateFood = (id: string, input: IFoodInput, baseUpdatedAt?: string
 export const deleteFood = (id: string) => request<void>(`/api/foods/${id}`, { method: "DELETE" });
 
 /**
- * 카드의 체크로 먹었는지만 바꾼다. 먹었다고 하면 서버가 오늘을 먹은 날로 넣고 상대에게 알린다.
- * 체크를 푼 것을 되돌릴 때는 restoreOn에 풀기 전 먹은 날을 넘긴다. 서버가 그 날을 다시 적고 상대에게 알리지 않는다.
- * 체크를 풀 때는 shownDays에 화면에 보이던 먹은 날을 넘긴다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409가 온다
+ * 창을 열지 않고 먹은 날만 바꾸는 일.
+ * add는 하루를 더하고 상대에게 알린다. 이미 있는 날이면 하루로 친다. remove는 하루를 뺀다.
+ * clear는 먹은 날을 모두 지워 먹을 음식으로 바꾼다. days에 화면에 보이던 날을 모두 넘겨서, 그사이 상대가 날을 더하거나 고쳤으면 지우지 않고 409가 온다.
+ * restore는 clear로 지운 날을 적은 사람과 때까지 되돌리고 상대에게 알리지 않는다
  */
-export const setFoodEaten = (id: string, eaten: boolean, { restoreOn, shownDays }: { restoreOn?: string; shownDays?: string[] } = {}) =>
-  request<IFoodItem>(`/api/foods/${id}/eaten`, { method: "PUT", body: JSON.stringify({ eaten, eatenOn: restoreOn, days: shownDays }) });
+export type TFoodDaysChange =
+  | { kind: "add" | "remove"; day: string }
+  | { kind: "clear"; days: string[] }
+  | { kind: "restore"; days: IEatenDay[] };
+
+export const changeFoodDays = (id: string, change: TFoodDaysChange) => {
+  const path = `/api/foods/${id}`;
+  switch (change.kind) {
+    case "add":
+      return request<IFoodItem>(`${path}/days`, { method: "POST", body: JSON.stringify({ day: change.day }) });
+    case "remove":
+      return request<IFoodItem>(`${path}/days/${change.day}`, { method: "DELETE" });
+    case "clear":
+      return request<IFoodItem>(`${path}/eaten`, { method: "PUT", body: JSON.stringify({ eaten: false, days: change.days }) });
+    case "restore":
+      return request<IFoodItem>(`${path}/eaten`, { method: "PUT", body: JSON.stringify({ eaten: true, restore: change.days }) });
+  }
+};
 
 /** 지도에서 뽑은 음식을 다시 띄운다 */
 export const showFoodOnMap = (id: string) => request<void>(`/api/foods/${id}/shown`, { method: "PUT" });

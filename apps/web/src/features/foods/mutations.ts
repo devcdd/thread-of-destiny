@@ -1,18 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  changeFoodDays,
   createFood,
   createFoodCategory,
   deleteFood,
   deleteFoodCategory,
   deleteFoodPhoto,
   renameFoodCategory,
-  setFoodEaten,
   showFoodOnMap,
   updateFood,
   uploadFoodPhoto,
   type IFoodInput,
   type IFoodList,
+  type TFoodDaysChange,
 } from "./api";
+import { withDaysChanged } from "./foods";
 import { queryKeys } from "@/shared/api/queryClient";
 
 // 버킷리스트 줄이 이은 음식의 이름과 먹었는지를 보여 줘서 버킷리스트도 같이 다시 받는다. 지도는 먹도감 목록을 그대로 읽는다.
@@ -34,22 +36,17 @@ export const useSaveFoodMutation = () => {
   });
 };
 
-/**
- * 카드의 체크로 먹었는지만 바꾼다. 누르자마자 카드가 바뀌게 목록을 먼저 고쳐 두고, 실패하면 되돌린다.
- * eatenOn은 카드에 바로 보일 먹은 날이고 null이면 먹을 음식으로 바꾼다. 체크를 푼 것을 되돌릴 때만 isRestore를 켜서 그 날을 서버에 보낸다.
- * 체크를 풀 때는 shownDays에 화면에 보이던 먹은 날을 넘겨서, 상대가 그사이 고친 날을 모르고 지우지 않게 한다
- */
-export const useSetFoodEatenMutation = () => {
+/** 창을 열지 않고 먹은 날만 바꾼다. 누르자마자 카드가 바뀌게 목록을 먼저 고쳐 두고, 실패하면 되돌린다 */
+export const useChangeFoodDaysMutation = () => {
   const client = useQueryClient();
   const refresh = useRefreshFoods();
   return useMutation({
-    mutationFn: ({ id, eatenOn, isRestore = false, shownDays }: { id: string; eatenOn: string | null; isRestore?: boolean; shownDays?: string[] }) =>
-      setFoodEaten(id, eatenOn !== null, { restoreOn: isRestore && eatenOn !== null ? eatenOn : undefined, shownDays }),
-    onMutate: async ({ id, eatenOn }) => {
+    mutationFn: ({ id, change }: { id: string; change: TFoodDaysChange }) => changeFoodDays(id, change),
+    onMutate: async ({ id, change }) => {
       await client.cancelQueries({ queryKey: queryKeys.foods });
       const before = client.getQueryData<IFoodList>(queryKeys.foods);
       client.setQueryData<IFoodList>(queryKeys.foods, data =>
-        data && { ...data, items: data.items.map(item => (item.id === id ? { ...item, eatenOn } : item)) },
+        data && { ...data, items: data.items.map(item => (item.id === id ? withDaysChanged(item, change) : item)) },
       );
       return { before };
     },

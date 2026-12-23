@@ -10,6 +10,7 @@ import {
   filterPlays,
   numberPlays,
   PLAY_CATEGORIES,
+  PLAY_SEEN_FILTERS,
   playCategoryOf,
   playFilterLabel,
   lastNewPlaySeen,
@@ -29,6 +30,7 @@ import {
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { useSessionState } from "@/shared/hooks/useSessionState";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
 import { PlayCategorySelect } from "./PlayCategorySelect";
 import { SeenFilterSelect } from "./SeenFilterSelect";
@@ -40,6 +42,7 @@ import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
@@ -47,10 +50,12 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
+import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { inkOf, onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
+import { readFilterTags } from "@/shared/lib/filterTags";
 import { isChangedSince } from "@/shared/lib/updatedAt";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -93,9 +98,9 @@ export const PlayDex = ({
 }) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
-  const [filter, setFilter] = useState<TPlayCategory[]>([]);
+  const [filter, setFilter] = useSessionState<TPlayCategory[]>("tod.plays.categories", raw => readFilterTags(raw, PLAY_CATEGORIES.map(each => each.id)));
   const [query, setQuery] = useState("");
-  const [seenFilter, setSeenFilter] = useState<TPlaySeenFilter[]>([]);
+  const [seenFilter, setSeenFilter] = useSessionState<TPlaySeenFilter[]>("tod.plays.seen", raw => readFilterTags(raw, PLAY_SEEN_FILTERS));
   // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날. 거르기나 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
   const [held, setHeld] = useState<ReadonlyMap<string, string | null>>(new Map());
   // undefined면 닫혀 있고, null이면 새로 추가하고, 항목이면 그것을 고친다.
@@ -130,9 +135,20 @@ export const PlayDex = ({
     hold(play);
     return seenMutation.mutateAsync({ id: play.id, seenOn, restore });
   };
-  const uncheck = async (play: IPlayItem, seenOn: string) => {
+  const clear = (play: IPlayItem, seenOn: string) => {
     hold(play);
-    await seenMutation.mutateAsync({ id: play.id, seenOn: null, shownOn: seenOn });
+    return seenMutation.mutateAsync({ id: play.id, seenOn: null, shownOn: seenOn });
+  };
+  const see = async (play: IPlayItem, seenOn: string) => {
+    await check(play, seenOn);
+    toast("놀도감 한 칸을 채웠어요! 누르면 되돌려요", "success", <ConfettiIcon className="size-6" />, () => {
+      clear(play, seenOn)
+        .then(() => toast("되돌렸어요"))
+        .catch(fail);
+    });
+  };
+  const uncheck = async (play: IPlayItem, seenOn: string) => {
+    await clear(play, seenOn);
     toast("볼 것으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => {
       check(play, seenOn, { by: play.seenBy ?? null, at: play.seenAt ?? null })
         .then(() => toast("되돌렸어요"))
@@ -248,13 +264,16 @@ export const PlayDex = ({
         </>
       )}
       {askingSeen && (
-        <SeenOnPrompt
-          play={askingSeen}
+        <DayPrompt
+          title="언제 봤어요?"
+          name={askingSeen.title}
+          dayLabel="같이 본 날"
+          confirmLabel="봤어요"
           today={me.today}
           onClose={() => setAskingSeen(undefined)}
           onPick={seenOn => {
             haptic("success");
-            check(askingSeen, seenOn).catch(fail);
+            see(askingSeen, seenOn).catch(fail);
             setAskingSeen(undefined);
           }}
         />
@@ -423,33 +442,6 @@ const PlayCard = ({
 };
 
 const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
-
-/** 볼 것을 체크하면 본 날을 묻는다. 처음 값은 오늘이다 */
-const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today: string; onClose: () => void; onPick: (seenOn: string) => void }) => {
-  const [seenOn, setSeenOn] = useState(today);
-  return (
-    <Modal label="언제 봤어요?" title="언제 봤어요?" isDirty={seenOn !== today} onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={event => {
-          event.preventDefault();
-          if (seenOn !== "") onPick(seenOn);
-        }}
-      >
-        <p className="break-keep text-muted select-text">“{play.title}”{josa(play.title, "을", "를").slice(play.title.length)} 같이 본 날을 골라 주세요.</p>
-        <DateInput aria-label="같이 본 날" value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" onClick={onClose}>
-            취소
-          </Button>
-          <Button variant="primary" type="submit" disabled={seenOn === ""}>
-            봤어요
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-};
 
 /** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
 const PlayEditor = ({
