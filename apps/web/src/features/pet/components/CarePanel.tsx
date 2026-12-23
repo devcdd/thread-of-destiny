@@ -215,7 +215,8 @@ const CareButton = ({
         <span className={cx("flex h-full dark:[filter:drop-shadow(0_0_1px_rgb(255_255_255/0.8))]", wait > 0 && "scale-75 opacity-40")}>{info.icon}</span>
       </span>
       <span className="mt-1 text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
-      <span className="mt-1 flex h-4 items-center gap-1 text-[0.72rem] leading-4 whitespace-nowrap text-muted tabular-nums">
+      {/* 권하는 칸은 바탕에 색이 깔려서 흐린 글씨가 잘 안 읽힌다. */}
+      <span className={cx("mt-1 flex h-4 items-center gap-1 text-[0.72rem] leading-4 whitespace-nowrap tabular-nums", isSuggested ? "text-ink/80" : "text-muted")}>
         <span className="sr-only">, </span>
         {wait > 0 ? (
           waitTextOf(wait)

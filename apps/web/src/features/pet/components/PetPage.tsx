@@ -235,8 +235,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               className={cx(
                 "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem] @max-[19.25rem]:px-2",
                 TAP_AREA_Y,
-                value === "partner" ? "min-w-0" : "shrink-0",
-                view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
+                // "나"는 한 글자라 좁아서 화면 끝까지 누르는 자리를 넓힌다.
+                value === "partner" ? "min-w-0" : "shrink-0 after:-right-3.5",
+                view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/70",
               )}
             >
               {/* 고른 탭만 굵게 바뀌어도 폭이 그대로이게 굵은 글씨 폭을 늘 잡아 둔다. */}
