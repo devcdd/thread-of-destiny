@@ -123,6 +123,29 @@ func TestPurgeUserResetsPartnerPet(t *testing.T) {
 	}
 }
 
+func TestUnlinkResetsBothPets(t *testing.T) {
+	a := newDBApp(t)
+	seoyeon, doyoon := newUnlinkCouple(t, a)
+	other, otherPartner := newTestCouple(t, a)
+	for _, pair := range [][2]core.User{{seoyeon, doyoon}, {other, otherPartner}} {
+		seedTestPet(t, a, pair[0], pair[1])
+		seedTestPet(t, a, pair[1], pair[0])
+	}
+
+	wantStatus(t, "신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
+	wantStatus(t, "동의", call(a.HandleAgreeUnlink, doyoon, http.MethodPost, ""), http.StatusNoContent)
+	a.Notifying.Wait()
+
+	assertPetReset(t, a, seoyeon.ID)
+	assertPetReset(t, a, doyoon.ID)
+	for _, u := range []core.User{other, otherPartner} {
+		if n := countRows(t, a, `select (select count(*) from users where id = $1 and pet_started_at is not null) + (select count(*) from pet_daily_notes where user_id = $1)
+			+ (select count(*) from pet_makeovers where user_id = $1) + (select count(*) from pet_mood_replies where user_id = $1)`, u.ID); n != 4 {
+			t.Errorf("다른 커플의 연인 키우기 기록 = %d개, want 4개", n)
+		}
+	}
+}
+
 func TestAcceptInviteResetsStalePet(t *testing.T) {
 	a := newDBApp(t)
 	ctx := context.Background()
