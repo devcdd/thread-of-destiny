@@ -236,11 +236,7 @@ func (a *Service) tellMakeover(ctx context.Context, u core.User, made *makeover)
 func (a *Service) HandleThankPetMakeover(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
-	quiet, err := isQuiet(ctx, a.DB, u.ID)
-	if err != nil {
-		return err
-	}
-	if quiet {
+	if a.IsQuiet(ctx, u) {
 		return httpx.Error(http.StatusConflict, "살금살금 모드를 끄면 고맙다고 할 수 있어요")
 	}
 	now := a.Now()

@@ -43,11 +43,10 @@ func (a *Service) sentToday(ctx context.Context, q core.Queryer, userID, kind st
 // tellDaily는 note를 상대에게 하루에 한 번까지만 보낸다. 살금살금 모드면 소식이 가지 않아서 오늘 차례를 쓰지 않는다.
 // 알릴 일은 이미 저장된 뒤라, 알리지 못해도 로그만 남긴다.
 func (a *Service) tellDaily(ctx context.Context, u core.User, kind string, note core.PushNote) {
-	quiet, err := isQuiet(ctx, a.DB, u.ID)
-	isTurn := false
-	if err == nil && !quiet {
-		isTurn, err = a.claimDaily(ctx, a.DB, u.ID, kind)
+	if a.IsQuiet(ctx, u) {
+		return
 	}
+	isTurn, err := a.claimDaily(ctx, a.DB, u.ID, kind)
 	if err != nil {
 		log.Printf("pet %s: %v", kind, err)
 	}
@@ -63,22 +62,12 @@ func isRaised(ctx context.Context, q core.Queryer, userID string) (bool, error) 
 	return raised, err
 }
 
-func isQuiet(ctx context.Context, q core.Queryer, userID string) (bool, error) {
-	var quiet bool
-	err := q.QueryRow(ctx, `select quiet_mode from users where id = $1`, userID).Scan(&quiet)
-	return quiet, err
-}
-
 // POST /api/pet/ask — 상대에게 내 캐릭터와 놀아 달라고, 아직 키우기 전이면 키워 달라고 부른다. 하루에 한 번이고 이미 불렀으면 409다.
 // 살금살금 모드면 소식이 가지 않아서, 오늘 차례를 쓰지 않게 여기서 막는다.
 func (a *Service) HandleAskPet(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
-	quiet, err := isQuiet(ctx, a.DB, u.ID)
-	if err != nil {
-		return err
-	}
-	if quiet {
+	if a.IsQuiet(ctx, u) {
 		return httpx.Error(http.StatusConflict, "살금살금 모드를 끄면 부를 수 있어요")
 	}
 	partner, err := a.PartnerID(ctx, a.DB, u)
