@@ -4,6 +4,7 @@ import { useQuestions } from "@/features/questions/queries";
 import { groupQuestions, groupTitleOf } from "@/features/questions/questionSections";
 import { listStatusOf } from "@/features/questions/questionStatus";
 import { navigate } from "@/app/router";
+import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
@@ -99,23 +100,27 @@ export const DecideList = ({
           새 질문
         </Button>
       </div>
-      <div role="tablist" className="mt-3 flex gap-1">
-        {TABS.map(tab => (
-          <button
-            key={tab.label}
-            type="button"
-            role="tab"
-            aria-selected={tab.archived === archived}
-            onClick={() => navigate(tab.path, { replace: true })}
-            className={cx(
-              "rounded-full px-3.5 py-1.5 text-[0.9rem]",
-              TAP_AREA_Y,
-              tab.archived === archived ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div role="tablist" className="flex gap-1">
+          {TABS.map(tab => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={tab.archived === archived}
+              onClick={() => navigate(tab.path, { replace: true })}
+              className={cx(
+                "rounded-full px-3.5 py-1.5 text-[0.9rem] whitespace-nowrap",
+                TAP_AREA_Y,
+                tab.archived === archived ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {/* 카드 오른쪽의 점은 답한 사람이다. */}
+        {groups && groups.length > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="min-w-0 shrink pr-1" />}
       </div>
       {groups === undefined && <LoadState query={questionsQuery} />}
       {groups?.length === 0 &&
