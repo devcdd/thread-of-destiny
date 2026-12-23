@@ -131,7 +131,7 @@ export const FoodDex = ({
   const inCategories = found && filterFoodsByCategories(found, filterIds);
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
-  const shown = filtered && sortFoods(filtered, sort);
+  const shown = filtered && sortFoods(filtered, sort, filter);
   const searched = query.trim();
   const clearFilters = () => {
     setCategoryFilter([]);

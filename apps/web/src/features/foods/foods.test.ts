@@ -263,6 +263,13 @@ describe("sortFoods", () => {
     expect(sortFoods(items, "oldest").map(item => item.no)).toEqual([1, 2, 3]);
     expect(sortFoods(items, "newest").map(item => item.no)).toEqual([3, 2, 1]);
   });
+
+  it("먹은 음식만 볼 때 최신순은 최근에 먹은 것부터고, 같은 날이면 나중에 추가한 것이 앞이다", () => {
+    const eaten = numberFoods([food("소금빵", "2026-12-20"), food("마라탕", "2026-12-01"), food("떡볶이", "2026-12-20")]);
+    expect(sortFoods(eaten, "newest", "eaten").map(item => item.name)).toEqual(["떡볶이", "소금빵", "마라탕"]);
+    expect(sortFoods(eaten, "oldest", "eaten").map(item => item.no)).toEqual([1, 2, 3]);
+    expect(sortFoods(eaten, "newest", "all").map(item => item.no)).toEqual([3, 2, 1]);
+  });
 });
 
 describe("searchFoods", () => {

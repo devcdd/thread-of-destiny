@@ -75,7 +75,7 @@ export const foodFilterLabel = (filter: TFoodFilter, categories: string[]) =>
 export const countFoodCategories = (options: IFoodCategoryOption[], items: IFoodItem[]): Record<TFoodCategory, number> =>
   Object.fromEntries(options.map(({ id }) => [id, items.filter(item => item.categories.includes(id)).length]));
 
-/** oldest는 추가한 순서(도감 번호 순), newest는 최근에 추가한 것부터다 */
+/** oldest는 추가한 순서(도감 번호 순), newest는 최근 것부터다 */
 export type TFoodSort = "oldest" | "newest";
 
 /** 지도에서 먹도감을 거르는 기준. eaten은 같이 먹은 음식, uneaten은 아직 안 먹은 음식이다 */
@@ -87,8 +87,13 @@ export type TFoodEatenFilter = (typeof FOOD_EATEN_FILTERS)[number];
 export const matchesFoodFilter = (food: Pick<IFoodItem, "eatenOn">, filter: readonly TFoodEatenFilter[]) =>
   filter.length === 0 || filter.includes(food.eatenOn ? "eaten" : "uneaten");
 
-export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort) =>
-  [...items].sort((a, b) => (sort === "oldest" ? a.no - b.no : b.no - a.no));
+/** 최신순은 최근에 추가한 것부터고, 먹은 음식만 걸러 볼 때는 최근에 먹은 것부터다 */
+export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort, filter: TFoodFilter = "all") =>
+  [...items].sort((a, b) => {
+    if (sort === "oldest") return a.no - b.no;
+    if (filter === "eaten" && a.eatenOn !== null && b.eatenOn !== null && a.eatenOn !== b.eatenOn) return a.eatenOn < b.eatenOn ? 1 : -1;
+    return b.no - a.no;
+  });
 
 /** 이름과 메모, 장소에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchFoods = <T extends IFoodItem>(items: T[], query: string) => {
