@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { appleSignIn, emailSignIn, kakaoNativeSignIn, type IProviders } from "@/features/auth/api";
 import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, requestAppleCredential } from "@/features/auth/appleSignIn";
 import { haptic } from "@/shared/lib/haptics";
@@ -9,7 +9,7 @@ import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { PolicyLink } from "@/features/account/components/PolicyLink";
-import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
 // 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
@@ -104,78 +104,85 @@ const STUCK_NOTICE = "로그인이 끝나지 않았어요. 다시 눌러 주세�
 
 const EMAIL_FIELD = "h-12 w-full min-w-0 rounded-xl border border-line bg-card px-4 text-ink outline-none focus:border-ink/40";
 
-/** 이메일 로그인. 회원가입은 아직 없어서 서버에서 만든 계정만 들어온다. 지난번에 이메일로 들어왔으면 펼친 채로 시작한다 */
+/** 이메일 로그인. 회원가입은 아직 없어서 서버에서 만든 계정만 들어온다. 버튼을 눌러 펼치고 접으며, 지난번에 이메일로 들어왔으면 펼친 채로 시작한다 */
 const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: TLoginMethod; onSignedIn: () => void }) => {
   const [isOpen, setIsOpen] = useState(last === "email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState<string>();
-  if (!isOpen) {
-    return (
+  const formId = useId();
+  return (
+    <>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
-        className={cx("mx-auto -my-1 px-2 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
+        aria-expanded={isOpen}
+        aria-controls={formId}
+        onClick={() => setIsOpen(open => !open)}
+        className={cx("mx-auto -my-1 flex items-center gap-0.5 px-2 py-2 text-[0.9rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
       >
-        이메일로 로그인
+        따로 받은 이메일 계정으로 로그인
+        <span className={cx("transition-transform", isOpen ? "-rotate-90" : "rotate-90")}>
+          <ChevronIcon direction="right" />
+        </span>
       </button>
-    );
-  }
-  return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={event => {
-        event.preventDefault();
-        setIsSigningIn(true);
-        setError(undefined);
-        emailSignIn(email, password)
-          .then(() => {
-            haptic("success");
-            onSignedIn();
-          })
-          .catch((reason: unknown) => {
-            haptic("error");
-            setError(errorText(reason));
-          })
-          .finally(() => setIsSigningIn(false));
-      }}
-    >
-      <input
-        type="email"
-        aria-label="이메일"
-        placeholder="이메일"
-        autoComplete="username"
-        autoCapitalize="none"
-        enterKeyHint="next"
-        onKeyDown={focusNextOnEnter}
-        required
-        value={email}
-        onChange={event => setEmail(event.target.value)}
-        className={EMAIL_FIELD}
-      />
-      <input
-        type="password"
-        aria-label="비밀번호"
-        placeholder="비밀번호"
-        autoComplete="current-password"
-        // 마지막 칸이라 Enter로 바로 로그인한다.
-        enterKeyHint="go"
-        required
-        value={password}
-        onChange={event => setPassword(event.target.value)}
-        className={EMAIL_FIELD}
-      />
-      <button
-        type="submit"
-        disabled={disabled || isSigningIn || !email.trim() || !password}
-        className="h-12 rounded-xl bg-ink font-bold text-paper enabled:active:opacity-60 disabled:bg-ink/30"
-      >
-        {isSigningIn ? "로그인하는 중" : "이메일로 로그인"}
-      </button>
-      {error && <p className="text-center text-[0.9rem] text-thread">{error}</p>}
-      <p className="text-center text-[0.8rem] text-muted">이메일 회원가입은 준비 중이에요.</p>
-    </form>
+      {isOpen && (
+        <form
+          id={formId}
+          className="flex flex-col gap-2"
+          onSubmit={event => {
+            event.preventDefault();
+            setIsSigningIn(true);
+            setError(undefined);
+            emailSignIn(email, password)
+              .then(() => {
+                haptic("success");
+                onSignedIn();
+              })
+              .catch((reason: unknown) => {
+                haptic("error");
+                setError(errorText(reason));
+              })
+              .finally(() => setIsSigningIn(false));
+          }}
+        >
+          <p className="mb-1 text-center text-[0.85rem] break-keep text-muted">처음이라면 카카오나 Apple로 시작해 주세요.</p>
+          <input
+            type="email"
+            aria-label="이메일"
+            placeholder="이메일"
+            autoComplete="username"
+            autoCapitalize="none"
+            enterKeyHint="next"
+            onKeyDown={focusNextOnEnter}
+            required
+            value={email}
+            onChange={event => setEmail(event.target.value)}
+            className={EMAIL_FIELD}
+          />
+          <input
+            type="password"
+            aria-label="비밀번호"
+            placeholder="비밀번호"
+            autoComplete="current-password"
+            // 마지막 칸이라 Enter로 바로 로그인한다.
+            enterKeyHint="go"
+            required
+            value={password}
+            onChange={event => setPassword(event.target.value)}
+            className={EMAIL_FIELD}
+          />
+          <button
+            type="submit"
+            disabled={disabled || isSigningIn || !email.trim() || !password}
+            className="h-12 rounded-xl bg-ink font-bold text-paper enabled:active:opacity-60 disabled:bg-ink/30"
+          >
+            {isSigningIn ? "로그인하는 중" : "이메일로 로그인"}
+          </button>
+          {error && <p className="text-center text-[0.9rem] text-thread">{error}</p>}
+        </form>
+      )}
+    </>
   );
 };
 
