@@ -107,7 +107,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
               key={toast.key}
               type="button"
               onClick={press}
-              className={cx(bubble, isVisible && "pointer-events-auto", "active:opacity-80")}
+              className={cx(bubble, "min-h-11", isVisible && "pointer-events-auto", "active:opacity-80")}
             >
               {content}
             </button>

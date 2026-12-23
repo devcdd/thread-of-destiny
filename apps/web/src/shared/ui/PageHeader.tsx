@@ -9,10 +9,10 @@ import { isScreenHeld, useIsScreenActive } from "@/app/screenStack";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { InboxButton } from "@/features/inbox/components/InboxButton";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
-import { BackIcon, cx, isOverlayOpen, PokeIcon, YarnIcon } from "./ui";
+import { BackIcon, cx, isOverlayOpen, PokeIcon, TAP_AREA_Y, YarnIcon } from "./ui";
 
-// 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
-const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
+// 보이는 크기(36px)는 그대로 두고 after로 누르는 자리만 넓힌다. 가로는 옆 버튼과의 틈 절반까지, 세로는 앱에서 머리가 0.85배로 줄어도 44px이 남게 52px로 둔다.
+const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:-inset-x-[0.1875rem] after:-inset-y-2 hover:bg-card hover:text-ink active:opacity-60";
 
 /** 스크롤을 내리는 동안 머리를 줄여 둘지 알려 준다. 앱 안에서만 줄이고 브라우저에서는 늘 펼쳐 둔다. expand는 스크롤과 상관없이 바로 펼친다 */
 const useHeaderCollapse = () => {
@@ -88,7 +88,7 @@ export const PageHeader = ({ children, end, hasActions = false }: { children: Re
 /** 탭에 없는 화면의 제목. 누르면 앞 화면으로 돌아간다 */
 export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void }) => (
   <h1 className="min-w-0">
-    <button type="button" onClick={onBack} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
+    <button type="button" onClick={onBack} className={cx("flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink", TAP_AREA_Y)}>
       <BackIcon />
       <span className="truncate text-[1.2rem] font-bold text-ink">{title}</span>
       <span className="sr-only">, 뒤로 가기</span>
@@ -122,7 +122,7 @@ const PokeButton = () => {
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
-/** 내 실타래 수. 누르면 실타래 받는 방법과 이번 주 출석을 보여 준다 */
+/** 내 실타래 수. 누르면 실타래 창을 연다 */
 const WalletButton = () => {
   const data = useGifts().data;
   const [isOpen, setIsOpen] = useState(false);
@@ -134,7 +134,7 @@ const WalletButton = () => {
         type="button"
         aria-label={`내 실타래 ${formatNumber(data.points)}개`}
         onClick={() => setIsOpen(true)}
-        className="flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-2.5 pl-1.5 font-bold tabular-nums hover:bg-card active:opacity-60"
+        className={cx("flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-2.5 pl-1.5 font-bold tabular-nums hover:bg-card active:opacity-60", TAP_AREA_Y)}
       >
         <YarnIcon className="size-6" />
         {formatNumber(data.points)}
