@@ -365,8 +365,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
 		// 마지막으로 찌른 것은 사람에 붙어 있어서, 남기면 새 상대가 자기를 찌른 것으로 본다.
 		{`delete from pokes where from_user_id::text = any($1)`, []any{owners}},
-		// 일정 알림이나 연결 소식처럼 보낸 사람이 없는 것은 새 상대와 이어진 뒤에도 종 목록에 보인다. 운영자가 준 것만 남기고 같이 지운다.
-		{`delete from inbox_items where user_id::text = any($1) and from_user_id is null and kind <> $2`, []any{owners, core.PushGrant}},
+		// 종 목록에는 지워지는 글과 질문이 옮겨 적혀 있다. 예전 상대가 보낸 것은 화면에 안 보일 뿐 그대로 남아서, 운영자가 준 것만 두고 같이 지운다.
+		{`delete from inbox_items where user_id::text = any($1) and kind <> $2`, []any{owners, core.PushGrant}},
 		// 이어지기 전에 만들어 둔 링크가 남아 있으면 초대 화면이 예전 상대와 사귄 날을 채운다.
 		{`delete from invites where inviter_id::text = any($1) and used_at is null`, []any{owners}},
 		// 새 상대와 이어지면 이용권을 처음부터 다시 세어서, 지운 글에서 돌아온 이용권도 남지 않는다.

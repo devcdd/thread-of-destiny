@@ -110,9 +110,10 @@ func TestAgreeUnlink(t *testing.T) {
 		return n
 	}
 
-	for _, u := range []core.User{seoyeon, doyoon} {
-		mustExec(t, a, `insert into inbox_items (user_id, kind, body, path) values ($1, 'reminder', '일정 알림', '/'), ($1, 'map', '찾아가기 도착', '/'), ($1, 'grant', '실타래 지급', '/')`, u.ID)
-		mustExec(t, a, `update users set returned_passes = 1 where id = $1`, u.ID)
+	for _, pair := range [][2]core.User{{seoyeon, doyoon}, {doyoon, seoyeon}, {other, otherPartner}} {
+		mustExec(t, a, `insert into inbox_items (user_id, from_user_id, kind, body, path)
+			values ($1, null, 'reminder', '일정 알림', '/'), ($1, $2, 'comment', '상대가 남긴 댓글', '/'), ($1, null, 'grant', '실타래 지급', '/')`, pair[0].ID, pair[1].ID)
+		mustExec(t, a, `update users set returned_passes = 1 where id = $1`, pair[0].ID)
 	}
 
 	wantStatus(t, "신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
@@ -147,6 +148,9 @@ func TestAgreeUnlink(t *testing.T) {
 	}
 	if n := recordsOf(other, otherPartner); n != 8 || !isLinked(t, a, other) || !isLinked(t, a, otherPartner) {
 		t.Errorf("다른 커플의 기록 = %d개, want 8개", n)
+	}
+	if n := countRows(t, a, `select count(*) from inbox_items where user_id = $1`, other.ID); n != 3 {
+		t.Errorf("다른 커플의 받은 소식 = %d개, want 3개", n)
 	}
 	// 끊기 전에 받은 로그인으로 한 번 더 눌러도 새로 지울 것이 없다.
 	wantStatus(t, "끊은 뒤 또 동의", call(a.HandleAgreeUnlink, doyoon, http.MethodPost, ""), http.StatusConflict)
