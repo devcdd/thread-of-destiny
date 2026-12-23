@@ -6,7 +6,7 @@ import { useDay, usePrefetchDays } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
 import { useSchedules } from "@/features/calendar/queries";
-import { addDays, daysTogether, formatDayLabel, isFreeToWrite, koreanClock, koreanToday } from "@/shared/lib/dates";
+import { addDays, daysTogether, isFreeToWrite, koreanClock, koreanToday } from "@/shared/lib/dates";
 import { nextTogetherDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { peekDraft } from "@/shared/lib/drafts";
 import { formatDistance } from "@/shared/lib/distance";
@@ -16,6 +16,7 @@ import { josa } from "@/shared/lib/josa";
 import { CalendarPopup } from "./CalendarPopup";
 import { DailyAnswersModal } from "./DailyAnswersModal";
 import { DailyQuestionCard } from "./DailyQuestionCard";
+import { DayButton } from "./DayButton";
 import { DayMarkDot } from "./DayMarkDot";
 import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
@@ -38,7 +39,7 @@ import { StarterList } from "@/features/onboarding/components/StarterList";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
-import { Avatar, Button, CalendarIcon, ChevronIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { useArrowKeys } from "@/shared/hooks/useArrowKeys";
 import { flashIntoView } from "@/shared/hooks/useFocusItem";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
@@ -303,7 +304,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
   const handleChanged = () => invalidate.day(selected);
   const hasMyDraft = Boolean(day && (pickEntryText(selected, remoteOfDraft(day.myDraft)).text.body.trim() || day.myDraftPhotos?.length));
-  const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
   const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today, clock);
 
   return (
@@ -313,26 +313,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
       {...swipeDay}
     >
       <PageHeader hasActions>
-        <button
-          type="button"
-          onClick={() => setIsCalendarOpen(true)}
-          className={cx(
-            "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3.5 whitespace-nowrap hover:border-ink/40 active:opacity-60",
-            // 좁은 화면은 아이콘을 빼고 여백을 줄여 머리줄 오른쪽 버튼(콕 찌르기, 실타래 수)과 부딪히지 않게 한다. 연도가 붙으면 더 넓은 화면부터 뺀다.
-            isOtherYear ? "max-[460px]:px-2.5" : "max-[400px]:px-2.5",
-          )}
-        >
-          <span className={cx("flex", isOtherYear ? "max-[460px]:hidden" : "max-[400px]:hidden")}>
-            <CalendarIcon />
-          </span>
-          {/* 날짜마다 글자 폭이 달라 버튼 폭이 바뀌지 않게 가장 긴 날짜 폭을 잡아 둔다. */}
-          <span className="grid font-bold tabular-nums">
-            <span aria-hidden className="invisible col-start-1 row-start-1">
-              {isOtherYear ? "2026년 12월 28일 (월)" : "12월 28일 (월)"}
-            </span>
-            <span className="col-start-1 row-start-1 text-center">{formatDayLabel(selected, today)}</span>
-          </span>
-        </button>
+        <DayButton day={selected} today={today} onClick={() => setIsCalendarOpen(true)} />
       </PageHeader>
       {/* 오늘로는 머리줄에 두면 좁은 화면에서 넘쳐서 이 띠 오른쪽에 둔다. */}
       <div className="mt-0.5 flex items-center gap-1.5 select-none">
