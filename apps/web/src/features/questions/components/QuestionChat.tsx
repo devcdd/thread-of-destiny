@@ -45,7 +45,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
   // 보는 중에 만든 사람이 질문을 지우면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
   const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
   const question = isGone ? undefined : questionQuery.data;
-  useMarkQuestionRead(question);
+  useMarkQuestionRead(question, "all");
   const sendMutation = useAddQuestionMessageMutation();
   const [text, setText] = useDraft(`chat.${id}`);
   const [editingId, setEditingId] = useState<string>();

@@ -67,11 +67,16 @@ export const resultOf = (q: TTurnState & Pick<IQuestion, "kind" | "options" | "m
   return decided ? { text: `${josaRo(decided)} 정했어요!`, isSettled: true } : { text: "답이 갈렸어요", isSettled: false };
 };
 
+/** 화면에 보인 대화. all은 대화 화면처럼 전부, line은 질문 화면처럼 마지막 한 줄만 다 보인 것이다 */
+export type TSeenMessages = "all" | "line" | "none";
+
 /**
- * 본 것으로 적을 새 대화가 있으면 그 대화의 마지막 메시지 id를 준다.
+ * 본 것으로 적을 새 대화가 있으면 그 대화의 마지막 메시지 id를 준다. 마지막 한 줄만 보였으면 새 대화가 하나일 때만 적는다. 여러 개면 앞의 말을 못 본 채 읽은 것이 된다.
  * 그 메시지까지 이미 보냈으면(attemptedId) 요청이 실패했어도 되풀이하지 않게 undefined다
  */
-export const readMarkOf = (q: Pick<IQuestion, "unreadCount" | "messages"> | undefined, attemptedId: string | undefined) => {
+export const readMarkOf = (q: Pick<IQuestion, "unreadCount" | "messages"> | undefined, attemptedId: string | undefined, seen: TSeenMessages) => {
   const lastId = q?.messages.at(-1)?.id;
-  return q && (q.unreadCount ?? 0) > 0 && lastId !== attemptedId ? lastId : undefined;
+  const unread = q?.unreadCount ?? 0;
+  const isSeen = seen === "all" ? unread > 0 : seen === "line" && unread === 1;
+  return isSeen && lastId !== attemptedId ? lastId : undefined;
 };

@@ -15,6 +15,7 @@ import {
 } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
+import { useSeenLine } from "@/features/questions/useSeenLine";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { josa, josaRo } from "@/shared/lib/josa";
@@ -98,8 +99,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const question = questionQuery.data;
   // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
   const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
-  // 질문 화면은 마지막 메시지만 보여 줘서, 열면서 본 것으로 적은 새 대화가 몇 개였는지 대화로 가는 칸에 남긴다.
-  const newMessageCount = useMarkQuestionRead(isGone ? undefined : question);
+  const { ref: lastLineRef, isSeen: isLastLineSeen } = useSeenLine(question?.messages.at(-1)?.id);
+  const newMessageCount = useMarkQuestionRead(isGone ? undefined : question, isLastLineSeen ? "line" : "none");
   const answerMutation = useAnswerQuestionMutation();
   const optionMutation = useAddQuestionOptionMutation();
   const decideMutation = useDecideQuestionMutation();
@@ -442,7 +443,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                 <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread">새 대화 {newMessageCount}</span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[0.9rem] text-muted">
+            <span ref={lastLineRef} className="mt-0.5 block truncate text-[0.9rem] text-muted">
               {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 대화가 없어요"}
             </span>
           </span>

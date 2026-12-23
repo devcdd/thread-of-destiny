@@ -753,7 +753,7 @@ func (a *Service) HandleUpdateQuestionMessage(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// POST /api/questions/{id}/read — 이 질문의 대화를 지금까지 본 것으로 적는다. 질문 화면과 대화 화면이 새 대화를 받을 때마다 부른다.
+// POST /api/questions/{id}/read — 이 질문의 대화를 지금까지 본 것으로 적는다. 대화 화면이 새 대화를 받을 때마다 부르고, 질문 화면은 하나뿐인 새 대화를 한 줄로 다 보여 줬을 때 부른다.
 func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	return a.withQuestion(w, r, func(d questionDetail) error {
