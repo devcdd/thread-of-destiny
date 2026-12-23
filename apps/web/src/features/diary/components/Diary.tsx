@@ -25,6 +25,7 @@ import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
+import { isUnsentVoiceShown } from "./VoiceComment";
 import { MapIcon } from "@/features/map/components/TravelIcons";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
@@ -159,6 +160,11 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   const swipeDay = useHorizontalSwipe(isPrev => {
     // 글이나 댓글을 길게 눌러 고른 뒤 손잡이를 옆으로 끈 것은 넘기지 않는다.
     if (!couple || window.getSelection()?.toString()) return;
+    // 녹음하거나 보내기 전에 들어 보다가 화면을 건드려 날짜가 넘어가지 않게 한다. 날짜 버튼으로는 옮길 수 있고, 녹음은 돌아올 때까지 남아 있다.
+    if (isUnsentVoiceShown()) {
+      toast("보내지 않은 음성 댓글이 있어서 날짜를 넘기지 않았어요", "light");
+      return;
+    }
     if (isPrev ? selected <= couple.startedOn : selected >= today) {
       haptic("light");
       return;

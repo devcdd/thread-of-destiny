@@ -36,6 +36,7 @@ import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
 import { Avatar, Button, cx, Modal, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
+import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 
@@ -287,6 +288,8 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
 const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string; nameOf: IEntryColumnProps["nameOf"] }) => {
   const [body, setBody, clearBody] = useDraft(`comment.${entry.id}`);
   const [isRecording, setIsRecording] = useState(false);
+  const voiceKey = unsentVoiceKey(viewerId, entry.id);
+  const hasUnsentVoice = useUnsentVoice(voiceKey) !== undefined;
   const add = useAddCommentMutation(entry.day);
   const addVoice = useAddVoiceCommentMutation(entry.day);
   const isSending = add.isPending;
@@ -316,8 +319,9 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
           ))}
         </ul>
       )}
-      {isRecording ? (
+      {isRecording || hasUnsentVoice ? (
         <VoiceComposer
+          draftKey={voiceKey}
           onCancel={() => setIsRecording(false)}
           onSend={recording =>
             addVoice.mutateAsync({ entryId: entry.id, blob: recording.blob, durationMs: recording.durationMs, wave: recording.wave }).then(() => {

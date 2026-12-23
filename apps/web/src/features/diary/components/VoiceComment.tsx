@@ -14,6 +14,8 @@ import {
   VoicePermissionError,
   type IRecording,
 } from "@/features/diary/voice";
+import { dropUnsentVoice, keepUnsentVoice, readUnsentVoice, useUnsentVoice } from "@/features/diary/voiceDrafts";
+import { useToast } from "@/shared/ui/Toast";
 import { CloseIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -282,12 +284,10 @@ export const VoicePlayer = ({
   );
 };
 
-type TComposerState =
-  | { kind: "starting" }
-  | { kind: "recording"; startedAt: number }
-  | { kind: "recorded"; recording: IRecording; url: string }
-  | { kind: "denied" }
-  | { kind: "failed"; message: string };
+type TComposerState = { kind: "starting" } | { kind: "recording"; startedAt: number } | { kind: "denied" } | { kind: "failed"; message: string };
+
+/** 녹음하는 중이거나 보내지 않은 녹음이 있는 줄이 지금 보이는지. 다른 칸이나 다른 화면에 가려진 것은 세지 않는다 */
+export const isUnsentVoiceShown = () => [...document.querySelectorAll("[data-unsent-voice]")].some(element => element.getClientRects().length > 0);
 
 const ROUND_BUTTON = cx("flex size-9 shrink-0 items-center justify-center rounded-full active:opacity-60", TAP_AREA_Y);
 
@@ -303,12 +303,22 @@ const LiveBars = ({ bars }: { bars: number[] }) => (
   </span>
 );
 
+interface IVoiceComposerProps {
+  /** 보내지 않은 녹음을 두는 자리(unsentVoiceKey) */
+  draftKey: string;
+  onCancel: () => void;
+  onSend: (recording: IRecording) => Promise<void>;
+}
+
 /**
  * 댓글 입력칸 자리에 뜨는 녹음 줄. 뜨자마자 녹음을 시작하고, 멈추면 들어 본 뒤 보내거나 다시 녹음한다.
+ * 보내지 않은 녹음이 남아 있으면 그 녹음부터 보여 준다. 보내거나 그만둘 때까지 draftKey에 그대로 있다.
  * onSend가 reject하면 녹음을 그대로 두어 다시 보낼 수 있다.
  */
-export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSend: (recording: IRecording) => Promise<void> }) => {
+export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProps) => {
+  const unsent = useUnsentVoice(draftKey);
   const [state, setState] = useState<TComposerState>({ kind: "starting" });
+  const isRecording = !unsent && state.kind === "recording";
   // 다시 녹음할 때마다 올려서 녹음을 새로 시작한다.
   const [attempt, setAttempt] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -316,9 +326,13 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string>();
   const sessionRef = useRef<Awaited<ReturnType<typeof startRecording>>>(undefined);
-  const stopRef = useRef<() => void>(() => undefined);
+  const stopRef = useRef<(options?: { isLeaving: boolean }) => void>(() => undefined);
+  const isCancelledRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toast = useToast();
 
   useEffect(() => {
+    if (readUnsentVoice(draftKey)) return;
     let cancelled = false;
     startRecording(() => stopRef.current())
       .then(session => {
@@ -344,13 +358,23 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
       });
     return () => {
       cancelled = true;
-      sessionRef.current?.cancel();
-      sessionRef.current = undefined;
+      stopRef.current({ isLeaving: true });
     };
   }, [attempt]);
 
+  // 다른 칸이나 다른 화면으로 옮겨서 이 줄이 가려지면 멈춘다. 그대로 두면 녹음하고 있다는 표시 없이 이어진다.
   useEffect(() => {
-    if (state.kind !== "recording") return;
+    const root = rootRef.current;
+    if (!isRecording || !root) return;
+    const observer = new ResizeObserver(() => {
+      if (root.getClientRects().length === 0) stopRef.current({ isLeaving: true });
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [isRecording]);
+
+  useEffect(() => {
+    if (!isRecording || state.kind !== "recording") return;
     const tick = () => {
       setElapsedMs(performance.now() - state.startedAt);
       setBars(sessionRef.current?.bars(LIVE_BAR_COUNT) ?? []);
@@ -358,31 +382,25 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
     tick();
     const timer = setInterval(tick, LIVE_BAR_MS);
     return () => clearInterval(timer);
-  }, [state]);
+  }, [state, isRecording]);
 
-  useEffect(() => {
-    if (state.kind !== "recorded") return;
-    return () => URL.revokeObjectURL(state.url);
-  }, [state]);
-
-  const stop = () => {
+  const stop = ({ isLeaving } = { isLeaving: false }) => {
     const session = sessionRef.current;
     if (!session) return;
     sessionRef.current = undefined;
     session
       .stop()
       .then(recording => {
+        // 멈추는 사이에 그만두기를 누른 녹음은 남기지 않는다.
+        if (isCancelledRef.current) return;
         if (recording.durationMs < VOICE_MIN_MS || recording.blob.size === 0) {
-          haptic("warning");
+          if (!isLeaving) haptic("warning");
           setState({ kind: "failed", message: "1초보다 길게 녹음해 주세요" });
           return;
         }
-        haptic("light");
-        setState({
-          kind: "recorded",
-          recording,
-          url: URL.createObjectURL(recording.blob),
-        });
+        keepUnsentVoice(draftKey, recording);
+        if (isLeaving) toast("녹음을 멈추고 그대로 남겨 두었어요", "light");
+        else haptic("light");
       })
       .catch(reason =>
         setState({
@@ -394,10 +412,11 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
   stopRef.current = stop;
 
   const send = () => {
-    if (state.kind !== "recorded" || isSending) return;
+    if (!unsent || isSending) return;
     setIsSending(true);
     setError(undefined);
-    onSend(state.recording)
+    onSend(unsent.recording)
+      .then(() => dropUnsentVoice(draftKey))
       .catch(reason => {
         haptic("error");
         setError(errorText(reason));
@@ -406,6 +425,7 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
   };
 
   const retry = () => {
+    dropUnsentVoice(draftKey);
     setError(undefined);
     setElapsedMs(0);
     setBars([]);
@@ -413,18 +433,26 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
     setAttempt(count => count + 1);
   };
 
+  const cancel = () => {
+    isCancelledRef.current = true;
+    sessionRef.current?.cancel();
+    sessionRef.current = undefined;
+    dropUnsentVoice(draftKey);
+    onCancel();
+  };
+
   const cancelButton = (
-    <button type="button" aria-label="녹음 그만두기" onClick={onCancel} disabled={isSending} className={cx(ROUND_BUTTON, "text-muted hover:bg-ink/5")}>
+    <button type="button" aria-label="녹음 그만두기" onClick={cancel} disabled={isSending} className={cx(ROUND_BUTTON, "text-muted hover:bg-ink/5")}>
       <CloseIcon />
     </button>
   );
 
   return (
-    <div>
+    <div ref={rootRef} data-unsent-voice={unsent || isRecording || state.kind === "starting" ? "" : undefined}>
       <div className="flex min-h-9 items-center gap-1.5">
         {cancelButton}
         {/* 보내기 버튼 옆에 두면 잘못 눌러 녹음을 날리기 쉬워서 그만두기 옆에 둔다. */}
-        {state.kind === "recorded" && (
+        {unsent && (
           <button type="button" aria-label="다시 녹음" onClick={retry} disabled={isSending} className={cx(ROUND_BUTTON, "text-muted hover:bg-ink/5")}>
             <MicIcon />
           </button>
@@ -433,11 +461,11 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
           className={cx(
             "flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-paper/60",
             // 미리 듣기는 둥근 재생 버튼이 줄 끝의 둥근 모서리에 맞게 왼쪽 여백을 줄인다.
-            state.kind === "recorded" ? "pr-3 pl-1" : "px-3",
+            unsent ? "pr-3 pl-1" : "px-3",
           )}
         >
-          {state.kind === "starting" && <span className="text-[0.85rem] text-muted">마이크를 여는 중</span>}
-          {state.kind === "recording" && (
+          {!unsent && state.kind === "starting" && <span className="text-[0.85rem] text-muted">마이크를 여는 중</span>}
+          {isRecording && (
             <span className="flex w-full items-center gap-2 text-[0.85rem]" role="timer" aria-live="off">
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-thread" aria-hidden />
               <span className="shrink-0 tabular-nums">{formatVoiceDuration(elapsedMs)}</span>
@@ -445,18 +473,18 @@ export const VoiceComposer = ({ onCancel, onSend }: { onCancel: () => void; onSe
               {bars.length > 0 && <LiveBars bars={bars} />}
             </span>
           )}
-          {state.kind === "recorded" && (
-            <VoicePlayer url={state.url} durationMs={state.recording.durationMs} wave={state.recording.wave} className="w-full py-0.5" />
+          {unsent && (
+            <VoicePlayer url={unsent.url} durationMs={unsent.recording.durationMs} wave={unsent.recording.wave} className="w-full py-0.5" />
           )}
           {state.kind === "denied" && <span className="text-[0.85rem] text-thread">마이크 권한을 허용해야 녹음할 수 있어요</span>}
           {state.kind === "failed" && <span className="text-[0.85rem] text-thread">{state.message}</span>}
         </div>
-        {state.kind === "recording" && (
-          <button type="button" aria-label="녹음 멈추기" onClick={stop} className={cx(ROUND_BUTTON, "bg-thread text-paper")}>
+        {isRecording && (
+          <button type="button" aria-label="녹음 멈추기" onClick={() => stop()} className={cx(ROUND_BUTTON, "bg-thread text-paper")}>
             <span className="size-3 rounded-[3px] bg-current" aria-hidden />
           </button>
         )}
-        {state.kind === "recorded" && (
+        {unsent && (
           <button
             type="button"
             aria-label="음성 댓글 보내기"
