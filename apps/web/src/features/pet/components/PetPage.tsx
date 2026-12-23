@@ -186,7 +186,11 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   useEffect(() => {
     if (!draftKind) return;
     setLeaveGuard(leave => setDiscarding(() => leave));
+    // 새로 고침과 창 닫기는 앱이 막지 못해서 브라우저가 묻게 한다.
+    const askBrowser = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", askBrowser);
     return () => {
+      window.removeEventListener("beforeunload", askBrowser);
       setLeaveGuard(undefined);
       setDiscarding(undefined);
     };
