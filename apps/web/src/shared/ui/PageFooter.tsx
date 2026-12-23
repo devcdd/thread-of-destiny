@@ -1,6 +1,4 @@
-import { useState } from "react";
-import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
-import { usePatchNotes } from "@/features/patch-notes/queries";
+import { useHasUnseenPatch } from "@/features/patch-notes/queries";
 import { navigate } from "@/app/router";
 import { INSTAGRAM_URL } from "@/shared/lib/links";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
@@ -12,9 +10,7 @@ import { cx, InstagramIcon } from "./ui";
  * 그 자리 바로 위에 두면 탭바 그림자에 묻혀서 조금 더 띄운다
  */
 export const PageFooter = () => {
-  // 패치노트 화면이 열리면서 본 것으로 저장하고, 돌아오면 푸터가 새로 그려져서 점이 사라진다.
-  const [seenDay] = useState(readPatchNotesSeen);
-  const unseen = hasUnseenPatch(seenDay, usePatchNotes().data ?? []);
+  const unseen = useHasUnseenPatch();
   return (
     <footer
       className={cx(

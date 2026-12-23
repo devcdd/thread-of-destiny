@@ -4,8 +4,7 @@ import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
 import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
 import { POLICY_LINKS } from "@/shared/lib/links";
-import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
-import { usePatchNotes } from "@/features/patch-notes/queries";
+import { useHasUnseenPatch } from "@/features/patch-notes/queries";
 import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
 import { goBackOr, navigate, setLeaveGuard, type TSettingsFocus } from "@/app/router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
@@ -605,8 +604,7 @@ export const SettingsPage = ({
 
 /** 패치노트로 가는 줄. 아직 안 본 패치노트가 있으면 푸터처럼 점을 단다 */
 const PatchNotesLink = () => {
-  const [seenDay] = useState(readPatchNotesSeen);
-  const unseen = hasUnseenPatch(seenDay, usePatchNotes().data ?? []);
+  const unseen = useHasUnseenPatch();
   return (
     <button type="button" onClick={() => navigate("/patch-notes")} className="flex w-full items-center justify-between border-b border-line py-4 text-[0.9rem] hover:text-ink active:opacity-60">
       <span className="flex items-center gap-1.5">
