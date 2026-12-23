@@ -504,13 +504,19 @@ const PetGame = ({
   const unlockItem = useBuyCharacterItemMutation();
   const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || checkout.isPending;
 
+  /** 돌보기 칸은 스크롤하지 않아서, 꾸미다가 접힌 탭 이름은 돌아갈 때 펼쳐 둔다 */
+  const backToCare = () => {
+    setMode("care");
+    expandTabs();
+  };
+
   const saveHome = async () => {
     try {
       await putHome.mutateAsync(room.draft);
       haptic("success");
       toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
       room.reset(room.draft);
-      setMode("care");
+      backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
     }
@@ -522,7 +528,7 @@ const PetGame = ({
       haptic("success");
       toast(`${partnerName}님을 꾸며 줬어요`, "success");
       look.reset(look.draft);
-      setMode("care");
+      backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
     }
