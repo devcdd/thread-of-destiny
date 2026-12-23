@@ -3,8 +3,8 @@ import type { ISchedule } from "./api";
 /** 여러 날에 걸친 일정이 한 칸에서 차지하는 자리 */
 export interface ISpanSlot {
   schedule: ISchedule;
-  /** 이 주에서 처음 그리는 칸이면 true. 일정 이름은 여기에만 쓴다 */
-  isHead: boolean;
+  /** 이 주에서 몇 번째 칸인지. 일정 이름은 첫 칸(0)에만 쓴다 */
+  index: number;
   /** 이 주에서 이어지는 칸 수 */
   length: number;
   joinsPrev: boolean;
@@ -38,7 +38,7 @@ export const layoutWeek = (week: (string | null)[], schedules: ISchedule[]) => {
       row[index] = true;
       const day = week[index] as string;
       const slots = lanes.get(day) ?? [];
-      slots[lane] = { schedule: span.schedule, isHead: index === span.from, length: span.to - span.from + 1, joinsPrev: index > span.from, joinsNext: index < span.to };
+      slots[lane] = { schedule: span.schedule, index: index - span.from, length: span.to - span.from + 1, joinsPrev: index > span.from, joinsNext: index < span.to };
       lanes.set(day, slots);
     }
   }

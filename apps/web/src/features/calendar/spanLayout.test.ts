@@ -26,8 +26,8 @@ describe("layoutWeek", () => {
   it("밤 11시에 시작해 다음 날 새벽에 끝나는 일정을 두 칸에 이어 놓는다", () => {
     const night = schedule("night", "2026-12-02", "2026-12-03", "23:00");
     const lanes = layoutWeek(week, [night]);
-    expect(lanes.get("2026-12-02")?.[0]).toMatchObject({ isHead: true, length: 2, joinsPrev: false, joinsNext: true });
-    expect(lanes.get("2026-12-03")?.[0]).toMatchObject({ isHead: false, joinsPrev: true, joinsNext: false });
+    expect(lanes.get("2026-12-02")?.[0]).toMatchObject({ index: 0, length: 2, joinsPrev: false, joinsNext: true });
+    expect(lanes.get("2026-12-03")?.[0]).toMatchObject({ index: 1, joinsPrev: true, joinsNext: false });
   });
 
   it("하루짜리 일정은 막대로 놓지 않는다", () => {
@@ -37,7 +37,7 @@ describe("layoutWeek", () => {
 
   it("앞 달에서 이어지는 일정은 이 주의 첫 날짜부터 그린다", () => {
     const lanes = layoutWeek(week, [schedule("trip", "2026-11-28", "2026-12-02")]);
-    expect(lanes.get("2026-12-01")?.[0]).toMatchObject({ isHead: true, length: 2 });
+    expect(lanes.get("2026-12-01")?.[0]).toMatchObject({ index: 0, length: 2 });
   });
 
   it("겹치는 일정은 다른 줄에 놓고, 겹치지 않으면 위 줄을 다시 쓴다", () => {
@@ -71,7 +71,7 @@ describe("byCellPriority", () => {
 });
 
 describe("fillCell", () => {
-  const bar = (id: string): ISpanSlot => ({ schedule: schedule(id, "2026-12-01", "2026-12-03"), isHead: true, length: 3, joinsPrev: false, joinsNext: true });
+  const bar = (id: string): ISpanSlot => ({ schedule: schedule(id, "2026-12-01", "2026-12-03"), index: 0, length: 3, joinsPrev: false, joinsNext: true });
   const label = (key: string, optional = false) => ({ key, optional });
 
   it("크리스마스에 여행 막대가 걸쳐도 저녁 약속을 공휴일보다 먼저 넣고, 밀려난 공휴일은 +n에 세지 않는다", () => {

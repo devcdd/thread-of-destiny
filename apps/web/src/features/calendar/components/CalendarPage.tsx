@@ -45,12 +45,17 @@ const BUNDLE_GIFTS = 3;
 // 휴대폰에서는 달력 카드의 옆 여백이 4px뿐이라 TAP_AREA만큼 넓히면 화면 밖으로 나가 가로 스크롤이 생긴다.
 const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60";
 
-/** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
-interface ICellLabel {
-  key: string;
-  text: string;
+/** 달력 칸 이름표의 색. 막대 조각끼리 겹쳐도 같은 색이 되게 배경은 불투명한 색을 쓴다. outline은 테두리 색이다 */
+interface IChipPaint {
   color: string;
   background: string;
+  outline?: string;
+}
+
+/** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
+interface ICellLabel extends IChipPaint {
+  key: string;
+  text: string;
   optional?: boolean;
 }
 
@@ -135,15 +140,16 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
   const togetherBar = `linear-gradient(to bottom, ${colors.mine}, ${colors.partner})`;
   const togetherText = `linear-gradient(90deg, ${inkOf(colors.mine)}, ${inkOf(colors.partner)})`;
+  // 두 사람 색이 비슷해도 가릴 수 있게 채우는 방식을 다르게 한다. 함께하는 일정이 가장 진하고, 상대 일정은 테두리만 두른다.
+  const chips: Record<"together" | "mine" | "partner", IChipPaint> = {
+    together: { color: "var(--color-ink)", background: `linear-gradient(90deg, ${mixWithCard(colors.mine, 36)}, ${mixWithCard(colors.partner, 36)})` },
+    mine: { color: inkOf(colors.mine), background: mixWithCard(colors.mine, 14) },
+    partner: { color: inkOf(colors.partner), background: "var(--color-card)", outline: mixWithCard(colors.partner, 55) },
+  };
   /** 함께하는 일정은 두 사람 색을 잇고, 아니면 등록한 사람 색으로 칠한다 */
-  const paintOf = (s: ISchedule) => {
-    if (!s.together) {
-      const color = authorOf(s.authorId).color;
-      return { bar: color, chipColor: inkOf(color), ...chipBackgroundsOf(color) };
-    }
-    // 칸이 좁아 그라디언트 글자는 잘 안 읽혀서, 라벨은 두 사람 색을 반씩 섞은 한 색으로 칠한다.
-    const blended = `color-mix(in srgb, ${colors.mine}, ${colors.partner})`;
-    return { bar: togetherBar, chipColor: inkOf(blended), ...chipBackgroundsOf(blended) };
+  const paintOf = (s: ISchedule): { bar: string; chip: IChipPaint } => {
+    if (s.together) return { bar: togetherBar, chip: chips.together };
+    return { bar: authorOf(s.authorId).color, chip: s.authorId === user.id ? chips.mine : chips.partner };
   };
 
   /** 두 사람이 비슷한 색을 고르면 색 띠만으로는 누구 일정인지 가를 수 없어서, 행에 글로도 쓴다 */
@@ -332,8 +338,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   background: "color-mix(in srgb, var(--color-thread) 14%, transparent)",
                 })),
                 ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
-                  const paint = paintOf(s);
-                  return { key: keyOf(s), text: s.title, color: paint.chipColor, background: paint.chipBackground };
+                  return { key: keyOf(s), text: s.title, ...paintOf(s).chip };
                 }),
                 // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
                 ...(marks.holidays ? items.holidays : []).map(h => ({
@@ -394,9 +399,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                         {"\u00a0"}
                       </span>
                     ) : "schedule" in entry ? (
-                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule)} />
+                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
                     ) : (
-                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: outlineOf(entry.outline) }}>
                         <span className={FADE_CLASS}>{entry.text}</span>
                       </span>
                     ),
@@ -407,6 +412,20 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             });
           })}
         </div>
+        {partner && (
+          // 스크린 리더는 칸마다 누구 일정인지 읽는다.
+          <p aria-hidden className="mt-2 flex justify-center gap-1.5">
+            {[
+              { name: "함께", chip: chips.together },
+              { name: user.nickname, chip: chips.mine },
+              { name: partner.nickname, chip: chips.partner },
+            ].map(({ name, chip }, index) => (
+              <span key={index} className={cx(LABEL_CLASS, "px-1.5")} style={{ color: chip.color, background: chip.background, boxShadow: outlineOf(chip.outline) }}>
+                {name}
+              </span>
+            ))}
+          </p>
+        )}
       </section>
 
       <section className="mt-4">
@@ -547,11 +566,12 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
   </svg>
 );
 
-/** 일정 라벨 배경. 여러 날 막대는 조각끼리 겹쳐도 같은 색이 되게 카드 색에 섞은 불투명한 색을 쓴다 */
-const chipBackgroundsOf = (color: string) => ({
-  chipBackground: `color-mix(in srgb, ${color} 14%, transparent)`,
-  spanBackground: `color-mix(in srgb, ${color} 14%, var(--color-card))`,
-});
+const mixWithCard = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
+
+/** 이름표 테두리. border를 쓰면 이름표마다 높이가 달라져서 안쪽 그림자로 긋는다. 막대가 이어지는 쪽에는 세로줄을 긋지 않는다 */
+const outlineOf = (color: string | undefined, joinsPrev = false, joinsNext = false) =>
+  color &&
+  [`inset 0 1px ${color}`, `inset 0 -1px ${color}`, !joinsPrev && `inset 1px 0 ${color}`, !joinsNext && `inset -1px 0 ${color}`].filter(Boolean).join(", ");
 
 // 달력 칸의 좌우 안쪽 여백(px-0.5)과 칸 사이 틈(gap-px)
 const CELL_PADDING = 2;
@@ -561,8 +581,8 @@ const CELL_GAP = 1;
  * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백과 틈을 덮어 옆 조각에 붙인다.
  * 이름은 주마다 첫 조각에만 쓰고, 그 주에서 막대가 끝나는 곳까지 넘쳐 보이게 둔다.
  */
-const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: { chipColor: string; spanBackground: string } }) => {
-  // 칸 너비가 소수점 픽셀이라 딱 맞대면 틈이 비쳐서 1px 겹친다. 겹친 곳이 진해지지 않게 배경은 불투명한 spanBackground를 쓴다.
+const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: IChipPaint }) => {
+  // 칸 너비가 소수점 픽셀이라 딱 맞대면 틈이 비쳐서 1px 겹친다.
   const reachRight = slot.joinsNext ? CELL_PADDING + CELL_GAP + 1 : 0;
   const reachLeft = slot.joinsPrev ? CELL_PADDING : 0;
   // 첫 조각 너비(100%)에서 막대 전체 너비를 구한다. 양쪽 px-0.5만큼 글자 자리를 줄인다.
@@ -571,7 +591,11 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
     <span
       className={cx(LABEL_CLASS, "relative")}
       style={{
-        background: paint.spanBackground,
+        background: paint.background,
+        // 함께하는 일정의 두 색이 조각마다 되풀이되지 않고 막대 전체에 한 번 이어지게 한다.
+        backgroundSize: `${slot.length * 100}% 100%`,
+        backgroundPositionX: slot.length > 1 ? `${(slot.index / (slot.length - 1)) * 100}%` : undefined,
+        boxShadow: outlineOf(paint.outline, slot.joinsPrev, slot.joinsNext),
         marginLeft: -reachLeft,
         marginRight: -reachRight,
         // 앞뒤 달이나 앞뒤 주에서 이어지는 쪽은 모서리를 각지게 둬서 끊긴 게 아니라 이어진다는 걸 보인다.
@@ -582,9 +606,9 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
       }}
     >
       {"\u00a0"}
-      {slot.isHead && (
+      {slot.index === 0 && (
         // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
-        <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.chipColor }}>
+        <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.color }}>
           {slot.schedule.title}
         </span>
       )}
