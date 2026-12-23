@@ -95,7 +95,7 @@ export const DailyAnswersModal = ({
         <DraftNotice className="mb-3">자정이 지났어요. {formatDayLabel(day, today)} 답으로 남아요</DraftNotice>
       )}
       <p className="rounded-2xl bg-thread/10 px-3 py-2.5 leading-snug break-keep">
-        <span className="font-bold text-thread">Q.</span> {question}
+        <span className="font-bold text-thread-strong">Q.</span> {question}
       </p>
       {answers.length > 0 ? (
         <ul className="mt-4 flex flex-col gap-3">

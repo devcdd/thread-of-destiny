@@ -8,6 +8,8 @@
   /* 카드 위 대비 4.9. 흐린 글자도 작은 크기에서 읽히게 한다. */
   --color-muted: #736f68;
   --color-thread: #c4463c;
+  /* bg-thread/10이나 bg-thread/15 위에 쓰는 글자. thread를 그대로 쓰면 대비가 4.5를 넘지 못한다. */
+  --color-thread-strong: #ad3930;
   --color-male: #5b7fa6;
   --color-female: #c4697c;
 
@@ -35,6 +37,7 @@
     --color-ink: #ecebe7;
     --color-muted: #9c988f;
     --color-thread: #e0675c;
+    --color-thread-strong: #ea8177;
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
@@ -45,6 +48,7 @@
       --color-ink: #ecebe7;
       --color-muted: #9c988f;
       --color-thread: #e0675c;
+      --color-thread-strong: #ea8177;
       color-scheme: dark;
     }
   }

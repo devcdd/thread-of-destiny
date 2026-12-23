@@ -222,7 +222,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
       {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
       {isPoked && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-thread">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-thread-strong">
           <span className="break-keep">콕! {josa(partner.nickname, "이", "가")} 답을 기다리고 있어요.</span>
           <Button
             size="sm"
@@ -467,7 +467,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             <span className="block font-bold">
               대화 더 나누기{messages.length > 0 && ` (${messages.length})`}
               {newMessageCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread">새 대화 {newMessageCount}</span>
+                <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread-strong">새 대화 {newMessageCount}</span>
               )}
             </span>
             <span ref={lastLineRef} className="mt-0.5 block truncate text-[0.9rem] text-muted">

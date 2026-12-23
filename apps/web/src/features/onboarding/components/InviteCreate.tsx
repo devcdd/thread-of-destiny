@@ -246,12 +246,12 @@ export const InviteCreate = ({
     <Centered onSignOut={onSignOut} onDeleteAccount={onDeleteAccount}>
       <ProfileLine user={user} />
       {user.partnerLeftOn && (
-        <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
+        <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread-strong">
           {formatDayLabel(user.partnerLeftOn)}에 상대와 연결이 끊기고 함께 쓴 기록이 지워졌어요. 연인 키우기는 새 상대와 처음부터 다시 시작해요.
         </p>
       )}
       {joinError && (
-        <div role="alert" className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
+        <div role="alert" className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread-strong">
           <p>{joinError.message}</p>
           <p className="mt-1">
             {joinError.inviterName ? `${joinError.inviterName}님에게` : "초대한 사람에게"} 새 링크를 받거나, 아래에서 내 링크를 만들어 보내도 돼요.

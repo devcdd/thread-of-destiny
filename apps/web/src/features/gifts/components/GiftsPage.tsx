@@ -263,7 +263,7 @@ const CharacterStage = ({
 };
 
 const FeverBanner = ({ title, points }: { title: string; points: number }) => (
-  <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread">
+  <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread-strong">
     오늘은 {title}! 피버타임이라 끄적끄적을 남기면 실타래 {points}개를 받아요
   </p>
 );

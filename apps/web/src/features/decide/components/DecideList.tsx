@@ -43,7 +43,7 @@ const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestio
           </span>
         )}
         <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>
-        {q.pokedAt && !q.laterAt && <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>}
+        {q.pokedAt && !q.laterAt && <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread-strong">콕! 찔렸어요</span>}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
         <span className={status.tone}>{status.text}</span>

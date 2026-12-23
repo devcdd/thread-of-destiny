@@ -660,7 +660,7 @@ export const ScheduleForm = ({
           tabIndex={-1}
           className={cx(
             "flex flex-wrap items-center justify-end gap-2 rounded-xl px-3 py-2 text-[0.85rem] outline-none",
-            isGone || isChangedByOther ? "bg-thread/10 text-thread" : "bg-paper/60 text-muted",
+            isGone || isChangedByOther ? "bg-thread/10 text-thread-strong" : "bg-paper/60 text-muted",
           )}
         >
           <span className="min-w-48 flex-1 break-keep">

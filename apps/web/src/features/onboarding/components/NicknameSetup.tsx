@@ -15,7 +15,7 @@ export const NicknameSetup = ({ onSignOut, onDeleteAccount }: { onSignOut: () =>
   return (
     <Centered onSignOut={onSignOut} onDeleteAccount={onDeleteAccount}>
       {joining && (
-        <p className="mb-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
+        <p className="mb-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread-strong">
           이름을 정하면 {joining.inviterName ? `${joining.inviterName}님과` : "초대한 사람과"} 이어져요.
         </p>
       )}

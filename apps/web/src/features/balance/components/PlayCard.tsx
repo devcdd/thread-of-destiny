@@ -47,7 +47,7 @@ export const PlayCard = ({
       <div className="flex min-h-6 items-center gap-2 text-[0.8rem] text-muted">
         {!game.mine &&
           (game.partnerAnswered ? (
-            <span className="min-w-0 truncate rounded-full bg-thread/15 px-2 py-0.5 text-thread">{josa(partner.name, "이", "가")} 먼저 골랐어요</span>
+            <span className="min-w-0 truncate rounded-full bg-thread/15 px-2 py-0.5 text-thread-strong">{josa(partner.name, "이", "가")} 먼저 골랐어요</span>
           ) : (
             isSkipped && <span className="min-w-0 truncate rounded-full bg-paper px-2 py-0.5">건너뛴 게임이에요</span>
           ))}

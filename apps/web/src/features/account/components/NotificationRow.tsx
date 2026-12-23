@@ -149,14 +149,14 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
     <Row label="내가 받을 알림">
       {info && canOpenSettings && (
         <div className={cx("mb-3", isDenied && "rounded-2xl bg-thread/10 px-4 py-3")}>
-          <p className={cx("mb-2 text-[0.9rem] break-keep", isDenied && "text-thread")}>{PERMISSION_LABELS[info.pushPermission]}</p>
+          <p className={cx("mb-2 text-[0.9rem] break-keep", isDenied && "text-thread-strong")}>{PERMISSION_LABELS[info.pushPermission]}</p>
           {info.pushPermission === "notDetermined" ? (
             <Button onClick={() => void registerPush().then(refresh)}>알림 켜기</Button>
           ) : (
             <button
               type="button"
               onClick={() => void nativeApp.openSettings("notifications")}
-              className="relative py-1 text-[0.9rem] font-bold text-thread after:absolute after:inset-x-0 after:-inset-y-2 active:opacity-60"
+              className={cx("relative py-1 text-[0.9rem] font-bold after:absolute after:inset-x-0 after:-inset-y-2 active:opacity-60", isDenied ? "text-thread-strong" : "text-thread")}
             >
               기기 알림 설정 열기
             </button>
