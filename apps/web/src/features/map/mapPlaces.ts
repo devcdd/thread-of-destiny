@@ -29,8 +29,9 @@ export const isPlacedPlay = (play: IPlayItem): play is TPlacedPlay => Boolean(pl
 /** 일정의 좌표 있는 장소 하나. 장소가 여럿인 일정은 장소마다 하나씩 지도에 뜬다 */
 export type TPlacedSchedule = ISchedule & { place: IPlace; placeId: string };
 
+// 놀도감에 본 날을 적어 생긴 일정은 같은 자리에 작품이 이미 뜨니 뺀다.
 const schedulePlacesOf = (schedules: readonly ISchedule[], keeps: (isPulled: boolean) => boolean): TPlacedSchedule[] =>
-  schedules.flatMap(schedule =>
+  schedules.filter(schedule => !schedule.fromSeen).flatMap(schedule =>
     (schedule.places ?? []).flatMap(({ id, label, address, lat, lng, mapHidden }) =>
       id && lat !== null && lng !== null && keeps(mapHidden === true) ? [{ ...schedule, placeId: id, place: { label, address, lat, lng } }] : [],
     ),

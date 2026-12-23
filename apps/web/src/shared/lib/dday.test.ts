@@ -71,6 +71,11 @@ describe("dday", () => {
     expect(nextTogetherDay([brunch, trip], [], today, "11:30")).toEqual({ label: "강릉 여행까지 D-12", day: "2026-12-13" });
   });
 
+  it("놀도감에 본 날을 적어 생긴 일정은 이미 한 일이라 건너뛴다", () => {
+    const seen = schedule({ title: "호프", startsOn: today, endsOn: today, fromSeen: true });
+    expect(nextTogetherDay([seen], [], today, noon)).toBeUndefined();
+  });
+
   it("끝나는 시각이 없는 일정은 그날 내내 남는다", () => {
     const allDay = schedule({ title: "기념 데이트", startsOn: today, endsOn: today });
     const startOnly = schedule({ title: "영화", startsOn: today, endsOn: today, startTime: "10:00" });

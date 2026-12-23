@@ -47,6 +47,8 @@ func TestStatsCounts(t *testing.T) {
 	// 내 일정 하나와, 내가 상대의 일정으로 대신 등록한 것 하나.
 	exec(`insert into schedules (couple_id, author_id, registered_by, title, starts_on, ends_on) values
 		($1, $2, null, '운동', '2026-12-01', '2026-12-01'), ($1, $3, $2, '치과', '2026-12-02', '2026-12-02')`, me.CoupleID, me.ID, partner.ID)
+	// 놀도감에 본 날을 적어 저절로 생긴 일정은 등록한 일정으로 세지 않는다.
+	exec(`insert into schedules (couple_id, author_id, title, starts_on, ends_on, together, from_dex) values ($1, $2, '호프', '2026-12-03', '2026-12-03', true, true)`, me.CoupleID, me.ID)
 	exec(`insert into answer_likes (answer_id, user_id) select id, $2 from daily_answers where user_id = $1 and day = '2026-12-01'`, me.ID, partner.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/stats", nil)

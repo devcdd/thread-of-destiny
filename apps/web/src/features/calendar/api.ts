@@ -74,6 +74,8 @@ export interface ISchedule {
   repeat?: (IScheduleRepeat & { startsOn: string; endsOn: string }) | null;
   /** 보러 갈 놀도감 작품. 예전 서버는 보내지 않는다 */
   playId?: string | null;
+  /** 놀도감에 본 날을 적어서 저절로 생긴 일정. 앞으로 할 일이 아니라 이미 본 기록이다. 예전 서버는 보내지 않는다 */
+  fromSeen?: boolean;
   createdAt: string;
   updatedAt: string;
 }

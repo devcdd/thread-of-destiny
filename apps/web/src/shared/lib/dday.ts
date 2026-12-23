@@ -23,7 +23,7 @@ export const isOver = (s: ISchedule, today: string, clock: string) => s.endsOn <
 /**
  * 끄적끄적 머리에 띄울 다음 함께하는 날. 홈 화면 위젯(server/internal/widget/widget.go의 nextWidgetSchedule)과 같은 규칙이라 둘을 같이 고친다.
  * 기념일과 함께하는 일정 가운데 가까운 날이 먼저고, 이미 시작한 일정은 오늘로 친다.
- * 같은 날이면 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다. 오늘 끝나는 시각이 지난 일정은 건너뛴다.
+ * 같은 날이면 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다. 오늘 끝나는 시각이 지난 일정과 놀도감에 본 날을 적어 생긴 일정은 건너뛴다.
  * clock은 한국 시간의 지금 시각(HH:MM)이고, schedules는 서버가 준 날짜순이어야 한다. 없으면 undefined다
  */
 export const nextTogetherDay = (
@@ -35,7 +35,7 @@ export const nextTogetherDay = (
   const candidates = [
     ...anniversaries.filter(a => a.day >= today).map(a => ({ title: a.title, day: a.day, rank: RANK.anniversary })),
     ...schedules
-      .filter(s => s.together && !isOver(s, today, clock))
+      .filter(s => s.together && !s.fromSeen && !isOver(s, today, clock))
       .map(s => (s.startsOn < today ? { title: s.title, day: today, rank: RANK.ongoing } : { title: s.title, day: s.startsOn, rank: RANK.starting })),
   ];
   // sort는 같은 값의 순서를 지켜서, 같은 날 같은 순위면 서버가 준 순서(종일 먼저, 그다음 시작 시각순)가 남는다.

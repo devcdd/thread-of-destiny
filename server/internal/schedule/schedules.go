@@ -40,14 +40,16 @@ type Schedule struct {
 	// 반복하지 않으면 null이다. 반복하는 일정을 목록으로 줄 때는 회차마다 한 건씩, startsOn과 endsOn을 그 회차의 날짜로 바꿔 준다.
 	Repeat *scheduleRepeat `json:"repeat"`
 	// 이 일정에서 볼 놀도감 작품. 잇지 않았으면 null이다.
-	PlayID    *string   `json:"playId"`
+	PlayID *string `json:"playId"`
+	// 놀도감에 본 날을 적어서 저절로 생긴 일정이면 true. 앞으로 할 일이 아니라 이미 본 기록이다. 사람이 고치면 false가 된다.
+	FromSeen  bool      `json:"fromSeen"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until, registered_by::text, play_id::text`
+	repeat_unit, repeat_weekdays, repeat_until, registered_by::text, play_id::text, from_dex`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -60,7 +62,7 @@ type scheduleRow struct {
 
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
-		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy, &r.s.PlayID}
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy, &r.s.PlayID, &r.s.FromSeen}
 }
 
 func (r *scheduleRow) schedule() Schedule {

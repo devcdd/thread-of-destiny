@@ -37,6 +37,15 @@ func TestSchedulePlay(t *testing.T) {
 	if code, s := scheduleRequest(t, a, me, http.MethodPut, linked.ID, `{"title":"호프","startsOn":"2026-12-25","playId":"`+play+`"}`); code != http.StatusOK || s.PlayID == nil {
 		t.Fatalf("고칠 때 다시 잇지 못했다: %d %+v", code, s)
 	}
+	if _, err := a.DB.Exec(context.Background(), `update schedules set from_dex = true where id::text = $1`, linked.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code, s := scheduleRequest(t, a, me, http.MethodGet, linked.ID, ""); code != http.StatusOK || !s.FromSeen {
+		t.Fatalf("본 날로 생긴 일정인지 알려야 한다: %d %+v", code, s)
+	}
+	if code, s := scheduleRequest(t, a, me, http.MethodPut, linked.ID, `{"title":"호프","startsOn":"2026-12-25"}`); code != http.StatusOK || s.FromSeen {
+		t.Fatalf("사람이 고친 일정은 본 날을 더 따라가지 않아야 한다: %d %+v", code, s)
+	}
 	if _, err := a.DB.Exec(context.Background(), `delete from play_items where id::text = $1`, play); err != nil {
 		t.Fatal(err)
 	}

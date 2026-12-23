@@ -95,6 +95,10 @@ describe("placedSchedulesOf", () => {
     expect(placedSchedulesOf([trip], { withHidden: true }).map(each => each.placeId)).toEqual(["a", "c", "d"]);
     expect(pulledSchedulesOf([trip]).map(each => each.placeId)).toEqual(["d"]);
   });
+
+  it("놀도감에 본 날을 적어 생긴 일정은 작품이 이미 떠서 펼치지 않는다", () => {
+    expect(placedSchedulesOf([{ ...schedule("모네 전", 37.48, 127.01), fromSeen: true }], { withHidden: true })).toEqual([]);
+  });
 });
 
 describe("groupPulledPlaces", () => {

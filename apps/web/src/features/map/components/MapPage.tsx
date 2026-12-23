@@ -1438,7 +1438,15 @@ export const MapPage = ({
   const focusedSchedulePlaceRef = useRef(false);
   useEffect(() => {
     if (!focusSchedulePlaceId || focusedSchedulePlaceRef.current || !isMapReady || !scheduleItems) return;
+    // 놀도감에 본 날을 적어 생긴 일정은 지도에 작품으로만 떠서 그 작품으로 간다.
+    const seen = scheduleItems.find(({ fromSeen, places }) => fromSeen && places.some(({ id }) => id === focusSchedulePlaceId));
+    if (seen && !playItems) return;
     focusedSchedulePlaceRef.current = true;
+    const seenPlay = seen && placedPlays.find(({ id }) => id === seen.playId);
+    if (seenPlay) {
+      showPlay(seenPlay);
+      return;
+    }
     const target = placedSchedulesOf(scheduleItems, { withHidden: true }).find(candidate => candidate.placeId === focusSchedulePlaceId);
     if (!target) {
       toast("지도에서 찾을 수 없는 장소예요", "warning");
@@ -1452,8 +1460,8 @@ export const MapPage = ({
     setSpot({ at: place, place, isPressed: true });
     focusPlace(place, { keepsLevel: false });
     toast("지도에서 뽑아 둔 곳이에요. 깃발을 누르면 다시 꽂을 수 있어요");
-    // showSchedule과 focusPlace는 그릴 때마다 새로 만들어져서 지도 준비와 일정 목록이 바뀔 때만 본다.
-  }, [focusSchedulePlaceId, isMapReady, scheduleItems]);
+    // showSchedule과 focusPlace는 그릴 때마다 새로 만들어져서 지도 준비와 목록이 바뀔 때만 본다.
+  }, [focusSchedulePlaceId, isMapReady, scheduleItems, playItems]);
   // 깃발 알림을 눌러 들어왔으면 깃발을 켜고 그 깃발로 한 번만 간다. 그새 뽑힌 깃발이면 알리고 지도만 연다.
   const focusedFlagRef = useRef(false);
   useEffect(() => {

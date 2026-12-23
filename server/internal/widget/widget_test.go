@@ -29,6 +29,7 @@ func TestNextWidgetSchedule(t *testing.T) {
 	movie := schedule.Schedule{Title: "영화", StartsOn: "2026-12-10", EndsOn: "2026-12-10", StartTime: clock("10:00"), Together: true}
 	dinner := schedule.Schedule{Title: "저녁 약속", StartsOn: "2026-12-10", EndsOn: "2026-12-10", StartTime: clock("19:00"), EndTime: clock("21:00"), Together: true}
 	leaving := schedule.Schedule{Title: "부산 여행", StartsOn: "2026-12-08", EndsOn: "2026-12-10", StartTime: clock("09:00"), EndTime: clock("10:00"), Together: true}
+	seen := schedule.Schedule{Title: "호프", StartsOn: "2026-12-10", EndsOn: "2026-12-10", Together: true, FromSeen: true}
 	ended := schedule.Schedule{Title: "지난 일정", StartsOn: "2026-12-01", EndsOn: "2026-12-09", Together: true}
 	day300 := core.Anniversary{Day: "2026-12-10", Title: "300일"}
 	day400 := core.Anniversary{Day: "2026-12-13", Title: "400일"}
@@ -57,6 +58,7 @@ func TestNextWidgetSchedule(t *testing.T) {
 		{"여러 날 일정은 끝나는 날의 끝나는 시각까지", []schedule.Schedule{leaving, trip}, nil, "09:59", "부산 여행", "both", "2026-12-10", 0},
 		{"여러 날 일정도 끝나는 시각이 지나면 건너뜀", []schedule.Schedule{leaving, trip}, nil, "10:00", "제주도 여행", "both", "2026-12-22", 12},
 		{"끝난 일정은 건너뜀", []schedule.Schedule{ended, trip}, nil, noon, "제주도 여행", "both", "2026-12-22", 12},
+		{"이미 본 작품의 일정은 건너뜀", []schedule.Schedule{seen, trip}, nil, noon, "제주도 여행", "both", "2026-12-22", 12},
 	}
 	for _, c := range cases {
 		got, day := nextWidgetSchedule(c.schedules, c.anniversaries, today, c.clock)

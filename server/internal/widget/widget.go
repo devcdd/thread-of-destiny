@@ -295,7 +295,7 @@ const (
 
 // nextWidgetSchedule은 끄적끄적 머리 띠(apps/web/src/shared/lib/dday.ts의 nextTogetherDay)와 같은 규칙이라 둘을 같이 고친다.
 // 기념일과 함께하는 일정 가운데 가까운 날이 먼저고, 이미 시작한 일정은 오늘로 친다.
-// 같은 날이면 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다. 오늘 끝나는 시각이 지난 일정은 건너뛴다.
+// 같은 날이면 기념일, 그날 시작하는 일정, 앞에서 이어지는 일정 순이다. 오늘 끝나는 시각이 지난 일정과 놀도감에 본 날을 적어 생긴 일정은 건너뛴다.
 // clock은 한국 시간의 지금 시각(HH:MM)이고, schedules는 날짜순이어야 한다.
 // 고른 것과 그날(이미 시작한 일정이면 오늘)을 돌려준다. 없으면 nil과 빈 글이다.
 func nextWidgetSchedule(schedules []schedule.Schedule, anniversaries []core.Anniversary, today core.Day, clock string) (*widgetSchedule, string) {
@@ -319,7 +319,7 @@ func nextWidgetSchedule(schedules []schedule.Schedule, anniversaries []core.Anni
 	for _, s := range schedules {
 		// 끝나는 시각이 없으면 그날이 지나야 끝난 것으로 본다.
 		over := s.EndsOn < todayText || (s.EndsOn == todayText && s.EndTime != nil && *s.EndTime <= clock)
-		if !s.Together || over {
+		if !s.Together || s.FromSeen || over {
 			continue
 		}
 		day, rank := s.StartsOn, rankStarting
