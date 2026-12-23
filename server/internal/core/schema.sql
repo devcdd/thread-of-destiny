@@ -362,7 +362,7 @@ create table if not exists poke_totals (
     primary key (user_id, couple_id)
 );
 -- 하루에 한 번 무료로 보내는 슈퍼 찌르기. 그날 산 초기화권 한 장마다 한 번 더 보낼 수 있고, round는 그날 몇 번째로 보낸 것인지다.
--- 받은 사람이 앱을 열어 흔들림을 받으면 seen_at을 채우고, 그 전까지는 앱을 열 때마다 다시 흔든다.
+-- 받은 사람이 앱을 열어 화면에서 알리면 seen_at을 채우고, 그 전까지는 앱을 열 때마다 다시 알린다.
 create table if not exists super_pokes (
     id uuid primary key default gen_random_uuid(),
     from_user_id uuid not null references users(id) on delete cascade,

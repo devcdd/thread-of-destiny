@@ -30,7 +30,7 @@ func superPokesLeft(ctx context.Context, q Queryer, userID string, today Day) (l
 	return max(0, 1+resets-sent), sent, err
 }
 
-// GET /api/couple/super-poke — 오늘 더 보낼 수 있는 슈퍼 찌르기 수와, 받고 아직 흔들림을 받지 못한 슈퍼 찌르기.
+// GET /api/couple/super-poke — 오늘 더 보낼 수 있는 슈퍼 찌르기 수와, 받았지만 아직 화면에서 알리지 않은 슈퍼 찌르기.
 func (a *App) HandleGetSuperPoke(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	left, _, err := superPokesLeft(r.Context(), a.DB, u.ID, DayOf(a.Now()))
@@ -44,7 +44,7 @@ func (a *App) HandleGetSuperPoke(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"left": left, "resetPrice": SuperPokeResetPrice, "unseen": unseen})
 }
 
-// unseenSuperPokes는 지금 상대가 보낸 것만 돌려준다. 커플을 다시 맺었으면 예전 상대가 보낸 것은 흔들지 않는다.
+// unseenSuperPokes는 지금 상대가 보낸 것만 돌려준다. 커플을 다시 맺었으면 예전 상대가 보낸 것은 알리지 않는다.
 func (a *App) unseenSuperPokes(ctx context.Context, u User) ([]ReceivedSuperPoke, error) {
 	rows, err := a.DB.Query(ctx, `select s.id::text, s.count, s.created_at from super_pokes s join users f on f.id = s.from_user_id
 		where s.to_user_id = $1 and s.seen_at is null and f.couple_id = $2 order by s.created_at limit 50`, u.ID, *u.CoupleID)
@@ -158,7 +158,7 @@ func (a *App) HandleBuySuperPokeReset(w http.ResponseWriter, r *http.Request) er
 	return httpx.WriteJSON(w, http.StatusOK, map[string]int{"left": 1, "points": points - SuperPokeResetPrice})
 }
 
-// POST /api/couple/super-poke/seen — 앱을 열어 흔들림을 받은 슈퍼 찌르기를 표시한다. 표시하지 않은 것은 다음에 열 때 다시 흔든다.
+// POST /api/couple/super-poke/seen — 앱을 열어 화면에서 알린 슈퍼 찌르기를 표시한다. 표시하지 않은 것은 다음에 열 때 다시 알린다.
 func (a *App) HandleSeeSuperPokes(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		IDs []string `json:"ids"`
