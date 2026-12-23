@@ -21,15 +21,15 @@ const PERMISSION_LABELS: Record<IAppInfo["pushPermission"], string> = {
   notDetermined: "이 기기에서 알림을 받을지 아직 정하지 않았어요",
 };
 
-/** 화면별로 묶는다. 종류가 하나뿐인 묶음은 펼치지 않고 스위치 하나로 둔다 */
+/** 화면별로 묶는다. 종류가 하나뿐인 묶음은 펼치지 않고 스위치 하나로 두고, 종류 이름을 그 아래 설명으로 쓴다 */
 const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] = [
-  { label: "콕 찌르기", kinds: [{ kind: "poke", label: "콕 찌르기" }] },
+  { label: "콕 찌르기", kinds: [{ kind: "poke", label: "상대가 나를 콕 찔렀을 때" }] },
   { label: "선물", kinds: [{ kind: "gift", label: "받은 선물" }] },
   { label: "연인 키우기", kinds: [{ kind: "pet", label: "배고픔, 수면부족, 심심함" }] },
   {
     label: "지도",
     kinds: [
-      { kind: "map", label: "실 위에서 만났을 때" },
+      { kind: "map", label: "찾아가기가 실 위에서 만났을 때" },
       { kind: "flag", label: "깃발을 꽂았을 때" },
     ],
   },
@@ -161,7 +161,7 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
           )}
         </div>
       )}
-      {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 앱에서 알림을 켠 기기로만 가요.</p>}
+      {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">푸시 알림은 앱에서 알림을 켠 기기로만 가요. 여기서 끄면 이 화면에 잠깐 뜨는 소식도 같이 꺼져요.</p>}
       <AddToHomeScreen className="mb-2" />
       <div className={cx("flex flex-col transition-opacity", isDenied && "opacity-50")}>
         {GROUPS.map(group => {
@@ -170,6 +170,7 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
             <div key={group.label} className="flex items-center gap-1">
               <Toggle
                 label={group.label}
+                hint={only.label}
                 checked={!muted.includes(only.kind)}
                 disabled={isSaving}
                 onChange={() => toggle([only.kind], muted.includes(only.kind))}
