@@ -28,27 +28,6 @@ func TestAnswerNoteBody(t *testing.T) {
 	}
 }
 
-func TestWithRo(t *testing.T) {
-	for word, want := range map[string]string{
-		"홍대":        "홍대로",
-		"대전":        "대전으로",
-		"서울":        "서울로",
-		"해돋이 보러 가기": "해돋이 보러 가기로",
-		"집밥!":       "집밥!으로",
-		"강릉 🌊":      "강릉 🌊으로",
-		"24일":       "24일로",
-		"10":        "10으로",
-		"영화 8":      "영화 8로",
-		"CGV":       "CGV로",
-		"🍕":         "🍕로",
-		"":          "로",
-	} {
-		if got := withRo(word); got != want {
-			t.Errorf("withRo(%q) = %q, want %q", word, got, want)
-		}
-	}
-}
-
 func TestAnswerChangeNoteBody(t *testing.T) {
 	strp := func(s string) *string { return &s }
 	choice := questionDetail{Mode: "together", Options: []questionOption{{ID: "o1", Label: "홍대"}, {ID: "o2", Label: "대전"}}}

@@ -155,7 +155,7 @@ func TestDecideAtTheSameTime(t *testing.T) {
 		}
 		notes := decisionNotes()
 		_, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, "")
-		if len(notes) != 1 || notes[0] != "테스트 · 1월 1일에 뭐 할까?: "+withRo(*d.Result)+" 정했어요" {
+		if len(notes) != 1 || notes[0] != "테스트 · 1월 1일에 뭐 할까?: "+core.JosaRo(*d.Result)+" 정했어요" {
 			t.Fatalf("알림은 남은 결론 하나만 가야 한다: %s %q", *d.Result, notes)
 		}
 		call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`)

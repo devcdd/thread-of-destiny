@@ -141,10 +141,10 @@ func fixAnswerNotes(ctx context.Context, db core.Execer, from core.User, before,
 func decisionNoteBody(d questionDetail, label string) string {
 	if d.Decision != nil {
 		if was, ok := d.labelOf(d.Decision.OptionID); ok {
-			return core.Clip(decisionChangePrefix + was + "에서 " + withRo(label))
+			return core.Clip(decisionChangePrefix + was + "에서 " + core.JosaRo(label))
 		}
 	}
-	return core.Clip(withRo(label) + " 정했어요")
+	return core.Clip(core.JosaRo(label) + " 정했어요")
 }
 
 // dropDecisionNotes는 두 사람의 종 목록에서 앞의 결론을 알린 소식을 뺀다. 결론이 바뀐 뒤에 남아 있으면 틀린 말이 된다.
@@ -154,7 +154,7 @@ func dropDecisionNotes(ctx context.Context, db core.Execer, d questionDetail) er
 	}
 	label, _ := d.labelOf(d.Decision.OptionID)
 	_, err := db.Exec(ctx, `delete from inbox_items where kind = $1 and path = $2 and (body = $3 or starts_with(body, $4))`,
-		core.PushAnswer, questionPath(d.ID), core.Clip(withRo(label)+" 정했어요"), decisionChangePrefix)
+		core.PushAnswer, questionPath(d.ID), core.Clip(core.JosaRo(label)+" 정했어요"), decisionChangePrefix)
 	return err
 }
 
@@ -162,7 +162,7 @@ func answerChangeNoteBody(d questionDetail, before, now questionAnswer) string {
 	text, _ := d.answerText(now)
 	// 글로 쓴 답은 길어서 앞의 글까지 넣으면 바뀐 글이 잘린다.
 	if was, ok := d.answerText(before); ok && now.OptionID != nil {
-		text = was + "에서 " + withRo(text)
+		text = was + "에서 " + core.JosaRo(text)
 	}
 	return core.Clip(answerChangePrefix + text)
 }

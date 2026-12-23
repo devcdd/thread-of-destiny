@@ -350,8 +350,7 @@ func petGiftMessage(nickname string, items []shopItem) string {
 	if items[0].Name == "" {
 		return nickname + "님이 연인 키우기 선물을 보냈어요"
 	}
-	title := titleOf(items)
-	return nickname + "님이 " + title + objectOf(title) + " 선물했어요"
+	return nickname + "님이 " + core.Josa(titleOf(items), "을", "를") + " 선물했어요"
 }
 
 // titleOf는 여러 상품을 "트렌치코트 외 2개"처럼 첫 상품으로 묶어 부른다.

@@ -7,6 +7,14 @@ describe("josa", () => {
     expect(josa("지수", "이", "가")).toBe("지수가");
     expect(josa("도윤", "을", "를")).toBe("도윤을");
     expect(josa("Kim", "이", "가")).toBe("Kim가");
+    expect(josa("", "이", "가")).toBe("가");
+  });
+
+  it("이모지로 끝나면 그 앞 글자를, 숫자로 끝나면 읽는 소리를 본다", () => {
+    expect(josa("서연🌸", "이", "가")).toBe("서연🌸이");
+    expect(josa("🍕", "이", "가")).toBe("🍕가");
+    expect(josa("방탈출 1", "을", "를")).toBe("방탈출 1을");
+    expect(josa("듄 2", "을", "를")).toBe("듄 2를");
   });
 });
 
@@ -14,6 +22,7 @@ describe("quotedJosa", () => {
   it("따옴표 뒤에 이름의 받침에 맞는 조사를 붙인다", () => {
     expect(quotedJosa("마라탕", "을", "를")).toBe("“마라탕”을");
     expect(quotedJosa("두쫀쿠", "을", "를")).toBe("“두쫀쿠”를");
+    expect(quotedJosa("집밥!", "을", "를")).toBe("“집밥!”을");
   });
 });
 

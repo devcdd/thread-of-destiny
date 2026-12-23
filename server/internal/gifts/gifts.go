@@ -154,16 +154,7 @@ func thanksMessage(name, first string, count int) string {
 	case count > 1:
 		what = fmt.Sprintf("%s 외 %d개", first, count-1)
 	}
-	return name + "님이 " + withObject(what) + " 받고 고맙다고 했어요"
-}
-
-// withObject는 word의 받침에 맞춰 "을"이나 "를"을 붙인다.
-func withObject(word string) string {
-	last, _ := utf8.DecodeLastRuneInString(word)
-	if last >= '가' && last <= '힣' && (last-'가')%28 != 0 {
-		return word + "을"
-	}
-	return word + "를"
+	return name + "님이 " + core.Josa(what, "을", "를") + " 받고 고맙다고 했어요"
 }
 
 type gift struct {

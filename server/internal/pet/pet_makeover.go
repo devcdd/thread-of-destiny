@@ -159,28 +159,27 @@ func isSameJSON(a, b json.RawMessage) bool {
 // describeMakeover는 새로 입히거나 놓은 것 가운데 가장 비싼 것의 이름을 부른다. 산 것이 있으면 산 것만 말해서, 모아 둔 실타래를 쓴 것을 받은 사람이 알게 한다.
 func describeMakeover(ids, bought []string) (target, text string) {
 	if len(bought) > 0 {
-		title := titleOf(byPrice(bought))
-		return "내 캐릭터에게", title + objectOf(title) + " 사 줬어요"
+		return "내 캐릭터에게", core.Josa(titleOf(byPrice(bought)), "을", "를") + " 사 줬어요"
 	}
 	if len(ids) == 0 {
 		return "내 캐릭터를", "새로 꾸며 줬어요"
 	}
 	title := titleOf(byPrice(ids))
 	if len(ids) > 1 {
-		return "내 캐릭터를", title + towardOf(title) + " 꾸며 줬어요"
+		return "내 캐릭터를", core.JosaRo(title) + " 꾸며 줬어요"
 	}
 	slot, _, _ := strings.Cut(ids[0], ":")
 	switch slot {
 	case "hat", "glasses":
-		return "내 캐릭터에게", title + objectOf(title) + " 씌워 줬어요"
+		return "내 캐릭터에게", core.Josa(title, "을", "를") + " 씌워 줬어요"
 	case "held":
-		return "내 캐릭터에게", title + objectOf(title) + " 쥐여 줬어요"
+		return "내 캐릭터에게", core.Josa(title, "을", "를") + " 쥐여 줬어요"
 	case "home":
-		return "내 캐릭터 방에", title + objectOf(title) + " 놓아 줬어요"
+		return "내 캐릭터 방에", core.Josa(title, "을", "를") + " 놓아 줬어요"
 	case "wall", "pattern", "floor", "curtain":
-		return "내 캐릭터 방을", title + towardOf(title) + " 바꿔 줬어요"
+		return "내 캐릭터 방을", core.JosaRo(title) + " 바꿔 줬어요"
 	}
-	return "내 캐릭터에게", title + objectOf(title) + " 입혀 줬어요"
+	return "내 캐릭터에게", core.Josa(title, "을", "를") + " 입혀 줬어요"
 }
 
 // byPrice는 상품을 비싼 것부터 늘어놓는다.

@@ -152,5 +152,5 @@ func (a *Service) HandleReplyPetMood(w http.ResponseWriter, r *http.Request) err
 }
 
 func petMoodPushBody(nickname, mood string) string {
-	return fmt.Sprintf("%s님의 지금 상태는 '%s'%s", nickname, mood, copulaOf(mood))
+	return nickname + "님의 지금 상태는 " + core.Josa("'"+mood+"'", "이에요", "예요")
 }

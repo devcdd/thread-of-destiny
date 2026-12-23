@@ -203,19 +203,6 @@ func TestArrivalsBeforeUpgradeStayQuiet(t *testing.T) {
 	}
 }
 
-func TestJosa(t *testing.T) {
-	for word, want := range map[string]string{"거북이": "거북이가", "로켓": "로켓이", "빛": "빛이", "우사인 볼트": "우사인 볼트가", "Kim": "Kim가", "": "가"} {
-		if got := josa(word, "이", "가"); got != want {
-			t.Errorf("josa(%q) = %q, want %q", word, got, want)
-		}
-	}
-	for n, want := range map[int]string{1: "1", 150: "150", 2000: "2,000", 1234567: "1,234,567"} {
-		if got := withCommas(n); got != want {
-			t.Errorf("withCommas(%d) = %q, want %q", n, got, want)
-		}
-	}
-}
-
 // moveTo는 u의 위치를 바꾼다. to가 비면 지운다.
 func (c *tripCouple) moveTo(u core.User, to, query string) *httptest.ResponseRecorder {
 	if to == "" {

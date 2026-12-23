@@ -7,9 +7,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -401,9 +399,9 @@ func endingTripsText(ended []endedTrip, me, partnerName string, clears bool) str
 			theirs = partnerName + "님의 " + spec.Name
 		}
 	}
-	subject := josa(mine+theirs, "이", "가")
+	subject := core.Josa(mine+theirs, "이", "가")
 	if mine != "" && theirs != "" {
-		subject = josa(mine, "과", "와") + " " + josa(theirs, "이", "가")
+		subject = core.Josa(mine, "과", "와") + " " + core.Josa(theirs, "이", "가")
 	}
 	why := "위치를 바꾸면 운명의 실이 달라져서"
 	if clears {
@@ -668,10 +666,10 @@ func meetNote(rewarded bool) core.PushNote {
 
 // departureNote는 찾아가기가 출발했다고 상대에게 알리는 소식이다. meets는 실 위에서 만나게 될 상대의 수단이고, 만나지 않으면 비어 있다.
 func departureNote(nickname, traveler, meets string, takes time.Duration) core.PushNote {
-	body := fmt.Sprintf("%s님의 %s ", nickname, josa(traveler, "이", "가"))
+	body := fmt.Sprintf("%s님의 %s ", nickname, core.Josa(traveler, "이", "가"))
 	switch {
 	case meets != "":
-		body += fmt.Sprintf("마주 출발했어요. 내 %s 실 위에서 만나요", josa(meets, "과", "와"))
+		body += fmt.Sprintf("마주 출발했어요. 내 %s 실 위에서 만나요", core.Josa(meets, "과", "와"))
 	case takes < arrivalNoticeAfter:
 		body += "찾아왔어요"
 	case takes < answerableTrip:
@@ -685,30 +683,13 @@ func departureNote(nickname, traveler, meets string, takes time.Duration) core.P
 
 // arrivalNote는 찾아가기가 상대에게 닿았을 때 보낸 사람에게 가는 알림이다. reward는 지금 완주를 확인하면 받을 실타래다.
 func arrivalNote(traveler, partnerName string, reward int) core.PushNote {
-	body := fmt.Sprintf("%s %s님에게 도착했어요! ", josa(traveler, "이", "가"), partnerName)
+	body := fmt.Sprintf("%s %s님에게 도착했어요! ", core.Josa(traveler, "이", "가"), partnerName)
 	if reward > 0 {
-		body += fmt.Sprintf("눌러서 완주를 확인하고 실타래 %s개를 받아요", withCommas(reward))
+		body += fmt.Sprintf("눌러서 완주를 확인하고 실타래 %s개를 받아요", core.GroupDigits(reward))
 	} else {
 		body += "눌러서 완주를 확인해 주세요"
 	}
 	return core.PushNote{Kind: core.PushMap, Body: body, Path: travelPath, Thread: "map"}
-}
-
-// josa는 이름의 받침에 맞춰 조사를 골라 붙인다. 한글이 아니면 받침이 없는 것으로 본다(apps/web/src/shared/lib/josa.ts와 같다).
-func josa(word, withFinal, withoutFinal string) string {
-	last, _ := utf8.DecodeLastRuneInString(word)
-	if last >= '가' && last <= '힣' && (last-'가')%28 != 0 {
-		return word + withFinal
-	}
-	return word + withoutFinal
-}
-
-func withCommas(n int) string {
-	s := strconv.Itoa(n)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
 }
 
 // SendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다. 푸시를 꺼 둔 사람도 실타래가 늘어난 까닭을 알게 종 목록에도 남긴다.
