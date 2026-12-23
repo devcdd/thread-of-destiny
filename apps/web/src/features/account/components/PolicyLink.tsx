@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import { navigate } from "@/app/router";
 import { POLICY_LINKS } from "@/shared/lib/links";
-import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { cx, TAP_AREA_ROW } from "@/shared/ui/ui";
 
 type TPolicyPath = (typeof POLICY_LINKS)[number]["path"];
 
@@ -13,7 +13,7 @@ export const PolicyLink = ({ path, className }: { path: TPolicyPath; className?:
       event.preventDefault();
       navigate(path);
     }}
-    className={cx("hover:text-ink", TAP_AREA_Y, className)}
+    className={cx("hover:text-ink", TAP_AREA_ROW, className)}
   >
     {POLICY_LINKS.find(link => link.path === path)?.label ?? path}
   </a>
