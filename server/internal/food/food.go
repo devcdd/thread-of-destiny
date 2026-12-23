@@ -37,9 +37,11 @@ type FoodItem struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
 	UpdatedAt time.Time `json:"updatedAt"`
-	// 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
-	EatenOn *string      `json:"eatenOn"`
-	Photo   *media.Photo `json:"photo"`
+	// 가장 최근에 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
+	EatenOn *string `json:"eatenOn"`
+	// 같이 먹은 날을 최근 것부터 하루에 하나씩. 아직 안 먹었으면 비어 있다.
+	EatenDays []EatenDay   `json:"eatenDays"`
+	Photo     *media.Photo `json:"photo"`
 	// FoodCategories 가운데 고른 것 뒤에, 직접 추가한 카테고리의 id가 추가한 순서대로 온다.
 	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
@@ -51,7 +53,9 @@ type FoodItem struct {
 }
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text,
+	(select coalesce(json_agg(json_build_object('day', d.day::text, 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
+	f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
 
@@ -65,7 +69,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -109,37 +113,12 @@ func cleanFoodMemo(s string) (string, error) {
 	return s, nil
 }
 
-// parseEatenOn은 먹은 날이 오늘이나 그 전인지 본다. nil이면 아직 안 먹은 음식이다.
-func parseEatenOn(s *string, today core.Day) (*core.Day, error) {
-	if s == nil {
-		return nil, nil
-	}
-	d, err := core.ParseDay(*s)
-	if err != nil {
-		return nil, err
-	}
-	if d.After(today) {
-		return nil, errors.New("먹은 날은 오늘까지만 고를 수 있어요")
-	}
-	return &d, nil
-}
-
-func parseEatenDays(days []string, today core.Day) ([]core.Day, error) {
-	var parsed []core.Day
-	for _, s := range days {
-		d, err := parseEatenOn(&s, today)
-		if err != nil {
-			return nil, err
-		}
-		parsed = append(parsed, *d)
-	}
-	return parsed, nil
-}
-
 type foodInput struct {
 	Name    string  `json:"name"`
 	Memo    string  `json:"memo"`
 	EatenOn *string `json:"eatenOn"`
+	// 저장한 뒤에 남을 먹은 날 전부. 먹은 날을 하나만 아는 예전 화면은 보내지 않아서 그때는 eatenOn을 본다.
+	EatenDays *[]string `json:"eatenDays"`
 	// 카테고리를 모르는 예전 화면은 보내지 않는다. 그때 고치면 원래 카테고리를 그대로 둔다.
 	Categories *[]string `json:"categories"`
 	// 장소를 모르는 예전 화면은 보내지 않아서 원래 장소를 둔다. null이면 장소를 뺀다.
@@ -150,7 +129,10 @@ type foodInput struct {
 
 type cleanFood struct {
 	name, memo string
-	eatenOn    *core.Day
+	// daysSent가 false면 eatenOn만 온 것이다.
+	eatenOn   *core.Day
+	eatenDays []core.Day
+	daysSent  bool
 	// 화면이 보낸 그대로다. nil이면 보내지 않은 것이다. 직접 추가한 카테고리는 저장할 때 pickCategories가 여기서 고른다.
 	categories []string
 	// categories 가운데 늘 있는 카테고리
@@ -163,7 +145,7 @@ type cleanFood struct {
 
 func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	var body foodInput
-	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil {
+	if err := httpx.ReadJSON(r, &body, eatenDaysMaxBytes); err != nil {
 		return in, err
 	}
 	in.baseUpdatedAt = body.BaseUpdatedAt
@@ -173,6 +155,10 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	}
 	if err == nil {
 		in.eatenOn, err = parseEatenOn(body.EatenOn, core.DayOf(a.Now()))
+	}
+	if err == nil && body.EatenDays != nil {
+		in.daysSent = true
+		in.eatenDays, err = parseEatenDays(*body.EatenDays, core.DayOf(a.Now()))
 	}
 	if body.Categories != nil {
 		in.categories = *body.Categories
@@ -186,6 +172,22 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 		return in, httpx.BadRequest(err)
 	}
 	return in, nil
+}
+
+// daysAfter는 저장한 뒤에 남을 먹은 날을 준다. before는 지금 적힌 날이고 최근 것부터다.
+// 예전 화면이 보낸 eatenOn은 그 화면에 보이던 가장 최근 날을 고친 것으로 본다.
+func (in cleanFood) daysAfter(before []core.Day) ([]core.Day, error) {
+	if in.daysSent {
+		return in.eatenDays, nil
+	}
+	if in.eatenOn == nil {
+		if len(before) > 1 {
+			return nil, httpx.Error(http.StatusConflict, eatenDaysHidden)
+		}
+		return nil, nil
+	}
+	older := before[min(1, len(before)):]
+	return append(daysNotIn(older, []core.Day{*in.eatenOn}), *in.eatenOn), nil
 }
 
 func isUniqueViolation(err error) bool {
@@ -226,91 +228,86 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	name, eatenOn := in.name, in.eatenOn
-	u := core.CurrentUser(r)
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, custom_categories, place_label, place_address, place_lat, place_lng)
-		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), `+pickCategories("$1", "$7")+`, $8, $9, $10, $11) returning `+foodCols,
-		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.fixedCategories, in.categories}, in.place.Args()...)...))
+	days, err := in.daysAfter(nil)
+	if err != nil {
+		return err
+	}
+	ctx, u := r.Context(), core.CurrentUser(r)
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var id string
+	err = tx.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, memo, categories, custom_categories, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, $3, $4, coalesce($5::text[], '{}'), `+pickCategories("$1", "$6")+`, $7, $8, $9, $10) returning id::text`,
+		append([]any{u.CoupleID, u.ID, in.name, in.memo, in.fixedCategories, in.categories}, in.place.Args()...)...).Scan(&id)
 	if err != nil {
 		return foodError(err)
 	}
-	note := core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(name), Path: foodPath(item.ID), Thread: "food"}
-	if eatenOn != nil {
-		note = foodEatenNote(u, item)
+	if err := writeEatenDays(ctx, tx, id, u, nil, days); err != nil {
+		return err
 	}
-	a.NotifyPartner(u, note)
+	item, err := touchFood(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if len(days) > 0 {
+		a.notifyEaten(u, item, 0)
+	} else {
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감에 먹을 음식을 추가했어요", Body: core.Clip(in.name), Path: foodPath(id), Thread: "food"})
+	}
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
-// PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 안 먹은 음식에 먹은 날을 처음 적을 때만 상대에게 알린다.
+// PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 먹은 날이 늘었을 때만 상대에게 알린다.
 // 창을 연 뒤에 누가 고쳤거나 체크나 사진을 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readFoodInput(r)
 	if err != nil {
 		return err
 	}
-	name := in.name
-	u := core.CurrentUser(r)
-	var newlyEaten bool
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories),
-			custom_categories = case when $7::text[] is null then f.custom_categories else `+pickCategories("$2", "$7")+` end,
-			place_label = case when $8 then $9 else f.place_label end, place_address = case when $8 then $10 else f.place_address end,
-			place_lat = case when $8 then $11 else f.place_lat end, place_lng = case when $8 then $12 else f.place_lng end,
-			map_hidden = case when $8 then false else f.map_hidden end, updated_at = now()
-		from (select id, eaten_on, updated_at from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id and ($13::timestamptz is null or old.updated_at = $13)
-		returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		append(append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.fixedCategories, in.categories, in.placeSent}, in.place.Args()...), in.baseUpdatedAt)...), &newlyEaten)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return core.MissingOrChanged(r.Context(), a.DB, "food_items", r.PathValue("id"), u, foodNotFound, "그 사이 이 음식이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
+	ctx, id, u := r.Context(), r.PathValue("id"), core.CurrentUser(r)
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
 	}
+	defer tx.Rollback(ctx)
+	updatedAt, before, err := lockFood(ctx, tx, id, u)
+	if err != nil {
+		return err
+	}
+	if in.baseUpdatedAt != nil && !in.baseUpdatedAt.Equal(updatedAt) {
+		return httpx.Error(http.StatusConflict, "그 사이 이 음식이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
+	}
+	after, err := in.daysAfter(before)
+	if err != nil {
+		return err
+	}
+	if err := writeEatenDays(ctx, tx, id, u, before, after); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `update food_items f set name = $3, memo = $4, categories = coalesce($5::text[], f.categories),
+			custom_categories = case when $6::text[] is null then f.custom_categories else `+pickCategories("$2", "$6")+` end,
+			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,
+			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end,
+			map_hidden = case when $7 then false else f.map_hidden end
+		where f.id::text = $1 and f.couple_id = $2`,
+		append([]any{id, u.CoupleID, in.name, in.memo, in.fixedCategories, in.categories, in.placeSent}, in.place.Args()...)...)
 	if err != nil {
 		return foodError(err)
 	}
-	if newlyEaten {
-		a.NotifyPartner(u, foodEatenNote(u, item))
-	}
-	return httpx.WriteJSON(w, http.StatusOK, item)
-}
-
-// PUT /api/foods/{id}/eaten — 카드의 체크로 먹었는지만 바꾼다. 장소와 지도에서 뽑은 표시는 건드리지 않는다.
-// 먹었다고 하면 먹은 날이 없을 때만 오늘을 넣고 상대에게 알린다. 안 먹었다고 하면 먹은 날을 비운다.
-// 체크를 푼 것을 되돌릴 때는 eatenOn에 풀기 전 먹은 날을 같이 보낸다. 그 날을 다시 적고 알림은 보내지 않는다.
-// 체크를 풀 때는 화면에 보이던 먹은 날을 days에 같이 보낸다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409로 답한다. 예전 화면은 days를 보내지 않는다.
-func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) error {
-	var body struct {
-		Eaten   bool     `json:"eaten"`
-		EatenOn *string  `json:"eatenOn"`
-		Days    []string `json:"days"`
-	}
-	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
-		return err
-	}
-	today := core.DayOf(a.Now())
-	eatenOn, err := parseEatenOn(body.EatenOn, today)
-	if err != nil {
-		return httpx.BadRequest(err)
-	}
-	shownDays, err := parseEatenDays(body.Days, today)
-	if err != nil {
-		return httpx.BadRequest(err)
-	}
-	u := core.CurrentUser(r)
-	var newlyEaten bool
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set eaten_on = case when $3 then coalesce($4, f.eaten_on, $5) end, updated_at = now()
-		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id and ($3 or $6::date[] is null or old.eaten_on is null or old.eaten_on = any($6::date[]))
-		returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		r.PathValue("id"), u.CoupleID, body.Eaten, eatenOn, today, shownDays), &newlyEaten)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return core.MissingOrChanged(r.Context(), a.DB, "food_items", r.PathValue("id"), u, foodNotFound, "그 사이 먹은 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
-	}
+	item, err := touchFood(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	if newlyEaten && eatenOn == nil {
-		a.NotifyPartner(u, foodEatenNote(u, item))
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
+	a.notifyEaten(u, item, len(before))
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 

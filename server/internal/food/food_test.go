@@ -133,7 +133,8 @@ func TestFoodEatenToggle(t *testing.T) {
 		t.Fatalf("먹을 음식을 먹었다고 체크하면 상대에게 한 번 알려야 합니다: %d", n)
 	}
 
-	if _, err := a.DB.Exec(ctx, `update food_items set eaten_on = '2026-01-02' where id::text = $1`, foodID); err != nil {
+	if _, err := a.DB.Exec(ctx, `with day as (update food_eaten_days set day = '2026-01-02' where food_id::text = $1)
+		update food_items set eaten_on = '2026-01-02' where id::text = $1`, foodID); err != nil {
 		t.Fatal(err)
 	}
 	if _, again := setEaten(me, `{"eaten":true}`); again.EatenOn == nil || *again.EatenOn != "2026-01-02" || eatenNotes() != 1 {

@@ -858,6 +858,19 @@ alter table food_items add column if not exists updated_at timestamptz not null 
 alter table play_items add column if not exists updated_at timestamptz not null default now();
 alter table bucket_items add column if not exists updated_at timestamptz not null default now();
 
+-- 음식을 같이 먹은 날을 하루에 하나씩 쌓는다. checked_by와 checked_at은 그 날을 누가 언제 적었는지다.
+-- food_items.eaten_on은 이 가운데 가장 최근 날로 늘 맞춰 둔다. 위젯과 지도는 그 칸만 읽는다.
+create table if not exists food_eaten_days (
+    food_id uuid not null references food_items(id) on delete cascade,
+    day date not null,
+    checked_by uuid references users(id) on delete set null,
+    checked_at timestamptz,
+    primary key (food_id, day)
+);
+-- 먹은 날을 쌓기 전에 적은 날을 옮긴다. 이 표를 모르는 버전으로 되돌렸다가 다시 올렸으면 그동안 바뀐 eaten_on에 맞춘다.
+delete from food_eaten_days d using food_items f where f.id = d.food_id and (f.eaten_on is null or d.day > f.eaten_on);
+insert into food_eaten_days (food_id, day) select id, eaten_on from food_items where eaten_on is not null on conflict do nothing;
+
 -- 공휴일. 서버가 천문연 특일 정보에서 받아 해마다 통째로 바꾼다(holidays.go). 캘린더 화면에만 보이고 ics에는 넣지 않는다.
 -- 어린이날과 부처님오신날처럼 하루에 둘이 겹칠 수 있어서 날짜와 이름을 함께 키로 쓴다.
 create table if not exists holidays (

@@ -519,5 +519,7 @@ func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]s
 			return err
 		}
 	}
-	return nil
+	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at)
+		select id, eaten_on, author_id, (eaten_on + time '21:00') at time zone 'Asia/Seoul' from food_items where couple_id = $1 and eaten_on is not null`, coupleID)
+	return err
 }

@@ -131,6 +131,8 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/foods", a.RequireCouple(a.Touches(a.Food.HandleCreateFood, core.AreaFood)))
 	handle("PUT /api/foods/{id}", a.RequireCouple(a.Touches(a.Food.HandleUpdateFood, core.AreaFood, core.AreaBucket)))
 	handle("PUT /api/foods/{id}/eaten", a.RequireCouple(a.Touches(a.Food.HandleSetFoodEaten, core.AreaFood, core.AreaBucket)))
+	handle("POST /api/foods/{id}/days", a.RequireCouple(a.Touches(a.Food.HandleAddFoodDay, core.AreaFood, core.AreaBucket)))
+	handle("DELETE /api/foods/{id}/days/{day}", a.RequireCouple(a.Touches(a.Food.HandleRemoveFoodDay, core.AreaFood, core.AreaBucket)))
 	handle("DELETE /api/foods/{id}", a.RequireCouple(a.Touches(a.Food.HandleDeleteFood, core.AreaFood, core.AreaBucket)))
 	handle("POST /api/foods/{id}/photo", a.RequireCouple(a.Touches(a.Food.HandlePutFoodPhoto, core.AreaFood)))
 	handle("DELETE /api/foods/{id}/photo", a.RequireCouple(a.Touches(a.Food.HandleDeleteFoodPhoto, core.AreaFood)))
