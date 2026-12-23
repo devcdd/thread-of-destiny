@@ -6,7 +6,7 @@ import { useSuperPoke } from "@/features/poke/queries";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
 import { PointsShortage } from "./PointsShortage";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
@@ -28,7 +28,7 @@ export const PassShop = ({ points, pass }: { points: number; pass?: { price: num
   </section>
 );
 
-// 실타래가 모자라면(isShort) 선물 상점의 선물 칸처럼 흐리게만 두고 누를 수 있게 한다. 창에서 몇 개가 모자라고 어떻게 모으는지 보여 준다.
+// 실타래가 모자라면(isShort) 선물 상점의 선물 칸처럼 그림만 흐리게 두고 누를 수 있게 한다. 창에서 몇 개가 모자라고 어떻게 모으는지 보여 준다.
 const PassRow = ({
   title,
   caption,
@@ -46,12 +46,12 @@ const PassRow = ({
 }) => (
   <div className="flex items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4">
     <span className="min-w-0 flex-1">
-      <span className="block font-bold">{title}</span>
+      <span className="block font-bold break-keep">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
     </span>
-    <Button size="sm" disabled={disabled} onClick={onBuy} className={isShort ? "opacity-55" : undefined}>
-      <YarnIcon className="size-4" />
-      {formatNumber(price)}
+    <Button size="sm" disabled={disabled} onClick={onBuy} aria-label={`${title} 실타래 ${formatNumber(price)}개로 사기`}>
+      <YarnIcon className={cx("size-4", isShort && "opacity-45")} />
+      <span className={cx(isShort && "text-muted")}>{formatNumber(price)}</span>
     </Button>
   </div>
 );

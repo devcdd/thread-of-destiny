@@ -63,7 +63,10 @@ export const GiftShopPage = ({
           <div className="flex items-center justify-between gap-2 px-1 text-[0.9rem] text-muted">
             <p className="flex items-center gap-1.5">
               <YarnIcon className="size-4" />
-              지금 실타래 <span className="font-bold text-ink tabular-nums">{formatNumber(data.points)}</span>개
+              {/* 글자를 한 덩어리로 묶지 않으면 gap이 숫자와 "개" 사이까지 벌린다. */}
+              <span>
+                지금 실타래 <span className="font-bold text-ink tabular-nums">{formatNumber(data.points)}</span>개
+              </span>
             </p>
             {/* 이용권은 선물 목록 맨 아래에 있어서 바로 내려가는 길을 둔다. */}
             <button
@@ -81,12 +84,14 @@ export const GiftShopPage = ({
             <button
               type="button"
               onClick={() => setIsWalletOpen(true)}
-              className="mt-2 flex w-full items-center gap-2 rounded-2xl bg-thread/10 py-2.5 pr-3 pl-4 text-left text-thread active:opacity-60"
+              className="mt-2 flex w-full items-center gap-2 rounded-2xl bg-thread/10 py-2.5 pr-3 pl-4 text-left active:opacity-60"
             >
               <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
                 {formatNumber(cheapest)}개부터 선물할 수 있어요. 끄적끄적을 쓰면 하루에 {data.pointsPerEntry}개씩 모여요
               </span>
-              <ChevronIcon direction="right" />
+              <span className="shrink-0 text-thread">
+                <ChevronIcon direction="right" />
+              </span>
             </button>
           )}
           {groupGifts(data.catalog).map(group => (
@@ -98,14 +103,13 @@ export const GiftShopPage = ({
                     <button
                       type="button"
                       onClick={() => setPicked(item)}
-                      className={cx(
-                        "flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60",
-                        data.points < item.price && "opacity-55",
-                      )}
+                      className="flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60"
                     >
-                      <GiftArt kind={item.kind} accent={colors.mine} className="size-[4.5rem]" />
-                      <span className="mt-0.5 text-[0.9rem] font-bold whitespace-nowrap">{item.name}</span>
-                      <Price amount={item.price} className="text-[0.8rem]" />
+                      {/* 실타래가 모자란 선물은 그림만 흐리게 한다. 값까지 흐리면 읽기 어렵다. */}
+                      <GiftArt kind={item.kind} accent={colors.mine} className={cx("size-[4.5rem]", data.points < item.price && "opacity-45")} />
+                      <span className={cx("mt-0.5 text-[0.9rem] font-bold whitespace-nowrap", data.points < item.price && "text-muted")}>{item.name}</span>
+                      <Price amount={item.price} isShort={data.points < item.price} />
+                      {data.points < item.price && <span className="sr-only">실타래가 모자라요</span>}
                     </button>
                   </li>
                 ))}
@@ -133,9 +137,9 @@ export const GiftShopPage = ({
   );
 };
 
-const Price = ({ amount, className }: { amount: number; className?: string }) => (
-  <span className={cx("flex items-center gap-1 text-[0.9rem] text-muted tabular-nums", className)}>
-    <YarnIcon className="size-4" />
+const Price = ({ amount, isShort }: { amount: number; isShort: boolean }) => (
+  <span className="flex items-center gap-1 text-[0.8rem] text-muted tabular-nums">
+    <YarnIcon className={cx("size-4", isShort && "opacity-45")} />
     {formatNumber(amount)}
   </span>
 );
