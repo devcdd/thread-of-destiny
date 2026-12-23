@@ -18,6 +18,8 @@ export interface IActionInfo {
   scene?: TScene;
   /** 쿨다운 중에 누르면 하는 말. 서버 petBusyMessages와 같다 */
   busy: string;
+  /** 게이지가 이미 가득 찼을 때 누르면 하는 말. 서버 petFullMessages와 같다. 없으면 가득 차도 반응한다 */
+  full?: string;
 }
 
 const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
@@ -36,6 +38,7 @@ export const ACTIONS: IActionInfo[] = [
     lines: ["냠냠, 맛있다!", "배불러~", "이거 최고!", "밥 먹으니 힘난다!", "잘 먹겠습니다!"],
     ms: 2200,
     busy: "아직 배불러요",
+    full: "아직 배불러요",
   },
   {
     action: "snack",
@@ -50,6 +53,7 @@ export const ACTIONS: IActionInfo[] = [
     lines: ["와, 간식이다!", "달콤해~", "하나 더 없어?", "바삭바삭!", "이건 비밀 간식이야"],
     ms: 2000,
     busy: "간식은 조금 있다가요",
+    full: "배불러서 간식은 이따가요",
   },
   {
     action: "sleep",
@@ -71,6 +75,7 @@ export const ACTIONS: IActionInfo[] = [
     ms: 4200,
     scene: "night",
     busy: "아직 졸리지 않아요",
+    full: "아직 졸리지 않아요",
   },
   {
     action: "walk",
@@ -81,6 +86,7 @@ export const ACTIONS: IActionInfo[] = [
     ms: 3800,
     scene: "park",
     busy: "방금 다녀왔어요",
+    full: "지금도 기분이 최고예요. 이따 가요",
   },
   {
     action: "hug",
@@ -110,6 +116,7 @@ export const ACTIONS: IActionInfo[] = [
     ms: 3000,
     scene: "stage",
     busy: "목이 조금 쉬었어요",
+    full: "지금도 기분이 최고예요. 이따 불러 주세요",
   },
   {
     action: "love",

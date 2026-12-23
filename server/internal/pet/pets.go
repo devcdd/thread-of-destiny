@@ -77,6 +77,15 @@ var petBusyMessages = map[string]string{
 	"love":  "조금만 천천히요",
 }
 
+// 이미 가득 찬 게이지를 채우려고 하면 보여 줄 말. 오르는 것 없이 기다리게만 되지 않게 돌본 것으로 세지 않는다. 안아주기처럼 기다림이 없는 돌보기는 가득 차도 센다.
+var petFullMessages = map[string]string{
+	"feed":  "아직 배불러요",
+	"snack": "배불러서 간식은 이따가요",
+	"sleep": "아직 졸리지 않아요",
+	"walk":  "지금도 기분이 최고예요. 이따 가요",
+	"sing":  "지금도 기분이 최고예요. 이따 불러 주세요",
+}
+
 // petCare는 한 요청으로 한 돌보기다. 연타를 모아 보냈으면 Count가 1보다 크다.
 type petCare struct {
 	Action string
@@ -88,6 +97,18 @@ type PetStats struct {
 	Fullness  int `json:"fullness"`
 	Energy    int `json:"energy"`
 	Happiness int `json:"happiness"`
+}
+
+// gaugeOf는 action이 올리는 게이지의 값이다.
+func (s PetStats) gaugeOf(action string) int {
+	switch action {
+	case "feed", "snack":
+		return s.Fullness
+	case "sleep":
+		return s.Energy
+	default:
+		return s.Happiness
+	}
 }
 
 // 한국 시간으로 이 시각부터 이 시각까지는 캐릭터도 자는 시간이라 게이지가 줄지 않는다. 둘 다 잠든 밤에 바닥나지 않게 한다.
@@ -443,9 +464,14 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	now := a.Now()
-	// 개발 모드에서는 반응과 배경을 바로 다시 보려고 대기 시간을 건너뛴다.
-	if !a.Cfg.DevLogin && petWaitOf(cares, body.Action, now) > 0 {
-		return httpx.Error(http.StatusConflict, petBusyMessages[body.Action])
+	// 개발 모드에서는 반응과 배경을 바로 다시 보려고 대기 시간과 가득 찬 게이지를 건너뛴다.
+	if !a.Cfg.DevLogin {
+		if petWaitOf(cares, body.Action, now) > 0 {
+			return httpx.Error(http.StatusConflict, petBusyMessages[body.Action])
+		}
+		if petActions[body.Action] > 0 && PetStatsOf(cares, now).gaugeOf(body.Action) >= petStatMax {
+			return httpx.Error(http.StatusConflict, petFullMessages[body.Action])
+		}
 	}
 	care := petCare{Action: body.Action, At: now, Count: count}
 	// 막 시작한 캐릭터의 바닥은 돌봐서 채운 것이 아니라서, 경험치는 0에서 시작한 것처럼 센다.

@@ -32,7 +32,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { storage } from "@/shared/lib/storage";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter, withGender } from "./Character";
-import { WANTS_CARE } from "@/features/pet/careRules";
+import { gainOf, WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -488,10 +488,11 @@ const PetGame = ({
       return;
     }
     if (reaction) return;
-    // 개발 모드에서는 남은 시간이 보여도 바로 다시 돌볼 수 있다.
-    if (waitOf(info.action) > 0 && !pet.devMode) {
+    // 개발 모드에서는 남은 시간이 보이거나 게이지가 가득 차도 바로 다시 돌볼 수 있다.
+    const refusal = waitOf(info.action) > 0 ? info.busy : gainOf(info.action, pet.stats) === 0 ? info.full : undefined;
+    if (refusal && !pet.devMode) {
       haptic("warning");
-      say(info.busy);
+      say(refusal);
       return;
     }
     react(info);

@@ -3,7 +3,10 @@ package pet
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -120,10 +123,59 @@ func TestPetCareKeepsEarnedXP(t *testing.T) {
 	}
 }
 
+// 가득 찬 게이지를 채우려고 하면 오르는 것 없이 기다림만 생기니 돌본 것으로 세지 않는다.
+func TestPetCareRefusesFullGauge(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	owner, caretaker := newTestCouple(t, a)
+	start := time.Date(2026, 12, 6, 0, 0, 0, 0, core.KST)
+	type state struct {
+		WaitSeconds map[string]int `json:"waitSeconds"`
+	}
+	care := func(after time.Duration, body string) *httptest.ResponseRecorder {
+		a.Now = func() time.Time { return start.Add(after) }
+		return call(a.HandlePetCare, caretaker, body)
+	}
+	refused := func(after time.Duration, action string) {
+		t.Helper()
+		rec := care(after, fmt.Sprintf(`{"action":%q}`, action))
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), petFullMessages[action]) {
+			t.Fatalf("%s: 가득 찬 게이지에는 말로만 답해야 합니다: %d %s", action, rec.Code, rec.Body)
+		}
+	}
+	decodeOK[state](t, care(0, `{"action":"feed"}`))
+	decodeOK[state](t, care(0, `{"action":"sleep"}`))
+	decodeOK[state](t, care(0, `{"action":"hug","count":5}`))
+	for _, action := range []string{"snack", "walk", "sing"} {
+		refused(0, action)
+	}
+	// 밤에는 게이지가 줄지 않아서 기다림이 끝나도 기운이 가득하다.
+	refused(3*time.Hour, "sleep")
+	got := decodeOK[state](t, care(3*time.Hour, `{"action":"hug"}`))
+	for action, wait := range got.WaitSeconds {
+		if wait != 0 {
+			t.Errorf("%s가 %d초를 기다리게 합니다", action, wait)
+		}
+	}
+	var counts string
+	if err := a.DB.QueryRow(ctx, `select string_agg(action || n, ' ' order by action) from (select action, count(*) n from pet_cares where to_user_id = $1 group by action) cares`, owner.ID).Scan(&counts); err != nil {
+		t.Fatal(err)
+	}
+	if counts != "feed1 hug6 sleep1" {
+		t.Fatalf("말로만 답한 것은 통계에 세지 않아야 합니다: %s", counts)
+	}
+	if got := decodeOK[state](t, care(10*time.Hour, `{"action":"walk"}`)); got.WaitSeconds["walk"] == 0 {
+		t.Fatalf("기분이 빠진 뒤에는 산책을 가고 기다려야 합니다: %+v", got)
+	}
+}
+
 func TestPetActionsHaveMessages(t *testing.T) {
 	for action := range petActions {
 		if petBusyMessages[action] == "" {
 			t.Errorf("%s의 쿨다운 안내가 없습니다", action)
+		}
+		if hasWait, hasMessage := petActions[action] > 0, petFullMessages[action] != ""; hasWait != hasMessage {
+			t.Errorf("%s는 기다림이 있으면(%v) 가득 찼을 때 할 말도 있어야 합니다", action, hasWait)
 		}
 		if _, isHappy := petHappyWeights[action]; !isHappy && action != "feed" && action != "snack" && action != "sleep" {
 			t.Errorf("%s가 어느 게이지에도 들어가지 않습니다", action)

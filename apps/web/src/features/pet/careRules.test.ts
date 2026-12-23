@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TPetAction } from "./api";
 import { gainOf, suggestCare, waitTextOf } from "./careRules";
+import { ACTIONS } from "./components/CarePanel";
 
 const noWait = () => 0;
 const waiting =
@@ -45,5 +47,22 @@ describe("suggestCare", () => {
     expect(suggestCare({ fullness: 40, energy: 80, happiness: 80 }, waiting("feed"))).toBe("snack");
     expect(suggestCare({ fullness: 40, energy: 30, happiness: 80 }, waiting("sleep"))).toBe("feed");
     expect(suggestCare({ fullness: 80, energy: 30, happiness: 80 }, waiting("sleep"))).toBeUndefined();
+  });
+});
+
+// 화면이 먼저 막고, 화면의 게이지가 늦었으면 서버가 같은 말로 막는다.
+describe("서버와 같은 말", () => {
+  const source = readFileSync(new URL("../../../../../server/internal/pet/pets.go", import.meta.url), "utf8");
+  const mapOf = (name: string) => {
+    const [, body = ""] = new RegExp(`var ${name} = map\\[string\\]string\\{([\\s\\S]*?)\\n\\}`).exec(source) ?? [];
+    return Object.fromEntries([...body.matchAll(/"(\w+)":\s*"([^"]+)"/g)].map(([, key, value]) => [key, value]));
+  };
+
+  it("기다리는 중", () => {
+    expect(mapOf("petBusyMessages")).toEqual(Object.fromEntries(ACTIONS.map(({ action, busy }) => [action, busy])));
+  });
+
+  it("이미 가득 참", () => {
+    expect(mapOf("petFullMessages")).toEqual(Object.fromEntries(ACTIONS.flatMap(({ action, full }) => (full ? [[action, full]] : []))));
   });
 });
