@@ -102,7 +102,7 @@ export const Room = ({
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
       <div
         inert={isFull}
-        className={cx("pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto", chrome)}
+        className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto", chrome)}
       >
         {topBar}
       </div>

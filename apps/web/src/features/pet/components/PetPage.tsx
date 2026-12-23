@@ -222,7 +222,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               aria-selected={view === value}
               onClick={() => askDiscard(() => switchView(value))}
               className={cx(
-                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem]",
+                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem] @max-[19.25rem]:px-2",
                 TAP_AREA_Y,
                 value === "partner" ? "min-w-0" : "shrink-0",
                 view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/60",
@@ -1283,9 +1283,9 @@ const StatusCard = ({
       {level !== undefined && (
         <>
           <span className="flex items-center gap-0.5">
-            <AffectionIcon className="size-7 shrink-0" />
+            {/* 글자를 크게 하거나 화면이 좁으면 옆의 상대 이름이 사라져서 그림부터 뺀다. */}
+            <AffectionIcon className="size-7 shrink-0 @max-[19.25rem]:hidden" />
             <span className="tabular-nums">Lv.{level}</span>
-            {isFever && <span className="ml-0.5 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
           </span>
           <span className="h-4 w-px shrink-0 bg-[#2d2b28]/15" aria-hidden />
         </>
@@ -1295,9 +1295,11 @@ const StatusCard = ({
         <span className="tabular-nums">{yarn}</span>
       </span>
       {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
+      {/* 레벨 옆에 두면 좁은 화면에서 상대 이름이 밀려 사라져서, 자리를 차지하지 않게 모서리에 겹친다. */}
+      {isFever && <span className="absolute -top-2 left-3 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
     </>
   );
-  const className = "relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur";
+  const className = "relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur @max-[19.25rem]:pl-3";
   if (level === undefined) return <p className={className} aria-label={`내 실타래 ${yarn}개`}>{rows}</p>;
   return (
     <button
