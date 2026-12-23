@@ -99,6 +99,9 @@ func remindedDay(f scheduleFields, at time.Time) core.Day {
 // reminderBody는 "10분 뒤 · 크리스마스 저녁"처럼 언제인지를 앞에 쓴다.
 func reminderBody(f scheduleFields) string {
 	if f.StartTime == nil || f.RemindMinutes == nil {
+		if f.RemindMinutes != nil && *f.RemindMinutes > 0 {
+			return "내일 · " + f.Title
+		}
 		return "오늘 · " + f.Title
 	}
 	when := "지금"

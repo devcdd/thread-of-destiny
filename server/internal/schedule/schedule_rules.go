@@ -36,7 +36,7 @@ type scheduleInput struct {
 	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
 	Together bool `json:"together"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
-	// 종일 일정은 그날 0시를 기준으로 0에서 -1439까지 받아서, 음수면 그만큼 늦은 그날의 시각에 알린다(-540은 오전 9시).
+	// 종일 일정은 그날 0시를 기준으로 1440에서 -1439까지 받는다. 음수면 그만큼 늦은 그날의 시각이고(-540은 오전 9시), 양수면 하루 전의 시각이다(900은 하루 전 오전 9시).
 	RemindMinutes *int `json:"remindMinutes"`
 	// 반복 규칙. null이면 한 번뿐인 일정이다.
 	Repeat *repeatInput `json:"repeat"`
@@ -57,7 +57,7 @@ type scheduleFields struct {
 	Places     []SchedulePlace
 	Memo       string
 	Together   bool
-	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하로 그날 안의 시각을 뜻한다.
+	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하면 그날 안의 시각을 뜻한다.
 	RemindMinutes *int
 	// nil이면 한 번뿐인 일정이다. 반복하면 StartsOn과 EndsOn은 첫 회차의 날짜다.
 	Repeat *repeatRule
@@ -172,8 +172,8 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 
 	if in.RemindMinutes != nil {
 		switch {
-		case start == nil && (*in.RemindMinutes > 0 || *in.RemindMinutes <= -24*60):
-			return f, errors.New("종일 일정은 그날 안의 시각에만 알릴 수 있어요")
+		case start == nil && (*in.RemindMinutes > 24*60 || *in.RemindMinutes <= -24*60):
+			return f, errors.New("종일 일정은 그날이나 하루 전에만 알릴 수 있어요")
 		case start != nil && !slices.Contains(timedRemindMinutes, *in.RemindMinutes):
 			return f, errors.New("알림 시각을 다시 골라 주세요")
 		}

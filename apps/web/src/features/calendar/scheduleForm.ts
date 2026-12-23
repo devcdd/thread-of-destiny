@@ -5,6 +5,7 @@ import type { ISchedule, ISchedulePlace, IScheduleInput } from "./api";
 export const PLACES_MAX = 10;
 export const PLACE_LABEL_MAX = 100;
 
+const DAY_MINUTES = 24 * 60;
 const minutesOf = (clock: string) => {
   const [h = 0, m = 0] = clock.split(":").map(Number);
   return h * 60 + m;
@@ -24,7 +25,7 @@ export const weekdaysWith = (weekdays: number[], startsOn: string) =>
 export const moveStartTime = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
   if (!next || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return { startTime: next };
   const end = minutesOf(next) + minutesOf(form.endTime) - minutesOf(form.startTime);
-  return { startTime: next, endTime: end > minutesOf(next) && end < 24 * 60 ? clockOf(end) : "" };
+  return { startTime: next, endTime: end > minutesOf(next) && end < DAY_MINUTES ? clockOf(end) : "" };
 };
 
 /**
@@ -69,6 +70,20 @@ export const stoppedToday = (input: IScheduleInput, today: string): IScheduleInp
   ...input,
   repeat: input.repeat && { ...input.repeat, until: addDays(today, -1) },
 });
+
+/** 종일 일정을 언제 알릴지. 시작하는 날이나 그 전날의 시각("HH:MM")이다 */
+export interface IAllDayRemind {
+  isDayBefore: boolean;
+  clock: string;
+}
+
+/** 종일 일정의 remindMinutes(시작하는 날 0시보다 몇 분 먼저. 0 이하면 그날 안의 시각)를 고르는 칸의 값으로 바꾼다 */
+export const allDayRemindOf = (remindMinutes: number): IAllDayRemind => {
+  const isDayBefore = remindMinutes > 0;
+  return { isDayBefore, clock: clockOf((isDayBefore ? DAY_MINUTES : 0) - remindMinutes) };
+};
+
+export const allDayRemindMinutes = ({ isDayBefore, clock }: IAllDayRemind) => (isDayBefore ? DAY_MINUTES : 0) - minutesOf(clock);
 
 /** 날짜와 시각이 앞뒤가 맞지 않으면 그 이유. 서버 cleanSchedule과 같은 규칙이라, 등록 버튼을 막고 시각 칸 아래에 보여 준다 */
 export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">, isAllDay: boolean) => {

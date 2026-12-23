@@ -137,6 +137,13 @@ func TestNextRemindAt(t *testing.T) {
 	if got := daily.nextRemindAt(at("2026-12-25 09:00")); got == nil || !got.Equal(at("2026-12-26 09:00")) {
 		t.Errorf("오늘 알림이 갔으면 내일이다: %v", got)
 	}
+	yearly := mustSchedule(t, scheduleInput{Title: "제사", StartsOn: "2026-12-24", RemindMinutes: new(15 * 60), Repeat: &repeatInput{Unit: repeatYear}})
+	if got := yearly.nextRemindAt(at("2026-12-23 09:00")); got == nil || !got.Equal(at("2027-12-23 09:00")) {
+		t.Errorf("하루 전에 알리는 종일 반복 일정: %v", got)
+	}
+	if day := remindedDay(yearly, at("2027-12-23 09:00")); core.FormatDay(day) != "2027-12-24" {
+		t.Errorf("하루 전에 알린 종일 일정의 날: %s", core.FormatDay(day))
+	}
 	if day := remindedDay(daily, at("2026-12-25 09:00")); core.FormatDay(day) != "2026-12-25" {
 		t.Errorf("알림이 간 회차의 날: %s", core.FormatDay(day))
 	}

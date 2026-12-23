@@ -4,6 +4,8 @@ import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeat
 import { inkOf } from "@/shared/lib/colors";
 import { formatClock, formatDayLabel, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
+  allDayRemindMinutes,
+  allDayRemindOf,
   canStopRepeat,
   dayAfterSave,
   defaultUntilOf,
@@ -87,7 +89,7 @@ const lossPromptOf = (lost: string[], form: IScheduleInput, today: string) => {
   };
 };
 
-// 서버의 timedRemindMinutes와 맞춘다. 종일 일정은 선택지 대신 그날 알릴 시각을 고른다.
+// 서버의 timedRemindMinutes와 맞춘다. 종일 일정은 선택지 대신 그날이나 하루 전의 시각을 고른다.
 const TIMED_REMIND_OPTIONS = [
   { minutes: 0, label: "정각에" },
   { minutes: 10, label: "10분 전" },
@@ -102,19 +104,14 @@ const ALL_DAY_REMIND_DEFAULT = -9 * 60;
 /** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다 */
 const defaultRemindOf = (isAllDay: boolean) => (isAllDay ? ALL_DAY_REMIND_DEFAULT : 0);
 
-/** 종일 일정의 remindMinutes(그날 0시보다 몇 분 먼저, 0 이하)와 "HH:MM"을 서로 바꾼다 */
-const allDayClockOf = (remindMinutes: number) => {
-  const minutes = -remindMinutes;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
-const allDayRemindOf = (clock: string) => {
-  const [h = 0, m = 0] = clock.split(":").map(Number);
-  return -(h * 60 + m);
-};
+const allDayRemindDayLabel = (isDayBefore: boolean) => (isDayBefore ? "하루 전" : "그날");
 
 const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
   if (s.remindMinutes === null) return undefined;
-  if (!s.startTime) return `그날 ${formatClock(allDayClockOf(s.remindMinutes))}에 알림`;
+  if (!s.startTime) {
+    const { isDayBefore, clock } = allDayRemindOf(s.remindMinutes);
+    return `${allDayRemindDayLabel(isDayBefore)} ${formatClock(clock)}에 알림`;
+  }
   return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
 
@@ -240,6 +237,7 @@ export const ScheduleForm = ({
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
+  const allDayRemind = allDayRemindOf(form.remindMinutes ?? ALL_DAY_REMIND_DEFAULT);
   const isFieldOpen: Record<TExtraField, boolean> = {
     repeat: form.repeat !== null,
     remind: form.remindMinutes !== null,
@@ -470,14 +468,25 @@ export const ScheduleForm = ({
         <FormField label="알림" takesFocus={touchedField === "remind"} onRemove={() => removeField("remind")}>
           <FormCard>
             {isAllDay ? (
-              <FormRow label="그날">
-                <TimeInput
-                  value={allDayClockOf(form.remindMinutes)}
-                  required
-                  aria-label="알림 시각"
-                  onChange={event => event.target.value && set({ remindMinutes: allDayRemindOf(event.target.value) })}
+              <>
+                <SelectRow
+                  label="언제"
+                  options={[
+                    { id: "same", label: allDayRemindDayLabel(false) },
+                    { id: "before", label: allDayRemindDayLabel(true) },
+                  ]}
+                  value={allDayRemind.isDayBefore ? "before" : "same"}
+                  onChange={day => set({ remindMinutes: allDayRemindMinutes({ ...allDayRemind, isDayBefore: day === "before" }) })}
                 />
-              </FormRow>
+                <FormRow label="시각">
+                  <TimeInput
+                    value={allDayRemind.clock}
+                    required
+                    aria-label="알림 시각"
+                    onChange={event => event.target.value && set({ remindMinutes: allDayRemindMinutes({ ...allDayRemind, clock: event.target.value }) })}
+                  />
+                </FormRow>
+              </>
             ) : (
               <SelectRow
                 label="언제"

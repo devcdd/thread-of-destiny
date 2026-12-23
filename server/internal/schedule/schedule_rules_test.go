@@ -167,8 +167,15 @@ func TestScheduleReminder(t *testing.T) {
 	if at := nine.remindAt(); at == nil || !at.Equal(time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("종일 일정 오전 9시 알림은 UTC 0시: %v", at)
 	}
+	dayBefore, err := cleanSchedule(scheduleInput{Title: "여행", StartsOn: "2026-12-24", RemindMinutes: new(15 * 60)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := dayBefore.remindAt(); at == nil || !at.Equal(time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("종일 일정 하루 전 오전 9시 알림은 전날 UTC 0시: %v", at)
+	}
 	for _, in := range []scheduleInput{
-		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: new(60)},
+		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: new(24*60 + 1)},
 		{Title: "a", StartsOn: "2026-12-24", RemindMinutes: new(-24 * 60)},
 		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: new(15)},
 		{Title: "a", StartsOn: "2026-12-24", StartTime: "10:00", RemindMinutes: new(-10)},
@@ -187,6 +194,9 @@ func TestScheduleReminder(t *testing.T) {
 	}
 	if got := reminderBody(allDay); got != "오늘 · 여행" {
 		t.Errorf("종일 일정: %q", got)
+	}
+	if got := reminderBody(dayBefore); got != "내일 · 여행" {
+		t.Errorf("하루 전에 알리는 종일 일정: %q", got)
 	}
 }
 

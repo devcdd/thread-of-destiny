@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleInput } from "./api";
 import {
+  allDayRemindMinutes,
+  allDayRemindOf,
   canStopRepeat,
   dayAfterSave,
   daysBetween,
@@ -85,6 +87,22 @@ describe("whenProblemOf", () => {
 
   it("끝 날이 시작 날보다 앞서면 막는다", () => {
     expect(whenProblemOf(form({ endsOn: "2026-12-23" }), true)).toBeDefined();
+  });
+});
+
+describe("allDayRemindOf", () => {
+  it("그날이나 하루 전의 시각과 remindMinutes를 서로 바꾼다", () => {
+    for (const [minutes, isDayBefore, clock] of [
+      [0, false, "00:00"],
+      [-540, false, "09:00"],
+      [-1439, false, "23:59"],
+      [1440, true, "00:00"],
+      [900, true, "09:00"],
+      [1, true, "23:59"],
+    ] as const) {
+      expect(allDayRemindOf(minutes)).toEqual({ isDayBefore, clock });
+      expect(allDayRemindMinutes({ isDayBefore, clock })).toBe(minutes);
+    }
   });
 });
 
