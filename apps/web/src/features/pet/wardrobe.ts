@@ -10,6 +10,7 @@ import {
   HAT_LABELS,
   HELD_LABELS,
   TOP_LABELS,
+  TOPS_WITHOUT_ACCENT,
   TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
@@ -177,5 +178,15 @@ const comparableOf = (value: unknown): unknown => {
   );
 };
 
+// 빠진 값은 parts.js가 그리는 기본값으로 채우고, 그림에 안 나오는 색은 뺀다.
+const drawnOf = (spec: ICharacterSpec) => ({
+  ...spec,
+  eyes: spec.eyes ?? "dot",
+  mouth: spec.mouth ?? "smile",
+  shoes: spec.shoes ?? "#ffffff",
+  top: TOPS_WITHOUT_ACCENT.has(spec.top[0]) ? spec.top.slice(0, 2) : spec.top,
+  bottom: spec.bottom[0] === "none" ? ["none"] : spec.bottom,
+});
+
 /** 두 모습이 화면에서 같은지. 외형에서 고친 것이 저장한 것과 다른지 볼 때 쓴다 */
-export const isSameLook = (a: ICharacterSpec, b: ICharacterSpec) => JSON.stringify(comparableOf(a)) === JSON.stringify(comparableOf(b));
+export const isSameLook = (a: ICharacterSpec, b: ICharacterSpec) => JSON.stringify(comparableOf(drawnOf(a))) === JSON.stringify(comparableOf(drawnOf(b)));

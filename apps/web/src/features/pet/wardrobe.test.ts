@@ -56,6 +56,14 @@ describe("wardrobe", () => {
     expect(isSameLook(spec, applyItem(spec, "shoes:red"))).toBe(false);
   });
 
+  it("저장한 적 없는 칸에서 기본값을 눌러도 고친 것으로 보지 않는다", () => {
+    const bare = { ...DEFAULT_CHARACTER, eyes: undefined, mouth: undefined, shoes: undefined, top: ["tee", "#ffffff"] as [string, string] };
+    expect(isSameLook(bare, applyItem(applyItem({ ...bare, eyes: "dot", mouth: "smile" }, "shoes:white"), "top:tee"))).toBe(true);
+    expect(isSameLook(bare, { ...bare, eyes: "wink" })).toBe(false);
+    expect(isSameLook(applyItem(bare, "bottom:none"), { ...bare, bottom: ["none", "#94495a"] })).toBe(true);
+    expect(isSameLook(applyItem(bare, "top:hoodie"), applyItem(applyItem(bare, "top:hoodie"), "accent:navy"))).toBe(false);
+  });
+
   it("옷 이름표를 찾는다", () => {
     expect(itemLabelOf("top:hoodie")).toBe("후드");
     expect(itemLabelOf("held:camera")).toBe("카메라");
