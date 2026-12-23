@@ -5,8 +5,8 @@ export type TQuestionType = "together" | "match" | "write";
 export interface IQuestionType {
   label: string;
   hint: string;
-  /** 새 질문의 빈 칸에 보일 예시 */
-  example: string;
+  /** 새 질문의 빈 칸에 흐리게 보일 예시 */
+  placeholder: string;
   kind: TQuestionKind;
   mode: TQuestionMode;
 }
@@ -16,21 +16,21 @@ export const QUESTION_TYPES: Record<TQuestionType, IQuestionType> = {
   together: {
     label: "같이 정하기",
     hint: "선택지에서 골라요. 답이 바로 보이고 언제든 바꿔요.",
-    example: "이번 주말에 뭐 먹을까?",
+    placeholder: "이번 주말에 뭐 먹을까?",
     kind: "choice",
     mode: "together",
   },
   match: {
     label: "마음 맞춰 보기",
     hint: "둘 다 고를 때까지 답을 가려요. 열린 뒤에는 못 바꿔요.",
-    example: "우리 커플템 뭐 맞출까?",
+    placeholder: "우리 커플템 뭐 맞출까?",
     kind: "choice",
     mode: "each",
   },
   write: {
     label: "글로 답하기",
     hint: "둘 다 쓸 때까지 답을 가려요. 열린 뒤에는 못 바꿔요.",
-    example: "요즘 제일 고마웠던 일은?",
+    placeholder: "요즘 제일 고마웠던 일은?",
     kind: "text",
     mode: "each",
   },

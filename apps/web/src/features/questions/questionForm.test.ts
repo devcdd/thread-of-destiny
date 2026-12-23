@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_QUESTION_FORM, parseQuestionForm } from "./questionForm";
+import { QUESTION_EXAMPLES } from "./questionExamples";
+import { EMPTY_QUESTION_FORM, formOf, parseQuestionForm } from "./questionForm";
 
 const parse = (value: unknown) => parseQuestionForm(typeof value === "string" ? value : JSON.stringify(value), EMPTY_QUESTION_FORM);
+
+describe("formOf", () => {
+  it("예시는 그대로 초안에 남겼다 읽을 수 있고, 글로 답하는 예시에도 빈 선택지가 있다", () => {
+    for (const example of QUESTION_EXAMPLES) {
+      const form = formOf(example);
+      expect(form.type).toBe(example.type);
+      expect(form.options.length).toBeGreaterThanOrEqual(2);
+      expect(parseQuestionForm(JSON.stringify(form), EMPTY_QUESTION_FORM)).toEqual(form);
+    }
+  });
+});
 
 describe("parseQuestionForm", () => {
   it("남긴 폼을 그대로 읽는다", () => {

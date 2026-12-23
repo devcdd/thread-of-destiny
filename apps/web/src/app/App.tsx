@@ -4,6 +4,7 @@ import { acceptInvite } from "@/features/onboarding/api";
 import { deleteAccount } from "@/features/account/api";
 import { devSignIn, signOut } from "@/features/auth/api";
 import { questionListQuery } from "@/features/questions/queries";
+import { questionExampleOf } from "@/features/questions/questionExamples";
 import { loadSession } from "@/shared/api/client";
 import { type IMe, type TPushKind } from "@/shared/api/types";
 import { ChangeWatcher } from "./changes";
@@ -506,7 +507,7 @@ const AppBody = () => {
       case "patch-notes":
         return <PatchNotes />;
       case "decide-new":
-        return <NewQuestion />;
+        return <NewQuestion key={route.example} example={questionExampleOf(route.example)} />;
       case "question":
         return (
           <QuestionDetail

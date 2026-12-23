@@ -9,6 +9,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { EmptyDecide } from "./EmptyDecide";
 import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
 
@@ -115,11 +116,12 @@ export const DecideList = ({
         ))}
       </div>
       {groups === undefined && <LoadState query={questionsQuery} />}
-      {groups?.length === 0 && (
-        <p className="py-16 text-center text-muted">
-          {query ? "찾는 질문이 없어요" : archived ? "보관한 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}
-        </p>
-      )}
+      {groups?.length === 0 &&
+        (query || archived ? (
+          <p className="py-16 text-center text-muted">{query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}</p>
+        ) : (
+          <EmptyDecide partnerName={partnerName} />
+        ))}
       {groups?.map((group, index) => {
         const title = groupTitleOf(group, partnerName);
         // 묶음이 다음 쪽으로 이어지면 받은 만큼만 센 수라서 더 있다고 알린다.

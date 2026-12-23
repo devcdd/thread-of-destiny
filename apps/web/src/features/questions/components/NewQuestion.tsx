@@ -1,7 +1,8 @@
 import { type SetStateAction } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { useCreateQuestionMutation } from "@/features/questions/mutations";
-import { EMPTY_QUESTION_FORM, parseQuestionForm, type IQuestionForm } from "@/features/questions/questionForm";
+import type { IQuestionExample } from "@/features/questions/questionExamples";
+import { formOf, parseQuestionForm, type IQuestionForm } from "@/features/questions/questionForm";
 import { QUESTION_TYPES } from "@/features/questions/questionTypes";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
@@ -15,16 +16,18 @@ import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Button, CheckIcon, cx, TAP_AREA } from "@/shared/ui/ui";
 import { QuestionTypePicker } from "./QuestionTypePicker";
 
-const EMPTY_FORM_JSON = JSON.stringify(EMPTY_QUESTION_FORM);
-const parseForm = (raw: string) => parseQuestionForm(raw, EMPTY_QUESTION_FORM);
-
-export const NewQuestion = () => {
-  const [title, setTitle, clearTitle] = useDraft("new-question");
+/** example을 주면 예시의 질문과 종류, 선택지를 채워서 연다 */
+export const NewQuestion = ({ example }: { example?: IQuestionExample }) => {
+  // 예시에서 고친 것이 따로 쓰던 질문을 덮지 않게 초안을 나눈다.
+  const draftKey = example ? `new-question.${example.id}` : "new-question";
+  const [title, setTitle, clearTitle] = useDraft(draftKey, example?.title);
+  const initialForm = formOf(example);
   // 제목 말고 고른 방식과 선택지도 남겨서, 앱이 새로 불러와져도 쓰던 질문이 그대로 남는다.
-  const [formJson, setFormJson, clearForm] = useDraft("new-question.form", EMPTY_FORM_JSON);
+  const [formJson, setFormJson, clearForm] = useDraft(`${draftKey}.form`, JSON.stringify(initialForm));
+  const parseForm = (raw: string) => parseQuestionForm(raw, initialForm);
   const form = parseForm(formJson);
   const { type, options, answer } = form;
-  const { kind, mode, example } = QUESTION_TYPES[type];
+  const { kind, mode, placeholder } = QUESTION_TYPES[type];
   const canAskOnly = type !== "match";
   const authorAnswers = form.authorAnswers || !canAskOnly;
   const updateForm = (patch: (form: IQuestionForm) => Partial<IQuestionForm>) =>
@@ -86,7 +89,7 @@ export const NewQuestion = () => {
             value={title}
             maxLength={100}
             enterKeyHint={kind === "choice" ? "next" : "done"}
-            placeholder={example}
+            placeholder={placeholder}
             onKeyDown={focusNextOnEnter}
             onChange={event => setTitle(event.target.value)}
             className={cx(FIELD, "h-12 font-bold")}
