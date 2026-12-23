@@ -232,6 +232,43 @@ describe("actor", () => {
     }
   });
 
+  it("걷는 범위가 좁아지면 밖에 서 있던 캐릭터가 폴짝 뛰어 안으로 들어온다", () => {
+    const wide = createWorld({ left: 0, front: 367 }).world;
+    const narrow = createWorld().world;
+    const actor = createActor({ x: 20, ground: 360 });
+    actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
+    run(actor, wide, 0.2);
+    expect(actor.ground).toBe(360);
+
+    actor.keepInside(narrow, true);
+    let highest = 0;
+    run(actor, narrow, 0.6, () => (highest = Math.max(highest, actor.lift)));
+    expect(highest).toBeGreaterThan(4);
+    expect([actor.place.x, actor.ground, actor.lift]).toEqual([60, 312, 0]);
+  });
+
+  it("의자로 뛰는 중에 범위가 좁아져도 앉을 자리에 내려앉는다", () => {
+    const wide = createWorld({ left: 0 }).world;
+    const narrow = createWorld().world;
+    const actor = createActor(START);
+    actor.jumpTo({ x: 40, ground: 303, lift: 9 }, 24, 0.5);
+    run(actor, wide, 0.2);
+    actor.keepInside(narrow, false);
+    run(actor, narrow, 0.35);
+    expect([actor.place.x, actor.ground, actor.lift]).toEqual([40, 303, 9]);
+  });
+
+  it("걷는 중에 범위가 좁아지면 가던 곳을 범위 안으로 고친다", () => {
+    const wide = createWorld({ front: 367 }).world;
+    const narrow = createWorld().world;
+    const actor = createActor(START);
+    actor.walkTo({ x: 220, ground: 360 });
+    run(actor, wide, 0.1);
+    actor.keepInside(narrow, false);
+    run(actor, narrow, 3);
+    expect(actor.ground).toBeLessThanOrEqual(312);
+  });
+
   it("돌보기를 시작하면 들려 있던 캐릭터를 바닥에 세운다", () => {
     const { world } = createWorld();
     const actor = createActor(START);

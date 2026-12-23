@@ -1,22 +1,31 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
 import { createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TActor, type TFace, type THolding } from "./actor";
-import { BED_BACK, BED_FRONT, CHAIR, HALL, PARK, PARK_SKY, PARK_TILE, PAT_HAND } from "./components/stageArt";
-import type { IHome } from "./home";
+import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK, PARK_SKY, PARK_TILE, PAT_HAND } from "./components/stageArt";
+import { FLOORS, type IHome } from "./home";
 import { drawInks, inkOfNode, type IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
 import { createMarks } from "./stageMarks";
-import { createRoom, type IView, type TSky } from "./stageRoom";
+import { createRoom, FLOOR_END, type IBackdrop, type TSky } from "./stageRoom";
+import { ART_HEIGHT, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, type IShot } from "./stageView";
+import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 canvas에 그리고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다 */
 
-const ART_WIDTH = 360;
-const ART_HEIGHT = 330;
-const CENTER_X = ART_WIDTH / 2;
 const HOME_GROUND = 296;
 /** 의자에 앉았을 때 바닥에서 뜨는 높이 */
 const CHAIR_SEAT = 25;
+
+/** canvas에서 그림 원점이 놓이는 자리와 화소 배율. 화면 크기와 자리는 그림 좌표로 잰다 */
+interface IView {
+  width: number;
+  height: number;
+  ratio: number;
+  originX: number;
+  originY: number;
+}
+
 /** night는 재우기, love는 사랑해다. 둘 다 방에서 하고, 산책과 노래는 장소를 옮긴다 */
 export type TScene = "room" | "night" | "park" | "stage" | "love";
 
@@ -64,6 +73,7 @@ export interface IStageAnchor {
   bottom: number;
   /** 들려 있거나 날고 있다. 머리 위에 자리가 없으면 이름표를 발밑에 둔다 */
   isUp: boolean;
+  zoom: number;
 }
 
 export interface IStageEvents {
@@ -102,6 +112,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const art = {
     bedBack: inkOfNode(BED_BACK, { width: 3.4, wobble: 1.4 }),
     bedFront: inkOfNode(BED_FRONT, { width: 3.4, wobble: 1.4 }),
+    bedFoot: inkOfNode(BED_FOOT, { width: 3.4, wobble: 1.4 }),
     chair: inkOfNode(CHAIR, { width: 4, wobble: 1.4 }),
     hand: inkOfNode(PAT_HAND, { width: 2.6, wobble: 0.6 }),
     hall: inkOfNode(HALL, { width: 3, wobble: 1.2 }),
@@ -110,10 +121,20 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     trees: inkOfNode(PARK.trees, { width: 3, wobble: 0.8 }),
     path: inkOfNode(PARK.path, { width: 3, wobble: 0.8 }),
     front: inkOfNode(PARK.front, { width: 3, wobble: 0.8 }),
+    near: inkOfNode(PARK.near, { width: 3, wobble: 0.8 }),
   };
 
   let view: IView = { width: 0, height: 0, ratio: 1, originX: 0, originY: 0 };
-  let zoom = 1;
+  /** canvas의 CSS 크기와 기기 화소 배율 */
+  const css = { width: 0, height: 0, ratio: 1 };
+  let backdrop: IBackdrop | undefined;
+  /** 지금 보이는 구도와 옮겨 갈 구도. 크게 보기를 열고 닫을 때만 둘이 다르다 */
+  let shot: IShot = { zoom: 1, top: 0 };
+  let nextShot = shot;
+  let glide: { from: IShot; fromPan: number; toPan: number; t: number } | undefined;
+  let isFull = false;
+  /** 크게 보기에서 캐릭터를 따라 옆으로 민 거리 */
+  const pan: ISpring = { p: 0, v: 0 };
   let input: IStageInput | undefined;
   let scene: TScene = "room";
   let time = 0;
@@ -150,26 +171,64 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (!input || view.width === 0) return;
     // 재우면 창밖도 밤이 된다.
     const sky: TSky | null | undefined = scene === "night" ? { kind: input.weather?.kind ?? "clear", night: true } : input.weather;
-    room.set(view, input.home, sky, isAnimated);
+    room.set(backdrop!, input.home, sky, isAnimated);
   };
 
-  /** nextZoom이 1보다 작으면 방을 그만큼 작게 그려서 낮은 화면에도 캐릭터 머리 위 자리를 남긴다 */
-  const resize = (cssWidth: number, cssHeight: number, nextZoom = 1) => {
-    if (cssWidth === 0 || cssHeight === 0) return;
-    const width = cssWidth / nextZoom;
-    const height = cssHeight / nextZoom;
-    const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1)) * nextZoom;
-    if (view.width === width && view.height === height && view.ratio === ratio) return;
-    zoom = nextZoom;
-    view = { width, height, ratio, originX: (width - ART_WIDTH) / 2, originY: height - ART_HEIGHT };
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    // 방 아래 양옆의 상태와 통계 버튼에 발이 가리지 않는 데까지만 걷는다.
-    const half = Math.min(width / 2 - 86, 300);
-    Object.assign(world, { left: CENTER_X - half, right: CENTER_X + half, top: 60 - view.originY });
+  const frame = () => {
+    const width = css.width / shot.zoom;
+    view = { width, height: css.height / shot.zoom, ratio: css.ratio * shot.zoom, originX: width / 2 - CENTER_X - pan.p, originY: shot.top / shot.zoom };
+  };
+
+  const panGoal = (x = actor.place.x) => {
+    if (!isFull || isStill || isAway()) return 0;
+    const reach = panReachOf(css.width, nextShot.zoom);
+    return Math.min(reach, Math.max(-reach, x - CENTER_X));
+  };
+
+  /** 크게 보기를 열고 닫을 때는 구도를 부드럽게 옮기고, 화면 크기만 바뀌면 바로 맞춘다 */
+  const resize = (width: number, height: number, target: IShot, nextIsFull: boolean) => {
+    if (width === 0 || height === 0) return;
+    const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const isSameCanvas = css.width === width && css.height === height && css.ratio === ratio;
+    if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && isFull === nextIsFull) return;
+    const isToggled = isFull !== nextIsFull;
+    Object.assign(css, { width, height, ratio });
+    nextShot = target;
+    isFull = nextIsFull;
+    if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, toPan: panGoal(), t: 0 };
+    else if (!glide) {
+      shot = target;
+      pan.p = panGoal();
+    }
+    const shots = glide ? [glide.from, target] : [target];
+    const half = Math.max(ROOM_SPAN, ...shots.map(({ zoom }) => width / zoom)) / 2;
+    backdrop = {
+      ratio: ratio * Math.max(...shots.map(({ zoom }) => zoom)),
+      box: {
+        left: CENTER_X - half,
+        right: CENTER_X + half,
+        top: -Math.max(...shots.map(({ zoom, top }) => top / zoom)),
+        bottom: isFull || glide ? FLOOR_END : ART_HEIGHT,
+      },
+    };
+    if (!isSameCanvas) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      // 떠 둔 앞 장면은 옛 크기라서 새 크기에 맞추면 늘어나 보인다.
+      iris = undefined;
+    }
+    const seen = width / target.zoom / 2;
+    const reach = isStill ? 0 : panReachOf(width, target.zoom);
+    // 평소에는 방 아래 양옆의 상태와 통계 버튼에 발이 가리지 않는 데까지만 걷는다. 크게 보면 버튼이 발보다 아래에 있어서 방 끝 가까이까지 간다.
+    const walk = Math.min(isFull ? seen + reach - 74 : seen - 86, 300);
+    const floorEnd = isFull ? (height - target.top) / target.zoom : ART_HEIGHT;
+    Object.assign(world, { left: CENTER_X - walk, right: CENTER_X + walk, front: 312 + (floorEnd - ART_HEIGHT) * 0.55, top: 60 - target.top / target.zoom });
+    actor.keepInside(world, !!glide);
+    frame();
     if (input) {
       paintRoom(false);
       draw();
+      wake();
     }
   };
 
@@ -191,10 +250,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (isSwap) takeSnapshot();
     if (!wasAway && (next === "park" || next === "stage")) before = { x: Math.min(world.right, Math.max(world.left, actor.place.x)), ground: actor.ground };
     scene = next;
+    // 장소가 바뀌면 캐릭터도 다른 자리에 서니, 앞 장면이 걷히기 전에 카메라를 그 자리로 옮겨 둔다.
+    if (isSwap && !glide) {
+      const moved = panGoal(before?.x) - pan.p;
+      Object.assign(pan, { p: pan.p + moved, v: 0 });
+      if (iris) iris.x += moved;
+    }
     if (wasAway && before) {
       actor.settle(world);
       actor.moveTo(before.x, before.ground);
       before = undefined;
+      actor.keepInside(world, false);
     }
   };
 
@@ -315,6 +381,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (input?.mate) drawActor(mate, { ...input.mate, ...EMPTY_HANDS, eyes: "smile", mouth: "open" });
     if (spec) drawActor(actor, spec);
     drawTiled(art.front, strolled * 1.25);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled(art.near, strolled * 1.6);
   };
 
   const drawHall = (spec: ICharacterSpec | undefined) => {
@@ -358,7 +425,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const drawBed = (spec: ICharacterSpec) => {
-    const sink = (1 - bed.p) * 230;
+    const sink = (1 - bed.p) * (view.height - view.originY - 100);
     ctx.save();
     ctx.translate(0, sink);
     drawInks(ctx, art.bedBack, { shade: "rgba(48, 38, 82, 0.14)" });
@@ -370,6 +437,10 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     ctx.scale(1, 1 + breath * 0.014);
     ctx.translate(-CENTER_X, -336);
     drawInks(ctx, art.bedFront, { shade: "rgba(48, 38, 82, 0.12)" });
+    ctx.restore();
+    ctx.save();
+    ctx.translate(0, sink);
+    drawInks(ctx, art.bedFoot, { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
     if (snore > 0.7) {
       const nose = toStage(actor.place, 109, 103);
@@ -385,6 +456,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const drawRoom = (spec: ICharacterSpec | undefined) => {
+    // 방이 커지는 중에 시트가 먼저 내려가면 바닥을 그려 둔 끝보다 아래가 보인다.
+    if (glide) {
+      ctx.fillStyle = FLOORS[input!.home.floor].color;
+      ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
+    }
     room.drawBack(ctx, scene === "love");
     const isBedUp = bed.p > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.
@@ -456,10 +532,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const isLying = !!spec?.collapsed;
     const middle = toStage(actor.place, 100, 110).x;
     events.onAnchor({
-      x: (middle + (high.x - middle) * 0.5 + originX) * zoom,
-      top: ((isLying ? toStage(actor.place, 100, 104).y : high.y) + originY - 4) * zoom,
-      bottom: (low + originY + 4) * zoom,
+      x: (middle + (high.x - middle) * 0.5 + originX) * shot.zoom,
+      top: ((isLying ? toStage(actor.place, 100, 104).y : high.y) + originY - 4) * shot.zoom,
+      bottom: (low + originY + 4) * shot.zoom,
       isUp: (actor.mode === "held" || actor.mode === "air") && actor.lift > 30,
+      zoom: shot.zoom,
     });
   };
 
@@ -482,7 +559,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (scene === "stage" && input?.reaction && Math.floor(time / 0.2) !== Math.floor((time - dt) / 0.2)) {
       // 노래는 화면 앞의 내가 불러서 음표가 아래에서 올라온다.
       const side = Math.random() < 0.5 ? 0.06 + Math.random() * 0.22 : 0.72 + Math.random() * 0.22;
-      marks.emit("note", side * view.width - view.originX, 330, { vy: -170 - Math.random() * 60, size: 0.9 + Math.random() * 0.6, life: 2.2 });
+      marks.emit("note", side * view.width - view.originX, view.height - view.originY, { vy: -170 - Math.random() * 60, size: 0.9 + Math.random() * 0.6, life: 2.2 });
     }
     if (isSleeping && bed.p > 0.8 && sleepLeft > 0.6) {
       snore += dt;
@@ -493,6 +570,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     }
     room.update(dt, world);
     marks.update(dt);
+    if (glide) {
+      glide.t += (dt * 1000) / FULL_VIEW_MS;
+      const k = glideAt(glide.t);
+      shot = mixShot(glide.from, nextShot, k);
+      Object.assign(pan, { p: glide.fromPan + (glide.toPan - glide.fromPan) * k, v: 0 });
+      if (glide.t >= 1) {
+        glide = undefined;
+        actor.keepInside(world, true);
+      }
+    } else if (!actor.isGrabbed) springTo(pan, panGoal(), 0.5, 1, dt);
+    frame();
     if (iris) {
       iris.t += dt / 0.55;
       if (iris.t >= 1) iris = undefined;
@@ -500,7 +588,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const isQuick = () =>
-    actor.mode !== "free" || !!actor.act || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
+    actor.mode !== "free" || !!actor.act || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -537,7 +625,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
 
   let pointer: { id: number; startX: number; startY: number; onActor: boolean } | undefined;
   let secondId: number | undefined;
-  const local = (x: number, y: number) => ({ x: x / zoom - view.originX, y: y / zoom - view.originY });
+  const local = (x: number, y: number) => ({ x: x / shot.zoom - view.originX, y: y / shot.zoom - view.originY });
   const canPlay = () => !!input?.spec && !isAway() && (!input.reaction || ACT_OF[input.reaction.action] === "pat" || ACT_OF[input.reaction.action] === "hug" || ACT_OF[input.reaction.action] === "love");
 
   return {

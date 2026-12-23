@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent,
 import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } from "@/features/pet/petStage";
+import { ART_HEIGHT, fullShot, restShot } from "@/features/pet/stageView";
 import { CharacterPlaceholder } from "./Character";
 
 const PLAY_LINE_MS = 1700;
@@ -26,6 +27,7 @@ export const PetStage = ({
   onRub,
   bubble,
   nameTag,
+  isFull = false,
   ...input
 }: IStageInput & {
   label: string;
@@ -35,32 +37,36 @@ export const PetStage = ({
   /** 없으면 말풍선을 숨긴다. 들리거나 던져졌을 때 하는 말은 여기서 따로 띄운다 */
   bubble?: string;
   nameTag?: ReactNode;
+  /** 크게 보기. 방을 당겨서 캐릭터를 키운다 */
+  isFull?: boolean;
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const restRef = useRef<HTMLDivElement>(null);
   const limitRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const nameTagRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
-  const handlers = useRef({ onTap, onRub });
+  const measureRef = useRef<() => void>(undefined);
+  const handlers = useRef({ onTap, onRub, isFull });
   const [playLine, setPlayLine] = useState<{ text: string }>();
   const [zoom, setZoom] = useState(1);
   const isActive = useIsScreenActive();
 
   useLayoutEffect(() => {
-    handlers.current = { onTap, onRub };
+    handlers.current = { onTap, onRub, isFull };
   });
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const hud = hudRef.current!;
-    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0, zoom: 1, isTight: false };
+    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0, isTight: false };
     let last: IStageAnchor | undefined;
 
     const place = (anchor: IStageAnchor) => {
       last = anchor;
-      const { width, height, limit, hudHeight, bubbleWidth, zoom, isTight } = size;
+      const { width, height, limit, hudHeight, bubbleWidth, isTight } = size;
       const isBelow = anchor.isUp && anchor.top - hudHeight < limit;
       // 방이 낮으면 이름표가 얼굴을 덮어서 발밑으로 내리고, 말풍선만 머리 위에 둔다.
       const tagDrop = isTight && !isBelow && nameTagRef.current ? NAME_TAG_SPACE : 0;
@@ -73,7 +79,7 @@ export const PetStage = ({
         const shift = Math.min(Math.max(anchor.x, half), Math.max(half, width - half)) - anchor.x;
         bubbleRef.current.style.transform = `translateX(${shift.toFixed(1)}px)`;
       }
-      if (buttonRef.current) buttonRef.current.style.transform = `translate(${anchor.x.toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${zoom.toFixed(3)})`;
+      if (buttonRef.current) buttonRef.current.style.transform = `translate(${anchor.x.toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${anchor.zoom.toFixed(3)})`;
     };
 
     const stage = createPetStage(
@@ -92,16 +98,22 @@ export const PetStage = ({
     const measure = () => {
       size.width = canvas.clientWidth;
       size.height = canvas.clientHeight;
-      size.limit = limitRef.current!.offsetHeight;
       size.hudHeight = (hud.firstElementChild as HTMLElement).offsetHeight;
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
-      const headroom = size.height - size.limit - BUBBLE_HEIGHT;
-      size.zoom = Math.min(1, Math.max(MIN_ZOOM, headroom / STANDING_HEIGHT));
-      size.isTight = headroom - STANDING_HEIGHT * size.zoom < NAME_TAG_SPACE / 3;
-      stage.resize(size.width, size.height, size.zoom);
-      setZoom(size.zoom);
+      const { isFull } = handlers.current;
+      const buttonsEnd = limitRef.current!.offsetHeight;
+      // 크게 보는 동안에는 위 버튼 줄이 사라져서 노치 바로 아래까지 쓴다.
+      size.limit = isFull ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
+      // 크게 보기로 canvas가 커져도 평소 구도는 평소 방 높이로 정한다.
+      const restHeight = restRef.current!.offsetHeight;
+      const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
+      const shot = isFull ? fullShot(size.width, size.height, restZoom) : restShot(restHeight, restZoom);
+      size.isTight = shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom - size.limit - BUBBLE_HEIGHT < NAME_TAG_SPACE / 3;
+      stage.resize(size.width, size.height, shot, isFull);
+      setZoom(restZoom);
       if (last) place(last);
     };
+    measureRef.current = measure;
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(canvas);
@@ -112,6 +124,8 @@ export const PetStage = ({
       stageRef.current = undefined;
     };
   }, []);
+
+  useLayoutEffect(() => measureRef.current?.(), [isFull]);
 
   useLayoutEffect(() => stageRef.current?.set(input));
 
@@ -145,8 +159,9 @@ export const PetStage = ({
         onPointerUp={event => stageRef.current?.pointerUp(event.pointerId, performance.now())}
         onPointerCancel={event => stageRef.current?.pointerUp(event.pointerId, performance.now(), true)}
       />
+      <div ref={restRef} className="pointer-events-none invisible absolute top-0 left-0 h-(--room)" aria-hidden />
       {/* 방 위쪽 버튼 줄이 끝나는 높이. 말풍선이 이 아래에서 멈춘다. */}
-      <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 h-[calc(max(0.75rem,env(safe-area-inset-top))+2.9rem)]" aria-hidden />
+      <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 box-content h-[2.9rem] pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
       {!input.spec && (
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: 30 * zoom }}>
           <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * zoom)} />

@@ -1043,6 +1043,17 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       speed = 0;
       if (lift !== 0) jumpTo({ x, ground, lift: 0 }, 10, 0.28);
     },
+    /** 걷는 범위가 바뀌어서 그 밖에 서 있게 되면 안으로 폴짝 들어온다. isSoft가 아니면 바로 옮긴다 */
+    keepInside(world: IWorld, isSoft: boolean) {
+      if (mode !== "free" || isSeated) return;
+      const inside = (at: { x: number; ground: number }) => ({ x: clamp(at.x, world.left, world.right), ground: clamp(at.ground, world.back, world.front) });
+      if (goal) Object.assign(goal, inside(goal));
+      // 의자로 뛰는 중이면 내려앉을 자리를 옮기지 않는다.
+      if (jump) return void (jump.lift === 0 && Object.assign(jump, inside(jump)));
+      const next = inside({ x, ground });
+      if (isSoft && Math.hypot(next.x - x, next.ground - ground) > 4) jumpTo({ ...next, lift: 0 }, 12, 0.4);
+      else ({ x, ground } = next);
+    },
     moveTo(nextX: number, nextGround: number, nextLift = 0) {
       x = nextX;
       ground = nextGround;

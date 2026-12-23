@@ -8,13 +8,10 @@ import { boxOf, drawInks, inkOfNode, inkOfSvg, pathOf, type IBox, type IInk } fr
 /** 창밖에 보일 하늘 */
 export type TSky = Pick<IWeather, "kind" | "night">;
 
-/** canvas에서 방 그림(360 x 330)의 원점이 놓이는 자리와 화소 배율 */
-export interface IView {
-  width: number;
-  height: number;
+/** 벽과 바닥을 그려 둘 범위와 화소 배율. 범위는 방 그림(360 x 330) 좌표다 */
+export interface IBackdrop {
+  box: IBox;
   ratio: number;
-  originX: number;
-  originY: number;
 }
 
 interface ISprite {
@@ -27,6 +24,10 @@ interface ISprite {
 
 const ROOM_WIDTH = 3;
 const FURNITURE_SHADE = "rgba(48, 38, 82, 0.12)";
+/** 벽을 그려 두는 끝. 그 아래는 바닥이 덮는다 */
+const WALL_END = 232;
+/** 바닥을 그려 두는 끝. 크게 보기에서 보이는 데보다 조금 더 그려서 시트보다 방이 먼저 움직여도 끝이 보이지 않는다 */
+export const FLOOR_END = 490;
 
 /** 움직이지 않는 그림은 한 번만 그려 두고 옮겨 찍는다 */
 const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void): ISprite => {
@@ -57,6 +58,8 @@ interface IMovingPart {
 interface IItem {
   name: string;
   layer: TLayer;
+  /** 움직이지 않는 부분의 선. 화면 배율이 바뀌면 이것으로 sprite를 다시 굽는다 */
+  still: IInk[];
   sprite: ISprite;
   moving: IMovingPart[];
   box: IBox;
@@ -241,6 +244,8 @@ const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
   sofa: { x: 274, ground: 303, seat: 4, faces: -1 },
 };
 
+const bakeItem = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number) => bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE }));
+
 const buildItem = (name: string, ratio: number): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
   const node = furnitureArtOf(name);
@@ -256,7 +261,8 @@ const buildItem = (name: string, ratio: number): IItem | undefined => {
   return {
     name,
     layer: ZONE_LAYERS[zone],
-    sprite: bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE })),
+    still,
+    sprite: bakeItem({ box, still }, ratio),
     moving: parts.map(part => {
       const own = inks.filter(ink => ink.part === part);
       return { part, inks: own, box: boxOf(own) };
@@ -293,18 +299,25 @@ const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
   [150, 30, 0.6],
   [-30, 110, 0.8],
   [392, 96, 0.8],
+  [96, -34, 0.8],
+  [286, -28, 1],
+  [196, -62, 0.7],
+  [40, -92, 0.9],
+  [330, -96, 0.7],
 ];
 
 export type TRoomSpot = { kind: "item"; name: string } | { kind: "window" };
 
 export const createRoom = () => {
-  let view: IView | undefined;
+  let backdrop: IBackdrop | undefined;
   let home: IHome | undefined;
   let weather: TSky | null | undefined;
   let isNight = false;
   let items: IItem[] = [];
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
+  let back: IInk[] = [];
+  let ground: IInk[] = [];
   let frame: IInk[] = [];
   let sky: IInk[] = [];
   let falling: "rain" | "snow" | undefined;
@@ -313,17 +326,17 @@ export const createRoom = () => {
   /** 벽지나 바닥을 바꾸면 앞 그림을 위에 겹쳐 흐려지게 한다 */
   let fading: { wall?: ISprite; floor?: ISprite; left: number } | undefined;
 
-  const wholeBox = (v: IView): IBox => ({ left: -v.originX, top: -v.originY, right: v.width - v.originX, bottom: v.height - v.originY });
-
-  const paintWalls = (v: IView, next: IHome) => {
-    const box = wholeBox(v);
+  const readWalls = (next: IHome) => {
     const node = skyOf(isNight, weather?.kind);
     sky = inkOfNode(node.scenery, { width: ROOM_WIDTH, wobble: 0.8 });
     falling = node.falling;
     frame = inkOfNode(createElement(WindowFrame, { curtain: CURTAINS[next.curtain].color }), { width: ROOM_WIDTH, seed: 7, wobble: 1.4 });
-    const back = [...inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }), ...inkOfNode(createElement(WindowGlass, { sky: node }), { width: ROOM_WIDTH, wobble: 0 })];
-    const ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
-    wall = bake(box, v.ratio, ctx => {
+    back = [...inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }), ...inkOfNode(createElement(WindowGlass, { sky: node }), { width: ROOM_WIDTH, wobble: 0 })];
+    ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: FLOOR_END, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
+  };
+
+  const paintWalls = ({ box, ratio }: IBackdrop) => {
+    wall = bake({ ...box, bottom: WALL_END }, ratio, ctx => {
       drawInks(ctx, back);
       // 천장 쪽이 살짝 어두워야 방이 깊어 보인다.
       const depth = ctx.createLinearGradient(0, box.top, 0, 200);
@@ -332,7 +345,7 @@ export const createRoom = () => {
       ctx.fillStyle = depth;
       ctx.fillRect(box.left, box.top, box.right - box.left, 210 - box.top);
     });
-    floor = bake({ ...box, top: 196 }, v.ratio, ctx => {
+    floor = bake({ ...box, top: 196 }, ratio, ctx => {
       drawInks(ctx, ground);
       const depth = ctx.createLinearGradient(0, 206, 0, 330);
       depth.addColorStop(0, "rgba(72, 44, 40, 0.13)");
@@ -465,8 +478,8 @@ export const createRoom = () => {
       return items.some(item => MUSIC.has(item.name) && item.playing > 0);
     },
     /** 방이나 날씨, 화면 크기가 바뀌면 다시 그려 둔다. 새로 놓은 가구는 위에서 떨어진다 */
-    set(nextView: IView, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
-      const isSameView = !!view && view.width === nextView.width && view.height === nextView.height && view.ratio === nextView.ratio;
+    set(next: IBackdrop, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
+      const isSameView = !!backdrop && backdrop.ratio === next.ratio && (["left", "top", "right", "bottom"] as const).every(side => backdrop!.box[side] === next.box[side]);
       const isSameWeather = weather?.kind === nextWeather?.kind && isNight === !!nextWeather?.night;
       const isSameRoom = !!home && isSameHome(home, nextHome);
       if (isSameView && isSameWeather && isSameRoom) return;
@@ -478,15 +491,15 @@ export const createRoom = () => {
       }
       weather = nextWeather;
       isNight = !!nextWeather?.night;
-      if (!isSameView || !isSameWeather || hasNewWalls) paintWalls(nextView, nextHome);
+      if (!isSameWeather || hasNewWalls) readWalls(nextHome);
+      if (!isSameView || !isSameWeather || hasNewWalls) paintWalls(next);
       const kept = new Map(items.map(item => [item.name, item]));
       items = inDrawOrder(nextHome.furniture).flatMap(name => {
         const old = kept.get(name);
-        if (old && isSameView) return [old];
-        const item = buildItem(name, nextView.ratio);
+        if (old) return [isSameView ? old : Object.assign(old, { sprite: bakeItem(old, next.ratio) })];
+        const item = buildItem(name, next.ratio);
         if (!item) return [];
-        if (old) Object.assign(item, { isLit: old.isLit, playing: old.playing });
-        else if (isAnimated && before) {
+        if (isAnimated && before) {
           if (item.isHung) {
             item.swing.v = 3.4;
             item.squash.p = -0.5;
@@ -494,7 +507,7 @@ export const createRoom = () => {
         }
         return [item];
       });
-      view = nextView;
+      backdrop = next;
       home = nextHome;
     },
     update(dt: number, world: IWorld) {

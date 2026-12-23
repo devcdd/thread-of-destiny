@@ -23,13 +23,18 @@ import {
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { Character } from "./Character";
 import { EarnPointsHint } from "./EarnPointsHint";
-import { IconTab } from "./IconTab";
+import { CategoryBar, type ICategory } from "./CategoryBar";
 import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon } from "./PetIcons";
 import { colorItemId, itemId, itemLabelOf, NEW_GLASSES_COLOR, type TColorSlot, type TSlot } from "@/features/pet/wardrobe";
 
-const TABS = ["머리", "모자", "안경", "옷", "손", "얼굴"] as const;
-type TTab = (typeof TABS)[number];
-const TAB_ICONS: Record<TTab, (props: { className?: string }) => ReactNode> = { 머리: HairIcon, 모자: CapIcon, 안경: GlassesIcon, 옷: ShirtIcon, 손: HandIcon, 얼굴: FaceIcon };
+const TABS: ICategory[] = [
+  { label: "머리", icon: HairIcon },
+  { label: "모자", icon: CapIcon },
+  { label: "안경", icon: GlassesIcon },
+  { label: "옷", icon: ShirtIcon },
+  { label: "손", icon: HandIcon },
+  { label: "얼굴", icon: FaceIcon },
+];
 
 // 리본이나 줄무늬처럼 두 번째 색이 필요한 파츠로 바꿨는데 아직 색을 고르지 않았으면 이 색으로 그린다.
 const DEFAULT_ACCENT = "#e8695a";
@@ -53,7 +58,7 @@ export const CharacterEditor = ({
   /** 잠긴 색을 실타래로 연다. 없으면 잠긴 색을 누를 수 없다. onUnlock은 열었으면 true */
   unlock?: { points: number; priceOf: (id: string) => number; onUnlock: (id: string) => Promise<boolean> };
 }) => {
-  const [tab, setTab] = useState<TTab>("머리");
+  const [tab, setTab] = useState("머리");
   const set = (patch: Partial<ICharacterSpec>) => onChange({ ...spec, ...patch });
   const lockedIn = (slot: TSlot) => (name: string) => !canWear(itemId(slot, name));
   const [unlocking, setUnlocking] = useState<{ id: string; color: string; pick: () => void }>();
@@ -110,16 +115,7 @@ export const CharacterEditor = ({
 
   return (
     <>
-      <div role="tablist" aria-label="외형 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
-        {TABS.map(name => {
-          const Icon = TAB_ICONS[name];
-          return (
-            <IconTab key={name} label={name} isOn={tab === name} onClick={() => setTab(name)}>
-              <Icon className="size-7" />
-            </IconTab>
-          );
-        })}
-      </div>
+      <CategoryBar label="외형 분류" items={TABS} value={tab} onChange={setTab} />
       <div className="mt-2 min-h-56">
         {tab === "머리" && (
           <>

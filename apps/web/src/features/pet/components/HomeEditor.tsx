@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { cx } from "@/shared/ui/ui";
 import { applyHomeItem, FURNITURE_TAB_ZONES, FURNITURE_ZONES, HOME_LABELS, OBJET_TAB_ZONES, ZONE_LABELS, type IHome, type TFurnitureZone, type THomeSlot } from "@/features/pet/home";
-import { IconTab } from "./IconTab";
+import { CategoryBar } from "./CategoryBar";
 import { CurtainIcon, FloorIcon, LampIcon, RollerIcon, VaseIcon } from "./PetIcons";
 import { Scenery } from "./Scenery";
 
@@ -49,13 +49,7 @@ export const HomeEditor = ({ home, onChange, canUse }: { home: IHome; onChange: 
 
   return (
     <>
-      <div role="tablist" aria-label="집 꾸미기 분류" className="flex gap-1 rounded-2xl bg-paper p-1">
-        {TABS.map(({ label, icon: Icon }) => (
-          <IconTab key={label} label={label} isOn={tab === label} onClick={() => setTab(label)}>
-            <Icon className="size-7" />
-          </IconTab>
-        ))}
-      </div>
+      <CategoryBar label="집 꾸미기 분류" items={TABS} value={tab} onChange={setTab} />
       <div className="mt-2 min-h-56">
         {fields.length === 0 && <p className="py-16 text-center text-[0.85rem] text-muted">아직 가진 것이 없어요</p>}
         {current.hint && fields.length > 0 && <p className="mb-2 px-0.5 text-[0.8rem] text-muted">{current.hint}</p>}

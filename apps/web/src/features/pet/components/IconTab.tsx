@@ -5,7 +5,7 @@ import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
  * 손그림 아이콘 아래에 짧은 이름을 단 탭 버튼. 꾸미기와 상점, 게임 화면 모드 탭이 같이 쓴다.
  * isCompact면 이름을 접어 탭 높이를 줄인다. 이름은 화면에서만 감추고 읽어 주는 이름으로는 남긴다
  */
-export const IconTab = ({ label, isOn, isCompact = false, onClick, children }: { label: string; isOn: boolean; isCompact?: boolean; onClick: () => void; children: ReactNode }) => (
+export const IconTab = ({ label, isOn, isCompact = false, onClick, className, children }: { label: string; isOn: boolean; isCompact?: boolean; onClick: () => void; className?: string; children: ReactNode }) => (
   <button
     type="button"
     role="tab"
@@ -17,6 +17,7 @@ export const IconTab = ({ label, isOn, isCompact = false, onClick, children }: {
       // 모드 탭은 패널을 내리면 아이콘만 남아 낮아진다.
       TAP_AREA_Y,
       isOn ? "bg-card font-bold shadow-sm" : "text-muted opacity-70",
+      className,
     )}
   >
     {children}

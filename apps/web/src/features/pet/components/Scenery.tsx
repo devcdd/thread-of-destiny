@@ -73,30 +73,38 @@ const ZONE_CROPS: Record<TFurnitureZone, readonly [number, number, number, numbe
 const WIDE = new Set(["garland", "lights"]);
 const cropOf = (name: string) => (WIDE.has(name) ? undefined : ZONE_CROPS[FURNITURE_ZONES[name]!]);
 
+/** 가로줄이 놓이는 깊이. 앞으로 올수록 간격이 넓어진다. 방 그림판은 다섯째 줄 언저리에서 끝나고 그 뒤는 크게 보기에서만 보인다 */
+const FLOOR_ROWS: Record<TFloorMaterial, number[]> = {
+  carpet: [14, 34, 58, 86, 116, 150, 188, 230, 276],
+  tile: [14, 32, 55, 84, 118, 160, 210, 268],
+  sheet: [44, 128, 236],
+  plank: [16, 36, 61, 92, 134, 186, 248, 320],
+};
+
 /** 바닥 재질마다 다른 선. 방 안쪽으로 갈수록 좁아지게 그어서 바닥이 누워 보인다 */
-const floorLinesOf = (material: TFloorMaterial, y: number) => {
+const floorLinesOf = (material: TFloorMaterial, y: number, depth: number) => {
+  const last = FLOOR_ROWS[material].findIndex(dy => dy >= depth);
+  const ends = last < 0 ? FLOOR_ROWS[material] : FLOOR_ROWS[material].slice(0, last + 1);
   const at = (x: number, dy: number) => `${(180 + (x - 180) * (1 + dy / 250)).toFixed(1)} ${y + dy}`;
   const across = (dy: number) => `M${LEFT} ${y + dy} L${RIGHT} ${y + dy}`;
   if (material === "carpet")
-    return [14, 34, 58, 86, 116]
+    return ends
       .flatMap((dy, row) => range(Math.floor(LEFT / 34), Math.ceil(RIGHT / 34)).map(col => `M${at(col * 34 + (row % 2) * 17 + (Math.abs(col * 7 + row * 5) % 9), dy)} l3 -5 l3 5`))
       .join(" ");
   if (material === "tile" || material === "sheet") {
     const gap = material === "tile" ? 46 : 124;
-    const seams = range(Math.floor((LEFT - 180) / gap), Math.ceil((RIGHT - 180) / gap)).map(col => `M${at(180 + col * gap, 2)} L${at(180 + col * gap, 134)}`);
-    return [...(material === "tile" ? [14, 32, 55, 84, 118] : [44]).map(across), ...seams].join(" ");
+    const seams = range(Math.floor((LEFT - 180) / gap), Math.ceil((RIGHT - 180) / gap)).map(col => `M${at(180 + col * gap, 2)} L${at(180 + col * gap, depth)}`);
+    return [...ends.map(across), ...seams].join(" ");
   }
-  const rows = [0, 16, 36, 61, 92, 134];
-  return rows
-    .slice(1)
-    .flatMap((dy, row) => [across(dy), ...range(Math.floor(LEFT / 104) - 1, Math.ceil(RIGHT / 104)).map(col => `M${at(col * 104 + (row % 2) * 52, rows[row]! + 1)} L${at(col * 104 + (row % 2) * 52, dy)}`)])
+  return ends
+    .flatMap((dy, row) => [across(dy), ...range(Math.floor(LEFT / 104) - 1, Math.ceil(RIGHT / 104)).map(col => `M${at(col * 104 + (row % 2) * 52, (ends[row - 1] ?? 0) + 1)} L${at(col * 104 + (row % 2) * 52, dy)}`)])
     .join(" ");
 };
 
-export const Floor = ({ y = 224, color, line, material }: { y?: number; color: string; line: string; material: TFloorMaterial }) => (
+export const Floor = ({ y = 224, bottom = 340, color, line, material }: { y?: number; bottom?: number; color: string; line: string; material: TFloorMaterial }) => (
   <>
-    <path d={`M${LEFT} ${y} L-10 ${y} C80 ${y - 3} 280 ${y + 3} 370 ${y - 1} L${RIGHT} ${y - 1} L${RIGHT} 340 L${LEFT} 340 Z`} fill={color} />
-    <path d={floorLinesOf(material, y)} stroke={line} strokeWidth={2} />
+    <path d={`M${LEFT} ${y} L-10 ${y} C80 ${y - 3} 280 ${y + 3} 370 ${y - 1} L${RIGHT} ${y - 1} L${RIGHT} ${bottom} L${LEFT} ${bottom} Z`} fill={color} />
+    <path d={floorLinesOf(material, y, bottom - y)} stroke={line} strokeWidth={2} />
   </>
 );
 

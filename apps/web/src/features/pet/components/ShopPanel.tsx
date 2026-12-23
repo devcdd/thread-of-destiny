@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { josa } from "@/shared/lib/josa";
 import { Button, CheckIcon, cx, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character } from "./Character";
-import { applyHomeItem, FURNITURE_LABELS, FURNITURE_ZONES, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome } from "@/features/pet/home";
+import { applyHomeItem, FURNITURE_LABELS, FURNITURE_ZONES, furnitureReplacedBy, homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import { IconTab } from "./IconTab";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, CurtainIcon, FloorIcon, GiftIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, SwapIcon, TagIcon, VaseIcon } from "./PetIcons";
@@ -37,6 +37,12 @@ const buyVerbOf = (items: IShopItem[]) => {
   return homeCount === 0 ? "입히기" : homeCount === items.length ? "놓기" : "꾸미기";
 };
 
+/** 상점을 열 때 바로 펼칠 분류와 자리 */
+export interface IShopStart {
+  label: string;
+  zone?: TFurnitureZone;
+}
+
 export interface IShopItem {
   id: string;
   price: number;
@@ -59,6 +65,7 @@ export const ShopPanel = ({
   points,
   picks,
   isBusy,
+  start,
   onToggle,
   onBuy,
   rename,
@@ -76,6 +83,7 @@ export const ShopPanel = ({
   points: number;
   picks: string[];
   isBusy: boolean;
+  start?: IShopStart;
   onToggle: (id: string) => void;
   /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
@@ -84,11 +92,11 @@ export const ShopPanel = ({
   /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
   genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }) => {
-  const [group, setGroup] = useState<"wear" | "home" | "etc">("wear");
+  const [group, setGroup] = useState<"wear" | "home" | "etc">(HOME_TABS.some(item => item.label === start?.label) ? "home" : "wear");
   // 기타에는 이름 변경권과 성별 교환권만 있다. 둘 다 못 쓰는 캐릭터면 탭을 숨긴다.
   const hasEtc = Boolean(rename || genderSwap);
   const tabs = GROUPS.find(item => item.key === group)?.tabs ?? [];
-  const [tabLabel, setTabLabel] = useState("모자");
+  const [tabLabel, setTabLabel] = useState(start?.label ?? "모자");
   const tab = tabs.find(item => item.label === tabLabel) ?? tabs[0];
   // 확인 팝업을 연 버튼. 구매하기와 선물하기는 사고 입히는 것이 같고 선물하기만 상대에게 알린다.
   const [confirming, setConfirming] = useState<"buy" | "gift" | null>(null);
@@ -240,15 +248,7 @@ export const ShopPanel = ({
       ))}
 
       {picked.length > 0 && (
-        <FloatingBar
-          caption={
-            lacks > 0 ? (
-              <span className="text-thread">실타래가 {formatNumber(lacks)}개 모자라요</span>
-            ) : canGift ? (
-              <span className="font-normal text-muted">선물하면 {partnerName}님이 나를 꾸밀 때 써요</span>
-            ) : undefined
-          }
-        >
+        <FloatingBar>
           {canGift && (
             <Button variant={canBuy ? undefined : "primary"} disabled={isBusy} onClick={() => setConfirming("gift")} className={cx("h-12", canBuy ? "px-5" : "flex-1")}>
               <GiftIcon className="size-6" />

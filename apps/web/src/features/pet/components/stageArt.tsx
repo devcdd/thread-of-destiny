@@ -29,6 +29,16 @@ export const BED_FRONT: ReactNode = (
   </>
 );
 
+/** 이불 아래 침대 발치. 방 그림판 아래라서 크게 보기에서만 보인다 */
+export const BED_FOOT: ReactNode = (
+  <>
+    <ellipse cx="180" cy="384" rx="122" ry="8" fill="#30263c" fillOpacity={0.13} stroke="none" />
+    <path d="M78 366 L79 384 L94 384 L95 366 M265 366 L266 384 L281 384 L282 366" fill="#b47f55" />
+    <path d="M66 334 C104 330 256 330 294 334 C297 346 297 358 294 368 C256 371 104 371 66 368 C63 358 63 346 66 334 Z" fill="#c9966b" />
+    <path d="M80 344 C116 341 244 341 280 344" stroke="#ffffff" strokeOpacity={0.45} strokeWidth={3} />
+  </>
+);
+
 /** 노래를 들을 때 앉는 의자. 바닥에 닿는 가운데가 (0, 0)이다 */
 export const CHAIR: ReactNode = (
   <g transform="translate(-75 -154)" strokeWidth={4}>
@@ -54,7 +64,7 @@ export const PAT_HAND: ReactNode = (
 export const PARK_TILE = 480;
 
 /** 산책길을 멀리 있는 것부터 나눈 층. 걸으면 가까운 층일수록 빨리 지나간다 */
-export const PARK: Record<"hills" | "trees" | "path" | "front", ReactNode> = {
+export const PARK: Record<"hills" | "trees" | "path" | "front" | "near", ReactNode> = {
   // 이어 붙인 자리에 세로선이 생기지 않게 면과 위아래 선을 따로 그린다.
   hills: (
     <>
@@ -64,7 +74,7 @@ export const PARK: Record<"hills" | "trees" | "path" | "front", ReactNode> = {
   ),
   trees: (
     <>
-      <path d="M0 226 C60 214 120 220 180 224 C260 214 340 222 400 218 C430 216 460 222 480 226 L481 344 L0 344 Z" fill="#a8d89a" stroke="none" />
+      <path d="M0 226 C60 214 120 220 180 224 C260 214 340 222 400 218 C430 216 460 222 480 226 L481 500 L0 500 Z" fill="#a8d89a" stroke="none" />
       <path d="M0 226 C60 214 120 220 180 224 C260 214 340 222 400 218 C430 216 460 222 480 226" />
       <Tree x={58} y={236} k={1.12} />
       <Tree x={214} y={230} k={0.8} />
@@ -100,6 +110,23 @@ export const PARK: Record<"hills" | "trees" | "path" | "front", ReactNode> = {
       <path d="M170 332 l5-10 5 10 M186 334 l4-8 4 8 M372 332 l5-10 5 10" stroke="#5f9a5c" strokeWidth={2.6} />
     </>
   ),
+  // 방 그림판 아래라서 크게 보기에서만 보인다.
+  near: (
+    <>
+      <path d="M0 452 C60 420 130 416 196 436 C262 412 340 410 400 432 C430 424 460 432 480 452 L481 500 L0 500 Z" fill="#8cc68f" stroke="none" />
+      <path d="M0 452 C60 420 130 416 196 436 C262 412 340 410 400 432 C430 424 460 432 480 452" strokeWidth={2.6} />
+      <g transform="translate(58 412) scale(1.5)">
+        <Flower x={0} y={0} color="#fff6ec" />
+        <Flower x={15} y={6} color="#f7b2c4" />
+      </g>
+      <g transform="translate(304 402) scale(1.5)">
+        <Flower x={0} y={0} color="#f6cf5f" />
+        <Flower x={-14} y={7} color="#b9a4e6" />
+      </g>
+      <path d="M150 384 l6-13 6 13 M168 387 l5-10 5 10 M226 412 l6-13 6 13 M402 380 l6-13 6 13 M420 384 l5-10 5 10" stroke="#5f9a5c" strokeWidth={2.8} />
+      <path d="M96 372 h18 M352 366 h22 M250 366 h14" stroke="#8cc68f" strokeWidth={2.8} />
+    </>
+  ),
 };
 
 export const PARK_SKY: ReactNode = (
@@ -113,11 +140,22 @@ export const PARK_SKY: ReactNode = (
   </>
 );
 
+const everyStep = (gap: number) => Array.from({ length: Math.floor((RIGHT - LEFT) / gap) }, (_, i) => LEFT + gap / 2 + i * gap);
+const STAGE_SEAMS = everyStep(64).map(x => `M${x} 380 V520`).join(" ");
+const FOOTLIGHTS = everyStep(56);
+
 /** 노래 들을 때의 무대. 커튼은 바람에 흔들리게 따로 이름을 단다 */
 export const HALL: ReactNode = (
   <>
-    <path d={`M${LEFT} 238 L-10 238 C80 234 280 236 370 240 L${RIGHT} 240 L${RIGHT} 344 L${LEFT} 344 Z`} fill="#b98a62" />
-    <path d="M20 270 h80 M150 262 h70 M260 280 h80 M60 310 h70 M200 316 h90" stroke="#9c714d" strokeWidth={2.4} />
+    <path d={`M${LEFT} 238 L-10 238 C80 234 280 236 370 240 L${RIGHT} 240 L${RIGHT} 362 L${LEFT} 362 Z`} fill="#b98a62" />
+    <path d="M20 270 h80 M150 262 h70 M260 280 h80 M60 310 h70 M200 316 h90 M96 342 h84 M250 346 h70" stroke="#9c714d" strokeWidth={2.4} />
+    {/* 무대 앞턱과 발밑 조명. 방 그림판 아래라서 크게 보기에서만 보인다. */}
+    <path d={`M${LEFT} 358 H${RIGHT} V374 H${LEFT} Z`} fill="#d8ab80" />
+    <path d={`M${LEFT} 374 H${RIGHT} V520 H${LEFT} Z`} fill="#8a5f41" />
+    <path d={STAGE_SEAMS} stroke="#6d4931" strokeWidth={2.4} />
+    {FOOTLIGHTS.map(x => (
+      <path key={x} d={`M${x - 9} 358 C${x - 9} 344 ${x + 9} 344 ${x + 9} 358 Z`} fill="#ffe08a" strokeWidth={2.4} />
+    ))}
     <path d={`M${LEFT} -170 L${RIGHT} -170 L${RIGHT} -4 L${LEFT} -4 Z`} fill="#c9524a" stroke="none" />
     <g data-part="curtain">
       <path d={`M${LEFT} -170 L-10 -170 C10 60 20 160 6 240 C-30 236 -120 238 ${LEFT} 242 Z`} fill="#d95f51" />
