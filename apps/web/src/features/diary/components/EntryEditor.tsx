@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
-import { formatDayLabel, formatTime } from "@/shared/lib/dates";
+import { formatDayLabel, formatTime, isFreeToWrite } from "@/shared/lib/dates";
 import { useDraftPhotos } from "@/features/diary/draftPhotos";
 import { asidesBeside, isSameText, isUnseenRemote, remoteOfDraft, type IAsideText, type IRemoteText } from "@/features/diary/entryDrafts";
 import { clearDraft, peekDraft, saveDraft as keepDraft, useDraft } from "@/shared/lib/drafts";
@@ -52,10 +52,12 @@ export const EntryEditor = ({
   onDropAside,
   onSaveDraft,
   onDiscardDraft,
+  isLocked = false,
 }: {
   /** 쓰던 글을 브라우저에 남겨 둘 이름 */
   draftKey: string;
   day: string;
+  /** 서버의 오늘. 열어 둔 사이 자정이 지나면 바뀐다 */
   today: string;
   /** 서버에 있는 글. 고치는 중이면 남긴 글이고, 새 글이면 임시저장한 글이다. 이 기기에 남은 글이 있으면 그쪽을 먼저 보여 준다 */
   remote?: IRemoteText;
@@ -74,6 +76,8 @@ export const EntryEditor = ({
   /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
   onSaveDraft?: (text: IRichText) => Promise<IEntryDraft>;
   onDiscardDraft?: () => Promise<void>;
+  /** 고치는 사이 쓴 날이 지나서 더는 저장할 수 없는지 */
+  isLocked?: boolean;
 }) => {
   const overlay = useScrollLock();
   const isEdit = !onSaveDraft;
@@ -152,6 +156,15 @@ export const EntryEditor = ({
   const trimmed = trimRich(text);
   const isBlank = !trimmed.body;
   const isTooLong = lengthOf(trimmed.body) > ENTRY_MAX_LENGTH;
+  const [todayAtOpen] = useState(today);
+  const hasDayPassed = !isEdit && today !== todayAtOpen;
+  // 지난 날을 골라서 열었으면 어느 날에 남는지 이미 안다. 열어 둔 사이 달라진 것만 알린다.
+  const dayNotice =
+    hasDayPassed && day === todayAtOpen
+      ? `자정이 지났어요. ${formatDayLabel(day, today)} 이야기로 남아요`
+      : hasDayPassed && isFreeToWrite(day, todayAtOpen) && !isFreeToWrite(day, today)
+        ? "자정이 지나서 이용권을 써야 남길 수 있어요"
+        : undefined;
   const isEdited = isEdit && (!isSameText(text, remote?.text ?? EMPTY_RICH) || removedPhotoIds.length > 0 || isReordered || draftPhotoState.tiles.length > 0);
 
   /** 저장하면서 서버 글을 덮어썼을 때 부른다. 이 기기에서 본 적이 없는 글이면 버리지 않고 따로 두고 true를 돌려준다 */
@@ -270,10 +283,16 @@ export const EntryEditor = ({
               {isSavingDraft ? "임시저장하는 중" : "임시저장"}
             </Button>
           )}
-          <Button variant="primary" disabled={isSaving || isSavingDraft || isUploading || isBlank || isTooLong} onClick={submit}>
+          <Button variant="primary" disabled={isSaving || isSavingDraft || isUploading || isBlank || isTooLong || isLocked} onClick={submit}>
             {isUploading ? "사진 올리는 중" : isSaving ? "저장하는 중" : submitLabel}
           </Button>
         </header>
+        {dayNotice && <DraftNotice className="mx-4 mt-3 shrink-0">{dayNotice}</DraftNotice>}
+        {isLocked && (
+          <DraftNotice action={isEdited && !isBlank ? "복사하기" : undefined} onAction={copyWriting} className="mx-4 mt-3 shrink-0">
+            자정이 지나서 수정할 수 없어요{isEdited && !isBlank && ". 쓰던 내용을 복사해 두세요"}
+          </DraftNotice>
+        )}
         <div
           ref={scrollerRef}
           data-keeps-keyboard

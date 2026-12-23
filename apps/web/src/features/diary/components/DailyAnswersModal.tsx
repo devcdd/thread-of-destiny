@@ -4,11 +4,14 @@ import type { IDailyAnswer } from "@/features/diary/api";
 import { useAddAnswerMutation, useDeleteAnswerMutation, useUpdateAnswerMutation } from "@/features/diary/mutations";
 import { inkOf } from "@/shared/lib/colors";
 import { formatDateTime, formatDayLabel, formatRelativeTime } from "@/shared/lib/dates";
+import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
+import { copyText } from "@/shared/lib/nativeApp";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
+import { DraftNotice } from "./DraftNotice";
 
 /** 서버의 answerMaxRunes와 맞춘다 */
 const ANSWER_MAX_LENGTH = 1000;
@@ -17,6 +20,9 @@ const TEXTAREA =
   "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
+
+/** 그날 질문에 쓰던 답을 이 기기에 남기는 이름. 앱이 꺼지거나 새로 열려도 이어 쓴다 */
+export const answerDraftKey = (day: string) => `daily-answer.${day}`;
 
 /** 그날 질문에 두 사람이 남긴 답을 보고, 내 답을 더 남기거나 고치는 창. 끄적끄적 글과 따로 저장된다 */
 export const DailyAnswersModal = ({
@@ -35,7 +41,8 @@ export const DailyAnswersModal = ({
   nameOf: (userId: string) => { name: string; color: string };
   onClose: () => void;
 }) => {
-  const [body, setBody] = useState("");
+  const [body, setBody, clearBody] = useDraft(answerDraftKey(day));
+  const [todayAtOpen] = useState(today);
   const [editingId, setEditingId] = useState<string>();
   const [isEditDirty, setIsEditDirty] = useState(false);
   const add = useAddAnswerMutation(day);
@@ -53,7 +60,19 @@ export const DailyAnswersModal = ({
     });
   };
   return (
-    <Modal label={title} title={title} onClose={onClose} isDirty={Boolean(body.trim()) || isEditDirty}>
+    <Modal
+      label={title}
+      title={title}
+      isDirty={Boolean(body.trim()) || isEditDirty}
+      onClose={() => {
+        // 쓰던 답이 있으면 버릴지 물은 뒤에 불린다.
+        clearBody();
+        onClose();
+      }}
+    >
+      {day === todayAtOpen && today !== todayAtOpen && !editingId && (
+        <DraftNotice className="mb-3">자정이 지났어요. {formatDayLabel(day, today)} 답으로 남아요</DraftNotice>
+      )}
       <p className="rounded-2xl bg-thread/10 px-3 py-2.5 leading-snug break-keep">
         <span className="font-bold text-thread">Q.</span> {question}
       </p>
@@ -136,6 +155,11 @@ const AnswerItem = ({
       },
     );
   };
+  const copy = () =>
+    copyText(draft.trim()).then(
+      () => toast("쓰던 답을 복사했어요"),
+      () => toast("복사하지 못했어요. 답을 길게 눌러 골라 주세요", "error"),
+    );
   return (
     <li className="text-[0.9rem] leading-snug">
       <div className="flex items-center gap-2 text-[0.75rem] text-muted">
@@ -188,11 +212,16 @@ const AnswerItem = ({
             className={TEXTAREA}
           />
           {update.error && <p className="text-[0.85rem] text-thread">{update.error.message}</p>}
+          {!answer.editable && (
+            <DraftNotice action="복사하기" onAction={copy}>
+              자정이 지나서 수정할 수 없어요. 쓰던 내용을 복사해 두세요
+            </DraftNotice>
+          )}
           <div className="flex justify-end gap-1">
             <Button variant="ghost" size="sm" onClick={onEditDone}>
               취소
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={update.isPending || !draft.trim()}>
+            <Button type="submit" variant="primary" size="sm" disabled={update.isPending || !draft.trim() || !answer.editable}>
               {update.isPending ? "수정하는 중" : "수정하기"}
             </Button>
           </div>

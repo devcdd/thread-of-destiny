@@ -608,6 +608,7 @@ export const EntryColumn = ({
             asides={asides.asides}
             onAside={asides.put}
             onDropAside={asides.drop}
+            isLocked={!entry.editable}
           />
         )}
       </>

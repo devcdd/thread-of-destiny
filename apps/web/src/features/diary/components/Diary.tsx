@@ -20,6 +20,7 @@ import { DayMarkDot } from "./DayMarkDot";
 import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
+import { newEntryKey } from "@/features/diary/entryDrafts";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
 import { commentElementId, EntryColumn } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
@@ -56,19 +57,27 @@ interface IDiaryProps {
 // 탭은 날짜 없는 /로 돌아오므로 이 값이 없으면 오늘로 돌아간다. 다른 사람으로 바꾸면 쓰지 않는다.
 let lastViewed: { userId: string; day: string } | undefined;
 
+/** 글이나 답을 쓰는 창이 열려 있거나, 보이는 댓글 칸에 쓰던 글이나 보내지 않은 녹음이 있는지 */
+const isWritingIn = (root: HTMLElement | null) => {
+  if (!root) return false;
+  if (root.querySelector('[role="dialog"] :is(textarea, [role="textbox"])') || isUnsentVoiceShown()) return true;
+  return [...root.querySelectorAll("textarea")].some(field => field.value.trim() !== "" && field.getClientRects().length > 0);
+};
+
 export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initialWrite = false, initialAnswers = false }: IDiaryProps) => {
   const pickDay = (wanted: string | undefined) => {
     const day = wanted ?? (lastViewed?.userId === me.user.id ? lastViewed.day : undefined);
     return day && day <= me.today ? day : me.today;
   };
   const [selected, setSelected] = useState(() => pickDay(initialDay));
+  const slideRef = useRef<HTMLDivElement>(null);
   // 앱을 켜 둔 채 날짜가 바뀌면, 오늘을 보고 있던 사람은 새 오늘로 옮긴다. 그대로 두면 오늘 글이 어제로 들어간다.
-  // 쓰던 글이 있으면 그 글이 보이게 그 날에 둔다. 어제는 이용권 없이 남길 수 있다.
+  // 쓰던 것이 있으면 창이 말없이 닫히지 않고 그 글이 보이게 그 날에 둔다. 어제는 이용권 없이 남길 수 있다.
   // 주소를 고치는 effect보다 먼저 바뀌어야 해서 렌더 중에 맞춘다.
   const [shownToday, setShownToday] = useState(me.today);
   if (shownToday !== me.today) {
     setShownToday(me.today);
-    if (selected === shownToday && !peekDraft(`entry.${shownToday}`)) setSelected(me.today);
+    if (selected === shownToday && !peekDraft(newEntryKey(shownToday)) && !isWritingIn(slideRef.current)) setSelected(me.today);
   }
   // 날짜가 바뀌면 어제 쓴 글은 더 고칠 수 없어서(editable) 받아 둔 날들을 다시 받는다.
   const queryClient = useQueryClient();
@@ -138,7 +147,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   usePrefetchDays(adjacentDays, Boolean(day));
 
   // 사용자가 날짜를 옮겼을 때만 칸을 민 방향으로 미끄러뜨려 날짜가 넘어간 것을 보여 준다. 알림이나 주소로 바뀐 날짜는 그대로 보여 준다.
-  const slideRef = useRef<HTMLDivElement>(null);
   const slideFromRef = useRef<string>(undefined);
   const moveTo = (next: string) => {
     slideFromRef.current = selected;
