@@ -95,7 +95,7 @@ export const BucketList = ({
   const isToggling = (item: IBucketItem) => doneMutation.isPending && doneMutation.variables.id === item.id;
 
   const shown = items && filterBucket(items, filter);
-  useFocusItem({
+  const focusBucket = useFocusItem({
     id: focusItemId,
     param: "item",
     query: bucketQuery,
@@ -150,7 +150,7 @@ export const BucketList = ({
           <BucketGroup items={done} people={people} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} />
         </section>
       )}
-      {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} onSaved={editing ? undefined : item => focusBucket(item.id)} />}
       {unchecking && (
         <ConfirmDialog
           title="체크를 풀까요?"

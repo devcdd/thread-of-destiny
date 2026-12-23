@@ -126,7 +126,8 @@ export const FoodDex = ({
     setCategoryFilter([]);
     setFilter("all");
   };
-  useFocusItem({
+  const toast = useToast();
+  const focusFood = useFocusItem({
     id: focusItemId,
     param: "item",
     query: foodsQuery,
@@ -137,7 +138,6 @@ export const FoodDex = ({
     },
     elementId: foodElementId,
   });
-  const toast = useToast();
   // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
   const eatenMutation = useSetFoodEatenMutation();
   const bucketDoneMutation = useSetBucketDoneMutation();
@@ -345,6 +345,8 @@ export const FoodDex = ({
           isSuper={isSuper}
           onOpen={setEditing}
           onClose={() => setEditing(undefined)}
+          // 등록순이면 새 카드가 맨 아래에 붙어서, 들어간 것이 보이게 그 카드로 내려간다.
+          onSaved={editing ? undefined : food => focusFood(food.id)}
         />
       )}
     </main>

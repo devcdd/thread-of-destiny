@@ -145,7 +145,7 @@ export const PlayDex = ({
     else if (play.seenOn === me.today) uncheck(play, play.seenOn).catch(fail);
     else setUnchecking({ play, seenOn: play.seenOn });
   };
-  useFocusItem({
+  const focusPlay = useFocusItem({
     id: focusItemId,
     param: "item",
     query: playsQuery,
@@ -280,7 +280,14 @@ export const PlayDex = ({
         />
       )}
       {editing !== undefined && (
-        <PlayEditor key={editing?.id ?? "new"} item={editing} today={me.today} canSearchMovies={hasPremiumLevel(me.user, "super")} onClose={() => setEditing(undefined)} />
+        <PlayEditor
+          key={editing?.id ?? "new"}
+          item={editing}
+          today={me.today}
+          canSearchMovies={hasPremiumLevel(me.user, "super")}
+          onClose={() => setEditing(undefined)}
+          onSaved={editing ? undefined : play => focusPlay(play.id)}
+        />
       )}
     </main>
   );
@@ -442,7 +449,20 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
 };
 
 /** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
-const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem | null; today: string; canSearchMovies: boolean; onClose: () => void }) => {
+const PlayEditor = ({
+  item,
+  today,
+  canSearchMovies,
+  onClose,
+  onSaved,
+}: {
+  item: IPlayItem | null;
+  today: string;
+  canSearchMovies: boolean;
+  onClose: () => void;
+  /** 기록과 포스터까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
+  onSaved?: (play: IPlayItem) => void;
+}) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [initial] = useState(() => ({
@@ -536,6 +556,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
       }
       if (!item) rememberNewPlaySeen(isSeen);
       toast(item ? "수정했어요" : "놀도감에 추가했어요");
+      onSaved?.(saved);
       onClose();
     } catch (reason) {
       haptic("error");

@@ -27,7 +27,8 @@ interface IFocusQuery {
 /**
  * 알림 주소로 받은 항목까지 내려가 잠깐 강조한다. 목록을 받을 때까지 기다리고, 거르기에 가려 있으면 reveal로 보이게 한 뒤 내려간다.
  * 받은 id는 주소에서 바로 빼고 따로 들어서, 새로 고치거나 다른 화면에 다녀와도 다시 강조하지 않는다.
- * 지워진 항목이면 onMissing을 부르고, 내려가기 전에 화면을 떠나면 조용히 그만둔다
+ * 지워진 항목이면 onMissing을 부르고, 내려가기 전에 화면을 떠나면 조용히 그만둔다.
+ * 돌려준 함수에 id를 넘기면 방금 추가한 항목처럼 주소로 받지 않은 것도 똑같이 강조한다
  */
 export const useFocusItem = ({
   id,
@@ -91,4 +92,6 @@ export const useFocusItem = ({
     });
     return () => cancelAnimationFrame(frame);
   }, [pending, step, isActive]);
+
+  return (added: string) => setPending({ id: added, since: Date.now() });
 };
