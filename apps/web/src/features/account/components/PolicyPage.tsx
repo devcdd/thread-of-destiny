@@ -92,9 +92,13 @@ const InternalLink = ({ path, children }: { path: string; children: ReactNode })
   </a>
 );
 
-const Email = () => <a href={`mailto:${SUPPORT_EMAIL}`} className="text-thread underline underline-offset-2">{SUPPORT_EMAIL}</a>;
+const Email = ({ address = SUPPORT_EMAIL, children = address }: { address?: string; children?: ReactNode }) => (
+  <a href={`mailto:${address}`} className="text-thread underline underline-offset-2">
+    {children}
+  </a>
+);
 
-const EffectiveDate = () => <p className="text-[0.85rem] text-muted">시행일: 2026년 12월 8일</p>;
+const EffectiveDate = ({ children }: { children: ReactNode }) => <p className="text-[0.85rem] text-muted">시행일: {children}</p>;
 
 const Privacy = () => (
   <>
@@ -103,7 +107,8 @@ const Privacy = () => (
       이용하고 보관하는 정보를 설명합니다.
     </p>
     <div className="mt-2 mb-6">
-      <EffectiveDate />
+      <EffectiveDate>2027년 1월 4일</EffectiveDate>
+      <p className="text-[0.85rem] text-muted">그 전까지는 2026년 12월 8일에 시행한 방침을 따릅니다. 바뀐 내용은 13조에 적었습니다.</p>
     </div>
     <Section title="1. 처리하는 개인정보 항목">
       <p>앱은 이용에 꼭 필요한 정보만 받습니다.</p>
@@ -122,7 +127,7 @@ const Privacy = () => (
           ["일정", "일정 제목, 날짜와 시간, 장소, 메모, 알림 시각", "이용자가 등록할 때"],
           ["내 위치", "이용자가 주소 검색으로 고른 장소 이름과 좌표", "이용자가 내 위치를 등록할 때"],
           ["실시간 위치", "기기 위치 좌표와 바라보는 방향", "이용자가 지도에서 위치 공유를 켠 동안"],
-          ["자동 생성 정보", "마지막 로그인 일시, 앱을 쓴 날짜, 로그인 유지 정보, 푸시 알림용 기기 토큰, 상대와 운영자에게 받은 소식 최근 40개(알림과 같은 문구)", "앱을 이용할 때"],
+          ["자동 생성 정보", "마지막 로그인 일시, 앱을 쓴 날짜, 로그인 유지 정보, 푸시 알림용 기기 토큰(Android 앱은 Firebase 설치 ID), 상대와 운영자에게 받은 소식 최근 40개(알림과 같은 문구)", "앱을 이용할 때"],
         ]}
       />
       <List
@@ -153,6 +158,7 @@ const Privacy = () => (
           "30일이 지나면 계정과 함께, 연결된 두 사람이 함께 쌓은 기록(글, 사진, 댓글과 녹음, 질문, 버킷리스트, 먹도감, 일정)도 모두 지웁니다. 지운 정보는 되살릴 수 없습니다.",
           "이용자가 직접 지운 글, 사진, 댓글과 녹음, 버킷리스트, 먹도감, 일정, 내 위치는 그 즉시 지웁니다.",
           "실시간 위치는 위치 공유를 끄면 바로 지우고, 지도를 나가거나 앱을 닫아 2분 넘게 새 위치가 오지 않으면 자동으로 지웁니다.",
+          "푸시 알림용 기기 토큰은 로그아웃하거나 탈퇴를 신청할 때, 기기 설정에서 알림을 끄고 앱을 열 때 지웁니다.",
           "글을 남기기 전에 올려 둔 사진은 글에 붙이지 않은 채 7일이 지나면 지웁니다.",
           "앱을 쓴 날짜는 일별 이용자 수를 세는 데만 쓰고, 90일이 지나면 지웁니다.",
           "전자 파일은 복구할 수 없는 방법으로 지웁니다.",
@@ -168,7 +174,8 @@ const Privacy = () => (
         head={["수탁자", "위탁 업무"]}
         rows={[
           ["Amazon Web Services, Inc.", "서버 운영과 데이터 보관"],
-          ["Apple Inc.", "푸시 알림 전송(Apple Push Notification service)"],
+          ["Apple Inc.", "iOS 앱의 푸시 알림 전송(Apple Push Notification service)"],
+          ["Google LLC", "Android 앱의 푸시 알림 전송(Firebase Cloud Messaging)"],
           ["주식회사 카카오", "카카오 로그인, 주소 검색(검색어만 전송), 지도 표시(지도 화면에 보이는 지역의 지도만 요청)"],
         ]}
       />
@@ -189,10 +196,25 @@ const Privacy = () => (
             "푸시 알림 전송",
             "전송을 마칠 때까지",
           ],
+          [
+            <>
+              Google LLC
+              <br />
+              <Email address="googlekrsupport@google.com">문의처</Email>
+            </>,
+            "미국 등 Google 데이터센터가 있는 국가",
+            "Firebase 설치 ID, 알림 문구(닉네임과 글 일부가 들어갈 수 있음)",
+            "알림을 켠 Android 앱을 열 때와 알림을 보낼 때마다 네트워크로 전송",
+            "푸시 알림 전송",
+            "알림 문구는 전송을 마칠 때까지(기기가 연결되지 않으면 최대 4주), Firebase 설치 ID는 앱이 삭제를 요청한 뒤 180일까지",
+          ],
         ]}
       />
       <p>서버와 데이터는 국내(Amazon Web Services 서울 리전)에 보관합니다.</p>
-      <p>국외 이전을 원하지 않으면 기기 설정에서 알림을 끄면 됩니다. 알림을 끄면 기기 토큰과 알림 문구를 보내지 않습니다.</p>
+      <p>
+        국외 이전을 원하지 않으면 기기 설정에서 알림을 끄고 앱을 한 번 열어 주세요. 그 기기의 토큰을 지우고 알림 문구를 더 보내지 않습니다. 알림을 꺼도
+        앱의 다른 기능은 그대로 쓸 수 있습니다.
+      </p>
     </Section>
     <Section title="7. 이용자의 권리와 행사 방법">
       <List
@@ -243,6 +265,13 @@ const Privacy = () => (
     </Section>
     <Section title="13. 처리방침의 변경">
       <p>이 처리방침을 바꾸면 시행 7일 전에 앱 공지로 알립니다. 이용자 권리에 중요한 변경은 30일 전에 알립니다.</p>
+      <p>2027년 1월 4일에 시행하는 방침에서 바뀐 내용은 아래와 같습니다.</p>
+      <List
+        items={[
+          "Android 앱의 푸시 알림을 보내려고 Google LLC에 업무를 위탁하고 정보를 국외로 이전하는 내용을 더했습니다(1조, 5조, 6조).",
+          "푸시 알림용 기기 토큰을 지우는 때와 국외 이전을 거부하는 방법을 자세히 적었습니다(3조, 6조).",
+        ]}
+      />
     </Section>
   </>
 );
@@ -250,7 +279,10 @@ const Privacy = () => (
 const Terms = () => (
   <>
     <div className="mb-6">
-      <EffectiveDate />
+      <EffectiveDate>2027년 1월 4일</EffectiveDate>
+      <p className="text-[0.85rem] text-muted">
+        그 전까지는 2026년 12월 8일에 시행한 약관을 따릅니다. 제12조에 Google Play에서 앱을 받은 경우를 더했고 나머지는 같습니다.
+      </p>
     </div>
     <Section title="제1조 (목적)">
       <p>이 약관은 「운명의 실」(이하 "서비스")을 이용하는 데 필요한 서비스 운영자(이하 "운영자")와 이용자의 권리, 의무, 책임을 정합니다.</p>
@@ -349,14 +381,14 @@ const Terms = () => (
         ]}
       />
     </Section>
-    <Section title="제12조 (App Store 이용)">
+    <Section title="제12조 (App Store와 Google Play 이용)">
       <List
         items={[
-          "이 약관은 이용자와 운영자 사이의 계약이며, Apple Inc.는 당사자가 아닙니다.",
-          "서비스와 그 내용에 대한 책임, 유지보수와 고객 지원, 제품 관련 청구 처리는 Apple이 아닌 운영자가 맡습니다.",
-          "서비스가 제3자의 지식재산권을 침해한다는 주장에 대한 조사와 해결도 Apple이 아닌 운영자가 맡습니다.",
-          "이용자는 서비스를 쓸 때 App Store 이용약관(Usage Rules)도 지켜야 합니다.",
-          "Apple과 그 자회사는 이 약관의 제3자 수익자이며, 이용자가 약관에 동의하면 Apple은 이용자에게 이 약관을 집행할 권리를 갖습니다.",
+          "이 약관은 이용자와 운영자 사이의 계약이며, 앱을 내려받은 App Store의 Apple Inc.와 Google Play의 Google LLC는 당사자가 아닙니다.",
+          "서비스와 그 내용에 대한 책임, 유지보수와 고객 지원, 제품 관련 청구 처리는 Apple이나 Google이 아닌 운영자가 맡습니다.",
+          "서비스가 제3자의 지식재산권을 침해한다는 주장에 대한 조사와 해결도 Apple이나 Google이 아닌 운영자가 맡습니다.",
+          "이용자는 App Store에서 앱을 받았으면 App Store 이용약관(Usage Rules)을, Google Play에서 받았으면 Google Play 서비스 약관도 지켜야 합니다.",
+          "App Store에서 앱을 받은 이용자에게는 Apple과 그 자회사가 이 약관의 제3자 수익자이며, 이용자가 약관에 동의하면 Apple은 이용자에게 이 약관을 집행할 권리를 갖습니다.",
         ]}
       />
     </Section>
