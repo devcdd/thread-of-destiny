@@ -34,6 +34,7 @@ import { awaitsPartner, resultOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
+import { RevealConfirm } from "./RevealConfirm";
 import { SettledActions } from "./SettledActions";
 import { WaitingRow } from "./WaitingRow";
 
@@ -276,22 +277,17 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
               );
             })}
             {pendingOption && (
-              <li className="mt-1 flex flex-wrap items-center justify-end gap-1">
-                <span className="mr-auto text-[0.85rem] break-keep text-muted">정하면 서로의 답이 열리고, 그 뒤에는 바꿀 수 없어요.</span>
-                <Button variant="ghost" onClick={() => setPendingOptionId(undefined)}>
-                  취소
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={isBusy}
-                  onClick={() =>
+              <li className="mt-1">
+                <RevealConfirm
+                  submitLabel="이 답으로 정하기"
+                  isBusy={isBusy}
+                  onCancel={() => setPendingOptionId(undefined)}
+                  onSubmit={() =>
                     void act(answerMutation, { id: q.id, answer: { optionId: pendingOption.id } }, "답을 골랐어요", "medium")
                       .then(() => setPendingOptionId(undefined))
                       .catch(() => undefined)
                   }
-                >
-                  이 답으로 정하기
-                </Button>
+                />
               </li>
             )}
             {q.canChange && addOptionForm && <li className="mt-1">{addOptionForm}</li>}
@@ -404,13 +400,15 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.
           </p>
         )}
-        <WaitingRow
-          question={q}
-          partnerName={partner.nickname}
-          isQuiet={isQuiet}
-          isBusy={isBusy}
-          onPoke={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
-        />
+        {!pendingOption && (
+          <WaitingRow
+            question={q}
+            partnerName={partner.nickname}
+            isQuiet={isQuiet}
+            isBusy={isBusy}
+            onPoke={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
+          />
+        )}
         {error && <p className="mt-3 text-[0.9rem] text-thread">{error}</p>}
       </section>
 
