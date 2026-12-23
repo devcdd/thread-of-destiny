@@ -56,7 +56,10 @@ export interface IFoodList {
 export interface IFoodInput {
   name: string;
   memo: string;
+  /** eatenDays 가운데 가장 최근 날. 예전 서버는 먹은 날로 이 칸만 읽는다 */
   eatenOn: string | null;
+  /** 저장한 뒤에 남을 먹은 날 모두(YYYY-MM-DD). 같은 날은 하루로 치고, 비어 있으면 먹을 음식이 된다 */
+  eatenDays: string[];
   categories: TFoodCategory[];
   place: IPlace | null;
 }

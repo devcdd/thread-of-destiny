@@ -9,6 +9,8 @@ export const DayPrompt = ({
   dayLabel,
   confirmLabel,
   today,
+  taken = [],
+  other,
   isDirty = false,
   workingLabel,
   error,
@@ -23,6 +25,10 @@ export const DayPrompt = ({
   dayLabel: string;
   confirmLabel: string;
   today: string;
+  /** 이미 적어 둔 날. 고르면 알려 주고 확인을 막는다. 오늘이 들어 있으면 처음 값을 비워 둔다 */
+  taken?: string[];
+  /** 날을 적지 않고 할 수 있는 다른 일. 있으면 취소 자리에 둔다 */
+  other?: { label: string; onClick: () => void };
   /** children에 쓰던 내용이 있는지 */
   isDirty?: boolean;
   /** 저장을 기다리는 동안 확인 버튼에 보일 말. 있으면 버튼을 누를 수 없다 */
@@ -32,27 +38,37 @@ export const DayPrompt = ({
   onClose: () => void;
   onPick: (day: string) => void;
 }) => {
-  const [day, setDay] = useState(today);
+  const [initialDay] = useState(taken.includes(today) ? "" : today);
+  const [day, setDay] = useState(initialDay);
+  const isTaken = taken.includes(day);
+  const canPick = day !== "" && !isTaken && !workingLabel;
   return (
-    <Modal label={title} title={title} isDirty={isDirty || day !== today} onClose={onClose}>
+    <Modal label={title} title={title} isDirty={isDirty || day !== initialDay} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
           event.preventDefault();
-          if (day !== "" && !workingLabel) onPick(day);
+          if (canPick) onPick(day);
         }}
       >
         <p className="break-keep text-muted select-text">
           {quotedJosa(name, "을", "를")} {dayLabel}을 골라 주세요.
         </p>
         <DateInput aria-label={dayLabel} value={day} max={today} onChange={event => setDay(event.target.value)} />
+        {isTaken && <p className="text-[0.85rem] break-keep text-thread">이미 적어 둔 날이에요. 다른 날을 골라 주세요.</p>}
         {children}
         {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
-        <div className="flex justify-end gap-1">
-          <Button variant="ghost" onClick={onClose}>
-            취소
-          </Button>
-          <Button variant="primary" type="submit" disabled={day === "" || workingLabel !== undefined}>
+        <div className="flex flex-wrap justify-end gap-1">
+          {other ? (
+            <Button variant="ghost" className="mr-auto" onClick={other.onClick}>
+              {other.label}
+            </Button>
+          ) : (
+            <Button variant="ghost" onClick={onClose}>
+              취소
+            </Button>
+          )}
+          <Button variant="primary" type="submit" disabled={!canPick}>
             {workingLabel ?? confirmLabel}
           </Button>
         </div>

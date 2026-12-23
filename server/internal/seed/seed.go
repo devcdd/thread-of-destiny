@@ -374,6 +374,8 @@ type seedFood struct {
 	memo         string
 	daysAgo      int
 	eatenDaysAgo int
+	// eatenDaysAgo보다 전에 같이 먹은 날
+	earlierDaysAgo []int
 }
 
 // 먹도감이 길어졌을 때의 화면과 랜덤 뽑기를 볼 수 있게, 아래 목록보다 앞서 담은 음식을 사흘 간격으로 채운다.
@@ -405,9 +407,9 @@ func seedOlderFoods() []seedFood {
 
 // 먹도감. eatenDaysAgo가 0보다 작으면 아직 안 먹은 음식이다. 담은 순서가 도감 번호라 오래된 것부터 적는다.
 var seedFoodList = append(seedOlderFoods(), []seedFood{
-	{author: "female", name: "마라탕", memo: "도윤이 처음 먹어 본 날. 2단계도 매워했다", daysAgo: 58, eatenDaysAgo: 55},
+	{author: "female", name: "마라탕", memo: "도윤이 처음 먹어 본 날. 2단계도 매워했다", daysAgo: 58, eatenDaysAgo: 9, earlierDaysAgo: []int{31, 55}},
 	{author: "male", name: "평양냉면", memo: "슴슴한데 자꾸 생각나는 맛", daysAgo: 52, eatenDaysAgo: 44},
-	{author: "female", name: "소금빵", memo: "성수동에서 30분 줄 서서 먹음", daysAgo: 47, eatenDaysAgo: 40},
+	{author: "female", name: "소금빵", memo: "성수동에서 30분 줄 서서 먹음", daysAgo: 47, eatenDaysAgo: 16, earlierDaysAgo: []int{40}},
 	{author: "male", name: "양꼬치", daysAgo: 41, eatenDaysAgo: -1},
 	{author: "female", name: "감자탕", memo: "비 오는 날 뼈 발라 주기 대결", daysAgo: 36, eatenDaysAgo: 30},
 	{author: "female", name: "훠궈", daysAgo: 33, eatenDaysAgo: -1},
@@ -522,7 +524,17 @@ func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]s
 	if _, err := tx.Exec(ctx, `update couples set food_no = $2 where id = $1`, coupleID, len(seedFoodList)); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at)
-		select id, eaten_on, author_id, (eaten_on + time '21:00') at time zone 'Asia/Seoul' from food_items where couple_id = $1 and eaten_on is not null`, coupleID)
-	return err
+	for _, f := range seedFoodList {
+		for _, daysAgo := range append([]int{f.eatenDaysAgo}, f.earlierDaysAgo...) {
+			if daysAgo < 0 {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at)
+				select id, $3::date, author_id, ($3::date + time '21:00') at time zone 'Asia/Seoul' from food_items where couple_id = $1 and name = $2`,
+				coupleID, f.name, today.AddDate(0, 0, -daysAgo)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

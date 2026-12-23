@@ -9,6 +9,7 @@ import {
   eatenDaysOf,
   filterFoods,
   filterFoodsByCategories,
+  findFoodNamed,
   foodCategoryOptions,
   foodFilterLabel,
   foodsCaption,
@@ -17,7 +18,6 @@ import {
   formatEatenDay,
   formatFoodNo,
   hasFoodCategoryNamed,
-  hasFoodNamed,
   linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
@@ -182,28 +182,33 @@ describe("checkedLabel", () => {
     expect(checkedLabel({ by: "partner", at: "2025-12-22T03:00:00Z" }, me)).toBe("서연이 25년 12월 22일에 체크");
   });
 
+  it("바로 옆에 보이는 날 적었으면 날짜를 되풀이하지 않는다", () => {
+    expect(checkedLabel({ by: "me", at: "2026-12-22T15:30:00Z" }, me, "2026-12-23")).toBe("내가 체크");
+    expect(checkedLabel({ by: "me", at: "2026-12-22T15:30:00Z" }, me, "2026-12-20")).toBe("내가 12월 23일에 체크");
+  });
+
   it("누가 적었는지 남기기 전의 날에는 붙이지 않는다", () => {
     expect(checkedLabel({ by: null, at: null }, me)).toBeUndefined();
     expect(checkedLabel(undefined, me)).toBeUndefined();
   });
 });
 
-describe("hasFoodNamed", () => {
+describe("findFoodNamed", () => {
   const withEnglish = [...foods, food("Egg Tart", null)];
 
   it("띄어쓰기와 영문 대소문자가 달라도 같은 이름으로 본다", () => {
-    expect(hasFoodNamed(withEnglish, "  마라탕 ")).toBe(true);
-    expect(hasFoodNamed(withEnglish, "마 라 탕")).toBe(true);
-    expect(hasFoodNamed(withEnglish, "egg   tart")).toBe(true);
-    expect(hasFoodNamed(withEnglish, "EGGTART")).toBe(true);
-    expect(hasFoodNamed([food("한강 라면", null)], "한강라면")).toBe(true);
-    expect(hasFoodNamed(withEnglish, "마라")).toBe(false);
-    expect(hasFoodNamed(withEnglish, "   ")).toBe(false);
+    expect(findFoodNamed(withEnglish, "  마라탕 ")?.id).toBe("마라탕");
+    expect(findFoodNamed(withEnglish, "마 라 탕")?.id).toBe("마라탕");
+    expect(findFoodNamed(withEnglish, "egg   tart")?.id).toBe("Egg Tart");
+    expect(findFoodNamed(withEnglish, "EGGTART")?.id).toBe("Egg Tart");
+    expect(findFoodNamed([food("한강 라면", null)], "한강라면")?.id).toBe("한강 라면");
+    expect(findFoodNamed(withEnglish, "마라")).toBeUndefined();
+    expect(findFoodNamed(withEnglish, "   ")).toBeUndefined();
   });
 
   it("고치는 중인 음식은 빼고 본다", () => {
-    expect(hasFoodNamed(withEnglish, "마라탕", "마라탕")).toBe(false);
-    expect(hasFoodNamed(withEnglish, "훠궈", "마라탕")).toBe(true);
+    expect(findFoodNamed(withEnglish, "마라탕", "마라탕")).toBeUndefined();
+    expect(findFoodNamed(withEnglish, "훠궈", "마라탕")?.id).toBe("훠궈");
   });
 });
 

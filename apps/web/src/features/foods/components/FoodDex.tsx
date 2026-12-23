@@ -4,13 +4,13 @@ import { type IBucketItem, type IBucketLink } from "@/features/bucket/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
 import {
   bucketToCheckWith,
-  checkedLabel,
   cleanFoodName,
   countFoodCategories,
   countFoods,
   eatenDaysOf,
   filterFoods,
   filterFoodsByCategories,
+  findFoodNamed,
   foodFilterLabel,
   foodsCaption,
   foodNameKey,
@@ -18,7 +18,6 @@ import {
   formatEatenDay,
   linkedBucketLabel,
   formatFoodNo,
-  hasFoodNamed,
   numberFoods,
   parseFoodFilter,
   searchFoods,
@@ -27,6 +26,7 @@ import {
   type INumberedFood,
   type TFoodFilter,
 } from "@/features/foods/foods";
+import { eatenDayRowsOf } from "@/features/foods/eatenDayRows";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa, quotedJosa } from "@/shared/lib/josa";
@@ -63,14 +63,15 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
+import { EatenDayRows } from "./EatenDayRows";
 import { FoodCategoryEditor } from "./FoodCategoryEditor";
 import { FoodCategoryManager } from "./FoodCategoryManager";
 import { FoodCategoryRow } from "./FoodCategoryRow";
 import { FoodPicker } from "./FoodPicker";
 import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
-import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField } from "@/shared/ui/form";
+import { Button, cx, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { DexSummary } from "@/shared/ui/DexSummary";
 import { errorText } from "@/shared/lib/errorText";
 import { isChangedSince } from "@/shared/lib/updatedAt";
@@ -86,7 +87,15 @@ interface IColors {
   partner: string;
 }
 
+const EATEN_BADGE = "rounded-full bg-[#4a9a52] font-bold whitespace-nowrap text-white";
+
 const foodElementId = (id: string) => `food-${id}`;
+
+/** 지워질 먹은 날. 뒤에 "지워져요"가 온다 */
+const eatenDaysText = (food: IFoodItem, today: string) => {
+  const days = eatenDaysOf(food);
+  return days.length > 3 ? `${days.length}개가 모두` : `${days.map(each => formatEatenDay(each.day, today)).join(", ")}이`;
+};
 
 const showFoodPlace = (food: IFoodItem) => navigate(`/settings/map?food=${food.id}`);
 
@@ -109,8 +118,8 @@ export const FoodDex = ({
   const [filter, setFilter] = useSessionState<TFoodFilter>("tod.foods.filter", parseFoodFilter);
   const [sort, setSort] = useFoodSort();
   const [query, setQuery] = useState("");
-  // undefined면 닫혀 있고, null이면 새로 추가하고, 음식이면 그 음식을 고친다.
-  const [editing, setEditing] = useState<IFoodItem | null>();
+  // food가 null이면 새로 추가하고, 음식이면 그 음식을 고친다. eatenOn은 추가 창에서 이미 있는 음식으로 넘어올 때 들고 온 먹은 날이다.
+  const [editing, setEditing] = useState<{ food: IFoodItem | null; eatenOn?: string }>();
   const [isPicking, setIsPicking] = useState(false);
   const [isManagingCategories, setIsManagingCategories] = useState(false);
   // 카드에서 사진만 눌러 크게 보는 음식. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
@@ -155,7 +164,7 @@ export const FoodDex = ({
   // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
   const daysMutation = useChangeFoodDaysMutation();
   const bucketDoneMutation = useSetBucketDoneMutation();
-  // 먹을 음식을 체크해서 먹은 날을 묻는 동안만 있다.
+  // 체크를 눌러 먹은 날을 묻는 동안만 있다. 이미 먹은 음식이면 또 먹은 날을 묻는다.
   const [askingDay, setAskingDay] = useState<IFoodItem>();
   const [askingBucket, setAskingBucket] = useState<{ food: IFoodItem; day: string; bucket: IBucketLink }>();
   // 지난 날이 적힌 음식의 체크를 풀지 묻는 동안만 있다.
@@ -176,9 +185,10 @@ export const FoodDex = ({
         .catch(fail);
     });
   };
+  // food는 먹은 날을 더하기 전의 음식이다.
   const announceEaten = (food: IFoodItem, day: string, checkedBucket?: IBucketItem) =>
     toast(
-      checkedBucket ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요! 누르면 되돌려요" : "먹도감 한 칸을 채웠어요! 누르면 되돌려요",
+      `${food.eatenOn !== null ? "또 먹은 날을 남겼어요!" : checkedBucket ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요!" : "먹도감 한 칸을 채웠어요!"} 누르면 되돌려요`,
       "success",
       <ConfettiIcon className="size-6" />,
       () => {
@@ -192,15 +202,14 @@ export const FoodDex = ({
     );
   const eat = async (food: IFoodItem, day: string) => {
     const saved = await daysMutation.mutateAsync({ id: food.id, change: { kind: "add", day } });
-    const bucket = bucketToCheckWith(false, saved);
+    const bucket = bucketToCheckWith(food.eatenOn !== null, saved);
     if (bucket) setAskingBucket({ food, day, bucket });
     else announceEaten(food, day);
   };
   const toggleEaten = (food: IFoodItem) => {
-    if (food.eatenOn === null) setAskingDay(food);
-    // 오늘 하루만 적힌 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
-    else if (eatenDaysOf(food).every(each => each.day === me.today)) uncheck(food).catch(fail);
-    else setUnchecking(food);
+    // 오늘 하루만 적힌 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없어서 바로 풀지 않는다.
+    if (food.eatenOn !== null && eatenDaysOf(food).every(each => each.day === me.today)) uncheck(food).catch(fail);
+    else setAskingDay(food);
   };
 
   return (
@@ -209,7 +218,7 @@ export const FoodDex = ({
         end={
           <>
             {counts.total > 0 && <Button onClick={() => setIsPicking(true)}>랜덤 뽑기</Button>}
-            <Button variant="primary" onClick={() => setEditing(null)}>
+            <Button variant="primary" onClick={() => setEditing({ food: null })}>
               추가
             </Button>
           </>
@@ -298,7 +307,7 @@ export const FoodDex = ({
                   author={food.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   isToggling={daysMutation.isPending && daysMutation.variables.id === food.id}
-                  onOpen={() => setEditing(food)}
+                  onOpen={() => setEditing({ food })}
                   onViewPhoto={() => setViewingPhotoId(food.id)}
                   onToggleEaten={() => toggleEaten(food)}
                 />
@@ -317,7 +326,7 @@ export const FoodDex = ({
           items={numbered}
           categoryOptions={categoryOptions}
           initialCategories={filterIds}
-          onOpen={setEditing}
+          onOpen={food => setEditing({ food })}
           onShowPlace={showPlace}
           onClose={() => setIsPicking(false)}
         />
@@ -325,18 +334,37 @@ export const FoodDex = ({
       {isManagingCategories && <FoodCategoryManager onClose={() => setIsManagingCategories(false)} />}
       {askingDay && (
         <DayPrompt
-          title="언제 먹었어요?"
+          title={askingDay.eatenOn === null ? "언제 먹었어요?" : "또 먹었어요?"}
           name={askingDay.name}
-          dayLabel="같이 먹은 날"
-          confirmLabel="먹었어요"
+          dayLabel={askingDay.eatenOn === null ? "같이 먹은 날" : "또 먹은 날"}
+          confirmLabel={askingDay.eatenOn === null ? "먹었어요" : "또 먹었어요"}
           today={me.today}
+          taken={eatenDaysOf(askingDay).map(each => each.day)}
+          other={
+            askingDay.eatenOn === null
+              ? undefined
+              : {
+                  label: "먹을 음식으로 바꾸기",
+                  onClick: () => {
+                    setAskingDay(undefined);
+                    setUnchecking(askingDay);
+                  },
+                }
+          }
           onClose={() => setAskingDay(undefined)}
           onPick={day => {
             haptic("success");
             eat(askingDay, day).catch(fail);
             setAskingDay(undefined);
           }}
-        />
+        >
+          {askingDay.eatenOn !== null && (
+            <p className="flex flex-wrap gap-x-1.5 text-[0.85rem] break-keep text-muted">
+              <span>지금까지 {eatenDaysOf(askingDay).length}번 먹었어요.</span>
+              <span>마지막은 {formatEatenDay(askingDay.eatenOn, me.today)}이에요.</span>
+            </p>
+          )}
+        </DayPrompt>
       )}
       {askingBucket && (
         <LinkedBucketCheck
@@ -352,9 +380,7 @@ export const FoodDex = ({
       {unchecking && (
         <ConfirmDialog
           title="먹을 음식으로 바꿀까요?"
-          description={`“${unchecking.name}”의 먹은 날 ${eatenDaysOf(unchecking)
-            .map(each => formatEatenDay(each.day, me.today))
-            .join(", ")}이 지워져요.${unchecking.bucket?.done ? " 이은 버킷리스트의 체크는 남아요." : ""}`}
+          description={`“${unchecking.name}”의 먹은 날 ${eatenDaysText(unchecking, me.today)} 지워져요.${unchecking.bucket?.done ? " 이은 버킷리스트의 체크는 남아요." : ""}`}
           confirmLabel="바꾸기"
           cancelLabel="그대로 두기"
           workingLabel="바꾸는 중"
@@ -383,15 +409,16 @@ export const FoodDex = ({
           onClose={() => setViewingPhotoId(undefined)}
         />
       )}
-      {editing !== undefined && (
+      {editing && (
         // 비슷한 음식을 눌러 다른 음식으로 넘어가면 적던 내용을 버리고 새로 연다.
         <FoodEditor
-          key={editing?.id ?? "new"}
-          item={editing}
+          key={editing.food?.id ?? "new"}
+          item={editing.food}
+          addedDay={editing.eatenOn}
           items={numbered ?? []}
           me={me}
           isSuper={isSuper}
-          onOpen={setEditing}
+          onOpen={(food, eatenOn) => setEditing({ food, eatenOn })}
           onClose={() => setEditing(undefined)}
           onShowPlace={showPlace}
           onShowBucket={bucket => {
@@ -399,7 +426,7 @@ export const FoodDex = ({
             showBucket(bucket);
           }}
           // 등록순이면 새 카드가 맨 아래에 붙어서, 들어간 것이 보이게 그 카드로 내려간다.
-          onSaved={editing ? undefined : food => focusFood(food.id)}
+          onSaved={editing.food && !editing.eatenOn ? undefined : food => focusFood(food.id)}
         />
       )}
     </main>
@@ -428,6 +455,7 @@ const FoodCard = ({
   onToggleEaten: () => void;
 }) => {
   const isEaten = food.eatenOn !== null;
+  const times = eatenDaysOf(food).length;
   const pictureClass = cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4");
   return (
     // 버튼 안에 버튼을 넣을 수 없어서 카드를 여는 버튼을 카드 전체에 투명하게 깔고, 사진과 체크는 그 위에 겹쳐 둔다.
@@ -466,12 +494,13 @@ const FoodCard = ({
           <button type="button" aria-label={`${food.name} 사진 크게 보기`} onClick={onViewPhoto} className={cx(pictureClass, "relative z-[2] active:opacity-60")}>
             {/* 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다. */}
             <img src={food.photo.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isEaten && "opacity-30 grayscale")} />
+            {times > 1 && <span className={cx("absolute bottom-1 left-1 px-1.5 text-[0.7rem] leading-normal", EATEN_BADGE)}>{times}번 먹음</span>}
           </button>
         ) : (
           <span className={pictureClass}>
             {isEaten ? (
-              <span aria-hidden className="-rotate-6 rounded-full bg-[#4a9a52] px-2.5 py-0.5 text-[0.8rem] font-bold whitespace-nowrap text-white">
-                완료
+              <span aria-hidden className={cx("-rotate-6 px-2 py-0.5 text-[0.8rem]", EATEN_BADGE)}>
+                {times > 1 ? `${times}번 먹음` : "완료"}
               </span>
             ) : (
               <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
@@ -482,7 +511,10 @@ const FoodCard = ({
         )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
-        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">{food.eatenOn ? formatCardDay(food.eatenOn, today) : "먹을 음식"}</span>
+        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">
+          {times > 1 && <span className="sr-only">{times}번 먹음, </span>}
+          {food.eatenOn ? formatCardDay(food.eatenOn, today) : "먹을 음식"}
+        </span>
       </div>
       <span className="absolute right-1 bottom-1 z-[2]">
         <button
@@ -528,6 +560,7 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
 export const FoodEditor = ({
   item,
   initialPlace,
+  addedDay,
   items,
   me,
   isSuper,
@@ -540,11 +573,14 @@ export const FoodEditor = ({
   item: IFoodItem | null;
   /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 추가할 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
   initialPlace?: IPlace;
+  /** 먹은 날에 더해 둘 날. 추가 창에서 먹은 음식으로 적다가 이미 있는 음식으로 넘어왔을 때 쓴다 */
+  addedDay?: string;
   items: INumberedFood[];
   me: IMe;
   /** 지금 쓰는 사람이 슈퍼 프리미엄인지. 슈퍼 프리미엄만 카테고리를 직접 추가한다 */
   isSuper: boolean;
-  onOpen: (food: INumberedFood) => void;
+  /** 이 창을 버리고 다른 음식을 연다. 먹은 음식으로 추가하던 중이면 eatenOn에 적던 먹은 날을 넘긴다 */
+  onOpen: (food: INumberedFood, eatenOn?: string) => void;
   onClose: () => void;
   onShowPlace?: (food: IFoodItem) => void;
   onShowBucket?: (bucket: IBucketLink) => void;
@@ -559,7 +595,7 @@ export const FoodEditor = ({
     categories: item?.categories ?? [],
     place: initialPlace ?? item?.place ?? null,
     status: item?.eatenOn ? ("eaten" as const) : ("wish" as const),
-    eatenOn: item?.eatenOn ?? today,
+    dayRows: eatenDayRowsOf(item, today),
   }));
   const [name, setName] = useState(initial.name);
   const [memo, setMemo] = useState(initial.memo);
@@ -567,8 +603,8 @@ export const FoodEditor = ({
   const [categories, setCategories] = useState<TFoodCategory[]>(initial.categories);
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [place, setPlace] = useState<IPlace | null>(initial.place);
-  const [status, setStatus] = useState<"wish" | "eaten">(initial.status);
-  const [eatenOn, setEatenOn] = useState(initial.eatenOn);
+  const [status, setStatus] = useState<"wish" | "eaten">(addedDay ? "eaten" : initial.status);
+  const [dayRows, setDayRows] = useState(() => (addedDay ? eatenDayRowsOf(item, today, addedDay) : initial.dayRows));
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   const pendingPlace = usePendingPlace();
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
@@ -598,13 +634,17 @@ export const FoodEditor = ({
   const [askingBucket, setAskingBucket] = useState<{ saved: IFoodItem; bucket: IBucketLink }>();
 
   const isEaten = status === "eaten";
+  const eatenDays = dayRows.map(row => row.day);
+  const lastEatenOn = eatenDays.reduce((latest, day) => (day > latest ? day : latest), "");
   const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
   const photoUrl = picked?.url ?? keptPhoto?.url;
   const removesPhoto = isPhotoRemoved || (!isEaten && dropsPhoto);
-  const isDuplicate = hasFoodNamed(items, name, savedId);
+  const sameNamed = findFoodNamed(items, name, savedId);
+  // 이미 있는 음식을 먹은 음식으로 추가하려는 것은 또 먹은 것이라, 막지 않고 그 음식으로 넘어가 먹은 날을 더하게 한다.
+  const eatenAgain = !item && isEaten ? sameNamed : undefined;
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
-  const canSave = cleanFoodName(name) !== "" && !isDuplicate && (!isEaten || eatenOn !== "") && !isBusy && !isConverting;
+  const canSave = cleanFoodName(name) !== "" && (!sameNamed || eatenAgain !== undefined) && (!isEaten || !eatenDays.includes("")) && !isBusy && !isConverting;
   const isDirty =
     name !== initial.name ||
     memo !== initial.memo ||
@@ -612,14 +652,19 @@ export const FoodEditor = ({
     place !== initial.place ||
     pendingPlace.isWritten ||
     status !== initial.status ||
-    eatenOn !== initial.eatenOn ||
+    eatenDays.join() !== initial.dayRows.map(row => row.day).join() ||
     picked !== undefined ||
     removesPhoto;
+
+  const openOther = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? lastEatenOn : undefined);
 
   const finish = (saved: IFoodItem, isBucketChecked: boolean) => {
     if (isEaten && !item?.eatenOn) {
       haptic("success");
       toast(isBucketChecked ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요!" : "먹도감 한 칸을 채웠어요!", "success", <ConfettiIcon className="size-6" />);
+    } else if (item && eatenDaysOf(saved).length > eatenDaysOf(item).length) {
+      haptic("success");
+      toast("또 먹은 날을 남겼어요!", "success", <ConfettiIcon className="size-6" />);
     } else {
       toast(item ? "수정했어요" : "먹도감에 추가했어요");
     }
@@ -629,12 +674,23 @@ export const FoodEditor = ({
 
   const save = async () => {
     if (!canSave) return;
+    if (eatenAgain) {
+      openOther(eatenAgain);
+      return;
+    }
     setError(undefined);
     if (pendingPlace.askBeforeSave()) {
       haptic("warning");
       return;
     }
-    const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories, place };
+    const input = {
+      name: cleanFoodName(name),
+      memo: memo.trim(),
+      eatenOn: isEaten ? lastEatenOn : null,
+      eatenDays: isEaten ? eatenDays : [],
+      categories,
+      place,
+    };
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
@@ -724,12 +780,19 @@ export const FoodEditor = ({
             )}
           </label>
           {/* 스크린 리더가 바뀐 글을 읽게 글이 없을 때도 빈 줄을 남긴다. */}
-          <p aria-live="polite" className={cx("text-[0.8rem] break-keep", isDuplicate ? "text-thread" : "text-muted", (isDuplicate || similar.length > 0) && "mt-1.5")}>
-            {isDuplicate ? "이미 먹도감에 있는 음식이에요." : similar.length > 0 && "비슷한 음식이 이미 있어요. 누르면 그 음식을 열어요."}
+          <p
+            aria-live="polite"
+            className={cx("text-[0.8rem] break-keep", sameNamed && !eatenAgain ? "text-thread" : "text-muted", (sameNamed || similar.length > 0) && "mt-1.5")}
+          >
+            {eatenAgain
+              ? "이미 먹도감에 있는 음식이라 그 음식에 먹은 날을 남겨요."
+              : sameNamed
+                ? "이미 먹도감에 있는 음식이에요."
+                : similar.length > 0 && `비슷한 음식이 이미 있어요. 누르면 그 음식${!item && isEaten ? "에 먹은 날을 남겨요" : "을 열어요"}.`}
           </p>
           {similar.length > 0 && (
             <div className="mt-1.5">
-              <SimilarFoods foods={similar} name={name} today={today} onOpen={onOpen} />
+              <SimilarFoods foods={similar} name={name} today={today} onOpen={openOther} />
             </div>
           )}
         </div>
@@ -767,11 +830,7 @@ export const FoodEditor = ({
           {!isEaten && picked && <p className="mt-1 text-[0.8rem] break-keep text-muted">사진은 먹은 음식에만 넣을 수 있어서 방금 고른 사진은 빠져요.</p>}
         </div>
         <FormCard>
-          {isEaten && (
-            <FormRow label="같이 먹은 날" note={checkedLabel(item?.eatenDays?.[0], me)}>
-              <DateInput isPill value={eatenOn} max={today} aria-label="같이 먹은 날" onChange={event => setEatenOn(event.target.value)} />
-            </FormRow>
-          )}
+          {isEaten && <EatenDayRows rows={dayRows} me={me} canAdd={initial.status === "eaten"} onChange={setDayRows} />}
           <FoodCategoryRow
             options={categoryOptions}
             value={categories}
@@ -860,7 +919,15 @@ export const FoodEditor = ({
             </Button>
           )}
           <Button type="submit" variant="primary" disabled={!canSave}>
-            {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
+            {isBusy
+              ? item
+                ? "수정하는 중"
+                : "추가하는 중"
+              : eatenAgain
+                ? `${eatenAgain.eatenOn === null ? "" : "또 "}먹은 날 남기기`
+                : item
+                  ? "수정하기"
+                  : "추가"}
           </Button>
         </div>
       </form>
@@ -895,7 +962,7 @@ export const FoodEditor = ({
         />
       )}
       {askingBucket && (
-        <LinkedBucketCheck bucket={askingBucket.bucket} day={eatenOn} today={today} onClose={checked => finish(askingBucket.saved, checked !== undefined)} />
+        <LinkedBucketCheck bucket={askingBucket.bucket} day={lastEatenOn} today={today} onClose={checked => finish(askingBucket.saved, checked !== undefined)} />
       )}
     </Modal>
   );

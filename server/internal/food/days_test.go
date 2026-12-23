@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -171,6 +172,17 @@ func TestFoodUpdateDays(t *testing.T) {
 	if daysOf(more) != "2026-06-01 2026-05-07 2026-02-03" || *more.EatenDays[0].By != partner.ID || *more.EatenDays[1].By != me.ID || notes() != 1 {
 		t.Fatalf("더한 날은 고친 사람이 적은 것으로 남기고 알려야 합니다: %+v", more.EatenDays)
 	}
+
+	if _, err := a.DB.Exec(context.Background(), `update food_eaten_days set checked_at = '2026-05-08T12:00:00+09:00' where food_id::text = $1 and day = '2026-05-07'`, food.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, earlier := update(`"eatenDays":["2026-06-01","2026-05-08","2026-02-03"]`); *earlier.EatenDays[1].By != me.ID {
+		t.Fatalf("체크한 날까지로 고친 것은 체크한 사람을 그대로 두어야 합니다: %+v", earlier.EatenDays)
+	}
+	if _, later := update(`"eatenDays":["2026-06-01","2026-05-20","2026-02-03"]`); *later.EatenDays[1].By != partner.ID || time.Since(*later.EatenDays[1].At) > time.Hour {
+		t.Fatalf("체크한 때보다 뒤의 날은 지금 적은 것으로 남겨야 합니다: %+v", later.EatenDays)
+	}
+	update(`"eatenDays":["2026-06-01","2026-05-07","2026-02-03"]`)
 
 	// 먹은 날을 하나만 아는 예전 화면
 	if _, old := update(`"eatenOn":"2026-06-01"`); daysOf(old) != daysOf(more) {

@@ -77,10 +77,14 @@ func lockFood(ctx context.Context, tx pgx.Tx, id string, u core.User) (updatedAt
 }
 
 // writeEatenDays는 먹은 날을 before에서 after로 바꾼다. 날짜만 고친 것은 처음 체크한 사람과 때를 그대로 둔다.
+// 체크한 때보다 뒤의 날로 바뀌었으면 고친 것이 아니라 그날을 빼고 또 먹은 날을 적은 것이라, 지금 저장한 사람이 적은 것으로 한다.
 func writeEatenDays(ctx context.Context, tx pgx.Tx, id string, u core.User, before, after []core.Day) error {
 	removed, added := daysNotIn(before, after), daysNotIn(after, before)
 	for len(removed) > 0 && len(added) > 0 {
-		if _, err := tx.Exec(ctx, `update food_eaten_days set day = $3 where food_id::text = $1 and day = $2`, id, removed[0], added[0]); err != nil {
+		if _, err := tx.Exec(ctx, `update food_eaten_days set day = $3,
+				checked_by = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then $4::uuid else checked_by end,
+				checked_at = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then now() else checked_at end
+			where food_id::text = $1 and day = $2`, id, removed[0], added[0], u.ID); err != nil {
 			return err
 		}
 		removed, added = removed[1:], added[1:]

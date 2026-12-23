@@ -147,14 +147,19 @@ export const formatCardDay = (day: string, today: string) => {
   return year === today.slice(0, 4) ? formatEatenDay(day, today) : `${year.slice(2)}.${WRAP_POINT}${Number(month)}.${Number(date)}`;
 };
 
-/** 먹은 날이나 본 날을 누가 언제 적었는지. "서연이 12월 23일에 체크"처럼 읽힌다. 누가 적었는지 모르면 undefined다 */
+/**
+ * 먹은 날이나 본 날을 누가 언제 적었는지. "서연이 12월 23일에 체크"처럼 읽힌다. 누가 적었는지 모르면 undefined다.
+ * shownDay는 바로 옆에 보이는 날이다. 그날 적었으면 날짜를 되풀이하지 않고 "서연이 체크"라고만 한다
+ */
 export const checkedLabel = (
   mark: { by?: string | null; at?: string | null } | undefined,
   me: { user: Pick<IUser, "id">; partner: Pick<IUser, "nickname"> | null; today: string },
+  shownDay?: string,
 ) => {
   if (!mark?.by || !mark.at) return undefined;
   const who = mark.by === me.user.id ? "내가" : josa(me.partner?.nickname ?? "상대", "이", "가");
-  return `${who} ${formatEatenDay(koreanDayOf(mark.at), me.today)}에 체크`;
+  const day = koreanDayOf(mark.at);
+  return day === shownDay ? `${who} 체크` : `${who} ${formatEatenDay(day, me.today)}에 체크`;
 };
 
 /** 서버의 cleanFoodName처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */
@@ -163,10 +168,10 @@ export const cleanFoodName = (name: string) => name.trim().split(/\s+/).join(" "
 /** 같은 음식인지 가리는 열쇠. 서버의 food_items_couple_name_key처럼 띄어쓰기와 영문 대소문자를 뺀다 */
 export const foodNameKey = (name: string) => name.replace(/\s+/g, "").toLowerCase();
 
-/** 먹도감에 같은 이름이 이미 있는지. 띄어쓰기와 영문 대소문자만 다르면 같은 이름으로 본다. except는 고치는 중인 음식의 id다 */
-export const hasFoodNamed = (items: IFoodItem[], name: string, except?: string) => {
+/** 먹도감에 이미 있는 같은 이름의 음식. 띄어쓰기와 영문 대소문자만 다르면 같은 이름으로 본다. except는 고치는 중인 음식의 id다 */
+export const findFoodNamed = <T extends IFoodItem>(items: T[], name: string, except?: string) => {
   const key = foodNameKey(name);
-  return key !== "" && items.some(item => item.id !== except && foodNameKey(item.name) === key);
+  return key === "" ? undefined : items.find(item => item.id !== except && foodNameKey(item.name) === key);
 };
 
 const SYLLABLE_START = 0xac00;
