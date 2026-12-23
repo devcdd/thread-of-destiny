@@ -59,12 +59,13 @@ const middleOf = (a: IPoint, b: IPoint): IPoint => ({ x: (a.x + b.x) / 2, y: (a.
 const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
- * 큰 이미지 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 핀치와 두 번 탭으로 확대한다.
+ * 큰 이미지 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 뒤에 받을 것이 남았으면 끝에서 멈춘다. 핀치와 두 번 탭으로 확대한다.
  * 저장, 닫기 버튼은 이미지 위가 아니라 위쪽 머리줄에 두어서 세로로 긴 이미지와 겹치지 않는다.
  */
 export const ImageViewer = ({
   images,
   index,
+  total = images.length,
   title,
   action,
   onIndexChange,
@@ -72,6 +73,8 @@ export const ImageViewer = ({
 }: {
   images: IViewerImage[];
   index: number;
+  /** 아직 받지 않은 것까지 더한 수. 목록을 나눠 받는 화면만 준다 */
+  total?: number;
   /** 머리줄 왼쪽에 보일 이름 */
   title?: string;
   /** 머리줄 저장 버튼 앞에 두는 글자 버튼. 지금 보는 사진의 순서를 받는다 */
@@ -94,10 +97,12 @@ export const ImageViewer = ({
 
   const go = (step: number) => {
     if (!hasMany) return;
+    const next = index + step;
+    if (total > images.length && (next < 0 || next >= images.length)) return;
     haptic("selection");
     setIsSettling(false);
     setZoom(NO_ZOOM);
-    onIndexChange?.((index + step + images.length) % images.length);
+    onIndexChange?.((next + images.length) % images.length);
   };
   const goRef = useLatestRef(go);
   const overlay = useScrollLock("photo");
@@ -198,7 +203,7 @@ export const ImageViewer = ({
   };
 
   const image = images[index]!;
-  const counter = hasMany ? `${index + 1} / ${images.length}` : "";
+  const counter = hasMany ? `${index + 1} / ${Math.max(total, images.length)}` : "";
   return (
     <div
       ref={rootRef}

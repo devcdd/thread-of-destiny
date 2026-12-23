@@ -95,6 +95,9 @@ const CollectionPage = ({ title, count, children }: { title: string; count?: str
 
 const EmptyText = ({ text }: { text: string }) => <p className="py-16 text-center text-muted">{text}</p>;
 
+// 크게 보며 넘기다 받은 끝에 닿기 전에 다음 쪽을 받아 둔다.
+const PREFETCH_PHOTOS = 10;
+
 /** 두 사람이 올린 사진을 달별로 묶어 격자로 보여 준다 */
 export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors; who?: TStatsWho }) => {
   const stats = useStats().data;
@@ -102,6 +105,10 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
   const photos = query.data?.pages.flatMap(page => page.photos) ?? [];
   const [openedIndex, setOpenedIndex] = useState<number>();
   const total = countOf(stats, "photos", who);
+  const view = (index: number) => {
+    setOpenedIndex(index);
+    if (index >= photos.length - PREFETCH_PHOTOS && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+  };
 
   return (
     <CollectionPage title="사진 모아보기" count={total === undefined ? undefined : `${formatNumber(total)}장`}>
@@ -122,7 +129,7 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
                   key={photo.id}
                   type="button"
                   aria-label={`${formatDayLabel(photo.day)} 사진 크게 보기`}
-                  onClick={() => setOpenedIndex(index)}
+                  onClick={() => view(index)}
                   className="relative aspect-square overflow-hidden rounded-xl bg-line"
                 >
                   <img src={photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
@@ -142,6 +149,7 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
         <ImageViewer
           images={photos.map(toViewerImage)}
           index={openedIndex}
+          total={query.hasNextPage ? total : undefined}
           title={photos[openedIndex] && formatDayLabel(photos[openedIndex].day, me.today)}
           action={{
             label: "글 보기",
@@ -150,7 +158,7 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
               if (photo) openEntry(me.user.id, { day: photo.day, entryAuthorId: photo.authorId });
             },
           }}
-          onIndexChange={setOpenedIndex}
+          onIndexChange={view}
           onClose={() => setOpenedIndex(undefined)}
         />
       )}
