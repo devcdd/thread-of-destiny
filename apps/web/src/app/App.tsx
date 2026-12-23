@@ -218,6 +218,7 @@ const AppBody = () => {
     clearAllDrafts();
     haptic("heavy");
     setDevKey(undefined);
+    setJoinError(undefined);
     await resetAll();
     navigate("/", { replace: true });
     toast("탈퇴를 신청했어요. 지워지기 전에 다시 로그인하면 되돌릴 수 있어요", "warning");
@@ -431,11 +432,11 @@ const AppBody = () => {
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
-    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} onSignOut={handleSignOut} />;
-    if (!user.nickname.trim()) return <NicknameSetup onSignOut={handleSignOut} />;
+    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} hasPartner={Boolean(partner && couple)} onSignOut={handleSignOut} />;
+    if (!user.nickname.trim()) return <NicknameSetup onSignOut={handleSignOut} onDeleteAccount={handleDeleteAccount} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
-      return <InviteCreate user={user} onSignOut={handleSignOut} joinError={joinError} onJoinErrorDone={clearJoinError} />;
+      return <InviteCreate user={user} onSignOut={handleSignOut} onDeleteAccount={handleDeleteAccount} joinError={joinError} onJoinErrorDone={clearJoinError} />;
     }
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {

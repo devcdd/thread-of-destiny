@@ -202,11 +202,13 @@ const useShareTarget = () => {
 export const InviteCreate = ({
   user,
   onSignOut,
+  onDeleteAccount,
   joinError,
   onJoinErrorDone,
 }: {
   user: IUser;
   onSignOut: () => Promise<void>;
+  onDeleteAccount: () => Promise<void>;
   /** 받은 초대를 연결하지 못했으면 그 이유. 새 링크를 만들거나 다른 초대를 받으러 가면 onJoinErrorDone으로 지운다 */
   joinError?: IJoinError;
   onJoinErrorDone: () => void;
@@ -284,7 +286,7 @@ export const InviteCreate = ({
   };
 
   return (
-    <Centered onSignOut={onSignOut}>
+    <Centered onSignOut={onSignOut} onDeleteAccount={onDeleteAccount}>
       <ProfileLine user={user} />
       {user.partnerLeftOn && (
         <p className="mt-4 w-full rounded-2xl bg-thread/10 px-4 py-2.5 text-center text-[0.9rem] break-keep text-thread">
