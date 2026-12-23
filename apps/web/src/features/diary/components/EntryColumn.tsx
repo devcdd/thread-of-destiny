@@ -44,6 +44,8 @@ interface IEntryColumnProps {
   owner: IUser;
   color: string;
   isMine: boolean;
+  /** 이 기기에서 아직 열지 않은 글인지. 상대 칸에만 준다 */
+  isNew?: boolean;
   /** 보고 있는 사람. 이 사람이 쓴 댓글만 고치고 지울 수 있다 */
   viewerId: string;
   entry: IEntry | null;
@@ -384,11 +386,15 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
   );
 };
 
+/** 이 기기에서 아직 열지 않은 상대 글에 붙는 표시 */
+export const NewEntryBadge = () => <span className="shrink-0 rounded-full bg-thread px-1.5 py-0.5 text-[0.7rem] leading-tight font-bold text-paper">새 글</span>;
+
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
 export const EntryColumn = ({
   owner,
   color,
   isMine,
+  isNew = false,
   viewerId,
   entry,
   myDraft = null,
@@ -671,6 +677,7 @@ export const EntryColumn = ({
           {owner.nickname}
         </span>
         {isMine && <span className="text-[0.8rem] text-muted">나</span>}
+        {isNew && <NewEntryBadge />}
       </header>
       <div
         className={cx("rounded-3xl border bg-card p-3.5 shadow-sm shadow-ink/[0.03]", entry ? "border-line" : "border-dashed border-line")}

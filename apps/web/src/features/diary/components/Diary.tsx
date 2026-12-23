@@ -21,9 +21,10 @@ import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { newEntryKey } from "@/features/diary/entryDrafts";
+import { isNewEntry, useSeenEntries } from "@/features/diary/seenEntries";
 import { sideForDay } from "@/features/diary/daySide";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
-import { commentElementId, EntryColumn } from "./EntryColumn";
+import { commentElementId, EntryColumn, NewEntryBadge } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
@@ -35,9 +36,11 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StarterList } from "@/features/onboarding/components/StarterList";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
-import { Avatar, Button, CalendarIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { useIsScreenActive } from "@/app/screenStack";
+import { Avatar, Button, CalendarIcon, ChevronIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { flashIntoView } from "@/shared/hooks/useFocusItem";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 
 interface IDiaryProps {
   me: IMe;
@@ -152,6 +155,28 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   if (selected < today) adjacentDays.push(addDays(selected, 1));
   usePrefetchDays(adjacentDays, Boolean(day));
 
+  // 상대가 새로 쓴 글을 알린다. 어제 글은 자기 전에 쓴 글을 아침에 처음 보는 사람이 놓치지 않게 오늘 화면에서 알린다.
+  const yesterday = addDays(today, -1);
+  const [seenEntries, markSeen] = useSeenEntries(user.id);
+  const yesterdayQuery = useDay(yesterday, { enabled: Boolean(couple && day) && selected === today && yesterday >= (couple?.startedOn ?? today) });
+  const hasNewYesterday = selected === today && Boolean(yesterdayQuery.data?.partner && isNewEntry(seenEntries, yesterdayQuery.data.partner, today));
+  const newEntryId = day?.partner && isNewEntry(seenEntries, day.partner, today) ? day.partner.id : undefined;
+  const isWide = useMediaQuery("(min-width: 640px)");
+  const isActive = useIsScreenActive();
+  const isPartnerShown = isActive && (isWide || side === "partner");
+  // 처음 보는 동안에는 "새 글"을 그대로 두고, 다른 칸이나 날짜로 옮기거나 앱을 내릴 때 본 것으로 적는다.
+  useEffect(() => {
+    if (!newEntryId || !isPartnerShown) return;
+    const markOnHide = () => {
+      if (document.visibilityState === "hidden") markSeen(newEntryId);
+    };
+    document.addEventListener("visibilitychange", markOnHide);
+    return () => {
+      document.removeEventListener("visibilitychange", markOnHide);
+      markSeen(newEntryId);
+    };
+  }, [newEntryId, isPartnerShown, markSeen]);
+
   // 사용자가 날짜를 옮겼을 때만 칸을 민 방향으로 미끄러뜨려 날짜가 넘어간 것을 보여 준다. 알림이나 주소로 바뀐 날짜는 그대로 보여 준다.
   const slideFromRef = useRef<string>(undefined);
   const moveTo = (next: string) => {
@@ -204,7 +229,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   useEffect(() => {
     if (!day || sideSetForRef.current === selected) return;
     sideSetForRef.current = selected;
-    const next = sideForDay({ hasMine: Boolean(day.mine), hasPartner: Boolean(day.partner), picked: pickedSideRef.current });
+    const next = sideForDay({ hasMine: Boolean(day.mine), hasPartner: Boolean(day.partner), isPartnerNew: newEntryId !== undefined, picked: pickedSideRef.current });
     if (next) setSide(next);
   }, [day, selected]);
 
@@ -383,17 +408,38 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                 {owner.nickname}
               </span>
               {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
-              {mark && (
-                <>
-                  <DayMarkDot mark={mark} color={color} />
-                  <span className="sr-only">{mark === "wrote" ? "썼어요" : "질문에 답했어요"}</span>
-                </>
+              {each === "partner" && newEntryId ? (
+                <NewEntryBadge />
+              ) : (
+                mark && (
+                  <>
+                    <DayMarkDot mark={mark} color={color} />
+                    <span className="sr-only">{mark === "wrote" ? "썼어요" : "질문에 답했어요"}</span>
+                  </>
+                )
               )}
             </button>
           );
         })}
       </div>
       <div ref={slideRef}>
+        {hasNewYesterday && (
+          <button
+            type="button"
+            onClick={() => {
+              // 어제 글을 읽고 오늘로 돌아오면 보던 칸으로 되돌린다.
+              pickedSideRef.current ??= side;
+              moveTo(yesterday);
+            }}
+            className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-line bg-card py-2 pr-2 pl-3 text-left text-[0.9rem] hover:border-ink/30 active:opacity-60"
+          >
+            <Avatar user={partner} color={colors.partner} size={24} />
+            <span className="min-w-0 flex-1 break-keep">어제 {josa(partner.nickname, "이", "가")} 쓴 글이 있어요</span>
+            <span className="flex shrink-0 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+        )}
         {day?.question && (
           <DailyQuestionCard
             text={fillQuestion(day.question.body, partner.nickname)}
@@ -441,6 +487,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                   owner={partner}
                   color={colors.partner}
                   isMine={false}
+                  isNew={newEntryId !== undefined}
                   viewerId={user.id}
                   entry={day.partner}
                   day={selected}

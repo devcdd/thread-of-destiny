@@ -5,7 +5,7 @@ import { getCalendar, getDay } from "./api";
 
 const dayQuery = (day: string) => queryOptions({ queryKey: queryKeys.day(day), queryFn: () => getDay(day) });
 
-export const useDay = (day: string) => useQuery(dayQuery(day));
+export const useDay = (day: string, { enabled = true } = {}) => useQuery({ ...dayQuery(day), enabled });
 
 /** 날짜를 넘길 때 칸이 비지 않게 앞뒤 날을 미리 받는다. 보는 날을 먼저 받도록 enabled가 켜진 뒤에 받는다 */
 export const usePrefetchDays = (days: readonly string[], enabled: boolean) => {
