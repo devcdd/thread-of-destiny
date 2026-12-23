@@ -43,6 +43,11 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           </section>
           <section className="mt-4 rounded-3xl border border-line bg-card px-5">
             <CollectionLink
+              label="글 모아보기"
+              count={`${formatNumber(stats.mine.entries + stats.partner.entries)}편`}
+              path="/settings/stats/entries"
+            />
+            <CollectionLink
               label="사진 모아보기"
               count={`${formatNumber(stats.mine.photos + stats.partner.photos)}장`}
               path="/settings/stats/photos"

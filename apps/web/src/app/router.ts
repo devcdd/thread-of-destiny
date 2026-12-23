@@ -39,6 +39,7 @@ export type TRoute =
   | { name: "admin" }
   | { name: "settings"; focus?: TSettingsFocus }
   | { name: "stats" }
+  | { name: "stats-entries"; who?: TStatsWho }
   | { name: "stats-photos"; who?: TStatsWho }
   | { name: "stats-voices"; who?: TStatsWho }
   | { name: "map"; food?: string; flag?: string; place?: string; travel?: true; register?: true }
@@ -113,6 +114,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings/stats") return { name: "stats" };
   const who = params.get("who");
   const validWho: { who?: TStatsWho } = who === "mine" || who === "partner" ? { who } : {};
+  if (path === "/settings/stats/entries") return { name: "stats-entries", ...validWho };
   if (path === "/settings/stats/photos") return { name: "stats-photos", ...validWho };
   if (path === "/settings/stats/voices") return { name: "stats-voices", ...validWho };
   const food = idOf("food");

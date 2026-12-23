@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
-import type { IGalleryPhoto, IGalleryVoice, IStats, TStatsWho } from "@/features/stats/api";
+import { useEffect, useState, type ReactNode } from "react";
+import type { ICollectedEntry, IGalleryPhoto, IGalleryVoice, IStats, TStatsWho } from "@/features/stats/api";
 import type { IMe } from "@/shared/api/types";
 import { formatDayLabel, formatMonthLabel, monthOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useStats, useStatsPhotos, useStatsVoices } from "@/features/stats/queries";
+import { splitByQuery } from "@/features/stats/highlight";
+import { useStats, useStatsEntries, useStatsPhotos, useStatsVoices } from "@/features/stats/queries";
 import { navigate } from "@/app/router";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
@@ -95,6 +96,99 @@ const CollectionPage = ({ title, count, children }: { title: string; count?: str
 
 const EmptyText = ({ text }: { text: string }) => <p className="py-16 text-center text-muted">{text}</p>;
 
+const personOf = ({ user, partner }: IMe, colors: IColors, id: string) =>
+  id === user.id ? { who: user, color: colors.mine } : partner && { who: partner, color: colors.partner };
+
+/** 글자를 칠 때마다 부르지 않게 잠깐 기다렸다가 searched로 옮긴다 */
+const useSearchText = () => {
+  const [text, setText] = useState("");
+  const [searched, setSearched] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(text.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return { text, setText, searched };
+};
+
+const SearchInput = ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) => (
+  <input
+    type="search"
+    value={value}
+    enterKeyHint="search"
+    placeholder={label}
+    aria-label={label}
+    onChange={event => onChange(event.target.value)}
+    className="mt-1 h-11 w-full min-w-0 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted focus:border-ink/40"
+  />
+);
+
+/** 찾는 낱말에 형광펜을 칠한다 */
+const Highlighted = ({ text, query }: { text: string; query: string }) =>
+  splitByQuery(text, query).map((part, index) =>
+    part.isMatch ? (
+      <mark key={index} className="rounded-sm bg-thread/20 text-inherit">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
+  );
+
+/** 두 사람이 남긴 글을 달별로 묶어 첫 줄을 보여 준다. 낱말로 찾으면 그 낱말이 든 줄을 보여 준다 */
+export const StatsEntriesPage = ({ me, colors, who }: { me: IMe; colors: IColors; who?: TStatsWho }) => {
+  const { text, setText, searched } = useSearchText();
+  const query = useStatsEntries(who, searched);
+  const entries = query.data?.pages.flatMap(page => page.entries) ?? [];
+  const total = query.data?.pages[0]?.total;
+
+  return (
+    <CollectionPage title="글 모아보기" count={total === undefined ? undefined : `${formatNumber(total)}편`}>
+      <SearchInput label="글에 쓴 낱말로 찾기" value={text} onChange={setText} />
+      <div className="mt-2">
+        <WhoTabs path="/settings/stats/entries" who={who} me={me} colors={colors} />
+      </div>
+      {!query.data ? (
+        <LoadState query={query} />
+      ) : entries.length === 0 ? (
+        <EmptyText text={searched ? "찾는 글이 없어요" : emptyText(me, who, "쓴 글이 없어요")} />
+      ) : (
+        groupByMonth<ICollectedEntry>(entries).map(({ month, items }) => (
+          <section key={month} className="mt-3">
+            <h2 className="mb-1.5 px-1 text-[0.85rem] text-muted">{formatMonthLabel(month)}</h2>
+            <ul className="overflow-hidden rounded-3xl border border-line bg-card">
+              {items.map(({ item: entry }) => {
+                const author = personOf(me, colors, entry.authorId);
+                return (
+                  <li key={entry.id} className="border-b border-line last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => openEntry(me.user.id, { day: entry.day, entryAuthorId: entry.authorId })}
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-paper active:opacity-60"
+                    >
+                      {author && <Avatar user={author.who} color={author.color} size={28} />}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-baseline gap-x-2 text-[0.85rem] text-muted">
+                          <span className="sr-only">{author?.who.nickname}</span>
+                          <span>{formatDayLabel(entry.day, me.today)}</span>
+                          {entry.photos > 0 && <span>사진 {entry.photos}장</span>}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 break-words">
+                          <Highlighted text={entry.excerpt} query={searched} />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )}
+      <LoadMore query={query} />
+    </CollectionPage>
+  );
+};
+
 // 크게 보며 넘기다 받은 끝에 닿기 전에 다음 쪽을 받아 둔다.
 const PREFETCH_PHOTOS = 10;
 
@@ -177,8 +271,6 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
   const [cue, setCue] = useState<{ id: string; n: number }>();
   const play = (id: string) => setCue(old => ({ id, n: (old?.n ?? 0) + 1 }));
   const total = countOf(stats, "voices", who);
-  const { user, partner } = me;
-  const personOf = (id: string) => (id === user.id ? { who: user, color: colors.mine } : partner && { who: partner, color: colors.partner });
 
   const playNext = (index: number) => {
     const next = voices[index + 1];
@@ -215,8 +307,8 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
               <h2 className="mb-1.5 px-1 text-[0.85rem] text-muted">{formatMonthLabel(month)}</h2>
               <ul className="flex flex-col gap-2">
                 {items.map(({ item: voice, index }) => {
-                  const author = personOf(voice.authorId);
-                  const owner = personOf(voice.entryAuthorId);
+                  const author = personOf(me, colors, voice.authorId);
+                  const owner = personOf(me, colors, voice.entryAuthorId);
                   const color = author?.color ?? colors.partner;
                   return (
                     <li
@@ -232,7 +324,7 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
                         <button
                           type="button"
                           aria-label={`${formatDayLabel(voice.day, me.today)} ${owner ? `${owner.who.nickname}의 글` : "글"}에서 이 댓글 보기`}
-                          onClick={() => openEntry(user.id, { day: voice.day, entryAuthorId: voice.entryAuthorId, comment: voice.id })}
+                          onClick={() => openEntry(me.user.id, { day: voice.day, entryAuthorId: voice.entryAuthorId, comment: voice.id })}
                           className={cx(
                             "-my-1 -mr-2 ml-auto flex shrink-0 items-center rounded-full py-1 pr-0.5 pl-2.5 text-muted hover:bg-line/60 hover:text-ink active:opacity-60 [&_svg]:size-4",
                             TAP_AREA_Y,

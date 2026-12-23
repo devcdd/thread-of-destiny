@@ -60,7 +60,22 @@ export interface IGalleryVoice {
 /** 모아보기에서 누구 것만 볼지. 없으면 둘 다 본다 */
 export type TStatsWho = "mine" | "partner";
 
-const statsListQuery = (offset: number, who: TStatsWho | undefined) => new URLSearchParams({ offset: String(offset), ...(who && { who }) });
+const statsListQuery = (offset: number, who: TStatsWho | undefined, q = "") =>
+  new URLSearchParams({ offset: String(offset), ...(who && { who }), ...(q && { q }) });
+
+export interface ICollectedEntry {
+  id: string;
+  day: string;
+  authorId: string;
+  /** 본문의 첫 줄. 낱말로 찾았으면 그 낱말이 든 줄이다 */
+  excerpt: string;
+  /** 글에 붙은 사진 수 */
+  photos: number;
+}
+
+/** 날짜가 최근인 글부터 준다. q를 주면 본문에 q가 든 글만 준다. total은 who와 q에 맞는 글 수고, 다음 쪽이 없으면 nextOffset이 null이다 */
+export const getStatsEntries = (offset: number, who?: TStatsWho, q?: string) =>
+  request<{ entries: ICollectedEntry[]; nextOffset: number | null; total: number }>(`/api/stats/entries?${statsListQuery(offset, who, q)}`);
 
 /** 끄적끄적 날짜가 최근인 음성 댓글부터 준다. who는 녹음한 사람으로 거른다. 다음 쪽이 없으면 nextOffset이 null이다 */
 export const getStatsVoices = (offset: number, who?: TStatsWho) =>

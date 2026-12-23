@@ -33,6 +33,7 @@ export const queryKeys = {
   schedulePlaces: ["schedules", "places"] as const,
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
+  statsEntries: (who: TStatsWho | undefined, q: string) => ["stats", "entries", who ?? "all", q] as const,
   statsPhotos: (who?: TStatsWho) => ["stats", "photos", who ?? "all"] as const,
   statsVoices: (who?: TStatsWho) => ["stats", "voices", who ?? "all"] as const,
   admin: ["admin"] as const,

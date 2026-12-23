@@ -68,6 +68,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/couple/started-on", a.RequireCouple(a.Touches(a.Account.HandleUpdateStartedOn, core.AreaMe, core.AreaSchedules, core.AreaPet)))
 	handle("PUT /api/couple/birthday", a.RequireCouple(a.Touches(a.Account.HandlePutBirthday, core.AreaMe, core.AreaSchedules, core.AreaPet)))
 	handle("GET /api/stats", a.RequireCouple(a.Diary.HandleStats))
+	handle("GET /api/stats/entries", a.RequireCouple(a.Diary.HandleStatsEntries))
 	handle("GET /api/stats/photos", a.RequireCouple(a.Diary.HandleStatsPhotos))
 	handle("GET /api/stats/voices", a.RequireCouple(a.Diary.HandleStatsVoices))
 	handle("GET /api/calendar", a.RequireCouple(a.Diary.HandleCalendar))
