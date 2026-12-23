@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
-import { bottomCoverOf, browseTab, inUseTextOf, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
+import { bottomCoverOf, browseTab, giftNoteOf, inUseTextOf, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -89,6 +89,13 @@ describe("담은 것 요약", () => {
     expect(text("held:icecream")).toBe("이미 들고 있어요");
     expect(text("home:sofa", "wall:pink")).toBe("이미 놓여 있어요");
     expect(text("hat:cap", "home:sofa")).toBe("모두 이미 쓰고 있어요");
+  });
+
+  it("선물은 상대가 내 캐릭터에게 해 줄 수 있는 일로 설명한다", () => {
+    const note = (...ids: string[]) => giftNoteOf(ids.map(id => ({ id, price: 0 })), "도윤");
+    expect(note("hat:cap", "held:icecream")).toBe("도윤님이 내 캐릭터에게 입혀 줄 수 있어요");
+    expect(note("home:sofa", "wall:pink")).toBe("도윤님이 내 캐릭터 방에 놓아 줄 수 있어요");
+    expect(note("hat:cap", "home:sofa")).toBe("도윤님이 내 캐릭터와 방을 꾸며 줄 수 있어요");
   });
 
   it("이미 쓰는 것이 섞이면 새로 입히거나 놓을 것으로 이름을 정한다", () => {

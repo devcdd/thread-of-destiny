@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { inUseTextOf, type IPickSummary } from "@/features/pet/shop";
+import { giftNoteOf, inUseTextOf, type IPickSummary } from "@/features/pet/shop";
 import { itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { josa } from "@/shared/lib/josa";
 import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -51,11 +51,7 @@ export const CheckoutModal = ({
       title={isGift ? `${paid.length}개를 선물할까요?` : isFree ? `담은 것 ${items.length}개` : `${paid.length}개를 살까요?`}
       onClose={() => !isBusy && onClose()}
     >
-      {isGift && (
-        <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">
-          {partnerName}님이 키우는 내 캐릭터의 외형에 들어가요. {partnerName}님이 나를 꾸밀 때 써요
-        </p>
-      )}
+      {isGift && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">{giftNoteOf(items, partnerName)}</p>}
       <ul className="divide-y divide-line">
         {items.map(item => (
           <li key={item.id} className="flex items-center gap-2.5 py-2">

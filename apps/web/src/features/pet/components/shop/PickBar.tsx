@@ -29,7 +29,7 @@ export const PickBar = ({
   <FloatingBar>
     <PickStack items={items} spec={spec} home={home} isDisabled={isBusy} onOpen={onOpenList} />
     {useLabel && canGift && (
-      <Button aria-label="선물하기" disabled={isBusy} onClick={onGift} className="size-11! px-0!">
+      <Button aria-label="내 캐릭터에게 줄 선물로 사기" disabled={isBusy} onClick={onGift} className="size-11! px-0!">
         <GiftIcon className="size-7" />
       </Button>
     )}

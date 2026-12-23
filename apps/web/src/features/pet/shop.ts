@@ -60,6 +60,14 @@ const useLabelOf = (items: IShopItem[]) => {
   return homeCount === 0 ? "입히기" : homeCount === items.length ? "놓기" : "꾸미기";
 };
 
+/** 선물하면 어떻게 되는지. 선물은 화면에 보이는 상대 캐릭터가 아니라 상대가 키우는 내 캐릭터가 쓴다 */
+export const giftNoteOf = (items: IShopItem[], partnerName: string) =>
+  ({
+    입히기: `${partnerName}님이 내 캐릭터에게 입혀 줄 수 있어요`,
+    놓기: `${partnerName}님이 내 캐릭터 방에 놓아 줄 수 있어요`,
+    꾸미기: `${partnerName}님이 내 캐릭터와 방을 꾸며 줄 수 있어요`,
+  })[useLabelOf(items)];
+
 /** 이미 쓰고 있는 상품을 두고 하는 말. 뒤에 "있음"이나 "있어요"를 붙인다 */
 export const inUseWordOf = (id: string) => {
   const { slot } = splitItem(id);
