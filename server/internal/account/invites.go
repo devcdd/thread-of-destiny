@@ -167,37 +167,49 @@ type publicInvite struct {
 	StartedOn string         `json:"startedOn,omitempty"`
 	// 로그인한 채로 열었을 때만 있다. 내가 만든 초대면 true다.
 	Mine *bool `json:"mine,omitempty"`
+	// 초대한 사람이 지금 내 상대거나, 내가 만든 초대인데 이미 이어져 있으면 true다. 쓸 수 없는 초대에도 붙는다.
+	Linked bool `json:"linked,omitempty"`
 }
 
-func publicInviteOf(res inviteResponse, viewerID string) publicInvite {
+// viewer는 로그인하지 않았으면 nil이다.
+func publicInviteOf(res inviteResponse, viewer *core.User) publicInvite {
+	out := publicInvite{Status: res.Status, Linked: viewer != nil && isSameCouple(*viewer, res.Inviter)}
 	if res.Status != inviteValid {
-		return publicInvite{Status: res.Status}
+		return out
 	}
-	out := publicInvite{
-		Status:    res.Status,
-		Code:      res.Code,
-		Inviter:   &publicInviter{Nickname: res.Inviter.Nickname, AvatarURL: res.Inviter.AvatarURL, Color: res.Inviter.Color},
-		ExpiresAt: &res.ExpiresAt,
-		StartedOn: res.StartedOn,
-	}
-	if viewerID != "" {
-		mine := viewerID == res.Inviter.ID
+	out.Code = res.Code
+	out.Inviter = &publicInviter{Nickname: res.Inviter.Nickname, AvatarURL: res.Inviter.AvatarURL, Color: res.Inviter.Color}
+	out.ExpiresAt = &res.ExpiresAt
+	out.StartedOn = res.StartedOn
+	if viewer != nil {
+		mine := viewer.ID == res.Inviter.ID
 		out.Mine = &mine
 	}
 	return out
 }
 
-// optionalUserID는 Authorization 헤더가 있고 유효한 access token이면 그 사용자 id를, 아니면 빈 문자열을 돌려준다.
-func (a *Service) optionalUserID(r *http.Request) string {
+func isSameCouple(a, b core.User) bool {
+	return a.CoupleID != nil && b.CoupleID != nil && *a.CoupleID == *b.CoupleID
+}
+
+// optionalUser는 Authorization 헤더가 있고 유효한 access token이면 그 사용자를, 아니면 nil을 돌려준다.
+func (a *Service) optionalUser(r *http.Request) (*core.User, error) {
 	token, err := core.BearerToken(r.Header.Get("Authorization"))
 	if err != nil {
-		return ""
+		return nil, nil
 	}
 	claims, err := a.ParseServerToken(token, "access")
 	if err != nil {
-		return ""
+		return nil, nil
 	}
-	return claims.Subject
+	u, err := a.GetUser(r.Context(), claims.Subject)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
 }
 
 // GET /api/invites/{code} — 로그인 없이 연다. 받은 사람이 누가 보냈는지 보고 맞는지 고른다.
@@ -206,7 +218,11 @@ func (a *Service) HandleGetInvite(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return httpx.NotFound(err, "초대를 찾지 못했어요. 주소를 다시 확인해 주세요")
 	}
-	return httpx.WriteJSON(w, http.StatusOK, publicInviteOf(res, a.optionalUserID(r)))
+	viewer, err := a.optionalUser(r)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, publicInviteOf(res, viewer))
 }
 
 // POST /api/invites/{code}/accept — 받은 사람이 로그인하고 닉네임을 정한 뒤 두 사람을 커플로 잇는다.
@@ -234,6 +250,25 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return httpx.NotFound(err, "초대를 찾지 못했어요")
 	}
+	// 두 사람 모두 아직 상대가 없는지 행을 잠그고 확인한다.
+	rows, err := tx.Query(ctx, `select id::text, coalesce(couple_id::text, '') from users where id::text in ($1, $2) for update`, inviterID, u.ID)
+	if err != nil {
+		return err
+	}
+	couples := map[string]string{}
+	for rows.Next() {
+		var id, coupleID string
+		if err := rows.Scan(&id, &coupleID); err != nil {
+			rows.Close()
+			return err
+		}
+		couples[id] = coupleID
+	}
+	rows.Close()
+	// 둘이 서로의 초대를 같이 받았거나, 답을 못 받은 화면이 다시 보낸 요청이다. 이미 이어졌으니 막지 않는다.
+	if inviterID != u.ID && couples[u.ID] != "" && couples[u.ID] == couples[inviterID] {
+		return httpx.NoContent(w)
+	}
 	switch inviteStatusOf(expiresAt, usedAt, replacedAt, a.Now()) {
 	case inviteUsed:
 		return httpx.Error(http.StatusConflict, "이미 쓰인 초대예요. 새 초대를 받아 주세요")
@@ -245,28 +280,10 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 	if inviterID == u.ID {
 		return httpx.Error(http.StatusBadRequest, "내가 보낸 초대는 받을 수 없어요. 상대에게 보내 주세요")
 	}
-	// 두 사람 모두 아직 상대가 없는지 행을 잠그고 확인한다.
-	rows, err := tx.Query(ctx, `select id::text, couple_id is not null from users where id::text in ($1, $2) for update`, inviterID, u.ID)
-	if err != nil {
-		return err
-	}
-	taken := map[string]bool{}
-	for rows.Next() {
-		var (
-			id      string
-			coupled bool
-		)
-		if err := rows.Scan(&id, &coupled); err != nil {
-			rows.Close()
-			return err
-		}
-		taken[id] = coupled
-	}
-	rows.Close()
-	if taken[u.ID] {
+	if couples[u.ID] != "" {
 		return httpx.Error(http.StatusConflict, "이미 다른 사람과 연결되어 있어요")
 	}
-	if taken[inviterID] {
+	if couples[inviterID] != "" {
 		return httpx.Error(http.StatusConflict, "초대한 사람이 이미 다른 사람과 연결되었어요")
 	}
 

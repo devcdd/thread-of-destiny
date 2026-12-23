@@ -57,7 +57,7 @@ func TestPublicInviteOf(t *testing.T) {
 		Status:    inviteValid,
 		StartedOn: "2026-11-01",
 	}
-	got := publicInviteOf(res, "")
+	got := publicInviteOf(res, nil)
 	if got.Inviter == nil || got.Inviter.Nickname != "하나" || got.Code != res.Code || got.Mine != nil {
 		t.Fatalf("쓸 수 있는 초대는 이름과 사진을 준다: %+v", got)
 	}
@@ -65,15 +65,16 @@ func TestPublicInviteOf(t *testing.T) {
 	if strings.Contains(string(raw), `"id"`) || strings.Contains(string(raw), "leavingOn") || strings.Contains(string(raw), "mine") {
 		t.Fatalf("공개 응답에 id, leavingOn이 나가면 안 된다: %s", raw)
 	}
-	if got := publicInviteOf(res, "u1"); got.Mine == nil || !*got.Mine {
+	inviter := &core.User{ID: "u1"}
+	if got := publicInviteOf(res, inviter); got.Mine == nil || !*got.Mine {
 		t.Fatal("내가 만든 초대면 mine이 true다")
 	}
-	if got := publicInviteOf(res, "u2"); got.Mine == nil || *got.Mine {
+	if got := publicInviteOf(res, &core.User{ID: "u2"}); got.Mine == nil || *got.Mine {
 		t.Fatal("남이 만든 초대면 mine이 false다")
 	}
 	for _, status := range []inviteStatus{inviteExpired, inviteUsed, inviteReplaced} {
 		res.Status = status
-		raw, _ := json.Marshal(publicInviteOf(res, "u1"))
+		raw, _ := json.Marshal(publicInviteOf(res, inviter))
 		if string(raw) != `{"status":"`+string(status)+`"}` {
 			t.Fatalf("쓸 수 없는 초대는 상태만 준다: %s", raw)
 		}
@@ -152,6 +153,61 @@ func TestReplacedAndExpiredInvite(t *testing.T) {
 	}
 	if status := accept(a, invitee, second); status != http.StatusGone {
 		t.Fatalf("만료된 링크로 받기 = %d, want 410", status)
+	}
+}
+
+// 이미 이어진 두 사람이 대화에 남은 초대 카드를 다시 열면 막지 않게, 서로의 초대인지 알려 준다.
+func TestInviteOpenedAfterLinking(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	inviter, invitee, stranger := newTestUser(t, a), newTestUser(t, a), newTestUser(t, a)
+	unused := invite(t, a, invitee, "2026-01-01")
+	used := invite(t, a, inviter, "2026-01-01")
+	if status := accept(a, invitee, used); status != http.StatusNoContent {
+		t.Fatalf("초대 받기 = %d, want 204", status)
+	}
+	other, _ := newTestCouple(t, a)
+	linked := func(code, viewerID string) bool {
+		t.Helper()
+		res, err := a.loadInvite(ctx, code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		viewer, err := a.GetUser(ctx, viewerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return publicInviteOf(res, &viewer).Linked
+	}
+	for _, code := range []string{used, unused} {
+		for _, u := range []core.User{inviter, invitee} {
+			if !linked(code, u.ID) {
+				t.Errorf("이어진 두 사람이 연 초대 %s가 linked가 아니다", code)
+			}
+		}
+		for _, u := range []core.User{stranger, other} {
+			if linked(code, u.ID) {
+				t.Errorf("다른 사람이 연 초대 %s가 linked다", code)
+			}
+		}
+	}
+
+	// 답을 못 받아 다시 보내거나 남은 링크를 받아도 이미 이어진 사이면 성공이고, 소식은 한 번만 간다.
+	for _, code := range []string{used, unused} {
+		for _, u := range []core.User{inviter, invitee} {
+			if (u.ID == inviter.ID) == (code == used) {
+				continue
+			}
+			if status := accept(a, u, code); status != http.StatusNoContent {
+				t.Errorf("이미 이어진 상대의 초대 받기 = %d, want 204", status)
+			}
+		}
+	}
+	if n := len(inboxOf(t, a, inviter.ID)); n != 1 {
+		t.Errorf("이어졌다는 소식이 %d번 갔다", n)
+	}
+	if status := accept(a, other, unused); status != http.StatusConflict {
+		t.Errorf("상대가 있는 다른 사람이 받기 = %d, want 409", status)
 	}
 }
 

@@ -11,10 +11,11 @@ export interface IInviter {
   color: string | null;
 }
 
-/** 쓸 수 없는 초대는 status만 온다 */
-export type TPublicInvite =
+/** 쓸 수 없는 초대는 status와 linked만 온다. linked는 로그인한 내가 초대한 사람과 이미 이어져 있거나, 이어진 내가 만든 초대라는 뜻이다 */
+export type TPublicInvite = { linked?: boolean } & (
   | { status: "valid"; code: string; inviter: IInviter; expiresAt: string; startedOn?: string; mine?: boolean }
-  | { status: Exclude<TInviteStatus, "valid"> };
+  | { status: Exclude<TInviteStatus, "valid"> }
+);
 
 export interface IInvite {
   code: string;
@@ -32,7 +33,7 @@ export const createInvite = (startedOn: string) =>
 /** 내가 마지막으로 만든 쓰지 않은 초대. 만료됐을 수 있고, 없으면 null이다 */
 export const getMyInvite = () => request<{ invite: IInvite | null }>("/api/invites/mine").then(({ invite }) => invite);
 
-/** 로그인 없이도 부른다. 로그인했으면 서버가 내가 만든 초대인지(mine) 알려 준다 */
+/** 로그인 없이도 부른다. 로그인했으면 서버가 내가 만든 초대인지(mine), 이미 이어진 상대의 초대인지(linked) 알려 준다 */
 export const getInvite = (code: string) => request<TPublicInvite>(`/api/invites/${encodeURIComponent(code)}`);
 
 export const acceptInvite = (code: string) =>

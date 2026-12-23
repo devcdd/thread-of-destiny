@@ -8,6 +8,7 @@ import { navigate } from "@/app/router";
 import { LoginButtons } from "@/features/auth/components/LoginScreen";
 import { Avatar, Button } from "@/shared/ui/ui";
 import { LoadState } from "@/shared/ui/LoadState";
+import { useToast } from "@/shared/ui/Toast";
 import { Centered } from "./Centered";
 import { OpenInApp } from "./OpenInApp";
 
@@ -42,15 +43,30 @@ export const InviteLanding = ({
   const inviteQuery = useInvite(code);
   const invite = inviteQuery.data;
   const [answer, setAnswer] = useState<"yes" | "no">();
+  const toast = useToast();
+
+  // 이어질 때 쓴 링크나 서로 보낸 다른 링크를 다시 연 것이다. 대화에 남은 초대 카드로 앱에 돌아오는 사람도 있어서 막지 않고 끄적끄적으로 보낸다.
+  const linkedPartner = invite?.linked && me?.couple ? me.partner : undefined;
+  const linkedName = linkedPartner?.nickname;
+  const isJustLinked = me?.couple?.justLinked === true;
+  useEffect(() => {
+    if (linkedName === undefined) return;
+    pendingInvite.set(null);
+    // 막 이어진 사람에게는 이어진 화면이 같은 말을 한다.
+    if (!isJustLinked) toast(`이미 ${linkedName}님과 이어져 있어요`);
+    navigate("/", { replace: true });
+  }, [linkedName, isJustLinked, toast]);
 
   // "맞아요"를 누르고 로그인하고 돌아왔으면 다시 묻지 않고 닉네임 설정과 연결로 넘긴다.
   useEffect(() => {
     if (me && !me.couple && code && pendingInvite.get() === code.toUpperCase()) onConfirm();
   }, [me, code, onConfirm]);
 
+  // 이어질 때 쓴 링크를 로그인하지 않은 브라우저에서 다시 열면 누구인지 몰라서, 로그인하러 가게 한다.
+  const isUsedForGuest = invite?.status === "used" && !me;
   const home = (
     <Button className="mt-6" onClick={() => navigate("/", { replace: true })}>
-      처음으로
+      {isUsedForGuest ? "로그인하기" : "처음으로"}
     </Button>
   );
 
@@ -62,7 +78,7 @@ export const InviteLanding = ({
       </Centered>
     );
   }
-  if (!invite) {
+  if (!invite || linkedPartner) {
     // 끊겨서 못 받은 것은 다시 시도로 받고, 없는 초대처럼 다시 해도 안 되는 것은 처음으로 나간다.
     return (
       <Centered>
@@ -75,7 +91,10 @@ export const InviteLanding = ({
     return (
       <Centered>
         <p className="text-center break-keep">{CLOSED_TEXT[invite.status].title}</p>
-        <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">{CLOSED_TEXT[invite.status].hint}</p>
+        <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">
+          {isUsedForGuest && "이 초대로 이어졌다면 로그인하면 돼요. 아니라면 "}
+          {CLOSED_TEXT[invite.status].hint}
+        </p>
         {home}
       </Centered>
     );
