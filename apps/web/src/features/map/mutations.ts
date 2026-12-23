@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPartnerLocation, claimTrip, deletePulledFlag, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
+import { askPartnerLocation, claimTrip, deletePulledFlag, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type IPlaceIds, type TFlagColorRule, type TFlagMark } from "./api";
 import { showSchedulePlaceOnMap } from "@/features/calendar/api";
 import { showFoodOnMap } from "@/features/foods/api";
+import { showPlayOnMap } from "@/features/plays/api";
 import { type IGifts } from "@/features/gifts/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -63,7 +64,7 @@ export const useRemoveFlagMutation = () => useFlagChangeMutation(removeFlag);
 
 export const useDeletePulledFlagMutation = () => useFlagChangeMutation(deletePulledFlag);
 
-/** 뽑은 자리의 음식과 일정, 버킷리스트도 지도에서 빠져서 같이 다시 받는다 */
+/** 뽑은 자리의 음식과 놀도감 작품, 일정, 버킷리스트도 지도에서 빠져서 같이 다시 받는다 */
 export const usePullPlaceMutation = () => {
   const client = useQueryClient();
   return useMutation({
@@ -72,23 +73,30 @@ export const usePullPlaceMutation = () => {
     onSettled: () => {
       refetchMap(client);
       void client.invalidateQueries({ queryKey: queryKeys.foods });
+      void client.invalidateQueries({ queryKey: queryKeys.plays });
       void client.invalidateQueries({ queryKey: ["schedules"] });
       void client.invalidateQueries({ queryKey: queryKeys.bucket });
     },
   });
 };
 
-/** 뽑아 둔 자리의 깃발과 음식, 일정 장소를 지도에 다시 띄운다. 먹도감, 일정, 버킷리스트의 편집 창에서 하나씩 다시 꽂는 것과 같은 요청을 한꺼번에 보낸다 */
+/** 뽑아 둔 자리의 깃발과 음식, 놀도감 작품, 일정 장소를 지도에 다시 띄운다. 먹도감, 놀도감, 일정, 버킷리스트의 편집 창에서 하나씩 다시 꽂는 것과 같은 요청을 한꺼번에 보낸다 */
 export const useReplantPlaceMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ flagId, foodIds, schedulePlaceIds }: { flagId?: string; foodIds: string[]; schedulePlaceIds: string[] }) =>
-      Promise.all([...(flagId ? [showFlag(flagId)] : []), ...foodIds.map(id => showFoodOnMap(id)), ...schedulePlaceIds.map(id => showSchedulePlaceOnMap(id))]),
+    mutationFn: ({ flagId, foodIds, playIds, schedulePlaceIds }: IPlaceIds) =>
+      Promise.all([
+        ...(flagId ? [showFlag(flagId)] : []),
+        ...foodIds.map(id => showFoodOnMap(id)),
+        ...playIds.map(id => showPlayOnMap(id)),
+        ...schedulePlaceIds.map(id => showSchedulePlaceOnMap(id)),
+      ]),
     // 하나가 실패해도 나머지는 다시 띄웠을 수 있어서 늘 다시 받는다. 다 받은 뒤에 끝내야 부른 화면이 다시 띄운 자리의 카드를 바로 연다.
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.map }),
         client.invalidateQueries({ queryKey: queryKeys.foods }),
+        client.invalidateQueries({ queryKey: queryKeys.plays }),
         client.invalidateQueries({ queryKey: ["schedules"] }),
         client.invalidateQueries({ queryKey: queryKeys.bucket }),
       ]),

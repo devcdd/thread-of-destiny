@@ -1,7 +1,20 @@
 import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
+import type { IPlace } from "@/shared/api/types";
 
 export type TPlayCategory = "movie" | "series" | "show" | "exhibition";
+
+/** 놀도감 작품을 보러 가려고 이은 일정 */
+export interface IPlaySchedule {
+  id: string;
+  title: string;
+  /** 반복하는 일정이면 첫 회차의 날짜다 */
+  startsOn: string;
+  /** 반복하는 일정이면 반복이 끝나는 날이고, 끝없이 반복하면 null이다 */
+  endsOn: string | null;
+  startTime: string | null;
+  repeats: boolean;
+}
 
 /** 놀도감에 남긴 영화, 시리즈, 공연, 전시회 하나. 두 사람이 같이 남기고 고친다 */
 export interface IPlayItem {
@@ -22,6 +35,12 @@ export interface IPlayItem {
   /** 마지막으로 고친 때. 체크와 포스터도 올린다. 예전 서버는 보내지 않는다 */
   updatedAt?: string;
   poster: IPhoto | null;
+  /** 봤거나 보러 갈 곳. 예전 서버는 보내지 않는다 */
+  place?: IPlace | null;
+  /** 지도에서 뽑은 작품. 장소는 남아 있고 지도에만 안 보인다 */
+  mapHidden?: boolean;
+  /** 시작하는 날이 이른 것부터 온다. 예전 서버는 보내지 않는다 */
+  schedules?: IPlaySchedule[];
 }
 
 export interface IPlayInput {
@@ -29,6 +48,7 @@ export interface IPlayInput {
   category: TPlayCategory;
   memo: string;
   seenOn: string | null;
+  place: IPlace | null;
 }
 
 /** 추가한 순서대로 온다 */
@@ -50,6 +70,9 @@ export const setPlaySeen = (
   seenOn: string | null,
   { shownOn, restore }: { shownOn?: string; restore?: { by: string | null; at: string | null } } = {},
 ) => request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn: seenOn ?? shownOn, restore }) });
+
+/** 지도에서 뽑은 작품을 다시 띄운다 */
+export const showPlayOnMap = (id: string) => request<void>(`/api/plays/${id}/shown`, { method: "PUT" });
 
 export const deletePlay = (id: string) => request<void>(`/api/plays/${id}`, { method: "DELETE" });
 

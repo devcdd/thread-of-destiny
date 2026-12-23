@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag, TFlagMark } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, recentFirst, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeIdsOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, recentFirst, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedPlay, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -35,6 +35,46 @@ const schedule = (id: string, lat: number, lng: number): TPlacedSchedule => ({
   remindMinutes: null,
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
+});
+
+const play = (id: string, lat: number, lng: number, extra: Partial<TPlacedPlay> = {}): TPlacedPlay => ({
+  id,
+  authorId: "me",
+  title: id,
+  category: "movie",
+  memo: "",
+  seenOn: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  poster: null,
+  place: { label: `${id} 극장`, address: "어딘가", lat, lng },
+  ...extra,
+});
+
+describe("놀도감 작품", () => {
+  const at = [37.5665, 126.978] as const;
+
+  it("같은 자리의 깃발이나 음식에 붙고, 붙일 자리가 없으면 새 자리가 된다", () => {
+    const places = groupMapPlaces([flag("f1", ...at)], [], [schedule("관람", ...at)], [play("호프", ...at), play("부산행", 35.1689, 129.1295)]);
+    expect(places.map(place => [place.key, place.plays.map(each => each.id), place.schedules.length])).toEqual([
+      ["flag-f1", ["호프"], 1],
+      ["play-부산행", ["부산행"], 0],
+    ]);
+    expect(placeName(places[1]!)).toBe("부산행 극장");
+    expect(placeIdsOf(places[0]!)).toEqual({ flagId: "f1", foodIds: [], playIds: ["호프"], schedulePlaceIds: ["관람-p"] });
+  });
+
+  it("본 작품이 있는 자리는 갔던 곳이고, 다른 날 두 번 봤으면 여러 번 간 곳이다", () => {
+    const [wished] = groupMapPlaces([], [], [], [play("호프", ...at)]);
+    const [seen] = groupMapPlaces([], [], [], [play("호프", ...at, { seenOn: "2026-12-01" }), play("어벤져스", ...at, { seenOn: "2026-12-08" })]);
+    expect(autoVisitedBy(wished!)).toBeUndefined();
+    expect(autoVisitedBy(seen!)).toBe("play");
+    expect(isPlaceRevisited(seen!, "2026-12-23")).toBe(true);
+  });
+
+  it("뽑은 작품은 뽑아 둔 자리로 묶는다", () => {
+    const [pulled] = groupPulledPlaces([], [], [], [], [play("호프", ...at, { mapHidden: true })]);
+    expect(pulled).toMatchObject({ key: "play-호프", isPulled: true });
+  });
 });
 
 describe("placedSchedulesOf", () => {

@@ -4,6 +4,7 @@ import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSiz
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { mapLayersOf } from "@/features/map/mapLayers";
+import { PLAY_SEEN_FILTERS, type TPlaySeenFilter } from "@/features/plays/plays";
 import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "@/features/foods/foods";
 import { nativeApp } from "./nativeApp";
 import { storage } from "@/shared/lib/storage";
@@ -34,11 +35,13 @@ const FOOD_SORT_KEY = "tod.foodSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
-// 일정은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
+// 일정과 놀도감은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
 const MAP_SCHEDULE_LAYER_KEY = "tod.mapScheduleLayer";
+const MAP_PLAY_LAYER_KEY = "tod.mapPlayLayer";
 const MAP_LAYERS_PICKED_KEY = "tod.mapLayersPicked";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
+const PLAY_FILTER_KEY = "tod.mapPlayFilter";
 const MAP_HINTS_CLOSED_KEY = "tod.mapHintsClosed";
 
 const read = storage.get;
@@ -98,10 +101,10 @@ export const useFoodSort = () => {
   return [sort, setSort] as const;
 };
 
-/** 지도에 운명의 실, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
+/** 지도에 운명의 실, 깃발, 먹도감, 놀도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
 export const useMapLayers = () => {
   const [layers, setLayers] = useState<TMapLayers>(() =>
-    mapLayersOf({ layers: read(MAP_LAYERS_KEY), schedule: read(MAP_SCHEDULE_LAYER_KEY), isPicked: read(MAP_LAYERS_PICKED_KEY) === "true" }),
+    mapLayersOf({ layers: read(MAP_LAYERS_KEY), schedule: read(MAP_SCHEDULE_LAYER_KEY), play: read(MAP_PLAY_LAYER_KEY), isPicked: read(MAP_LAYERS_PICKED_KEY) === "true" }),
   );
   const initialRef = useRef(layers);
   useEffect(() => {
@@ -110,6 +113,7 @@ export const useMapLayers = () => {
     const on = (["travel", "flag", "food"] as const).filter(layer => layers[layer]);
     write(MAP_LAYERS_KEY, on.join(","));
     write(MAP_SCHEDULE_LAYER_KEY, layers.schedule ? "on" : "off");
+    write(MAP_PLAY_LAYER_KEY, layers.play ? "on" : "off");
     write(MAP_LAYERS_PICKED_KEY, "true");
   }, [layers]);
   return [layers, setLayers] as const;
@@ -136,6 +140,9 @@ export const useFlagFilter = () => useStoredPicks<TFlagMark>(FLAG_FILTER_KEY, FL
 
 /** 지도에서 먹은 음식과 안 먹은 음식 중 무엇만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
 export const useFoodFilter = () => useStoredPicks<TFoodEatenFilter>(FOOD_FILTER_KEY, FOOD_EATEN_FILTERS);
+
+/** 지도에서 본 것과 볼 것 중 무엇만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
+export const useMapPlayFilter = () => useStoredPicks<TPlaySeenFilter>(PLAY_FILTER_KEY, PLAY_SEEN_FILTERS);
 
 const RECENT_SEARCHES_MAX = 10;
 

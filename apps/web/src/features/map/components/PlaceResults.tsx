@@ -4,6 +4,8 @@ import type { TPositionStatus } from "@/features/map/myPosition";
 import { hasPlaceMarks, placeMarksOf, type IPlaceMarks, type IPlaceMarkSources, type TPlaceMarkKind } from "@/features/map/placeMarks";
 import { useMapState } from "@/features/map/queries";
 import { useFoods } from "@/features/foods/queries";
+import { usePlays } from "@/features/plays/queries";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { useSchedulePlaces } from "@/features/calendar/queries";
 import { PULLED_FLAG, PULLED_RING } from "./mapMarkers";
 import { FlagIcon, LocateIcon } from "./TravelIcons";
@@ -14,20 +16,22 @@ import { cx } from "@/shared/ui/ui";
 
 export const formatPlaceDistance = (meters: number) => (meters < 1000 ? `${meters}m` : `${(meters / 1000).toFixed(meters < 10_000 ? 1 : 0)}km`);
 
-const EMPTY: IPlaceMarkSources = { flags: [], foods: [], schedules: [] };
+const EMPTY: Required<IPlaceMarkSources> = { flags: [], foods: [], plays: [], schedules: [] };
 
-/** 찾은 곳에 이미 등록한 것을 알리려고 두 사람이 등록한 깃발, 먹도감 음식, 장소 붙은 일정을 모은다 */
+/** 찾은 곳에 이미 등록한 것을 알리려고 두 사람이 등록한 깃발, 먹도감 음식, 놀도감 작품, 장소 붙은 일정을 모은다 */
 const usePlaceMarkSources = (): IPlaceMarkSources => {
   const flags = useMapState().data?.flags;
   const foods = useFoods().data?.items;
+  const plays = usePlays().data?.items;
   const schedules = useSchedulePlaces(true).data;
-  return { flags: flags ?? EMPTY.flags, foods: foods ?? EMPTY.foods, schedules: schedules ?? EMPTY.schedules };
+  return { flags: flags ?? EMPTY.flags, foods: foods ?? EMPTY.foods, plays: plays ?? EMPTY.plays, schedules: schedules ?? EMPTY.schedules };
 };
 
 const MARK_KINDS: { key: TPlaceMarkKind; label: string; Icon: ComponentType<{ className?: string }> }[] = [
   { key: "flags", label: "깃발", Icon: FlagIcon },
   { key: "schedules", label: "일정", Icon: ScheduleDoodleIcon },
   { key: "foods", label: "먹도감", Icon: FoodBookIcon },
+  { key: "plays", label: "놀도감", Icon: PlayBookIcon },
   { key: "buckets", label: "버킷리스트", Icon: BucketIcon },
 ];
 
@@ -71,7 +75,7 @@ export const PlaceNearHint = ({ hasNear, nearStatus, onAskNear, className }: { h
 };
 
 /**
- * 장소 검색 결과 목록. 고를 곳마다 이미 등록한 깃발, 일정, 먹도감, 버킷리스트가 몇 개인지 같이 보여 준다. 지도에서 뽑아 둔 것만 있는 곳은 앞에 점선 깃발을 단다.
+ * 장소 검색 결과 목록. 고를 곳마다 이미 등록한 깃발, 일정, 먹도감, 놀도감, 버킷리스트가 몇 개인지 같이 보여 준다. 지도에서 뽑아 둔 것만 있는 곳은 앞에 점선 깃발을 단다.
  * boxed는 폼 안의 칸에서 쓰는 테두리 상자이고, 결과가 많아도 위의 검색창이 밀려나지 않게 상자 안에서 굴린다
  */
 export const PlaceResults = ({

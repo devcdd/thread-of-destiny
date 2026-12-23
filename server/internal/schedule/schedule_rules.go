@@ -42,6 +42,8 @@ type scheduleInput struct {
 	RemindMinutes *int `json:"remindMinutes"`
 	// 반복 규칙. null이면 한 번뿐인 일정이다.
 	Repeat *repeatInput `json:"repeat"`
+	// 이을 놀도감 작품. 빈 글자면 이은 것을 풀고, 예전 화면처럼 안 보내면 고칠 때 이은 것을 그대로 둔다.
+	PlayID *string `json:"playId"`
 	// 고칠 때 읽어 둔 updatedAt. 그 사이 상대가 고쳤으면 모르고 덮어쓰지 않게 막는다. 없으면 따지지 않는다.
 	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
@@ -65,6 +67,8 @@ type scheduleFields struct {
 	RemindMinutes *int
 	// nil이면 한 번뿐인 일정이다. 반복하면 StartsOn과 EndsOn은 첫 회차의 날짜다.
 	Repeat *repeatRule
+	// nil이면 고칠 때 이어 둔 놀도감 작품을 그대로 두고, 빈 글자면 푼다.
+	PlayID *string
 }
 
 // 시간 일정의 알림 선택지(분). 정각, 10분 전, 30분 전, 1시간 전, 하루 전이다. 화면의 REMIND_OPTIONS와 맞춘다.
@@ -132,6 +136,7 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	}
 	f.Title = title
 	f.Together = in.Together
+	f.PlayID = in.PlayID
 	if !in.Together {
 		f.OwnerID = in.OwnerID
 	}

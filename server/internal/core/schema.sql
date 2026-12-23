@@ -930,6 +930,16 @@ alter table bucket_items add column if not exists updated_at timestamptz not nul
 alter table play_items add column if not exists seen_by uuid references users(id) on delete set null;
 alter table play_items add column if not exists seen_checked_at timestamptz;
 
+-- 봤거나 보러 갈 곳. 열마다 뜻은 food_items의 장소 열과 같다.
+alter table play_items add column if not exists place_label text;
+alter table play_items add column if not exists place_address text;
+alter table play_items add column if not exists place_lat double precision;
+alter table play_items add column if not exists place_lng double precision;
+alter table play_items add column if not exists map_hidden boolean not null default false;
+-- 놀도감의 작품을 보러 가는 일정. 작품 하나에 일정을 여럿 이을 수 있고, 작품을 지우면 일정은 남고 이은 것만 풀린다.
+alter table schedules add column if not exists play_id uuid references play_items(id) on delete set null;
+create index if not exists schedules_play on schedules (play_id);
+
 -- 버킷리스트에 남기는 한 줄 메모와 사진 한 장. 사진 파일은 먹도감 사진과 같은 폴더에 둔다.
 alter table bucket_items add column if not exists memo text not null default '';
 alter table bucket_items add column if not exists photo_id uuid;

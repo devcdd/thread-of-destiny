@@ -38,14 +38,16 @@ type Schedule struct {
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	RemindMinutes *int `json:"remindMinutes"`
 	// 반복하지 않으면 null이다. 반복하는 일정을 목록으로 줄 때는 회차마다 한 건씩, startsOn과 endsOn을 그 회차의 날짜로 바꿔 준다.
-	Repeat    *scheduleRepeat `json:"repeat"`
-	CreatedAt time.Time       `json:"createdAt"`
-	UpdatedAt time.Time       `json:"updatedAt"`
+	Repeat *scheduleRepeat `json:"repeat"`
+	// 이 일정에서 볼 놀도감 작품. 잇지 않았으면 null이다.
+	PlayID    *string   `json:"playId"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until, registered_by::text`
+	repeat_unit, repeat_weekdays, repeat_until, registered_by::text, play_id::text`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -58,7 +60,7 @@ type scheduleRow struct {
 
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
-		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy}
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy, &r.s.PlayID}
 }
 
 func (r *scheduleRow) schedule() Schedule {
@@ -289,10 +291,11 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	defer tx.Rollback(ctx)
 	s, err := scanSchedule(tx.QueryRow(ctx, `
 		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid)) returning `+scheduleCols,
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by, play_id)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid),
+			(select id from play_items where id::text = $17::text and couple_id = $1)) returning `+scheduleCols,
 		u.CoupleID, owner.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
-		f.nextRemindAt(a.Now()), unit, weekdays, until, u.ID))
+		f.nextRemindAt(a.Now()), unit, weekdays, until, u.ID, f.PlayID))
 	if err != nil {
 		return err
 	}
@@ -365,10 +368,11 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = case when $17 then $8 else location end, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now(),
-			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id))
+			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id)),
+			play_id = case when $19::text is null then play_id else (select id from play_items where id::text = $19::text and couple_id = $2) end
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		before.ID, u.CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,
-		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent, f.OwnerID))
+		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent, f.OwnerID, f.PlayID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}

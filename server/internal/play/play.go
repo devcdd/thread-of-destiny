@@ -1,6 +1,7 @@
 package play
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -48,18 +49,43 @@ type PlayItem struct {
 	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
 	UpdatedAt time.Time    `json:"updatedAt"`
 	Poster    *media.Photo `json:"poster"`
+	// 봤거나 보러 갈 곳. 고르지 않았으면 null이다.
+	Place *core.PickedPlace `json:"place"`
+	// 지도에서 뽑았는지. 장소는 그대로 있다.
+	MapHidden bool `json:"mapHidden"`
+	// 이은 일정. 시작하는 날이 이른 것부터다.
+	Schedules []playSchedule `json:"schedules"`
 }
 
-const playCols = `p.id::text, p.author_id::text, p.no, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
+type playSchedule struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// 반복하는 일정이면 첫 회차의 날짜다.
+	StartsOn string `json:"startsOn"`
+	// 반복하는 일정이면 반복이 끝나는 날이고, 끝없이 반복하면 null이다.
+	EndsOn    *string `json:"endsOn"`
+	StartTime *string `json:"startTime"`
+	Repeats   bool    `json:"repeats"`
+}
+
+// playCols는 returning에도 쓰여서, 이은 일정을 join하지 않고 하위 질의로 읽는다.
+const playCols = `p.id::text, p.author_id::text, p.no, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height,
+	p.place_label, p.place_address, p.place_lat, p.place_lng, p.map_hidden,
+	(select coalesce(json_agg(json_build_object('id', s.id, 'title', s.title, 'startsOn', s.starts_on, 'endsOn', case when s.repeat_unit is null then s.ends_on else s.repeat_until end,
+		'startTime', to_char(s.start_time, 'HH24:MI'), 'repeats', s.repeat_unit is not null) order by s.starts_on, s.start_time nulls first, s.id), '[]')
+		from schedules s where s.play_id = p.id)`
 
 // scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
 func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 	var (
-		p             PlayItem
-		photoID       *string
-		width, height *int
+		p              PlayItem
+		photoID        *string
+		width, height  *int
+		label, address *string
+		lat, lng       *float64
 	)
-	dest := []any{&p.ID, &p.AuthorID, &p.No, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
+	dest := []any{&p.ID, &p.AuthorID, &p.No, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height,
+		&label, &address, &lat, &lng, &p.MapHidden, &p.Schedules}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return p, err
 	}
@@ -68,6 +94,7 @@ func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 		photo.URL, photo.ThumbURL = media.PhotoURLs(photo.ID)
 		p.Poster = &photo
 	}
+	p.Place = core.PickedPlaceOf(label, address, lat, lng)
 	return p, nil
 }
 
@@ -110,6 +137,8 @@ type playInput struct {
 	Category string  `json:"category"`
 	Memo     string  `json:"memo"`
 	SeenOn   *string `json:"seenOn"`
+	// 장소. null이면 장소를 빼고, 예전 화면처럼 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
+	Place json.RawMessage `json:"place"`
 	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
 	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
@@ -117,7 +146,10 @@ type playInput struct {
 type cleanPlay struct {
 	title, category, memo string
 	seenOn                *core.Day
-	baseUpdatedAt         *time.Time
+	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
+	placeSent     bool
+	place         *core.PickedPlace
+	baseUpdatedAt *time.Time
 }
 
 func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
@@ -136,6 +168,10 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 	}
 	if err == nil {
 		in.seenOn, err = parseSeenOn(body.SeenOn, core.DayOf(a.Now()))
+	}
+	if err == nil {
+		in.placeSent = len(body.Place) > 0
+		in.place, err = core.CleanPickedPlace(body.Place)
 	}
 	if err != nil {
 		return in, httpx.BadRequest(err)
@@ -180,9 +216,10 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	}
 	u := core.CurrentUser(r)
 	item, err := scanPlay(a.DB.QueryRow(r.Context(), `with numbered as (update couples set play_no = play_no + 1 where id = $1 returning play_no)
-		insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at, no)
-		select $1, $2::uuid, $3, $4, $5, $6::date, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end, play_no from numbered
-		returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
+		insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at, place_label, place_address, place_lat, place_lng, no)
+		select $1, $2::uuid, $3, $4, $5, $6::date, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end,
+			$7, $8, $9::double precision, $10::double precision, play_no from numbered
+		returning `+playCols, append([]any{u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn}, in.place.Args()...)...))
 	if err != nil {
 		return err
 	}
@@ -198,11 +235,14 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 	}
 	u := core.CurrentUser(r)
 	var newlySeen bool
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now()
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now(),
+			place_label = case when $9 then $10 else p.place_label end, place_address = case when $9 then $11 else p.place_address end,
+			place_lat = case when $9 then $12 else p.place_lat end, place_lng = case when $9 then $13 else p.place_lng end,
+			map_hidden = p.map_hidden and (not $9 or (p.place_label is not distinct from $10 and p.place_lat is not distinct from $12 and p.place_lng is not distinct from $13))
 		from (select id, seen_on, updated_at from play_items where id::text = $1 and couple_id = $2 for update) old
 		where p.id = old.id and ($7::timestamptz is null or old.updated_at = $7)
 		returning `+playCols+`, old.seen_on is null and p.seen_on is not null`,
-		r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID), &newlySeen)
+		append([]any{r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID, in.placeSent}, in.place.Args()...)...), &newlySeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 이 기록이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}

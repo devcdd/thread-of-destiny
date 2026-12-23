@@ -1,19 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import type { IPlayItem, TPlayCategory } from "./api";
+import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 import {
   arrangePlays,
   cleanPlayTitle,
   countPlays,
   countSeen,
   countThisYear,
+  defaultSeenDayOf,
   filterPlays,
   filterPlaysBySeen,
   lastNewPlaySeen,
+  nextScheduleOf,
   rememberNewPlaySeen,
   numberPlays,
   playFilterLabel,
   playsCaption,
   searchPlays,
+  shownSchedulesOf,
   sortPlays,
   type TPlaySeenFilter,
 } from "./plays";
@@ -36,6 +39,33 @@ const items = numberPlays([
   play("모네 전", "exhibition", "2026-07-20"),
   play("위키드", "show", null),
 ]);
+
+const schedule = (id: string, startsOn: string, extra: Partial<IPlaySchedule> = {}): IPlaySchedule => ({ id, title: id, startsOn, endsOn: startsOn, startTime: null, repeats: false, ...extra });
+
+describe("놀도감에 이은 일정", () => {
+  const today = "2026-12-23";
+  const past = schedule("지난 관람", "2026-12-20");
+  const soon = schedule("이브 관람", "2026-12-24");
+  const later = schedule("앙코르", "2027-01-10");
+  const weekly = schedule("영화의 날", "2026-12-02", { repeats: true, endsOn: null });
+
+  it("날이 정해진 다가오는 일정이 반복 일정보다 먼저다", () => {
+    expect(nextScheduleOf({ schedules: [weekly, past, soon, later] }, today)?.id).toBe("이브 관람");
+    expect(nextScheduleOf({ schedules: [weekly, past] }, today)?.id).toBe("영화의 날");
+    expect(nextScheduleOf({ schedules: [past, { ...weekly, endsOn: "2026-12-16" }] }, today)).toBeUndefined();
+    expect(nextScheduleOf({}, today)).toBeUndefined();
+  });
+
+  it("다가오는 일정이 없으면 마지막으로 지난 일정 하나만 보인다", () => {
+    expect(shownSchedulesOf({ schedules: [past, soon, later] }, today).map(each => each.id)).toEqual(["이브 관람", "앙코르"]);
+    expect(shownSchedulesOf({ schedules: [schedule("첫 관람", "2026-12-01"), past] }, today).map(each => each.id)).toEqual(["지난 관람"]);
+  });
+
+  it("본 날은 가장 최근에 지난 일정의 날로 채우고, 없으면 오늘로 채운다", () => {
+    expect(defaultSeenDayOf({ schedules: [past, soon] }, today)).toBe("2026-12-20");
+    expect(defaultSeenDayOf({ schedules: [weekly, soon] }, today)).toBe(today);
+  });
+});
 
 describe("놀도감", () => {
   it("켠 거르기를 붙여서 읽는다", () => {

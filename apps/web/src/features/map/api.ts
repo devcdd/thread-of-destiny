@@ -165,8 +165,16 @@ export const renameFlag = (id: string, name: string) =>
 /** 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다 */
 export const removeFlag = (id: string) => request<IMapState>(`/api/map/flags/${id}`, { method: "DELETE" });
 
-/** 지도의 한 자리를 뽑는다. 깃발과 먹도감 음식, 일정 장소를 지우지 않고 지도에서만 빼서, 뽑아 둔 곳이나 각 편집 창에서 다시 꽂을 수 있다 */
-export const pullPlace = (input: { flagId?: string; foodIds: string[]; schedulePlaceIds: string[] }) =>
+/** 한 자리를 뽑거나 다시 꽂을 때 보내는 것들의 id */
+export interface IPlaceIds {
+  flagId?: string;
+  foodIds: string[];
+  playIds: string[];
+  schedulePlaceIds: string[];
+}
+
+/** 지도의 한 자리를 뽑는다. 깃발과 먹도감 음식, 놀도감 작품, 일정 장소를 지우지 않고 지도에서만 빼서, 뽑아 둔 곳이나 각 편집 창에서 다시 꽂을 수 있다 */
+export const pullPlace = (input: IPlaceIds) =>
   request<IMapState>("/api/map/pull", { method: "POST", body: JSON.stringify(input) });
 
 /** 뽑아 둔 깃발을 다시 꽂는다. 깃발이 꽉 찼으면 409가 온다 */

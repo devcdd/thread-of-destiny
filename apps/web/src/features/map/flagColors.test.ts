@@ -18,7 +18,7 @@ describe("flagColorRuleOf", () => {
   const at = { lat: 37.5665, lng: 126.978 };
   const flag = (extra: Partial<IMapFlag>): IMapFlag => ({ id: "f1", name: "남산", address: "", ...at, mine: true, ...extra });
   const food = (authorId: string, eatenOn: string | null) => ({ authorId, eatenOn }) as TPlacedFood;
-  const ruleOf = (place: Partial<IMapPlace>) => flagColorRuleOf({ key: "p", ...at, foods: [], schedules: [], buckets: [], ...place }, "me", today);
+  const ruleOf = (place: Partial<IMapPlace>) => flagColorRuleOf({ key: "p", ...at, foods: [], plays: [], schedules: [], buckets: [], ...place }, "me", today);
 
   it("아직 안 간 자리는 꽂은 사람으로 나눈다", () => {
     expect(ruleOf({ flag: flag({}) })).toBe("mine");

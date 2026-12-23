@@ -6,7 +6,7 @@ import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { autoVisitedBy, isPlaceDone, nearestPlace, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, nearestPlace, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood, type TPlacedPlay } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
@@ -16,6 +16,7 @@ import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
 import { formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
@@ -93,6 +94,7 @@ export const PlaceMarker = ({
         color={color}
         isDone={isPlaceDone(place)}
         hasFood={place.foods.length > 0}
+        hasPlay={place.plays.length > 0}
         hasSchedule={place.schedules.length > 0}
         isScheduleOver={place.schedules.every(schedule => isScheduleOver(schedule, today))}
         hasBucket={place.buckets.length > 0}
@@ -121,6 +123,7 @@ export interface IPulledSpot {
   name: string;
   color: string;
   hasFood: boolean;
+  hasPlay: boolean;
   hasSchedule: boolean;
   hasBucket: boolean;
 }
@@ -129,6 +132,7 @@ export const pulledSpotOf = (place: IMapPlace, color: string): IPulledSpot => ({
   name: placeName(place),
   color,
   hasFood: place.foods.length > 0,
+  hasPlay: place.plays.length > 0,
   hasSchedule: place.schedules.length > 0,
   hasBucket: place.buckets.length > 0,
 });
@@ -182,6 +186,7 @@ export const PlaceBadge = ({ place, color, isSmall = false, showsFlag = false }:
   const { center, badges } = placeIconsOf({
     showsFlag: showsFlag || place.isPulled === true,
     hasFood: place.foods.length > 0,
+    hasPlay: place.plays.length > 0,
     hasSchedule: place.schedules.length > 0,
     hasBucket: place.buckets.length > 0,
   });
@@ -215,14 +220,14 @@ interface ILinkedItem {
 }
 
 interface ILinkedGroup {
-  kind: "schedule" | "food" | "bucket";
+  kind: "schedule" | "food" | "play" | "bucket";
   label: string;
   Icon: TIcon;
   items: ILinkedItem[];
 }
 
 /** 이 자리에 붙은 것을 종류별로 묶는다. 한 일정의 장소 둘이 이 자리에 같이 있어도 일정은 한 번만 넣는다 */
-const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPlacedFood) => void): ILinkedGroup[] => {
+const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPlacedFood) => void, onOpenPlay: (play: TPlacedPlay) => void): ILinkedGroup[] => {
   const schedules = [...new Map(place.schedules.map(schedule => [schedule.id, schedule])).values()];
   const groups: ILinkedGroup[] = [
     {
@@ -246,6 +251,17 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         title: food.name,
         detail: food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음",
         onOpen: () => onOpenFood(food),
+      })),
+    },
+    {
+      kind: "play",
+      label: "놀도감",
+      Icon: PlayBookIcon,
+      items: place.plays.map(play => ({
+        key: play.id,
+        title: play.title,
+        detail: play.seenOn ? `${formatEatenDay(play.seenOn, today)}에 같이 봄` : "아직 못 봄",
+        onOpen: () => onOpenPlay(play),
       })),
     },
     {
@@ -309,11 +325,11 @@ const LinkedGroups = ({ groups, startsOpen = false }: { groups: ILinkedGroup[]; 
   );
 };
 
-const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.schedules.length > 0 || place.buckets.length > 0;
+const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.plays.length > 0 || place.schedules.length > 0 || place.buckets.length > 0;
 
-/** "먹도감, 일정"처럼 이 자리에 장소를 붙인 것들 */
+/** "먹도감, 놀도감, 일정"처럼 이 자리에 장소를 붙인 것들 */
 const linkedKinds = (place: IMapPlace) =>
-  [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
+  [place.foods.length > 0 && "먹도감", place.plays.length > 0 && "놀도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
 
 /** 깃발이 한도까지 꽂혀서 새로 꽂지 못할 때의 안내 */
 const fullFlagsText = (count: number) => `깃발이 ${count}개 다 꽂혀 있어요. 안 쓰는 깃발을 뽑아 주세요.`;
@@ -359,10 +375,12 @@ interface IPlaceCardProps {
   onMemo: (place: IMapPlace, memo: string) => Promise<void>;
   /** 단 표시를 통째로 바꾼다 */
   onMarks: (place: IMapPlace, marks: TFlagMark[]) => Promise<void>;
-  /** 깃발과 붙은 음식, 일정을 지우지 않고 지도에서만 뺀다 */
+  /** 깃발과 붙은 음식, 놀도감 작품, 일정을 지우지 않고 지도에서만 뺀다 */
   onRemove: (place: IMapPlace) => Promise<void>;
   onOpenFood: (food: TPlacedFood) => void;
+  onOpenPlay: (play: TPlacedPlay) => void;
   onAddFood: (place: IMapPlace) => void;
+  onAddPlay: (place: IMapPlace) => void;
   onAddBucket: (place: IMapPlace) => void;
   onClose: () => void;
   /** 카드의 이름 쪽을 누르면 보기 창 뒤에서 마커를 다시 누른 것처럼 그 자리로 간다 */
@@ -377,7 +395,7 @@ export const PLACE_CARD_MAX_REM = 19;
 /**
  * 지도의 깃발을 누르면 왼쪽 아래 찾아가기 알약 자리에 대신 뜨는 작은 카드. 넓은 화면에서는 알약을 두고 오른쪽 아래에 뜬다. 지도를 덜 가리게 깃발과 이름만 보여 준다.
  * 깃발을 누르면 색을 바로 고르고, 이름을 누르면 메모 전체와 붙은 것들을 보여 주고, 연필을 누르면 이름, 메모, 표시, 색과 붙은 것들을 팝업에서 고친다.
- * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
+ * 음식이나 놀도감 작품, 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
   const { place, color, autoColor, onColor, onClose, onFocus, isWide = false } = props;
@@ -461,13 +479,13 @@ export const PlaceCard = (props: IPlaceCardProps) => {
 };
 
 /** 작은 카드의 이름을 누르면 뜨는 보기 창. 메모 전체와 표시, 누가 언제 꽂았는지, 붙은 먹도감과 일정, 버킷리스트를 보여 준다 */
-const PlaceView = ({ place, color, today, partnerName, onOpenFood, onEdit, onClose }: IPlaceCardProps & { onEdit: () => void }) => {
+const PlaceView = ({ place, color, today, partnerName, onOpenFood, onOpenPlay, onEdit, onClose }: IPlaceCardProps & { onEdit: () => void }) => {
   const { flag } = place;
   const name = placeName(place);
   const address = placeAddress(place);
   const memo = flag?.memo?.trim();
   const marks = shownMarksOf(place);
-  const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
+  const linkedGroups = linkedGroupsOf(place, today, onOpenFood, onOpenPlay);
   return (
     <Modal
       label={`${name} 보기`}
@@ -548,8 +566,8 @@ const FlagMarkButtons = ({
   </div>
 );
 
-/** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
-const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
+/** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 놀도감, 일정, 버킷리스트를 열거나 더한다 */
+const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onOpenPlay, onAddFood, onAddPlay, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
   const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
@@ -588,7 +606,7 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, o
   const lockedHint = !flag && fullFlags !== undefined ? `${fullFlagsText(fullFlags)} 그래야 여기에 이름이나 메모, 표시를 남길 수 있어요.` : undefined;
   // 이미 추가한 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
   const canAddFood = place.foods.length === 0;
-  const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
+  const linkedGroups = linkedGroupsOf(place, today, onOpenFood, onOpenPlay);
   return (
     <>
       <Modal
@@ -699,7 +717,7 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, o
             <FlagMarkButtons
               marks={shownMarks}
               disabled={isBusy}
-              // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
+              // 먹은 음식이나 본 작품, 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
               lockedMark={autoVisited !== undefined ? "visited" : undefined}
               onToggle={toggleMark}
               className="mt-2.5"
@@ -710,9 +728,12 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, o
           </>
         )}
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-        <div className="mt-3 flex items-center gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 추가하기" : "이미 먹도감에 추가한 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
             + 먹도감
+          </Button>
+          <Button size="sm" aria-label="이 자리에서 볼 것을 놀도감에 추가하기" disabled={isBusy} onClick={() => onAddPlay(place)}>
+            + 놀도감
           </Button>
           <Button size="sm" aria-label="이 자리를 버킷리스트에 담기" disabled={isBusy || lockedHint !== undefined} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
             + 버킷리스트
@@ -751,9 +772,10 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, o
   );
 };
 
-const ADD_CHOICES: { kind: "flag" | "food" | "bucket"; label: string; hint: string; Icon: TIcon }[] = [
+const ADD_CHOICES: { kind: "flag" | "food" | "play" | "bucket"; label: string; hint: string; Icon: TIcon }[] = [
   { kind: "flag", label: "깃발 꽂기", hint: "이름과 메모를 적어 지도에 꽂아요", Icon: FlagIcon },
   { kind: "food", label: "먹도감에 추가하기", hint: "여기서 먹었거나 먹고 싶은 음식을 추가해요", Icon: FoodBookIcon },
+  { kind: "play", label: "놀도감에 추가하기", hint: "여기서 봤거나 볼 영화, 공연, 전시회를 추가해요", Icon: PlayBookIcon },
   { kind: "bucket", label: "버킷리스트에 담기", hint: "같이 가 보고 싶은 곳으로 담아요", Icon: BucketIcon },
 ];
 
@@ -771,12 +793,14 @@ interface IPlaceDialogProps {
   onPlant: (flag: TPlantFlag) => Promise<void>;
   /** 고른 장소를 채운 먹도감 창을 연다 */
   onAddFood: (place: IPlace) => void;
+  /** 고른 장소를 채운 놀도감 창을 연다 */
+  onAddPlay: (place: IPlace) => void;
   /** 고른 장소를 채운 버킷리스트 창을 연다 */
   /** hasFood는 고른 자리에 먹도감 음식이 이미 있는지다 */
   onAddBucket: (place: IPlace, hasFood: boolean) => void;
   /** 고른 곳이 이미 등록한 자리라서 그 자리로 간다 */
   onShow: (place: IMapPlace) => void;
-  /** 고른 곳이 뽑아 둔 자리라서 깃발과 붙은 음식, 일정 장소를 지도에 다시 띄운다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
+  /** 고른 곳이 뽑아 둔 자리라서 깃발과 붙은 음식, 놀도감 작품, 일정 장소를 지도에 다시 띄운다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
   onReplant: (place: IMapPlace) => Promise<void>;
   /** 뽑아 둔 깃발을 이름과 메모까지 지운다. 실패하면 던져서 확인 창이 이유를 보여 주게 한다 */
   onDeletePulled: (flag: IMapFlag) => Promise<void>;
@@ -789,10 +813,10 @@ interface IPlaceDialogProps {
 }
 
 /**
- * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다.
+ * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감이나 놀도감에 추가할지, 버킷리스트에 담을지 고른다.
  * 이미 등록한 곳이면 그 자리로 가는 줄을, 뽑아 둔 곳이면 다시 꽂는 줄을 위에 둔다
  */
-export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onDeletePulled, partnerName, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
+export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColorOf, onPlant, onAddFood, onAddPlay, onAddBucket, onShow, onReplant, onDeletePulled, partnerName, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
@@ -824,7 +848,7 @@ export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColo
   if (isPlanting) {
     // 이 자리에 먹도감 음식이나 일정이 이미 있으면 꽂은 뒤에 한자리로 묶여서, 자동 색도 묶인 모습으로 고른다.
     const autoColor = autoColorOf({
-      ...(here ?? { key: "", lat: picked.lat, lng: picked.lng, foods: [], schedules: [], buckets: [] }),
+      ...(here ?? { key: "", lat: picked.lat, lng: picked.lng, foods: [], plays: [], schedules: [], buckets: [] }),
       flag: { id: "", name, address: picked.address, lat: picked.lat, lng: picked.lng, mine: true, marks },
     });
     return (
@@ -905,6 +929,7 @@ export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColo
   const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
     if (kind === "flag") setPlanting(true);
     else if (kind === "food") onAddFood(picked);
+    else if (kind === "play") onAddPlay(picked);
     // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발에 잇는다. 뽑아 둔 깃발이면 서버가 다시 띄운다.
     else onAddBucket(flagged ? placeOf(flagged) : picked, Boolean(here?.foods.length));
   };
@@ -953,7 +978,7 @@ export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColo
         {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex flex-col gap-1">
           {choices.map(({ kind, label, hint, Icon }) => {
-            const blockedHint = kind === "food" ? hasFoodText(here?.foods ?? []) : fullHint;
+            const blockedHint = kind === "food" ? hasFoodText(here?.foods ?? []) : kind === "play" ? undefined : fullHint;
             return (
               <button
                 key={kind}

@@ -24,7 +24,7 @@ export type TBalanceView = "results" | "waiting";
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
   | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
-  | { name: "calendar-new"; day?: string; question?: string }
+  | { name: "calendar-new"; day?: string; question?: string; play?: string }
   | { name: "calendar-edit"; id: string; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new"; example?: string; game?: string }
@@ -43,7 +43,7 @@ export type TRoute =
   | { name: "stats-answers"; who?: TStatsWho }
   | { name: "stats-photos"; who?: TStatsWho }
   | { name: "stats-voices"; who?: TStatsWho }
-  | { name: "map"; food?: string; flag?: string; place?: string; travel?: true; register?: true }
+  | { name: "map"; food?: string; play?: string; flag?: string; place?: string; travel?: true; register?: true }
   | { name: "gifts" }
   | { name: "gift-box"; item?: string }
   | { name: "gift-shop"; pass?: true }
@@ -60,11 +60,11 @@ const MAP_PATH = "/settings/map";
  * 질문 목록은 ?view=archived로 보관함을, 밸런스게임은 ?view=results|waiting으로 볼 칸을(답이 열렸다는 푸시 주소), 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home|shop으로 바로 펼칠 탭을, 꾸미기 탭에서는 ?item=<상품 id,…>로 표시할 받은 선물을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
- * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
+ * 지도는 ?food=<음식 id>로 먹도감 음식을, ?play=<작품 id>로 놀도감 작품을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
  * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
- * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를, ?game=<게임 id>로 밸런스게임의 두 선택지를 받아 폼을 채워서 연다.
+ * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, ?play=<작품 id>로 보러 갈 놀도감 작품을, 새 질문은 ?example=<예시 id>로 예시를, ?game=<게임 id>로 밸런스게임의 두 선택지를 받아 폼을 채워서 연다.
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -88,7 +88,8 @@ export const parseRoute = (url: string): TRoute => {
   }
   if (path === "/calendar/new") {
     const question = idOf("question");
-    return { name: "calendar-new", ...(validDay ? { day: validDay } : {}), ...(question ? { question } : {}) };
+    const play = idOf("play");
+    return { name: "calendar-new", ...(validDay ? { day: validDay } : {}), ...(question ? { question } : {}), ...(play ? { play } : {}) };
   }
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
   if (schedule) return { name: "calendar-edit", id: schedule[1]!, ...(validDay ? { day: validDay } : {}) };
@@ -122,13 +123,15 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/settings/stats/voices") return { name: "stats-voices", ...validWho };
   const food = idOf("food");
   const validFood = food ? { food } : {};
+  const play = idOf("play");
+  const validPlay = play ? { play } : {};
   const flag = idOf("flag");
   const validFlag = flag ? { flag } : {};
   const place = idOf("place");
   const validPlace = place ? { place } : {};
   if (path === MAP_PATH) {
     const opens = { ...(params.get("travel") === "1" ? { travel: true as const } : {}), ...(params.get("register") === "1" ? { register: true as const } : {}) };
-    return { name: "map", ...validFood, ...validFlag, ...validPlace, ...opens };
+    return { name: "map", ...validFood, ...validPlay, ...validFlag, ...validPlace, ...opens };
   }
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box", ...validItem };

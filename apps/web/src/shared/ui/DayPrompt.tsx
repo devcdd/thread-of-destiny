@@ -9,6 +9,7 @@ export const DayPrompt = ({
   dayLabel,
   confirmLabel,
   today,
+  defaultDay = today,
   taken = [],
   other,
   isDirty = false,
@@ -25,7 +26,9 @@ export const DayPrompt = ({
   dayLabel: string;
   confirmLabel: string;
   today: string;
-  /** 이미 적어 둔 날. 고르면 알려 주고 확인을 막는다. 오늘이 들어 있으면 처음 값을 비워 둔다 */
+  /** 처음 채워 둘 날. 없으면 오늘이다 */
+  defaultDay?: string;
+  /** 이미 적어 둔 날. 고르면 알려 주고 확인을 막는다. defaultDay가 들어 있으면 처음 값을 비워 둔다 */
   taken?: string[];
   /** 날을 적지 않고 할 수 있는 다른 일. 있으면 취소 자리에 둔다 */
   other?: { label: string; onClick: () => void };
@@ -38,7 +41,7 @@ export const DayPrompt = ({
   onClose: () => void;
   onPick: (day: string) => void;
 }) => {
-  const [initialDay] = useState(taken.includes(today) ? "" : today);
+  const [initialDay] = useState(taken.includes(defaultDay) ? "" : defaultDay);
   const [day, setDay] = useState(initialDay);
   const isTaken = taken.includes(day);
   const canPick = day !== "" && !isTaken && !workingLabel;

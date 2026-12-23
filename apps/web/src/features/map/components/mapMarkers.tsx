@@ -6,6 +6,7 @@ import type { IUser } from "@/shared/api/types";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, HomeIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Character } from "@/features/pet/components/Character";
 import { Avatar, cx, HeartIcon } from "@/shared/ui/ui";
@@ -75,25 +76,30 @@ export interface IPlaceIcon {
 export const DIM_ICON = "opacity-55 grayscale";
 
 /**
- * 마커와 카드가 같이 쓰는 그림. 먹도감 음식, 일정, 버킷리스트 가운데 한 종류만 붙은 자리는 깃발을 꽂았어도 그 그림을 가운데(center)에 둔다.
+ * 마커와 카드가 같이 쓰는 그림. 먹도감 음식, 놀도감 작품, 일정, 버킷리스트 가운데 한 종류만 붙은 자리는 깃발을 꽂았어도 그 그림을 가운데(center)에 둔다.
  * 여러 종류가 붙었거나 붙은 것이 없으면 center를 비워 깃발로 그리게 하고, 붙은 것은 모두 배지로 단다. showsFlag면 한 종류만 붙은 자리도 깃발로 그린다
  */
 export const placeIconsOf = ({
   showsFlag = false,
   hasFood,
+  hasPlay,
   hasSchedule,
   hasBucket,
   isScheduleOver = false,
 }: {
   showsFlag?: boolean;
   hasFood: boolean;
+  hasPlay: boolean;
   hasSchedule: boolean;
   hasBucket: boolean;
   isScheduleOver?: boolean;
 }): { center?: IPlaceIcon; badges: IPlaceIcon[] } => {
-  const linked = [hasFood && { Icon: FoodBookIcon }, hasSchedule && { Icon: ScheduleDoodleIcon, isDim: isScheduleOver }, hasBucket && { Icon: BucketIcon }].filter(
-    (icon): icon is IPlaceIcon => Boolean(icon),
-  );
+  const linked = [
+    hasFood && { Icon: FoodBookIcon },
+    hasPlay && { Icon: PlayBookIcon },
+    hasSchedule && { Icon: ScheduleDoodleIcon, isDim: isScheduleOver },
+    hasBucket && { Icon: BucketIcon },
+  ].filter((icon): icon is IPlaceIcon => Boolean(icon));
   return !showsFlag && linked.length === 1 ? { center: linked[0], badges: [] } : { badges: linked };
 };
 
@@ -127,7 +133,7 @@ const ClusterMark = ({ total, colors }: { total: number; colors: readonly string
 
 /**
  * 지도의 한 자리를 그리는 마커. 동그라미(34px) 가운데가 지도 좌표에 놓이고, 고른 것만 위에 이름을 띄운다. 가운데에는 깃발을, 붙은 것이 한 종류뿐이면 그 그림을 둔다.
- * 깃발에 단 표시는 동그라미 위 가장자리에 작게 얹고, 먹도감 음식과 일정, 버킷리스트 가운데 여러 종류가 붙어 있으면 오른쪽 아래에 그 아이콘들을 단다.
+ * 깃발에 단 표시는 동그라미 위 가장자리에 작게 얹고, 먹도감 음식과 놀도감 작품, 일정, 버킷리스트 가운데 여러 종류가 붙어 있으면 오른쪽 아래에 그 아이콘들을 단다.
  * clusterColors가 있으면 묶음이라 대표 자리의 깃발과 이름, 표시를 빼고 묶인 수와 색만 그린다
  */
 export const PlaceMark = ({
@@ -136,6 +142,7 @@ export const PlaceMark = ({
   isDone = false,
   isPulled = false,
   hasFood = false,
+  hasPlay = false,
   hasSchedule = false,
   isScheduleOver = false,
   hasBucket = false,
@@ -151,6 +158,7 @@ export const PlaceMark = ({
   /** 지도에서 뽑아 둔 자리면 점선 테두리로 그린다. 다녀온 자리여도 초록 테두리 대신 점선을 쓴다 */
   isPulled?: boolean;
   hasFood?: boolean;
+  hasPlay?: boolean;
   hasSchedule?: boolean;
   /** 붙은 일정이 모두 지났으면 일정 아이콘을 흐리게 그린다 */
   isScheduleOver?: boolean;
@@ -166,7 +174,7 @@ export const PlaceMark = ({
   if (clusterColors.length > 0) return <ClusterMark total={clusterColors.length} colors={clusterColors} />;
   const shownMarks = FLAG_MARKS.filter(mark => mark !== "visited" && marks.includes(mark));
   // 뽑아 둔 자리는 다시 꽂을 깃발이라 한 종류만 붙었어도 깃발로 그린다.
-  const { center, badges } = placeIconsOf({ showsFlag: isPulled, hasFood, hasSchedule, hasBucket, isScheduleOver });
+  const { center, badges } = placeIconsOf({ showsFlag: isPulled, hasFood, hasPlay, hasSchedule, hasBucket, isScheduleOver });
   return (
     <span className="relative block size-[34px]">
       {(isSelected || showsName) && (

@@ -453,7 +453,7 @@ const AppBody = () => {
       case "calendar":
         return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} focusScheduleId={route.schedule} initialSubscribe={route.subscribe} me={current} colors={colors} />;
       case "calendar-new":
-        return <NewSchedulePage day={route.day ?? current.today} questionId={route.question} />;
+        return <NewSchedulePage day={route.day ?? current.today} questionId={route.question} playId={route.play} />;
       case "calendar-edit":
         return <EditSchedulePage key={route.id} id={route.id} openedOn={route.day} />;
       case "settings":
@@ -496,7 +496,7 @@ const AppBody = () => {
       case "stats-voices":
         return <StatsVoicesPage me={current} colors={colors} who={route.who} />;
       case "map":
-        return <MapPage me={current} colors={colors} focusFoodId={route.food} focusFlagId={route.flag} focusSchedulePlaceId={route.place} opensTravel={route.travel} opensRegister={route.register} />;
+        return <MapPage me={current} colors={colors} focusFoodId={route.food} focusPlayId={route.play} focusFlagId={route.flag} focusSchedulePlaceId={route.place} opensTravel={route.travel} opensRegister={route.register} />;
       case "gifts":
         return <GiftsPage me={current} colors={colors} />;
       case "gift-box":

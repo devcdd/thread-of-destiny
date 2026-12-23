@@ -36,6 +36,7 @@ export interface INativePlace {
   /** 다녀온 자리(isPlaceDone)인지 */
   isDone: boolean;
   hasFood: boolean;
+  hasPlay: boolean;
   hasSchedule: boolean;
   /** 붙은 일정이 모두 지났는지 */
   isScheduleOver: boolean;

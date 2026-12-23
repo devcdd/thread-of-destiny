@@ -1,5 +1,5 @@
 import { storage } from "@/shared/lib/storage";
-import type { IPlayItem, TPlayCategory } from "./api";
+import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 
 /** 편집 화면과 위쪽 태그에 보이는 순서. server/internal/play/play.go의 PlayCategories와 같다 */
 export const PLAY_CATEGORIES: { id: TPlayCategory; label: string; color: string }[] = [
@@ -60,11 +60,11 @@ export const arrangePlays = <T extends INumberedPlay>(
     .map(each => ({ play: each.play, isStale: !matches(each.play) }));
 };
 
-/** 제목과 메모에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
+/** 제목과 메모, 장소에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchPlays = <T extends IPlayItem>(items: T[], query: string) => {
   const key = query.replace(/\s+/g, "").toLowerCase();
   if (key === "") return items;
-  return items.filter(item => `${item.title}${item.memo}`.replace(/\s+/g, "").toLowerCase().includes(key));
+  return items.filter(item => `${item.title}${item.memo}${item.place?.label ?? ""}`.replace(/\s+/g, "").toLowerCase().includes(key));
 };
 
 /** 태그마다 붙일 개수 */
@@ -82,6 +82,8 @@ export const PLAY_SEEN_FILTERS = ["seen", "unseen"] as const;
 
 export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];
 
+export const PLAY_SEEN_LABELS: Record<TPlaySeenFilter, string> = { seen: "본 것", unseen: "볼 것" };
+
 /** 고른 기준 중 하나에 맞는 것만 남긴다. 아무것도 안 골랐으면 모두 둔다 */
 export const filterPlaysBySeen = <T extends Pick<IPlayItem, "seenOn">>(items: T[], filter: readonly TPlaySeenFilter[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
@@ -91,6 +93,27 @@ export const playFilterLabel = (seen: readonly TPlaySeenFilter[], categories: re
   const label = categories.map(id => playCategoryOf(id).label).join(", ") || "것";
   return seen.length === 1 ? `${seen[0] === "seen" ? "본" : "볼"} ${label}` : label;
 };
+
+/** 지도에서 작품 하나가 거르기에 맞는지 */
+export const matchesPlaySeenFilter = (item: Pick<IPlayItem, "seenOn">, filter: readonly TPlaySeenFilter[]) => filterPlaysBySeen([item], filter).length > 0;
+
+const isUpcoming = ({ endsOn }: IPlaySchedule, today: string) => endsOn === null || endsOn >= today;
+
+/** 카드에 보일 보러 갈 일정. 날이 정해진 것 가운데 가장 가까운 것이 먼저고, 없으면 반복하는 일정이다 */
+export const nextScheduleOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) => {
+  const upcoming = schedules.filter(schedule => isUpcoming(schedule, today));
+  return upcoming.find(schedule => !schedule.repeats) ?? upcoming[0];
+};
+
+/** 수정 창에 보일 이은 일정. 다가오는 것을 모두 보이고, 없으면 마지막으로 지난 것 하나만 보인다 */
+export const shownSchedulesOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) => {
+  const upcoming = schedules.filter(schedule => isUpcoming(schedule, today));
+  return upcoming.length > 0 ? upcoming : schedules.slice(-1);
+};
+
+/** 본 날을 적을 때 채워 둘 날. 이은 일정이 오늘이나 그 전에 있었으면 가장 최근 것이 시작한 날이고, 없으면 오늘이다 */
+export const defaultSeenDayOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) =>
+  schedules.findLast(schedule => !schedule.repeats && schedule.startsOn <= today)?.startsOn ?? today;
 
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 

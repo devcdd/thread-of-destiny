@@ -1,10 +1,8 @@
 import { useId, useRef, useState } from "react";
-import { PLAY_SEEN_FILTERS, type TPlaySeenFilter } from "@/features/plays/plays";
+import { PLAY_SEEN_FILTERS, PLAY_SEEN_LABELS, type TPlaySeenFilter } from "@/features/plays/plays";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import { haptic } from "@/shared/lib/haptics";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
-
-const LABELS: Record<TPlaySeenFilter, string> = { seen: "본 것", unseen: "볼 것" };
 
 /** 찾기 칸 옆에서 본 것, 볼 것을 여러 개 고르는 드롭다운. 아무것도 안 고르면 모두 본다 */
 export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]; onChange: (next: TPlaySeenFilter[]) => void }) => {
@@ -12,7 +10,7 @@ export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   useDismiss(rootRef, isOpen, () => setIsOpen(false), { escape: true });
-  const summary = value.length === 0 || value.length === PLAY_SEEN_FILTERS.length ? "전체" : value.map(each => LABELS[each]).join(", ");
+  const summary = value.length === 0 || value.length === PLAY_SEEN_FILTERS.length ? "전체" : value.map(each => PLAY_SEEN_LABELS[each]).join(", ");
 
   const toggle = (id: TPlaySeenFilter) => {
     haptic("selection");
@@ -65,7 +63,7 @@ export const SeenFilterSelect = ({ value, onChange }: { value: TPlaySeenFilter[]
                     </svg>
                   )}
                 </span>
-                {LABELS[id]}
+                {PLAY_SEEN_LABELS[id]}
               </button>
             );
           })}

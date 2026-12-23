@@ -3,6 +3,7 @@ import { ApiError } from "@/shared/api/client";
 import type { IScheduleInput } from "@/features/calendar/api";
 import { useEditedSchedule } from "@/features/calendar/queries";
 import { useQuestion } from "@/features/questions/queries";
+import { usePlays } from "@/features/plays/queries";
 import { setLeaveGuard } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { usePinnedScreen } from "@/shared/ui/ui";
@@ -80,9 +81,27 @@ const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId:
   );
 };
 
-/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채워서 연다 */
-export const NewSchedulePage = ({ day, questionId }: { day: string; questionId?: string }) =>
-  questionId ? <NewScheduleFromQuestion day={day} questionId={questionId} /> : <NewScheduleForm day={day} />;
+const NewScheduleFromPlay = ({ day, playId }: { day: string; playId: string }) => {
+  const playsQuery = usePlays();
+  const play = playsQuery.data?.items.find(each => each.id === playId);
+  if (play) return <NewScheduleForm day={day} prefill={{ title: play.title, places: play.place ? [play.place] : [], together: true, playId }} />;
+  // 그사이 지워진 작품이면 빈 일정을 연다.
+  if (playsQuery.data) return <NewScheduleForm day={day} />;
+  return (
+    <main className={MAIN}>
+      <PageHeader>
+        <BackTitle title="새 일정" onBack={goBack} />
+      </PageHeader>
+      <LoadState query={playsQuery} />
+    </main>
+  );
+};
+
+/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채우고, playId를 주면 놀도감 작품의 제목과 장소를 채워 잇는다 */
+export const NewSchedulePage = ({ day, questionId, playId }: { day: string; questionId?: string; playId?: string }) => {
+  if (questionId) return <NewScheduleFromQuestion day={day} questionId={questionId} />;
+  return playId ? <NewScheduleFromPlay day={day} playId={playId} /> : <NewScheduleForm day={day} />;
+};
 
 /** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
 export const EditSchedulePage = ({ id, openedOn }: { id: string; openedOn?: string }) => {

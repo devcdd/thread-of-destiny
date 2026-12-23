@@ -15,16 +15,20 @@ import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFoods } from "@/features/foods/queries";
+import { usePlays } from "@/features/plays/queries";
+import { PLAY_SEEN_FILTERS, PLAY_SEEN_LABELS, matchesPlaySeenFilter, type TPlaySeenFilter } from "@/features/plays/plays";
+import { type IPlayItem } from "@/features/plays/api";
+import { PlayEditor } from "@/features/plays/components/PlayDex";
 import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
 import { useAskPartnerLocationMutation, useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
-import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, type TMapHint } from "@/shared/lib/settings";
+import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, useMapPlayFilter, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, isPlacedPlay, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeIdsOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -33,7 +37,7 @@ import { useLiveShare } from "@/features/map/liveShare";
 import { isLiveShareAllowed, rememberLiveShareAllowed } from "@/features/map/liveSharePermission";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
+import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, PLAY_SEEN_ICONS, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { FLAG_MEMO_MAX, PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker, TailMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapHint } from "./MapHint";
@@ -721,29 +725,34 @@ const TravelButton = ({ label, onPress }: { label: string; onPress: () => void }
 const TRAVEL_BUTTON_INSET_REM = 4.5;
 const COMING_BUTTON_INSET_REM = 6;
 
-/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정 장소의 id로 든다 */
-type TPlacePick = { flagId: string } | { foodId: string } | { schedulePlaceId: string };
+/** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 놀도감 작품, 일정 장소의 id로 든다 */
+type TPlacePick = { flagId: string } | { foodId: string } | { playId: string } | { schedulePlaceId: string };
 
-const pickOf = (place: IMapPlace): TPlacePick | undefined =>
-  place.flag ? { flagId: place.flag.id } : place.foods[0] ? { foodId: place.foods[0].id } : place.schedules[0] && { schedulePlaceId: place.schedules[0].placeId };
+const pickOf = ({ flag, foods: [food], plays: [play], schedules: [schedule] }: IMapPlace): TPlacePick | undefined => {
+  if (flag) return { flagId: flag.id };
+  if (food) return { foodId: food.id };
+  if (play) return { playId: play.id };
+  return schedule && { schedulePlaceId: schedule.placeId };
+};
 
-const pickKey = (pick: TPlacePick) => ("flagId" in pick ? pick.flagId : "foodId" in pick ? pick.foodId : pick.schedulePlaceId);
+const pickKey = (pick: TPlacePick) => ("flagId" in pick ? pick.flagId : "foodId" in pick ? pick.foodId : "playId" in pick ? pick.playId : pick.schedulePlaceId);
 
-const isPickOf = (place: IMapPlace, pick: TPlacePick) =>
-  "flagId" in pick
-    ? place.flag?.id === pick.flagId
-    : "foodId" in pick
-      ? place.foods.some(food => food.id === pick.foodId)
-      : place.schedules.some(schedule => schedule.placeId === pick.schedulePlaceId);
+const isPickOf = (place: IMapPlace, pick: TPlacePick) => {
+  if ("flagId" in pick) return place.flag?.id === pick.flagId;
+  if ("foodId" in pick) return place.foods.some(food => food.id === pick.foodId);
+  if ("playId" in pick) return place.plays.some(play => play.id === pick.playId);
+  return place.schedules.some(schedule => schedule.placeId === pick.schedulePlaceId);
+};
 
 /**
  * 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다.
- * focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을, focusSchedulePlaceId를 주면 일정을 켜고 그 자리로 간다
+ * focusFoodId를 주면 먹도감을, focusPlayId를 주면 놀도감을, focusFlagId를 주면 깃발을, focusSchedulePlaceId를 주면 일정을 켜고 그 자리로 간다
  */
 export const MapPage = ({
   me,
   colors,
   focusFoodId,
+  focusPlayId,
   focusFlagId,
   focusSchedulePlaceId,
   opensTravel = false,
@@ -752,6 +761,7 @@ export const MapPage = ({
   me: IMe;
   colors: { mine: string; partner: string };
   focusFoodId?: string;
+  focusPlayId?: string;
   focusFlagId?: string;
   /** 일정 장소의 id. 일정 보기 창에서 장소를 눌러 들어온다 */
   focusSchedulePlaceId?: string;
@@ -821,6 +831,8 @@ export const MapPage = ({
   // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 추가하고, id면 카드에서 고른 음식을 고친다.
   // 깃발 자리에서 열었으면 place가 그 자리다. 비슷한 기존 음식으로 넘어가도 들고 가서 그 음식을 이 자리에 붙인다. eatenOn은 그때 같이 들고 가는 먹은 날이다.
   const [foodDraft, setFoodDraft] = useState<{ id: string; place?: IPlace; eatenOn?: string } | { place: IPlace }>();
+  // 놀도감 창. 장소면 그 자리에 새로 추가하고, id면 카드에서 고른 작품을 고친다.
+  const [playDraft, setPlayDraft] = useState<{ id: string } | { place: IPlace }>();
   // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
   const [bucketPlace, setBucketPlace] = useState<{ place: IPlace; hasFood: boolean }>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
@@ -870,19 +882,23 @@ export const MapPage = ({
   const mapState = mapQuery.data;
   const clockOffset = mapState ? Date.parse(mapState.now) - mapQuery.dataUpdatedAt : 0;
   const trips = mapState?.trips ?? [];
-  // 뽑아서 숨긴 깃발과 음식, 일정은 지도에 띄우지 않는다. 검색이나 길게 누르기로 그 자리를 고르면 점선 깃발로만 보여 준다.
+  // 뽑아서 숨긴 깃발과 음식, 놀도감 작품, 일정은 지도에 띄우지 않는다. 검색이나 길게 누르기로 그 자리를 고르면 점선 깃발로만 보여 준다.
   const flags = useMemo(() => shownFlags(mapState?.flags), [mapState?.flags]);
   const flagsMax = mapState?.flagsMax ?? 0;
   const isFlagsFull = flagsMax > 0 && flags.length >= flagsMax;
-  // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
+  // 지도에 남길 깃발 표시와 먹도감 음식, 놀도감 작품. 비었으면 모두 보여 준다.
   const [flagFilter, setFlagFilter] = useFlagFilter();
   const [foodFilter, setFoodFilter] = useFoodFilter();
+  const [playFilter, setPlayFilter] = useMapPlayFilter();
   const foodItems = useFoods().data?.items;
   const placedFoods = useMemo(() => foodItems?.filter(isPlacedFood).filter(food => !food.mapHidden) ?? [], [foodItems]);
+  const playItems = usePlays().data?.items;
+  const placedPlays = useMemo(() => playItems?.filter(isPlacedPlay).filter(play => !play.mapHidden) ?? [], [playItems]);
+  const editingPlay = playDraft && "id" in playDraft ? playItems?.find(play => play.id === playDraft.id) : undefined;
   // 켜 둔 것과 거르기에 상관없이 먼저 묶어야, 감춘 깃발 자리에 깃발을 또 꽂지 않고 자리의 key도 그대로다.
   const scheduleItems = useSchedulePlaces(true).data;
   const placedSchedules = useMemo(() => (scheduleItems ? placedSchedulesOf(scheduleItems) : []), [scheduleItems]);
-  const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules), [flags, placedFoods, placedSchedules]);
+  const places = useMemo(() => groupMapPlaces(flags, placedFoods, placedSchedules, placedPlays), [flags, placedFoods, placedSchedules, placedPlays]);
   const pulledPlaces = useMemo(
     () =>
       groupPulledPlaces(
@@ -890,8 +906,9 @@ export const MapPage = ({
         mapState?.flags?.filter(flag => flag.hidden) ?? [],
         foodItems?.filter(isPlacedFood).filter(food => food.mapHidden) ?? [],
         scheduleItems ? pulledSchedulesOf(scheduleItems) : [],
+        playItems?.filter(isPlacedPlay).filter(play => play.mapHidden) ?? [],
       ),
-    [places, mapState?.flags, foodItems, scheduleItems],
+    [places, mapState?.flags, foodItems, scheduleItems, playItems],
   );
   const numberedFoods = useMemo(() => (foodItems ? numberFoods(foodItems) : []), [foodItems]);
   const editingFood = foodDraft && "id" in foodDraft ? numberedFoods.find(food => food.id === foodDraft.id) : undefined;
@@ -936,19 +953,20 @@ export const MapPage = ({
   // 이을 실이 없으면 칩에서 운명의 실을 빼고, 그래서 아무것도 안 켜졌으면 깃발을 띄운다.
   const shownLayers: readonly TMapLayer[] = hasThread ? MAP_LAYERS : MAP_LAYERS.filter(layer => layer !== "travel");
   const effectiveOf = (wanted: TMapLayers): TMapLayers => {
-    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
-    return next.travel || next.flag || next.food || next.schedule ? next : { ...next, flag: true };
+    const next = { ...wanted, travel: hasThread && wanted.travel };
+    return Object.values(next).some(Boolean) ? next : { ...next, flag: true };
   };
   const shown = effectiveOf(layers);
   // hasThread를 앞에 둬야 TypeScript가 distanceKm를 좁혀 준다.
   const canTravel = hasThread && shown.travel;
   const showsFlags = shown.flag;
   const showsFoods = shown.food;
+  const showsPlays = shown.play;
   const showsSchedules = shown.schedule;
   // 운명의 실을 끄면 깃발과 먹도감을 보기 좋게 실과 가는 수단, 만남 표시를 지도에서 뺀다. 두 사람은 연인 키우기 캐릭터로 남긴다.
   const hidesTravel = hasThread && !canTravel;
   // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 운명의 실만 볼 때는 뺀다.
-  const usesMyPosition = showsFlags || showsFoods || showsSchedules;
+  const usesMyPosition = showsFlags || showsFoods || showsPlays || showsSchedules;
   const pet = usePet().data;
   // 내 위치를 잡고 있으면 실제 자리는 프로필 마커가 보여 주니, 등록한 위치는 그 사람 색 지붕의 집으로 그려 둘을 가린다.
   // 운명의 실을 끄면 두 사람을 연인 키우기 캐릭터로 그린다. 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
@@ -1193,13 +1211,21 @@ export const MapPage = ({
         onClear: () => setFoodFilter([]),
       },
     }),
+    ...(placedPlays.length > 0 && {
+      play: {
+        options: PLAY_SEEN_FILTERS.map(id => ({ id, Icon: PLAY_SEEN_ICONS[id], label: PLAY_SEEN_LABELS[id], count: placedPlays.filter(play => matchesPlaySeenFilter(play, [id])).length })),
+        picked: playFilter,
+        onToggle: id => setPlayFilter(previous => togglePick(previous, id as TPlaySeenFilter)),
+        onClear: () => setPlayFilter([]),
+      },
+    }),
   };
 
   /** 스위치의 아이콘을 켜고 끈다. 모두 끄면 지도에 볼 것이 없어서 마지막 하나는 끄지 않는다 */
   const toggleLayer = (layer: TMapLayer) => {
     const wanted = { ...layers, [layer]: !shown[layer] };
-    const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
-    if (!next.travel && !next.flag && !next.food && !next.schedule) {
+    const next = { ...wanted, travel: hasThread && wanted.travel };
+    if (!Object.values(next).some(Boolean)) {
       // iOS 사파리는 진동이 없어서 햅틱만으로는 왜 안 꺼지는지 모른다.
       toast("하나는 켜 둬야 해요", "warning");
       return;
@@ -1207,7 +1233,7 @@ export const MapPage = ({
     setLayers(wanted);
     if (!next.travel) setGuideOpen(false);
     // 위치 버튼이 사라지니 켜 둔 것도 같이 끈다. 안 끄면 다시 켜기 전까지 멈출 방법이 없다.
-    if (!next.flag && !next.food && !next.schedule) {
+    if (!next.flag && !next.food && !next.play && !next.schedule) {
       if (followedId === FOLLOW_ME) setFollowedId(undefined);
       if (isSharing) {
         setSharing(false);
@@ -1219,16 +1245,17 @@ export const MapPage = ({
   const flagColors = flagColorsOf(mapState?.flagColors, colors);
   const autoColorOf = (place: IMapPlace) => flagColors[flagColorRuleOf(place, me.user.id, me.today)];
   const placeColor = (place: IMapPlace) => place.flag?.color || autoColorOf(place);
-  // 깃발을 켰으면 깃발이 꽂힌 자리를, 먹도감을 켰으면 음식이 붙은 자리를 보여 준다. 보이는 자리는 붙은 것을 다 단 채로 그린다.
+  // 깃발을 켰으면 깃발이 꽂힌 자리를, 먹도감이나 놀도감을 켰으면 음식이나 작품이 붙은 자리를 보여 준다. 보이는 자리는 붙은 것을 다 단 채로 그린다.
   const visiblePlaces = useMemo(
     () =>
       places.filter(
         place =>
           (showsFlags && place.flag !== undefined && matchesFlagFilter(shownMarksOf(place), flagFilter)) ||
           (showsFoods && place.foods.some(food => matchesFoodFilter(food, foodFilter))) ||
+          (showsPlays && place.plays.some(play => matchesPlaySeenFilter(play, playFilter))) ||
           (showsSchedules && place.schedules.length > 0),
       ),
-    [places, showsFlags, showsFoods, showsSchedules, flagFilter, foodFilter],
+    [places, showsFlags, showsFoods, showsPlays, showsSchedules, flagFilter, foodFilter, playFilter],
   );
   const isPicked = (place: IMapPlace) => picked !== undefined && isPickOf(place, picked);
   const selectedPlace = visiblePlaces.find(isPicked);
@@ -1259,14 +1286,14 @@ export const MapPage = ({
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
   /**
-   * 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다.
+   * 음식이나 놀도감 작품, 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다.
    * 그 자리에 뽑아 둔 깃발이 있으면 새로 꽂지 않고 다시 띄운다
    */
   const flagOf = async (place: IMapPlace) => {
     if (place.flag) return place.flag;
     const pulled = nearestPlace(pulledPlaces, place)?.flag;
     if (pulled) {
-      await replantPlaceMutation.mutateAsync({ flagId: pulled.id, foodIds: [], schedulePlaceIds: [] });
+      await replantPlaceMutation.mutateAsync({ flagId: pulled.id, foodIds: [], playIds: [], schedulePlaceIds: [] });
       return pulled;
     }
     const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "", quiet: true });
@@ -1284,7 +1311,7 @@ export const MapPage = ({
   /** 검색 화면의 등록한 곳 목록에서 갔던 곳 표시를 바로 켜고 끈다 */
   const toggleVisited = (place: IMapPlace) => {
     const autoVisited = autoVisitedBy(place);
-    // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 것은 깃발 표시를 떼도 꺼지지 않아서 까닭만 알린다.
+    // 먹은 음식이나 본 작품, 체크한 버킷리스트 때문에 켜진 것은 깃발 표시를 떼도 꺼지지 않아서 까닭만 알린다.
     if (autoVisited) {
       toast(AUTO_VISITED_HINTS[autoVisited]);
       return;
@@ -1300,11 +1327,7 @@ export const MapPage = ({
   };
   const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
   const pullOut = async (place: IMapPlace) => {
-    await pullPlaceMutation.mutateAsync({
-      flagId: place.flag?.id,
-      foodIds: place.foods.map(food => food.id),
-      schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
-    });
+    await pullPlaceMutation.mutateAsync(placeIdsOf(place));
     setPicked(undefined);
     toast(`${place.flag ? "깃발을" : "지도에서"} 뽑았어요. 누르면 되돌려요`, "light", undefined, () => {
       replant(place, "되돌렸어요").catch((error: unknown) => toast(errorText(error), "error"));
@@ -1356,6 +1379,15 @@ export const MapPage = ({
     setPicked({ foodId: food.id });
     focusPlace(food.place, { keepsLevel: false });
   };
+  /** 장소가 있는 작품이면 놀도감을 켜고 그 자리로 가며 카드를 띄운다 */
+  const showPlay = (play: IPlayItem) => {
+    if (!play.place) return;
+    if (!matchesPlaySeenFilter(play, playFilter)) setPlayFilter([]);
+    setLayers(previous => ({ ...previous, play: true }));
+    setGuideOpen(false);
+    setPicked({ playId: play.id });
+    focusPlace(play.place, { keepsLevel: false });
+  };
   const showSchedule = (schedule: TPlacedSchedule) => {
     setLayers(previous => ({ ...previous, schedule: true }));
     setGuideOpen(false);
@@ -1377,6 +1409,7 @@ export const MapPage = ({
     setSpot(undefined);
     if (place.flag) showFlag(place.flag);
     else if (place.foods[0]) showFood(place.foods[0]);
+    else if (place.plays[0]) showPlay(place.plays[0]);
     else if (place.schedules[0]) showSchedule(place.schedules[0]);
   };
   // 먹도감에서 "지도에서 보기"로 들어왔으면 지도와 음식 목록이 다 온 뒤에 한 번만 그 음식으로 간다.
@@ -1389,6 +1422,16 @@ export const MapPage = ({
     showFood(food);
     // showFood는 그릴 때마다 새로 만들어져서 지도 준비와 음식 목록이 바뀔 때만 본다.
   }, [focusFoodId, isMapReady, placedFoods]);
+  // 놀도감에서 "지도"를 눌러 들어왔으면 지도와 놀도감 목록이 다 온 뒤에 한 번만 그 작품으로 간다.
+  const focusedPlayRef = useRef(false);
+  useEffect(() => {
+    if (!focusPlayId || focusedPlayRef.current || !isMapReady) return;
+    const play = placedPlays.find(candidate => candidate.id === focusPlayId);
+    if (!play) return;
+    focusedPlayRef.current = true;
+    showPlay(play);
+    // showPlay는 그릴 때마다 새로 만들어져서 지도 준비와 놀도감 목록이 바뀔 때만 본다.
+  }, [focusPlayId, isMapReady, placedPlays]);
   // 일정 보기 창에서 장소를 눌러 들어왔으면 일정 목록이 온 뒤에 한 번만 그 장소로 간다.
   // 지도에서 뽑은 장소는 마커가 없어서 그 자리에 점선 깃발만 그린다. 깃발을 누르면 길게 눌러 고른 곳처럼 지도에 더하기 팝업이 떠서 다시 꽂을 수 있다.
   const focusedSchedulePlaceRef = useRef(false);
@@ -1538,13 +1581,9 @@ export const MapPage = ({
   // 고른 곳이 뽑아 둔 자리면 임시 핀 대신 점선 깃발로 그린다. 주소를 찾는 중인 자리는 아직 바늘로 둔다.
   const spotFound = spot?.place ? placeAt(spot.at, places, pulledPlaces) : undefined;
   const pulledSpot = spotFound?.isPulled ? pulledSpotOf(spotFound, placeColor(spotFound)) : undefined;
-  /** 뽑아 둔 자리의 깃발과 음식, 일정 장소를 지도에 다시 띄우고 그 자리의 카드를 연다 */
+  /** 뽑아 둔 자리의 깃발과 음식, 놀도감 작품, 일정 장소를 지도에 다시 띄우고 그 자리의 카드를 연다 */
   const replant = async (place: IMapPlace, message = "지도에 다시 꽂았어요") => {
-    await replantPlaceMutation.mutateAsync({
-      flagId: place.flag?.id,
-      foodIds: place.foods.map(food => food.id),
-      schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
-    });
+    await replantPlaceMutation.mutateAsync(placeIdsOf(place));
     haptic("success");
     toast(message);
     // 되돌리기 토스트는 지도를 나간 뒤에도 누를 수 있다.
@@ -1601,14 +1640,14 @@ export const MapPage = ({
   }, [locatingFor, myPosition, positionStatus]);
   // 처음 화면은 나와 상대가 한 화면에 들어오게 맞춘다. 나는 GPS 위치를, 상대는 위치 공유 중인 실제 위치를 먼저 쓰고, 없으면 등록 위치를 쓴다.
   // 위치는 화면을 연 뒤에야 들어와서, 잠깐 안에 새로 들어오면 그 좌표로 한 번 더 맞춘다. 그 뒤에 들어오거나 지도를 끌었으면 보던 화면을 그대로 둔다.
-  // 알림이나 먹도감에서 고른 곳으로 들어왔으면 맞추지 않는다.
+  // 알림이나 먹도감, 놀도감에서 고른 곳으로 들어왔으면 맞추지 않는다.
   const startedAt = useRef<number>(undefined);
   const startSpots = [myPosition ?? pins.find(pin => pin.who === "mine"), partnerLive ?? pins.find(pin => pin.who === "partner")].flatMap(spot =>
     spot ? [{ lat: spot.lat, lng: spot.lng }] : [],
   );
   const startKey = `${myPosition ? "gps" : "pin"},${partnerLive ? "live" : "pin"},${startSpots.length}`;
   useEffect(() => {
-    if (!isMapReady || focusFoodId || focusFlagId || focusSchedulePlaceId) return;
+    if (!isMapReady || focusFoodId || focusPlayId || focusFlagId || focusSchedulePlaceId) return;
     if (startSpots.length === 0) {
       // 앱 지도는 앞서 연 화면의 자리에 머물러 있어서, 보여 줄 위치가 하나도 없으면 웹 지도처럼 서울에서 시작한다.
       if (isNative && startedAt.current === undefined) {
@@ -1972,7 +2011,9 @@ export const MapPage = ({
             onMarks={remark}
             onRemove={pullOut}
             onOpenFood={food => setFoodDraft({ id: food.id })}
+            onOpenPlay={play => setPlayDraft({ id: play.id })}
             onAddFood={place => setFoodDraft({ place: placeOf(place) })}
+            onAddPlay={place => setPlayDraft({ place: placeOf(place) })}
             onAddBucket={place => setBucketPlace({ place: placeOf(place), hasFood: place.foods.length > 0 })}
             onClose={() => setPicked(undefined)}
             onFocus={() => pressPlace(selectedPlace)}
@@ -2174,6 +2215,7 @@ export const MapPage = ({
             color: placeColor(place),
             isDone: isPlaceDone(place),
             hasFood: place.foods.length > 0,
+            hasPlay: place.plays.length > 0,
             hasSchedule: place.schedules.length > 0,
             isScheduleOver: place.schedules.every(schedule => isScheduleOver(schedule, me.today)),
             hasBucket: place.buckets.length > 0,
@@ -2231,6 +2273,21 @@ export const MapPage = ({
           }}
         />
       )}
+      {playDraft && (editingPlay || "place" in playDraft) && (
+        <PlayEditor
+          key={editingPlay?.id ?? "new"}
+          item={editingPlay ?? null}
+          initialPlace={"place" in playDraft ? playDraft.place : undefined}
+          me={me}
+          canSearchMovies={hasPremiumLevel(me.user, "super")}
+          onClose={() => setPlayDraft(undefined)}
+          onShowPlace={showPlay}
+          onSaved={play => {
+            setSpot(undefined);
+            showPlay(play);
+          }}
+        />
+      )}
       {bucketPlace && (
         <BucketEditor
           item={null}
@@ -2258,6 +2315,10 @@ export const MapPage = ({
           onAddFood={place => {
             setSearchPicked(undefined);
             setFoodDraft({ place });
+          }}
+          onAddPlay={place => {
+            setSearchPicked(undefined);
+            setPlayDraft({ place });
           }}
           onAddBucket={(place, hasFood) => {
             setSearchPicked(undefined);

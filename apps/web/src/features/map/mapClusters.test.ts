@@ -9,6 +9,7 @@ const place = (key: string, lat: number, lng: number, hasFlag = false): IMapPlac
   lng,
   ...(hasFlag && { flag: { id: key, name: key, address: "", lat, lng, mine: true } }),
   foods: [],
+  plays: [],
   schedules: [],
   buckets: [],
 });

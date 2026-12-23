@@ -355,3 +355,56 @@ func TestPlayNotePointsAtItem(t *testing.T) {
 		t.Fatalf("놀도감 알림이 그 카드를 가리켜야 한다: %s", path)
 	}
 }
+
+func TestPlayPlace(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"호프","category":"movie","seenOn":null,"place":{"label":"씨네큐브","address":"서울 종로구","lat":37.569512345,"lng":126.9726}}`))
+	created := decode[PlayItem](t, rec)
+	if rec.Code != http.StatusCreated || created.Place == nil || created.Place.Label != "씨네큐브" || created.Place.Lat != 37.5695 || created.MapHidden {
+		t.Fatalf("장소를 붙여 추가하지 못했다: %d %s", rec.Code, rec.Body)
+	}
+	update := func(body string) PlayItem {
+		t.Helper()
+		rec := call(t, a.HandleUpdatePlay, me, http.MethodPut, "/api/plays/"+created.ID, created.ID, strings.NewReader(body))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("수정하기 %d %s", rec.Code, rec.Body)
+		}
+		return decode[PlayItem](t, rec)
+	}
+	if _, err := a.DB.Exec(context.Background(), `update play_items set map_hidden = true where id::text = $1`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if kept := update(`{"title":"호프","category":"movie","seenOn":null}`); kept.Place == nil || !kept.MapHidden {
+		t.Fatalf("장소를 안 보내면 그대로 둬야 한다: %+v", kept)
+	}
+	if kept := update(`{"title":"호프","category":"movie","seenOn":null,"place":{"label":"씨네큐브","address":"서울 종로구","lat":37.5695,"lng":126.9726}}`); !kept.MapHidden {
+		t.Fatalf("같은 장소를 다시 보내면 뽑은 채로 둬야 한다: %+v", kept)
+	}
+	if moved := update(`{"title":"호프","category":"movie","seenOn":null,"place":{"label":"메가박스","address":"","lat":37.5,"lng":127}}`); moved.Place == nil || moved.Place.Label != "메가박스" || moved.MapHidden {
+		t.Fatalf("장소를 바꾸면 지도에 다시 떠야 한다: %+v", moved)
+	}
+	if removed := update(`{"title":"호프","category":"movie","seenOn":null,"place":null}`); removed.Place != nil {
+		t.Fatalf("null이면 장소를 빼야 한다: %+v", removed)
+	}
+	if rec := call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"x","category":"movie","place":{"label":"x","lat":200,"lng":0}}`)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("좌표가 틀리면 막아야 한다: %d", rec.Code)
+	}
+}
+
+func TestPlaySchedules(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	created := decode[PlayItem](t, call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"호프","category":"movie","seenOn":null}`)))
+	if created.Schedules == nil || len(created.Schedules) != 0 {
+		t.Fatalf("이은 일정이 없으면 빈 목록이어야 한다: %+v", created.Schedules)
+	}
+	if _, err := a.DB.Exec(context.Background(), `insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, play_id)
+		values ($1, $2, '두 번째', '2026-12-30', '2026-12-30', null, $3), ($1, $2, '첫 번째', '2026-12-24', '2026-12-24', '19:30', $3)`, me.CoupleID, me.ID, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	got := listPlays(t, a, me)[0].Schedules
+	if len(got) != 2 || got[0].Title != "첫 번째" || got[0].StartsOn != "2026-12-24" || got[0].StartTime == nil || *got[0].StartTime != "19:30" || got[1].StartTime != nil || got[1].Repeats {
+		t.Fatalf("이은 일정 = %+v", got)
+	}
+}

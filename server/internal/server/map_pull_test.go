@@ -75,9 +75,13 @@ func TestPulledPlaceComesBackWhole(t *testing.T) {
 	if code, saved := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"첫 데이트 다시 하기","categories":["go"],"place":{"label":"을지면옥","address":"서울 중구","lat":37.5667,"lng":126.9912}}`); code != http.StatusCreated || saved.Place == nil || saved.Place.FlagID != planted.FlagID {
 		t.Fatalf("꽂아 둔 깃발에 버킷리스트를 잇지 못했다: %d %+v", code, saved)
 	}
-	var foodID, scheduleID, schedulePlaceID string
+	var foodID, playID, scheduleID, schedulePlaceID string
 	if err := a.DB.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, memo, place_label, place_address, place_lat, place_lng)
 		values ($1, $2, '평양냉면', '곱빼기', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&foodID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.DB.QueryRow(ctx, `insert into play_items (couple_id, author_id, title, category, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, '호프', 'movie', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&playID); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.DB.QueryRow(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, location)
@@ -95,30 +99,31 @@ func TestPulledPlaceComesBackWhole(t *testing.T) {
 				(select to_jsonb(g) from map_flags g where g.id::text = $1),
 				(select to_jsonb(b) from bucket_items b where b.flag_id::text = $1),
 				(select to_jsonb(f) from food_items f where f.id::text = $2),
-				(select to_jsonb(p) from schedule_places p where p.id::text = $3))::text`, planted.FlagID, foodID, schedulePlaceID).Scan(&rows); err != nil {
+				(select to_jsonb(p) from schedule_places p where p.id::text = $3),
+				(select to_jsonb(y) from play_items y where y.id::text = $4))::text`, planted.FlagID, foodID, schedulePlaceID, playID).Scan(&rows); err != nil {
 			t.Fatal(err)
 		}
 		return rows
 	}
 	before, seen := stored(), flagsOf(t, a, me)
 
-	body := `{"flagId":"` + planted.FlagID + `","foodIds":["` + foodID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
+	body := `{"flagId":"` + planted.FlagID + `","foodIds":["` + foodID + `"],"playIds":["` + playID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
 	if code := pullRequest(me, "/api/map/pull", "", body, a.Geo.HandlePullPlace); code != http.StatusOK {
 		t.Fatalf("상대가 꽂은 자리를 뽑지 못했다: %d", code)
 	}
-	var foodHidden, scheduleHidden bool
-	if err := a.DB.QueryRow(ctx, `select f.map_hidden, p.map_hidden from food_items f, schedule_places p where f.id::text = $1 and p.id::text = $2`, foodID, schedulePlaceID).
-		Scan(&foodHidden, &scheduleHidden); err != nil {
+	var foodHidden, playHidden, scheduleHidden bool
+	if err := a.DB.QueryRow(ctx, `select f.map_hidden, y.map_hidden, p.map_hidden from food_items f, play_items y, schedule_places p
+		where f.id::text = $1 and y.id::text = $2 and p.id::text = $3`, foodID, playID, schedulePlaceID).Scan(&foodHidden, &playHidden, &scheduleHidden); err != nil {
 		t.Fatal(err)
 	}
-	if flags := flagsOf(t, a, partner); len(flags) != 1 || !flags[0].Hidden || flags[0].Memo != "창가 자리에서 먹은 냉면" || !foodHidden || !scheduleHidden {
-		t.Fatalf("깃발과 음식, 일정 장소를 지우지 않고 지도에서만 빼야 한다: food=%v schedule=%v %+v", foodHidden, scheduleHidden, flags)
+	if flags := flagsOf(t, a, partner); len(flags) != 1 || !flags[0].Hidden || flags[0].Memo != "창가 자리에서 먹은 냉면" || !foodHidden || !playHidden || !scheduleHidden {
+		t.Fatalf("깃발과 음식, 놀도감 작품, 일정 장소를 지우지 않고 지도에서만 빼야 한다: food=%v play=%v schedule=%v %+v", foodHidden, playHidden, scheduleHidden, flags)
 	}
 
 	for _, show := range []struct {
 		id      string
 		handler httpx.Handler
-	}{{planted.FlagID, a.Geo.HandleShowFlag}, {foodID, a.Geo.HandleShowFood}, {schedulePlaceID, a.Geo.HandleShowSchedulePlace}} {
+	}{{planted.FlagID, a.Geo.HandleShowFlag}, {foodID, a.Geo.HandleShowFood}, {playID, a.Geo.HandleShowPlay}, {schedulePlaceID, a.Geo.HandleShowSchedulePlace}} {
 		stranger, _ := newTestCouple(t, a)
 		if code := pullRequest(stranger, "", show.id, "", show.handler); code != http.StatusNotFound {
 			t.Fatalf("다른 커플이 뽑아 둔 것은 건드리지 못해야 한다: %d", code)

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type IMovie, type IPlayItem, type TMovieKind, type TPlayCategory } from "@/features/plays/api";
-import { type IMe } from "@/shared/api/types";
+import { type IMe, type IPlace } from "@/shared/api/types";
 import {
   arrangePlays,
   cleanPlayTitle,
   countPlays,
   countSeen,
+  defaultSeenDayOf,
   filterPlays,
+  nextScheduleOf,
   numberPlays,
   PLAY_CATEGORIES,
   PLAY_SEEN_FILTERS,
@@ -16,6 +18,7 @@ import {
   lastNewPlaySeen,
   rememberNewPlaySeen,
   searchPlays,
+  shownSchedulesOf,
   type INumberedPlay,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
@@ -26,9 +29,16 @@ import {
   usePutPlayTMDBPosterMutation,
   useSavePlayMutation,
   useSetPlaySeenMutation,
+  useShowPlayOnMapMutation,
   useUploadPlayPosterMutation,
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
+import { navigate } from "@/app/router";
+import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
+import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
+import { usePendingPlace } from "@/features/map/pendingPlace";
+import { formatClock } from "@/shared/lib/dates";
+import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
@@ -71,6 +81,8 @@ const PLACEHOLDERS: Record<TPlayCategory, string> = {
 const MEMO_MAX = 100;
 
 const goBack = goBackOr("/gifts");
+
+const showPlayPlace = (play: IPlayItem) => navigate(`/settings/map?play=${play.id}`);
 
 const CATEGORY_TAGS = PLAY_CATEGORIES.map(each => ({
   id: each.id,
@@ -233,7 +245,7 @@ export const PlayDex = ({
                 type="search"
                 value={query}
                 enterKeyHint="search"
-                placeholder="제목이나 메모로 찾기"
+                placeholder="제목, 메모, 장소로 찾기"
                 onChange={event => {
                   regroup();
                   setQuery(event.target.value);
@@ -293,6 +305,7 @@ export const PlayDex = ({
           dayLabel="같이 본 날"
           confirmLabel="봤어요"
           today={me.today}
+          defaultDay={defaultSeenDayOf(askingSeen, me.today)}
           onClose={() => setAskingSeen(undefined)}
           onPick={seenOn => {
             haptic("success");
@@ -363,6 +376,7 @@ const PlayCard = ({
 }) => {
   const category = playCategoryOf(play.category);
   const isSeen = play.seenOn !== null;
+  const next = nextScheduleOf(play, today);
 
   const categoryBadge = (
     <span
@@ -410,7 +424,7 @@ const PlayCard = ({
         )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isSeen && "text-muted")}>{play.title}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
-        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">{play.seenOn ? formatCardDay(play.seenOn, today) : "볼 것"}</span>
+        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">{play.seenOn ? formatCardDay(play.seenOn, today) : !next ? "볼 것" : next.repeats ? "일정 있음" : `${formatCardDay(next.startsOn, today)} 예정`}</span>
       </div>
       <span className="absolute right-1 bottom-1 z-[2]">
         <button
@@ -429,17 +443,22 @@ const PlayCard = ({
 };
 
 /** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
-const PlayEditor = ({
+export const PlayEditor = ({
   item,
+  initialPlace,
   me,
   canSearchMovies,
   onClose,
+  onShowPlace = showPlayPlace,
   onSaved,
 }: {
   item: IPlayItem | null;
+  /** 새로 추가할 때 채워 둘 장소. 지도에서 장소를 먼저 고르고 추가할 때 쓴다 */
+  initialPlace?: IPlace;
   me: IMe;
   canSearchMovies: boolean;
   onClose: () => void;
+  onShowPlace?: (play: IPlayItem) => void;
   /** 기록과 포스터까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (play: IPlayItem) => void;
 }) => {
@@ -451,13 +470,19 @@ const PlayEditor = ({
     title: item?.title ?? "",
     memo: item?.memo ?? "",
     status: (item ? item.seenOn !== null : lastNewPlaySeen()) ? ("seen" as const) : ("wish" as const),
-    seenOn: item?.seenOn ?? today,
+    seenOn: item ? (item.seenOn ?? defaultSeenDayOf(item, today)) : today,
+    place: item ? (item.place ?? null) : (initialPlace ?? null),
   }));
   const [category, setCategory] = useState<TPlayCategory>(initial.category);
   const [title, setTitle] = useState(initial.title);
   const [memo, setMemo] = useState(initial.memo);
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
+  const [place, setPlace] = useState<IPlace | null>(initial.place);
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  const pendingPlace = usePendingPlace();
+  const [touchedField, setTouchedField] = useState<"memo" | "place">();
+  const showOnMapMutation = useShowPlayOnMapMutation();
   const [status, setStatus] = useState<"wish" | "seen">(initial.status);
   const [seenOn, setSeenOn] = useState(initial.seenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
@@ -503,6 +528,8 @@ const PlayEditor = ({
     memo !== initial.memo ||
     status !== initial.status ||
     seenOn !== initial.seenOn ||
+    place !== initial.place ||
+    pendingPlace.isWritten ||
     picked !== undefined ||
     tmdbPoster !== undefined ||
     isPosterRemoved;
@@ -528,7 +555,11 @@ const PlayEditor = ({
   const save = async () => {
     if (!canSave) return;
     setError(undefined);
-    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null };
+    if (pendingPlace.askBeforeSave()) {
+      haptic("warning");
+      return;
+    }
+    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null, place };
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
@@ -565,6 +596,28 @@ const PlayEditor = ({
     await deleteMutation.mutateAsync(id);
     toast("지웠어요");
     onClose();
+  };
+
+  const placeLabel = isSeen ? "본 곳" : "보러 갈 곳";
+  const foldedFields = [
+    ...(isMemoOpen ? [] : [{ id: "memo" as const, label: "한 줄 메모" }]),
+    ...(place || isSearchingPlace ? [] : [{ id: "place" as const, label: placeLabel }]),
+    ...(item && !isSeen ? [{ id: "schedule" as const, label: "보러 갈 일정" }] : []),
+  ];
+  const openField = (id: (typeof foldedFields)[number]["id"]) => {
+    if (id === "schedule") {
+      // 새 일정 화면으로 넘어가면 이 창이 닫혀서, 고치던 것이 있으면 먼저 저장하게 한다.
+      if (isDirty) {
+        toast("수정하던 내용을 먼저 저장해 주세요", "warning");
+        return;
+      }
+      onClose();
+      navigate(`/calendar/new?play=${item?.id}`);
+      return;
+    }
+    setTouchedField(id);
+    if (id === "memo") setIsMemoOpen(true);
+    else setIsSearchingPlace(true);
   };
 
   const posterField = (
@@ -688,11 +741,27 @@ const PlayEditor = ({
             </FormRow>
           </FormCard>
         )}
+        {item && shownSchedulesOf(item, today).length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            {shownSchedulesOf(item, today).map(schedule => (
+              <LinkedNote
+                key={schedule.id}
+                icon={<ScheduleDoodleIcon className="size-[1.15rem]" />}
+                kind={schedule.repeats ? "반복 일정" : [formatEatenDay(schedule.startsOn, today), schedule.startTime && formatClock(schedule.startTime)].filter(Boolean).join(" ")}
+                name={schedule.title}
+                onOpen={() => {
+                  onClose();
+                  navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`);
+                }}
+              />
+            ))}
+          </div>
+        )}
         {!isPosterFirst && posterField}
-        {isMemoOpen ? (
+        {isMemoOpen && (
           <FormField label="한 줄 메모">
             <input
-              autoFocus={initial.memo === ""}
+              autoFocus={touchedField === "memo"}
               value={memo}
               maxLength={MEMO_MAX}
               enterKeyHint="next"
@@ -703,9 +772,56 @@ const PlayEditor = ({
               className={cx(FIELD, "h-12")}
             />
           </FormField>
-        ) : (
-          <AddFieldChips fields={[{ id: "memo", label: "한 줄 메모" }]} onAdd={() => setIsMemoOpen(true)} />
         )}
+        {place ? (
+          <PlaceField
+            label={placeLabel}
+            place={place}
+            replant={
+              item?.mapHidden && place === initial.place && !showOnMapMutation.isSuccess
+                ? {
+                    isPending: showOnMapMutation.isPending,
+                    onClick: () =>
+                      showOnMapMutation.mutate(item.id, {
+                        onSuccess: () => toast("지도에 다시 꽂았어요"),
+                        onError: reason => setError(errorText(reason)),
+                      }),
+                  }
+                : undefined
+            }
+            // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
+            onShowOnMap={
+              item && place === initial.place
+                ? () => {
+                    // 놀도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
+                    onClose();
+                    onShowPlace(item);
+                  }
+                : undefined
+            }
+            pending={pendingPlace.field}
+            pendingNote="안 고르면 원래 장소로 둬요."
+            onChange={setPlace}
+          />
+        ) : (
+          isSearchingPlace && (
+            <FormField label={placeLabel}>
+              <PlaceFieldSearch
+                initialQuery=""
+                onPick={next => {
+                  haptic("soft");
+                  setPlace(next);
+                  setIsSearchingPlace(false);
+                }}
+                onWrite={undefined}
+                onCancel={() => setIsSearchingPlace(false)}
+                pending={pendingPlace.field}
+                pendingNote={`안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
+              />
+            </FormField>
+          )
+        )}
+        <AddFieldChips fields={foldedFields} focusId={touchedField} onAdd={openField} />
         {isChangedByOther ? <ChangedNote what="이 기록을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         <div className="flex items-center justify-end gap-1">
           {item && (
@@ -721,7 +837,7 @@ const PlayEditor = ({
       {isConfirming && item && (
         <ConfirmDialog
           title="이 기록을 놀도감에서 지울까요?"
-          description={removalText([item.seenOn !== null && "본 날", item.poster !== null && "포스터", item.memo !== "" && "메모"])}
+          description={removalText([item.seenOn !== null && "본 날", item.poster !== null && "포스터", item.memo !== "" && "메모", Boolean(item.place) && "장소"])}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onConfirm={() => remove(item.id)}

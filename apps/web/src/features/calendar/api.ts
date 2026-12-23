@@ -46,6 +46,8 @@ export interface IScheduleInput {
   remindMinutes: number | null;
   /** null이면 한 번뿐인 일정이다. 반복하면 startsOn과 endsOn이 첫 회차의 날짜다 */
   repeat: IScheduleRepeat | null;
+  /** 보러 갈 놀도감 작품. 빈 문자열이면 이은 것을 풀고, 안 보내면 고칠 때 이은 것을 그대로 둔다 */
+  playId?: string;
 }
 
 export interface ISchedule {
@@ -70,6 +72,8 @@ export interface ISchedule {
    * 첫 회차의 날짜는 repeat.startsOn, repeat.endsOn에 있다. 예전 서버는 보내지 않는다
    */
   repeat?: (IScheduleRepeat & { startsOn: string; endsOn: string }) | null;
+  /** 보러 갈 놀도감 작품. 예전 서버는 보내지 않는다 */
+  playId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

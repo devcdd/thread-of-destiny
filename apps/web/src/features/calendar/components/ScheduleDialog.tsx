@@ -47,6 +47,10 @@ import { nativeApp } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useMe } from "@/features/account/queries";
 import { navigate } from "@/app/router";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
+import { numberPlays, sortPlays } from "@/features/plays/plays";
+import { usePlays } from "@/features/plays/queries";
+import { LinkedNote } from "@/shared/ui/LinkedNote";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
@@ -129,6 +133,7 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   ownerId: s.authorId,
   remindMinutes: s.remindMinutes,
   repeat: s.repeat ? { unit: s.repeat.unit, weekdays: s.repeat.weekdays, until: s.repeat.until } : null,
+  playId: s.playId ?? "",
 });
 
 const startOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
@@ -140,29 +145,32 @@ const MERGE_LABELS: Record<TMergeField, string> = {
   repeat: "반복",
   remind: "알림",
   places: "장소",
+  play: "놀도감",
   memo: "메모",
 };
 
 type TScheduleOwner = "together" | "mine" | "partner";
 
 /** 서로 다르게 고친 칸에 무엇이 적혀 있는지 */
-const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownerLabel: string) => {
+const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownerLabel: string, playTitleOf: (id: string) => string | undefined) => {
   if (field === "title") return s.title || "이름 없음";
   if (field === "owner") return ownerLabel;
   if (field === "when") return formatWhen({ ...s, startTime: s.startTime || null, endTime: s.endTime || null });
   if (field === "repeat") return s.repeat ? `${repeatLabel(s.repeat, s.startsOn)}${s.repeat.until ? `, ${formatDayLabel(s.repeat.until)}까지` : ""}` : "반복 없음";
   if (field === "remind") return remindLabel({ startTime: s.startTime || null, remindMinutes: s.remindMinutes }) ?? "알림 없음";
   if (field === "places") return s.places.map(({ label }) => label).join(", ") || "장소 없음";
+  if (field === "play") return s.playId ? (playTitleOf(s.playId) ?? "지워진 작품") : "놀도감 없음";
   return s.memo || "메모 없음";
 };
 
-type TExtraField = "repeat" | "remind" | "places" | "memo";
+type TExtraField = "repeat" | "remind" | "places" | "play" | "memo";
 
 // 펼쳤을 때 보이는 순서와 같게 둔다.
 const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
   { id: "repeat", label: "반복" },
   { id: "remind", label: "알림" },
   { id: "places", label: "장소" },
+  { id: "play", label: "놀도감" },
   { id: "memo", label: "메모" },
 ];
 
@@ -178,6 +186,7 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
   together: lastScheduleTogether(),
   remindMinutes: null,
   repeat: null,
+  playId: "",
 });
 
 /** 일정을 새로 만들거나 고치는 폼. 팝업과 새 일정 화면이 같이 쓴다 */
@@ -238,6 +247,9 @@ export const ScheduleForm = ({
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(form.memo !== "");
+  const [isPlayOpen, setIsPlayOpen] = useState(false);
+  const plays = usePlays().data?.items;
+  const playOf = (id: string | undefined) => plays?.find(play => play.id === id);
   const [touchedField, setTouchedField] = useState<TExtraField>();
   const isSavedRef = useRef(false);
   useEffect(() => {
@@ -267,6 +279,7 @@ export const ScheduleForm = ({
     setPlacesFieldKey(key => key + 1);
     setIsSearchingPlace(false);
     setIsMemoOpen(initial.memo !== "");
+    setIsPlayOpen(false);
     setTouchedField(undefined);
     setIsDraftNoteShown(false);
   };
@@ -294,6 +307,7 @@ export const ScheduleForm = ({
     repeat: form.repeat !== null,
     remind: form.remindMinutes !== null,
     places: form.places.length > 0 || isSearchingPlace,
+    play: Boolean(form.playId) || isPlayOpen,
     memo: isMemoOpen,
   };
   const openField = (id: TExtraField) => {
@@ -301,11 +315,22 @@ export const ScheduleForm = ({
     if (id === "repeat") set({ repeat: { unit: "week", weekdays: weekdaysWith([], form.startsOn), until: null } });
     if (id === "remind") set({ remindMinutes: defaultRemindOf(form, isAllDay) });
     if (id === "places") setIsSearchingPlace(true);
+    if (id === "play") setIsPlayOpen(true);
     if (id === "memo") setIsMemoOpen(true);
   };
-  const removeField = (id: "repeat" | "remind") => {
+  const removeField = (id: "repeat" | "remind" | "play") => {
     setTouchedField(id);
-    set(id === "repeat" ? { repeat: null } : { remindMinutes: null });
+    if (id === "play") setIsPlayOpen(false);
+    set(id === "repeat" ? { repeat: null } : id === "remind" ? { remindMinutes: null } : { playId: "" });
+  };
+  /** 비어 있는 이름과 장소만 고른 작품으로 채운다 */
+  const pickPlay = (id: string) => {
+    const play = playOf(id);
+    set({
+      playId: id,
+      ...(play && form.title.trim() === "" && { title: play.title }),
+      ...(play?.place && form.places.length === 0 && { places: [play.place] }),
+    });
   };
 
   const save = () => {
@@ -638,6 +663,25 @@ export const ScheduleForm = ({
           }}
         />
       )}
+      {isFieldOpen.play && (
+        <FormField label="놀도감" takesFocus={touchedField === "play"} onRemove={() => removeField("play")}>
+          {plays?.length === 0 ? (
+            <p className="text-[0.85rem] break-keep text-muted">놀도감에 추가한 것이 없어요. 볼 것을 먼저 추가해 주세요.</p>
+          ) : (
+            <FormCard>
+              <SelectRow
+                label="보러 갈 것"
+                options={[
+                  { id: "", label: "골라 주세요" },
+                  ...sortPlays(numberPlays(plays ?? [])).map(play => ({ id: play.id, label: play.seenOn === null ? play.title : `${play.title} (본 것)` })),
+                ]}
+                value={playOf(form.playId)?.id ?? ""}
+                onChange={pickPlay}
+              />
+            </FormCard>
+          )}
+        </FormField>
+      )}
       {isFieldOpen.memo && (
         <FormField label="메모">
           <textarea
@@ -694,7 +738,7 @@ export const ScheduleForm = ({
           conflicts={mergeWith(picks).conflicts.map(field => ({
             field,
             label: MERGE_LABELS[field],
-            values: { mine: mergeValueOf(field, form, ownerLabels[ownerOf(form)]), latest: mergeValueOf(field, initial, ownerLabels[ownerOf(initial)]) },
+            values: { mine: mergeValueOf(field, form, ownerLabels[ownerOf(form)], id => playOf(id)?.title), latest: mergeValueOf(field, initial, ownerLabels[ownerOf(initial)], id => playOf(id)?.title) },
           }))}
           picks={picks}
           onPick={(field, side) => setPicks({ ...picks, [field]: side })}
@@ -741,6 +785,7 @@ const ScheduleView = ({
   const stopping = useSaveScheduleMutation();
   const today = useMe().data?.today ?? koreanToday();
   const isPast = schedule.endsOn < today;
+  const linkedPlay = usePlays().data?.items.find(play => play.id === schedule.playId);
   const canStop = Boolean(schedule.repeat && canStopRepeat(schedule.repeat, today));
   const fail = (reason: unknown) => {
     haptic("error");
@@ -832,6 +877,17 @@ const ScheduleView = ({
             <span className="select-text">{schedule.location}</span>
           </p>
         )
+      )}
+      {linkedPlay && (
+        <LinkedNote
+          icon={<PlayBookIcon className="size-[1.15rem]" />}
+          kind="놀도감"
+          name={linkedPlay.title}
+          onOpen={() => {
+            onClose();
+            navigate(`/gifts/plays?item=${linkedPlay.id}`);
+          }}
+        />
       )}
       {schedule.memo && (
         <p className="rounded-2xl bg-paper/60 px-3.5 py-2.5 text-[0.9rem] leading-relaxed break-keep whitespace-pre-wrap select-text">{schedule.memo}</p>

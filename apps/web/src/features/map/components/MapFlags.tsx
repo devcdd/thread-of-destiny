@@ -9,16 +9,18 @@ import type { TFoodEatenFilter } from "@/features/foods/foods";
 import { MyLocationDot } from "./mapMarkers";
 import { FlagIcon, ThreadIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
+import type { TPlaySeenFilter } from "@/features/plays/plays";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Button, CheckIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
 
-/** 지도에 겹쳐 띄울 것. travel은 운명의 실과 그 위를 가는 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식, schedule은 장소를 고른 일정이다 */
-export type TMapLayer = "travel" | "flag" | "food" | "schedule";
+/** 지도에 겹쳐 띄울 것. travel은 운명의 실과 그 위를 가는 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식, play는 장소를 붙인 놀도감 작품, schedule은 장소를 고른 일정이다 */
+export type TMapLayer = "travel" | "flag" | "food" | "play" | "schedule";
 
-export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "schedule"];
+export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "play", "schedule"];
 
 export type TMapLayers = Record<TMapLayer, boolean>;
 
@@ -27,10 +29,11 @@ const LAYERS: { id: TMapLayer; label: string }[] = [
   { id: "travel", label: "운명의 실" },
   { id: "flag", label: "깃발" },
   { id: "food", label: "먹도감" },
+  { id: "play", label: "놀도감" },
   { id: "schedule", label: "일정" },
 ];
 
-const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: ThreadIcon, flag: FlagIcon, food: FoodBookIcon, schedule: ScheduleDoodleIcon };
+const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: ThreadIcon, flag: FlagIcon, food: FoodBookIcon, play: PlayBookIcon, schedule: ScheduleDoodleIcon };
 
 const ChevronDownIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 12 12" aria-hidden className={className}>
@@ -243,14 +246,20 @@ export const MapLayerChips = ({
 
 export const FOOD_EATEN_LABELS: Record<TFoodEatenFilter, string> = { eaten: "먹은 것", uneaten: "안 먹은 것" };
 
-// 먹은 것은 초록 체크로, 안 먹은 것은 점선 동그라미로 그린다.
-const UneatenMarkIcon: TIcon = ({ className }) => <span aria-hidden className={cx("block rounded-full border-2 border-dashed border-ink/40 bg-[#fff6ec]", className)} />;
+// 먹었거나 본 것은 초록 체크로, 아직인 것은 점선 동그라미로 그린다.
+const NotYetMarkIcon: TIcon = ({ className }) => <span aria-hidden className={cx("block rounded-full border-2 border-dashed border-ink/40 bg-[#fff6ec]", className)} />;
 
-export const FOOD_EATEN_ICONS: Record<TFoodEatenFilter, TIcon> = { eaten: VisitedMarkIcon, uneaten: UneatenMarkIcon };
+export const FOOD_EATEN_ICONS: Record<TFoodEatenFilter, TIcon> = { eaten: VisitedMarkIcon, uneaten: NotYetMarkIcon };
+
+export const PLAY_SEEN_ICONS: Record<TPlaySeenFilter, TIcon> = { seen: VisitedMarkIcon, unseen: NotYetMarkIcon };
 
 export const FLAG_MARK_LABELS: Record<TFlagMark, string> = { visited: "갔던 곳", star: "가보고 싶은 곳", heart: "좋았던 곳" };
 
-export const AUTO_VISITED_HINTS: Record<TAutoVisited, string> = { food: "같이 먹은 음식이 있어서 갔던 곳이에요", bucket: "이은 버킷리스트를 체크해서 갔던 곳이에요" };
+export const AUTO_VISITED_HINTS: Record<TAutoVisited, string> = {
+  food: "같이 먹은 음식이 있어서 갔던 곳이에요",
+  play: "놀도감에 같이 본 것이 있어서 갔던 곳이에요",
+  bucket: "이은 버킷리스트를 체크해서 갔던 곳이에요",
+};
 
 /** 고른 표시 중 하나라도 단 자리만 남긴다. 아무것도 안 골랐으면 모두 둔다. marks는 shownMarksOf로 얻은 것을 넘긴다 */
 export const matchesFlagFilter = (marks: readonly TFlagMark[], filter: readonly TFlagMark[]) => filter.length === 0 || filter.some(mark => marks.includes(mark));

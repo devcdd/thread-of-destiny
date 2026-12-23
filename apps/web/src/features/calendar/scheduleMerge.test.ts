@@ -54,6 +54,12 @@ describe("mergeSchedule", () => {
     expect(merge({ ownerId: "me" }, { ownerId: "partner" })).toMatchObject({ conflicts: [], taken: [] });
   });
 
+  it("이은 놀도감 작품도 따로 견준다", () => {
+    expect(merge({ memo: "예매 완료" }, { playId: "호프" })).toMatchObject({ conflicts: [], taken: ["play"], form: { playId: "호프", memo: "예매 완료" } });
+    expect(merge({ playId: "위키드" }, { playId: "호프" })).toMatchObject({ conflicts: ["play"], form: { playId: "위키드" } });
+    expect(merge({ playId: "" }, {})).toMatchObject({ conflicts: [], taken: [] });
+  });
+
   it("날짜와 시각은 한 묶음이라 섞지 않고 어느 쪽을 쓸지 묻는다", () => {
     const merged = merge({ endTime: "22:00" }, { startsOn: "2026-12-25", endsOn: "2026-12-25" });
     expect(merged.conflicts).toEqual(["when"]);

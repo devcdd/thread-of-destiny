@@ -76,8 +76,8 @@ export const useInvalidate = () => {
         client.invalidateQueries({ queryKey: queryKeys.stats }),
         client.invalidateQueries({ queryKey: queryKeys.me }),
       ]),
-    /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 준다 */
-    schedules: () => client.invalidateQueries({ queryKey: ["schedules"] }),
+    /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 주고, 놀도감 카드가 이은 일정의 날을 보여 준다 */
+    schedules: () => Promise.all([client.invalidateQueries({ queryKey: ["schedules"] }), client.invalidateQueries({ queryKey: queryKeys.plays })]),
     /** 질문 목록과 앱바 배지(내가 답하지 않았거나 새 대화가 있는 질문 수)가 같이 바뀐다 */
     questions: () =>
       Promise.all([

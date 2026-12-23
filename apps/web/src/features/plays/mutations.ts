@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createPlay, deletePlay, deletePlayPoster, putPlayTMDBPoster, setPlaySeen, updatePlay, uploadPlayPoster, type IPlayInput, type IPlayItem } from "./api";
-import { queryKeys } from "@/shared/api/queryClient";
+import { createPlay, deletePlay, deletePlayPoster, putPlayTMDBPoster, setPlaySeen, showPlayOnMap, updatePlay, uploadPlayPoster, type IPlayInput, type IPlayItem } from "./api";
+import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 
 const useRefreshPlays = () => {
   const client = useQueryClient();
@@ -17,9 +17,15 @@ export const useSavePlayMutation = () => {
   });
 };
 
+/** 이어 둔 일정에서도 풀려서 일정도 다시 받는다 */
 export const useDeletePlayMutation = () => {
+  const { schedules } = useInvalidate();
+  return useMutation({ mutationFn: deletePlay, onSettled: () => void schedules() });
+};
+
+export const useShowPlayOnMapMutation = () => {
   const refresh = useRefreshPlays();
-  return useMutation({ mutationFn: deletePlay, onSettled: refresh });
+  return useMutation({ mutationFn: showPlayOnMap, onSettled: refresh });
 };
 
 export const useUploadPlayPosterMutation = () => {

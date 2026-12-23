@@ -47,7 +47,7 @@ describe("placeMarksOf", () => {
       foods: [food("스시", spot(37.5665, 126.978)), food("라멘", null)],
       schedules: [schedule("데이트", spot(37.5665, 126.978)), schedule("장소 없는 일정", null)],
     });
-    expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, buckets: 0, isPulled: false });
+    expect(marks).toEqual({ flags: 2, schedules: 1, foods: 1, plays: 0, buckets: 0, isPulled: false });
     expect(hasPlaceMarks(marks)).toBe(true);
   });
 
@@ -70,7 +70,7 @@ describe("placeMarksOf", () => {
       foods: [],
       schedules: [schedule("뽑은 일정", spot(37.5665, 126.978), { mapHidden: true })],
     });
-    expect(marks).toEqual({ flags: 1, schedules: 1, foods: 0, buckets: 0, isPulled: true });
+    expect(marks).toEqual({ flags: 1, schedules: 1, foods: 0, plays: 0, buckets: 0, isPulled: true });
   });
 
   it("뽑아 둔 것만 있는 자리만 뽑아 둔 곳으로 알린다", () => {

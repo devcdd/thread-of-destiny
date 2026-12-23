@@ -333,12 +333,13 @@ func (a *Service) HandleDeletePulledFlag(w http.ResponseWriter, r *http.Request)
 	return a.writeMapState(w, r)
 }
 
-// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발과 그 자리의 먹도감 음식, 일정 장소를 지우지 않고 지도에서만 뺀다.
+// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발과 그 자리의 먹도감 음식, 놀도감 작품, 일정 장소를 지우지 않고 지도에서만 뺀다.
 // 일정은 장소가 여럿일 수 있어서 일정이 아니라 그 자리의 일정 장소(schedulePlaceIds)를 받는다.
 func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		FlagID           string   `json:"flagId"`
 		FoodIDs          []string `json:"foodIds"`
+		PlayIDs          []string `json:"playIds"`
 		SchedulePlaceIDs []string `json:"schedulePlaceIds"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
@@ -357,6 +358,9 @@ func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error 
 		}
 	}
 	if _, err := tx.Exec(ctx, `update food_items set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.FoodIDs); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update play_items set map_hidden = true where couple_id = $1 and id::text = any($2)`, coupleID, body.PlayIDs); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `update schedule_places p set map_hidden = true from schedules s
@@ -394,6 +398,11 @@ func (a *Service) HandleShowFlag(w http.ResponseWriter, r *http.Request) error {
 // PUT /api/foods/{id}/shown — 지도에서 뽑은 음식을 다시 띄운다.
 func (a *Service) HandleShowFood(w http.ResponseWriter, r *http.Request) error {
 	return a.showOnMap(w, r, `update food_items set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
+}
+
+// PUT /api/plays/{id}/shown — 지도에서 뽑은 놀도감 작품을 다시 띄운다.
+func (a *Service) HandleShowPlay(w http.ResponseWriter, r *http.Request) error {
+	return a.showOnMap(w, r, `update play_items set map_hidden = false where id::text = $1 and couple_id = $2 and place_lat is not null`)
 }
 
 // PUT /api/schedule-places/{id}/shown — 지도에서 뽑은 일정 장소를 다시 띄운다.

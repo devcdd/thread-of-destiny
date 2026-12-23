@@ -21,11 +21,11 @@ export const flagColorsOf = (saved: IFlagColors | undefined, people: { mine: str
 
 /**
  * 색을 따로 고르지 않은 자리에 쓸 규칙. 여러 번 간 곳, 갔던 곳, 꽂은 사람 순으로 먼저 맞는 것을 고른다.
- * 깃발이 없는 자리는 첫 음식을 추가한 사람, 음식도 없으면 첫 일정의 주인을 꽂은 사람으로 본다
+ * 깃발이 없는 자리는 첫 음식이나 놀도감 작품을 추가한 사람, 그것도 없으면 첫 일정의 주인을 꽂은 사람으로 본다
  */
 export const flagColorRuleOf = (place: IMapPlace, myId: string, today: string): TFlagColorRule => {
   if (isPlaceRevisited(place, today)) return "revisited";
   if (isPlaceDone(place)) return "visited";
-  const isMine = place.flag ? place.flag.mine : (place.foods[0] ?? place.schedules[0])?.authorId === myId;
+  const isMine = place.flag ? place.flag.mine : (place.foods[0] ?? place.plays[0] ?? place.schedules[0])?.authorId === myId;
   return isMine ? "mine" : "partner";
 };

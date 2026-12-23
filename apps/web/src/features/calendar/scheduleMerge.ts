@@ -3,7 +3,7 @@ import type { IScheduleInput } from "./api";
 import { defaultRemindOf, moveStartsOn, type IScheduleDraft } from "./scheduleForm";
 
 /** 합치는 단위. 날짜와 시각은 따로 합치면 두 사람 다 고르지 않은 때가 되어서 when 하나로 묶는다 */
-export const MERGE_FIELDS = ["title", "owner", "when", "repeat", "remind", "places", "memo"] as const;
+export const MERGE_FIELDS = ["title", "owner", "when", "repeat", "remind", "places", "play", "memo"] as const;
 export type TMergeField = (typeof MERGE_FIELDS)[number];
 /** mine은 내가 폼에 쓴 것, latest는 그 사이 저장된 것 */
 export type TMergeSide = "mine" | "latest";
@@ -17,6 +17,7 @@ const contentOf: Record<TMergeField, (s: IScheduleInput) => unknown> = {
   repeat: s => s.repeat && [s.repeat.unit, s.repeat.weekdays.filter(weekday => weekday !== weekdayOf(s.startsOn)), s.repeat.until],
   remind: s => s.remindMinutes,
   places: s => s.places.map(({ label, address, lat, lng }) => [label, address, lat, lng]),
+  play: s => s.playId ?? "",
   memo: s => s.memo.trim(),
 };
 
@@ -66,6 +67,7 @@ export const mergeSchedule = ({
     startTime: when.startTime,
     endTime: when.endTime,
     places: pick("places", ...versions).places,
+    playId: pick("play", ...versions).playId,
     memo: pick("memo", ...versions).memo,
     together: owned.together,
     ownerId: owned.ownerId,
