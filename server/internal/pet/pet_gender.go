@@ -84,8 +84,13 @@ func (a *Service) HandleSwapPetGender(w http.ResponseWriter, r *http.Request) er
 		partner, u.ID, next, petGenderSwapPrice); err != nil {
 		return err
 	}
+	made := &makeover{target: "내 캐릭터 성별을", text: "바꿔 줬어요", items: []string{}, bought: []string{}}
+	if err := a.recordMakeover(ctx, tx, partner, made); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.tellMakeover(ctx, u, made)
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"gender": next, "character": petGenderDefaults[next], "points": points - petGenderSwapPrice})
 }

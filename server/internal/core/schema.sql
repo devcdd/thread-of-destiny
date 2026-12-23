@@ -496,6 +496,15 @@ create table if not exists pet_daily_notes (
     day date not null,
     primary key (user_id, kind)
 );
+-- 상대가 user_id의 캐릭터와 방을 꾸며 준 것. 캐릭터마다 한 줄이고, 주인이 고맙다고 하면(thanked_at) 다음에 꾸며 줄 때 새로 적는다.
+-- items는 새로 입히거나 놓은 상품 id이고 bought는 그 가운데 그때 산 것이다. 머리나 색만 바꿨으면 둘 다 비어 있다.
+create table if not exists pet_makeovers (
+    user_id uuid primary key references users(id) on delete cascade,
+    items text[] not null default '{}',
+    bought text[] not null default '{}',
+    made_at timestamptz not null,
+    thanked_at timestamptz
+);
 -- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

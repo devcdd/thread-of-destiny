@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
+import { askPet, buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -104,6 +104,16 @@ export const useAskPetMutation = () => {
     mutationFn: askPet,
     onSuccess: () => patchPet(client, prev => (prev.mine ? { ...prev, mine: { ...prev.mine, asked: true } } : prev)),
     // 다른 기기에서 먼저 불렀거나 날짜가 바뀌었으면 화면이 아는 것과 다르다.
+    onError: () => void refetchPet(client),
+  });
+};
+
+export const useThankPetMakeoverMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: thankPetMakeover,
+    onSuccess: () => patchPet(client, prev => (prev.mine ? { ...prev, mine: { ...prev.mine, makeover: null } } : prev)),
+    // 다른 기기에서 먼저 고맙다고 했으면 그 줄을 치운다.
     onError: () => void refetchPet(client),
   });
 };

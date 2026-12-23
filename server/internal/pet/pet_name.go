@@ -2,6 +2,7 @@ package pet
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode"
@@ -92,5 +93,7 @@ func (a *Service) HandleRenamePet(w http.ResponseWriter, r *http.Request) error 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	// 이름은 '나' 화면의 이름표에 늘 보여서 꾸며 준 것으로 적지 않고 알리기만 한다.
+	a.tellMakeover(ctx, u, &makeover{target: "내 캐릭터 이름을", text: fmt.Sprintf("'%s'%s 지어 줬어요", name, towardOf(name))})
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"name": name, "points": points - price, "renamePrice": petRenamePrice})
 }

@@ -350,7 +350,8 @@ func petGiftMessage(nickname string, items []shopItem) string {
 	if items[0].Name == "" {
 		return nickname + "님이 연인 키우기 선물을 보냈어요"
 	}
-	return nickname + "님이 " + objectOf(titleOf(items)) + " 선물했어요"
+	title := titleOf(items)
+	return nickname + "님이 " + title + objectOf(title) + " 선물했어요"
 }
 
 // titleOf는 여러 상품을 "트렌치코트 외 2개"처럼 첫 상품으로 묶어 부른다.
@@ -394,19 +395,7 @@ func (a *Service) HandlePutPartnerHome(w http.ResponseWriter, r *http.Request) e
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Home) {
 		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
-	ctx := r.Context()
-	partner, err := a.PartnerID(ctx, a.DB, core.CurrentUser(r))
-	if err != nil {
-		return err
-	}
-	owned, err := ownedItemsOf(ctx, a.DB, partner)
-	if err != nil {
-		return err
-	}
-	if err := checkHomeItems(ctx, a.DB, partner, body.Home, owned); err != nil {
-		return err
-	}
-	if _, err := a.DB.Exec(ctx, `update users set home = $2 where id = $1`, partner, []byte(body.Home)); err != nil {
+	if err := a.decoratePartner(r, decoration{home: body.Home}); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
@@ -529,7 +518,8 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	charged, bought := 0, 0
+	charged := 0
+	var bought []shopItem
 	for _, item := range toBuy {
 		tag, err := tx.Exec(ctx, `insert into character_items (user_id, bought_by, item, price) values ($1, $2, $3, $4) on conflict (user_id, item) do nothing`,
 			owner, u.ID, item.ID, item.Price)
@@ -545,7 +535,7 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		}
 		owned[item.ID] = true
 		charged += item.Price
-		bought++
+		bought = append(bought, item)
 	}
 	notify := false
 	if body.Gift {
@@ -560,19 +550,16 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 			}
 		}
 	}
+	var next decoration
 	if wears {
-		if err := checkCharacterItems(ctx, tx, partner, body.Character, owned); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `update users set character = $2 where id = $1`, partner, []byte(body.Character)); err != nil {
-			return err
-		}
+		next.character = body.Character
 	}
 	if places {
-		if err := checkHomeItems(ctx, tx, partner, body.Home, owned); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `update users set home = $2 where id = $1`, partner, []byte(body.Home)); err != nil {
+		next.home = body.Home
+	}
+	var made *makeover
+	if wears || places {
+		if made, err = a.decorate(ctx, tx, partner, next, owned, bought); err != nil {
 			return err
 		}
 	}
@@ -591,7 +578,8 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 	if notify {
 		a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: petGiftMessage(u.Nickname, toBuy), Path: "/gifts/pet", Thread: "gift"})
 	}
-	result := map[string]any{"points": points - charged, "bought": bought, "owned": ownedList(partnerOwned), "mineOwned": ownedList(mineOwned)}
+	a.tellMakeover(ctx, u, made)
+	result := map[string]any{"points": points - charged, "bought": len(bought), "owned": ownedList(partnerOwned), "mineOwned": ownedList(mineOwned)}
 	if wears {
 		result["character"] = body.Character
 	}

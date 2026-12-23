@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
-import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMood, type TPetAction, type TPetMood } from "@/features/pet/api";
+import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood } from "@/features/pet/api";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
@@ -19,6 +19,7 @@ import {
   useRenamePetMutation,
   useSetPetMoodMutation,
   useSwapPetGenderMutation,
+  useThankPetMakeoverMutation,
 } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -256,6 +257,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           history={mine.history}
           mood={mine.mood}
           asked={mine.asked}
+          makeover={mine.makeover ?? undefined}
           isQuiet={me.quietMode ?? false}
           myName={me.user.nickname}
           petName={mine.name}
@@ -1008,6 +1010,36 @@ const AskPartner = ({ partnerName, asked, isQuiet }: { partnerName: string; aske
   );
 };
 
+/** 상대가 꾸며 준 것을 알려 주고 하트로 답하는 줄 */
+const MakeoverThanks = ({ partnerName, text, isQuiet, onThank }: { partnerName: string; text: string; isQuiet: boolean; onThank: () => void }) => {
+  const toast = useToast();
+  const thankMakeover = useThankPetMakeoverMutation();
+  const thank = async () => {
+    try {
+      await thankMakeover.mutateAsync();
+      haptic("success");
+      toast(`${partnerName}에게 고맙다고 전했어요`, "success", <HeartIcon filled className="size-4 text-thread" />);
+      onThank();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "전하지 못했어요", error instanceof ApiError && error.status === 409 ? "light" : "error");
+    }
+  };
+  return (
+    <div className="mb-4 rounded-2xl border border-line bg-card px-4 py-3">
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-[0.95rem] font-bold text-balance break-keep">
+          {josa(partnerName, "이", "가")} {text}
+        </p>
+        <Button onClick={() => void thank()} disabled={isQuiet || thankMakeover.isPending}>
+          <HeartIcon filled className="size-4 text-thread" />
+          고마워요
+        </Button>
+      </div>
+      {isQuiet && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">살금살금 모드를 끄면 고맙다고 할 수 있어요</p>}
+    </div>
+  );
+};
+
 // 상대가 바빴던 날에도 내 캐릭터가 배고파하거나 삐지는 몸짓을 하지 않게, 게이지가 바닥나면 방에는 이 값을 넘긴다.
 const CALM_STATS: IPet["stats"] = { fullness: 80, energy: 80, happiness: 80 };
 
@@ -1019,6 +1051,7 @@ const MyPetStatus = ({
   history = [],
   mood,
   asked,
+  makeover,
   isQuiet,
   myName,
   petName,
@@ -1037,6 +1070,8 @@ const MyPetStatus = ({
   mood?: IPetMood | null;
   /** 오늘 이미 상대를 불렀는지. 예전 서버는 부르기를 몰라서 보내지 않는다 */
   asked?: boolean;
+  /** 상대가 꾸며 준 것 가운데 아직 고맙다고 하지 않은 것 */
+  makeover?: IPetMakeover;
   /** 살금살금 모드라 알림이 가지 않는다 */
   isQuiet: boolean;
   myName: string;
@@ -1053,12 +1088,23 @@ const MyPetStatus = ({
   const toast = useToast();
   const [isPickingMood, setIsPickingMood] = useState(false);
   const setMood = useSetPetMoodMutation();
+  // 고맙다고 한 뒤에도 이 화면을 떠날 때까지는 기뻐한다.
+  const [hasThanked, setHasThanked] = useState(false);
+  const isDelighted = !!makeover || hasThanked;
   const moodInfo = moodInfoOf(mood?.mood);
   const isLow = !!bottomedGaugeOf(stats);
-  const isWaiting = isLow && !moodInfo;
+  const isWaiting = isLow && !moodInfo && !isDelighted;
   const partnerIs = josa(partnerName, "이", "가");
   const [line] = useBriefly(
-    isWaiting ? `${partnerIs} 언제 오려나~` : history.length === 0 && !moodInfo ? `${partnerIs} 나를 키우기 시작했어!` : idleLineOf(stats, moodInfo),
+    makeover
+      ? `${partnerIs} ${makeover.text.replace(/어요$/, "다!")}`
+      : hasThanked
+        ? "히히, 마음에 쏙 들어!"
+        : isWaiting
+          ? `${partnerIs} 언제 오려나~`
+          : history.length === 0 && !moodInfo
+            ? `${partnerIs} 나를 키우기 시작했어!`
+            : idleLineOf(stats, moodInfo),
   );
   const pickMood = async (next: TPetMood | null) => {
     try {
@@ -1090,7 +1136,7 @@ const MyPetStatus = ({
       <Room
         topBar={topBar}
         fullView={fullView}
-        spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo) }}
+        spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo ?? (isDelighted ? moodInfoOf("happy") : undefined)) }}
         home={sanitizeHome(home)}
         weatherOf="mine"
         label={petName ? `내 캐릭터 ${petName}` : "내 캐릭터"}
@@ -1116,6 +1162,7 @@ const MyPetStatus = ({
         }
       >
         <PanelScroll>
+          {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
           </p>

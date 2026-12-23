@@ -90,6 +90,14 @@ export interface IMyPet {
   owned?: string[];
   /** 오늘 이미 상대를 불렀으면 true. 예전 서버는 보내지 않는다 */
   asked?: boolean;
+  /** 상대가 꾸며 준 것 가운데 아직 고맙다고 하지 않은 것. 일주일이 지나면 없어진다. 예전 서버는 보내지 않는다 */
+  makeover?: IPetMakeover | null;
+}
+
+export interface IPetMakeover {
+  /** 앞에 상대 이름만 붙이면 되는 말. 예: 트렌치코트를 사 줬어요 */
+  text: string;
+  at: string;
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -147,6 +155,9 @@ export const setPetMood = (mood: TPetMood | null) =>
 
 /** 상대에게 내 캐릭터와 놀아 달라고 부른다. 상대에게 알림이 가고, 하루에 한 번이라 이미 불렀거나 살금살금 모드면 409와 함께 이유가 온다 */
 export const askPet = () => request<void>("/api/pet/ask", { method: "POST" });
+
+/** 상대가 내 캐릭터를 꾸며 준 것에 고맙다고 한다. 꾸며 준 것마다 한 번만 상대에게 알림이 가고, 살금살금 모드면 409와 함께 이유가 온다 */
+export const thankPetMakeover = () => request<void>("/api/pet/thanks", { method: "POST" });
 
 /** 애정 레벨 보상을 받는다. level을 빼면 받을 수 있는 것을 모두 받는다. 받을 게 없으면 409가 온다 */
 export const claimPetLevelReward = (level = 0) =>
