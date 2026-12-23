@@ -380,6 +380,58 @@ export const SettingsPage = ({
           {colorError && <p className="mt-1 text-[0.85rem] text-thread">{colorError}</p>}
         </Row>
       </Section>
+      <Section title="우리 둘">
+        {startedOn && (
+          <Row label="사귄 날">
+            <div className="flex items-center gap-2">
+              <DateInput value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
+              {startedOnDraft.isDirty && (
+                <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
+                  {startedOnMutation.isPending ? "저장 중" : "저장"}
+                </Button>
+              )}
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
+            {startedOnMutation.error && <p className="mt-2 text-[0.85rem] text-thread">{startedOnMutation.error.message}</p>}
+          </Row>
+        )}
+        {partner && (
+          <Row id={rowIdOf("birthday")} label="생일">
+            <div className="space-y-2">
+              <BirthdayField label="나" user={user} today={today} draft={myBirthday} />
+              <BirthdayField label={partner.nickname} user={partner} today={today} draft={partnerBirthday} />
+            </div>
+            <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
+          </Row>
+        )}
+        <Row
+          id={rowIdOf("location")}
+          label="내 위치"
+          action={
+            hasMap && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("selection");
+                  navigate("/settings/map");
+                }}
+                className={cx("-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60", TAP_AREA_Y)}
+              >
+                지도 보기
+                <ChevronIcon direction="right" />
+              </button>
+            )
+          }
+        >
+          <LocationSetting
+            label={location}
+            partnerLabel={partnerLocation}
+            distanceKm={distanceKm}
+            partnerName={partnerName}
+          />
+        </Row>
+        <QuietModeRow Row={Row} />
+      </Section>
       <Section title="알림">
         <NotificationRow Row={Row} />
       </Section>
@@ -441,58 +493,6 @@ export const SettingsPage = ({
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">이 기기의 모든 화면에서 글자와 버튼이 같이 커지거나 작아져요.</p>
         </Row>
-      </Section>
-      <Section title="우리 둘">
-        {startedOn && (
-          <Row label="사귄 날">
-            <div className="flex items-center gap-2">
-              <DateInput value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
-              {startedOnDraft.isDirty && (
-                <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
-                  {startedOnMutation.isPending ? "저장 중" : "저장"}
-                </Button>
-              )}
-            </div>
-            <p className="mt-2 text-[0.8rem] text-muted">두 사람 화면 모두 이 날부터 며칠째인지 세요.</p>
-            {startedOnMutation.error && <p className="mt-2 text-[0.85rem] text-thread">{startedOnMutation.error.message}</p>}
-          </Row>
-        )}
-        {partner && (
-          <Row id={rowIdOf("birthday")} label="생일">
-            <div className="space-y-2">
-              <BirthdayField label="나" user={user} today={today} draft={myBirthday} />
-              <BirthdayField label={partner.nickname} user={partner} today={today} draft={partnerBirthday} />
-            </div>
-            <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
-          </Row>
-        )}
-        <Row
-          id={rowIdOf("location")}
-          label="내 위치"
-          action={
-            hasMap && (
-              <button
-                type="button"
-                onClick={() => {
-                  haptic("selection");
-                  navigate("/settings/map");
-                }}
-                className={cx("-my-2 flex items-center rounded-full py-2 pl-2 text-[0.85rem] font-bold text-thread active:opacity-60", TAP_AREA_Y)}
-              >
-                지도 보기
-                <ChevronIcon direction="right" />
-              </button>
-            )
-          }
-        >
-          <LocationSetting
-            label={location}
-            partnerLabel={partnerLocation}
-            distanceKm={distanceKm}
-            partnerName={partnerName}
-          />
-        </Row>
-        <QuietModeRow Row={Row} />
       </Section>
       <Section title="계정">
         <button
