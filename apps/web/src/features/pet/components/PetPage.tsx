@@ -39,14 +39,14 @@ import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
-import { applyHomeItem, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
+import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
 import { Room } from "./Room";
 import { FloatingBar } from "./FloatingBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
-import { applyItem, isHomeSlot, isSameLook, splitItem } from "@/features/pet/wardrobe";
+import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { useNow } from "@/shared/hooks/useNow";
 import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
 
@@ -489,7 +489,9 @@ const PetGame = ({
   const free = new Set(pet.free ?? []);
   const owned = new Set(pet.owned ?? []);
   const giftOwned = new Set(pet.mine?.owned ?? []);
-  const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id);
+  // 서버는 지금 저장된 것이면 산 기록이 없어도 다시 저장해 준다. 벗었다가 다시 입힐 수 있게 고르개에도 남긴다.
+  const kept = new Set([...wornItemsOf(saved), ...wornColorsOf(saved), ...homeItemsOf(savedHome)]);
+  const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id) || kept.has(id);
 
   const putHome = usePutPartnerHomeMutation();
   const putCharacter = usePutPartnerCharacterMutation();
