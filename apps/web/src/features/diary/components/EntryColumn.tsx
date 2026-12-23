@@ -580,7 +580,7 @@ export const EntryColumn = ({
         {isDeleting && (
           <ConfirmDialog
             title="이 날 글을 지울까요?"
-            description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아와요." : ""}`}
+            description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아오지만, 그 이용권으로 다시 쓴 글에는 실타래가 쌓이지 않아요." : ""}`}
             confirmLabel="지우기"
             workingLabel="지우는 중"
             onClose={() => setIsDeleting(false)}

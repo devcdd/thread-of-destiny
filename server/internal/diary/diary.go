@@ -328,7 +328,13 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	}
 	earned := 0
 	var fever *core.Anniversary
-	if created {
+	isPassReused := false
+	if created && existing.Late {
+		if isPassReused, err = takeReturnedPass(ctx, tx, u.ID); err != nil {
+			return err
+		}
+	}
+	if created && !isPassReused {
 		birthdays, bErr := a.CoupleBirthdays(ctx, *u.CoupleID)
 		if bErr != nil {
 			return bErr
@@ -354,6 +360,12 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	return a.respondEntry(w, r, existing)
 }
 
+// takeReturnedPass는 지금 쓴 이용권이 지운 글에서 돌아온 것인지 본다. 이용권 한 장으로 날짜를 바꿔 가며 쓰고 지워서 실타래를 거듭 받지 못하게 한다.
+func takeReturnedPass(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `update users set returned_passes = returned_passes - 1 where id = $1 and returned_passes > 0`, userID)
+	return tag.RowsAffected() > 0, err
+}
+
 // DELETE /api/days/{day} — 그날 내 글을 지운다. 고치기처럼 쓴 날에만 된다.
 // 댓글, 사진, 좋아요는 함께 지워지고, 이용권으로 쓴 글이면 이용권 수가 돌아온다.
 func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) error {
@@ -368,6 +380,10 @@ func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// 글쓰기처럼 사용자 행을 먼저 잠가서 두 요청이 서로를 기다리지 않게 한다.
+	if err := core.LockUser(ctx, tx, u.ID); err != nil {
+		return err
+	}
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2 for update`, u.ID, target), u.ID)
 	if err != nil {
 		return httpx.NotFound(err, "글을 찾지 못했어요")
@@ -389,6 +405,11 @@ func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) erro
 	}
 	if _, err := tx.Exec(ctx, `delete from entries where id = $1`, existing.ID); err != nil {
 		return err
+	}
+	if existing.Late {
+		if _, err := tx.Exec(ctx, `update users set returned_passes = returned_passes + 1 where id = $1`, u.ID); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err

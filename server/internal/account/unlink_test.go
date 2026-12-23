@@ -112,6 +112,7 @@ func TestAgreeUnlink(t *testing.T) {
 
 	for _, u := range []core.User{seoyeon, doyoon} {
 		mustExec(t, a, `insert into inbox_items (user_id, kind, body, path) values ($1, 'reminder', '일정 알림', '/'), ($1, 'map', '찾아가기 도착', '/'), ($1, 'grant', '실타래 지급', '/')`, u.ID)
+		mustExec(t, a, `update users set returned_passes = 1 where id = $1`, u.ID)
 	}
 
 	wantStatus(t, "신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
@@ -136,6 +137,9 @@ func TestAgreeUnlink(t *testing.T) {
 		}
 		if n := countRows(t, a, `select count(*) from inbox_items where user_id = $1 and kind = 'grant'`, u.ID); n != 1 {
 			t.Errorf("%s의 받은 소식에 운영자가 준 소식이 %d개 남았다", u.Nickname, n)
+		}
+		if n := countRows(t, a, `select returned_passes from users where id = $1`, u.ID); n != 0 {
+			t.Errorf("%s에게 지운 글에서 돌아온 이용권이 %d장 남았다", u.Nickname, n)
 		}
 	}
 	if n := recordsOf(seoyeon, doyoon); n != 0 {

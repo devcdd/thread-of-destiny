@@ -116,6 +116,51 @@ func TestReplacedDraft(t *testing.T) {
 	}
 }
 
+// 이용권으로 쓴 글을 지우면 이용권은 돌아오지만, 날짜를 바꿔 가며 쓰고 지워도 이용권 한 장으로는 실타래를 한 번만 받는다.
+func TestReturnedPassEarnsOnce(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	today := core.DayOf(a.Now())
+	if _, err := a.DB.Exec(ctx, `update couples set started_on = $2 where id = $1`, *me.CoupleID, today.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	// 달이 바뀌는 때에 돌려도 이용권이 넉넉하게 더 준다.
+	if _, err := a.DB.Exec(ctx, `insert into pass_grants (user_id, amount) values ($1, 3)`, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	call := func(h httpx.Handler, method string, daysAgo int, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		day := core.FormatDay(today.AddDate(0, 0, -daysAgo))
+		req := httptest.NewRequest(method, "/api/days/"+day, strings.NewReader(body))
+		req.SetPathValue("day", day)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
+		return rec
+	}
+	write := func(daysAgo, wantPoints int) {
+		t.Helper()
+		var saved entry
+		rec := call(a.HandlePutEntry, http.MethodPut, daysAgo, `{"body":"지난 날 이야기"}`)
+		if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil || rec.Code != http.StatusOK || !saved.Late || saved.PointsEarned != wantPoints {
+			t.Fatalf("%d일 전 글: %d %s, 바란 실타래 %d", daysAgo, rec.Code, rec.Body, wantPoints)
+		}
+	}
+	remove := func(daysAgo int) {
+		t.Helper()
+		if rec := call(a.HandleDeleteEntry, http.MethodDelete, daysAgo, ""); rec.Code != http.StatusNoContent {
+			t.Fatalf("%d일 전 글 지우기: %d %s", daysAgo, rec.Code, rec.Body)
+		}
+	}
+	write(5, core.PointsPerEntry)
+	remove(5)
+	write(6, 0)
+	remove(6)
+	write(7, 0)
+	// 7일 전 글이 돌아온 이용권을 썼으니 다음 글은 새 이용권으로 쓴 것이다.
+	write(8, core.PointsPerEntry)
+}
+
 func TestDailyQuestionAnswers(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

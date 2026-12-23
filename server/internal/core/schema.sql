@@ -522,6 +522,8 @@ create table if not exists pass_grants (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_pass_grants_user_id on pass_grants (user_id);
+-- 이용권으로 쓴 글을 지워서 돌아온 이용권 가운데 아직 다시 쓰지 않은 수. 지운 글로 이미 실타래를 받아서 다시 쓸 때는 실타래를 주지 않는다.
+alter table users add column if not exists returned_passes int not null default 0;
 
 -- 지운 계정의 이력. 누구였는지는 남기지 않고 언제 신청해서 언제 지웠는지만 둔다. via는 지운 주체다.
 create table if not exists account_deletions (

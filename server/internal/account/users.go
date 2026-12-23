@@ -369,6 +369,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		{`delete from inbox_items where user_id::text = any($1) and from_user_id is null and kind <> $2`, []any{owners, core.PushGrant}},
 		// 이어지기 전에 만들어 둔 링크가 남아 있으면 초대 화면이 예전 상대와 사귄 날을 채운다.
 		{`delete from invites where inviter_id::text = any($1) and used_at is null`, []any{owners}},
+		// 새 상대와 이어지면 이용권을 처음부터 다시 세어서, 지운 글에서 돌아온 이용권도 남지 않는다.
+		{`update users set returned_passes = 0 where id::text = any($1)`, []any{owners}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
 		{`delete from couples where id = $1`, []any{coupleID}},
 	}
