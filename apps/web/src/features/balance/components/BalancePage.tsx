@@ -8,10 +8,12 @@ import { useSeenResultAt, useSeenTurns, useSkippedGames } from "@/features/balan
 import { useAnswerBalanceGameMutation } from "@/features/balance/mutations";
 import { useBalanceGames } from "@/features/balance/queries";
 import { haptic } from "@/shared/lib/haptics";
+import { josa } from "@/shared/lib/josa";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { InviteButton } from "./InviteButton";
 import { PlayCard } from "./PlayCard";
 import { ResultList } from "./ResultList";
 import { WaitingList } from "./WaitingList";
@@ -136,10 +138,21 @@ export const BalancePage = ({
               />
             ) : (
               <div className="mt-3 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-4 py-10 text-center">
-                <p className="break-keep text-muted">밸런스게임을 다 골랐어요!</p>
-                <Button variant="primary" onClick={() => openView("results")}>
-                  결과 보기
-                </Button>
+                <p className="break-keep text-muted">
+                  밸런스게임을 다 골랐어요!
+                  {waiting.partner.length > 0 && (
+                    <>
+                      <br />
+                      {josa(partnerName, "은", "는")} 아직 {waiting.partner.length}개를 고르지 않았어요.
+                    </>
+                  )}
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {waiting.partner.length > 0 && <InviteButton partnerName={partnerName} />}
+                  <Button variant="primary" onClick={() => openView("results")}>
+                    결과 보기
+                  </Button>
+                </div>
               </div>
             ))}
         </>

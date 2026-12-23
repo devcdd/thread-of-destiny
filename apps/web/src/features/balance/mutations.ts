@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { answerBalanceGame, type IBalanceGame, type TBalanceChoice } from "./api";
+import { answerBalanceGame, inviteToBalance, type IBalanceGame, type TBalanceChoice } from "./api";
 
 export const useAnswerBalanceGameMutation = () => {
   const client = useQueryClient();
@@ -15,3 +15,5 @@ export const useAnswerBalanceGameMutation = () => {
     onError: () => void client.invalidateQueries({ queryKey: queryKeys.balance }),
   });
 };
+
+export const useInviteToBalanceMutation = () => useMutation({ mutationFn: inviteToBalance });

@@ -159,3 +159,39 @@ func TestAnswerNotifiesOncePerSitting(t *testing.T) {
 		t.Errorf("답이 열렸다는 알림의 주소 = %q", path)
 	}
 }
+
+func TestInvitePartner(t *testing.T) {
+	a := &Service{App: testutil.NewDBApp(t)}
+	me, partner := testutil.NewTestCouple(t, a.App)
+	now := time.Now()
+	a.Now = func() time.Time { return now }
+	invite := func() int { return call(t, a.HandleInvitePartner, me, "", "", nil) }
+	invited := func() (n int) {
+		t.Helper()
+		a.Notifying.Wait()
+		if err := a.DB.QueryRow(context.Background(), `select count(*) from inbox_items where user_id = $1 and body like '%같이 하자고%'`, partner.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if code := invite(); code != http.StatusConflict {
+		t.Errorf("상대가 고를 게임이 없을 때 = %d, want 409", code)
+	}
+	var s gameState
+	call(t, a.HandleAnswerGame, me, games[0].ID, `{"choice":"a"}`, &s)
+	if code := invite(); code != http.StatusNoContent || invited() != 1 {
+		t.Fatalf("같이 하자고 하기 = %d, 알림 %d개", code, invited())
+	}
+	if code := invite(); code != http.StatusConflict || invited() != 1 {
+		t.Errorf("바로 다시 = %d, 알림 %d개, want 409, 1개", code, invited())
+	}
+	now = now.Add(inviteGap)
+	if code := invite(); code != http.StatusNoContent || invited() != 2 {
+		t.Errorf("한 시간 뒤 = %d, 알림 %d개, want 204, 2개", code, invited())
+	}
+	now = now.Add(inviteGap)
+	call(t, a.HandleAnswerGame, partner, games[0].ID, `{"choice":"a"}`, &s)
+	if code := invite(); code != http.StatusConflict {
+		t.Errorf("상대가 다 고른 뒤 = %d, want 409", code)
+	}
+}

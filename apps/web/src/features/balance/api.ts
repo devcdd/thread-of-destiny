@@ -17,5 +17,8 @@ export interface IBalanceGame {
 
 export const listBalanceGames = () => request<{ games: IBalanceGame[] }>("/api/balance").then(({ games }) => games);
 
+/** 내가 먼저 고른 게임을 같이 하자고 상대에게 알린다. 한 시간에 한 번만 보낼 수 있다 */
+export const inviteToBalance = () => request<void>("/api/balance/invite", { method: "POST" });
+
 export const answerBalanceGame = (id: string, choice: TBalanceChoice) =>
   request<IBalanceGame>(`/api/balance/${id}/answer`, { method: "PUT", body: JSON.stringify({ choice }) });

@@ -272,6 +272,8 @@ create table if not exists balance_answers (
     updated_at timestamptz not null default now(),
     primary key (couple_id, user_id, game_id)
 );
+-- 상대에게 밸런스게임을 같이 하자고 마지막으로 알린 때
+alter table users add column if not exists balance_invited_at timestamptz;
 
 -- 끄적끄적 사진. 원본은 서버가 줄여서 PHOTO_DIR에 <id>.jpg(긴 변 1600px)와 <id>_thumb.jpg(480px)로 둔다.
 -- 글 하나(사람마다 하루 하나)에 두 장, 슈퍼 프리미엄은 열 장까지다.

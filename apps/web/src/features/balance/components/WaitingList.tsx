@@ -5,6 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { Button, ChevronIcon, Segmented } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
+import { InviteButton } from "./InviteButton";
 
 type TTurn = "mine" | "partner";
 
@@ -93,7 +94,10 @@ export const WaitingList = ({
         )
       ) : waiting.partner.length > 0 ? (
         <>
-          <p className="mt-3 px-1 text-[0.85rem] break-keep text-muted">{josa(partner.name, "이", "가")} 고르면 결과로 옮겨 가요. 그 전에는 답을 바꿀 수 있어요.</p>
+          <div className="mt-3 flex items-center gap-3 px-1">
+            <p className="min-w-0 flex-1 text-[0.85rem] break-keep text-muted">{josa(partner.name, "이", "가")} 고르면 결과로 옮겨 가요. 그 전에는 답을 바꿀 수 있어요.</p>
+            <InviteButton partnerName={partner.name} />
+          </div>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {waiting.partner.map(game => {
               const isEditing = game.id === editingId;

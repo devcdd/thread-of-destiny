@@ -123,6 +123,7 @@ func (a *Service) routes() http.Handler {
 
 	handle("GET /api/balance", a.RequireCouple(a.Balance.HandleListGames))
 	handle("PUT /api/balance/{id}/answer", a.RequireCouple(a.Touches(a.Balance.HandleAnswerGame, core.AreaBalance)))
+	handle("POST /api/balance/invite", a.RequireCouple(a.Balance.HandleInvitePartner))
 
 	handle("GET /api/bucket", a.RequireCouple(a.Bucket.HandleListBucket))
 	handle("POST /api/bucket", a.RequireCouple(a.Touches(a.Bucket.HandleCreateBucket, core.AreaBucket, core.AreaFood, core.AreaMap)))

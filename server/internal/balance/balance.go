@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -65,6 +66,9 @@ func findGame(id string) (game, bool) {
 
 // 여러 개를 이어서 고르는 놀이라 고를 때마다 알리지 않는다. 마지막으로 고른 지 이만큼 지나서 다시 고를 때만 알린다.
 const notifyGap = time.Hour
+
+// 같이 하자고 다시 알리려면 이만큼 지나야 한다.
+const inviteGap = time.Hour
 
 type gameState struct {
 	game
@@ -213,4 +217,39 @@ func startsPlaying(answers map[string][]answer, userID string, now time.Time) bo
 		}
 	}
 	return true
+}
+
+// POST /api/balance/invite — 내가 먼저 고른 게임을 같이 하자고 상대에게 알린다.
+func (a *Service) HandleInvitePartner(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	answers, err := loadAnswers(ctx, a.DB, u)
+	if err != nil {
+		return err
+	}
+	waiting := 0
+	for _, g := range games {
+		if s := stateOf(g, answers[g.ID], u.ID); s.Mine != nil && !s.PartnerAnswered {
+			waiting++
+		}
+	}
+	if waiting == 0 {
+		return httpx.Error(http.StatusConflict, "상대의 답을 기다리는 게임이 없어요")
+	}
+	now := a.Now()
+	tag, err := a.DB.Exec(ctx, `
+		update users set balance_invited_at = $2
+		where id = $1 and (balance_invited_at is null or balance_invited_at <= $3)`, u.ID, now, now.Add(-inviteGap))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return httpx.Error(http.StatusConflict, "조금 전에 같이 하자고 했어요. 한 시간 뒤에 다시 할 수 있어요")
+	}
+	a.NotifyPartner(u, core.PushNote{
+		Kind: core.PushAnswer, Title: u.Nickname + " · 밸런스게임",
+		Body: fmt.Sprintf("밸런스게임을 같이 하자고 해요. 내가 고를 게임이 %d개 있어요", waiting),
+		Path: "/decide/balance", Thread: "balance",
+	})
+	return httpx.NoContent(w)
 }
