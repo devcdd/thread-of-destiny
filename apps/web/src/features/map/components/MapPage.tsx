@@ -2298,7 +2298,7 @@ export const MapPage = ({
             한 번만 허용하면 지도를 나갈 때 멈추고 다음에 다시 물어봐요. 지도를 열 때마다 허용하면 다음부터는 묻지 않고 바로 보여 주고, 설정의 내 위치에서 끌 수 있어요.
           </p>
           <div className="mt-4 flex flex-col gap-2">
-            <Button variant="primary" onClick={() => startShare(false)} className="bg-thread hover:bg-thread/85">
+            <Button variant="thread" onClick={() => startShare(false)}>
               한 번만 허용
             </Button>
             <Button onClick={() => startShare(true)}>지도를 열 때마다 허용</Button>

@@ -9,7 +9,7 @@ import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { PolicyLink } from "@/features/account/components/PolicyLink";
-import { ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { ChevronIcon, cx, INK_BUTTON_OFF, TAP_AREA_Y } from "@/shared/ui/ui";
 
 // 애플 가이드라인은 직접 그린 애플 로고를 금지한다. 애플 서버가 그려 주는 공식 버튼 이미지를 버튼 폭에 맞춰 받는다.
 // 어두운 배경에서는 검은 버튼을 쓰지 말라고 해서 다크 모드에서는 흰 버튼으로 바꾼다.
@@ -176,7 +176,7 @@ const EmailLogin = ({ disabled, last, onSignedIn }: { disabled: boolean; last?: 
           <button
             type="submit"
             disabled={disabled || isSigningIn || !email.trim() || !password}
-            className="h-12 rounded-xl bg-ink font-bold text-paper enabled:active:opacity-60 disabled:bg-ink/30"
+            className={cx("h-12 rounded-xl bg-ink font-bold text-paper enabled:active:opacity-60", INK_BUTTON_OFF)}
           >
             {isSigningIn ? "로그인하는 중" : "이메일로 로그인"}
           </button>

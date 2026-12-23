@@ -53,12 +53,17 @@ export const DateInput = ({ className, isPill = false, ...props }: Omit<InputHTM
   );
 };
 
-type TButtonVariant = "primary" | "ghost" | "line";
+/** thread는 지우기처럼 되돌릴 수 없는 일이나 눈에 띄어야 하는 일에 쓴다 */
+type TButtonVariant = "primary" | "thread" | "ghost" | "line";
+
+/** 꺼진 검은 버튼. 켜려면 무엇을 해야 하는지 적기도 하는 자리라, 바탕만 옅게 하고 글자는 읽히게 둔다 */
+export const INK_BUTTON_OFF = "disabled:bg-ink/10 disabled:text-ink/70";
 
 const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
-  primary: "bg-ink text-paper hover:bg-ink/85 disabled:bg-ink/30",
+  primary: cx("bg-ink text-paper hover:bg-ink/85", INK_BUTTON_OFF),
+  thread: "bg-thread text-paper hover:bg-thread/85 disabled:bg-thread/15 disabled:text-ink/70",
   line: "border border-line bg-card hover:border-ink/40 disabled:text-muted",
-  ghost: "text-muted hover:text-ink disabled:text-muted/50",
+  ghost: "text-muted hover:text-ink disabled:text-muted/70",
 };
 
 // 아래 TAP_AREA 묶음은 보이는 크기를 그대로 두고 누르는 자리만 after 가상 요소로 넓힌다. 붙인 요소는 relative가 되고 after를 따로 쓰지 못한다.
@@ -346,12 +351,7 @@ export const ConfirmPrompt = ({
       <Button variant="ghost" disabled={isWorking && onCancel !== undefined} onClick={onCancel ?? onClose}>
         {cancelLabel}
       </Button>
-      <Button
-        variant="primary"
-        disabled={isWorking}
-        onClick={onConfirm}
-        className={tone === "danger" ? "bg-thread hover:bg-thread/85 disabled:bg-thread/40" : undefined}
-      >
+      <Button variant={tone === "danger" ? "thread" : "primary"} disabled={isWorking} onClick={onConfirm}>
         {confirmLabel}
       </Button>
     </div>

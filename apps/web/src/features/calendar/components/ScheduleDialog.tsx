@@ -870,9 +870,8 @@ const ScheduleView = ({
             </Button>
           )}
           <Button
-            variant="primary"
+            variant="thread"
             disabled={isBusy}
-            className="bg-thread hover:bg-thread/85 disabled:bg-thread/40"
             onClick={() => {
               setError(undefined);
               remove.mutate(schedule.id, {

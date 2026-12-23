@@ -90,7 +90,7 @@ export const MessageEditDialog = ({
               <Button variant="ghost" onClick={() => setIsConfirming(false)}>
                 취소
               </Button>
-              <Button variant="primary" disabled={isBusy} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40" onClick={remove}>
+              <Button variant="thread" disabled={isBusy} onClick={remove}>
                 {deleteMutation.isPending ? "지우는 중" : "지우기"}
               </Button>
             </div>
