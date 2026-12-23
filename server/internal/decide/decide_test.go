@@ -387,3 +387,20 @@ func TestChatNotePointsAtMessage(t *testing.T) {
 		t.Fatalf("대화 알림이 그 메시지를 가리켜야 한다: %s, 바란 값 %s", path, want)
 	}
 }
+
+func TestPokeNeedsMyAnswer(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"]}`)
+	clearInbox(t, a)
+	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("답하지 않은 사람은 물어본 사람을 찌를 수 없어야 한다: %d", code)
+	}
+	if n := inboxCount(t, a, me); n != 0 {
+		t.Fatalf("막힌 찌르기는 알리지 않아야 한다: %d", n)
+	}
+	answerWith(t, a, partner, q, "초밥")
+	if code, d := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusOK || d.MyPokeAt == nil {
+		t.Fatalf("답한 뒤에는 찌를 수 있어야 한다: %d", code)
+	}
+}

@@ -11,6 +11,13 @@ export const revealHintOf = (q: TRevealState, partnerName: string) => {
   return `${josa(partnerName, "이", "가")} 답하면 서로의 답이 열려요.`;
 };
 
+/** 누구의 답이 남았는지. 각자 답하기면 서로의 답이 언제 열리는지로 알린다. 내 답만 남은 같이 정하기는 내 답 칸이 알려 줘서 undefined다 */
+export const waitingTextOf = (q: TRevealState, partnerName: string) => {
+  const hint = revealHintOf(q, partnerName);
+  if (hint || q.partnerAnswered) return hint;
+  return q.mineAnswered ? `${josa(partnerName, "이", "가")} 아직 답하지 않았어요.` : "둘 다 아직 답하지 않았어요.";
+};
+
 /** 목록 카드에 붙는 상태. 내가 답할 차례면 눈에 띄게 칠한다 */
 export const listStatusOf = (q: Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "matched" | "decision" | "result">, partnerName: string) => {
   if (q.mineAnswered && q.partnerAnswered) {

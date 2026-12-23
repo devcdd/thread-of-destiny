@@ -37,13 +37,16 @@ func TestCheckPoke(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, core.KST)
 	recent := now.Add(-30 * time.Minute)
 	old := now.Add(-2 * time.Hour)
-	if checkPoke(true, nil, now) == nil {
+	if checkPoke(true, true, nil, now) == nil {
 		t.Fatal("상대가 답했으면 찌를 수 없다")
 	}
-	if checkPoke(false, &recent, now) == nil {
+	if checkPoke(false, false, nil, now) == nil {
+		t.Fatal("내가 답하기 전에는 찌를 수 없다")
+	}
+	if checkPoke(true, false, &recent, now) == nil {
 		t.Fatal("한 시간 안에 다시 찌를 수 없다")
 	}
-	if err := checkPoke(false, &old, now); err != nil {
+	if err := checkPoke(true, false, &old, now); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IQuestionAnswer } from "./api";
-import { listStatusOf, readMarkOf, resultOf, revealHintOf } from "./questionStatus";
+import { listStatusOf, readMarkOf, resultOf, revealHintOf, waitingTextOf } from "./questionStatus";
 
 describe("revealHintOf", () => {
   const each = { mode: "each" as const, revealed: false, mineAnswered: false, partnerAnswered: false };
@@ -20,6 +20,24 @@ describe("revealHintOf", () => {
   it("같이 정하기와 이미 열린 질문은 알리지 않는다", () => {
     expect(revealHintOf({ ...each, mode: "together" }, "서연")).toBeUndefined();
     expect(revealHintOf({ ...each, mineAnswered: true, partnerAnswered: true, revealed: true }, "서연")).toBeUndefined();
+  });
+});
+
+describe("waitingTextOf", () => {
+  const together = { mode: "together" as const, revealed: true, mineAnswered: false, partnerAnswered: false };
+
+  it("둘 다 답하지 않았으면 상대만 안 한 것처럼 말하지 않는다", () => {
+    expect(waitingTextOf(together, "서연")).toBe("둘 다 아직 답하지 않았어요.");
+    expect(waitingTextOf({ ...together, mineAnswered: true }, "서연")).toBe("서연이 아직 답하지 않았어요.");
+  });
+
+  it("상대가 답했으면 알리지 않는다", () => {
+    expect(waitingTextOf({ ...together, partnerAnswered: true }, "서연")).toBeUndefined();
+    expect(waitingTextOf({ ...together, mineAnswered: true, partnerAnswered: true }, "서연")).toBeUndefined();
+  });
+
+  it("각자 답하기는 서로의 답이 언제 열리는지 알린다", () => {
+    expect(waitingTextOf({ ...together, mode: "each", revealed: false }, "서연")).toBe("둘 다 답하면 서로의 답이 열려요.");
   });
 });
 

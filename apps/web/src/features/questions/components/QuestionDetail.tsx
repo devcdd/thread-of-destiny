@@ -13,7 +13,6 @@ import {
   usePinQuestionMutation,
   usePokeQuestionMutation,
 } from "@/features/questions/mutations";
-import { isJustCreatedQuestion } from "@/features/questions/createdQuestion";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useDraft } from "@/shared/lib/drafts";
@@ -28,7 +27,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
-import { resultOf, revealHintOf } from "@/features/questions/questionStatus";
+import { resultOf, waitingTextOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
@@ -177,11 +176,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const lastMessage = q.messages.at(-1);
-  // 내 답 없이 방금 만든 질문이면 내 답 칸으로 눈이 가게 한다. 답하지 않으면 내 목록과 배지에 내가 답할 질문으로 남는다.
-  const asksMyAnswer = !q.mine && q.canChange && isJustCreatedQuestion(q.id);
+  const asksMyAnswer = !q.mine && q.canChange;
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
-  const waitingText = revealHintOf(q, partner.nickname);
+  const waitingText = waitingTextOf(q, partner.nickname);
   const result = resultOf(q);
   const addOptionForm = q.options.length < 10 && (
     <InlineForm
@@ -369,10 +367,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.
           </p>
         )}
-        {(waitingText || !q.partnerAnswered) && (
+        {waitingText && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-[0.9rem] text-muted">
-            <span>{waitingText ?? `${josa(partner.nickname, "이", "가")} 아직 답하지 않았어요.`}</span>
-            {!q.partnerAnswered && (
+            <span>{waitingText}</span>
+            {q.mineAnswered && !q.partnerAnswered && (
               <Button
                 disabled={isPokeCooling || isBusy}
                 aria-label={isPokeCooling ? undefined : `${partner.nickname}에게 이 질문에 답해 달라고 콕 찌르기`}

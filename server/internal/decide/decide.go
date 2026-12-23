@@ -727,11 +727,11 @@ func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) err
 	})
 }
 
-// POST /api/questions/{id}/poke — 답하지 않은 상대를 콕 찌른다.
+// POST /api/questions/{id}/poke — 내가 답했는데 상대가 아직 답하지 않았으면 콕 찌른다.
 func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	return a.withQuestion(w, r, func(d questionDetail) error {
-		if err := checkPoke(d.PartnerAnswered, d.MyPokeAt, a.Now()); err != nil {
+		if err := checkPoke(d.MineAnswered, d.PartnerAnswered, d.MyPokeAt, a.Now()); err != nil {
 			return httpx.Error(http.StatusConflict, err.Error())
 		}
 		_, err := a.DB.Exec(r.Context(), `

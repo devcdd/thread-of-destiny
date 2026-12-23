@@ -1,7 +1,6 @@
 import { type SetStateAction } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { type TQuestionKind, type TQuestionMode } from "@/features/questions/api";
-import { markCreatedQuestion } from "@/features/questions/createdQuestion";
 import { useCreateQuestionMutation } from "@/features/questions/mutations";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
@@ -87,10 +86,7 @@ export const NewQuestion = () => {
           clearTitle();
           clearForm();
           if (question.mine) toast(withQuietNote("질문을 보냈어요"));
-          else {
-            markCreatedQuestion(question.id);
-            toast(withQuietNote(kind === "text" ? "질문을 보냈어요. 내 답도 적어 주세요" : "질문을 보냈어요. 내 답도 골라 주세요"));
-          }
+          else toast(withQuietNote(kind === "text" ? "질문을 보냈어요. 내 답도 적어 주세요" : "질문을 보냈어요. 내 답도 골라 주세요"));
           // 방금 만든 질문은 캐시에 들어가 있어서 바로 그 화면으로 간다.
           navigate(`/decide/${question.id}`, { replace: true });
         },

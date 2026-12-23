@@ -50,9 +50,13 @@ func canEditQuestion(authorID, userID string, partnerAnswered bool) bool {
 	return authorID == userID && !partnerAnswered
 }
 
-func checkPoke(partnerAnswered bool, lastPoke *time.Time, now time.Time) error {
+func checkPoke(mineAnswered, partnerAnswered bool, lastPoke *time.Time, now time.Time) error {
 	if partnerAnswered {
 		return errors.New("상대가 이미 답했어요")
+	}
+	// 답하지 않은 사람이 찌르면 물어본 사람이 자기 질문으로 재촉을 받는다.
+	if !mineAnswered {
+		return errors.New("내가 먼저 답한 뒤에 찌를 수 있어요")
 	}
 	if lastPoke != nil && now.Sub(*lastPoke) < pokeInterval {
 		return errors.New("조금 있다가 다시 찔러 주세요")
