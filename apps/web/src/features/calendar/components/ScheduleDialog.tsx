@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { formatClock, formatDayLabel, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
+  ALL_DAY_REMIND_DEFAULT,
   allDayRemindMinutes,
   allDayRemindOf,
   canStopRepeat,
   dayAfterSave,
+  defaultRemindOf,
   defaultUntilOf,
   moveStartsOn,
   moveStartTime,
@@ -19,7 +21,9 @@ import {
   withPendingPlace,
   type IScheduleDraft,
 } from "@/features/calendar/scheduleForm";
+import { mergeSchedule, type TMergeField, type TMergePicks } from "@/features/calendar/scheduleMerge";
 import { lostStartsOf } from "@/features/calendar/scheduleTime";
+import { useEditedSchedule } from "@/features/calendar/queries";
 import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { haptic } from "@/shared/lib/haptics";
@@ -31,6 +35,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, SelectRow, TimeInput } from "@/shared/ui/form";
 import { Toggle } from "@/shared/ui/Toggle";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
+import { ScheduleMergeDialog } from "./ScheduleMergeDialog";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { downloadICS } from "@/features/calendar/download";
@@ -98,12 +103,6 @@ const TIMED_REMIND_OPTIONS = [
   { minutes: 24 * 60, label: "하루 전" },
 ];
 
-// 종일 일정 알림을 처음 켤 때의 시각. 0시로 두면 자는 동안 알림이 가고, 오늘 일정은 저장하자마자 지난 알림이 된다.
-const ALL_DAY_REMIND_DEFAULT = -9 * 60;
-
-/** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다 */
-const defaultRemindOf = (isAllDay: boolean) => (isAllDay ? ALL_DAY_REMIND_DEFAULT : 0);
-
 const allDayRemindDayLabel = (isDayBefore: boolean) => (isDayBefore ? "하루 전" : "그날");
 
 const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
@@ -129,7 +128,28 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   repeat: s.repeat ? { unit: s.repeat.unit, weekdays: s.repeat.weekdays, until: s.repeat.until } : null,
 });
 
-const baseOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
+const startOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
+
+const MERGE_LABELS: Record<TMergeField, string> = {
+  title: "이름",
+  owner: "누구 일정인지",
+  when: "날짜와 시각",
+  repeat: "반복",
+  remind: "알림",
+  places: "장소",
+  memo: "메모",
+};
+
+/** 서로 다르게 고친 칸에 무엇이 적혀 있는지 */
+const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownLabel: string) => {
+  if (field === "title") return s.title || "이름 없음";
+  if (field === "owner") return s.together ? "함께하는 일정" : ownLabel;
+  if (field === "when") return formatWhen({ ...s, startTime: s.startTime || null, endTime: s.endTime || null });
+  if (field === "repeat") return s.repeat ? `${repeatLabel(s.repeat, s.startsOn)}${s.repeat.until ? `, ${formatDayLabel(s.repeat.until)}까지` : ""}` : "반복 없음";
+  if (field === "remind") return remindLabel({ startTime: s.startTime || null, remindMinutes: s.remindMinutes }) ?? "알림 없음";
+  if (field === "places") return s.places.map(({ label }) => label).join(", ") || "장소 없음";
+  return s.memo || "메모 없음";
+};
 
 type TExtraField = "repeat" | "remind" | "places" | "memo";
 
@@ -178,27 +198,33 @@ export const ScheduleForm = ({
   onDirtyChange?: (isDirty: boolean) => void;
 }) => {
   const draftKey = scheduleDraftKey(initial.id);
-  // 새 버전을 받거나 앱이 꺼져 화면을 새로 불러와도 쓰던 일정이 남게 초안을 둔다. 고치는 일정은 초안을 남긴 뒤 누가 고쳤으면 초안을 버린다.
-  const [draft] = useState(() => parseScheduleDraft(pickDraft(draftKey, "", initial.updatedAt ? Date.parse(initial.updatedAt) : undefined)));
+  // 새 버전을 받거나 앱이 꺼져 화면을 새로 불러와도 쓰던 일정이 남게 초안을 둔다.
+  const [draft] = useState(() => {
+    const kept = parseScheduleDraft(pickDraft(draftKey));
+    if (!initial.updatedAt || kept?.base) return kept;
+    // 고치기 시작한 때의 값이 없는 예전 초안은 그 뒤에 바뀐 칸을 가릴 수 없어서, 초안을 남긴 뒤 누가 고쳤으면 버린다.
+    return parseScheduleDraft(pickDraft(draftKey, "", Date.parse(initial.updatedAt)));
+  });
   const [isDraftNoteShown, setIsDraftNoteShown] = useState(draft !== undefined);
-  const [form, setForm] = useState(draft?.form ?? initial);
-  // 폼은 처음 연 값으로 고친다. 그 사이 목록을 다시 받아 initial이 바뀌어도 고치기 시작한 때의 값을 보내야 상대가 고친 것을 409로 알 수 있다.
-  const baseUpdatedAtRef = useRef(initial.updatedAt);
-  const isChangedByOther = Boolean(initial.id) && initial.updatedAt !== baseUpdatedAtRef.current;
-  // 팝업은 지워진 것을 미리 알지 못해서, 저장하다 404를 받으면 그때 안다.
+  // 고치기 시작한 때의 값. 그 사이 상대가 고쳐 initial이 바뀌어도 이 값의 updatedAt을 보내야 서버가 덮어쓰지 않게 막고, 내가 손댄 칸도 이 값과 견줘서 가린다.
+  const [base, setBase] = useState(draft?.base ?? initial);
+  const [form, setForm] = useState<IScheduleInput>(draft?.form ?? initial);
+  const saveMutation = useSaveScheduleMutation();
+  // 저장을 마치면 폼이 내려가기 전에 내가 고친 값을 다시 받아서, 그것을 상대가 고친 것으로 보지 않게 한다.
+  const isChangedByOther = Boolean(initial.id) && !saveMutation.isSuccess && initial.updatedAt !== base.updatedAt;
+  // 지워진 것을 아직 받지 못한 채 저장하면 서버가 404로 알려 준다.
   const [isGoneOnSave, setIsGoneOnSave] = useState(false);
   const isGone = isDeleted || isGoneOnSave;
   // 장소 검색칸에 적어 두고 고르지 않은 글. 등록할 때 글로 적은 장소로 붙인다.
   const [pendingPlace, setPendingPlace] = useState("");
   // repeat는 객체라서 내용으로 견준다.
   const isDirty =
-    pendingPlace.trim() !== "" || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(initial[key]));
+    pendingPlace.trim() !== "" || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(base[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
-  const saveMutation = useSaveScheduleMutation();
   const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
   const isSaving = saveMutation.isPending;
-  // 저장이 409로 막힌 뒤에 일정이 지워지면, 다시 수정하라는 문구가 지워졌다는 안내와 어긋난다.
-  const isStaleConflict = isGone && saveMutation.error instanceof ApiError && saveMutation.error.status === 409;
+  // 저장이 409로 막힌 뒤에 바뀌거나 지워진 일정을 받으면 아래 안내가 할 일을 알려 줘서, 다시 수정하라는 문구를 겹쳐 쓰지 않는다.
+  const isStaleConflict = (isGone || isChangedByOther) && saveMutation.error instanceof ApiError && saveMutation.error.status === 409;
   const error = isStaleConflict ? undefined : (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
@@ -213,14 +239,25 @@ export const ScheduleForm = ({
   useEffect(() => {
     if (isSavedRef.current) return;
     // 검색칸에 남은 글은 보이지 않는 채로 되살아나지 않게 글로 적은 장소로 넣어 남긴다.
-    if (isDirty) saveDraft(draftKey, JSON.stringify({ form: { ...form, places: withPendingPlace(form.places, pendingPlace) }, isAllDay } satisfies IScheduleDraft));
-    else clearDraft(draftKey);
-  }, [draftKey, isDirty, form, isAllDay, pendingPlace]);
+    if (!isDirty) clearDraft(draftKey);
+    else {
+      const kept: IScheduleDraft = { form: { ...form, places: withPendingPlace(form.places, pendingPlace) }, isAllDay, ...(base.updatedAt && { base }) };
+      saveDraft(draftKey, JSON.stringify(kept));
+    }
+  }, [draftKey, isDirty, form, isAllDay, pendingPlace, base]);
   // 등록하거나 버리면 폼이 내려가면서 초안을 지운다. 화면을 새로 불러올 때는 이 정리가 돌지 않아서 초안이 남는다.
   useEffect(() => () => clearDraft(draftKey), [draftKey]);
+  /** 폼의 내용을 바꾸고, 지금 저장된 값을 고치기 시작한 값으로 삼는다 */
+  const load = (next: IScheduleInput, isAllDayNext: boolean) => {
+    setBase(initial);
+    setForm(next);
+    setIsAllDay(isAllDayNext);
+    if (next.memo) setIsMemoOpen(true);
+  };
+  // 아직 손댄 것이 없으면 잃을 것도 없어서 묻지 않고 바뀐 내용으로 바꾼다.
+  if (isChangedByOther && !isDirty && !isGone) load(initial, !initial.startTime);
   const startOver = () => {
-    setForm(initial);
-    setIsAllDay(!initial.startTime);
+    load(initial, !initial.startTime);
     setPendingPlace("");
     setPlacesFieldKey(key => key + 1);
     setIsSearchingPlace(false);
@@ -258,21 +295,21 @@ export const ScheduleForm = ({
 
   const save = () => {
     const id = isGone ? undefined : initial.id;
-    const start = baseOf(initial);
+    const start = startOf(base);
     const remindAt = reminderAt(form.startsOn, isAllDay ? "" : form.startTime, form.remindMinutes);
     // 손대지 않은 지난 일정의 알림까지 매번 알리지 않게, 새 일정이거나 언제와 알림을 바꿨을 때만 본다.
-    const isRemindTouched = !id || start !== baseOf(form) || initial.remindMinutes !== form.remindMinutes;
+    const isRemindTouched = !id || start !== startOf(form) || base.remindMinutes !== form.remindMinutes;
     // 반복하는 일정은 첫 회차의 알림이 지났어도 다음 회차부터 알림이 간다.
     const isRemindPast = !form.repeat && isRemindTouched && remindAt !== undefined && remindAt <= Date.now();
     saveMutation.mutate(
-      { id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: baseUpdatedAtRef.current },
+      { id, input: { ...form, places: withPendingPlace(form.places, pendingPlace) }, baseUpdatedAt: base.updatedAt },
       {
         onSuccess: saved => {
           haptic("success");
           isSavedRef.current = true;
           clearDraft(draftKey);
           // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
-          const day = dayAfterSave({ id, startsOn: initial.startsOn }, saved);
+          const day = dayAfterSave({ id, startsOn: base.startsOn }, saved);
           if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
           if (!id) rememberScheduleTogether(form.together);
@@ -294,10 +331,32 @@ export const ScheduleForm = ({
   // 반복하는 일정은 첫 회차의 날짜로 고쳐서, 지금 연 회차만 옮기려고 날짜를 바꾸면 그 앞의 회차가 말없이 사라진다.
   const [lostStarts, setLostStarts] = useState<string[]>([]);
   const askOrSave = () => {
-    const lost = !isGone && initial.id && initial.repeat ? lostStartsOf(initial, form, today) : [];
+    const lost = !isGone && initial.id && base.repeat ? lostStartsOf(base, form, today) : [];
     if (lost.length > 0) setLostStarts(lost);
     else save();
   };
+
+  // 바뀐 내용을 가져올 때 서로 다르게 고친 칸에서 고른 쪽. 고르는 창을 열지 않았으면 undefined다.
+  const [picks, setPicks] = useState<TMergePicks>();
+  const [takenFields, setTakenFields] = useState<TMergeField[]>();
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const mergeWith = (chosen: TMergePicks) => mergeSchedule({ base, mine: { form, isAllDay }, latest: initial, picks: chosen });
+  const takeLatest = (chosen: TMergePicks) => {
+    const merged = mergeWith(chosen);
+    if (merged.conflicts.some(field => !chosen[field])) {
+      setPicks(chosen);
+      return;
+    }
+    haptic("success");
+    load(merged.form, merged.isAllDay);
+    setPicks(undefined);
+    setTakenFields(merged.taken);
+    saveMutation.reset();
+    // 누른 버튼이 사라지면서 초점을 잃지 않게 무엇이 바뀌었는지 적은 안내로 옮긴다.
+    noticeRef.current?.focus({ preventScroll: true });
+  };
+  const ownLabel = ownerName ? `${ownerName}의 일정` : "내 일정";
+  const needsMerge = isChangedByOther && !isGone;
 
   return (
     <form
@@ -337,7 +396,7 @@ export const ScheduleForm = ({
           label="누구의 일정인지"
           options={[
             { id: "together", label: "함께하는 일정" },
-            { id: "own", label: ownerName ? `${ownerName}의 일정` : "내 일정" },
+            { id: "own", label: ownLabel },
           ]}
           value={form.together ? "together" : "own"}
           onChange={value => set({ together: value === "together" })}
@@ -554,25 +613,63 @@ export const ScheduleForm = ({
         </FormField>
       )}
       <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id])} focusId={touchedField} onAdd={openField} />
-      {(isGone || isChangedByOther) && (
-        <p role="status" className="rounded-xl bg-thread/10 px-3 py-2 text-[0.85rem] break-keep text-thread">
-          {isGone
-            ? "그 사이 이 일정이 지워졌어요. 쓰던 내용은 새 일정으로 등록할 수 있어요."
-            : "상대가 방금 이 일정을 수정했어요. 취소하면 바뀐 내용을 볼 수 있어요."}
-        </p>
+      {(isGone || isChangedByOther || takenFields) && (
+        <div
+          ref={noticeRef}
+          role="status"
+          tabIndex={-1}
+          className={cx(
+            "flex flex-wrap items-center justify-end gap-2 rounded-xl px-3 py-2 text-[0.85rem] outline-none",
+            isGone || isChangedByOther ? "bg-thread/10 text-thread" : "bg-paper/60 text-muted",
+          )}
+        >
+          <span className="min-w-48 flex-1 break-keep">
+            {isGone
+              ? "그 사이 이 일정이 지워졌어요. 쓰던 내용은 새 일정으로 등록할 수 있어요."
+              : isChangedByOther
+                ? "그 사이 이 일정이 수정됐어요. 바뀐 내용을 가져와도 내가 고친 칸은 그대로 있어요."
+                : takenFields?.length
+                  ? `${josa(takenFields.map(field => MERGE_LABELS[field]).join(", "), "을", "를")} 바뀐 내용으로 채웠어요. 확인하고 수정하기를 눌러 주세요.`
+                  : "내가 고친 내용은 그대로예요. 이어서 수정하기를 눌러 주세요."}
+          </span>
+          {needsMerge && (
+            <Button size="sm" onClick={() => takeLatest({})}>
+              바뀐 내용 가져오기
+            </Button>
+          )}
+        </div>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       <div className="flex justify-end gap-1">
         <Button variant="ghost" onClick={onCancel}>
           취소
         </Button>
-        <Button type="submit" variant="primary" disabled={isSaving || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
+        <Button type="submit" variant="primary" disabled={isSaving || needsMerge || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
           {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id ? "수정하기" : "등록"}
         </Button>
       </div>
       {lostStarts.length > 0 && <ConfirmDialog {...lossPromptOf(lostStarts, form, today)} confirmLabel="수정하기" onConfirm={save} onClose={() => setLostStarts([])} />}
+      {needsMerge && picks && (
+        <ScheduleMergeDialog
+          conflicts={mergeWith(picks).conflicts.map(field => ({
+            field,
+            label: MERGE_LABELS[field],
+            values: { mine: mergeValueOf(field, form, ownLabel), latest: mergeValueOf(field, initial, ownLabel) },
+          }))}
+          picks={picks}
+          onPick={(field, side) => setPicks({ ...picks, [field]: side })}
+          onConfirm={() => takeLatest(picks)}
+          onClose={() => setPicks(undefined)}
+        />
+      )}
     </form>
   );
+};
+
+/** 저장된 일정을 고치는 폼. 고치는 동안 상대가 바꾸거나 지운 것을 따라간다 */
+const EditScheduleForm = ({ schedule: opened, ...props }: { schedule: ISchedule } & Omit<ComponentProps<typeof ScheduleForm>, "initial" | "isDeleted">) => {
+  const { schedule = opened, isDeleted } = useEditedSchedule(opened.id, opened);
+  return <ScheduleForm {...props} initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }} isDeleted={isDeleted} />;
 };
 
 const ScheduleView = ({
@@ -770,7 +867,6 @@ export const ScheduleDialog = ({
 }) => {
   const [isEditing, setIsEditing] = useState(!schedule);
   const [isDirty, setIsDirty] = useState(false);
-  const isOwn = !schedule || schedule.authorId === viewerId;
   // 휴대폰의 일정 폼 화면처럼 쓰던 내용이 있으면 취소할 때 버릴지 묻는다.
   const [discardTo, setDiscardTo] = useState<() => void>();
   const askDiscard = (leave: () => void) => (isEditing && isDirty ? setDiscardTo(() => leave) : leave());
@@ -782,31 +878,29 @@ export const ScheduleDialog = ({
         onClose={onClose}
         isDirty={isEditing && isDirty}
       >
-        {schedule && !isEditing ? (
+        {!schedule ? (
+          <ScheduleForm initial={emptySchedule(newDay ?? "")} onSaved={onClose} onCancel={() => askDiscard(onClose)} onDirtyChange={setIsDirty} />
+        ) : isEditing ? (
+          <EditScheduleForm
+            schedule={schedule}
+            openedOn={schedule.repeat ? schedule.startsOn : undefined}
+            ownerName={schedule.authorId === viewerId ? undefined : authorOf(schedule.authorId).name}
+            onSaved={onClose}
+            onCancel={() =>
+              askDiscard(() => {
+                setIsDirty(false);
+                setIsEditing(false);
+              })
+            }
+            onDirtyChange={setIsDirty}
+          />
+        ) : (
           <ScheduleView
             schedule={schedule}
             author={authorOf(schedule.authorId)}
             togetherColor={togetherColor}
             onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}
             onClose={onClose}
-          />
-        ) : (
-          <ScheduleForm
-            initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
-            openedOn={schedule?.repeat ? schedule.startsOn : undefined}
-            ownerName={isOwn ? undefined : authorOf(schedule.authorId).name}
-            onSaved={onClose}
-            onCancel={() =>
-              askDiscard(
-                schedule
-                  ? () => {
-                      setIsDirty(false);
-                      setIsEditing(false);
-                    }
-                  : onClose,
-              )
-            }
-            onDirtyChange={setIsDirty}
           />
         )}
       </Modal>

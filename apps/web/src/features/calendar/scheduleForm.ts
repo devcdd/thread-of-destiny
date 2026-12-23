@@ -85,6 +85,12 @@ export const allDayRemindOf = (remindMinutes: number): IAllDayRemind => {
 
 export const allDayRemindMinutes = ({ isDayBefore, clock }: IAllDayRemind) => (isDayBefore ? DAY_MINUTES : 0) - minutesOf(clock);
 
+// 종일 일정 알림을 처음 켤 때의 시각. 0시로 두면 자는 동안 알림이 가고, 오늘 일정은 저장하자마자 지난 알림이 된다.
+export const ALL_DAY_REMIND_DEFAULT = -9 * 60;
+
+/** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다 */
+export const defaultRemindOf = (isAllDay: boolean) => (isAllDay ? ALL_DAY_REMIND_DEFAULT : 0);
+
 /** 날짜와 시각이 앞뒤가 맞지 않으면 그 이유. 서버 cleanSchedule과 같은 규칙이라, 등록 버튼을 막고 시각 칸 아래에 보여 준다 */
 export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">, isAllDay: boolean) => {
   if (form.startsOn && form.endsOn && form.endsOn < form.startsOn) return "끝나는 날이 시작하는 날보다 앞서요.";
@@ -121,6 +127,8 @@ export const scheduleDraftKey = (id?: string) => (id ? `schedule-edit.${id}` : "
 export interface IScheduleDraft {
   form: IScheduleInput;
   isAllDay: boolean;
+  /** 고치는 일정이면 고치기 시작한 때의 값. 다시 열었을 때 그 사이 일정이 바뀌었는지와 내가 손댄 칸을 이 값으로 가린다. 예전 초안에는 없다 */
+  base?: IScheduleInput & { updatedAt?: string };
 }
 
 /** 깨졌거나 예전 모양인 초안은 없는 것으로 본다 */
@@ -131,7 +139,7 @@ export const parseScheduleDraft = (raw: string): IScheduleDraft | undefined => {
     if (!form || typeof value.isAllDay !== "boolean" || typeof form.title !== "string" || typeof form.startsOn !== "string" || !Array.isArray(form.places)) {
       return undefined;
     }
-    return { form, isAllDay: value.isAllDay };
+    return { form, isAllDay: value.isAllDay, ...(typeof value.base?.updatedAt === "string" && { base: value.base }) };
   } catch {
     return undefined;
   }

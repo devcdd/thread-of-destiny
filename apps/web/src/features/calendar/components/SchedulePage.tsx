@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { IMe } from "@/shared/api/types";
 import type { IScheduleInput } from "@/features/calendar/api";
-import { useSchedule } from "@/features/calendar/queries";
+import { useEditedSchedule } from "@/features/calendar/queries";
 import { setLeaveGuard } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { usePinnedScreen } from "@/shared/ui/ui";
@@ -69,22 +69,17 @@ export const NewSchedulePage = ({ day }: { day: string }) => {
 
 /** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
 export const EditSchedulePage = ({ id, openedOn, me }: { id: string; openedOn?: string; me: IMe }) => {
-  const scheduleQuery = useSchedule(id);
-  const latest = scheduleQuery.data;
-  // 고치는 동안 상대가 지워도 폼이 내려가 쓰던 내용이 사라지지 않게, 마지막으로 받은 일정을 남긴다.
-  const [kept, setKept] = useState(latest);
-  if (latest && latest !== kept) setKept(latest);
-  const schedule = latest ?? kept;
+  const { query, schedule, isDeleted } = useEditedSchedule(id);
   if (!schedule) {
     return (
       <main className={MAIN}>
         <PageHeader>
           <BackTitle title="일정 수정하기" onBack={goBack} />
         </PageHeader>
-        {latest === null ? (
+        {isDeleted ? (
           <p className="mt-10 text-center break-keep text-muted">일정을 찾지 못했어요. 지워졌을 수 있어요.</p>
         ) : (
-          <LoadState query={scheduleQuery} />
+          <LoadState query={query} />
         )}
       </main>
     );
@@ -98,7 +93,7 @@ export const EditSchedulePage = ({ id, openedOn, me }: { id: string; openedOn?: 
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
       openedOn={openedOn}
       ownerName={isOwn ? undefined : partnerName}
-      isDeleted={latest === null}
+      isDeleted={isDeleted}
     />
   );
 };

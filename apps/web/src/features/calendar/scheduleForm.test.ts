@@ -171,6 +171,13 @@ describe("parseScheduleDraft", () => {
     expect(parseScheduleDraft(JSON.stringify(draft))).toEqual(draft);
   });
 
+  it("고치기 시작한 때의 값도 되살리고, 없는 예전 초안은 그대로 읽는다", () => {
+    const base = { ...form({ title: "저녁" }), updatedAt: "2026-12-23T01:00:00Z" };
+    const draft = { form: form({ title: "크리스마스 저녁" }), isAllDay: true, base };
+    expect(parseScheduleDraft(JSON.stringify(draft))).toEqual(draft);
+    expect(parseScheduleDraft(JSON.stringify({ ...draft, base: undefined }))?.base).toBeUndefined();
+  });
+
   it("빈 글이나 깨진 초안은 버린다", () => {
     expect(parseScheduleDraft("")).toBeUndefined();
     expect(parseScheduleDraft("{")).toBeUndefined();

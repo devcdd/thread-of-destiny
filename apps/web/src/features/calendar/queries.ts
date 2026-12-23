@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getCalendarFeed, getSchedule, listSchedulePlaces, listSchedules } from "./api";
+import { getCalendarFeed, getSchedule, listSchedulePlaces, listSchedules, type ISchedule } from "./api";
 
 const scheduleOptions = (id: string) =>
   queryOptions({
@@ -15,6 +16,17 @@ const scheduleOptions = (id: string) =>
 
 /** 일정 하나. 상대가 다른 날로 옮겨도 id로 찾는다. 지워졌으면 null이다 */
 export const useSchedule = (id: string) => useQuery(scheduleOptions(id));
+
+/**
+ * 고치는 동안 따라가는 최신 일정. 목록에는 보이는 달과 앞으로 100일만 있어서, 상대가 더 먼 날로 옮긴 것도 알 수 있게 id로 받는다.
+ * 상대가 지우면 폼이 내려가 쓰던 내용이 사라지지 않게 마지막으로 받은 일정을 남기고 isDeleted를 켠다. opened는 아직 받기 전에 쓸 일정이다
+ */
+export const useEditedSchedule = (id: string, opened?: ISchedule) => {
+  const query = useSchedule(id);
+  const [kept, setKept] = useState(query.data ?? opened);
+  if (query.data && query.data !== kept) setKept(query.data);
+  return { query, schedule: query.data ?? kept, isDeleted: query.data === null };
+};
 
 /** 지금 서버에 있는 일정을 한 번 찾는 함수를 준다. 지워졌으면 null이다 */
 export const useFindSchedule = () => {
