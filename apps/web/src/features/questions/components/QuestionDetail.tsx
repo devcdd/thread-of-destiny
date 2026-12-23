@@ -27,7 +27,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
-import { resultOf, waitingTextOf } from "@/features/questions/questionStatus";
+import { canPoke, resultOf, waitingTextOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
@@ -176,11 +176,15 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const lastMessage = q.messages.at(-1);
-  const asksMyAnswer = !q.mine && q.canChange;
+  const isAuthor = q.authorId === user.id;
+  // 묻기만 한 사람은 답을 기다리지 않는다.
+  const answersWithMe = q.authorAnswers !== false || !isAuthor;
+  const answersWithPartner = q.authorAnswers !== false || isAuthor;
+  const asksMyAnswer = !q.mineAnswered && q.canChange && answersWithMe;
   const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
 
   const waitingText = waitingTextOf(q, partner.nickname);
-  const result = resultOf(q);
+  const result = resultOf(q, partner.nickname);
   const addOptionForm = q.options.length < 10 && (
     <InlineForm
       placeholder="다른 선택지 더하기"
@@ -206,7 +210,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
 
       <section className="rounded-3xl border border-line bg-card p-4">
         <div className="flex items-center gap-2 text-[0.8rem]">
-          <Avatar user={q.authorId === user.id ? user : partner} color={nameOf(q.authorId).color} size={24} />
+          <Avatar user={isAuthor ? user : partner} color={nameOf(q.authorId).color} size={24} />
           <span style={{ color: inkOf(nameOf(q.authorId).color) }}>{nameOf(q.authorId).name}의 질문</span>
           {q.pinnedAt && (
             <span className="text-thread">
@@ -269,82 +273,89 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           </ul>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
-            <div
-              className={cx("rounded-2xl border border-line bg-paper/60 px-3.5 py-3", asksMyAnswer && "ring-2 ring-thread/50")}
-              style={answeredStyle(colors.mine, Boolean(q.mine))}
-            >
-              <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.mine) }}>
-                {user.nickname} (나)
-                {q.mine?.changedAt && <span className="text-muted"> · 바꿈</span>}
-                {asksMyAnswer && <span className="font-bold text-thread"> · 내 답을 적어 주세요</span>}
-              </p>
-              {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
-                <>
-                  <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.mine.body}</p>
-                  {q.canChange && (
-                    <Button
-                      size="sm"
-                      className="mt-2"
-                      onClick={() => {
-                        setDraft(q.mine?.body ?? "");
-                        setIsEditing(true);
-                      }}
-                    >
-                      답 수정하기
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <form
-                  className="flex flex-col gap-2"
-                  onSubmit={event => {
-                    event.preventDefault();
-                    void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 수정했어요" : "답을 남겼어요")
-                      .then(() => {
-                        setIsEditing(false);
-                        setDraft("");
-                        clearAnswerDraft();
-                      })
-                      .catch(() => undefined);
-                  }}
-                >
-                  <CountedTextarea
-                    value={draft}
-                    rows={4}
-                    placeholder="내 생각을 적어 주세요"
-                    onChange={event => setDraft(event.target.value)}
-                    className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"
-                  />
-                  <div className="flex justify-end gap-1">
-                    {q.mine && (
+            {(answersWithMe || q.mine) && (
+              <div
+                className={cx("rounded-2xl border border-line bg-paper/60 px-3.5 py-3", asksMyAnswer && "ring-2 ring-thread/50")}
+                style={answeredStyle(colors.mine, Boolean(q.mine))}
+              >
+                <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.mine) }}>
+                  {user.nickname} (나)
+                  {q.mine?.changedAt && <span className="text-muted"> · 바꿈</span>}
+                  {asksMyAnswer && <span className="font-bold text-thread"> · 내 답을 적어 주세요</span>}
+                  {!q.mine && q.mineAnswered && <span className="text-muted"> · 대화로 답했어요</span>}
+                </p>
+                {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
+                  <>
+                    <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.mine.body}</p>
+                    {q.canChange && (
                       <Button
-                        variant="ghost"
+                        size="sm"
+                        className="mt-2"
                         onClick={() => {
-                          setIsEditing(false);
-                          setDraft("");
+                          setDraft(q.mine?.body ?? "");
+                          setIsEditing(true);
                         }}
                       >
-                        취소
+                        답 수정하기
                       </Button>
                     )}
-                    <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
-                      {q.mine ? "저장" : "답하기"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </div>
-            <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.partner, q.partnerAnswered)}>
-              <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.partner) }}>
-                {partner.nickname}
-                {q.partner?.changedAt && <span className="text-muted"> · 바꿈</span>}
-              </p>
-              {q.partner ? (
-                <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.partner.body}</p>
-              ) : (
-                <p className="text-muted">{q.partnerAnswered ? "답했어요. 내가 답하면 열려요." : "아직 답하지 않았어요."}</p>
-              )}
-            </div>
+                  </>
+                ) : (
+                  <form
+                    className="flex flex-col gap-2"
+                    onSubmit={event => {
+                      event.preventDefault();
+                      void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 수정했어요" : "답을 남겼어요")
+                        .then(() => {
+                          setIsEditing(false);
+                          setDraft("");
+                          clearAnswerDraft();
+                        })
+                        .catch(() => undefined);
+                    }}
+                  >
+                    <CountedTextarea
+                      value={draft}
+                      rows={4}
+                      placeholder="내 생각을 적어 주세요"
+                      onChange={event => setDraft(event.target.value)}
+                      className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"
+                    />
+                    <div className="flex justify-end gap-1">
+                      {q.mine && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            setIsEditing(false);
+                            setDraft("");
+                          }}
+                        >
+                          취소
+                        </Button>
+                      )}
+                      <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
+                        {q.mine ? "저장" : "답하기"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+            {(answersWithPartner || q.partner) && (
+              <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.partner, q.partnerAnswered)}>
+                <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.partner) }}>
+                  {partner.nickname}
+                  {q.partner?.changedAt && <span className="text-muted"> · 바꿈</span>}
+                </p>
+                {q.partner ? (
+                  <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.partner.body}</p>
+                ) : (
+                  <p className="text-muted">
+                    {q.partnerAnswered ? (q.revealed ? "대화로 답했어요." : "답했어요. 내가 답하면 열려요.") : "아직 답하지 않았어요."}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -370,7 +381,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         {waitingText && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-[0.9rem] text-muted">
             <span>{waitingText}</span>
-            {q.mineAnswered && !q.partnerAnswered && (
+            {canPoke(q) && (
               <Button
                 disabled={isPokeCooling || isBusy}
                 aria-label={isPokeCooling ? undefined : `${partner.nickname}에게 이 질문에 답해 달라고 콕 찌르기`}

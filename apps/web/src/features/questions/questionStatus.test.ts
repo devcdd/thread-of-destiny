@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IQuestionAnswer } from "./api";
-import { listStatusOf, readMarkOf, resultOf, revealHintOf, waitingTextOf } from "./questionStatus";
+import { canPoke, listStatusOf, readMarkOf, resultOf, revealHintOf, waitingTextOf } from "./questionStatus";
 
 describe("revealHintOf", () => {
   const each = { mode: "each" as const, revealed: false, mineAnswered: false, partnerAnswered: false };
@@ -39,6 +39,28 @@ describe("waitingTextOf", () => {
   it("각자 답하기는 서로의 답이 언제 열리는지 알린다", () => {
     expect(waitingTextOf({ ...together, mode: "each", revealed: false }, "서연")).toBe("둘 다 답하면 서로의 답이 열려요.");
   });
+
+  it("묻기만 한 질문은 답하는 사람만 기다린다", () => {
+    const asked = { ...together, authorAnswers: false };
+    expect(waitingTextOf({ ...asked, awaitsMe: false, awaitsPartner: true }, "서연")).toBe("서연이 아직 답하지 않았어요.");
+    expect(waitingTextOf({ ...asked, awaitsMe: true, awaitsPartner: false }, "서연")).toBe("내 답만 기다리는 질문이에요.");
+    expect(waitingTextOf({ ...asked, mineAnswered: true, awaitsMe: false, awaitsPartner: false }, "서연")).toBeUndefined();
+  });
+});
+
+describe("canPoke", () => {
+  it("내가 답했는데 상대가 답하지 않았을 때만 찌른다", () => {
+    expect(canPoke({ mineAnswered: true, partnerAnswered: false })).toBe(true);
+    expect(canPoke({ mineAnswered: false, partnerAnswered: false })).toBe(false);
+    expect(canPoke({ mineAnswered: true, partnerAnswered: true })).toBe(false);
+  });
+
+  it("묻기만 한 사람은 답하지 않아도 찌르고, 답하는 사람은 찌르지 못한다", () => {
+    const asked = { mineAnswered: false, partnerAnswered: false, authorAnswers: false };
+    expect(canPoke({ ...asked, awaitsMe: false, awaitsPartner: true })).toBe(true);
+    expect(canPoke({ ...asked, awaitsMe: true, awaitsPartner: false })).toBe(false);
+    expect(canPoke({ ...asked, mineAnswered: true, awaitsMe: false, awaitsPartner: false })).toBe(false);
+  });
 });
 
 describe("listStatusOf", () => {
@@ -57,9 +79,22 @@ describe("listStatusOf", () => {
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: false }, "서연").text).toBe("서연의 답을 기다려요");
     expect(listStatusOf({ mineAnswered: false, partnerAnswered: true }, "서연").text).toBe("내 답을 기다려요");
   });
+
+  it("내가 만든 질문은 상대가 답하기 전까지 내 차례라고 하지 않는다", () => {
+    const mine = { mineAnswered: false, partnerAnswered: false, authorAnswers: true, awaitsMe: false, awaitsPartner: true };
+    expect(listStatusOf(mine, "서연").text).toBe("서연의 답을 기다려요");
+  });
+
+  it("묻기만 한 질문은 답이 오면 무엇을 골랐는지 알린다", () => {
+    const asked = { authorAnswers: false, awaitsMe: false, awaitsPartner: false };
+    expect(listStatusOf({ ...asked, mineAnswered: false, partnerAnswered: true, result: "초밥" }, "서연").text).toBe("서연이 초밥을 골랐어요");
+    expect(listStatusOf({ ...asked, mineAnswered: true, partnerAnswered: false, result: "초밥" }, "서연").text).toBe("초밥을 골랐어요");
+    expect(listStatusOf({ ...asked, mineAnswered: false, partnerAnswered: true, result: null }, "서연").text).toBe("서연이 답했어요");
+  });
 });
 
 describe("resultOf", () => {
+  const both = { mineAnswered: true, partnerAnswered: true };
   const answer = (optionId: string): IQuestionAnswer => ({ optionId, body: null, updatedAt: "2026-12-19T00:00:00Z" });
   const options = [
     { id: "o1", label: "반지", authorId: "a" },
@@ -67,21 +102,30 @@ describe("resultOf", () => {
   ];
 
   it("같은 걸 골랐으면 그 선택지를 넣어 알린다", () => {
-    expect(resultOf({ kind: "choice", options, mine: answer("o2"), partner: answer("o2") })).toEqual({ text: "둘 다 목걸이를 골랐어요!", isSettled: true });
+    expect(resultOf({ ...both, kind: "choice", options, mine: answer("o2"), partner: answer("o2") }, "서연")).toEqual({ text: "둘 다 목걸이를 골랐어요!", isSettled: true });
   });
 
   it("다르면 갈렸다고 알린다", () => {
-    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: answer("o2") })?.text).toBe("답이 갈렸어요");
+    expect(resultOf({ ...both, kind: "choice", options, mine: answer("o1"), partner: answer("o2") }, "서연")?.text).toBe("답이 갈렸어요");
   });
 
   it("갈린 뒤에 결론을 골랐으면 그 선택지로 정했다고 알린다", () => {
     const decision = { optionId: "o1", by: "a", at: "2026-12-19T00:00:00Z" };
-    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: answer("o2"), decision })).toEqual({ text: "반지로 정했어요!", isSettled: true });
+    expect(resultOf({ ...both, kind: "choice", options, mine: answer("o1"), partner: answer("o2"), decision }, "서연")).toEqual({ text: "반지로 정했어요!", isSettled: true });
   });
 
   it("상대 답이 아직 안 보이거나 직접 쓰기면 알리지 않는다", () => {
-    expect(resultOf({ kind: "choice", options, mine: answer("o1"), partner: null })).toBeUndefined();
-    expect(resultOf({ kind: "text", options: [], mine: answer("o1"), partner: answer("o1") })).toBeUndefined();
+    expect(resultOf({ ...both, kind: "choice", options, mine: answer("o1"), partner: null }, "서연")).toBeUndefined();
+    expect(resultOf({ ...both, kind: "text", options: [], mine: answer("o1"), partner: answer("o1") }, "서연")).toBeUndefined();
+  });
+
+  it("묻기만 한 질문은 답하는 사람이 고른 것으로 정해진다", () => {
+    const asked = { kind: "choice" as const, options, authorAnswers: false, awaitsMe: false };
+    const answered = { mineAnswered: false, partnerAnswered: true, awaitsPartner: false };
+    expect(resultOf({ ...asked, ...answered, mine: null, partner: answer("o2") }, "서연")).toEqual({ text: "서연이 목걸이를 골랐어요!", isSettled: true });
+    expect(resultOf({ ...asked, mineAnswered: true, partnerAnswered: false, awaitsPartner: false, mine: answer("o2"), partner: null }, "서연")?.text).toBe("목걸이를 골랐어요!");
+    // 물어본 사람이 먼저 골라 둔 것은 아직 정해진 답이 아니다.
+    expect(resultOf({ ...asked, mineAnswered: true, partnerAnswered: false, awaitsPartner: true, mine: answer("o2"), partner: null }, "서연")).toBeUndefined();
   });
 });
 

@@ -23,6 +23,12 @@ type questionSummary struct {
 	CreatedAt       time.Time `json:"createdAt"`
 	MineAnswered    bool      `json:"mineAnswered"`
 	PartnerAnswered bool      `json:"partnerAnswered"`
+	// false면 만든 사람은 묻기만 한 질문이다.
+	AuthorAnswers bool `json:"authorAnswers"`
+	// 내가 답할 차례다. 탭 배지에 세는 질문이다.
+	AwaitsMe bool `json:"awaitsMe"`
+	// 상대의 답이 남았다. 묻기만 한 상대는 기다리지 않는다.
+	AwaitsPartner bool `json:"awaitsPartner"`
 	// 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다.
 	PokedAt      *time.Time `json:"pokedAt"`
 	MessageCount int        `json:"messageCount"`
@@ -32,7 +38,7 @@ type questionSummary struct {
 	Matched *bool `json:"matched"`
 	// 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다.
 	Decision *questionDecision `json:"decision"`
-	// 정해진 선택지의 글자. 둘이 같이 고른 것이거나 결론으로 고른 것이다.
+	// 정해진 선택지의 글자. 둘이 같이 고른 것이거나, 결론으로 고른 것이거나, 묻기만 한 질문에 상대가 고른 것이다.
 	Result *string `json:"result"`
 	// 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수
 	UnreadCount int `json:"unreadCount"`
@@ -115,10 +121,24 @@ func (d questionDetail) answerText(a questionAnswer) (string, bool) {
 const unreadMessages = `from question_messages m where m.question_id = q.id and m.user_id <> $1
 	and m.created_at > coalesce((select r.read_at from question_reads r where r.question_id = q.id and r.user_id = $1), '-infinity')`
 
-// summaryCols는 $1에 보는 사람 id를 받는다.
-const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
-	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $1),
-	exists (select 1 from question_answers a where a.question_id = q.id and a.user_id <> $1),
+// answeredCond는 질문 q에 who가 답했는지 보는 조건이다. chatIsAnswer인 질문은 대화를 남긴 것도 답으로 본다. 묻기만 한 사람이 대화에 남긴 말은 답이 아니다.
+func answeredCond(who string) string {
+	return `(exists (select 1 from question_answers a where a.question_id = q.id and a.user_id ` + who + `)
+		or q.kind = 'text' and q.mode = 'together' and exists (select 1 from question_messages m
+			where m.question_id = q.id and m.user_id ` + who + ` and (q.author_answers or m.user_id <> q.author_id)))`
+}
+
+// 아래 조건과 칸은 모두 $1에 보는 사람 id를 받는다.
+var (
+	mineAnswered    = answeredCond("= $1")
+	partnerAnswered = answeredCond("<> $1")
+	// 내가 만든 질문은 상대가 답하기 전까지 내 차례로 세지 않는다. 물어보자마자 내 배지가 느는 것을 막는다.
+	awaitsMe      = `(not ` + mineAnswered + ` and (q.author_id <> $1 or q.author_answers and ` + partnerAnswered + `))`
+	awaitsPartner = `(not ` + partnerAnswered + ` and (q.author_id = $1 or q.author_answers))`
+)
+
+var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
+	` + mineAnswered + `, ` + partnerAnswered + `, q.author_answers, ` + awaitsMe + `, ` + awaitsPartner + `,
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
 	q.pinned_at, q.archived_at,
@@ -126,7 +146,8 @@ const summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.c
 	(select count(*) ` + unreadMessages + `)::int,
 	q.decided_option_id::text, q.decided_by::text, q.decided_at,
 	(select o.label from question_options o where o.id = coalesce((select (array_agg(a.option_id))[1] from question_answers a
-		where a.question_id = q.id having count(a.option_id) = 2 and count(distinct a.option_id) = 1), q.decided_option_id))`
+		where a.question_id = q.id having count(distinct a.option_id) = 1
+			and (count(*) = 2 or not q.author_answers and bool_and(a.user_id <> q.author_id))), q.decided_option_id))`
 
 func scanSummary(row pgx.Row) (questionSummary, error) {
 	var (
@@ -135,7 +156,7 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 		decidedID, decidedBy *string
 		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount,
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount,
 		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
 		s.PokedAt = nil
@@ -175,14 +196,15 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 }
 
 // POST /api/questions — 고르기 질문은 answer에 만든 사람이 같이 고른 선택지의 글자를 보낼 수 있다. 보내면 내 답으로 같이 적는다.
-// 선택지는 보낸 차례대로 보인다.
+// 선택지는 보낸 차례대로 보인다. authorAnswers가 false면 만든 사람은 묻기만 하고, 비우면 같이 답한다.
 func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Title   string   `json:"title"`
-		Kind    string   `json:"kind"`
-		Mode    string   `json:"mode"`
-		Options []string `json:"options"`
-		Answer  *string  `json:"answer"`
+		Title         string   `json:"title"`
+		Kind          string   `json:"kind"`
+		Mode          string   `json:"mode"`
+		Options       []string `json:"options"`
+		Answer        *string  `json:"answer"`
+		AuthorAnswers *bool    `json:"authorAnswers"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
@@ -207,6 +229,8 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 		}
 	}
 
+	authorAnswers := body.AuthorAnswers == nil || *body.AuthorAnswers || body.Answer != nil
+
 	ctx := r.Context()
 	u := core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
@@ -215,8 +239,8 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 	}
 	defer tx.Rollback(ctx)
 	var id string
-	if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode) values ($1, $2, $3, $4, $5) returning id::text`,
-		u.CoupleID, u.ID, title, body.Kind, body.Mode).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode, author_answers) values ($1, $2, $3, $4, $5, $6) returning id::text`,
+		u.CoupleID, u.ID, title, body.Kind, modeFor(body.Mode, authorAnswers), authorAnswers).Scan(&id); err != nil {
 		return err
 	}
 	for _, label := range options {
@@ -253,7 +277,6 @@ func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (
 	d.questionSummary = s
 	d.Revealed = answersRevealed(s.Mode, s.MineAnswered, s.PartnerAnswered)
 	d.CanChange = canChangeAnswer(s.Mode, s.MineAnswered, s.PartnerAnswered)
-	d.CanEdit = canEditQuestion(s.AuthorID, u.ID, s.PartnerAnswered)
 
 	rows, err := db.Query(ctx, `select id::text, label, author_id::text from question_options where question_id = $1 order by created_at, label`, s.ID)
 	if err != nil {
@@ -281,11 +304,14 @@ func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (
 	if err != nil {
 		return d, err
 	}
+	d.CanEdit = canEditQuestion(s.AuthorID, u.ID, false)
 	for i := range answers {
-		switch {
-		case answers[i].userID == u.ID:
+		if answers[i].userID == u.ID {
 			d.Mine = &answers[i].questionAnswer
-		case d.Revealed:
+			continue
+		}
+		d.CanEdit = canEditQuestion(s.AuthorID, u.ID, true)
+		if d.Revealed {
 			d.Partner = &answers[i].questionAnswer
 		}
 	}
@@ -529,7 +555,8 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 		ctx, before := r.Context(), d.Mine
 		// 각자 답하기는 열리기 전에만 바꿀 수 있어서 상대가 아는 답이 달라지는 일이 없다.
 		isShownChanged := d.Mode == "together" && before != nil && !before.sameAs(answer)
-		tellsChange := isShownChanged && d.PartnerAnswered
+		// 상대가 답할 차례면 답하러 와서 지금 답을 본다. 이미 답했거나 묻기만 한 상대는 옛 답을 알고 있어서 알린다.
+		tellsChange := isShownChanged && !d.AwaitsPartner
 		if _, err := tx.Exec(ctx, `
 			insert into question_answers (question_id, user_id, option_id, body) values ($1, $2, $3, $4)
 			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now(),
@@ -537,8 +564,7 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 			d.ID, u.ID, answer.OptionID, answer.Body, tellsChange); err != nil {
 			return nil, err
 		}
-		// 답했으니 상대가 나를 찌른 표시는 지운다.
-		if _, err := tx.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
+		if err := dropPoke(ctx, tx, d, u); err != nil {
 			return nil, err
 		}
 		if isShownChanged {
@@ -564,6 +590,12 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 			}
 		}, nil
 	})
+}
+
+// dropPoke는 u가 답했으니 상대가 u를 찌른 표시를 지운다.
+func dropPoke(ctx context.Context, db core.Execer, d questionDetail, u core.User) error {
+	_, err := db.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID)
+	return err
 }
 
 // PUT /api/questions/{id}/decision — 둘의 답이 갈렸을 때 결론을 하나 고른다. 각자 고른 답은 그대로 두고, 두 사람 모두 결론을 고르고 바꿀 수 있다.
@@ -690,6 +722,11 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 		if err = a.DB.QueryRow(r.Context(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3) returning id::text`, d.ID, u.ID, text).Scan(&messageID); err != nil {
 			return err
 		}
+		if chatIsAnswer(d.Kind, d.Mode) {
+			if err := dropPoke(r.Context(), a.DB, d, u); err != nil {
+				return err
+			}
+		}
 		a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: chatPath(d.ID, messageID), Thread: "decide-" + d.ID})
 		return nil
 	})
@@ -727,11 +764,11 @@ func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) err
 	})
 }
 
-// POST /api/questions/{id}/poke — 내가 답했는데 상대가 아직 답하지 않았으면 콕 찌른다.
+// POST /api/questions/{id}/poke — 내가 답했거나 묻기만 했는데 상대가 아직 답하지 않았으면 콕 찌른다.
 func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	return a.withQuestion(w, r, func(d questionDetail) error {
-		if err := checkPoke(d.MineAnswered, d.PartnerAnswered, d.MyPokeAt, a.Now()); err != nil {
+		if err := checkPoke(d.questionSummary, d.MyPokeAt, a.Now()); err != nil {
 			return httpx.Error(http.StatusConflict, err.Error())
 		}
 		_, err := a.DB.Exec(r.Context(), `
@@ -786,12 +823,11 @@ func (a *Service) HandleArchiveQuestion(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// WaitingQuestions는 내가 들여다볼 것이 남은 질문 수다. 아직 답하지 않았거나 상대가 남긴 새 대화가 있는 질문을 한 번씩 센다.
+// WaitingQuestions는 내가 들여다볼 것이 남은 질문 수다. 내가 답할 차례이거나 상대가 남긴 새 대화가 있는 질문을 한 번씩 센다.
 // 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
 func (a *Service) WaitingQuestions(ctx context.Context, u core.User) (int, error) {
 	var n int
-	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null and (
-		not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id = $1)
-		or exists (select 1 `+unreadMessages+`))`, u.ID, u.CoupleID).Scan(&n)
+	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null
+		and (`+awaitsMe+` or exists (select 1 `+unreadMessages+`))`, u.ID, u.CoupleID).Scan(&n)
 	return n, err
 }

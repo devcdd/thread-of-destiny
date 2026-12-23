@@ -20,6 +20,17 @@ const (
 func validKind(kind string) bool { return kind == "choice" || kind == "text" }
 func validMode(mode string) bool { return mode == "each" || mode == "together" }
 
+// modeFor는 저장할 답하는 방식이다. 만든 사람이 묻기만 하면 서로 가릴 답이 없어서 늘 같이 정하기로 둔다.
+func modeFor(mode string, authorAnswers bool) string {
+	if !authorAnswers {
+		return "together"
+	}
+	return mode
+}
+
+// chatIsAnswer는 대화를 남긴 것도 답한 것으로 볼지다. 직접 쓰기와 같이 정하기를 고른 질문은 답 칸과 대화가 하는 일이 같다. SQL 조건은 answeredCond에 있다.
+func chatIsAnswer(kind, mode string) bool { return kind == "text" && mode == "together" }
+
 // answersRevealed는 상대 답을 보여 줄지 정한다. 각자 답하기는 둘 다 답해야 열리고, 같이 정하기는 늘 열려 있다.
 func answersRevealed(mode string, mineAnswered, partnerAnswered bool) bool {
 	return mode == "together" || (mineAnswered && partnerAnswered)
@@ -50,12 +61,15 @@ func canEditQuestion(authorID, userID string, partnerAnswered bool) bool {
 	return authorID == userID && !partnerAnswered
 }
 
-func checkPoke(mineAnswered, partnerAnswered bool, lastPoke *time.Time, now time.Time) error {
-	if partnerAnswered {
+func checkPoke(s questionSummary, lastPoke *time.Time, now time.Time) error {
+	if s.PartnerAnswered {
 		return errors.New("상대가 이미 답했어요")
 	}
-	// 답하지 않은 사람이 찌르면 물어본 사람이 자기 질문으로 재촉을 받는다.
-	if !mineAnswered {
+	if !s.AwaitsPartner {
+		return errors.New("상대는 묻기만 해서 답을 기다리지 않아요")
+	}
+	// 답하지 않은 사람이 찌르면 물어본 사람이 자기 질문으로 재촉을 받는다. 묻기만 한 사람은 답할 것이 없어서 찌를 수 있다.
+	if !s.MineAnswered && s.AuthorAnswers {
 		return errors.New("내가 먼저 답한 뒤에 찌를 수 있어요")
 	}
 	if lastPoke != nil && now.Sub(*lastPoke) < pokeInterval {

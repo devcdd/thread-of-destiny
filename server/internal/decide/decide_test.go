@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"thread-of-destiny/server/internal/core"
@@ -402,5 +403,101 @@ func TestPokeNeedsMyAnswer(t *testing.T) {
 	answerWith(t, a, partner, q, "초밥")
 	if code, d := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusOK || d.MyPokeAt == nil {
 		t.Fatalf("답한 뒤에는 찌를 수 있어야 한다: %d", code)
+	}
+}
+
+func TestMyOwnQuestionWaitsForPartnerFirst(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	for _, mode := range []string{"together", "each"} {
+		_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", fmt.Sprintf(`{"title":"저녁","kind":"choice","mode":%q,"options":["파스타","초밥"]}`, mode))
+		if q.AwaitsMe || !q.AwaitsPartner || waitingOf(t, a, me) != 0 || waitingOf(t, a, partner) != 1 {
+			t.Fatalf("%s: 막 만든 질문은 상대 배지에만 세야 한다: %+v", mode, q.questionSummary)
+		}
+		answerWith(t, a, partner, q, "초밥")
+		if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); !d.AwaitsMe || waitingOf(t, a, me) != 1 || waitingOf(t, a, partner) != 0 {
+			t.Fatalf("%s: 상대가 답하면 내가 답할 차례가 되어야 한다: %+v", mode, d.questionSummary)
+		}
+		if d := answerWith(t, a, me, q, "초밥"); d.AwaitsMe || waitingOf(t, a, me) != 0 {
+			t.Fatalf("%s: 내가 답하면 배지에서 빠져야 한다: %+v", mode, d.questionSummary)
+		}
+	}
+}
+
+func TestAskOnlyQuestion(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"오늘 뭐 먹고 싶어?","kind":"choice","mode":"each","options":["파스타","초밥"],"authorAnswers":false}`)
+	if q.AuthorAnswers || q.Mode != "together" || q.AwaitsMe || !q.AwaitsPartner {
+		t.Fatalf("묻기만 한 질문은 가릴 답이 없어서 같이 정하기로 둬야 한다: %+v", q.questionSummary)
+	}
+	if code, _ := call(t, a.HandlePoke, me, http.MethodPost, q.ID, ""); code != http.StatusOK {
+		t.Fatalf("묻기만 한 사람은 답하지 않아도 찌를 수 있어야 한다: %d", code)
+	}
+	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("묻기만 한 사람은 찌를 수 없어야 한다: %d", code)
+	}
+
+	d := answerWith(t, a, partner, q, "초밥")
+	if d.AwaitsPartner || d.Result == nil || *d.Result != "초밥" || d.Matched != nil {
+		t.Fatalf("상대가 고르면 그것으로 정해져야 한다: %+v", d.questionSummary)
+	}
+	if waitingOf(t, a, me) != 0 || waitingOf(t, a, partner) != 0 {
+		t.Fatal("상대가 답한 뒤에도 만든 사람의 답을 기다리지 않아야 한다")
+	}
+	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("답한 뒤에도 묻기만 한 사람은 찌를 수 없어야 한다: %d", code)
+	}
+	clearInbox(t, a)
+	answerWith(t, a, partner, q, "파스타")
+	if !flushAnswerEdit(a, partner, q.ID) {
+		t.Fatal("묻기만 한 사람은 옛 답을 알고 있어서 답이 바뀌면 알려야 한다")
+	}
+	if got := answerNotes(t, a, me); len(got) != 1 || !strings.HasSuffix(got[0], "답을 바꿨어요: 초밥에서 파스타로") {
+		t.Fatalf("바뀐 답 소식 = %q", got)
+	}
+	answerWith(t, a, partner, q, "초밥")
+	if d := answerWith(t, a, me, q, "파스타"); d.Matched == nil || *d.Matched || d.Result != nil {
+		t.Fatalf("묻기만 한 사람도 마음이 바뀌면 답할 수 있고, 갈리면 결론을 골라야 한다: %+v", d.questionSummary)
+	}
+
+	_, picked := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"each","options":["파스타","초밥"],"answer":"초밥","authorAnswers":false}`)
+	if !picked.AuthorAnswers || picked.Mode != "each" {
+		t.Fatalf("내 답을 골라 보냈으면 같이 답하는 질문이어야 한다: %+v", picked.questionSummary)
+	}
+}
+
+func TestChatCountsAsAnswerInOpenTextQuestion(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"크리스마스 계획 짜자","kind":"text","mode":"together"}`)
+	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, `{"body":"24일 저녁 어때"}`)
+	if waitingOf(t, a, me) != 1 {
+		t.Fatal("상대가 답했으면 내 차례여야 한다")
+	}
+	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusOK {
+		t.Fatalf("답하지 않은 상대는 찌를 수 있어야 한다: %d", code)
+	}
+	if _, d := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"좋아! 24일은 6시에 보자"}`); !d.MineAnswered || d.AwaitsMe || d.Mine != nil || waitingOf(t, a, me) != 0 {
+		t.Fatalf("대화로 답했으면 배지에서 빠져야 한다: %+v", d.questionSummary)
+	}
+	if _, d := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); d.MyPokeAt != nil {
+		t.Fatal("대화로 답해도 찌른 표시가 지워져야 한다")
+	}
+	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("대화로 답한 사람은 찌를 수 없어야 한다: %d", code)
+	}
+
+	_, choice := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"]}`)
+	if _, d := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, choice.ID, `{"body":"둘 다 좋은데"}`); d.MineAnswered || !d.AwaitsMe {
+		t.Fatalf("고르기 질문은 대화를 남겨도 골라야 답한 것이다: %+v", d.questionSummary)
+	}
+
+	_, open := call(t, a.HandleCreateQuestion, partner, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	if _, d := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, open.ID, `{"body":"글쎄"}`); !d.MineAnswered {
+		t.Fatalf("대화로 답한 것으로 봐야 한다: %+v", d.questionSummary)
+	}
+	if _, d := call(t, a.HandleGetQuestion, partner, http.MethodGet, open.ID, ""); !d.PartnerAnswered || !d.CanEdit {
+		t.Fatalf("대화만 오간 질문은 지금처럼 만든 사람이 고칠 수 있어야 한다: %+v", d)
 	}
 }

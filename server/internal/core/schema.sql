@@ -214,6 +214,8 @@ create index if not exists idx_questions_couple_id on questions (couple_id, crea
 -- 고정한 질문은 목록 맨 위에, 보관한 질문은 보관함에 둔다. 두 사람이 같은 목록을 본다. 보관하면 고정은 풀린다.
 alter table questions add column if not exists pinned_at timestamptz;
 alter table questions add column if not exists archived_at timestamptz;
+-- 만든 사람도 답할지. false면 상대 생각만 묻는 질문이라 만든 사람의 답을 기다리지 않는다. 가릴 답이 없어서 mode는 늘 together다.
+alter table questions add column if not exists author_answers boolean not null default true;
 
 create table if not exists question_options (
     id uuid primary key default gen_random_uuid(),

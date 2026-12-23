@@ -19,6 +19,12 @@ export interface IQuestionSummary {
   createdAt: string;
   mineAnswered: boolean;
   partnerAnswered: boolean;
+  /** false면 만든 사람은 묻기만 한 질문이라 만든 사람의 답을 기다리지 않는다. 예전 서버는 보내지 않는다 */
+  authorAnswers?: boolean;
+  /** 내가 답할 차례라 탭 배지에 세는 질문이다. 내가 만든 질문은 상대가 답한 뒤에야 true다. 예전 서버는 보내지 않는다 */
+  awaitsMe?: boolean;
+  /** 상대의 답이 남았다. 묻기만 한 상대는 기다리지 않는다. 예전 서버는 보내지 않는다 */
+  awaitsPartner?: boolean;
   /** 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다 */
   pokedAt: string | null;
   messageCount: number;
@@ -30,7 +36,7 @@ export interface IQuestionSummary {
   matched?: boolean | null;
   /** 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다. 예전 서버는 보내지 않는다 */
   decision?: IQuestionDecision | null;
-  /** 정해진 선택지의 글자. 둘이 같이 고른 것이거나 결론으로 고른 것이다. 예전 서버는 보내지 않는다 */
+  /** 정해진 선택지의 글자. 둘이 같이 고른 것이거나, 결론으로 고른 것이거나, 묻기만 한 질문에 상대가 고른 것이다. 예전 서버는 보내지 않는다 */
   result?: string | null;
   /** 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수. 예전 서버는 보내지 않는다 */
   unreadCount?: number;
@@ -72,9 +78,18 @@ export interface IQuestion extends IQuestionSummary {
 export const listQuestions = (q: string, archived = false) =>
   request<{ questions: IQuestionSummary[] }>(`/api/questions?q=${encodeURIComponent(q)}&archived=${archived}`).then(({ questions }) => questions);
 
-/** 고르기 질문은 answer에 내가 같이 고른 선택지의 글자를 넣으면 내 답으로 같이 적힌다 */
-export const createQuestion = (input: { title: string; kind: TQuestionKind; mode: TQuestionMode; options: string[]; answer?: string }) =>
-  request<IQuestion>("/api/questions", { method: "POST", body: JSON.stringify(input) });
+export interface INewQuestion {
+  title: string;
+  kind: TQuestionKind;
+  mode: TQuestionMode;
+  options: string[];
+  /** 고르기 질문에 내가 같이 고른 선택지의 글자. 내 답으로 같이 적힌다 */
+  answer?: string;
+  /** false면 나는 묻기만 하고 상대의 답만 기다린다 */
+  authorAnswers: boolean;
+}
+
+export const createQuestion = (input: INewQuestion) => request<IQuestion>("/api/questions", { method: "POST", body: JSON.stringify(input) });
 
 export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}`);
 

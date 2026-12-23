@@ -37,16 +37,23 @@ func TestCheckPoke(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, core.KST)
 	recent := now.Add(-30 * time.Minute)
 	old := now.Add(-2 * time.Hour)
-	if checkPoke(true, true, nil, now) == nil {
+	waiting := questionSummary{AuthorAnswers: true, MineAnswered: true, AwaitsPartner: true}
+	if checkPoke(questionSummary{AuthorAnswers: true, MineAnswered: true, PartnerAnswered: true}, nil, now) == nil {
 		t.Fatal("상대가 답했으면 찌를 수 없다")
 	}
-	if checkPoke(false, false, nil, now) == nil {
+	if checkPoke(questionSummary{AuthorAnswers: true, AwaitsPartner: true}, nil, now) == nil {
 		t.Fatal("내가 답하기 전에는 찌를 수 없다")
 	}
-	if checkPoke(true, false, &recent, now) == nil {
+	if checkPoke(questionSummary{MineAnswered: true}, nil, now) == nil {
+		t.Fatal("묻기만 한 상대는 찌를 수 없다")
+	}
+	if err := checkPoke(questionSummary{AwaitsPartner: true}, nil, now); err != nil {
+		t.Fatalf("묻기만 한 사람은 답하지 않아도 찌를 수 있다: %v", err)
+	}
+	if checkPoke(waiting, &recent, now) == nil {
 		t.Fatal("한 시간 안에 다시 찌를 수 없다")
 	}
-	if err := checkPoke(true, false, &old, now); err != nil {
+	if err := checkPoke(waiting, &old, now); err != nil {
 		t.Fatal(err)
 	}
 }
