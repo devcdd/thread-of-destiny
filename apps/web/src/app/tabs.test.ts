@@ -18,6 +18,7 @@ describe("appTabPathOf", () => {
     expect(pathOf("/settings")).toBe("/gifts");
     expect(pathOf("/settings/stats")).toBe("/gifts");
     expect(pathOf("/settings/stats/entries")).toBe("/gifts");
+    expect(pathOf("/settings/stats/answers")).toBe("/gifts");
     expect(pathOf("/settings/stats/voices")).toBe("/gifts");
     expect(pathOf("/settings/map")).toBe("/gifts");
   });

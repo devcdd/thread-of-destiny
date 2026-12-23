@@ -36,6 +36,8 @@ export interface IStats {
   bothStreak?: number;
   /** 두 사람 모두 답한 오늘의 질문 수. 예전 서버면 없다 */
   bothAnswerDays?: number;
+  /** 한 사람이라도 답한 오늘의 질문 수. 예전 서버면 없다 */
+  answerDays?: number;
 }
 
 export interface IGalleryPhoto extends IPhoto {
@@ -76,6 +78,18 @@ export interface ICollectedEntry {
 /** 날짜가 최근인 글부터 준다. q를 주면 본문에 q가 든 글만 준다. total은 who와 q에 맞는 글 수고, 다음 쪽이 없으면 nextOffset이 null이다 */
 export const getStatsEntries = (offset: number, who?: TStatsWho, q?: string) =>
   request<{ entries: ICollectedEntry[]; nextOffset: number | null; total: number }>(`/api/stats/entries?${statsListQuery(offset, who, q)}`);
+
+export interface IAnsweredDay {
+  day: string;
+  /** 그날 오늘의 질문. {상대} 자리는 fillQuestion으로 채운다 */
+  question: string;
+  /** 먼저 남긴 것부터 온다. excerpt는 답의 앞부분이나 찾은 낱말 둘레다 */
+  answers: { id: string; authorId: string; excerpt: string }[];
+}
+
+/** 답이 있는 오늘의 질문을 최근 것부터 준다. who는 답한 사람으로 거르고 q는 질문과 답에서 찾는다. total은 who와 q에 맞는 날 수고, 다음 쪽이 없으면 nextOffset이 null이다 */
+export const getStatsAnswers = (offset: number, who?: TStatsWho, q?: string) =>
+  request<{ days: IAnsweredDay[]; nextOffset: number | null; total: number }>(`/api/stats/answers?${statsListQuery(offset, who, q)}`);
 
 /** 끄적끄적 날짜가 최근인 음성 댓글부터 준다. who는 녹음한 사람으로 거른다. 다음 쪽이 없으면 nextOffset이 null이다 */
 export const getStatsVoices = (offset: number, who?: TStatsWho) =>

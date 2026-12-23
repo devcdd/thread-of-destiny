@@ -130,6 +130,103 @@ func TestStatsEntriesPages(t *testing.T) {
 	}
 }
 
+type answersPage struct {
+	Days  []answeredDay `json:"days"`
+	Next  *int          `json:"nextOffset"`
+	Total int           `json:"total"`
+}
+
+// lines는 하루를 "날짜 답, 답"으로 적는다.
+func (p answersPage) lines() []string {
+	list := []string{}
+	for _, d := range p.Days {
+		excerpts := []string{}
+		for _, ans := range d.Answers {
+			excerpts = append(excerpts, ans.Excerpt)
+		}
+		list = append(list, d.Day[5:]+" "+strings.Join(excerpts, ", "))
+	}
+	return list
+}
+
+func TestStatsAnswersListsAnsweredDaysOnly(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	other, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := a.DB.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`update users set nickname = '서연' where id = $1`, partner.ID)
+	exec(`insert into daily_questions (day, body, topic, depth) values
+		('2026-12-01', '{상대:이/가} 제일 웃겼던 순간은?', 'daily', 'light'), ('2026-12-02', '요즘 듣는 노래는?', 'daily', 'light'),
+		('2026-12-03', '아무도 답하지 않은 질문은?', 'daily', 'light'), ('2027-06-01', '앞날의 노래는?', 'daily', 'light')
+		on conflict (day) do update set body = excluded.body`)
+	exec(`insert into daily_answers (user_id, day, body, created_at) values
+		($1, '2026-12-01', '넘어졌을 때', '2026-12-01 10:00+09'), ($2, '2026-12-01', E'노래방에서\n춤출 때', '2026-12-01 11:00+09'), ($1, '2026-12-01', '또 있다', '2026-12-01 12:00+09'),
+		($2, '2026-12-02', '캐럴', '2026-12-02 10:00+09'), ($3, '2026-12-02', '남의 노래', '2026-12-02 10:00+09')`, me.ID, partner.ID, other.ID)
+	// 정하자에서 상대가 먼저 적은 답은 내가 답할 때까지 가려져 있다. 끄적끄적 글과 임시저장도 답이 아니다.
+	exec(`with q as (insert into questions (couple_id, author_id, title, kind, mode) values ($1, $2, '무슨 노래 부를까?', 'text', 'each') returning id)
+		insert into question_answers (question_id, user_id, body) select id, $2, '가려진 노래' from q`, me.CoupleID, partner.ID)
+	exec(`insert into entry_drafts (user_id, day, body) values ($1, '2026-12-02', '임시저장한 노래')`, partner.ID)
+	addEntry(t, a, partner, "2026-12-02", "글에 쓴 노래")
+
+	both, carol := "12-01 넘어졌을 때, 노래방에서 춤출 때, 또 있다", "12-02 캐럴"
+	for _, c := range []struct {
+		who, q string
+		want   []string
+	}{
+		{"", "", []string{carol, both}},
+		{"mine", "", []string{"12-01 넘어졌을 때, 또 있다"}},
+		{"partner", "", []string{carol, "12-01 노래방에서 춤출 때"}},
+		{"", "노래", []string{carol, both}},
+		{"", "노래방", []string{both}},
+		{"mine", "노래", []string{}},
+		{"", "서연이 제일", []string{both}},
+		{"", "{상대", []string{}},
+		{"", "앞날", []string{}},
+		{"", "답하지 않은", []string{}},
+		{"", "가려진", []string{}},
+		{"", "임시저장", []string{}},
+		{"", "글에 쓴", []string{}},
+		{"", "남의", []string{}},
+	} {
+		got := collect[answersPage](t, a.HandleStatsAnswers, me, url.Values{"who": {c.who}, "q": {c.q}})
+		if !slices.Equal(got.lines(), c.want) || got.Total != len(c.want) || got.Next != nil {
+			t.Errorf("who=%q q=%q: %q (모두 %d일, 다음 %v), want %q", c.who, c.q, got.lines(), got.Total, got.Next, c.want)
+		}
+	}
+
+	first := collect[answersPage](t, a.HandleStatsAnswers, me, url.Values{"q": {"웃겼던"}}).Days[0]
+	if first.Question != "{상대:이/가} 제일 웃겼던 순간은?" || first.Answers[1].AuthorID != partner.ID {
+		t.Errorf("질문과 답 = %+v", first)
+	}
+}
+
+func TestStatsAnswersPages(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	base := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	for i := range statsAnswersPage + 1 {
+		for _, author := range []core.User{me, partner} {
+			if _, err := a.DB.Exec(context.Background(), `insert into daily_answers (user_id, day, body) values ($1, $2, '답')`, author.ID, base.AddDate(0, 0, i)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	first := collect[answersPage](t, a.HandleStatsAnswers, me, nil)
+	if len(first.Days) != statsAnswersPage || first.Total != statsAnswersPage+1 || first.Next == nil || *first.Next != statsAnswersPage {
+		t.Fatalf("첫 쪽 %d일, 모두 %d일, 다음 %v", len(first.Days), first.Total, first.Next)
+	}
+	rest := collect[answersPage](t, a.HandleStatsAnswers, me, url.Values{"offset": {fmt.Sprint(*first.Next)}})
+	if !slices.Equal(rest.lines(), []string{"10-01 답, 답"}) || rest.Next != nil {
+		t.Fatalf("둘째 쪽 %v, 다음 %v", rest.lines(), rest.Next)
+	}
+}
+
 func TestExcerpt(t *testing.T) {
 	long := strings.Repeat("가", 200)
 	for _, c := range []struct{ name, body, q, want string }{

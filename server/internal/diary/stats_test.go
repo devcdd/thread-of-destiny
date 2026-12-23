@@ -58,6 +58,7 @@ func TestStatsCounts(t *testing.T) {
 		BothDays       int         `json:"bothDays"`
 		BothStreak     int         `json:"bothStreak"`
 		BothAnswerDays int         `json:"bothAnswerDays"`
+		AnswerDays     int         `json:"answerDays"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("통계: %d %s", rec.Code, rec.Body)
@@ -72,8 +73,8 @@ func TestStatsCounts(t *testing.T) {
 	if got.Mine.Schedules != 2 || got.Partner.Schedules != 0 {
 		t.Errorf("대신 등록한 일정은 등록한 사람의 수로 세야 한다: 나 %d, 상대 %d", got.Mine.Schedules, got.Partner.Schedules)
 	}
-	if got.BothDays != 3 || got.BothStreak != 2 || got.BothAnswerDays != 1 {
-		t.Errorf("둘 다 쓴 날 %d, 둘 다 이어 쓴 날 %d, 둘 다 답한 질문 %d", got.BothDays, got.BothStreak, got.BothAnswerDays)
+	if got.BothDays != 3 || got.BothStreak != 2 || got.BothAnswerDays != 1 || got.AnswerDays != 3 {
+		t.Errorf("둘 다 쓴 날 %d, 둘 다 이어 쓴 날 %d, 둘 다 답한 질문 %d, 답이 있는 질문 %d", got.BothDays, got.BothStreak, got.BothAnswerDays, got.AnswerDays)
 	}
 }
 

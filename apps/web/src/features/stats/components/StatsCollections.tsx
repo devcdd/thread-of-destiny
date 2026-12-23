@@ -1,17 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { ICollectedEntry, IGalleryPhoto, IGalleryVoice, IStats, TStatsWho } from "@/features/stats/api";
+import type { IAnsweredDay, ICollectedEntry, IGalleryPhoto, IGalleryVoice, IStats, TStatsWho } from "@/features/stats/api";
 import type { IMe } from "@/shared/api/types";
 import { formatDayLabel, formatMonthLabel, monthOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { splitByQuery } from "@/features/stats/highlight";
-import { useStats, useStatsEntries, useStatsPhotos, useStatsVoices } from "@/features/stats/queries";
+import { useStats, useStatsAnswers, useStatsEntries, useStatsPhotos, useStatsVoices } from "@/features/stats/queries";
 import { navigate } from "@/app/router";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { toViewerImage } from "@/features/diary/components/Photos";
+import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { Avatar, Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { VoicePlayer } from "@/features/diary/components/VoiceComment";
 
@@ -88,7 +89,7 @@ const CollectionPage = ({ title, count, children }: { title: string; count?: str
   <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
     <PageHeader>
       <BackTitle title={title} onBack={goBack} />
-      {count && <span className="ml-1.5 text-muted tabular-nums">{count}</span>}
+      {count && <span className="ml-1.5 shrink-0 whitespace-nowrap text-muted tabular-nums">{count}</span>}
     </PageHeader>
     {children}
   </main>
@@ -180,6 +181,71 @@ export const StatsEntriesPage = ({ me, colors, who }: { me: IMe; colors: IColors
                   </li>
                 );
               })}
+            </ul>
+          </section>
+        ))
+      )}
+      <LoadMore query={query} />
+    </CollectionPage>
+  );
+};
+
+const openAnswers = (day: string) => {
+  haptic("selection");
+  navigate(`/?${new URLSearchParams({ day, answers: "1" })}`);
+};
+
+/** 답이 있는 오늘의 질문을 달별로 묶어 두 사람의 답과 함께 보여 준다. 누르면 그날의 답 창을 연다 */
+export const StatsAnswersPage = ({ me, colors, who }: { me: IMe; colors: IColors; who?: TStatsWho }) => {
+  const { text, setText, searched } = useSearchText();
+  const query = useStatsAnswers(who, searched);
+  const days = query.data?.pages.flatMap(page => page.days) ?? [];
+  const total = query.data?.pages[0]?.total;
+  const partnerName = me.partner?.nickname ?? "상대";
+
+  return (
+    <CollectionPage title="오늘의 질문 모아보기" count={total === undefined ? undefined : `${formatNumber(total)}개`}>
+      <SearchInput label="질문이나 답으로 찾기" value={text} onChange={setText} />
+      <div className="mt-2">
+        <WhoTabs path="/settings/stats/answers" who={who} me={me} colors={colors} />
+      </div>
+      {!query.data ? (
+        <LoadState query={query} />
+      ) : days.length === 0 ? (
+        <EmptyText text={searched ? "찾는 질문이나 답이 없어요" : emptyText(me, who, "답한 질문이 없어요")} />
+      ) : (
+        groupByMonth<IAnsweredDay>(days).map(({ month, items }) => (
+          <section key={month} className="mt-3">
+            <h2 className="mb-1.5 px-1 text-[0.85rem] text-muted">{formatMonthLabel(month)}</h2>
+            <ul className="flex flex-col gap-2">
+              {items.map(({ item: { day, question, answers } }) => (
+                <li key={day}>
+                  <button
+                    type="button"
+                    onClick={() => openAnswers(day)}
+                    className="w-full rounded-3xl border border-line bg-card px-4 py-3 text-left hover:border-ink/30 active:opacity-60"
+                  >
+                    <span className="block text-[0.85rem] text-muted">{formatDayLabel(day, me.today)}</span>
+                    {question && (
+                      <span className="mt-0.5 block leading-snug font-bold break-keep">
+                        <Highlighted text={fillQuestion(question, partnerName)} query={searched} />
+                      </span>
+                    )}
+                    {answers.map(answer => {
+                      const author = personOf(me, colors, answer.authorId);
+                      return (
+                        <span key={answer.id} className="mt-2 flex items-start gap-2 leading-snug">
+                          {author && <Avatar user={author.who} color={author.color} size={24} />}
+                          <span className="line-clamp-3 min-w-0 flex-1 break-words">
+                            <span className="sr-only">{author?.who.nickname} </span>
+                            <Highlighted text={answer.excerpt} query={searched} />
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </button>
+                </li>
+              ))}
             </ul>
           </section>
         ))

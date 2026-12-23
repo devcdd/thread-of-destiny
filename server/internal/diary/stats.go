@@ -99,8 +99,8 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	// bothStreak은 둘 다 쓴 날이 가장 길게 이어진 날 수, bothAnswerDays는 둘 다 답한 오늘의 질문 수다.
-	var bothDays, bothStreak, bothAnswerDays int
+	// bothStreak은 둘 다 쓴 날이 가장 길게 이어진 날 수, bothAnswerDays는 둘 다 답한 오늘의 질문 수, answerDays는 한 사람이라도 답한 오늘의 질문 수다.
+	var bothDays, bothStreak, bothAnswerDays, answerDays int
 	if err := a.DB.QueryRow(ctx, `
 		with both_days as (
 			select e.day from entries e join users u on u.id = e.user_id
@@ -113,11 +113,12 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 			(select count(*) from (
 				select x.day from daily_answers x join users u on u.id = x.user_id
 				where u.couple_id = $1 group by x.day having count(distinct x.user_id) > 1
-			) t)::int`, u.CoupleID).Scan(&bothDays, &bothStreak, &bothAnswerDays); err != nil {
+			) t)::int,
+			(select count(distinct x.day) from daily_answers x join users u on u.id = x.user_id where u.couple_id = $1)::int`, u.CoupleID).Scan(&bothDays, &bothStreak, &bothAnswerDays, &answerDays); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"mine": mine, "partner": partner, "bothDays": bothDays, "bothStreak": bothStreak, "bothAnswerDays": bothAnswerDays,
+		"mine": mine, "partner": partner, "bothDays": bothDays, "bothStreak": bothStreak, "bothAnswerDays": bothAnswerDays, "answerDays": answerDays,
 	})
 }
 

@@ -16,6 +16,9 @@ import (
 // 글 모아보기 한 번에 내려주는 글 수. 글 하나가 두세 줄이라 화면 몇 장 분량이다.
 const statsEntriesPage = 30
 
+// 오늘의 질문 모아보기 한 번에 내려주는 날 수. 하루가 질문 하나와 두 사람의 답이라 글보다 길다.
+const statsAnswersPage = 20
+
 const (
 	// 모아보기에 보내는 본문의 글자 수. 화면은 이 가운데 두세 줄만 보여 준다.
 	excerptMaxRunes = 120
@@ -75,6 +78,79 @@ func (a *Service) HandleStatsEntries(w http.ResponseWriter, r *http.Request) err
 	}
 	list, next := cutPage(list, offset, statsEntriesPage)
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"entries": list, "nextOffset": next, "total": total})
+}
+
+type collectedAnswer struct {
+	ID       string `json:"id"`
+	AuthorID string `json:"authorId"`
+	// 줄을 이어 붙인 답의 앞부분. 찾는 낱말이 답의 뒤쪽에 있으면 그 둘레다.
+	Excerpt string `json:"excerpt"`
+}
+
+type answeredDay struct {
+	Day string `json:"day"`
+	// 그날 오늘의 질문. {상대} 자리는 화면이 이름으로 채운다.
+	Question string            `json:"question"`
+	Answers  []collectedAnswer `json:"answers"`
+}
+
+// GET /api/stats/answers?offset=N&who=mine|partner&q=낱말 — 답이 있는 오늘의 질문을 최근 것부터 statsAnswersPage일씩 두 사람의 답과 함께 돌려준다.
+// who를 주면 그 사람이 답한 날과 그 사람의 답만 준다. q는 질문이나 답에서 찾고, 맞는 날은 답을 모두 준다. total은 who와 q에 맞는 날 수다.
+// 질문은 앞날 것까지 미리 들어 있어서 답이 있는 날만 읽는다.
+func (a *Service) HandleStatsAnswers(w http.ResponseWriter, r *http.Request) error {
+	offset, err := httpx.ReadOffset(r)
+	if err != nil {
+		return err
+	}
+	who, err := readWho(r)
+	if err != nil {
+		return err
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	u := core.CurrentUser(r)
+	// 화면은 {상대:이/가} 자리에 이름과 받침에 맞는 조사를 넣는다. 어느 조사로 채워도 찾게 두 가지로 채워 견준다.
+	// 이름의 \는 regexp_replace가 뒷참조로 읽어서 겹쳐 쓴다. 하루 더 받아서 다음 쪽이 있는지 본다.
+	rows, err := a.DB.Query(r.Context(), `
+		with partner as (
+			select coalesce(max(replace(nickname, '\', '\\')), '') || '\2' as filled from users where couple_id = $1 and id::text <> $5
+		), days as (
+			select x.day, coalesce(d.body, '') as question, (count(*) over ())::int as total
+			from daily_answers x join users u on u.id = x.user_id cross join partner left join daily_questions d on d.day = x.day
+			where u.couple_id = $1 and ($4 = '' or ($4 = 'mine') = (x.user_id::text = $5))
+			group by x.day, d.body, partner.filled
+			having $6 = '' or bool_or(position(lower($6) in lower(x.body)) > 0)
+				or position(lower($6) in lower(regexp_replace(d.body, '\{상대(:([^/{}]+)/[^/{}]+)?\}', partner.filled, 'g'))) > 0
+				or position(lower($6) in lower(regexp_replace(d.body, '\{상대(:[^/{}]+/([^/{}]+))?\}', partner.filled, 'g'))) > 0
+			order by x.day desc limit $2 offset $3
+		)
+		select days.day, days.question, days.total, x.id::text, x.user_id::text, x.body
+		from days join daily_answers x on x.day = days.day join users u on u.id = x.user_id
+		where u.couple_id = $1 and ($4 = '' or ($4 = 'mine') = (x.user_id::text = $5))
+		order by days.day desc, x.created_at, x.id`, u.CoupleID, statsAnswersPage+1, offset, who, u.ID, q)
+	if err != nil {
+		return err
+	}
+	var (
+		d              time.Time
+		question, body string
+		ans            collectedAnswer
+	)
+	total, list := 0, []answeredDay{}
+	_, err = pgx.ForEachRow(rows, []any{&d, &question, &total, &ans.ID, &ans.AuthorID, &body}, func() error {
+		day := core.FormatDay(d)
+		if len(list) == 0 || list[len(list)-1].Day != day {
+			list = append(list, answeredDay{Day: day, Question: question})
+		}
+		ans.Excerpt = excerptOf(strings.Join(strings.Fields(body), " "), q)
+		last := &list[len(list)-1]
+		last.Answers = append(last.Answers, ans)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	list, next := cutPage(list, offset, statsAnswersPage)
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"days": list, "nextOffset": next, "total": total})
 }
 
 // cutPage는 하나 더 받은 list를 size개로 자르고 다음 쪽의 offset을 돌려준다. 다음 쪽이 없으면 nil이다.

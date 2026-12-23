@@ -34,6 +34,7 @@ export const queryKeys = {
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
   statsEntries: (who: TStatsWho | undefined, q: string) => ["stats", "entries", who ?? "all", q] as const,
+  statsAnswers: (who: TStatsWho | undefined, q: string) => ["stats", "answers", who ?? "all", q] as const,
   statsPhotos: (who?: TStatsWho) => ["stats", "photos", who ?? "all"] as const,
   statsVoices: (who?: TStatsWho) => ["stats", "voices", who ?? "all"] as const,
   admin: ["admin"] as const,

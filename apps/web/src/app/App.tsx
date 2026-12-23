@@ -50,7 +50,7 @@ import { LeavingScreen } from "@/features/onboarding/components/LeavingScreen";
 import { LinkedScreen } from "@/features/onboarding/components/LinkedScreen";
 import { NicknameSetup } from "@/features/onboarding/components/NicknameSetup";
 import { SettingsPage } from "@/features/account/components/SettingsPage";
-import { StatsEntriesPage, StatsPhotosPage, StatsVoicesPage } from "@/features/stats/components/StatsCollections";
+import { StatsAnswersPage, StatsEntriesPage, StatsPhotosPage, StatsVoicesPage } from "@/features/stats/components/StatsCollections";
 import { StatsPage } from "@/features/stats/components/StatsPage";
 import { ToastProvider, useToast } from "@/shared/ui/Toast";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -212,7 +212,7 @@ const AppBody = () => {
     setJoinError(undefined);
     await resetAll();
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
-    if (["settings", "stats", "stats-entries", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -489,6 +489,8 @@ const AppBody = () => {
         return <StatsPage me={current} colors={colors} />;
       case "stats-entries":
         return <StatsEntriesPage me={current} colors={colors} who={route.who} />;
+      case "stats-answers":
+        return <StatsAnswersPage me={current} colors={colors} who={route.who} />;
       case "stats-photos":
         return <StatsPhotosPage me={current} colors={colors} who={route.who} />;
       case "stats-voices":

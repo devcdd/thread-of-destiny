@@ -236,6 +236,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });
     expect(parseRoute("/settings/stats/entries")).toEqual({ name: "stats-entries" });
     expect(parseRoute("/settings/stats/entries?who=partner")).toEqual({ name: "stats-entries", who: "partner" });
+    expect(parseRoute("/settings/stats/answers")).toEqual({ name: "stats-answers" });
+    expect(parseRoute("/settings/stats/answers?who=mine")).toEqual({ name: "stats-answers", who: "mine" });
     expect(parseRoute("/settings/stats/photos")).toEqual({ name: "stats-photos" });
     expect(parseRoute("/settings/stats/voices")).toEqual({ name: "stats-voices" });
     expect(parseRoute("/settings/stats/photos?who=mine")).toEqual({ name: "stats-photos", who: "mine" });

@@ -57,6 +57,11 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               count={`${formatNumber(stats.mine.voices + stats.partner.voices)}개`}
               path="/settings/stats/voices"
             />
+            <CollectionLink
+              label="오늘의 질문 모아보기"
+              count={`${formatNumber(stats.answerDays ?? 0)}개`}
+              path="/settings/stats/answers"
+            />
           </section>
           {STAT_GROUPS.map(({ title, rows }, index) => (
             <section key={title} className="mt-4">
