@@ -391,8 +391,13 @@ create table if not exists comment_likes (
 alter table users add column if not exists deletion_requested_at timestamptz;
 -- 지워질 날이 다가온 것을 상대에게 알린 때. 신청한 때보다 앞서면 지난번 신청 때 알린 것이라 다시 알린다.
 alter table users add column if not exists deletion_warned_at timestamptz;
--- 상대가 탈퇴하거나 운영자가 연결을 끊어서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
+-- 상대가 탈퇴하거나 둘 중 한 사람이나 운영자가 연결을 끊어서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
 alter table users add column if not exists partner_left_on date;
+-- 연결 끊기를 신청한 사람과 때. 상대가 동의하면 바로, 아니면 accountGraceDays 뒤에 둘의 기록을 지우고 연결을 끊는다. 비어 있으면 신청하지 않았다.
+alter table couples add column if not exists unlink_requested_by uuid references users(id) on delete set null;
+alter table couples add column if not exists unlink_requested_at timestamptz;
+-- 끊길 날이 다가온 것을 두 사람에게 알린 때. 신청한 때보다 앞서면 지난번 신청 때 알린 것이라 다시 알린다.
+alter table couples add column if not exists unlink_warned_at timestamptz;
 -- 이어진 뒤 처음 여는 화면을 본 때. 비어 있거나 couples.linked_at보다 앞서면 지금 상대와 이어진 것을 아직 보지 않았다.
 alter table users add column if not exists link_seen_at timestamptz;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.

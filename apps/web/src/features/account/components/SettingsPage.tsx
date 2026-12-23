@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { type IUser } from "@/shared/api/types";
+import { type IUnlink, type IUser } from "@/shared/api/types";
 import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
 import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
@@ -10,6 +10,7 @@ import { goBackOr, navigate, setLeaveGuard, type TSettingsFocus } from "@/app/ro
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
+import { UnlinkSetting } from "./UnlinkSetting";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -22,6 +23,7 @@ import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
 import { versionLabel } from "@/features/account/versionLabel";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
+import { formatDayLabel } from "@/shared/lib/dates";
 
 interface ISettingsPageProps {
   /** 주소의 ?focus=. 끄적끄적의 할 일 목록이나 받은 소식에서 들어오면 그 칸까지 내려가 잠깐 강조한다 */
@@ -44,6 +46,8 @@ interface ISettingsPageProps {
   today: string;
   /** 상대와 연결됐을 때만 있다. 있으면 두 사람의 생일을 고칠 수 있다 */
   partner?: IUser;
+  /** 신청해 둔 연결 끊기 */
+  unlink?: IUnlink;
   /** 내 위치와 상대 위치의 이름. 등록하지 않았으면 없다 */
   location?: string;
   partnerLocation?: string;
@@ -186,6 +190,7 @@ export const SettingsPage = ({
   startedOn,
   today,
   partner,
+  unlink,
   location,
   partnerLocation,
   hasMap,
@@ -507,13 +512,14 @@ export const SettingsPage = ({
           <span className="text-[0.9rem]">로그아웃</span>
           {loginMethod && <span className="text-[0.8rem] text-muted">지금은 {LOGIN_METHOD_NAMES[loginMethod]}로 로그인했어요.</span>}
         </button>
+        {partner && <UnlinkSetting partner={partner} unlink={unlink} today={today} />}
         <div className="py-4">
           {isConfirmingDelete ? (
             <>
               <p className="text-[0.9rem] break-keep text-thread">
-                30일 뒤에 내 계정과 우리 둘이 함께 쌓은 모든 기록이 지워지고 상대와의 연결도 끊겨요. {partnerName ?? "상대"}님이 쓴 기록도 함께
-                지워져요. 신청하면 {partnerName ?? "상대"}님에게 알림이 가고, 상대 화면에도 지워지는 날이 보여요. 그 전에 다시 로그인하면 되돌릴 수
-                있어요.
+                {unlink
+                  ? `30일 뒤에 내 계정이 지워지고, 그 전에 다시 로그인하면 되돌릴 수 있어요. 우리 둘의 기록은 신청해 둔 연결 끊기로 ${formatDayLabel(unlink.on)}에 먼저 지워져요. 신청하면 ${partnerName ?? "상대"}님에게 알림이 가요.`
+                  : `30일 뒤에 내 계정과 우리 둘이 함께 쌓은 모든 기록이 지워지고 상대와의 연결도 끊겨요. ${partnerName ?? "상대"}님이 쓴 기록도 함께 지워져요. 신청하면 ${partnerName ?? "상대"}님에게 알림이 가고, 상대 화면에도 지워지는 날이 보여요. 그 전에 다시 로그인하면 되돌릴 수 있어요.`}
               </p>
               <div className="mt-3 flex gap-2">
                 <Button variant="ghost" disabled={isDeleting} onClick={() => setIsConfirmingDelete(false)}>

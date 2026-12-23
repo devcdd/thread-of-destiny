@@ -9,6 +9,15 @@ export const updateStartedOn = (startedOn: string) =>
 export const updateBirthday = (userId: string, birthday: string) =>
   request<void>("/api/couple/birthday", { method: "PUT", body: JSON.stringify({ userId, birthday }) });
 
+/** 연결 끊기를 신청한다. 상대가 동의하면 바로, 동의하지 않아도 30일 뒤에 끊긴다 */
+export const requestUnlink = () => request<void>("/api/couple/unlink", { method: "POST" });
+
+/** 내가 신청한 연결 끊기를 취소한다 */
+export const cancelUnlink = () => request<void>("/api/couple/unlink", { method: "DELETE" });
+
+/** 상대가 신청한 연결 끊기에 동의해서 바로 끊는다 */
+export const agreeUnlink = () => request<void>("/api/couple/unlink/agree", { method: "POST" });
+
 /** 탈퇴 신청을 되돌린다 */
 export const restoreAccount = () => request<IUser>("/api/me/restore", { method: "POST" });
 

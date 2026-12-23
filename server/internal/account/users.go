@@ -25,6 +25,8 @@ type coupleInfo struct {
 	JustLinked bool `json:"justLinked"`
 	// 내가 끄적끄적을 한 번이라도 남겼는지. 화면은 첫 글을 남긴 다음에 알림 권한을 묻는다.
 	HasWritten bool `json:"hasWritten"`
+	// 신청해 둔 연결 끊기. 신청하지 않았으면 없다.
+	Unlink *unlinkInfo `json:"unlink,omitempty"`
 }
 
 type meResponse struct {
@@ -99,13 +101,19 @@ func (a *Service) coupleInfoOf(ctx context.Context, u core.User) (coupleInfo, co
 		info     coupleInfo
 		started  core.Day
 		linkedAt *time.Time
+		unlinkAt *time.Time
+		unlinkBy string
 	)
 	err := a.DB.QueryRow(ctx, `select c.started_on, c.linked_at,
 			c.linked_at is not null and (u.link_seen_at is null or u.link_seen_at < c.linked_at),
-			exists (select 1 from entries where user_id = u.id)
-		from users u join couples c on c.id = u.couple_id where u.id = $1`, u.ID).Scan(&started, &linkedAt, &info.JustLinked, &info.HasWritten)
+			exists (select 1 from entries where user_id = u.id),
+			c.unlink_requested_at, coalesce(c.unlink_requested_by::text, '')
+		from users u join couples c on c.id = u.couple_id where u.id = $1`, u.ID).Scan(&started, &linkedAt, &info.JustLinked, &info.HasWritten, &unlinkAt, &unlinkBy)
 	if err != nil {
 		return info, started, err
+	}
+	if unlinkAt != nil {
+		info.Unlink = &unlinkInfo{On: core.FormatDay(unlinkDayOf(*unlinkAt)), Mine: unlinkBy == u.ID}
 	}
 	info.StartedOn = core.FormatDay(started)
 	if linkedAt != nil {
@@ -287,6 +295,9 @@ func (a *Service) PurgeUser(ctx context.Context, id string, immediately bool) (b
 		return false, err
 	}
 	a.RemoveCoupleFiles(files)
+	if coupleID != nil {
+		a.Changes.Bump(*coupleID, "", a.Now(), core.AreaMe)
+	}
 	a.revokeAppleGrants(ctx, appleGrants)
 	return true, nil
 }
@@ -298,7 +309,7 @@ type coupleFiles struct {
 }
 
 // DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글, 오늘의 질문 답을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감은 커플과 함께 지워진다).
-// 상대가 탈퇴했든 운영자가 연결을 끊었든 owners의 연인 키우기도 처음 상태로 되돌린다.
+// 상대가 탈퇴했든 둘이 연결을 끊었든 운영자가 끊었든 owners의 연인 키우기도 처음 상태로 되돌린다.
 // left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
 func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
 	var files coupleFiles
@@ -329,6 +340,16 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	if err != nil {
 		return files, err
 	}
+	// 임시저장한 글과 사진도 지금 상대에게 쓰던 것이라, 남기면 새 상대에게 쓰는 자리에 채워진다.
+	draftRows, err := tx.Query(ctx, `delete from draft_photos where user_id::text = any($1) returning id::text`, owners)
+	if err != nil {
+		return files, err
+	}
+	draftPhotoIDs, err := pgx.CollectRows(draftRows, pgx.RowTo[string])
+	if err != nil {
+		return files, err
+	}
+	files.photoIDs = append(files.photoIDs, draftPhotoIDs...)
 	if err := resetPets(ctx, tx, owners); err != nil {
 		return files, err
 	}
@@ -337,9 +358,12 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		args []any
 	}{
 		{`delete from entries where user_id::text = any($1)`, []any{owners}},
+		{`delete from entry_drafts where user_id::text = any($1)`, []any{owners}},
 		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
-		// 일정과 기념일 알림, 연결 소식은 보낸 사람이 없어서 새 상대와 이어진 뒤에도 종 목록에 보인다. 지금 상대와의 것이니 같이 지운다.
-		{`delete from inbox_items where user_id::text = any($1) and kind = any($2)`, []any{owners, []string{core.PushReminder, core.PushAnniversary, core.PushCouple}}},
+		// 마지막으로 찌른 것은 사람에 붙어 있어서, 남기면 새 상대가 자기를 찌른 것으로 본다.
+		{`delete from pokes where from_user_id::text = any($1)`, []any{owners}},
+		// 일정 알림이나 연결 소식처럼 보낸 사람이 없는 것은 새 상대와 이어진 뒤에도 종 목록에 보인다. 운영자가 준 것만 남기고 같이 지운다.
+		{`delete from inbox_items where user_id::text = any($1) and from_user_id is null and kind <> $2`, []any{owners, core.PushGrant}},
 		// 이어지기 전에 만들어 둔 링크가 남아 있으면 초대 화면이 예전 상대와 사귄 날을 채운다.
 		{`delete from invites where inviter_id::text = any($1) and used_at is null`, []any{owners}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},

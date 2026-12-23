@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -39,6 +40,11 @@ func (j job) run(ctx context.Context) {
 	}
 }
 
+// purgeDue는 끊을 때가 된 연결을 끊고 지울 때가 된 계정을 지운다. 한 커플이 둘 다 걸려 있으면 서로의 행을 기다리다 막혀서 차례로 한다.
+func (a *Service) purgeDue(ctx context.Context) error {
+	return errors.Join(a.Account.CutDueLinks(ctx), a.Account.PurgeLeftAccounts(ctx))
+}
+
 func (a *Service) jobs() []job {
 	return []job{
 		{"reminders", schedule.ReminderTick, a.Schedule.SendDueReminders},
@@ -49,7 +55,8 @@ func (a *Service) jobs() []job {
 		{"찾아가기 지역 채우기", geo.TripRegionFillTick, a.Geo.FillTripRegions},
 		{"공휴일 받기", schedule.HolidayRefreshTick, a.Schedule.RefreshHolidays},
 		{"탈퇴 전 알림", accountPurgeTick, a.Account.WarnLeaving},
-		{"purge", accountPurgeTick, a.Account.PurgeLeftAccounts},
+		{"연결 끊기 전 알림", accountPurgeTick, a.Account.WarnUnlinking},
+		{"purge", accountPurgeTick, a.purgeDue},
 		{"prune active days", accountPurgeTick, a.PruneActiveDays},
 		{"prune refresh tokens", accountPurgeTick, a.Account.PruneRefreshTokens},
 		{"draft photo expire", mediaSweepTick, a.Diary.ExpireDraftPhotos},

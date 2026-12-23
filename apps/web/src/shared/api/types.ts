@@ -7,7 +7,7 @@ export interface IUser {
   color: string | null;
   /** 탈퇴를 신청했으면 계정과 기록이 완전히 지워지는 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   leavingOn?: string | null;
-  /** 상대가 탈퇴하거나 운영자가 연결을 끊어서 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
+  /** 상대가 탈퇴하거나 둘 중 한 사람이나 운영자가 연결을 끊어서 함께 쓴 기록이 지워진 날(YYYY-MM-DD). 예전 서버는 보내지 않는다 */
   partnerLeftOn?: string | null;
   /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
   birthday?: string | null;
@@ -33,6 +33,15 @@ export interface ICouple {
   justLinked?: boolean;
   /** 내가 끄적끄적을 한 번이라도 남겼는지 */
   hasWritten?: boolean;
+  /** 신청해 둔 연결 끊기. 신청하지 않았거나 예전 서버면 없다 */
+  unlink?: IUnlink;
+}
+
+export interface IUnlink {
+  /** 상대가 동의하지 않아도 연결이 끊기고 둘의 기록이 지워지는 날(YYYY-MM-DD) */
+  on: string;
+  /** 내가 신청했는지. 신청한 사람은 취소하고 상대는 동의할 수 있다 */
+  mine: boolean;
 }
 
 export interface IMe {

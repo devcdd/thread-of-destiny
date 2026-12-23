@@ -67,6 +67,7 @@ func newServices(c *core.App) *Service {
 		KakaoAPIBase:       "https://kapi.kakao.com",
 		KakaoNativeLimiter: ratelimit.New(60, time.Minute),
 		EmailSignInLimiter: ratelimit.New(10, 10*time.Minute),
+		UnlinkLimiter:      ratelimit.New(5, time.Hour),
 		Decide:             dec,
 		Geo:                g,
 		Media:              m,

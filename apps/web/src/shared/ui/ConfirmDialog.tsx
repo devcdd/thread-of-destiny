@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { ConfirmPrompt, type TConfirmTone } from "./ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -14,6 +14,7 @@ export const ConfirmDialog = ({
   workingLabel = confirmLabel,
   cancelLabel,
   tone = "danger",
+  children,
   onConfirm,
   onCancel,
   onClose,
@@ -25,6 +26,8 @@ export const ConfirmDialog = ({
   workingLabel?: string;
   cancelLabel?: string;
   tone?: TConfirmTone;
+  /** description 아래에 더 보여 줄 것. 무엇이 지워지는지 목록으로 적을 때 쓴다 */
+  children?: ReactNode;
   /** 실패하면 창을 닫지 않고 그 이유를 보여 준다 */
   onConfirm: () => Promise<void> | void;
   /** 취소 버튼이 창을 닫는 것 말고 다른 일을 할 때 준다. 바깥을 누르거나 Esc를 누르면 onClose만 부른다 */
@@ -57,6 +60,8 @@ export const ConfirmDialog = ({
       onConfirm={confirm}
       onCancel={onCancel}
       onClose={onClose}
-    />
+    >
+      {children}
+    </ConfirmPrompt>
   );
 };

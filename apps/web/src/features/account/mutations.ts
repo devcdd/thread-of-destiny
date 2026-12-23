@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { clearMyLocation, deleteAvatar, restoreAccount, setMyLocation, setPushMuted, setQuietMode, updateBirthday, updateMe, updateStartedOn, uploadAvatar } from "./api";
+import { agreeUnlink, cancelUnlink, clearMyLocation, deleteAvatar, requestUnlink, restoreAccount, setMyLocation, setPushMuted, setQuietMode, updateBirthday, updateMe, updateStartedOn, uploadAvatar } from "./api";
 import { type IMe, type IPlace, type TPushKind } from "@/shared/api/types";
 import { queryKeys } from "@/shared/api/queryClient";
 import { avatarUploadBody } from "./resizeAvatar";
@@ -69,6 +69,18 @@ const useOptimisticMeMutation = <TVars>(mutationFn: (vars: TVars) => Promise<unk
 export const useSetPushMutedMutation = () => useOptimisticMeMutation((muted: TPushKind[]) => setPushMuted(muted), (me, pushMuted) => ({ ...me, pushMuted }));
 
 export const useSetQuietModeMutation = () => useOptimisticMeMutation((on: boolean) => setQuietMode(on), (me, quietMode) => ({ ...me, quietMode }));
+
+/** 상대가 그새 취소하거나 신청해서 실패했을 때도 화면이 지금 상태를 따라가게 내 정보를 다시 받는다 */
+const useUnlinkMutation = (mutationFn: () => Promise<void>) => {
+  const client = useQueryClient();
+  return useMutation({ mutationFn, onSettled: () => reloadMe(client) });
+};
+
+export const useRequestUnlinkMutation = () => useUnlinkMutation(requestUnlink);
+
+export const useCancelUnlinkMutation = () => useUnlinkMutation(cancelUnlink);
+
+export const useAgreeUnlinkMutation = () => useUnlinkMutation(agreeUnlink);
 
 /** 내 정보를 다시 받아 탈퇴 안내 화면이 사라질 때까지 끝나지 않는다 */
 export const useRestoreAccountMutation = () => {

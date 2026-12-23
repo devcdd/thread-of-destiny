@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getChanges, openChangesStream, type IChanges } from "./changesApi";
 import { type ILiveLocation, type IMapState } from "@/features/map/api";
+import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
 
 // 스트림이 붙지 않은 동안 서버의 변경 번호(server/internal/core/changes.go)를 이 간격으로 묻는다. 창이 가려지면 쿼리가 알아서 멈춘다.
@@ -167,10 +168,14 @@ export const ChangeWatcher = () => {
     [client],
   );
 
-  const { data } = useQuery({ queryKey: queryKeys.changes, queryFn: getChanges, enabled: !isLive, refetchInterval: CHANGES_MS, staleTime: 0 });
+  const { data, error } = useQuery({ queryKey: queryKeys.changes, queryFn: getChanges, enabled: !isLive, refetchInterval: CHANGES_MS, staleTime: 0 });
   useEffect(() => {
     if (data) apply(data);
   }, [data, apply]);
+  // 스트림이 붙어 있지 않은 사이 상대와 연결이 끊기면 번호를 더 받지 못한다. 내 정보를 다시 받아 초대 화면으로 넘어가게 한다.
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 403) void client.invalidateQueries({ queryKey: queryKeys.me });
+  }, [error, client]);
 
   useEffect(() => {
     let stop: (() => void) | undefined;

@@ -22,6 +22,8 @@ type Service struct {
 	KakaoNativeLimiter *ratelimit.Limiter
 	// 이메일마다 로그인 시도 수를 센다.
 	EmailSignInLimiter *ratelimit.Limiter
+	// 신청하고 취소하기를 되풀이하면 그때마다 상대에게 알림이 가서 사람마다 센다.
+	UnlinkLimiter *ratelimit.Limiter
 	// 사귄 날과 생일을 바꾼 것
 	dateEdits core.Batcher[dateEdit]
 	Decide    *decide.Service

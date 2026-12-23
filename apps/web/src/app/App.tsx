@@ -76,7 +76,7 @@ import {
 } from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
-import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
+import { rememberLiveShareAllowed, useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
@@ -265,6 +265,17 @@ const AppBody = () => {
       .catch(reason => setJoinError({ message: errorText(reason), inviterName }));
   }, [pendingCode]);
 
+  // 연결이 끊긴 순간이나 끊긴 뒤 처음 열었을 때, 예전 상대와 쓰던 것이 새 상대와 이어진 뒤에 나오지 않게 이 기기에서도 비운다.
+  const hasLostPartner = Boolean(me && !me.couple && me.user.partnerLeftOn);
+  useEffect(() => {
+    if (!hasLostPartner) return;
+    clearAllDrafts();
+    rememberLiveShareAllowed(false);
+    queryClient.removeQueries({ type: "inactive" });
+    // 새 상대와 이어졌을 때 예전 질문이나 설정 화면이 아니라 끄적끄적에서 시작하게 한다.
+    if (!["invite", "policy", "admin", "kakao-callback"].includes(route.name)) navigate("/", { replace: true });
+  }, [hasLostPartner]);
+
   const clearJoinError = useCallback(() => setJoinError(undefined), []);
 
   // 초대를 받기로 했으면 초대 화면을 떠나 닉네임 설정과 연결 순서로 넘어간다.
@@ -422,7 +433,7 @@ const AppBody = () => {
     if (route.name === "invite") {
       return <InviteLanding me={current} providers={providers} onConfirm={continueJoin} onSignedIn={handleSignedIn} />;
     }
-    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} hasPartner={Boolean(partner && couple)} onSignOut={handleSignOut} />;
+    if (user.leavingOn) return <LeavingScreen user={user} leavingOn={user.leavingOn} hasPartner={Boolean(partner && couple)} unlinkOn={couple?.unlink?.on} onSignOut={handleSignOut} />;
     if (!user.nickname.trim()) return <NicknameSetup onSignOut={handleSignOut} onDeleteAccount={handleDeleteAccount} />;
     if (!partner || !couple) {
       if (pendingCode) return <main className="grid min-h-dvh place-items-center text-muted">연결하는 중</main>;
@@ -460,6 +471,7 @@ const AppBody = () => {
             startedOn={couple.startedOn}
             today={current.today}
             partner={partner}
+            unlink={couple.unlink}
             location={current.location?.label}
             partnerLocation={current.partnerLocation?.label}
             hasMap={HAS_KAKAO_MAP && Boolean(current.location ?? current.partnerLocation)}

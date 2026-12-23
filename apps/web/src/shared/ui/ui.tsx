@@ -320,6 +320,7 @@ export const ConfirmPrompt = ({
   tone = "danger",
   isWorking = false,
   error,
+  children,
   onConfirm,
   onCancel,
   onClose,
@@ -331,6 +332,7 @@ export const ConfirmPrompt = ({
   tone?: TConfirmTone;
   isWorking?: boolean;
   error?: string;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel?: () => void;
   onClose: () => void;
@@ -338,6 +340,7 @@ export const ConfirmPrompt = ({
   <Modal label={title} onClose={onClose}>
     <h2 className="text-[1.1rem] font-bold">{title}</h2>
     <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
+    {children}
     {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
     <div className="mt-4 flex justify-end gap-1">
       <Button variant="ghost" disabled={isWorking && onCancel !== undefined} onClick={onCancel ?? onClose}>

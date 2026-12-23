@@ -508,6 +508,7 @@ func (a *Service) HandleAdminUnlink(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	a.Account.RemoveCoupleFiles(files)
+	a.Changes.Bump(coupleID, "", a.Now(), core.AreaMe)
 	for _, id := range members {
 		a.LogAdminAction(r, "unlink", id, "")
 	}
