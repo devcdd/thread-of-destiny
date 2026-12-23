@@ -14,6 +14,7 @@ import { NotificationRow, QuietModeRow } from "./NotificationRow";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { lastLoginMethod, type TLoginMethod } from "@/features/auth/loginMethod";
 import { hasAnyDraft } from "@/shared/lib/drafts";
 import { copyText } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
@@ -80,6 +81,8 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     <div className="rounded-3xl border border-line bg-card px-5">{children}</div>
   </section>
 );
+
+const LOGIN_METHOD_NAMES: Record<TLoginMethod, string> = { apple: "Apple", kakao: "카카오", email: "이메일" };
 
 const WEB_VERSION = import.meta.env.VITE_APP_VERSION as string | undefined;
 
@@ -239,6 +242,8 @@ export const SettingsPage = ({
   const fileRef = useRef<HTMLInputElement>(null);
   // 창을 열 때 한 번 본다. 이 기기의 초안을 모두 지우는 동작은 그대로 두고 미리 알리기만 한다.
   const [signOutDrafts, setSignOutDrafts] = useState<boolean>();
+  // 이 값을 남기기 전에 로그인한 기기에는 없다.
+  const [loginMethod] = useState(lastLoginMethod.get);
   const [isRemovingPhoto, setIsRemovingPhoto] = useState(false);
 
   const save = (change: TProfileChange, done: string, onSettled?: () => void) =>
@@ -498,9 +503,10 @@ export const SettingsPage = ({
         <button
           type="button"
           onClick={() => setSignOutDrafts(hasAnyDraft())}
-          className="flex min-h-14 w-full items-center border-b border-line py-4 text-left text-[0.9rem] active:opacity-60"
+          className="flex min-h-14 w-full flex-col items-start justify-center gap-0.5 border-b border-line py-4 text-left active:opacity-60"
         >
-          로그아웃
+          <span className="text-[0.9rem]">로그아웃</span>
+          {loginMethod && <span className="text-[0.8rem] text-muted">지금은 {LOGIN_METHOD_NAMES[loginMethod]}로 로그인했어요.</span>}
         </button>
         <div className="py-4">
           {isConfirmingDelete ? (
@@ -538,7 +544,11 @@ export const SettingsPage = ({
       {signOutDrafts !== undefined && (
         <ConfirmDialog
           title="로그아웃할까요?"
-          description={signOutDrafts ? "이 기기에 쓰다 만 글이 있어요. 로그아웃하면 지워져요." : "다시 들어올 때는 지금과 같은 로그인 방법을 써 주세요."}
+          description={`${signOutDrafts ? "이 기기에 쓰다 만 글이 있어요. 로그아웃하면 지워져요. " : ""}${
+            loginMethod
+              ? `다시 들어올 때도 ${LOGIN_METHOD_NAMES[loginMethod]}로 로그인해 주세요. 다른 방법으로 들어오면 새 계정이 만들어져요.`
+              : "다시 들어올 때는 지금과 같은 로그인 방법을 써 주세요."
+          }`}
           confirmLabel="로그아웃"
           workingLabel="로그아웃하는 중"
           tone="neutral"
