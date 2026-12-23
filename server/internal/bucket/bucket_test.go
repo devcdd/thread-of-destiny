@@ -135,6 +135,37 @@ func TestBucketFoodTakesNextNumber(t *testing.T) {
 	}
 }
 
+func TestBucketFoodCategories(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	category := func(u core.User, name string) (id string) {
+		t.Helper()
+		if err := a.DB.QueryRow(ctx, `insert into food_categories (couple_id, name) values ($1, $2) returning id::text`, u.CoupleID, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	late, notMine := category(me, "야식"), category(stranger, "혼밥")
+
+	bucketRequest(t, a, me, http.MethodPost, "", `{"title":"치맥하기","categories":["eat"],"foodName":"치킨","foodCategories":["`+late+`","western","korean","`+notMine+`","없는 것"]}`)
+	if foods := listedFoods(t, a, partner); len(foods) != 1 || !slices.Equal(foods[0].Categories, []string{"korean", "western", late}) {
+		t.Fatalf("고른 카테고리를 단 채로 먹도감에 들어가야 한다: %+v", foods)
+	}
+	// 이미 있는 음식의 카테고리는 바꾸지 않는다.
+	bucketRequest(t, a, me, http.MethodPost, "", `{"title":"치킨 또 먹기","categories":["eat"],"foodName":"치킨","foodCategories":["dessert"]}`)
+	if foods := listedFoods(t, a, partner); len(foods) != 1 || slices.Contains(foods[0].Categories, "dessert") {
+		t.Fatalf("있던 음식의 카테고리는 그대로여야 한다: %+v", foods)
+	}
+
+	_, plain := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"포장마차 가기","categories":["eat"]}`)
+	bucketRequest(t, a, me, http.MethodPut, plain.ID, `{"title":"포장마차 가기","categories":["eat"],"foodName":"어묵","foodCategories":["korean"]}`)
+	if foods := listedFoods(t, a, me); len(foods) != 2 || !slices.Equal(foods[1].Categories, []string{"korean"}) {
+		t.Fatalf("고칠 때 담는 음식에도 카테고리를 달아야 한다: %+v", foods)
+	}
+}
+
 func TestBucketShowsFoodEaten(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

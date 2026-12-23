@@ -1,4 +1,5 @@
 import type { IPhoto } from "@/features/diary/api";
+import type { TFoodCategory } from "@/features/foods/api";
 import type { IPlace } from "@/shared/api/types";
 import { request } from "@/shared/api/client";
 
@@ -55,7 +56,7 @@ export interface IBucketItem {
 export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket");
 
 /**
- * foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담고 그 음식과 잇는다.
+ * foodName을 같이 보내면 먹도감에도 아직 안 먹은 음식으로 담고 그 음식과 잇는다. foodCategories는 새로 담는 음식에 달 카테고리다.
  * 그때 foodAdded가 오고, 먹도감에 이미 있는 음식이면 false다. 그 음식이 다른 버킷리스트와 이어져 있으면 food가 비어 온다.
  * place를 같이 보내면 그 자리의 깃발과 잇고, 깃발이 없으면 꽂아서 잇는다. 깃발이 꽉 차서 못 꽂으면 409가 온다.
  * foodName과 place를 같이 보내면 그 자리가 음식의 먹으러 갈 곳으로도 들어간다. 이미 장소가 있는 음식은 그대로다
@@ -63,7 +64,7 @@ export const listBucket = () => request<{ items: IBucketItem[] }>("/api/bucket")
 /** foodAdded는 foodName을 보냈을 때만 온다. 먹도감에 새로 담았으면 true, 있던 음식이면 false다 */
 export type TBucketSaved = IBucketItem & { foodAdded?: boolean };
 
-export const createBucket = (input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace }) =>
+export const createBucket = (input: { title: string; categories: TBucketCategory[]; foodName?: string; foodCategories?: TFoodCategory[]; place?: IPlace }) =>
   request<TBucketSaved>("/api/bucket", { method: "POST", body: JSON.stringify(input) });
 
 /**
@@ -74,7 +75,16 @@ export const createBucket = (input: { title: string; categories: TBucketCategory
  */
 export const updateBucket = (
   id: string,
-  input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace | null; memo?: string; doneOn?: string; baseUpdatedAt?: string },
+  input: {
+    title: string;
+    categories: TBucketCategory[];
+    foodName?: string;
+    foodCategories?: TFoodCategory[];
+    place?: IPlace | null;
+    memo?: string;
+    doneOn?: string;
+    baseUpdatedAt?: string;
+  },
 ) =>
   request<TBucketSaved>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
 

@@ -9,11 +9,14 @@ import { Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
  * 팝업이 짧아서 드롭다운으로 띄우면 목록이 세 줄에서 잘린다
  */
 export const FoodCategoryRow = ({
+  title = "카테고리",
   options,
   value,
   onChange,
   onAdd,
 }: {
+  /** 버킷리스트 폼처럼 다른 카테고리와 같이 있으면 무엇의 카테고리인지 적는다 */
+  title?: string;
   options: IFoodCategoryOption[];
   value: TFoodCategory[];
   onChange: (next: TFoodCategory[]) => void;
@@ -32,7 +35,7 @@ export const FoodCategoryRow = ({
         onClick={() => setIsOpen(open => !open)}
         className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-2 text-left active:opacity-60"
       >
-        <span className="shrink-0">카테고리</span>
+        <span className="shrink-0">{title}</span>
         <span className={cx("min-w-0 flex-1 text-right leading-snug break-keep", picked.length === 0 && "text-muted")}>
           {picked.length > 0 ? picked.map(({ label }) => label).join(", ") : "여러 개 골라도 돼요"}
         </span>
@@ -41,7 +44,7 @@ export const FoodCategoryRow = ({
         </span>
       </button>
       {isOpen && (
-        <div id={panelId} role="group" aria-label="카테고리" className="flex flex-wrap gap-x-1.5 gap-y-3 px-4 pt-1 pb-4">
+        <div id={panelId} role="group" aria-label={title} className="flex flex-wrap gap-x-1.5 gap-y-3 px-4 pt-1 pb-4">
           {options.map(({ id, label }) => {
             const isOn = value.includes(id);
             return (

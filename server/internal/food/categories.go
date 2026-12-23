@@ -38,9 +38,14 @@ type Category struct {
 	Name string `json:"name"`
 }
 
-// pickCategories는 화면이 보낸 sent 가운데 그 커플이 직접 추가한 카테고리만 추가한 순서대로 고르는 SQL이다. couple과 sent에는 $1 같은 자리를 넘긴다.
+// FixedCategories는 화면이 보낸 sent 가운데 늘 있는 카테고리만 FoodCategories 순서로 고른다. sent가 nil이어도 빈 배열을 준다.
+func FixedCategories(sent []string) []string {
+	return slices.DeleteFunc(slices.Clone(FoodCategories), func(c string) bool { return !slices.Contains(sent, c) })
+}
+
+// PickCategories는 화면이 보낸 sent 가운데 그 커플이 직접 추가한 카테고리만 추가한 순서대로 고르는 SQL이다. couple과 sent에는 $1 같은 자리를 넘긴다.
 // 음식을 고치는 사이 상대가 지운 카테고리는 조용히 빠진다. 음식을 다 쓸 때까지 줄을 잠가서, 지우기와 겹쳐도 지운 id가 음식에 남지 않는다.
-func pickCategories(couple, sent string) string {
+func PickCategories(couple, sent string) string {
 	return `array(select c.id from food_categories c where c.couple_id = ` + couple + ` and c.id::text = any(` + sent + `::text[]) order by c.created_at, c.id for key share)`
 }
 

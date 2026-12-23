@@ -108,6 +108,8 @@ type bucketInput struct {
 	Categories []string `json:"categories"`
 	// 있으면 이 이름의 음식을 먹도감에도 담고 잇는다. categories에 eat이 있어야 한다. 이미 음식과 이은 버킷리스트를 고칠 때는 보지 않는다.
 	FoodName *string `json:"foodName"`
+	// foodName으로 먹도감에 새로 담는 음식의 카테고리. 이미 있는 음식이면 보지 않는다.
+	FoodCategories []string `json:"foodCategories"`
 	// 장소 검색에서 고른 곳. 안 보내면 붙여 둔 위치를 그대로 두고, null이면 뗀다. 붙이려면 categories에 go가 있어야 한다.
 	Place json.RawMessage `json:"place"`
 	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
@@ -214,17 +216,19 @@ type bucketSaved struct {
 
 // bucketFoodID는 name인 음식을 먹도감에 아직 안 먹은 음식으로 담고 그 id를 준다.
 // 이미 있는 음식이면 담지 않고, 다른 버킷리스트와 잇지 않은 음식일 때만 id를 준다.
+// categories는 새로 담는 음식에만 단다.
 // place는 버킷리스트의 갈 곳이다. 새로 담는 음식과 장소가 없던 음식에 먹으러 갈 곳으로 넣고, 이미 장소가 있는 음식은 그대로 둔다.
-func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string, place *core.PickedPlace) (id *string, added bool, err error) {
+func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string, categories []string, place *core.PickedPlace) (id *string, added bool, err error) {
 	var found string
 	// 이미 있는 이름이면 도감 번호를 올리지 않는다. 올리면 넣지도 않은 번호가 빈다.
 	err = tx.QueryRow(ctx, `with numbered as (
 			update couples set food_no = food_no + 1
 			where id = $1 and not exists (select 1 from food_items where couple_id = $1 and lower(replace(name, ' ', '')) = lower(replace($3, ' ', '')))
 			returning food_no)
-		insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng, no)
-		select $1, $2, $3, $4, $5, $6::double precision, $7::double precision, food_no from numbered
-		on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing returning id::text`, append([]any{u.CoupleID, u.ID, name}, place.Args()...)...).Scan(&found)
+		insert into food_items (couple_id, author_id, name, categories, custom_categories, place_label, place_address, place_lat, place_lng, no)
+		select $1, $2, $3, $4::text[], `+food.PickCategories("$1", "$5")+`, $6, $7, $8::double precision, $9::double precision, food_no from numbered
+		on conflict (couple_id, lower(replace(name, ' ', ''))) do nothing returning id::text`,
+		append([]any{u.CoupleID, u.ID, name, food.FixedCategories(categories), categories}, place.Args()...)...).Scan(&found)
 	if err == nil {
 		return &found, true, nil
 	}
@@ -305,7 +309,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 		foodAdded      *bool
 	)
 	if in.FoodName != nil {
-		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, in.place)
+		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, in.FoodCategories, in.place)
 		if err != nil {
 			return err
 		}
@@ -374,7 +378,7 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 				return err
 			}
 		}
-		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, place)
+		id, added, err := bucketFoodID(ctx, tx, u, *in.FoodName, in.FoodCategories, place)
 		if err != nil {
 			return err
 		}

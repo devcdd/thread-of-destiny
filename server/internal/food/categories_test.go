@@ -132,7 +132,7 @@ func TestDeleteCategoryWaitsForFoodBeingSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, custom_categories) values ($1, $2, '와인', `+pickCategories("$1", "$3")+`)`,
+	if _, err := tx.Exec(ctx, `insert into food_items (couple_id, author_id, name, custom_categories) values ($1, $2, '와인', `+PickCategories("$1", "$3")+`)`,
 		super.CoupleID, super.ID, []string{alcohol.ID}); err != nil {
 		t.Fatal(err)
 	}

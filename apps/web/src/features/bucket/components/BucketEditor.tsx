@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { type IBucketItem, type IBucketPlace, type TBucketCategory } from "@/features/bucket/api";
+import { type TFoodCategory } from "@/features/foods/api";
 import { type IPlace } from "@/shared/api/types";
 import { BUCKET_CATEGORIES, bucketKeptText, doneByLabel, toggleCategory } from "@/features/bucket/bucket";
 import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods";
@@ -16,7 +17,7 @@ import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { useDeleteBucketMutation, useDeleteBucketPhotoMutation, useSaveBucketMutation, useUploadBucketPhotoMutation } from "@/features/bucket/mutations";
 import { useBucket } from "@/features/bucket/queries";
 import { useShowFlagMutation } from "@/features/map/mutations";
-import { useFoods } from "@/features/foods/queries";
+import { useFoodCategoryOptions, useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -28,6 +29,7 @@ import { PlaceField } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
 import { useToast } from "@/shared/ui/Toast";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { FoodCategoryRow } from "@/features/foods/components/FoodCategoryRow";
 import { Button, cx, DateInput, Modal, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketMemoField } from "./BucketMemoField";
@@ -104,6 +106,8 @@ export const BucketEditor = ({
   const offersFood = canAddFood && !item?.food && categories.includes("eat");
   const addsFood = wantsFood && offersFood;
   const [foodName, setFoodName] = useState("");
+  const [foodCategories, setFoodCategories] = useState<TFoodCategory[]>([]);
+  const foodCategoryOptions = useFoodCategoryOptions();
   const foods = useFoods().data?.items ?? [];
   const knownFood = addsFood && foodNameKey(foodName) !== "" ? foods.find(food => foodNameKey(food.name) === foodNameKey(foodName)) : undefined;
   const similarFoods = addsFood && !knownFood ? suggestFoods(foods, foodName, undefined, 3) : [];
@@ -115,6 +119,7 @@ export const BucketEditor = ({
     pendingPlace.isWritten ||
     wantsFood ||
     foodName !== "" ||
+    foodCategories.length > 0 ||
     memo !== initial.memo ||
     doneOn !== initial.doneOn ||
     picked !== undefined ||
@@ -159,7 +164,7 @@ export const BucketEditor = ({
       haptic("warning");
       return;
     }
-    const input = { title: title.trim(), categories, ...(addsFood && { foodName: cleanFoodName(foodName) }) };
+    const input = { title: title.trim(), categories, ...(addsFood && { foodName: cleanFoodName(foodName), foodCategories }) };
     try {
       const saved = await saveMutation.mutateAsync(
         item
@@ -293,29 +298,36 @@ export const BucketEditor = ({
               먹도감에 추가
             </label>
             {addsFood && (
-              <label className="flex flex-col gap-1.5">
-                <span className="sr-only">먹도감에 추가할 음식 이름</span>
-                <input
-                  autoFocus
-                  value={foodName}
-                  maxLength={FOOD_NAME_MAX}
-                  enterKeyHint="next"
-                  onKeyDown={focusNextOnEnter}
-                  placeholder="음식 이름. 예: 소금빵"
-                  onChange={event => setFoodName(event.target.value)}
-                  className={cx(FIELD, "h-12")}
-                />
-                <span className={cx("text-[0.8rem] break-keep", knownFood ? "text-thread" : "text-muted")}>
-                  {knownFood?.bucket
-                    ? "이미 다른 버킷리스트와 이은 음식이라 버킷리스트에만 담아요."
-                    : knownFood
-                      ? "이미 먹도감에 있는 음식이라 새로 추가하지 않고 그 음식과 이어요."
-                      : similarFoods.length > 0
-                        ? `먹도감에 비슷한 음식이 있어요: ${similarFoods.map(food => food.name).join(", ")}`
-                        : "먹도감에 먹을 음식으로 추가하고 이 버킷리스트와 이어요."}
-                  {sharesPlace && " 갈 곳은 이 음식의 먹으러 갈 곳으로도 넣어요."}
-                </span>
-              </label>
+              <>
+                <label className="flex flex-col gap-1.5">
+                  <span className="sr-only">먹도감에 추가할 음식 이름</span>
+                  <input
+                    autoFocus
+                    value={foodName}
+                    maxLength={FOOD_NAME_MAX}
+                    enterKeyHint="next"
+                    onKeyDown={focusNextOnEnter}
+                    placeholder="음식 이름. 예: 소금빵"
+                    onChange={event => setFoodName(event.target.value)}
+                    className={cx(FIELD, "h-12")}
+                  />
+                  <span className="text-[0.8rem] break-keep text-muted">
+                    {knownFood?.bucket
+                      ? "이미 다른 버킷리스트와 이은 음식이라 버킷리스트에만 담아요."
+                      : knownFood
+                        ? "이미 먹도감에 있는 음식이라 새로 추가하지 않고 그 음식과 이어요."
+                        : similarFoods.length > 0
+                          ? `먹도감에 비슷한 음식이 있어요: ${similarFoods.map(food => food.name).join(", ")}`
+                          : "먹도감에 먹을 음식으로 추가하고 이 버킷리스트와 이어요."}
+                    {sharesPlace && " 갈 곳은 이 음식의 먹으러 갈 곳으로도 넣어요."}
+                  </span>
+                </label>
+                {!knownFood && (
+                  <FormCard>
+                    <FoodCategoryRow title="음식 카테고리" options={foodCategoryOptions} value={foodCategories} onChange={setFoodCategories} />
+                  </FormCard>
+                )}
+              </>
             )}
           </div>
         )}

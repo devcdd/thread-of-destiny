@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -135,7 +134,7 @@ type cleanFood struct {
 	eatenOn   *core.Day
 	eatenDays []core.Day
 	daysSent  bool
-	// 화면이 보낸 그대로다. nil이면 보내지 않은 것이다. 직접 추가한 카테고리는 저장할 때 pickCategories가 여기서 고른다.
+	// 화면이 보낸 그대로다. nil이면 보내지 않은 것이다. 직접 추가한 카테고리는 저장할 때 PickCategories가 여기서 고른다.
 	categories []string
 	// categories 가운데 늘 있는 카테고리
 	fixedCategories []string
@@ -164,7 +163,7 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	}
 	if body.Categories != nil {
 		in.categories = *body.Categories
-		in.fixedCategories = slices.DeleteFunc(slices.Clone(FoodCategories), func(c string) bool { return !slices.Contains(in.categories, c) })
+		in.fixedCategories = FixedCategories(in.categories)
 	}
 	if err == nil {
 		in.placeSent = len(body.Place) > 0
@@ -243,7 +242,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	var id string
 	err = tx.QueryRow(ctx, `with numbered as (update couples set food_no = food_no + 1 where id = $1 returning food_no)
 		insert into food_items (couple_id, author_id, name, memo, categories, custom_categories, place_label, place_address, place_lat, place_lng, no)
-		select $1, $2, $3, $4, coalesce($5::text[], '{}'), `+pickCategories("$1", "$6")+`, $7, $8, $9::double precision, $10::double precision, food_no from numbered returning id::text`,
+		select $1, $2, $3, $4, coalesce($5::text[], '{}'), `+PickCategories("$1", "$6")+`, $7, $8, $9::double precision, $10::double precision, food_no from numbered returning id::text`,
 		append([]any{u.CoupleID, u.ID, in.name, in.memo, in.fixedCategories, in.categories}, in.place.Args()...)...).Scan(&id)
 	if err != nil {
 		return foodError(err)
@@ -294,7 +293,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	_, err = tx.Exec(ctx, `update food_items f set name = $3, memo = $4, categories = coalesce($5::text[], f.categories),
-			custom_categories = case when $6::text[] is null then f.custom_categories else `+pickCategories("$2", "$6")+` end,
+			custom_categories = case when $6::text[] is null then f.custom_categories else `+PickCategories("$2", "$6")+` end,
 			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,
 			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end,
 			map_hidden = case when $7 then false else f.map_hidden end
