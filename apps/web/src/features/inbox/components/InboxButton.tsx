@@ -4,7 +4,8 @@ import { type IInboxItem } from "@/features/inbox/api";
 import { type TPushKind } from "@/shared/api/types";
 import { formatDateTime, formatRelativeTime } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
-import { openInboxItem } from "@/features/inbox/inboxToast";
+import { freshItems } from "@/features/inbox/freshItems";
+import { inboxItemKey, openInboxItem } from "@/features/inbox/inboxToast";
 import { useDeleteInboxItemMutation, useMarkInboxReadMutation, useRestoreInboxItemMutation } from "@/features/inbox/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useInbox } from "@/features/inbox/queries";
@@ -52,21 +53,22 @@ export const InboxButton = ({ className }: { className: string }) => {
   const restoreInboxItem = useRestoreInboxItemMutation();
   const [isOpen, setIsOpen] = useState(false);
   const [isPokeOpen, setIsPokeOpen] = useState(false);
-  // 열자마자 읽음으로 바꾸므로, 이번에 새로 온 줄을 표시하려고 연 순간의 안 읽은 줄을 따로 기억한다.
-  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set());
+  const [freshKeys, setFreshKeys] = useState<ReadonlySet<string>>(new Set());
   if (!partner) return null;
 
   const unread = inbox?.unread ?? 0;
   const markRead = () => markInboxRead.mutate();
   const open = () => {
-    setFreshIds(new Set(inbox?.items.filter(item => item.unread).map(item => item.id)));
+    setFreshKeys(freshItems.open(inbox?.items ?? []));
     setIsOpen(true);
     if (unread > 0) markRead();
   };
   // 목록을 보는 동안 새로 온 것도 닫을 때 읽은 것으로 둔다.
   const close = () => {
     setIsOpen(false);
-    if ((queryClient.getQueryData<TInbox>(queryKeys.inbox)?.unread ?? 0) > 0) markRead();
+    const latest = queryClient.getQueryData<TInbox>(queryKeys.inbox);
+    freshItems.close(latest?.items ?? []);
+    if ((latest?.unread ?? 0) > 0) markRead();
   };
   // 확인을 묻지 않고 바로 지우는 대신 잠깐 토스트를 눌러 되돌릴 수 있게 한다.
   const restore = (item: IInboxItem) =>
@@ -101,9 +103,10 @@ export const InboxButton = ({ className }: { className: string }) => {
                 <InboxRow
                   key={item.id}
                   item={item}
-                  isFresh={item.unread || freshIds.has(item.id)}
+                  isFresh={item.unread || freshKeys.has(inboxItemKey(item))}
                   onOpen={() => {
                     close();
+                    freshItems.visit(item);
                     openInboxItem(item, () => setIsPokeOpen(true));
                   }}
                   onDelete={() => remove(item)}
