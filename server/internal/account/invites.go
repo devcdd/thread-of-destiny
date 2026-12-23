@@ -16,7 +16,8 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-const inviteTTL = time.Hour
+// 받은 사람이 앱을 깔고 로그인하는 시간까지 여기에 들어간다.
+const inviteTTL = 24 * time.Hour
 
 // 헷갈리기 쉬운 0, O, 1, I, L을 뺀 글자. 소리 내어 불러 줘도 틀리지 않게 한다.
 const inviteAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -38,15 +39,18 @@ func normalizeInviteCode(code string) string { return strings.ToUpper(strings.Tr
 type inviteStatus string
 
 const (
-	inviteValid   inviteStatus = "valid"
-	inviteExpired inviteStatus = "expired"
-	inviteUsed    inviteStatus = "used"
+	inviteValid    inviteStatus = "valid"
+	inviteExpired  inviteStatus = "expired"
+	inviteUsed     inviteStatus = "used"
+	inviteReplaced inviteStatus = "replaced"
 )
 
-func inviteStatusOf(expiresAt time.Time, usedAt *time.Time, now time.Time) inviteStatus {
+func inviteStatusOf(expiresAt time.Time, usedAt, replacedAt *time.Time, now time.Time) inviteStatus {
 	switch {
 	case usedAt != nil:
 		return inviteUsed
+	case replacedAt != nil:
+		return inviteReplaced
 	case !now.Before(expiresAt):
 		return inviteExpired
 	}
@@ -61,7 +65,7 @@ type inviteResponse struct {
 	StartedOn string       `json:"startedOn,omitempty"`
 }
 
-// POST /api/invites — 상대가 없는 사람이 사귄 날을 골라 초대 코드를 만든다. 전에 만든 쓰지 않은 코드는 지운다.
+// POST /api/invites — 상대가 없는 사람이 사귄 날을 골라 초대 코드를 만든다. 전에 만든 쓰지 않은 코드는 못 쓰게 된다.
 func (a *Service) HandleCreateInvite(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -88,12 +92,15 @@ func (a *Service) HandleCreateInvite(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	expires := a.Now().Add(inviteTTL)
-	if _, err := a.DB.Exec(ctx, `delete from invites where inviter_id = $1 and used_at is null`, u.ID); err != nil {
-		return err
-	}
-	if _, err := a.DB.Exec(ctx, `insert into invites (code, inviter_id, expires_at, started_on) values ($1, $2, $3, $4)`,
-		code, u.ID, expires, startedOn); err != nil {
+	now := a.Now()
+	expires := now.Add(inviteTTL)
+	// replaced_at을 모르는 예전 서버로 되돌려도 못 쓰게 유효 시간도 같이 끝낸다.
+	if _, err := a.DB.Exec(ctx, `
+		with replaced as (
+			update invites set replaced_at = $5, expires_at = least(expires_at, $5) where inviter_id = $2 and used_at is null and replaced_at is null
+		)
+		insert into invites (code, inviter_id, expires_at, started_on) values ($1, $2, $3, $4)`,
+		code, u.ID, expires, startedOn, now); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusCreated, inviteResponse{
@@ -101,13 +108,14 @@ func (a *Service) HandleCreateInvite(w http.ResponseWriter, r *http.Request) err
 	})
 }
 
-// GET /api/invites/mine — 내가 만든 초대 중 아직 쓸 수 있는 것. 없으면 invite가 null이다.
-// 링크를 보낸 뒤 화면이 새로 불러와져도 같은 링크를 다시 보여 주려고 둔다. 새로 만들면 보낸 링크가 지워지기 때문이다.
+// GET /api/invites/mine — 내가 마지막으로 만든 쓰지 않은 초대. 없으면 invite가 null이다.
+// 링크를 보낸 뒤 화면이 새로 불러와져도 같은 링크를 다시 보여 주려고 둔다. 새로 만들면 보낸 링크를 못 쓰게 되기 때문이다.
+// 만료된 초대도 준다. 화면이 그때 고른 사귄 날을 채워 두고 새 링크를 만들게 한다.
 func (a *Service) HandleGetMyInvite(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var code string
-	err := a.DB.QueryRow(ctx, `select code from invites where inviter_id = $1 and used_at is null and expires_at > $2
-		order by expires_at desc limit 1`, core.CurrentUser(r).ID, a.Now()).Scan(&code)
+	err := a.DB.QueryRow(ctx, `select code from invites where inviter_id = $1 and used_at is null and replaced_at is null
+		order by created_at desc limit 1`, core.CurrentUser(r).ID).Scan(&code)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.WriteJSON(w, http.StatusOK, map[string]any{"invite": nil})
 	}
@@ -123,13 +131,13 @@ func (a *Service) HandleGetMyInvite(w http.ResponseWriter, r *http.Request) erro
 
 func (a *Service) loadInvite(ctx context.Context, code string) (inviteResponse, error) {
 	var (
-		res       inviteResponse
-		usedAt    *time.Time
-		id        string
-		startedOn *time.Time
+		res                inviteResponse
+		usedAt, replacedAt *time.Time
+		id                 string
+		startedOn          *time.Time
 	)
-	err := a.DB.QueryRow(ctx, `select code, inviter_id::text, expires_at, used_at, started_on from invites where code = $1`, normalizeInviteCode(code)).
-		Scan(&res.Code, &id, &res.ExpiresAt, &usedAt, &startedOn)
+	err := a.DB.QueryRow(ctx, `select code, inviter_id::text, expires_at, used_at, replaced_at, started_on from invites where code = $1`, normalizeInviteCode(code)).
+		Scan(&res.Code, &id, &res.ExpiresAt, &usedAt, &replacedAt, &startedOn)
 	if err != nil {
 		return res, err
 	}
@@ -139,7 +147,7 @@ func (a *Service) loadInvite(ctx context.Context, code string) (inviteResponse, 
 	if res.Inviter, err = a.GetUser(ctx, id); err != nil {
 		return res, err
 	}
-	res.Status = inviteStatusOf(res.ExpiresAt, usedAt, a.Now())
+	res.Status = inviteStatusOf(res.ExpiresAt, usedAt, replacedAt, a.Now())
 	return res, nil
 }
 
@@ -150,7 +158,7 @@ type publicInviter struct {
 	Color     *string `json:"color"`
 }
 
-// publicInvite는 GET /api/invites/{code}의 응답이다. 쓸 수 없는 초대(만료, 사용됨)는 status만 준다.
+// publicInvite는 GET /api/invites/{code}의 응답이다. 쓸 수 없는 초대(만료, 사용됨, 새 링크로 바뀜)는 status만 준다.
 type publicInvite struct {
 	Status    inviteStatus   `json:"status"`
 	Code      string         `json:"code,omitempty"`
@@ -215,22 +223,24 @@ func (a *Service) HandleAcceptInvite(w http.ResponseWriter, r *http.Request) err
 	defer tx.Rollback(ctx)
 
 	var (
-		inviterID string
-		expiresAt time.Time
-		usedAt    *time.Time
-		startedOn *time.Time
+		inviterID          string
+		expiresAt          time.Time
+		usedAt, replacedAt *time.Time
+		startedOn          *time.Time
 	)
 	// 같은 초대를 두 사람이 동시에 받아도 한 번만 쓰이게 잠근다.
-	err = tx.QueryRow(ctx, `select inviter_id::text, expires_at, used_at, started_on from invites where code = $1 for update`, normalizeInviteCode(r.PathValue("code"))).
-		Scan(&inviterID, &expiresAt, &usedAt, &startedOn)
+	err = tx.QueryRow(ctx, `select inviter_id::text, expires_at, used_at, replaced_at, started_on from invites where code = $1 for update`, normalizeInviteCode(r.PathValue("code"))).
+		Scan(&inviterID, &expiresAt, &usedAt, &replacedAt, &startedOn)
 	if err != nil {
 		return httpx.NotFound(err, "초대를 찾지 못했어요")
 	}
-	switch inviteStatusOf(expiresAt, usedAt, a.Now()) {
+	switch inviteStatusOf(expiresAt, usedAt, replacedAt, a.Now()) {
 	case inviteUsed:
 		return httpx.Error(http.StatusConflict, "이미 쓰인 초대예요. 새 초대를 받아 주세요")
+	case inviteReplaced:
+		return httpx.Error(http.StatusGone, "새 링크로 바뀐 초대예요. 가장 나중에 받은 링크를 열어 주세요")
 	case inviteExpired:
-		return httpx.Error(http.StatusGone, "초대가 만료됐어요. 1시간 안에 열어야 해요. 새 초대를 받아 주세요")
+		return httpx.Error(http.StatusGone, "초대가 만료됐어요. 하루 안에 받아야 해요. 새 초대를 받아 주세요")
 	}
 	if inviterID == u.ID {
 		return httpx.Error(http.StatusBadRequest, "내가 보낸 초대는 받을 수 없어요. 상대에게 보내 주세요")
@@ -318,7 +328,7 @@ func (a *Service) HandleInviteCard(w http.ResponseWriter, r *http.Request) error
 	code := normalizeInviteCode(r.URL.Query().Get("code"))
 	card := struct{ Title, Description, Image, URL string }{
 		Title:       "운명의 실에 초대받았어요",
-		Description: "같이 있지 않아도 우리는 연결되어 있어. 초대는 1시간 동안 열려 있어요.",
+		Description: "같이 있지 않아도 우리는 연결되어 있어. 초대는 하루 동안 열려 있어요.",
 		Image:       origin + "/og-image.png",
 		URL:         origin + "/invite?code=" + code,
 	}

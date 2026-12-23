@@ -1,7 +1,8 @@
 import type { IUser } from "@/shared/api/types";
 import { request } from "@/shared/api/client";
 
-export type TInviteStatus = "valid" | "expired" | "used";
+/** replaced는 초대한 사람이 새 링크를 만들어서 못 쓰게 된 초대다 */
+export type TInviteStatus = "valid" | "expired" | "used" | "replaced";
 
 /** 로그인 없이 여는 초대 조회의 초대한 사람. 공개 응답이라 id 같은 정보는 빠져 있다 */
 export interface IInviter {
@@ -24,11 +25,11 @@ export interface IInvite {
   startedOn?: string;
 }
 
-/** 전에 만든 쓰지 않은 초대는 서버가 지운다 */
+/** 전에 만든 쓰지 않은 초대는 못 쓰게 된다 */
 export const createInvite = (startedOn: string) =>
   request<IInvite>("/api/invites", { method: "POST", body: JSON.stringify({ startedOn }) });
 
-/** 내가 만든 초대 중 아직 쓸 수 있는 것. 없으면 null */
+/** 내가 마지막으로 만든 쓰지 않은 초대. 만료됐을 수 있고, 없으면 null이다 */
 export const getMyInvite = () => request<{ invite: IInvite | null }>("/api/invites/mine").then(({ invite }) => invite);
 
 /** 로그인 없이도 부른다. 로그인했으면 서버가 내가 만든 초대인지(mine) 알려 준다 */

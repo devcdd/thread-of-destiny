@@ -33,15 +33,18 @@ func TestNewInviteCode(t *testing.T) {
 
 func TestInviteStatusOf(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, core.KST)
-	if got := inviteStatusOf(now.Add(time.Minute), nil, now); got != inviteValid {
+	if got := inviteStatusOf(now.Add(time.Minute), nil, nil, now); got != inviteValid {
 		t.Fatalf("got %s", got)
 	}
-	if got := inviteStatusOf(now, nil, now); got != inviteExpired {
+	if got := inviteStatusOf(now, nil, nil, now); got != inviteExpired {
 		t.Fatalf("만료 시각이 되면 만료다: %s", got)
 	}
-	used := now.Add(-time.Minute)
-	if got := inviteStatusOf(now.Add(time.Hour), &used, now); got != inviteUsed {
+	before := now.Add(-time.Minute)
+	if got := inviteStatusOf(now.Add(time.Hour), &before, nil, now); got != inviteUsed {
 		t.Fatalf("got %s", got)
+	}
+	if got := inviteStatusOf(before, nil, &before, now); got != inviteReplaced {
+		t.Fatalf("새 링크로 바뀐 초대는 만료됐어도 바뀌었다고 알린다: %s", got)
 	}
 }
 
@@ -68,7 +71,7 @@ func TestPublicInviteOf(t *testing.T) {
 	if got := publicInviteOf(res, "u2"); got.Mine == nil || *got.Mine {
 		t.Fatal("남이 만든 초대면 mine이 false다")
 	}
-	for _, status := range []inviteStatus{inviteExpired, inviteUsed} {
+	for _, status := range []inviteStatus{inviteExpired, inviteUsed, inviteReplaced} {
 		res.Status = status
 		raw, _ := json.Marshal(publicInviteOf(res, "u1"))
 		if string(raw) != `{"status":"`+string(status)+`"}` {
@@ -111,6 +114,62 @@ func TestAcceptInviteTellsInviter(t *testing.T) {
 		t.Fatalf("쓴 초대 다시 받기 = %d, want 409", status)
 	}
 	wantInbox(t, a, inviter.ID, "바다님과 이어졌어요")
+}
+
+func myInvite(t *testing.T, a *Service, u core.User) *inviteResponse {
+	t.Helper()
+	var res struct{ Invite *inviteResponse }
+	rec := call(a.HandleGetMyInvite, u, http.MethodGet, "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("내 초대 = %d %s", rec.Code, rec.Body)
+	}
+	return res.Invite
+}
+
+// 링크를 새로 만들면 앞의 링크를 연 사람에게 바뀌었다고 알리고, 만료된 뒤에도 고른 사귄 날은 남는다.
+func TestReplacedAndExpiredInvite(t *testing.T) {
+	a := newDBApp(t)
+	inviter, invitee := newTestUser(t, a), newTestUser(t, a)
+	first := invite(t, a, inviter, "2026-01-01")
+	if left := time.Until(myInvite(t, a, inviter).ExpiresAt); left < 23*time.Hour || left > 24*time.Hour {
+		t.Fatalf("남은 시간 = %s, want 하루", left)
+	}
+	second := invite(t, a, inviter, "2026-02-02")
+
+	if rec := call(a.HandleGetInvite, core.User{}, http.MethodGet, "", "code", first); strings.TrimSpace(rec.Body.String()) != `{"status":"replaced"}` {
+		t.Fatalf("바뀐 링크 = %s", rec.Body)
+	}
+	if status := accept(a, invitee, first); status != http.StatusGone {
+		t.Fatalf("바뀐 링크로 받기 = %d, want 410", status)
+	}
+	if got := myInvite(t, a, inviter); got == nil || got.Code != second {
+		t.Fatalf("내 초대 = %+v, want %s", got, second)
+	}
+
+	mustExec(t, a, `update invites set expires_at = now() where code = $1`, second)
+	if got := myInvite(t, a, inviter); got == nil || got.Status != inviteExpired || got.StartedOn != "2026-02-02" {
+		t.Fatalf("만료된 내 초대 = %+v", got)
+	}
+	if status := accept(a, invitee, second); status != http.StatusGone {
+		t.Fatalf("만료된 링크로 받기 = %d, want 410", status)
+	}
+}
+
+// 이어지기 전에 서로 링크를 만들어 뒀어도, 연결이 끊긴 뒤 초대 화면에 예전 상대와 사귄 날이 나오면 안 된다.
+func TestLeftoverInviteGoesWithCouple(t *testing.T) {
+	a := newDBApp(t)
+	leaver, stay := newTestUser(t, a), newTestUser(t, a)
+	invite(t, a, stay, "2026-01-01")
+	if status := accept(a, stay, invite(t, a, leaver, "2026-01-01")); status != http.StatusNoContent {
+		t.Fatalf("초대 받기 = %d, want 204", status)
+	}
+	call(a.HandleDeleteMe, leaver, http.MethodDelete, "")
+	if done, err := a.PurgeUser(context.Background(), leaver.ID, true); err != nil || !done {
+		t.Fatalf("탈퇴 정리 = %v, %v", done, err)
+	}
+	if got := myInvite(t, a, stay); got != nil {
+		t.Errorf("연결이 끊긴 뒤에도 남은 초대 = %+v", got)
+	}
 }
 
 func coupleOf(t *testing.T, a *Service, userID string) coupleInfo {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getMyInvite, type IInvite } from "@/features/onboarding/api";
 import { type IUser } from "@/shared/api/types";
-import { formatDayLabel, koreanToday } from "@/shared/lib/dates";
+import { formatDayLabel, formatWrittenAt, koreanToday } from "@/shared/lib/dates";
 import { KAKAO_JS_KEY, shareInviteToKakao } from "@/shared/lib/kakaoShare";
 import { useCreateInviteMutation } from "@/features/onboarding/mutations";
 import { useSaveProfileMutation } from "@/features/account/mutations";
@@ -15,17 +15,11 @@ import { Centered } from "./Centered";
 import { InviteWaiting } from "./InviteWaiting";
 import { OpenInApp } from "./OpenInApp";
 import { inviteCodeFrom } from "@/features/onboarding/inviteCode";
+import { inviteTimeLeft } from "@/features/onboarding/inviteTime";
 import { errorText } from "@/shared/lib/errorText";
 import { useNow } from "@/shared/hooks/useNow";
 
 const inviteUrl = (code: string) => `${location.origin}/invite?code=${code}`;
-
-const remainingText = (expiresAt: string, now: number) => {
-  const left = Math.max(0, Date.parse(expiresAt) - now);
-  const minutes = Math.floor(left / 60000);
-  const seconds = Math.floor((left % 60000) / 1000);
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-};
 
 const FIELD = "h-12 w-full min-w-0 rounded-xl border border-line bg-card px-4 outline-none focus:border-ink/40";
 
@@ -197,7 +191,7 @@ const useShareTarget = () => {
 };
 
 /**
- * 상대가 없을 때 나오는 화면. 1시간 동안 쓸 수 있는 초대 링크를 만들어 카카오톡이나 다른 앱, 복사로 보낸다.
+ * 상대가 없을 때 나오는 화면. 하루 안에 한 번 쓸 수 있는 초대 링크를 만들어 카카오톡이나 다른 앱, 복사로 보낸다.
  * 상대가 초대를 받았는지는 App의 내 정보 쿼리가 5초마다 확인해서, 연결되면 이 화면이 저절로 바뀐다
  */
 export const InviteCreate = ({
@@ -251,7 +245,7 @@ export const InviteCreate = ({
     });
   };
 
-  // 카카오톡에 다녀오는 사이 화면이 새로 불러와져도 보낸 링크를 다시 보여 준다. 새로 만들면 보낸 링크가 지워진다.
+  // 카카오톡에 다녀오는 사이 화면이 새로 불러와져도 보낸 링크를 다시 보여 준다. 새로 만들면 보낸 링크를 못 쓰게 된다.
   useEffect(() => {
     void getMyInvite()
       .then(mine => {
@@ -273,9 +267,8 @@ export const InviteCreate = ({
 
   const shareElsewhere = async () => {
     if (!invite) return;
-    // 카카오 카드처럼 링크를 열어야 하는 시간을 같이 보낸다.
-    const minutesLeft = Math.max(1, Math.ceil((Date.parse(invite.expiresAt) - Date.now()) / 60000));
-    const text = `${user.nickname}님이 운명의 실로 초대했어요. 링크는 ${minutesLeft}분 동안 열 수 있어요.`;
+    // 받은 사람이 나중에 읽어도 맞게 남은 시간 대신 닫히는 시각을 보낸다.
+    const text = `${user.nickname}님이 운명의 실로 초대했어요. 링크는 ${formatWrittenAt(invite.expiresAt)}까지 열 수 있어요.`;
     try {
       if (shareTarget === "app") await nativeApp.share({ text, url });
       else await navigator.share({ title: "운명의 실 초대", text, url });
@@ -303,8 +296,8 @@ export const InviteCreate = ({
         </div>
       )}
       <h1 className="mt-4 text-center text-[1.3rem] font-bold">이제 상대를 초대해 볼까요?</h1>
-      <p className="mt-2 text-center text-[0.9rem] text-muted">
-        링크는 1시간 동안 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
+      <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">
+        링크는 하루 안에 한 번만 쓸 수 있어요. 상대가 링크를 열고 로그인하면 바로 이어져요.
       </p>
 
       <label ref={dateFieldRef} className="mt-8 flex w-full min-w-0 flex-col gap-1.5">
@@ -323,9 +316,12 @@ export const InviteCreate = ({
       </label>
 
       {!invite || isExpired ? (
-        <Button variant="primary" size="lg" className="mt-6 w-full" disabled={createInvite.isPending} onClick={make}>
-          {createInvite.isPending ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
-        </Button>
+        <div className="mt-6 flex w-full flex-col gap-3">
+          {isExpired && <p className="text-center text-[0.85rem] break-keep text-thread">앞에 만든 링크는 만료됐어요. 새로 만들어 다시 보내 주세요.</p>}
+          <Button variant="primary" size="lg" disabled={createInvite.isPending} onClick={make}>
+            {createInvite.isPending ? "만드는 중" : isExpired ? "새 초대 링크 만들기" : "초대 링크 만들기"}
+          </Button>
+        </div>
       ) : (
         <div className="mt-6 flex w-full flex-col gap-3">
           {invite.startedOn !== startedOn && (
@@ -333,14 +329,14 @@ export const InviteCreate = ({
           )}
           <div className="rounded-2xl border border-line bg-card px-4 py-3">
             <p className="font-sans text-[13px] break-all select-all">{url}</p>
-            <p className="mt-1 text-[0.8rem] text-muted">{remainingText(invite.expiresAt, now)} 남음</p>
+            <p className="mt-1 text-[0.8rem] text-muted">{inviteTimeLeft(invite.expiresAt, now)} 남음</p>
           </div>
           <InviteWaiting />
           {KAKAO_JS_KEY && (
             <button
               type="button"
               onClick={() =>
-                void shareInviteToKakao(url, user.nickname).catch(reason =>
+                void shareInviteToKakao(url, user.nickname, invite.expiresAt).catch(reason =>
                   setError(errorText(reason)),
                 )
               }

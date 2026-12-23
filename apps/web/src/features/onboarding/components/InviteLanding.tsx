@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { IMe } from "@/shared/api/types";
 import type { IProviders } from "@/features/auth/api";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
+import type { TInviteStatus } from "@/features/onboarding/api";
 import { useInvite } from "@/features/onboarding/queries";
 import { navigate } from "@/app/router";
 import { LoginButtons } from "@/features/auth/components/LoginScreen";
@@ -13,6 +14,12 @@ import { OpenInApp } from "./OpenInApp";
 const formatFullDate = (day: string) => {
   const [y, m, d] = day.split("-").map(Number);
   return `${y}년 ${m}월 ${d}일`;
+};
+
+const CLOSED_TEXT: Record<Exclude<TInviteStatus, "valid">, { title: string; hint: string }> = {
+  used: { title: "이미 쓰인 초대예요.", hint: "초대한 사람에게 새 초대를 보내 달라고 해 주세요." },
+  expired: { title: "초대가 만료됐어요. 초대는 하루 동안만 열려 있어요.", hint: "초대한 사람에게 새 초대를 보내 달라고 해 주세요." },
+  replaced: { title: "새 링크로 바뀐 초대예요.", hint: "가장 나중에 받은 링크를 열어 주세요." },
 };
 
 /**
@@ -67,10 +74,8 @@ export const InviteLanding = ({
   if (invite.status !== "valid") {
     return (
       <Centered>
-        <p className="text-center">
-          {invite.status === "used" ? "이미 쓰인 초대예요." : "초대가 만료됐어요. 초대는 1시간 동안만 열려 있어요."}
-        </p>
-        <p className="mt-2 text-center text-[0.9rem] text-muted">초대한 사람에게 새 초대를 보내 달라고 해 주세요.</p>
+        <p className="text-center break-keep">{CLOSED_TEXT[invite.status].title}</p>
+        <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">{CLOSED_TEXT[invite.status].hint}</p>
         {home}
       </Centered>
     );

@@ -340,6 +340,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
 		// 일정과 기념일 알림, 연결 소식은 보낸 사람이 없어서 새 상대와 이어진 뒤에도 종 목록에 보인다. 지금 상대와의 것이니 같이 지운다.
 		{`delete from inbox_items where user_id::text = any($1) and kind = any($2)`, []any{owners, []string{core.PushReminder, core.PushAnniversary, core.PushCouple}}},
+		// 이어지기 전에 만들어 둔 링크가 남아 있으면 초대 화면이 예전 상대와 사귄 날을 채운다.
+		{`delete from invites where inviter_id::text = any($1) and used_at is null`, []any{owners}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
 		{`delete from couples where id = $1`, []any{coupleID}},
 	}

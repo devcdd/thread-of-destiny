@@ -1,3 +1,5 @@
+import { formatWrittenAt } from "./dates";
+
 // 카카오톡 공유. 카카오 JavaScript SDK를 처음 쓸 때만 불러온다.
 // 카카오 개발자 콘솔의 [플랫폼 > Web]에 이 사이트 도메인을 등록해야 공유 창이 열린다.
 
@@ -46,11 +48,11 @@ const loadSdk = () => {
 };
 
 /**
- * 초대 카드를 카카오톡 친구에게 보낸다. 카드 제목에 보낸 사람 닉네임을 넣는다.
+ * 초대 카드를 카카오톡 친구에게 보낸다. 카드에 보낸 사람 닉네임과 초대가 닫히는 시각을 넣는다.
  * 카카오톡 인앱 브라우저는 Universal Link로 앱을 열지 않아서 앱 실행 버튼을 따로 둔다.
  * 앱이 없는 사람도 받을 수 있게 웹 버튼을 앞에 둔다.
  */
-export const shareInviteToKakao = async (url: string, inviterName: string) => {
+export const shareInviteToKakao = async (url: string, inviterName: string, expiresAt: string) => {
   const kakao = await loadSdk();
   const link = { mobileWebUrl: url, webUrl: url };
   const parsed = new URL(url);
@@ -59,7 +61,7 @@ export const shareInviteToKakao = async (url: string, inviterName: string) => {
     objectType: "feed",
     content: {
       title: `${inviterName}님이 운명의 실로 초대했어요`,
-      description: "같이 있지 않아도 우리는 연결되어 있어. 초대는 1시간 동안 열려 있어요.",
+      description: `같이 있지 않아도 우리는 연결되어 있어. 초대는 ${formatWrittenAt(expiresAt)}까지 열려 있어요.`,
       imageUrl: `${location.origin}/og-image.png`,
       imageWidth: 1200,
       imageHeight: 630,

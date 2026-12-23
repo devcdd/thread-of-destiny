@@ -286,7 +286,7 @@ create table if not exists draft_photos (
 );
 create index if not exists idx_draft_photos_user_day on draft_photos (user_id, day, created_at);
 
--- 커플 초대. 상대가 없는 사람이 만들고, 1시간 안에 한 번만 쓸 수 있다.
+-- 커플 초대. 상대가 없는 사람이 만들고, 하루 안에 한 번만 쓸 수 있다.
 create table if not exists invites (
     code text primary key,
     inviter_id uuid not null references users(id) on delete cascade,
@@ -298,6 +298,8 @@ create table if not exists invites (
 create index if not exists idx_invites_inviter_id on invites (inviter_id, created_at desc);
 -- 초대한 사람이 고른 사귄 날. 받은 사람이 연결하면 couples.started_on이 된다. 예전 초대는 비어 있어서 연결한 날로 둔다.
 alter table invites add column if not exists started_on date;
+-- 초대한 사람이 새 링크를 만들어 못 쓰게 된 때. 예전 링크를 연 사람에게 링크가 바뀌었다고 알리려고 지우지 않는다.
+alter table invites add column if not exists replaced_at timestamptz;
 
 -- 알림을 받을 기기. 앱이 로그인한 뒤 iOS는 APNs 토큰을, Android는 Firebase 설치 ID를 올린다. 로그아웃하거나 APNs나 FCM이 버린 것은 지운다.
 create table if not exists device_tokens (
