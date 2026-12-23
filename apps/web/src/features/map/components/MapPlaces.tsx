@@ -19,7 +19,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
-import { formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { errorText } from "@/shared/lib/errorText";
@@ -237,7 +237,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
       items: schedules.map(schedule => ({
         key: schedule.id,
         title: schedule.title,
-        detail: `${formatDayLabel(schedule.startsOn)}${schedule.repeat ? " · 반복" : ""}`,
+        detail: [formatDayLabel(schedule.startsOn), schedule.startTime && formatClock(schedule.startTime), schedule.repeat && "반복"].filter(Boolean).join(" · "),
         isDim: isScheduleOver(schedule, today),
         onOpen: () => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`),
       })),
@@ -274,7 +274,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
   return groups.filter(group => group.items.length > 0);
 };
 
-/** 보기 창과 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기만 두고 누르면 그 종류만 편다. startsOpen이면 모두 펴고 시작한다 */
+/** 보기 창과 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기를 두고 누르면 그 종류만 편다. 펴면 이름이 아래에 다 나와서 미리보기 대신 종류를 쓴다. startsOpen이면 모두 펴고 시작한다 */
 const LinkedGroups = ({ groups, startsOpen = false }: { groups: ILinkedGroup[]; startsOpen?: boolean }) => {
   const [openKinds, setOpenKinds] = useState<ILinkedGroup["kind"][]>(() => (startsOpen ? groups.map(({ kind }) => kind) : []));
   return (
@@ -294,7 +294,7 @@ const LinkedGroups = ({ groups, startsOpen = false }: { groups: ILinkedGroup[]; 
                 <Icon className="size-5" />
               </LinkIcon>
               <span className="shrink-0 rounded-full bg-paper px-1.5 text-[0.75rem] leading-5 font-bold tabular-nums">{items.length}</span>
-              <span className="min-w-0 flex-1 truncate text-[0.85rem] text-muted">{isOpen ? "" : items.map(item => item.title).join(", ")}</span>
+              <span className="min-w-0 flex-1 truncate text-[0.85rem] text-muted">{isOpen ? label : items.map(item => item.title).join(", ")}</span>
               <span className={cx("shrink-0 text-muted transition-transform", isOpen && "rotate-90")}>
                 <ChevronIcon direction="right" />
               </span>
