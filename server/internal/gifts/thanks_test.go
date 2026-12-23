@@ -12,18 +12,18 @@ import (
 
 func TestThanksMessage(t *testing.T) {
 	for _, c := range []struct {
-		kind  string
+		first string
 		count int
 		want  string
 	}{
-		{"heart-chocolate", 1, "서연님이 하트 초콜릿을 받고 고맙다고 했어요"},
-		{"cookie", 1, "서연님이 쿠키를 받고 고맙다고 했어요"},
-		{"heart-chocolate", 3, "서연님이 하트 초콜릿 외 2개를 받고 고맙다고 했어요"},
+		{"하트 초콜릿", 1, "서연님이 하트 초콜릿을 받고 고맙다고 했어요"},
+		{"쿠키", 1, "서연님이 쿠키를 받고 고맙다고 했어요"},
+		{"하트 초콜릿", 3, "서연님이 하트 초콜릿 외 2개를 받고 고맙다고 했어요"},
 		{"", 1, "서연님이 연인 키우기 선물을 받고 고맙다고 했어요"},
 		{"", 3, "서연님이 연인 키우기 선물 3개를 받고 고맙다고 했어요"},
 	} {
-		if got := thanksMessage("서연", c.kind, c.count); got != c.want {
-			t.Errorf("thanksMessage(%q, %d) = %q, want %q", c.kind, c.count, got, c.want)
+		if got := thanksMessage("서연", c.first, c.count); got != c.want {
+			t.Errorf("thanksMessage(%q, %d) = %q, want %q", c.first, c.count, got, c.want)
 		}
 	}
 }
@@ -124,6 +124,44 @@ func TestThanksReachesSenderOnce(t *testing.T) {
 	for _, g := range listGifts(t, a, sender) {
 		if g.SeenAt == nil || g.ThankedAt == nil {
 			t.Fatalf("보낸 기록에 열어 본 때와 고맙다고 한 때가 보여야 한다: %+v", g)
+		}
+	}
+}
+
+func TestThanksNamesPetItems(t *testing.T) {
+	a := newDBApp(t)
+	sender, receiver := newTestCouple(t, a)
+	ctx := context.Background()
+	for _, c := range []struct {
+		items []string
+		want  string
+	}{
+		{[]string{"home:rug"}, "님이 동그란 러그를 받고 고맙다고 했어요"},
+		{[]string{"top:trench", "home:rug", "hat:ribbon"}, "님이 트렌치코트 외 2개를 받고 고맙다고 했어요"},
+		{[]string{"hat:gone"}, "님이 연인 키우기 선물을 받고 고맙다고 했어요"},
+	} {
+		if _, err := a.DB.Exec(ctx, `delete from inbox_items where user_id = $1`, sender.ID); err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for i, item := range c.items {
+			var id string
+			if err := a.DB.QueryRow(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item, created_at) values ($1, $2, $3, now() + make_interval(secs => $4)) returning id::text`,
+				sender.ID, receiver.ID, item, i).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		if rec := call(a.HandleSeenGifts, receiver, http.MethodPost, "", `{"petGiftIds":["`+strings.Join(ids, `","`)+`"],"thanks":true}`); rec.Code != http.StatusNoContent {
+			t.Fatalf("고마워요: %d %s", rec.Code, rec.Body)
+		}
+		a.Notifying.Wait()
+		var body, path string
+		if err := a.DB.QueryRow(ctx, `select body, path from inbox_items where user_id = $1`, sender.ID).Scan(&body, &path); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(body, c.want) || path != giftPath(ids[0]) {
+			t.Errorf("%v를 받은 뒤의 소식: %q %s, want %q", c.items, body, path, c.want)
 		}
 	}
 }

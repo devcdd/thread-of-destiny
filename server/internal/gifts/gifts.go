@@ -143,17 +143,16 @@ func giftMessage(name, gift string) string {
 }
 
 // thanksMessage는 받은 사람이 "고마워요"를 눌렀을 때 보낸 사람의 종 목록에 남기는 문장이다.
-// kind는 처음 받은 선물의 종류이고 count는 한꺼번에 받은 수다. 모두 연인 키우기 선물이면 kind가 비어 있고, 물건 이름은 웹만 알아서 수만 적는다.
-func thanksMessage(name, kind string, count int) string {
-	what := "연인 키우기 선물"
-	if kind != "" {
-		what = giftName(kind)
-	}
+// first는 처음 받은 선물의 이름이고 count는 한꺼번에 받은 수다. 상점에서 뺀 연인 키우기 물건이면 first가 비어 있어서 수만 적는다.
+func thanksMessage(name, first string, count int) string {
+	what := first
 	switch {
-	case count > 1 && kind == "":
-		what = fmt.Sprintf("%s %d개", what, count)
+	case first == "" && count > 1:
+		what = fmt.Sprintf("연인 키우기 선물 %d개", count)
+	case first == "":
+		what = "연인 키우기 선물"
 	case count > 1:
-		what = fmt.Sprintf("%s 외 %d개", what, count-1)
+		what = fmt.Sprintf("%s 외 %d개", first, count-1)
 	}
 	return name + "님이 " + withObject(what) + " 받고 고맙다고 했어요"
 }
@@ -448,23 +447,29 @@ func (a *Service) thankPartner(ctx context.Context, u core.User, giftIDs, petGif
 			returning id, kind, created_at
 		), pet_thanked as (
 			update pet_item_gifts set thanked_at = now() where to_user_id = $1 and from_user_id = $2 and thanked_at is null and id::text = any($4)
-			returning id, created_at
+			returning id, item, created_at
 		)
-		select id::text, kind from (
-			select id, kind, created_at from thanked union all select id, '', created_at from pet_thanked
+		select id::text, kind, item from (
+			select id, kind, '' as item, created_at from thanked union all select id, '', item, created_at from pet_thanked
 		) all_thanked order by kind = '', created_at`, u.ID, partner, giftIDs, petGiftIDs)
 	if err != nil {
 		return err
 	}
-	type thanked struct{ id, kind string }
+	type thanked struct{ id, kind, item string }
 	gifts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (thanked, error) {
 		var g thanked
-		return g, row.Scan(&g.id, &g.kind)
+		return g, row.Scan(&g.id, &g.kind, &g.item)
 	})
 	if err != nil || len(gifts) == 0 {
 		return err
 	}
-	a.LeaveForPartner(u, core.PushNote{Kind: core.PushThanks, Body: thanksMessage(u.Nickname, gifts[0].kind, len(gifts)), Path: giftPath(gifts[0].id)})
+	first := gifts[0]
+	title := giftName(first.kind)
+	if first.kind == "" {
+		item, _ := pet.FindShopItem(first.item)
+		title = item.Name
+	}
+	a.LeaveForPartner(u, core.PushNote{Kind: core.PushThanks, Body: thanksMessage(u.Nickname, title, len(gifts)), Path: giftPath(first.id)})
 	return nil
 }
 
