@@ -29,6 +29,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { storage } from "@/shared/lib/storage";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter, withGender } from "./Character";
+import { WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -92,13 +93,11 @@ const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
   const bottomed = bottomedGaugeOf(stats);
   if (bottomed) return bottomed.line;
   const lowest = Math.min(stats.fullness, stats.energy, stats.happiness);
-  if (lowest >= 60) return "오늘도 좋은 하루!";
+  if (lowest >= WANTS_CARE) return "오늘도 좋은 하루!";
   if (lowest === stats.fullness) return "배고파…";
   if (lowest === stats.energy) return "졸려…";
   return "심심해…";
 };
-
-
 
 // 말풍선이 모자를 가려서, 돌보기 반응이 아닌 평소 말은 잠깐만 보여 준다.
 const AMBIENT_BUBBLE_MS = 3000;
@@ -306,6 +305,8 @@ interface IReaction {
   pose: Partial<ICharacterSpec>;
   line: string;
   key: number;
+  /** 반응이 끝나기 전에 이어서 누른 횟수 */
+  count: number;
 }
 
 /** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
@@ -434,12 +435,9 @@ const PetGame = ({
       // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
       haptic("light");
       setBusyLine(undefined);
-      setReaction({
-        info,
-        pose: pickPose(info),
-        line: pick(info.lines),
-        key: Date.now(),
-      });
+      const pose = pickPose(info);
+      const line = pick(info.lines);
+      setReaction(prev => ({ info, pose, line, key: Date.now(), count: (prev?.info.action === info.action ? prev.count : 0) + 1 }));
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
       if (pendingRef.current && pendingRef.current.action !== info.action) flushRapid();
@@ -465,6 +463,7 @@ const PetGame = ({
       pose: pickPose(info),
       line: pick(info.lines),
       key: Date.now(),
+      count: 1,
     });
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
@@ -687,7 +686,7 @@ const PetGame = ({
         </div>
 
         {mode === "care" ? (
-          <CarePanel playing={reaction?.info.action} waitOf={waitOf} onCare={info => void care(info)} />
+          <CarePanel stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />
         ) : (
           <PanelScroll onScroll={onPanelScroll} hasCategoryBar>
             {mode === "shop" ? (
@@ -1439,7 +1438,7 @@ const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () =
   <Modal label="연인 키우기 안내" title="연인 키우기는 이렇게 해요" onClose={onClose}>
     <ul className="space-y-2.5 text-[0.9rem] break-keep">
       <li>캐릭터를 누르거나 머리를 문지르면 쓰다듬어요. 볼을 잡아당기거나, 집어 들었다가 놓거나, 던지며 놀 수도 있어요.</li>
-      <li>방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요.</li>
+      <li>방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요. 카메라를 누르면 방을 화면 가득 볼 수 있어요.</li>
       <li>아래 돌보기로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요.</li>
       <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요. 왼쪽 위 레벨 표시나 방 아래 초록 막대를 누르면 볼 수 있어요.</li>
       <li>받은 실타래로 상점에서 {partnerName}님 캐릭터의 옷과 방을 사서 꾸며 줄 수 있어요.</li>
