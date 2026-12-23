@@ -36,7 +36,7 @@ import {
 import { EntryPhotos } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
-import { Avatar, Button, cx, Modal, PokeIcon, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, cx, INK_BUTTON_OFF, Modal, PokeIcon, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
 import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
@@ -89,7 +89,8 @@ const isSubmitEnter = (event: KeyboardEvent) =>
   event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && IS_FINE_POINTER;
 
 const COMMENT_SEND_BUTTON = cx(
-  "flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60 disabled:bg-ink/20",
+  "flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60",
+  INK_BUTTON_OFF,
   TAP_AREA_Y,
 );
 

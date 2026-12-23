@@ -16,7 +16,7 @@ import {
 } from "@/features/diary/voice";
 import { dropUnsentVoice, keepUnsentVoice, readUnsentVoice, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { useToast } from "@/shared/ui/Toast";
-import { CloseIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { CloseIcon, cx, INK_BUTTON_OFF, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
 export const MicIcon = ({ className = "size-[18px]" }: { className?: string }) => (
@@ -490,7 +490,7 @@ export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProp
             aria-label="음성 댓글 보내기"
             onClick={send}
             disabled={isSending}
-            className={cx(ROUND_BUTTON, "bg-ink text-paper disabled:bg-ink/20")}
+            className={cx(ROUND_BUTTON, "bg-ink text-paper", INK_BUTTON_OFF)}
           >
             <SendIcon />
           </button>
