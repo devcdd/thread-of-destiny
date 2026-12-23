@@ -49,7 +49,7 @@ func yearOfCare(hours []int) int {
 			now := start.AddDate(0, 0, d).Add(time.Duration(h) * time.Hour)
 			kept := recent[:0]
 			for _, c := range recent {
-				if c.At.After(now.Add(-24 * time.Hour)) {
+				if c.At.After(now.Add(-petCareWindow)) {
 					kept = append(kept, c)
 				}
 			}

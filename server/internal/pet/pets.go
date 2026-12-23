@@ -29,6 +29,9 @@ const (
 	// 간식으로 오른 배부름이 이 시간에 걸쳐 빠진다. 밥보다 짧게 간다.
 	petSnackWindow = 4 * time.Hour
 	petSnackBonus  = 12
+	// 게이지를 계산할 때 거슬러 읽는 기간. 가장 천천히 빠지는 기운(깨어 있는 petEnergySpan)이 밤을 두 번 끼면 이만큼 걸린다.
+	// 이보다 짧으면 서서히 줄던 게이지가 기록이 빠지는 순간 0으로 떨어지고, 낮아졌다는 알림도 가지 않는다.
+	petCareWindow = 36 * time.Hour
 )
 
 // 돌보기마다 다시 할 수 있을 때까지 기다리는 시간. 안아주기처럼 짧은 것도 연타로 기록이 쌓이지 않게 2초를 둔다.
@@ -73,7 +76,6 @@ type PetStats struct {
 	Happiness int `json:"happiness"`
 }
 
-// petStatsOf는 최근 하루의 돌봄 기록(순서 상관없음)으로 배부름, 기운, 기분을 계산한다.
 // 한국 시간으로 이 시각부터 이 시각까지는 캐릭터도 자는 시간이라 게이지가 줄지 않는다. 둘 다 잠든 밤에 바닥나지 않게 한다.
 const (
 	petRestStartHour = 0
@@ -103,6 +105,7 @@ func petAwakeBetween(from, to time.Time) time.Duration {
 	return awake
 }
 
+// PetStatsOf는 PetCares가 읽은 돌봄 기록(순서 상관없음)으로 배부름, 기운, 기분을 계산한다.
 // 배부름과 기운은 마지막 밥과 잠에서부터 내려가고, 간식과 기분은 기록마다 더한 뒤 시간이 지나며 빠진다.
 func PetStatsOf(cares []petCare, now time.Time) PetStats {
 	var lastFeed, lastSleep time.Time
@@ -140,7 +143,7 @@ func PetStatsOf(cares []petCare, now time.Time) PetStats {
 	return PetStats{Fullness: clampStat(decay(lastFeed, petFullnessSpan) + snack), Energy: clampStat(decay(lastSleep, petEnergySpan)), Happiness: clampStat(happy)}
 }
 
-// 개발 서버에서 게이지를 0으로 내릴 때 기록을 옮길 돌보기. 하루가 지난 기록은 PetCares가 읽지 않는다.
+// 개발 서버에서 게이지를 0으로 내릴 때 기록을 옮길 돌보기. petCareWindow가 지난 기록은 PetCares가 읽지 않는다.
 var petGaugeActions = map[string][]string{
 	"fullness":  {"feed", "snack"},
 	"energy":    {"sleep"},
@@ -165,9 +168,9 @@ func petWaitOf(cares []petCare, action string, now time.Time) time.Duration {
 	return wait
 }
 
-// PetCares는 petID 캐릭터를 하루 안에 돌본 기록이다. 트랜잭션 안팎에서 같이 쓰려고 q를 받는다.
+// PetCares는 petID 캐릭터를 petCareWindow 안에 돌본 기록이다. 트랜잭션 안팎에서 같이 쓰려고 q를 받는다.
 func (a *Service) PetCares(ctx context.Context, q core.RowsQueryer, petID string) ([]petCare, error) {
-	rows, err := q.Query(ctx, `select action, created_at from pet_cares where to_user_id = $1 and created_at > $2`, petID, a.Now().Add(-24*time.Hour))
+	rows, err := q.Query(ctx, `select action, created_at from pet_cares where to_user_id = $1 and created_at > $2`, petID, a.Now().Add(-petCareWindow))
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +394,7 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 }
 
 // POST /api/pet/dev/drain — 개발 서버에서만 연다. 상대(whose=partner)나 내(mine) 캐릭터의 게이지 하나를
-// 0으로 내린다. 그 게이지를 올린 최근 하루의 돌봄 기록을 하루 전으로 옮겨서, 통계의 횟수는 그대로 둔다.
+// 0으로 내린다. 그 게이지를 올린 돌봄 기록을 petCareWindow 밖으로 옮겨서, 통계의 횟수는 그대로 둔다.
 func (a *Service) HandleDevDrainPet(w http.ResponseWriter, r *http.Request) error {
 	if !a.Cfg.DevLogin {
 		http.NotFound(w, r)
@@ -418,8 +421,8 @@ func (a *Service) HandleDevDrainPet(w http.ResponseWriter, r *http.Request) erro
 		}
 		target = partner
 	}
-	if _, err := a.DB.Exec(ctx, `update pet_cares set created_at = created_at - interval '24 hours'
-		where to_user_id = $1 and action = any($2) and created_at > $3`, target, actions, a.Now().Add(-24*time.Hour)); err != nil {
+	if _, err := a.DB.Exec(ctx, `update pet_cares set created_at = created_at - make_interval(secs => $4)
+		where to_user_id = $1 and action = any($2) and created_at > $3`, target, actions, a.Now().Add(-petCareWindow), petCareWindow.Seconds()); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)

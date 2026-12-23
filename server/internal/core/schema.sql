@@ -487,7 +487,7 @@ create table if not exists pet_alerts (
     sent_at timestamptz not null,
     primary key (user_id, gauge)
 );
--- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 하루 기록으로 계산한다.
+-- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,
     from_user_id uuid not null references users(id) on delete cascade,

@@ -24,7 +24,7 @@ var petAlertMessages = map[string]string{
 }
 
 // petLowGaugesOf는 petAlertBelow 밑으로 떨어진 게이지와 그 게이지를 마지막으로 올린 때를 돌려준다.
-// 최근 하루 안에 올린 적이 없는 게이지는 넣지 않는다. 막 성별을 고른 캐릭터처럼 처음부터 바닥인 게이지로는 알리지 않는다.
+// petCareWindow 안에 올린 적이 없는 게이지는 넣지 않는다. 막 성별을 고른 캐릭터처럼 처음부터 바닥인 게이지로는 알리지 않는다.
 func petLowGaugesOf(cares []petCare, now time.Time) map[string]time.Time {
 	stats := PetStatsOf(cares, now)
 	values := map[string]int{"fullness": stats.Fullness, "energy": stats.Energy, "happiness": stats.Happiness}

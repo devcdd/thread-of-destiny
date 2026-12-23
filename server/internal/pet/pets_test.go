@@ -1,6 +1,7 @@
 package pet
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -140,6 +141,76 @@ func TestPetAwakeBetween(t *testing.T) {
 	// 밤 11시에 밥을 먹고 아침 9시에 보면 깨어 있던 2시간만 줄어든다.
 	if got := PetStatsOf([]petCare{{"feed", at(5, 23)}}, at(6, 9)); got.Fullness != 80 {
 		t.Fatalf("밤에는 배부름이 줄면 안 됩니다: %d", got.Fullness)
+	}
+}
+
+// 어느 시각에 돌봤든 게이지가 0까지 다 내려간 뒤에야 기록이 읽는 기간을 벗어나야 한다.
+func TestPetCareWindowCoversDecay(t *testing.T) {
+	day := time.Date(2026, 12, 5, 0, 0, 0, 0, core.KST)
+	for minute := range 24 * 60 {
+		at := day.Add(time.Duration(minute) * time.Minute)
+		for action := range petActions {
+			if got := PetStatsOf([]petCare{{action, at}}, at.Add(petCareWindow)); got != (PetStats{}) {
+				t.Fatalf("%s에 한 %s가 petCareWindow 뒤에도 게이지에 남아 있습니다: %+v", at.Format("15:04"), action, got)
+			}
+		}
+	}
+}
+
+// 매일 밤 들르는 사람이 어제보다 조금 늦어도 기운이 이어서 줄고, 20 밑으로 내려가면 한 번만 알린다.
+func TestPetEnergyKeepsFadingAfterADay(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	owner, caretaker := newTestCouple(t, a)
+	filled := time.Date(2026, 12, 5, 21, 0, 0, 0, core.KST)
+	if _, err := a.DB.Exec(ctx, `update users set pet_gender = 'female' where id = $1`, owner.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at)
+		select $1, $2, action, $3 from unnest(array['feed', 'sleep', 'walk', 'hug', 'hug', 'hug', 'hug']) action`, caretaker.ID, owner.ID, filled); err != nil {
+		t.Fatal(err)
+	}
+	statsAfter := func(d time.Duration) PetStats {
+		t.Helper()
+		a.Now = func() time.Time { return filled.Add(d) }
+		cares, err := a.PetCares(ctx, a.DB, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PetStatsOf(cares, a.Now())
+	}
+	for _, c := range []struct {
+		after  time.Duration
+		energy int
+	}{{24*time.Hour - time.Minute, 20}, {24*time.Hour + time.Minute, 20}, {26 * time.Hour, 10}, {petCareWindow, 0}} {
+		if got := statsAfter(c.after); got.Energy != c.energy {
+			t.Errorf("%v 뒤 기운 = %d, 기대 %d", c.after, got.Energy, c.energy)
+		}
+	}
+
+	alertedAfter := func(d time.Duration) time.Duration {
+		t.Helper()
+		a.Now = func() time.Time { return filled.Add(d) }
+		if err := a.SendPetAlerts(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var at *time.Time
+		if err := a.DB.QueryRow(ctx, `select max(sent_at) from pet_alerts where user_id = $1 and gauge = 'energy'`, owner.ID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		if at == nil {
+			return 0
+		}
+		return at.Sub(filled)
+	}
+	if got := alertedAfter(24 * time.Hour); got != 0 {
+		t.Fatalf("기운이 20이면 아직 알리지 않아야 합니다: %v", got)
+	}
+	first := 24*time.Hour + 10*time.Minute
+	for _, d := range []time.Duration{first, first + time.Minute, petCareWindow - time.Minute, petCareWindow + time.Hour} {
+		if got := alertedAfter(d); got != first {
+			t.Fatalf("기운 알림은 20 밑으로 내려간 %v에 한 번만 가야 합니다: %v 뒤에 보니 %v", first, d, got)
+		}
 	}
 }
 
