@@ -52,7 +52,7 @@ export const BalancePage = ({
   const tabs: { view?: TBalanceView; label: string; count?: number; hasNew?: boolean }[] = [
     { label: "고르기" },
     { view: "results", label: "결과", count: results.length, hasNew: results.some(game => isUnseenResult(game, seenAt)) },
-    { view: "waiting", label: "기다리는 중", count: waiting.mine.length + waiting.partner.length },
+    { view: "waiting", label: "대기 중", count: waiting.mine.length + waiting.partner.length },
   ];
 
   const openView = (next: TBalanceView | undefined, gameId?: string) => {
