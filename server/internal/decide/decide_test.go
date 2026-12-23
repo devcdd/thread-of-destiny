@@ -104,6 +104,38 @@ func TestQuestionEditByAuthor(t *testing.T) {
 	}
 }
 
+func TestEditTitleAfterPartnerAnswered(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"크리스마스에 뭐 멋을까?","kind":"choice","mode":"each","options":["고기","초밥"]}`)
+	retitle := func(u core.User, title string) (int, questionDetail) {
+		t.Helper()
+		return call(t, a.HandleUpdateQuestion, u, http.MethodPut, q.ID, fmt.Sprintf(`{"title":%q}`, title))
+	}
+	if code, d := retitle(me, "크리스마스에 뭐 머글까?"); code != http.StatusOK || d.EditedAt != nil || len(d.Options) != 2 {
+		t.Fatalf("상대가 답하기 전에 고친 것은 수정한 때를 남기지 않아야 한다: %d %+v", code, d)
+	}
+	answerWith(t, a, partner, q, "고기")
+	clearInbox(t, a)
+
+	if code, d := retitle(me, " 크리스마스에 뭐 머글까? "); code != http.StatusOK || d.EditedAt != nil {
+		t.Fatalf("글이 그대로면 수정한 때를 남기지 않아야 한다: %d %+v", code, d.EditedAt)
+	}
+	code, d := retitle(me, "크리스마스에 뭐 먹을까?")
+	if code != http.StatusOK || d.Title != "크리스마스에 뭐 먹을까?" || d.EditedAt == nil || len(d.Options) != 2 || !d.PartnerAnswered {
+		t.Fatalf("상대가 답한 뒤에도 질문 글은 고칠 수 있어야 한다: %d %+v", code, d)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.EditedAt == nil || seen.CanEditTitle {
+		t.Fatalf("상대에게도 수정한 것이 보이고, 상대는 고칠 수 없어야 한다: %+v", seen)
+	}
+	if code, _ := retitle(partner, "바꿈"); code != http.StatusForbidden {
+		t.Fatalf("상대가 고치면 403이어야 한다: %d", code)
+	}
+	if n := inboxCount(t, a, partner); n != 0 {
+		t.Fatalf("질문 글을 고친 것은 알리지 않아야 한다: %d", n)
+	}
+}
+
 func TestQuestionDeleteByAuthor(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

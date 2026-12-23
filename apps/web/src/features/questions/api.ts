@@ -19,6 +19,8 @@ export interface IQuestionSummary {
   mode: TQuestionMode;
   authorId: string;
   createdAt: string;
+  /** 상대가 답한 뒤에 질문 글을 고친 때. 예전 서버는 보내지 않는다 */
+  editedAt?: string | null;
   mineAnswered: boolean;
   partnerAnswered: boolean;
   /** false면 만든 사람은 묻기만 한 질문이라 만든 사람의 답을 기다리지 않는다. 예전 서버는 보내지 않는다 */
@@ -90,6 +92,8 @@ export interface IQuestion extends IQuestionSummary {
   canChange: boolean;
   /** 내가 만든 질문이고 상대가 아직 답하지 않았으면 고치거나 지울 수 있다 */
   canEdit: boolean;
+  /** 내가 만든 질문이면 상대가 답한 뒤에도 질문 글은 고칠 수 있다. 예전 서버는 보내지 않는다 */
+  canEditTitle?: boolean;
   myPokeAt: string | null;
   messages: IQuestionMessage[];
 }
@@ -114,8 +118,8 @@ export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${
 
 export interface IQuestionEdit {
   title: string;
-  /** 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다 */
-  options: { id?: string; label: string }[];
+  /** 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다. 비우면 질문 글만 고친다 */
+  options?: { id?: string; label: string }[];
   /** 비우면 종류를 그대로 둔다. kind를 바꾸면 내가 먼저 한 답은 지워진다 */
   form?: Pick<INewQuestion, "kind" | "mode" | "authorAnswers">;
 }

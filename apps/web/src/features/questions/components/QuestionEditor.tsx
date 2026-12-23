@@ -3,6 +3,7 @@ import { type IQuestion } from "@/features/questions/api";
 import { useUpdateQuestionMutation } from "@/features/questions/mutations";
 import { QUESTION_TYPES, questionTypeOf } from "@/features/questions/questionTypes";
 import { haptic } from "@/shared/lib/haptics";
+import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { useToast } from "@/shared/ui/Toast";
 import { Toggle } from "@/shared/ui/Toggle";
@@ -17,7 +18,7 @@ interface IOptionDraft {
 
 const EMPTY_OPTIONS: IOptionDraft[] = [{ label: "" }, { label: "" }];
 
-/** 상대가 답하기 전까지 만든 사람이 질문과 선택지, 종류를 고친다 */
+/** 상대가 답하기 전까지 만든 사람이 질문과 선택지, 종류를 고친다. 상대가 답한 뒤에는 질문 글만 고친다 */
 export const QuestionEditor = ({ question, partnerName, onClose }: { question: IQuestion; partnerName: string; onClose: () => void }) => {
   const [initial] = useState(() => ({
     title: question.title,
@@ -34,9 +35,10 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
   // 답을 가리는 종류로 바꾸면 나눈 대화를 볼 수 없게 되어서 서버도 막는다.
   const canChangeType = question.messageCount === 0;
   const { kind, mode } = QUESTION_TYPES[type];
-  const isChoice = kind === "choice";
+  const isTitleOnly = !question.canEdit;
+  const isChoice = kind === "choice" && !isTitleOnly;
   // 이미 답했으면 묻기만 한 질문이 될 수 없고, 마음 맞춰 보기는 둘 다 답해야 열린다.
-  const canAskOnly = canChangeType && type !== "match" && !question.mine;
+  const canAskOnly = canChangeType && !isTitleOnly && type !== "match" && !question.mine;
   const willAnswer = authorAnswers || type === "match";
   const isTypeChanged = type !== initial.type || willAnswer !== initial.authorAnswers;
   const filled = options.filter(option => option.label.trim());
@@ -47,8 +49,9 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
 
   const save = () => {
     if (!canSave) return;
+    const rest = { options: isChoice ? filled : [], ...(isTypeChanged && { form: { kind, mode, authorAnswers: willAnswer } }) };
     updateMutation.mutate(
-      { id: question.id, input: { title, options: isChoice ? filled : [], ...(isTypeChanged && { form: { kind, mode, authorAnswers: willAnswer } }) } },
+      { id: question.id, input: { title, ...(!isTitleOnly && rest) } },
       {
         onSuccess: () => {
           toast("질문을 수정했어요");
@@ -79,11 +82,12 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
             className={cx(FIELD, "h-12 font-bold")}
           />
         </label>
-        {canChangeType ? (
-          <QuestionTypePicker value={type} onChange={setType} />
-        ) : (
-          <p className="text-[0.85rem] break-keep text-muted">대화를 나눈 질문이라 {QUESTION_TYPES[type].label}에서 다른 종류로는 바꿀 수 없어요.</p>
-        )}
+        {!isTitleOnly &&
+          (canChangeType ? (
+            <QuestionTypePicker value={type} onChange={setType} />
+          ) : (
+            <p className="text-[0.85rem] break-keep text-muted">대화를 나눈 질문이라 {QUESTION_TYPES[type].label}에서 다른 종류로는 바꿀 수 없어요.</p>
+          ))}
         {isChoice && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[0.85rem] text-muted">선택지</span>
@@ -121,10 +125,16 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
             onChange={() => setAuthorAnswers(on => !on)}
           />
         )}
-        <p className="text-[0.85rem] break-keep text-muted">
-          {dropsMyAnswer ? (kind === question.kind ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : "종류를 바꾸면 내가 한 답은 지워져요. ") : ""}
-          수정해도 {partnerName}에게 다시 알리지 않아요.
-        </p>
+        {isTitleOnly ? (
+          <p className="text-[0.85rem] break-keep text-muted">
+            {josa(partnerName, "이", "가")} 답한 뒤라 질문 글만 수정할 수 있어요. 수정하면 질문 옆에 수정됨이 붙어요.
+          </p>
+        ) : (
+          <p className="text-[0.85rem] break-keep text-muted">
+            {dropsMyAnswer ? (kind === question.kind ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : "종류를 바꾸면 내가 한 답은 지워져요. ") : ""}
+            수정해도 {partnerName}에게 다시 알리지 않아요.
+          </p>
+        )}
         {updateMutation.error && <p className="text-[0.85rem] text-thread">{updateMutation.error.message}</p>}
         <Button type="submit" variant="primary" className="self-end" disabled={!canSave}>
           {updateMutation.isPending ? "수정하는 중" : "수정하기"}

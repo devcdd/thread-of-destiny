@@ -244,7 +244,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             <QuestionTags kind={q.kind} mode={q.mode} />
           </span>
         </div>
-        <h2 className="mt-3 text-[1.25rem] leading-snug font-bold break-keep select-text">{q.title}</h2>
+        <h2 className="mt-3 text-[1.25rem] leading-snug font-bold break-keep select-text">
+          {q.title}
+          {q.editedAt && <span className="ml-1.5 text-[0.75rem] font-normal text-muted">수정됨</span>}
+        </h2>
 
         {q.kind === "choice" ? (
           <ul className="mt-4 flex flex-col gap-2">
@@ -412,15 +415,15 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       </section>
 
       <div className="mt-2 flex flex-wrap justify-end gap-1 text-[0.85rem]">
+        {(q.canEdit || q.canEditTitle) && (
+          <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
+            질문 수정하기
+          </Button>
+        )}
         {q.canEdit && (
-          <>
-            <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
-              질문 수정하기
-            </Button>
-            <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
-              질문 지우기
-            </Button>
-          </>
+          <Button variant="ghost" disabled={isBusy} onClick={() => setOpenDialog("delete")}>
+            질문 지우기
+          </Button>
         )}
         {!q.archivedAt && (
           <Button

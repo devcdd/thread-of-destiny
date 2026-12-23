@@ -216,6 +216,8 @@ alter table questions add column if not exists pinned_at timestamptz;
 alter table questions add column if not exists archived_at timestamptz;
 -- 만든 사람도 답할지. false면 상대 생각만 묻는 질문이라 만든 사람의 답을 기다리지 않는다. 가릴 답이 없어서 mode는 늘 together다.
 alter table questions add column if not exists author_answers boolean not null default true;
+-- 상대가 답한 뒤에 질문 글을 고친 때. 답하기 전에 고친 것은 적지 않는다.
+alter table questions add column if not exists edited_at timestamptz;
 
 create table if not exists question_options (
     id uuid primary key default gen_random_uuid(),

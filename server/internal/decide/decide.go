@@ -15,14 +15,16 @@ import (
 )
 
 type questionSummary struct {
-	ID              string    `json:"id"`
-	Title           string    `json:"title"`
-	Kind            string    `json:"kind"`
-	Mode            string    `json:"mode"`
-	AuthorID        string    `json:"authorId"`
-	CreatedAt       time.Time `json:"createdAt"`
-	MineAnswered    bool      `json:"mineAnswered"`
-	PartnerAnswered bool      `json:"partnerAnswered"`
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Kind      string    `json:"kind"`
+	Mode      string    `json:"mode"`
+	AuthorID  string    `json:"authorId"`
+	CreatedAt time.Time `json:"createdAt"`
+	// 상대가 답한 뒤에 질문 글을 고친 때
+	EditedAt        *time.Time `json:"editedAt"`
+	MineAnswered    bool       `json:"mineAnswered"`
+	PartnerAnswered bool       `json:"partnerAnswered"`
 	// false면 만든 사람은 묻기만 한 질문이다.
 	AuthorAnswers bool `json:"authorAnswers"`
 	// 내가 답할 차례다. 탭 배지에 세는 질문이다.
@@ -92,9 +94,11 @@ type questionDetail struct {
 	Revealed  bool            `json:"revealed"`
 	CanChange bool            `json:"canChange"`
 	// 내가 만든 질문이고 상대가 아직 답하지 않았으면 고치거나 지울 수 있다.
-	CanEdit  bool              `json:"canEdit"`
-	MyPokeAt *time.Time        `json:"myPokeAt"`
-	Messages []questionMessage `json:"messages"`
+	CanEdit bool `json:"canEdit"`
+	// 내가 만든 질문이면 상대가 답한 뒤에도 질문 글은 고칠 수 있다.
+	CanEditTitle bool              `json:"canEditTitle"`
+	MyPokeAt     *time.Time        `json:"myPokeAt"`
+	Messages     []questionMessage `json:"messages"`
 }
 
 func (a questionAnswer) sameAs(b questionAnswer) bool {
@@ -159,7 +163,7 @@ var (
 // listSections는 목록에 묶음이 보이는 차례다. 고정한 질문도 내가 볼 것이 있으면 me에 들어가서, 묶음에 적힌 수가 배지와 늘 같다.
 const listSections = `array['pinned', 'me', 'partner', 'done', 'archived']`
 
-var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
+var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at, q.edited_at,
 	` + mineAnswered + `, ` + partnerAnswered + `, q.author_answers, ` + awaitsMe + `, ` + awaitsPartner + `,
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
@@ -180,7 +184,7 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 		decidedID, decidedBy *string
 		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.LaterAt, &s.PartnerLaterAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.EditedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.LaterAt, &s.PartnerLaterAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
 		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
 		s.PokedAt, s.LaterAt = nil, nil
@@ -345,6 +349,7 @@ func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (
 	if err != nil {
 		return d, err
 	}
+	d.CanEditTitle = s.AuthorID == u.ID
 	d.CanEdit = canEditQuestion(s.AuthorID, u.ID, false)
 	for i := range answers {
 		if answers[i].userID == u.ID {
@@ -427,19 +432,24 @@ func (a *Service) changeQuestion(w http.ResponseWriter, r *http.Request, next fu
 	return a.respondQuestion(w, r, d.ID, http.StatusOK)
 }
 
-var errQuestionLocked = httpx.Error(http.StatusConflict, "상대가 답한 질문은 수정하거나 지울 수 없어요")
+var (
+	errEditLocked   = httpx.Error(http.StatusConflict, "상대가 답한 질문은 질문 글만 수정할 수 있어요")
+	errDeleteLocked = httpx.Error(http.StatusConflict, "상대가 답한 질문은 지울 수 없어요")
+)
 
-func checkEditable(d questionDetail, u core.User) error {
+// checkEditable은 만든 사람이 아니면 403을, 상대가 이미 답했으면 locked를 준다.
+func checkEditable(d questionDetail, u core.User, locked error) error {
 	if d.AuthorID != u.ID {
 		return httpx.Error(http.StatusForbidden, "내가 만든 질문만 수정하거나 지울 수 있어요")
 	}
 	if !d.CanEdit {
-		return errQuestionLocked
+		return locked
 	}
 	return nil
 }
 
 // PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지, 종류를 고친다. 상대에게 다시 알리지 않는다.
+// title만 보내면 질문 글만 고친다. 이것은 상대가 답한 뒤에도 되고, 그때는 고친 때를 남겨 상대도 바뀐 것을 알게 한다.
 // options는 고르기 질문에만 쓴다. 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다.
 // kind와 mode를 비우면 종류를 그대로 둔다. 고르기와 직접 쓰기 사이를 바꾸면 내가 먼저 한 답은 지워진다.
 func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) error {
@@ -458,8 +468,9 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 		return httpx.Error(http.StatusBadRequest, "질문을 적어 주세요")
 	}
 	u := core.CurrentUser(r)
+	isTitleOnly := body.Options == nil && body.Kind == "" && body.Mode == ""
 	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
-		if err := checkEditable(d, u); err != nil {
+		if err := checkEditable(d, u, errEditLocked); err != nil && !(isTitleOnly && d.CanEditTitle) {
 			return nil, err
 		}
 		form := d.form()
@@ -473,7 +484,7 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 			return nil, httpx.Error(http.StatusConflict, "대화를 나눈 질문은 종류를 바꿀 수 없어요")
 		}
 		var options []editedOption
-		if form.Kind == "choice" {
+		if form.Kind == "choice" && !isTitleOnly {
 			if options, err = cleanEditedOptions(body.Options, d.Options); err != nil {
 				return nil, httpx.BadRequest(err)
 			}
@@ -488,9 +499,13 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 				return nil, err
 			}
 		}
-		if _, err := tx.Exec(ctx, `update questions set title = $2, kind = $3, mode = $4, author_answers = $5 where id = $1`,
-			d.ID, title, form.Kind, form.Mode, form.AuthorAnswers); err != nil {
+		if _, err := tx.Exec(ctx, `update questions set title = $2, kind = $3, mode = $4, author_answers = $5,
+				edited_at = case when $6 and title <> $2 then now() else edited_at end where id = $1`,
+			d.ID, title, form.Kind, form.Mode, form.AuthorAnswers, d.PartnerAnswered); err != nil {
 			return nil, err
+		}
+		if isTitleOnly {
+			return nil, nil
 		}
 		if err := replaceOptions(ctx, tx, d, u, options); err != nil {
 			return nil, err
@@ -558,7 +573,7 @@ func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	if err := checkEditable(d, u); err != nil {
+	if err := checkEditable(d, u, errDeleteLocked); err != nil {
 		return err
 	}
 	tag, err := a.DB.Exec(r.Context(), `delete from questions q where q.id::text = $1 and q.author_id::text = $2
@@ -567,7 +582,7 @@ func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return errQuestionLocked
+		return errDeleteLocked
 	}
 	return httpx.NoContent(w)
 }
