@@ -31,12 +31,13 @@ export const useSaveEntryMutation = (day: string) => {
       base: Parameters<typeof saveEntry>[2];
       photos: IEntryPhotoChange;
     }) => saveEntry(day, text, base, photos),
-    onSuccess: (_saved, { photos }) => {
+    onSuccess: (saved, { photos }) => {
       // 붙인 사진은 이제 글의 사진이다. 다시 받기 전에 고치기를 열어도 올려 둔 사진으로 또 보이지 않게 캐시에서 뺀다.
       queryClient.setQueryData<IDay>(queryKeys.day(day), old =>
         old ? { ...old, myDraftPhotos: (old.myDraftPhotos ?? []).filter(photo => !photos.draftPhotoIds.includes(photo.id)) } : old,
       );
       void invalidate.day(day);
+      if (saved.pointsEarned) void queryClient.invalidateQueries({ queryKey: queryKeys.gifts });
     },
     onError: reason => {
       // 화면을 켜 둔 채 자정이 지났거나(412) 고치던 글을 쓴 날이 지났거나(403) 붙이려던 사진이 맞지 않으면(422) 오늘과 그날 글을 다시 받는다.
