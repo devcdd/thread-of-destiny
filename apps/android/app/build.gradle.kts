@@ -75,6 +75,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.google.firebase:firebase-messaging:26.0.3")
+    implementation("com.kakao.maps.open:android:2.15.2")
     implementation("com.kakao.sdk:v2-user:2.26.0")
 
     testImplementation("junit:junit:4.13.2")

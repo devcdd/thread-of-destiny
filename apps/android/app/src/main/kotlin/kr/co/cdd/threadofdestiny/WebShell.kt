@@ -35,6 +35,7 @@ interface WebShellHost {
 
     suspend fun pickPhotos(allowsMultiple: Boolean): List<Uri>
     suspend fun askMicrophone(): Boolean
+    fun onPageStarted()
     fun onPageFailed()
     fun onPageShown()
 
@@ -47,7 +48,7 @@ interface WebShellHost {
 class WebShell(context: Context, private val host: WebShellHost) {
     private class Event(val type: String, val payload: JSONObject)
 
-    val view = WebView(context)
+    val view = ShellWebView(context)
 
     /** 웹이 첫 state를 보내서 todNavigate와 이벤트를 받을 수 있는 동안 true다 */
     private var isWebReady = false
@@ -207,6 +208,7 @@ class WebShell(context: Context, private val host: WebShellHost) {
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             isWebReady = false
+            host.onPageStarted()
         }
 
         override fun onPageCommitVisible(view: WebView, url: String?) {

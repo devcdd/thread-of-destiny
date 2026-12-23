@@ -3,7 +3,7 @@ import type { IMapState, IMapTrip } from "./api";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { formatTravelTime, ratioBetween, regionAt, TRAVELERS, tripPaceAt, tripRatio, type IMeetPace } from "./travel";
 
-// 지도 화면의 카카오 JavaScript 지도(MapPage)와 iOS 앱의 네이티브 지도(NativeMapLayer)가 같이 쓰는 계산이다.
+// 지도 화면의 카카오 JavaScript 지도(MapPage)와 앱의 네이티브 지도(NativeMapLayer)가 같이 쓰는 계산이다.
 
 export type TWho = "mine" | "partner";
 

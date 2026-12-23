@@ -11,7 +11,7 @@ import { Character } from "@/features/pet/components/Character";
 import { Avatar, cx, HeartIcon } from "@/shared/ui/ui";
 
 // 지도 위 마커의 생김새. 카카오 JavaScript 지도(MapPage)는 이것을 그대로 띄우고,
-// iOS 앱의 네이티브 지도(NativeMapLayer)는 같은 것을 그림으로 떠서 쓴다. 생김새를 바꾸면 두 지도에 같이 반영된다.
+// 앱의 네이티브 지도(NativeMapLayer)는 같은 것을 그림으로 떠서 쓴다. 생김새를 바꾸면 두 지도에 같이 반영된다.
 
 export const PIN_SIZE = 48;
 // 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 흔들리며 기우는 아이콘과 그림자에 닿지 않게 가장자리에서 10px 띄운다.

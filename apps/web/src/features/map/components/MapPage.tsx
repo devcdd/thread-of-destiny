@@ -844,7 +844,7 @@ export const MapPage = ({
   const pace = useMemo(() => ({ pauseMs, boostMs }), [pauseMs, boostMs]);
   const partnerName = me.partner?.nickname ?? "상대";
   const yarn = useGifts().data?.points;
-  // iOS 앱이 네이티브 지도를 그릴 수 있으면 카카오 JavaScript 지도를 받지 않는다. 앱에 물어보는 동안은 undefined다.
+  // 앱이 네이티브 지도를 그릴 수 있으면 카카오 JavaScript 지도를 받지 않는다. 앱에 물어보는 동안은 undefined다.
   const [isNative, setIsNative] = useState<boolean | undefined>(HAS_NATIVE_BRIDGE ? undefined : false);
   const [isNativeReady, setNativeReady] = useState(false);
   useEffect(() => {

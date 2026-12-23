@@ -252,6 +252,7 @@ final class MapSprites: NSObject {
     // 마커 HTML의 맨 바깥은 크기 없는 상자이고, 그 자리가 지도 좌표에 놓인다. 웹 지도의 마커와 같은 자리에서 재도록 웹이 그렇게 감싸 보낸다.
     // 애니메이션은 멈춰 두고 시각을 옮겨 가며 한 장씩 늘어놓아서, 한 번 뜬 그림을 칸마다 잘라 쓴다.
     // 조각마다 길이가 다른 애니메이션은 한 바퀴 안에 정수 바퀴를 돌도록 조금씩 빠르기를 바꿔서, 마지막 장에서 첫 장으로 넘어갈 때 튀지 않는다.
+    // Android 앱의 map_sprites.js가 같은 코드다. 한쪽을 고치면 다른 쪽도 고친다.
     private static let script = #"""
     const settle = async element => {
       const loads = [];

@@ -112,7 +112,8 @@ class NativeFeatures(private val activity: MainActivity) {
 
         /** 웹의 supports가 보는 이름. pushRegister와 pushUnregister는 Firebase 설정이 있을 때만 더한다 */
         val CAPABILITIES = listOf(
-            "appInfo", "appleSignIn", "copy", "events", "haptic", "kakaoSignIn", "location", "openExternal", "openInApp",
+            "appInfo", "appleSignIn", "copy", "events", "haptic", "kakaoSignIn", "location",
+            "map", "mapCamera", "mapFlags", "mapFollow", "mapGlide", "mapHeading", "mapMarkers", "openExternal", "openInApp",
             "openSettings", "quietPush", "saveImage", "setTheme", "share", "state",
         )
     }

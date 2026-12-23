@@ -43,11 +43,18 @@ class MainActivity : ComponentActivity(), WebShellHost {
     private val askMany = ResultLauncher(this, ActivityResultContracts.RequestMultiplePermissions())
 
     private val features by lazy { NativeFeatures(this) }
-    private val location by lazy { DeviceLocation(this) { emit("location", it) } }
+    private val location by lazy {
+        DeviceLocation(this) { payload ->
+            // 지도의 내 위치 부채꼴은 웹을 거치면 늦고 뚝뚝 끊겨서 나침반 값을 지도에 바로 넘긴다.
+            if (payload.opt("event") == "heading") nativeMap.setDeviceHeading(payload.optDouble("heading"))
+            emit("location", payload)
+        }
+    }
     private val appleSignIn = AppleSignIn(this)
 
     private lateinit var root: FrameLayout
     private lateinit var notice: LinearLayout
+    private lateinit var nativeMap: NativeMap
     private var shell: WebShell? = null
     private val webViewMajor by lazy { WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0 }
 
@@ -60,10 +67,13 @@ class MainActivity : ComponentActivity(), WebShellHost {
             isVisible = false
         }
         root.addView(notice, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        nativeMap = NativeMap(root, lifecycleScope, { emit("map", it) }, ::applyTheme)
         setContentView(root)
         // 테마를 바꿀 때마다 새 색을 넘겨도 시스템 설정이 바뀌는 순간 처음 색으로 되돌아가서, 고른 테마를 그때그때 읽게 한다.
-        val barStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { ShellTheme.isDark(this) }
-        enableEdgeToEdge(barStyle, barStyle)
+        enableEdgeToEdge(
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isStatusBarDark() },
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { ShellTheme.isDark(this) },
+        )
         applyTheme()
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets -> applyInsets(view, insets) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -96,7 +106,13 @@ class MainActivity : ComponentActivity(), WebShellHost {
 
     override fun onResume() {
         super.onResume()
+        nativeMap.resume()
         appleSignIn.cancelIfUnanswered()
+    }
+
+    override fun onPause() {
+        nativeMap.pause()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -112,6 +128,7 @@ class MainActivity : ComponentActivity(), WebShellHost {
     override fun onDestroy() {
         if (current === this) current = null
         location.stop()
+        nativeMap.destroy()
         shell?.destroy()
         shell = null
         super.onDestroy()
@@ -131,12 +148,15 @@ class MainActivity : ComponentActivity(), WebShellHost {
         shell?.emit(type, payload)
     }
 
+    /** 카카오맵은 어두운 테마가 없어서, 지도를 보는 동안은 상태 바 밑이 늘 밝다 */
+    private fun isStatusBarDark() = ShellTheme.isDark(this) && !nativeMap.isOnTop
+
     /** 웹이 그려지기 전의 바탕과 시스템 막대의 아이콘 색을 고른 테마에 맞춘다 */
     fun applyTheme() {
         val paper = ShellTheme.paper(this)
         val isDark = ShellTheme.isDark(this)
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !isDark
+            isAppearanceLightStatusBars = !isStatusBarDark()
             isAppearanceLightNavigationBars = !isDark
         }
         // 하단 앱바가 시스템 막대 뒤까지 그려져서, 시스템이 덧칠하는 반투명 막을 끈다.
@@ -144,7 +164,8 @@ class MainActivity : ComponentActivity(), WebShellHost {
         window.setBackgroundDrawable(paper.toDrawable())
         root.setBackgroundColor(paper)
         notice.setBackgroundColor(paper)
-        shell?.view?.setBackgroundColor(paper)
+        // 네이티브 지도는 WebView 밑에 있어서, 지도를 보는 동안은 WebView의 바탕을 비운다.
+        shell?.view?.setBackgroundColor(if (nativeMap.isShown) Color.TRANSPARENT else paper)
     }
 
     // WebShellHost
@@ -158,6 +179,10 @@ class MainActivity : ComponentActivity(), WebShellHost {
             null
         }
         "location" -> handleLocation(message)
+        "map" -> {
+            nativeMap.handle(message)
+            null
+        }
         else -> features.handle(type, message)
     }
 
@@ -170,6 +195,9 @@ class MainActivity : ComponentActivity(), WebShellHost {
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED ||
             askOne.launch(Manifest.permission.RECORD_AUDIO)
 
+    // 지도를 보던 중에 웹이 새로 뜨면 hide를 못 보낸다.
+    override fun onPageStarted() = nativeMap.hide()
+
     override fun onPageFailed() = showNotice(R.string.error_title, R.string.error_body, R.string.error_retry) { shell?.retry() }
 
     override fun onPageShown() {
@@ -178,6 +206,7 @@ class MainActivity : ComponentActivity(), WebShellHost {
 
     override fun onRendererGone() {
         val path = shell?.currentPath()
+        nativeMap.hide()
         shell?.destroy()
         shell = null
         startShell(path ?: "/")
@@ -186,7 +215,8 @@ class MainActivity : ComponentActivity(), WebShellHost {
     private fun startShell(path: String) {
         val created = WebShell(this, this)
         created.view.setBackgroundColor(ShellTheme.paper(this))
-        root.addView(created.view, 0)
+        created.view.takeTouch = nativeMap::takeTouch
+        root.addView(created.view, root.indexOfChild(notice))
         shell = created
         created.open(path)
     }

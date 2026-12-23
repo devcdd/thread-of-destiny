@@ -11,7 +11,7 @@ import { TRAVELER_ICONS } from "./TravelIcons";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import type { IUser } from "@/shared/api/types";
 
-// iOS 앱의 네이티브 카카오 지도(apps/ios/ThreadOfDestiny/NativeMap.swift)에 무엇을 어디에 그릴지 보낸다.
+// 앱의 네이티브 카카오 지도(iOS는 NativeMap.swift, Android는 NativeMap.kt)에 무엇을 어디에 그릴지 보낸다.
 // 지도는 웹뷰 밑에 깔려서, 이 화면의 지도 칸과 문서 배경이 투명한 동안 비쳐 보인다. 마커의 생김새는 mapSprites가 웹 컴포넌트로 만든다.
 
 // 빠르기가 바뀌거나 만나기 이만큼(ms) 전부터 그때 쓸 그림을 앱이 미리 떠 두게 보낸다.

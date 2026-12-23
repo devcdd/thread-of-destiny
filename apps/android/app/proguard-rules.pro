@@ -9,3 +9,6 @@
 -if interface * { @retrofit2.http.* public *** *(...); }
 -keep,allowoptimization,allowshrinking,allowobfuscation class <3>
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
+
+# 카카오맵 SDK는 네이티브 코드가 자바 클래스와 필드를 이름으로 찾는데 AAR에 규칙이 없다.
+-keep class com.kakao.vectormap.** { *; }

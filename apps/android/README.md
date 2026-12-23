@@ -1,6 +1,6 @@
 # 운명의 실 Android 앱
 
-Kotlin으로 만든 껍데기 앱이다. 화면은 모두 웹(`apps/web`)이 그리고, 앱은 카카오와 애플 로그인, 푸시, 햅틱, 위치처럼 웹이 못 하는 일만 맡는다. iOS 앱과 달리 탭바도 웹의 하단 앱바를 그대로 쓴다.
+Kotlin으로 만든 껍데기 앱이다. 화면은 모두 웹(`apps/web`)이 그리고, 앱은 카카오와 애플 로그인, 푸시, 햅틱, 위치, 네이티브 지도처럼 웹이 못 하는 일만 맡는다. iOS 앱과 달리 탭바도 웹의 하단 앱바를 그대로 쓴다.
 
 Android 10(API 29)부터 설치된다. Android System WebView가 111보다 낮으면 웹의 CSS를 그리지 못해서 업데이트하라는 안내를 띄운다.
 
@@ -26,10 +26,10 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 - Debug 빌드의 웹 화면은 맥 Chrome의 `chrome://inspect`에서 열어 본다.
 - 고친 뒤에는 `./gradlew testDebugUnitTest lintDebug assembleRelease`를 돌린다. Release는 R8이 코드를 줄여서 Debug에서 안 보이던 문제가 나올 수 있다.
 
-## 카카오 로그인 준비
+## 카카오 로그인과 지도 준비
 
-- 카카오 Android SDK(`v2-user`)를 쓴다. 네이티브 앱 키는 iOS와 같은 값이고 `gradle.properties`의 `tod.kakaoNativeAppKey`에 있다.
-- Kakao Developers의 네이티브 앱 키에 Android 패키지명 `kr.co.cdd.threadofdestiny`와 키 해시를 등록해야 로그인된다. 키 해시는 서명 키마다 달라서 디버그 키, 업로드 키, Play 앱 서명 키 세 개를 모두 넣는다.
+- 카카오 로그인은 카카오 Android SDK(`v2-user`), 지도는 카카오맵 Android SDK(`com.kakao.maps.open`)를 쓴다. 네이티브 앱 키는 iOS와 같은 값이고 `gradle.properties`의 `tod.kakaoNativeAppKey`에 있다.
+- Kakao Developers의 네이티브 앱 키에 Android 패키지명 `kr.co.cdd.threadofdestiny`와 키 해시를 등록해야 로그인되고 지도가 뜬다. 지도는 카카오맵 사용 설정도 켜져 있어야 한다. 키 해시는 서명 키마다 달라서 디버그 키, 업로드 키, Play 앱 서명 키 세 개를 모두 넣는다.
 
   ```bash
   # 디버그 키(비밀번호는 android). 업로드 키는 -keystore와 -alias를 바꾼다
@@ -72,9 +72,10 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 | `openInApp` | Custom Tab으로 연다 |
 | `share` | `imageUrl`은 쓰지 않고, 보냈는지 돌려주지 않는다 |
 | `saveImage` | 권한 없이 갤러리의 `Pictures/운명의 실`에 저장한다 |
+| `map` | 같다 |
 | `location` | `accuracy`를 쓰지 않는다. 기기의 위치 기능이 꺼져 있으면 `status` 이벤트로 `failed`를 보낸다 |
 
-위젯, 네이티브 지도, 기기 안 알림 예약, 앱 아이콘 숫자, 평가 창, 창 흔들기는 없다. 웹은 `capabilities`를 보고 이 기능들을 웹 방식으로 대신하거나 숨긴다.
+위젯, 기기 안 알림 예약, 앱 아이콘 숫자, 평가 창, 창 흔들기는 없다. 웹은 `capabilities`를 보고 이 기능들을 웹 방식으로 대신하거나 숨긴다.
 
 앱에서 웹으로는 `window.todNavigate(path)`, `window.todNative.emit(type, payload)`와 함께 `window.todBack()`을 부른다. `todBack`은 시스템 뒤로 가기를 웹에 먼저 맡기는 함수다. 웹이 팝업을 닫거나 앞 화면으로 갔으면 `true`를 돌려주고, `false`면 앱이 뒤로 물러난다(`apps/web/src/app/backButton.ts`).
 
@@ -83,6 +84,17 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 - `threadofdestiny://open?path=<우리 주소>`: 웹의 "앱에서 열기"
 - `kakao<네이티브 앱 키>://kakaolink?path=<우리 주소>`: 카카오톡 공유 카드
 - `https://thread-of-destiny.cdd.co.kr/invite`: 초대 링크. 웹에 `assetlinks.json`이 있어야 묻지 않고 앱으로 열린다
+
+## 네이티브 지도
+
+지도 화면은 카카오맵 Android SDK로 그린다(`NativeMap.kt`, 웹은 `NativeMapLayer.tsx`). 메시지와 동작은 iOS와 같아서 [iOS README의 네이티브 지도](../ios/README.md#네이티브-지도)를 먼저 본다. 아래는 Android에서 다른 점이다.
+
+- 지도 뷰는 WebView 밑에 깔린다. 지도를 보는 동안만 WebView의 바탕을 비우고, 웹 버튼이 아닌 자리의 터치는 `ShellWebView`가 지도로 넘긴다.
+- 마커 그림은 `MapSprites.kt`가 화면에 붙이지 않은 WebView에서 뜬다. 그 안에서 도는 `assets/map_sprites.js`는 iOS의 `MapSprites.swift`에 든 스크립트와 같은 코드라서, 한쪽을 고치면 다른 쪽도 고친다.
+- SDK는 비트맵의 색에 알파를 한 번 더 곱한다. 반투명한 곳이 어두워지지 않게 `Bitmap.straightAlpha()`로 바꿔서 넘긴다.
+- SDK에는 올린 그림을 지우는 기능이 없다. 지도 화면을 나가면 엔진을 끄고, 지도를 오래 봐서 버려진 그림이 96MB를 넘으면 보던 화면을 덮어 두고 엔진을 새로 켠다.
+- SDK가 지도를 그리는 배율은 화면 밀도마다 다르다. 두 사람을 화면에 맞추는 확대 단계는 지도가 뜬 직후에 잰 배율(`measureScale`)로 계산한다.
+- SDK에는 ARM 라이브러리만 있다. x86 기기에서는 `error`를 보내고 웹이 카카오 JavaScript 지도로 그린다. 에뮬레이터도 ARM 이미지를 써야 네이티브 지도가 뜬다.
 
 ## Play 스토어 배포
 

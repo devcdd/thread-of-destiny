@@ -6,7 +6,7 @@ import type { IPin, ITripLabel } from "@/features/map/mapTrip";
 import type { TIcon } from "./TravelIcons";
 import type { IUser } from "@/shared/api/types";
 
-// iOS 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 앱이 웹과 같은 CSS로 그려서 그림으로 뜬다(MapSprites.swift).
+// 앱의 네이티브 지도는 마커를 직접 그리지 않고, 여기서 만든 HTML을 웹과 같은 CSS로 그려서 그림으로 뜬다(iOS는 MapSprites.swift, Android는 MapSprites.kt).
 // 맨 바깥의 크기 없는 상자가 지도 좌표에 놓이고, 그 안은 카카오 JavaScript 지도의 마커와 같은 자리에 놓는다.
 
 export interface ISprite {
