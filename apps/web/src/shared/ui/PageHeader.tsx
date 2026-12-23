@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
-import { josa } from "@/shared/lib/josa";
+import { pokeResultMessage } from "@/features/poke/pokeMessage";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "@/features/poke/pokeQueue";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
 import { useGifts } from "@/features/gifts/queries";
@@ -115,15 +115,7 @@ const PokeButton = () => {
         toast(result.error instanceof Error ? result.error.message : String(result.error), "error");
         return;
       }
-      const did = `${josa(nickname, "을", "를")} ${result.count > 1 ? `${result.count}번` : "콕"} 찔렀어요`;
-      toast(
-        isQuiet
-          ? `${did}. 살금살금 모드라 알림은 보내지 않았어요`
-          : result.delivered
-            ? did
-            : `${did}. 알림이 갈 기기가 없어서, 다음에 앱을 열면 받은 소식에서 볼 수 있어요`,
-        "heavy",
-      );
+      toast(pokeResultMessage(nickname, result, isQuiet), "heavy");
     });
   }, [nickname, isQuiet, toast]);
   if (!partner) return null;
