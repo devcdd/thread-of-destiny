@@ -14,7 +14,7 @@ type flagColors struct {
 	// 내가 꽂은 깃발과 상대가 꽂은 깃발
 	Mine    string `json:"mine"`
 	Partner string `json:"partner"`
-	// 다녀온 곳과 여러 번 방문한 곳. 누가 꽂았는지보다 먼저 따진다.
+	// 갔던 곳과 여러 번 간 곳. 누가 꽂았는지보다 먼저 따진다.
 	Visited   string `json:"visited"`
 	Revisited string `json:"revisited"`
 }

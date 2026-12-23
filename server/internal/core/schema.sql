@@ -711,7 +711,7 @@ alter table map_flags add column if not exists memo text not null default '';
 alter table map_flags add column if not exists marks text[] not null default '{}';
 -- 지도에서 뽑은 깃발. 지우지 않고 숨겨서, 다시 꽂으면 이름과 메모, 색, 표시, 이은 버킷리스트가 그대로 돌아온다. 뽑아 둔 곳에서 지우면 그때 지운다.
 alter table map_flags add column if not exists hidden boolean not null default false;
--- 깃발 색 규칙에서 고른 색. 꽂은 사람마다 하나, 다녀온 곳과 여러 번 방문한 곳에 하나씩이고 두 사람 지도에 같이 쓴다. 비어 있으면 화면이 기본 색으로 그린다.
+-- 깃발 색 규칙에서 고른 색. 꽂은 사람마다 하나, 갔던 곳과 여러 번 간 곳에 하나씩이고 두 사람 지도에 같이 쓴다. 비어 있으면 화면이 기본 색으로 그린다.
 alter table users add column if not exists flag_color text check (flag_color ~ '^#[0-9a-f]{6}$');
 alter table couples add column if not exists flag_visited_color text check (flag_visited_color ~ '^#[0-9a-f]{6}$');
 alter table couples add column if not exists flag_revisited_color text check (flag_revisited_color ~ '^#[0-9a-f]{6}$');

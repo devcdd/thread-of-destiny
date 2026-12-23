@@ -27,7 +27,7 @@ describe("flagColorRuleOf", () => {
     expect(ruleOf({ foods: [food("partner", null)] })).toBe("partner");
   });
 
-  it("다녀온 자리는 누가 꽂았든 다녀온 곳으로, 두 번 이상 갔으면 여러 번 방문한 곳으로 본다", () => {
+  it("다녀온 자리는 누가 꽂았든 갔던 곳으로, 두 번 이상 갔으면 여러 번 간 곳으로 본다", () => {
     expect(ruleOf({ flag: flag({ mine: false, marks: ["visited"] }) })).toBe("visited");
     expect(ruleOf({ flag: flag({}), foods: [food("me", "2026-12-01")] })).toBe("visited");
     expect(ruleOf({ flag: flag({}), foods: [food("me", "2026-12-01"), food("me", "2026-12-08")] })).toBe("revisited");

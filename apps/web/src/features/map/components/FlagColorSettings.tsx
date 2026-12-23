@@ -30,8 +30,8 @@ export const FlagColorSettings = ({
   const rows: { rule: TFlagColorRule; label: string; hint?: string }[] = [
     { rule: "mine", label: `${myName}님이 꽂은 깃발` },
     ...(partnerName ? [{ rule: "partner" as const, label: `${partnerName}님이 꽂은 깃발` }] : []),
-    { rule: "visited", label: "다녀온 곳", hint: "갔던 곳으로 표시했거나, 같이 먹은 음식이나 이룬 버킷리스트가 있는 곳" },
-    { rule: "revisited", label: "여러 번 방문한 곳", hint: "다녀온 곳 가운데 같이 먹은 날과 지난 함께하는 일정이 두 번 이상인 곳" },
+    { rule: "visited", label: "갔던 곳", hint: "갔던 곳으로 표시했거나, 같이 먹은 음식이나 이룬 버킷리스트가 있는 곳" },
+    { rule: "revisited", label: "여러 번 간 곳", hint: "갔던 곳 가운데 같이 먹은 날과 지난 함께하는 일정이 두 번 이상인 곳" },
   ];
   return (
     <Modal label="깃발 색" title="깃발 색" onClose={onClose}>

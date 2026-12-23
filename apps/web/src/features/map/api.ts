@@ -63,7 +63,7 @@ export interface IMapState {
   partnerLive?: ILiveLocation | null;
 }
 
-/** 깃발 색을 정하는 규칙. 내가 꽂은 깃발, 상대가 꽂은 깃발, 다녀온 곳, 여러 번 방문한 곳이다 */
+/** 깃발 색을 정하는 규칙. 내가 꽂은 깃발, 상대가 꽂은 깃발, 갔던 곳, 여러 번 간 곳이다 */
 export type TFlagColorRule = "mine" | "partner" | "visited" | "revisited";
 
 export type IFlagColors = Record<TFlagColorRule, string>;
