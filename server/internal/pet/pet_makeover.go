@@ -158,17 +158,18 @@ func isSameJSON(a, b json.RawMessage) bool {
 
 // describeMakeover는 새로 입히거나 놓은 것 가운데 가장 비싼 것의 이름을 부른다. 산 것이 있으면 산 것만 말해서, 모아 둔 실타래를 쓴 것을 받은 사람이 알게 한다.
 func describeMakeover(ids, bought []string) (target, text string) {
-	if len(bought) > 0 {
-		return "내 캐릭터에게", core.Josa(titleOf(byPrice(bought)), "을", "를") + " 사 줬어요"
+	if items := byPrice(bought); len(items) > 0 {
+		return "내 캐릭터에게", core.Josa(titleOf(items), "을", "를") + " 사 줬어요"
 	}
-	if len(ids) == 0 {
+	items := byPrice(ids)
+	if len(items) == 0 {
 		return "내 캐릭터를", "새로 꾸며 줬어요"
 	}
-	title := titleOf(byPrice(ids))
-	if len(ids) > 1 {
+	title := titleOf(items)
+	if len(items) > 1 {
 		return "내 캐릭터를", core.JosaRo(title) + " 꾸며 줬어요"
 	}
-	slot, _, _ := strings.Cut(ids[0], ":")
+	slot, _, _ := strings.Cut(items[0].ID, ":")
 	switch slot {
 	case "hat", "glasses":
 		return "내 캐릭터에게", core.Josa(title, "을", "를") + " 씌워 줬어요"
@@ -182,7 +183,7 @@ func describeMakeover(ids, bought []string) (target, text string) {
 	return "내 캐릭터에게", core.Josa(title, "을", "를") + " 입혀 줬어요"
 }
 
-// byPrice는 상품을 비싼 것부터 늘어놓는다.
+// byPrice는 상품을 비싼 것부터 늘어놓는다. 상점에서 뺀 것은 부를 이름이 없어서 건너뛴다.
 func byPrice(ids []string) []shopItem {
 	var items []shopItem
 	for _, id := range ids {

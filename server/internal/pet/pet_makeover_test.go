@@ -143,6 +143,8 @@ func TestMakeoverWords(t *testing.T) {
 		{"손", character, wearing(`"right":["balloon","#e8695a"]`), nil, "내 캐릭터에게 풍선을 쥐여 줬어요"},
 		{"하의", character, decoration{character: []byte(`{"hair":["bowl","#3a312b"],"top":["tee","#ffffff"],"bottom":["jeans","#7f9ccb"]}`)}, nil, "내 캐릭터에게 청바지를 입혀 줬어요"},
 		{"머리", character, decoration{character: []byte(testLongHair)}, nil, "내 캐릭터를 새로 꾸며 줬어요"},
+		{"상점에서 뺀 모자", character, wearing(`"hat":["retired","#e8695a"]`), nil, "내 캐릭터를 새로 꾸며 줬어요"},
+		{"상점에서 뺀 모자와 안경", character, wearing(`"hat":["retired","#e8695a"],"glasses":["heart","#4a4b55"]`), nil, "내 캐릭터에게 하트 선글라스를 씌워 줬어요"},
 		{"처음 꾸민 방", decoration{}, home, []string{"home:sofa"}, "내 캐릭터에게 2인 소파를 사 줬어요"},
 		{"가구", decoration{home: []byte(`{"furniture":["sofa"]}`)}, decoration{home: []byte(`{"furniture":["sofa","teddy"]}`)}, nil, "내 캐릭터 방에 곰인형을 놓아 줬어요"},
 		{"벽지", home, decoration{home: []byte(`{"wall":"pink","pattern":"none","floor":"wood","curtain":"pink","furniture":["sofa"]}`)}, nil, "내 캐릭터 방을 분홍 벽지로 바꿔 줬어요"},
