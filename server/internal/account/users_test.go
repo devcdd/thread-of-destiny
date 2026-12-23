@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/httpx"
 )
 
 // fakeRow는 core.ScanUser가 읽을 값을 차례로 넘겨준다.
@@ -108,5 +109,33 @@ func TestPremiumLevelFollowsCouple(t *testing.T) {
 	}
 	if mine, _ := levels(partner.ID); mine != core.LevelSuper {
 		t.Fatalf("이어지지 않은 사람은 자기 등급이어야 합니다: %s", mine)
+	}
+}
+
+func TestMeTellsPartnerMutedReminder(t *testing.T) {
+	a := newDBApp(t)
+	u, partner := newTestCouple(t, a)
+	partnerMuted := func(who core.User, kinds ...string) bool {
+		t.Helper()
+		ctx := context.WithValue(context.Background(), core.CtxKey{}, u)
+		if _, err := a.DB.Exec(ctx, `update users set push_muted = $2 where id = $1`, who.ID, kinds); err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleMe).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/me", nil).WithContext(ctx))
+		var me meResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("내 정보: %d %s", rec.Code, rec.Body)
+		}
+		return me.PartnerReminderMuted
+	}
+	if partnerMuted(partner, core.PushPoke) {
+		t.Fatal("상대가 다른 알림만 껐으면 일정 알림은 켜져 있다")
+	}
+	if partnerMuted(u, core.PushReminder) {
+		t.Fatal("내가 끈 것은 상대가 끈 것이 아니다")
+	}
+	if !partnerMuted(partner, core.PushReminder) {
+		t.Fatal("상대가 일정 알림을 껐으면 알려 줘야 한다")
 	}
 }

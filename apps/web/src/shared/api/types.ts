@@ -38,6 +38,8 @@ export interface IMe {
   pushMuted?: TPushKind[];
   /** 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 예전 서버는 보내지 않는다 */
   quietMode?: boolean;
+  /** 상대가 일정 알림을 꺼 뒀는지. 예전 서버는 보내지 않는다 */
+  partnerReminderMuted?: boolean;
   /** 내 위치와 상대 위치. 등록하지 않았거나 예전 서버면 없다 */
   location?: ILocation | null;
   partnerLocation?: ILocation | null;

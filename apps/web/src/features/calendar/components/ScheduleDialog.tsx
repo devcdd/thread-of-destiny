@@ -271,6 +271,7 @@ export const ScheduleForm = ({
   const today = me?.today ?? koreanToday();
   const partnerName = me?.partner?.nickname ?? "상대";
   const isReminderMuted = me?.pushMuted?.includes("reminder") ?? false;
+  const isPartnerMuted = (form.together || !isMineToRemind) && (me?.partnerReminderMuted ?? false);
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
@@ -556,13 +557,14 @@ export const ScheduleForm = ({
             )}
           </FormCard>
           <p className="text-[0.8rem] break-keep text-muted">
-            {form.together ? "두 사람 모두" : `${ownerName ?? "나"}만`} 받아요.
-            {!IS_NATIVE_SHELL && " 알림은 앱에서 알림을 켠 기기로만 가요."}
+            {form.together ? "두 사람 모두에게" : isMineToRemind ? "나에게만" : `${ownerName}님에게만`} 보내요.
+            {!IS_NATIVE_SHELL && " 휴대폰에서 울리는 알림은 앱에서 알림을 켠 기기로만 가요. 브라우저에서는 열어 둔 동안 화면에 뜨고, 종 목록에 남아요."}
           </p>
+          {isPartnerMuted && <p className="text-[0.8rem] break-keep text-thread">{partnerName}님은 일정 알림을 꺼 둬서 울리지 않고, 종 목록에만 남아요.</p>}
           {isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
             <p className="text-[0.8rem] break-keep text-thread">
               {isReminderMuted
-                ? "설정의 알림에서 일정 알림을 꺼 둬서 나는 이 알림을 받지 않아요."
+                ? "나는 설정에서 일정 알림을 꺼 둬서 울리지 않고, 종 목록에만 남아요."
                 : "이 기기의 알림이 꺼져 있어서 이 기기로는 알림이 오지 않아요."}
               {!isReminderMuted && (
                 <button
