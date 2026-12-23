@@ -235,6 +235,7 @@ export const ScheduleForm = ({
   const isMineToRemind = form.together || ownerName === undefined;
   const { data: me } = useMe();
   const today = me?.today ?? koreanToday();
+  const partnerName = me?.partner?.nickname ?? "상대";
   const isReminderMuted = me?.pushMuted?.includes("reminder") ?? false;
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
@@ -332,16 +333,24 @@ export const ScheduleForm = ({
         onChange={event => set({ title: event.target.value })}
         className={cx(FIELD, "h-12 font-bold")}
       />
-      <Segmented
-        isWide
-        label="누구의 일정인지"
-        options={[
-          { id: "together", label: "함께하는 일정" },
-          { id: "own", label: ownerName ? `${ownerName}의 일정` : "내 일정" },
-        ]}
-        value={form.together ? "together" : "own"}
-        onChange={value => set({ together: value === "together" })}
-      />
+      <div className="flex flex-col gap-1.5">
+        <Segmented
+          isWide
+          label="누구의 일정인지"
+          options={[
+            { id: "together", label: "함께하는 일정" },
+            { id: "own", label: ownerName ? `${ownerName}의 일정` : "내 일정" },
+          ]}
+          value={form.together ? "together" : "own"}
+          onChange={value => set({ together: value === "together" })}
+        />
+        {/* "내 일정"은 나만 보는 일정으로 읽혀서, 상대에게도 보인다는 것을 등록하기 전에 알린다. */}
+        {!form.together && !ownerName && (
+          <p className="text-[0.8rem] break-keep text-muted">
+            {partnerName}님에게도 {initial.id && !isGone ? "보여요." : me?.quietMode ? "보여요. 살금살금 모드라 알림은 가지 않아요." : "보이고, 등록하면 알림이 가요."}
+          </p>
+        )}
+      </div>
       <div className="flex flex-col gap-1.5">
         <FormCard>
           <div className="px-4 py-0.5">
