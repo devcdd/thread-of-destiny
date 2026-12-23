@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { MESSAGE_MAX_LENGTH, type IQuestionMessage } from "@/features/questions/api";
 import { useDeleteQuestionMessageMutation, useUpdateQuestionMessageMutation } from "@/features/questions/mutations";
+import { isSubmitEnter } from "@/features/questions/submitEnter";
 import { haptic } from "@/shared/lib/haptics";
-import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, Modal } from "@/shared/ui/ui";
@@ -74,8 +74,7 @@ export const MessageEditDialog = ({
           maxLength={MESSAGE_MAX_LENGTH}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
-            // PC는 Enter로 저장하고 Shift+Enter로 줄을 바꾼다. 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어간다.
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || !IS_FINE_POINTER) return;
+            if (!isSubmitEnter(event)) return;
             event.preventDefault();
             save();
           }}

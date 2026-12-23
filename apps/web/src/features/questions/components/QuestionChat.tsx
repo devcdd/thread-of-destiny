@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
 import { fillOf } from "@/shared/lib/colors";
@@ -11,9 +11,11 @@ import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { messagePartsOf } from "@/features/questions/messageParts";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
+import { isSubmitEnter } from "@/features/questions/submitEnter";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
+import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -28,6 +30,9 @@ const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] f
 const BAR_PADDING = HAS_NATIVE_TAB_BAR
   ? "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]"
   : "pb-[max(0.625rem,calc(4.625rem+env(safe-area-inset-bottom)-var(--kb,0px)))]";
+
+// 맨 아래에서 이만큼 안쪽이면 마지막 말을 보고 있는 것으로 친다.
+const END_SLOP_PX = 24;
 
 const messageElementId = (id: string) => `message-${id}`;
 
@@ -54,6 +59,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
   const [editingId, setEditingId] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const lastCountRef = useRef(0);
+  const isAtEndRef = useRef(true);
   const isKeyboardOpen = useKeyboardOpen();
 
   const scrollToEnd = (behavior: ScrollBehavior) => {
@@ -85,8 +91,16 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
     return () => cancelAnimationFrame(frame);
   }, [isKeyboardOpen]);
 
+  // 입력칸이 여러 줄로 늘면 목록 칸이 그만큼 줄어서, 맨 아래를 보던 중이면 마지막 말이 가려지지 않게 다시 내린다.
+  useLayoutEffect(() => {
+    if (isAtEndRef.current) scrollToEnd("auto");
+  }, [text]);
+
+  // 잇달아 누른 Enter는 isPending이 화면에 닿기 전에 들어와서 ref로 막는다.
+  const isSendingRef = useRef(false);
   const send = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || isSendingRef.current) return;
+    isSendingRef.current = true;
     sendMutation.mutate(
       { id, body: text },
       {
@@ -96,6 +110,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
           if (question?.archivedAt) toast("대화를 남겨서 진행 중으로 옮겼어요");
         },
         onError: () => haptic("error"),
+        onSettled: () => (isSendingRef.current = false),
       },
     );
   };
@@ -109,7 +124,11 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
       <PageHeader>
         <BackTitle title="대화" onBack={() => goUpTo(`/decide/${id}`)} />
       </PageHeader>
-      <div ref={listRef} className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6">
+      <div
+        ref={listRef}
+        onScroll={({ currentTarget: list }) => (isAtEndRef.current = list.scrollHeight - list.clientHeight - list.scrollTop < END_SLOP_PX)}
+        className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6"
+      >
         {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
         {isGone ? <p className="py-16 text-center text-muted">지워진 질문이에요.</p> : !question && <LoadState query={questionQuery} />}
         {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
@@ -178,17 +197,30 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
           }}
           className={cx("shrink-0 border-t border-line bg-paper px-3 pt-2.5 sm:px-0", BAR_PADDING)}
         >
-          <div className="mx-auto flex max-w-3xl gap-1.5 sm:px-6">
-            <input
+          <div className="mx-auto flex max-w-3xl items-end gap-1.5 sm:px-6">
+            <AutoGrowTextarea
               value={text}
+              maxRows={4}
               maxLength={MESSAGE_MAX_LENGTH}
-              enterKeyHint="send"
+              data-keeps-keyboard
               placeholder="대화 남기기"
               aria-label="대화 남기기"
               onChange={event => setText(event.target.value)}
-              className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
+              onKeyDown={event => {
+                if (!isSubmitEnter(event)) return;
+                event.preventDefault();
+                send();
+              }}
+              className="min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] border border-line bg-card px-4 py-[0.55rem] leading-[1.5] outline-none placeholder:text-muted/70 focus:border-ink/40"
             />
-            <Button type="submit" variant="primary" className="h-11 shrink-0" disabled={sendMutation.isPending || !text.trim()}>
+            <Button
+              type="submit"
+              variant="primary"
+              className="h-11 shrink-0"
+              disabled={sendMutation.isPending || !text.trim()}
+              // 버튼으로 초점이 옮겨 가면 이어서 쓰는 중에 키보드가 내려간다.
+              onMouseDown={event => event.preventDefault()}
+            >
               보내기
             </Button>
           </div>

@@ -123,11 +123,12 @@ const blurTextField = () => {
 /**
  * 터치 기기에서 키보드를 내리는 길을 만든다. iOS 앱은 키보드 위의 완료 막대를 없애서(ShellWebView.hideInputAccessoryBar)
  * 입력칸 바깥을 탭하거나, 폼을 보내거나, 폼 없는 한 줄 입력칸에서 엔터를 치면 키보드를 내린다.
- * 대화처럼 이어서 쓰는 칸은 enterKeyHint="send"를 달아서 보낸 뒤에도 키보드를 남긴다
+ * 대화처럼 이어서 쓰는 칸은 enterKeyHint="send"나 data-keeps-keyboard를 달아서 보낸 뒤에도 키보드를 남긴다
  */
 export const watchKeyboardDismiss = () => {
   if (!window.matchMedia("(pointer: coarse)").matches) return;
-  const keepsKeyboard = (element: Element | null) => element instanceof HTMLElement && element.enterKeyHint === "send";
+  const keepsKeyboard = (element: Element | null) =>
+    element instanceof HTMLElement && (element.enterKeyHint === "send" || element.dataset.keepsKeyboard !== undefined);
   // 누른 순간에 내리면 키보드를 둔 채로 화면을 끌어 넘길 수 없어서, 움직이지 않고 뗀 탭일 때만 내린다.
   let tapStart: { x: number; y: number } | undefined;
   document.addEventListener(
