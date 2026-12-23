@@ -3,13 +3,14 @@ import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { formatDDay } from "@/shared/lib/dday";
-import { formatClock, formatDayLabel, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
   ALL_DAY_REMIND_DEFAULT,
   allDayRemindMinutes,
   allDayRemindOf,
   canStopRepeat,
   dayAfterSave,
+  defaultClocksOf,
   defaultRemindOf,
   defaultUntilOf,
   moveStartsOn,
@@ -230,6 +231,8 @@ export const ScheduleForm = ({
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(draft ? draft.isAllDay : !initial.startTime);
+  // 시작 시각을 늦게 옮겨 끝 시각이 비워졌을 때의 일정 길이
+  const [lostMinutes, setLostMinutes] = useState<number>();
   // 처음부터 다시 쓸 때 장소 칸의 펼친 검색과 미리보기도 비우려고 새로 그린다.
   const [placesFieldKey, setPlacesFieldKey] = useState(0);
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
@@ -253,6 +256,7 @@ export const ScheduleForm = ({
     setBase(initial);
     setForm(next);
     setIsAllDay(isAllDayNext);
+    setLostMinutes(undefined);
     if (next.memo) setIsMemoOpen(true);
   };
   // 아직 손댄 것이 없으면 잃을 것도 없어서 묻지 않고 바뀐 내용으로 바꾼다.
@@ -419,8 +423,9 @@ export const ScheduleForm = ({
               onChange={() => {
                 haptic("selection");
                 setIsAllDay(!isAllDay);
+                setLostMinutes(undefined);
                 set({
-                  ...(isAllDay ? { startTime: "12:00", endTime: "13:00" } : { startTime: "", endTime: "" }),
+                  ...(isAllDay ? defaultClocksOf(form.startsOn, { today, clock: koreanClock() }) : { startTime: "", endTime: "" }),
                   remindMinutes: form.remindMinutes === null ? null : defaultRemindOf(!isAllDay),
                 });
               }}
@@ -435,7 +440,18 @@ export const ScheduleForm = ({
               onKeyDown={focusNextOnEnter}
               onChange={event => set(moveStartsOn(form, event.target.value))}
             />
-            {!isAllDay && <TimeInput value={form.startTime} required aria-label="시작 시각" onChange={event => set(moveStartTime(form, event.target.value))} />}
+            {!isAllDay && (
+              <TimeInput
+                value={form.startTime}
+                required
+                aria-label="시작 시각"
+                onChange={event => {
+                  const moved = moveStartTime(form, event.target.value, lostMinutes);
+                  setLostMinutes(moved.lostMinutes);
+                  set(moved.patch);
+                }}
+              />
+            )}
           </FormRow>
           <FormRow label="끝" hint={form.repeat ? "첫 회차" : undefined}>
             <DateInput
@@ -446,7 +462,16 @@ export const ScheduleForm = ({
               onKeyDown={focusNextOnEnter}
               onChange={event => set({ endsOn: event.target.value })}
             />
-            {!isAllDay && <TimeInput value={form.endTime} aria-label="끝나는 시각" onChange={event => set({ endTime: event.target.value })} />}
+            {!isAllDay && (
+              <TimeInput
+                value={form.endTime}
+                aria-label="끝나는 시각"
+                onChange={event => {
+                  setLostMinutes(undefined);
+                  set({ endTime: event.target.value });
+                }}
+              />
+            )}
           </FormRow>
         </FormCard>
         {whenProblem && (

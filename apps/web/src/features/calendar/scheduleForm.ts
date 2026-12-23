@@ -21,11 +21,23 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 export const weekdaysWith = (weekdays: number[], startsOn: string) =>
   [...new Set(startsOn ? [...weekdays, weekdayOf(startsOn)] : weekdays)].sort((a, b) => a - b);
 
-/** 하루 안의 일정이면 시작 시각을 옮길 때 길이를 지켜 끝 시각도 옮긴다. 자정을 넘기면 끝 시각을 비운다 */
-export const moveStartTime = (form: IScheduleInput, next: string): Partial<IScheduleInput> => {
-  if (!next || !form.startTime || !form.endTime || form.startsOn !== form.endsOn) return { startTime: next };
-  const end = minutesOf(next) + minutesOf(form.endTime) - minutesOf(form.startTime);
-  return { startTime: next, endTime: end > minutesOf(next) && end < DAY_MINUTES ? clockOf(end) : "" };
+/** 하루 종일을 끌 때 채워 두는 시각. 오늘이면 다음 정시부터, 아니면 저녁 7시부터 한 시간이다. 끝이 자정을 넘기면 끝 시각은 비운다 */
+export const defaultClocksOf = (startsOn: string, { today, clock }: { today: string; clock: string }) => {
+  const hour = startsOn === today ? Math.min(Number(clock.slice(0, 2)) + 1, 23) : 19;
+  return { startTime: clockOf(hour * 60), endTime: hour < 23 ? clockOf((hour + 1) * 60) : "" };
+};
+
+/**
+ * 하루 안의 일정이면 시작 시각을 옮길 때 길이를 지켜 끝 시각도 옮긴다. 자정을 넘기면 끝 시각을 비우고 그 길이를 lostMinutes로 돌려준다.
+ * 다음에 옮길 때 다시 넘기면 끝 시각을 원래 길이로 되살린다. 시각 휠을 돌리다 밤 11시를 잠깐 지나도 끝 시각이 사라지지 않게 한다
+ */
+export const moveStartTime = (form: IScheduleInput, next: string, lostMinutes?: number): { patch: Partial<IScheduleInput>; lostMinutes?: number } => {
+  if (!next || !form.startTime || form.startsOn !== form.endsOn) return { patch: { startTime: next }, lostMinutes };
+  const length = form.endTime ? minutesOf(form.endTime) - minutesOf(form.startTime) : lostMinutes;
+  if (length === undefined) return { patch: { startTime: next } };
+  if (length <= 0) return { patch: { startTime: next, endTime: "" } };
+  const end = minutesOf(next) + length;
+  return end < DAY_MINUTES ? { patch: { startTime: next, endTime: clockOf(end) } } : { patch: { startTime: next, endTime: "" }, lostMinutes: length };
 };
 
 /**

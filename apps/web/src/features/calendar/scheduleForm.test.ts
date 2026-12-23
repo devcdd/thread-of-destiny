@@ -9,6 +9,7 @@ import {
   defaultUntilOf,
   parseScheduleDraft,
   moveStartsOn,
+  defaultClocksOf,
   moveStartTime,
   PLACES_MAX,
   stoppedToday,
@@ -64,11 +65,33 @@ describe("moveStartsOn", () => {
 
 describe("moveStartTime", () => {
   it("하루 안의 일정은 길이를 지켜 끝 시각도 옮긴다", () => {
-    expect(moveStartTime(form({ startTime: "12:00", endTime: "13:30" }), "18:00")).toEqual({ startTime: "18:00", endTime: "19:30" });
+    expect(moveStartTime(form({ startTime: "12:00", endTime: "13:30" }), "18:00").patch).toEqual({ startTime: "18:00", endTime: "19:30" });
   });
 
-  it("끝 시각이 자정을 넘기면 비운다", () => {
-    expect(moveStartTime(form({ startTime: "12:00", endTime: "13:00" }), "23:30")).toEqual({ startTime: "23:30", endTime: "" });
+  it("끝 시각이 자정을 넘기면 비우고, 시작을 되돌리면 원래 길이로 다시 채운다", () => {
+    const late = moveStartTime(form({ startTime: "12:00", endTime: "13:30" }), "23:30");
+    expect(late.patch).toEqual({ startTime: "23:30", endTime: "" });
+    const later = moveStartTime(form(late.patch), "23:45", late.lostMinutes);
+    expect(later.patch).toEqual({ startTime: "23:45", endTime: "" });
+    expect(moveStartTime(form(later.patch), "19:00", later.lostMinutes)).toEqual({ patch: { startTime: "19:00", endTime: "20:30" } });
+  });
+
+  it("끝 시각을 일부러 비운 일정은 시작을 옮겨도 채우지 않는다", () => {
+    expect(moveStartTime(form({ startTime: "23:30", endTime: "" }), "19:00")).toEqual({ patch: { startTime: "19:00" } });
+  });
+});
+
+describe("defaultClocksOf", () => {
+  const now = { today: "2026-12-23", clock: "15:20" };
+
+  it("오늘이면 다음 정시부터, 다른 날이면 저녁 7시부터 한 시간이다", () => {
+    expect(defaultClocksOf("2026-12-23", now)).toEqual({ startTime: "16:00", endTime: "17:00" });
+    expect(defaultClocksOf("2026-12-26", now)).toEqual({ startTime: "19:00", endTime: "20:00" });
+  });
+
+  it("오늘 밤 10시가 넘었으면 밤 11시로 두고 끝 시각은 비운다", () => {
+    expect(defaultClocksOf("2026-12-23", { ...now, clock: "22:10" })).toEqual({ startTime: "23:00", endTime: "" });
+    expect(defaultClocksOf("2026-12-23", { ...now, clock: "23:40" })).toEqual({ startTime: "23:00", endTime: "" });
   });
 });
 
