@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { addLikes, type IEntry } from "@/features/diary/api";
+import type { IEntry } from "@/features/diary/api";
 import { formatCount } from "@/features/diary/count";
+import { useAddLikesMutation } from "@/features/diary/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
 import { useMe } from "@/features/account/queries";
@@ -28,6 +29,7 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
   const [floats, setFloats] = useState<{ id: number; drift: number }[]>([]);
   const partnerName = useMe().data?.partner?.nickname ?? "상대";
   const toast = useToast();
+  const add = useAddLikesMutation(entry.day);
   const pendingRef = useRef(0);
 
   // 다른 날짜로 넘기거나 화면을 떠나도 모아 둔 수를 버리지 않는다.
@@ -35,7 +37,8 @@ export const LikeButton = ({ entry, canLike }: { entry: IEntry; canLike: boolean
     const count = pendingRef.current;
     if (count === 0) return;
     pendingRef.current = 0;
-    void addLikes(entry.id, count, keepalive)
+    void add
+      .mutateAsync({ entryId: entry.id, count, keepalive })
       .then(totals => {
         setSent(totals);
         // 한 번씩만 눌러 온 사람에게 처음 한 번만 꾹 누르기를 알려 준다. 이미 여러 개를 보냈으면 아는 것으로 본다.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { setCommentLike, type IComment } from "@/features/diary/api";
+import type { IComment } from "@/features/diary/api";
+import { useSetCommentLikeMutation } from "@/features/diary/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, HeartIcon, TAP_AREA } from "@/shared/ui/ui";
@@ -12,7 +13,8 @@ const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP_PX = 24;
 
 /** 댓글 하트 상태. 누르면 화면에 바로 반영하고 서버에는 잠시 모았다가 마지막 상태만 보낸다 */
-export const useCommentLike = (comment: IComment) => {
+export const useCommentLike = (comment: IComment, day: string) => {
+  const save = useSetCommentLikeMutation(day);
   const [liked, setLiked] = useState(comment.liked);
   const [bump, setBump] = useState(0);
   const toast = useToast();
@@ -23,9 +25,12 @@ export const useCommentLike = (comment: IComment) => {
   const { schedule, isScheduled } = useDebouncedFlush(keepalive => {
     const want = likedRef.current;
     if (want === savedRef.current) return;
-    void setCommentLike(comment.id, want, keepalive)
+    void save
+      .mutateAsync({ id: comment.id, liked: want, keepalive })
       .then(() => {
         savedRef.current = want;
+        // 답을 기다리는 동안 다시 눌렀으면 그 상태도 보낸다.
+        if (likedRef.current !== want) schedule();
       })
       .catch((reason: unknown) => {
         likedRef.current = savedRef.current;

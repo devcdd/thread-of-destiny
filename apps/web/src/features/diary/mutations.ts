@@ -3,6 +3,7 @@ import { ApiError } from "@/shared/api/client";
 import {
   addAnswer,
   addComment,
+  addLikes,
   addVoiceComment,
   deleteAnswer,
   deleteComment,
@@ -10,9 +11,11 @@ import {
   deleteEntryDraft,
   saveEntry,
   saveEntryDraft,
+  setCommentLike,
   updateAnswer,
   updateComment,
   type IDay,
+  type IEntry,
   type IEntryPhotoChange,
 } from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
@@ -93,6 +96,42 @@ export const useUpdateCommentMutation = (day: string) => {
 export const useDeleteCommentMutation = (day: string) => {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (id: string) => deleteComment(id), onSuccess: () => void invalidate.day(day) });
+};
+
+const mapEntries = (day: IDay, change: (entry: IEntry) => IEntry): IDay => ({
+  ...day,
+  mine: day.mine && change(day.mine),
+  partner: day.partner && change(day.partner),
+});
+
+/** 날짜를 옮겼다 바로 돌아와도 방금 누른 하트가 보이게 캐시에도 넣는다 */
+export const useAddLikesMutation = (day: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entryId, count, keepalive }: { entryId: string; count: number; keepalive: boolean }) => addLikes(entryId, count, keepalive),
+    onSuccess: ({ likes, myLikes }, { entryId }) =>
+      queryClient.setQueryData<IDay>(
+        queryKeys.day(day),
+        old => old && mapEntries(old, entry => (entry.id === entryId ? { ...entry, likes, myLikes } : entry)),
+      ),
+  });
+};
+
+export const useSetCommentLikeMutation = (day: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, liked, keepalive }: { id: string; liked: boolean; keepalive: boolean }) => setCommentLike(id, liked, keepalive),
+    onSuccess: ({ liked }, { id }) =>
+      queryClient.setQueryData<IDay>(
+        queryKeys.day(day),
+        old =>
+          old &&
+          mapEntries(old, entry => ({
+            ...entry,
+            comments: entry.comments.map(comment => (comment.id === id ? { ...comment, liked } : comment)),
+          })),
+      ),
+  });
 };
 
 export const useAddAnswerMutation = (day: string) => {

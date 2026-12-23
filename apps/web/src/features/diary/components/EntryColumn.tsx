@@ -235,7 +235,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
   const [dialog, setDialog] = useState<"edit" | "delete">();
   const toast = useToast();
   const remove = useDeleteCommentMutation(day);
-  const like = useCommentLike(comment);
+  const like = useCommentLike(comment, day);
   const doubleTap = useDoubleTap(like.like);
 
   return (
