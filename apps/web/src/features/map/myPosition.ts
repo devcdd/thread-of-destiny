@@ -68,6 +68,8 @@ export const useMyPosition = () => {
 
   const start = useCallback(
     async (prompt: boolean) => {
+      // 앞서 거절했거나 못 잡은 상태가 남아 있으면, 다시 묻자마자 그 결과로 보인다.
+      if (prompt) setStatus(previous => (previous === "granted" ? previous : "pending"));
       sourceRef.current ??= sourceOf();
       const source = await sourceRef.current;
       if (source === "none") {

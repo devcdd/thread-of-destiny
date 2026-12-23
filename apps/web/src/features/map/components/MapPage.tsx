@@ -789,8 +789,8 @@ export const MapPage = ({
   // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
   const [bucketPlace, setBucketPlace] = useState<{ place: IPlace; hasFood: boolean }>();
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
-  // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
-  const [isLocating, setLocating] = useState(false);
+  // 내 위치 버튼이나 눈 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가거나 위치를 보여 줄지 묻는다.
+  const [locatingFor, setLocatingFor] = useState<"follow" | "share">();
   // 위치 공유는 지도 화면에 있는 동안만 켠다. 지도를 열 때마다 허용해 두었으면 열 때 바로 켜고, 아니면 켤 때마다 묻는다.
   const [isSharing, setSharing] = useState(false);
   // 권한이 꺼져 있거나 아직 위치를 못 잡았으면 켜 두었어도 상대에게 보이는 것이 없다.
@@ -1101,6 +1101,11 @@ export const MapPage = ({
     haptic("success");
   };
   const toggleShare = () => {
+    if (!myPosition) {
+      setLocatingFor("share");
+      void requestPosition();
+      return;
+    }
     if (!isSharing) {
       setShareStep("confirm");
       return;
@@ -1493,26 +1498,28 @@ export const MapPage = ({
       followMe(myPosition);
       return;
     }
-    setLocating(true);
+    setLocatingFor("follow");
     void requestPosition();
   };
   useEffect(() => {
-    if (!isLocating) return;
+    if (!locatingFor) return;
     if (myPosition) {
-      setLocating(false);
-      followMe(myPosition);
+      setLocatingFor(undefined);
+      if (locatingFor === "follow") followMe(myPosition);
+      // 지도를 열 때마다 허용해 두었으면 위치를 받는 대로 이미 보여 주고 있다.
+      else if (!isSharing) setShareStep("confirm");
     } else if (positionStatus === "denied") {
-      setLocating(false);
+      setLocatingFor(undefined);
       toast("위치 권한이 꺼져 있어요. 설정에서 위치를 허용해 주세요", "error", undefined, () => void nativeApp.openSettings("app"));
     } else if (positionStatus === "unsupported") {
-      setLocating(false);
+      setLocatingFor(undefined);
       toast("앱을 업데이트하면 내 위치를 볼 수 있어요", "error");
     } else if (positionStatus === "failed") {
-      setLocating(false);
+      setLocatingFor(undefined);
       toast("지금 위치를 찾지 못했어요. 잠시 뒤에 다시 눌러 주세요", "error");
     }
     // followMe는 그릴 때마다 새로 만들어져서 위치와 권한이 바뀔 때만 본다.
-  }, [isLocating, myPosition, positionStatus]);
+  }, [locatingFor, myPosition, positionStatus]);
   // 처음 화면은 나와 상대가 한 화면에 들어오게 맞춘다. 나는 GPS 위치를, 상대는 위치 공유 중인 실제 위치를 먼저 쓰고, 없으면 등록 위치를 쓴다.
   // 위치는 화면을 연 뒤에야 들어와서, 잠깐 안에 새로 들어오면 그 좌표로 한 번 더 맞춘다. 그 뒤에 들어오거나 지도를 끌었으면 보던 화면을 그대로 둔다.
   // 알림이나 먹도감에서 고른 곳으로 들어왔으면 맞추지 않는다.
@@ -1981,26 +1988,27 @@ export const MapPage = ({
         {showsPositionButtons && (
           // 버튼은 작게 그리고 누르는 자리만 넓혀서, 넓힌 만큼 위 줄과 서로 사이를 띄워 겹치지 않게 한다.
           <div className="mt-2 flex justify-center gap-4">
-            {myPosition && me.partner && (
+            {me.partner && (
               <DoodleButton
-                label={isSharing ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
-                aria-pressed={isSharing}
+                label={isShowingMe ? "위치 공유 멈추기" : "상대에게 내 위치 보여 주기"}
+                aria-pressed={isShowingMe}
+                aria-busy={locatingFor === "share"}
                 onClick={toggleShare}
-                fill={isSharing ? PRESSED_FILL : undefined}
+                fill={isShowingMe ? PRESSED_FILL : undefined}
                 className={cx("size-8!", TAP_AREA)}
               >
-                <EyeIcon isSlashed={!isSharing} className="size-6" />
+                <EyeIcon isSlashed={!isShowingMe} className={cx("size-6", locatingFor === "share" && "animate-pulse")} />
               </DoodleButton>
             )}
             <DoodleButton
               label="내 위치 따라가기"
               aria-pressed={followed === FOLLOW_ME}
-              aria-busy={isLocating}
+              aria-busy={locatingFor === "follow"}
               onClick={locate}
               fill={followed === FOLLOW_ME ? PRESSED_FILL : undefined}
               className={cx("size-8!", TAP_AREA)}
             >
-              <LocateIcon className={cx("size-6", isLocating && "animate-pulse")} />
+              <LocateIcon className={cx("size-6", locatingFor === "follow" && "animate-pulse")} />
             </DoodleButton>
           </div>
         )}
