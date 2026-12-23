@@ -64,7 +64,8 @@ describe("canPoke", () => {
 });
 
 describe("listStatusOf", () => {
-  it("둘 다 답한 고르기 질문은 같은지 갈렸는지 알린다", () => {
+  it("둘 다 답한 고르기 질문은 무엇을 같이 골랐는지, 갈렸는지 알린다", () => {
+    expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: true, result: "강릉" }, "서연").text).toBe("둘 다 강릉을 골랐어요");
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: true }, "서연").text).toBe("둘 다 같은 걸 골랐어요");
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: false }, "서연").text).toBe("답이 갈렸어요");
     expect(listStatusOf({ mineAnswered: true, partnerAnswered: true, matched: null }, "서연").text).toBe("둘 다 답했어요");

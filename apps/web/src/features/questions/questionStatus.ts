@@ -36,7 +36,7 @@ export const listStatusOf = (q: TTurnState & Pick<IQuestionSummary, "matched" | 
   if (awaitsMe(q)) return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
   if (awaitsPartner(q)) return { text: `${partnerName}의 답을 기다려요`, tone: "text-muted" };
   if (q.mineAnswered && q.partnerAnswered) {
-    if (q.matched === true) return { text: "둘 다 같은 걸 골랐어요", tone: "text-thread" };
+    if (q.matched === true) return { text: `둘 다 ${q.result ? josa(q.result, "을", "를") : "같은 걸"} 골랐어요`, tone: "text-thread" };
     if (q.decision && q.result) return { text: `${josaRo(q.result)} 정했어요`, tone: "text-thread" };
     if (q.matched === false) return { text: "답이 갈렸어요", tone: "text-muted" };
     return { text: "둘 다 답했어요", tone: "text-muted" };
