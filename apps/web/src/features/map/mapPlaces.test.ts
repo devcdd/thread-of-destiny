@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag, TFlagMark } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, recentFirst, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -133,6 +133,24 @@ describe("groupMapPlaces", () => {
     const link = { id: "b1", title: "소금빵 먹기" };
     const [place] = groupMapPlaces([flag("f1", 37.5665, 126.978, { buckets: [link, { id: "b3", title: "커피 마시기" }] })], [food("소금빵", 37.5665, 126.978, { bucket: link }), food("라떼", 37.5665, 126.978, { bucket: { id: "b2", title: "라떼 마시기" } })]);
     expect(place?.buckets.map(bucket => bucket.id)).toEqual(["b1", "b3", "b2"]);
+  });
+});
+
+describe("recentFirst", () => {
+  it("깃발, 음식, 일정 가운데 가장 나중에 더한 것으로 최근 자리부터 놓는다", () => {
+    const flags = [
+      flag("오래된 깃발", 37.1, 127, { createdAt: "2026-12-02T00:00:00Z" }),
+      flag("음식을 새로 추가한 깃발", 37.2, 127, { createdAt: "2026-12-01T00:00:00Z" }),
+      flag("방금 꽂은 깃발", 37.3, 127, { createdAt: "2026-12-05T09:30:00+09:00" }),
+    ];
+    const foods = [food("새 음식", 37.2, 127, { createdAt: "2026-12-05T00:00:00Z" }), food("옛 음식", 37.4, 127, { createdAt: "2026-11-30T00:00:00Z" })];
+    const places = groupMapPlaces(flags, foods, [schedule("일정", 37.5, 127)]);
+    expect(recentFirst(places).map(placeName)).toEqual(["방금 꽂은 깃발", "음식을 새로 추가한 깃발", "오래된 깃발", "일정 장소", "옛 음식 가게"]);
+    expect(places[0]?.flag?.name).toBe("오래된 깃발");
+  });
+
+  it("꽂은 시각을 보내지 않는 예전 서버의 깃발은 온 순서대로 둔다", () => {
+    expect(recentFirst(groupMapPlaces([flag("가", 37.1, 127), flag("나", 37.2, 127)], [])).map(placeName)).toEqual(["가", "나"]);
   });
 });
 

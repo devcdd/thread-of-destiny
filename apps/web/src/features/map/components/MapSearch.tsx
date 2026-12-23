@@ -3,7 +3,7 @@ import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
 import type { TPositionStatus } from "@/features/map/myPosition";
 import { usePlaceSearch } from "@/features/map/usePlaceSearch";
-import { autoVisitedBy, isPlaceDone, placeAddress, placeName, placeOf, type IMapPlace } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, placeAddress, placeName, placeOf, recentFirst, type IMapPlace } from "@/features/map/mapPlaces";
 import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/PetIcons";
 import { AUTO_VISITED_HINTS } from "./MapFlags";
 import { PlaceBadge } from "./MapPlaces";
@@ -146,8 +146,8 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
 
   const text = query.trim();
   const shownResults = results && searched === text ? results : undefined;
-  const matched = text ? places.filter(place => matchesQuery(place, text)) : places;
-  const matchedPulled = text ? pulledPlaces.filter(place => matchesQuery(place, text)) : pulledPlaces;
+  const matched = recentFirst(text ? places.filter(place => matchesQuery(place, text)) : places);
+  const matchedPulled = recentFirst(text ? pulledPlaces.filter(place => matchesQuery(place, text)) : pulledPlaces);
 
   return (
     <>

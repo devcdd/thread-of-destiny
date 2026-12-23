@@ -47,8 +47,8 @@ type MapFlag struct {
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
 	Mine    bool    `json:"mine"`
-	// 꽂은 날. 뽑았다가 다시 꽂아도 처음 꽂은 날이다.
-	PlantedOn string `json:"plantedOn"`
+	// 꽂은 시각. 뽑았다가 다시 꽂아도 처음 꽂은 시각이다.
+	CreatedAt time.Time `json:"createdAt"`
 	// 깃발을 눌러 고른 색. 고르지 않았으면 빈 문자열이고 화면이 깃발 색 규칙(flagColors)대로 그린다.
 	Color string `json:"color"`
 	// 두 사람이 남긴 메모. 없으면 빈 문자열이다.
@@ -74,12 +74,10 @@ func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag
 			f               = MapFlag{Buckets: []core.LinkedBucket{}}
 			bucketID, title *string
 			done            bool
-			plantedAt       time.Time
 		)
-		if err := rows.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &plantedAt, &f.Color, &f.Memo, &f.Marks, &f.Hidden, &bucketID, &title, &done); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.CreatedAt, &f.Color, &f.Memo, &f.Marks, &f.Hidden, &bucketID, &title, &done); err != nil {
 			return nil, err
 		}
-		f.PlantedOn = core.FormatDay(core.DayOf(plantedAt))
 		// 버킷리스트를 여럿 이은 깃발은 버킷리스트마다 한 줄씩 와서 앞줄의 깃발에 모은다.
 		if last := len(flags) - 1; last < 0 || flags[last].ID != f.ID {
 			flags = append(flags, f)

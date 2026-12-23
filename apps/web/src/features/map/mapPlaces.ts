@@ -109,6 +109,12 @@ export const groupPulledPlaces = (
 /** at에 등록해 둔 자리. 지도에 보이는 자리를 먼저 찾고, 없으면 뽑아 둔 자리를 준다 */
 export const placeAt = (at: ILatLng, places: readonly IMapPlace[], pulledPlaces: readonly IMapPlace[]) => nearestPlace(places, at) ?? nearestPlace(pulledPlaces, at);
 
+const lastAddedAt = ({ flag, foods, schedules }: IMapPlace) =>
+  Math.max(...[flag, ...foods, ...schedules].map(item => (item?.createdAt ? Date.parse(item.createdAt) : 0)));
+
+/** 최근에 깃발을 꽂거나 음식, 일정을 추가한 자리부터 놓은 목록 */
+export const recentFirst = (places: readonly IMapPlace[]) => [...places].sort((a, b) => lastAddedAt(b) - lastAddedAt(a));
+
 /** 깃발 이름이 있으면 그것을, 없으면 음식이나 일정에 붙인 장소 이름을 쓴다 */
 export const placeName = (place: IMapPlace) => place.flag?.name ?? place.foods[0]?.place.label ?? place.schedules[0]?.place.label ?? "";
 

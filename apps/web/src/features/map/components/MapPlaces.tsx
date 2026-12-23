@@ -18,7 +18,7 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
-import { formatDayLabel } from "@/shared/lib/dates";
+import { formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
 import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { errorText } from "@/shared/lib/errorText";
@@ -496,9 +496,9 @@ const PlaceView = ({ place, color, today, partnerName, onOpenFood, onEdit, onClo
       )}
       {linkedGroups.length > 0 && <LinkedGroups groups={linkedGroups} startsOpen />}
       <div className="mt-3 flex items-center gap-2">
-        {flag?.plantedOn && (
+        {flag?.createdAt && (
           <p className="min-w-0 flex-1 text-[0.8rem] break-keep text-muted">
-            {flag.mine ? "내가" : `${partnerName}님이`} {formatEatenDay(flag.plantedOn, today)}에 꽂았어요
+            {flag.mine ? "내가" : `${partnerName}님이`} {formatEatenDay(koreanDayOf(flag.createdAt), today)}에 꽂았어요
           </p>
         )}
         <Button size="sm" onClick={onEdit} className="ml-auto">

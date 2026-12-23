@@ -16,8 +16,13 @@ export const monthOf = (day: string) => day.slice(0, 7);
 export const daysTogether = (startedOn: string, today: string) =>
   Math.round((toUtc(today).getTime() - toUtc(startedOn).getTime()) / 86_400_000) + 1;
 
+const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
 /** 기기 시간대와 상관없이 한국 시간의 오늘. 서버가 오늘을 알려 주지 않는 화면에서 쓴다 */
-export const koreanToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+export const koreanToday = () => dayFormat.format(new Date());
+
+/** 서버 시각이 한국 시간으로 며칠인지(YYYY-MM-DD) */
+export const koreanDayOf = (iso: string) => dayFormat.format(new Date(iso));
 
 const clockFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
