@@ -180,6 +180,16 @@ begin
         alter table schedules drop column place_label, drop column place_address, drop column place_lat, drop column place_lng, drop column map_hidden;
     end if;
 end $$;
+-- 보낸 기념일 알림. 보내기 전에 적어서 서버가 다시 떠도 같은 알림이 두 번 가지 않는다.
+-- day는 기념일 날짜, key는 어느 기념일인지(core.Anniversary의 Key), lead_days는 며칠 전 알림인지다.
+create table if not exists anniversary_alerts (
+    couple_id uuid not null references couples(id) on delete cascade,
+    day date not null,
+    key text not null,
+    lead_days int not null,
+    sent_at timestamptz not null default now(),
+    primary key (couple_id, day, key, lead_days)
+);
 -- 캘린더 앱 구독 주소(/api/feed/<토큰>.ics)의 토큰. 로그인 없이 열리는 주소라 길고 무작위하게 만들고, 새로 만들면 앞의 주소는 막힌다.
 alter table couples add column if not exists calendar_token text unique;
 
@@ -520,6 +530,12 @@ with first_run as (
 )
 update users set push_muted = array_append(push_muted, 'chat')
 where exists (select 1 from first_run) and 'comment' = any(push_muted) and not ('chat' = any(push_muted));
+-- 캘린더 알림에 기념일 알림(anniversary)을 더했다. 캘린더 알림을 모두 꺼 둔 사람은 기념일 알림도 꺼진 채로 둔다.
+with first_run as (
+    insert into data_migrations (name) values ('mute-anniversary-push') on conflict do nothing returning 1
+)
+update users set push_muted = array_append(push_muted, 'anniversary')
+where exists (select 1 from first_run) and push_muted @> array['schedule', 'reminder'] and not ('anniversary' = any(push_muted));
 
 -- 소곤소곤 질문 대화의 메시지를 수정한 때. 수정한 적이 없으면 null이다.
 alter table question_messages add column if not exists edited_at timestamptz;
@@ -699,7 +715,7 @@ create table if not exists inbox_items (
     created_at timestamptz not null default now()
 );
 create index if not exists inbox_items_user on inbox_items (user_id, created_at desc);
--- 운영자가 실타래나 이용권을 준 소식과 일정 알림은 보낸 사람 없이 남긴다.
+-- 운영자가 실타래나 이용권을 준 소식과 일정 알림, 기념일 알림은 보낸 사람 없이 남긴다.
 alter table inbox_items alter column from_user_id drop not null;
 -- 종 목록을 마지막으로 연 때. 이보다 뒤에 온 것만 안 읽은 것으로 센다.
 alter table users add column if not exists inbox_read_at timestamptz;

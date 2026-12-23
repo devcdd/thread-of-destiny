@@ -79,7 +79,7 @@ type inboxItem struct {
 	Unread    bool      `json:"unread"`
 }
 
-// GET /api/inbox — 지금 상대와 운영자가 나에게 한 일과 일정 알림을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
+// GET /api/inbox — 지금 상대와 운영자가 나에게 한 일과 일정 알림, 기념일 알림을 최근 것부터 보여 준다. 예전 상대가 남긴 것은 빼고 센다.
 func (a *App) HandleGetInbox(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	rows, err := a.DB.Query(r.Context(), `select i.id::text, i.kind, i.title, i.body, i.path, i.created_at,

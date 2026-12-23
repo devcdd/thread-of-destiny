@@ -139,6 +139,8 @@ const (
 	PushChat = "chat"
 	// 일정 알림. 일정 주인에게 정한 때에 보낸다.
 	PushReminder = "reminder"
+	// 기념일과 생일 알림. 일주일 전, 전날, 당일 아침에 보낸다.
+	PushAnniversary = "anniversary"
 	// 정하자에 상대가 처음 답했을 때
 	PushAnswer = "answer"
 	// 내 끄적끄적에 상대가 하트를 보냈을 때
@@ -161,7 +163,7 @@ const (
 // 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
 const PushGrant = "grant"
 
-var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay}
+var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnniversary, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay}
 
 type PushNote struct {
 	Kind  string

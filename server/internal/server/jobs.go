@@ -42,6 +42,7 @@ func (j job) run(ctx context.Context) {
 func (a *Service) jobs() []job {
 	return []job{
 		{"reminders", schedule.ReminderTick, a.Schedule.SendDueReminders},
+		{"anniversary alerts", schedule.AnniversaryTick, a.Schedule.SendAnniversaryAlerts},
 		{"pet alerts", pet.PetAlertTick, a.Pet.SendPetAlerts},
 		{"map meetings", geo.MapMeetingTick, a.Geo.SendMapMeetings},
 		{"sweep live locations", geo.MapMeetingTick, a.Geo.SweepLiveLocations},
