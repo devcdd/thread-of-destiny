@@ -22,7 +22,7 @@ import {
 import { usePet } from "@/features/pet/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
-import { navigate, setLeaveGuard, useRoute, type TPetTab } from "@/app/router";
+import { dropQueryParam, navigate, setLeaveGuard, useRoute, type TPetTab } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -138,7 +138,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const mine = pet?.mine;
   const fullView = useFullView();
   // 크게 보는 동안 받은 선물 팝업에서 꾸미러 가면 가려진 고르개를 다시 보여 준다.
-  useEffect(() => fullView.close(), [startTab]);
+  useEffect(() => {
+    if (startTab) fullView.close();
+  }, [startTab]);
 
   const toast = useToast();
   const drainGauge = useDrainPetGaugeMutation();
@@ -389,6 +391,11 @@ const PetGame = ({
       setPicks([]);
     }
   }
+
+  // 주소에 탭이 남아 있으면 다음에 받은 선물의 꾸미러 가기가 같은 주소라서 듣지 않는다.
+  useEffect(() => {
+    if (startTab) dropQueryParam("tab");
+  }, [startTab]);
 
   const changeMode = (value: TMode) => {
     setMode(value);
