@@ -177,6 +177,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/passes/buy", a.RequireCouple(a.Touches(a.Gifts.HandleBuyPasses, core.AreaMe, core.AreaGifts)))
 	handle("POST /api/gifts/seen", a.RequireCouple(a.Touches(a.Gifts.HandleSeenGifts, core.AreaGifts)))
 
+	handle("GET /api/points/history", a.RequireCouple(a.Gifts.HandlePointHistory))
 	handle("GET /api/attendance", a.RequireCouple(a.Gifts.HandleGetAttendance))
 	handle("POST /api/attendance", a.RequireCouple(a.Touches(a.Gifts.HandleClaimAttendance, core.AreaGifts)))
 	handle("GET /api/map", a.RequireCouple(a.Geo.HandleGetMap))

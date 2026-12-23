@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { type IGiftItem } from "@/features/gifts/api";
 import { type IMe } from "@/shared/api/types";
-import { groupGifts } from "@/features/gifts/giftGroups";
+import { cheapestGiftPrice, groupGifts } from "@/features/gifts/giftGroups";
 import { josa } from "@/shared/lib/josa";
 import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
+import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -12,6 +13,8 @@ import { Button, ChevronIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from 
 import { GiftArt } from "./GiftArt";
 import { GiftViewTabs } from "./GiftViewTabs";
 import { PASS_SHOP_ID, PassShop } from "./PassShop";
+import { PointsShortage } from "./PointsShortage";
+import { WalletDialog } from "./WalletDialog";
 
 const goBack = goBackOr("/gifts");
 
@@ -23,11 +26,29 @@ interface IColors {
 }
 
 /** 선물 화면의 상점. 실타래로 선물을 골라 상대에게 보내고, 아래에서 이용권을 산다 */
-export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
+export const GiftShopPage = ({
+  me,
+  colors,
+  startsAtPass = false,
+}: {
+  me: IMe;
+  colors: IColors;
+  /** 주소의 ?view=pass. 이용권 칸까지 내려간다 */
+  startsAtPass?: boolean;
+}) => {
   const giftsQuery = useGifts();
   const data = giftsQuery.data;
   const [picked, setPicked] = useState<IGiftItem>();
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
   const partnerName = me.partner?.nickname ?? "상대";
+  const cheapest = data && cheapestGiftPrice(data.catalog);
+  useFocusItem({
+    id: startsAtPass ? PASS_SHOP_ID : undefined,
+    param: "view",
+    query: giftsQuery,
+    stateOf: () => (data ? "shown" : "loading"),
+    elementId: id => id,
+  });
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -56,6 +77,18 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
               </span>
             </button>
           </div>
+          {cheapest !== undefined && data.points < cheapest && (
+            <button
+              type="button"
+              onClick={() => setIsWalletOpen(true)}
+              className="mt-2 flex w-full items-center gap-2 rounded-2xl bg-thread/10 py-2.5 pr-3 pl-4 text-left text-thread active:opacity-60"
+            >
+              <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
+                {formatNumber(cheapest)}개부터 선물할 수 있어요. 끄적끄적을 쓰면 하루에 {data.pointsPerEntry}개씩 모여요
+              </span>
+              <ChevronIcon direction="right" />
+            </button>
+          )}
           {groupGifts(data.catalog).map(group => (
             <section key={group.name} className="mt-5 first-of-type:mt-3">
               {group.name && <h2 className="px-1 font-bold">{group.name}</h2>}
@@ -85,6 +118,7 @@ export const GiftShopPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <PassShop points={data.points} pass={me.passes && data.passPrice ? { price: data.passPrice, left: me.passes.left } : undefined} />
         </>
       )}
+      {isWalletOpen && data && <WalletDialog gifts={data} onClose={() => setIsWalletOpen(false)} />}
       {picked && data && (
         <SendModal
           item={picked}
@@ -143,9 +177,11 @@ const SendModal = ({
         <YarnIcon />
         <span className="tabular-nums">실타래 {formatNumber(item.price)}개를 써요</span>
       </div>
-      <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 쌓여요` : `보내고 나면 ${formatNumber(left)}개가 남아요`}
-      </p>
+      {left < 0 ? (
+        <PointsShortage lacks={-left} onLeave={onClose} />
+      ) : (
+        <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">보내고 나면 {formatNumber(left)}개가 남아요</p>
+      )}
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">
         {item.keepsake
           ? `쓸 수 없고 ${partnerName}님 선물함에 간직되는 선물이에요`

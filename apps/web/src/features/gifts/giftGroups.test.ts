@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { IGiftItem } from "./api";
-import { groupGifts } from "./giftGroups";
+import { cheapestGiftPrice, groupGifts } from "./giftGroups";
 
 const item = (kind: IGiftItem["kind"], group?: string): IGiftItem => ({ kind, name: kind, price: 300, group });
+
+describe("cheapestGiftPrice", () => {
+  it("가장 싼 선물의 값을 주고, 빈 상점이면 없다", () => {
+    expect(cheapestGiftPrice([{ ...item("cookie"), price: 350 }, item("candy")])).toBe(300);
+    expect(cheapestGiftPrice([])).toBeUndefined();
+  });
+});
 
 describe("groupGifts", () => {
   it("목록 순서를 지키며 갈래별로 묶는다", () => {

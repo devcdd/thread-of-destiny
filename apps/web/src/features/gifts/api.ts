@@ -103,6 +103,21 @@ export const sendGift = (kind: TGiftKind) =>
 /** 받은 선물을 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 보낸 사람에게는 알리지 않는다 */
 export const applyGift = (id: string) => request<{ xp: number; affection: IPetAffection }>(`/api/gifts/${id}/use`, { method: "POST" });
 
+/** 실타래가 늘거나 준 일 하나. 화면에는 pointMoveLabel로 쓴다 */
+export interface IPointMove {
+  at: string;
+  /** 받았으면 양수, 썼으면 음수 */
+  amount: number;
+  reason: string;
+  /** reason이 gift면 선물 이름, item이면 상품 id, 그 밖에는 받은 레벨이나 완주한 수단, 운영자가 적은 사유 */
+  detail: string;
+  /** 한 번에 같이 받거나 산 것의 수. 1보다 크면 detail은 그 가운데 하나다 */
+  count: number;
+}
+
+/** 최근 것부터 열 줄 */
+export const getPointHistory = () => request<{ moves: IPointMove[] }>("/api/points/history");
+
 /** 실타래로 지난 날짜 쓰기 이용권을 count장 산다 */
 export const buyPasses = (count: number) =>
   request<{ points: number; passes: { granted: number; used: number; left: number } }>("/api/passes/buy", {

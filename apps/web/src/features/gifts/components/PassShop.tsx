@@ -6,7 +6,8 @@ import { useSuperPoke } from "@/features/poke/queries";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { Button, Modal, YarnIcon } from "@/shared/ui/ui";
+import { PointsShortage } from "./PointsShortage";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -72,7 +73,7 @@ const PastDayPassRow = ({ left, price, isShort }: { left: number; price: number;
 };
 
 /** 실타래가 모자라면 모자란 수와 모으는 법을, 넉넉하면 사고 난 뒤 남는 수를 보여 준다. 선물 상점의 보내기 창과 같은 말을 쓴다 */
-const PointsAfterBuying = ({ points, cost, after }: { points: number; cost: number; after: string }) => {
+const PointsAfterBuying = ({ points, cost, after, onLeave }: { points: number; cost: number; after: string; onLeave: () => void }) => {
   const left = points - cost;
   return (
     <>
@@ -80,10 +81,14 @@ const PointsAfterBuying = ({ points, cost, after }: { points: number; cost: numb
         <YarnIcon />
         <span className="tabular-nums">실타래 {formatNumber(cost)}개를 써요</span>
       </div>
-      <p className={cx("mt-1 text-center text-[0.85rem] break-keep tabular-nums", left < 0 ? "text-thread" : "text-muted")}>
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 쌓여요` : after}
-      </p>
-      {left < 0 && <p className="mt-0.5 text-center text-[0.85rem] break-keep text-muted tabular-nums">지금 실타래 {formatNumber(points)}개가 있어요</p>}
+      {left < 0 ? (
+        <>
+          <PointsShortage lacks={-left} onLeave={onLeave} />
+          <p className="text-center text-[0.85rem] break-keep text-muted tabular-nums">지금 실타래 {formatNumber(points)}개가 있어요</p>
+        </>
+      ) : (
+        <p className="mt-1 text-center text-[0.85rem] break-keep text-muted tabular-nums">{after}</p>
+      )}
     </>
   );
 };
@@ -132,7 +137,7 @@ const PastDayPassBuyForm = ({ price, points, passesLeft, onClose }: { price: num
           +
         </Button>
       </div>
-      <PointsAfterBuying points={points} cost={cost} after={`사고 나면 이용권 ${passesLeft + count}장, 실타래 ${formatNumber(points - cost)}개가 남아요`} />
+      <PointsAfterBuying points={points} cost={cost} after={`사고 나면 이용권 ${passesLeft + count}장, 실타래 ${formatNumber(points - cost)}개가 남아요`} onLeave={onClose} />
       {buyPasses.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{errorText(buyPasses.error)}</p>}
       <div className="mt-5 flex justify-end gap-1">
         <Button variant="ghost" onClick={onClose}>
@@ -150,7 +155,14 @@ const PastDayPassBuyForm = ({ price, points, passesLeft, onClose }: { price: num
  * 슈퍼 찌르기 초기화권을 사는 창. 선물 상점과 슈퍼 찌르기 팝업이 같이 쓴다.
  * 누르는 즉시 실타래를 쓰지 않게, 사고 난 뒤 남는 실타래를 보여 주고 한 번 더 누르게 한다
  */
-export const SuperPokeResetBuyModal = ({ onClose }: { onClose: () => void }) => {
+export const SuperPokeResetBuyModal = ({
+  onClose,
+  onLeave = onClose,
+}: {
+  onClose: () => void;
+  /** 다른 창 위에 열었을 때, 실타래 창에서 다른 화면으로 떠나면서 그 창까지 닫는다 */
+  onLeave?: () => void;
+}) => {
   const toast = useToast();
   const giftsQuery = useGifts();
   const points = giftsQuery.data?.points;
@@ -172,7 +184,7 @@ export const SuperPokeResetBuyModal = ({ onClose }: { onClose: () => void }) => 
   return (
     <Modal label="초기화권 사기" title="슈퍼 찌르기 초기화권 사기" onClose={onClose}>
       <p className="text-center text-[0.9rem] break-keep">사면 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요.</p>
-      <PointsAfterBuying points={points} cost={price} after={`사고 나면 실타래 ${formatNumber(points - price)}개가 남아요`} />
+      <PointsAfterBuying points={points} cost={price} after={`사고 나면 실타래 ${formatNumber(points - price)}개가 남아요`} onLeave={onLeave} />
       {buyReset.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{errorText(buyReset.error)}</p>}
       <div className="mt-5 flex justify-end gap-1">
         <Button variant="ghost" onClick={onClose}>

@@ -85,7 +85,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
           </div>
         )}
       </div>
-      {isBuyingReset && <SuperPokeResetBuyModal onClose={() => setIsBuyingReset(false)} />}
+      {isBuyingReset && <SuperPokeResetBuyModal onClose={() => setIsBuyingReset(false)} onLeave={onClose} />}
     </Modal>
   );
 };

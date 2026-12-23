@@ -43,7 +43,7 @@ export type TRoute =
   | { name: "map"; food?: string; flag?: string; place?: string; travel?: true; register?: true }
   | { name: "gifts" }
   | { name: "gift-box"; item?: string }
-  | { name: "gift-shop" }
+  | { name: "gift-shop"; pass?: true }
   | { name: "foods"; item?: string }
   | { name: "plays"; item?: string }
   | { name: "pet"; mine: boolean; tab?: TPetTab };
@@ -58,7 +58,7 @@ const MAP_PATH = "/settings/map";
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
- * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소).
+ * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를, ?game=<게임 id>로 밸런스게임의 두 선택지를 받아 폼을 채워서 연다.
  */
@@ -126,7 +126,7 @@ export const parseRoute = (url: string): TRoute => {
   }
   if (path === "/gifts" || path === "/gifts/") return { name: "gifts" };
   if (path === "/gifts/box") return { name: "gift-box", ...validItem };
-  if (path === "/gifts/shop") return { name: "gift-shop" };
+  if (path === "/gifts/shop") return { name: "gift-shop", ...(params.get("view") === "pass" ? { pass: true as const } : {}) };
   if (path === "/gifts/foods") return { name: "foods", ...validItem };
   if (path === "/gifts/plays") return { name: "plays", ...validItem };
   if (path === "/gifts/pet") {

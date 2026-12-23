@@ -1,0 +1,17 @@
+import { useState } from "react";
+import { useGifts } from "@/features/gifts/queries";
+import { WalletDialog } from "./WalletDialog";
+
+/** 실타래가 모자랄 때 사는 창에 두는 말. 누르면 실타래 창을 열어 어디서 받는지 보여 준다 */
+export const PointsShortage = ({ lacks, onLeave }: { lacks: number; onLeave: () => void }) => {
+  const gifts = useGifts().data;
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)} className="mx-auto block min-h-11 px-2 text-center text-[0.85rem] break-keep text-thread active:opacity-60">
+        실타래가 <span className="tabular-nums">{lacks.toLocaleString("ko-KR")}</span>개 모자라요. <span className="underline underline-offset-2">출석하고 끄적끄적을 남기면 쌓여요</span>
+      </button>
+      {isOpen && gifts && <WalletDialog gifts={gifts} onClose={() => setIsOpen(false)} onLeave={onLeave} />}
+    </>
+  );
+};

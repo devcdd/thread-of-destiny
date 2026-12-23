@@ -6,6 +6,9 @@ export interface IGiftGroup {
   items: IGiftItem[];
 }
 
+/** 상점에서 가장 싼 선물의 값. 상점이 비었으면 undefined */
+export const cheapestGiftPrice = (catalog: IGiftItem[]) => (catalog.length > 0 ? Math.min(...catalog.map(item => item.price)) : undefined);
+
 /** 상점 목록을 순서를 지키며 갈래별로 묶는다. 갈래가 없는 목록은 한 묶음이 된다 */
 export const groupGifts = (catalog: IGiftItem[]): IGiftGroup[] => {
   const groups: IGiftGroup[] = [];

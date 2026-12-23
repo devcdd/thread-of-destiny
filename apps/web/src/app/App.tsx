@@ -498,7 +498,7 @@ const AppBody = () => {
       case "gift-box":
         return <GiftBoxPage me={current} colors={colors} focusGiftId={route.item} />;
       case "gift-shop":
-        return <GiftShopPage me={current} colors={colors} />;
+        return <GiftShopPage me={current} colors={colors} startsAtPass={route.pass} />;
       case "foods":
         return <FoodDex me={current} colors={colors} focusItemId={route.item} />;
       case "plays":

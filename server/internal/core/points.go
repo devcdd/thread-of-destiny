@@ -21,7 +21,7 @@ const PointsPerFeverEntry = 200
 
 // PointsExpr는 userID(자리 번호나 열 이름)가 지금 쓸 수 있는 실타래를 세는 SQL 식이다.
 // 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값, 슈퍼 찌르기 초기화권 값을 뺀다.
-// 상대와 얽힌 줄은 커플이 풀릴 때 지워져서, account의 resetPets가 그 값을 unlink 줄로 옮겨 둔다. 그런 줄을 여기에 더하면 거기에도 더한다.
+// 상대와 얽힌 줄은 커플이 풀릴 때 지워져서, account의 resetPets가 그 값을 unlink 줄로 옮겨 둔다. 그런 줄을 여기에 더하면 거기에도 더하고, 최근 내역을 보여 주는 gifts의 HandlePointHistory에도 더한다.
 func PointsExpr(userID string) string {
 	return strings.ReplaceAll(`(coalesce((select sum(amount) from point_grants where user_id = @), 0)::int
 		- coalesce((select sum(price) from gifts where from_user_id = @), 0)::int
@@ -50,7 +50,7 @@ func PointsOf(ctx context.Context, q Queryer, userID string) (int, error) {
 	return points, err
 }
 
-var errNotEnoughPoints = httpx.Error(http.StatusConflict, "실타래가 모자라요. 끄적끄적을 남기거나 애정 레벨 보상을 받으면 실타래가 쌓여요")
+var errNotEnoughPoints = httpx.Error(http.StatusConflict, "실타래가 모자라요. 출석하고 끄적끄적을 남기면 쌓여요")
 
 // PointsFor는 userID가 가진 실타래를 준다. price보다 모자라면 errNotEnoughPoints다.
 func PointsFor(ctx context.Context, q Queryer, userID string, price int) (int, error) {

@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getReceivedGifts, getUnseenGifts, getAttendance, listGifts } from "./api";
+import { getAttendance, getPointHistory, getReceivedGifts, getUnseenGifts, listGifts } from "./api";
 
 export const useGifts = () => useQuery({ queryKey: queryKeys.gifts, queryFn: listGifts });
 
 export const useAttendance = () => useQuery({ queryKey: queryKeys.attendance, queryFn: getAttendance });
+
+// 방금 쓰거나 받은 것이 보이게 창을 열 때마다 새로 받는다.
+export const usePointHistory = () => useQuery({ queryKey: queryKeys.pointHistory, queryFn: getPointHistory, staleTime: 0 });
 
 export const useReceivedGifts = () => useQuery({ queryKey: queryKeys.receivedGifts, queryFn: getReceivedGifts });
 

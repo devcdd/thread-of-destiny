@@ -226,6 +226,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts")).toEqual({ name: "gifts" });
     expect(parseRoute("/gifts/box")).toEqual({ name: "gift-box" });
     expect(parseRoute("/gifts/shop")).toEqual({ name: "gift-shop" });
+    expect(parseRoute("/gifts/shop?view=pass")).toEqual({ name: "gift-shop", pass: true });
     expect(parseRoute("/gifts/bucket")).toEqual({ name: "bucket" });
     expect(parseRoute("/gifts/pet")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/gifts/pet?view=mine")).toEqual({ name: "pet", mine: true });

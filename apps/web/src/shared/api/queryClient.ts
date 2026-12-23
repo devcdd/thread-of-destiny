@@ -40,6 +40,7 @@ export const queryKeys = {
   gifts: ["gifts"] as const,
   unseenGifts: ["gifts", "unseen"] as const,
   receivedGifts: ["gifts", "received"] as const,
+  pointHistory: ["gifts", "points"] as const,
   pet: ["pet"] as const,
   receivedPoke: ["received-poke"] as const,
   superPoke: ["super-poke"] as const,
