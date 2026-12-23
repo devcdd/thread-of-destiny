@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { josa } from "@/shared/lib/josa";
 import { addPoke, getPendingPokes, subscribePokes } from "@/features/poke/pokeQueue";
+import { useSuperPoke } from "@/features/poke/queries";
 import { POKE_STYLE_OPTIONS, usePokeStyle } from "@/shared/lib/settings";
 import { PokePad } from "./PokePad";
 import { SuperPokeDialog } from "./SuperPokeDialog";
@@ -14,6 +15,7 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
   const [style, setStyle] = usePokeStyle();
   const [isSuper, setIsSuper] = useState(false);
+  const superPokesLeft = useSuperPoke().data?.left;
 
   if (isSuper) return <SuperPokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={onClose} />;
 
@@ -38,7 +40,7 @@ export const PokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: str
           <Segmented options={POKE_STYLE_OPTIONS} value={style} onChange={setStyle} />
         </div>
         <Button variant="line" className="mt-1 w-full" onClick={() => setIsSuper(true)}>
-          슈퍼 찌르기 (하루 1회)
+          슈퍼 찌르기 ({superPokesLeft === 0 ? "오늘은 다 썼어요" : "하루 1회"})
         </Button>
       </div>
     </Modal>

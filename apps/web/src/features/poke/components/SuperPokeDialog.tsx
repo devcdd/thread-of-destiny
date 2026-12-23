@@ -19,7 +19,7 @@ const tierHint = (count: number) => {
 };
 
 /**
- * 하루 한 번 최대 1000번을 모아 한꺼번에 찌르는 팝업. 보내기를 눌러야 가고, 상대가 앱을 꺼 두었으면 다음에 열 때 알린다(SuperPokeWatcher).
+ * 하루 한 번 최대 1000번을 모아 한꺼번에 찌르는 팝업. 아래 버튼을 눌러야 가고, 상대가 앱을 꺼 두었으면 다음에 열 때 알린다(SuperPokeWatcher).
  * 오늘 것을 다 썼으면 실타래로 초기화권을 사서 한 번 더 할 수 있다
  */
 export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName: string; isQuiet: boolean; onClose: () => void }) => {
@@ -66,7 +66,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
           <br />
           {isUsedUp
             ? `초기화권을 사면 오늘 한 번 더 할 수 있어요. 지금 실타래 ${points ?? 0}개가 있어요.`
-            : `모은 만큼 보내기를 눌러야 전해져요. ${isQuiet ? "살금살금 모드라 알림은 가지 않아요." : "앱을 꺼 두었어도 다음에 열면 알려 줘요."}`}
+            : `모은 뒤 아래 슈퍼 찌르기를 눌러야 전해져요. ${isQuiet ? "살금살금 모드라 알림은 가지 않아요." : "앱을 꺼 두었어도 다음에 열면 알려 줘요."}`}
         </p>
         {/* 오늘 남은 수를 못 받으면 보내기가 막혀 있어서 이유와 다시 시도를 보여 준다. */}
         {superPokeQuery.isError && !superPoke && <LoadState query={superPokeQuery} className="py-1" />}
