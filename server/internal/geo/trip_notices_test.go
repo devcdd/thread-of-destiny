@@ -301,3 +301,80 @@ func TestChangingLocationWithoutMovingTrips(t *testing.T) {
 		t.Fatalf("살금살금 모드면 상대에게 남기지 않는다: %d", got)
 	}
 }
+
+func TestDepartureNotes(t *testing.T) {
+	c := newTripCouple(t)
+	last := func(u core.User) string {
+		t.Helper()
+		got := c.inbox(t, u)
+		if len(got) == 0 {
+			return ""
+		}
+		return got[len(got)-1]
+	}
+
+	light := c.start(t, c.me, "light")
+	if got := last(c.partner); got != "서연님의 빛이 찾아왔어요" {
+		t.Fatalf("바로 닿는 것은 찾아왔다고 알려야 한다: %q", got)
+	}
+	c.now = c.now.Add(time.Second)
+	c.claim(t, c.me, light.ID)
+
+	rocket := c.start(t, c.me, "rocket")
+	if got := last(c.partner); got != "서연님의 로켓이 출발했어요. 곧 도착해요" {
+		t.Fatalf("금방 닿는 것에는 마주 출발하자고 하지 않는다: %q", got)
+	}
+	c.now = rocket.ArrivesAt
+	c.claim(t, c.me, rocket.ID)
+
+	c.start(t, c.me, "turtle")
+	if got := last(c.partner); got != "서연님의 거북이가 출발했어요. 나도 찾아가기를 시작하면 실 위에서 만나요" {
+		t.Fatalf("오래 걸리는 것은 마주 출발하면 만난다고 알려야 한다: %q", got)
+	}
+	c.start(t, c.partner, "rabbit")
+	if got := last(c.me); got != "도윤님의 토끼가 마주 출발했어요. 내 거북이와 실 위에서 만나요" {
+		t.Fatalf("마주 출발하면 무엇과 만나는지 알려야 한다: %q", got)
+	}
+	if got := len(c.inbox(t, c.partner)); got != 3 {
+		t.Fatalf("출발 소식은 상대에게만 남긴다: %q", c.inbox(t, c.partner))
+	}
+
+	if _, err := c.DB.Exec(context.Background(), `update users set quiet_mode = true where id = $1`, c.me.ID); err != nil {
+		t.Fatal(err)
+	}
+	c.start(t, c.me, "train")
+	if got := len(c.inbox(t, c.partner)); got != 3 {
+		t.Fatalf("살금살금 모드면 출발도 알리지 않는다: %q", c.inbox(t, c.partner))
+	}
+}
+
+func TestDepartsFirstToday(t *testing.T) {
+	c := newTripCouple(t)
+	c.now = time.Date(2026, 12, 23, 23, 50, 0, 0, core.KST)
+	isFirst := func() bool {
+		t.Helper()
+		first, err := departsFirstToday(context.Background(), c.DB, c.me.ID, core.DayOf(c.now))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return first
+	}
+	if !isFirst() {
+		t.Fatal("오늘 보낸 것이 없으면 첫 출발이다")
+	}
+	light := c.start(t, c.me, "light")
+	c.now = c.now.Add(time.Second)
+	c.claim(t, c.me, light.ID)
+	c.start(t, c.partner, "rabbit")
+	if !isFirst() {
+		t.Fatal("바로 닿는 것과 상대가 보낸 것은 세지 않는다")
+	}
+	c.start(t, c.me, "turtle")
+	if isFirst() {
+		t.Fatal("오늘 이미 출발시켰으면 첫 출발이 아니다")
+	}
+	c.now = c.now.Add(15 * time.Minute)
+	if !isFirst() {
+		t.Fatal("한국 시간으로 날이 바뀌면 다시 첫 출발이다")
+	}
+}

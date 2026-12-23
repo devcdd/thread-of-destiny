@@ -59,6 +59,9 @@ const MapMeetingTick = 5 * time.Second
 // 출발하고 이만큼 안에 닿은 것은 보낸 사람이 아직 지도를 보고 있어서 도착을 따로 알리지 않는다.
 const arrivalNoticeAfter = 10 * time.Second
 
+// 상대가 출발 소식을 보고 마주 출발할 만한 시간. 이보다 빨리 닿는 것에는 마주 출발하자고 권하지 않는다.
+const answerableTrip = 10 * time.Minute
+
 // 찾아가기 알림을 누르면 꺼 둔 찾아가기를 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
 const travelPath = "/settings/map?travel=1"
 
@@ -458,6 +461,7 @@ func pausesOf(p TripPath) []time.Time {
 // POST /api/map/trips — 고른 수단을 내 위치에서 상대 위치로 보낸다. 가는 중인 것이 있으면 끝내고 새로 보낸다.
 // 상대가 보낸 것이 마주 오고 있으면 둘이 만나는 때를 적어 두고, 둘 다 거기서 meetPause만큼 머물다 부스터로 따라잡게 도착을 고친다.
 // 상대가 보낸 것은 내가 새로 보낼 때마다 다시 만나서 여러 번 멈출 수 있다.
+// 상대에게는 출발했다고 알린다. 하루의 첫 출발만 푸시로 가고, 그 뒤와 바로 닿는 것은 종 목록에만 남긴다.
 func (a *Service) HandleStartTrip(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Traveler string `json:"traveler"`
@@ -498,7 +502,11 @@ func (a *Service) HandleStartTrip(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	if arrived {
-		return httpx.Error(http.StatusConflict, "도착한 것을 먼저 눌러 완주를 확인해 주세요")
+		return httpx.Error(http.StatusConflict, "도착한 찾아가기를 먼저 눌러 완주를 확인해 주세요")
+	}
+	isFirstToday, err := departsFirstToday(ctx, tx, u.ID, core.DayOf(now))
+	if err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `update map_trips set ended_at = $2 where user_id = $1 and ended_at is null and claimed_at is null`, u.ID, now); err != nil {
 		return err
@@ -514,12 +522,12 @@ func (a *Service) HandleStartTrip(w http.ResponseWriter, r *http.Request) error 
 		ArrivesAt: now.Add(travelDuration(*locations.DistanceKm, spec.Kmh)),
 	}
 	var (
-		partnerTripID string
-		partner       TripPath
+		partnerTripID, partnerTraveler string
+		partner                        TripPath
 	)
-	err = tx.QueryRow(ctx, `select id::text, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses from map_trips
+	err = tx.QueryRow(ctx, `select id::text, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at, pauses from map_trips
 		where couple_id = $1 and user_id <> $2 and ended_at is null and claimed_at is null and arrives_at > $3`, *u.CoupleID, u.ID, now).
-		Scan(&partnerTripID, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partner.Pauses)
+		Scan(&partnerTripID, &partnerTraveler, &partner.From.Lat, &partner.From.Lng, &partner.To.Lat, &partner.To.Lng, &partner.Km, &partner.StartedAt, &partner.ArrivesAt, &partner.Pauses)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
@@ -559,7 +567,27 @@ func (a *Service) HandleStartTrip(w http.ResponseWriter, r *http.Request) error 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	var met travelerSpec
+	if meets {
+		met, _ = FindTraveler(partnerTraveler)
+	}
+	takes := mine.ArrivesAt.Sub(mine.StartedAt)
+	note := departureNote(u.Nickname, spec.Name, met.Name, takes)
+	if isFirstToday && takes >= arrivalNoticeAfter {
+		a.NotifyPartner(u, note)
+	} else {
+		a.LeaveForPartner(u, note)
+	}
 	return httpx.WriteJSON(w, http.StatusOK, state)
+}
+
+// departsFirstToday는 userID가 오늘 아직 출발시킨 것이 없는지다. 바로 닿는 것은 상대에게 푸시하지 않아서 세지 않는다.
+func departsFirstToday(ctx context.Context, q core.Queryer, userID string, today core.Day) (bool, error) {
+	var departed bool
+	err := q.QueryRow(ctx, `select exists (select 1 from map_trips
+		where user_id = $1 and (started_at at time zone 'Asia/Seoul')::date = $2 and arrives_at - started_at >= $3::interval)`,
+		userID, today, arrivalNoticeAfter).Scan(&departed)
+	return !departed, err
 }
 
 // POST /api/map/trips/{id}/claim — 내가 보낸 것이 닿았으면 완주를 확인하고 보상을 받는다. 오늘 이 수단으로 이미 받았으면 reward가 0이다.
@@ -634,6 +662,22 @@ func meetMessage(rewarded bool) string {
 
 func meetNote(rewarded bool) core.PushNote {
 	return core.PushNote{Kind: core.PushMap, Body: meetMessage(rewarded), Path: travelPath, Thread: "map"}
+}
+
+// departureNote는 찾아가기가 출발했다고 상대에게 알리는 소식이다. meets는 실 위에서 만나게 될 상대의 수단이고, 만나지 않으면 비어 있다.
+func departureNote(nickname, traveler, meets string, takes time.Duration) core.PushNote {
+	body := fmt.Sprintf("%s님의 %s ", nickname, josa(traveler, "이", "가"))
+	switch {
+	case meets != "":
+		body += fmt.Sprintf("마주 출발했어요. 내 %s 실 위에서 만나요", josa(meets, "과", "와"))
+	case takes < arrivalNoticeAfter:
+		body += "찾아왔어요"
+	case takes < answerableTrip:
+		body += "출발했어요. 곧 도착해요"
+	default:
+		body += "출발했어요. 나도 찾아가기를 시작하면 실 위에서 만나요"
+	}
+	return core.PushNote{Kind: core.PushMap, Body: body, Path: travelPath, Thread: "map"}
 }
 
 // arrivalNote는 찾아가기가 상대에게 닿았을 때 보낸 사람에게 가는 알림이다. reward는 지금 완주를 확인하면 받을 실타래다.
