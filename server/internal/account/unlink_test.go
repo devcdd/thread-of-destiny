@@ -220,12 +220,16 @@ func TestWarnUnlinkingOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	pass := func(d time.Duration) {
+		a.Notifying.Wait() // 뒤에서 도는 알림도 a.Now를 읽는다
+		now = now.Add(d)
+	}
 	const day = 24 * time.Hour
 
-	now = now.Add(23*day - time.Minute)
+	pass(23*day - time.Minute)
 	warn()
 	wantInbox(t, a, doyoon.ID, requested)
-	now = now.Add(time.Hour)
+	pass(time.Hour)
 	warn()
 	wantInbox(t, a, doyoon.ID, requested, soon)
 	wantInbox(t, a, seoyeon.ID, soon)
@@ -234,16 +238,16 @@ func TestWarnUnlinkingOnce(t *testing.T) {
 	}
 
 	// 서버가 다시 떠서 또 돌아도 한 번만 간다.
-	now = now.Add(2 * day)
+	pass(2 * day)
 	warn()
 	wantInbox(t, a, seoyeon.ID, soon)
 
 	// 취소했다가 다시 신청하면 그 날짜로 새로 알린다.
 	wantStatus(t, "취소", call(a.HandleCancelUnlink, seoyeon, http.MethodDelete, ""), http.StatusNoContent)
 	warn()
-	now = now.Add(time.Hour)
+	pass(time.Hour)
 	wantStatus(t, "다시 신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
-	now = now.Add(23 * day)
+	pass(23 * day)
 	warn()
 	wantInbox(t, a, seoyeon.ID, soon, soon)
 }
