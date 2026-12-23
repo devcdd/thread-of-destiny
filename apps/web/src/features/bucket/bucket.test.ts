@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { bucketKeptText, doneByLabel, filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
+import { bucketKeptText, countBucket, doneByLabel, filterBucket, foodToEatWith, isLinkedFoodEaten, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -16,13 +16,22 @@ describe("filterBucket", () => {
   const items = [item("ramen", ["eat"]), item("jeju", ["go", "eat"]), item("none", [])];
 
   it("전체는 카테고리가 없는 것까지 모두 보여 준다", () => {
-    expect(filterBucket(items, "all").map(each => each.id)).toEqual(["ramen", "jeju", "none"]);
+    expect(filterBucket(items, []).map(each => each.id)).toEqual(["ramen", "jeju", "none"]);
   });
 
   it("여러 카테고리를 고른 것은 그 카테고리마다 보인다", () => {
-    expect(filterBucket(items, "eat").map(each => each.id)).toEqual(["ramen", "jeju"]);
-    expect(filterBucket(items, "go").map(each => each.id)).toEqual(["jeju"]);
-    expect(filterBucket(items, "do")).toEqual([]);
+    expect(filterBucket(items, ["eat"]).map(each => each.id)).toEqual(["ramen", "jeju"]);
+    expect(filterBucket(items, ["go"]).map(each => each.id)).toEqual(["jeju"]);
+    expect(filterBucket(items, ["do"])).toEqual([]);
+  });
+
+  it("태그를 여러 개 켜면 그 가운데 하나라도 고른 것을 보여 준다", () => {
+    expect(filterBucket(items, ["go", "do"]).map(each => each.id)).toEqual(["jeju"]);
+    expect(filterBucket(items, ["eat", "do"]).map(each => each.id)).toEqual(["ramen", "jeju"]);
+  });
+
+  it("태그의 개수는 여러 개를 고른 것을 그 카테고리마다 센다", () => {
+    expect(countBucket(items)).toEqual({ eat: 2, go: 1, do: 0 });
   });
 });
 
@@ -33,17 +42,6 @@ describe("toggleCategory", () => {
 
   it("이미 고른 것을 누르면 뺀다", () => {
     expect(toggleCategory(["eat", "go"], "eat")).toEqual(["go"]);
-  });
-});
-
-describe("parseBucketFilter", () => {
-  it("남겨 둔 카테고리를 그대로 되살린다", () => {
-    expect(parseBucketFilter("go")).toBe("go");
-  });
-
-  it("없거나 모르는 값이면 전체로 연다", () => {
-    expect(parseBucketFilter(null)).toBe("all");
-    expect(parseBucketFilter("sleep")).toBe("all");
   });
 });
 

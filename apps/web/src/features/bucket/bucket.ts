@@ -8,34 +8,15 @@ export const BUCKET_CATEGORIES: { id: TBucketCategory; label: string }[] = [
   { id: "do", label: "하기" },
 ];
 
-export type TBucketFilter = TBucketCategory | "all";
+/** 카테고리를 켜면 그 가운데 하나라도 고른 것만 남긴다. 아무것도 안 켜면 전체고, 카테고리를 하나도 안 고른 것은 전체에서만 보인다 */
+export const filterBucket = (items: IBucketItem[], categories: readonly TBucketCategory[]) =>
+  categories.length === 0 ? items : items.filter(item => item.categories.some(each => categories.includes(each)));
 
-const FILTER_KEY = "tod.bucket.filter";
-
-/** 저장해 둔 값이 지금 없는 카테고리면 전체로 연다 */
-export const parseBucketFilter = (raw: string | null): TBucketFilter =>
-  BUCKET_CATEGORIES.some(each => each.id === raw) ? (raw as TBucketCategory) : "all";
-
-// 탭을 오가면 버킷리스트 화면을 버리고 새로 그려서, 고른 거르기를 이 창이 닫힐 때까지 남겨 둔다.
-export const readBucketFilter = () => {
-  try {
-    return parseBucketFilter(sessionStorage.getItem(FILTER_KEY));
-  } catch {
-    return "all";
-  }
+/** 태그에 붙일 카테고리마다의 개수. 여러 개를 고른 것은 그 카테고리마다 센다 */
+export const countBucket = (items: IBucketItem[]): Record<TBucketCategory, number> => {
+  const count = (id: TBucketCategory) => filterBucket(items, [id]).length;
+  return { eat: count("eat"), go: count("go"), do: count("do") };
 };
-
-export const saveBucketFilter = (filter: TBucketFilter) => {
-  try {
-    sessionStorage.setItem(FILTER_KEY, filter);
-  } catch {
-    // 남기지 못하면 다음에 전체로 열릴 뿐이다.
-  }
-};
-
-/** 카테고리로 거르면 그 카테고리를 고른 것만 남긴다. 카테고리를 하나도 안 고른 것은 전체에서만 보인다 */
-export const filterBucket = (items: IBucketItem[], filter: TBucketFilter) =>
-  filter === "all" ? items : items.filter(item => item.categories.includes(filter));
 
 /** 누가 이뤘다고 체크했는지. 체크한 사람이 탈퇴해서 비었으면 undefined다 */
 export const doneByLabel = (doneBy: string | null, myId: string, partnerName: string) =>

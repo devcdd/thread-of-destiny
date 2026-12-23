@@ -2,37 +2,40 @@ import { useState } from "react";
 import { type IBucketFood, type IBucketItem, type TBucketCategory } from "@/features/bucket/api";
 import {
   BUCKET_CATEGORIES,
+  countBucket,
   doneByLabel,
   filterBucket,
   foodToEatWith,
   isLinkedFoodEaten,
-  readBucketFilter,
-  saveBucketFilter,
-  type TBucketFilter,
 } from "@/features/bucket/bucket";
 import { formatEatenDay } from "@/features/foods/foods";
 import { koreanDayOf, koreanToday } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
+import { readFilterTags } from "@/shared/lib/filterTags";
 import { josa, quotedJosa } from "@/shared/lib/josa";
 import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { useDeleteBucketPhotoMutation, useSetBucketDoneMutation, useUploadBucketPhotoMutation } from "@/features/bucket/mutations";
 import { useChangeFoodDaysMutation } from "@/features/foods/mutations";
 import { useBucket } from "@/features/bucket/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { useSessionState } from "@/shared/hooks/useSessionState";
 import { useMe } from "@/features/account/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
-import { Button, cx, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, cx, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
 import { BucketDonePrompt } from "./BucketDonePrompt";
 import { BucketEditor } from "./BucketEditor";
 import { LinkedFoodEat } from "./LinkedFoodEat";
 
 const goBack = goBackOr("/gifts");
+
+const CATEGORY_TAGS = BUCKET_CATEGORIES.map(each => ({ ...each, icon: <BucketCategoryIcon id={each.id} className="-ml-0.5 size-[1.1rem]" /> }));
 
 type TPeople = { myId: string; partnerName: string; colors: { mine: string; partner: string } };
 
@@ -61,11 +64,7 @@ export const BucketList = ({
   const myId = me?.user.id ?? "";
   const bucketQuery = useBucket();
   const items = bucketQuery.data?.items;
-  const [filter, setFilter] = useState<TBucketFilter>(readBucketFilter);
-  const chooseFilter = (next: TBucketFilter) => {
-    setFilter(next);
-    saveBucketFilter(next);
-  };
+  const [filter, setFilter] = useSessionState<TBucketCategory[]>("tod.bucket.filter", raw => readFilterTags(raw, BUCKET_CATEGORIES.map(each => each.id)));
   // undefined면 닫혀 있고, null이면 새로 만들고, 항목이면 그 항목을 고친다.
   const [editing, setEditing] = useState<IBucketItem | null>();
   // 줄에서 사진만 눌러 크게 보는 항목. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
@@ -118,7 +117,7 @@ export const BucketList = ({
     param: "item",
     query: bucketQuery,
     stateOf: id => (!items ? "loading" : !items.some(item => item.id === id) ? "missing" : shown?.some(item => item.id === id) ? "shown" : "hidden"),
-    reveal: () => chooseFilter("all"),
+    reveal: () => setFilter([]),
     onMissing: () => {
       if (!bucketQuery.isError) toast("지워진 버킷리스트예요");
     },
@@ -126,7 +125,6 @@ export const BucketList = ({
   });
   const open = shown?.filter(item => !item.doneAt) ?? [];
   const done = shown?.filter(item => item.doneAt) ?? [];
-  const filters: { id: TBucketFilter; label: string }[] = [{ id: "all", label: "전체" }, ...BUCKET_CATEGORIES];
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -139,29 +137,20 @@ export const BucketList = ({
       >
         <BackTitle title="버킷리스트" onBack={goBack} />
       </PageHeader>
-      <div role="tablist" aria-label="카테고리" className="mt-1 flex flex-wrap gap-1">
-        {filters.map(each => (
-          <button
-            key={each.id}
-            type="button"
-            role="tab"
-            aria-selected={each.id === filter}
-            onClick={() => chooseFilter(each.id)}
-            className={cx(
-              "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[0.85rem] whitespace-nowrap",
-              TAP_AREA_Y,
-              each.id === filter ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
-            )}
-          >
-            {each.id !== "all" && <BucketCategoryIcon id={each.id} />}
-            {each.label}
-          </button>
-        ))}
-      </div>
+      {items && items.length > 0 && (
+        <FilterTags
+          label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
+          tags={CATEGORY_TAGS}
+          total={items.length}
+          counts={countBucket(items)}
+          value={filter}
+          onChange={setFilter}
+        />
+      )}
       {items === undefined && <LoadState query={bucketQuery} />}
       {shown?.length === 0 && (
         <p className="py-16 text-center break-keep text-muted">
-          {filter === "all" ? `${josa(partnerName, "과", "와")} 같이 하고 싶은 걸 하나씩 모아 봐요.` : "이 카테고리에는 아직 없어요."}
+          {items?.length === 0 ? `${josa(partnerName, "과", "와")} 같이 하고 싶은 걸 하나씩 모아 봐요.` : "고른 카테고리에는 아직 없어요."}
         </p>
       )}
       {open.length > 0 && <BucketGroup items={open} people={people} today={today} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} onViewPhoto={setViewingPhotoId} />}
