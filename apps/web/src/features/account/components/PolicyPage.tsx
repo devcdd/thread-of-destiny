@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { INSTAGRAM_URL, SUPPORT_EMAIL } from "@/shared/lib/links";
 import { navigate, type TPolicyPage } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { cx } from "@/shared/ui/ui";
 
 const goBack = goBackOr("/");
 
@@ -46,31 +47,34 @@ const List = ({ items }: { items: ReactNode[] }) => (
   </ul>
 );
 
+/** 좁은 화면에서는 옆으로 밀지 않고 읽게 한 줄을 위아래로 쌓고, 둘째 칸부터 칸 이름을 앞에 붙인다 */
 const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
-  <div className="-mx-1 overflow-x-auto">
-    <table className="w-full min-w-max border-collapse text-[0.85rem]">
-      <thead>
-        <tr>
-          {head.map(cell => (
-            <th key={cell} className="border-b border-line px-2 py-1.5 text-left font-bold">
+  <table className="w-full border-collapse text-[0.85rem] max-md:block">
+    <thead className="max-md:hidden">
+      <tr>
+        {head.map(cell => (
+          <th key={cell} className="border-b border-line px-2 py-1.5 text-left font-bold whitespace-nowrap">
+            {cell}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody className="max-md:block">
+      {rows.map((row, rowIndex) => (
+        <tr key={rowIndex} className="max-md:block max-md:border-b max-md:border-line max-md:py-2 max-md:first:border-t">
+          {row.map((cell, cellIndex) => (
+            <td
+              key={cellIndex}
+              className={cx("align-top max-md:block max-md:py-0.5 md:border-b md:border-line md:px-2 md:py-1.5", cellIndex === 0 && "max-md:font-bold md:min-w-24")}
+            >
+              {cellIndex > 0 && <span className="text-muted md:hidden">{head[cellIndex]}: </span>}
               {cell}
-            </th>
+            </td>
           ))}
         </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, rowIndex) => (
-          <tr key={rowIndex}>
-            {row.map((cell, cellIndex) => (
-              <td key={cellIndex} className="border-b border-line px-2 py-1.5 align-top last:max-w-72 last:whitespace-normal">
-                {cell}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+      ))}
+    </tbody>
+  </table>
 );
 
 const ExternalLink = ({ href, children }: { href: string; children: ReactNode }) => (
