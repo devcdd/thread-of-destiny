@@ -165,7 +165,11 @@ private struct PetHalf: View {
                 WidgetLabel(text: summary.text("pet.title", "연인 키우기"))
                 Spacer(minLength: 0)
                 Text(summary.text("pet.none", "아직 캐릭터가 없어요")).font(.hand(15)).foregroundStyle(Color.ink)
-                Text(summary.text("pet.create", "앱에서 캐릭터를 만들어 주세요")).font(.hand(12)).foregroundStyle(Color.muted)
+                // 내 캐릭터는 상대만 만들 수 있다.
+                Text(who == "mine"
+                    ? summary.text("pet.create.mine", "{partner:이/가} 고르면 여기에 나와요", ["partner": summary.partner?.nickname ?? "상대"])
+                    : summary.text("pet.create", "앱에서 캐릭터를 만들어 주세요"))
+                    .font(.hand(12)).foregroundStyle(Color.muted)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }

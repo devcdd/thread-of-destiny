@@ -59,9 +59,11 @@ enum WidgetAPI {
         return try? WidgetSummary.decoder.decode(WidgetSummary.self, from: data)
     }
 
-    /// 콕 찌르기 한 번. 서버가 연달아 온 것을 모아서 상대에게 한 번만 알린다
-    static func poke() async {
-        guard let request = request("api/widget/poke", method: "POST") else { return }
-        _ = try? await URLSession.shared.data(for: request)
+    /// 콕 찌르기 한 번. 서버가 연달아 온 것을 모아서 상대에게 한 번만 알린다. 서버가 받지 못했으면 false다
+    static func poke() async -> Bool {
+        guard let request = request("api/widget/poke", method: "POST"),
+              let (_, response) = try? await URLSession.shared.data(for: request),
+              let status = (response as? HTTPURLResponse)?.statusCode else { return false }
+        return (200..<300).contains(status)
     }
 }

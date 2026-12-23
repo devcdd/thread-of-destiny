@@ -9,10 +9,13 @@ enum PokeTaps {
     static let burstSeconds: TimeInterval = 3
     /// 누른 뒤 찔린 그림을 보여 주는 시간
     static let hitSeconds: TimeInterval = 1.2
+    /// 보내지 못했다고 알려 주는 시간
+    static let failSeconds: TimeInterval = 4
 
     private static var defaults: UserDefaults { UserDefaults(suiteName: WidgetShared.appGroup) ?? .standard }
 
     static var lastAt: Date? { defaults.object(forKey: "poke.lastAt") as? Date }
+    static var failedAt: Date? { defaults.object(forKey: "poke.failedAt") as? Date }
     static var burst: Int { defaults.integer(forKey: "poke.burst") }
     private static var total: Int { defaults.integer(forKey: "poke.total") }
 
@@ -21,6 +24,14 @@ enum PokeTaps {
         defaults.set(continues ? burst + 1 : 1, forKey: "poke.burst")
         defaults.set(total + 1, forKey: "poke.total")
         defaults.set(now, forKey: "poke.lastAt")
+        defaults.removeObject(forKey: "poke.failedAt")
+    }
+
+    /// 서버가 받지 못한 한 번을 도로 뺀다
+    static func takeBack(at now: Date) {
+        defaults.set(max(burst - 1, 0), forKey: "poke.burst")
+        defaults.set(max(total - 1, 0), forKey: "poke.total")
+        defaults.set(now, forKey: "poke.failedAt")
     }
 
     /// 서버가 센 횟수와 기기가 센 횟수 가운데 큰 쪽. 서버가 따라오면 서버 값에 맞춘다
@@ -36,7 +47,7 @@ struct PokeIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         PokeTaps.add(at: Date())
-        await WidgetAPI.poke()
+        if await !WidgetAPI.poke() { PokeTaps.takeBack(at: Date()) }
         return .result()
     }
 }
@@ -47,6 +58,8 @@ struct PokeEntry: TimelineEntry {
     /// 방금 눌러서 찔린 그림을 보여 주는 동안의 연타 횟수. 평소에는 0이다
     let hits: Int
     let total: Int
+    /// 방금 누른 것이 서버에 닿지 못해서 알려 주는 동안
+    var failed = false
 }
 
 struct PokeProvider: TimelineProvider {
@@ -68,8 +81,11 @@ struct PokeProvider: TimelineProvider {
             let content = await WidgetAPI.content()
             let total = PokeTaps.total(server: content.summary?.pokeTotal ?? 0)
             var entries: [PokeEntry] = []
+            if let failedAt = PokeTaps.failedAt, now.timeIntervalSince(failedAt) < PokeTaps.failSeconds {
+                entries.append(PokeEntry(date: now, content: content, hits: 0, total: total, failed: true))
+                entries.append(PokeEntry(date: failedAt.addingTimeInterval(PokeTaps.failSeconds), content: content, hits: 0, total: total))
             // 누른 직후에는 찔린 그림을 잠깐 보여 주고 평소 그림으로 돌아간다.
-            if let lastAt = PokeTaps.lastAt, now.timeIntervalSince(lastAt) < PokeTaps.hitSeconds {
+            } else if let lastAt = PokeTaps.lastAt, now.timeIntervalSince(lastAt) < PokeTaps.hitSeconds {
                 entries.append(PokeEntry(date: now, content: content, hits: PokeTaps.burst, total: total))
                 entries.append(PokeEntry(date: lastAt.addingTimeInterval(PokeTaps.hitSeconds), content: content, hits: 0, total: total))
             } else {
@@ -132,7 +148,9 @@ struct PokeWidgetView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if entry.hits > 0 {
+        if entry.failed {
+            Text(entry.content.text("poke.failed", "보내지 못했어요")).font(.hand(15)).foregroundStyle(Color.thread)
+        } else if entry.hits > 0 {
             Text(entry.hits > 1 ? entry.content.text("poke.hits", "콕! {count}번", ["count": "\(entry.hits)"]) : entry.content.text("poke.hit", "콕!")).font(.hand(15)).foregroundStyle(Color.thread)
         } else {
             Text(entry.total > 0 ? entry.content.text("poke.total", "지금까지 {count}번 찔렀어요", ["count": "\(entry.total)"]) : entry.content.text("poke.hint", "눌러서 콕 찔러 보세요"))

@@ -183,14 +183,15 @@ struct MapWidgetView: View {
             if let scene = entry.scene, let image = UIImage(contentsOfFile: (colorScheme == .dark ? scene.dark : scene.light).path) {
                 map(summary, me, partner, scene, image)
             } else {
+                let isRegistered = summary.map.mine != nil && summary.map.partner != nil
                 VStack(alignment: .leading, spacing: 6) {
                     WidgetLabel(text: text("map.title", "운명의 실 지도"), symbol: "map")
                     Spacer(minLength: 0)
-                    Text(summary.map.mine == nil || summary.map.partner == nil ? text("map.noLocation", "두 사람이 위치를 등록하면 지도가 보여요") : text("map.failed", "지도를 불러오지 못했어요"))
+                    Text(isRegistered ? text("map.failed", "지도를 불러오지 못했어요") : text("map.noLocation", "두 사람이 위치를 등록하면 지도가 보여요"))
                         .font(.hand(16))
                         .foregroundStyle(Color.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(text("map.register", "설정의 내 위치에서 등록해요")).font(.hand(12.5)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(isRegistered ? text("map.retry", "잠시 뒤에 다시 보여 줄게요") : text("map.register", "설정의 내 위치에서 등록해요")).font(.hand(12.5)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(WidgetInsets.content)

@@ -293,6 +293,57 @@ func TestWidgetSummary(t *testing.T) {
 	}
 }
 
+func TestWidgetHintsMatchState(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := newTestCouple(t, a)
+	texts := func() map[string]string {
+		t.Helper()
+		rec := widgetRequest(a, http.MethodGet, "/api/widget", issueWidgetToken(t, a, me), a.RequireWidget(a.HandleWidgetSummary))
+		var res widgetSummary
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("요약 %d %s", rec.Code, rec.Body)
+		}
+		return res.Texts
+	}
+	set := func(sql, id string) {
+		t.Helper()
+		if _, err := a.DB.Exec(ctx, sql, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const pick, place = `update users set pet_gender = 'female' where id = $1`, `update users set location_label = '서울', location_lat = 37.5665, location_lng = 126.978 where id = $1`
+
+	got := texts()
+	if got["pet.create"] != "앱에서 서로의 캐릭터를 골라 주세요" {
+		t.Fatalf("둘 다 캐릭터가 없을 때: %q", got["pet.create"])
+	}
+	if _, ok := got["map.register"]; ok {
+		t.Fatalf("위치가 없으면 등록하라는 위젯의 문구를 그대로 둬야 합니다: %q", got["map.register"])
+	}
+
+	// 상대 캐릭터만 있으면 빈 칸은 내 캐릭터뿐이고, 그건 상대가 골라야 생긴다.
+	set(pick, partner.ID)
+	set(place, me.ID)
+	got = texts()
+	if got["pet.create"] != "상대가 고르면 여기에 나와요" {
+		t.Fatalf("내 캐릭터만 없을 때: %q", got["pet.create"])
+	}
+	if _, ok := got["map.register"]; ok {
+		t.Fatalf("한 사람만 등록했을 때도 위젯의 문구를 그대로 둬야 합니다: %q", got["map.register"])
+	}
+
+	set(pick, me.ID)
+	set(place, partner.ID)
+	got = texts()
+	if _, ok := got["pet.create"]; ok {
+		t.Fatalf("내 캐릭터가 있으면 위젯의 문구를 그대로 둬야 합니다: %q", got["pet.create"])
+	}
+	if got["map.register"] != "잠시 뒤에 다시 보여 줄게요" {
+		t.Fatalf("둘 다 등록했을 때: %q", got["map.register"])
+	}
+}
+
 func TestFlushWidgetPokes(t *testing.T) {
 	a := newDBApp(t)
 	me, _ := newTestCouple(t, a)

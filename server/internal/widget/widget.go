@@ -253,7 +253,7 @@ func (a *Service) HandleWidgetSummary(w http.ResponseWriter, r *http.Request) er
 		func() (err error) { res.Diary, err = a.widgetDiaryOf(ctx, u, partner, core.DayOf(now)); return },
 		func() (err error) { res.Map, err = a.widgetMapOf(ctx, u); return },
 		func() (err error) { res.Foods, err = a.widgetFoodsOf(ctx, *u.CoupleID, core.DayOf(now)); return },
-		func() (err error) { res.Texts, err = a.widgetTextsOf(ctx, *u.CoupleID); return },
+		func() (err error) { res.Texts, err = a.widgetTextsOf(ctx, *u.CoupleID, res.Pets, res.Map); return },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -452,8 +452,20 @@ func (a *Service) widgetFoodsOf(ctx context.Context, coupleID string, today core
 }
 
 // widgetTextsOf는 widgetTexts에 두 사람이 직접 추가한 음식 카테고리의 이름을 더한다. 위젯은 이름을 모르는 카테고리를 id 그대로 그린다.
-func (a *Service) widgetTextsOf(ctx context.Context, coupleID string) (map[string]string, error) {
+// 이미 깔린 앱이 까닭이 다른 두 경우에 같은 안내를 보여 주는 자리에는 지금 맞는 문구를 넣는다.
+func (a *Service) widgetTextsOf(ctx context.Context, coupleID string, pets map[string]widgetPet, m widgetMap) (map[string]string, error) {
 	texts := maps.Clone(widgetTexts)
+	if !pets["mine"].Ready {
+		// 내 캐릭터는 상대만 고를 수 있다. 둘 다 없으면 두 칸에 같은 문구가 나온다.
+		texts["pet.create"] = "상대가 고르면 여기에 나와요"
+		if !pets["partner"].Ready {
+			texts["pet.create"] = "앱에서 서로의 캐릭터를 골라 주세요"
+		}
+	}
+	if m.Mine != nil && m.Partner != nil {
+		// 두 사람 위치가 다 있는데 안내가 보이면 지도 그림을 못 받은 것이다.
+		texts["map.register"] = "잠시 뒤에 다시 보여 줄게요"
+	}
 	rows, err := a.DB.Query(ctx, `select id::text, name from food_categories where couple_id = $1`, coupleID)
 	if err != nil {
 		return nil, err
