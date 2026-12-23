@@ -57,6 +57,8 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/couple/super-poke/reset", a.RequireCouple(a.Touches(a.HandleBuySuperPokeReset, core.AreaGifts)))
 	handle("GET /api/inbox", a.RequireCouple(a.HandleGetInbox))
 	handle("POST /api/inbox/read", a.RequireCouple(a.Touches(a.HandleReadInbox, core.AreaInbox)))
+	handle("POST /api/inbox/clear", a.RequireCouple(a.Touches(a.HandleClearInbox, core.AreaInbox)))
+	handle("POST /api/inbox/restore", a.RequireCouple(a.Touches(a.HandleRestoreInboxItems, core.AreaInbox)))
 	handle("DELETE /api/inbox/{id}", a.RequireCouple(a.Touches(a.HandleDeleteInbox, core.AreaInbox)))
 	handle("POST /api/inbox/{id}/restore", a.RequireCouple(a.Touches(a.HandleRestoreInbox, core.AreaInbox)))
 	handle("POST /api/couple/link/seen", a.RequireCouple(a.Touches(a.Account.HandleSeeLink, core.AreaMe)))

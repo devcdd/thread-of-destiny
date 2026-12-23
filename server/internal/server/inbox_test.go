@@ -200,3 +200,61 @@ func TestInboxDeleteCanBeRestoredOnlyForAWhile(t *testing.T) {
 		t.Fatalf("rows left = %d, %v", rows, err)
 	}
 }
+
+func TestInboxClearsAndRestoresTogether(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	leave := func(to core.User, body string) string {
+		t.Helper()
+		var id string
+		if err := a.DB.QueryRow(ctx, `insert into inbox_items (user_id, kind, body, path) values ($1, 'grant', $2, '/') returning id::text`, to.ID, body).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	bodyOf := func(ids ...string) string {
+		raw, _ := json.Marshal(map[string][]string{"ids": ids})
+		return string(raw)
+	}
+	expect := func(step string, u core.User, want ...string) {
+		t.Helper()
+		if got := bodiesOf(shownInbox(t, a, u)); !slices.Equal(got, want) {
+			t.Fatalf("%s: %v, want %v", step, got, want)
+		}
+	}
+	first, second := leave(me, "하나"), leave(me, "둘")
+	partners := leave(partner, "상대 것")
+	// 목록을 본 뒤에 온 소식은 지울 것에 없어서 남는다.
+	leave(me, "나중에 온 것")
+
+	if code := call(a.HandleClearInbox, me, http.MethodPost, "", "", bodyOf(first, second, partners)).Code; code != http.StatusNoContent {
+		t.Fatalf("clear: %d", code)
+	}
+	expect("after clear", me, "나중에 온 것")
+	expect("partner", partner, "상대 것")
+
+	if code := call(a.HandleRestoreInboxItems, partner, http.MethodPost, "", "", bodyOf(first, second)).Code; code != http.StatusNotFound {
+		t.Fatalf("restore by partner: %d", code)
+	}
+	if code := call(a.HandleRestoreInboxItems, me, http.MethodPost, "", "", bodyOf(first, second)).Code; code != http.StatusNoContent {
+		t.Fatalf("restore: %d", code)
+	}
+	expect("after restore", me, "나중에 온 것", "둘", "하나")
+
+	// 먼저 지운 것이 되돌릴 수 있는 동안을 지났으면 나머지만 되돌린다.
+	call(a.HandleClearInbox, me, http.MethodPost, "", "", bodyOf(first, second))
+	if _, err := a.DB.Exec(ctx, `update inbox_items set deleted_at = now() - interval '2 minutes' where id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+	if code := call(a.HandleRestoreInboxItems, me, http.MethodPost, "", "", bodyOf(first, second)).Code; code != http.StatusNoContent {
+		t.Fatalf("restore some: %d", code)
+	}
+	expect("after partial restore", me, "나중에 온 것", "둘")
+
+	for name, body := range map[string]string{"empty": bodyOf(), "too many": bodyOf(slices.Repeat([]string{first}, 41)...), "broken": "{"} {
+		if code := call(a.HandleClearInbox, me, http.MethodPost, "", "", body).Code; code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", name, code)
+		}
+	}
+}

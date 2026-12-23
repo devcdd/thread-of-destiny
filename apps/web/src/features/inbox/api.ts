@@ -21,5 +21,8 @@ export const markInboxRead = () => request<void>("/api/inbox/read", { method: "P
 
 export const deleteInboxItem = (id: string) => request<void>(`/api/inbox/${id}`, { method: "DELETE" });
 
-/** 방금 지운 소식을 되돌린다. 지운 지 1분이 지났으면 404 */
-export const restoreInboxItem = (id: string) => request<void>(`/api/inbox/${id}/restore`, { method: "POST" });
+/** 보고 있던 소식을 한꺼번에 지운다. 그 사이 새로 온 소식은 남게 지울 것을 보낸다 */
+export const clearInbox = (ids: string[]) => request<void>("/api/inbox/clear", { method: "POST", body: JSON.stringify({ ids }) });
+
+/** 방금 지운 소식을 되돌린다. 지운 지 1분이 지난 것은 빼고 되돌리고, 모두 지났으면 404 */
+export const restoreInboxItems = (ids: string[]) => request<void>("/api/inbox/restore", { method: "POST", body: JSON.stringify({ ids }) });

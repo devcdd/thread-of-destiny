@@ -1,19 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type IInboxItem } from "@/features/inbox/api";
 import { type TPushKind } from "@/shared/api/types";
 import { formatDateTime, formatRelativeTime } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { freshItems } from "@/features/inbox/freshItems";
 import { inboxItemKey, openInboxItem } from "@/features/inbox/inboxToast";
-import { useDeleteInboxItemMutation, useMarkInboxReadMutation, useRestoreInboxItemMutation } from "@/features/inbox/mutations";
+import { removedBatchOf, type IRemovedItem } from "@/features/inbox/inboxItems";
+import { useClearInboxMutation, useDeleteInboxItemMutation, useMarkInboxReadMutation, useRestoreInboxItemsMutation } from "@/features/inbox/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useInbox } from "@/features/inbox/queries";
 import { useMe } from "@/features/account/queries";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { BellIcon, cx, Modal, TAP_AREA } from "@/shared/ui/ui";
+import { BellIcon, Button, cx, Modal, TAP_AREA } from "@/shared/ui/ui";
 
 const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   poke: "콕 찌르기",
@@ -50,10 +51,12 @@ export const InboxButton = ({ className }: { className: string }) => {
   const toast = useToast();
   const markInboxRead = useMarkInboxReadMutation();
   const deleteInboxItem = useDeleteInboxItemMutation();
-  const restoreInboxItem = useRestoreInboxItemMutation();
+  const clearInbox = useClearInboxMutation();
+  const restoreInboxItems = useRestoreInboxItemsMutation();
   const [isOpen, setIsOpen] = useState(false);
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   const [freshKeys, setFreshKeys] = useState<ReadonlySet<string>>(new Set());
+  const removedRef = useRef<IRemovedItem[]>([]);
   if (!partner) return null;
 
   const unread = inbox?.unread ?? 0;
@@ -71,14 +74,25 @@ export const InboxButton = ({ className }: { className: string }) => {
     if ((latest?.unread ?? 0) > 0) markRead();
   };
   // 확인을 묻지 않고 바로 지우는 대신 잠깐 토스트를 눌러 되돌릴 수 있게 한다.
-  const restore = (item: IInboxItem) =>
-    restoreInboxItem.mutate(item, {
+  const restore = (items: IInboxItem[]) => {
+    removedRef.current = [];
+    restoreInboxItems.mutate(items, {
       onSuccess: () => toast("소식을 되돌렸어요", "light"),
       onError: reason => toast(errorText(reason), "error"),
     });
+  };
+  const failToRemove = () => toast("소식을 지우지 못했어요. 다시 해 주세요", "error");
   const remove = (item: IInboxItem) => {
-    deleteInboxItem.mutate(item, { onError: () => toast("소식을 지우지 못했어요. 다시 해 주세요", "error") });
-    toast("소식을 지웠어요. 누르면 되돌려요", "light", undefined, () => restore(item));
+    deleteInboxItem.mutate(item, { onError: failToRemove });
+    // 토스트는 하나씩만 떠서, 이어서 지운 것을 묶지 않으면 마지막 것만 되돌릴 수 있다.
+    const batch = (removedRef.current = removedBatchOf(removedRef.current, item, Date.now()));
+    toast(batch.length > 1 ? `소식 ${batch.length}개를 지웠어요. 누르면 모두 되돌려요` : "소식을 지웠어요. 누르면 되돌려요", "light", undefined, () =>
+      restore(batch.map(each => each.item)),
+    );
+  };
+  const clear = (items: IInboxItem[]) => {
+    clearInbox.mutate(items, { onError: failToRemove });
+    toast("소식을 모두 지웠어요. 누르면 되돌려요", "light", undefined, () => restore(items));
   };
 
   return (
@@ -94,25 +108,34 @@ export const InboxButton = ({ className }: { className: string }) => {
             <LoadState query={inboxQuery} className="py-6" />
           ) : inbox.items.length === 0 ? (
             <div className="py-6 text-center break-keep">
-              <p className="text-[0.95rem] font-bold">아직 받은 소식이 없어요</p>
+              <p className="text-[0.95rem] font-bold">받은 소식이 없어요</p>
               <p className="mt-1 text-[0.9rem] text-muted">{partner.nickname}의 글과 댓글, 하트, 콕 찌르기, 일정, 선물 같은 소식이 여기에 모여요.</p>
             </div>
           ) : (
-            <ul className="-mx-5 flex flex-col divide-y divide-line border-y border-line">
-              {inbox.items.map(item => (
-                <InboxRow
-                  key={item.id}
-                  item={item}
-                  isFresh={item.unread || freshKeys.has(inboxItemKey(item))}
-                  onOpen={() => {
-                    close();
-                    freshItems.visit(item);
-                    openInboxItem(item, () => setIsPokeOpen(true));
-                  }}
-                  onDelete={() => remove(item)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="-mx-5 flex flex-col divide-y divide-line border-y border-line">
+                {inbox.items.map(item => (
+                  <InboxRow
+                    key={item.id}
+                    item={item}
+                    isFresh={item.unread || freshKeys.has(inboxItemKey(item))}
+                    onOpen={() => {
+                      close();
+                      freshItems.visit(item);
+                      openInboxItem(item, () => setIsPokeOpen(true));
+                    }}
+                    onDelete={() => remove(item)}
+                  />
+                ))}
+              </ul>
+              {inbox.items.length > 1 && (
+                <div className="mt-3 flex justify-center">
+                  <Button variant="ghost" onClick={() => clear(inbox.items)}>
+                    모두 지우기
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </Modal>
       )}

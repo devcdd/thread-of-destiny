@@ -226,10 +226,51 @@ func (a *App) HandleDeleteInbox(w http.ResponseWriter, r *http.Request) error {
 
 // POST /api/inbox/{id}/restore — 방금 지운 소식을 종 목록에 되돌린다.
 func (a *App) HandleRestoreInbox(w http.ResponseWriter, r *http.Request) error {
-	tag, err := a.DB.Exec(r.Context(), `update inbox_items set deleted_at = null where id::text = $1 and user_id = $2 and deleted_at > now() - $3::interval`,
-		r.PathValue("id"), CurrentUser(r).ID, inboxRestoreWindow)
+	return a.restoreInbox(w, r, []string{r.PathValue("id")})
+}
+
+func (a *App) restoreInbox(w http.ResponseWriter, r *http.Request, ids []string) error {
+	tag, err := a.DB.Exec(r.Context(), `update inbox_items set deleted_at = null where id::text = any($1) and user_id = $2 and deleted_at > now() - $3::interval`,
+		ids, CurrentUser(r).ID, inboxRestoreWindow)
 	if err := httpx.Affected(tag, err, "지운 지 오래되어 되돌릴 수 없어요"); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
+}
+
+// readInboxIDs는 한꺼번에 지우거나 되돌릴 소식을 읽는다. 한 번에 고르는 것은 목록에 보이는 만큼이다.
+func readInboxIDs(r *http.Request) ([]string, error) {
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := httpx.ReadJSON(r, &body, 8<<10); err != nil {
+		return nil, err
+	}
+	if len(body.IDs) == 0 || len(body.IDs) > inboxKept {
+		return nil, httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
+	}
+	return body.IDs, nil
+}
+
+// POST /api/inbox/clear — 보고 있던 소식을 한꺼번에 지운다. 그 사이 새로 와서 보지 못한 소식은 남게 지울 것을 받는다.
+func (a *App) HandleClearInbox(w http.ResponseWriter, r *http.Request) error {
+	ids, err := readInboxIDs(r)
+	if err != nil {
+		return err
+	}
+	u := CurrentUser(r)
+	if _, err := a.DB.Exec(r.Context(), `update inbox_items set deleted_at = now() where id::text = any($1) and user_id = $2 and deleted_at is null`, ids, u.ID); err != nil {
+		return err
+	}
+	a.pruneInbox(r.Context(), u.ID)
+	return httpx.NoContent(w)
+}
+
+// POST /api/inbox/restore — 잇달아 지우거나 한꺼번에 지운 소식을 같이 되돌린다. 일부만 되돌릴 수 있으면 그만큼만 되돌린다.
+func (a *App) HandleRestoreInboxItems(w http.ResponseWriter, r *http.Request) error {
+	ids, err := readInboxIDs(r)
+	if err != nil {
+		return err
+	}
+	return a.restoreInbox(w, r, ids)
 }
