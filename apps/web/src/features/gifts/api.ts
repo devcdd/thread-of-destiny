@@ -122,7 +122,6 @@ export interface IPointGrant {
   createdAt: string;
 }
 
-/** 받았지만 아직 열어 보지 않은 선물과 관리자가 준 실타래. 먼저 받은 것이 앞에 온다. 예전 서버는 grants를 보내지 않는다 */
 /** 상점에서 선물하기로 받은 연인 키우기 옷이나 가구 하나 */
 export interface IPetItemGift {
   id: string;
@@ -131,7 +130,14 @@ export interface IPetItemGift {
   createdAt: string;
 }
 
-export const getUnseenGifts = () => request<{ gifts: IGift[]; grants?: IPointGrant[]; petGifts?: IPetItemGift[] }>("/api/gifts/unseen");
+/** 받았지만 아직 열어 보지 않은 것. 먼저 받은 것이 앞에 온다. 예전 서버는 grants와 petGifts를 보내지 않는다 */
+export interface IUnseenGifts {
+  gifts: IGift[];
+  grants?: IPointGrant[];
+  petGifts?: IPetItemGift[];
+}
+
+export const getUnseenGifts = () => request<IUnseenGifts>("/api/gifts/unseen");
 
 /** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
 export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
