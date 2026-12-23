@@ -59,6 +59,8 @@ export interface IMe {
   quietMode?: boolean;
   /** 상대가 일정 알림을 꺼 뒀는지. 예전 서버는 보내지 않는다 */
   partnerReminderMuted?: boolean;
+  /** 밤에는 조용히 받기. 켜 두면 밤에 온 것은 일정 알림만 빼고 푸시 없이 받은 소식에만 남는다. 예전 서버는 보내지 않는다 */
+  nightQuiet?: boolean;
   /** 내 위치와 상대 위치. 등록하지 않았거나 예전 서버면 없다 */
   location?: ILocation | null;
   partnerLocation?: ILocation | null;

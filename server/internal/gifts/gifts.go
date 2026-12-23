@@ -256,11 +256,8 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	g.Day = core.FormatDay(core.DayOf(g.CreatedAt))
-	var devices int
-	if err := tx.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.id = $1 and not ($2 = any(p.push_muted))
-			and d.environment = any($4)
-			and not exists (select 1 from users s where s.id = $3 and s.quiet_mode)`, partner, core.PushGift, u.ID, a.PushEnvironments()).Scan(&devices); err != nil {
+	delivered, err := a.ReachesPartner(ctx, tx, u, core.PushGift)
+	if err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -270,7 +267,7 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"points":    points - item.Price,
 		"gift":      g,
-		"delivered": devices > 0,
+		"delivered": delivered,
 	})
 }
 

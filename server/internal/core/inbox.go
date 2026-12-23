@@ -139,6 +139,12 @@ func (a *App) NotifyFromOperator(userIDs []string, note PushNote) {
 // NotifyUsersWithInbox는 userIDs의 종 목록에 보낸 사람 없이 남기고 기기에도 바로 보낸다. 일정 알림처럼 요청 밖에서 보낼 때 쓴다.
 // 알림을 끈 종류나 기기가 없는 사람에게도 종 목록에는 남겨서, 푸시 배너가 뜨지 않는 화면이 토스트로 알릴 수 있게 한다.
 func (a *App) NotifyUsersWithInbox(ctx context.Context, userIDs []string, note PushNote) {
+	a.leaveInbox(ctx, userIDs, note)
+	a.pushUsers(ctx, userIDs, note)
+}
+
+// leaveInbox는 userIDs의 종 목록에 보낸 사람 없이 남긴다.
+func (a *App) leaveInbox(ctx context.Context, userIDs []string, note PushNote) {
 	for _, id := range userIDs {
 		if _, err := a.DB.Exec(ctx, `insert into inbox_items (user_id, kind, title, body, path) values ($1, $2, $3, $4, $5)`,
 			id, note.Kind, note.Title, note.Body, note.Path); err != nil {
@@ -148,7 +154,6 @@ func (a *App) NotifyUsersWithInbox(ctx context.Context, userIDs []string, note P
 		a.pruneInbox(ctx, id)
 		a.TouchUser(ctx, id, AreaInbox)
 	}
-	a.NotifyUsers(ctx, userIDs, note)
 }
 
 func (a *App) pruneInbox(ctx context.Context, userID string) {

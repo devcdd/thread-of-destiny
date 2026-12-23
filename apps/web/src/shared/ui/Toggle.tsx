@@ -34,7 +34,7 @@ export const Toggle = ({
     onClick={onChange}
     className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 py-2 text-left enabled:active:opacity-60 disabled:opacity-60"
   >
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 flex-col break-keep">
       <span>{label}</span>
       {hint && <span className="text-[0.8rem] text-muted">{hint}</span>}
     </span>

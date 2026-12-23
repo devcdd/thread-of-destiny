@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { agreeUnlink, cancelUnlink, clearMyLocation, deleteAvatar, requestUnlink, restoreAccount, setMyLocation, setPushMuted, setQuietMode, updateBirthday, updateMe, updateStartedOn, uploadAvatar } from "./api";
+import { agreeUnlink, cancelUnlink, clearMyLocation, deleteAvatar, requestUnlink, restoreAccount, setMyLocation, setNightQuiet, setPushMuted, setQuietMode, updateBirthday, updateMe, updateStartedOn, uploadAvatar } from "./api";
 import { type IMe, type IPlace, type TPushKind } from "@/shared/api/types";
 import { queryKeys } from "@/shared/api/queryClient";
 import { avatarUploadBody } from "./resizeAvatar";
@@ -81,6 +81,8 @@ const useOptimisticMeMutation = <TVars>(mutationFn: (vars: TVars) => Promise<unk
 export const useSetPushMutedMutation = () => useOptimisticMeMutation((muted: TPushKind[]) => setPushMuted(muted), (me, pushMuted) => ({ ...me, pushMuted }));
 
 export const useSetQuietModeMutation = () => useOptimisticMeMutation((on: boolean) => setQuietMode(on), (me, quietMode) => ({ ...me, quietMode }));
+
+export const useSetNightQuietMutation = () => useOptimisticMeMutation((on: boolean) => setNightQuiet(on), (me, nightQuiet) => ({ ...me, nightQuiet }));
 
 /** 상대가 그새 취소하거나 신청해서 실패했을 때도 화면이 지금 상태를 따라가게 내 정보를 다시 받는다 */
 const useUnlinkMutation = (mutationFn: () => Promise<void>) => {

@@ -43,6 +43,7 @@ func (a *Service) routes() http.Handler {
 	handle("PUT /api/me/device-token", a.RequireAuth(a.HandlePutDeviceToken))
 	handle("PUT /api/me/push-muted", a.RequireAuth(a.Touches(a.HandlePutPushMuted, core.AreaMe)))
 	handle("PUT /api/me/quiet-mode", a.RequireAuth(a.Touches(a.HandlePutQuietMode, core.AreaMe)))
+	handle("PUT /api/me/night-quiet", a.RequireAuth(a.Touches(a.HandlePutNightQuiet, core.AreaMe)))
 	handle("DELETE /api/me/device-token", a.RequireAuthLeaving(a.HandleDeleteDeviceToken))
 	handle("PUT /api/me/avatar", a.RequireAuth(a.Touches(a.Account.HandlePutAvatar, core.AreaMe)))
 	handle("DELETE /api/me/avatar", a.RequireAuth(a.Touches(a.Account.HandleDeleteAvatar, core.AreaMe)))

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { type TPushKind } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
-import { useSetPushMutedMutation, useSetQuietModeMutation } from "@/features/account/mutations";
+import { useSetNightQuietMutation, useSetPushMutedMutation, useSetQuietModeMutation } from "@/features/account/mutations";
 import { nativeApp, supports, type IAppInfo } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { registerPush } from "@/features/account/push";
@@ -125,7 +125,9 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
   const { info, refresh } = useAppInfo();
   const [canOpenSettings, setCanOpenSettings] = useState(false);
   const pushMuted = useSetPushMutedMutation();
+  const nightQuiet = useSetNightQuietMutation();
   const isSaving = pushMuted.isPending;
+  const saveError = pushMuted.error ?? nightQuiet.error;
 
   useEffect(() => {
     void supports("openSettings").then(setCanOpenSettings);
@@ -181,8 +183,21 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
             <ToggleGroup key={group.label} group={group} muted={muted} disabled={isSaving} onChange={toggle} />
           );
         })}
+        <div className="mt-2 flex items-center gap-1 border-t border-line pt-2">
+          <Toggle
+            label="밤에는 조용히 받기"
+            hint="밤 12시부터 아침 8시까지 온 것은 받은 소식에만 남겨요. 일정 알림은 그대로 와요."
+            checked={me.nightQuiet ?? false}
+            disabled={nightQuiet.isPending}
+            onChange={() => {
+              haptic("selection");
+              nightQuiet.mutate(!me.nightQuiet);
+            }}
+          />
+          <span aria-hidden className={EXPAND_SLOT} />
+        </div>
       </div>
-      {pushMuted.error && <p className="mt-1 text-[0.85rem] text-thread">{pushMuted.error.message}</p>}
+      {saveError && <p className="mt-1 text-[0.85rem] text-thread">{saveError.message}</p>}
     </Row>
   );
 };

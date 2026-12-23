@@ -45,6 +45,9 @@ export const setPushMuted = (muted: TPushKind[]) =>
 /** 살금살금 모드를 켜거나 끈다 */
 export const setQuietMode = (on: boolean) => request<{ on: boolean }>("/api/me/quiet-mode", { method: "PUT", body: JSON.stringify({ on }) });
 
+/** 밤에는 조용히 받기를 켜거나 끈다 */
+export const setNightQuiet = (on: boolean) => request<{ on: boolean }>("/api/me/night-quiet", { method: "PUT", body: JSON.stringify({ on }) });
+
 export const registerDeviceToken = (token: string, environment: string) =>
   request<void>("/api/me/device-token", { method: "PUT", body: JSON.stringify({ token, environment }) });
 

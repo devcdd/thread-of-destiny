@@ -18,7 +18,7 @@ const item = (overrides: Partial<IInboxItem>): IInboxItem => ({
   ...overrides,
 });
 
-const browser = { pushPermission: undefined, quietPush: false, presentPush: false, muted: [] };
+const browser = { pushPermission: undefined, quietPush: false, presentPush: false, muted: [], nightQuiet: false };
 const reminder = (overrides: Partial<IInboxItem> = {}) => item({ kind: "reminder", title: "일정 알림", body: "10분 뒤 · 저녁", path: "/calendar?day=2026-12-09", ...overrides });
 const ids = (items: IInboxItem[]) => items.map(each => each.id);
 
@@ -58,6 +58,16 @@ describe("itemsToToast", () => {
     for (const pushPermission of ["denied", "notDetermined", "provisional"] as const) {
       expect(ids(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission }))).toEqual(["1"]);
     }
+  });
+
+  it("밤에는 조용히 받는 동안에는 배너가 뜨지 않아서 토스트로 알리고, 그대로 오는 일정 알림만 뺀다", () => {
+    const app = { ...browser, pushPermission: "authorized" as const, nightQuiet: true };
+    const at = (iso: string) => {
+      const createdAt = new Date(Date.parse(iso) - 5_000).toISOString();
+      return ids(itemsToToast([item({ id: "comment", createdAt }), reminder({ id: "reminder", createdAt })], new Set(), Date.parse(iso), app));
+    };
+    expect(at("2026-12-09T07:59:00+09:00")).toEqual(["comment"]);
+    expect(at("2026-12-09T08:00:00+09:00")).toEqual([]);
   });
 
   it("보는 동안 배너를 띄우지 않는 앱이면 알림을 켰어도 토스트로 알린다", () => {

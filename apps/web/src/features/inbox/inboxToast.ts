@@ -1,6 +1,7 @@
 import type { IInboxItem } from "./api";
 import type { TPushKind } from "@/shared/api/types";
 import type { IAppInfo } from "@/shared/lib/nativeApp";
+import { koreanClock } from "@/shared/lib/dates";
 import { navigate } from "@/app/router";
 
 // 오래 자리를 비웠다 돌아왔을 때 몇 시간 전 소식을 지금 온 것처럼 알리지 않는다. PokeWatcher와 같은 기준이다.
@@ -41,17 +42,23 @@ interface IToastContext {
   presentPush: boolean;
   /** 설정에서 끈 알림 종류 */
   muted: readonly TPushKind[];
+  /** 설정의 밤에는 조용히 받기 */
+  nightQuiet: boolean;
 }
 
 /** 머리줄 찌르기는 PokeWatcher가 토스트로 알려 준다. 질문에 답하라고 찌른 것은 같은 poke여도 질문 화면으로 간다 */
 const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
 
+/** 밤이라 서버가 푸시를 보내지 않은 소식인지. 서버 core의 heldAtNight와 맞춘다 */
+const isHeldAtNight = (item: IInboxItem, now: number) => item.kind !== "reminder" && koreanClock(new Date(now)) < "08:00";
+
 /** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent, PushNotifications.kt의 showInForeground와 맞춘다 */
-const showsBanner = (item: IInboxItem, { pushPermission, quietPush, presentPush, muted }: IToastContext) =>
+const showsBanner = (item: IInboxItem, now: number, { pushPermission, quietPush, presentPush, muted, nightQuiet }: IToastContext) =>
   (!quietPush || (presentPush && BANNER_KINDS.has(item.kind))) &&
   pushPermission !== undefined &&
   BANNER_PERMISSIONS.has(pushPermission) &&
   !muted.includes(item.kind) &&
+  !(nightQuiet && isHeldAtNight(item, now)) &&
   !isPartnerPoke(item);
 
 /** 지난번에 본 소식인지 가리는 열쇠. 잇달아 온 찌르기는 서버가 한 줄에 모아서 id는 그대로이고 받은 때만 바뀐다 */
@@ -70,7 +77,7 @@ export const itemsToToast = (items: readonly IInboxItem[], known: ReadonlySet<st
       !POPUP_KINDS.has(item.kind) &&
       !isPartnerPoke(item) &&
       !context.muted.includes(item.kind) &&
-      !showsBanner(item, context),
+      !showsBanner(item, now, context),
   );
 
 /** 제목이 이름만이거나 무엇에 대한 것인지만 담을 때가 많아서 본문을 이어 붙인다. "탈퇴를 신청했어요"처럼 문장으로 끝난 제목은 마침표로 잇는다 */

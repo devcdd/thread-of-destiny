@@ -11,7 +11,17 @@ import { useToast } from "@/shared/ui/Toast";
  * 일정 알림도 서버가 모아보기에 남겨서, 푸시 배너가 뜨지 않는 브라우저나 알림을 허용하지 않은 앱에서는 여기서 토스트로 뜬다.
  * 토스트를 누르면 모아보기에서 그 줄을 누른 것과 같이 연다
  */
-export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: readonly TPushKind[] }) => {
+export const InboxWatcher = ({
+  partnerName,
+  isQuiet,
+  muted,
+  nightQuiet,
+}: {
+  partnerName: string;
+  isQuiet: boolean;
+  muted: readonly TPushKind[];
+  nightQuiet: boolean;
+}) => {
   const toast = useToast();
   const { data } = useInbox();
   const appInfo = useAppInfo().info;
@@ -28,9 +38,9 @@ export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: str
     knownRef.current = new Set(data.items.map(inboxItemKey));
     if (!known) return;
     // 한꺼번에 여러 개가 와도 토스트는 하나씩 덮어써서 가장 최근 것만 띄운다. 나머지는 모아보기에 남아 있다.
-    const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, presentPush, muted });
+    const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, presentPush, muted, nightQuiet });
     if (latest) toast(inboxToastMessage(latest), "light", undefined, () => openInboxItem(latest, () => setIsPokeOpen(true)));
-  }, [data, pushPermission, quietPush, presentPush, muted, toast]);
+  }, [data, pushPermission, quietPush, presentPush, muted, nightQuiet, toast]);
 
   return isPokeOpen ? <PokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={() => setIsPokeOpen(false)} /> : null;
 };

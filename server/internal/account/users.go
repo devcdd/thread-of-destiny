@@ -46,6 +46,8 @@ type meResponse struct {
 	QuietMode bool `json:"quietMode"`
 	// 상대가 일정 알림을 꺼 뒀는지. 함께하는 일정에 알림을 달 때 상대에게는 울리지 않는다고 미리 알린다.
 	PartnerReminderMuted bool `json:"partnerReminderMuted"`
+	// 밤에는 조용히 받기. 켜 두면 밤에 온 것은 푸시 없이 받은 소식에만 남는다.
+	NightQuiet bool `json:"nightQuiet"`
 	// 내 위치와 상대 위치. 등록하지 않았으면 null이다.
 	Location        *geo.UserLocation `json:"location"`
 	PartnerLocation *geo.UserLocation `json:"partnerLocation"`
@@ -58,9 +60,9 @@ func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
 	res := meResponse{User: u, Today: core.FormatDay(core.DayOf(a.Now()))}
-	if err := a.DB.QueryRow(ctx, `select push_muted, quiet_mode, exists (
+	if err := a.DB.QueryRow(ctx, `select push_muted, quiet_mode, night_quiet, exists (
 			select 1 from users p where p.couple_id = u.couple_id and p.id <> u.id and $2 = any(p.push_muted)
-		) from users u where id = $1`, u.ID, core.PushReminder).Scan(&res.PushMuted, &res.QuietMode, &res.PartnerReminderMuted); err != nil {
+		) from users u where id = $1`, u.ID, core.PushReminder).Scan(&res.PushMuted, &res.QuietMode, &res.NightQuiet, &res.PartnerReminderMuted); err != nil {
 		return err
 	}
 	res.IsAdmin = a.IsAdmin(u)

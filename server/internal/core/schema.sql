@@ -423,6 +423,8 @@ alter table users add column if not exists link_seen_at timestamptz;
 alter table users add column if not exists birthday date;
 -- 살금살금 모드. 켜 두면 이 사람이 무엇을 해도(글, 댓글, 하트, 콕 찌르기, 선물 등) 상대에게 푸시가 가지 않는다.
 alter table users add column if not exists quiet_mode boolean not null default false;
+-- 밤에는 조용히 받기. 켜 두면 한국 시간 0시부터 8시까지 온 것은 일정 알림만 빼고 푸시 없이 받은 소식에만 남는다.
+alter table users add column if not exists night_quiet boolean not null default false;
 -- 연인 키우기 캐릭터의 파츠 조합(머리, 모자, 옷 등). 화면이 그대로 그리고 서버는 내용을 보지 않는다. 비어 있으면 기본 캐릭터다.
 alter table users add column if not exists character jsonb;
 -- 연인 키우기 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.

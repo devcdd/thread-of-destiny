@@ -35,6 +35,8 @@ const (
 	// 같은 사람이 이보다 자주 찌르면 429로 막는다. 화면은 연타를 0.7초 모았다가 보낸다.
 	PokeMinInterval = 3 * time.Second
 	pushBodyMaxRun  = 120
+	// 밤에는 조용히 받기를 켠 사람에게 푸시를 보내지 않는 시간은 한국 시간 0시부터 이 시각 전까지다. 연인 키우기에서 캐릭터가 자는 시간과 같다.
+	nightQuietEndHour = 8
 )
 
 // apnsClient는 .p8 키로 서명한 토큰을 붙여 APNs에 알림을 보낸다.
@@ -225,11 +227,27 @@ func Clip(s string) string {
 	return string([]rune(s)[:pushBodyMaxRun-1]) + "…"
 }
 
-// NotifyPartner는 보낸 사람의 상대가 등록한 모든 기기에 알리고 상대의 종 목록에 남긴다.
-// 요청을 붙잡지 않게 뒤에서 보내고, 실패는 로그만 남긴다.
 // senderQuiet는 $2(보내는 사람)가 살금살금 모드를 켰는지 보는 조건이다. 상대에게 가는 푸시를 고르는 쿼리가 함께 쓴다.
 const senderQuiet = `exists (select 1 from users s where s.id = $2 and s.quiet_mode)`
 
+// partnerDevices는 지금 푸시를 보낼 상대의 기기다. $1은 커플, $2는 보내는 사람, $3은 알림 종류, $4는 PushEnvironments, $5는 heldAtNight다.
+const partnerDevices = `from device_tokens d join users p on p.id = d.user_id
+	where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not (p.night_quiet and $5) and not ` + senderQuiet
+
+// heldAtNight는 밤에는 조용히 받기를 켠 사람에게 지금 kind를 푸시로 보내면 안 되는지다. 일정 알림은 정한 시각에 와야 해서 밤에도 보낸다.
+func (a *App) heldAtNight(kind string) bool {
+	return kind != PushReminder && a.Now().In(KST).Hour() < nightQuietEndHour
+}
+
+// ReachesPartner는 지금 kind를 보내면 상대 기기에 푸시가 가는지다.
+func (a *App) ReachesPartner(ctx context.Context, q Queryer, from User, kind string) (bool, error) {
+	var reaches bool
+	err := q.QueryRow(ctx, `select exists (select 1 `+partnerDevices+`)`, *from.CoupleID, from.ID, kind, a.PushEnvironments(), a.heldAtNight(kind)).Scan(&reaches)
+	return reaches, err
+}
+
+// NotifyPartner는 보낸 사람의 상대가 등록한 모든 기기에 알리고 상대의 종 목록에 남긴다.
+// 요청을 붙잡지 않게 뒤에서 보내고, 실패는 로그만 남긴다.
 func (a *App) NotifyPartner(from User, note PushNote) {
 	if from.CoupleID == nil {
 		return
@@ -238,19 +256,30 @@ func (a *App) NotifyPartner(from User, note PushNote) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		a.recordInbox(ctx, from, note)
-		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not `+senderQuiet,
-			*from.CoupleID, from.ID, note.Kind, a.PushEnvironments())
+		a.pushTo(ctx, note, `select d.token, d.environment `+partnerDevices, *from.CoupleID, from.ID, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind))
 	})
 }
 
-// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다.
+// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다. 밤이라 푸시를 받지 않는 사람에게만 종 목록에 남겨서 나중에 볼 수 있게 한다.
+// 연결이 끊긴 사람에게는 밤에도 남기지 않는다. 새 상대와 이어진 뒤에 예전 상대의 소식이 보인다.
 func (a *App) NotifyUsers(ctx context.Context, userIDs []string, note PushNote) {
+	if a.heldAtNight(note.Kind) {
+		rows, _ := a.DB.Query(ctx, `select id::text from users where id::text = any($1) and couple_id is not null and night_quiet and not ($2 = any(push_muted))`, userIDs, note.Kind)
+		held, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			log.Printf("push: %v", err)
+		}
+		a.leaveInbox(ctx, held, note)
+	}
+	a.pushUsers(ctx, userIDs, note)
+}
+
+func (a *App) pushUsers(ctx context.Context, userIDs []string, note PushNote) {
 	if len(userIDs) == 0 {
 		return
 	}
 	a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-		where p.id::text = any($1) and not ($2 = any(p.push_muted)) and d.environment = any($3)`, userIDs, note.Kind, a.PushEnvironments())
+		where p.id::text = any($1) and not ($2 = any(p.push_muted)) and d.environment = any($3) and not (p.night_quiet and $4)`, userIDs, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind))
 }
 
 // PushEnvironments는 키가 설정돼 있어서 알림을 보낼 수 있는 device_tokens.environment 값들이다. 하나도 없으면 비어 있다.
@@ -385,15 +414,12 @@ func (a *App) PokePartner(ctx context.Context, u User, count int) (accepted, del
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, false, err
 	}
-	var devices int
-	if err := a.DB.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not `+senderQuiet,
-		*u.CoupleID, u.ID, PushPoke, a.PushEnvironments()).Scan(&devices); err != nil {
+	if delivered, err = a.ReachesPartner(ctx, a.DB, u, PushPoke); err != nil {
 		return true, false, err
 	}
 	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: pokeMessage(u.Nickname, count), Path: "/", Thread: "poke",
 		Merge: &InboxMerge{Key: "poke", Count: count, Body: func(total int) string { return pokeMessage(u.Nickname, total) }}})
-	return true, devices > 0, nil
+	return true, delivered, nil
 }
 
 // pokeMessage는 웹 PokeWatcher 토스트와 같은 문장을 만든다.
@@ -474,13 +500,23 @@ func ParseP8Key(name, rawKey string) (*ecdsa.PrivateKey, error) {
 
 // PUT /api/me/quiet-mode — 살금살금 모드를 켜거나 끈다. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다.
 func (a *App) HandlePutQuietMode(w http.ResponseWriter, r *http.Request) error {
+	return a.putSwitch(w, r, "quiet_mode")
+}
+
+// PUT /api/me/night-quiet — 밤에는 조용히 받기를 켜거나 끈다. 켜 두면 nightQuietEndHour까지는 온 것을 푸시 없이 종 목록에만 남긴다.
+func (a *App) HandlePutNightQuiet(w http.ResponseWriter, r *http.Request) error {
+	return a.putSwitch(w, r, "night_quiet")
+}
+
+// putSwitch는 users의 boolean 열 하나를 본문의 on으로 바꾼다.
+func (a *App) putSwitch(w http.ResponseWriter, r *http.Request, column string) error {
 	var body struct {
 		On *bool `json:"on"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil || body.On == nil {
 		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
 	}
-	if _, err := a.DB.Exec(r.Context(), `update users set quiet_mode = $2 where id = $1`, CurrentUser(r).ID, *body.On); err != nil {
+	if _, err := a.DB.Exec(r.Context(), `update users set `+column+` = $2 where id = $1`, CurrentUser(r).ID, *body.On); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]bool{"on": *body.On})

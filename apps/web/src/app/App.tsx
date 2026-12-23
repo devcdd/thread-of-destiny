@@ -606,7 +606,7 @@ const AppBody = () => {
             <SuperPokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
           )}
           {me.partner && me.couple && !me.user.leavingOn && (
-            <InboxWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted ?? NO_MUTED} />
+            <InboxWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted ?? NO_MUTED} nightQuiet={me.nightQuiet ?? false} />
           )}
           {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher />}
           {me.partner && me.couple && !me.user.leavingOn && (
