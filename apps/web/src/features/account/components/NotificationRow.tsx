@@ -190,7 +190,7 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
 /**
  * 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않고 받은 소식에도 남지 않는다. 게이지 경고와 일정 미리 알림은 내 행동에서 나온 알림이 아니라서,
  * 탈퇴 신청은 상대가 꼭 알아야 해서 그대로 간다.
- * 기록은 그대로 남아서 상대가 앱을 열면 평소처럼 보인다. 내가 받는 알림 목록과 헷갈리지 않게 우리 둘 묶음에 둔다
+ * 기록은 그대로 남아서 상대가 앱을 열면 평소처럼 보인다. 콕 찌르기는 상대가 앱을 보고 있어도 화면에 뜨지 않는다. 내가 받는 알림 목록과 헷갈리지 않게 우리 둘 묶음에 둔다
  */
 export const QuietModeRow = ({ Row }: { Row: TRow }) => {
   const me = useMe().data;
@@ -208,7 +208,7 @@ export const QuietModeRow = ({ Row }: { Row: TRow }) => {
     <Row>
       <Toggle label="살금살금 모드" checked={isOn} disabled={quietMode.isPending} onChange={toggle} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
-        켜 두면 내가 글을 쓰거나 콕 찔러도 {partnerName}님에게 알림이 가지 않고 받은 소식에도 남지 않아요. 글은 평소처럼 보여요.
+        켜 두면 내가 글을 쓰거나 콕 찔러도 {partnerName}님에게 알림이 가지 않고 받은 소식에도 남지 않아요. 글은 평소처럼 보이고, 콕 찌른 것은 화면에도 뜨지 않아요.
       </p>
       {quietMode.error && <p className="mt-1 text-[0.85rem] text-thread">{quietMode.error.message}</p>}
     </Row>

@@ -369,8 +369,8 @@ func (a *App) HandleCouplePoke(w http.ResponseWriter, r *http.Request) error {
 func (a *App) PokePartner(ctx context.Context, u User, count int) (accepted, delivered bool, err error) {
 	// 받아들인 찌르기만 통계의 누적 횟수에 더한다.
 	tag, err := a.DB.Exec(ctx, `with poked as (
-			insert into pokes (from_user_id, count) values ($1, $2)
-			on conflict (from_user_id) do update set created_at = now(), count = excluded.count
+			insert into pokes (from_user_id, count, quiet) select id, $2, quiet_mode from users where id = $1
+			on conflict (from_user_id) do update set created_at = now(), count = excluded.count, quiet = excluded.quiet
 			where pokes.created_at <= now() - make_interval(secs => $3)
 			returning count
 		)
@@ -399,7 +399,7 @@ func pokeMessage(name string, count int) string {
 	return fmt.Sprintf("%s님이 %d번 찔렀어요!", name, count)
 }
 
-// GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 웹은 이 값을 주기적으로 보고 토스트를 띄운다.
+// GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 웹은 이 값을 보고 토스트를 띄우고 화면을 흔들어서, 살금살금 모드로 찌른 것은 주지 않는다.
 func (a *App) HandleGetPoke(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	var res struct {
@@ -407,7 +407,7 @@ func (a *App) HandleGetPoke(w http.ResponseWriter, r *http.Request) error {
 		Count      int        `json:"count"`
 	}
 	err := a.DB.QueryRow(r.Context(), `select p.created_at, p.count from pokes p join users f on f.id = p.from_user_id
-		where f.couple_id = $1 and f.id <> $2`, *u.CoupleID, u.ID).Scan(&res.ReceivedAt, &res.Count)
+		where f.couple_id = $1 and f.id <> $2 and not p.quiet`, *u.CoupleID, u.ID).Scan(&res.ReceivedAt, &res.Count)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}

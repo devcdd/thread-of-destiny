@@ -354,6 +354,8 @@ create table if not exists pokes (
 );
 -- 연타를 모아 보낸 마지막 찌르기의 횟수
 alter table pokes add column if not exists count int not null default 1 check (count > 0);
+-- 살금살금 모드로 찌른 것. 상대 화면에 토스트와 흔들림을 띄우지 않는다.
+alter table pokes add column if not exists quiet boolean not null default false;
 -- 지금까지 콕 찌른 횟수. pokes는 마지막 찌르기만 두어서 통계용으로 따로 쌓는다. 상대가 바뀌면 그 커플에서 새로 센다.
 create table if not exists poke_totals (
     user_id uuid not null references users(id) on delete cascade,
@@ -375,6 +377,8 @@ create table if not exists super_pokes (
     unique (from_user_id, day, round)
 );
 create index if not exists super_pokes_unseen on super_pokes (to_user_id) where seen_at is null;
+-- 살금살금 모드로 보낸 것. pokes.quiet처럼 상대 화면에 알리지 않는다.
+alter table super_pokes add column if not exists quiet boolean not null default false;
 -- 실타래로 산 슈퍼 찌르기 초기화권. 산 날(day)에만 쓸 수 있다.
 create table if not exists super_poke_resets (
     id uuid primary key default gen_random_uuid(),

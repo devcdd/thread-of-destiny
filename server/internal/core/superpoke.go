@@ -44,10 +44,10 @@ func (a *App) HandleGetSuperPoke(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"left": left, "resetPrice": SuperPokeResetPrice, "unseen": unseen})
 }
 
-// unseenSuperPokes는 지금 상대가 보낸 것만 돌려준다. 커플을 다시 맺었으면 예전 상대가 보낸 것은 알리지 않는다.
+// unseenSuperPokes는 지금 상대가 보낸 것만 돌려준다. 커플을 다시 맺었으면 예전 상대가 보낸 것은 알리지 않고, 살금살금 모드로 보낸 것도 뺀다.
 func (a *App) unseenSuperPokes(ctx context.Context, u User) ([]ReceivedSuperPoke, error) {
 	rows, err := a.DB.Query(ctx, `select s.id::text, s.count, s.created_at from super_pokes s join users f on f.id = s.from_user_id
-		where s.to_user_id = $1 and s.seen_at is null and f.couple_id = $2 order by s.created_at limit 50`, u.ID, *u.CoupleID)
+		where s.to_user_id = $1 and s.seen_at is null and not s.quiet and f.couple_id = $2 order by s.created_at limit 50`, u.ID, *u.CoupleID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,8 +100,8 @@ func (a *App) SuperPokePartner(ctx context.Context, u User, count int) (left int
 		return 0, errNoSuperPokeLeft
 	}
 	tag, err := tx.Exec(ctx, `with poked as (
-			insert into super_pokes (from_user_id, to_user_id, day, round, count)
-			select $1, p.id, $3, $5, $2 from users p where p.couple_id = $4 and p.id <> $1
+			insert into super_pokes (from_user_id, to_user_id, day, round, count, quiet)
+			select me.id, p.id, $3, $5, $2, me.quiet_mode from users me join users p on p.couple_id = $4 and p.id <> me.id where me.id = $1
 			returning count
 		)
 		insert into poke_totals (user_id, couple_id, total) select $1, $4, count from poked

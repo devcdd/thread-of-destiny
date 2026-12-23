@@ -94,3 +94,48 @@ func TestSuperPokeOncePerDayAndResetWithPoints(t *testing.T) {
 		t.Fatalf("unseen after see = %d", n)
 	}
 }
+
+func TestQuietPokesStayOffPartnerScreen(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	poke := func(quiet bool) {
+		t.Helper()
+		if _, err := a.DB.Exec(ctx, `update users set quiet_mode = $2 where id = $1`, me.ID, quiet); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.DB.Exec(ctx, `update pokes set created_at = created_at - interval '1 minute'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.DB.Exec(ctx, `delete from super_pokes`); err != nil {
+			t.Fatal(err)
+		}
+		if accepted, _, err := a.PokePartner(ctx, me, 3); err != nil || !accepted {
+			t.Fatalf("poke: %v %v", accepted, err)
+		}
+		if _, err := a.SuperPokePartner(ctx, me, 100); err != nil {
+			t.Fatal(err)
+		}
+		a.Notifying.Wait()
+	}
+	shown := func() (count, superPokes, inbox int) {
+		t.Helper()
+		var got struct {
+			Count int `json:"count"`
+		}
+		rec := call(a.HandleGetPoke, partner, http.MethodGet, "", "", "")
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("get poke: %d %s", rec.Code, rec.Body)
+		}
+		return got.Count, len(getSuperPoke(t, a, partner).Unseen), len(shownInbox(t, a, partner))
+	}
+
+	poke(true)
+	if count, superPokes, inbox := shown(); count != 0 || superPokes != 0 || inbox != 0 {
+		t.Fatalf("quiet: count %d, super %d, inbox %d", count, superPokes, inbox)
+	}
+	poke(false)
+	if count, superPokes, inbox := shown(); count != 3 || superPokes != 1 || inbox != 2 {
+		t.Fatalf("not quiet: count %d, super %d, inbox %d", count, superPokes, inbox)
+	}
+}

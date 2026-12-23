@@ -39,7 +39,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
     send.mutate(count, {
       onSuccess: () => {
         const did = `${josa(partnerName, "을", "를")} 슈퍼 찌르기로 ${count}번 찔렀어요`;
-        toast(isQuiet ? `${did}. 살금살금 모드라 알림은 가지 않지만 앱을 열면 흔들려요` : did, "heavy");
+        toast(isQuiet ? `${did}. 살금살금 모드라 알림은 보내지 않았어요` : did, "heavy");
         onClose();
       },
       onError: error => toast(errorText(error), "error"),
@@ -66,7 +66,7 @@ export const SuperPokeDialog = ({ partnerName, isQuiet, onClose }: { partnerName
           <br />
           {isUsedUp
             ? `초기화권을 사면 오늘 한 번 더 할 수 있어요. 지금 실타래 ${points ?? 0}개가 있어요.`
-            : "모은 만큼 보내기를 눌러야 전해져요. 앱을 꺼 두었어도 다음에 열면 알려 줘요."}
+            : `모은 만큼 보내기를 눌러야 전해져요. ${isQuiet ? "살금살금 모드라 알림은 가지 않아요." : "앱을 꺼 두었어도 다음에 열면 알려 줘요."}`}
         </p>
         {/* 오늘 남은 수를 못 받으면 보내기가 막혀 있어서 이유와 다시 시도를 보여 준다. */}
         {superPokeQuery.isError && !superPoke && <LoadState query={superPokeQuery} className="py-1" />}
