@@ -34,7 +34,8 @@ import { LoadState } from "@/shared/ui/LoadState";
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
 
-const LABEL_CLASS = "rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
+// 손글씨 글꼴은 같은 크기의 고딕보다 글자가 작아서, 가장 작은 글자인 달력 칸 안은 고른 글꼴과 상관없이 고딕으로 쓴다.
+const LABEL_CLASS = "rounded-[0.3rem] px-0.5 font-sans text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
 
 // 칸이 좁아 "…"도 자리를 차지해서, 넘치는 글자는 끝을 흐리게 지운다. 라벨 배경까지 흐려지지 않게 글자를 감싼 안쪽 요소에 건다.
 const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
@@ -406,7 +407,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       </span>
                     ),
                   )}
-                  {cell.hiddenCount > 0 && <span className="px-0.5 text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
+                  {cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
                 </button>
               );
             });
