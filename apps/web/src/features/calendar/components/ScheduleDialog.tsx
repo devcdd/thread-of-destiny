@@ -40,7 +40,7 @@ import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from
 import { ScheduleMergeDialog } from "./ScheduleMergeDialog";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { downloadICS } from "@/features/calendar/download";
+import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { nativeApp } from "@/shared/lib/nativeApp";
@@ -718,6 +718,7 @@ const ScheduleView = ({
 }) => {
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
   const [error, setError] = useState<string>();
   const toast = useToast();
   const remove = useDeleteScheduleMutation();
@@ -734,6 +735,7 @@ const ScheduleView = ({
     setIsDownloading(true);
     setError(undefined);
     downloadICS(schedule.id)
+      .then(() => setIsDownloaded(true))
       .catch(fail)
       .finally(() => setIsDownloading(false));
   };
@@ -869,7 +871,7 @@ const ScheduleView = ({
       ) : (
         <div className="flex items-center justify-end gap-1">
           <Button variant="ghost" className="mr-auto" disabled={isBusy} onClick={download}>
-            내 캘린더에 추가
+            {isDownloading ? "준비하는 중" : "내 캘린더에 추가"}
           </Button>
           <Button variant="ghost" onClick={() => setIsConfirming(true)}>
             지우기
@@ -877,6 +879,10 @@ const ScheduleView = ({
           <Button onClick={onEdit}>수정하기</Button>
         </div>
       )}
+      {/* 앱에서는 사파리 창이 덮고 있다가 닫히니, 사라지는 토스트 대신 창에 남겨 둔다. */}
+      <p role="status" className="text-[0.8rem] break-keep text-muted empty:hidden">
+        {isDownloaded && DOWNLOAD_NOTE}
+      </p>
     </div>
   );
 };

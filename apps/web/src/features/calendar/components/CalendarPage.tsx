@@ -21,7 +21,7 @@ import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA_Y } from "@/s
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
-import { downloadICS } from "@/features/calendar/download";
+import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { byCellPriority, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
@@ -520,10 +520,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
       <div className="mt-6 flex flex-wrap justify-center gap-1.5">
         <Button disabled={isDownloading} onClick={download}>
-          {isDownloading ? "준비하는 중" : "전체 일정 내려받기 (.ics)"}
+          {isDownloading ? "준비하는 중" : "전체 일정을 내 캘린더에 추가"}
         </Button>
         <Button onClick={() => setDialog({ kind: "subscribe" })}>캘린더 구독</Button>
       </div>
+      <p className="mt-2 px-1 text-center text-[0.8rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
 
       {dialog?.kind === "view" && (
         <ScheduleDialog
@@ -541,7 +542,16 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         <ScheduleDialog newDay={dialog.day} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
       {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
-      {dialog?.kind === "settings" && <CalendarSettingsDialog marks={marks} onChange={setMarks} onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "settings" && (
+        <CalendarSettingsDialog
+          marks={marks}
+          onChange={setMarks}
+          isDownloading={isDownloading}
+          onDownload={download}
+          onSubscribe={() => setDialog({ kind: "subscribe" })}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
       {dialog?.kind === "month" && (
         <MonthPickerDialog
           month={month}

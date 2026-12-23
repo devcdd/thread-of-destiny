@@ -5,6 +5,7 @@ import { canOpenWebcal, copyText, nativeApp, openWebcal } from "@/shared/lib/nat
 import { useCalendarFeed } from "@/features/calendar/queries";
 import { isCalendarFeedSplit, rememberCalendarFeedSplit } from "@/shared/lib/settings";
 import { HAS_NATIVE_BRIDGE, IS_ANDROID_SHELL } from "@/shared/lib/shell";
+import { isAppleMobile } from "@/features/onboarding/appLink";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -25,21 +26,30 @@ const FeedButtons = ({
   onCopy: (url: string) => void;
   onApple?: (url: string) => void;
   onGoogle: (url: string) => void;
-}) => (
-  <div className="flex flex-wrap gap-1.5">
-    <Button variant={isPrimary ? "primary" : "line"} size={isPrimary ? "md" : "sm"} onClick={() => onCopy(url)}>
+}) => {
+  const size = isPrimary ? "md" : "sm";
+  // 아이폰과 아이패드에서는 한 번 눌러 바로 구독하는 쪽이 주소를 복사하는 것보다 쉽다.
+  const isAppleFirst = onApple !== undefined && isAppleMobile(navigator.userAgent, navigator.maxTouchPoints);
+  const copyButton = (
+    <Button variant={isPrimary && !isAppleFirst ? "primary" : "line"} size={size} onClick={() => onCopy(url)}>
       주소 복사
     </Button>
-    {onApple && (
-      <Button size={isPrimary ? "md" : "sm"} onClick={() => onApple(url)}>
-        {isPrimary ? "애플 캘린더로 구독" : "애플 캘린더"}
+  );
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {!isAppleFirst && copyButton}
+      {onApple && (
+        <Button variant={isPrimary && isAppleFirst ? "primary" : "line"} size={size} onClick={() => onApple(url)}>
+          {isPrimary ? "애플 캘린더로 구독" : "애플 캘린더"}
+        </Button>
+      )}
+      <Button size={size} onClick={() => onGoogle(url)}>
+        {isPrimary ? "구글 캘린더로 구독" : "구글 캘린더"}
       </Button>
-    )}
-    <Button size={isPrimary ? "md" : "sm"} onClick={() => onGoogle(url)}>
-      {isPrimary ? "구글 캘린더로 구독" : "구글 캘린더"}
-    </Button>
-  </div>
-);
+      {isAppleFirst && copyButton}
+    </div>
+  );
+};
 
 /** 휴대폰이나 컴퓨터 캘린더 앱이 우리 일정을 알아서 받아 가게 하는 구독 주소를 만들고 관리한다 */
 export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string; onClose: () => void }) => {

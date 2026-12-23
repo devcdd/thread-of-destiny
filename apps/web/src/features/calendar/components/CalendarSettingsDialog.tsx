@@ -1,6 +1,7 @@
 import { haptic } from "@/shared/lib/haptics";
 import type { ICalendarMarks } from "@/shared/lib/settings";
-import { cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { Button, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { DOWNLOAD_NOTE } from "@/features/calendar/download";
 
 const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] = [
   { key: "holidays", label: "공휴일 표시", caption: "설날, 추석, 크리스마스 같은 공휴일 이름을 보여 줘요. 꺼도 빨간 날은 그대로 빨갛게 보여요." },
@@ -12,14 +13,20 @@ const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] =
   { key: "gifts", label: "선물 표시", caption: "주고받은 선물을 날짜 옆에 작은 그림으로 보여 주고, 날짜를 누르면 목록에도 보여 줘요." },
 ];
 
-/** 달력에 무엇을 같이 보여 줄지 고른다. 이 기기에만 저장한다 */
+/** 달력에 무엇을 같이 보여 줄지 고르고, 휴대폰 캘린더에 우리 일정을 넣는다. 고른 것은 이 기기에만 저장한다 */
 export const CalendarSettingsDialog = ({
   marks,
   onChange,
+  isDownloading,
+  onDownload,
+  onSubscribe,
   onClose,
 }: {
   marks: ICalendarMarks;
   onChange: (marks: ICalendarMarks) => void;
+  isDownloading: boolean;
+  onDownload: () => void;
+  onSubscribe: () => void;
   onClose: () => void;
 }) => (
   <Modal label="캘린더 설정" title="캘린더 설정" onClose={onClose}>
@@ -41,6 +48,16 @@ export const CalendarSettingsDialog = ({
           </span>
         </label>
       ))}
+      <section className="border-t border-dashed border-line pt-4">
+        <h2 className="font-bold">휴대폰 캘린더에서도 보기</h2>
+        <p className="text-[0.85rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <Button onClick={onSubscribe}>캘린더 구독</Button>
+          <Button disabled={isDownloading} onClick={onDownload}>
+            {isDownloading ? "준비하는 중" : "전체 일정을 내 캘린더에 추가"}
+          </Button>
+        </div>
+      </section>
     </div>
   </Modal>
 );
