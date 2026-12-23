@@ -10,7 +10,7 @@ import { MyLocationDot } from "./mapMarkers";
 import { FlagIcon, ThreadIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
-import { CheckIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, CheckIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
@@ -47,6 +47,8 @@ const HideIcon = ({ className }: { className?: string }) => (
 
 const POPOVER_WIDTH = 208;
 
+const LIST_ROW = "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[0.85rem] font-bold active:opacity-60";
+
 export interface ILayerFilterOption {
   id: string;
   Icon: TIcon;
@@ -60,7 +62,13 @@ export interface ILayerFilter {
   picked: readonly string[];
   onToggle: (id: string) => void;
   onClear: () => void;
+  /** 거를 것이 아직 없을 때 거르기 대신 보여 줄 안내 */
+  guide?: { label: string; text: string; action: string; onAction: () => void };
+  /** 거르기 아래에 두는 설정 줄 */
+  setting?: { Icon: TIcon; label: string; onPress: () => void };
 }
+
+const listLabel = (label: string, filter: ILayerFilter | undefined) => filter?.guide?.label ?? `${label} 거르기`;
 
 /** 거르는 중이면 칩 이름을 고른 것으로 바꾼다. 하나면 그 이름, 여럿이면 레이어 이름 뒤에 개수를 붙인다 */
 const chipLabel = (label: string, filter: ILayerFilter | undefined) => {
@@ -71,7 +79,7 @@ const chipLabel = (label: string, filter: ILayerFilter | undefined) => {
 
 /**
  * 지도 검색창 아래에 늘어놓는 운명의 실, 깃발, 먹도감, 일정 칩. 꺼진 칩은 누르면 켜고, 켜진 칩은 누르면 끈다.
- * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 이을 실이 없으면 운명의 실은 빼고 보여 준다.
+ * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록이나 안내를 열고, 끄기는 그 목록 맨 아래에 둔다. 이을 실이 없으면 운명의 실은 빼고 보여 준다.
  * dots에 든 칩은 꺼 둔 동안 놓치는 것이 있다는 빨간 점을 달고, 그 값을 점의 설명으로 읽어 준다
  */
 export const MapLayerChips = ({
@@ -92,7 +100,7 @@ export const MapLayerChips = ({
   useDismiss(ref, opened !== undefined, () => setOpened(undefined), { escape: true });
   const items = LAYERS.filter(({ id }) => shown.includes(id));
   const openedFilter = opened && layers[opened.id] ? filters[opened.id] : undefined;
-  const openedLabel = LAYERS.find(({ id }) => id === opened?.id)?.label;
+  const openedLabel = LAYERS.find(({ id }) => id === opened?.id)?.label ?? "";
 
   const press = (id: TMapLayer, chip: HTMLElement) => {
     if (layers[id] && filters[id]) {
@@ -133,7 +141,7 @@ export const MapLayerChips = ({
               aria-pressed={opensList ? undefined : isOn}
               aria-haspopup={opensList ? "dialog" : undefined}
               aria-expanded={opensList ? opened?.id === id : undefined}
-              aria-label={opensList ? `${label} 거르기${isFiltering ? `, ${name}만 보는 중` : ""}` : undefined}
+              aria-label={opensList ? `${listLabel(label, filter)}${isFiltering ? `, ${name}만 보는 중` : ""}` : undefined}
               onClick={event => press(id, event.currentTarget)}
               // 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다.
               className={cx(
@@ -156,10 +164,26 @@ export const MapLayerChips = ({
         <div
           data-map-block
           role="dialog"
-          aria-label={`${openedLabel} 거르기`}
+          aria-label={listLabel(openedLabel, openedFilter)}
           style={{ left: opened.left, width: POPOVER_WIDTH }}
           className="absolute top-full mt-1 origin-top-left animate-[popover-in_180ms_ease-out] rounded-2xl bg-card p-1.5 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
         >
+          {openedFilter.guide && (
+            <div className="px-2 pt-1 pb-1.5">
+              <p className="text-[0.85rem] leading-snug break-keep">{openedFilter.guide.text}</p>
+              <Button
+                size="sm"
+                variant="primary"
+                className="mt-2"
+                onClick={() => {
+                  setOpened(undefined);
+                  openedFilter.guide?.onAction();
+                }}
+              >
+                {openedFilter.guide.action}
+              </Button>
+            </div>
+          )}
           {openedFilter.options.map(option => {
             const isPicked = openedFilter.picked.includes(option.id);
             return (
@@ -168,7 +192,7 @@ export const MapLayerChips = ({
                 type="button"
                 aria-pressed={isPicked}
                 onClick={() => openedFilter.onToggle(option.id)}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.85rem] font-bold active:opacity-60"
+                className={LIST_ROW}
               >
                 <option.Icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1">{option.label}</span>
@@ -185,13 +209,27 @@ export const MapLayerChips = ({
             </button>
           )}
           <div className="mt-1 border-t border-line pt-1">
+            {openedFilter.setting && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setOpened(undefined);
+                  openedFilter.setting?.onPress();
+                }}
+                className={LIST_ROW}
+              >
+                <openedFilter.setting.Icon className="size-4 shrink-0" />
+                {openedFilter.setting.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setOpened(undefined);
                 onToggle(opened.id);
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.85rem] font-bold active:opacity-60"
+              className={LIST_ROW}
             >
               <HideIcon className="size-4 shrink-0" />
               지도에서 숨기기

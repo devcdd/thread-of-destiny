@@ -39,6 +39,7 @@ const MAP_SCHEDULE_LAYER_KEY = "tod.mapScheduleLayer";
 const MAP_LAYERS_PICKED_KEY = "tod.mapLayersPicked";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
+const MAP_HINTS_CLOSED_KEY = "tod.mapHintsClosed";
 
 const read = storage.get;
 const write = storage.set;
@@ -120,6 +121,15 @@ const useStoredPicks = <T extends string>(key: string, allowed: readonly T[]) =>
   useEffect(() => write(key, picks.join(",")), [key, picks]);
   return [picks, setPicks] as const;
 };
+
+/** 지도 아래에 띄우는 안내. register는 내 위치 등록, flag는 깃발 꽂는 방법이다 */
+export type TMapHint = "register" | "flag";
+
+/** 한 번에 하나만 띄워서 먼저 할 일부터 늘어놓는다 */
+export const MAP_HINTS: readonly TMapHint[] = ["register", "flag"];
+
+/** 지도에서 닫은 안내. 이 기기에서는 다시 띄우지 않는다 */
+export const useClosedMapHints = () => useStoredPicks<TMapHint>(MAP_HINTS_CLOSED_KEY, MAP_HINTS);
 
 /** 지도에서 어떤 표시를 단 깃발만 볼지. 비어 있으면 모두 본다. 마지막으로 고른 것을 이 기기에서 기억한다 */
 export const useFlagFilter = () => useStoredPicks<TFlagMark>(FLAG_FILTER_KEY, FLAG_MARKS);

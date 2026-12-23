@@ -21,7 +21,7 @@ import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queri
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
-import { useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
+import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
 import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
@@ -36,6 +36,7 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
 import { FLAG_MEMO_MAX, PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker, TailMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
+import { MapHint } from "./MapHint";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { LocationSetting } from "@/features/account/components/LocationSetting";
@@ -781,7 +782,9 @@ export const MapPage = ({
   const [isGuideOpen, setGuideOpen] = useState(false);
   // 지도에서 바로 내 위치를 등록하는 창. 설정 화면의 내 위치 칸을 그대로 띄운다.
   const [isRegistering, setRegistering] = useState(false);
-  const [isRegisterHintClosed, setRegisterHintClosed] = useState(false);
+  // 안내 하나를 닫으면 이번에는 다른 안내도 띄우지 않는다. 닫은 안내는 다음에 지도를 열어도 나오지 않는다.
+  const [isHintClosed, setHintClosed] = useState(false);
+  const [closedHints, setClosedHints] = useClosedMapHints();
   const [isGuideHelpOpen, setGuideHelpOpen] = useState(false);
   const [completed, setCompleted] = useState<ICompleted>();
   const [switching, setSwitching] = useState<ISwitching>();
@@ -1163,15 +1166,25 @@ export const MapPage = ({
   }, [isShowingMe]);
 
   const togglePick = <T extends string>(previous: T[], id: T) => (previous.includes(id) ? previous.filter(other => other !== id) : [...previous, id]);
+  const flagFilterActions = { onToggle: (id: string) => setFlagFilter(previous => togglePick(previous, id as TFlagMark)), onClear: () => setFlagFilter([]) };
   const layerFilters: Partial<Record<TMapLayer, ILayerFilter>> = {
     ...(flags.length > 0 && {
       flag: {
+        ...flagFilterActions,
         options: FLAG_MARKS.map(mark => ({ id: mark, Icon: FLAG_MARK_ICONS[mark], label: FLAG_MARK_LABELS[mark], count: places.filter(place => place.flag && shownMarksOf(place).includes(mark)).length })),
         picked: flagFilter,
-        onToggle: id => setFlagFilter(previous => togglePick(previous, id as TFlagMark)),
-        onClear: () => setFlagFilter([]),
+        setting: { Icon: FlagGearIcon, label: "깃발 색 정하기", onPress: () => setFlagColorsOpen(true) },
       },
     }),
+    ...(mapState &&
+      flags.length === 0 && {
+        flag: {
+          ...flagFilterActions,
+          options: [],
+          picked: [],
+          guide: { label: "깃발 꽂는 방법", text: "지도에 꽂은 깃발이 없어요. 장소를 찾거나 지도를 길게 눌러 꽂아 보세요.", action: "장소 찾기", onAction: () => startSearch() },
+        },
+      }),
     ...(placedFoods.length > 0 && {
       food: {
         options: FOOD_EATEN_FILTERS.map(id => ({ id, Icon: FOOD_EATEN_ICONS[id], label: FOOD_EATEN_LABELS[id], count: placedFoods.filter(food => matchesFoodFilter(food, [id])).length })),
@@ -1352,6 +1365,11 @@ export const MapPage = ({
   const openSearch = () => {
     setGuideOpen(false);
     setSearchOpen(true);
+  };
+  /** 검색창을 누르지 않고 연다. 바로 적을 수 있게 키보드도 띄운다 */
+  const startSearch = () => {
+    openSearch();
+    searchInputRef.current?.focus();
   };
   /** 검색 화면이나 지도에 더하기 팝업에서 고른 등록한 자리로 간다 */
   const showPlace = (place: IMapPlace) => {
@@ -1769,6 +1787,13 @@ export const MapPage = ({
   const showsPositionButtons = isMapReady && !notice && usesMyPosition;
   // 깃발 카드를 띄운 동안은 찾아가기 버튼을 감춘다. 좁은 화면에서는 찾아가기 알약도 감추고 그 자리에 카드를 띄운다.
   const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen && !selectedPlace;
+  const wantedHints: Record<TMapHint, boolean> = { register: !mine, flag: showsFlags && mapState?.flags?.length === 0 };
+  const hint = isMapReady && !notice && !selectedPlace && !isHintClosed ? MAP_HINTS.find(id => wantedHints[id] && !closedHints.includes(id)) : undefined;
+  const isHintRaised = showsTravelButton || (trips.length > 0 && !hidesTravel);
+  const closeHint = (id: TMapHint) => {
+    setHintClosed(true);
+    setClosedHints(previous => [...previous, id]);
+  };
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
       <div className={cx("relative min-h-0 flex-1", !isNative && "bg-line")}>
@@ -1814,11 +1839,6 @@ export const MapPage = ({
             near={myPosition}
             nearStatus={positionStatus}
             onAskNear={() => void requestPosition()}
-            trailing={
-              <DoodleButton label="깃발 색 정하기" aria-haspopup="dialog" onClick={() => setFlagColorsOpen(true)} className="size-10! shrink-0">
-                <FlagGearIcon className="size-7" />
-              </DoodleButton>
-            }
           >
             <MapLayerChips
               layers={shown}
@@ -1908,30 +1928,15 @@ export const MapPage = ({
         {showsTravelButton && (
           <TravelButton label={comingTrip ? "마주 찾아가기" : "찾아가기"} onPress={openGuide} />
         )}
-        {isMapReady && !notice && !mine && !selectedPlace && !isRegisterHintClosed && (
-          <section
-            data-map-block
-            data-map-bottom
-            aria-label="내 위치 등록 안내"
-            className={cx(
-              "absolute right-3 left-3 z-10 flex items-center gap-2 rounded-2xl bg-card py-2 pr-1.5 pl-3.5 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
-              // 위치를 지우기 전에 보낸 찾아가기가 남아 있으면 그 알약 위에 띄운다.
-              trips.length > 0 && !hidesTravel ? "bottom-16" : "bottom-3",
-            )}
-          >
-            <p className="min-w-0 flex-1 text-[0.85rem] leading-snug break-keep">내 위치를 등록하면 {partnerName}님과 이어진 운명의 실이 보이고 찾아가기를 쓸 수 있어요.</p>
-            <Button size="sm" variant="primary" onClick={() => setRegistering(true)} className="shrink-0">
-              내 위치 등록하기
-            </Button>
-            <button
-              type="button"
-              aria-label="안내 닫기"
-              onClick={() => setRegisterHintClosed(true)}
-              className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}
-            >
-              <CloseIcon />
-            </button>
-          </section>
+        {hint === "register" && (
+          <MapHint label="내 위치 등록 안내" action="내 위치 등록하기" isRaised={isHintRaised} onAction={() => setRegistering(true)} onClose={() => closeHint("register")}>
+            내 위치를 등록하면 {partnerName}님과 이어진 운명의 실이 보이고 찾아가기를 쓸 수 있어요.
+          </MapHint>
+        )}
+        {hint === "flag" && (
+          <MapHint label="깃발 꽂기 안내" action="장소 찾기" isRaised={isHintRaised} onAction={startSearch} onClose={() => closeHint("flag")}>
+            아직 꽂은 깃발이 없어요. 장소를 찾거나 지도를 길게 눌러 꽂아 보세요.
+          </MapHint>
         )}
         {selectedPlace && picked && isMapReady && !notice && (
           <PlaceCard

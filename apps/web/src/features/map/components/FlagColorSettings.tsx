@@ -8,7 +8,7 @@ import { ChevronIcon, cx, Modal } from "@/shared/ui/ui";
 import { FlagSwatches } from "./FlagSwatches";
 import { FlagIcon } from "./TravelIcons";
 
-/** 지도 검색창 오른쪽 버튼으로 여는 깃발 색 창. 색을 따로 고르지 않은 깃발을 어떤 색으로 칠할지 규칙마다 정한다 */
+/** 깃발 칩의 거르기 목록에서 여는 깃발 색 창. 색을 따로 고르지 않은 깃발을 어떤 색으로 칠할지 규칙마다 정한다 */
 export const FlagColorSettings = ({
   saved,
   people,
