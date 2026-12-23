@@ -124,6 +124,14 @@ const LiveDot = ({ color, label }: { color: string; label: string }) => (
   </span>
 );
 
+/** 아래 정보 줄의 이름 밑에서, 그 사람이 지금 위치를 보여 주고 있다고 알린다. 좁은 화면이나 큰 글자에서는 말줄임표로 잘리지 않게 앞말을 뺀다 */
+const SharingLabel = ({ color }: { color: string }) => (
+  <span className="block truncate text-[0.8rem] font-bold" style={{ color }}>
+    <span className="@max-[4.4rem]:hidden">위치 </span>
+    공유 중
+  </span>
+);
+
 const LineHomeIcon = ({ className, label }: { className?: string; label: string }) => (
   <svg role="img" aria-label={label} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M4 11 12 4l8 7" />
@@ -1914,7 +1922,7 @@ export const MapPage = ({
                   <Avatar user={user} color={color} size={34} />
                   {weather?.[who] && <WeatherBadge weather={weather[who]} />}
                 </span>
-                <span className="min-w-0 leading-tight">
+                <span className="@container min-w-0 flex-1 leading-tight">
                   <span className={cx("flex items-center gap-1", !isMine && "justify-end")}>
                     <span className="truncate text-[0.75rem] font-bold">{isMine ? "나" : user.nickname}</span>
                     {live ? (
@@ -1934,9 +1942,7 @@ export const MapPage = ({
                       따라가는 중
                     </span>
                   ) : !isMine && live ? (
-                    <span className="block truncate text-[0.8rem] font-bold" style={{ color }}>
-                      지금 위치 보는 중
-                    </span>
+                    <SharingLabel color={color} />
                   ) : (
                     <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
                   )}
