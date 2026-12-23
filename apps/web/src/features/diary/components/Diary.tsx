@@ -17,6 +17,7 @@ import { CalendarPopup } from "./CalendarPopup";
 import { DailyAnswersModal } from "./DailyAnswersModal";
 import { DailyQuestionCard } from "./DailyQuestionCard";
 import { DayMarkDot } from "./DayMarkDot";
+import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
@@ -295,6 +296,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           </Button>
         )}
       </div>
+      <DayScheduleLine day={selected} today={today} />
 
       <ThreadMark
         className="mx-auto mt-1 mb-3 w-full max-w-60"

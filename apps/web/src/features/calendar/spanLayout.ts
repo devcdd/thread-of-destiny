@@ -1,4 +1,4 @@
-import type { ISchedule } from "./api";
+import type { IAnniversary, ISchedule } from "./api";
 
 /** 여러 날에 걸친 일정이 한 칸에서 차지하는 자리 */
 export interface ISpanSlot {
@@ -13,9 +13,17 @@ export interface ISpanSlot {
 
 export const isMultiDay = (s: ISchedule) => s.startsOn < s.endsOn;
 
+export const coversDay = (s: Pick<ISchedule, "startsOn" | "endsOn">, day: string) => s.startsOn <= day && day <= s.endsOn;
+
 /** 좁은 칸에 먼저 넣을 일정 순서. 매주 반복에 밀려 둘의 약속이 +n에 숨지 않게, 한 번뿐인 일정을 앞에 두고 그 안에서 함께하는 일정을 앞에 둔다 */
 export const byCellPriority = (a: ISchedule, b: ISchedule) =>
   Number(Boolean(a.repeat)) - Number(Boolean(b.repeat)) || Number(b.together) - Number(a.together);
+
+/** 그날의 기념일과 일정 이름. 앞에 있을수록 중요해서, 한 줄에 다 못 쓰면 뒤를 줄인다 */
+export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule[]; anniversaries: IAnniversary[] }, day: string) => [
+  ...anniversaries.filter(each => each.day === day).map(each => each.title),
+  ...schedules.filter(each => coversDay(each, day)).sort(byCellPriority).map(each => each.title),
+];
 
 /** 달력 한 주에서 여러 날 일정이 날짜마다 어느 줄에 놓일지 정한다. 일찍 시작하고 긴 일정이 위 줄을 먼저 갖고, 비어 있는 줄은 undefined다 */
 export const layoutWeek = (week: (string | null)[], schedules: ISchedule[]) => {

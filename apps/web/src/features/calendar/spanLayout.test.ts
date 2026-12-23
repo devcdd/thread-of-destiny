@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ISchedule } from "./api";
-import { byCellPriority, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
+import type { IAnniversary, ISchedule } from "./api";
+import { byCellPriority, dayTitlesOf, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -67,6 +67,23 @@ describe("byCellPriority", () => {
   it("중요한 정도가 같으면 받은 시간순을 지킨다", () => {
     const list = [schedule("morning", day, day, "09:00"), schedule("noon", day, day, "12:00"), schedule("night", day, day, "21:00")];
     expect(list.sort(byCellPriority).map(s => s.id)).toEqual(["morning", "noon", "night"]);
+  });
+});
+
+describe("dayTitlesOf", () => {
+  it("기념일, 함께하는 일정, 혼자 일정, 반복하는 일정 순서로 그날 걸친 것만 준다", () => {
+    const schedules = [
+      { ...schedule("pilates", "2026-12-02", "2026-12-02"), repeat: { unit: "week" as const, weekdays: [3], until: null, startsOn: "2026-11-04", endsOn: "2026-11-04" } },
+      schedule("business-trip", "2026-12-01", "2026-12-03"),
+      { ...schedule("dinner", "2026-12-02", "2026-12-02"), together: true },
+      schedule("dentist", "2026-12-04", "2026-12-04"),
+    ];
+    const anniversaries = [
+      { key: "days-100", day: "2026-12-02", title: "100일" },
+      { key: "year-1", day: "2026-12-05", title: "1주년" },
+    ] as IAnniversary[];
+    expect(dayTitlesOf({ schedules, anniversaries }, "2026-12-02")).toEqual(["100일", "dinner", "business-trip", "pilates"]);
+    expect(dayTitlesOf({ schedules, anniversaries }, "2026-12-06")).toEqual([]);
   });
 });
 

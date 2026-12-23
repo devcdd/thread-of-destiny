@@ -34,8 +34,8 @@ export const useFindSchedule = () => {
   return (id: string) => client.fetchQuery({ ...scheduleOptions(id), staleTime: 0 });
 };
 
-export const useSchedules = (from: string, to: string) =>
-  useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData });
+export const useSchedules = (from: string, to: string, enabled = true) =>
+  useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData, enabled });
 
 export const useLaterSchedules = (after: string) => useQuery({ queryKey: queryKeys.laterSchedules(after), queryFn: () => listLaterSchedules(after) });
 

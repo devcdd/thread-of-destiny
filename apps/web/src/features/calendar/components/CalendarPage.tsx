@@ -10,6 +10,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFindSchedule, useLaterSchedules, useSchedules } from "@/features/calendar/queries";
+import { useCalendar as useDiaryCalendar } from "@/features/diary/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { dropQueryParam, navigate } from "@/app/router";
 import { useCalendarMarks } from "@/shared/lib/settings";
@@ -17,14 +18,14 @@ import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, GearIcon, smoothScroll, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, GearIcon, PencilIcon, smoothScroll, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
-import { byCellPriority, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
+import { byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
@@ -63,8 +64,6 @@ interface ICellLabel extends IChipPaint {
   text: string;
   optional?: boolean;
 }
-
-const coversDay = (s: ISchedule, day: string) => s.startsOn <= day && day <= s.endsOn;
 
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
@@ -139,6 +138,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const gifts = marks.gifts ? (monthQuery.data?.gifts ?? []) : [];
   const holidays = monthQuery.data?.holidays ?? [];
   const specialDays = marks.specialDays ? (monthQuery.data?.specialDays ?? []) : [];
+
+  // 오늘 쓴 글은 끄적끄적 탭을 열면 바로 보여서, 지난 날짜를 골랐을 때만 그날 글로 가는 줄을 둔다.
+  const isPastDay = partner !== null && selected < today;
+  const written = useDiaryCalendar(monthOf(selected), isPastDay).data?.[selected];
+  const hasDiary = isPastDay && Boolean(written?.mine || written?.partner);
 
   const authorOf = (userId: string) =>
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner?.nickname ?? "상대", color: colors.partner };
@@ -486,6 +490,17 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             <GiftRows key={selected} gifts={selectedItems.gifts} partnerName={partner?.nickname ?? "상대"} colors={colors} />
           </ul>
         )}
+        {hasDiary && (
+          <button type="button" onClick={() => navigate(`/?day=${selected}`)} className={cx(LINK_ROW, "mt-1.5")}>
+            <span className="flex size-8 shrink-0 items-center justify-center text-muted">
+              <PencilIcon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1 text-[0.9rem]">그날 쓴 글 보기</span>
+            <span className="shrink-0 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+        )}
       </section>
 
       <section className="mt-5">
@@ -751,7 +766,8 @@ const ScheduleRow = ({
   );
 };
 
-const GIFT_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
+/** 다른 화면으로 가거나 펼치는 행. 선물과 그날 쓴 글에 쓴다 */
+const LINK_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
 
 /** 그날 주고받은 선물. 둘 이상이면 다가오는 일정이 밀려 내려가지 않게 한 줄로 묶고, 누르면 하나씩 펼친다 */
 const GiftRows = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: { mine: string; partner: string } }) => {
@@ -762,7 +778,7 @@ const GiftRows = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName:
     <>
       {isBundle && (
         <li>
-          <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={GIFT_ROW}>
+          <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={LINK_ROW}>
             <span className="flex shrink-0 -space-x-3">
               {gifts.slice(0, BUNDLE_GIFTS).map(gift => (
                 <GiftArt key={gift.id} kind={gift.kind} still accent={accentOf(gift)} className="size-8" />
@@ -786,7 +802,7 @@ const GiftRow = ({ gift, partnerName, accent }: { gift: IGift; partnerName: stri
     <button
       type="button"
       onClick={() => navigate(gift.fromMe ? "/gifts" : `/gifts/box?item=${gift.id}`)}
-      className={GIFT_ROW}
+      className={LINK_ROW}
     >
       <GiftArt kind={gift.kind} still accent={accent} className="size-8" />
       <span className="min-w-0 flex-1 text-[0.9rem] break-keep">

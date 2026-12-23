@@ -17,8 +17,9 @@ export const usePrefetchDays = (days: readonly string[], enabled: boolean) => {
   }, [client, key, enabled]);
 };
 
-export const useCalendar = (month: string) =>
+export const useCalendar = (month: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: queryKeys.calendar(month),
     queryFn: async () => Object.fromEntries((await getCalendar(month)).map(each => [each.day, each])),
     placeholderData: keepPreviousData,
