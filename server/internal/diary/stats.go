@@ -2,7 +2,6 @@ package diary
 
 import (
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -129,7 +128,7 @@ type galleryPhoto struct {
 // GET /api/stats/photos?offset=N&who=mine|partner — 두 사람이 올린 사진을 끄적끄적 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
 // 사진은 하루에 사람마다 몇 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
 func (a *Service) HandleStatsPhotos(w http.ResponseWriter, r *http.Request) error {
-	offset, err := readOffset(r)
+	offset, err := httpx.ReadOffset(r)
 	if err != nil {
 		return err
 	}
@@ -179,19 +178,6 @@ func readWho(r *http.Request) (string, error) {
 	return "", httpx.Error(http.StatusBadRequest, "who는 mine이나 partner여야 해요")
 }
 
-// readOffset은 ?offset=을 읽는다. 없으면 0이고, 잘못됐으면 400이다.
-func readOffset(r *http.Request) (int, error) {
-	raw := r.URL.Query().Get("offset")
-	if raw == "" {
-		return 0, nil
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < 0 {
-		return 0, httpx.Error(http.StatusBadRequest, "offset은 0 이상의 정수여야 해요")
-	}
-	return n, nil
-}
-
 type galleryVoice struct {
 	ID string `json:"id"`
 	// 녹음한 사람
@@ -206,7 +192,7 @@ type galleryVoice struct {
 // GET /api/stats/voices?offset=N&who=mine|partner — 누가 녹음했는지로 거른다. 두 사람의 끄적끄적에 남긴 음성 댓글을 끄적끄적 날짜가 최근인 것부터 statsVoicesPage개씩 돌려준다.
 // 화면이 사진 모아보기처럼 끄적끄적 날짜의 달로 묶어서, 같은 날 안에서만 남긴 순서로 늘어놓는다.
 func (a *Service) HandleStatsVoices(w http.ResponseWriter, r *http.Request) error {
-	offset, err := readOffset(r)
+	offset, err := httpx.ReadOffset(r)
 	if err != nil {
 		return err
 	}

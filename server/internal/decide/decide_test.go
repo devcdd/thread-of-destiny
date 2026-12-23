@@ -16,17 +16,25 @@ import (
 
 func listQuestions(t *testing.T, a *Service, u core.User) []questionSummary {
 	t.Helper()
-	r := httptest.NewRequest(http.MethodGet, "/api/questions", nil)
+	list, _ := listPage(t, a, u, "")
+	return list
+}
+
+// listPage는 query로 목록 한 쪽을 받아서 질문과 다음 쪽의 자리를 준다. 다음 쪽이 없으면 nil이다.
+func listPage(t *testing.T, a *Service, u core.User, query string) ([]questionSummary, *int) {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodGet, "/api/questions"+query, nil)
 	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
 	rec := httptest.NewRecorder()
 	httpx.Handler(a.HandleListQuestions).ServeHTTP(rec, r)
 	var body struct {
-		Questions []questionSummary `json:"questions"`
+		Questions  []questionSummary `json:"questions"`
+		NextOffset *int              `json:"nextOffset"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	return body.Questions
+	return body.Questions, body.NextOffset
 }
 
 func labelsOf(d questionDetail) []string {
@@ -518,5 +526,84 @@ func TestNewMessageReopensArchivedQuestion(t *testing.T) {
 	}
 	if list := listQuestions(t, a, partner); len(list) != 1 || list[0].UnreadCount != 1 || waitingOf(t, a, partner) != 1 {
 		t.Fatalf("상대의 목록과 배지에 새 대화가 보여야 한다: %+v", list)
+	}
+}
+
+func TestListSections(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	create := func(u core.User, title string) questionDetail {
+		t.Helper()
+		_, q := call(t, a.HandleCreateQuestion, u, http.MethodPost, "", fmt.Sprintf(`{"title":%q,"kind":"choice","mode":"together","options":["가","나"]}`, title))
+		return q
+	}
+	pin := func(q questionDetail) { call(t, a.HandlePinQuestion, me, http.MethodPut, q.ID, `{"pinned":true}`) }
+	want := func(when string, u core.User, titles ...string) {
+		t.Helper()
+		var got []string
+		needsMe := 0
+		for _, s := range listQuestions(t, a, u) {
+			got = append(got, s.Section+" "+s.Title)
+			if s.Section == "me" {
+				needsMe++
+			}
+		}
+		if !slices.Equal(got, titles) {
+			t.Fatalf("%s: %q, want %q", when, got, titles)
+		}
+		if n := waitingOf(t, a, u); n != needsMe {
+			t.Fatalf("%s: 답할 묶음은 배지와 수가 같아야 한다: %d, want %d", when, needsMe, n)
+		}
+	}
+
+	toAnswer := create(partner, "답할 것")
+	mine := create(me, "내가 물은 것")
+	done := create(me, "둘 다 답한 것")
+	answerWith(t, a, me, done, "가")
+	answerWith(t, a, partner, done, "가")
+	pinned := create(me, "고정한 것")
+	pin(pinned)
+	want("묶음 차례", me, "pinned 고정한 것", "me 답할 것", "partner 내가 물은 것", "done 둘 다 답한 것")
+	want("상대에게는 반대로 묶인다", partner, "me 고정한 것", "me 내가 물은 것", "partner 답할 것", "done 둘 다 답한 것")
+
+	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, done.ID, `{"body":"예약했어"}`)
+	answerWith(t, a, partner, mine, "가")
+	answerWith(t, a, me, toAnswer, "가")
+	answerWith(t, a, partner, toAnswer, "나")
+	want("새 대화가 온 질문과 상대가 답한 내 질문도 답할 묶음이다", me, "pinned 고정한 것", "me 둘 다 답한 것", "me 내가 물은 것", "done 답할 것")
+
+	call(t, a.HandleArchiveQuestion, me, http.MethodPut, toAnswer.ID, `{"archived":true}`)
+	if list, _ := listPage(t, a, me, "?archived=true"); len(list) != 1 || list[0].Section != "archived" {
+		t.Fatalf("보관함은 묶지 않는다: %+v", list)
+	}
+}
+
+func TestListQuestionsPages(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	if _, err := a.DB.Exec(context.Background(), `with q as (
+			insert into questions (couple_id, author_id, title, kind, mode, created_at)
+			select $1, $2, '질문 ' || i, 'text', 'each', now() - make_interval(mins => i) from generate_series(1, $4::int) i returning id, title)
+		insert into question_answers (question_id, user_id, body) select q.id, u.id, '답' from q, users u
+		where u.couple_id = $1 and (u.id <> $3 or q.title <> all ('{질문 1,질문 205}'))`, me.CoupleID, partner.ID, me.ID, questionsPage+5); err != nil {
+		t.Fatal(err)
+	}
+	first, next := listPage(t, a, me, "")
+	if len(first) != questionsPage || next == nil || *next != questionsPage {
+		t.Fatalf("첫 쪽은 %d개이고 다음 쪽이 있어야 한다: %d %v", questionsPage, len(first), next)
+	}
+	if first[0].Title != "질문 1" || first[1].Title != "질문 205" || first[1].Section != "me" || first[2].Section != "done" {
+		t.Fatalf("오래된 질문도 답할 것이면 첫 쪽 위에 와야 한다: %q %q %q", first[0].Title, first[1].Title, first[2].Section)
+	}
+	rest, last := listPage(t, a, me, fmt.Sprintf("?offset=%d", *next))
+	if len(rest) != 5 || last != nil {
+		t.Fatalf("마지막 쪽은 남은 다섯 개여야 한다: %d %v", len(rest), last)
+	}
+	seen := map[string]bool{}
+	for _, s := range append(first, rest...) {
+		seen[s.ID] = true
+	}
+	if len(seen) != questionsPage+5 {
+		t.Fatalf("두 쪽에 겹치거나 빠진 질문이 없어야 한다: %d", len(seen))
 	}
 }

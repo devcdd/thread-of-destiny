@@ -98,6 +98,19 @@ func ReadJSON(r *http.Request, out any, limit int64) error {
 	return nil
 }
 
+// ReadOffset은 ?offset=을 읽는다. 없으면 0이고, 잘못됐으면 400이다.
+func ReadOffset(r *http.Request) (int, error) {
+	raw := r.URL.Query().Get("offset")
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, Error(http.StatusBadRequest, "offset은 0 이상의 정수여야 해요")
+	}
+	return n, nil
+}
+
 // WriteJSON은 payload를 다 만든 뒤에 답을 쓴다. 만들다 실패하면 아무것도 쓰지 않고 오류를 돌려줘서 500으로 답하게 한다.
 func WriteJSON(w http.ResponseWriter, status int, payload any) error {
 	body, err := json.Marshal(payload)

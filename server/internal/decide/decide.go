@@ -42,6 +42,8 @@ type questionSummary struct {
 	Result *string `json:"result"`
 	// 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수
 	UnreadCount int `json:"unreadCount"`
+	// 목록에서 들어갈 묶음. listSections 가운데 하나다.
+	Section string `json:"section"`
 }
 
 type questionDecision struct {
@@ -135,7 +137,14 @@ var (
 	// 내가 만든 질문은 상대가 답하기 전까지 내 차례로 세지 않는다. 물어보자마자 내 배지가 느는 것을 막는다.
 	awaitsMe      = `(not ` + mineAnswered + ` and (q.author_id <> $1 or q.author_answers and ` + partnerAnswered + `))`
 	awaitsPartner = `(not ` + partnerAnswered + ` and (q.author_id = $1 or q.author_answers))`
+	// 내가 답할 차례이거나 상대가 남긴 새 대화가 있다. 배지에 세는 질문이고 목록에서는 me 묶음이다.
+	needsMe = `(` + awaitsMe + ` or exists (select 1 ` + unreadMessages + `))`
+	section = `case when q.archived_at is not null then 'archived' when ` + needsMe + ` then 'me' when q.pinned_at is not null then 'pinned'
+		when ` + awaitsPartner + ` then 'partner' else 'done' end`
 )
+
+// listSections는 목록에 묶음이 보이는 차례다. 고정한 질문도 내가 볼 것이 있으면 me에 들어가서, 묶음에 적힌 수가 배지와 늘 같다.
+const listSections = `array['pinned', 'me', 'partner', 'done', 'archived']`
 
 var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
 	` + mineAnswered + `, ` + partnerAnswered + `, q.author_answers, ` + awaitsMe + `, ` + awaitsPartner + `,
@@ -143,7 +152,7 @@ var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.cre
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
 	q.pinned_at, q.archived_at,
 	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
-	(select count(*) ` + unreadMessages + `)::int,
+	(select count(*) ` + unreadMessages + `)::int, ` + section + `,
 	q.decided_option_id::text, q.decided_by::text, q.decided_at,
 	(select o.label from question_options o where o.id = coalesce((select (array_agg(a.option_id))[1] from question_answers a
 		where a.question_id = q.id having count(distinct a.option_id) = 1
@@ -156,7 +165,7 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 		decidedID, decidedBy *string
 		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount,
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
 		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
 		s.PokedAt = nil
@@ -174,17 +183,26 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
 }
 
-// GET /api/questions?q=&archived=true — 질문 제목이나 선택지로 찾는다.
-// 기본은 보관하지 않은 질문을 고정한 것부터, 그다음 최근에 만든 것부터 준다. archived=true면 보관함을 최근에 보관한 것부터 준다.
+// questionsPage는 목록을 한 번에 주는 수다. 더 있으면 nextOffset으로 이어 받는다.
+const questionsPage = 200
+
+// GET /api/questions?q=&archived=true&offset=N — 질문 제목이나 선택지로 찾는다.
+// 기본은 보관하지 않은 질문을 listSections 차례로 묶어서, 묶음 안에서는 최근에 만든 것부터 준다. archived=true면 보관함을 최근에 보관한 것부터 준다.
+// 쪽을 넘기는 사이에 차례가 바뀔 수 있지만, 바뀌면 화면이 받은 쪽을 모두 다시 받아서 offset으로 넘긴다.
 func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) error {
+	offset, err := httpx.ReadOffset(r)
+	if err != nil {
+		return err
+	}
 	u := core.CurrentUser(r)
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	archived := r.URL.Query().Get("archived") == "true"
-	// 보관하면 고정이 풀려서, 두 목록 모두 이 정렬 하나로 된다.
+	// 보관하면 고정이 풀려서, 두 목록 모두 이 정렬 하나로 된다. 한 개 더 받아서 다음 쪽이 있는지 본다.
 	rows, err := a.DB.Query(r.Context(), `select `+summaryCols+` from questions q
 		where q.couple_id = $2 and (q.archived_at is not null) = $5 and ($3 = '' or q.title ilike $4 or exists (
 			select 1 from question_options o where o.question_id = q.id and o.label ilike $4))
-		order by q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc limit 200`, u.ID, u.CoupleID, q, likePattern(q), archived)
+		order by array_position(`+listSections+`, `+section+`), q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc, q.id
+		limit $6 offset $7`, u.ID, u.CoupleID, q, likePattern(q), archived, questionsPage+1, offset)
 	if err != nil {
 		return err
 	}
@@ -192,7 +210,13 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"questions": list})
+	var next *int
+	if len(list) > questionsPage {
+		list = list[:questionsPage]
+		n := offset + questionsPage
+		next = &n
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"questions": list, "nextOffset": next})
 }
 
 // POST /api/questions — 고르기 질문은 answer에 만든 사람이 같이 고른 선택지의 글자를 보낼 수 있다. 보내면 내 답으로 같이 적는다.
@@ -836,7 +860,6 @@ func (a *Service) HandleArchiveQuestion(w http.ResponseWriter, r *http.Request) 
 // 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
 func (a *Service) WaitingQuestions(ctx context.Context, u core.User) (int, error) {
 	var n int
-	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null
-		and (`+awaitsMe+` or exists (select 1 `+unreadMessages+`))`, u.ID, u.CoupleID).Scan(&n)
+	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null and `+needsMe, u.ID, u.CoupleID).Scan(&n)
 	return n, err
 }

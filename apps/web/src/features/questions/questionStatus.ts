@@ -5,7 +5,7 @@ type TRevealState = Pick<IQuestion, "mode" | "revealed" | "mineAnswered" | "part
 type TTurnState = Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "authorAnswers" | "awaitsMe" | "awaitsPartner">;
 
 const isAskOnly = (q: Pick<IQuestionSummary, "authorAnswers">) => q.authorAnswers === false;
-const awaitsMe = (q: TTurnState) => q.awaitsMe ?? !q.mineAnswered;
+export const awaitsMe = (q: TTurnState) => q.awaitsMe ?? !q.mineAnswered;
 export const awaitsPartner = (q: TTurnState) => q.awaitsPartner ?? !q.partnerAnswered;
 
 /** 내가 답했거나 묻기만 했는데 상대의 답이 남았으면 콕 찌를 수 있다. 서버의 checkPoke와 맞춘다 */

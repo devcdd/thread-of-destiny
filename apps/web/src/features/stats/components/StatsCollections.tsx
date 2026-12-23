@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { IGalleryPhoto, IGalleryVoice, IStats, TStatsWho } from "@/features/stats/api";
 import type { IMe } from "@/shared/api/types";
 import { formatDayLabel, formatMonthLabel, monthOf } from "@/shared/lib/dates";
@@ -8,6 +8,7 @@ import { useStats, useStatsPhotos, useStatsVoices } from "@/features/stats/queri
 import { navigate } from "@/app/router";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
+import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { toViewerImage } from "@/features/diary/components/Photos";
 import { Avatar, Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -39,28 +40,6 @@ const openEntry = (myId: string, { day, entryAuthorId, comment }: { day: string;
   haptic("selection");
   const side = entryAuthorId === myId ? "mine" : "partner";
   navigate(`/?${new URLSearchParams({ day, side, ...(comment && { comment }) })}`);
-};
-
-/** 끝을 알리는 칸이 화면에 들어오면 다음 쪽을 받는다. 칸을 못 보는 환경을 위해 더 보기 버튼도 둔다 */
-const LoadMore = ({ hasNextPage, isFetching, fetchNextPage }: { hasNextPage: boolean; isFetching: boolean; fetchNextPage: () => unknown }) => {
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting && !isFetching) void fetchNextPage();
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetching, fetchNextPage]);
-  if (!hasNextPage) return null;
-  return (
-    <div ref={sentinelRef} className="mt-4 flex justify-center">
-      <Button disabled={isFetching} onClick={() => void fetchNextPage()}>
-        {isFetching ? "불러오는 중" : "더 보기"}
-      </Button>
-    </div>
-  );
 };
 
 /** 필터에 맞는 수. 통계를 아직 못 받았으면 undefined다 */

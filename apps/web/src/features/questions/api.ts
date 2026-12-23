@@ -40,6 +40,17 @@ export interface IQuestionSummary {
   result?: string | null;
   /** 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수. 예전 서버는 보내지 않는다 */
   unreadCount?: number;
+  /** 목록에서 들어갈 묶음. 서버가 이 묶음 차례로 준다. 예전 서버는 보내지 않는다 */
+  section?: TQuestionSection;
+}
+
+/** me는 내가 답할 차례이거나 새 대화가 있어서 탭 배지에 세는 질문이다. 고정한 질문도 내가 볼 것이 있으면 me다 */
+export type TQuestionSection = "pinned" | "me" | "partner" | "done" | "archived";
+
+export interface IQuestionPage {
+  questions: IQuestionSummary[];
+  /** 다음 쪽의 자리. 더 없거나 예전 서버면 비어 있다 */
+  nextOffset?: number | null;
 }
 
 /** 서버의 messageMaxRunes와 맞춘다 */
@@ -75,8 +86,8 @@ export interface IQuestion extends IQuestionSummary {
   messages: IQuestionMessage[];
 }
 
-export const listQuestions = (q: string, archived = false) =>
-  request<{ questions: IQuestionSummary[] }>(`/api/questions?q=${encodeURIComponent(q)}&archived=${archived}`).then(({ questions }) => questions);
+export const listQuestions = (q: string, archived: boolean, offset: number) =>
+  request<IQuestionPage>(`/api/questions?q=${encodeURIComponent(q)}&archived=${archived}&offset=${offset}`);
 
 export interface INewQuestion {
   title: string;

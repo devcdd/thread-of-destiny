@@ -1,20 +1,61 @@
 import { useEffect, useState } from "react";
+import { type IQuestionSummary } from "@/features/questions/api";
 import { useQuestions } from "@/features/questions/queries";
+import { groupQuestions, groupTitleOf } from "@/features/questions/questionSections";
 import { listStatusOf } from "@/features/questions/questionStatus";
 import { navigate } from "@/app/router";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
 import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
+
+interface IColors {
+  mine: string;
+  partner: string;
+}
 
 const TABS = [
   { archived: false, label: "진행 중", path: "/decide" },
   { archived: true, label: "보관함", path: "/decide?view=archived" },
 ];
 
-/** 질문별로 모아 두고 제목이나 선택지로 찾는다. 고정한 질문은 맨 위에, 보관한 질문은 보관함에 둔다 */
+const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestionSummary; partnerName: string; colors: IColors }) => {
+  const status = listStatusOf(q, partnerName);
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(`/decide/${q.id}`)}
+      className="w-full rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
+    >
+      <div className="flex items-start gap-2">
+        {q.pinnedAt && (
+          <span className="mt-0.5 shrink-0 text-thread">
+            <PinIcon className="size-4.5" />
+            <span className="sr-only">고정한 질문</span>
+          </span>
+        )}
+        <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>
+        {q.pokedAt && <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
+        <QuestionTags kind={q.kind} mode={q.mode} />
+        <span className={status.tone}>{status.text}</span>
+        {q.messageCount > 0 && <span className="text-muted">대화 {q.messageCount}</span>}
+        {(q.unreadCount ?? 0) > 0 && <span className="font-bold text-thread">새 대화 {q.unreadCount}</span>}
+        <PersonDots
+          className="ml-auto self-end"
+          mine={q.mineAnswered ? colors.mine : undefined}
+          partner={q.partnerAnswered ? colors.partner : undefined}
+        />
+      </div>
+    </button>
+  );
+};
+
+/** 질문별로 모아 두고 제목이나 선택지로 찾는다. 진행 중은 고정한 질문, 답할 질문, 상대를 기다리는 질문, 답한 질문 차례로 묶는다 */
 export const DecideList = ({
   archived,
   partnerName,
@@ -22,7 +63,7 @@ export const DecideList = ({
 }: {
   archived: boolean;
   partnerName: string;
-  colors: { mine: string; partner: string };
+  colors: IColors;
 }) => {
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
@@ -32,7 +73,7 @@ export const DecideList = ({
     return () => clearTimeout(timer);
   }, [query]);
   const questionsQuery = useQuestions(searched, archived);
-  const questions = questionsQuery.data;
+  const groups = questionsQuery.data && groupQuestions(questionsQuery.data.pages);
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -73,50 +114,35 @@ export const DecideList = ({
           </button>
         ))}
       </div>
-      {questions === undefined && <LoadState query={questionsQuery} />}
-      {questions?.length === 0 && (
+      {groups === undefined && <LoadState query={questionsQuery} />}
+      {groups?.length === 0 && (
         <p className="py-16 text-center text-muted">
           {query ? "찾는 질문이 없어요" : archived ? "보관한 질문이 없어요" : "아직 질문이 없어요. 첫 질문을 던져 봐요!"}
         </p>
       )}
-      <ul className="mt-3 flex flex-col gap-2.5">
-        {questions?.map(q => {
-          const status = listStatusOf(q, partnerName);
-          return (
-            <li key={q.id}>
-              <button
-                type="button"
-                onClick={() => navigate(`/decide/${q.id}`)}
-                className="w-full rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
-              >
-                <div className="flex items-start gap-2">
-                  {q.pinnedAt && (
-                    <span className="mt-0.5 shrink-0 text-thread">
-                      <PinIcon className="size-4.5" />
-                      <span className="sr-only">고정한 질문</span>
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1 font-bold break-keep">{q.title}</span>
-                  {q.pokedAt && (
-                    <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>
-                  )}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
-                  <QuestionTags kind={q.kind} mode={q.mode} />
-                  <span className={status.tone}>{status.text}</span>
-                  {q.messageCount > 0 && <span className="text-muted">대화 {q.messageCount}</span>}
-                  {(q.unreadCount ?? 0) > 0 && <span className="font-bold text-thread">새 대화 {q.unreadCount}</span>}
-                  <PersonDots
-                    className="ml-auto self-end"
-                    mine={q.mineAnswered ? colors.mine : undefined}
-                    partner={q.partnerAnswered ? colors.partner : undefined}
-                  />
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {groups?.map((group, index) => {
+        const title = groupTitleOf(group, partnerName);
+        // 묶음이 다음 쪽으로 이어지면 받은 만큼만 센 수라서 더 있다고 알린다.
+        const hasMore = index === groups.length - 1 && questionsQuery.hasNextPage;
+        return (
+          <section key={group.section ?? "all"} className="mt-4">
+            {title && (
+              <h2 className="mb-2 px-1 text-[0.9rem] text-muted">
+                {title.text}
+                {title.count !== undefined && <span className="ml-1 font-bold text-thread">{`${title.count}${hasMore ? "+" : ""}`}</span>}
+              </h2>
+            )}
+            <ul className="flex flex-col gap-2.5">
+              {group.questions.map(q => (
+                <li key={q.id}>
+                  <QuestionCard question={q} partnerName={partnerName} colors={colors} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <LoadMore hasNextPage={questionsQuery.hasNextPage} isFetching={questionsQuery.isFetchingNextPage} fetchNextPage={questionsQuery.fetchNextPage} />
       <PageFooter />
     </main>
   );

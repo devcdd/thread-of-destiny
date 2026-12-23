@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { acceptInvite } from "@/features/onboarding/api";
 import { deleteAccount } from "@/features/account/api";
 import { devSignIn, signOut } from "@/features/auth/api";
-import { listQuestions } from "@/features/questions/api";
+import { questionListQuery } from "@/features/questions/queries";
 import { loadSession } from "@/shared/api/client";
 import { type IMe, type TPushKind } from "@/shared/api/types";
 import { ChangeWatcher } from "./changes";
@@ -385,7 +385,7 @@ const AppBody = () => {
   useEffect(() => {
     if (!linkedUserId) return;
     // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
-    void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
+    void queryClient.prefetchInfiniteQuery(questionListQuery("", false));
   }, [linkedUserId, queryClient]);
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
