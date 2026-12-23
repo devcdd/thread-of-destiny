@@ -679,7 +679,8 @@ func departureNote(nickname, traveler, meets string, takes time.Duration) core.P
 	default:
 		body += "출발했어요. 나도 찾아가기를 시작하면 실 위에서 만나요"
 	}
-	return core.PushNote{Kind: core.PushMap, Body: body, Path: travelPath, Thread: "map"}
+	// 수단을 바꿔 다시 보내면 앞의 것은 끝난 소식이라 마지막 출발만 남긴다.
+	return core.PushNote{Kind: core.PushMap, Body: body, Path: travelPath, Thread: "map", Merge: &core.InboxMerge{Key: "trip-departure", Count: 1}}
 }
 
 // arrivalNote는 찾아가기가 상대에게 닿았을 때 보낸 사람에게 가는 알림이다. reward는 지금 완주를 확인하면 받을 실타래다.

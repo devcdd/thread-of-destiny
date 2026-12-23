@@ -18,7 +18,7 @@ const inboxKept = 40
 // 지운 소식을 되돌릴 수 있는 동안. 화면의 되돌리기 토스트보다 넉넉히 잡고, 지나면 다음 정리 때 행을 지운다.
 const inboxRestoreWindow = time.Minute
 
-// InboxMerge는 잇달아 온 같은 소식을 종 목록 한 줄에 모으는 방법이다. 찌르기와 대화가 최근 inboxKept개를 채워 댓글이나 일정 소식을 밀어내지 않게 한다.
+// InboxMerge는 잇달아 온 같은 소식을 종 목록 한 줄에 모으는 방법이다. 찌르기나 대화처럼 잇달아 오는 것이 최근 inboxKept개를 채워 댓글이나 일정 소식을 밀어내지 않게 한다.
 type InboxMerge struct {
 	// 같은 사람이 보낸 Key가 같은 줄에만 모은다.
 	Key string

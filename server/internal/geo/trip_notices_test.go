@@ -335,16 +335,17 @@ func TestDepartureNotes(t *testing.T) {
 	if got := last(c.me); got != "도윤님의 토끼가 마주 출발했어요. 내 거북이와 실 위에서 만나요" {
 		t.Fatalf("마주 출발하면 무엇과 만나는지 알려야 한다: %q", got)
 	}
-	if got := len(c.inbox(t, c.partner)); got != 3 {
-		t.Fatalf("출발 소식은 상대에게만 남긴다: %q", c.inbox(t, c.partner))
+	departed := c.inbox(t, c.partner)
+	if len(departed) != 1 {
+		t.Fatalf("잇달아 보낸 출발은 마지막 것 한 줄로 모은다: %q", departed)
 	}
 
 	if _, err := c.DB.Exec(context.Background(), `update users set quiet_mode = true where id = $1`, c.me.ID); err != nil {
 		t.Fatal(err)
 	}
 	c.start(t, c.me, "train")
-	if got := len(c.inbox(t, c.partner)); got != 3 {
-		t.Fatalf("살금살금 모드면 출발도 알리지 않는다: %q", c.inbox(t, c.partner))
+	if got := c.inbox(t, c.partner); !slices.Equal(got, departed) {
+		t.Fatalf("살금살금 모드면 출발도 알리지 않는다: %q", got)
 	}
 }
 
