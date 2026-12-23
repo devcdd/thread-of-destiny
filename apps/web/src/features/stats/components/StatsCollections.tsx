@@ -13,7 +13,7 @@ import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { toViewerImage } from "@/features/diary/components/Photos";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
-import { Avatar, Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Avatar, Button, ChevronIcon, cx, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { VoicePlayer } from "@/features/diary/components/VoiceComment";
 
 const goBack = goBackOr("/settings/stats");
@@ -48,39 +48,26 @@ const openEntry = (myId: string, { day, entryAuthorId, comment }: { day: string;
 const countOf = (stats: IStats | undefined, key: "photos" | "voices", who: TStatsWho | undefined) =>
   stats && (who ? stats[who][key] : stats.mine[key] + stats.partner[key]);
 
-/** 버킷리스트 카테고리처럼 둥근 뱃지로 누구 것만 볼지 고른다. 글로 갔다가 돌아와도 남게 주소의 ?who=에 둔다 */
-const WhoTabs = ({ path, who, me, colors }: { path: string; who: TStatsWho | undefined; me: IMe; colors: IColors }) => {
-  const tabs: { id: TStatsWho | undefined; label: string; color?: string }[] = [
-    { id: undefined, label: "전체" },
-    { id: "mine", label: "나", color: colors.mine },
-    ...(me.partner ? [{ id: "partner" as const, label: me.partner.nickname, color: colors.partner }] : []),
-  ];
-  return (
-    <div role="tablist" aria-label="누구 것" className="flex min-w-0 flex-wrap gap-1">
-      {tabs.map(tab => (
-        <button
-          key={tab.id ?? "all"}
-          type="button"
-          role="tab"
-          aria-selected={tab.id === who}
-          onClick={() => {
-            if (tab.id === who) return;
-            haptic("selection");
-            navigate(tab.id ? `${path}?who=${tab.id}` : path, { replace: true });
-          }}
-          className={cx(
-            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.85rem] whitespace-nowrap",
-            TAP_AREA_Y,
-            tab.id === who ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
-          )}
-        >
-          {tab.color && <span aria-hidden className="size-2 rounded-full" style={{ background: tab.color }} />}
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
-};
+/** 누구 것만 볼지 고른다. 글로 갔다가 돌아와도 남게 주소의 ?who=에 둔다 */
+const WhoTabs = ({ path, who = "all", me, colors }: { path: string; who?: TStatsWho | "all"; me: IMe; colors: IColors }) => (
+  // 닉네임이 길면 "전체"와 "나"까지 말줄임표가 되지 않게 닉네임만 줄인다.
+  <div className="flex min-w-0 [&_button:not(:last-child)]:shrink-0">
+    <Segmented
+      label="누구 것"
+      options={[
+        { id: "all", label: "전체" },
+        { id: "mine", label: "나", color: colors.mine },
+        ...(me.partner ? [{ id: "partner" as const, label: me.partner.nickname, color: colors.partner }] : []),
+      ]}
+      value={who}
+      onChange={id => {
+        if (id === who) return;
+        haptic("selection");
+        navigate(id === "all" ? path : `${path}?who=${id}`, { replace: true });
+      }}
+    />
+  </div>
+);
 
 const emptyText = (me: IMe, who: TStatsWho | undefined, did: string) =>
   who === "mine" ? `아직 내가 ${did}` : who === "partner" && me.partner ? `아직 ${josa(me.partner.nickname, "이", "가")} ${did}` : `아직 ${did}`;
@@ -354,10 +341,10 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
 
   return (
     <CollectionPage title="음성 댓글 모아보기" count={total === undefined ? undefined : `${formatNumber(total)}개`}>
-      <div className="mt-1 flex items-center justify-between gap-2">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <WhoTabs path="/settings/stats/voices" who={who} me={me} colors={colors} />
         {voices.length > 0 && (
-          <Button size="sm" className="shrink-0" onClick={() => voices[0] && play(voices[0].id)}>
+          <Button size="sm" className="ml-auto shrink-0" onClick={() => voices[0] && play(voices[0].id)}>
             이어 듣기
           </Button>
         )}
