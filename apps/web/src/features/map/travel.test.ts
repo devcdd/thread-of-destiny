@@ -70,15 +70,22 @@ describe("hiddenTravelOf", () => {
   });
 });
 
+describe("TRAVELERS", () => {
+  it("느린 수단부터 늘어놓는다", () => {
+    const speeds = TRAVELERS.map(traveler => traveler.kmh);
+    expect(speeds).toEqual([...speeds].sort((a, b) => a - b));
+  });
+});
+
 describe("formatSpeed", () => {
   it("빠르기를 짧게 쓴다", () => {
     expect(TRAVELERS.map(traveler => formatSpeed(traveler.kmh))).toEqual([
       "시속 0.3km",
-      "시속 56km",
       "시속 37.6km",
+      "시속 56km",
       "시속 80km",
-      "시속 160km",
       "시속 100km",
+      "시속 160km",
       "시속 900km",
       "시속 27,900km",
       "초속 30만km",

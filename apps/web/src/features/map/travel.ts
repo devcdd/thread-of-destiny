@@ -15,11 +15,11 @@ export interface ITraveler {
 // 로켓은 2026년 9월 처음 궤도에 오른 스타십 14번째 시험 비행의 고도(약 275km)에서 궤도를 도는 빠르기다.
 export const TRAVELERS: ITraveler[] = [
   { id: "turtle", name: "거북이", kmh: 0.3 },
-  { id: "rabbit", name: "토끼", kmh: 56 },
   { id: "bolt", name: "우사인 볼트", kmh: 37.6 },
+  { id: "rabbit", name: "토끼", kmh: 56 },
   { id: "pigeon", name: "비둘기", kmh: 80 },
-  { id: "eagle", name: "독수리", kmh: 160 },
   { id: "train", name: "기차", kmh: 100 },
+  { id: "eagle", name: "독수리", kmh: 160 },
   { id: "plane", name: "비행기", kmh: 900 },
   { id: "rocket", name: "로켓", kmh: 27_900 },
   { id: "light", name: "빛", kmh: 299_792.458 * 3600 },

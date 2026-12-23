@@ -7,7 +7,7 @@ import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { josa } from "@/shared/lib/josa";
-import { departureText, formatSpeed, formatTravelTime, hiddenTravelOf, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
+import { departureText, formatSpeed, formatTravelTime, hiddenTravelOf, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler, type TTravelerId } from "@/features/map/travel";
 import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -162,13 +162,15 @@ const Pin = ({ pin, onFocus }: { pin: IPin; onFocus: (point: ILatLng) => void })
 
 interface ITravelerListProps {
   distanceKm: number;
+  /** 지금 가고 있는 내 수단 */
+  moving: TTravelerId | undefined;
   rewards: IMapState["rewards"] | undefined;
   isDisabled: boolean;
   onPick: (traveler: ITraveler) => void;
 }
 
 /** 수단마다 걸리는 시간과 완주 보상을 보여 주는 목록. 한 줄이 3.25rem이라 아홉 줄까지 보이고 나머지는 안에서 넘긴다. 낮은 화면에서는 화면 높이의 55%까지만 쓴다 */
-const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerListProps) => {
+const TravelerList = ({ distanceKm, moving, rewards, isDisabled, onPick }: ITravelerListProps) => {
   const [isAtEnd, setAtEnd] = useState(false);
   const measure = useCallback((list: HTMLUListElement | null) => {
     if (list) setAtEnd(list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
@@ -201,17 +203,23 @@ const TravelerList = ({ distanceKm, rewards, isDisabled, onPick }: ITravelerList
               </span>
               <span className="flex shrink-0 flex-col items-end">
                 <span className="font-bold text-thread">{formatTravelTime(travelSeconds(distanceKm, traveler.kmh))}</span>
-                {reward && reward.points > 0 && (
-                  <span className="flex items-center gap-0.5 text-[0.75rem] text-muted tabular-nums">
-                    {reward.rewardedToday ? (
-                      "오늘 받음"
-                    ) : (
-                      <>
-                        <YarnIcon className="size-3.5" />
-                        {reward.points.toLocaleString("ko-KR")}
-                      </>
-                    )}
-                  </span>
+                {traveler.id === moving ? (
+                  <span className="text-[0.75rem] font-bold">지금 가는 중</span>
+                ) : (
+                  reward && (
+                    <span className="flex items-center gap-0.5 text-[0.75rem] text-muted tabular-nums">
+                      {reward.points === 0 ? (
+                        "보상 없음"
+                      ) : reward.rewardedToday ? (
+                        "오늘 받음"
+                      ) : (
+                        // 상점 가격도 같은 그림과 숫자라서, 드는 값이 아니라 받는 것임을 +로 알린다.
+                        <>
+                          <YarnIcon className="size-3.5" />+{reward.points.toLocaleString("ko-KR")}
+                        </>
+                      )}
+                    </span>
+                  )
                 )}
               </span>
             </button>
@@ -1034,10 +1042,11 @@ export const MapPage = ({
     return () => clearTimeout(timer);
   }, [nextArrival, clockOffset]);
   const hiddenTravel = hidesTravel ? hiddenTravelOf(trips, travelNow) : undefined;
+  const movingTrips = trips.filter(trip => Date.parse(trip.arrivesAt) > travelNow);
+  const myMovingTrip = movingTrips.find(trip => trip.fromMe);
   // 상대 것만 오는 중이면 지금 출발해서 실 위에서 만날 수 있다.
-  const isMoving = (trip: IMapTrip) => Date.parse(trip.arrivesAt) > travelNow;
-  const comingTrip = trips.some(trip => trip.fromMe && isMoving(trip)) ? undefined : trips.find(trip => !trip.fromMe && isMoving(trip));
-  const isPartnerComing = comingTrip !== undefined;
+  const comingTrip = myMovingTrip ? undefined : movingTrips.find(trip => !trip.fromMe);
+  const comingTraveler = comingTrip && travelerOf(comingTrip);
 
   // 이 화면을 보는 동안 두 사람이 보낸 것이 만나면 바로 알린다. 화면 밖에서는 서버가 푸시로 알린다.
   const meeting = mapState?.meeting;
@@ -1822,7 +1831,7 @@ export const MapPage = ({
               className="flex max-h-[min(30rem,calc(100%-2rem))] w-[min(19rem,100%)] animate-[popover-in_180ms_ease-out] flex-col rounded-2xl bg-card p-3 text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)] motion-reduce:animate-none"
             >
               <div className="flex shrink-0 items-center gap-1 pl-1">
-                <p className="min-w-0 flex-1 font-bold">상대방 찾아가기</p>
+                <p className="min-w-0 flex-1 font-bold break-keep">상대방 찾아가기</p>
                 {yarn !== undefined && (
                   <p aria-label={`내 실타래 ${yarn.toLocaleString("ko-KR")}개`} className="flex shrink-0 items-center gap-1 text-[0.9rem] font-bold tabular-nums">
                     <YarnIcon className="size-[18px]" />
@@ -1846,21 +1855,25 @@ export const MapPage = ({
                   <CloseIcon />
                 </button>
               </div>
-              <TravelerList distanceKm={distanceKm} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending || claimTripMutation.isPending} onPick={traveler => void pick(traveler)} />
+              <p className="shrink-0 pr-1 pl-1 text-[0.8rem] break-keep text-muted">
+                그냥 보낼 수 있고, 도착하면 실타래를 받아요.
+                {comingTraveler && ` 지금 출발하면 ${partnerName}님의 ${josa(comingTraveler.name, "과", "와")} 실 위에서 만나요.`}
+              </p>
+              <TravelerList distanceKm={distanceKm} moving={myMovingTrip?.traveler} rewards={mapState?.rewards} isDisabled={startTripMutation.isPending || claimTripMutation.isPending} onPick={traveler => void pick(traveler)} />
             </section>
           </div>
         )}
         {isGuideHelpOpen && distanceKm !== undefined && (
           <Modal label="수단 설명" title="수단 설명" onClose={() => setGuideHelpOpen(false)}>
             <p className="text-[0.95rem] break-keep text-muted">
-              직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 출발하고 {partnerName}님 화면에도 보여요. 두 사람의 찾아가기가 실
+              직선으로 {formatDistance(distanceKm)}, 쉬지 않고 간다면 걸리는 시간이에요. 누르면 실타래를 쓰지 않고 바로 출발하고 {partnerName}님 화면에도 보여요. 두 사람의 찾아가기가 실
               위에서 만나면 실타래 {mapState?.meetPoints ?? 20}개를 받아요{mapState?.meetRewardsPerDay ? `(하루 ${mapState.meetRewardsPerDay}번까지)` : ""}.
             </p>
             <p className="mt-2 text-[0.95rem] break-keep text-muted">{rewardRuleText(mapState?.rewards)}</p>
           </Modal>
         )}
         {showsTravelButton && (
-          <TravelButton label={isPartnerComing ? "마주 찾아가기" : "찾아가기"} onPress={openGuide} />
+          <TravelButton label={comingTrip ? "마주 찾아가기" : "찾아가기"} onPress={openGuide} />
         )}
         {isMapReady && !notice && !mine && !selectedPlace && !isRegisterHintClosed && (
           <section
@@ -1920,7 +1933,7 @@ export const MapPage = ({
             onFocus={toggleFollow}
             onClaim={trip => void claim(trip)}
             onFocusMeeting={zoomTo}
-            rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : showsTravelButton ? (isPartnerComing ? COMING_BUTTON_INSET_REM : TRAVEL_BUTTON_INSET_REM) : 0.75}
+            rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : showsTravelButton ? (comingTrip ? COMING_BUTTON_INSET_REM : TRAVEL_BUTTON_INSET_REM) : 0.75}
           />
         )}
       </div>
