@@ -348,7 +348,7 @@ export const character = (s) => {
     legs(skin, s.shoes ?? "#ffffff"),
     TOPS_AS_DRESS.has(s.top[0]) ? "" : part("bottom", BOTTOM[s.bottom[0]](s.bottom[1] ?? DENIM_BLUE)),
     part("torso", TOP[s.top[0]](s.top[1], s.top[2], skin, po)),
-    s.bottom?.[0] === "overall" ? part("torso", overallBib(s.bottom[1] ?? DENIM_BLUE)) : "",
+    s.bottom?.[0] === "overall" && !TOPS_AS_DRESS.has(s.top[0]) ? part("torso", overallBib(s.bottom[1] ?? DENIM_BLUE)) : "",
     hasEars ? part("ear", mirror(C(42, 94, 9, skin))) : "",
     part("head", P(HEAD, skin)),
     PALE_EYES.has(s.eyes) ? "" : part("cheek", E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),

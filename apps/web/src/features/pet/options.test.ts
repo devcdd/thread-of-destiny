@@ -18,6 +18,7 @@ import {
   HELD_WITH_COLOR,
   TOP_LABELS,
   TOPS_WITHOUT_ACCENT,
+  TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import { BOTTOM, character, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, svgOf, TOP, type ICharacterSpec } from "./parts.js";
 
@@ -66,6 +67,11 @@ describe("색을 고를 수 있는 파츠", () => {
     ["손에 든 것", { ...HELD, ...FRONT }, held, Object.keys({ ...HELD, ...FRONT }).filter(name => !HELD_WITH_COLOR.has(name))],
   ])("%s 색을 숨기는 것과 골라도 그림이 그대로인 것이 같다", (_, table, wear, hidden) => {
     expect([...hidden].sort()).toEqual(unpainted(table, wear));
+  });
+
+  it("하의를 덮는 상의는 어떤 하의를 입혀도 그림이 같다", () => {
+    const covering = Object.keys(TOP).filter(top => new Set(Object.keys(BOTTOM).map(bottom => draw({ top: [top, "#ffffff", "#e8695a"], bottom: [bottom, "#7f9ccb"] }))).size === 1);
+    expect([...TOPS_WITHOUT_BOTTOM].sort()).toEqual(covering.sort());
   });
 });
 
