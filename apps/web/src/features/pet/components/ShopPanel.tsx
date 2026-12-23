@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { Button } from "@/shared/ui/ui";
 import { CategoryBar, type ICategory } from "./CategoryBar";
@@ -13,6 +13,7 @@ import { PickBar } from "./shop/PickBar";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
 import { TileSections } from "./shop/TileSections";
 import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
+import { useScrollTopOn } from "@/features/pet/panelScroll";
 import { useNewShopItems } from "@/features/pet/useNewShopItems";
 import { HOME_TABS, wornItemsOf } from "@/features/pet/wardrobe";
 
@@ -88,7 +89,6 @@ export const ShopPanel = ({
   /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
 }) => {
-  const rootRef = useRef<HTMLElement>(null);
   // PetGame이 1초마다 다시 그려지면서 같은 값도 새 객체로 넘긴다. 상품 칸까지 매번 다시 그려지지 않게 바뀐 것만 새로 넘긴다.
   const thumbSpec = useStable(spec);
   // 상품 그림에는 놓여 있는 가구가 안 나와서, 가구를 놓을 때 칸이 다시 그려지지 않게 뺀다.
@@ -122,10 +122,7 @@ export const ShopPanel = ({
   const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
   const listKey = `${tabLabel} ${zone ?? ""} ${isUnownedOnly}`;
-  // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 외형에서 넘어오거나 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
-  useLayoutEffect(() => {
-    rootRef.current?.parentElement?.scrollTo({ top: 0 });
-  }, [listKey]);
+  const rootRef = useScrollTopOn<HTMLElement>(listKey);
   const changeTab = (label: string) => {
     if (label !== tabLabel) markSeen();
     setTabLabel(label);

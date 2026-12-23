@@ -81,14 +81,6 @@ export const LockIcon = ({ className = "size-3.5" }: { className?: string }) => 
   </Doodle>
 );
 
-/** 상점 탭 */
-export const HangerIcon = ({ className }: { className?: string }) => (
-  <Doodle className={className}>
-    <path d="M20.4 13.4c0-2.2 1.6-3.8 3.6-3.8s3.6 1.6 3.6 3.6c0 2.4-3.6 3-3.6 5.6v1.4" />
-    <path d="M24 20.2 7.4 31.6c-1.6 1.2-.8 3.6 1.2 3.6h30.8c2 0 2.8-2.4 1.2-3.6Z" fill="#f7b2c4" />
-  </Doodle>
-);
-
 /** 간식 주기. 한 입 베어 문 초코칩 쿠키 */
 export const CookieIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
@@ -429,6 +421,19 @@ export const ShoesIcon = ({ className }: { className?: string }) => (
     <path d="M6.6 17.4c3-.7 6-.7 8.8 0l1.4 9c3.8 1.4 9.4 2 12.8 4.6 1.8 1.4 2.2 3.4 1.8 5.6H7.2c-1-6.4-1.1-12.8-.6-19.2Z" fill="#9ccf9a" />
     <path d="M7 35.8h24.6c.3 2.4-.7 4-2.6 4H9.4c-1.7 0-2.5-1.6-2.4-4Z" fill="#ffffff" />
     <path d="M12.6 22.2h3.2M13.4 26.6h3.6M18.6 30.4l2.4-2.6" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 집 꾸미기 분류: 지금. 창문과 화분이 있는 방 한 칸 */
+export const RoomIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M7.6 9.4c10.9-.7 21.9-.7 32.8 0 .7 9.8.7 19.4 0 29.2-10.9.7-21.9.7-32.8 0-.7-9.8-.7-19.4 0-29.2Z" fill="#fde4ea" />
+    <path d="M8.6 29h30.8v8.6c-10.2.6-20.6.6-30.8 0Z" fill="#ecd6bb" stroke="none" />
+    <path d="M7.4 28.8c11-.4 22.2-.4 33.2 0" strokeWidth={2.2} />
+    <path d="M13 14.4h11v9.4H13Z" fill="#cfe6f7" strokeWidth={2.2} />
+    <path d="M18.5 14.4v9.4" strokeWidth={1.8} />
+    <path d="M32.2 25.6c-.2-3.4-1.6-5.6-4-6.6M32.2 25.6c.2-4 1.6-6.4 4-7.4" stroke="#5f9a5c" />
+    <path d="M29 26h6.6l-1 6.2h-4.6Z" fill="#e8a27a" strokeWidth={2.2} />
   </Doodle>
 );
 

@@ -33,7 +33,7 @@ import { WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HangerIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon } from "./PetIcons";
 import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
@@ -733,13 +733,7 @@ const PetGame = ({
               />
             ) : mode === "home" ? (
               <section>
-                <HomeEditor home={room.draft} onChange={room.change} canUse={canWear} />
-                {pet.shop && (
-                  <button type="button" onClick={() => openShop({ label: "가구" })} className={cx("mt-3 flex items-center gap-1 text-[0.8rem] text-muted", TAP_AREA_Y)}>
-                    <HangerIcon className="size-4" />
-                    상점에서 사면 여기에 생겨요
-                  </button>
-                )}
+                <HomeEditor home={room.draft} onChange={room.change} canUse={canWear} openShop={pet.shop && openShop} />
                 <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
               </section>
             ) : (
