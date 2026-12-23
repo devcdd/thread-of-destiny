@@ -20,7 +20,7 @@ import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { AddFieldChips, FormCard, FormRow } from "@/shared/ui/form";
+import { AddFieldChips, FIELD, FormCard, FormRow } from "@/shared/ui/form";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PhotoField } from "@/shared/ui/PhotoField";
@@ -35,8 +35,6 @@ import { BucketMemoField } from "./BucketMemoField";
 const TITLE_MAX = 60;
 // 서버의 foodNameMaxRunes와 맞춘다.
 const FOOD_NAME_MAX = 30;
-
-const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
 
 /**
  * item이 null이면 새로 만들고, 있으면 고치거나 지운다. 먹기는 먹도감 음식과, 가기는 지도의 깃발과 이을 수 있다.
@@ -223,7 +221,7 @@ export const BucketEditor = ({
             onKeyDown={focusNextOnEnter}
             placeholder="예: 한강에서 라면 끓여 먹기"
             onChange={event => setTitle(event.target.value)}
-            className={FIELD}
+            className={cx(FIELD, "h-12")}
           />
           <span className="self-end text-[0.75rem] text-muted tabular-nums">
             {[...title].length}/{TITLE_MAX}
@@ -305,7 +303,7 @@ export const BucketEditor = ({
                   onKeyDown={focusNextOnEnter}
                   placeholder="음식 이름. 예: 소금빵"
                   onChange={event => setFoodName(event.target.value)}
-                  className={FIELD}
+                  className={cx(FIELD, "h-12")}
                 />
                 <span className={cx("text-[0.8rem] break-keep", knownFood ? "text-thread" : "text-muted")}>
                   {knownFood?.bucket

@@ -39,6 +39,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa, quotedJosa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
+import { removalText } from "@/shared/lib/removalText";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -46,6 +47,7 @@ import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
@@ -441,8 +443,6 @@ const PlayCard = ({
   );
 };
 
-const FIELD = "h-12 rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
-
 /** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
 const PlayEditor = ({
   item,
@@ -471,6 +471,8 @@ const PlayEditor = ({
   const [category, setCategory] = useState<TPlayCategory>(initial.category);
   const [title, setTitle] = useState(initial.title);
   const [memo, setMemo] = useState(initial.memo);
+  // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
+  const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
   const [status, setStatus] = useState<"wish" | "seen">(initial.status);
   const [seenOn, setSeenOn] = useState(initial.seenOn);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
@@ -478,6 +480,8 @@ const PlayEditor = ({
   const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
   const [movieQuery, setMovieQuery] = useState<string>();
   const [isPosterRemoved, setIsPosterRemoved] = useState(false);
+  // 포스터가 있으면 맨 위에 보여 준다. 창을 연 뒤에 포스터를 넣거나 빼도 자리가 옮겨 가지 않게 열 때 한 번만 정한다.
+  const [isPosterFirst] = useState(() => Boolean(item?.poster));
   // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 기록을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
   // 창을 연 때나 이 창에서 마지막으로 저장한 때. 목록을 다시 받아도 바꾸지 않아서, 상대가 고친 것을 모르고 덮어쓰면 서버가 막는다.
@@ -572,28 +576,77 @@ const PlayEditor = ({
     }
   };
 
-  const remove = async () => {
-    if (!item) return;
-    setError(undefined);
-    try {
-      await deleteMutation.mutateAsync(item.id);
-      toast("지웠어요");
-      onClose();
-    } catch (reason) {
-      haptic("error");
-      setError(errorText(reason));
-    }
+  const remove = async (id: string) => {
+    await deleteMutation.mutateAsync(id);
+    toast("지웠어요");
+    onClose();
   };
+
+  const posterField = (
+    <>
+      {posterUrl ? (
+        <div className="flex items-end gap-3">
+          <img src={posterUrl} alt="포스터" className="aspect-[2/3] w-28 rounded-xl bg-line object-cover" />
+          <div className="flex gap-1.5">
+            <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
+              {isConverting ? "바꾸는 중" : "바꾸기"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setPicked(undefined);
+                setTmdbPoster(undefined);
+                setIsPosterRemoved(true);
+              }}
+            >
+              빼기
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={isConverting}
+          onClick={() => fileRef.current?.click()}
+          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+        >
+          {isConverting ? (
+            "포스터 바꾸는 중"
+          ) : (
+            <>
+              <span aria-hidden className="text-[1.2rem] leading-none">
+                +
+              </span>
+              포스터 한 장
+            </>
+          )}
+        </button>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        hidden
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          void pickFile(file);
+        }}
+      />
+    </>
+  );
 
   return (
     <Modal label={item ? "놀도감 수정하기" : "놀도감에 추가"} title={item ? "놀도감 수정하기" : "놀도감에 추가"} isDirty={isDirty} onClose={onClose}>
       <form
-        className="flex flex-col gap-4"
+        className={FORM_STACK}
         onSubmit={event => {
           event.preventDefault();
           void save();
         }}
       >
+        {isPosterFirst && posterField}
+        {/* 카테고리에 따라 제목 옆의 찾기 버튼과 예시가 달라져서 먹도감과 달리 제목보다 먼저 고른다. */}
         <PlayCategorySelect
           value={category}
           onChange={next => {
@@ -601,27 +654,6 @@ const PlayEditor = ({
             setMovieQuery(undefined);
           }}
         />
-        <div className="flex flex-col gap-3">
-          <label className={cx("flex items-center gap-2 text-[0.9rem]", TAP_AREA_ROW)}>
-            <input
-              type="checkbox"
-              checked={isSeen}
-              onChange={event => {
-                haptic("selection");
-                setStatus(event.target.checked ? "seen" : "wish");
-              }}
-              className="size-4 accent-ink"
-            />
-            봤어요
-          </label>
-          {isSeen && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[0.9rem] font-bold">같이 본 날</span>
-              <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
-              {checkedBy && <span className="text-[0.8rem] break-keep text-muted">{checkedBy}</span>}
-            </label>
-          )}
-        </div>
         <div className="flex gap-1.5">
           <label className="flex min-w-0 flex-1 flex-col">
             <span className="sr-only">제목</span>
@@ -640,7 +672,7 @@ const PlayEditor = ({
                 event.preventDefault();
                 if (cleanPlayTitle(title) !== "") setMovieQuery(cleanPlayTitle(title));
               }}
-              className={FIELD}
+              className={cx(FIELD, "h-12 font-bold")}
             />
           </label>
           {isMovieSearchOn && (
@@ -652,91 +684,65 @@ const PlayEditor = ({
         {isMovieSearchOn && movieKind && movieQuery && (
           <MovieResults query={movieQuery} kind={movieKind} label={movieLabel} onPick={pickMovie} onClose={() => setMovieQuery(undefined)} />
         )}
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[0.9rem] font-bold">
-            한 줄 메모 <span className="font-normal text-muted">안 적어도 돼요</span>
-          </span>
+        <label className={cx("flex items-center gap-2 self-start text-[0.9rem]", TAP_AREA_ROW)}>
           <input
-            value={memo}
-            maxLength={MEMO_MAX}
-            enterKeyHint="next"
-            placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
-            onChange={event => setMemo(event.target.value)}
-            onKeyDown={focusNextOnEnter}
-            className={FIELD}
+            type="checkbox"
+            checked={isSeen}
+            onChange={event => {
+              haptic("selection");
+              setStatus(event.target.checked ? "seen" : "wish");
+            }}
+            className="size-4 accent-ink"
           />
+          봤어요
         </label>
-        {posterUrl ? (
-          <div className="flex items-end gap-3">
-            <img src={posterUrl} alt="포스터" className="aspect-[2/3] w-28 rounded-xl bg-line object-cover" />
-            <div className="flex gap-1.5">
-              <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
-                {isConverting ? "바꾸는 중" : "바꾸기"}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setPicked(undefined);
-                  setTmdbPoster(undefined);
-                  setIsPosterRemoved(true);
-                }}
-              >
-                빼기
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={isConverting}
-            onClick={() => fileRef.current?.click()}
-            className="flex h-20 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-          >
-            {isConverting ? (
-              "포스터 바꾸는 중"
-            ) : (
-              <>
-                <span className="text-[1.2rem] leading-none">+</span>
-                포스터 한 장
-              </>
-            )}
-          </button>
+        {isSeen && (
+          <FormCard>
+            <FormRow label="같이 본 날" note={checkedBy}>
+              <DateInput isPill value={seenOn} max={today} aria-label="같이 본 날" onChange={event => setSeenOn(event.target.value)} />
+            </FormRow>
+          </FormCard>
         )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept={PHOTO_ACCEPT}
-          hidden
-          onChange={event => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            void pickFile(file);
-          }}
-        />
+        {!isPosterFirst && posterField}
+        {isMemoOpen ? (
+          <FormField label="한 줄 메모">
+            <input
+              autoFocus={initial.memo === ""}
+              value={memo}
+              maxLength={MEMO_MAX}
+              enterKeyHint="next"
+              aria-label="한 줄 메모"
+              placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
+              onChange={event => setMemo(event.target.value)}
+              onKeyDown={focusNextOnEnter}
+              className={cx(FIELD, "h-12")}
+            />
+          </FormField>
+        ) : (
+          <AddFieldChips fields={[{ id: "memo", label: "한 줄 메모" }]} onAdd={() => setIsMemoOpen(true)} />
+        )}
         {isChangedByOther ? <ChangedNote what="이 기록을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
-        {isConfirming && item ? (
-          <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto text-[0.9rem] break-keep">놀도감에서 지울까요?</span>
-            <Button variant="ghost" onClick={() => setIsConfirming(false)}>
-              취소
+        <div className="flex items-center justify-end gap-1">
+          {item && (
+            <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
+              지우기
             </Button>
-            <Button variant="primary" disabled={isBusy} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40" onClick={() => void remove()}>
-              {isBusy ? "지우는 중" : "지우기"}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-end gap-1">
-            {item && (
-              <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
-                지우기
-              </Button>
-            )}
-            <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
-            </Button>
-          </div>
-        )}
+          )}
+          <Button type="submit" variant="primary" disabled={!canSave}>
+            {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
+          </Button>
+        </div>
       </form>
+      {isConfirming && item && (
+        <ConfirmDialog
+          title="이 기록을 놀도감에서 지울까요?"
+          description={removalText([item.seenOn !== null && "본 날", item.poster !== null && "포스터", item.memo !== "" && "메모"])}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => remove(item.id)}
+          onClose={() => setIsConfirming(false)}
+        />
+      )}
     </Modal>
   );
 };
