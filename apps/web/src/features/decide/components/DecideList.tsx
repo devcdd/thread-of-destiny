@@ -42,8 +42,8 @@ const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestio
         {q.pokedAt && !q.laterAt && <span className="shrink-0 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] text-thread">콕! 찔렸어요</span>}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem]">
-        <QuestionTags kind={q.kind} mode={q.mode} />
         <span className={status.tone}>{status.text}</span>
+        <QuestionTags kind={q.kind} mode={q.mode} />
         {q.messageCount > 0 && <span className="text-muted">대화 {q.messageCount}</span>}
         {(q.unreadCount ?? 0) > 0 && <span className="font-bold text-thread">새 대화 {q.unreadCount}</span>}
         <PersonDots
