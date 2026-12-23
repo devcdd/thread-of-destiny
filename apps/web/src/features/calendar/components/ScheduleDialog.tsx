@@ -705,12 +705,15 @@ const EditScheduleForm = ({ schedule: opened, ...props }: { schedule: ISchedule 
 const ScheduleView = ({
   schedule,
   author,
+  ownerName,
   togetherColor,
   onEdit,
   onClose,
 }: {
   schedule: ISchedule;
   author: { name: string; color: string };
+  /** 상대의 일정이면 상대 이름. 내 일정이나 함께하는 일정이면 비운다 */
+  ownerName?: string;
   /** 함께하는 일정의 글자색. 두 사람 색을 이은 그라디언트다 */
   togetherColor: string;
   onEdit: () => void;
@@ -834,7 +837,9 @@ const ScheduleView = ({
       {isConfirming ? (
         <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-2">
           <p className={cx("mr-auto text-[0.9rem] break-keep", schedule.repeat && "w-full")}>
-            {schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"}
+            {!ownerName
+              ? schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"
+              : schedule.repeat ? `${ownerName}님의 반복하는 일정이에요. 모든 회차를 지울까요?` : `${ownerName}님의 일정을 지울까요?`}
             {schedule.repeat && schedule.repeat.startsOn < today && (
               <span className="mt-0.5 block text-[0.8rem] text-muted">
                 지난 회차까지 모두 사라져요.
@@ -939,6 +944,7 @@ export const ScheduleDialog = ({
           <ScheduleView
             schedule={schedule}
             author={authorOf(schedule.authorId)}
+            ownerName={schedule.together || schedule.authorId === viewerId ? undefined : authorOf(schedule.authorId).name}
             togetherColor={togetherColor}
             onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}
             onClose={onClose}
