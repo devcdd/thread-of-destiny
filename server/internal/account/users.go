@@ -324,9 +324,10 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	if files.photoIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return files, err
 	}
-	// 먹도감과 놀도감은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
+	// 먹도감과 놀도감, 버킷리스트는 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
 	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null
-		union all select photo_id::text from play_items where couple_id = $1 and photo_id is not null`, coupleID)
+		union all select photo_id::text from play_items where couple_id = $1 and photo_id is not null
+		union all select photo_id::text from bucket_items where couple_id = $1 and photo_id is not null`, coupleID)
 	if err != nil {
 		return files, err
 	}

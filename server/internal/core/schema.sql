@@ -862,6 +862,13 @@ alter table bucket_items add column if not exists updated_at timestamptz not nul
 alter table play_items add column if not exists seen_by uuid references users(id) on delete set null;
 alter table play_items add column if not exists seen_checked_at timestamptz;
 
+-- 버킷리스트에 남기는 한 줄 메모와 사진 한 장. 사진 파일은 먹도감 사진과 같은 폴더에 둔다.
+alter table bucket_items add column if not exists memo text not null default '';
+alter table bucket_items add column if not exists photo_id uuid;
+alter table bucket_items add column if not exists photo_width int;
+alter table bucket_items add column if not exists photo_height int;
+alter table bucket_items add column if not exists photo_bytes int;
+
 -- 음식을 같이 먹은 날을 하루에 하나씩 쌓는다. checked_by와 checked_at은 그 날을 누가 언제 적었는지다.
 -- food_items.eaten_on은 이 가운데 가장 최근 날로 늘 맞춰 둔다. 위젯과 지도는 그 칸만 읽는다.
 create table if not exists food_eaten_days (

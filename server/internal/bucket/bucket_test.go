@@ -1,11 +1,15 @@
 package bucket
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -501,6 +505,118 @@ func TestBucketUpdateConflict(t *testing.T) {
 	}
 	if code, saved := update("한라산 백록담", checked.UpdatedAt); code != http.StatusOK || saved.Title != "한라산 백록담" || saved.DoneAt == nil {
 		t.Fatalf("그사이 바뀌지 않았으면 저장돼야 한다: %d %+v", code, saved.bucketItem)
+	}
+}
+
+func TestBucketDoneDayAndMemo(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	today := core.FormatDay(core.DayOf(a.Now()))
+	dayOf := func(item bucketSaved) string {
+		t.Helper()
+		if item.DoneAt == nil {
+			return ""
+		}
+		return core.FormatDay(core.DayOf(*item.DoneAt))
+	}
+
+	_, item := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"한라산 오르기","categories":["do"],"memo":" 영실  코스로\n"}`)
+	if item.Memo != "영실 코스로" {
+		t.Fatalf("메모를 한 줄로 다듬어야 한다: %q", item.Memo)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPut, item.ID, `{"title":"한라산 오르기","categories":["do"],"memo":"`+strings.Repeat("가", bucketMemoMaxRunes+1)+`"}`); code != http.StatusBadRequest {
+		t.Fatalf("너무 긴 메모는 막아야 한다: %d", code)
+	}
+	if _, wish := bucketRequest(t, a, me, http.MethodPut, item.ID, `{"title":"한라산 오르기","categories":["do"],"doneOn":"2026-05-06"}`); wish.DoneAt != nil || wish.Memo != "영실 코스로" {
+		t.Fatalf("안 이룬 것은 고쳐도 이룬 것이 되지 않고, 메모를 안 보내면 그대로 둬야 한다: %+v", wish.bucketItem)
+	}
+
+	_, done := bucketRequest(t, a, partner, http.MethodPatch, item.ID, `{"done":true,"doneOn":"2026-05-06","memo":"구름 위를 걸음"}`)
+	if dayOf(done) != "2026-05-06" || *done.DoneBy != partner.ID || done.Memo != "구름 위를 걸음" {
+		t.Fatalf("고른 날과 메모를 적어야 한다: %+v", done.bucketItem)
+	}
+	_, moved := bucketRequest(t, a, me, http.MethodPut, item.ID, `{"title":"한라산 오르기","categories":["do"],"doneOn":"2026-05-07"}`)
+	if dayOf(moved) != "2026-05-07" || *moved.DoneBy != partner.ID || moved.Memo != "구름 위를 걸음" {
+		t.Fatalf("이룬 날을 고쳐도 체크한 사람은 그대로여야 한다: %+v", moved.bucketItem)
+	}
+	_, undone := bucketRequest(t, a, partner, http.MethodPatch, item.ID, fmt.Sprintf(`{"done":false,"doneAt":%q,"memo":"영실 코스로"}`, moved.DoneAt.Format(time.RFC3339Nano)))
+	if undone.DoneAt != nil || undone.Memo != "영실 코스로" {
+		t.Fatalf("체크하면서 적은 메모도 같이 되돌릴 수 있어야 한다: %+v", undone.bucketItem)
+	}
+
+	_, now := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":true,"doneOn":"`+today+`"}`)
+	if now.DoneAt == nil || a.Now().Sub(*now.DoneAt).Abs() > time.Minute || now.Memo != "영실 코스로" {
+		t.Fatalf("오늘 이뤘으면 지금으로 적어야 한다: %+v", now.bucketItem)
+	}
+	if _, same := bucketRequest(t, a, me, http.MethodPut, item.ID, `{"title":"한라산 오르기","categories":["do"],"doneOn":"`+today+`"}`); !same.DoneAt.Equal(*now.DoneAt) {
+		t.Fatalf("이룬 날이 그대로면 이룬 때를 바꾸지 않아야 한다: %v %v", same.DoneAt, now.DoneAt)
+	}
+	for method, body := range map[string]string{
+		http.MethodPatch: `{"done":true,"doneOn":"2999-01-01"}`,
+		http.MethodPut:   `{"title":"한라산 오르기","categories":["do"],"doneOn":"2999-01-01"}`,
+	} {
+		if code, _ := bucketRequest(t, a, me, method, item.ID, body); code != http.StatusBadRequest {
+			t.Fatalf("앞날은 이룬 날로 적지 못해야 한다: %s %d", method, code)
+		}
+	}
+}
+
+func TestBucketPhoto(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	_, item := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"한라산 오르기","categories":["do"]}`)
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 20, 30)), nil); err != nil {
+		t.Fatal(err)
+	}
+	send := func(h httpx.Handler, u core.User, method string) (int, bucketItem) {
+		t.Helper()
+		r := httptest.NewRequest(method, "/", bytes.NewReader(jpg.Bytes()))
+		r.SetPathValue("id", item.ID)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u)))
+		var got bucketItem
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec.Code, got
+	}
+	files := func() []string {
+		t.Helper()
+		entries, err := os.ReadDir(a.Cfg.PhotoDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+
+	code, first := send(a.HandlePutBucketPhoto, me, http.MethodPost)
+	if code != http.StatusOK || first.Photo == nil || first.Photo.Width != 20 || first.Photo.Height != 30 || !first.UpdatedAt.After(item.UpdatedAt) {
+		t.Fatalf("사진을 올려야 한다: %d %+v", code, first)
+	}
+	_, second := send(a.HandlePutBucketPhoto, partner, http.MethodPost)
+	if want := []string{second.Photo.ID + ".jpg", second.Photo.ID + "_thumb.jpg"}; second.Photo.ID == first.Photo.ID || !slices.Equal(files(), want) {
+		t.Fatalf("바꾸면 앞 사진 파일은 지워야 한다: %v, want %v", files(), want)
+	}
+	for method, h := range map[string]httpx.Handler{http.MethodPost: a.HandlePutBucketPhoto, http.MethodDelete: a.HandleDeleteBucketPhoto} {
+		if code, _ := send(h, stranger, method); code != http.StatusNotFound || len(files()) != 2 {
+			t.Fatalf("다른 커플의 사진은 건드리지 못해야 한다: %s %d %v", method, code, files())
+		}
+	}
+	if code, removed := send(a.HandleDeleteBucketPhoto, me, http.MethodDelete); code != http.StatusOK || removed.Photo != nil || len(files()) != 0 {
+		t.Fatalf("사진을 지우면 파일도 지워야 한다: %d %+v %v", code, removed.Photo, files())
+	}
+
+	send(a.HandlePutBucketPhoto, me, http.MethodPost)
+	if code, _ := bucketRequest(t, a, me, http.MethodDelete, item.ID, ""); code != http.StatusNoContent || len(files()) != 0 {
+		t.Fatalf("버킷리스트를 지우면 사진 파일도 지워야 한다: %d %v", code, files())
 	}
 }
 
