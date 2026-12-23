@@ -274,8 +274,10 @@ type mapState struct {
 	MeetPauseSeconds int `json:"meetPauseSeconds"`
 	// 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 데 걸리는 시간.
 	MeetBoostSeconds int `json:"meetBoostSeconds"`
-	// 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서다.
+	// 두 사람이 꽂은 깃발. 꽂은 순서이고, 뽑아 둔 것(hidden)도 들어 있다.
 	Flags []MapFlag `json:"flags"`
+	// 보는 사람이 깃발을 새로 꽂을 때 따지는 두 사람의 깃발 수 한도. 한도가 없으면 0이다.
+	FlagsMax int `json:"flagsMax"`
 	// 색을 따로 고르지 않은 깃발을 칠할 규칙별 색
 	FlagColors flagColors `json:"flagColors"`
 	// 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다.
@@ -302,7 +304,7 @@ func rewardedTravelersToday(ctx context.Context, q core.RowsQueryer, userID stri
 func (a *Service) MapStateOf(ctx context.Context, q core.Reader, u core.User) (mapState, error) {
 	now := a.Now()
 	state := mapState{Now: now, Trips: []mapTrip{}, Rewards: []mapReward{}, MeetPoints: meetPoints, MeetRewardsPerDay: meetRewardsPerDay,
-		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(MeetBoost / time.Second), Flags: []MapFlag{}}
+		MeetPauseSeconds: int(meetPause / time.Second), MeetBoostSeconds: int(MeetBoost / time.Second), Flags: []MapFlag{}, FlagsMax: FlagsLimit(u)}
 	done, err := rewardedTravelersToday(ctx, q, u.ID, core.DayOf(now))
 	if err != nil {
 		return state, err

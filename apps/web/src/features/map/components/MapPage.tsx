@@ -859,6 +859,8 @@ export const MapPage = ({
   const trips = mapState?.trips ?? [];
   // 뽑아서 숨긴 깃발과 음식, 일정은 지도에 띄우지 않는다. 검색이나 길게 누르기로 그 자리를 고르면 점선 깃발로만 보여 준다.
   const flags = useMemo(() => shownFlags(mapState?.flags), [mapState?.flags]);
+  const flagsMax = mapState?.flagsMax ?? 0;
+  const isFlagsFull = flagsMax > 0 && flags.length >= flagsMax;
   // 지도에 남길 깃발 표시와 먹도감 음식. 비었으면 모두 보여 준다.
   const [flagFilter, setFlagFilter] = useFlagFilter();
   const [foodFilter, setFoodFilter] = useFoodFilter();
@@ -1940,6 +1942,7 @@ export const MapPage = ({
             autoColor={autoColorOf(selectedPlace)}
             today={me.today}
             partnerName={partnerName}
+            fullFlags={isFlagsFull ? flagsMax : undefined}
             onColor={recolor}
             onRename={rename}
             onMemo={rememo}
@@ -2214,6 +2217,7 @@ export const MapPage = ({
           picked={searchPicked}
           places={places}
           pulledPlaces={pulledPlaces}
+          fullFlags={isFlagsFull ? flagsMax : undefined}
           colorOf={placeColor}
           autoColorOf={autoColorOf}
           onPlant={plant}

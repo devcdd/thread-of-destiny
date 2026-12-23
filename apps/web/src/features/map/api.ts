@@ -53,8 +53,10 @@ export interface IMapState {
   meetPauseSeconds?: number;
   /** 다시 갈 때 머문 시간만큼 밀린 길을 부스터로 따라잡는 시간(초). 예전 서버는 보내지 않는다 */
   meetBoostSeconds?: number;
-  /** 두 사람이 지도에 꽂아 둔 깃발. 꽂은 순서이고 예전 서버는 보내지 않는다 */
+  /** 두 사람이 꽂은 깃발. 꽂은 순서이고 뽑아 둔 것(hidden)도 들어 있다. 예전 서버는 보내지 않는다 */
   flags?: IMapFlag[];
+  /** 내가 깃발을 새로 꽂을 때 따지는 두 사람의 깃발 수 한도. 한도가 없으면 0이고 예전 서버는 보내지 않는다 */
+  flagsMax?: number;
   /** 색을 따로 고르지 않은 깃발을 칠할 규칙별 색. 고르지 않은 규칙은 빈 문자열이고 예전 서버는 보내지 않는다 */
   flagColors?: IFlagColors;
   /** 상대가 위치 공유를 켜 둔 동안의 기기 위치. 공유하지 않으면 null이다. 켠 동안에는 변경 스트림으로 바로 바뀐다(changes.ts) */

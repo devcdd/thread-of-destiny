@@ -315,6 +315,9 @@ const hasLinkedPlaces = (place: IMapPlace) => place.foods.length > 0 || place.sc
 const linkedKinds = (place: IMapPlace) =>
   [place.foods.length > 0 && "먹도감", place.schedules.length > 0 && "일정", place.buckets.length > 0 && "버킷리스트"].filter(Boolean).join(", ");
 
+/** 깃발이 한도까지 꽂혀서 새로 꽂지 못할 때의 안내 */
+const fullFlagsText = (count: number) => `깃발이 ${count}개 다 꽂혀 있어요. 안 쓰는 깃발을 뽑아 주세요.`;
+
 // 작은 카드와 깃발 색 팝오버, 고치기 팝업이 같이 쓰는 저장 흐름. 실패하면 이유를 남긴다.
 const useSaving = () => {
   const [isBusy, setIsBusy] = useState(false);
@@ -343,6 +346,8 @@ interface IPlaceCardProps {
   autoColor: string;
   today: string;
   partnerName: string;
+  /** 깃발이 한도까지 꽂혀 있으면 그 수. 이 자리에 깃발이 없으면 이름이나 메모를 남길 수 없다 */
+  fullFlags?: number;
   /** 아래 넷은 실패하면 던져서 카드가 이유를 보여 주게 한다. color가 빈 문자열이면 깃발 색 규칙을 따른다 */
   onColor: (place: IMapPlace, color: string) => Promise<void>;
   onRename: (place: IMapPlace, name: string) => Promise<void>;
@@ -486,7 +491,7 @@ const FlagMarkButtons = ({
 );
 
 /** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
-const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
+const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
   const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
@@ -521,6 +526,8 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onR
       setDraftMemo(undefined);
     });
   };
+  // 깃발이 없는 자리에 이름이나 메모를 남기면 깃발이 저절로 꽂혀서, 깃발이 꽉 찼으면 남기지 못한다.
+  const lockedHint = !flag && fullFlags !== undefined ? `${fullFlagsText(fullFlags)} 그래야 여기에 이름이나 메모, 표시를 남길 수 있어요.` : undefined;
   // 이미 추가한 음식은 카드에서 열어 고치면 돼서, 같은 자리에 먹도감을 또 만들지 않는다.
   const canAddFood = place.foods.length === 0;
   const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
@@ -535,7 +542,9 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onR
         <div className="flex items-start gap-2.5">
           <PlaceBadge place={place} color={color} />
           <span className="min-w-0 flex-1 pt-0.5 leading-tight">
-            {draftName === undefined ? (
+            {lockedHint ? (
+              <span className="block truncate font-bold">{name}</span>
+            ) : draftName === undefined ? (
               <button
                 type="button"
                 aria-label={`${name} 이름 수정하기`}
@@ -577,7 +586,9 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onR
             {address && address !== name && <span className="mt-0.5 block truncate text-[0.8rem] text-muted select-text">{address}</span>}
           </span>
         </div>
-        {draftMemo === undefined ? (
+        {lockedHint ? (
+          <p className="mt-2.5 rounded-xl border border-dashed border-line px-3 py-2 text-[0.85rem] leading-snug break-keep text-muted">{lockedHint}</p>
+        ) : draftMemo === undefined ? (
           <button
             type="button"
             aria-label={memo ? "메모 수정하기" : "메모 남기기"}
@@ -625,23 +636,27 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onR
           </form>
         )}
         {linkedGroups.length > 0 && <LinkedGroups groups={linkedGroups} />}
-        <FlagMarkButtons
-          marks={shownMarks}
-          disabled={isBusy}
-          // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
-          lockedMark={autoVisited !== undefined ? "visited" : undefined}
-          onToggle={toggleMark}
-          className="mt-2.5"
-        />
-        {autoVisited && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">{AUTO_VISITED_HINTS[autoVisited]}</p>}
-        {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
-        <FlagSwatches value={flag?.color ?? ""} auto={{ hex: autoColor, label: "자동" }} disabled={isBusy} onPick={next => void run(() => onColor(place, next))} className="mt-2" />
+        {!lockedHint && (
+          <>
+            <FlagMarkButtons
+              marks={shownMarks}
+              disabled={isBusy}
+              // 먹은 음식이나 체크한 버킷리스트 때문에 켜진 갔던 곳은 여기서 끌 수 없어서 아래에 까닭을 적는다.
+              lockedMark={autoVisited !== undefined ? "visited" : undefined}
+              onToggle={toggleMark}
+              className="mt-2.5"
+            />
+            {autoVisited && <p className="mt-1.5 text-[0.8rem] break-keep text-muted">{AUTO_VISITED_HINTS[autoVisited]}</p>}
+            {/* 카드의 깃발을 눌러야 나오는 색 고르기를 모르고 지나치지 않게 여기에도 둔다. */}
+            <FlagSwatches value={flag?.color ?? ""} auto={{ hex: autoColor, label: "자동" }} disabled={isBusy} onPick={next => void run(() => onColor(place, next))} className="mt-2" />
+          </>
+        )}
         {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex items-center gap-1.5">
           <Button size="sm" aria-label={canAddFood ? "이 자리의 음식을 먹도감에 추가하기" : "이미 먹도감에 추가한 자리예요"} disabled={isBusy || !canAddFood} onClick={() => onAddFood(place)} className="disabled:opacity-50">
             + 먹도감
           </Button>
-          <Button size="sm" aria-label="이 자리를 버킷리스트에 담기" disabled={isBusy} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
+          <Button size="sm" aria-label="이 자리를 버킷리스트에 담기" disabled={isBusy || lockedHint !== undefined} onClick={() => onAddBucket(place)} className="disabled:opacity-50">
             + 버킷리스트
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
@@ -681,6 +696,8 @@ interface IPlaceDialogProps {
   places: IMapPlace[];
   /** 지도에서 뽑아 둔 것만 있는 자리 */
   pulledPlaces: IMapPlace[];
+  /** 깃발이 한도까지 꽂혀 있으면 그 수 */
+  fullFlags?: number;
   colorOf: (place: IMapPlace) => string;
   /** 색을 따로 고르지 않은 자리에 깃발 색 규칙대로 칠할 색 */
   autoColorOf: (place: IMapPlace) => string;
@@ -709,7 +726,7 @@ interface IPlaceDialogProps {
  * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다.
  * 이미 등록한 곳이면 그 자리로 가는 줄을, 뽑아 둔 곳이면 다시 꽂는 줄을 위에 둔다
  */
-export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onDeletePulled, partnerName, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
+export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onDeletePulled, partnerName, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
@@ -826,6 +843,8 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlan
     else onAddBucket(flagged ? placeOf(flagged) : picked, Boolean(here?.foods.length));
   };
   const pulledFlag = pulled?.flag;
+  // 버킷리스트의 갈 곳도 깃발로 꽂아서, 이름과 메모를 다 적은 뒤에야 못 꽂는 것을 알게 되지 않도록 미리 막는다.
+  const fullHint = !here?.flag && fullFlags !== undefined ? fullFlagsText(fullFlags) : undefined;
   return (
     <>
       <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
@@ -867,21 +886,32 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlan
         )}
         {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex flex-col gap-1">
-          {choices.map(({ kind, label, hint, Icon }) => (
-            <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">
-              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
-                <Icon className="size-7" />
-              </span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block font-bold">{label}</span>
-                <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{hint}</span>
-              </span>
-              <span className="shrink-0 text-muted">
-                <ChevronIcon direction="right" />
-              </span>
-            </button>
-          ))}
+          {choices.map(({ kind, label, hint, Icon }) => {
+            const blockedHint = kind === "food" ? undefined : fullHint;
+            return (
+              <button
+                key={kind}
+                type="button"
+                disabled={blockedHint !== undefined}
+                onClick={() => choose(kind)}
+                className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left enabled:active:bg-paper"
+              >
+                {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+                <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]", blockedHint && "opacity-50")}>
+                  <Icon className="size-7" />
+                </span>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className={cx("block font-bold", blockedHint && "text-muted")}>{label}</span>
+                  <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{blockedHint ?? hint}</span>
+                </span>
+                {!blockedHint && (
+                  <span className="shrink-0 text-muted">
+                    <ChevronIcon direction="right" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
         {onSearchAgain && (
           <div className="mt-4 flex justify-end">
