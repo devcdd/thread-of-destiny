@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { useRoute } from "@/app/router";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
-import { cx } from "./ui";
+import { cx, useIsOverlayOpen } from "./ui";
 
 // 긴 안내도 끝까지 읽을 수 있게 글자 수만큼 오래 띄운다.
 const showMsOf = (message: string) => Math.min(6000, 1600 + message.length * 70);
@@ -60,8 +60,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   }, []);
   const context = useMemo(() => ({ show, queue }), [show, queue]);
   useEffect(() => () => clearTimeout(timerRef.current), []);
+  const screen = useRoute().name;
   // 대화 화면은 아래에 입력 막대가 있어서 그 위로 올린다.
-  const isChat = useRoute().name === "question-chat";
+  const isChat = screen === "question-chat";
+  const isCovered = useIsOverlayOpen();
+  // 연인 키우기는 돌보기 버튼이 화면 아래 끝까지 있어서 위쪽 나가기 버튼 줄 바로 아래에 띄운다. 창이 열려 있으면 그 자리에 창 제목이 있어서 아래에 띄운다.
+  const isAtTop = screen === "pet" && !isCovered;
   const isProblem = toast?.feel === "error" || toast?.feel === "warning";
   const press = () => {
     hideRef.current();
@@ -90,14 +94,16 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           "pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 transition-all duration-200 select-none",
           // 웹과 Android 앱은 하단 앱바 위에 띄운다. 키보드가 올라오면 --kb만큼 더 올린다.
           // iOS 앱은 safe-area-inset-bottom이 탭바 높이까지 담고 있어서, 그대로 두면 탭바 윗변에 붙어 겹쳐 보인다.
-          HAS_NATIVE_TAB_BAR
-            ? isChat
-              ? "bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+var(--kb,0px)+4.5rem)]"
-              : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
-            : isChat
-              ? "bottom-[calc(max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))+5rem)]"
-              : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
-          isVisible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+          isAtTop
+            ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
+            : HAS_NATIVE_TAB_BAR
+              ? isChat
+                ? "bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+var(--kb,0px)+4.5rem)]"
+                : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
+              : isChat
+                ? "bottom-[calc(max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))+5rem)]"
+                : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
+          isVisible ? "translate-y-0 opacity-100" : cx("opacity-0", isAtTop ? "-translate-y-2" : "translate-y-2"),
         )}
       >
         {toast &&
