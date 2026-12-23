@@ -126,7 +126,7 @@ export const GiftShopPage = ({
           </p>
           <button
             type="button"
-            onClick={() => navigate("/gifts/pet")}
+            onClick={() => navigate("/gifts/pet?tab=shop")}
             className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/30 active:opacity-60"
           >
             <span className="min-w-0 flex-1">

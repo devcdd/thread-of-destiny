@@ -82,7 +82,7 @@ const MODES: {
   { mode: "shop", label: "상점", icon: ShopIcon },
 ];
 
-const modeOfTab = (tab: TPetTab | undefined): TMode => (tab === "look" ? "dress" : tab === "home" ? "home" : "care");
+const modeOfTab = (tab: TPetTab | undefined): TMode => (tab === "look" ? "dress" : (tab ?? "care"));
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
@@ -394,7 +394,7 @@ const PetGame = ({
   /** 내 실타래 수 */
   points: number;
   onOpenLevel: () => void;
-  /** 주소의 ?tab=. 받은 선물을 꾸미러 갈 때 그 꾸미기 탭을 바로 펼친다 */
+  /** 주소의 ?tab=. 받은 선물을 꾸미러 가거나 상점으로 바로 올 때 그 탭을 펼친다 */
   startTab?: TPetTab;
   /** 주소의 ?item=. 꾸미러 온 받은 선물의 상품 id다 */
   startItems?: string[];
@@ -433,7 +433,7 @@ const PetGame = ({
           : undefined;
   useEffect(() => onDraftChange(draftKind), [draftKind]);
   useEffect(() => () => onDraftChange(undefined), []);
-  // 이 화면에 있는 동안 선물 팝업에서 꾸미러 가기를 누르면 주소의 탭만 바뀐다.
+  // 이 화면에 있는 동안 선물 팝업의 꾸미러 가기나 실타래 창의 연인 키우기 상점을 누르면 주소의 탭만 바뀐다.
   const [shownTab, setShownTab] = useState(startTab);
   const [gifted, setGifted] = useState(startItems);
   if (startTab !== shownTab) {
@@ -444,6 +444,7 @@ const PetGame = ({
       look.reset(saved);
       room.reset(savedHome);
       setPicks([]);
+      setShopStart(undefined);
     }
   }
 

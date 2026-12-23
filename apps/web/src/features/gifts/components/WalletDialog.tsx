@@ -68,7 +68,7 @@ export const WalletDialog = ({
           onClick={goTo("/gifts/shop")}
         />
         <PlaceRow title="이용권" caption="지난 날짜에 쓰거나 슈퍼 찌르기를 더 해요" onClick={goTo("/gifts/shop?view=pass")} />
-        <PlaceRow title="연인 키우기 상점" caption="캐릭터의 옷과 방 물건을 사거나 선물해요" onClick={goTo("/gifts/pet")} />
+        <PlaceRow title="연인 키우기 상점" caption="캐릭터의 옷과 방 물건을 사거나 선물해요" onClick={goTo("/gifts/pet?tab=shop")} />
       </Group>
       <PointHistory />
     </Modal>
