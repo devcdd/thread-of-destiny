@@ -235,6 +235,8 @@ func TestWidgetSummary(t *testing.T) {
 		*me.CoupleID, partner.ID, core.DayOf(a.Now()).AddDate(0, 0, 1))
 	exec(`insert into food_items (couple_id, author_id, name, eaten_on, created_at) values ($1, $2, '떡볶이', current_date, now() - interval '2 hours'),
 		($1, $2, '마라탕', null, now() - interval '1 hour')`, *me.CoupleID, me.ID)
+	exec(`insert into food_categories (couple_id, name) values ($1, '야식')`, *me.CoupleID)
+	exec(`update food_items set categories = '{chinese}', custom_categories = array(select id from food_categories) where name = '마라탕'`)
 	exec(`insert into poke_totals (user_id, couple_id, total) values ($1, $2, 12)`, me.ID, *me.CoupleID)
 	exec(`insert into map_trips (couple_id, user_id, traveler, from_lat, from_lng, to_lat, to_lng, distance_km, started_at, arrives_at)
 		values ($1, $2, 'rabbit', 37.5665, 126.978, 35.1796, 129.0756, 325, now() - interval '1 hour', now() + interval '1 hour')`, *me.CoupleID, me.ID)
@@ -273,6 +275,11 @@ func TestWidgetSummary(t *testing.T) {
 	}
 	if res.Foods.Today == nil || res.Foods.Today.Name != "마라탕" || res.Foods.Today.No != 2 || res.Foods.Todo != 1 || res.Foods.Done != 1 {
 		t.Errorf("먹도감: %+v %+v", res.Foods, res.Foods.Today)
+	} else if got := res.Foods.Today.Categories; len(got) != 2 || got[0] != "chinese" || res.Texts["food.category."+got[1]] != "야식" {
+		t.Errorf("직접 추가한 카테고리는 이름을 같이 보내야 합니다: %v %+v", got, res.Texts)
+	}
+	if len(widgetTexts) != 1 {
+		t.Errorf("widgetTexts에 한 커플의 카테고리 이름이 남았습니다: %+v", widgetTexts)
 	}
 	if res.Texts["write.go"] != "쓰러 가 볼까요" || res.Links["write.todo"] != "/?side=mine" || res.RefreshSeconds != widgetRefreshSeconds {
 		t.Errorf("바꿔 쓸 문구와 주소: %+v %+v %d", res.Texts, res.Links, res.RefreshSeconds)

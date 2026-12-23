@@ -1,5 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFood, deleteFood, deleteFoodPhoto, setFoodEaten, showFoodOnMap, updateFood, uploadFoodPhoto, type IFoodInput, type IFoodItem } from "./api";
+import {
+  createFood,
+  createFoodCategory,
+  deleteFood,
+  deleteFoodCategory,
+  deleteFoodPhoto,
+  renameFoodCategory,
+  setFoodEaten,
+  showFoodOnMap,
+  updateFood,
+  uploadFoodPhoto,
+  type IFoodInput,
+  type IFoodList,
+} from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 // 버킷리스트 줄이 이은 음식의 이름과 먹었는지를 보여 줘서 버킷리스트도 같이 다시 받는다. 지도는 먹도감 목록을 그대로 읽는다.
@@ -32,9 +45,9 @@ export const useSetFoodEatenMutation = () => {
       setFoodEaten(id, eatenOn !== null, isRestore && eatenOn !== null ? eatenOn : undefined),
     onMutate: async ({ id, eatenOn }) => {
       await client.cancelQueries({ queryKey: queryKeys.foods });
-      const before = client.getQueryData<{ items: IFoodItem[] }>(queryKeys.foods);
-      client.setQueryData<{ items: IFoodItem[] }>(queryKeys.foods, data =>
-        data && { items: data.items.map(item => (item.id === id ? { ...item, eatenOn } : item)) },
+      const before = client.getQueryData<IFoodList>(queryKeys.foods);
+      client.setQueryData<IFoodList>(queryKeys.foods, data =>
+        data && { ...data, items: data.items.map(item => (item.id === id ? { ...item, eatenOn } : item)) },
       );
       return { before };
     },
@@ -55,7 +68,7 @@ export const useUploadFoodPhotoMutation = () => {
     mutationFn: ({ id, file }: { id: string; file: File }) => uploadFoodPhoto(id, file),
     // 사진을 크게 보던 창이 다시 받기를 기다리지 않고 새 사진을 보여 주게 목록에 바로 넣는다.
     onSuccess: saved =>
-      client.setQueryData<{ items: IFoodItem[] }>(queryKeys.foods, data => data && { items: data.items.map(item => (item.id === saved.id ? saved : item)) }),
+      client.setQueryData<IFoodList>(queryKeys.foods, data => data && { ...data, items: data.items.map(item => (item.id === saved.id ? saved : item)) }),
     onSettled: refresh,
   });
 };
@@ -68,4 +81,24 @@ export const useDeleteFoodPhotoMutation = () => {
 export const useShowFoodOnMapMutation = () => {
   const refresh = useRefreshFoods();
   return useMutation({ mutationFn: showFoodOnMap, onSettled: refresh });
+};
+
+// 목록을 다시 받을 때까지 기다려서, 창이 닫히면 추가하거나 고치거나 지운 것이 이미 보이게 한다.
+const useAwaitFoods = () => {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: queryKeys.foods });
+};
+
+/** id가 있으면 이름을 고치고 없으면 새로 추가한다 */
+export const useSaveFoodCategoryMutation = () => {
+  const refresh = useAwaitFoods();
+  return useMutation({
+    mutationFn: ({ id, name }: { id?: string; name: string }) => (id ? renameFoodCategory(id, name) : createFoodCategory(name)),
+    onSettled: refresh,
+  });
+};
+
+export const useDeleteFoodCategoryMutation = () => {
+  const refresh = useAwaitFoods();
+  return useMutation({ mutationFn: deleteFoodCategory, onSettled: refresh });
 };

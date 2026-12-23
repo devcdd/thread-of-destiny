@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { TFoodCategory } from "@/features/foods/api";
 import { toggleFoodCategory, type IFoodCategoryOption } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
-import { ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
 
 /**
  * 먹도감 폼의 카테고리 줄. 접혀 있으면 고른 이름만 보이고, 누르면 줄 아래로 카테고리를 모두 펼친다.
@@ -12,10 +12,13 @@ export const FoodCategoryRow = ({
   options,
   value,
   onChange,
+  onAdd,
 }: {
   options: IFoodCategoryOption[];
   value: TFoodCategory[];
   onChange: (next: TFoodCategory[]) => void;
+  /** 카테고리를 직접 추가하는 창을 연다. 추가할 수 없는 사람이면 넘기지 않는다 */
+  onAdd?: () => void;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
@@ -48,7 +51,7 @@ export const FoodCategoryRow = ({
                 aria-pressed={isOn}
                 onClick={() => {
                   haptic("selection");
-                  onChange(toggleFoodCategory(value, id));
+                  onChange(toggleFoodCategory(options, value, id));
                 }}
                 className={cx(
                   "h-8 rounded-full border px-3 text-[0.9rem] transition-colors",
@@ -60,6 +63,14 @@ export const FoodCategoryRow = ({
               </button>
             );
           })}
+          {onAdd && (
+            <Button size="sm" className="border-dashed text-muted hover:text-ink" onClick={onAdd}>
+              <span aria-hidden className="text-[1.05rem] leading-none">
+                +
+              </span>
+              카테고리 추가
+            </Button>
+          )}
         </div>
       )}
     </div>

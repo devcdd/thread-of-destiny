@@ -5,6 +5,7 @@ import (
 	"errors"
 	"hash/fnv"
 	"log"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -36,9 +37,9 @@ const (
 
 // 위젯은 문구와 누르면 열 주소를 제 코드에 갖고 있고, 여기 적은 것만 바꿔 쓴다. 앱을 다시 내지 않고 고치려고 둔다.
 // 열쇠와 원래 값은 apps/ios/ThreadWidgets에서 text("…")와 link("…")로 찾는다. 문구의 {이름} 자리는 위젯이 채운다.
-// 화면에 음식 카테고리를 더하면 widgetTexts에 "food.category.<id>"로 이름을 넣는다.
+// 화면에 늘 있는 음식 카테고리를 더하면 widgetTexts에 "food.category.<id>"로 이름을 넣는다. 두 사람이 직접 추가한 것은 widgetTextsOf가 넣는다.
 var (
-	widgetTexts = map[string]string{"food.category.alcohol": "주류"}
+	widgetTexts = map[string]string{}
 	widgetLinks = map[string]string{}
 )
 
@@ -252,6 +253,7 @@ func (a *Service) HandleWidgetSummary(w http.ResponseWriter, r *http.Request) er
 		func() (err error) { res.Diary, err = a.widgetDiaryOf(ctx, u, partner, core.DayOf(now)); return },
 		func() (err error) { res.Map, err = a.widgetMapOf(ctx, u); return },
 		func() (err error) { res.Foods, err = a.widgetFoodsOf(ctx, *u.CoupleID, core.DayOf(now)); return },
+		func() (err error) { res.Texts, err = a.widgetTextsOf(ctx, *u.CoupleID); return },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -418,7 +420,7 @@ func (a *Service) widgetMapOf(ctx context.Context, u core.User) (widgetMap, erro
 
 func (a *Service) widgetFoodsOf(ctx context.Context, coupleID string, today core.Day) (widgetFoods, error) {
 	var res widgetFoods
-	rows, err := a.DB.Query(ctx, `select name, categories, eaten_on is not null from food_items where couple_id = $1 order by created_at, id`, coupleID)
+	rows, err := a.DB.Query(ctx, `select name, categories || custom_categories::text[], eaten_on is not null from food_items where couple_id = $1 order by created_at, id`, coupleID)
 	if err != nil {
 		return res, err
 	}
@@ -447,6 +449,21 @@ func (a *Service) widgetFoodsOf(ctx context.Context, coupleID string, today core
 		res.Today = &todo[dailyPick(coupleID, today, len(todo))]
 	}
 	return res, nil
+}
+
+// widgetTextsOf는 widgetTexts에 두 사람이 직접 추가한 음식 카테고리의 이름을 더한다. 위젯은 이름을 모르는 카테고리를 id 그대로 그린다.
+func (a *Service) widgetTextsOf(ctx context.Context, coupleID string) (map[string]string, error) {
+	texts := maps.Clone(widgetTexts)
+	rows, err := a.DB.Query(ctx, `select id::text, name from food_categories where couple_id = $1`, coupleID)
+	if err != nil {
+		return nil, err
+	}
+	var id, name string
+	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
+		texts["food.category."+id] = name
+		return nil
+	})
+	return texts, err
 }
 
 // dailyPick은 0부터 n-1 가운데 하나를 고른다. 같은 커플이 같은 날 물으면 늘 같은 값이라 두 사람 위젯에 같은 메뉴가 뜬다.

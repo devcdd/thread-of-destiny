@@ -7,7 +7,6 @@ import {
   cleanFoodName,
   countFoodCategories,
   countFoods,
-  FOOD_CATEGORIES,
   filterFoods,
   filterFoodsByCategories,
   foodNameKey,
@@ -16,7 +15,6 @@ import {
   formatFoodNo,
   hasFoodNamed,
   numberFoods,
-  pickableFoodCategories,
   searchFoods,
   sortFoods,
   suggestFoods,
@@ -36,7 +34,7 @@ import {
   useShowFoodOnMapMutation,
   useUploadFoodPhotoMutation,
 } from "@/features/foods/mutations";
-import { useFoods } from "@/features/foods/queries";
+import { useFoodCategoryOptions, useFoods } from "@/features/foods/queries";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { navigate } from "@/app/router";
@@ -53,6 +51,8 @@ import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photo
 import { useToast } from "@/shared/ui/Toast";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
+import { FoodCategoryEditor } from "./FoodCategoryEditor";
+import { FoodCategoryManager } from "./FoodCategoryManager";
 import { FoodCategoryRow } from "./FoodCategoryRow";
 import { FoodPicker } from "./FoodPicker";
 import { LinkedBucketCheck } from "./LinkedBucketCheck";
@@ -95,6 +95,7 @@ export const FoodDex = ({
   // undefined면 닫혀 있고, null이면 새로 추가하고, 음식이면 그 음식을 고친다.
   const [editing, setEditing] = useState<IFoodItem | null>();
   const [isPicking, setIsPicking] = useState(false);
+  const [isManagingCategories, setIsManagingCategories] = useState(false);
   // 카드에서 사진만 눌러 크게 보는 음식. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
   const [viewingPhotoId, setViewingPhotoId] = useState<string>();
   const viewingFood = items?.find(food => food.id === viewingPhotoId);
@@ -103,8 +104,11 @@ export const FoodDex = ({
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
   const isSuper = hasPremiumLevel(me.user, "super");
-  const categoryOptions = pickableFoodCategories(isSuper, (items ?? []).flatMap(item => item.categories));
-  const inCategories = numbered && filterFoodsByCategories(numbered, categoryFilter);
+  const categoryOptions = useFoodCategoryOptions();
+  // 걸러 보던 카테고리를 상대가 지우면 빈 목록에 갇혀서, 아직 있는 카테고리로만 거른다.
+  const filterOptions = categoryOptions.filter(each => categoryFilter.includes(each.id));
+  const filterIds = filterOptions.map(each => each.id);
+  const inCategories = numbered && filterFoodsByCategories(numbered, filterIds);
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
   const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
@@ -177,9 +181,16 @@ export const FoodDex = ({
               label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
               tags={categoryOptions}
               total={counts.total}
-              counts={countFoodCategories(numbered)}
-              value={categoryFilter}
+              counts={countFoodCategories(categoryOptions, numbered)}
+              value={filterIds}
               onChange={setCategoryFilter}
+              end={
+                isSuper && (
+                  <Button size="sm" className="border-dashed text-muted hover:text-ink" onClick={() => setIsManagingCategories(true)}>
+                    카테고리 관리
+                  </Button>
+                )
+              }
             />
           )}
           <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} colors={colors} />
@@ -216,7 +227,7 @@ export const FoodDex = ({
           )}
           {counts.total > 0 && inCategories.length === 0 && (
             <p className="py-16 text-center break-keep text-muted">
-              아직 추가한 {FOOD_CATEGORIES.filter(each => categoryFilter.includes(each.id)).map(each => each.label).join(", ")} 음식이 없어요.
+              아직 추가한 {filterOptions.map(each => each.label).join(", ")} 음식이 없어요.
             </p>
           )}
           {inCategories.length > 0 && filtered.length === 0 && (
@@ -254,6 +265,7 @@ export const FoodDex = ({
           onClose={() => setIsPicking(false)}
         />
       )}
+      {isManagingCategories && <FoodCategoryManager onClose={() => setIsManagingCategories(false)} />}
       {askingBucket && (
         <LinkedBucketCheck
           bucket={askingBucket.bucket}
@@ -470,7 +482,7 @@ export const FoodEditor = ({
   initialPlace?: IPlace;
   items: INumberedFood[];
   today: string;
-  /** 지금 쓰는 사람이 슈퍼 프리미엄인지 */
+  /** 지금 쓰는 사람이 슈퍼 프리미엄인지. 슈퍼 프리미엄만 카테고리를 직접 추가한다 */
   isSuper: boolean;
   onOpen: (food: INumberedFood) => void;
   onClose: () => void;
@@ -490,7 +502,9 @@ export const FoodEditor = ({
   }));
   const [name, setName] = useState(initial.name);
   const [memo, setMemo] = useState(initial.memo);
+  const categoryOptions = useFoodCategoryOptions();
   const [categories, setCategories] = useState<TFoodCategory[]>(initial.categories);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [place, setPlace] = useState<IPlace | null>(initial.place);
   const [status, setStatus] = useState<"wish" | "eaten">(initial.status);
   const [eatenOn, setEatenOn] = useState(initial.eatenOn);
@@ -723,7 +737,12 @@ export const FoodEditor = ({
               <DateInput isPill value={eatenOn} max={today} aria-label="같이 먹은 날" onChange={event => setEatenOn(event.target.value)} />
             </FormRow>
           )}
-          <FoodCategoryRow options={pickableFoodCategories(isSuper, initial.categories)} value={categories} onChange={setCategories} />
+          <FoodCategoryRow
+            options={categoryOptions}
+            value={categories}
+            onChange={setCategories}
+            onAdd={isSuper ? () => setIsAddingCategory(true) : undefined}
+          />
         </FormCard>
         {!isPhotoFirst && photoField}
         {isMemoOpen && (
@@ -835,6 +854,13 @@ export const FoodEditor = ({
           index={0}
           title={name.trim()}
           onClose={() => setIsViewing(false)}
+        />
+      )}
+      {isAddingCategory && (
+        <FoodCategoryEditor
+          category={null}
+          onSaved={saved => setCategories(current => [...current, saved.id])}
+          onClose={() => setIsAddingCategory(false)}
         />
       )}
       {askingBucket && <LinkedBucketCheck bucket={askingBucket.bucket} onClose={isChecked => finish(askingBucket.saved, isChecked)} />}

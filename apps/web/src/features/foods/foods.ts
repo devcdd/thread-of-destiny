@@ -1,5 +1,5 @@
 import type { IBucketLink } from "@/features/bucket/api";
-import type { IFoodItem, TFoodCategory } from "./api";
+import type { IFoodCategory, IFoodItem, TFoodCategory } from "./api";
 
 /** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
 export type TFoodFilter = "all" | "eaten" | "wish";
@@ -20,7 +20,7 @@ export interface IFoodCategoryOption {
   label: string;
 }
 
-/** 편집 화면에 보이는 순서. server/internal/food/food.go의 FoodCategories와 같다 */
+/** 늘 있는 카테고리. 편집 화면에 보이는 순서이고, server/internal/food의 FoodCategories, fixedCategoryNames와 같다 */
 export const FOOD_CATEGORIES: IFoodCategoryOption[] = [
   { id: "korean", label: "한식" },
   { id: "western", label: "양식" },
@@ -28,32 +28,29 @@ export const FOOD_CATEGORIES: IFoodCategoryOption[] = [
   { id: "japanese", label: "일식" },
   { id: "asian", label: "아시안" },
   { id: "dessert", label: "디저트" },
-  { id: "alcohol", label: "주류" },
 ];
 
-/** 슈퍼 프리미엄만 새로 달 수 있는 카테고리. 서버도 같은 것을 막는다 */
-const SUPER_FOOD_CATEGORIES: TFoodCategory[] = ["alcohol"];
+/** 고를 수 있는 카테고리. 두 사람이 직접 추가한 것은 늘 있는 카테고리 뒤에 둔다 */
+export const foodCategoryOptions = (custom: IFoodCategory[] = []): IFoodCategoryOption[] => [
+  ...FOOD_CATEGORIES,
+  ...custom.map(({ id, name }) => ({ id, label: name })),
+];
 
-/** 고를 수 있게 보여 줄 카테고리. 슈퍼 프리미엄이 아니어도 상대가 단 것은 걸러 보거나 뺄 수 있게, used에 있으면 남긴다 */
-export const pickableFoodCategories = (isSuper: boolean, used: TFoodCategory[]) =>
-  FOOD_CATEGORIES.filter(({ id }) => isSuper || !SUPER_FOOD_CATEGORIES.includes(id) || used.includes(id));
+/** 고른 카테고리를 켜고 끈다. 순서는 options를 따르고, 그 사이 지워져 options에 없는 것은 뺀다 */
+export const toggleFoodCategory = (options: IFoodCategoryOption[], selected: TFoodCategory[], id: TFoodCategory) =>
+  options.map(each => each.id).filter(each => (each === id ? !selected.includes(id) : selected.includes(each)));
 
-/** 고른 카테고리를 켜고 끈다. 순서는 FOOD_CATEGORIES를 따른다 */
-export const toggleFoodCategory = (selected: TFoodCategory[], id: TFoodCategory) => {
-  const next = selected.includes(id) ? selected.filter(each => each !== id) : [...selected, id];
-  return FOOD_CATEGORIES.map(each => each.id).filter(each => next.includes(each));
-};
+/** 같은 이름의 카테고리가 이미 있는지. 띄어쓰기와 영문 대소문자만 다르면 같은 이름으로 본다. except는 고치는 중인 카테고리의 id다 */
+export const hasFoodCategoryNamed = (options: IFoodCategoryOption[], name: string, except?: TFoodCategory) =>
+  options.some(each => each.id !== except && foodNameKey(each.label) === foodNameKey(name));
 
 /** 카테고리를 고르지 않았으면 모두 남기고, 골랐으면 그중 하나라도 해당하는 음식만 남긴다 */
 export const filterFoodsByCategories = <T extends IFoodItem>(items: T[], selected: TFoodCategory[]) =>
   selected.length === 0 ? items : items.filter(item => item.categories.some(category => selected.includes(category)));
 
 /** 카테고리 태그마다 붙일 개수. 카테고리를 여러 개 단 음식은 그 태그마다 센다 */
-export const countFoodCategories = (items: IFoodItem[]) => {
-  const counts = Object.fromEntries(FOOD_CATEGORIES.map(each => [each.id, 0])) as Record<TFoodCategory, number>;
-  for (const item of items) for (const category of item.categories) counts[category]++;
-  return counts;
-};
+export const countFoodCategories = (options: IFoodCategoryOption[], items: IFoodItem[]): Record<TFoodCategory, number> =>
+  Object.fromEntries(options.map(({ id }) => [id, items.filter(item => item.categories.includes(id)).length]));
 
 /** oldest는 추가한 순서(도감 번호 순), newest는 최근에 추가한 것부터다 */
 export type TFoodSort = "oldest" | "newest";

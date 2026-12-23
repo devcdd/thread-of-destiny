@@ -26,13 +26,8 @@ const (
 
 const foodNotFound = "음식을 찾지 못했어요"
 
-// 편집 화면에 보이는 순서. apps/web/src/features/foods/foods.ts의 FOOD_CATEGORIES와 같다.
-var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert", foodAlcohol}
-
-// 주류. 슈퍼 프리미엄만 새로 달 수 있다. 화면의 SUPER_FOOD_CATEGORIES와 같다.
-const foodAlcohol = "alcohol"
-
-var errAlcoholSuperOnly = httpx.Error(http.StatusForbidden, "주류는 슈퍼 프리미엄에서만 고를 수 있어요")
+// 늘 있는 카테고리. 편집 화면에 보이는 순서이고, apps/web/src/features/foods/foods.ts의 FOOD_CATEGORIES와 같다.
+var FoodCategories = []string{"korean", "western", "chinese", "japanese", "asian", "dessert"}
 
 type FoodItem struct {
 	ID        string    `json:"id"`
@@ -41,9 +36,10 @@ type FoodItem struct {
 	Memo      string    `json:"memo"`
 	CreatedAt time.Time `json:"createdAt"`
 	// 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
-	EatenOn    *string      `json:"eatenOn"`
-	Photo      *media.Photo `json:"photo"`
-	Categories []string     `json:"categories"`
+	EatenOn *string      `json:"eatenOn"`
+	Photo   *media.Photo `json:"photo"`
+	// FoodCategories 가운데 고른 것 뒤에, 직접 추가한 카테고리의 id가 추가한 순서대로 온다.
+	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
 	Place *core.PickedPlace `json:"place"`
 	// 지도에서 뽑은 음식이면 true다. 장소는 그대로 있다.
@@ -53,7 +49,7 @@ type FoodItem struct {
 }
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories, f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
 
@@ -139,8 +135,10 @@ type foodInput struct {
 type cleanFood struct {
 	name, memo string
 	eatenOn    *core.Day
-	// nil이면 보내지 않은 것이다.
+	// 화면이 보낸 그대로다. nil이면 보내지 않은 것이다. 직접 추가한 카테고리는 저장할 때 pickCategories가 여기서 고른다.
 	categories []string
+	// categories 가운데 늘 있는 카테고리
+	fixedCategories []string
 	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
 	placeSent bool
 	place     *core.PickedPlace
@@ -158,8 +156,9 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	if err == nil {
 		in.eatenOn, err = parseEatenOn(body.EatenOn, core.DayOf(a.Now()))
 	}
-	if err == nil && body.Categories != nil {
-		in.categories, err = core.CleanCategories(*body.Categories, FoodCategories)
+	if body.Categories != nil {
+		in.categories = *body.Categories
+		in.fixedCategories = slices.DeleteFunc(slices.Clone(FoodCategories), func(c string) bool { return !slices.Contains(in.categories, c) })
 	}
 	if err == nil {
 		in.placeSent = len(body.Place) > 0
@@ -169,10 +168,6 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 		return in, httpx.BadRequest(err)
 	}
 	return in, nil
-}
-
-func canAddCategories(u core.User, categories []string) bool {
-	return u.PremiumLevel.AtLeast(core.LevelSuper) || !slices.Contains(categories, foodAlcohol)
 }
 
 func isUniqueViolation(err error) bool {
@@ -189,9 +184,14 @@ func foodEatenNote(u core.User, item FoodItem) core.PushNote {
 	return core.PushNote{Kind: core.PushFood, Title: u.Nickname + "님이 먹도감 한 칸을 채웠어요", Body: core.Clip(item.Name), Path: foodPath(item.ID), Thread: "food"}
 }
 
-// GET /api/foods — 담은 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
+// GET /api/foods — 담은 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다. 직접 추가한 카테고리도 같이 준다.
 func (a *Service) HandleListFoods(w http.ResponseWriter, r *http.Request) error {
-	rows, err := a.DB.Query(r.Context(), `select `+foodCols+` from food_items f where f.couple_id = $1 order by f.created_at, f.id`, core.CurrentUser(r).CoupleID)
+	ctx, coupleID := r.Context(), core.CurrentUser(r).CoupleID
+	categories, err := a.categoriesOf(ctx, coupleID)
+	if err != nil {
+		return err
+	}
+	rows, err := a.DB.Query(ctx, `select `+foodCols+` from food_items f where f.couple_id = $1 order by f.created_at, f.id`, coupleID)
 	if err != nil {
 		return err
 	}
@@ -199,7 +199,7 @@ func (a *Service) HandleListFoods(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "categories": categories})
 }
 
 // POST /api/foods — 먹은 날을 같이 보내면 이미 먹은 음식으로 담는다.
@@ -210,12 +210,9 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	name, eatenOn := in.name, in.eatenOn
 	u := core.CurrentUser(r)
-	if !canAddCategories(u, in.categories) {
-		return errAlcoholSuperOnly
-	}
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, place_label, place_address, place_lat, place_lng)
-		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10) returning `+foodCols,
-		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.categories}, in.place.Args()...)...))
+	item, err := scanFood(a.DB.QueryRow(r.Context(), `insert into food_items as f (couple_id, author_id, name, memo, eaten_on, categories, custom_categories, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), `+pickCategories("$1", "$7")+`, $8, $9, $10, $11) returning `+foodCols,
+		append([]any{u.CoupleID, u.ID, name, in.memo, eatenOn, in.fixedCategories, in.categories}, in.place.Args()...)...))
 	if err != nil {
 		return foodError(err)
 	}
@@ -235,25 +232,15 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	name := in.name
 	u := core.CurrentUser(r)
-	if !canAddCategories(u, in.categories) {
-		// 음식은 두 사람이 같이 고쳐서, 상대가 이미 단 주류는 슈퍼 프리미엄이 아니어도 그대로 두고 고칠 수 있다.
-		var kept bool
-		if err := a.DB.QueryRow(r.Context(), `select $3 = any(categories) from food_items where id::text = $1 and couple_id = $2`,
-			r.PathValue("id"), u.CoupleID, foodAlcohol).Scan(&kept); err != nil {
-			return httpx.NotFound(err, foodNotFound)
-		}
-		if !kept {
-			return errAlcoholSuperOnly
-		}
-	}
 	var newlyEaten bool
 	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set name = $3, memo = $4, eaten_on = $5, categories = coalesce($6::text[], f.categories),
-			place_label = case when $7 then $8 else f.place_label end, place_address = case when $7 then $9 else f.place_address end,
-			place_lat = case when $7 then $10 else f.place_lat end, place_lng = case when $7 then $11 else f.place_lng end,
-			map_hidden = case when $7 then false else f.map_hidden end
+			custom_categories = case when $7::text[] is null then f.custom_categories else `+pickCategories("$2", "$7")+` end,
+			place_label = case when $8 then $9 else f.place_label end, place_address = case when $8 then $10 else f.place_address end,
+			place_lat = case when $8 then $11 else f.place_lat end, place_lng = case when $8 then $12 else f.place_lng end,
+			map_hidden = case when $8 then false else f.map_hidden end
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.categories, in.placeSent}, in.place.Args()...)...), &newlyEaten)
+		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.fixedCategories, in.categories, in.placeSent}, in.place.Args()...)...), &newlyEaten)
 	if err != nil {
 		return foodError(err)
 	}

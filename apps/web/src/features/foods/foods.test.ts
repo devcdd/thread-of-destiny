@@ -7,13 +7,14 @@ import {
   countFoods,
   filterFoods,
   filterFoodsByCategories,
+  foodCategoryOptions,
   formatEatenDay,
   formatFoodNo,
+  hasFoodCategoryNamed,
   hasFoodNamed,
   linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
-  pickableFoodCategories,
   buildReel,
   REEL_LENGTH,
   REEL_START_INDEX,
@@ -189,29 +190,41 @@ describe("searchFoods", () => {
     expect(end + REEL_WINNER_INDEX * (card + gap) + card / 2).toBe(viewport / 2);
   });
 
-  it("카테고리를 켜고 끄면 고른 순서와 상관없이 편집 화면 순서로 둔다", () => {
-    expect(toggleFoodCategory(["dessert"], "korean")).toEqual(["korean", "dessert"]);
-    expect(toggleFoodCategory(["korean", "dessert"], "korean")).toEqual(["dessert"]);
+  const options = foodCategoryOptions([
+    { id: "c1", name: "주류" },
+    { id: "c2", name: "Snack bar" },
+  ]);
+
+  it("직접 추가한 카테고리는 늘 있는 카테고리 뒤에 추가한 순서대로 둔다", () => {
+    expect(options.map(each => each.label)).toEqual(["한식", "양식", "중식", "일식", "아시안", "디저트", "주류", "Snack bar"]);
+    expect(foodCategoryOptions(undefined)).toHaveLength(6);
+  });
+
+  it("카테고리를 켜고 끄면 고른 순서와 상관없이 편집 화면 순서로 두고, 지워진 것은 뺀다", () => {
+    expect(toggleFoodCategory(options, ["c1", "dessert"], "korean")).toEqual(["korean", "dessert", "c1"]);
+    expect(toggleFoodCategory(options, ["korean", "dessert"], "korean")).toEqual(["dessert"]);
+    expect(toggleFoodCategory(options, ["지워진 id"], "c2")).toEqual(["c2"]);
+  });
+
+  it("띄어쓰기와 영문 대소문자만 다른 카테고리는 같은 이름으로 보고, 고치는 중인 것은 뺀다", () => {
+    expect(hasFoodCategoryNamed(options, "디 저트")).toBe(true);
+    expect(hasFoodCategoryNamed(options, "snackBAR")).toBe(true);
+    expect(hasFoodCategoryNamed(options, "snackBAR", "c2")).toBe(false);
+    expect(hasFoodCategoryNamed(options, "분식")).toBe(false);
   });
 
   it("카테고리로 거르면 고른 것 중 하나라도 해당하는 음식만 남고, 안 고르면 모두 남으며, 태그마다 단 음식을 센다", () => {
     const items = [
-      { ...food("와플", null), categories: ["western", "dessert"] as const },
-      { ...food("짜장면", null), categories: ["chinese"] as const },
+      { ...food("와플", null), categories: ["western", "dessert"] },
+      { ...food("짜장면", null), categories: ["chinese"] },
+      { ...food("하이볼", null), categories: ["c1", "지워진 id"] },
       food("쌀국수", null),
-    ].map(item => ({ ...item, categories: [...item.categories] }));
-    expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "쌀국수"]);
+    ];
+    expect(filterFoodsByCategories(items, []).map(item => item.name)).toEqual(["와플", "짜장면", "하이볼", "쌀국수"]);
     expect(filterFoodsByCategories(items, ["dessert", "chinese"]).map(item => item.name)).toEqual(["와플", "짜장면"]);
+    expect(filterFoodsByCategories(items, ["c1"]).map(item => item.name)).toEqual(["하이볼"]);
     expect(filterFoodsByCategories(items, ["korean"])).toEqual([]);
-    expect(countFoodCategories(items)).toEqual({ korean: 0, western: 1, chinese: 1, japanese: 0, asian: 0, dessert: 1, alcohol: 0 });
-  });
-
-  it("주류는 슈퍼 프리미엄에게만 보이고, 이미 단 음식이 있으면 누구에게나 보인다", () => {
-    const ids = (isSuper: boolean, used: IFoodItem["categories"]) => pickableFoodCategories(isSuper, used).map(each => each.id);
-    const base = ["korean", "western", "chinese", "japanese", "asian", "dessert"];
-    expect(ids(true, [])).toEqual([...base, "alcohol"]);
-    expect(ids(false, ["korean"])).toEqual(base);
-    expect(ids(false, ["korean", "alcohol"])).toEqual([...base, "alcohol"]);
+    expect(countFoodCategories(options, items)).toEqual({ korean: 0, western: 1, chinese: 1, japanese: 0, asian: 0, dessert: 1, c1: 1, c2: 0 });
   });
 });
 

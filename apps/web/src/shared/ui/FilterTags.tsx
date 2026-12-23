@@ -20,6 +20,7 @@ export const FilterTags = <T extends string>({
   counts,
   value,
   onChange,
+  end,
 }: {
   /** 화면 읽기 프로그램이 읽을 묶음 이름 */
   label: string;
@@ -28,6 +29,8 @@ export const FilterTags = <T extends string>({
   counts: Record<T, number>;
   value: readonly T[];
   onChange: (next: T[]) => void;
+  /** 마지막 태그 뒤에 둘 버튼. 태그와 같이 옆으로 밀린다 */
+  end?: ReactNode;
 }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
@@ -47,7 +50,8 @@ export const FilterTags = <T extends string>({
       scroller.removeEventListener("scroll", measure);
       observer.disconnect();
     };
-  }, []);
+    // 태그가 늘거나 줄면 칸의 크기는 그대로인데 밀 수 있는 폭이 바뀐다.
+  }, [tags.length]);
 
   const mask = `linear-gradient(to right, ${edges.start ? "transparent, black 1.5rem" : "black, black"}, ${edges.end ? "black calc(100% - 2.5rem), transparent" : "black, black"})`;
   const ids = tags.map(tag => tag.id);
@@ -85,6 +89,7 @@ export const FilterTags = <T extends string>({
           </button>
         );
       })}
+      {end}
     </div>
   );
 };

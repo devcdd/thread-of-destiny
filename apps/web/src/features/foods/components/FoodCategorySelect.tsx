@@ -76,7 +76,7 @@ export const FoodCategorySelect = ({
 
   const toggle = (id: TFoodCategory) => {
     haptic("selection");
-    onChange(toggleFoodCategory(value, id));
+    onChange(toggleFoodCategory(options, value, id));
   };
 
   return (

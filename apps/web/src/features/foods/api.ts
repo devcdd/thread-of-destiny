@@ -23,7 +23,21 @@ export interface IFoodItem {
   bucket?: IBucketLink | null;
 }
 
-export type TFoodCategory = "korean" | "western" | "chinese" | "japanese" | "asian" | "dessert" | "alcohol";
+/** 늘 있는 카테고리의 id(korean 등)이거나, 두 사람이 직접 추가한 IFoodCategory의 id다 */
+export type TFoodCategory = string;
+
+/** 두 사람이 직접 추가한 카테고리. 슈퍼 프리미엄만 추가하고 고치고 지우며, 음식에 다는 것은 두 사람 모두 한다 */
+export interface IFoodCategory {
+  id: TFoodCategory;
+  name: string;
+}
+
+export interface IFoodList {
+  /** 추가한 순서대로 온다. 이 순서가 도감 번호다 */
+  items: IFoodItem[];
+  /** 추가한 순서대로 온다. 예전 서버는 보내지 않는다 */
+  categories?: IFoodCategory[];
+}
 
 export interface IFoodInput {
   name: string;
@@ -33,8 +47,7 @@ export interface IFoodInput {
   place: IPlace | null;
 }
 
-/** 추가한 순서대로 온다. 이 순서가 도감 번호다 */
-export const listFoods = () => request<{ items: IFoodItem[] }>("/api/foods");
+export const listFoods = () => request<IFoodList>("/api/foods");
 
 export const createFood = (input: IFoodInput) => request<IFoodItem>("/api/foods", { method: "POST", body: JSON.stringify(input) });
 
@@ -61,3 +74,11 @@ export const uploadFoodPhoto = (id: string, file: File) =>
   });
 
 export const deleteFoodPhoto = (id: string) => request<IFoodItem>(`/api/foods/${id}/photo`, { method: "DELETE" });
+
+export const createFoodCategory = (name: string) => request<IFoodCategory>("/api/food-categories", { method: "POST", body: JSON.stringify({ name }) });
+
+export const renameFoodCategory = (id: string, name: string) =>
+  request<IFoodCategory>(`/api/food-categories/${id}`, { method: "PUT", body: JSON.stringify({ name }) });
+
+/** 이 카테고리를 단 음식은 남고 카테고리만 빠진다 */
+export const deleteFoodCategory = (id: string) => request<void>(`/api/food-categories/${id}`, { method: "DELETE" });

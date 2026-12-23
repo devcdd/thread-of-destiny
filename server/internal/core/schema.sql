@@ -729,17 +729,34 @@ create table if not exists food_items (
 drop index if exists food_items_couple_name;
 create unique index if not exists food_items_couple_name_key on food_items (couple_id, lower(replace(name, ' ', '')));
 create index if not exists food_items_couple on food_items (couple_id, created_at);
--- 한식(korean), 양식(western), 중식(chinese), 일식(japanese), 아시안(asian), 디저트(dessert), 주류(alcohol) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
+-- 한식(korean), 양식(western), 중식(chinese), 일식(japanese), 아시안(asian), 디저트(dessert) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
 alter table food_items add column if not exists categories text[] not null default '{}';
--- 열을 먼저 만든 DB에는 alcohol이 없는 제약이 걸려 있어서, alcohol이 없을 때만 다시 건다.
+-- 열을 먼저 만든 DB에는 asian이 없는 제약이 걸려 있어서, asian이 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conrelid = 'food_items'::regclass and conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%alcohol%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'food_items'::regclass and conname = 'food_items_categories_check' and pg_get_constraintdef(oid) like '%asian%') then
         alter table food_items drop constraint if exists food_items_categories_check;
         alter table food_items add constraint food_items_categories_check
-            check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'asian', 'dessert', 'alcohol']);
+            check (categories <@ array['korean', 'western', 'chinese', 'japanese', 'asian', 'dessert']);
     end if;
 end $$;
+-- 두 사람이 먹도감에 직접 추가한 카테고리. 띄어쓰기와 영문 대소문자만 다른 이름은 같은 카테고리로 본다.
+create table if not exists food_categories (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    name text not null,
+    created_at timestamptz not null default now()
+);
+create unique index if not exists food_categories_couple_name_key on food_categories (couple_id, lower(replace(name, ' ', '')));
+-- 음식에 단 food_categories의 id. 배열이라 외래 키를 걸 수 없어서, 카테고리를 지우는 쪽(HandleDeleteCategory)이 여기서도 뺀다.
+alter table food_items add column if not exists custom_categories uuid[] not null default '{}';
+-- 늘 있는 카테고리였던 주류(alcohol)를 단 음식은 그 커플이 직접 추가한 카테고리로 옮긴다.
+insert into food_categories (couple_id, name)
+    select distinct couple_id, '주류' from food_items where 'alcohol' = any(categories)
+    on conflict do nothing;
+update food_items f set categories = array_remove(f.categories, 'alcohol'), custom_categories = array_remove(f.custom_categories, c.id) || c.id
+    from food_categories c
+    where c.couple_id = f.couple_id and lower(replace(c.name, ' ', '')) = '주류' and 'alcohol' = any(f.categories);
 
 -- 먹었거나 먹으러 갈 곳. 장소 검색에서 고른 곳이고, place_label이 없으면 장소를 안 고른 음식이다. 지도의 먹도감 표시가 이 좌표를 쓴다.
 alter table food_items add column if not exists place_label text;
