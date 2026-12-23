@@ -363,13 +363,48 @@ func (a *Service) HandleGetMap(w http.ResponseWriter, r *http.Request) error {
 	return a.writeMapState(w, r)
 }
 
+// endedTrip은 위치가 바뀌어 도착하기 전에 끝난 찾아가기다.
+type endedTrip struct{ userID, traveler string }
+
 // endMovingTrips는 coupleID에서 아직 가는 중인 것을 끝내고, 아직 알리지 않은 만남을 지운다. 위치가 바뀌면 실이 달라져서 부른다.
 // 이미 닿은 것은 보낸 사람이 눌러 완주 보상을 받을 수 있게 둔다.
-func endMovingTrips(ctx context.Context, tx pgx.Tx, coupleID string, now time.Time) error {
-	if _, err := tx.Exec(ctx, `update map_trips set ended_at = $2 where couple_id = $1 and ended_at is null and claimed_at is null and arrives_at > $2`, coupleID, now); err != nil {
-		return err
+func endMovingTrips(ctx context.Context, tx pgx.Tx, coupleID string, now time.Time) ([]endedTrip, error) {
+	rows, err := tx.Query(ctx, `update map_trips set ended_at = $2 where couple_id = $1 and ended_at is null and claimed_at is null and arrives_at > $2
+		returning user_id::text, traveler`, coupleID, now)
+	if err != nil {
+		return nil, err
 	}
-	return deleteStaleMeetings(ctx, tx, coupleID)
+	ended, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (endedTrip, error) {
+		var t endedTrip
+		err := row.Scan(&t.userID, &t.traveler)
+		return t, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ended, deleteStaleMeetings(ctx, tx, coupleID)
+}
+
+// endingTripsText는 위치를 바꾸거나 지우기 전에 묻는 말이다. 끝나는 찾아가기를 두 사람 것 모두 적는다.
+func endingTripsText(ended []endedTrip, me, partnerName string, clears bool) string {
+	var mine, theirs string
+	for _, t := range ended {
+		spec, _ := FindTraveler(t.traveler)
+		if t.userID == me {
+			mine = "내 " + spec.Name
+		} else {
+			theirs = partnerName + "님의 " + spec.Name
+		}
+	}
+	subject := josa(mine+theirs, "이", "가")
+	if mine != "" && theirs != "" {
+		subject = josa(mine, "과", "와") + " " + josa(theirs, "이", "가")
+	}
+	why := "위치를 바꾸면 운명의 실이 달라져서"
+	if clears {
+		why = "위치를 지우면 운명의 실이 끊겨서"
+	}
+	return fmt.Sprintf("%s 가는 중인 %s 사라져요. 완주 보상도 받을 수 없어요.", why, subject)
 }
 
 // 아직 만나지 않은 채 지운 만남에서는, 계속 가는 쪽이 그 자리에 멈추지 않게 고쳐 둔 도착을 되돌린다.

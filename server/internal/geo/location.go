@@ -285,7 +285,7 @@ func (a *Service) HandleAddressAt(w http.ResponseWriter, r *http.Request) error 
 	return httpx.WriteJSON(w, http.StatusOK, map[string]*place{"place": found})
 }
 
-// PUT /api/me/location — 검색에서 고른 곳을 내 위치로 둔다.
+// PUT /api/me/location — 검색에서 고른 곳을 내 위치로 둔다. 가는 중인 찾아가기가 끝나게 되면 409로 묻고, ?endsTrips=true로 다시 부르면 끝내고 바꾼다.
 func (a *Service) HandlePutLocation(w http.ResponseWriter, r *http.Request) error {
 	var body place
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
@@ -296,19 +296,21 @@ func (a *Service) HandlePutLocation(w http.ResponseWriter, r *http.Request) erro
 		return httpx.Error(http.StatusBadRequest, "위치가 올바르지 않아요")
 	}
 	saved := UserLocation{Label: body.Label, Lat: core.RoundCoordinate(body.Lat), Lng: core.RoundCoordinate(body.Lng)}
-	if err := a.saveLocation(r.Context(), core.CurrentUser(r), &saved); err != nil {
+	if err := a.saveLocation(r.Context(), core.CurrentUser(r), &saved, endsTrips(r)); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, saved)
 }
 
-// DELETE /api/me/location
+// DELETE /api/me/location — 가는 중인 찾아가기가 있으면 바꿀 때처럼 409로 먼저 묻는다.
 func (a *Service) HandleDeleteLocation(w http.ResponseWriter, r *http.Request) error {
-	if err := a.saveLocation(r.Context(), core.CurrentUser(r), nil); err != nil {
+	if err := a.saveLocation(r.Context(), core.CurrentUser(r), nil, endsTrips(r)); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
 }
+
+func endsTrips(r *http.Request) bool { return r.URL.Query().Get("endsTrips") == "true" }
 
 func sameCoordinate(a, b *float64) bool {
 	if a == nil || b == nil {
@@ -317,8 +319,9 @@ func sameCoordinate(a, b *float64) bool {
 	return *a == *b
 }
 
-// saveLocation은 내 위치를 loc으로 바꾸고(nil이면 지운다), 좌표가 달라져 실이 바뀌면 지도에서 가는 중인 것을 끝낸다.
-func (a *Service) saveLocation(ctx context.Context, u core.User, loc *UserLocation) error {
+// saveLocation은 내 위치를 loc으로 바꾸고(nil이면 지운다), 좌표가 달라져 실이 바뀌면 가는 중인 찾아가기를 끝낸다.
+// 끝낼 것이 있는데 canEndTrips가 아니면 아무것도 바꾸지 않고, 무엇이 끝나는지 적은 409를 돌려준다.
+func (a *Service) saveLocation(ctx context.Context, u core.User, loc *UserLocation, canEndTrips bool) error {
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -337,12 +340,30 @@ func (a *Service) saveLocation(ctx context.Context, u core.User, loc *UserLocati
 		return err
 	}
 	moved := !sameCoordinate(oldLat, lat) || !sameCoordinate(oldLng, lng)
+	var ended []endedTrip
 	if moved && u.CoupleID != nil {
-		if err := endMovingTrips(ctx, tx, *u.CoupleID, a.Now()); err != nil {
+		if ended, err = endMovingTrips(ctx, tx, *u.CoupleID, a.Now()); err != nil {
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	if len(ended) > 0 && !canEndTrips {
+		var partnerName string
+		if err := tx.QueryRow(ctx, `select nickname from users where couple_id = $1 and id <> $2`, *u.CoupleID, u.ID).Scan(&partnerName); err != nil {
+			return err
+		}
+		return httpx.Error(http.StatusConflict, endingTripsText(ended, u.ID, partnerName, loc == nil))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if len(ended) > 0 {
+		how := "바꿔서"
+		if loc == nil {
+			how = "지워서"
+		}
+		a.LeaveForPartner(u, core.PushNote{Kind: core.PushMap, Body: fmt.Sprintf("%s님이 위치를 %s 가던 찾아가기가 끝났어요", u.Nickname, how), Path: travelPath})
+	}
+	return nil
 }
 
 // coupleLocations는 내 위치와 상대 위치, 그리고 두 사람 모두 위치가 있을 때 둘 사이 거리다.

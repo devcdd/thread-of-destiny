@@ -24,6 +24,7 @@ export const ConfirmDialog = ({
   confirmLabel: string;
   /** onConfirm을 기다리는 동안 버튼에 보일 말 */
   workingLabel?: string;
+  /** "취소"가 무엇을 그만두는지 헷갈릴 때만 준다 */
   cancelLabel?: string;
   tone?: TConfirmTone;
   /** description 아래에 더 보여 줄 것. 무엇이 지워지는지 목록으로 적을 때 쓴다 */

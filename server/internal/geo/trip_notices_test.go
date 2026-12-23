@@ -43,14 +43,18 @@ func newTripCouple(t *testing.T) *tripCouple {
 	return c
 }
 
+func (c *tripCouple) request(u core.User, handler httpx.Handler, r *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u)))
+	c.Notifying.Wait()
+	return rec
+}
+
 func (c *tripCouple) call(t *testing.T, handler httpx.Handler, u core.User, method, id, body string) (int, mapState) {
 	t.Helper()
 	r := httptest.NewRequest(method, "/", strings.NewReader(body))
 	r.SetPathValue("id", id)
-	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, r)
-	c.Notifying.Wait()
+	rec := c.request(u, handler, r)
 	var res struct {
 		mapState
 		Map *mapState `json:"map"`
@@ -108,15 +112,17 @@ func (c *tripCouple) sendArrivals(t *testing.T) {
 	}
 }
 
-func countArrivals(bodies []string) int {
+func countOf(bodies []string, text string) int {
 	n := 0
 	for _, body := range bodies {
-		if strings.Contains(body, "도착했어요!") {
+		if strings.Contains(body, text) {
 			n++
 		}
 	}
 	return n
 }
+
+func countArrivals(bodies []string) int { return countOf(bodies, "도착했어요!") }
 
 func TestSendMapArrivals(t *testing.T) {
 	c := newTripCouple(t)
@@ -207,5 +213,91 @@ func TestJosa(t *testing.T) {
 		if got := withCommas(n); got != want {
 			t.Errorf("withCommas(%d) = %q, want %q", n, got, want)
 		}
+	}
+}
+
+// moveTo는 u의 위치를 바꾼다. to가 비면 지운다.
+func (c *tripCouple) moveTo(u core.User, to, query string) *httptest.ResponseRecorder {
+	if to == "" {
+		return c.request(u, c.HandleDeleteLocation, httptest.NewRequest(http.MethodDelete, "/"+query, nil))
+	}
+	return c.request(u, c.HandlePutLocation, httptest.NewRequest(http.MethodPut, "/"+query, strings.NewReader(to)))
+}
+
+func (c *tripCouple) movingTrips(t *testing.T) int {
+	t.Helper()
+	state, err := c.MapStateOf(context.Background(), c.DB, c.me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(state.Trips)
+}
+
+func TestChangingLocationAsksBeforeEndingTrips(t *testing.T) {
+	const jeju = `{"label":"제주시","lat":33.4996,"lng":126.5312}`
+	for _, tc := range []struct{ name, to, ask, note string }{
+		{"바꾸기", jeju, "위치를 바꾸면 운명의 실이 달라져서 가는 중인 내 거북이와 도윤님의 토끼가 사라져요. 완주 보상도 받을 수 없어요.", "서연님이 위치를 바꿔서 가던 찾아가기가 끝났어요"},
+		{"지우기", "", "위치를 지우면 운명의 실이 끊겨서 가는 중인 내 거북이와 도윤님의 토끼가 사라져요. 완주 보상도 받을 수 없어요.", "서연님이 위치를 지워서 가던 찾아가기가 끝났어요"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newTripCouple(t)
+			c.start(t, c.me, "turtle")
+			c.start(t, c.partner, "rabbit")
+
+			if rec := c.moveTo(c.me, `{"label":"우리 집","lat":37.5663,"lng":126.9019}`, ""); rec.Code != http.StatusOK || c.movingTrips(t) != 2 {
+				t.Fatalf("이름만 바꾸고 좌표가 같으면 묻지 않고 찾아가기도 그대로여야 한다: %d %s", rec.Code, rec.Body)
+			}
+			rec := c.moveTo(c.me, tc.to, "")
+			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), tc.ask) {
+				t.Fatalf("가는 중인 찾아가기가 있으면 무엇이 끝나는지 먼저 물어야 한다: %d %s", rec.Code, rec.Body)
+			}
+			locations, err := c.LocationsOf(context.Background(), c.me)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if locations.Mine == nil || locations.Mine.Label != "우리 집" || c.movingTrips(t) != 2 {
+				t.Fatalf("묻는 동안에는 위치도 찾아가기도 그대로여야 한다: %+v", locations.Mine)
+			}
+			if got := countOf(c.inbox(t, c.partner), "끝났어요"); got != 0 {
+				t.Fatalf("아직 끝나지 않았으면 상대에게 알리지 않는다: %d", got)
+			}
+
+			if rec := c.moveTo(c.me, tc.to, "?endsTrips=true"); rec.Code >= 300 || c.movingTrips(t) != 0 {
+				t.Fatalf("확인하면 찾아가기를 끝내고 바꿔야 한다: %d %s", rec.Code, rec.Body)
+			}
+			if got := countOf(c.inbox(t, c.partner), tc.note); got != 1 {
+				t.Fatalf("찾아가기가 끝난 까닭을 상대의 받은 소식에 남겨야 한다: %q", c.inbox(t, c.partner))
+			}
+			if got := countOf(c.inbox(t, c.me), "끝났어요"); got != 0 {
+				t.Fatalf("바꾼 사람에게는 남기지 않는다: %d", got)
+			}
+		})
+	}
+}
+
+func TestChangingLocationWithoutMovingTrips(t *testing.T) {
+	c := newTripCouple(t)
+	eagle := c.start(t, c.me, "eagle")
+	c.now = eagle.ArrivesAt
+	if rec := c.moveTo(c.partner, `{"label":"제주시","lat":33.4996,"lng":126.5312}`, ""); rec.Code != http.StatusOK {
+		t.Fatalf("이미 도착한 찾아가기만 있으면 묻지 않는다: %d %s", rec.Code, rec.Body)
+	}
+	c.claim(t, c.me, eagle.ID)
+
+	// 상대 것만 가는 중이면 그 이름만 말한다.
+	c.start(t, c.me, "train")
+	if rec := c.moveTo(c.partner, "", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "가는 중인 서연님의 기차가 사라져요") {
+		t.Fatalf("상대의 찾아가기가 끝날 때도 물어야 한다: %d %s", rec.Code, rec.Body)
+	}
+
+	// 살금살금 모드면 받은 소식에 남기지 않는다.
+	if _, err := c.DB.Exec(context.Background(), `update users set quiet_mode = true where id = $1`, c.partner.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := c.moveTo(c.partner, "", "?endsTrips=true"); rec.Code != http.StatusNoContent {
+		t.Fatalf("확인하면 지워야 한다: %d %s", rec.Code, rec.Body)
+	}
+	if got := countOf(c.inbox(t, c.me), "끝났어요"); got != 0 {
+		t.Fatalf("살금살금 모드면 상대에게 남기지 않는다: %d", got)
 	}
 }

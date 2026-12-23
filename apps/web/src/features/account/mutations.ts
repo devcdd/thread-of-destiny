@@ -40,14 +40,26 @@ export const useUpdateStartedOnMutation = () => {
   return useMutation({ mutationFn: updateStartedOn, onSuccess: () => reloadMeAndSchedules(client) });
 };
 
-export const useSetMyLocationMutation = () => {
-  const client = useQueryClient();
-  return useMutation({ mutationFn: (place: IPlace) => setMyLocation(place), onSuccess: () => void reloadMe(client) });
-};
+export interface ILocationChange {
+  /** 없으면 등록한 위치를 지운다 */
+  place?: IPlace;
+  /** 가는 중인 찾아가기가 끝나도 된다고 확인받았는지 */
+  endsTrips?: boolean;
+}
 
-export const useClearMyLocationMutation = () => {
+export const useChangeMyLocationMutation = () => {
   const client = useQueryClient();
-  return useMutation({ mutationFn: clearMyLocation, onSuccess: () => void reloadMe(client) });
+  return useMutation({
+    mutationFn: async ({ place, endsTrips = false }: ILocationChange) => {
+      if (place) await setMyLocation(place, endsTrips);
+      else await clearMyLocation(endsTrips);
+    },
+    onSuccess: () => {
+      void reloadMe(client);
+      // 실이 바뀌어서 찾아가기와 완주 보상도 달라진다.
+      void client.invalidateQueries({ queryKey: queryKeys.map });
+    },
+  });
 };
 
 /** 스위치를 바로 바꿔 보여 주고, 실패하면 이전 값으로 되돌린다 */

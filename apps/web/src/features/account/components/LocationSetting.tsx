@@ -2,9 +2,10 @@ import { useState } from "react";
 import { type IPlace } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { haptic } from "@/shared/lib/haptics";
-import { useClearMyLocationMutation, useSetMyLocationMutation } from "@/features/account/mutations";
+import { useChangeMyLocationMutation } from "@/features/account/mutations";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { PlaceSearch } from "@/features/map/components/PlaceSearch";
+import { ApiError } from "@/shared/api/client";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx } from "@/shared/ui/ui";
@@ -30,28 +31,50 @@ export const LocationSetting = ({
   // 저장하면 검색창을 비우려고 새로 그린다.
   const [searchKey, setSearchKey] = useState(0);
   const [error, setError] = useState<string>();
-  const setLocation = useSetMyLocationMutation();
-  const clearLocation = useClearMyLocationMutation();
-  const isBusy = setLocation.isPending || clearLocation.isPending;
-
-  const fail = (reason: unknown) => {
-    haptic("error");
-    setError(errorText(reason));
-  };
-  const save = (place: IPlace) => {
-    setError(undefined);
-    setLocation.mutate(place, {
-      onSuccess: () => {
-        haptic("success");
-        setSearchKey(key => key + 1);
-        setPicked(undefined);
-      },
-      onError: fail,
-    });
-  };
+  // 가는 중인 찾아가기가 끝난다고 서버가 막은 변경. place가 없으면 지우려던 것이고, notice는 무엇이 끝나는지다.
+  const [asking, setAsking] = useState<{ place?: IPlace; notice: string }>();
+  const { mutate, mutateAsync, isPending: isBusy } = useChangeMyLocationMutation();
   const toast = useToast();
-  // 위치를 지우면 지도에서 가는 중인 찾아가기도 끝나서, 되돌리기로는 다 돌려놓을 수 없다.
   const [isClearing, setIsClearing] = useState(false);
+
+  const settle = (place?: IPlace) => {
+    if (!place) {
+      toast("내 위치를 지웠어요");
+      return;
+    }
+    haptic("success");
+    setSearchKey(key => key + 1);
+    setPicked(undefined);
+  };
+  /** 가는 중인 찾아가기가 끝난다고 서버가 막은 것이면 무엇이 끝나는지 묻는 창을 띄우고 true를 돌려준다 */
+  const asksAboutTrips = (reason: unknown, place?: IPlace) => {
+    if (!(reason instanceof ApiError && reason.status === 409)) return false;
+    haptic("warning");
+    setIsClearing(false);
+    setAsking({ place, notice: reason.message });
+    return true;
+  };
+  const change = (place: IPlace) => {
+    setError(undefined);
+    mutate(
+      { place },
+      {
+        onSuccess: () => settle(place),
+        onError: reason => {
+          if (asksAboutTrips(reason, place)) return;
+          haptic("error");
+          setError(errorText(reason));
+        },
+      },
+    );
+  };
+  const clear = () =>
+    mutateAsync({}).then(
+      () => settle(),
+      (reason: unknown) => {
+        if (!asksAboutTrips(reason)) throw reason;
+      },
+    );
 
   return (
     <>
@@ -98,7 +121,7 @@ export const LocationSetting = ({
             <Button disabled={isBusy} onClick={() => setPicked(undefined)}>
               다시 고르기
             </Button>
-            <Button variant="primary" disabled={isBusy} onClick={() => save(picked)}>
+            <Button variant="primary" disabled={isBusy} onClick={() => change(picked)}>
               이 위치로 등록
             </Button>
           </div>
@@ -108,11 +131,25 @@ export const LocationSetting = ({
       {isClearing && (
         <ConfirmDialog
           title="내 위치를 지울까요?"
-          description={partnerName ? "두 사람 사이 거리가 보이지 않고, 가는 중인 찾아가기도 끝나요. 위치는 언제든 다시 등록할 수 있어요." : "위치는 언제든 다시 등록할 수 있어요."}
+          description={partnerName ? "두 사람 사이 거리가 보이지 않아요. 위치는 언제든 다시 등록할 수 있어요." : "위치는 언제든 다시 등록할 수 있어요."}
           confirmLabel="지우기"
           workingLabel="지우는 중"
-          onConfirm={() => clearLocation.mutateAsync().then(() => toast("내 위치를 지웠어요"))}
+          onConfirm={clear}
           onClose={() => setIsClearing(false)}
+        />
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="가던 찾아가기가 끝나요"
+          description={asking.notice}
+          confirmLabel={asking.place ? "바꾸기" : "지우기"}
+          workingLabel={asking.place ? "바꾸는 중" : "지우는 중"}
+          cancelLabel="그대로 두기"
+          onConfirm={async () => {
+            await mutateAsync({ place: asking.place, endsTrips: true });
+            settle(asking.place);
+          }}
+          onClose={() => setAsking(undefined)}
         />
       )}
     </>

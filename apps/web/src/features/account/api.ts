@@ -29,9 +29,14 @@ export const deleteAccount = async () => {
 
 export const getMe = () => request<IMe>("/api/me");
 
-export const setMyLocation = (place: IPlace) => request<ILocation>("/api/me/location", { method: "PUT", body: JSON.stringify(place) });
+const locationPath = (endsTrips: boolean) => `/api/me/location${endsTrips ? "?endsTrips=true" : ""}`;
 
-export const clearMyLocation = () => request<void>("/api/me/location", { method: "DELETE" });
+/** 가는 중인 찾아가기가 끝나게 되면 무엇이 끝나는지 적은 409로 막힌다. endsTrips를 주면 끝내고 바꾼다 */
+export const setMyLocation = (place: IPlace, endsTrips: boolean) =>
+  request<ILocation>(locationPath(endsTrips), { method: "PUT", body: JSON.stringify(place) });
+
+/** setMyLocation처럼 가는 중인 찾아가기가 있으면 409로 막힌다 */
+export const clearMyLocation = (endsTrips: boolean) => request<void>(locationPath(endsTrips), { method: "DELETE" });
 
 /** 받지 않을 알림 종류를 통째로 바꾼다 */
 export const setPushMuted = (muted: TPushKind[]) =>
