@@ -110,6 +110,9 @@ func (a *Service) prepare(ctx context.Context, resetSeed bool) error {
 	if a.APNS, err = core.NewAPNSClient(a.Cfg.APNSKeyID, a.Cfg.APNSTeamID, a.Cfg.APNSTopic, a.Cfg.APNSKey); err != nil {
 		return err
 	}
+	if a.FCM, err = core.NewFCMClient(a.Cfg.FCMServiceAccount); err != nil {
+		return err
+	}
 	if a.Account.AppleTokens, err = account.NewAppleTokenClient(a.Cfg.AppleTeamID, a.Cfg.AppleSignInKeyID, a.Cfg.AppleSignInKey); err != nil {
 		return err
 	}

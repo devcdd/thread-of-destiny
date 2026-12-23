@@ -129,11 +129,23 @@ func TestClip(t *testing.T) {
 }
 
 func TestValidDeviceToken(t *testing.T) {
-	if !validDeviceToken(strings.Repeat("a1", 32)) {
+	if !validDeviceToken(strings.Repeat("a1", 32), "production") {
 		t.Fatal("64자리 16진수는 받는다")
 	}
+	const installationID = "dVn3-kQ_T0mXy8aZbC1dEf"
+	if !validDeviceToken(installationID, "fcm") {
+		t.Fatal("Firebase 설치 ID는 받는다")
+	}
+	if validDeviceToken(installationID, "production") || validDeviceToken(strings.Repeat("a1", 32), "windows") {
+		t.Fatal("환경에 맞지 않는 토큰은 받지 않는다")
+	}
+	for _, bad := range []string{"", "short", "dVn3 kQ_T0mXy8aZbC1dEf", strings.Repeat("a", 65)} {
+		if validDeviceToken(bad, "fcm") {
+			t.Fatalf("설치 ID로 받으면 안 된다: %q", bad)
+		}
+	}
 	for _, bad := range []string{"", "abc", strings.Repeat("z", 64), strings.Repeat("a", 201)} {
-		if validDeviceToken(bad) {
+		if validDeviceToken(bad, "production") {
 			t.Fatalf("받으면 안 된다: %q", bad)
 		}
 	}

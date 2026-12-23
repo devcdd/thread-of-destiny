@@ -20,8 +20,10 @@ type App struct {
 	PhotoSlots chan struct{}
 	// 사진 원본(최대 20MB)을 동시에 몇 개까지 받아 둘지. 변환을 기다리는 요청마다 원본이 메모리에 쌓여서 따로 묶는다.
 	UploadSlots chan struct{}
-	// nil이면 알림을 보내지 않는다.
+	// nil이면 iOS 앱으로 알림을 보내지 않는다.
 	APNS *apnsClient
+	// nil이면 Android 앱으로 알림을 보내지 않는다.
+	FCM *fcmClient
 	// 서버를 켠 뒤 보낸 알림 수. 어드민의 서버 상태에 보인다.
 	PushStats PushStats
 	// 오늘 접속을 이미 적은 사용자. 요청마다 DB에 쓰지 않게 기억해 둔다.

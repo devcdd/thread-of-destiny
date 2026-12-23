@@ -69,7 +69,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader) error {
 		jobs.Go(func() { job.run(ctx) })
 	}
 
-	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.APNS != nil)
+	log.Printf("listening on %s (dev login: %v, push: %v)", cfg.Addr, cfg.DevLogin, a.PushEnvironments())
 	srv := &http.Server{Addr: cfg.Addr, Handler: httpx.LogMiddleware(a.routes()), ReadHeaderTimeout: 10 * time.Second}
 	// Shutdown은 열려 있는 연결이 끝나기를 기다려서, 끝나지 않는 SSE를 먼저 닫아 준다.
 	srv.RegisterOnShutdown(func() { close(a.Stopping) })

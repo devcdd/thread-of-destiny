@@ -284,14 +284,22 @@ create index if not exists idx_invites_inviter_id on invites (inviter_id, create
 -- 초대한 사람이 고른 사귄 날. 받은 사람이 연결하면 couples.started_on이 된다. 예전 초대는 비어 있어서 연결한 날로 둔다.
 alter table invites add column if not exists started_on date;
 
--- 알림을 받을 iOS 기기. 앱이 로그인한 뒤 APNs 토큰을 올리고, 로그아웃하거나 APNs가 버린 토큰은 지운다.
+-- 알림을 받을 기기. 앱이 로그인한 뒤 iOS는 APNs 토큰을, Android는 Firebase 설치 ID를 올린다. 로그아웃하거나 APNs나 FCM이 버린 것은 지운다.
 create table if not exists device_tokens (
     token text primary key,
     user_id uuid not null references users(id) on delete cascade,
-    -- Xcode로 바로 설치한 빌드는 sandbox, TestFlight와 App Store 빌드는 production APNs로 보낸다.
-    environment text not null check (environment in ('production', 'sandbox')),
+    -- Xcode로 바로 설치한 빌드는 sandbox, TestFlight와 App Store 빌드는 production APNs로 보낸다. Android는 fcm이다.
+    environment text not null check (environment in ('production', 'sandbox', 'fcm')),
     updated_at timestamptz not null default now()
 );
+-- 이미 만든 DB는 위 create table이 건너뛰어서, environment 제약에 fcm이 없을 때만 다시 건다.
+do $$
+begin
+    if not exists (select 1 from pg_constraint where conrelid = 'device_tokens'::regclass and conname = 'device_tokens_environment_check' and pg_get_constraintdef(oid) like '%fcm%') then
+        alter table device_tokens drop constraint if exists device_tokens_environment_check;
+        alter table device_tokens add constraint device_tokens_environment_check check (environment in ('production', 'sandbox', 'fcm'));
+    end if;
+end $$;
 create index if not exists idx_device_tokens_user_id on device_tokens (user_id);
 -- iOS 홈 화면 위젯이 쓰는 토큰. 웹뷰의 로그인 정보를 위젯이 못 읽어서 따로 주고, 요약 읽기와 콕 찌르기만 된다. 해시만 둔다.
 create table if not exists widget_tokens (

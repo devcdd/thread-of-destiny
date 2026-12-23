@@ -27,11 +27,14 @@ type Config struct {
 	// 링크 카드에 넣을 공개 주소(예: https://thread-of-destiny.cdd.co.kr). 비우면 nginx가 넘긴 헤더로 만든다.
 	PublicOrigin string
 
-	// APNs 인증 키(.p8)와 그 키 ID, 팀 ID, 앱 번들 ID. 하나라도 비면 알림을 보내지 않는다.
+	// APNs 인증 키(.p8)와 그 키 ID, 팀 ID, 앱 번들 ID. 하나라도 비면 iOS 앱으로 알림을 보내지 않는다.
 	APNSKeyID  string
 	APNSTeamID string
 	APNSTopic  string
 	APNSKey    string
+
+	// Firebase 서비스 계정 키(JSON). 비면 Android 앱으로 알림을 보내지 않는다.
+	FCMServiceAccount string
 
 	// Sign in with Apple을 켠 키(.p8)와 그 키 ID, 팀 ID. 비우면 APNs 키를 쓴다(한 키에 두 서비스를 함께 켤 수 있다).
 	// 하나라도 비면 탈퇴할 때 애플 토큰을 철회하지 않는다.
@@ -71,6 +74,7 @@ func LoadConfig() (Config, error) {
 		APNSTeamID:        os.Getenv("APNS_TEAM_ID"),
 		APNSTopic:         os.Getenv("APNS_TOPIC"),
 		APNSKey:           os.Getenv("APNS_KEY"),
+		FCMServiceAccount: os.Getenv("FCM_SERVICE_ACCOUNT"),
 		AppleTeamID:       envOr("APPLE_TEAM_ID", os.Getenv("APNS_TEAM_ID")),
 		AppleSignInKeyID:  envOr("APPLE_SIGN_IN_KEY_ID", os.Getenv("APNS_KEY_ID")),
 		AppleSignInKey:    envOr("APPLE_SIGN_IN_KEY", os.Getenv("APNS_KEY")),

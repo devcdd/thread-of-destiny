@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -224,25 +225,38 @@ func (a *App) NotifyPartner(from User, note PushNote) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		a.recordInbox(ctx, from, note)
-		if a.APNS == nil {
-			return
-		}
 		a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *from.CoupleID, from.ID, note.Kind)
+			where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not `+senderQuiet,
+			*from.CoupleID, from.ID, note.Kind, a.PushEnvironments())
 	})
 }
 
 // NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다.
 func (a *App) NotifyUsers(ctx context.Context, userIDs []string, note PushNote) {
-	if a.APNS == nil || len(userIDs) == 0 {
+	if len(userIDs) == 0 {
 		return
 	}
 	a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-		where p.id::text = any($1) and not ($2 = any(p.push_muted))`, userIDs, note.Kind)
+		where p.id::text = any($1) and not ($2 = any(p.push_muted)) and d.environment = any($3)`, userIDs, note.Kind, a.PushEnvironments())
 }
 
-// pushTo는 query가 고른 기기들에 보낸다. 사라진 기기 토큰은 지운다.
+// PushEnvironments는 키가 설정돼 있어서 알림을 보낼 수 있는 device_tokens.environment 값들이다. 하나도 없으면 비어 있다.
+func (a *App) PushEnvironments() []string {
+	environments := []string{}
+	if a.APNS != nil {
+		environments = append(environments, "production", "sandbox")
+	}
+	if a.FCM != nil {
+		environments = append(environments, fcmEnvironment)
+	}
+	return environments
+}
+
+// pushTo는 query가 고른 기기들에 보낸다. 사라진 기기 토큰은 지운다. query는 PushEnvironments에 든 기기만 골라야 한다.
 func (a *App) pushTo(ctx context.Context, note PushNote, query string, args ...any) {
+	if len(a.PushEnvironments()) == 0 {
+		return
+	}
 	rows, err := a.DB.Query(ctx, query, args...)
 	if err != nil {
 		log.Printf("push: %v", err)
@@ -259,7 +273,12 @@ func (a *App) pushTo(ctx context.Context, note PushNote, query string, args ...a
 	rows.Close()
 	payload := note.payload()
 	for _, d := range devices {
-		err := a.APNS.send(ctx, d.token, d.environment, payload)
+		var err error
+		if d.environment == fcmEnvironment {
+			err = a.FCM.send(ctx, d.token, note)
+		} else {
+			err = a.APNS.send(ctx, d.token, d.environment, payload)
+		}
 		a.PushStats.Record(err)
 		if errors.Is(err, ErrDeviceGone) {
 			_, _ = a.DB.Exec(ctx, `delete from device_tokens where token = $1`, d.token)
@@ -271,18 +290,15 @@ func (a *App) pushTo(ctx context.Context, note PushNote, query string, args ...a
 	}
 }
 
-// PUT /api/me/device-token — 앱이 받은 APNs 기기 토큰을 지금 사용자에게 묶는다.
+// PUT /api/me/device-token — 앱이 받은 기기 토큰을 지금 사용자에게 묶는다. iOS는 APNs 토큰, Android는 Firebase 설치 ID다.
 // 같은 기기로 다른 계정에 들어오면 토큰이 새 계정으로 옮겨 간다.
 func (a *App) HandlePutDeviceToken(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Token       string `json:"token"`
 		Environment string `json:"environment"`
 	}
-	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !validDeviceToken(body.Token) {
+	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !validDeviceToken(body.Token, body.Environment) {
 		return httpx.Error(http.StatusBadRequest, "기기 토큰이 올바르지 않아요")
-	}
-	if body.Environment != "production" && body.Environment != "sandbox" {
-		return httpx.Error(http.StatusBadRequest, "environment는 production이나 sandbox여야 해요")
 	}
 	_, err := a.DB.Exec(r.Context(), `insert into device_tokens (token, user_id, environment) values ($1, $2, $3)
 		on conflict (token) do update set user_id = excluded.user_id, environment = excluded.environment, updated_at = now()`,
@@ -307,16 +323,19 @@ func (a *App) HandleDeleteDeviceToken(w http.ResponseWriter, r *http.Request) er
 	return httpx.NoContent(w)
 }
 
-func validDeviceToken(s string) bool {
-	if len(s) < 32 || len(s) > 200 {
-		return false
+var (
+	apnsTokenPattern      = regexp.MustCompile(`^[0-9a-fA-F]{32,200}$`)
+	installationIDPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{16,64}$`)
+)
+
+func validDeviceToken(token, environment string) bool {
+	switch environment {
+	case "production", "sandbox":
+		return apnsTokenPattern.MatchString(token)
+	case fcmEnvironment:
+		return installationIDPattern.MatchString(token)
 	}
-	for _, c := range s {
-		if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
-			return false
-		}
-	}
-	return true
+	return false
 }
 
 // POST /api/couple/poke — 질문과 상관없이 상대를 count번 콕 찌른다. delivered는 상대 기기에 푸시를 보냈는지다.
@@ -356,11 +375,12 @@ func (a *App) PokePartner(ctx context.Context, u User, count int) (accepted, del
 	}
 	var devices int
 	if err := a.DB.QueryRow(ctx, `select count(*) from device_tokens d join users p on p.id = d.user_id
-		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and not `+senderQuiet, *u.CoupleID, u.ID, PushPoke).Scan(&devices); err != nil {
+		where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not `+senderQuiet,
+		*u.CoupleID, u.ID, PushPoke, a.PushEnvironments()).Scan(&devices); err != nil {
 		return true, false, err
 	}
 	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: pokeMessage(u.Nickname, count), Path: "/", Thread: "poke"})
-	return true, a.APNS != nil && devices > 0, nil
+	return true, devices > 0, nil
 }
 
 // pokeMessage는 웹 PokeWatcher 토스트와 같은 문장을 만든다.
