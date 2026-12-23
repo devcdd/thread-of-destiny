@@ -1,0 +1,96 @@
+import { EarnPointsHint } from "@/features/pet/components/EarnPointsHint";
+import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
+import type { ICharacterSpec } from "@/features/pet/parts.js";
+import type { IPickSummary } from "@/features/pet/shop";
+import { itemLabelOf, splitItem } from "@/features/pet/wardrobe";
+import { josa } from "@/shared/lib/josa";
+import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
+import { ItemThumb } from "./ItemThumb";
+import { PriceRow } from "./PriceRow";
+import { formatNumber, YarnCount } from "./YarnCount";
+
+/** 담은 것을 사거나 선물하기 전에 한 번 더 보여 주는 창. 가진 것은 살 때 값이 들지 않고, 선물할 때는 모두 새로 산다 */
+export const CheckoutModal = ({
+  isGift,
+  summary: { items, toBuy, cost, useLabel, giftCost },
+  spec,
+  home,
+  partnerName,
+  points,
+  isBusy,
+  onToggle,
+  onConfirm,
+  onClose,
+}: {
+  isGift: boolean;
+  summary: IPickSummary;
+  /** 상품 그림에서 입어 볼 캐릭터와 방. 선물이면 내 캐릭터다 */
+  spec: ICharacterSpec;
+  home: IHome;
+  partnerName: string;
+  points: number;
+  isBusy: boolean;
+  onToggle: (id: string) => void;
+  onConfirm: () => void;
+  onClose: () => void;
+}) => {
+  const paid = isGift ? items : toBuy;
+  const total = isGift ? giftCost : cost;
+  const left = points - total;
+  return (
+    <Modal
+      label={isGift ? "선물할 목록" : "구매할 목록"}
+      title={isGift ? `${paid.length}개를 선물할까요?` : `${paid.length}개를 살까요?`}
+      onClose={() => !isBusy && onClose()}
+    >
+      {isGift && (
+        <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">
+          {partnerName}님이 키우는 내 캐릭터의 외형에 들어가요. {partnerName}님이 나를 꾸밀 때 써요
+        </p>
+      )}
+      <ul className="divide-y divide-line">
+        {items.map(item => (
+          <li key={item.id} className="flex items-center gap-2.5 py-2">
+            <ItemThumb id={item.id} spec={spec} home={home} className="w-14" />
+            <span className="min-w-0 flex-1">
+              <span className="block leading-tight font-bold break-keep">{itemLabelOf(item.id)}</span>
+              {!isGift && <ReplacedNote home={home} id={item.id} />}
+            </span>
+            {paid.includes(item) ? <YarnCount value={item.price} /> : <span className="text-[0.85rem] text-muted">갖고 있음</span>}
+            <button
+              type="button"
+              aria-label={`${itemLabelOf(item.id)} 빼기`}
+              disabled={isBusy}
+              onClick={() => onToggle(item.id)}
+              className={cx("-mr-2 flex h-8 shrink-0 items-center rounded-full px-2 text-[0.8rem] text-muted hover:bg-paper active:opacity-60", TAP_AREA_Y)}
+            >
+              빼기
+            </button>
+          </li>
+        ))}
+      </ul>
+      <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem]">
+        <PriceRow label="합계" value={total} isBold />
+        <PriceRow label="지금 실타래" value={points} />
+        <PriceRow label="사고 남는 실타래" value={left} />
+      </dl>
+      <Button variant="primary" size="lg" disabled={isBusy || left < 0} onClick={onConfirm} className="mt-4 w-full">
+        {left < 0
+          ? `실타래가 ${formatNumber(-left)}개 모자라요`
+          : isBusy
+            ? isGift
+              ? "선물하는 중"
+              : "사는 중"
+            : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
+      </Button>
+      {left < 0 && <EarnPointsHint />}
+    </Modal>
+  );
+};
+
+/** 가구를 사면 같은 자리에 놓여 있던 가구가 빠진다고 알린다 */
+const ReplacedNote = ({ home, id }: { home: IHome; id: string }) => {
+  const { slot, part } = splitItem(id);
+  const replaced = slot === "home" ? furnitureReplacedBy(home, part) : undefined;
+  return replaced ? <span className="block truncate text-[0.8rem] text-muted">{FURNITURE_LABELS[replaced]} 대신 놓여요</span> : null;
+};

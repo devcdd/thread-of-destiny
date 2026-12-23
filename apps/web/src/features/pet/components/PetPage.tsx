@@ -580,12 +580,14 @@ const PetGame = ({
 
   // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
+    // 응답을 기다리는 동안 새로 담은 것은 남긴다.
+    const dropSent = () => setPicks(prev => prev.filter(id => !picks.includes(id)));
     try {
       if (gift) {
         await checkout.mutateAsync({ ids: picks, gift: true });
         haptic("success");
         toast(`${partnerName}님에게 ${picks.length}개를 선물했어요`, "success");
-        setPicks([]);
+        dropSent();
         return true;
       }
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
@@ -596,8 +598,9 @@ const PetGame = ({
         home: homeItems.length > 0 ? homeItems.reduce(withHomeItem, savedHome) : undefined,
       });
       haptic("success");
-      toast(result.bought > 0 ? `${result.bought}개를 사서 꾸며 줬어요` : `${partnerName}님을 꾸며 줬어요`, "success");
-      setPicks([]);
+      const done = homeItems.length === 0 ? "입혔어요" : clothes.length === 0 ? "방에 놓았어요" : "꾸며 줬어요";
+      toast(result.bought > 0 ? `${result.bought}개를 사서 ${done}` : done, "success");
+      dropSent();
       return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : "사지 못했어요", "error");
@@ -605,8 +608,7 @@ const PetGame = ({
     }
   };
 
-  // 이미 산 것은 선물로만 담겨서 상대 캐릭터에 입혀 보지 않는다.
-  const shopPicks = mode === "shop" ? picks.filter(id => !owned.has(id)) : [];
+  const shopPicks = mode === "shop" ? picks : [];
   const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);

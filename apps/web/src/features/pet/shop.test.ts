@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseTab, itemsInTab, SHOP_TABS, type IShopItem } from "./shop";
+import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -49,5 +49,45 @@ describe("상점 분류", () => {
     expect(idsOf(furniture)).toEqual([["home:sofa"]]);
     expect(furniture.zones).toEqual(["left", "right"]);
     expect(browse("모자", { owned: ["hat:flower", "hat:cap"], isUnownedOnly: true }).sections).toEqual([]);
+  });
+});
+
+describe("담은 것 요약", () => {
+  const summarize = (picks: string[], { owned = [], inUse = [], giftOwned = [], points = 10_000 }: { owned?: string[]; inUse?: string[]; giftOwned?: string[]; points?: number } = {}) =>
+    summarizePicks(shop, picks, { owned: new Set(owned), inUse: new Set(inUse), giftOwned: new Set(giftOwned), points });
+
+  it("가진 것은 값에서 빼고 안 가진 것만 산다", () => {
+    const summary = summarize(["hat:cap", "home:sofa"], { owned: ["hat:cap"] });
+    expect(summary.items.map(item => item.id)).toEqual(["hat:cap", "home:sofa"]);
+    expect(summary.toBuy.map(item => item.id)).toEqual(["home:sofa"]);
+    expect(summary).toMatchObject({ cost: 1200, lacks: 0, useLabel: "꾸미기" });
+  });
+
+  it("모두 가진 것이면 값이 들지 않는다", () => {
+    expect(summarize(["hat:cap"], { owned: ["hat:cap"], points: 0 })).toMatchObject({ toBuy: [], cost: 0, lacks: 0, useLabel: "입히기" });
+    expect(summarize(["home:sofa"], { owned: ["home:sofa"], points: 0 })).toMatchObject({ toBuy: [], cost: 0, lacks: 0, useLabel: "놓기" });
+  });
+
+  it("이미 쓰는 것만 담으면 입히거나 놓을 것이 없다", () => {
+    const summary = summarize(["hat:cap"], { owned: ["hat:cap"], inUse: ["hat:cap"] });
+    expect(summary.useLabel).toBeUndefined();
+    expect(summary.canGift).toBe(true);
+  });
+
+  it("이미 쓰는 것이 섞이면 새로 입히거나 놓을 것으로 이름을 정한다", () => {
+    expect(summarize(["hat:cap", "home:sofa"], { owned: ["hat:cap"], inUse: ["hat:cap"] }).useLabel).toBe("놓기");
+  });
+
+  it("선물은 상대 캐릭터가 가진 것도 값을 모두 더한다", () => {
+    expect(summarize(["hat:cap", "home:sofa"], { owned: ["hat:cap"] })).toMatchObject({ cost: 1200, canGift: true, giftCost: 1750 });
+  });
+
+  it("내 캐릭터가 가진 것이 하나라도 있으면 선물하지 못한다", () => {
+    expect(summarize(["hat:cap", "home:sofa"], { giftOwned: ["hat:cap"] }).canGift).toBe(false);
+    expect(summarize([]).canGift).toBe(false);
+  });
+
+  it("실타래가 모자라면 모자라는 만큼 알려 준다", () => {
+    expect(summarize(["home:sofa", "hat:cap"], { points: 1000 }).lacks).toBe(750);
   });
 });

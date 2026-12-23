@@ -1,5 +1,5 @@
 import { FURNITURE_ZONES, type TFurnitureZone } from "./home";
-import { HOME_TABS, splitItem, WEAR_TABS, type IShopTab } from "./wardrobe";
+import { HOME_TABS, isHomeSlot, splitItem, WEAR_TABS, type IShopTab } from "./wardrobe";
 
 export interface IShopItem {
   id: string;
@@ -38,4 +38,49 @@ export const browseTab = (shop: IShopItem[], tab: IShopTab, owned: ReadonlySet<s
   const shown = items.filter(item => !(filter.isUnownedOnly && owned.has(item.id)) && (!zone || zoneOf(item) === zone));
   const sections: IShopSection[] = tab.zones ? zones.map(each => ({ zone: each, items: shown.filter(item => zoneOf(item) === each) })) : [{ items: shown }];
   return { zones, zone, sections: sections.filter(section => section.items.length > 0) };
+};
+
+/** 옷은 입히고 방 물건은 놓는다. 둘이 섞이면 꾸미기로 묶어 부른다 */
+const useLabelOf = (items: IShopItem[]) => {
+  const homeCount = items.filter(({ id }) => isHomeSlot(splitItem(id).slot)).length;
+  return homeCount === 0 ? "입히기" : homeCount === items.length ? "놓기" : "꾸미기";
+};
+
+const priceOf = (items: IShopItem[]) => items.reduce((sum, { price }) => sum + price, 0);
+
+export interface IPickSummary {
+  /** 담은 순서대로 늘어놓은 상품 */
+  items: IShopItem[];
+  /** 아직 없어서 사야 하는 것 */
+  toBuy: IShopItem[];
+  cost: number;
+  /** 사기에 모자라는 실타래. 넉넉하면 0이다 */
+  lacks: number;
+  /** 상대 캐릭터에게 해 줄 일. 이미 쓰는 것만 담아서 바뀔 것이 없으면 undefined다 */
+  useLabel?: "입히기" | "놓기" | "꾸미기";
+  /** 내 캐릭터에게 이미 있는 것이 섞이면 서버가 선물을 받지 않는다 */
+  canGift: boolean;
+  /** 상대 캐릭터가 가진 것이어도 선물은 새로 사서 보내므로 모두 더한다 */
+  giftCost: number;
+}
+
+/** 담은 것으로 할 수 있는 일과 값. owned와 inUse는 상대 캐릭터가 가진 것과 지금 쓰는 것, giftOwned는 내 캐릭터가 가진 것이다 */
+export const summarizePicks = (
+  shop: IShopItem[],
+  picks: string[],
+  { owned, inUse, giftOwned, points }: { owned: ReadonlySet<string>; inUse: ReadonlySet<string>; giftOwned: ReadonlySet<string>; points: number },
+): IPickSummary => {
+  const items = picks.flatMap(id => shop.find(item => item.id === id) ?? []);
+  const toBuy = items.filter(({ id }) => !owned.has(id));
+  const toUse = items.filter(({ id }) => !owned.has(id) || !inUse.has(id));
+  const cost = priceOf(toBuy);
+  return {
+    items,
+    toBuy,
+    cost,
+    lacks: Math.max(0, cost - points),
+    useLabel: toUse.length > 0 ? useLabelOf(toUse) : undefined,
+    canGift: items.length > 0 && items.every(({ id }) => !giftOwned.has(id)),
+    giftCost: priceOf(items),
+  };
 };
