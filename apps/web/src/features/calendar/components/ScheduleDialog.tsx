@@ -3,7 +3,7 @@ import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
 import { formatDDay } from "@/shared/lib/dday";
-import { formatClock, formatDayLabel, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel, isAwayFromKorea, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
   ALL_DAY_REMIND_DEFAULT,
   allDayRemindMinutes,
@@ -475,6 +475,7 @@ export const ScheduleForm = ({
             )}
           </FormRow>
         </FormCard>
+        {!isAllDay && isAwayFromKorea() && <p className="text-[0.8rem] break-keep text-muted">시각은 한국 시간으로 적어 주세요.</p>}
         {whenProblem && (
           <p role="alert" className="text-[0.8rem] break-keep text-thread">
             {whenProblem}
@@ -758,6 +759,7 @@ const ScheduleView = ({
           <p className="text-[0.9rem] break-keep">{formatWhen(schedule)}</p>
           {!isPast && <span className="shrink-0 text-[0.9rem] font-bold text-thread tabular-nums">{formatDDay(schedule.startsOn, today)}</span>}
         </div>
+        {schedule.startTime && isAwayFromKorea() && <p className="mt-0.5 text-[0.8rem] text-muted">한국 시간이에요</p>}
         {schedule.repeat && (
           <p className="mt-0.5 text-[0.8rem] break-keep text-muted">
             {repeatLabel(schedule.repeat, schedule.repeat.startsOn)} 반복

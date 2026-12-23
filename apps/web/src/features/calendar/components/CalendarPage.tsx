@@ -4,7 +4,7 @@ import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
-import { addDays, addMonths, formatDayLabel, formatMonthLabel, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { addDays, addMonths, formatDayLabel, formatMonthLabel, isAwayFromKorea, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
 import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -423,6 +423,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             });
           })}
         </div>
+        {isAwayFromKorea() && <p className="mt-2 text-center text-[0.8rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
         {partner && (
           // 스크린 리더는 칸마다 누구 일정인지 읽는다.
           <p aria-hidden className="mt-2 flex justify-center gap-1.5">

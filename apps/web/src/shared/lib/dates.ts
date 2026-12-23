@@ -27,6 +27,9 @@ export const koreanClock = (now = new Date()) => clockFormat.format(now);
 /** 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 서버의 graceDays와 맞춘다 */
 export const GRACE_DAYS = 2;
 
+/** 기기 시계가 한국 시간과 다른지. 앱의 날짜와 시각은 모두 한국 시간이라, 해외에 있으면 기기 시계와 어긋난다 */
+export const isAwayFromKorea = (now = new Date()) => now.getTimezoneOffset() !== -9 * 60;
+
 export const addMonths = (month: string, delta: number) => {
   const date = toUtc(`${month}-01`);
   date.setUTCMonth(date.getUTCMonth() + delta);
