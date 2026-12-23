@@ -53,6 +53,12 @@ describe("itemsToToast", () => {
     expect(itemsToToast([item({})], new Set(), NOW, { ...browser, muted: ["comment"] })).toEqual([]);
   });
 
+  it("고맙다는 답은 푸시가 없어서 앱에서도 토스트로 알리고, 선물 알림을 끄면 같이 끈다", () => {
+    const thanks = item({ kind: "thanks", title: "", body: "봄님이 쿠키를 받고 고맙다고 했어요" });
+    expect(itemsToToast([thanks], new Set(), NOW, { ...browser, pushPermission: "authorized" })).toEqual([thanks]);
+    expect(itemsToToast([thanks], new Set(), NOW, { ...browser, muted: ["gift"] })).toEqual([]);
+  });
+
   it("앱에서 배너가 뜨는 소식은 빼고, 배너가 뜨지 않는 권한이면 토스트로 알린다", () => {
     expect(itemsToToast([item({})], new Set(), NOW, { ...browser, pushPermission: "authorized" })).toEqual([]);
     for (const pushPermission of ["denied", "notDetermined", "provisional"] as const) {

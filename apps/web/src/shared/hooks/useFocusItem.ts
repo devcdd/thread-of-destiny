@@ -47,7 +47,7 @@ export const useFocusItem = ({
   /** 항목이 든 목록의 쿼리 */
   query: IFocusQuery;
   /** 거르기나 탭을 풀어 항목이 그려지게 한다 */
-  reveal?: () => void;
+  reveal?: (id: string) => void;
   /** 다시 받은 목록에도 항목이 없을 때. 주지 않으면 조용히 그만둔다 */
   onMissing?: (id: string) => void;
   elementId: (id: string) => string;
@@ -78,7 +78,7 @@ export const useFocusItem = ({
       return;
     }
     if (step === "refetch") void query.refetch();
-    if (step === "reveal") reveal?.();
+    if (step === "reveal") reveal?.(pending.id);
     if (step !== "scroll") return;
     // 앱에서 화면이 옆에서 들어오는 동안에는 붙잡혀 있어서 창이 스크롤되지 않는다. 다 들어온 뒤에 내려간다.
     let frame = requestAnimationFrame(function scroll() {

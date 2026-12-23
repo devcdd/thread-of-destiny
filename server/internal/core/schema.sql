@@ -470,6 +470,8 @@ create table if not exists pet_item_gifts (
     seen_at timestamptz
 );
 create index if not exists pet_item_gifts_unseen on pet_item_gifts (to_user_id) where seen_at is null;
+-- 받은 사람이 받은 선물 창에서 "고마워요"를 누른 때
+alter table pet_item_gifts add column if not exists thanked_at timestamptz;
 -- 게이지가 20 밑으로 떨어져 돌보는 사람(상대)에게 보낸 마지막 알림. 그 게이지를 다시 돌봐서 올린 뒤에 또 떨어져야 다시 보낸다.
 create table if not exists pet_alerts (
     user_id uuid not null references users(id) on delete cascade,
@@ -649,6 +651,9 @@ create table if not exists gifts (
 );
 -- 받은 사람이 선물을 써서 보낸 사람 캐릭터에 쌓은 애정 경험치. 실타래로 바꾼 예전 선물은 0이다.
 alter table gifts add column if not exists xp int not null default 0;
+-- 보낸 사람이 붙인 한마디와, 받은 사람이 받은 선물 창에서 "고마워요"를 누른 때. 누르면 보낸 사람의 종 목록과 주고받은 기록에 남는다.
+alter table gifts add column if not exists note text not null default '';
+alter table gifts add column if not exists thanked_at timestamptz;
 create index if not exists gifts_to_user on gifts (to_user_id, created_at desc);
 create index if not exists gifts_from_user on gifts (from_user_id, created_at desc);
 -- 선물 기능을 넣기 전에 남긴 끄적끄적도 한 번만 실타래로 쳐 준다. 그때는 기념일을 따지지 않고 모두 100개씩이다.

@@ -26,6 +26,7 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   reminder: "일정",
   anniversary: "기념일",
   gift: "선물",
+  thanks: "선물",
   pet: "상태",
   bucket: "버킷리스트",
   food: "먹도감",

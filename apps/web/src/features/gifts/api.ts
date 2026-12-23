@@ -69,6 +69,10 @@ export interface IGift {
   day: string;
   /** 받은 사람이 열어 본 때. 아직이면 null */
   seenAt: string | null;
+  /** 받은 사람이 받은 선물 창에서 "고마워요"를 누른 때 */
+  thankedAt?: string | null;
+  /** 보낸 사람이 붙인 한마디. 없으면 빈 문자열 */
+  note?: string;
   /** 받은 사람이 썼는지. 예전에 실타래로 바꾼 선물도 쓴 것으로 온다. 보낸 사람에게는 늘 false로 온다 */
   used?: boolean;
   /** 받은 사람이 지금 쓰면 쌓이는 애정 경험치. 쓸 수 없으면 0 */
@@ -97,8 +101,8 @@ export interface IGifts {
 export const listGifts = () => request<IGifts>("/api/gifts");
 
 /** 실타래로 선물을 사서 상대에게 보낸다. 실타래가 모자라면 409 */
-export const sendGift = (kind: TGiftKind) =>
-  request<{ points: number; gift: IGift; delivered: boolean }>("/api/gifts", { method: "POST", body: JSON.stringify({ kind }) });
+export const sendGift = (kind: TGiftKind, note: string) =>
+  request<{ points: number; gift: IGift; delivered: boolean }>("/api/gifts", { method: "POST", body: JSON.stringify({ kind, note }) });
 
 /** 받은 선물을 써서 내가 키우는 상대 캐릭터에 애정 경험치를 쌓는다. 보낸 사람에게는 알리지 않는다 */
 export const applyGift = (id: string) => request<{ xp: number; affection: IPetAffection }>(`/api/gifts/${id}/use`, { method: "POST" });
@@ -154,9 +158,16 @@ export interface IUnseenGifts {
 
 export const getUnseenGifts = () => request<IUnseenGifts>("/api/gifts/unseen");
 
-/** 셋 다 비우면 받은 선물을 모두 열어 본 것으로 둔다 */
-export const markGiftsSeen = (ids: string[] = [], grantIds: string[] = [], petGiftIds: string[] = []) =>
-  request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids, grantIds, petGiftIds }) });
+export interface ISeenGifts {
+  giftIds: string[];
+  grantIds: string[];
+  petGiftIds: string[];
+  /** "고마워요"를 눌러 닫았으면 true. 보낸 사람의 받은 소식에 남는다 */
+  isThankful: boolean;
+}
+
+export const markGiftsSeen = ({ giftIds, grantIds, petGiftIds, isThankful }: ISeenGifts) =>
+  request<void>("/api/gifts/seen", { method: "POST", body: JSON.stringify({ ids: giftIds, grantIds, petGiftIds, thanks: isThankful }) });
 
 /** 이번 주 출석. 요일마다 정한 실타래를 하루 한 번 받는다 */
 export interface IAttendance {

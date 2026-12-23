@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -30,6 +32,9 @@ const (
 
 // 받은 선물 목록과 주고받은 기록은 이만큼만 내려 준다.
 const giftListMax = 100
+
+// 선물에 붙이는 한마디의 글자 수. 웹 GiftShopPage의 NOTE_MAX와 같다.
+const giftNoteMaxRunes = 30
 
 type giftItem struct {
 	Kind  string `json:"kind"`
@@ -124,9 +129,34 @@ func findGift(kind string) (giftItem, bool) {
 	return giftItem{}, false
 }
 
+// giftName은 kind 선물의 이름이다. 상점에서 뺀 선물이면 "선물"이다.
+func giftName(kind string) string {
+	if item, ok := findGift(kind); ok {
+		return item.Name
+	}
+	return "선물"
+}
+
 // giftMessage는 받는 사람의 푸시와 웹 팝업이 같이 쓰는 문장이다. 이름 뒤 조사는 "님이"로 고정해서 받침을 따지지 않는다.
-func giftMessage(name, giftName string) string {
-	return name + "님이 " + giftName + " 선물을 보냈어요"
+func giftMessage(name, gift string) string {
+	return name + "님이 " + gift + " 선물을 보냈어요"
+}
+
+// thanksMessage는 받은 사람이 "고마워요"를 눌렀을 때 보낸 사람의 종 목록에 남기는 문장이다. gift는 처음 받은 것의 이름이고 count는 한꺼번에 받은 수다.
+func thanksMessage(name, gift string, count int) string {
+	if count > 1 {
+		gift = fmt.Sprintf("%s 외 %d개", gift, count-1)
+	}
+	return name + "님이 " + withObject(gift) + " 받고 고맙다고 했어요"
+}
+
+// withObject는 word의 받침에 맞춰 "을"이나 "를"을 붙인다.
+func withObject(word string) string {
+	last, _ := utf8.DecodeLastRuneInString(word)
+	if last >= '가' && last <= '힣' && (last-'가')%28 != 0 {
+		return word + "을"
+	}
+	return word + "를"
 }
 
 type gift struct {
@@ -139,6 +169,10 @@ type gift struct {
 	// 주고받은 날(한국 날짜). 캘린더가 이 날 칸에 선물 그림을 넣는다.
 	Day    string     `json:"day"`
 	SeenAt *time.Time `json:"seenAt"`
+	// 받은 사람이 받은 선물 창에서 "고마워요"를 누른 때
+	ThankedAt *time.Time `json:"thankedAt"`
+	// 보낸 사람이 붙인 한마디. 없으면 비어 있다.
+	Note string `json:"note"`
 	// 받은 사람이 썼는지. 예전에 실타래로 바꾼 선물도 쓴 것으로 친다. 보낸 사람이 보는 목록에서는 늘 false다.
 	Used bool `json:"used"`
 	// 받은 사람이 지금 쓰면 쌓이는 애정 경험치. 쓸 수 없으면(보낸 선물, 이미 쓴 선물, 간직만 하는 선물) 0이다.
@@ -148,23 +182,22 @@ type gift struct {
 }
 
 // giftCols는 scanGift가 읽는 칸이다. $1은 보는 사람이고, 쓴 여부는 받은 사람에게만 보여 준다.
-const giftCols = `id::text, kind, from_user_id = $1, created_at, seen_at, (exchanged_at is not null and to_user_id = $1), price`
+const giftCols = `id::text, kind, from_user_id = $1, created_at, seen_at, thanked_at, note, (exchanged_at is not null and to_user_id = $1), price`
 
 func scanGift(row pgx.CollectableRow) (gift, error) {
 	var (
 		g     gift
 		price int
 	)
-	if err := row.Scan(&g.ID, &g.Kind, &g.FromMe, &g.CreatedAt, &g.SeenAt, &g.Used, &price); err != nil {
+	if err := row.Scan(&g.ID, &g.Kind, &g.FromMe, &g.CreatedAt, &g.SeenAt, &g.ThankedAt, &g.Note, &g.Used, &price); err != nil {
 		return g, err
 	}
 	if !g.FromMe && !g.Used {
 		g.UseXP = giftUseXP(g.Kind, price)
 	}
 	g.Day = core.FormatDay(core.DayOf(g.CreatedAt))
-	g.Name = "선물"
+	g.Name = giftName(g.Kind)
 	if item, ok := findGift(g.Kind); ok {
-		g.Name = item.Name
 		g.Keepsake = item.Keepsake
 	}
 	return g, nil
@@ -223,6 +256,7 @@ func (a *Service) HandleListGifts(w http.ResponseWriter, r *http.Request) error 
 func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Kind string `json:"kind"`
+		Note string `json:"note"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -230,6 +264,10 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	item, ok := findGift(body.Kind)
 	if !ok {
 		return httpx.Error(http.StatusBadRequest, "모르는 선물이에요")
+	}
+	note := strings.TrimSpace(body.Note)
+	if utf8.RuneCountInString(note) > giftNoteMaxRunes {
+		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("한마디는 %d자까지 쓸 수 있어요", giftNoteMaxRunes))
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -250,9 +288,9 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NoRows(err, http.StatusConflict, "선물을 받을 상대가 없어요")
 	}
-	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true, Keepsake: item.Keepsake}
-	if err := tx.QueryRow(ctx, `insert into gifts (from_user_id, to_user_id, kind, price) values ($1, $2, $3, $4) returning id::text, created_at`,
-		u.ID, partner, item.Kind, item.Price).Scan(&g.ID, &g.CreatedAt); err != nil {
+	g := gift{Kind: item.Kind, Name: item.Name, FromMe: true, Keepsake: item.Keepsake, Note: note}
+	if err := tx.QueryRow(ctx, `insert into gifts (from_user_id, to_user_id, kind, price, note) values ($1, $2, $3, $4, $5) returning id::text, created_at`,
+		u.ID, partner, item.Kind, item.Price, note).Scan(&g.ID, &g.CreatedAt); err != nil {
 		return err
 	}
 	g.Day = core.FormatDay(core.DayOf(g.CreatedAt))
@@ -325,12 +363,13 @@ func (a *Service) HandleUnseenGifts(w http.ResponseWriter, r *http.Request) erro
 }
 
 // POST /api/gifts/seen — 받은 선물(ids), 관리자가 준 실타래(grantIds), 연인 키우기 선물(petGiftIds)을 열어 봤다고 적는다.
-// 셋 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다.
+// 셋 다 비어 있으면 받은 선물을 모두 열어 본 것으로 둔다. thanks면 보낸 사람에게 고맙다고 전한다.
 func (a *Service) HandleSeenGifts(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		IDs        []string `json:"ids"`
 		GrantIDs   []string `json:"grantIds"`
 		PetGiftIDs []string `json:"petGiftIds"`
+		Thanks     bool     `json:"thanks"`
 	}
 	if err := httpx.ReadJSON(r, &body, 8<<10); err != nil || len(body.IDs) > 50 || len(body.GrantIDs) > 50 || len(body.PetGiftIDs) > 50 {
 		return httpx.Error(http.StatusBadRequest, "요청을 읽지 못했어요")
@@ -350,10 +389,50 @@ func (a *Service) HandleSeenGifts(w http.ResponseWriter, r *http.Request) error 
 	if err == nil && len(body.PetGiftIDs) > 0 {
 		_, err = a.DB.Exec(ctx, `update pet_item_gifts set seen_at = now() where to_user_id = $1 and seen_at is null and id::text = any($2)`, u.ID, body.PetGiftIDs)
 	}
+	if err == nil && body.Thanks {
+		err = a.thankPartner(ctx, u, body.IDs, body.PetGiftIDs)
+	}
 	if err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
+}
+
+// thankPartner는 지금 상대가 보낸 선물에 고맙다고 적고, 한 번에 누른 것을 상대의 종 목록 한 줄로 남긴다.
+// 두 기기에 같이 뜬 창에서 모두 눌러도 한 번만 남게, 아직 고맙다고 하지 않은 것만 센다.
+func (a *Service) thankPartner(ctx context.Context, u core.User, giftIDs, petGiftIDs []string) error {
+	partner, err := a.PartnerID(ctx, a.DB, u)
+	if err != nil {
+		return err
+	}
+	rows, err := a.DB.Query(ctx, `with thanked as (
+			update gifts set thanked_at = now() where to_user_id = $1 and from_user_id = $2 and thanked_at is null and id::text = any($3)
+			returning id, kind, created_at
+		), pet_thanked as (
+			update pet_item_gifts set thanked_at = now() where to_user_id = $1 and from_user_id = $2 and thanked_at is null and id::text = any($4)
+			returning id, created_at
+		)
+		select id::text, kind from (
+			select id, kind, created_at from thanked union all select id, '', created_at from pet_thanked
+		) all_thanked order by kind = '', created_at`, u.ID, partner, giftIDs, petGiftIDs)
+	if err != nil {
+		return err
+	}
+	type thanked struct{ id, kind string }
+	gifts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (thanked, error) {
+		var g thanked
+		return g, row.Scan(&g.id, &g.kind)
+	})
+	if err != nil || len(gifts) == 0 {
+		return err
+	}
+	// 연인 키우기 물건의 이름은 웹만 안다.
+	name := "연인 키우기 선물"
+	if gifts[0].kind != "" {
+		name = giftName(gifts[0].kind)
+	}
+	a.LeaveForPartner(u, core.PushNote{Kind: core.PushThanks, Body: thanksMessage(u.Nickname, name, len(gifts)), Path: giftPath(gifts[0].id)})
+	return nil
 }
 
 // checkPointGrant는 어드민이 주거나 거둘 실타래 수와 사유를 확인한다.

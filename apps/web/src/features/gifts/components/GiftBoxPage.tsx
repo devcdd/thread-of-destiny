@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type IGift, type TGiftKind } from "@/features/gifts/api";
 import { type IMe } from "@/shared/api/types";
-import { formatDayLabel, formatRelativeTime } from "@/shared/lib/dates";
+import { formatDayLabel } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useApplyGiftMutation } from "@/features/gifts/mutations";
@@ -13,6 +13,8 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
+import { GiftHistory, shownHistoryOf } from "./GiftHistory";
+import { GiftNote } from "./GiftNote";
 import { GiftViewTabs } from "./GiftViewTabs";
 
 const goBack = goBackOr("/gifts");
@@ -34,7 +36,7 @@ export const GiftBoxPage = ({
 }: {
   me: IMe;
   colors: IColors;
-  /** 주소의 ?item=. 선물 알림으로 들어오면 받은 그 선물까지 내려가 잠깐 강조한다. 이미 쓴 선물이면 목록에 없어서 그만둔다 */
+  /** 주소의 ?item=. 선물 알림으로 들어오면 받은 그 선물까지 내려가 잠깐 강조한다. 보냈거나 이미 쓴 선물이면 주고받은 기록의 줄로 내려간다 */
   focusGiftId?: string;
 }) => {
   const receivedQuery = useReceivedGifts();
@@ -45,7 +47,9 @@ export const GiftBoxPage = ({
   const [picked, setPicked] = useState<TGiftKind>();
   const [opened, setOpened] = useState<IGift>();
   const [showsMissing, setShowsMissing] = useState(false);
+  const [showsAllHistory, setShowsAllHistory] = useState(false);
   const received = receivedQuery.data?.gifts;
+  const history = giftsData?.gifts ?? [];
   const partnerName = me.partner?.nickname ?? "상대";
 
   const counts = new Map<TGiftKind, number>();
@@ -54,13 +58,18 @@ export const GiftBoxPage = ({
   // 고른 종류의 마지막 하나를 쓰면 그 종류의 타일이 빠지니 고르기도 푼다.
   if (picked && received && countOf(picked) === 0) setPicked(undefined);
   const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
+  const has = (gifts: IGift[] | undefined, id: string) => gifts?.some(gift => gift.id === id) ?? false;
   useFocusItem({
     id: focusGiftId,
     param: "item",
     query: receivedQuery,
-    stateOf: id =>
-      !received || !catalog ? "loading" : !received.some(gift => gift.id === id) ? "missing" : shown?.some(gift => gift.id === id) ? "shown" : "hidden",
-    reveal: () => setPicked(undefined),
+    stateOf: id => {
+      if (!received || !catalog) return "loading";
+      if (has(received, id)) return has(shown, id) ? "shown" : "hidden";
+      if (has(history, id)) return has(shownHistoryOf(history, showsAllHistory), id) ? "shown" : "hidden";
+      return "missing";
+    },
+    reveal: id => (has(received, id) ? setPicked(undefined) : setShowsAllHistory(true)),
     elementId: giftElementId,
   });
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
@@ -149,7 +158,14 @@ export const GiftBoxPage = ({
               </p>
             )}
           </section>
-          {giftsData && <History gifts={giftsData.gifts} partnerName={partnerName} colors={colors} />}
+          <GiftHistory
+            gifts={history}
+            partnerName={partnerName}
+            colors={colors}
+            isExpanded={showsAllHistory}
+            onToggle={() => setShowsAllHistory(value => !value)}
+            elementId={giftElementId}
+          />
         </>
       )}
       {opened && <UseModal gift={opened} partnerName={partnerName} accent={colors.partner} onClose={() => setOpened(undefined)} />}
@@ -192,6 +208,7 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
     return (
       <Modal label={gift.name} title={gift.name} onClose={onClose}>
         <GiftArt kind={gift.kind} accent={accent} className="mx-auto size-32" />
+        <GiftNote note={gift.note} className="mt-2" />
         <p className="mt-2 text-center text-[0.9rem] break-keep text-muted">
           {partnerName}님이 보낸 {josa(gift.name, "은", "는")} 쓸 수 없어요. 선물함에 간직해 둬요.
         </p>
@@ -205,6 +222,7 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
   return (
     <Modal label={`${gift.name} 쓰기`} title={`${gift.name} 쓰기`} onClose={onClose}>
       <GiftArt kind={gift.kind} accent={accent} className="mx-auto size-32" />
+      <GiftNote note={gift.note} className="mt-2" />
       <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
         <HeartIcon filled className="size-4 text-thread" />
         <span className="tabular-nums">애정 경험치가 {xp.toLocaleString("ko-KR")} 쌓여요</span>
@@ -222,47 +240,5 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
         </Button>
       </div>
     </Modal>
-  );
-};
-
-// 주고받은 기록은 처음에 이만큼만 보이고 나머지는 더보기로 편다.
-const HISTORY_PREVIEW = 5;
-
-const History = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: IColors }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const shown = isExpanded ? gifts : gifts.slice(0, HISTORY_PREVIEW);
-  const hidden = gifts.length - shown.length;
-  return (
-    <section className="mt-6">
-      <h2 className="px-1 font-bold">주고받은 기록</h2>
-      {gifts.length === 0 ? (
-        <p className="mt-2.5 rounded-3xl border border-line bg-card px-5 py-4 text-center text-[0.85rem] text-muted">아직 주고받은 선물이 없어요</p>
-      ) : (
-        <div className="mt-2.5 rounded-3xl border border-line bg-card px-4">
-          <ul className="flex flex-col">
-            {shown.map(gift => (
-              <li key={gift.id} className="flex items-center gap-2.5 border-b border-line py-2 last:border-b-0">
-                <GiftArt kind={gift.kind} small accent={gift.fromMe ? colors.mine : colors.partner} className="size-8 shrink-0" />
-                <p className="min-w-0 flex-1 truncate text-[0.85rem]">
-                  {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 보냈어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
-                  {gift.used && <span className="text-muted"> · 씀</span>}
-                </p>
-                <span className="shrink-0 text-[0.75rem] text-muted">{formatRelativeTime(gift.createdAt)}</span>
-              </li>
-            ))}
-          </ul>
-          {gifts.length > HISTORY_PREVIEW && (
-            <button
-              type="button"
-              aria-expanded={isExpanded}
-              onClick={() => setIsExpanded(value => !value)}
-              className={cx("w-full border-t border-line py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
-            >
-              {isExpanded ? "접기" : `더보기 ${hidden}개`}
-            </button>
-          )}
-        </div>
-      )}
-    </section>
   );
 };

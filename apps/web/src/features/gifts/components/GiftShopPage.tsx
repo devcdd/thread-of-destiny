@@ -6,6 +6,7 @@ import { josa } from "@/shared/lib/josa";
 import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { FIELD } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -17,6 +18,9 @@ import { PointsShortage } from "./PointsShortage";
 import { WalletDialog } from "./WalletDialog";
 
 const goBack = goBackOr("/gifts");
+
+// 서버 giftNoteMaxRunes와 같다.
+const NOTE_MAX = 30;
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -162,20 +166,21 @@ const SendModal = ({
 }) => {
   const toast = useToast();
   const sendGift = useSendGiftMutation();
+  const [note, setNote] = useState("");
   const left = points - item.price;
 
   const send = () =>
-    sendGift.mutate(item.kind, {
+    sendGift.mutate({ kind: item.kind, note: note.trim() }, {
       onSuccess: result => {
         const did = `${partnerName}님에게 ${josa(item.name, "을", "를")} 보냈어요`;
-        const note = isQuiet ? `${did}. 살금살금 모드라 알림 없이, 다음에 앱을 열면 바로 보여요` : result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`;
-        toast(note, "success", <HeartIcon filled className="size-4 text-thread" />);
+        const message = isQuiet ? `${did}. 살금살금 모드라 알림 없이, 다음에 앱을 열면 바로 보여요` : result.delivered ? did : `${did}. 다음에 앱을 열면 바로 보여요`;
+        toast(message, "success", <HeartIcon filled className="size-4 text-thread" />);
         onClose();
       },
     });
 
   return (
-    <Modal label={`${item.name} 선물하기`} title={`${partnerName}님에게 ${item.name} 보내기`} onClose={onClose}>
+    <Modal label={`${item.name} 선물하기`} title={`${partnerName}님에게 ${item.name} 보내기`} isDirty={note.trim() !== ""} onClose={onClose}>
       <GiftArt kind={item.kind} accent={accent} className="mx-auto size-36" />
       <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
         <YarnIcon />
@@ -191,6 +196,22 @@ const SendModal = ({
           ? `쓸 수 없고 ${partnerName}님 선물함에 간직되는 선물이에요`
           : `${partnerName}님이 쓰면 애정 경험치가 ${formatNumber(item.xp ?? 0)} 쌓여요`}
       </p>
+      {left >= 0 && (
+        <label className="mt-4 flex flex-col gap-1">
+          <span className="sr-only">선물에 붙일 한마디</span>
+          <input
+            value={note}
+            maxLength={NOTE_MAX}
+            enterKeyHint="done"
+            placeholder="한마디 (안 써도 돼요)"
+            onChange={event => setNote(event.target.value)}
+            className={cx(FIELD, "h-12")}
+          />
+          <span className="self-end pr-1 text-[0.75rem] text-muted tabular-nums">
+            {note.length}/{NOTE_MAX}
+          </span>
+        </label>
+      )}
       {sendGift.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{sendGift.error.message}</p>}
       <div className="mt-5 flex justify-end gap-1">
         <Button variant="ghost" onClick={onClose}>

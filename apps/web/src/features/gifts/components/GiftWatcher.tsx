@@ -7,13 +7,16 @@ import { josa } from "@/shared/lib/josa";
 import { useMarkGiftsSeenMutation } from "@/features/gifts/mutations";
 import { usePet } from "@/features/pet/queries";
 import { useUnseenGifts } from "@/features/gifts/queries";
+import { useMe } from "@/features/account/queries";
 import { navigate, useHasLeaveGuard } from "@/app/router";
+import { useToast } from "@/shared/ui/Toast";
 import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME, sanitizeHome } from "@/features/pet/home";
 import { ItemThumb } from "@/features/pet/components/shop/ItemThumb";
 import { isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { GiftArt } from "./GiftArt";
+import { GiftNote } from "./GiftNote";
 
 /**
  * 받았지만 열어 보지 않은 선물과 운영자가 준 실타래를 앱을 열자마자 한 창에 모아 보여 준다. 푸시를 받았든 아니든 열어 볼 때까지 보여 준다.
@@ -22,6 +25,8 @@ import { GiftArt } from "./GiftArt";
 export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string; partnerColor: string }) => {
   const { data } = useUnseenGifts(true);
   const markGiftsSeen = useMarkGiftsSeenMutation();
+  const isQuiet = useMe().data?.quietMode ?? false;
+  const toast = useToast();
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
   // 서버에 열어 봤다고 적는 동안 다시 받아 온 목록이 같은 것을 또 띄우지 않게 닫은 것을 기억한다.
@@ -37,11 +42,19 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
 
   if (!opened) return null;
   const seenIds = seenIdsOf(opened);
-  const close = () => {
+  const closeWith = (isThankful: boolean) => {
     setClosedIds(previous => new Set([...previous, ...Object.values(seenIds).flat()]));
     setOpened(undefined);
-    markGiftsSeen.mutate(seenIds);
+    markGiftsSeen.mutate(
+      { ...seenIds, isThankful },
+      {
+        onSuccess: () => {
+          if (isThankful) toast(isQuiet ? "살금살금 모드라 알리지 않고 기록에만 남겼어요" : `${partnerName}님에게 고맙다고 전했어요`, "success", <HeartIcon filled className="size-4 text-thread" />);
+        },
+      },
+    );
   };
+  const close = () => closeWith(false);
   const petGifts = opened.flatMap(each => (each.type === "pet" ? each.items : []));
   const goToShop = () => {
     close();
@@ -66,7 +79,11 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
             <span>{messageOf(partnerName, only)}</span>
             <HeartIcon filled className="size-5 shrink-0 text-thread" />
           </p>
-          {only.type !== "gift" && <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{detailOf(partnerName, only)}</p>}
+          {only.type === "gift" ? (
+            <GiftNote note={only.item.note} className="mt-3 max-w-full" />
+          ) : (
+            <p className="mt-1.5 text-[0.9rem] break-keep text-muted">{detailOf(partnerName, only)}</p>
+          )}
         </div>
       ) : (
         // 많이 쌓여도 아래 버튼이 늘 보이게 목록만 스크롤한다.
@@ -77,6 +94,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
               <div className="min-w-0 flex-1">
                 <p className="text-[0.95rem] font-bold break-keep">{nameOf(each)}</p>
                 <p className="mt-0.5 text-[0.85rem] break-keep text-muted">{detailOf(partnerName, each)}</p>
+                {each.type === "gift" && each.item.note && <p className="mt-0.5 text-[0.85rem] break-keep [overflow-wrap:anywhere]">“{each.item.note}”</p>}
                 {each.type === "pet" && hasGift && (
                   <Button size="sm" className="mt-2" onClick={goToPet}>
                     꾸미러 가기
@@ -94,7 +112,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           </Button>
         ) : (
           <>
-            <Button onClick={close}>고마워요</Button>
+            <Button onClick={() => closeWith(true)}>고마워요</Button>
             <Button variant="primary" onClick={hasGift ? goToShop : goToPet}>
               {hasGift ? "답례하기" : "꾸미러 가기"}
             </Button>

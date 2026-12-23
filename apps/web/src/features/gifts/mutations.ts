@@ -6,7 +6,7 @@ import { queryKeys } from "@/shared/api/queryClient";
 export const useSendGiftMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (kind: TGiftKind) => sendGift(kind),
+    mutationFn: ({ kind, note }: { kind: TGiftKind; note: string }) => sendGift(kind, note),
     onSuccess: result => {
       client.setQueryData<IGifts>(queryKeys.gifts, previous =>
         previous ? { ...previous, points: result.points, gifts: [result.gift, ...previous.gifts] } : previous,
@@ -58,9 +58,8 @@ export const useClaimAttendanceMutation = () => {
 export const useMarkGiftsSeenMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ giftIds = [], grantIds = [], petGiftIds = [] }: { giftIds?: string[]; grantIds?: string[]; petGiftIds?: string[] }) =>
-      markGiftsSeen(giftIds, grantIds, petGiftIds),
-    onMutate: ({ petGiftIds = [] }) => {
+    mutationFn: markGiftsSeen,
+    onMutate: ({ petGiftIds }) => {
       if (petGiftIds.length > 0) void client.invalidateQueries({ queryKey: queryKeys.pet });
     },
     // 선물 화면, 선물함, 캘린더가 모두 gifts나 schedules 키 아래에 있다. 적지 못했어도 다시 받는다.

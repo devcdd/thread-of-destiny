@@ -10,6 +10,9 @@ const FRESH_MS = 10 * 60_000;
 // 선물과 운영자 지급은 GiftWatcher가 팝업으로 열어 줘서 토스트를 겹쳐 띄우지 않는다.
 const POPUP_KINDS: ReadonlySet<TPushKind> = new Set(["gift", "grant"]);
 
+// 서버가 푸시 없이 받은 소식에만 남기는 종류. 앱을 보고 있어도 배너가 뜨지 않는다.
+const INBOX_ONLY_KINDS: ReadonlySet<TPushKind> = new Set(["thanks"]);
+
 // provisional은 알림 센터에만 조용히 쌓여서 앱을 보는 동안 배너가 뜨지 않는다.
 const BANNER_PERMISSIONS: ReadonlySet<IAppInfo["pushPermission"]> = new Set(["authorized", "ephemeral"]);
 
@@ -52,8 +55,12 @@ const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path ==
 /** 밤이라 서버가 푸시를 보내지 않은 소식인지. 서버 core의 heldAtNight와 맞춘다 */
 const isHeldAtNight = (item: IInboxItem, now: number) => item.kind !== "reminder" && koreanClock(new Date(now)) < "08:00";
 
+/** 설정에서 이 소식을 끄는 종류. 고맙다는 답은 따로 끄는 줄이 없어서 선물을 끄면 같이 끈다 */
+const mutedKindOf = ({ kind }: IInboxItem): TPushKind => (kind === "thanks" ? "gift" : kind);
+
 /** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent, PushNotifications.kt의 showInForeground와 맞춘다 */
 const showsBanner = (item: IInboxItem, now: number, { pushPermission, quietPush, presentPush, muted, nightQuiet }: IToastContext) =>
+  !INBOX_ONLY_KINDS.has(item.kind) &&
   (!quietPush || (presentPush && BANNER_KINDS.has(item.kind))) &&
   pushPermission !== undefined &&
   BANNER_PERMISSIONS.has(pushPermission) &&
@@ -76,7 +83,7 @@ export const itemsToToast = (items: readonly IInboxItem[], known: ReadonlySet<st
       now - Date.parse(item.createdAt) < FRESH_MS &&
       !POPUP_KINDS.has(item.kind) &&
       !isPartnerPoke(item) &&
-      !context.muted.includes(item.kind) &&
+      !context.muted.includes(mutedKindOf(item)) &&
       !showsBanner(item, now, context),
   );
 

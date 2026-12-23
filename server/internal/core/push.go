@@ -171,6 +171,9 @@ const PushGrant = "grant"
 // 초대를 받아 이어졌거나 상대가 탈퇴를 신청했을 때처럼 둘의 연결이 바뀌는 소식. 드물고 꼭 알아야 해서 grant처럼 끄는 종류에 넣지 않는다.
 const PushCouple = "couple"
 
+// 선물을 받은 사람이 "고마워요"를 눌렀을 때. 푸시 없이 종 목록에만 남겨서 설정에서 끄는 종류에는 넣지 않는다. 토스트는 웹이 gift를 껐는지로 가린다.
+const PushThanks = "thanks"
+
 var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnniversary, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay}
 
 type PushNote struct {
