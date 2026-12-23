@@ -12,7 +12,7 @@ import { josa } from "@/shared/lib/josa";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, Segmented } from "@/shared/ui/ui";
 import { InviteButton } from "./InviteButton";
 import { PlayCard } from "./PlayCard";
 import { ResultList } from "./ResultList";
@@ -58,10 +58,11 @@ export const BalancePage = ({
   useEffect(() => {
     if (isActive && waiting.mine.some(game => !seenTurns.includes(game.id))) rememberSeenTurns(waiting.mine.map(game => game.id));
   }, [isActive, waiting.mine, seenTurns, rememberSeenTurns]);
-  const tabs: { view?: TBalanceView; label: string; count?: number; hasNew?: boolean }[] = [
-    { label: "고르기" },
-    { view: "results", label: "결과", count: results.length, hasNew: results.some(game => isUnseenResult(game, seenAt)) },
-    { view: "waiting", label: "대기 중", count: waiting.mine.length + waiting.partner.length },
+  const hasNewResult = view !== "results" && results.some(game => isUnseenResult(game, seenAt));
+  const tabs: { id: TBalanceView | "play"; label: string; news?: string }[] = [
+    { id: "play", label: "고르기" },
+    { id: "results", label: `결과 ${results.length}`, news: hasNewResult ? "새로 열린 답이 있어요" : undefined },
+    { id: "waiting", label: `대기 중 ${waiting.mine.length + waiting.partner.length}` },
   ];
 
   const openView = (next: TBalanceView | undefined, gameId?: string) => {
@@ -96,30 +97,7 @@ export const BalancePage = ({
       {!isLoaded && <LoadState query={gamesQuery} />}
       {isLoaded && (
         <>
-          <div role="tablist" aria-label="밸런스게임에서 볼 것" className="flex gap-1">
-            {tabs.map(tab => (
-              <button
-                key={tab.label}
-                type="button"
-                role="tab"
-                aria-selected={tab.view === view}
-                onClick={() => openView(tab.view)}
-                className={cx(
-                  "rounded-full px-3.5 py-1.5 text-[0.9rem]",
-                  TAP_AREA_Y,
-                  tab.view === view ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
-                )}
-              >
-                {tab.label}
-                {tab.count !== undefined && <span className="ml-1 tabular-nums opacity-70">{tab.count}</span>}
-                {tab.hasNew && tab.view !== view && (
-                  <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-thread">
-                    <span className="sr-only">, 새로 열린 답이 있어요</span>
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          <Segmented label="밸런스게임에서 볼 것" options={tabs} value={view ?? "play"} onChange={id => openView(id === "play" ? undefined : id)} />
           {view === "results" && <ResultList results={results} me={me} partner={partner} seenAt={seenAt} onSeen={rememberSeenAt} onPlay={() => openView(undefined)} />}
           {view === "waiting" && <WaitingList waiting={waiting} me={me} partner={partner} onPlay={id => openView(undefined, id)} />}
           {!view &&

@@ -9,7 +9,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
-import { Button, ChevronIcon, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, PersonDots, PinIcon, Segmented } from "@/shared/ui/ui";
 import { EmptyDecide } from "./EmptyDecide";
 import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
@@ -19,10 +19,13 @@ interface IColors {
   partner: string;
 }
 
-const TABS = [
-  { archived: false, label: "진행 중", place: "진행 중인 질문", path: "/decide" },
-  { archived: true, label: "보관함", place: "보관함", path: "/decide?view=archived" },
-] as const;
+type TPlace = "open" | "archived";
+
+const PLACES: Record<TPlace, { label: string; name: string; path: string }> = {
+  open: { label: "진행 중", name: "진행 중인 질문", path: "/decide" },
+  archived: { label: "보관함", name: "보관함", path: "/decide?view=archived" },
+};
+const PLACE_IDS: TPlace[] = ["open", "archived"];
 
 const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestionSummary; partnerName: string; colors: IColors }) => {
   const status = listStatusOf(q, partnerName);
@@ -77,7 +80,8 @@ export const DecideList = ({
   const questionsQuery = useQuestions(searched, archived);
   const groups = questionsQuery.data && groupQuestions(questionsQuery.data.pages);
   const elsewhere = questionsQuery.data?.pages[0]?.elsewhere ?? 0;
-  const [here, there] = archived ? [TABS[1], TABS[0]] : TABS;
+  const place: TPlace = archived ? "archived" : "open";
+  const there = PLACES[archived ? "open" : "archived"];
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -101,24 +105,12 @@ export const DecideList = ({
         </Button>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <div role="tablist" className="flex gap-1">
-          {TABS.map(tab => (
-            <button
-              key={tab.label}
-              type="button"
-              role="tab"
-              aria-selected={tab.archived === archived}
-              onClick={() => navigate(tab.path, { replace: true })}
-              className={cx(
-                "rounded-full px-3.5 py-1.5 text-[0.9rem] whitespace-nowrap",
-                TAP_AREA_Y,
-                tab.archived === archived ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="볼 질문"
+          options={PLACE_IDS.map(id => ({ id, label: PLACES[id].label }))}
+          value={place}
+          onChange={id => navigate(PLACES[id].path, { replace: true })}
+        />
         {/* 카드 오른쪽의 점은 답한 사람이다. */}
         {groups && groups.length > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="min-w-0 shrink pr-1" />}
       </div>
@@ -126,7 +118,7 @@ export const DecideList = ({
       {groups?.length === 0 &&
         (query || archived ? (
           <p className={cx("text-center text-muted", elsewhere > 0 ? "pt-16" : "py-16")}>
-            {elsewhere > 0 ? `${here.place}에는 없어요` : query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}
+            {elsewhere > 0 ? `${PLACES[place].name}에는 없어요` : query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}
           </p>
         ) : (
           <EmptyDecide partnerName={partnerName} />
@@ -156,7 +148,7 @@ export const DecideList = ({
       {elsewhere > 0 && !questionsQuery.hasNextPage && (
         <div className="mt-4 flex justify-center">
           <Button onClick={() => navigate(there.path, { replace: true })}>
-            {there.place}에서 {elsewhere}개 {groups?.length ? "더 " : ""}찾았어요
+            {there.name}에서 {elsewhere}개 {groups?.length ? "더 " : ""}찾았어요
             <ChevronIcon direction="right" />
           </Button>
         </div>
