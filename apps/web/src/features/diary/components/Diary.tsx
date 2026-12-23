@@ -25,6 +25,7 @@ import { newEntryKey, pickEntryText, remoteOfDraft } from "@/features/diary/entr
 import { isNewEntry, useSeenEntries } from "@/features/diary/seenEntries";
 import { sideForDay } from "@/features/diary/daySide";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
+import { threadNote } from "@/features/diary/threadColors";
 import { commentElementId, EntryColumn, NewEntryBadge } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -36,6 +37,7 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StarterList } from "@/features/onboarding/components/StarterList";
+import { isStarterWeek } from "@/features/onboarding/starterList";
 import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
@@ -378,6 +380,12 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             운명의 실 <span className="font-bold text-thread">{formatDistance(me.distanceKm)}</span>
           </p>
         ))}
+      {me.distanceKm == null && isStarterWeek(me) && (
+        <p className="-mt-2 mb-3 text-center text-[0.8rem] break-keep text-muted select-none">
+          {/* 받아 오는 동안에도 한 줄 높이를 두어서 아래가 밀리지 않게 한다. */}
+          {day ? threadNote({ mine: Boolean(day.mine), partner: Boolean(day.partner) }, partner.nickname) : <>&nbsp;</>}
+        </p>
+      )}
 
       {selected === today && <StarterList me={me} />}
       <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">

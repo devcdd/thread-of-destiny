@@ -11,10 +11,15 @@ export interface IStarterItem {
   path: string;
 }
 
-/** 이어진 날부터 일주일 동안 아직 하지 않은 일. hasCharacter는 상대 캐릭터의 성별을 골랐는지다 */
-export const starterItemsOf = (me: Pick<IMe, "user" | "partner" | "couple" | "today" | "location">, hasCharacter: boolean): IStarterItem[] => {
+/** 이어진 날부터 일주일 동안인지 */
+export const isStarterWeek = (me: Pick<IMe, "couple" | "today">) => {
   const linkedOn = me.couple?.linkedOn;
-  if (!linkedOn || !me.partner || me.today >= addDays(linkedOn, STARTER_DAYS)) return [];
+  return Boolean(linkedOn && me.today < addDays(linkedOn, STARTER_DAYS));
+};
+
+/** 이어진 첫 주에 아직 하지 않은 일. hasCharacter는 상대 캐릭터의 성별을 골랐는지다 */
+export const starterItemsOf = (me: Pick<IMe, "user" | "partner" | "couple" | "today" | "location">, hasCharacter: boolean): IStarterItem[] => {
+  if (!me.partner || !isStarterWeek(me)) return [];
   const items = [
     { label: "내 위치 등록하기", hint: "둘 다 등록하면 서로 얼마나 떨어져 있는지 보여요", path: "/settings?focus=location", isDone: Boolean(me.location) },
     { label: "생일 넣기", hint: "해마다 캘린더에 나오고, 그날은 실타래를 두 배로 받아요", path: "/settings?focus=birthday", isDone: Boolean(me.user.birthday) },
