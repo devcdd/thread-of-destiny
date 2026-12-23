@@ -16,8 +16,8 @@ const STREAM_RETRY_MAX_MS = 30_000;
 /** 영역의 번호가 달라지면 다시 받을 쿼리. 영역 이름은 server/internal/core/changes.go와 같다 */
 const AREA_KEYS: Record<string, QueryKey[]> = {
   me: [queryKeys.me],
-  // 글과 함께 캘린더 점, 통계, 이용권 수가 바뀐다.
-  diary: [["day"], ["calendar"], queryKeys.stats, queryKeys.me],
+  // 글과 함께 캘린더 점, 통계, 이용권 수가 바뀐다. 내 다른 기기에서 글을 남겼으면 실타래도 늘어 있다.
+  diary: [["day"], ["calendar"], queryKeys.stats, queryKeys.me, queryKeys.gifts],
   schedules: [["schedules"], queryKeys.calendarFeed],
   // 질문 목록과 앱바 배지(내가 답하지 않았거나 새 대화가 있는 질문 수)가 같이 바뀐다.
   decide: [["questions"], ["question"], queryKeys.me],

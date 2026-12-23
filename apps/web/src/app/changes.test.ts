@@ -24,8 +24,8 @@ describe("changedAreas", () => {
 });
 
 describe("keysOfAreas", () => {
-  it("글이 바뀌면 그날 글, 캘린더, 통계, 내 정보를 다시 받는다", () => {
-    expect(keysOfAreas(["diary"])).toEqual([["day"], ["calendar"], ["stats"], ["me"]]);
+  it("글이 바뀌면 그날 글, 캘린더, 통계, 내 정보, 실타래를 다시 받는다", () => {
+    expect(keysOfAreas(["diary"])).toEqual([["day"], ["calendar"], ["stats"], ["me"], ["gifts"]]);
   });
 
   it("모르는 영역은 건너뛴다", () => {

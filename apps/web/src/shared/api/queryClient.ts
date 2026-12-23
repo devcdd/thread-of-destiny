@@ -66,11 +66,12 @@ export const useInvalidate = () => {
   const client = useQueryClient();
   return {
     me: () => client.invalidateQueries({ queryKey: queryKeys.me }),
-    /** 그날 글과 캘린더 점, 이용권 수가 같이 바뀐다 */
+    /** 그날 글과 캘린더 점, 우리 기록, 이용권 수가 같이 바뀐다 */
     day: (day: string) =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.day(day) }),
         client.invalidateQueries({ queryKey: queryKeys.calendar(day.slice(0, 7)) }),
+        client.invalidateQueries({ queryKey: queryKeys.stats }),
         client.invalidateQueries({ queryKey: queryKeys.me }),
       ]),
     /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 준다 */
