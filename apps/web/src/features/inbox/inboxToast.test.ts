@@ -109,6 +109,9 @@ describe("inboxToastMessage", () => {
   it("제목이 있으면 본문을 이어 붙이고, 없으면 본문만 쓴다", () => {
     expect(inboxToastMessage(item({}))).toBe("봄님의 댓글: 좋아");
     expect(inboxToastMessage(item({ title: "", body: "봄님이 하트를 보냈어요" }))).toBe("봄님이 하트를 보냈어요");
+    expect(inboxToastMessage(item({ kind: "couple", title: "봄님이 탈퇴를 취소했어요", body: "우리 둘의 기록은 그대로 남아요." }))).toBe(
+      "봄님이 탈퇴를 취소했어요. 우리 둘의 기록은 그대로 남아요.",
+    );
   });
 });
 

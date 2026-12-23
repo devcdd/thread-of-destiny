@@ -70,8 +70,8 @@ export const itemsToToast = (items: readonly IInboxItem[], known: ReadonlySet<st
       !showsBanner(item, context),
   );
 
-/** 제목이 이름만이거나 무엇에 대한 것인지만 담을 때가 많아서 본문을 이어 붙인다 */
-export const inboxToastMessage = (item: IInboxItem) => (item.title ? `${item.title}: ${item.body}` : item.body);
+/** 제목이 이름만이거나 무엇에 대한 것인지만 담을 때가 많아서 본문을 이어 붙인다. "탈퇴를 신청했어요"처럼 문장으로 끝난 제목은 마침표로 잇는다 */
+export const inboxToastMessage = (item: IInboxItem) => (item.title ? `${item.title}${item.title.endsWith("요") ? "." : ":"} ${item.body}` : item.body);
 
 /** 모아보기의 줄이나 그 토스트를 눌렀을 때. 머리줄 찌르기는 갈 화면이 없어서 바로 되찌를 수 있게 찌르기 팝업을 열고, 나머지는 소식의 주소로 간다 */
 export const openInboxItem = (item: IInboxItem, openPoke: () => void) => {

@@ -163,6 +163,9 @@ const (
 // 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
 const PushGrant = "grant"
 
+// 상대가 탈퇴를 신청했을 때처럼 둘의 연결이 바뀌는 소식. 드물고 꼭 알아야 해서 grant처럼 끄는 종류에 넣지 않는다.
+const PushCouple = "couple"
+
 var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnniversary, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay}
 
 type PushNote struct {

@@ -384,6 +384,8 @@ create table if not exists comment_likes (
 
 -- 탈퇴를 신청한 때. 바로 지우지 않고 accountGraceDays 뒤에 지워서, 그 전에 다시 로그인하면 되돌릴 수 있다.
 alter table users add column if not exists deletion_requested_at timestamptz;
+-- 지워질 날이 다가온 것을 상대에게 알린 때. 신청한 때보다 앞서면 지난번 신청 때 알린 것이라 다시 알린다.
+alter table users add column if not exists deletion_warned_at timestamptz;
 -- 상대가 탈퇴하거나 운영자가 연결을 끊어서 연결이 풀린 날(한국 날짜). 남은 사람 화면이 안내에 쓰고, 새 상대와 이어지면 비운다.
 alter table users add column if not exists partner_left_on date;
 -- 생일. 해마다 그날을 캘린더 기념일로 계산해 넣는다. 두 사람 중 누구나 둘의 생일을 고친다.

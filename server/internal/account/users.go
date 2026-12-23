@@ -140,6 +140,7 @@ func (a *Service) HandleDeleteMe(w http.ResponseWriter, r *http.Request) error {
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.AnnounceLeaving(u.ID)
 	return httpx.NoContent(w)
 }
 
@@ -157,9 +158,13 @@ func RequestDeletion(ctx context.Context, tx pgx.Tx, userID string) error {
 
 // POST /api/me/restore — 탈퇴 신청을 되돌린다.
 func (a *Service) HandleRestoreMe(w http.ResponseWriter, r *http.Request) error {
-	u, err := core.ScanUser(a.DB.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+core.UserCols, core.CurrentUser(r).ID))
+	before := core.CurrentUser(r)
+	u, err := core.ScanUser(a.DB.QueryRow(r.Context(), `update users set deletion_requested_at = null where id = $1 returning `+core.UserCols, before.ID))
 	if err != nil {
 		return err
+	}
+	if before.LeavingOn != nil {
+		a.AnnounceReturn(u.ID)
 	}
 	return httpx.WriteJSON(w, http.StatusOK, u)
 }
@@ -299,8 +304,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	}{
 		{`delete from entries where user_id::text = any($1)`, []any{owners}},
 		{`delete from daily_answers where user_id::text = any($1)`, []any{owners}},
-		// 일정 알림과 기념일 알림은 보낸 사람이 없어서 새 상대와 이어진 뒤에도 종 목록에 보인다. 일정과 사귄 날이 지워지니 같이 지운다.
-		{`delete from inbox_items where user_id::text = any($1) and kind = any($2)`, []any{owners, []string{core.PushReminder, core.PushAnniversary}}},
+		// 일정과 기념일 알림, 연결 소식은 보낸 사람이 없어서 새 상대와 이어진 뒤에도 종 목록에 보인다. 지금 상대와의 것이니 같이 지운다.
+		{`delete from inbox_items where user_id::text = any($1) and kind = any($2)`, []any{owners, []string{core.PushReminder, core.PushAnniversary, core.PushCouple}}},
 		{`update users set partner_left_on = $2 where id::text = any($1)`, []any{left, core.DayOf(a.Now())}},
 		{`delete from couples where id = $1`, []any{coupleID}},
 	}

@@ -48,6 +48,7 @@ func (a *Service) jobs() []job {
 		{"sweep live locations", geo.MapMeetingTick, a.Geo.SweepLiveLocations},
 		{"찾아가기 지역 채우기", geo.TripRegionFillTick, a.Geo.FillTripRegions},
 		{"공휴일 받기", schedule.HolidayRefreshTick, a.Schedule.RefreshHolidays},
+		{"탈퇴 전 알림", accountPurgeTick, a.Account.WarnLeaving},
 		{"purge", accountPurgeTick, a.Account.PurgeLeftAccounts},
 		{"prune active days", accountPurgeTick, a.PruneActiveDays},
 		{"prune refresh tokens", accountPurgeTick, a.Account.PruneRefreshTokens},

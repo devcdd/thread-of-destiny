@@ -371,6 +371,7 @@ func (a *Service) HandleAdminRestore(w http.ResponseWriter, r *http.Request) err
 		return httpx.Error(http.StatusConflict, "탈퇴를 신청한 계정이 아닙니다")
 	}
 	a.LogAdminAction(r, "restore", id, "")
+	a.Account.AnnounceReturn(id)
 	return httpx.NoContent(w)
 }
 
@@ -402,6 +403,7 @@ func (a *Service) HandleAdminWithdraw(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	a.LogAdminAction(r, "withdraw", id, "")
+	a.Account.AnnounceLeaving(id)
 	return httpx.NoContent(w)
 }
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { formatDayLabel } from "@/shared/lib/dates";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
 import { josa } from "@/shared/lib/josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "@/features/poke/pokeQueue";
 import { useGifts } from "@/features/gifts/queries";
+import { CoupleNotice } from "@/features/account/components/CoupleNotice";
 import { useMe } from "@/features/account/queries";
 import { isScreenHeld, useIsScreenActive } from "@/app/screenStack";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
@@ -44,7 +44,7 @@ const useHeaderCollapse = () => {
 /**
  * 페이지 머리. 탭 화면은 hasActions로 오른쪽 위에 상대의 소식, 콕 찌르기, 내 실타래 수를 둔다. 설정은 이것저것 탭 아래에서 연다.
  * 그 화면에만 있는 오른쪽 버튼은 end로 넘긴다. 앱에서는 스크롤을 내리면 조금 줄고, 위로 올리거나 머리를 누르면 다시 커진다.
- * 상대가 탈퇴를 신청했으면 그 아래에 언제 지워지는지 알린다
+ * 상대가 탈퇴를 신청했으면 그 아래 띠(CoupleNotice)로 언제 지워지는지 알린다
  */
 export const PageHeader = ({ children, end, hasActions = false }: { children: ReactNode; end?: ReactNode; hasActions?: boolean }) => {
   const [isCompact, expand] = useHeaderCollapse();
@@ -81,7 +81,7 @@ export const PageHeader = ({ children, end, hasActions = false }: { children: Re
           )}
         </div>
       </header>
-      <PartnerLeavingNotice />
+      <CoupleNotice />
     </>
   );
 };
@@ -97,16 +97,6 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
 );
 
 export { goBackOr, goUpTo } from "@/app/router";
-
-const PartnerLeavingNotice = () => {
-  const partner = useMe().data?.partner;
-  if (!partner?.leavingOn) return null;
-  return (
-    <p className="mb-3 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] break-keep text-thread">
-      {josa(partner.nickname, "이", "가")} 탈퇴를 신청해서 {formatDayLabel(partner.leavingOn)}에 우리 둘의 기록이 모두 사라져요.
-    </p>
-  );
-};
 
 const PokeButton = () => {
   const me = useMe().data;

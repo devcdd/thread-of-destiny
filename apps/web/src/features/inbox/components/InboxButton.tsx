@@ -32,6 +32,7 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   play: "놀도감",
   flag: "깃발",
   grant: "운영자",
+  couple: "우리 둘",
 };
 
 type TInbox = { items: IInboxItem[]; unread: number };
