@@ -156,7 +156,7 @@ export const DecideList = ({
           </Button>
         </div>
       )}
-      <LoadMore hasNextPage={questionsQuery.hasNextPage} isFetching={questionsQuery.isFetchingNextPage} fetchNextPage={questionsQuery.fetchNextPage} />
+      <LoadMore query={questionsQuery} />
       <PageFooter />
     </main>
   );

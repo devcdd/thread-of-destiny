@@ -137,7 +137,7 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
           </section>
         ))
       )}
-      <LoadMore hasNextPage={query.hasNextPage} isFetching={query.isFetchingNextPage} fetchNextPage={query.fetchNextPage} />
+      <LoadMore query={query} />
       {openedIndex !== undefined && (
         <ImageViewer
           images={photos.map(toViewerImage)}
@@ -252,7 +252,7 @@ export const StatsVoicesPage = ({ me, colors, who }: { me: IMe; colors: IColors;
           ))}
         </>
       )}
-      <LoadMore hasNextPage={query.hasNextPage} isFetching={query.isFetchingNextPage} fetchNextPage={query.fetchNextPage} />
+      <LoadMore query={query} />
     </CollectionPage>
   );
 };
