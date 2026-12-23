@@ -271,7 +271,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onOpenLevel={openLevel}
         />
       ) : pet && pet.gender === null ? (
-        <GenderSetup partnerName={partnerName} topBar={topBar} onPicked={() => setAsksName(true)} />
+        <GenderSetup partnerName={partnerName} swapPrice={pet.genderSwapPrice} topBar={topBar} onPicked={() => setAsksName(true)} />
       ) : pet ? (
         <PetGame
           pet={pet}
@@ -939,7 +939,7 @@ const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
 ];
 
 /** 상대 캐릭터를 처음 키울 때 성별을 고른다. 한 번 고르면 성별 교환권으로만 바꿀 수 있다 */
-const GenderSetup = ({ partnerName, topBar, onPicked }: { partnerName: string; topBar: ReactNode; onPicked: () => void }) => {
+const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { partnerName: string; swapPrice?: number; topBar: ReactNode; onPicked: () => void }) => {
   const toast = useToast();
   const [gender, setGender] = useState<TPetGender>();
   const pickGender = usePickPetGenderMutation();
@@ -957,11 +957,15 @@ const GenderSetup = ({ partnerName, topBar, onPicked }: { partnerName: string; t
   };
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-paper px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-between">{topBar}</div>
+      {/* 방 위의 버튼 줄(Room)과 같은 자리, 같은 폭에 둬서 '나'로 옮겨도 버튼이 움직이거나 이름이 잘리지 않게 한다. */}
+      <div className="@container -mx-2 flex items-center justify-between">{topBar}</div>
       <div className="flex flex-1 flex-col justify-center">
         <h2 className="text-center text-[1.35rem] font-bold break-keep">{josa(partnerName, "이", "")} 캐릭터를 키워 보세요</h2>
-        <p className="mt-1.5 text-center text-[0.9rem] break-keep text-muted">연인의 성별대로 골라 보세요</p>
-        <div role="radiogroup" aria-label="캐릭터 성별" className="mt-6 grid grid-cols-2 gap-3">
+        <p className="mt-1.5 text-center text-[0.9rem] text-balance break-keep text-muted">
+          나는 {josa(partnerName, "을", "를")} 키우고, {josa(partnerName, "은", "는")} 나를 키워요
+        </p>
+        <p className="mt-6 text-center font-bold break-keep">어떤 모습으로 키울까요?</p>
+        <div role="radiogroup" aria-label="캐릭터 성별" className="mt-3 grid grid-cols-2 gap-3">
           {GENDER_CHOICES.map(choice => (
             <button
               key={choice.gender}
@@ -982,7 +986,10 @@ const GenderSetup = ({ partnerName, topBar, onPicked }: { partnerName: string; t
             </button>
           ))}
         </div>
-        <p className="mt-4 text-center text-[0.8rem] break-keep text-muted">고른 성별은 나중에 상점의 성별 교환권으로 바꿀 수 있어요</p>
+        <p className="mt-4 text-center text-[0.8rem] break-keep text-muted">
+          <span className="block">나중에 상점에서 {swapPrice ? `실타래 ${swapPrice.toLocaleString("ko-KR")}개로 ` : ""}바꿀 수 있어요.</span>
+          <span className="block">바꾸면 옷과 머리가 기본 모습으로 돌아가요.</span>
+        </p>
       </div>
       <Button variant="primary" disabled={!gender || isSaving} onClick={() => void start()} className="h-12 w-full">
         {isSaving ? "준비하는 중" : gender ? `${GENDER_LABELS[gender]}로 키우기` : "성별을 골라 주세요"}
