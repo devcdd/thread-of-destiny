@@ -94,7 +94,7 @@ export const groupMapPlaces = (flags: readonly IMapFlag[], foods: readonly TPlac
 
 /**
  * 지도에서 뽑아 둔 깃발, 음식, 일정 장소를 자리로 묶는다.
- * 지도에 보이는 자리(shown)와 한자리로 묶이는 것은 그 자리가 등록한 곳으로 먼저 나와서 뺀다
+ * 지도에 보이는 자리(shown)와 한자리로 묶이는 음식과 일정은 그 자리가 등록한 곳으로 먼저 나와서 뺀다. 깃발은 이름과 메모가 따로 남아 있어서 빼지 않는다
  */
 export const groupPulledPlaces = (
   shown: readonly IMapPlace[],
@@ -103,7 +103,7 @@ export const groupPulledPlaces = (
   schedules: readonly TPlacedSchedule[],
 ): IMapPlace[] =>
   groupMapPlaces(flags, foods, schedules)
-    .filter(place => !nearestPlace(shown, place))
+    .filter(place => place.flag || !nearestPlace(shown, place))
     .map(place => ({ ...place, isPulled: true }));
 
 /** at에 등록해 둔 자리. 지도에 보이는 자리를 먼저 찾고, 없으면 뽑아 둔 자리를 준다 */

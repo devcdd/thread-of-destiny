@@ -346,6 +346,12 @@ func TestBucketPlaceFailsWhenFlagsAreFull(t *testing.T) {
 	if code != http.StatusConflict {
 		t.Fatalf("깃발이 꽉 차면 409여야 한다: %d", code)
 	}
+	if _, err := a.DB.Exec(context.Background(), `insert into map_flags (couple_id, user_id, name, lat, lng, hidden) values ($1, $2, '뽑아 둔 깃발', 33.5104, 126.4914, true)`, me.CoupleID, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"제주 가기","categories":["go"],"place":{"label":"제주공항","address":"","lat":33.5104,"lng":126.4914}}`); code != http.StatusConflict {
+		t.Fatalf("깃발이 꽉 차면 뽑아 둔 깃발도 다시 띄우지 못해야 한다: %d", code)
+	}
 	var count int
 	if err := a.DB.QueryRow(context.Background(), `select count(*) from bucket_items`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("깃발을 못 꽂았으면 버킷리스트도 담지 않아야 한다: %d %v", count, err)

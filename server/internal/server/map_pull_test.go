@@ -3,13 +3,15 @@ package server
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"testing"
+
+	"thread-of-destiny/server/internal/httpx"
 )
 
 func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
-	ctx := context.Background()
 
 	code, saved := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"남산 가기","categories":["go"],"place":{"label":"남산","address":"서울 중구","lat":37.5512,"lng":126.9882}}`)
 	if code != http.StatusCreated || saved.Place == nil {
@@ -40,8 +42,8 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 	if code := pullRequest(me, "", later.FlagID, "", a.Geo.HandleRemoveFlag); code != http.StatusOK {
 		t.Fatal(code)
 	}
-	if flags := flagsOf(t, a, me); len(flags) != 1 || flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 1 {
-		t.Fatalf("숨긴 깃발 자리에 꽂으면 그 깃발이 다시 떠야 한다: %+v", flags)
+	if flags := flagsOf(t, a, me); len(flags) != 2 || flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 1 || !flags[1].Hidden {
+		t.Fatalf("숨긴 깃발 자리에 꽂으면 그 깃발만 다시 떠야 한다: %+v", flags)
 	}
 
 	if code := pullRequest(me, "", flagID, "", a.Geo.HandleRemoveFlag); code != http.StatusOK {
@@ -51,20 +53,31 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 		t.Fatalf("버킷리스트에서 다시 꽂지 못했다: %d", code)
 	}
 
-	// 버킷리스트를 지우면 숨긴 깃발은 쓸 데가 없어서 같이 사라진다.
+	// 버킷리스트를 지워도 뽑아 둔 깃발은 남아서 다시 꽂을 수 있다.
 	pullRequest(me, "", flagID, "", a.Geo.HandleRemoveFlag)
 	if code, _ := bucketRequest(t, a, me, http.MethodDelete, saved.ID, ""); code != http.StatusNoContent {
 		t.Fatal(code)
 	}
-	if flags := flagsOf(t, a, me); len(flags) != 0 {
-		t.Fatalf("버킷리스트를 지우면 숨긴 깃발도 지워야 한다: %+v", flags)
+	if flags := flagsOf(t, a, me); len(flags) != 2 || !flags[0].Hidden || flags[0].Name != "남산 타워" || len(flags[0].Buckets) != 0 {
+		t.Fatalf("버킷리스트를 지워도 뽑아 둔 깃발은 남아야 한다: %+v", flags)
 	}
+}
 
-	// 버킷리스트와 잇지 않은 깃발은 뽑으면 지운다. 음식과 일정은 장소를 둔 채 지도에서만 뺀다.
-	_, planted := plantFlag(t, a, me, `{"name":"을지면옥","address":"서울 중구","lat":37.5667,"lng":126.9912}`)
+func TestPulledPlaceComesBackWhole(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+
+	code, planted := plantFlag(t, a, partner, `{"name":"첫 데이트","address":"서울 중구","lat":37.5667,"lng":126.9912,"color":"#c4697c","memo":"창가 자리에서 먹은 냉면","marks":["visited","heart"]}`)
+	if code != http.StatusOK {
+		t.Fatalf("깃발을 꽂지 못했다: %d", code)
+	}
+	if code, saved := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"첫 데이트 다시 하기","categories":["go"],"place":{"label":"을지면옥","address":"서울 중구","lat":37.5667,"lng":126.9912}}`); code != http.StatusCreated || saved.Place == nil || saved.Place.FlagID != planted.FlagID {
+		t.Fatalf("꽂아 둔 깃발에 버킷리스트를 잇지 못했다: %d %+v", code, saved)
+	}
 	var foodID, scheduleID, schedulePlaceID string
-	if err := a.DB.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, place_label, place_address, place_lat, place_lng)
-		values ($1, $2, '평양냉면', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&foodID); err != nil {
+	if err := a.DB.QueryRow(ctx, `insert into food_items (couple_id, author_id, name, memo, place_label, place_address, place_lat, place_lng)
+		values ($1, $2, '평양냉면', '곱빼기', '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, me.CoupleID, me.ID).Scan(&foodID); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.DB.QueryRow(ctx, `insert into schedules (couple_id, author_id, title, starts_on, ends_on, location)
@@ -75,31 +88,53 @@ func TestPullPlaceKeepsLinkedPlaces(t *testing.T) {
 		values ($1, 0, '을지면옥', '서울 중구', 37.5667, 126.9912) returning id::text`, scheduleID).Scan(&schedulePlaceID); err != nil {
 		t.Fatal(err)
 	}
+	stored := func() string {
+		t.Helper()
+		var rows string
+		if err := a.DB.QueryRow(ctx, `select jsonb_build_array(
+				(select to_jsonb(g) from map_flags g where g.id::text = $1),
+				(select to_jsonb(b) from bucket_items b where b.flag_id::text = $1),
+				(select to_jsonb(f) from food_items f where f.id::text = $2),
+				(select to_jsonb(p) from schedule_places p where p.id::text = $3))::text`, planted.FlagID, foodID, schedulePlaceID).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	before, seen := stored(), flagsOf(t, a, me)
+
 	body := `{"flagId":"` + planted.FlagID + `","foodIds":["` + foodID + `"],"schedulePlaceIds":["` + schedulePlaceID + `"]}`
-	if code := pullRequest(partner, "/api/map/pull", "", body, a.Geo.HandlePullPlace); code != http.StatusOK {
-		t.Fatalf("자리를 뽑지 못했다: %d", code)
+	if code := pullRequest(me, "/api/map/pull", "", body, a.Geo.HandlePullPlace); code != http.StatusOK {
+		t.Fatalf("상대가 꽂은 자리를 뽑지 못했다: %d", code)
 	}
 	var foodHidden, scheduleHidden bool
-	var foodLat *float64
-	if err := a.DB.QueryRow(ctx, `select f.map_hidden, f.place_lat, p.map_hidden from food_items f, schedule_places p where f.id::text = $1 and p.id::text = $2`, foodID, schedulePlaceID).
-		Scan(&foodHidden, &foodLat, &scheduleHidden); err != nil {
+	if err := a.DB.QueryRow(ctx, `select f.map_hidden, p.map_hidden from food_items f, schedule_places p where f.id::text = $1 and p.id::text = $2`, foodID, schedulePlaceID).
+		Scan(&foodHidden, &scheduleHidden); err != nil {
 		t.Fatal(err)
 	}
-	if len(flagsOf(t, a, me)) != 0 || !foodHidden || !scheduleHidden || foodLat == nil {
-		t.Fatalf("깃발은 지우고 음식과 일정은 장소를 둔 채 숨겨야 한다: food=%v schedule=%v lat=%v", foodHidden, scheduleHidden, foodLat)
+	if flags := flagsOf(t, a, partner); len(flags) != 1 || !flags[0].Hidden || flags[0].Memo != "창가 자리에서 먹은 냉면" || !foodHidden || !scheduleHidden {
+		t.Fatalf("깃발과 음식, 일정 장소를 지우지 않고 지도에서만 빼야 한다: food=%v schedule=%v %+v", foodHidden, scheduleHidden, flags)
 	}
-	if code := pullRequest(me, "", foodID, "", a.Geo.HandleShowFood); code != http.StatusNoContent {
-		t.Fatal(code)
+
+	for _, show := range []struct {
+		id      string
+		handler httpx.Handler
+	}{{planted.FlagID, a.Geo.HandleShowFlag}, {foodID, a.Geo.HandleShowFood}, {schedulePlaceID, a.Geo.HandleShowSchedulePlace}} {
+		stranger, _ := newTestCouple(t, a)
+		if code := pullRequest(stranger, "", show.id, "", show.handler); code != http.StatusNotFound {
+			t.Fatalf("다른 커플이 뽑아 둔 것은 건드리지 못해야 한다: %d", code)
+		}
+		if code := pullRequest(me, "", show.id, "", show.handler); code != http.StatusNoContent {
+			t.Fatalf("뽑아 둔 것을 다시 꽂지 못했다: %d", code)
+		}
 	}
-	if code := pullRequest(me, "", schedulePlaceID, "", a.Geo.HandleShowSchedulePlace); code != http.StatusNoContent {
-		t.Fatal(code)
+	if after := stored(); after != before {
+		t.Fatalf("다시 꽂으면 이름, 메모, 색, 표시, 꽂은 사람과 붙은 것이 모두 그대로여야 한다:\n%s\n%s", before, after)
+	}
+	if flags := flagsOf(t, a, me); !reflect.DeepEqual(flags, seen) {
+		t.Fatalf("다시 꽂은 깃발이 뽑기 전과 다르게 보인다: %+v %+v", seen, flags)
 	}
 	if list := schedulePlaces(t, a, me); len(list) != 1 || list[0].Places[0].MapHidden {
 		t.Fatalf("일정을 지도에 다시 꽂지 못했다: %+v", list)
-	}
-	stranger, _ := newTestCouple(t, a)
-	if code := pullRequest(stranger, "", foodID, "", a.Geo.HandleShowFood); code != http.StatusNotFound {
-		t.Fatalf("다른 커플의 음식은 건드리지 못해야 한다: %d", code)
 	}
 }
 
@@ -140,7 +175,7 @@ func TestPullFlagWithSeveralBuckets(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	if flags := flagsOf(t, a, me); len(flags) != 0 {
-		t.Fatalf("이은 버킷리스트를 모두 지우면 숨긴 깃발도 지워야 한다: %+v", flags)
+	if flags := flagsOf(t, a, me); len(flags) != 1 || !flags[0].Hidden || len(flags[0].Buckets) != 0 {
+		t.Fatalf("이은 버킷리스트를 모두 지워도 뽑아 둔 깃발은 남아야 한다: %+v", flags)
 	}
 }

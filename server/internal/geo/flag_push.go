@@ -29,7 +29,7 @@ func flagPushNote(from core.User, names []string, lastID string) (core.PushNote,
 	return core.PushNote{Kind: core.PushFlag, Title: from.Nickname + "님이 지도에 깃발을 꽂았어요", Body: core.Clip(body), Path: "/settings/map?flag=" + lastID, Thread: "flag"}, true
 }
 
-// sendFlagPush는 모아 둔 깃발 중 아직 남은 것을 꽂은 순서대로 찾아 상대에게 알린다.
+// sendFlagPush는 모아 둔 깃발 중 아직 지도에 있는 것을 꽂은 순서대로 찾아 상대에게 알린다.
 func (a *Service) sendFlagPush(flags []flagPush) {
 	from := flags[len(flags)-1].from
 	ids := make([]string, len(flags))
@@ -38,7 +38,7 @@ func (a *Service) sendFlagPush(flags []flagPush) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	rows, err := a.DB.Query(ctx, `select id::text, name from map_flags where id::text = any($1) and couple_id = $2 order by created_at, id`, ids, from.CoupleID)
+	rows, err := a.DB.Query(ctx, `select id::text, name from map_flags where id::text = any($1) and couple_id = $2 and not hidden order by created_at, id`, ids, from.CoupleID)
 	if err != nil {
 		log.Printf("flag push: %v", err)
 		return

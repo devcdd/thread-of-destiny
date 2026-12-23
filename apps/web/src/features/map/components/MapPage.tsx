@@ -19,12 +19,12 @@ import { useSchedulePlaces } from "@/features/calendar/queries";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queries";
 import { usePet } from "@/features/pet/queries";
-import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
+import { useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -34,7 +34,7 @@ import { isLiveShareAllowed, rememberLiveShareAllowed } from "@/features/map/liv
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
-import { PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker, TailMarker } from "./MapPlaces";
+import { FLAG_MEMO_MAX, PLACE_CARD_MAX_REM, PlaceCard, PlaceDialog, PlaceMarker, pulledSpotOf, SpotMarker, TailMarker } from "./MapPlaces";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { MapSearch } from "./MapSearch";
 import { BucketEditor } from "@/features/bucket/components/BucketEditor";
@@ -851,6 +851,7 @@ export const MapPage = ({
   const renameFlagMutation = useRenameFlagMutation();
   const pullPlaceMutation = usePullPlaceMutation();
   const replantPlaceMutation = useReplantPlaceMutation();
+  const deletePulledFlagMutation = useDeletePulledFlagMutation();
   const toast = useToast();
   const mapQuery = useMapState();
   const mapState = mapQuery.data;
@@ -1242,16 +1243,29 @@ export const MapPage = ({
   const tail = selectedCluster?.at && offset && { lat: selectedCluster.at.lat, lng: selectedCluster.at.lng, ...offset, color: placeColor(selectedCluster.lead) };
   const showsNames = mapLevel !== undefined && mapLevel <= LABEL_LEVEL;
 
-  /** 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다 */
+  /**
+   * 음식이나 일정에만 장소를 붙인 자리는 이름이나 메모, 표시, 색을 처음 남길 때 깃발을 꽂는다. 사람이 꽂은 것이 아니라서 상대에게 알리지 않는다.
+   * 그 자리에 뽑아 둔 깃발이 있으면 새로 꽂지 않고 다시 띄운다
+   */
   const flagOf = async (place: IMapPlace) => {
     if (place.flag) return place.flag;
+    const pulled = nearestPlace(pulledPlaces, place)?.flag;
+    if (pulled) {
+      await replantPlaceMutation.mutateAsync({ flagId: pulled.id, foodIds: [], schedulePlaceIds: [] });
+      return pulled;
+    }
     const next = await plantFlagMutation.mutateAsync({ ...placeOf(place), name: placeName(place), color: "", memo: "", quiet: true });
     const planted = plantedFlagOf(next);
     if (!planted) throw new Error("깃발을 꽂지 못했어요. 다시 해 주세요");
     return planted;
   };
   const recolor = async (place: IMapPlace, color: string) => void (await setFlagColorMutation.mutateAsync({ id: (await flagOf(place)).id, color }));
-  const remark = async (place: IMapPlace, marks: TFlagMark[]) => void (await setFlagMarksMutation.mutateAsync({ id: (await flagOf(place)).id, marks }));
+  // 뽑아 둔 깃발이 다시 떴으면 화면에 안 보이던 표시가 남아 있어서, 덮어쓰지 않고 더한다. 메모도 그렇다.
+  const remark = async (place: IMapPlace, marks: TFlagMark[]) => {
+    const flag = await flagOf(place);
+    const kept = place.flag ? [] : (flag.marks ?? []);
+    await setFlagMarksMutation.mutateAsync({ id: flag.id, marks: FLAG_MARKS.filter(mark => marks.includes(mark) || kept.includes(mark)) });
+  };
   /** 검색 화면의 등록한 곳 목록에서 갔던 곳 표시를 바로 켜고 끈다 */
   const toggleVisited = (place: IMapPlace) => {
     const autoVisited = autoVisitedBy(place);
@@ -1262,7 +1276,13 @@ export const MapPage = ({
     }
     remark(place, toggledMarks(place.flag?.marks ?? [], "visited")).catch((error: unknown) => toast(errorText(error), "error"));
   };
-  const rememo = async (place: IMapPlace, memo: string) => void (await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo }));
+  const rememo = async (place: IMapPlace, memo: string) => {
+    const kept = place.flag ? undefined : nearestPlace(pulledPlaces, place)?.flag?.memo;
+    const next = kept ? `${kept}\n${memo}` : memo;
+    // 깃발부터 다시 띄우고 저장에 실패하면, 줄여서 다시 저장할 때 전 메모를 덮어쓴다.
+    if (kept && [...next].length > FLAG_MEMO_MAX) throw new Error(`여기에 뽑아 둔 깃발의 메모와 더하면 ${FLAG_MEMO_MAX}자를 넘어요. 조금 줄여 주세요`);
+    await setFlagMemoMutation.mutateAsync({ id: (await flagOf(place)).id, memo: next });
+  };
   const rename = async (place: IMapPlace, name: string) => void (await renameFlagMutation.mutateAsync({ id: (await flagOf(place)).id, name }));
   const pullOut = async (place: IMapPlace) => {
     await pullPlaceMutation.mutateAsync({
@@ -1271,6 +1291,9 @@ export const MapPage = ({
       schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
     });
     setPicked(undefined);
+    toast(`${place.flag ? "깃발을" : "지도에서"} 뽑았어요. 누르면 되돌려요`, "light", undefined, () => {
+      replant(place, "되돌렸어요").catch((error: unknown) => toast(errorText(error), "error"));
+    });
   };
 
   const focus = (spot: TMapSpot, { zoom }: { zoom: boolean }) => {
@@ -1496,15 +1519,23 @@ export const MapPage = ({
   const spotFound = spot?.place ? placeAt(spot.at, places, pulledPlaces) : undefined;
   const pulledSpot = spotFound?.isPulled ? pulledSpotOf(spotFound, placeColor(spotFound)) : undefined;
   /** 뽑아 둔 자리의 깃발과 음식, 일정 장소를 지도에 다시 띄우고 그 자리의 카드를 연다 */
-  const replant = async (place: IMapPlace) => {
+  const replant = async (place: IMapPlace, message = "지도에 다시 꽂았어요") => {
     await replantPlaceMutation.mutateAsync({
       flagId: place.flag?.id,
       foodIds: place.foods.map(food => food.id),
       schedulePlaceIds: place.schedules.map(schedule => schedule.placeId),
     });
     haptic("success");
-    toast("지도에 다시 꽂았어요");
-    showPlace(place);
+    toast(message);
+    // 되돌리기 토스트는 지도를 나간 뒤에도 누를 수 있다.
+    if (containerRef.current) showPlace(place);
+  };
+  const deletePulled = async (flag: IMapFlag) => {
+    await deletePulledFlagMutation.mutateAsync(flag.id);
+    setSearchPicked(undefined);
+    setSearchQuery("");
+    setSpot(undefined);
+    toast("깃발을 지웠어요");
   };
 
   /** 내 위치로 확대해 가고 위치가 바뀌는 대로 따라간다. 수단 따라가기와 같은 자리를 써서 둘 중 하나만 따라간다 */
@@ -1908,6 +1939,7 @@ export const MapPage = ({
             color={placeColor(selectedPlace)}
             autoColor={autoColorOf(selectedPlace)}
             today={me.today}
+            partnerName={partnerName}
             onColor={recolor}
             onRename={rename}
             onMemo={rememo}
@@ -2195,6 +2227,8 @@ export const MapPage = ({
           }}
           onShow={showPlace}
           onReplant={replant}
+          onDeletePulled={deletePulled}
+          partnerName={partnerName}
           onSearchAgain={
             spot?.isPressed
               ? undefined

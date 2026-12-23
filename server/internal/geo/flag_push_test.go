@@ -1,6 +1,8 @@
 package geo
 
 import (
+	"context"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -22,5 +24,25 @@ func TestFlagPushNote(t *testing.T) {
 	}
 	if !slices.Contains(core.PushKinds, core.PushFlag) {
 		t.Fatal("pushKinds에 flag가 없습니다")
+	}
+}
+
+func TestSendFlagPushSkipsPulledFlags(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, state := flagRequest(t, a, me, http.MethodPost, "", `{"name":"잘못 꽂은 곳","lat":37.5,"lng":127}`)
+	pulled := state.Flags[0].ID
+	_, state = flagRequest(t, a, me, http.MethodPost, "", `{"name":"한강","lat":37.52,"lng":126.93}`)
+	planted := state.Flags[1].ID
+	flagRequest(t, a, me, http.MethodDelete, pulled, "")
+
+	a.sendFlagPush([]flagPush{{me, pulled}, {me, planted}})
+	a.Notifying.Wait()
+	var body, path string
+	if err := a.DB.QueryRow(context.Background(), `select body, path from inbox_items where user_id = $1`, partner.ID).Scan(&body, &path); err != nil {
+		t.Fatal(err)
+	}
+	if body != "한강" || path != "/settings/map?flag="+planted {
+		t.Fatalf("보내기 전에 뽑은 깃발은 알림에서 빼야 한다: %q %q", body, path)
 	}
 }

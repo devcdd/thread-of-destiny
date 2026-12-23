@@ -78,6 +78,13 @@ describe("groupPulledPlaces", () => {
     expect(pulled.map(place => place.key)).toEqual(["food-밀면"]);
   });
 
+  it("음식만 다시 꽂은 자리여도 뽑아 둔 깃발은 남겨서 다시 꽂을 수 있게 한다", () => {
+    const shown = groupMapPlaces([], [food("스시", ...seoul)]);
+    const pulled = groupPulledPlaces(shown, [flag("첫 데이트", ...seoul, { hidden: true, memo: "창가 자리" })], [food("우동", ...seoul, { mapHidden: true })], []);
+    expect(pulled.map(place => place.key)).toEqual(["flag-첫 데이트"]);
+    expect(pulled[0]?.flag?.memo).toBe("창가 자리");
+  });
+
   it("고른 곳에서는 보이는 자리를 먼저 찾고, 없을 때만 뽑아 둔 자리를 준다", () => {
     const shown = groupMapPlaces([flag("보이는 깃발", ...seoul)], []);
     const pulled = groupPulledPlaces(shown, [flag("뽑은 깃발", ...busan, { hidden: true })], [], []);

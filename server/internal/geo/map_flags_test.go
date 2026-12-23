@@ -6,12 +6,19 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
 )
+
+// shown은 지도에 꽂혀 있는 깃발만 남긴다.
+func shown(flags []MapFlag) []MapFlag {
+	return slices.DeleteFunc(slices.Clone(flags), func(flag MapFlag) bool { return flag.Hidden })
+}
 
 func flagRequest(t *testing.T, a *Service, u core.User, method, id, body string) (int, mapState) {
 	t.Helper()
@@ -83,10 +90,10 @@ func TestMapFlags(t *testing.T) {
 	}
 
 	code, state = flagRequest(t, a, me, http.MethodPost, "", `{"name":"좋았던 카페","lat":37.55,"lng":126.92,"marks":["heart","visited"]}`)
-	if code != http.StatusOK || len(state.Flags) != 2 || strings.Join(state.Flags[1].Marks, ",") != "visited,heart" {
+	if flags := shown(state.Flags); code != http.StatusOK || len(flags) != 2 || strings.Join(flags[1].Marks, ",") != "visited,heart" {
 		t.Fatalf("꽂을 때 고른 표시는 정해진 순서로 남겨야 한다: %d %+v", code, state.Flags)
 	}
-	if code, _ := flagRequest(t, a, me, http.MethodDelete, state.Flags[1].ID, ""); code != http.StatusOK {
+	if code, _ := flagRequest(t, a, me, http.MethodDelete, shown(state.Flags)[1].ID, ""); code != http.StatusOK {
 		t.Fatalf("표시를 단 깃발을 뽑지 못했다: %d", code)
 	}
 
@@ -166,11 +173,98 @@ func TestMapFlags(t *testing.T) {
 		t.Fatalf("다른 커플이 깃발을 뽑았다: %d", code)
 	}
 	code, state = flagRequest(t, a, partner, http.MethodDelete, flag.ID, "")
-	if code != http.StatusOK || len(state.Flags) != 0 {
+	if code != http.StatusOK || len(shown(state.Flags)) != 0 {
 		t.Fatalf("상대가 꽂은 깃발도 뽑을 수 있어야 한다: %d %+v", code, state.Flags)
 	}
 	if code, _ := flagRequest(t, a, me, http.MethodDelete, flag.ID, ""); code != http.StatusNotFound {
 		t.Fatalf("이미 뽑은 깃발은 404여야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, me, "MEMO", flag.ID, `{"memo":"뽑은 줄 모르고 쓴 메모"}`); code != http.StatusNotFound {
+		t.Fatalf("뽑아 둔 깃발은 고치지 않고 이미 뽑았다고 알려야 한다: %d", code)
+	}
+}
+
+func TestPulledFlagsNeedRoom(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	const spot = `"lat":37.5,"lng":127`
+	_, state := flagRequest(t, a, me, http.MethodPost, "", `{"name":"첫 데이트",`+spot+`,"memo":"창가 자리"}`)
+	id := state.Flags[0].ID
+	if code, _ := flagRequest(t, a, me, http.MethodDelete, id, ""); code != http.StatusOK {
+		t.Fatalf("깃발을 뽑지 못했다: %d", code)
+	}
+	if _, err := a.DB.Exec(context.Background(), `insert into map_flags (couple_id, user_id, name, lat, lng) select $1, $2, '깃발 ' || n, 35 + n * 0.01, 129 from generate_series(1, $3) n`, me.CoupleID, me.ID, MapFlagsMax-1); err != nil {
+		t.Fatal(err)
+	}
+	if code := pullRequest(t, a, me, "", id, "", a.HandleShowFlag); code != http.StatusNoContent {
+		t.Fatalf("뽑아 둔 깃발은 한도에 세지 않아서 다시 꽂을 수 있어야 한다: %d", code)
+	}
+	flagRequest(t, a, me, http.MethodDelete, id, "")
+	if code, _ := flagRequest(t, a, partner, http.MethodPost, "", `{"name":"그새 꽂은 깃발","lat":36,"lng":128}`); code != http.StatusOK {
+		t.Fatalf("뽑은 자리만큼 새로 꽂을 수 있어야 한다: %d", code)
+	}
+
+	if code := pullRequest(t, a, me, "", id, "", a.HandleShowFlag); code != http.StatusConflict {
+		t.Fatalf("그새 꽉 찼으면 다시 꽂지 못하고 409여야 한다: %d", code)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"같은 자리",`+spot+`}`); code != http.StatusConflict {
+		t.Fatalf("뽑아 둔 자리에 꽂아서 한도를 넘지 못해야 한다: %d", code)
+	}
+	if flags := flagsOf(t, a, me); len(shown(flags)) != MapFlagsMax || flags[0].Name != "첫 데이트" || flags[0].Memo != "창가 자리" {
+		t.Fatalf("다시 꽂지 못한 깃발은 뽑아 둔 채 그대로여야 한다: %d %+v", len(shown(flags)), flags[0])
+	}
+	partner.PremiumLevel = core.LevelSuper
+	if code := pullRequest(t, a, partner, "", id, "", a.HandleShowFlag); code != http.StatusNoContent {
+		t.Fatalf("슈퍼 프리미엄은 꽉 차도 다시 꽂을 수 있어야 한다: %d", code)
+	}
+	if code := pullRequest(t, a, me, "", id, "", a.HandleShowFlag); code != http.StatusNoContent {
+		t.Fatalf("이미 꽂혀 있는 깃발은 한도와 상관없이 그대로 두어야 한다: %d", code)
+	}
+}
+
+func TestQuietPlantKeepsPulledFlag(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	const spot = `"lat":37.5667,"lng":126.9912`
+	_, state := flagRequest(t, a, partner, http.MethodPost, "", `{"name":"첫 데이트","address":"서울 중구",`+spot+`,"color":"#c4697c","memo":"창가 자리","marks":["heart"]}`)
+	before := state.Flags[0]
+	flagRequest(t, a, me, http.MethodDelete, before.ID, "")
+
+	code, state := flagRequest(t, a, partner, http.MethodPost, "", `{"name":"을지면옥","address":"중구 충무로",`+spot+`,"quiet":true}`)
+	if code != http.StatusOK || len(state.Flags) != 1 || !reflect.DeepEqual(state.Flags[0], before) {
+		t.Fatalf("화면이 저절로 꽂는 깃발은 뽑아 둔 깃발의 이름과 메모를 덮어쓰지 않아야 한다: %d %+v", code, state.Flags)
+	}
+}
+
+func TestDeletePulledFlag(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	_, state := flagRequest(t, a, partner, http.MethodPost, "", `{"name":"첫 데이트","lat":37.5,"lng":127,"memo":"창가 자리"}`)
+	id := state.Flags[0].ID
+	if code := pullRequest(t, a, me, "", id, "", a.HandleDeletePulledFlag); code != http.StatusNotFound || len(flagsOf(t, a, me)) != 1 {
+		t.Fatalf("지도에 꽂혀 있는 깃발은 뽑기 전에 지우지 못해야 한다: %d", code)
+	}
+	flagRequest(t, a, me, http.MethodDelete, id, "")
+
+	if _, err := a.DB.Exec(ctx, `insert into bucket_items (couple_id, author_id, title, categories, flag_id) values ($1, $2, '다시 가기', '{go}', $3)`, me.CoupleID, me.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	if code := pullRequest(t, a, me, "", id, "", a.HandleDeletePulledFlag); code != http.StatusConflict || len(flagsOf(t, a, me)) != 1 {
+		t.Fatalf("버킷리스트의 갈 곳인 깃발은 지우지 못해야 한다: %d", code)
+	}
+	if _, err := a.DB.Exec(ctx, `delete from bucket_items where couple_id = $1`, me.CoupleID); err != nil {
+		t.Fatal(err)
+	}
+	if code := pullRequest(t, a, stranger, "", id, "", a.HandleDeletePulledFlag); code != http.StatusNotFound || len(flagsOf(t, a, me)) != 1 {
+		t.Fatalf("다른 커플의 깃발은 지우지 못해야 한다: %d", code)
+	}
+	if code := pullRequest(t, a, me, "", id, "", a.HandleDeletePulledFlag); code != http.StatusOK || len(flagsOf(t, a, me)) != 0 {
+		t.Fatalf("뽑아 둔 깃발을 지우지 못했다: %d", code)
+	}
+	if code := pullRequest(t, a, me, "", id, "", a.HandleShowFlag); code != http.StatusNotFound {
+		t.Fatalf("지운 깃발은 다시 꽂을 수 없어야 한다: %d", code)
 	}
 }
 

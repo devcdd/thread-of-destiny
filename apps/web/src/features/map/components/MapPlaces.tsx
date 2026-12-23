@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import { createPortal } from "react-dom";
-import { FLAG_MARKS, type TFlagMark, type TPlantFlag } from "@/features/map/api";
+import { FLAG_MARKS, type IMapFlag, type TFlagMark, type TPlantFlag } from "@/features/map/api";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { autoVisitedBy, isPlaceDone, placeAddress, placeAt, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, nearestPlace, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
@@ -27,7 +27,7 @@ import { josa } from "@/shared/lib/josa";
 // 서버 server/internal/geo/map_flags.go의 FlagNameMaxRunes와 같아야 한다.
 const FLAG_NAME_MAX = 40;
 // 서버 map_flags.go의 flagMemoMaxRunes와 같아야 한다.
-const FLAG_MEMO_MAX = 200;
+export const FLAG_MEMO_MAX = 200;
 const MEMO_FIELD = "w-full resize-none rounded-xl border border-line bg-card px-3 py-2 text-[0.9rem] leading-snug outline-none placeholder:text-muted/70 focus:border-ink/40";
 // 지도 마커(mapMarkers의 PlaceMark)와 같은 초록 테두리다.
 const DONE_RING = "border-2 border-[#4a9a52] bg-[#dcefd6]";
@@ -342,6 +342,7 @@ interface IPlaceCardProps {
   /** 색을 따로 고르지 않았을 때 깃발 색 규칙대로 칠할 색 */
   autoColor: string;
   today: string;
+  partnerName: string;
   /** 아래 넷은 실패하면 던져서 카드가 이유를 보여 주게 한다. color가 빈 문자열이면 깃발 색 규칙을 따른다 */
   onColor: (place: IMapPlace, color: string) => Promise<void>;
   onRename: (place: IMapPlace, name: string) => Promise<void>;
@@ -349,7 +350,7 @@ interface IPlaceCardProps {
   onMemo: (place: IMapPlace, memo: string) => Promise<void>;
   /** 단 표시를 통째로 바꾼다 */
   onMarks: (place: IMapPlace, marks: TFlagMark[]) => Promise<void>;
-  /** 깃발은 빼고 붙은 음식, 일정, 버킷리스트는 장소를 둔 채 지도에서만 뺀다 */
+  /** 깃발과 붙은 음식, 일정을 지우지 않고 지도에서만 뺀다 */
   onRemove: (place: IMapPlace) => Promise<void>;
   onOpenFood: (food: TPlacedFood) => void;
   onAddFood: (place: IMapPlace) => void;
@@ -485,7 +486,7 @@ const FlagMarkButtons = ({
 );
 
 /** 작은 카드의 연필을 누르면 뜨는 팝업. 이름과 메모, 표시, 색을 고치고 붙은 먹도감, 일정, 버킷리스트를 열거나 더한다 */
-const PlaceEditor = ({ place, color, autoColor, today, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
+const PlaceEditor = ({ place, color, autoColor, today, partnerName, onColor, onRename, onMemo, onMarks, onRemove, onOpenFood, onAddFood, onAddBucket, onClose }: IPlaceCardProps) => {
   const { flag } = place;
   const { isBusy, error, setError, run } = useSaving();
   const [isRemoving, setRemoving] = useState(false);
@@ -644,35 +645,27 @@ const PlaceEditor = ({ place, color, autoColor, today, onColor, onRename, onMemo
             + 버킷리스트
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" disabled={isBusy} onClick={() => setRemoving(true)}>
-            {flag ? "깃발 뽑기" : "지도에서 빼기"}
+            {flag ? "깃발 뽑기" : "지도에서 뽑기"}
           </Button>
         </div>
       </Modal>
-      {isRemoving &&
-        (flag ? (
-          <ConfirmDialog
-            title="깃발을 뽑을까요?"
-            description={[
-              `"${name}" 깃발이 두 사람의 지도에서 사라져요.`,
-              hasLinkedPlaces(place) && `${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            confirmLabel="뽑기"
-            workingLabel="뽑는 중"
-            onConfirm={() => onRemove(place)}
-            onClose={() => setRemoving(false)}
-          />
-        ) : (
-          <ConfirmDialog
-            title="지도에서 뺄까요?"
-            description={`${josa(name, "이", "가")} 두 사람의 지도에서 빠져요. ${linkedKinds(place)}에 붙인 장소는 그대로 남고, 각 편집 창에서 지도에 다시 꽂을 수 있어요.`}
-            confirmLabel="빼기"
-            workingLabel="빼는 중"
-            onConfirm={() => onRemove(place)}
-            onClose={() => setRemoving(false)}
-          />
-        ))}
+      {isRemoving && (
+        <ConfirmDialog
+          title={flag ? "깃발을 뽑을까요?" : "지도에서 뽑을까요?"}
+          description={[
+            flag && !flag.mine && `${partnerName}님이 꽂은 깃발이에요.`,
+            `${flag ? `"${name}" 깃발이` : josa(name, "이", "가")} 두 사람의 지도에서 사라져요.`,
+            `${hasLinkedPlaces(place) ? `${linkedKinds(place)}에 붙인 장소는 남고, ` : ""}장소 찾기의 '뽑아 둔 곳'에서 ${flag ? "이름과 메모 그대로 " : ""}다시 꽂을 수 있어요.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          confirmLabel="뽑기"
+          workingLabel="뽑는 중"
+          tone="neutral"
+          onConfirm={() => onRemove(place)}
+          onClose={() => setRemoving(false)}
+        />
+      )}
     </>
   );
 };
@@ -702,6 +695,9 @@ interface IPlaceDialogProps {
   onShow: (place: IMapPlace) => void;
   /** 고른 곳이 뽑아 둔 자리라서 깃발과 붙은 음식, 일정 장소를 지도에 다시 띄운다. 실패하면 던져서 팝업이 이유를 보여 주게 한다 */
   onReplant: (place: IMapPlace) => Promise<void>;
+  /** 뽑아 둔 깃발을 이름과 메모까지 지운다. 실패하면 던져서 확인 창이 이유를 보여 주게 한다 */
+  onDeletePulled: (flag: IMapFlag) => Promise<void>;
+  partnerName: string;
   /** 검색 화면으로 돌아가 다른 곳을 찾는다. 지도를 길게 눌러 고른 곳이면 없다 */
   onSearchAgain?: () => void;
   onClose: () => void;
@@ -713,8 +709,9 @@ interface IPlaceDialogProps {
  * 지도에 더하기 팝업. 검색에서 고르거나 지도를 길게 눌러 고른 곳에 깃발을 꽂을지, 먹도감에 추가할지, 버킷리스트에 담을지 고른다.
  * 이미 등록한 곳이면 그 자리로 가는 줄을, 뽑아 둔 곳이면 다시 꽂는 줄을 위에 둔다
  */
-export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
+export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlant, onAddFood, onAddBucket, onShow, onReplant, onDeletePulled, partnerName, onSearchAgain, onClose, picked }: IPlaceDialogProps) => {
   const [isPlanting, setPlanting] = useState(false);
+  const [isDeleting, setDeleting] = useState(false);
   const [name, setName] = useState(() => picked.label.slice(0, FLAG_NAME_MAX));
   // 비워 두면 깃발 색 규칙을 따른다.
   const [color, setColor] = useState("");
@@ -737,8 +734,9 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlan
   };
   const plant = (place: IPlace) => run(() => onPlant({ name: name.trim(), address: place.address, lat: place.lat, lng: place.lng, color, memo: flagMemo.trim(), marks }));
 
-  const found = placeAt(picked, places, pulledPlaces);
-  const here = found?.isPulled ? undefined : found;
+  const here = nearestPlace(places, picked);
+  // 지도에 보이는 자리여도 뽑아 둔 깃발이 따로 남아 있을 수 있다.
+  const pulled = nearestPlace(pulledPlaces, picked);
 
   if (isPlanting) {
     // 이 자리에 먹도감 음식이나 일정이 이미 있으면 꽂은 뒤에 한자리로 묶여서, 자동 색도 묶인 모습으로 고른다.
@@ -818,65 +816,95 @@ export const PlaceDialog = ({ places, pulledPlaces, colorOf, autoColorOf, onPlan
   }
 
   // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
-  const pulled = found?.isPulled ? found : undefined;
+  const flagged = here?.flag ? here : pulled?.flag ? pulled : undefined;
   // 뽑아 둔 깃발은 다시 꽂기로 띄워서, 같은 깃발을 이름부터 다시 적어 꽂는 길은 뺀다.
-  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !found?.flag : kind === "food" ? !here?.foods.length : true));
+  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !flagged : kind === "food" ? !here?.foods.length : true));
   const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
     if (kind === "flag") setPlanting(true);
     else if (kind === "food") onAddFood(picked);
     // 깃발이 있는 자리는 깃발 좌표를 그대로 보내야 서버가 새로 꽂지 않고 그 깃발에 잇는다. 뽑아 둔 깃발이면 서버가 다시 띄운다.
-    else onAddBucket(found?.flag ? placeOf(found) : picked, Boolean(here?.foods.length));
+    else onAddBucket(flagged ? placeOf(flagged) : picked, Boolean(here?.foods.length));
   };
+  const pulledFlag = pulled?.flag;
   return (
-    <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
-      <p className="font-bold break-keep select-text">{picked.label}</p>
-      {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted select-text">{picked.address}</p>}
-      <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-36" />
-      {here && (
-        <button type="button" onClick={() => onShow(here)} className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-paper py-2 pr-2 pl-2 text-left active:opacity-60">
-          <PlaceBadge place={here} color={colorOf(here)} />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-[0.8rem] text-muted">이미 등록한 곳이에요</span>
-            <span className="block truncate font-bold">{placeName(here)}</span>
-          </span>
-          <span className="shrink-0 text-[0.85rem] text-muted">지도에서 보기</span>
-        </button>
-      )}
-      {pulled && (
-        <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-dashed border-line py-2 pr-2 pl-2">
-          <PlaceBadge place={pulled} color={colorOf(pulled)} />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-[0.8rem] text-muted">지도에서 뽑아 둔 곳이에요</span>
-            <span className="block truncate font-bold">{placeName(pulled)}</span>
-          </span>
-          <Button size="sm" variant="primary" disabled={isBusy} onClick={() => void run(() => onReplant(pulled))} className="shrink-0">
-            {isBusy ? "꽂는 중" : "다시 꽂기"}
-          </Button>
-        </div>
-      )}
-      {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
-      <div className="mt-3 flex flex-col gap-1">
-        {choices.map(({ kind, label, hint, Icon }) => (
-          <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">
-            {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
-              <Icon className="size-7" />
-            </span>
+    <>
+      <Modal label="지도에 더하기" title="지도에 더하기" dismissible={false} onClose={onClose}>
+        <p className="font-bold break-keep select-text">{picked.label}</p>
+        {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted select-text">{picked.address}</p>}
+        <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-36" />
+        {here && (
+          <button type="button" onClick={() => onShow(here)} className="mt-3 flex w-full items-center gap-2.5 rounded-xl bg-paper py-2 pr-2 pl-2 text-left active:opacity-60">
+            <PlaceBadge place={here} color={colorOf(here)} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block font-bold">{label}</span>
-              <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{hint}</span>
+              <span className="block text-[0.8rem] text-muted">이미 등록한 곳이에요</span>
+              <span className="block truncate font-bold">{placeName(here)}</span>
             </span>
-            <span className="shrink-0 text-muted">
-              <ChevronIcon direction="right" />
-            </span>
+            <span className="shrink-0 text-[0.85rem] text-muted">지도에서 보기</span>
           </button>
-        ))}
-      </div>
-      {onSearchAgain && (
-        <div className="mt-4 flex justify-end">
-          <Button onClick={onSearchAgain}>다시 찾기</Button>
+        )}
+        {pulled && (
+          <div className="mt-3 rounded-xl border border-dashed border-line p-2">
+            <div className="flex items-center gap-2.5">
+              <PlaceBadge place={pulled} color={colorOf(pulled)} />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[0.8rem] break-keep text-muted">지도에서 뽑아 둔 곳이에요</span>
+                <span className="block truncate font-bold">{placeName(pulled)}</span>
+              </span>
+              <Button size="sm" variant="primary" disabled={isBusy} onClick={() => void run(() => onReplant(pulled))} className="shrink-0">
+                {isBusy ? "꽂는 중" : "다시 꽂기"}
+              </Button>
+            </div>
+            {pulledFlag?.memo && <p className="mt-2 px-1 text-[0.85rem] leading-snug break-keep whitespace-pre-line text-muted">{pulledFlag.memo}</p>}
+            {/* 버킷리스트의 갈 곳인 깃발은 서버가 지우지 않는다. */}
+            {pulledFlag && !pulledFlag.buckets?.length && (
+              <div className="mt-1 flex justify-end">
+                <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => setDeleting(true)}>
+                  깃발 지우기
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+        <div className="mt-3 flex flex-col gap-1">
+          {choices.map(({ kind, label, hint, Icon }) => (
+            <button key={kind} type="button" onClick={() => choose(kind)} className="flex items-center gap-3 rounded-xl border border-line py-2 pr-2 pl-2 text-left active:bg-paper">
+              {/* 아이콘 선이 검정이라 어두운 테마의 카드 위에서도 보이게 밝은 바탕을 깐다. */}
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff6ec]">
+                <Icon className="size-7" />
+              </span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block font-bold">{label}</span>
+                <span className="mt-0.5 block text-[0.8rem] break-keep text-muted">{hint}</span>
+              </span>
+              <span className="shrink-0 text-muted">
+                <ChevronIcon direction="right" />
+              </span>
+            </button>
+          ))}
         </div>
+        {onSearchAgain && (
+          <div className="mt-4 flex justify-end">
+            <Button onClick={onSearchAgain}>다시 찾기</Button>
+          </div>
+        )}
+      </Modal>
+      {isDeleting && pulledFlag && (
+        <ConfirmDialog
+          title="깃발을 지울까요?"
+          description={[
+            !pulledFlag.mine && `${partnerName}님이 꽂은 깃발이에요.`,
+            `"${pulledFlag.name}" 깃발이 ${pulledFlag.memo ? "메모까지 " : ""}두 사람 모두에게서 지워지고 되돌릴 수 없어요.`,
+            pulled && hasLinkedPlaces(pulled) && `${linkedKinds(pulled)}에 붙인 장소는 그대로 남아요.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => onDeletePulled(pulledFlag)}
+          onClose={() => setDeleting(false)}
+        />
       )}
-    </Modal>
+    </>
   );
 };

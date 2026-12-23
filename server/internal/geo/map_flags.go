@@ -34,6 +34,9 @@ func FlagsLimit(u core.User) int {
 	return MapFlagsMax
 }
 
+// FlagRoom은 지도에 깃발을 하나 더 띄울 수 있는지 따지는 SQL 조건이다. $1이 커플, $2가 FlagsLimit이고, 뽑아 둔 깃발은 세지 않는다.
+const FlagRoom = `($2 = 0 or (select count(*) from map_flags where couple_id = $1 and not hidden) < $2)`
+
 // 지도에 꽂은 깃발. 주소 검색에서 고른 곳이고 두 사람이 같이 본다.
 type MapFlag struct {
 	ID string `json:"id"`
@@ -51,7 +54,7 @@ type MapFlag struct {
 	Marks []string `json:"marks"`
 	// 이 깃발을 갈 곳으로 고른 버킷리스트. 담은 순서이고 없으면 빈 배열이다.
 	Buckets []core.LinkedBucket `json:"buckets"`
-	// 지도에서 뽑았지만 버킷리스트의 위치라 남겨 둔 깃발. 지도에는 띄우지 않는다.
+	// 지도에서 뽑은 깃발. 지도에는 띄우지 않고, 다시 꽂거나 지울 때까지 뽑아 둔 곳에 남는다.
 	Hidden bool `json:"hidden"`
 }
 
@@ -94,9 +97,9 @@ func (a *Service) writeMapState(w http.ResponseWriter, r *http.Request) error {
 
 const flagGone = "이미 뽑은 깃발이에요"
 
-// updateFlag는 깃발 한 줄을 set대로 고치고 바뀐 지도를 돌려준다. set의 $3이 value다. 상대가 꽂은 것도 고칠 수 있다.
+// updateFlag는 지도에 꽂힌 깃발 한 줄을 set대로 고치고 바뀐 지도를 돌려준다. set의 $3이 value다. 상대가 꽂은 것도 고칠 수 있다.
 func (a *Service) updateFlag(w http.ResponseWriter, r *http.Request, set string, value any) error {
-	tag, err := a.DB.Exec(r.Context(), `update map_flags set `+set+` where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID, value)
+	tag, err := a.DB.Exec(r.Context(), `update map_flags set `+set+` where id::text = $1 and couple_id = $2 and not hidden`, r.PathValue("id"), core.CurrentUser(r).CoupleID, value)
 	if err := httpx.Affected(tag, err, flagGone); err != nil {
 		return err
 	}
@@ -157,20 +160,18 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	u := core.CurrentUser(r)
 	lat, lng := core.RoundCoordinate(body.Lat), core.RoundCoordinate(body.Lng)
 	var id string
-	// 뽑아 둔 깃발 자리에 다시 꽂으면 그 깃발을 다시 띄워서 이어 둔 버킷리스트가 그대로 붙는다.
-	err := a.DB.QueryRow(r.Context(), `update map_flags set hidden = false, name = $4, address = $5, color = coalesce(nullif($6, ''), color),
-			memo = case when $7 = '' then memo else $7 end, marks = case when cardinality($8::text[]) = 0 then marks else $8 end
-		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $2 and lng = $3 order by created_at limit 1)
-		returning id::text`, *u.CoupleID, lat, lng, name, address, color, memo, marks).Scan(&id)
-	if err == nil {
-		return a.writePlantedFlag(w, r, id)
+	// 뽑아 둔 깃발 자리에 다시 꽂으면 그 깃발을 다시 띄워서 이어 둔 버킷리스트가 그대로 붙는다. quiet의 이름과 주소는 화면이 채운 것이라 전에 쓰던 것을 덮어쓰지 않는다.
+	err := a.DB.QueryRow(r.Context(), `update map_flags set hidden = false,
+			name = case when $10 then name else $5 end, address = case when $10 then address else $6 end,
+			color = coalesce(nullif($7, ''), color), memo = case when $8 = '' then memo else $8 end,
+			marks = case when cardinality($9::text[]) = 0 then marks else $9 end
+		where id = (select id from map_flags where couple_id = $1 and hidden and lat = $3 and lng = $4 order by created_at limit 1) and `+FlagRoom+`
+		returning id::text`, *u.CoupleID, FlagsLimit(u), lat, lng, name, address, color, memo, marks, body.Quiet).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo, marks)
+			select $1, $3, $4, $5, $6, $7, nullif($8, ''), $9, $10 where `+FlagRoom+` returning id::text`,
+			*u.CoupleID, FlagsLimit(u), u.ID, name, address, lat, lng, color, memo, marks).Scan(&id)
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	err = a.DB.QueryRow(r.Context(), `insert into map_flags (couple_id, user_id, name, address, lat, lng, color, memo, marks)
-		select $1, $2, $3, $4, $5, $6, nullif($8, ''), $9, $10 where $7 = 0 or (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
-		*u.CoupleID, u.ID, name, address, lat, lng, FlagsLimit(u), color, memo, marks).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrFlagsFull
 	}
@@ -300,24 +301,36 @@ func (a *Service) HandleRemoveFlag(w http.ResponseWriter, r *http.Request) error
 	return a.writeMapState(w, r)
 }
 
-// pullFlag는 깃발을 지도에서 뺀다. 버킷리스트가 위치로 쓰는 깃발은 숨기기만 하고, 아니면 지운다. 이미 뽑았으면 found가 false다.
+// pullFlag는 깃발을 지도에서 뺀다. 다시 꽂으면 이름과 메모까지 돌아오게 지우지 않고 숨긴다. 이미 뽑았으면 found가 false다.
 func pullFlag(ctx context.Context, q core.Execer, coupleID, id string) (found bool, err error) {
-	tag, err := q.Exec(ctx, `update map_flags g set hidden = true
-		where g.id::text = $1 and g.couple_id = $2 and not g.hidden and exists (select 1 from bucket_items b where b.flag_id = g.id)`, id, coupleID)
-	if err != nil || tag.RowsAffected() > 0 {
-		return tag.RowsAffected() > 0, err
-	}
-	tag, err = q.Exec(ctx, `delete from map_flags where id::text = $1 and couple_id = $2 and not hidden`, id, coupleID)
+	tag, err := q.Exec(ctx, `update map_flags set hidden = true where id::text = $1 and couple_id = $2 and not hidden`, id, coupleID)
 	return tag.RowsAffected() > 0, err
 }
 
-// DropOrphanFlags는 버킷리스트가 떨어져 나가 더 쓸 데가 없는 숨긴 깃발을 지운다.
-func DropOrphanFlags(ctx context.Context, q core.Execer, coupleID string) error {
-	_, err := q.Exec(ctx, `delete from map_flags g where g.couple_id = $1 and g.hidden and not exists (select 1 from bucket_items b where b.flag_id = g.id)`, coupleID)
-	return err
+// DELETE /api/map/flags/{id}/pulled — 뽑아 둔 깃발을 이름과 메모까지 지운다. 상대가 꽂은 것도 지울 수 있다.
+// 지도에 꽂혀 있는 깃발은 먼저 뽑아야 하고, 버킷리스트의 갈 곳인 깃발은 지우지 않는다.
+func (a *Service) HandleDeletePulledFlag(w http.ResponseWriter, r *http.Request) error {
+	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID
+	tag, err := a.DB.Exec(r.Context(), `delete from map_flags g where g.id::text = $1 and g.couple_id = $2 and g.hidden
+		and not exists (select 1 from bucket_items b where b.flag_id = g.id)`, id, coupleID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		var linked bool
+		err := a.DB.QueryRow(r.Context(), `select exists (select 1 from bucket_items b where b.flag_id = g.id) from map_flags g
+			where g.id::text = $1 and g.couple_id = $2 and g.hidden`, id, coupleID).Scan(&linked)
+		if err != nil {
+			return httpx.NotFound(err, "이미 지웠거나 다시 꽂은 깃발이에요")
+		}
+		if linked {
+			return httpx.Error(http.StatusConflict, "버킷리스트의 갈 곳이라 지울 수 없어요. 버킷리스트에서 위치를 먼저 떼 주세요")
+		}
+	}
+	return a.writeMapState(w, r)
 }
 
-// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발은 pullFlag대로 빼고, 그 자리의 먹도감 음식과 일정 장소는 장소를 그대로 둔 채 지도에서만 뺀다.
+// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발과 그 자리의 먹도감 음식, 일정 장소를 지우지 않고 지도에서만 뺀다.
 // 일정은 장소가 여럿일 수 있어서 일정이 아니라 그 자리의 일정 장소(schedulePlaceIds)를 받는다.
 func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
@@ -353,9 +366,26 @@ func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error 
 	return a.writeMapState(w, r)
 }
 
-// PUT /api/map/flags/{id}/shown — 버킷리스트 때문에 숨겨 둔 깃발을 지도에 다시 꽂는다.
+const pulledGone = "지도에 다시 꽂을 장소를 찾지 못했어요"
+
+// PUT /api/map/flags/{id}/shown — 뽑아 둔 깃발을 지도에 다시 꽂는다. 그새 깃발이 꽉 찼으면 ErrFlagsFull이다.
 func (a *Service) HandleShowFlag(w http.ResponseWriter, r *http.Request) error {
-	return a.showOnMap(w, r, `update map_flags set hidden = false where id::text = $1 and couple_id = $2`)
+	id, u := r.PathValue("id"), core.CurrentUser(r)
+	tag, err := a.DB.Exec(r.Context(), `update map_flags set hidden = false where couple_id = $1 and id::text = $3 and (not hidden or `+FlagRoom+`)`, u.CoupleID, FlagsLimit(u), id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		var exists bool
+		if err := a.DB.QueryRow(r.Context(), `select exists (select 1 from map_flags where couple_id = $1 and id::text = $2)`, u.CoupleID, id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return ErrFlagsFull
+		}
+		return httpx.Error(http.StatusNotFound, pulledGone)
+	}
+	return httpx.NoContent(w)
 }
 
 // PUT /api/foods/{id}/shown — 지도에서 뽑은 음식을 다시 띄운다.
@@ -371,7 +401,7 @@ func (a *Service) HandleShowSchedulePlace(w http.ResponseWriter, r *http.Request
 
 func (a *Service) showOnMap(w http.ResponseWriter, r *http.Request, update string) error {
 	tag, err := a.DB.Exec(r.Context(), update, r.PathValue("id"), core.CurrentUser(r).CoupleID)
-	if err := httpx.Affected(tag, err, "지도에 다시 꽂을 장소를 찾지 못했어요"); err != nil {
+	if err := httpx.Affected(tag, err, pulledGone); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)

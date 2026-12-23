@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { claimTrip, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
+import { claimTrip, deletePulledFlag, plantFlag, pullPlace, removeFlag, renameFlag, showFlag, setFlagColor, setFlagMarks, setFlagMemo, setFlagRuleColor, startTrip, type IMapState, type TFlagColorRule, type TFlagMark } from "./api";
 import { showSchedulePlaceOnMap } from "@/features/calendar/api";
 import { showFoodOnMap } from "@/features/foods/api";
 import { type IGifts } from "@/features/gifts/api";
@@ -58,6 +58,8 @@ export const useSetFlagMemoMutation = () => useFlagChangeMutation(({ id, memo }:
 export const useRenameFlagMutation = () => useFlagChangeMutation(({ id, name }: { id: string; name: string }) => renameFlag(id, name));
 
 export const useRemoveFlagMutation = () => useFlagChangeMutation(removeFlag);
+
+export const useDeletePulledFlagMutation = () => useFlagChangeMutation(deletePulledFlag);
 
 /** 뽑은 자리의 음식과 일정, 버킷리스트도 지도에서 빠져서 같이 다시 받는다 */
 export const usePullPlaceMutation = () => {

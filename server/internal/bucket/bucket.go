@@ -194,8 +194,8 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlac
 	var id string
 	// 깃발 하나에 버킷리스트 하나만 잇던 때에 같은 자리에 꽂힌 깃발이 둘 남아 있을 수 있어서 보이는 것, 먼저 꽂은 것 순으로 고른다.
 	err := tx.QueryRow(ctx, `update map_flags set hidden = false
-		where id = (select id from map_flags where couple_id = $1 and lat = $2 and lng = $3 order by hidden, created_at, id limit 1)
-		returning id::text`, u.CoupleID, p.Lat, p.Lng).Scan(&id)
+		where id = (select id from map_flags where couple_id = $1 and lat = $3 and lng = $4 order by hidden, created_at, id limit 1) and (not hidden or `+geo.FlagRoom+`)
+		returning id::text`, u.CoupleID, geo.FlagsLimit(u), p.Lat, p.Lng).Scan(&id)
 	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
 		return id, err
 	}
@@ -204,8 +204,8 @@ func bucketFlagID(ctx context.Context, tx pgx.Tx, u core.User, p core.PickedPlac
 		name = string(runes[:geo.FlagNameMaxRunes])
 	}
 	err = tx.QueryRow(ctx, `insert into map_flags (couple_id, user_id, name, address, lat, lng, marks)
-		select $1, $2, $3, $4, $5, $6, array['star'] where $7 = 0 or (select count(*) from map_flags where couple_id = $1 and not hidden) < $7 returning id::text`,
-		u.CoupleID, u.ID, name, p.Address, p.Lat, p.Lng, geo.FlagsLimit(u)).Scan(&id)
+		select $1, $3, $4, $5, $6, $7, array['star'] where `+geo.FlagRoom+` returning id::text`,
+		u.CoupleID, geo.FlagsLimit(u), u.ID, name, p.Address, p.Lat, p.Lng).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", geo.ErrFlagsFull
 	}
@@ -317,9 +317,6 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 			flag_id = case when $5 then $6::uuid else flag_id end, food_id = coalesce($7::uuid, food_id)
 		where id::text = $1 and couple_id = $2 returning *`), r.PathValue("id"), u.CoupleID, in.Title, in.Categories, in.placeSent, flagID, foodID))
 	if err == nil {
-		err = geo.DropOrphanFlags(ctx, tx, *u.CoupleID)
-	}
-	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
@@ -415,9 +412,6 @@ func (a *Service) restoreBucketDone(ctx context.Context, id string, u core.User,
 func (a *Service) HandleDeleteBucket(w http.ResponseWriter, r *http.Request) error {
 	tag, err := a.DB.Exec(r.Context(), `delete from bucket_items where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
 	if err := httpx.Affected(tag, err, bucketNotFound); err != nil {
-		return err
-	}
-	if err := geo.DropOrphanFlags(r.Context(), a.DB, *core.CurrentUser(r).CoupleID); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
