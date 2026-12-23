@@ -23,7 +23,7 @@ export type TBalanceView = "results" | "waiting";
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
   | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
-  | { name: "calendar-new"; day?: string }
+  | { name: "calendar-new"; day?: string; question?: string }
   | { name: "calendar-edit"; id: string; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
@@ -60,6 +60,7 @@ const MAP_PATH = "/settings/map";
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
  * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소).
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
+ * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을 받아 폼을 채워서 연다.
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -81,7 +82,10 @@ export const parseRoute = (url: string): TRoute => {
       ...(params.get("subscribe") === "1" ? { subscribe: true as const } : {}),
     };
   }
-  if (path === "/calendar/new") return validDay ? { name: "calendar-new", day: validDay } : { name: "calendar-new" };
+  if (path === "/calendar/new") {
+    const question = idOf("question");
+    return { name: "calendar-new", ...(validDay ? { day: validDay } : {}), ...(question ? { question } : {}) };
+  }
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
   if (schedule) return { name: "calendar-edit", id: schedule[1]!, ...(validDay ? { day: validDay } : {}) };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };

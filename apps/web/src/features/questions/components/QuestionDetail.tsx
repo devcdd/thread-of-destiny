@@ -32,6 +32,7 @@ import { awaitsPartner, canPoke, resultOf, waitingTextOf } from "@/features/ques
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
+import { SettledActions } from "./SettledActions";
 
 const POKE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -376,6 +377,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             {!q.canChange && addOptionForm}
           </DecisionPicker>
         )}
+        {q.result && <SettledActions questionId={q.id} result={q.result} />}
         {!q.canChange && (
           <p className="mt-4 border-t border-dashed border-line pt-3 text-[0.9rem] break-keep text-muted">
             서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.

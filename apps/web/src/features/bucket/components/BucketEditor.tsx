@@ -45,6 +45,7 @@ const FOOD_NAME_MAX = 30;
  */
 export const BucketEditor = ({
   item,
+  initialTitle = "",
   initialCategories = [],
   initialPlace,
   canAddFood = true,
@@ -53,6 +54,8 @@ export const BucketEditor = ({
   onShowPlace = place => navigate(`/settings/map?flag=${place.flagId}`),
 }: {
   item: IBucketItem | null;
+  /** 새로 만들 때 적어 둘 제목 */
+  initialTitle?: string;
   /** 새로 만들 때 골라 둘 카테고리 */
   initialCategories?: TBucketCategory[];
   /** 새로 만들 때 채워 둘 갈 곳. 지도에서 장소를 먼저 고르고 담을 때 쓴다 */
@@ -68,7 +71,7 @@ export const BucketEditor = ({
   const savedPlace = item?.place ?? null;
   // 바뀌었는지 견줄 처음 값. 창을 연 뒤 목록을 다시 받아 item이 바뀌어도 연 때의 값과 견준다.
   const [initial] = useState(() => ({
-    title: item?.title ?? "",
+    title: item?.title ?? initialTitle,
     categories: item?.categories ?? initialCategories,
     place: savedPlace ?? initialPlace ?? null,
     memo: item?.memo ?? "",
