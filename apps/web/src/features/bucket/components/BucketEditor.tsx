@@ -5,6 +5,7 @@ import { type IPlace } from "@/shared/api/types";
 import { BUCKET_CATEGORIES, bucketKeptText, doneByLabel, toggleCategory } from "@/features/bucket/bucket";
 import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods";
 import { useMe } from "@/features/account/queries";
+import { useDiscardConfirm } from "@/shared/hooks/useDiscardConfirm";
 import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
 import { koreanDayOf, koreanToday } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
@@ -127,6 +128,7 @@ export const BucketEditor = ({
     doneOn !== initial.doneOn ||
     picked !== undefined ||
     isPhotoRemoved;
+  const [askDiscard, discardDialog] = useDiscardConfirm(isDirty);
   const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
   const photoUrl = picked?.url ?? keptPhoto?.url;
   // 사진과 메모는 이루고 나서 남긴다. 체크를 풀어도 남아 있으면 고치거나 뺄 수 있게 보여 준다.
@@ -279,11 +281,13 @@ export const BucketEditor = ({
             icon={<FoodBookIcon className="size-[1.15rem]" />}
             kind="먹도감"
             name={linkedFood.name}
-            onOpen={() => {
-              // 이 창을 열어 둔 채 다른 화면으로 가면 밑에 남은 화면의 팝업이 그 화면의 손짓을 막는다.
-              onClose();
-              navigate(`/gifts/foods?item=${linkedFood.id}`);
-            }}
+            onOpen={() =>
+              askDiscard(() => {
+                // 이 창을 열어 둔 채 다른 화면으로 가면 밑에 남은 화면의 팝업이 그 화면의 손짓을 막는다.
+                onClose();
+                navigate(`/gifts/foods?item=${linkedFood.id}`);
+              })
+            }
           />
         )}
         {offersFood && (
@@ -354,10 +358,11 @@ export const BucketEditor = ({
             // 저장한 위치만 지도에 깃발로 있어서, 고치는 중인 위치는 저장해야 지도에서 볼 수 있다.
             onShowOnMap={
               savedPlace && place === savedPlace
-                ? () => {
-                    onClose();
-                    onShowPlace(savedPlace);
-                  }
+                ? () =>
+                    askDiscard(() => {
+                      onClose();
+                      onShowPlace(savedPlace);
+                    })
                 : undefined
             }
             pending={pendingPlace.field}
@@ -387,6 +392,7 @@ export const BucketEditor = ({
           onClose={() => setIsConfirming(false)}
         />
       )}
+      {discardDialog}
       {isViewing && photoUrl && (
         <ImageViewer
           images={[{ id: keptPhoto?.id ?? "picked", url: photoUrl, fileName: `운명의실-${title.trim() || "버킷리스트"}.jpg` }]}
