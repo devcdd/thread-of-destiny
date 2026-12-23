@@ -1,31 +1,54 @@
 import { useState } from "react";
 import { type IQuestion } from "@/features/questions/api";
 import { useUpdateQuestionMutation } from "@/features/questions/mutations";
+import { QUESTION_TYPES, questionTypeOf } from "@/features/questions/questionTypes";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { useToast } from "@/shared/ui/Toast";
+import { Toggle } from "@/shared/ui/Toggle";
 import { FIELD } from "@/shared/ui/form";
 import { Button, cx, Modal } from "@/shared/ui/ui";
+import { QuestionTypePicker } from "./QuestionTypePicker";
 
-/** 상대가 답하기 전까지 만든 사람이 질문과 선택지를 고친다 */
+interface IOptionDraft {
+  id?: string;
+  label: string;
+}
+
+const EMPTY_OPTIONS: IOptionDraft[] = [{ label: "" }, { label: "" }];
+
+/** 상대가 답하기 전까지 만든 사람이 질문과 선택지, 종류를 고친다 */
 export const QuestionEditor = ({ question, partnerName, onClose }: { question: IQuestion; partnerName: string; onClose: () => void }) => {
-  const [initial] = useState(() => ({ title: question.title, options: question.options.map(({ id, label }) => ({ id, label })) }));
+  const [initial] = useState(() => ({
+    title: question.title,
+    type: questionTypeOf(question),
+    authorAnswers: question.authorAnswers !== false,
+    options: question.kind === "choice" ? question.options.map(({ id, label }): IOptionDraft => ({ id, label })) : EMPTY_OPTIONS,
+  }));
   const [title, setTitle] = useState(initial.title);
-  const [options, setOptions] = useState<{ id?: string; label: string }[]>(initial.options);
+  const [type, setType] = useState(initial.type);
+  const [authorAnswers, setAuthorAnswers] = useState(initial.authorAnswers);
+  const [options, setOptions] = useState(initial.options);
   const updateMutation = useUpdateQuestionMutation();
   const toast = useToast();
-  const isChoice = question.kind === "choice";
+  // 답을 가리는 종류로 바꾸면 나눈 대화를 볼 수 없게 되어서 서버도 막는다.
+  const canChangeType = question.messages.length === 0;
+  const { kind, mode } = QUESTION_TYPES[type];
+  const isChoice = kind === "choice";
+  // 이미 답했으면 묻기만 한 질문이 될 수 없고, 마음 맞춰 보기는 둘 다 답해야 열린다.
+  const canAskOnly = canChangeType && type !== "match" && !question.mine;
+  const willAnswer = authorAnswers || type === "match";
+  const isTypeChanged = type !== initial.type || willAnswer !== initial.authorAnswers;
   const filled = options.filter(option => option.label.trim());
   const canSave = title.trim() !== "" && (!isChoice || filled.length >= 2) && !updateMutation.isPending;
-  const isDirty = title !== initial.title || JSON.stringify(options) !== JSON.stringify(initial.options);
-  const myOptionId = question.mine?.optionId;
-  const dropsMyAnswer = isChoice && myOptionId && !filled.some(option => option.id === myOptionId);
+  const isDirty = title !== initial.title || isTypeChanged || JSON.stringify(options) !== JSON.stringify(initial.options);
+  const dropsMyAnswer = question.mine && (kind !== question.kind || (isChoice && !filled.some(option => option.id === question.mine?.optionId)));
   const setLabel = (index: number, label: string) => setOptions(current => current.map((each, i) => (i === index ? { ...each, label } : each)));
 
   const save = () => {
     if (!canSave) return;
     updateMutation.mutate(
-      { id: question.id, input: { title, options: isChoice ? filled : [] } },
+      { id: question.id, input: { title, options: isChoice ? filled : [], ...(isTypeChanged && { form: { kind, mode, authorAnswers: willAnswer } }) } },
       {
         onSuccess: () => {
           toast("질문을 수정했어요");
@@ -56,6 +79,11 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
             className={cx(FIELD, "h-12 font-bold")}
           />
         </label>
+        {canChangeType ? (
+          <QuestionTypePicker value={type} onChange={setType} />
+        ) : (
+          <p className="text-[0.85rem] break-keep text-muted">대화를 나눈 질문이라 {QUESTION_TYPES[type].label}에서 다른 종류로는 바꿀 수 없어요.</p>
+        )}
         {isChoice && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[0.85rem] text-muted">선택지</span>
@@ -85,8 +113,16 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
             )}
           </div>
         )}
+        {canAskOnly && (
+          <Toggle
+            label="나도 답할게요"
+            hint={authorAnswers ? undefined : `${partnerName}의 답만 들어요. 내 답은 기다리지 않아요.`}
+            checked={authorAnswers}
+            onChange={() => setAuthorAnswers(on => !on)}
+          />
+        )}
         <p className="text-[0.85rem] break-keep text-muted">
-          {dropsMyAnswer ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : ""}
+          {dropsMyAnswer ? (kind === question.kind ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : "종류를 바꾸면 내가 한 답은 지워져요. ") : ""}
           수정해도 {partnerName}에게 다시 알리지 않아요.
         </p>
         {updateMutation.error && <p className="text-[0.85rem] text-thread">{updateMutation.error.message}</p>}

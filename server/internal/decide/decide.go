@@ -99,6 +99,10 @@ func sameText(a, b *string) bool {
 	return *a == *b
 }
 
+func (s questionSummary) form() questionForm {
+	return questionForm{Kind: s.Kind, Mode: s.Mode, AuthorAnswers: s.AuthorAnswers}
+}
+
 func (d questionDetail) labelOf(optionID string) (string, bool) {
 	for _, o := range d.Options {
 		if o.ID == optionID {
@@ -237,11 +241,12 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return httpx.Error(http.StatusBadRequest, "질문을 적어 주세요")
 	}
-	if !validKind(body.Kind) || !validMode(body.Mode) {
-		return httpx.Error(http.StatusBadRequest, "질문 종류나 답하는 방식이 올바르지 않아요")
+	form, err := cleanForm(body.Kind, body.Mode, body.AuthorAnswers, body.Answer != nil)
+	if err != nil {
+		return httpx.BadRequest(err)
 	}
 	var options []string
-	if body.Kind == "choice" {
+	if form.Kind == "choice" {
 		if options, err = cleanOptions(body.Options); err != nil {
 			return httpx.BadRequest(err)
 		}
@@ -253,8 +258,6 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 		}
 	}
 
-	authorAnswers := body.AuthorAnswers == nil || *body.AuthorAnswers || body.Answer != nil
-
 	ctx := r.Context()
 	u := core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
@@ -264,7 +267,7 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 	defer tx.Rollback(ctx)
 	var id string
 	if err := tx.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode, author_answers) values ($1, $2, $3, $4, $5, $6) returning id::text`,
-		u.CoupleID, u.ID, title, body.Kind, modeFor(body.Mode, authorAnswers), authorAnswers).Scan(&id); err != nil {
+		u.CoupleID, u.ID, title, form.Kind, form.Mode, form.AuthorAnswers).Scan(&id); err != nil {
 		return err
 	}
 	for _, label := range options {
@@ -422,19 +425,16 @@ func checkEditable(d questionDetail, u core.User) error {
 	return nil
 }
 
-// partnerAnsweredTx는 고치거나 지우는 트랜잭션 안에서 상대가 그사이 답했는지 다시 본다.
-func partnerAnsweredTx(ctx context.Context, tx pgx.Tx, questionID, userID string) (bool, error) {
-	var answered bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from question_answers where question_id::text = $1 and user_id::text <> $2)`, questionID, userID).Scan(&answered)
-	return answered, err
-}
-
-// PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지를 고친다. 상대에게 다시 알리지 않는다.
+// PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지, 종류를 고친다. 상대에게 다시 알리지 않는다.
 // options는 고르기 질문에만 쓴다. 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다.
+// kind와 mode를 비우면 종류를 그대로 둔다. 고르기와 직접 쓰기 사이를 바꾸면 내가 먼저 한 답은 지워진다.
 func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Title   string         `json:"title"`
-		Options []editedOption `json:"options"`
+		Title         string         `json:"title"`
+		Options       []editedOption `json:"options"`
+		Kind          string         `json:"kind"`
+		Mode          string         `json:"mode"`
+		AuthorAnswers *bool          `json:"authorAnswers"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
@@ -444,51 +444,60 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 		return httpx.Error(http.StatusBadRequest, "질문을 적어 주세요")
 	}
 	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
 		if err := checkEditable(d, u); err != nil {
-			return err
+			return nil, err
+		}
+		form := d.form()
+		if body.Kind != "" || body.Mode != "" {
+			if form, err = cleanForm(body.Kind, body.Mode, body.AuthorAnswers, d.Mine != nil && body.Kind == d.Kind); err != nil {
+				return nil, httpx.BadRequest(err)
+			}
+		}
+		// 답을 가리는 종류로 바꾸면 나눈 대화를 둘 다 볼 수 없게 된다.
+		if form != d.form() && len(d.Messages) > 0 {
+			return nil, httpx.Error(http.StatusConflict, "대화를 나눈 질문은 종류를 바꿀 수 없어요")
 		}
 		var options []editedOption
-		if d.Kind == "choice" {
+		if form.Kind == "choice" {
 			if options, err = cleanEditedOptions(body.Options, d.Options); err != nil {
-				return httpx.BadRequest(err)
+				return nil, httpx.BadRequest(err)
 			}
 			if len(options) < 2 {
-				return httpx.Error(http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
+				return nil, httpx.Error(http.StatusBadRequest, "선택지를 두 개 이상 적어 주세요")
 			}
 		}
 		ctx := r.Context()
-		tx, err := a.DB.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback(ctx)
-		if _, err := tx.Exec(ctx, `select 1 from questions where id::text = $1 for update`, d.ID); err != nil {
-			return err
-		}
-		answered, err := partnerAnsweredTx(ctx, tx, d.ID, u.ID)
-		if err != nil {
-			return err
-		}
-		if answered {
-			return errQuestionLocked
-		}
-		if _, err := tx.Exec(ctx, `update questions set title = $2 where id::text = $1`, d.ID, title); err != nil {
-			return err
-		}
-		if d.Kind == "choice" {
-			if err := replaceOptions(ctx, tx, d, u, options); err != nil {
-				return err
+		// 고른 답은 글로, 쓴 답은 선택지로 옮길 수 없다. 상대는 아직 답하지 않았으니 만든 사람의 답만 해당한다.
+		if form.Kind != d.Kind {
+			if _, err := tx.Exec(ctx, `delete from question_answers where question_id = $1`, d.ID); err != nil {
+				return nil, err
 			}
 		}
-		return tx.Commit(ctx)
+		if _, err := tx.Exec(ctx, `update questions set title = $2, kind = $3, mode = $4, author_answers = $5 where id = $1`,
+			d.ID, title, form.Kind, form.Mode, form.AuthorAnswers); err != nil {
+			return nil, err
+		}
+		if err := replaceOptions(ctx, tx, d, u, options); err != nil {
+			return nil, err
+		}
+		after, err := loadQuestion(ctx, tx, d.ID, u)
+		if err != nil {
+			return nil, err
+		}
+		isFixed, err := fixAnswerNotes(ctx, tx, u, d, after)
+		if err != nil || !isFixed {
+			return nil, err
+		}
+		return func() { a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox) }, nil
 	})
 }
 
 // replaceOptions는 options에 없는 선택지를 지우고, 남은 것의 글자를 고치고, 새것을 적은 차례대로 뒤에 붙인다.
 // 지운 선택지를 고른 답은 같이 지워진다. 상대는 아직 답하지 않았으니 만든 사람의 답만 해당한다.
 func replaceOptions(ctx context.Context, tx pgx.Tx, d questionDetail, u core.User, options []editedOption) error {
-	var kept []string
+	// nil로 보내면 null이 되어 아무것도 지우지 못한다.
+	kept := []string{}
 	labelOf := map[string]string{}
 	for _, o := range d.Options {
 		labelOf[o.ID] = o.Label

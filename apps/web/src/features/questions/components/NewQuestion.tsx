@@ -1,7 +1,8 @@
 import { type SetStateAction } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
-import { type TQuestionKind, type TQuestionMode } from "@/features/questions/api";
 import { useCreateQuestionMutation } from "@/features/questions/mutations";
+import { EMPTY_QUESTION_FORM, parseQuestionForm, type IQuestionForm } from "@/features/questions/questionForm";
+import { QUESTION_TYPES } from "@/features/questions/questionTypes";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
@@ -11,58 +12,26 @@ import { FIELD } from "@/shared/ui/form";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { Toggle } from "@/shared/ui/Toggle";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
-import { Button, CheckIcon, cx, Segmented, TAP_AREA } from "@/shared/ui/ui";
-import { KIND_LABELS, MODE_LABELS } from "./QuestionTags";
+import { Button, CheckIcon, cx, TAP_AREA } from "@/shared/ui/ui";
+import { QuestionTypePicker } from "./QuestionTypePicker";
 
-const KIND_OPTIONS = (Object.keys(KIND_LABELS) as TQuestionKind[]).map(id => ({ id, label: KIND_LABELS[id] }));
-const MODE_OPTIONS = (Object.keys(MODE_LABELS) as TQuestionMode[]).map(id => ({ id, label: MODE_LABELS[id] }));
-
-const MODE_HINTS: Record<TQuestionMode, string> = {
-  each: "둘 다 답할 때까지 서로의 답이 가려져요.",
-  together: "답이 바로 보이고, 질문 안에서 대화하며 정해요.",
-};
-
-interface IFormDraft {
-  kind: TQuestionKind;
-  mode: TQuestionMode;
-  options: string[];
-  /** 내 답으로 같이 고른 선택지의 자리 */
-  answer: number | null;
-  /** false면 상대의 답만 듣는다. 각자 답하기는 둘 다 답해야 열려서 같이 정하기에서만 끌 수 있다 */
-  authorAnswers: boolean;
-}
-
-const EMPTY_FORM: IFormDraft = { kind: "choice", mode: "together", options: ["", ""], answer: null, authorAnswers: true };
-const EMPTY_FORM_JSON = JSON.stringify(EMPTY_FORM);
-
-const parseForm = (raw: string): IFormDraft => {
-  try {
-    const value = JSON.parse(raw) as Partial<IFormDraft>;
-    if (value.kind && value.kind in KIND_LABELS && value.mode && value.mode in MODE_LABELS && Array.isArray(value.options) && value.options.length >= 2) {
-      const answer = typeof value.answer === "number" && value.answer < value.options.length ? value.answer : null;
-      return { kind: value.kind, mode: value.mode, options: value.options.map(String), answer, authorAnswers: value.authorAnswers !== false };
-    }
-  } catch {
-    // 깨진 초안은 버리고 처음 상태로 시작한다.
-  }
-  return EMPTY_FORM;
-};
+const EMPTY_FORM_JSON = JSON.stringify(EMPTY_QUESTION_FORM);
+const parseForm = (raw: string) => parseQuestionForm(raw, EMPTY_QUESTION_FORM);
 
 export const NewQuestion = () => {
   const [title, setTitle, clearTitle] = useDraft("new-question");
   // 제목 말고 고른 방식과 선택지도 남겨서, 앱이 새로 불러와져도 쓰던 질문이 그대로 남는다.
   const [formJson, setFormJson, clearForm] = useDraft("new-question.form", EMPTY_FORM_JSON);
   const form = parseForm(formJson);
-  const { kind, mode, options, answer } = form;
-  const canAskOnly = mode === "together";
+  const { type, options, answer } = form;
+  const { kind, mode, example } = QUESTION_TYPES[type];
+  const canAskOnly = type !== "match";
   const authorAnswers = form.authorAnswers || !canAskOnly;
-  const updateForm = (patch: (form: IFormDraft) => Partial<IFormDraft>) =>
+  const updateForm = (patch: (form: IQuestionForm) => Partial<IQuestionForm>) =>
     setFormJson(raw => {
       const current = parseForm(raw);
       return JSON.stringify({ ...current, ...patch(current) });
     });
-  const setKind = (next: TQuestionKind) => updateForm(() => ({ kind: next }));
-  const setMode = (next: TQuestionMode) => updateForm(() => ({ mode: next }));
   const setOptions = (next: SetStateAction<string[]>) =>
     updateForm(current => ({ options: typeof next === "function" ? next(current.options) : next }));
   const removeOption = (index: number) =>
@@ -117,21 +86,13 @@ export const NewQuestion = () => {
             value={title}
             maxLength={100}
             enterKeyHint={kind === "choice" ? "next" : "done"}
-            placeholder="우리 커플템 뭐 맞출까?"
+            placeholder={example}
             onKeyDown={focusNextOnEnter}
             onChange={event => setTitle(event.target.value)}
             className={cx(FIELD, "h-12 font-bold")}
           />
         </label>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[0.85rem] text-muted">답하는 방법</span>
-          <Segmented options={KIND_OPTIONS} value={kind} onChange={setKind} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[0.85rem] text-muted">정하는 방식</span>
-          <Segmented options={MODE_OPTIONS} value={mode} onChange={setMode} />
-          <span className="text-[0.85rem] text-muted">{MODE_HINTS[mode]}</span>
-        </div>
+        <QuestionTypePicker value={type} onChange={next => updateForm(() => ({ type: next }))} />
         {kind === "choice" && (
           <div role={authorAnswers ? "radiogroup" : "group"} aria-label={authorAnswers ? "선택지와 내 답" : "선택지"} className="flex flex-col gap-1.5">
             <span className="text-[0.85rem] break-keep text-muted">

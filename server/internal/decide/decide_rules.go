@@ -20,12 +20,23 @@ const (
 func validKind(kind string) bool { return kind == "choice" || kind == "text" }
 func validMode(mode string) bool { return mode == "each" || mode == "together" }
 
-// modeFor는 저장할 답하는 방식이다. 만든 사람이 묻기만 하면 서로 가릴 답이 없어서 늘 같이 정하기로 둔다.
-func modeFor(mode string, authorAnswers bool) string {
-	if !authorAnswers {
-		return "together"
+// questionForm은 질문의 종류다. 화면은 이 조합을 세 가지로 줄여 보여 준다.
+type questionForm struct {
+	Kind, Mode    string
+	AuthorAnswers bool
+}
+
+// cleanForm은 화면이 보낸 종류를 저장할 꼴로 다듬는다. hasAnswer는 만든 사람의 답이 이미 있는지이고, 있으면 묻기만 한 질문이 아니다.
+func cleanForm(kind, mode string, authorAnswers *bool, hasAnswer bool) (questionForm, error) {
+	if !validKind(kind) || !validMode(mode) {
+		return questionForm{}, errors.New("질문 종류나 답하는 방식이 올바르지 않아요")
 	}
-	return mode
+	form := questionForm{Kind: kind, Mode: mode, AuthorAnswers: authorAnswers == nil || *authorAnswers || hasAnswer}
+	// 만든 사람이 묻기만 하면 서로 가릴 답이 없다.
+	if !form.AuthorAnswers {
+		form.Mode = "together"
+	}
+	return form, nil
 }
 
 // chatIsAnswer는 대화를 남긴 것도 답한 것으로 볼지다. 직접 쓰기와 같이 정하기를 고른 질문은 답 칸과 대화가 하는 일이 같다. SQL 조건은 answeredCond에 있다.

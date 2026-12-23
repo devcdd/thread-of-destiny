@@ -607,3 +607,57 @@ func TestListQuestionsPages(t *testing.T) {
 		t.Fatalf("두 쪽에 겹치거나 빠진 질문이 없어야 한다: %d", len(seen))
 	}
 }
+
+func TestChangeQuestionForm(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	edit := func(id, body string) (int, questionDetail) {
+		t.Helper()
+		return call(t, a.HandleUpdateQuestion, me, http.MethodPut, id, body)
+	}
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"커플템","kind":"choice","mode":"together","options":["반지","팔찌"]}`)
+	clearInbox(t, a)
+	answerWith(t, a, me, q, "반지")
+	ring, bracelet := optionID(t, q, "반지"), optionID(t, q, "팔찌")
+	options := fmt.Sprintf(`"options":[{"id":%q,"label":"반지"},{"id":%q,"label":"팔찌"}]`, ring, bracelet)
+
+	code, each := edit(q.ID, `{"title":"커플템","kind":"choice","mode":"each","authorAnswers":true,`+options+`}`)
+	if code != http.StatusOK || each.Mode != "each" || each.Mine == nil || *each.Mine.OptionID != ring {
+		t.Fatalf("답을 가리는 종류로 바꿔도 내 답은 남아야 한다: %d %+v", code, each)
+	}
+	if got := answerNotes(t, a, partner); len(got) != 1 || strings.Contains(got[0], "반지") {
+		t.Fatalf("가린 답이 상대의 소식에 남지 않아야 한다: %q", got)
+	}
+	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.Partner != nil || !seen.PartnerAnswered {
+		t.Fatalf("상대에게는 답했다는 것만 보여야 한다: %+v", seen)
+	}
+
+	code, text := edit(q.ID, `{"title":"커플템 이야기","kind":"text","mode":"each"}`)
+	if code != http.StatusOK || text.Kind != "text" || len(text.Options) != 0 || text.Mine != nil || text.Title != "커플템 이야기" {
+		t.Fatalf("글로 답하는 종류로 바꾸면 선택지와 고른 답이 지워져야 한다: %d %+v", code, text)
+	}
+	if got := answerNotes(t, a, partner); len(got) != 0 {
+		t.Fatalf("지워진 답의 소식도 빠져야 한다: %q", got)
+	}
+	if code, _ := edit(q.ID, `{"title":"커플템","kind":"choice","mode":"together","options":[{"label":"반지"}]}`); code != http.StatusBadRequest {
+		t.Fatalf("고르는 종류로 바꾸려면 선택지가 두 개 있어야 한다: %d", code)
+	}
+	code, asked := edit(q.ID, `{"title":"커플템","kind":"choice","mode":"together","authorAnswers":false,"options":[{"label":"반지"},{"label":"목걸이"}]}`)
+	if code != http.StatusOK || asked.AuthorAnswers || !slices.Equal(labelsOf(asked), []string{"반지", "목걸이"}) {
+		t.Fatalf("묻기만 하는 고르기 질문으로 바꿀 수 있어야 한다: %d %+v", code, asked)
+	}
+	if code, kept := edit(q.ID, `{"title":"커플템","options":[{"label":"시계"},{"label":"신발"}]}`); code != http.StatusOK || kept.AuthorAnswers || !slices.Equal(labelsOf(kept), []string{"시계", "신발"}) {
+		t.Fatalf("종류를 보내지 않으면 그대로 두고, 선택지는 모두 새것으로 바꿀 수 있어야 한다: %d %+v", code, kept)
+	}
+	if code, _ := edit(q.ID, `{"title":"커플템","kind":"poll","mode":"each"}`); code != http.StatusBadRequest {
+		t.Fatalf("모르는 종류는 400이어야 한다: %d", code)
+	}
+
+	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"둘 다 좋은데"}`)
+	if code, _ := edit(q.ID, `{"title":"커플템","kind":"text","mode":"each"}`); code != http.StatusConflict {
+		t.Fatalf("대화를 나눈 뒤에는 종류를 바꿀 수 없어야 한다: %d", code)
+	}
+	if code, d := edit(q.ID, `{"title":"커플템 고르자","options":[{"label":"시계"},{"label":"신발"}]}`); code != http.StatusOK || d.Title != "커플템 고르자" {
+		t.Fatalf("대화를 나눈 뒤에도 질문과 선택지는 고칠 수 있어야 한다: %d", code)
+	}
+}

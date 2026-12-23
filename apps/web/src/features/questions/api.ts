@@ -1,6 +1,8 @@
 import { request } from "@/shared/api/client";
 
+/** 답하는 방법. choice는 고르기, text는 직접 쓰기다. 화면은 mode와 묶어 questionTypes.ts의 세 가지로 보여 준다 */
 export type TQuestionKind = "choice" | "text";
+/** 정하는 방식. each는 각자 답하기로 둘 다 답할 때까지 답을 가리고, together는 같이 정하기로 답이 바로 보인다 */
 export type TQuestionMode = "each" | "together";
 
 export interface IQuestionDecision {
@@ -104,9 +106,17 @@ export const createQuestion = (input: INewQuestion) => request<IQuestion>("/api/
 
 export const getQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}`);
 
-/** 고르기 질문은 있던 선택지에 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다. 상대에게 다시 알리지 않는다 */
-export const updateQuestion = (id: string, input: { title: string; options: { id?: string; label: string }[] }) =>
-  request<IQuestion>(`/api/questions/${id}`, { method: "PUT", body: JSON.stringify(input) });
+export interface IQuestionEdit {
+  title: string;
+  /** 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다 */
+  options: { id?: string; label: string }[];
+  /** 비우면 종류를 그대로 둔다. kind를 바꾸면 내가 먼저 한 답은 지워진다 */
+  form?: Pick<INewQuestion, "kind" | "mode" | "authorAnswers">;
+}
+
+/** 상대에게 다시 알리지 않는다 */
+export const updateQuestion = (id: string, { form, ...input }: IQuestionEdit) =>
+  request<IQuestion>(`/api/questions/${id}`, { method: "PUT", body: JSON.stringify({ ...input, ...form }) });
 
 /** 상대에게 이미 간 알림과 소식은 남고, 그 주소로 열면 404가 온다 */
 export const deleteQuestion = (id: string) => request<void>(`/api/questions/${id}`, { method: "DELETE" });

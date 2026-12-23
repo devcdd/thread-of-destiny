@@ -66,10 +66,33 @@ func (a *Service) tellAnswerEdit(ctx context.Context, edit answerEdit) error {
 
 // correctAnswerNotes는 상대의 종 목록에 남은 이 질문의 답 소식을 지금 답으로 고친다. 받은 때는 그대로라서 새 소식으로 다시 뜨지 않는다.
 func correctAnswerNotes(ctx context.Context, db core.Execer, from core.User, d questionDetail, before, now questionAnswer) error {
+	return rewriteAnswerNotes(ctx, db, from, d.ID, answerNoteBody(d, before.OptionID, before.Body), answerNoteBody(d, now.OptionID, now.Body))
+}
+
+func rewriteAnswerNotes(ctx context.Context, db core.Execer, from core.User, questionID, was, now string) error {
 	_, err := db.Exec(ctx, `update inbox_items set body = $5
 		where from_user_id::text = $1 and kind = $2 and path = $3 and (body = $4 or starts_with(body, $6))`,
-		from.ID, core.PushAnswer, questionPath(d.ID), answerNoteBody(d, before.OptionID, before.Body), answerNoteBody(d, now.OptionID, now.Body), answerChangePrefix)
+		from.ID, core.PushAnswer, questionPath(questionID), was, now, answerChangePrefix)
 	return err
+}
+
+// fixAnswerNotes는 만든 사람이 질문을 고친 뒤에, 상대의 종 목록에 남은 만든 사람의 답 소식을 고친 질문에 맞춘다. 답이 지워졌으면 소식도 뺀다.
+// 답을 가리는 종류로 바꾸면 소식에 적힌 답도 가려야 한다. 맞출 것이 있었으면 true다.
+func fixAnswerNotes(ctx context.Context, db core.Execer, from core.User, before, after questionDetail) (bool, error) {
+	if before.Mine == nil {
+		return false, nil
+	}
+	was := answerNoteBody(before, before.Mine.OptionID, before.Mine.Body)
+	if after.Mine == nil {
+		_, err := db.Exec(ctx, `delete from inbox_items where from_user_id::text = $1 and kind = $2 and path = $3 and (body = $4 or starts_with(body, $5))`,
+			from.ID, core.PushAnswer, questionPath(before.ID), was, answerChangePrefix)
+		return true, err
+	}
+	now := answerNoteBody(after, after.Mine.OptionID, after.Mine.Body)
+	if was == now {
+		return false, nil
+	}
+	return true, rewriteAnswerNotes(ctx, db, from, before.ID, was, now)
 }
 
 // decisionNoteBody는 결론을 label로 정했다는 알림 문장이다. d는 정하기 전의 질문이다.
