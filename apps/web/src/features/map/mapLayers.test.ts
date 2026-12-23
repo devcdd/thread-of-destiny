@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { mapLayersOf } from "./mapLayers";
+
+const all = { travel: true, flag: true, food: true, schedule: true };
+
+describe("mapLayersOf", () => {
+  it("지도를 처음 열면 모두 켠다", () => {
+    expect(mapLayersOf({ layers: null, schedule: null, isPicked: false })).toEqual(all);
+  });
+
+  it("예전 기본값만 남은 기기는 고른 적이 없는 것으로 보고 모두 켠다", () => {
+    expect(mapLayersOf({ layers: "travel", schedule: "on", isPicked: false })).toEqual(all);
+    expect(mapLayersOf({ layers: "travel", schedule: null, isPicked: false })).toEqual(all);
+  });
+
+  it("예전에 고른 것이 남아 있으면 꺼 둔 것을 켜지 않는다", () => {
+    expect(mapLayersOf({ layers: "travel,food", schedule: "on", isPicked: false })).toEqual({ ...all, flag: false });
+    expect(mapLayersOf({ layers: "flag", schedule: "on", isPicked: false })).toEqual({ travel: false, flag: true, food: false, schedule: true });
+    expect(mapLayersOf({ layers: "travel", schedule: "off", isPicked: false })).toEqual({ travel: true, flag: false, food: false, schedule: false });
+    expect(mapLayersOf({ layers: "", schedule: "on", isPicked: false })).toEqual({ travel: false, flag: false, food: false, schedule: true });
+  });
+
+  it("모두 켜는 기본값으로 바뀐 뒤에 찾아가기와 일정만 남긴 것은 그대로 따른다", () => {
+    expect(mapLayersOf({ layers: "travel", schedule: "on", isPicked: true })).toEqual({ travel: true, flag: false, food: false, schedule: true });
+  });
+
+  it("켜 둔 것이 하나도 없으면 찾아가기를 켠다", () => {
+    expect(mapLayersOf({ layers: "", schedule: "off", isPicked: true })).toEqual({ travel: true, flag: false, food: false, schedule: false });
+  });
+});

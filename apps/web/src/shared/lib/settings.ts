@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SHELL_COLORS } from "./colors";
 import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSize } from "./fonts";
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
+import { mapLayersOf } from "@/features/map/mapLayers";
 import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "@/features/foods/foods";
 import { nativeApp } from "./nativeApp";
 import { storage } from "@/shared/lib/storage";
@@ -35,6 +36,7 @@ const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
 // 일정은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
 const MAP_SCHEDULE_LAYER_KEY = "tod.mapScheduleLayer";
+const MAP_LAYERS_PICKED_KEY = "tod.mapLayersPicked";
 const FLAG_FILTER_KEY = "tod.flagFilter";
 const FOOD_FILTER_KEY = "tod.foodFilter";
 const LIVE_SHARE_KEY = "tod.liveShareWhileMap";
@@ -101,17 +103,19 @@ export const useFoodSort = () => {
   return [sort, setSort] as const;
 };
 
-/** 지도에 찾아가기, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 찾아가기와 일정을 띄운다 */
+/** 지도에 찾아가기, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
 export const useMapLayers = () => {
-  const [layers, setLayers] = useState<TMapLayers>(() => {
-    const saved = read(MAP_LAYERS_KEY)?.split(",") ?? [];
-    const layers = { travel: saved.includes("travel"), flag: saved.includes("flag"), food: saved.includes("food"), schedule: read(MAP_SCHEDULE_LAYER_KEY) !== "off" };
-    return layers.travel || layers.flag || layers.food ? layers : { ...layers, travel: true };
-  });
+  const [layers, setLayers] = useState<TMapLayers>(() =>
+    mapLayersOf({ layers: read(MAP_LAYERS_KEY), schedule: read(MAP_SCHEDULE_LAYER_KEY), isPicked: read(MAP_LAYERS_PICKED_KEY) === "true" }),
+  );
+  const initialRef = useRef(layers);
   useEffect(() => {
+    // 열기만 해서는 저장하지 않는다. 저장하면 고른 적이 있는지 나중에 가릴 수 없다.
+    if (layers === initialRef.current) return;
     const on = (["travel", "flag", "food"] as const).filter(layer => layers[layer]);
     write(MAP_LAYERS_KEY, on.join(","));
     write(MAP_SCHEDULE_LAYER_KEY, layers.schedule ? "on" : "off");
+    write(MAP_LAYERS_PICKED_KEY, "true");
   }, [layers]);
   return [layers, setLayers] as const;
 };
