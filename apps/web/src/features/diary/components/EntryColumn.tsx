@@ -427,7 +427,7 @@ export const EntryColumn = ({
   const hasDraft = Boolean(draftText.body.trim()) || (isMine && !entry && myDraftPhotos.length > 0);
 
   const canWriteNow = isMine && !entry && isFree;
-  // 출석 보상처럼 앱을 열 때 뜬 팝업이 있으면 닫힐 때까지 기다렸다가 연다.
+  // 받은 선물처럼 앱을 열 때 뜬 팝업이 있으면 닫힐 때까지 기다렸다가 연다.
   const isOverlayShown = useIsOverlayOpen();
   useEffect(() => {
     if (!openEditor || isOverlayShown) return;

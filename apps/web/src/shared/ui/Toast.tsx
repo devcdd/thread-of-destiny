@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { useRoute } from "@/app/router";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
@@ -10,30 +10,61 @@ const showMsOf = (message: string) => Math.min(6000, 1600 + message.length * 70)
 /** icon은 문구 오른쪽에 붙는다. onPress를 주면 토스트를 누를 수 있고, 누르면 토스트를 닫고 부른다 */
 type TShowToast = (message: string, feel?: THaptic, icon?: ReactNode, onPress?: () => void) => void;
 
-const ToastContext = createContext<TShowToast>(() => undefined);
+const ToastContext = createContext<{ show: TShowToast; queue: TShowToast }>({ show: () => undefined, queue: () => undefined });
+
+// 토스트가 사라지는 애니메이션(200ms)이 끝난 뒤에 다음 것을 띄운다.
+const NEXT_TOAST_MS = 250;
 
 /** 글을 남기거나 댓글을 달았을 때처럼 잘 됐다는 것과 상대가 보낸 새 소식을 알리는 짧은 안내. 실패는 그 자리에 빨간 글로 보여 준다 */
-export const useToast = () => use(ToastContext);
+export const useToast = () => use(ToastContext).show;
+
+/** 떠 있는 토스트를 덮지 않고 그것이 사라진 뒤에 띄운다. 앱을 열 때 저절로 받은 출석 보상이 상대의 소식을 지우지 않게 한다 */
+export const useQueuedToast = () => use(ToastContext).queue;
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<{ message: string; feel: THaptic; icon?: ReactNode; onPress?: () => void; key: number }>();
   const [isVisible, setIsVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const isBusyRef = useRef(false);
+  const queueRef = useRef<Parameters<TShowToast>[]>([]);
+  // 차례를 기다렸다가 지금 떠 있는 것. 미처 읽기 전에 다른 토스트가 덮으면 그다음에 다시 띄운다.
+  const shownRef = useRef<{ args: Parameters<TShowToast>; readAt: number }>(undefined);
 
   const show = useCallback<TShowToast>((message, feel = "success", icon, onPress) => {
+    if (shownRef.current && Date.now() < shownRef.current.readAt) queueRef.current.unshift(shownRef.current.args);
+    shownRef.current = undefined;
     haptic(feel);
     clearTimeout(timerRef.current);
+    isBusyRef.current = true;
     setToast({ message, feel, icon, onPress, key: Date.now() });
     setIsVisible(true);
-    timerRef.current = setTimeout(() => setIsVisible(false), showMsOf(message));
+    timerRef.current = setTimeout(() => hideRef.current(), showMsOf(message));
   }, []);
+  const showQueued = (args: Parameters<TShowToast>) => {
+    show(...args);
+    shownRef.current = { args, readAt: Date.now() + showMsOf(args[0]) / 2 };
+  };
+  const hideRef = useRef(() => {
+    clearTimeout(timerRef.current);
+    shownRef.current = undefined;
+    setIsVisible(false);
+    timerRef.current = setTimeout(() => {
+      isBusyRef.current = false;
+      const next = queueRef.current.shift();
+      if (next) showQueued(next);
+    }, NEXT_TOAST_MS);
+  });
+  const queue = useCallback<TShowToast>((...toastArgs) => {
+    if (isBusyRef.current) queueRef.current.push(toastArgs);
+    else showQueued(toastArgs);
+  }, []);
+  const context = useMemo(() => ({ show, queue }), [show, queue]);
   useEffect(() => () => clearTimeout(timerRef.current), []);
   // 대화 화면은 아래에 입력 막대가 있어서 그 위로 올린다.
   const isChat = useRoute().name === "question-chat";
   const isProblem = toast?.feel === "error" || toast?.feel === "warning";
   const press = () => {
-    clearTimeout(timerRef.current);
-    setIsVisible(false);
+    hideRef.current();
     toast?.onPress?.();
   };
   const bubble = cx(
@@ -49,7 +80,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   );
 
   return (
-    <ToastContext value={show}>
+    <ToastContext value={context}>
       {children}
       <div
         role="status"

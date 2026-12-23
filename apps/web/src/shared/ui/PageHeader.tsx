@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
 import { josa } from "@/shared/lib/josa";
 import { getPendingPokes, setPokeResultHandler, subscribePokes } from "@/features/poke/pokeQueue";
+import { WalletDialog } from "@/features/gifts/components/WalletDialog";
 import { useGifts } from "@/features/gifts/queries";
 import { CoupleNotice } from "@/features/account/components/CoupleNotice";
 import { useMe } from "@/features/account/queries";
@@ -10,7 +11,7 @@ import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { InboxButton } from "@/features/inbox/components/InboxButton";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
 import { useToast } from "./Toast";
-import { BackIcon, cx, isOverlayOpen, Modal, PokeIcon, YarnIcon } from "./ui";
+import { BackIcon, cx, isOverlayOpen, PokeIcon, YarnIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
 const HEADER_ICON = "rounded-full p-2 text-muted after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-card hover:text-ink active:opacity-60";
@@ -144,7 +145,7 @@ const PokeButton = () => {
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
-/** 내 실타래 수. 누르면 실타래 받는 방법을 알려 준다 */
+/** 내 실타래 수. 누르면 실타래 받는 방법과 이번 주 출석을 보여 준다 */
 const WalletButton = () => {
   const data = useGifts().data;
   const [isOpen, setIsOpen] = useState(false);
@@ -161,13 +162,7 @@ const WalletButton = () => {
         <YarnIcon className="size-6" />
         {formatNumber(data.points)}
       </button>
-      {isOpen && (
-        <Modal label="내 실타래" title={`내 실타래 ${formatNumber(data.points)}개`} onClose={() => setIsOpen(false)}>
-          <p className="text-[0.95rem] break-keep text-muted">
-            끄적끄적을 남기면 하루에 한 번 실타래 {data.pointsPerEntry}개를 받아요. 기념일과 생일에는 피버타임이라 {data.pointsPerFever}개를 받아요.
-          </p>
-        </Modal>
-      )}
+      {isOpen && <WalletDialog gifts={data} onClose={() => setIsOpen(false)} />}
     </>
   );
 };

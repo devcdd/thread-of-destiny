@@ -137,7 +137,7 @@ const prepareData = async () => {
   if (guide) psql(DB, GUIDE_SEED_SQL);
 
   const sessions = { female: await login("female"), male: await login("male"), guest: null };
-  // 오늘 출석 보상을 받아 두지 않으면 앱을 열 때 출석 팝업이 화면을 가린다.
+  // 오늘 출석 보상을 받아 두지 않으면 앱을 열 때 저절로 받으면서 뜬 토스트가 화면에 찍힌다.
   for (const session of [sessions.female, sessions.male]) await api(session, "/api/attendance", { method: "POST" });
   const { questions } = await api(sessions.female, "/api/questions?q=&archived=false");
   const solo = await login("solo1");

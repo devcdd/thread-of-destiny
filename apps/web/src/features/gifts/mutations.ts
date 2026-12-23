@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { applyGift, buyPasses, claimAttendance, markGiftsSeen, sendGift, type IAttendance, type IGifts, type TGiftKind } from "./api";
+import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
 
 export const useSendGiftMutation = () => {
@@ -47,7 +48,10 @@ export const useClaimAttendanceMutation = () => {
       client.setQueryData<IAttendance>(queryKeys.attendance, result.attendance);
       client.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points: result.points } : previous));
     },
-    onError: () => void client.invalidateQueries({ queryKey: queryKeys.attendance }),
+    // 다른 기기에서 먼저 받았을 때만 다시 받는다. 다른 실패까지 다시 받으면 AttendanceWatcher가 쉬지 않고 되풀이한다.
+    onError: error => {
+      if (error instanceof ApiError && error.status === 409) void client.invalidateQueries({ queryKey: queryKeys.attendance });
+    },
   });
 };
 
