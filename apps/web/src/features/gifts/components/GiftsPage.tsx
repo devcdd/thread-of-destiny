@@ -17,6 +17,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { ChartIcon } from "@/features/pet/components/PetIcons";
+import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon, TRAVELER_ICONS } from "@/features/map/components/TravelIcons";
 import { ChevronIcon, cx, GearIcon, TAP_AREA } from "@/shared/ui/ui";
@@ -36,7 +37,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
   const partnerCharacter = data?.characters !== undefined ? data.characters.partner : petQuery.data?.character;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader hasActions>
         {/* 폭이 모자라면 톱니가 다음 줄로 넘어가 잘린다. 그때도 설정은 맨 아래 카드로 들어간다. 제목만 놓기에도 좁으면 글자를 줄인다. */}
         <div className="@container flex h-14 min-w-0 flex-1 flex-wrap content-start gap-x-1 overflow-hidden">
@@ -86,6 +87,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
         </div>
       </Group>
       <SettingsCard />
+      <PageFooter />
     </main>
   );
 };
