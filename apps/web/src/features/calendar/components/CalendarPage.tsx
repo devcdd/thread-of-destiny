@@ -24,6 +24,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
+import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
@@ -427,20 +428,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           })}
         </div>
         {isAwayFromKorea() && <p className="mt-2 text-center text-[0.8rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
-        {partner && (
-          // 스크린 리더는 칸마다 누구 일정인지 읽는다.
-          <p aria-hidden className="mt-2 flex justify-center gap-1.5">
-            {[
-              { name: "함께", chip: chips.together },
-              { name: user.nickname, chip: chips.mine },
-              { name: partner.nickname, chip: chips.partner },
-            ].map(({ name, chip }, index) => (
-              <span key={index} className={cx(LABEL_CLASS, "px-1.5")} style={{ color: chip.color, background: chip.background }}>
-                {name}
-              </span>
-            ))}
-          </p>
-        )}
+        {partner && <ScheduleLegend colors={colors} myName={user.nickname} partnerName={partner.nickname} />}
       </section>
 
       <section className="mt-4">
