@@ -1,4 +1,4 @@
-import { addDays, addMonths, formatClock, formatDayLabel, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { addDays, addMonths, formatClock, formatClockRange, formatDayLabel, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import type { ISchedule, IScheduleInput, IScheduleRepeat } from "./api";
 import { daysBetween, weekdaysWith } from "./scheduleForm";
 
@@ -75,16 +75,20 @@ export const pastSpansOf = ({ startsOn, endsOn, repeat }: Pick<ISchedule, "start
   return spans.filter(({ to }) => to < today);
 };
 
+/** 하루 일정이 그날 언제인지. "오후 7:00 ~ 9:00", "오후 7:00", "하루 종일" 가운데 하나다 */
+export const clockLabel = ({ startTime, endTime }: Pick<ISchedule, "startTime" | "endTime">) => {
+  if (!startTime) return "하루 종일";
+  return endTime ? formatClockRange(startTime, endTime) : formatClock(startTime);
+};
+
 /**
  * 다가오는 일정 목록에서 일정이 언제인지. 줄이 길면 뒤의 장소가 잘려서, 끝나는 날이 같은 달이면 "1월 4일 (월) ~ 6일 (수)"처럼 날짜만 쓴다.
  * 앞으로 100일만 보여 주는 목록이라 연도를 빼고, 더 먼 일정에는 yearFrom에 오늘을 줘서 올해가 아닌 날에만 연도를 붙인다
  */
 export const upcomingTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, yearFrom?: string) => {
-  const start = `${formatDayLabel(s.startsOn, yearFrom ?? s.startsOn)}${s.startTime ? ` ${formatClock(s.startTime)}` : ""}`;
-  if (s.startsOn === s.endsOn) {
-    if (!s.startTime) return `${start} 하루 종일`;
-    return s.endTime ? `${start} ~ ${formatClock(s.endTime)}` : start;
-  }
+  const startDay = formatDayLabel(s.startsOn, yearFrom ?? s.startsOn);
+  if (s.startsOn === s.endsOn) return `${startDay} ${clockLabel(s)}`;
+  const start = `${startDay}${s.startTime ? ` ${formatClock(s.startTime)}` : ""}`;
   const end =
     monthOf(s.startsOn) === monthOf(s.endsOn)
       ? `${Number(s.endsOn.slice(8))}일 (${WEEKDAY_LABELS[weekdayOf(s.endsOn)]})`
@@ -93,14 +97,13 @@ export const upcomingTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "st
 };
 
 /**
- * 날짜 목록에서 day에 걸친 일정이 그날 언제인지. 하루 일정은 "오후 7:00 ~ 오후 9:00"처럼 쓰고,
- * 여러 날 일정은 시작하는 날과 끝나는 날의 시각과 "3일 중 2일째"를 써서 그날 시각으로 읽히지 않게 한다
+ * 날짜 목록에서 day에 걸친 일정이 그날 언제인지. 하루 일정은 "오후 7:00 ~ 9:00"처럼 쓰고,
+ * 여러 날 일정은 시작하는 날과 끝나는 날의 시각과 "3일 중 2일째"를 써서 그날 시각으로 읽히지 않게 한다.
+ * 놀도감에 시각 없이 적은 본 날은 하루 종일 본 것이 아니라서 빈 글이다
  */
-export const dayTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, day: string) => {
-  if (s.startsOn === s.endsOn) {
-    if (!s.startTime) return "하루 종일";
-    return s.endTime ? `${formatClock(s.startTime)} ~ ${formatClock(s.endTime)}` : formatClock(s.startTime);
-  }
+export const dayTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime" | "fromSeen">, day: string) => {
+  if (s.fromSeen && !s.startTime) return "";
+  if (s.startsOn === s.endsOn) return clockLabel(s);
   const count = `${daysBetween(s.startsOn, s.endsOn) + 1}일 중 ${daysBetween(s.startsOn, day) + 1}일째`;
   if (!s.startTime) return `하루 종일 · ${count}`;
   if (day === s.startsOn) return `${formatClock(s.startTime)}부터 · ${count}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, koreanClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, koreanDayOf, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatClockRange, koreanClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, koreanDayOf, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
   it("지금 시각을 한국 시간 HH:MM으로 준다. 자정은 00:00이다", () => {
@@ -39,6 +39,11 @@ describe("dates", () => {
     expect(formatClock("19:30")).toBe("오후 7:30");
     expect(monthRange("2028-02")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
     expect(monthRange("2026-12")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("시작과 끝이 같은 오전이나 오후면 한 번만 쓴다", () => {
+    expect(formatClockRange("19:00", "21:30")).toBe("오후 7:00 ~ 9:30");
+    expect(formatClockRange("11:00", "13:00")).toBe("오전 11:00 ~ 오후 1:00");
   });
 
   it("달과 날짜를 넘긴다", () => {

@@ -24,7 +24,7 @@ import {
   type IScheduleDraft,
 } from "@/features/calendar/scheduleForm";
 import { mergeSchedule, type TMergeField, type TMergePicks } from "@/features/calendar/scheduleMerge";
-import { lostStartsOf } from "@/features/calendar/scheduleTime";
+import { clockLabel, lostStartsOf } from "@/features/calendar/scheduleTime";
 import { useEditedSchedule } from "@/features/calendar/queries";
 import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
@@ -54,11 +54,9 @@ import { LinkedNote } from "@/shared/ui/LinkedNote";
 
 /** "12월 24일 (목) 오후 7:00 ~ 9:30"처럼 언제인지 한 줄로 쓴다 */
 export const formatWhen = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">) => {
-  const isOneDay = s.startsOn === s.endsOn;
-  if (!s.startTime) return isOneDay ? `${formatDayLabel(s.startsOn)} 하루 종일` : `${formatDayLabel(s.startsOn)} ~ ${formatDayLabel(s.endsOn)}`;
-  const start = `${formatDayLabel(s.startsOn)} ${formatClock(s.startTime)}`;
-  if (isOneDay) return s.endTime ? `${start} ~ ${formatClock(s.endTime)}` : start;
-  return `${start} ~ ${formatDayLabel(s.endsOn)}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`;
+  if (s.startsOn === s.endsOn) return `${formatDayLabel(s.startsOn)} ${clockLabel(s)}`;
+  if (!s.startTime) return `${formatDayLabel(s.startsOn)} ~ ${formatDayLabel(s.endsOn)}`;
+  return `${formatDayLabel(s.startsOn)} ${formatClock(s.startTime)} ~ ${formatDayLabel(s.endsOn)}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`;
 };
 
 const REPEAT_UNITS: { id: TRepeatUnit; label: string }[] = [

@@ -83,6 +83,12 @@ export const formatClock = (clock: string) => {
   return `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")}`;
 };
 
+/** "오후 7:00 ~ 9:00"처럼 쓴다. 오전에서 오후로 넘어가면 "오전 11:00 ~ 오후 1:00"이다 */
+export const formatClockRange = (start: string, end: string) => {
+  const [from, to] = [formatClock(start), formatClock(end)];
+  return `${from} ~ ${from.slice(0, 2) === to.slice(0, 2) ? to.slice(3) : to}`;
+};
+
 /** 그달 첫날과 마지막 날 */
 export const monthRange = (month: string) => {
   const last = addDays(`${addMonths(month, 1)}-01`, -1);

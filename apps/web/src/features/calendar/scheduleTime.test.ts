@@ -116,7 +116,7 @@ describe("upcomingTimeLabel", () => {
 
   it("하루 일정은 하루 종일이나 시각을 쓴다", () => {
     expect(upcomingTimeLabel(at("2027-01-05"))).toBe("1월 5일 (화) 하루 종일");
-    expect(upcomingTimeLabel(at("2027-01-12", "2027-01-12", "12:00", "13:00"))).toBe("1월 12일 (화) 오후 12:00 ~ 오후 1:00");
+    expect(upcomingTimeLabel(at("2027-01-12", "2027-01-12", "12:00", "13:00"))).toBe("1월 12일 (화) 오후 12:00 ~ 1:00");
     expect(upcomingTimeLabel(at("2027-01-12", "2027-01-12", "12:00"))).toBe("1월 12일 (화) 오후 12:00");
   });
 
@@ -130,8 +130,14 @@ describe("upcomingTimeLabel", () => {
 describe("dayTimeLabel", () => {
   it("하루 일정은 시각만 쓴다", () => {
     expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: null, endTime: null }, "2026-12-24")).toBe("하루 종일");
-    expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: "21:30" }, "2026-12-24")).toBe("오후 7:00 ~ 오후 9:30");
+    expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: "21:30" }, "2026-12-24")).toBe("오후 7:00 ~ 9:30");
     expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: null }, "2026-12-24")).toBe("오후 7:00");
+  });
+
+  it("놀도감에 시각 없이 적은 본 날은 하루 종일이라고 하지 않는다", () => {
+    const seen = { startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: null, endTime: null, fromSeen: true };
+    expect(dayTimeLabel(seen, "2026-12-24")).toBe("");
+    expect(dayTimeLabel({ ...seen, startTime: "14:00" }, "2026-12-24")).toBe("오후 2:00");
   });
 
   it("며칠에 걸친 시간 일정은 첫날과 끝날의 시각과 며칠째인지 쓴다", () => {

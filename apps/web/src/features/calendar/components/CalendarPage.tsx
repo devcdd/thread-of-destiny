@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
@@ -36,7 +36,8 @@ import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
-import { foodRecordsOf, type IFoodRecord } from "@/features/calendar/foodRecords";
+import { dayRowsOf } from "@/features/calendar/dayRows";
+import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
@@ -102,10 +103,10 @@ interface ICalendarPageProps {
   colors: { mine: string; partner: string };
 }
 
-/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물, 먹은 음식을 한 달력에 보여 준다 */
 // 이 폭에서는 팝업이 화면을 거의 다 덮어서 새 일정을 화면으로 연다. Tailwind의 sm 미만이다.
 const PHONE_WIDTH = "(max-width: 639px)";
 
+/** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물, 먹은 음식을 한 달력에 보여 준다 */
 export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe = false, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
@@ -184,8 +185,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     return { bar: authorOf(s.authorId).color, chip: s.authorId === user.id ? chips.mine : chips.partner };
   };
 
+  const eatenTogether: IScheduleOwner = { name: "같이 먹음", label: "같이 먹은 음식", ink: togetherText, isTogether: true };
   /** 두 사람이 비슷한 색을 고르면 색 띠만으로는 누구 일정인지 가를 수 없어서, 행에 글로도 쓴다 */
   const ownerOf = (s: ISchedule): IScheduleOwner => {
+    if (s.fromSeen) return { name: "같이 봄", label: "같이 본 작품", ink: togetherText, isTogether: true };
     if (s.together) return { name: "함께", label: "함께하는 일정", ink: togetherText, isTogether: true };
     const author = authorOf(s.authorId);
     return { name: author.name, label: `${author.name}의 일정`, ink: inkOf(author.color), isTogether: false };
@@ -197,9 +200,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     return same.find(each => each.startsOn === opened.startsOn) ?? same[0] ?? opened;
   };
 
+  const playOf = (schedule: ISchedule) => playItems?.find(each => each.id === schedule.playId);
   /** 놀도감에서 온 일정은 작품의 수정 창을 열고, 나머지는 일정 보기 창을 연다 */
   const openSchedule = (schedule: ISchedule) => {
-    const play = playItems?.find(each => each.id === schedule.playId);
+    const play = playOf(schedule);
     setDialog(play && isEditedInPlay(play, schedule.id, today) ? { kind: "play", id: play.id } : { kind: "view", schedule });
   };
   const editingFood = dialog?.kind === "food" ? foodItems?.find(each => each.id === dialog.id) : undefined;
@@ -214,6 +218,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     gifts: gifts.filter(g => g.day === day),
   });
   const selectedItems = itemsOf(selected);
+  const dayRows = dayRowsOf(selectedItems.schedules, selectedItems.foods);
   const findSchedule = useFindSchedule();
   /** 알림이 가리킨 날에 그 일정이 없으면 옮긴 날로 간다 */
   const followMoved = async (id: string) => {
@@ -252,9 +257,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   ];
 
   const clock = koreanClock(new Date(useNow(60_000)));
-  // 반복하는 일정은 목록이 같은 일정으로 덮이지 않게 가장 가까운 회차 하나만 둔다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다.
+  // 오늘 본 작품의 일정은 이미 한 일이라 뺀다. 반복하는 일정은 목록이 같은 일정으로 덮이지 않게 가장 가까운 회차 하나만 둔다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다.
   const upcomingSchedules = (upcomingQuery.data?.schedules ?? [])
-    .filter(s => !isOver(s, today, clock))
+    .filter(s => !s.fromSeen && !isOver(s, today, clock))
     .filter((s, index, list) => !s.repeat || list.findIndex(each => each.id === s.id) === index);
   const upcoming = [
     ...(upcomingQuery.data?.anniversaries ?? []).map(a => ({ kind: "anniversary" as const, day: a.day, anniversary: a })),
@@ -267,6 +272,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     <ScheduleRow
       key={keyOf(schedule)}
       schedule={schedule}
+      posterUrl={playOf(schedule)?.poster?.thumbUrl}
       when={upcomingTimeLabel(schedule, yearFrom)}
       bar={paintOf(schedule).bar}
       owner={ownerOf(schedule)}
@@ -490,7 +496,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         {/* 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다. */}
         {!monthQuery.data || monthQuery.isPlaceholderData ? (
           <LoadState query={monthQuery} className="py-6" />
-        ) : selectedItems.anniversaries.length === 0 && selectedItems.schedules.length === 0 && selectedItems.foods.length === 0 && selectedItems.gifts.length === 0 ? (
+        ) : selectedItems.anniversaries.length === 0 && dayRows.length === 0 && selectedItems.gifts.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line py-4 text-center text-[0.9rem] text-muted">
             이 날은 일정이 없어요
             <span className="mt-0.5 block text-[0.8rem]">{tappedDay === selected ? "달력에서 날짜를 한 번 더 누르면 추가할 수 있어요" : "달력에서 날짜를 두 번 누르면 추가할 수 있어요"}</span>
@@ -500,20 +506,31 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             {selectedItems.anniversaries.map(a => (
               <AnniversaryRow key={a.key} anniversary={a} />
             ))}
-            {selectedItems.schedules.map(s => (
-              <ScheduleRow
-                key={keyOf(s)}
-                elementId={scheduleElementId(s.id)}
-                schedule={s}
-                when={dayTimeLabel(s, selected)}
-                bar={paintOf(s).bar}
-                owner={ownerOf(s)}
-                onOpen={() => openSchedule(s)}
-              />
-            ))}
-            {selectedItems.foods.map(f => (
-              <FoodRow key={f.id} food={f} onOpen={() => setDialog({ kind: "food", id: f.id })} />
-            ))}
+            {dayRows.map(row =>
+              row.kind === "schedule" ? (
+                <ScheduleRow
+                  key={keyOf(row.schedule)}
+                  elementId={scheduleElementId(row.schedule.id)}
+                  schedule={row.schedule}
+                  posterUrl={playOf(row.schedule)?.poster?.thumbUrl}
+                  when={dayTimeLabel(row.schedule, selected)}
+                  bar={paintOf(row.schedule).bar}
+                  owner={ownerOf(row.schedule)}
+                  onOpen={() => openSchedule(row.schedule)}
+                />
+              ) : (
+                <ItemRow
+                  key={row.food.id}
+                  art={<DexArt thumbUrl={row.food.thumbUrl} Icon={FoodBookIcon} />}
+                  title={row.food.name}
+                  when={row.food.time && formatClock(row.food.time)}
+                  detail={row.food.place}
+                  bar={togetherBar}
+                  owner={eatenTogether}
+                  onOpen={() => setDialog({ kind: "food", id: row.food.id })}
+                />
+              ),
+            )}
             <GiftRows key={selected} gifts={selectedItems.gifts} partnerName={partner?.nickname ?? "상대"} colors={colors} />
           </ul>
         )}
@@ -760,36 +777,37 @@ const AnniversaryRow = ({
   );
 };
 
-/** dDay를 주면 다가오는 일정 목록의 행이다. 날짜까지 써서 줄이 길어, 반복과 장소는 다음 줄에 쓴다. elementId는 그날 목록의 행에만 준다 */
-const ScheduleRow = ({
-  elementId,
-  schedule,
-  when,
-  bar,
-  owner,
-  dDay,
-  onOpen,
-}: {
+/** 누르면 창이나 다른 화면을 열거나 펼치는 행 */
+const LINK_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
+
+/** 도감에서 온 행의 그림. 음식 사진이나 포스터가 없으면 도감 그림을 쓴다 */
+const DexArt = ({ thumbUrl, Icon }: { thumbUrl?: string; Icon: typeof FoodBookIcon }) =>
+  thumbUrl ? <img src={thumbUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded-md bg-line object-cover" /> : <Icon className="size-8 shrink-0" />;
+
+interface IItemRowProps {
+  /** 알림이 가리키는 일정을 찾아 내려갈 때 쓴다. 그날 목록의 일정에만 준다 */
   elementId?: string;
-  schedule: ISchedule;
+  art?: ReactNode;
+  title: string;
   when: string;
+  detail: string;
   bar: string;
   owner: IScheduleOwner;
+  /** 다가오는 일정 목록의 행에만 준다. 날짜까지 써서 줄이 길어, detail은 다음 줄에 쓴다 */
   dDay?: string;
   onOpen: () => void;
-}) => {
-  const detail = [schedule.repeat && repeatLabel(schedule.repeat, schedule.repeat.startsOn), schedule.location].filter(Boolean).join(" · ");
+}
+
+/** 일정이나 먹은 음식 한 줄 */
+const ItemRow = ({ elementId, art, title, when, detail, bar, owner, dDay, onOpen }: IItemRowProps) => {
+  const line = [when, !dDay && detail].filter(Boolean).join(" · ");
   return (
     <li id={elementId} className="[--flash-radius:0.75rem]">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
-      >
+      <button type="button" onClick={onOpen} className={LINK_ROW}>
         <ColorBar color={bar} label={owner.label} />
-        {schedule.playId && <PlayBookIcon className="size-8 shrink-0" />}
+        {art}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-bold">{schedule.title}</span>
+          <span className="block truncate font-bold">{title}</span>
           <span className={cx("block text-[0.8rem] text-muted", dDay ? "break-keep" : "truncate")}>
             {/* 스크린 리더는 색 띠의 글로 읽어서 여기서는 건너뛴다. */}
             <span aria-hidden>
@@ -799,10 +817,9 @@ const ScheduleRow = ({
               >
                 {owner.name}
               </span>
-              {" · "}
+              {line && " · "}
             </span>
-            {when}
-            {!dDay && detail && ` · ${detail}`}
+            {line}
           </span>
           {dDay && detail && <span className="block truncate text-[0.8rem] text-muted">{detail}</span>}
         </span>
@@ -815,27 +832,13 @@ const ScheduleRow = ({
   );
 };
 
-/** 다른 화면으로 가거나 펼치는 행. 먹은 음식과 선물, 그날 쓴 글에 쓴다 */
-const LINK_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
-
-/** 그날 같이 먹은 음식. 누르면 음식 수정 창을 연다 */
-const FoodRow = ({ food, onOpen }: { food: IFoodRecord; onOpen: () => void }) => (
-  <li>
-    <button type="button" onClick={onOpen} className={LINK_ROW}>
-      {food.thumbUrl ? (
-        <img src={food.thumbUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded-md bg-line object-cover" />
-      ) : (
-        <FoodBookIcon className="size-8 shrink-0" />
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{food.name}</span>
-        <span className="block truncate text-[0.8rem] text-muted">{["같이 먹은 음식", food.time && formatClock(food.time), food.place].filter(Boolean).join(" · ")}</span>
-      </span>
-      <span className="shrink-0 text-muted">
-        <ChevronIcon direction="right" />
-      </span>
-    </button>
-  </li>
+const ScheduleRow = ({ schedule, posterUrl, ...row }: Omit<IItemRowProps, "art" | "title" | "detail"> & { schedule: ISchedule; posterUrl?: string }) => (
+  <ItemRow
+    {...row}
+    art={schedule.playId && <DexArt thumbUrl={posterUrl} Icon={PlayBookIcon} />}
+    title={schedule.title}
+    detail={[schedule.repeat && repeatLabel(schedule.repeat, schedule.repeat.startsOn), schedule.location].filter(Boolean).join(" · ")}
+  />
 );
 
 /** 그날 주고받은 선물. 둘 이상이면 다가오는 일정이 밀려 내려가지 않게 한 줄로 묶고, 누르면 하나씩 펼친다 */
