@@ -378,3 +378,31 @@ func TestDepartsFirstToday(t *testing.T) {
 		t.Fatal("한국 시간으로 날이 바뀌면 다시 첫 출발이다")
 	}
 }
+
+func TestMeetingIsLeftInInbox(t *testing.T) {
+	ctx := context.Background()
+	c := newTripCouple(t)
+	c.start(t, c.me, "train")
+	c.start(t, c.partner, "train")
+	state, err := c.MapStateOf(ctx, c.DB, c.me)
+	if err != nil || state.Meeting == nil {
+		t.Fatalf("마주 보낸 것은 실 위에서 만나야 한다: %+v %v", state.Meeting, err)
+	}
+	met := func(u core.User) int { return countOf(c.inbox(t, u), "운명의 실 위에서 만났어요!") }
+
+	if err := c.SendMapMeetings(ctx); err != nil || met(c.me) != 0 || met(c.partner) != 0 {
+		t.Fatalf("만나기 전에는 알리지 않는다: %d %d %v", met(c.me), met(c.partner), err)
+	}
+	c.now = state.Meeting.MetAt
+	for range 2 {
+		if err := c.SendMapMeetings(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if met(c.me) != 1 || met(c.partner) != 1 {
+			t.Fatalf("만나면 두 사람의 받은 소식에 한 번씩만 남겨야 한다: %d %d", met(c.me), met(c.partner))
+		}
+	}
+	if got := countOf(c.inbox(t, c.me), "실타래 20개를 받았어요"); got != 1 {
+		t.Fatalf("실타래가 늘어난 까닭이 받은 소식에 있어야 한다: %q", c.inbox(t, c.me))
+	}
+}

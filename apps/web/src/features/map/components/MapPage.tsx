@@ -1064,16 +1064,6 @@ export const MapPage = ({
   const comingTrip = myMovingTrip ? undefined : movingTrips.find(trip => !trip.fromMe);
   const comingTraveler = comingTrip && travelerOf(comingTrip);
 
-  // 이 화면을 보는 동안 두 사람이 보낸 것이 만나면 바로 알린다. 화면 밖에서는 서버가 푸시로 알린다.
-  const meeting = mapState?.meeting;
-  useEffect(() => {
-    if (!meeting) return;
-    const wait = Date.parse(meeting.metAt) - (Date.now() + clockOffset);
-    if (wait < 0 || wait > 2 ** 31 - 1) return;
-    const timer = window.setTimeout(() => toast("만났어요! 5분 동안 꽁냥대다 다시 출발해요"), wait);
-    return () => clearTimeout(timer);
-  }, [meeting, clockOffset, toast]);
-
   const pick = async (next: ITraveler) => {
     const now = Date.now() + clockOffset;
     // 도착한 내 것이 남아 있으면 서버가 새로 보내기를 막아서, 완주부터 확인하고 이어서 보낸다.

@@ -710,7 +710,7 @@ func withCommas(n int) string {
 	return s
 }
 
-// SendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다.
+// SendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다. 푸시를 꺼 둔 사람도 실타래가 늘어난 까닭을 알게 종 목록에도 남긴다.
 func (a *Service) SendMapMeetings(ctx context.Context) error {
 	now := a.Now()
 	rows, err := a.DB.Query(ctx, `select m.id::text, m.couple_id::text, ta.user_id::text, tb.user_id::text
@@ -746,7 +746,7 @@ func (a *Service) SendMapMeetings(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			a.NotifyUsers(ctx, []string{userID}, meetNote(tag.RowsAffected() > 0))
+			a.NotifyUsersWithInbox(ctx, []string{userID}, meetNote(tag.RowsAffected() > 0))
 		}
 		a.Changes.Bump(m.coupleID, "", now, core.AreaMap, core.AreaGifts)
 	}
