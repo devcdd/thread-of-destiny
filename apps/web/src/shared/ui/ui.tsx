@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
-import { isTextField } from "@/shared/lib/keyboard";
+import { focusNextOnEnter, isTextField } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
 import { lockBody } from "@/shared/lib/bodyLock";
 import { closeOverlay, isOverlayOpen, openOverlay, subscribeOverlays, topOverlay, type IOverlay, type TOverlayKind } from "@/shared/lib/overlays";
@@ -19,39 +19,70 @@ export const smoothScroll = (): ScrollBehavior => (window.matchMedia("(prefers-r
 export const PICKER_PILL =
   "relative h-11 border-y-4 border-transparent bg-paper bg-clip-padding px-1 text-center leading-9 outline-none [&::-webkit-date-and-time-value]:text-center [&::-webkit-datetime-edit]:flex [&::-webkit-datetime-edit]:justify-center [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
 
+type TPickerProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  /** FormRow 오른쪽에 놓는 작은 칸으로 그린다 */
+  isPill?: boolean;
+};
+
+/** 비어 있는 칸에 쓰는 "+ 이름" */
+export const PlusLabel = ({ children }: { children: ReactNode }) => (
+  <span className="flex min-w-0 items-center justify-center gap-1.5 text-[0.9rem]">
+    <span aria-hidden className="text-[1.2rem] leading-none">
+      +
+    </span>
+    {children}
+  </span>
+);
+
 /**
- * 날짜 칸. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 날짜가 위로 붙는다.
+ * 날짜 칸과 시각 칸의 뼈대. iOS Safari는 기본 모양일 때 최소 폭이 있어서 화면 밖으로 넘치고, 모양을 끄면 값이 위로 붙는다.
  * 그래서 모양을 끄고 최소 폭을 푼 뒤, 줄 높이를 칸 안쪽 높이(h-12에서 테두리 2px를 뺀 값)에 맞춰 가운데에 둔다.
  * h-12는 글꼴 설정에 따라 바뀌는 rem이라 줄 높이도 rem으로 맞춘다.
- * 빈 칸은 iOS Safari에서 글자 없는 상자로 보여서 "날짜 고르기"를 겹쳐 둔다. PC 브라우저가 그리는 연-월-일 자리는 초점이 없는 동안 숨긴다.
- * className은 칸을 감싼 상자에 붙는다. isPill이면 FormRow 오른쪽에 놓는 작은 칸으로 그린다
+ * 빈 칸은 iOS Safari에서 글자 없는 상자로 보여서 emptyLabel을 겹쳐 둔다. PC 브라우저가 그리는 연-월-일 자리는 초점이 없는 동안 숨긴다.
+ * isOptional이면 비어 있는 동안 AddBox처럼 점선으로 그려서 안 적어도 되는 칸임을 알린다. className은 칸을 감싼 상자에 붙는다
  */
-export const DateInput = ({ className, isPill = false, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { isPill?: boolean }) => {
+const PickerInput = ({ type, emptyLabel, isOptional = false, className, isPill = false, ...props }: TPickerProps & { type: "date" | "time"; emptyLabel: ReactNode; isOptional?: boolean }) => {
   const isEmpty = !props.value;
   return (
-    <span className={cx("relative block min-w-0", isPill ? "w-[7.25rem]" : "w-full", className)}>
+    <span className={cx("relative block min-w-0", className)}>
       <input
-        type="date"
+        type={type}
         className={cx(
           "peer block w-full min-w-0 appearance-none rounded-xl text-ink",
-          isPill
-            ? PICKER_PILL
-            : "h-12 border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] [&::-webkit-date-and-time-value]:text-left",
+          isPill ? PICKER_PILL : "h-12 border border-line bg-card px-4 text-left leading-[calc(3rem-2px)] [&::-webkit-date-and-time-value]:text-left",
           isEmpty && "[&:not(:focus)]:text-transparent",
+          isEmpty && isOptional && "[&:not(:focus)]:border-dashed",
         )}
         {...props}
       />
       {isEmpty && (
         <span
           aria-hidden
-          className={cx("pointer-events-none absolute inset-y-0 flex items-center text-muted peer-focus:hidden", isPill ? "inset-x-0 justify-center" : "left-4")}
+          className={cx("pointer-events-none absolute inset-y-0 flex items-center text-muted peer-focus:hidden", isPill || isOptional ? "inset-x-0 justify-center" : "left-4")}
         >
-          날짜 고르기
+          {emptyLabel}
         </span>
       )}
     </span>
   );
 };
+
+export const DateInput = ({ className, ...props }: TPickerProps) => (
+  <PickerInput type="date" emptyLabel="날짜 고르기" className={cx(props.isPill ? "w-[7.25rem]" : "w-full", className)} {...props} />
+);
+
+/** isOptional이면 비어 있는 동안 "+ 시각"만 점선 칸에 보인다 */
+export const TimeInput = ({ className, isOptional, ...props }: TPickerProps & { isOptional?: boolean }) => (
+  // PC에서 시각을 적고 Enter를 누르면 나머지 칸을 채우기 전에 등록되지 않게 한다.
+  <PickerInput
+    type="time"
+    emptyLabel={isOptional ? <PlusLabel>시각</PlusLabel> : "시각 고르기"}
+    isOptional={isOptional}
+    className={cx(props.isPill ? "w-[5.75rem]" : "w-full", className)}
+    onKeyDown={focusNextOnEnter}
+    {...props}
+  />
+);
 
 /** thread는 지우기처럼 되돌릴 수 없는 일이나 눈에 띄어야 하는 일에 쓴다 */
 type TButtonVariant = "primary" | "thread" | "ghost" | "line";

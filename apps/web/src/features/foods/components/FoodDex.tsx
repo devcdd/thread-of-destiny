@@ -41,6 +41,7 @@ import {
 } from "@/features/foods/mutations";
 import { useFoodCategoryOptions, useFoods } from "@/features/foods/queries";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
+import { useDiscardConfirm } from "@/shared/hooks/useDiscardConfirm";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
 import { useSessionState } from "@/shared/hooks/useSessionState";
@@ -51,7 +52,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { PhotoField } from "@/shared/ui/PhotoField";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
-import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
+import { PlaceField } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -70,7 +71,7 @@ import { FoodCategoryRow } from "./FoodCategoryRow";
 import { FoodPicker } from "./FoodPicker";
 import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField } from "@/shared/ui/form";
+import { AddBox, AddBoxes, FIELD, FORM_STACK, FormCard, FormField } from "@/shared/ui/form";
 import { Button, cx, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { DexSummary } from "@/shared/ui/DexSummary";
 import { errorText } from "@/shared/lib/errorText";
@@ -617,11 +618,9 @@ export const FoodEditor = ({
   const [place, setPlace] = useState<IPlace | null>(initial.place);
   const [status, setStatus] = useState<"wish" | "eaten">(added ? "eaten" : initial.status);
   const [dayRows, setDayRows] = useState(() => (added ? eatenDayRowsOf(item, today, added) : initial.dayRows));
-  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   const pendingPlace = usePendingPlace();
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
-  const [touchedField, setTouchedField] = useState<"memo" | "place">();
   const [error, setError] = useState<string>();
   const { picked, isConverting, pick, unpick } = usePickedPhoto({ side: FOOD_PHOTO_SIDE, onError: setError });
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
@@ -668,6 +667,7 @@ export const FoodEditor = ({
     picked !== undefined ||
     removesPhoto;
   const isDirty = name !== initial.name || areDaysDirty || areDetailsDirty;
+  const [askDiscard, discardDialog] = useDiscardConfirm(isDirty);
 
   const leaveFor = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? { day: lastEatenOn, time: eatenTimesOf(dayRows)[lastEatenOn] ?? "" } : undefined);
   // 추가하던 음식의 먹은 날은 들고 가서 묻지 않는다.
@@ -747,11 +747,6 @@ export const FoodEditor = ({
   );
 
   const linkedBucket = item?.bucket;
-  const placeLabel = isEaten ? "먹은 곳" : "먹으러 갈 곳";
-  const foldedFields = [
-    ...(isMemoOpen ? [] : [{ id: "memo" as const, label: "한 줄 메모" }]),
-    ...(place || isSearchingPlace ? [] : [{ id: "place" as const, label: placeLabel }]),
-  ];
 
   return (
     // 사진을 크게 보는 동안에는 Esc가 사진만 닫게 한다.
@@ -769,10 +764,12 @@ export const FoodEditor = ({
             icon={<BucketIcon className="size-[1.15rem]" />}
             kind="버킷리스트"
             name={linkedBucket.title}
-            onOpen={() => {
-              onClose();
-              onShowBucket(linkedBucket);
-            }}
+            onOpen={() =>
+              askDiscard(() => {
+                onClose();
+                onShowBucket(linkedBucket);
+              })
+            }
           />
         )}
         <div className="flex flex-col">
@@ -812,6 +809,14 @@ export const FoodEditor = ({
             </div>
           )}
         </div>
+        <FormCard>
+          <FoodCategoryRow
+            options={categoryOptions}
+            value={categories}
+            onChange={setCategories}
+            onAdd={isSuper ? () => setIsAddingCategory(true) : undefined}
+          />
+        </FormCard>
         <div className="flex flex-col gap-1.5">
           <Segmented
             isWide
@@ -845,34 +850,10 @@ export const FoodEditor = ({
           )}
           {!isEaten && picked && <p className="mt-1 text-[0.8rem] break-keep text-muted">사진은 먹은 음식에만 넣을 수 있어서 방금 고른 사진은 빠져요.</p>}
         </div>
-        <FormCard>
-          {isEaten && <EatenDayRows rows={dayRows} me={me} canAdd={initial.status === "eaten"} onChange={setDayRows} />}
-          <FoodCategoryRow
-            options={categoryOptions}
-            value={categories}
-            onChange={setCategories}
-            onAdd={isSuper ? () => setIsAddingCategory(true) : undefined}
-          />
-        </FormCard>
-        {!isPhotoFirst && photoField}
-        {isMemoOpen && (
-          <FormField label="한 줄 메모">
-            <input
-              autoFocus={touchedField === "memo"}
-              value={memo}
-              maxLength={MEMO_MAX}
-              enterKeyHint="next"
-              aria-label="한 줄 메모"
-              placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
-              onChange={event => setMemo(event.target.value)}
-              onKeyDown={focusNextOnEnter}
-              className={cx(FIELD, "h-12")}
-            />
-          </FormField>
-        )}
-        {place ? (
+        {isEaten && <EatenDayRows rows={dayRows} me={me} canAdd={initial.status === "eaten"} onChange={setDayRows} />}
+        <AddBoxes>
           <PlaceField
-            label={placeLabel}
+            label={isEaten ? "먹은 곳" : "먹으러 갈 곳"}
             place={place}
             replant={
               item?.mapHidden && place === item.place && !showOnMapMutation.isSuccess
@@ -889,44 +870,37 @@ export const FoodEditor = ({
             // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
             onShowOnMap={
               item?.place && place === item.place
-                ? () => {
-                    // 먹도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
-                    onClose();
-                    onShowPlace(item);
-                  }
+                ? () =>
+                    askDiscard(() => {
+                      // 먹도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
+                      onClose();
+                      onShowPlace(item);
+                    })
                 : undefined
             }
             pending={pendingPlace.field}
-            pendingNote="안 고르면 원래 장소로 둬요."
+            pendingNote={place ? "안 고르면 원래 장소로 둬요." : `안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
             onChange={setPlace}
           />
-        ) : (
-          isSearchingPlace && (
-            <FormField label={placeLabel}>
-              <PlaceFieldSearch
-                initialQuery=""
-                onPick={next => {
-                  haptic("soft");
-                  setPlace(next);
-                  setIsSearchingPlace(false);
-                }}
-                onWrite={undefined}
-                onCancel={() => setIsSearchingPlace(false)}
-                pending={pendingPlace.field}
-                pendingNote={`안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
+          {!isPhotoFirst && photoField}
+          {isMemoOpen ? (
+            <FormField label="한 줄 메모">
+              <input
+                autoFocus={initial.memo === ""}
+                value={memo}
+                maxLength={MEMO_MAX}
+                enterKeyHint="next"
+                aria-label="한 줄 메모"
+                placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
+                onChange={event => setMemo(event.target.value)}
+                onKeyDown={focusNextOnEnter}
+                className={cx(FIELD, "h-12")}
               />
             </FormField>
-          )
-        )}
-        <AddFieldChips
-          fields={foldedFields}
-          focusId={touchedField}
-          onAdd={id => {
-            setTouchedField(id);
-            if (id === "memo") setIsMemoOpen(true);
-            else setIsSearchingPlace(true);
-          }}
-        />
+          ) : (
+            <AddBox label="한 줄 메모" onClick={() => setIsMemoOpen(true)} />
+          )}
+        </AddBoxes>
         {isChangedByOther ? <ChangedNote what="이 음식을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         <div className="flex items-center justify-end gap-1">
           {item && (
@@ -971,6 +945,7 @@ export const FoodEditor = ({
           onClose={() => setLeavingFor(undefined)}
         />
       )}
+      {discardDialog}
       {isViewing && photoUrl && (
         <ImageViewer
           images={[{ id: keptPhoto?.id ?? "picked", url: photoUrl, fileName: `운명의실-${name.trim() || "먹도감"}.jpg` }]}

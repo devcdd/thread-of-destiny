@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
+import { AddBox } from "./form";
 import { Button } from "./ui";
 
 /** 폼에서 사진 한 장을 넣고 바꾸고 빼는 칸. url이 없으면 넣는 버튼만 그린다 */
@@ -36,23 +37,7 @@ export const PhotoField = ({
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={isConverting}
-          onClick={choose}
-          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-        >
-          {isConverting ? (
-            "사진 바꾸는 중"
-          ) : (
-            <>
-              <span aria-hidden className="text-[1.2rem] leading-none">
-                +
-              </span>
-              사진 한 장
-            </>
-          )}
-        </button>
+        <AddBox label="사진 한 장" workingLabel={isConverting ? "사진 바꾸는 중" : undefined} onClick={choose} />
       )}
       <input
         ref={fileRef}

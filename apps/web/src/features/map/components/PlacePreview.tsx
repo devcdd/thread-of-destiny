@@ -18,9 +18,9 @@ export const PreviewPin = () => (
 
 /**
  * 고른 장소를 작은 카카오 지도로 미리 보여 준다. 저장하기 전에 맞는 곳인지 확인하려고 끌고 확대할 수 있다.
- * 곳이 바뀌면 그 자리로 다시 맞춘다
+ * 곳이 바뀌면 그 자리로 다시 맞춘다. 높이는 className으로 정한다
  */
-export const PlacePreview = ({ at, label, className }: { at: ILatLng; label: string; className?: string }) => {
+export const PlacePreview = ({ at, label, className }: { at: ILatLng; label: string; className: string }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [holder] = useState(() => document.createElement("div"));
   const [maps, setMaps] = useState<IKakaoMaps>();
@@ -55,7 +55,7 @@ export const PlacePreview = ({ at, label, className }: { at: ILatLng; label: str
   }, [maps, map, holder, at.lat, at.lng]);
 
   return (
-    <div className={cx("relative h-44 overflow-hidden rounded-xl border border-line bg-line", className)}>
+    <div className={cx("relative overflow-hidden rounded-xl border border-line bg-line", className)}>
       {/* 카카오 지도가 안에서 쓰는 z-index가 모달 위로 올라오지 않게 따로 쌓는다. */}
       <div ref={containerRef} role="img" aria-label={`${label} 위치 미리보기`} className="isolate size-full" />
       {createPortal(<PreviewPin />, holder)}

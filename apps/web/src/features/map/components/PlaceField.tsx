@@ -6,20 +6,13 @@ import type { IPendingPlace } from "@/features/map/pendingPlace";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch } from "./PlaceSearch";
-import { Button } from "@/shared/ui/ui";
+import { AddBox, FormField } from "@/shared/ui/form";
+import { Button, ChevronIcon } from "@/shared/ui/ui";
 
-/** 검색으로 장소를 찾지 못해도 글로만 적어 둘 수 있는 칸에서 준다. 글로만 적은 곳은 좌표가 없어서 지도에 띄우지 않는다 */
-export interface IPlaceFieldText {
-  value: string;
-  maxLength: number;
-  onChange: (value: string) => void;
-}
-
-/** 고르지 않아도 되는 장소 한 곳. 처음에는 버튼만 두고, 누르면 그때 장소 검색창을 펴고 기기 위치를 받는다 */
+/** 고르지 않아도 되는 장소 한 곳. 비어 있으면 이름을 적은 AddBox만 두고, 누르면 그때 장소 검색창을 펴고 기기 위치를 받는다 */
 export const PlaceField = ({
   label,
   place,
-  text,
   hint,
   replant,
   pending,
@@ -29,10 +22,9 @@ export const PlaceField = ({
 }: {
   label: string;
   place: IPlace | null;
-  text?: IPlaceFieldText;
   /** 고른 장소 밑에 덧붙이는 안내 */
   hint?: string;
-  /** 지도에서 뽑은 장소면 준다. 지도 버튼 대신 다시 꽂기 버튼을 둔다 */
+  /** 지도에서 뽑은 장소면 준다. 지도로 가는 대신 다시 꽂기 버튼을 둔다 */
   replant?: { onClick: () => void; isPending: boolean };
   /** 적기만 하고 고르지 않은 채 저장하려는 것을 알려면 준다 */
   pending?: IPendingPlace;
@@ -42,81 +34,87 @@ export const PlaceField = ({
   onChange: (place: IPlace | null) => void;
 }) => {
   const [isSearching, setIsSearching] = useState(false);
-  const writtenText = !place && text?.value.trim() ? text.value : undefined;
-  const remove = () => {
-    onChange(null);
-    text?.onChange("");
+  // 누른 버튼이 사라지면서 초점을 잃지 않게, 한 번이라도 누른 뒤에는 새로 그리는 버튼이나 칸이 초점을 이어받는다.
+  const [isTouched, setIsTouched] = useState(false);
+  const search = () => {
+    setIsTouched(true);
+    setIsSearching(true);
   };
+  if (!place && !isSearching) {
+    const addBox = <AddBox label={label} autoFocus={isTouched} onClick={search} />;
+    if (!hint) return addBox;
+    return (
+      <div className="flex flex-col gap-1.5">
+        {addBox}
+        <p className="text-[0.8rem] break-keep text-muted">{hint}</p>
+      </div>
+    );
+  }
+  const shown = isSearching || !place ? undefined : place;
+  const name = shown && (
+    <span className="min-w-0 flex-1 leading-tight break-keep">
+      <span className="line-clamp-2 font-bold">{shown.label}</span>
+      {shown.address && shown.address !== shown.label && <span className="mt-0.5 line-clamp-2 text-[0.8rem] text-muted">{shown.address}</span>}
+    </span>
+  );
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[0.9rem] font-bold">
-        {label} {!place && !writtenText && <span className="font-normal text-muted">안 골라도 돼요</span>}
-      </span>
-      {isSearching ? (
+    <FormField
+      label={label}
+      note={!isSearching && hint}
+      takesFocus={isTouched && !isSearching}
+      action={
+        shown && (
+          <Button size="sm" variant="ghost" aria-label={`${label} 바꾸기`} onClick={search}>
+            바꾸기
+          </Button>
+        )
+      }
+      onRemove={
+        shown &&
+        (() => {
+          setIsTouched(true);
+          onChange(null);
+        })
+      }
+    >
+      {shown ? (
+        <div className="rounded-xl border border-line bg-card p-2">
+          {onShowOnMap && !replant ? (
+            <button type="button" aria-label={`${shown.label} 지도에서 보기`} onClick={onShowOnMap} className="flex min-h-11 w-full items-center gap-2 pl-2 text-left active:opacity-60">
+              {name}
+              <span className="flex shrink-0 items-center text-[0.85rem] text-muted">
+                지도
+                <ChevronIcon direction="right" />
+              </span>
+            </button>
+          ) : (
+            <div className="flex min-h-11 items-center px-2">{name}</div>
+          )}
+          {replant && (
+            <div className="mt-1 flex items-center gap-2 pl-2">
+              <p className="min-w-0 flex-1 text-[0.8rem] leading-snug break-keep text-muted">지도에서 뽑은 장소라 지도에는 안 보여요</p>
+              <Button size="sm" disabled={replant.isPending} onClick={replant.onClick}>
+                다시 꽂기
+              </Button>
+            </div>
+          )}
+          <PlacePreview at={shown} label={shown.label} className="mt-2 h-32" />
+        </div>
+      ) : (
         <PlaceFieldSearch
-          initialQuery={writtenText ?? ""}
+          initialQuery=""
           onPick={next => {
             haptic("soft");
             onChange(next);
             setIsSearching(false);
           }}
-          onWrite={
-            text &&
-            (value => {
-              haptic("soft");
-              onChange(null);
-              text.onChange(value.slice(0, text.maxLength));
-              setIsSearching(false);
-            })
-          }
+          onWrite={undefined}
           onCancel={() => setIsSearching(false)}
           pending={pending}
           pendingNote={pendingNote}
         />
-      ) : place || writtenText ? (
-        <div className="rounded-xl border border-line bg-card p-2">
-          <div className="flex items-center gap-2 pl-2">
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-bold">{place?.label ?? writtenText}</span>
-              {place?.address && place.address !== place.label && <span className="mt-0.5 block truncate text-[0.8rem] text-muted">{place.address}</span>}
-            </span>
-            {replant ? (
-              <Button size="sm" disabled={replant.isPending} onClick={replant.onClick}>
-                다시 꽂기
-              </Button>
-            ) : (
-              onShowOnMap && (
-                <Button size="sm" onClick={onShowOnMap}>
-                  지도
-                </Button>
-              )
-            )}
-            <Button size="sm" onClick={() => setIsSearching(true)}>
-              바꾸기
-            </Button>
-            <Button size="sm" variant="ghost" onClick={remove}>
-              빼기
-            </Button>
-          </div>
-          {replant && <p className="mt-1 pl-2 text-[0.8rem] text-muted">지도에서 뽑은 장소라 지도에는 안 보여요</p>}
-          {place ? (
-            <PlacePreview at={place} label={place.label} className="mt-2 h-36" />
-          ) : (
-            <p className="mt-1 pl-2 text-[0.8rem] break-keep text-muted">찾은 장소가 아니라 글로만 적어서 지도에는 안 보여요</p>
-          )}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setIsSearching(true)}
-          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink"
-        >
-          <span className="text-[1.2rem] leading-none">+</span>
-          장소 찾기
-        </button>
       )}
-      {hint && !isSearching && <p className="text-[0.8rem] break-keep text-muted">{hint}</p>}
-    </div>
+    </FormField>
   );
 };
 

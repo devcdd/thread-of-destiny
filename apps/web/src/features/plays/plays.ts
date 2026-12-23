@@ -1,4 +1,5 @@
 import type { IScheduleInput } from "@/features/calendar/api";
+import { defaultRemindOf, isSameSpot, moveStartsOn, moveStartTime } from "@/features/calendar/scheduleForm";
 import { storage } from "@/shared/lib/storage";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 
@@ -106,10 +107,26 @@ export const nextScheduleOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">,
   return upcoming.find(schedule => !schedule.repeats) ?? upcoming[0];
 };
 
+/** 수정 창의 보러 갈 날 칸에서 바로 고치는 일정. 다가오는 하루짜리 일정이 하나뿐일 때만 있고, 반복하거나 여러 날이거나 여러 개면 일정마다 따로 연다 */
+export const editableWatchOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) => {
+  const [only, another] = schedules.filter(schedule => !schedule.fromSeen && isUpcoming(schedule, today));
+  return only && !another && !only.repeats && only.startsOn === only.endsOn ? only : undefined;
+};
+
+/** 본 날에 이어진 일정. 본 날로 저절로 생겼거나 사람이 이은 일정이다. 반복하는 일정은 어느 회차인지 몰라서 뺀다 */
+const seenScheduleOf = ({ seenOn, schedules = [] }: Pick<IPlayItem, "seenOn" | "schedules">) =>
+  seenOn === null ? undefined : schedules.find(({ repeats, startsOn, endsOn }) => !repeats && startsOn <= seenOn && endsOn !== null && endsOn >= seenOn);
+
 /** 수정 창에 보일 이은 일정. 다가오는 것을 모두 보이고, 없으면 마지막으로 지난 것 하나만 보인다 */
 export const shownSchedulesOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) => {
   const upcoming = schedules.filter(schedule => isUpcoming(schedule, today));
   return upcoming.length > 0 ? upcoming : schedules.slice(-1);
+};
+
+/** 수정 창에서 날짜 칸이 보여 주는 일정(main)과 그 밖에 한 줄씩 보일 일정(others). isSeen은 창에서 고른 상태다. 볼 것으로 바꾸면 본 날로 생긴 일정은 지워져서 뺀다 */
+export const editorSchedulesOf = (play: Pick<IPlayItem, "seenOn" | "schedules">, isSeen: boolean, today: string) => {
+  const main = isSeen ? seenScheduleOf(play) : editableWatchOf(play, today);
+  return { main, others: shownSchedulesOf(play, today).filter(schedule => schedule.id !== main?.id && (isSeen || !schedule.fromSeen)) };
 };
 
 /** 이 일정을 작품의 수정 창에서 고칠 수 있는지. 본 날로 저절로 생긴 일정이거나 수정 창에 보이는 일정이다 */
@@ -122,7 +139,7 @@ export const defaultSeenOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, 
   return { day: last?.startsOn ?? today, time: last?.startTime ?? "" };
 };
 
-/** 놀도감에 추가하면서 같이 만드는 보러 갈 일정. time이 비어 있으면 종일 일정이다 */
+/** 볼 것에 보러 갈 날을 정하면 같이 등록하는 일정. time이 비어 있으면 종일 일정이다 */
 export const watchScheduleOf = ({ id, title, place = null }: Pick<IPlayItem, "id" | "title" | "place">, day: string, time: string): IScheduleInput => ({
   title,
   startsOn: day,
@@ -137,6 +154,34 @@ export const watchScheduleOf = ({ id, title, place = null }: Pick<IPlayItem, "id
   playId: id,
 });
 
+/** 보러 갈 일정이 따라가는 작품의 값과 수정 창에 적은 보러 갈 날. time이 비어 있으면 종일이다 */
+interface IWatchPlan extends Pick<IPlayItem, "title" | "place"> {
+  day: string;
+  time: string;
+}
+
+/**
+ * 수정 창에서 바꾼 것(before와 after가 다른 것)만 이은 일정에 옮긴다. 옮길 것이 없으면 undefined다.
+ * 일정 이름과 장소는 고치기 전 작품과 같을 때만 따라 바꿔서, 캘린더에서 따로 고친 이름과 장소는 그대로 둔다
+ */
+export const movedWatchOf = (schedule: IScheduleInput, before: IWatchPlan, after: IWatchPlan): IScheduleInput | undefined => {
+  let next = schedule;
+  if (after.day !== before.day) next = { ...next, ...moveStartsOn(next, after.day) };
+  if (after.time !== before.time) {
+    const isAllDay = after.time === "";
+    const wasAllDay = next.startTime === "";
+    const clocks = isAllDay || wasAllDay ? { startTime: after.time, endTime: "" } : moveStartTime(next, after.time).patch;
+    // 종일과 시간 일정은 고를 수 있는 알림이 달라서, 오갈 때는 알림을 새로 채운다.
+    const remindMinutes = next.remindMinutes === null || isAllDay === wasAllDay ? next.remindMinutes : defaultRemindOf({ ...next, ...clocks }, isAllDay);
+    next = { ...next, ...clocks, remindMinutes };
+  }
+  if (after.title !== before.title && schedule.title === before.title) next = { ...next, title: after.title };
+  const [placeBefore, placeAfter] = [before, after].map(({ place }) => (place ? [place] : [])) as [IScheduleInput["places"], IScheduleInput["places"]];
+  const isSameList = (a: IScheduleInput["places"], b: IScheduleInput["places"]) => a.length === b.length && a.every((place, index) => isSameSpot(place, b[index]!));
+  if (!isSameList(placeBefore, placeAfter) && isSameList(schedule.places, placeBefore)) next = { ...next, places: placeAfter };
+  return next === schedule ? undefined : next;
+};
+
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 
 /** 위쪽 카드에 적는 한 줄. 새해 첫날처럼 올해 본 것이 아직 없으면 0개라고 적지 않고 뺀다 */
@@ -149,7 +194,7 @@ export const playsCaption = (items: IPlayItem[], today: string) => {
 
 const NEW_PLAY_SEEN_KEY = "tod.newPlaySeen";
 
-/** 새 항목을 "봤어요"를 켠 채로 열지. 이 기기에서 마지막으로 추가한 항목을 따르고, 아직 추가한 적이 없으면 켠 채로 연다 */
+/** 새 항목을 "본 것"으로 열지. 이 기기에서 마지막으로 추가한 항목을 따르고, 아직 추가한 적이 없으면 "본 것"으로 연다 */
 export const lastNewPlaySeen = () => storage.get(NEW_PLAY_SEEN_KEY) !== "false";
 
 export const rememberNewPlaySeen = (seen: boolean) => storage.set(NEW_PLAY_SEEN_KEY, String(seen));

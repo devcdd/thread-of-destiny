@@ -115,7 +115,7 @@ export const LocationSetting = ({
         <div className="mt-2 rounded-xl border border-line p-3">
           <p className="font-bold break-keep">{picked.label}</p>
           {picked.address && picked.address !== picked.label && <p className="text-[0.85rem] break-keep text-muted">{picked.address}</p>}
-          <PlacePreview at={picked} label={picked.label} className="mt-2.5" />
+          <PlacePreview at={picked} label={picked.label} className="mt-2.5 h-44" />
           <p className="mt-1.5 text-[0.8rem] break-keep text-muted">빨간 표시가 있는 곳이 맞는지 확인해 주세요. 지도를 끌어서 주변을 볼 수 있어요.</p>
           <div className="mt-3 flex justify-end gap-2">
             <Button disabled={isBusy} onClick={() => setPicked(undefined)}>

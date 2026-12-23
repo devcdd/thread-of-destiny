@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { quotedJosa } from "@/shared/lib/josa";
-import { FormCard, TimeRow } from "./form";
+import { DayTimeFields, KoreanTimeNote } from "./form";
 import { Button, DateInput, Modal } from "./ui";
 
 /** 먹도감과 놀도감, 버킷리스트에서 체크하면 며칠에 했는지 묻는 창. 처음 값은 오늘이다. 같이 받을 칸이 있으면 children으로 날짜 아래에 둔다 */
@@ -30,7 +30,7 @@ export const DayPrompt = ({
   today: string;
   /** 처음 채워 둘 날. 없으면 오늘이다 */
   defaultDay?: string;
-  /** 주면 날짜 아래에 시각 칸을 두고 이 값으로 채운다. 빈 문자열이면 비워 둔다 */
+  /** 주면 날짜 옆에 시각 칸을 두고 이 값으로 채운다. 빈 문자열이면 비워 둔다 */
   defaultTime?: string;
   /** 이미 적어 둔 날. 고르면 알려 주고 확인을 막는다. defaultDay가 들어 있으면 처음 값을 비워 둔다 */
   taken?: string[];
@@ -64,13 +64,25 @@ export const DayPrompt = ({
         <p className="break-keep text-muted select-text">
           {quotedJosa(name, "을", "를")} {dayLabel}을 골라 주세요.
         </p>
-        <DateInput aria-label={dayLabel} value={day} max={today} onChange={event => setDay(event.target.value)} />
-        {isTaken && <p className="text-[0.85rem] break-keep text-thread">이미 적어 둔 날이에요. 다른 날을 골라 주세요.</p>}
-        {defaultTime !== undefined && (
-          <FormCard>
-            <TimeRow inputLabel={`${dayLabel}의 시각`} value={time} onChange={setTime} />
-          </FormCard>
+        {defaultTime === undefined ? (
+          <DateInput aria-label={dayLabel} value={day} max={today} onChange={event => setDay(event.target.value)} />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <DayTimeFields
+              dayLabel={dayLabel}
+              timeLabel={`${dayLabel}의 시각`}
+              day={day}
+              time={time}
+              max={today}
+              onChange={next => {
+                if (next.day !== undefined) setDay(next.day);
+                if (next.time !== undefined) setTime(next.time);
+              }}
+            />
+            <KoreanTimeNote />
+          </div>
         )}
+        {isTaken && <p className="text-[0.85rem] break-keep text-thread">이미 적어 둔 날이에요. 다른 날을 골라 주세요.</p>}
         {children}
         {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         <div className="flex flex-wrap justify-end gap-1">

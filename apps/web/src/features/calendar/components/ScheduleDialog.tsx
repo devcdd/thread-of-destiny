@@ -18,6 +18,7 @@ import {
   parseScheduleDraft,
   scheduleDraftKey,
   stoppedToday,
+  toScheduleInput,
   weekdaysWith,
   whenProblemOf,
   withPendingPlace,
@@ -34,9 +35,9 @@ import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlac
 import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
-import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, SelectRow, TimeInput } from "@/shared/ui/form";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, KoreanTimeNote, SelectRow } from "@/shared/ui/form";
 import { Toggle } from "@/shared/ui/Toggle";
-import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y, TimeInput } from "@/shared/ui/ui";
 import { ScheduleMergeDialog } from "./ScheduleMergeDialog";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -117,22 +118,6 @@ const remindLabel = (s: Pick<ISchedule, "startTime" | "remindMinutes">) => {
   }
   return `${TIMED_REMIND_OPTIONS.find(o => o.minutes === s.remindMinutes)?.label ?? `${s.remindMinutes}분 전`} 알림`;
 };
-
-// 반복하는 일정은 회차의 날짜가 아니라 첫 회차의 날짜로 고친다.
-export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
-  title: s.title,
-  startsOn: s.repeat?.startsOn ?? s.startsOn,
-  endsOn: s.repeat?.endsOn ?? s.endsOn,
-  startTime: s.startTime ?? "",
-  endTime: s.endTime ?? "",
-  places: s.places ?? [],
-  memo: s.memo,
-  together: s.together,
-  ownerId: s.authorId,
-  remindMinutes: s.remindMinutes,
-  repeat: s.repeat ? { unit: s.repeat.unit, weekdays: s.repeat.weekdays, until: s.repeat.until } : null,
-  playId: s.playId ?? "",
-});
 
 const startOf = (s: Pick<IScheduleInput, "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime}`;
 
@@ -476,6 +461,7 @@ export const ScheduleForm = ({
             />
             {!isAllDay && (
               <TimeInput
+                isPill
                 value={form.startTime}
                 required
                 aria-label="시작 시각"
@@ -498,6 +484,7 @@ export const ScheduleForm = ({
             />
             {!isAllDay && (
               <TimeInput
+                isPill
                 value={form.endTime}
                 aria-label="끝나는 시각"
                 onChange={event => {
@@ -508,7 +495,7 @@ export const ScheduleForm = ({
             )}
           </FormRow>
         </FormCard>
-        {!isAllDay && isAwayFromKorea() && <p className="text-[0.8rem] break-keep text-muted">시각은 한국 시간으로 적어 주세요.</p>}
+        {!isAllDay && <KoreanTimeNote />}
         {whenProblem && (
           <p role="alert" className="text-[0.8rem] break-keep text-thread">
             {whenProblem}
@@ -601,6 +588,7 @@ export const ScheduleForm = ({
                 />
                 <FormRow label="시각">
                   <TimeInput
+                    isPill
                     value={allDayRemind.clock}
                     required
                     aria-label="알림 시각"

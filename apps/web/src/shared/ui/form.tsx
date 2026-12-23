@@ -1,8 +1,7 @@
-import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from "react";
-import { focusNextOnEnter } from "@/shared/lib/keyboard";
+import { useEffect, useRef, type ReactNode } from "react";
 import { isAwayFromKorea } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
-import { Button, ChevronIcon, cx, PICKER_PILL } from "./ui";
+import { Button, ChevronIcon, DateInput, PlusLabel, TimeInput } from "./ui";
 
 /** 글을 적는 칸. 높이는 쓰는 쪽에서 정한다 */
 export const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -64,30 +63,87 @@ export const SelectRow = <T extends string>({
   </div>
 );
 
-/** FormRow 오른쪽에 놓는 시각 칸 */
-export const TimeInput = (props: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className">) => (
-  // PC에서 시각을 적고 Enter를 누르면 나머지 칸을 채우기 전에 등록되지 않게 한다.
-  <input type="time" onKeyDown={focusNextOnEnter} className={cx("block w-[5.75rem] min-w-0 appearance-none rounded-xl text-ink", PICKER_PILL)} {...props} />
+/** 시각을 적는 칸 아래에 두는 안내. 한국에 있으면 그리지 않는다 */
+export const KoreanTimeNote = () => isAwayFromKorea() && <p className="text-[0.8rem] break-keep text-muted">시각은 한국 시간으로 적어 주세요.</p>;
+
+/**
+ * 날짜와 시각을 한 줄에 나란히 적는 칸. 시각은 안 적어도 된다. 둘이 줄을 꽉 채워서 위아래 칸과 끝이 맞고, 글자를 키워 좁아지면 시각이 다음 줄로 내려간다.
+ * PC 브라우저의 달력과 시계 아이콘은 숨긴 채 칸 전체로 넓혀 어디를 눌러도 고르는 창이 뜨게 한다
+ */
+export const DayTimeFields = ({
+  dayLabel,
+  timeLabel,
+  day,
+  time,
+  min,
+  max,
+  onChange,
+}: {
+  /** dayLabel과 timeLabel은 스크린 리더가 읽는 칸 이름이다 */
+  dayLabel: string;
+  timeLabel: string;
+  day: string;
+  time: string;
+  min?: string;
+  max?: string;
+  onChange: (next: { day?: string; time?: string }) => void;
+}) => (
+  <div className="flex min-w-0 flex-1 flex-wrap gap-1.5 [&_input::-webkit-calendar-picker-indicator]:absolute [&_input::-webkit-calendar-picker-indicator]:inset-0 [&_input::-webkit-calendar-picker-indicator]:size-full [&_input::-webkit-calendar-picker-indicator]:cursor-pointer [&_input::-webkit-calendar-picker-indicator]:opacity-0">
+    <DateInput value={day} min={min} max={max} aria-label={dayLabel} className="flex-[1.2_1_7.25rem]" onChange={event => onChange({ day: event.target.value })} />
+    <TimeInput isOptional value={time} aria-label={timeLabel} className="flex-[1_1_5.75rem]" onChange={event => onChange({ time: event.target.value })} />
+  </div>
 );
 
-/** 안 적어도 되는 시각 한 줄. inputLabel은 스크린 리더가 읽는 칸 이름이다 */
-export const TimeRow = ({ inputLabel, value, onChange }: { inputLabel: string; value: string; onChange: (time: string) => void }) => (
-  <FormRow label="시각" note={isAwayFromKorea() ? "한국 시간으로 적어 주세요" : "안 적어도 돼요"}>
-    <TimeInput value={value} aria-label={inputLabel} onChange={event => onChange(event.target.value)} />
-  </FormRow>
+/** 비어 있는 칸 자리에 두는 점선 버튼. 누르면 그 칸을 펼치거나 값을 고르게 한다 */
+export const AddBox = ({
+  label,
+  workingLabel,
+  autoFocus,
+  onClick,
+}: {
+  label: string;
+  /** 있으면 버튼을 막고 label 대신 보인다 */
+  workingLabel?: string;
+  /** 펼친 칸을 접어 이 버튼이 다시 나올 때 초점을 이어받으려면 켠다 */
+  autoFocus?: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    autoFocus={autoFocus}
+    disabled={workingLabel !== undefined}
+    onClick={() => {
+      haptic("selection");
+      onClick();
+    }}
+    className="flex h-12 w-full min-w-0 items-center justify-center rounded-xl border border-dashed border-line px-2 text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+  >
+    {workingLabel ?? <PlusLabel>{label}</PlusLabel>}
+  </button>
+);
+
+/** 안 적어도 되는 칸을 모아 두는 자리. 접혀 있는 AddBox는 둘씩 나란히 놓고, 펼친 칸은 한 줄을 다 쓴다 */
+export const AddBoxes = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap gap-1.5 [&>button]:min-w-fit [&>button]:flex-[1_1_40%] [&>div]:min-w-0 [&>div]:basis-full [&>div:not(:first-child)]:mt-1 [&>div:not(:last-child)]:mb-1">{children}</div>
 );
 
 /** 이름을 위에 두고 그 아래에 칸을 펼친다. onRemove를 주면 값을 비우고 접는 빼기 버튼이 나온다 */
 export const FormField = ({
   label,
   hint,
+  note,
+  action,
   takesFocus = false,
   onRemove,
   children,
 }: {
   label: string;
   hint?: string;
-  /** AddFieldChips에서 눌러 펼친 칸이면 켠다. 누른 버튼이 사라지면서 초점을 잃지 않게 이 칸으로 옮긴다 */
+  /** 칸 아래에 작게 쓰는 안내 */
+  note?: ReactNode;
+  /** 이름 줄 오른쪽에 두는 버튼. size="sm" variant="ghost"로 준다 */
+  action?: ReactNode;
+  /** AddFieldChips나 AddBox를 눌러 펼친 칸이면 켠다. 누른 버튼이 사라지면서 초점을 잃지 않게 이 칸으로 옮긴다 */
   takesFocus?: boolean;
   onRemove?: () => void;
   children: ReactNode;
@@ -102,13 +158,17 @@ export const FormField = ({
         <span aria-hidden className="text-[0.9rem] font-bold">
           {label} {hint && <span className="font-normal text-muted">{hint}</span>}
         </span>
-        {onRemove && (
-          <Button size="sm" variant="ghost" aria-label={`${label} 빼기`} onClick={onRemove} className="-my-1.5 -mr-2.5">
-            빼기
-          </Button>
-        )}
+        <span className="-my-1.5 -mr-2.5 flex shrink-0">
+          {action}
+          {onRemove && (
+            <Button size="sm" variant="ghost" aria-label={`${label} 빼기`} onClick={onRemove}>
+              빼기
+            </Button>
+          )}
+        </span>
       </div>
       {children}
+      {note && <p className="text-[0.8rem] break-keep text-muted">{note}</p>}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ALL_DAY_REMIND_DEFAULT } from "@/features/calendar/scheduleForm";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 import {
   arrangePlays,
@@ -7,10 +8,13 @@ import {
   countSeen,
   countThisYear,
   defaultSeenOf,
+  editableWatchOf,
+  editorSchedulesOf,
   filterPlays,
   isEditedInPlay,
   filterPlaysBySeen,
   lastNewPlaySeen,
+  movedWatchOf,
   nextScheduleOf,
   rememberNewPlaySeen,
   numberPlays,
@@ -78,6 +82,26 @@ describe("놀도감에 이은 일정", () => {
     expect(shownSchedulesOf({ schedules: [schedule("첫 관람", "2026-12-01"), past] }, today).map(each => each.id)).toEqual(["지난 관람"]);
   });
 
+  it("다가오는 하루짜리 일정이 하나뿐일 때만 보러 갈 날 칸에서 바로 고친다", () => {
+    const editable = (...schedules: IPlaySchedule[]) => editableWatchOf({ schedules }, today)?.id;
+    expect(editable(past, soon)).toBe("이브 관람");
+    expect(editable(soon, later)).toBeUndefined();
+    expect(editable(weekly)).toBeUndefined();
+    expect(editable(schedule("영화제", "2026-12-24", { endsOn: "2026-12-26" }))).toBeUndefined();
+    expect(editable(schedule("오늘 본 것", today, { fromSeen: true }))).toBeUndefined();
+  });
+
+  it("본 것은 본 날의 일정을, 볼 것은 보러 갈 일정을 날짜 칸에 보이고 나머지를 따로 보인다", () => {
+    const seen = schedule("본 날", "2026-12-20", { fromSeen: true });
+    const shown = (isSeen: boolean, schedules: IPlaySchedule[]) => {
+      const { main, others } = editorSchedulesOf({ seenOn: "2026-12-20", schedules }, isSeen, today);
+      return [main?.id, others.map(each => each.id)];
+    };
+    expect(shown(true, [seen, soon])).toEqual(["본 날", ["이브 관람"]]);
+    expect(shown(false, [seen, soon])).toEqual(["이브 관람", []]);
+    expect(shown(false, [seen])).toEqual([undefined, []]);
+  });
+
   it("본 날의 일정과 수정 창에 보이는 일정만 놀도감에서 고친다", () => {
     const seen = { ...schedule("본 날", "2026-12-01"), fromSeen: true };
     const play = { schedules: [seen, past, soon] };
@@ -87,6 +111,35 @@ describe("놀도감에 이은 일정", () => {
   it("본 날과 시각은 가장 최근에 지난 일정으로 채우고, 없으면 오늘로 채운다", () => {
     expect(defaultSeenOf({ schedules: [{ ...past, startTime: "19:30" }, soon] }, today)).toEqual({ day: "2026-12-20", time: "19:30" });
     expect(defaultSeenOf({ schedules: [weekly, soon] }, today)).toEqual({ day: today, time: "" });
+  });
+});
+
+describe("movedWatchOf", () => {
+  const cinema = { label: "씨네큐브 광화문", address: "서울 종로구", lat: 37.57, lng: 126.97 };
+  const theater = { label: "샤롯데씨어터", address: "서울 송파구", lat: 37.51, lng: 127.09 };
+  // 알림 기본값이 지금 시각에 따라 달라지지 않게 먼 날을 쓴다.
+  const before = { title: "호프", place: cinema, day: "2099-12-25", time: "19:00" };
+  const linked = { ...watchScheduleOf({ id: "p", title: "호프", place: cinema }, before.day, before.time), endTime: "21:00", remindMinutes: 60 };
+
+  it("날과 시각을 옮겨도 일정의 길이는 그대로다", () => {
+    expect(movedWatchOf(linked, before, { ...before, day: "2099-12-26", time: "20:30" })).toEqual({ ...linked, startsOn: "2099-12-26", endsOn: "2099-12-26", startTime: "20:30", endTime: "22:30" });
+  });
+
+  it("제목과 장소는 작품과 같던 일정만 따라가고, 캘린더에서 따로 고친 것은 그대로 둔다", () => {
+    const after = { ...before, title: "호프 재개봉", place: theater };
+    expect(movedWatchOf(linked, before, after)).toEqual({ ...linked, title: "호프 재개봉", places: [theater] });
+    expect(movedWatchOf({ ...linked, title: "영화 보고 저녁", places: [cinema, theater] }, before, after)).toBeUndefined();
+  });
+
+  it("종일과 시간 일정을 오가면 끝나는 시각을 비우고, 켜 둔 알림만 새 기본값으로 바꾼다", () => {
+    const allDay = { ...linked, startTime: "", endTime: "", remindMinutes: ALL_DAY_REMIND_DEFAULT };
+    expect(movedWatchOf(linked, before, { ...before, time: "" })).toEqual(allDay);
+    expect(movedWatchOf(allDay, { ...before, time: "" }, before)).toEqual({ ...linked, endTime: "" });
+    expect(movedWatchOf({ ...allDay, remindMinutes: null }, { ...before, time: "" }, before)?.remindMinutes).toBeNull();
+  });
+
+  it("창에서 바꾼 것이 없으면 일정이 작품과 달라도 고치지 않는다", () => {
+    expect(movedWatchOf({ ...linked, title: "영화 보고 저녁" }, before, before)).toBeUndefined();
   });
 });
 
@@ -162,7 +215,7 @@ describe("놀도감", () => {
     expect(searchPlays(items, " ")).toHaveLength(5);
   });
 
-  it("새 항목은 처음에 봤어요를 켜고, 그 뒤로는 마지막으로 추가한 값을 따른다", () => {
+  it("새 항목은 처음에 본 것으로 열고, 그 뒤로는 마지막으로 추가한 값을 따른다", () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
     try {

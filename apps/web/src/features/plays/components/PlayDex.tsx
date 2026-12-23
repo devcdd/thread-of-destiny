@@ -7,7 +7,10 @@ import {
   countPlays,
   countSeen,
   defaultSeenOf,
+  editableWatchOf,
+  editorSchedulesOf,
   filterPlays,
+  movedWatchOf,
   nextScheduleOf,
   numberPlays,
   PLAY_CATEGORIES,
@@ -18,7 +21,6 @@ import {
   lastNewPlaySeen,
   rememberNewPlaySeen,
   searchPlays,
-  shownSchedulesOf,
   watchScheduleOf,
   type INumberedPlay,
   type TPlaySeenFilter,
@@ -36,11 +38,14 @@ import {
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
 import { navigate } from "@/app/router";
 import { useSaveScheduleMutation } from "@/features/calendar/mutations";
+import { useFindSchedule } from "@/features/calendar/queries";
+import { toScheduleInput } from "@/features/calendar/scheduleForm";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
-import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
+import { PlaceField } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
-import { formatClock, isAwayFromKorea } from "@/shared/lib/dates";
+import { formatClock } from "@/shared/lib/dates";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
+import { useDiscardConfirm } from "@/shared/hooks/useDiscardConfirm";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
@@ -59,13 +64,13 @@ import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
-import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, TimeInput, TimeRow } from "@/shared/ui/form";
+import { AddBox, AddBoxes, DayTimeFields, FIELD, FORM_STACK, FormField, KoreanTimeNote } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
-import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { Button, cx, Modal, PersonDots, Segmented, TAP_AREA } from "@/shared/ui/ui";
 import { DexSummary } from "@/shared/ui/DexSummary";
 import { onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
@@ -474,6 +479,7 @@ export const PlayEditor = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const [initial] = useState(() => {
     const seen = item?.seenOn ? { day: item.seenOn, time: item.seenTime ?? "" } : defaultSeenOf(item ?? {}, today);
+    const watching = editableWatchOf(item ?? {}, today);
     return {
       category: item?.category ?? ("movie" as const),
       title: item?.title ?? "",
@@ -482,6 +488,8 @@ export const PlayEditor = ({
       seenOn: seen.day,
       seenTime: seen.time,
       place: item ? (item.place ?? null) : (initialPlace ?? null),
+      watching,
+      watch: watching && { day: watching.startsOn, time: watching.startTime ?? "" },
     };
   });
   const [category, setCategory] = useState<TPlayCategory>(initial.category);
@@ -490,11 +498,10 @@ export const PlayEditor = ({
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
   const [place, setPlace] = useState<IPlace | null>(initial.place);
-  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   const pendingPlace = usePendingPlace();
-  const [touchedField, setTouchedField] = useState<"memo" | "place" | "watch">();
-  // 새로 추가할 때만 쓰는 보러 갈 날과 시각. undefined면 칸을 접어 둔 것이다.
-  const [watch, setWatch] = useState<{ day: string; time: string }>();
+  // 보러 갈 날과 시각. undefined면 칸을 접어 둔 것이다. 이미 이은 일정이면 그 일정의 날로 채워서 여기서 바로 고친다.
+  const [watch, setWatch] = useState(initial.watch);
+  const [isWatchTouched, setIsWatchTouched] = useState(false);
   const showOnMapMutation = useShowPlayOnMapMutation();
   const [status, setStatus] = useState<"wish" | "seen">(initial.status);
   const [seenOn, setSeenOn] = useState(initial.seenOn);
@@ -512,6 +519,7 @@ export const PlayEditor = ({
   const baseUpdatedAtRef = useRef(item?.updatedAt);
   const saveMutation = useSavePlayMutation();
   const scheduleMutation = useSaveScheduleMutation();
+  const findSchedule = useFindSchedule();
   const uploadPosterMutation = useUploadPlayPosterMutation();
   const deletePosterMutation = useDeletePlayPosterMutation();
   const tmdbPosterMutation = usePutPlayTMDBPosterMutation();
@@ -537,6 +545,7 @@ export const PlayEditor = ({
   const isSeen = status === "seen";
   const checkedBy = item?.seenOn ? checkedLabel({ by: item.seenBy, at: item.seenAt }, me) : undefined;
   const canSave = cleanPlayTitle(title) !== "" && (isSeen ? seenOn !== "" : watch?.day !== "") && !isBusy && !isConverting;
+  const isWatchDirty = watch?.day !== initial.watch?.day || watch?.time !== initial.watch?.time;
   const isDirty =
     category !== initial.category ||
     title !== initial.title ||
@@ -545,11 +554,12 @@ export const PlayEditor = ({
     seenOn !== initial.seenOn ||
     seenTime !== initial.seenTime ||
     place !== initial.place ||
-    watch !== undefined ||
+    isWatchDirty ||
     pendingPlace.isWritten ||
     picked !== undefined ||
     tmdbPoster !== undefined ||
     isPosterRemoved;
+  const [askDiscard, discardDialog] = useDiscardConfirm(isDirty);
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -567,6 +577,20 @@ export const PlayEditor = ({
     } finally {
       setIsConverting(false);
     }
+  };
+
+  const saveWatch = async (saved: IPlayItem) => {
+    if (!watch || isSeen) return;
+    const { watching } = initial;
+    // 그사이 상대가 일정을 고쳤을 수 있어서 지금 일정을 다시 받아, 이 창에서 바꾼 것만 옮긴다.
+    const current = watching && (await findSchedule(watching.id));
+    if (current) {
+      const input = movedWatchOf(toScheduleInput(current), { ...initial, day: watching.startsOn, time: watching.startTime ?? "" }, { title: saved.title, place: saved.place, ...watch });
+      if (input) await scheduleMutation.mutateAsync({ id: current.id, input, baseUpdatedAt: current.updatedAt });
+      return;
+    }
+    // 상대가 지운 일정은 날을 새로 고쳤을 때만 다시 만든다.
+    if (!watching || isWatchDirty) await scheduleMutation.mutateAsync({ input: watchScheduleOf(saved, watch.day, watch.time) });
   };
 
   const save = async () => {
@@ -589,15 +613,14 @@ export const PlayEditor = ({
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
       // 일정은 맨 뒤에 만든다. 앞에서 실패해 다시 저장해도 같은 일정이 두 번 생기지 않는다.
-      if (watch && !isSeen) {
-        try {
-          await scheduleMutation.mutateAsync({ input: watchScheduleOf(saved, watch.day, watch.time) });
-        } catch (reason) {
-          throw new Error(`기록은 저장했는데 일정을 등록하지 못했어요. ${errorText(reason)}`);
-        }
+      try {
+        await saveWatch(saved);
+      } catch (reason) {
+        throw new Error(`기록은 저장했는데 일정을 ${initial.watching ? "수정하지" : "등록하지"} 못했어요. ${errorText(reason)}`);
       }
       if (!item) rememberNewPlaySeen(isSeen);
-      toast(item ? "수정했어요" : isSeen || watch ? "놀도감과 캘린더에 추가했어요" : "놀도감에 추가했어요");
+      const addsWatch = watch !== undefined && !isSeen && !initial.watching;
+      toast(item ? (addsWatch ? "수정하고 캘린더에도 등록했어요" : "수정했어요") : isSeen || addsWatch ? "놀도감과 캘린더에 추가했어요" : "놀도감에 추가했어요");
       onSaved?.(saved);
       onClose();
     } catch (reason) {
@@ -623,29 +646,17 @@ export const PlayEditor = ({
     onClose();
   };
 
-  const placeLabel = isSeen ? "본 곳" : "보러 갈 곳";
-  const foldedFields = [
-    ...(isMemoOpen ? [] : [{ id: "memo" as const, label: "한 줄 메모" }]),
-    ...(place || isSearchingPlace ? [] : [{ id: "place" as const, label: placeLabel }]),
-    ...(!item && !isSeen && !watch ? [{ id: "watch" as const, label: "보러 갈 날" }] : []),
-    ...(item && !isSeen ? [{ id: "schedule" as const, label: "보러 갈 일정" }] : []),
-  ];
-  const openField = (id: (typeof foldedFields)[number]["id"]) => {
-    if (id === "schedule") {
-      // 새 일정 화면으로 넘어가면 이 창이 닫혀서, 고치던 것이 있으면 먼저 저장하게 한다.
-      if (isDirty) {
-        toast("수정하던 내용을 먼저 저장해 주세요", "warning");
-        return;
-      }
+  const { main: mainSchedule, others: otherSchedules } = editorSchedulesOf(item ?? { seenOn: null }, isSeen, today);
+  const openSchedule = (schedule: IPlaySchedule) =>
+    askDiscard(() => {
       onClose();
-      navigate(`/calendar/new?play=${item?.id}`);
-      return;
-    }
-    setTouchedField(id);
-    if (id === "memo") setIsMemoOpen(true);
-    else if (id === "watch") setWatch({ day: today, time: "" });
-    else setIsSearchingPlace(true);
-  };
+      onShowSchedule(schedule);
+    });
+  const showScheduleButton = mainSchedule && (
+    <Button size="sm" variant="ghost" onClick={() => openSchedule(mainSchedule)}>
+      일정 보기
+    </Button>
+  );
 
   const posterField = (
     <>
@@ -669,23 +680,7 @@ export const PlayEditor = ({
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={isConverting}
-          onClick={() => fileRef.current?.click()}
-          className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-        >
-          {isConverting ? (
-            "포스터 바꾸는 중"
-          ) : (
-            <>
-              <span aria-hidden className="text-[1.2rem] leading-none">
-                +
-              </span>
-              포스터 한 장
-            </>
-          )}
-        </button>
+        <AddBox label="포스터 한 장" workingLabel={isConverting ? "포스터 바꾸는 중" : undefined} onClick={() => fileRef.current?.click()} />
       )}
       <input
         ref={fileRef}
@@ -749,76 +744,81 @@ export const PlayEditor = ({
         {isMovieSearchOn && movieKind && movieQuery && (
           <MovieResults query={movieQuery} kind={movieKind} label={movieLabel} onPick={pickMovie} onClose={() => setMovieQuery(undefined)} />
         )}
-        <label className={cx("flex items-center gap-2 self-start text-[0.9rem]", TAP_AREA_ROW)}>
-          <input
-            type="checkbox"
-            checked={isSeen}
-            onChange={event => {
-              haptic("selection");
-              setStatus(event.target.checked ? "seen" : "wish");
-            }}
-            className="size-4 accent-ink"
-          />
-          봤어요
-        </label>
+        <Segmented
+          isWide
+          label="봤는지"
+          options={[
+            { id: "wish", label: "볼 것" },
+            { id: "seen", label: "본 것" },
+          ]}
+          value={status}
+          onChange={next => {
+            haptic("selection");
+            setStatus(next);
+          }}
+        />
         {isSeen && (
-          <FormCard>
-            <FormRow label="같이 본 날" note={item?.seenOn ? checkedBy : "캘린더에도 등록해요"}>
-              <DateInput isPill value={seenOn} max={today} aria-label="같이 본 날" onChange={event => setSeenOn(event.target.value)} />
-            </FormRow>
-            <TimeRow inputLabel="같이 본 시각" value={seenTime} onChange={setSeenTime} />
-          </FormCard>
-        )}
-        {watch && !isSeen && (
-          <FormField label="보러 갈 날" takesFocus={touchedField === "watch"} onRemove={() => setWatch(undefined)}>
-            <FormCard>
-              <FormRow label="날짜">
-                <DateInput isPill value={watch.day} min={today} required aria-label="보러 갈 날" onChange={event => setWatch({ ...watch, day: event.target.value })} />
-              </FormRow>
-              <FormRow label="시각">
-                <TimeInput value={watch.time} aria-label="보러 갈 시각" onChange={event => setWatch({ ...watch, time: event.target.value })} />
-              </FormRow>
-            </FormCard>
-            <p className="text-[0.8rem] break-keep text-muted">
-              캘린더에 함께하는 일정으로 등록해요. 시각을 비우면 종일 일정이에요.{watch.time !== "" && isAwayFromKorea() && " 시각은 한국 시간으로 적어 주세요."}
-            </p>
+          <FormField label="같이 본 날" note={item?.seenOn ? checkedBy : "캘린더에도 등록해요."} action={showScheduleButton}>
+            <DayTimeFields
+              dayLabel="같이 본 날"
+              timeLabel="같이 본 시각"
+              day={seenOn}
+              time={seenTime}
+              max={today}
+              onChange={next => {
+                if (next.day !== undefined) setSeenOn(next.day);
+                if (next.time !== undefined) setSeenTime(next.time);
+              }}
+            />
+            <KoreanTimeNote />
           </FormField>
         )}
-        {item && shownSchedulesOf(item, today).length > 0 && (
+        {otherSchedules.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            {shownSchedulesOf(item, today).map(schedule => (
+            {otherSchedules.map(schedule => (
               <LinkedNote
                 key={schedule.id}
                 icon={<ScheduleDoodleIcon className="size-[1.15rem]" />}
                 kind={schedule.repeats ? "반복 일정" : [formatEatenDay(schedule.startsOn, today), schedule.startTime && formatClock(schedule.startTime)].filter(Boolean).join(" ")}
                 name={schedule.title}
-                onOpen={() => {
-                  onClose();
-                  onShowSchedule(schedule);
-                }}
+                onOpen={() => openSchedule(schedule)}
               />
             ))}
           </div>
         )}
-        {!isPosterFirst && posterField}
-        {isMemoOpen && (
-          <FormField label="한 줄 메모">
-            <input
-              autoFocus={touchedField === "memo"}
-              value={memo}
-              maxLength={MEMO_MAX}
-              enterKeyHint="next"
-              aria-label="한 줄 메모"
-              placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
-              onChange={event => setMemo(event.target.value)}
-              onKeyDown={focusNextOnEnter}
-              className={cx(FIELD, "h-12")}
-            />
-          </FormField>
-        )}
-        {place ? (
+        <AddBoxes>
+          {!isSeen &&
+            (watch ? (
+              <FormField
+                label="보러 갈 날"
+                note={initial.watching ? `캘린더의 “${initial.watching.title}” 일정도 같이 바뀌어요.` : "캘린더에 함께하는 일정으로 등록해요."}
+                action={showScheduleButton}
+                takesFocus={isWatchTouched}
+                // 이미 등록한 일정은 여기서 지우지 않고 일정 창에서 지운다.
+                onRemove={initial.watching ? undefined : () => setWatch(undefined)}
+              >
+                <DayTimeFields
+                  dayLabel="보러 갈 날"
+                  timeLabel="보러 갈 시각"
+                  day={watch.day}
+                  time={watch.time}
+                  min={today}
+                  onChange={next => setWatch({ ...watch, ...next })}
+                />
+                <KoreanTimeNote />
+              </FormField>
+            ) : (
+              <AddBox
+                label="보러 갈 날"
+                autoFocus={isWatchTouched}
+                onClick={() => {
+                  setIsWatchTouched(true);
+                  setWatch({ day: today, time: "" });
+                }}
+              />
+            ))}
           <PlaceField
-            label={placeLabel}
+            label={isSeen ? "본 곳" : "보러 갈 곳"}
             place={place}
             replant={
               item?.mapHidden && place === initial.place && !showOnMapMutation.isSuccess
@@ -835,36 +835,37 @@ export const PlayEditor = ({
             // 저장한 장소만 지도에 있어서, 고치는 중인 장소는 저장해야 지도에서 볼 수 있다.
             onShowOnMap={
               item && place === initial.place
-                ? () => {
-                    // 놀도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
-                    onClose();
-                    onShowPlace(item);
-                  }
+                ? () =>
+                    askDiscard(() => {
+                      // 놀도감 화면은 지도 밑에 살아 있어서, 이 창을 열어 둔 채 가면 앱이 팝업이 떠 있다고 보고 지도 손짓을 막는다.
+                      onClose();
+                      onShowPlace(item);
+                    })
                 : undefined
             }
             pending={pendingPlace.field}
-            pendingNote="안 고르면 원래 장소로 둬요."
+            pendingNote={place ? "안 고르면 원래 장소로 둬요." : `안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
             onChange={setPlace}
           />
-        ) : (
-          isSearchingPlace && (
-            <FormField label={placeLabel}>
-              <PlaceFieldSearch
-                initialQuery=""
-                onPick={next => {
-                  haptic("soft");
-                  setPlace(next);
-                  setIsSearchingPlace(false);
-                }}
-                onWrite={undefined}
-                onCancel={() => setIsSearchingPlace(false)}
-                pending={pendingPlace.field}
-                pendingNote={`안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
+          {!isPosterFirst && posterField}
+          {isMemoOpen ? (
+            <FormField label="한 줄 메모">
+              <input
+                autoFocus={initial.memo === ""}
+                value={memo}
+                maxLength={MEMO_MAX}
+                enterKeyHint="next"
+                aria-label="한 줄 메모"
+                placeholder="예: 쿠키 영상 두 개 다 보고 나옴"
+                onChange={event => setMemo(event.target.value)}
+                onKeyDown={focusNextOnEnter}
+                className={cx(FIELD, "h-12")}
               />
             </FormField>
-          )
-        )}
-        <AddFieldChips fields={foldedFields} focusId={touchedField} onAdd={openField} />
+          ) : (
+            <AddBox label="한 줄 메모" onClick={() => setIsMemoOpen(true)} />
+          )}
+        </AddBoxes>
         {isChangedByOther ? <ChangedNote what="이 기록을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         <div className="flex items-center justify-end gap-1">
           {item && (
@@ -887,6 +888,7 @@ export const PlayEditor = ({
           onClose={() => setIsConfirming(false)}
         />
       )}
+      {discardDialog}
     </Modal>
   );
 };

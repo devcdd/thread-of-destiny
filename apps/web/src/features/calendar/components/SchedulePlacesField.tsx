@@ -5,11 +5,9 @@ import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { haptic } from "@/shared/lib/haptics";
 import { FormField } from "@/shared/ui/form";
 import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
-import { PLACES_MAX, writtenPlace } from "@/features/calendar/scheduleForm";
+import { isSameSpot, PLACES_MAX, writtenPlace } from "@/features/calendar/scheduleForm";
 
 const isPicked = (place: ISchedulePlace): place is ISchedulePlace & { lat: number; lng: number } => place.lat !== null && place.lng !== null;
-
-const isSameSpot = (a: ISchedulePlace, b: ISchedulePlace) => a.label === b.label && a.lat === b.lat && a.lng === b.lng;
 
 /**
  * 일정의 장소 칸. 하루에 여러 곳을 들르는 일정이라 장소를 적은 순서대로 여러 개 둔다.

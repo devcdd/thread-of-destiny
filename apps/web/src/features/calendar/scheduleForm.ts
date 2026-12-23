@@ -5,6 +5,22 @@ import type { ISchedule, ISchedulePlace, IScheduleInput } from "./api";
 export const PLACES_MAX = 10;
 export const PLACE_LABEL_MAX = 100;
 
+/** 서버에서 받은 일정을 폼에서 고칠 값으로 바꾼다. 반복하는 일정은 회차의 날짜가 아니라 첫 회차의 날짜로 고친다 */
+export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
+  title: s.title,
+  startsOn: s.repeat?.startsOn ?? s.startsOn,
+  endsOn: s.repeat?.endsOn ?? s.endsOn,
+  startTime: s.startTime ?? "",
+  endTime: s.endTime ?? "",
+  places: s.places ?? [],
+  memo: s.memo,
+  together: s.together,
+  ownerId: s.authorId,
+  remindMinutes: s.remindMinutes,
+  repeat: s.repeat ? { unit: s.repeat.unit, weekdays: s.repeat.weekdays, until: s.repeat.until } : null,
+  playId: s.playId ?? "",
+});
+
 const DAY_MINUTES = 24 * 60;
 const minutesOf = (clock: string) => {
   const [h = 0, m = 0] = clock.split(":").map(Number);
@@ -117,6 +133,8 @@ export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" |
   if (minutesOf(form.endTime) <= minutesOf(form.startTime)) return "끝나는 시각이 시작하는 시각보다 늦어야 해요. 밤을 넘기면 끝나는 날을 다음 날로 바꿔 주세요.";
   return undefined;
 };
+
+export const isSameSpot = (a: ISchedulePlace, b: ISchedulePlace) => a.label === b.label && a.lat === b.lat && a.lng === b.lng;
 
 /** 찾지 못해 글로만 적은 장소 */
 export const writtenPlace = (text: string): ISchedulePlace => ({ label: text.trim().slice(0, PLACE_LABEL_MAX), address: "", lat: null, lng: null });
