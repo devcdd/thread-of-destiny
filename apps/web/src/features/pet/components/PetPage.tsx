@@ -32,7 +32,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { storage } from "@/shared/lib/storage";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter, withGender } from "./Character";
-import { gainOf, WANTS_CARE } from "@/features/pet/careRules";
+import { gainOf, isAllFilled, WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -446,10 +446,10 @@ const PetGame = ({
   const elapsed = Math.max(0, Math.floor((now - loadedAt) / 1000));
   const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - elapsed);
 
-  const say = (line: string) => {
+  const say = (line: string, ms = 1800) => {
     setBusyLine(line);
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setBusyLine(undefined), 1800);
+    timerRef.current = setTimeout(() => setBusyLine(undefined), ms);
   };
 
   const react = (info: IActionInfo) => {
@@ -505,6 +505,15 @@ const PetGame = ({
       else toast(error instanceof Error ? error.message : "돌보지 못했어요", "error");
     }
   };
+
+  const isFilled = isAllFilled(pet.stats);
+  const wasFilledRef = useRef(isFilled);
+  // 돌보기 반응이 끝난 뒤에, 다 채울 때마다 한 번만 말한다.
+  useEffect(() => {
+    if (reaction || wasFilledRef.current === isFilled) return;
+    wasFilledRef.current = isFilled;
+    if (isFilled && mode === "care") say("오늘은 이만하면 충분해, 고마워!", AMBIENT_BUBBLE_MS);
+  }, [isFilled, reaction]);
 
   const pat = () => {
     if (mode === "care") void care(ACTIONS.find(info => info.action === "pat")!);

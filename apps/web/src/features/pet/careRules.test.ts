@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TPetAction } from "./api";
-import { gainOf, suggestCare, waitTextOf } from "./careRules";
+import { gainOf, isAllFilled, suggestCare, waitTextOf } from "./careRules";
 import { ACTIONS } from "./components/CarePanel";
 
 const noWait = () => 0;
@@ -18,6 +18,13 @@ describe("gainOf", () => {
     expect(gainOf("sleep", stats)).toBe(0);
     expect(gainOf("walk", stats)).toBe(10);
     expect(gainOf("pat", stats)).toBe(1);
+  });
+});
+
+describe("isAllFilled", () => {
+  it("먼저 채운 게이지가 조금 빠져도 다 채운 것으로 본다", () => {
+    expect(isAllFilled({ fullness: 97, energy: 99, happiness: 100 })).toBe(true);
+    expect(isAllFilled({ fullness: 97, energy: 99, happiness: 80 })).toBe(false);
   });
 });
 

@@ -35,6 +35,12 @@ export const waitTextOf = (seconds: number) => {
   return minutes % 60 > 0 ? `${hours}시간 ${minutes % 60}분 뒤` : `${hours}시간 뒤`;
 };
 
+// 게이지를 차례로 채우는 동안 먼저 채운 것이 조금 빠져도 다 채운 것으로 본다.
+const FILLED = 95;
+
+/** 세 게이지가 모두 차서 더 돌보지 않아도 되는지 */
+export const isAllFilled = (stats: IPet["stats"]) => GAUGES.every(({ key }) => stats[key] >= FILLED);
+
 /** 게이지가 이 값보다 낮으면 캐릭터가 배고프거나 졸리거나 심심하다고 한다 */
 export const WANTS_CARE = 60;
 
