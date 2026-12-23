@@ -85,7 +85,7 @@ export const FilterTags = <T extends string>({
           >
             {tag.icon}
             {tag.label}
-            <span className="tabular-nums opacity-70">{tag.count}</span>
+            <span className={cx("tabular-nums", isOn && "opacity-70")}>{tag.count}</span>
           </button>
         );
       })}
