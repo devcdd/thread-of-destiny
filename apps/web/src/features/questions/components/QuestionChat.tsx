@@ -8,6 +8,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { MESSAGE_MAX_LENGTH } from "@/features/questions/api";
 import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
+import { messagePartsOf } from "@/features/questions/messageParts";
 import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
@@ -148,7 +149,15 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
                         className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
                         style={fillOf(colorOf(message.authorId))}
                       >
-                        {message.body}
+                        {messagePartsOf(message.body).map((part, at) =>
+                          part.href ? (
+                            <a key={at} href={part.href} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">
+                              {part.text}
+                            </a>
+                          ) : (
+                            part.text
+                          ),
+                        )}
                       </p>
                     )}
                   </div>
