@@ -9,6 +9,7 @@ const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] =
     label: "챙기는 날 표시",
     caption: "어버이날, 빼빼로데이, 발렌타인데이처럼 챙기면 좋은 날을 보여 줘요. 100일, 주년, 생일 같은 우리 기념일은 이 설정과 상관없이 늘 보여요.",
   },
+  { key: "gifts", label: "선물 표시", caption: "주고받은 선물을 날짜 옆에 작은 그림으로 보여 주고, 날짜를 누르면 목록에도 보여 줘요." },
 ];
 
 /** 달력에 무엇을 같이 보여 줄지 고른다. 이 기기에만 저장한다 */

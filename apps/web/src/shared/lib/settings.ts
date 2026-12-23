@@ -74,18 +74,20 @@ export interface ICalendarMarks {
   holidays: boolean;
   /** 어드민이 고른 기념일과 잡절을 보여 줄지 */
   specialDays: boolean;
+  /** 주고받은 선물을 날짜 옆과 그날 목록에 보여 줄지 */
+  gifts: boolean;
 }
 
 const readCalendarMarks = (): ICalendarMarks => {
   try {
     const stored = JSON.parse(read(CALENDAR_MARKS_KEY) ?? "{}") as Partial<ICalendarMarks>;
-    return { holidays: stored.holidays !== false, specialDays: stored.specialDays === true };
+    return { holidays: stored.holidays !== false, specialDays: stored.specialDays === true, gifts: stored.gifts !== false };
   } catch {
-    return { holidays: true, specialDays: false };
+    return { holidays: true, specialDays: false, gifts: true };
   }
 };
 
-/** 캘린더에 무엇을 표시할지. 이 기기에서만 쓰는 취향이다. 처음에는 공휴일만 켠다 */
+/** 캘린더에 무엇을 표시할지. 이 기기에서만 쓰는 취향이다. 처음에는 공휴일과 선물만 켠다 */
 export const useCalendarMarks = () => {
   const [marks, setMarks] = useState(readCalendarMarks);
   useEffect(() => write(CALENDAR_MARKS_KEY, JSON.stringify(marks)), [marks]);

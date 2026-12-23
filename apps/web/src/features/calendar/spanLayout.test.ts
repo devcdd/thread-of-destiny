@@ -25,18 +25,18 @@ const week = [null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"
 describe("layoutWeek", () => {
   it("밤 11시에 시작해 다음 날 새벽에 끝나는 일정을 두 칸에 이어 놓는다", () => {
     const night = schedule("night", "2026-12-02", "2026-12-03", "23:00");
-    const { lanes } = layoutWeek(week, [night], new Set());
+    const lanes = layoutWeek(week, [night]);
     expect(lanes.get("2026-12-02")?.[0]).toMatchObject({ isHead: true, length: 2, joinsPrev: false, joinsNext: true });
     expect(lanes.get("2026-12-03")?.[0]).toMatchObject({ isHead: false, joinsPrev: true, joinsNext: false });
   });
 
   it("하루짜리 일정은 막대로 놓지 않는다", () => {
-    const { lanes } = layoutWeek(week, [schedule("one", "2026-12-02", "2026-12-02")], new Set());
+    const lanes = layoutWeek(week, [schedule("one", "2026-12-02", "2026-12-02")]);
     expect(lanes.size).toBe(0);
   });
 
   it("앞 달에서 이어지는 일정은 이 주의 첫 날짜부터 그린다", () => {
-    const { lanes } = layoutWeek(week, [schedule("trip", "2026-11-28", "2026-12-02")], new Set());
+    const lanes = layoutWeek(week, [schedule("trip", "2026-11-28", "2026-12-02")]);
     expect(lanes.get("2026-12-01")?.[0]).toMatchObject({ isHead: true, length: 2 });
   });
 
@@ -44,16 +44,9 @@ describe("layoutWeek", () => {
     const long = schedule("long", "2026-12-01", "2026-12-04");
     const overlap = schedule("overlap", "2026-12-03", "2026-12-05");
     const after = schedule("after", "2026-12-05", "2026-12-06");
-    const { lanes } = layoutWeek(week, [overlap, after, long], new Set());
+    const lanes = layoutWeek(week, [overlap, after, long]);
     expect(lanes.get("2026-12-03")?.map(slot => slot?.schedule.id)).toEqual(["long", "overlap"]);
     expect(lanes.get("2026-12-05")?.map(slot => slot?.schedule.id)).toEqual(["after", "overlap"]);
-  });
-
-  it("막대가 지나는 칸은 선물 줄 자리를 함께 두고, 이어진 막대를 따라 번진다", () => {
-    const first = schedule("first", "2026-12-01", "2026-12-02");
-    const second = schedule("second", "2026-12-02", "2026-12-04");
-    const { giftRowDays } = layoutWeek(week, [first, second], new Set(["2026-12-01"]));
-    expect([...giftRowDays].sort()).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
   });
 });
 

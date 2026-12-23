@@ -39,8 +39,8 @@ const LABEL_CLASS = "rounded-[0.3rem] px-0.5 text-[max(0.65rem,11px)] leading-[1
 // 칸이 좁아 "…"도 자리를 차지해서, 넘치는 글자는 끝을 흐리게 지운다. 라벨 배경까지 흐려지지 않게 글자를 감싼 안쪽 요소에 건다.
 const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
 
-// 달력 칸의 날짜 아래 줄에 겹쳐 넣는 선물 그림 수
-const CELL_GIFTS = 3;
+// 그날 주고받은 선물을 묶은 줄에 겹쳐 넣는 그림 수
+const BUNDLE_GIFTS = 3;
 
 // 휴대폰에서는 달력 카드의 옆 여백이 4px뿐이라 TAP_AREA만큼 넓히면 화면 밖으로 나가 가로 스크롤이 생긴다.
 const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60";
@@ -126,7 +126,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const later = useLaterSchedules(upcomingTo).data ?? [];
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
-  const gifts = monthQuery.data?.gifts ?? [];
+  const gifts = marks.gifts ? (monthQuery.data?.gifts ?? []) : [];
   const holidays = monthQuery.data?.holidays ?? [];
   const specialDays = marks.specialDays ? (monthQuery.data?.specialDays ?? []) : [];
 
@@ -319,12 +319,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         </div>
         <div className="grid grid-cols-7 gap-px">
           {monthGrid(month).flatMap((week, weekIndex) => {
-            const spans = layoutWeek(week, schedules, new Set(gifts.map(g => g.day)));
+            const lanes = layoutWeek(week, schedules);
             return week.map((day, weekday) => {
               const index = weekIndex * 7 + weekday;
               if (!day) return <span key={`blank-${index}`} />;
               const items = itemsOf(day);
-              const lanes = spans.lanes.get(day) ?? [];
               const labels: ICellLabel[] = [
                 ...items.anniversaries.map(a => ({
                   key: a.key,
@@ -347,9 +346,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
               ];
               const isSelected = day === selected;
-              // 선물 줄이 들어간 칸은 일정 이름을 한 줄 덜 넣어서 칸 높이가 다른 칸과 같게 둔다.
-              const hasGiftRow = spans.giftRowDays.has(day);
-              const cell = fillCell(lanes, labels, hasGiftRow ? CELL_ITEMS - 1 : CELL_ITEMS);
+              const cell = fillCell(lanes.get(day) ?? [], labels, CELL_ITEMS);
+              const gift = items.gifts[0];
               return (
                 <button
                   key={day}
@@ -362,7 +360,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     setTappedDay(day);
                   }}
                   className={cx(
-                    "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
+                    "relative flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
                     isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-paper",
                   )}
                 >
@@ -384,13 +382,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       {Number(day.slice(8))}
                     </span>
                   )}
-                  {hasGiftRow && items.gifts.length === 0 && <span aria-hidden className="h-[18px] shrink-0 sm:h-6" />}
-                  {items.gifts.length > 0 && (
-                    // 그날 주고받은 선물. 날짜 아래 한 줄에 작게 겹쳐 둔다.
-                    <span className="flex justify-center -space-x-1.5">
-                      {items.gifts.slice(0, CELL_GIFTS).map(gift => (
-                        <GiftArt key={gift.id} kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-[18px] sm:size-6" />
-                      ))}
+                  {/* 선물은 여럿이어도 그림 하나만 날짜 옆에 둔다. 줄을 차지하면 일정 이름이 그만큼 덜 보인다. */}
+                  {gift && (
+                    <span className="absolute top-0.5 right-0 sm:right-1">
+                      <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
                     </span>
                   )}
                   {cell.visible.map((entry, lane) =>
@@ -457,9 +452,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 onOpen={() => setDialog({ kind: "view", schedule: s })}
               />
             ))}
-            {selectedItems.gifts.map(g => (
-              <GiftRow key={g.id} gift={g} partnerName={partner?.nickname ?? "상대"} accent={g.fromMe ? colors.mine : colors.partner} />
-            ))}
+            <GiftRows key={selected} gifts={selectedItems.gifts} partnerName={partner?.nickname ?? "상대"} colors={colors} />
           </ul>
         )}
       </section>
@@ -712,13 +705,42 @@ const ScheduleRow = ({
   );
 };
 
-/** 그날 주고받은 선물. 누르면 선물 화면으로 간다 */
+const GIFT_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
+
+/** 그날 주고받은 선물. 둘 이상이면 다가오는 일정이 밀려 내려가지 않게 한 줄로 묶고, 누르면 하나씩 펼친다 */
+const GiftRows = ({ gifts, partnerName, colors }: { gifts: IGift[]; partnerName: string; colors: { mine: string; partner: string } }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const accentOf = (gift: IGift) => (gift.fromMe ? colors.mine : colors.partner);
+  const isBundle = gifts.length > 1;
+  return (
+    <>
+      {isBundle && (
+        <li>
+          <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={GIFT_ROW}>
+            <span className="flex shrink-0 -space-x-3">
+              {gifts.slice(0, BUNDLE_GIFTS).map(gift => (
+                <GiftArt key={gift.id} kind={gift.kind} still accent={accentOf(gift)} className="size-8" />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1 text-[0.9rem]">주고받은 선물 {gifts.length}개</span>
+            <span className={cx("shrink-0 text-muted", isOpen ? "-rotate-90" : "rotate-90")}>
+              <ChevronIcon direction="right" />
+            </span>
+          </button>
+        </li>
+      )}
+      {(!isBundle || isOpen) && gifts.map(gift => <GiftRow key={gift.id} gift={gift} partnerName={partnerName} accent={accentOf(gift)} />)}
+    </>
+  );
+};
+
+/** 선물 하나. 누르면 선물 화면으로 간다 */
 const GiftRow = ({ gift, partnerName, accent }: { gift: IGift; partnerName: string; accent: string }) => (
   <li>
     <button
       type="button"
       onClick={() => navigate(gift.fromMe ? "/gifts" : `/gifts/box?item=${gift.id}`)}
-      className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30"
+      className={GIFT_ROW}
     >
       <GiftArt kind={gift.kind} still accent={accent} className="size-8" />
       <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
