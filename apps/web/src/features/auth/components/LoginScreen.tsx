@@ -279,6 +279,8 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
       {providers?.email && <EmailLogin disabled={isMoving || isSigningIn} last={last} onSignedIn={onSignedIn} />}
       {notice && <p className="mt-1 text-center text-[0.9rem] text-thread">{notice}</p>}
       <p className="mt-1 text-center text-[0.8rem] break-keep text-muted">
+        만 14세 이상만 가입할 수 있어요.
+        <br />
         계속하면 <PolicyLink path="/terms" className="underline underline-offset-2" />과{" "}
         <PolicyLink path="/privacy" className="underline underline-offset-2" />에 동의하게 돼요.
       </p>
