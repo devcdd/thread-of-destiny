@@ -258,9 +258,9 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
   return groups.filter(group => group.items.length > 0);
 };
 
-/** 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기만 두고 누르면 그 종류만 편다 */
-const LinkedGroups = ({ groups }: { groups: ILinkedGroup[] }) => {
-  const [openKinds, setOpenKinds] = useState<ILinkedGroup["kind"][]>([]);
+/** 보기 창과 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기만 두고 누르면 그 종류만 편다. startsOpen이면 모두 펴고 시작한다 */
+const LinkedGroups = ({ groups, startsOpen = false }: { groups: ILinkedGroup[]; startsOpen?: boolean }) => {
+  const [openKinds, setOpenKinds] = useState<ILinkedGroup["kind"][]>(() => (startsOpen ? groups.map(({ kind }) => kind) : []));
   return (
     <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
       {groups.map(({ kind, label, Icon, items }) => {
@@ -290,7 +290,7 @@ const LinkedGroups = ({ groups }: { groups: ILinkedGroup[] }) => {
                     <button
                       type="button"
                       onClick={item.onOpen}
-                      className={cx("flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left active:bg-paper", item.isDim && "opacity-55")}
+                      className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 text-left active:bg-paper", item.isDim && "opacity-55")}
                     >
                       <span className="min-w-0 flex-1 truncate text-[0.85rem] font-bold">{item.title}</span>
                       {item.detail && <span className="shrink-0 text-[0.75rem] text-muted">{item.detail}</span>}
@@ -361,7 +361,7 @@ interface IPlaceCardProps {
   onAddFood: (place: IMapPlace) => void;
   onAddBucket: (place: IMapPlace) => void;
   onClose: () => void;
-  /** 카드의 이름 쪽을 누르면 마커를 다시 누른 것처럼 그 자리로 간다 */
+  /** 카드의 이름 쪽을 누르면 보기 창 뒤에서 마커를 다시 누른 것처럼 그 자리로 간다 */
   onFocus: () => void;
   /** 넓은 화면이면 찾아가기 알약을 두고 오른쪽 아래에 뜬다 */
   isWide?: boolean;
@@ -372,13 +372,13 @@ export const PLACE_CARD_MAX_REM = 19;
 
 /**
  * 지도의 깃발을 누르면 왼쪽 아래 찾아가기 알약 자리에 대신 뜨는 작은 카드. 넓은 화면에서는 알약을 두고 오른쪽 아래에 뜬다. 지도를 덜 가리게 깃발과 이름만 보여 준다.
- * 깃발을 누르면 색을 바로 고르고, 연필을 누르면 이름, 메모, 표시, 색과 붙은 것들을 팝업에서 고친다.
+ * 깃발을 누르면 색을 바로 고르고, 이름을 누르면 메모 전체와 붙은 것들을 보여 주고, 연필을 누르면 이름, 메모, 표시, 색과 붙은 것들을 팝업에서 고친다.
  * 음식이나 일정에만 장소를 붙인 자리는 아직 깃발이 없어서, 이름이나 메모, 표시, 색을 처음 남길 때 부모가 깃발을 꽂는다
  */
 export const PlaceCard = (props: IPlaceCardProps) => {
   const { place, color, autoColor, onColor, onClose, onFocus, isWide = false } = props;
   const memo = place.flag?.memo?.trim();
-  const [isEditing, setEditing] = useState(false);
+  const [opened, setOpened] = useState<"view" | "edit">();
   const [isColorOpen, setColorOpen] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
   const { isBusy, error, run } = useSaving();
@@ -420,16 +420,19 @@ export const PlaceCard = (props: IPlaceCardProps) => {
         </div>
         <button
           type="button"
-          aria-label={`${josa(name, "으로", "로")} 가기`}
-          onClick={onFocus}
+          aria-label={`${name} 자세히 보기`}
+          aria-haspopup="dialog"
+          onClick={() => {
+            onFocus();
+            setOpened("view");
+          }}
           className="flex min-w-0 flex-1 items-center gap-0.5 self-stretch px-1 text-left leading-tight active:opacity-60"
         >
           <span className="min-w-0">
             <span className="block truncate text-[0.9rem] font-bold">{name}</span>
-            {/* 메모는 카드 높이를 지키게 한 줄로 자른다. 다 보려면 연필을 누른다. */}
+            {/* 메모는 카드 높이를 지키게 한 줄로 자른다. 다 보려면 이름을 누른다. */}
             {memo && <span className="block truncate text-[0.7rem] text-muted">{memo.replace(/\s+/g, " ")}</span>}
           </span>
-          {/* 이름을 누르면 그 자리로 간다는 것을 작은 화살표로 알린다. */}
           <span aria-hidden className="shrink-0 text-muted [&_svg]:size-4">
             <ChevronIcon direction="right" />
           </span>
@@ -438,7 +441,7 @@ export const PlaceCard = (props: IPlaceCardProps) => {
           type="button"
           aria-label={`${name} 수정하기`}
           aria-haspopup="dialog"
-          onClick={() => setEditing(true)}
+          onClick={() => setOpened("edit")}
           className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-muted active:opacity-60", TAP_AREA_Y)}
         >
           <PencilIcon className="size-[1.15rem]" />
@@ -447,8 +450,59 @@ export const PlaceCard = (props: IPlaceCardProps) => {
           <CloseIcon />
         </button>
       </section>
-      {isEditing && <PlaceEditor {...props} onClose={() => setEditing(false)} />}
+      {opened === "view" && <PlaceView {...props} onEdit={() => setOpened("edit")} onClose={() => setOpened(undefined)} />}
+      {opened === "edit" && <PlaceEditor {...props} onClose={() => setOpened(undefined)} />}
     </>
+  );
+};
+
+/** 작은 카드의 이름을 누르면 뜨는 보기 창. 메모 전체와 표시, 누가 언제 꽂았는지, 붙은 먹도감과 일정, 버킷리스트를 보여 준다 */
+const PlaceView = ({ place, color, today, partnerName, onOpenFood, onEdit, onClose }: IPlaceCardProps & { onEdit: () => void }) => {
+  const { flag } = place;
+  const name = placeName(place);
+  const address = placeAddress(place);
+  const memo = flag?.memo?.trim();
+  const marks = shownMarksOf(place);
+  const linkedGroups = linkedGroupsOf(place, today, onOpenFood);
+  return (
+    <Modal
+      label={`${name} 보기`}
+      title={
+        <span className="flex items-center gap-2.5">
+          <PlaceBadge place={place} color={color} />
+          <span className="min-w-0">{name}</span>
+        </span>
+      }
+      onClose={onClose}
+    >
+      {address && address !== name && <p className="text-[0.85rem] break-keep text-muted select-text">{address}</p>}
+      {memo && <p className="mt-2.5 rounded-xl bg-paper px-3 py-2 text-[0.95rem] leading-snug break-keep whitespace-pre-line select-text">{memo}</p>}
+      {marks.length > 0 && (
+        <ul aria-label="깃발 표시" className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
+          {marks.map(mark => {
+            const Icon = FLAG_MARK_ICONS[mark];
+            return (
+              <li key={mark} className="flex items-center gap-1 text-[0.85rem] font-bold">
+                <Icon className="size-5" />
+                {FLAG_MARK_LABELS[mark]}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {linkedGroups.length > 0 && <LinkedGroups groups={linkedGroups} startsOpen />}
+      <div className="mt-3 flex items-center gap-2">
+        {flag?.plantedOn && (
+          <p className="min-w-0 flex-1 text-[0.8rem] break-keep text-muted">
+            {flag.mine ? "내가" : `${partnerName}님이`} {formatEatenDay(flag.plantedOn, today)}에 꽂았어요
+          </p>
+        )}
+        <Button size="sm" onClick={onEdit} className="ml-auto">
+          <PencilIcon className="size-[1.05rem]" />
+          수정하기
+        </Button>
+      </div>
+    </Modal>
   );
 };
 

@@ -79,6 +79,8 @@ export interface IMapFlag {
   lng: number;
   /** 내가 꽂은 것인지 */
   mine: boolean;
+  /** 꽂은 날(YYYY-MM-DD). 뽑았다가 다시 꽂아도 처음 꽂은 날이고 예전 서버는 보내지 않는다 */
+  plantedOn?: string;
   /** 깃발을 눌러 고른 색(#rrggbb). 고르지 않았으면 빈 문자열이고 깃발 색 규칙(flagColors)대로 그린다. 예전 서버는 보내지 않는다 */
   color?: string;
   /** 두 사람이 남긴 메모. 없으면 빈 문자열이고 예전 서버는 보내지 않는다 */

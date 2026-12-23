@@ -65,6 +65,9 @@ func TestMapFlags(t *testing.T) {
 	if flag.Name != "우리 백화점" || flag.Address != "부산 해운대구 센텀남대로 35" || flag.Lat != 35.1689 || flag.Lng != 129.1295 || !flag.Mine {
 		t.Fatalf("이름은 다듬고 좌표는 소수 넷째 자리까지 줄여야 한다: %+v", flag)
 	}
+	if _, err := a.DB.Exec(context.Background(), `update map_flags set created_at = '2026-12-02T15:30:00Z' where id = $1`, flag.ID); err != nil {
+		t.Fatal(err)
+	}
 
 	partnerState, err := a.MapStateOf(context.Background(), a.DB, partner)
 	if err != nil {
@@ -72,6 +75,9 @@ func TestMapFlags(t *testing.T) {
 	}
 	if len(partnerState.Flags) != 1 || partnerState.Flags[0].Mine {
 		t.Fatalf("상대에게는 상대가 꽂은 깃발로 보여야 한다: %+v", partnerState.Flags)
+	}
+	if got := partnerState.Flags[0].PlantedOn; got != "2026-12-03" {
+		t.Fatalf("꽂은 날은 한국 시간의 날짜여야 한다: %s", got)
 	}
 	strangerState, err := a.MapStateOf(context.Background(), a.DB, stranger)
 	if err != nil {
