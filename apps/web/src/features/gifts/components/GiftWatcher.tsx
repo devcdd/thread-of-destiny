@@ -9,7 +9,7 @@ import { useUnseenGifts } from "@/features/gifts/queries";
 import { useMe } from "@/features/account/queries";
 import { navigate, useHasLeaveGuard } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
 import { GiftNote } from "./GiftNote";
 import { PetGiftThumb } from "./PetGiftThumb";
@@ -61,7 +61,12 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
     // 연인 키우기에 있으면 탭만 바꿔서, 나가기를 눌렀을 때 같은 화면으로 돌아가지 않게 한다.
     navigate(petGiftPathOf(petGifts), { replace: location.pathname === "/gifts/pet" });
   };
+  const goToBox = () => {
+    close();
+    navigate(only ? `/gifts/box?item=${only.item.id}` : "/gifts/box", { replace: location.pathname === "/gifts/box" });
+  };
   const hasGift = seenIds.giftIds.length > 0;
+  const hasUsable = opened.some(each => each.type === "gift" && !each.item.keepsake);
   const hasOnlyGrants = opened.every(({ type }) => type === "grant");
   const label = hasOnlyGrants ? "받은 실타래" : "받은 선물";
   const only = opened.length === 1 ? opened[0] : undefined;
@@ -82,8 +87,8 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           )}
         </div>
       ) : (
-        // 많이 쌓여도 아래 버튼이 늘 보이게 목록만 스크롤한다.
-        <ul className="flex max-h-[55dvh] animate-[gift-open_320ms_ease-out] flex-col gap-2 overflow-y-auto overscroll-contain">
+        // 많이 쌓여도 아래 버튼이 늘 보이게 목록만 스크롤한다. 22rem은 제목과 안내, 버튼이 쓰는 높이다.
+        <ul className="flex max-h-[min(55dvh,max(8rem,calc(100dvh-22rem)))] animate-[gift-open_320ms_ease-out] flex-col gap-2 overflow-y-auto overscroll-contain">
           {opened.map(each => (
             <li key={each.item.id} className="flex items-center gap-3 rounded-2xl bg-paper px-3 py-2.5">
               <UnopenedArt unopened={each} accent={partnerColor} isSmall />
@@ -101,7 +106,16 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
           ))}
         </ul>
       )}
-      <div className="mt-6 flex justify-center gap-2">
+      {hasGift && (
+        <button type="button" onClick={goToBox} className="mx-auto mt-3 flex min-h-11 flex-col items-center justify-center text-[0.85rem] text-muted active:opacity-60">
+          <span className="flex items-center">
+            내 선물함에 담았어요
+            <ChevronIcon direction="right" />
+          </span>
+          <span className="text-balance break-keep">{hasUsable ? `쓰면 ${partnerName}님 캐릭터의 애정 레벨이 올라요` : "쓸 수 없고 간직하는 선물이에요"}</span>
+        </button>
+      )}
+      <div className={cx("flex justify-center gap-2", hasGift ? "mt-3" : "mt-6")}>
         {hasOnlyGrants ? (
           <Button variant="primary" onClick={close}>
             확인

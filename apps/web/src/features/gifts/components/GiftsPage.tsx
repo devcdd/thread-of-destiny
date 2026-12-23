@@ -3,6 +3,7 @@ import { type IGiftItem } from "@/features/gifts/api";
 import { type IMe } from "@/shared/api/types";
 import { hasUnseenPartnerTrip } from "@/features/map/travel";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
+import { claimableRewardOf } from "@/features/gifts/levelReward";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState } from "@/features/map/queries";
 import { navigate } from "@/app/router";
@@ -45,7 +46,13 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
       </PageHeader>
       {data?.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
       <Group title="둘이 놀기">
-        <CharacterStage spec={partnerCharacter} pet={petQuery.data} partnerName={partnerName} onOpen={() => navigate("/gifts/pet")} />
+        <CharacterStage
+          spec={partnerCharacter}
+          pet={petQuery.data}
+          partnerName={partnerName}
+          hasReward={claimableRewardOf(petQuery.data?.affection) > 0}
+          onOpen={() => navigate("/gifts/pet")}
+        />
         {HAS_KAKAO_MAP && (
           <ShortcutButton
             icon={<MapIcon className="size-9" />}
@@ -186,7 +193,20 @@ const STAGE_SIZE = 150;
  * 상대의 캐릭터. 연인 키우기 화면처럼 고른 상태나 배고픔, 졸림을 표정에 담는다. 누르면 돌보고 꾸미는 화면으로 간다.
  * spec이 undefined면 아직 받는 중이라 캐릭터 자리만 비워 둔다
  */
-const CharacterStage = ({ spec, pet, partnerName, onOpen }: { spec: unknown; pet: IPet | undefined; partnerName: string; onOpen: () => void }) => {
+const CharacterStage = ({
+  spec,
+  pet,
+  partnerName,
+  hasReward,
+  onOpen,
+}: {
+  spec: unknown;
+  pet: IPet | undefined;
+  partnerName: string;
+  /** 받지 않은 애정 레벨 보상이 있는지 */
+  hasReward: boolean;
+  onOpen: () => void;
+}) => {
   const { collapsed = false, ...face } = pet ? moodFaceOf(pet.stats, moodInfoOf(pet.mood?.mood)) : {};
   return (
     <button
@@ -195,7 +215,10 @@ const CharacterStage = ({ spec, pet, partnerName, onOpen }: { spec: unknown; pet
       className="flex w-full flex-col items-center rounded-3xl border border-line bg-card px-4 pt-4 pb-3.5 hover:border-ink/30 active:opacity-80"
     >
       <span className="flex w-full items-center justify-between px-1">
-        <span className="font-bold">{partnerName} 키우기</span>
+        <span className="relative font-bold">
+          {partnerName} 키우기
+          {hasReward && <span role="img" aria-label="받을 애정 레벨 보상이 있어요" className="absolute top-0 -right-2.5 size-2 rounded-full bg-thread" />}
+        </span>
         <span className="flex items-center text-[0.85rem] text-muted">
           돌보러 가기
           <ChevronIcon direction="right" />

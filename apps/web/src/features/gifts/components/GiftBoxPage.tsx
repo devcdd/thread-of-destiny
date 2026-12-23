@@ -2,19 +2,20 @@ import { useState, type ReactNode } from "react";
 import { type IGift, type TGiftKind } from "@/features/gifts/api";
 import { kindCountsOf, receivedTotalOf } from "@/features/gifts/giftBox";
 import { historyOf, rowIdsOf } from "@/features/gifts/giftHistory";
+import { claimableRewardOf } from "@/features/gifts/levelReward";
 import { petGiftPathOf } from "@/features/gifts/petGift";
 import { type IMe } from "@/shared/api/types";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useApplyGiftMutation } from "@/features/gifts/mutations";
+import { useApplyGiftMutation, useClaimLevelRewardsMutation } from "@/features/gifts/mutations";
 import { useGifts, useReceivedGifts } from "@/features/gifts/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { LoadState } from "@/shared/ui/LoadState";
 import { navigate } from "@/app/router";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
 import { GiftHistory, shownHistoryOf } from "./GiftHistory";
 import { GiftNote } from "./GiftNote";
@@ -207,6 +208,8 @@ export const GiftBoxPage = ({
 
 const giftElementId = (id: string) => `gift-${id}`;
 
+const formatNumber = (n: number) => n.toLocaleString("ko-KR");
+
 /** 목록 아래에 붙어 나머지를 펴고 접는 줄 */
 const FoldButton = ({ isOpen, onToggle, children }: { isOpen: boolean; onToggle: () => void; children: ReactNode }) => (
   <button
@@ -237,13 +240,24 @@ const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: str
 const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partnerName: string; accent: string; onClose: () => void }) => {
   const toast = useToast();
   const applyGift = useApplyGiftMutation();
+  const claimRewards = useClaimLevelRewardsMutation();
   const xp = gift.useXp ?? 0;
+
+  // 토스트를 누를 때는 이 창이 이미 닫혀 있어서, 창과 함께 사라지는 mutate의 콜백 대신 약속으로 받는다.
+  const claim = () =>
+    claimRewards.mutateAsync().then(
+      ({ claimed }) => toast(`애정 레벨 보상으로 실타래 ${formatNumber(claimed)}개를 받았어요`, "success", <YarnIcon className="size-4" />),
+      error => toast(error instanceof Error ? error.message : "보상을 받지 못했어요", "error"),
+    );
 
   const use = () =>
     applyGift.mutate(gift.id, {
       onSuccess: result => {
         haptic("success");
-        toast(`${josa(gift.name, "을", "를")} 써서 애정 경험치가 ${result.xp.toLocaleString("ko-KR")} 올랐어요. 이제 ${result.affection.level}레벨이에요`);
+        const level = `이제 ${result.affection.level}레벨이에요`;
+        const reward = claimableRewardOf(result.affection);
+        if (reward > 0) toast(`${level}. 누르면 보상 실타래 ${formatNumber(reward)}개를 받아요`, "success", <YarnIcon className="size-4" />, claim);
+        else toast(`${josa(gift.name, "을", "를")} 써서 애정 경험치가 ${formatNumber(result.xp)} 올랐어요. ${level}`);
         onClose();
       },
     });
@@ -269,7 +283,7 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
       <GiftNote note={gift.note} className="mt-2" />
       <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
         <HeartIcon filled className="size-4 text-thread" />
-        <span className="tabular-nums">애정 경험치가 {xp.toLocaleString("ko-KR")} 쌓여요</span>
+        <span className="tabular-nums">애정 경험치가 {formatNumber(xp)} 쌓여요</span>
       </div>
       <p className="mt-1 text-center text-[0.85rem] break-keep text-muted">
         {partnerName}님 캐릭터에 쌓여요. 쓴 선물은 선물함에서 사라지고 되돌릴 수 없어요. {partnerName}님에게는 알리지 않아요.

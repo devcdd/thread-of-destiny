@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { claimPetLevelReward } from "@/features/pet/api";
 import { applyGift, buyPasses, claimAttendance, markGiftsSeen, sendGift, type IAttendance, type IGifts, type TGiftKind } from "./api";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -25,6 +26,16 @@ export const useApplyGiftMutation = () => {
     mutationFn: (id: string) => applyGift(id),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: queryKeys.gifts }), client.invalidateQueries({ queryKey: queryKeys.pet })]),
     onError: () => void client.invalidateQueries({ queryKey: queryKeys.gifts }),
+  });
+};
+
+/** 선물을 써서 오른 애정 레벨의 보상을 모두 받는다. 연인 키우기에 가지 않고 토스트에서 바로 받을 때 쓴다 */
+export const useClaimLevelRewardsMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => claimPetLevelReward(),
+    onSuccess: ({ points }) => client.setQueryData<IGifts>(queryKeys.gifts, previous => (previous ? { ...previous, points } : previous)),
+    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.pet }),
   });
 };
 
