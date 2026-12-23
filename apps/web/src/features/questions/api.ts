@@ -59,6 +59,8 @@ export interface IQuestionPage {
   questions: IQuestionSummary[];
   /** 다음 쪽의 자리. 더 없거나 예전 서버면 비어 있다 */
   nextOffset?: number | null;
+  /** 찾을 때 보고 있지 않은 쪽(진행 중이면 보관함)에 있는 수. 첫 쪽에만 있고, 예전 서버는 보내지 않는다 */
+  elsewhere?: number;
 }
 
 /** 서버의 messageMaxRunes와 맞춘다 */

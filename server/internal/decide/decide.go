@@ -208,7 +208,16 @@ func likePattern(q string) string {
 // questionsPage는 목록을 한 번에 주는 수다. 더 있으면 nextOffset으로 이어 받는다.
 const questionsPage = 200
 
-// GET /api/questions?q=&archived=true&offset=N — 질문 제목이나 선택지로 찾는다.
+// searchCond는 찾는 말($2, 빈 말이면 모두)이 질문, 선택지, 글로 쓴 답, 대화 가운데 하나에 있는지다. $3은 likePattern이다.
+// 각자 답하기에서 아직 열리지 않은 상대의 답은 찾는 것만으로도 드러나서 뺀다.
+const searchCond = `($2 = '' or q.title ilike $3
+	or exists (select 1 from question_options o where o.question_id = q.id and o.label ilike $3)
+	or exists (select 1 from question_messages m where m.question_id = q.id and m.deleted_at is null and m.body ilike $3)
+	or exists (select 1 from question_answers a where a.question_id = q.id and a.body ilike $3 and (a.user_id = $1 or q.mode = 'together'
+		or exists (select 1 from question_answers mine where mine.question_id = q.id and mine.user_id = $1))))`
+
+// GET /api/questions?q=&archived=true&offset=N — 질문과 선택지, 글로 쓴 답, 대화로 찾는다.
+// 찾을 때는 보고 있지 않은 쪽(진행 중이면 보관함)에 있는 수를 첫 쪽의 elsewhere로 같이 준다.
 // 기본은 보관하지 않은 질문을 listSections 차례로 묶어서, 묶음 안에서는 최근에 만든 것부터 준다. archived=true면 보관함을 최근에 보관한 것부터 준다.
 // 쪽을 넘기는 사이에 차례가 바뀔 수 있지만, 바뀌면 화면이 받은 쪽을 모두 다시 받아서 offset으로 넘긴다.
 func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) error {
@@ -221,10 +230,9 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 	archived := r.URL.Query().Get("archived") == "true"
 	// 보관하면 고정이 풀려서, 두 목록 모두 이 정렬 하나로 된다. 한 개 더 받아서 다음 쪽이 있는지 본다.
 	rows, err := a.DB.Query(r.Context(), `select `+summaryCols+` from questions q
-		where q.couple_id = $2 and (q.archived_at is not null) = $5 and ($3 = '' or q.title ilike $4 or exists (
-			select 1 from question_options o where o.question_id = q.id and o.label ilike $4))
+		where q.couple_id = $4 and (q.archived_at is not null) = $5 and `+searchCond+`
 		order by array_position(`+listSections+`, `+section+`), q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc, q.id
-		limit $6 offset $7`, u.ID, u.CoupleID, q, likePattern(q), archived, questionsPage+1, offset)
+		limit $6 offset $7`, u.ID, q, likePattern(q), u.CoupleID, archived, questionsPage+1, offset)
 	if err != nil {
 		return err
 	}
@@ -238,7 +246,14 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 		n := offset + questionsPage
 		next = &n
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"questions": list, "nextOffset": next})
+	elsewhere := 0
+	if q != "" && offset == 0 {
+		if err := a.DB.QueryRow(r.Context(), `select count(*) from questions q where q.couple_id = $4 and (q.archived_at is null) = $5 and `+searchCond,
+			u.ID, q, likePattern(q), u.CoupleID, archived).Scan(&elsewhere); err != nil {
+			return err
+		}
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"questions": list, "nextOffset": next, "elsewhere": elsewhere})
 }
 
 // POST /api/questions — 고르기 질문은 answer에 만든 사람이 같이 고른 선택지의 글자를 보낼 수 있다. 보내면 내 답으로 같이 적는다.

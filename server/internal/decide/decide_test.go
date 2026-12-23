@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -803,4 +804,56 @@ func TestDeleteQuestionMessage(t *testing.T) {
 	if code, _ := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID, `{"title":"주말에 뭐 할까","kind":"text","mode":"each"}`); code != http.StatusOK {
 		t.Fatalf("남은 대화가 없으면 종류를 바꿀 수 있어야 한다: %d", code)
 	}
+}
+
+func TestSearchQuestions(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	search := func(u core.User, q string, archived bool) ([]string, int) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/questions?q=%s&archived=%t", url.QueryEscape(q), archived), nil)
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleListQuestions).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u)))
+		var body struct {
+			Questions []questionSummary `json:"questions"`
+			Elsewhere int               `json:"elsewhere"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		titles := []string{}
+		for _, s := range body.Questions {
+			titles = append(titles, s.Title)
+		}
+		return titles, body.Elsewhere
+	}
+	expect := func(u core.User, q string, archived bool, titles []string, elsewhere int) {
+		t.Helper()
+		if got, n := search(u, q, archived); !slices.Equal(got, titles) || n != elsewhere {
+			t.Fatalf("%q(보관함 %t)를 찾으면 %v와 다른 쪽 %d개여야 한다: %v %d", q, archived, titles, elsewhere, got, n)
+		}
+	}
+
+	_, trip := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"숙소 어디로 할까","kind":"choice","mode":"together","options":["강릉","속초"]}`)
+	_, said := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, trip.ID, `{"body":"바다보이는집 100% 좋대"}`)
+	_, thanks := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"제일 고마웠던 일은","kind":"text","mode":"each"}`)
+	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, thanks.ID, `{"body":"공항에 데리러 온 날"}`)
+	_, old := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여름 바다 어디","kind":"text","mode":"together"}`)
+	call(t, a.HandleArchiveQuestion, me, http.MethodPut, old.ID, `{"archived":true}`)
+
+	expect(me, "강릉", false, []string{trip.Title}, 0)
+	expect(me, "바다", false, []string{trip.Title}, 1)
+	expect(me, "바다", true, []string{old.Title}, 1)
+	expect(me, "여름", false, []string{}, 1)
+	expect(me, "0%", false, []string{trip.Title}, 0)
+	expect(me, "", false, []string{thanks.Title, trip.Title}, 0)
+
+	expect(partner, "공항", false, []string{thanks.Title}, 0)
+	expect(me, "공항", false, []string{}, 0)
+	call(t, a.HandleAnswerQuestion, me, http.MethodPut, thanks.ID, `{"body":"죽 사 온 날"}`)
+	expect(me, "공항", false, []string{thanks.Title}, 0)
+
+	callPath(t, a.HandleDeleteQuestionMessage, partner, http.MethodDelete, map[string]string{"id": trip.ID, "messageId": said.Messages[0].ID}, "")
+	expect(me, "바다보이는집", false, []string{}, 0)
+	expect(me, "지운 메시지", false, []string{}, 0)
 }

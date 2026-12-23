@@ -8,7 +8,7 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
-import { Button, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, PersonDots, PinIcon, TAP_AREA_Y } from "@/shared/ui/ui";
 import { EmptyDecide } from "./EmptyDecide";
 import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
@@ -19,9 +19,9 @@ interface IColors {
 }
 
 const TABS = [
-  { archived: false, label: "진행 중", path: "/decide" },
-  { archived: true, label: "보관함", path: "/decide?view=archived" },
-];
+  { archived: false, label: "진행 중", place: "진행 중인 질문", path: "/decide" },
+  { archived: true, label: "보관함", place: "보관함", path: "/decide?view=archived" },
+] as const;
 
 const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestionSummary; partnerName: string; colors: IColors }) => {
   const status = listStatusOf(q, partnerName);
@@ -56,7 +56,7 @@ const QuestionCard = ({ question: q, partnerName, colors }: { question: IQuestio
   );
 };
 
-/** 질문별로 모아 두고 제목이나 선택지로 찾는다. 진행 중은 고정한 질문, 답할 질문, 상대를 기다리는 질문, 답한 질문 차례로 묶는다 */
+/** 질문별로 모아 두고 질문과 선택지, 답, 대화로 찾는다. 진행 중은 고정한 질문, 답할 질문, 상대를 기다리는 질문, 답한 질문 차례로 묶는다 */
 export const DecideList = ({
   archived,
   partnerName,
@@ -75,6 +75,8 @@ export const DecideList = ({
   }, [query]);
   const questionsQuery = useQuestions(searched, archived);
   const groups = questionsQuery.data && groupQuestions(questionsQuery.data.pages);
+  const elsewhere = questionsQuery.data?.pages[0]?.elsewhere ?? 0;
+  const [here, there] = archived ? [TABS[1], TABS[0]] : TABS;
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -88,8 +90,8 @@ export const DecideList = ({
           type="search"
           value={query}
           enterKeyHint="search"
-          placeholder="질문이나 선택지로 찾기"
-          aria-label="질문이나 선택지로 찾기"
+          placeholder="질문, 답, 대화로 찾기"
+          aria-label="질문, 답, 대화로 찾기"
           onChange={event => setQuery(event.target.value)}
           className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40"
         />
@@ -118,7 +120,9 @@ export const DecideList = ({
       {groups === undefined && <LoadState query={questionsQuery} />}
       {groups?.length === 0 &&
         (query || archived ? (
-          <p className="py-16 text-center text-muted">{query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}</p>
+          <p className={cx("text-center text-muted", elsewhere > 0 ? "pt-16" : "py-16")}>
+            {elsewhere > 0 ? `${here.place}에는 없어요` : query ? "찾는 질문이 없어요" : "보관한 질문이 없어요"}
+          </p>
         ) : (
           <EmptyDecide partnerName={partnerName} />
         ))}
@@ -144,6 +148,14 @@ export const DecideList = ({
           </section>
         );
       })}
+      {elsewhere > 0 && !questionsQuery.hasNextPage && (
+        <div className="mt-4 flex justify-center">
+          <Button onClick={() => navigate(there.path, { replace: true })}>
+            {there.place}에서 {elsewhere}개 {groups?.length ? "더 " : ""}찾았어요
+            <ChevronIcon direction="right" />
+          </Button>
+        </div>
+      )}
       <LoadMore hasNextPage={questionsQuery.hasNextPage} isFetching={questionsQuery.isFetchingNextPage} fetchNextPage={questionsQuery.fetchNextPage} />
       <PageFooter />
     </main>
