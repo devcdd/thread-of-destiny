@@ -9,6 +9,7 @@ import { inkOf } from "@/shared/lib/colors";
 import { daysTogether } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { Avatar, Button } from "@/shared/ui/ui";
+import { AddToHomeScreen } from "./OpenInApp";
 
 const TAB_INTROS: Record<TTabPath, string> = {
   "/": "하루에 한 편씩 글을 남기고 댓글을 달아요",
@@ -82,6 +83,7 @@ export const LinkedScreen = ({
         <br />
         모아서 선물을 보낼 수 있어요.
       </p>
+      <AddToHomeScreen className="mt-5" />
       <Button variant="primary" size="lg" className="mt-7 w-full" disabled={seeLink.isPending} onClick={writeFirst}>
         오늘 첫 글 쓰기
       </Button>

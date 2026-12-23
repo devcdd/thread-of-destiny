@@ -5,6 +5,7 @@ import { useSetPushMutedMutation, useSetQuietModeMutation } from "@/features/acc
 import { nativeApp, supports, type IAppInfo } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { registerPush } from "@/features/account/push";
+import { AddToHomeScreen } from "@/features/onboarding/components/OpenInApp";
 import { useMe } from "@/features/account/queries";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { Toggle } from "@/shared/ui/Toggle";
@@ -161,6 +162,7 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
         </div>
       )}
       {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 앱에서 알림을 켠 기기로만 가요.</p>}
+      <AddToHomeScreen className="mb-2" />
       <div className={cx("flex flex-col transition-opacity", isDenied && "opacity-50")}>
         {GROUPS.map(group => {
           const only = group.kinds.length === 1 ? group.kinds[0] : undefined;
