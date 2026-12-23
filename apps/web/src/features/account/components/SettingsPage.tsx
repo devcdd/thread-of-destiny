@@ -384,7 +384,7 @@ export const SettingsPage = ({
         {startedOn && (
           <Row label="사귄 날">
             <div className="flex items-center gap-2">
-              <DateInput value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
+              <DateInput aria-label="사귄 날" value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
               {startedOnDraft.isDirty && (
                 <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
                   {startedOnMutation.isPending ? "저장 중" : "저장"}
