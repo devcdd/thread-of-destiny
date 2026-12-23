@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { getReceivedPoke } from "@/features/poke/api";
 import { queryKeys } from "@/shared/api/queryClient";
-import { pokeMessage } from "@/features/poke/pokeMessage";
+import { pokeMessage, pokeResultMessage } from "@/features/poke/pokeMessage";
+import { setPokeResultHandler } from "@/features/poke/pokeQueue";
 import { DEV_POKE_EVENT, shakeForPoke } from "@/features/poke/pokeShake";
 import { PokeDialog } from "./PokeDialog";
+import { errorText } from "@/shared/lib/errorText";
 import { useToast } from "@/shared/ui/Toast";
 import { storage } from "@/shared/lib/storage";
 
@@ -44,6 +46,16 @@ export const PokeWatcher = ({ partnerName, isQuiet, muted }: { partnerName: stri
     const age = Date.now() - receivedAt;
     if (age < FRESH_MS) announce(count, age < SHAKE_MS && document.visibilityState === "visible");
   }, [receivedAt, count, announce]);
+
+  // 머리의 찌르기 버튼은 탭 첫 화면에만 있다. 하위 화면에서 되찔러도 결과를 알리게 늘 떠 있는 여기서 받는다.
+  useEffect(
+    () =>
+      setPokeResultHandler(result => {
+        if ("error" in result) toast(errorText(result.error), "error");
+        else toast(pokeResultMessage(partnerName, result, isQuiet), "heavy");
+      }),
+    [partnerName, isQuiet, toast],
+  );
 
   // 개발 모드의 찌르기 받기 버튼(DevModeFab)이 보낸다.
   useEffect(() => {

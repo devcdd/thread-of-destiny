@@ -71,7 +71,7 @@ export const subscribePokes = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** 보낸 결과를 받을 곳을 정한다. 머리가 바뀌면 새 머리가 이어받는다 */
+/** 보낸 결과를 받을 곳을 정한다. 나중에 정한 곳이 이어받는다 */
 export const setPokeResultHandler = (handler: (result: TPokeResult) => void) => {
   onResult = handler;
   return () => {

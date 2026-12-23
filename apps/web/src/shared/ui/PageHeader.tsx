@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
-import { pokeResultMessage } from "@/features/poke/pokeMessage";
-import { getPendingPokes, setPokeResultHandler, subscribePokes } from "@/features/poke/pokeQueue";
+import { getPendingPokes, subscribePokes } from "@/features/poke/pokeQueue";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
 import { useGifts } from "@/features/gifts/queries";
 import { CoupleNotice } from "@/features/account/components/CoupleNotice";
@@ -10,7 +9,6 @@ import { isScreenHeld, useIsScreenActive } from "@/app/screenStack";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { InboxButton } from "@/features/inbox/components/InboxButton";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
-import { useToast } from "./Toast";
 import { BackIcon, cx, isOverlayOpen, PokeIcon, YarnIcon } from "./ui";
 
 // 보이는 크기(36px)는 그대로 두고 after로 세로 누르는 자리를 44px까지 넓힌다.
@@ -103,21 +101,8 @@ export { goBackOr, goUpTo } from "@/app/router";
 const PokeButton = () => {
   const me = useMe().data;
   const partner = me?.partner;
-  const isQuiet = me?.quietMode ?? false;
-  const toast = useToast();
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);
   const [isOpen, setIsOpen] = useState(false);
-  const nickname = partner?.nickname;
-  useEffect(() => {
-    if (!nickname) return;
-    return setPokeResultHandler(result => {
-      if ("error" in result) {
-        toast(result.error instanceof Error ? result.error.message : String(result.error), "error");
-        return;
-      }
-      toast(pokeResultMessage(nickname, result, isQuiet), "heavy");
-    });
-  }, [nickname, isQuiet, toast]);
   if (!partner) return null;
 
   return (
@@ -130,7 +115,7 @@ const PokeButton = () => {
           </span>
         )}
       </button>
-      {isOpen && <PokeDialog partnerName={partner.nickname} isQuiet={isQuiet} onClose={() => setIsOpen(false)} />}
+      {isOpen && <PokeDialog partnerName={partner.nickname} isQuiet={me.quietMode ?? false} onClose={() => setIsOpen(false)} />}
     </>
   );
 };
