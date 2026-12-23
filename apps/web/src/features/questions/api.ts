@@ -41,6 +41,8 @@ export interface IQuestionAnswer {
   optionId: string | null;
   body: string | null;
   updatedAt: string;
+  /** 같이 정하기에서 상대도 답한 뒤에 답을 바꾼 때. 예전 서버는 보내지 않는다 */
+  changedAt?: string | null;
 }
 
 export interface IQuestion extends IQuestionSummary {

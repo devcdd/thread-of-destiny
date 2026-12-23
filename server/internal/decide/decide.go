@@ -44,6 +44,8 @@ type questionAnswer struct {
 	OptionID  *string   `json:"optionId"`
 	Body      *string   `json:"body"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// 같이 정하기에서 상대도 답한 뒤에 답을 바꿨을 때만 있다.
+	ChangedAt *time.Time `json:"changedAt"`
 }
 
 type questionMessage struct {
@@ -66,6 +68,37 @@ type questionDetail struct {
 	CanEdit  bool              `json:"canEdit"`
 	MyPokeAt *time.Time        `json:"myPokeAt"`
 	Messages []questionMessage `json:"messages"`
+}
+
+func (a questionAnswer) sameAs(b questionAnswer) bool {
+	return sameText(a.OptionID, b.OptionID) && sameText(a.Body, b.Body)
+}
+
+func sameText(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (d questionDetail) labelOf(optionID string) (string, bool) {
+	for _, o := range d.Options {
+		if o.ID == optionID {
+			return o.Label, true
+		}
+	}
+	return "", false
+}
+
+// answerText는 답을 글자로 준다. 고르기면 고른 선택지, 직접 쓰기면 쓴 글이다.
+func (d questionDetail) answerText(a questionAnswer) (string, bool) {
+	if a.OptionID != nil {
+		return d.labelOf(*a.OptionID)
+	}
+	if a.Body != nil {
+		return *a.Body, true
+	}
+	return "", false
 }
 
 // unreadMessages는 질문 q의 대화에서 $1(보는 사람)이 마지막으로 본 뒤에 상대가 남긴 메시지를 고른다. 한 번도 보지 않았으면 상대 메시지 전부다.
@@ -189,9 +222,9 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 
 var errQuestionNotFound = httpx.Error(http.StatusNotFound, "질문을 찾지 못했어요")
 
-func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (questionDetail, error) {
+func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (questionDetail, error) {
 	var d questionDetail
-	s, err := scanSummary(a.DB.QueryRow(ctx, `select `+summaryCols+` from questions q where q.id::text = $2 and q.couple_id = $3`, u.ID, id, u.CoupleID))
+	s, err := scanSummary(db.QueryRow(ctx, `select `+summaryCols+` from questions q where q.id::text = $2 and q.couple_id = $3`, u.ID, id, u.CoupleID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, errQuestionNotFound
 	}
@@ -203,7 +236,7 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 	d.CanChange = canChangeAnswer(s.Mode, s.MineAnswered, s.PartnerAnswered)
 	d.CanEdit = canEditQuestion(s.AuthorID, u.ID, s.PartnerAnswered)
 
-	rows, err := a.DB.Query(ctx, `select id::text, label, author_id::text from question_options where question_id = $1 order by created_at, label`, s.ID)
+	rows, err := db.Query(ctx, `select id::text, label, author_id::text from question_options where question_id = $1 order by created_at, label`, s.ID)
 	if err != nil {
 		return d, err
 	}
@@ -214,7 +247,7 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 		return d, err
 	}
 
-	rows, err = a.DB.Query(ctx, `select user_id::text, option_id::text, body, updated_at from question_answers where question_id = $1`, s.ID)
+	rows, err = db.Query(ctx, `select user_id::text, option_id::text, body, updated_at, changed_at from question_answers where question_id = $1`, s.ID)
 	if err != nil {
 		return d, err
 	}
@@ -224,7 +257,7 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 	}
 	answers, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ownedAnswer, error) {
 		var o ownedAnswer
-		return o, row.Scan(&o.userID, &o.OptionID, &o.Body, &o.UpdatedAt)
+		return o, row.Scan(&o.userID, &o.OptionID, &o.Body, &o.UpdatedAt, &o.ChangedAt)
 	})
 	if err != nil {
 		return d, err
@@ -238,12 +271,12 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 		}
 	}
 
-	if err := a.DB.QueryRow(ctx, `select created_at from question_pokes where question_id = $1 and from_user_id = $2`, s.ID, u.ID).
+	if err := db.QueryRow(ctx, `select created_at from question_pokes where question_id = $1 and from_user_id = $2`, s.ID, u.ID).
 		Scan(&d.MyPokeAt); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return d, err
 	}
 
-	rows, err = a.DB.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at from question_messages where question_id = $1 order by created_at`, s.ID)
+	rows, err = db.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at from question_messages where question_id = $1 order by created_at`, s.ID)
 	if err != nil {
 		return d, err
 	}
@@ -255,7 +288,7 @@ func (a *Service) loadQuestion(ctx context.Context, id string, u core.User) (que
 }
 
 func (a *Service) respondQuestion(w http.ResponseWriter, r *http.Request, id string, status int) error {
-	d, err := a.loadQuestion(r.Context(), id, core.CurrentUser(r))
+	d, err := loadQuestion(r.Context(), a.DB, id, core.CurrentUser(r))
 	if err != nil {
 		return err
 	}
@@ -269,12 +302,41 @@ func (a *Service) HandleGetQuestion(w http.ResponseWriter, r *http.Request) erro
 
 // withQuestion은 질문이 이 커플의 것인지 확인한 뒤 next를 부르고, 끝나면 바뀐 질문을 돌려준다.
 func (a *Service) withQuestion(w http.ResponseWriter, r *http.Request, next func(d questionDetail) error) error {
-	d, err := a.loadQuestion(r.Context(), r.PathValue("id"), core.CurrentUser(r))
+	d, err := loadQuestion(r.Context(), a.DB, r.PathValue("id"), core.CurrentUser(r))
 	if err != nil {
 		return err
 	}
 	if err := next(d); err != nil {
 		return err
+	}
+	return a.respondQuestion(w, r, d.ID, http.StatusOK)
+}
+
+// changeQuestion은 질문 행을 잠근 채 next를 부르고, 끝나면 바뀐 질문을 돌려준다. 두 사람이 같은 질문을 동시에 바꾸면 뒤에 온 쪽은 앞의 것이 반영된 질문을 받는다.
+// next가 돌려준 notify는 커밋한 뒤에 부른다. 먼저 알리면 상대 화면이 바뀌기 전 질문을 받아 간다.
+func (a *Service) changeQuestion(w http.ResponseWriter, r *http.Request, next func(tx pgx.Tx, d questionDetail) (notify func(), err error)) error {
+	ctx, u, id := r.Context(), core.CurrentUser(r), r.PathValue("id")
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `select 1 from questions where id::text = $1 and couple_id = $2 for update`, id, u.CoupleID); err != nil {
+		return err
+	}
+	d, err := loadQuestion(ctx, tx, id, u)
+	if err != nil {
+		return err
+	}
+	notify, err := next(tx, d)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if notify != nil {
+		notify()
 	}
 	return a.respondQuestion(w, r, d.ID, http.StatusOK)
 }
@@ -400,7 +462,7 @@ func replaceOptions(ctx context.Context, tx pgx.Tx, d questionDetail, u core.Use
 // DELETE /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 지운다. 상대에게 이미 간 알림과 소식은 그대로 두고, 그 주소로 열면 찾지 못했다고 답한다.
 func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
-	d, err := a.loadQuestion(r.Context(), r.PathValue("id"), u)
+	d, err := loadQuestion(r.Context(), a.DB, r.PathValue("id"), u)
 	if err != nil {
 		return err
 	}
@@ -428,48 +490,54 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
 		if !d.CanChange {
-			return httpx.Error(http.StatusForbidden, "서로 답을 확인한 뒤에는 바꿀 수 없어요")
+			return nil, httpx.Error(http.StatusForbidden, "서로 답을 확인한 뒤에는 바꿀 수 없어요")
 		}
-		var (
-			optionID *string
-			text     *string
-		)
+		var answer questionAnswer
 		if d.Kind == "choice" {
-			found := false
-			for _, o := range d.Options {
-				found = found || o.ID == body.OptionID
+			if _, found := d.labelOf(body.OptionID); !found {
+				return nil, httpx.Error(http.StatusBadRequest, "선택지를 골라 주세요")
 			}
-			if !found {
-				return httpx.Error(http.StatusBadRequest, "선택지를 골라 주세요")
-			}
-			optionID = &body.OptionID
+			answer.OptionID = &body.OptionID
 		} else {
 			cleaned, err := core.CleanBody(body.Body, core.EntryMaxRunes)
 			if err != nil {
-				return httpx.BadRequest(err)
+				return nil, httpx.BadRequest(err)
 			}
-			text = &cleaned
+			answer.Body = &cleaned
 		}
-		ctx := r.Context()
-		// xmax가 0이면 새로 넣은 행이다. 답을 바꿀 때는 알리지 않고 처음 답했을 때만 알린다.
-		var first bool
-		if err := a.DB.QueryRow(ctx, `
+		ctx, before := r.Context(), d.Mine
+		// 각자 답하기는 열리기 전에만 바꿀 수 있어서 상대가 아는 답이 달라지는 일이 없다.
+		isShownChanged := d.Mode == "together" && before != nil && !before.sameAs(answer)
+		tellsChange := isShownChanged && d.PartnerAnswered
+		if _, err := tx.Exec(ctx, `
 			insert into question_answers (question_id, user_id, option_id, body) values ($1, $2, $3, $4)
-			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now()
-			returning xmax = 0`,
-			d.ID, u.ID, optionID, text).Scan(&first); err != nil {
-			return err
+			on conflict (question_id, user_id) do update set option_id = excluded.option_id, body = excluded.body, updated_at = now(),
+				changed_at = case when $5 then now() else question_answers.changed_at end`,
+			d.ID, u.ID, answer.OptionID, answer.Body, tellsChange); err != nil {
+			return nil, err
 		}
 		// 답했으니 상대가 나를 찌른 표시는 지운다.
-		if _, err := a.DB.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
-			return err
+		if _, err := tx.Exec(ctx, `delete from question_pokes where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
+			return nil, err
 		}
-		if first {
-			a.NotifyPartner(u, core.PushNote{Kind: core.PushAnswer, Title: u.Nickname + " · " + core.Clip(d.Title), Body: answerNoteBody(d, optionID, text), Path: "/decide/" + d.ID, Thread: "decide"})
+		if isShownChanged {
+			if err := correctAnswerNotes(ctx, tx, u, d, *before, answer); err != nil {
+				return nil, err
+			}
 		}
-		return nil
+		return func() {
+			if before == nil {
+				a.NotifyPartner(u, answerNote(u, d, answerNoteBody(d, answer.OptionID, answer.Body)))
+			}
+			if isShownChanged {
+				a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox)
+			}
+			if tellsChange {
+				a.edits.Add(answerEditKey(d.ID, u.ID), answerEdit{from: u, questionID: d.ID, before: *before}, a.Now(), a.sendAnswerEdit)
+			}
+		}, nil
 	})
 }
 
@@ -481,13 +549,8 @@ func answerNoteBody(d questionDetail, optionID, text *string) string {
 		}
 		return "답했어요. 나도 답하면 서로의 답이 열려요"
 	}
-	if text != nil {
-		return core.Clip(*text)
-	}
-	for _, o := range d.Options {
-		if optionID != nil && o.ID == *optionID {
-			return core.Clip(o.Label)
-		}
+	if body, ok := d.answerText(questionAnswer{OptionID: optionID, Body: text}); ok {
+		return core.Clip(body)
 	}
 	return "답했어요"
 }

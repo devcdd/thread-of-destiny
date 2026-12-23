@@ -43,3 +43,10 @@ func callPath(t *testing.T, h httpx.Handler, u core.User, method string, path ma
 	}
 	return rec.Code, d
 }
+
+func setQuiet(t *testing.T, a *Service, u core.User, on bool) {
+	t.Helper()
+	if _, err := a.DB.Exec(context.Background(), `update users set quiet_mode = $2 where id = $1`, u.ID, on); err != nil {
+		t.Fatal(err)
+	}
+}

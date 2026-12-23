@@ -44,6 +44,16 @@ interface IQuestionDetailProps {
 const answeredStyle = (color: string, isAnswered: boolean) =>
   isAnswered ? { borderWidth: ANSWERED_BORDER_WIDTH, borderColor: strokeOf(color), backgroundColor: tintOf(color) } : undefined;
 
+/** 이 선택지를 고른 사람. 둘 다 답한 뒤에 바꾼 답이면 바꿈을 붙인다 */
+const PickTag = ({ name, color, isChanged }: { name: string; color: string; isChanged: boolean }) => (
+  <span className="flex max-w-[45%] min-w-0 items-center gap-1">
+    <span className="truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: color, color: onColorOf(color) }}>
+      {name}
+    </span>
+    {isChanged && <span className="shrink-0 text-[0.75rem] text-muted">바꿈</span>}
+  </span>
+);
+
 const InlineForm = ({
   placeholder,
   submitLabel,
@@ -158,7 +168,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       setPendingOptionId(optionId);
       return;
     }
-    void act(answerMutation, { id: q.id, answer: { optionId } }, "답을 골랐어요", "medium").catch(() => undefined);
+    const done = q.mine && q.mine.optionId !== optionId ? "답을 바꿨어요" : "답을 골랐어요";
+    void act(answerMutation, { id: q.id, answer: { optionId } }, done, "medium").catch(() => undefined);
   };
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
@@ -217,16 +228,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                     style={isMine ? { borderColor: colors.mine } : undefined}
                   >
                     <span className="min-w-0 flex-1 break-keep">{option.label}</span>
-                    {isMine && (
-                      <span className="max-w-[40%] truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.mine, color: onColorOf(colors.mine) }}>
-                        {user.nickname}
-                      </span>
-                    )}
-                    {isPartner && (
-                      <span className="max-w-[40%] truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: colors.partner, color: onColorOf(colors.partner) }}>
-                        {partner.nickname}
-                      </span>
-                    )}
+                    {isMine && <PickTag name={user.nickname} color={colors.mine} isChanged={Boolean(q.mine?.changedAt)} />}
+                    {isPartner && <PickTag name={partner.nickname} color={colors.partner} isChanged={Boolean(q.partner?.changedAt)} />}
                   </button>
                 </li>
               );
@@ -276,6 +279,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             >
               <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.mine) }}>
                 {user.nickname} (나)
+                {q.mine?.changedAt && <span className="text-muted"> · 바꿈</span>}
                 {asksMyAnswer && <span className="font-bold text-thread"> · 내 답을 적어 주세요</span>}
               </p>
               {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
@@ -337,6 +341,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             <div className="rounded-2xl border border-line bg-paper/60 px-3.5 py-3" style={answeredStyle(colors.partner, q.partnerAnswered)}>
               <p className="mb-1 text-[0.8rem]" style={{ color: inkOf(colors.partner) }}>
                 {partner.nickname}
+                {q.partner?.changedAt && <span className="text-muted"> · 바꿈</span>}
               </p>
               {q.partner ? (
                 <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.partner.body}</p>

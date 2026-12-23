@@ -1,0 +1,79 @@
+package decide
+
+import (
+	"context"
+	"errors"
+	"log"
+	"time"
+
+	"thread-of-destiny/server/internal/core"
+)
+
+const answerChangePrefix = "답을 바꿨어요: "
+
+// answerEdit은 같이 정하기에서 둘 다 답한 뒤에 답을 한 번 바꾼 것이다. 모았다가 조용해지면 처음 바꾸기 전과 지금을 견줘 알림 하나로 보낸다.
+type answerEdit struct {
+	from       core.User
+	questionID string
+	before     questionAnswer
+}
+
+func answerEditKey(questionID, userID string) string { return questionID + " " + userID }
+
+func questionPath(id string) string { return "/decide/" + id }
+
+func answerNote(from core.User, d questionDetail, body string) core.PushNote {
+	return core.PushNote{Kind: core.PushAnswer, Title: from.Nickname + " · " + core.Clip(d.Title), Body: body, Path: questionPath(d.ID), Thread: "decide"}
+}
+
+func (a *Service) sendAnswerEdit(edits []answerEdit) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := a.tellAnswerEdit(ctx, edits[0]); err != nil && !errors.Is(err, errQuestionNotFound) {
+		log.Printf("answer push: %v", err)
+	}
+}
+
+func (a *Service) tellAnswerEdit(ctx context.Context, edit answerEdit) error {
+	d, err := loadQuestion(ctx, a.DB, edit.questionID, edit.from)
+	if err != nil {
+		return err
+	}
+	if d.Mine == nil {
+		return nil
+	}
+	// 바꿨다가 되돌렸으면 상대가 알던 답 그대로라 알리지 않고, 이름표에 붙은 "바꿈"도 떼어 낸다.
+	if d.Mine.sameAs(edit.before) {
+		if _, err := a.DB.Exec(ctx, `update question_answers set changed_at = $3 where question_id::text = $1 and user_id::text = $2`,
+			d.ID, edit.from.ID, edit.before.ChangedAt); err != nil {
+			return err
+		}
+		a.Changes.Bump(*edit.from.CoupleID, "", a.Now(), core.AreaDecide)
+		return nil
+	}
+	// 남은 소식은 correctAnswerNotes가 지금 답으로 고쳐 두어서 새 소식과 겹친다. 살금살금 모드면 새 소식이 가지 않으니 그대로 둔다.
+	if _, err := a.DB.Exec(ctx, `delete from inbox_items i using users f where f.id = i.from_user_id and not f.quiet_mode
+		and f.id::text = $1 and i.kind = $2 and i.path = $3 and i.body = $4`,
+		edit.from.ID, core.PushAnswer, questionPath(d.ID), answerNoteBody(d, d.Mine.OptionID, d.Mine.Body)); err != nil {
+		return err
+	}
+	a.NotifyPartner(edit.from, answerNote(edit.from, d, answerChangeNoteBody(d, edit.before, *d.Mine)))
+	return nil
+}
+
+// correctAnswerNotes는 상대의 종 목록에 남은 이 질문의 답 소식을 지금 답으로 고친다. 받은 때는 그대로라서 새 소식으로 다시 뜨지 않는다.
+func correctAnswerNotes(ctx context.Context, db core.Execer, from core.User, d questionDetail, before, now questionAnswer) error {
+	_, err := db.Exec(ctx, `update inbox_items set body = $5
+		where from_user_id::text = $1 and kind = $2 and path = $3 and (body = $4 or starts_with(body, $6))`,
+		from.ID, core.PushAnswer, questionPath(d.ID), answerNoteBody(d, before.OptionID, before.Body), answerNoteBody(d, now.OptionID, now.Body), answerChangePrefix)
+	return err
+}
+
+func answerChangeNoteBody(d questionDetail, before, now questionAnswer) string {
+	text, _ := d.answerText(now)
+	// 글로 쓴 답은 길어서 앞의 글까지 넣으면 바뀐 글이 잘린다.
+	if was, ok := d.answerText(before); ok && now.OptionID != nil {
+		text = was + "에서 " + withRo(text)
+	}
+	return core.Clip(answerChangePrefix + text)
+}

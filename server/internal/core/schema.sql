@@ -232,6 +232,8 @@ create table if not exists question_answers (
     updated_at timestamptz not null default now(),
     primary key (question_id, user_id)
 );
+-- 같이 정하기에서 상대도 답한 뒤에 답을 바꾼 때. 바꾼 적이 없으면 null이다.
+alter table question_answers add column if not exists changed_at timestamptz;
 
 create table if not exists question_messages (
     id uuid primary key default gen_random_uuid(),
