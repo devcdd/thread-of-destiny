@@ -203,6 +203,8 @@ export const ImageViewer = ({
   };
 
   const image = images[index]!;
+  // 방금 고른 사진은 이 기기에 이미 있고, 앱은 blob 주소를 읽지 못해서 저장하지 못한다.
+  const canSave = !image.url.startsWith("blob:");
   const counter = hasMany ? `${index + 1} / ${Math.max(total, images.length)}` : "";
   return (
     <div
@@ -234,9 +236,11 @@ export const ImageViewer = ({
             {action.label}
           </button>
         )}
-        <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>
-          <SaveIcon />
-        </button>
+        {canSave && (
+          <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>
+            <SaveIcon />
+          </button>
+        )}
         <button type="button" aria-label="닫기" onClick={onClose} className={cx(HEADER_BUTTON, "text-[22px]")}>
           ×
         </button>
