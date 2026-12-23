@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { type IFoodItem, type TFoodCategory } from "@/features/foods/api";
 import { type IBucketItem, type IBucketLink } from "@/features/bucket/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
@@ -27,7 +27,6 @@ import {
   type TFoodFilter,
 } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
-import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa } from "@/shared/lib/josa";
 import { hasPremiumLevel } from "@/shared/lib/premium";
@@ -42,10 +41,12 @@ import {
 import { useFoodCategoryOptions, useFoods } from "@/features/foods/queries";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { navigate } from "@/app/router";
-import { FOOD_PHOTO_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
+import { PhotoField } from "@/shared/ui/PhotoField";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
@@ -57,7 +58,6 @@ import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
-import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
 import { useToast } from "@/shared/ui/Toast";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
@@ -573,7 +573,6 @@ export const FoodEditor = ({
 }) => {
   const { today } = me;
   const toast = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [initial] = useState(() => ({
     name: item?.name ?? "",
     memo: item?.memo ?? "",
@@ -595,7 +594,8 @@ export const FoodEditor = ({
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
   const [touchedField, setTouchedField] = useState<"memo" | "place">();
-  const [picked, setPicked] = useState<{ file: File; url: string }>();
+  const [error, setError] = useState<string>();
+  const { picked, isConverting, pick, unpick } = usePickedPhoto({ side: FOOD_PHOTO_SIDE, onError: setError });
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
   // 먹을 음식으로 저장할 때 넣어 둔 사진도 같이 지울지. 잘못 푼 체크로 사진까지 잃지 않게 직접 켜야 지운다.
   const [dropsPhoto, setDropsPhoto] = useState(false);
@@ -612,17 +612,10 @@ export const FoodEditor = ({
   const deleteMutation = useDeleteFoodMutation();
   const isBusy = saveMutation.isPending || uploadPhotoMutation.isPending || deletePhotoMutation.isPending || deleteMutation.isPending;
   const isChangedByOther = !isBusy && isChangedSince(baseUpdatedAtRef.current, items.find(food => food.id === savedId)?.updatedAt);
-  const [isConverting, setIsConverting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
-  const [error, setError] = useState<string>();
   // 저장은 끝났고, 이은 버킷리스트도 체크할지 묻는 동안만 있다.
   const [askingBucket, setAskingBucket] = useState<{ saved: IFoodItem; bucket: IBucketLink }>();
-
-  useEffect(() => {
-    if (!picked) return;
-    return () => URL.revokeObjectURL(picked.url);
-  }, [picked]);
 
   const isEaten = status === "eaten";
   const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
@@ -642,23 +635,6 @@ export const FoodEditor = ({
     eatenOn !== initial.eatenOn ||
     picked !== undefined ||
     removesPhoto;
-
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    setIsConverting(true);
-    setError(undefined);
-    try {
-      const ready = await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file, FOOD_PHOTO_SIDE);
-      if (ready.size > PHOTO_MAX_BYTES) throw new Error("사진은 한 장에 20MB까지 올릴 수 있어요.");
-      setPicked({ file: ready, url: URL.createObjectURL(ready) });
-      haptic("soft");
-    } catch (reason) {
-      haptic("warning");
-      setError(errorText(reason));
-    } finally {
-      setIsConverting(false);
-    }
-  };
 
   const finish = (saved: IFoodItem, isBucketChecked: boolean) => {
     if (isEaten && !item?.eatenOn) {
@@ -712,42 +688,17 @@ export const FoodEditor = ({
     }
   };
 
-  const photoField = !isEaten ? null : photoUrl ? (
-    <div className="relative overflow-hidden rounded-2xl bg-line">
-      <button type="button" aria-label="사진 크게 보기" onClick={() => setIsViewing(true)} className="block w-full">
-        <img src={photoUrl} alt="" className="aspect-[4/3] w-full object-cover" />
-      </button>
-      <div className="absolute right-2 bottom-2 flex gap-1.5">
-        <Button size="sm" disabled={isConverting} onClick={() => fileRef.current?.click()}>
-          {isConverting ? "바꾸는 중" : "바꾸기"}
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => {
-            setPicked(undefined);
-            setIsPhotoRemoved(true);
-          }}
-        >
-          빼기
-        </Button>
-      </div>
-    </div>
-  ) : (
-    <button
-      type="button"
-      disabled={isConverting}
-      onClick={() => fileRef.current?.click()}
-      className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line text-[0.9rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
-    >
-      {isConverting ? (
-        "사진 바꾸는 중"
-      ) : (
-        <>
-          <span className="text-[1.2rem] leading-none">+</span>
-          사진 한 장
-        </>
-      )}
-    </button>
+  const photoField = isEaten && (
+    <PhotoField
+      url={photoUrl}
+      isConverting={isConverting}
+      onPick={file => void pick(file)}
+      onRemove={() => {
+        unpick();
+        setIsPhotoRemoved(true);
+      }}
+      onView={() => setIsViewing(true)}
+    />
   );
 
   const linkedBucket = item?.bucket;
@@ -926,17 +877,6 @@ export const FoodEditor = ({
             setTouchedField(id);
             if (id === "memo") setIsMemoOpen(true);
             else setIsSearchingPlace(true);
-          }}
-        />
-        <input
-          ref={fileRef}
-          type="file"
-          accept={PHOTO_ACCEPT}
-          hidden
-          onChange={event => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            void pick(file);
           }}
         />
         {isChangedByOther ? <ChangedNote what="이 음식을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}

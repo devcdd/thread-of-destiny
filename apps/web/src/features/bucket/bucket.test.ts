@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
+import { doneByLabel, filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -44,6 +44,14 @@ describe("parseBucketFilter", () => {
   it("없거나 모르는 값이면 전체로 연다", () => {
     expect(parseBucketFilter(null)).toBe("all");
     expect(parseBucketFilter("sleep")).toBe("all");
+  });
+});
+
+describe("doneByLabel", () => {
+  it("체크한 사람을 부르고, 탈퇴해서 비었으면 아무 말도 하지 않는다", () => {
+    expect(doneByLabel("me", "me", "도윤")).toBe("내가 체크");
+    expect(doneByLabel("you", "me", "도윤")).toBe("도윤이 체크");
+    expect(doneByLabel(null, "me", "도윤")).toBeUndefined();
   });
 });
 
