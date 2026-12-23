@@ -739,7 +739,6 @@ const ScheduleView = ({
   const toast = useToast();
   const remove = useDeleteScheduleMutation();
   const stopping = useSaveScheduleMutation();
-  const isBusy = isDownloading || remove.isPending || stopping.isPending;
   const today = useMe().data?.today ?? koreanToday();
   const isPast = schedule.endsOn < today;
   const canStop = Boolean(schedule.repeat && canStopRepeat(schedule.repeat, today));
@@ -755,8 +754,7 @@ const ScheduleView = ({
       .catch(fail)
       .finally(() => setIsDownloading(false));
   };
-  const stop = () => {
-    setError(undefined);
+  const stop = () =>
     stopping.mutate(
       { id: schedule.id, input: stoppedToday(toScheduleInput(schedule), today), baseUpdatedAt: schedule.updatedAt },
       {
@@ -765,9 +763,13 @@ const ScheduleView = ({
           toast("오늘부터 반복을 그만뒀어요. 지난 회차는 그대로 있어요");
           onClose();
         },
-        onError: fail,
+        onError: () => haptic("error"),
       },
     );
+  const removeSchedule = async () => {
+    const result = await remove.mutateAsync(schedule.id);
+    toast(result === "gone" ? "이미 지운 일정이에요" : "일정을 지웠어요");
+    onClose();
   };
 
   return (
@@ -848,54 +850,43 @@ const ScheduleView = ({
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
-      {isConfirming ? (
-        <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-2">
-          <p className={cx("mr-auto text-[0.9rem] break-keep", schedule.repeat && "w-full")}>
-            {!ownerName
-              ? schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"
-              : schedule.repeat ? `${ownerName}님의 반복하는 일정이에요. 모든 회차를 지울까요?` : `${ownerName}님의 일정을 지울까요?`}
-            {schedule.repeat && schedule.repeat.startsOn < today && (
-              <span className="mt-0.5 block text-[0.8rem] text-muted">
-                지난 회차까지 모두 사라져요.
-                {canStop && <span className="block">오늘부터 그만하면 지난 회차는 남아요.</span>}
-              </span>
-            )}
-          </p>
-          <Button variant="ghost" disabled={isBusy} onClick={() => setIsConfirming(false)}>
-            취소
-          </Button>
+      <div className="flex items-center justify-end gap-1">
+        <Button variant="ghost" className="mr-auto" disabled={isDownloading} onClick={download}>
+          {isDownloading ? "준비하는 중" : "내 캘린더에 추가"}
+        </Button>
+        <Button variant="ghost" onClick={() => setIsConfirming(true)}>
+          지우기
+        </Button>
+        <Button onClick={onEdit}>수정하기</Button>
+      </div>
+      {isConfirming && (
+        <ConfirmDialog
+          title={schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"}
+          description={[
+            ownerName && `${ownerName}님의 일정이에요.`,
+            schedule.repeat && schedule.repeat.startsOn < today ? "지난 회차까지 모두 사라져요." : "지우면 되돌릴 수 없어요.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          confirmLabel={canStop ? "모두 지우기" : "지우기"}
+          workingLabel="지우는 중"
+          onConfirm={removeSchedule}
+          onClose={() => setIsConfirming(false)}
+        >
           {canStop && (
-            <Button disabled={isBusy} onClick={stop}>
-              {stopping.isPending ? "그만하는 중" : "오늘부터 그만하기"}
-            </Button>
+            <div className="mt-3">
+              <Button className="w-full" disabled={stopping.isPending} onClick={stop}>
+                {stopping.isPending ? "그만하는 중" : "오늘부터 그만하기"}
+              </Button>
+              <p className="mt-1 text-center text-[0.8rem] text-muted">오늘부터 그만하면 지난 회차는 남아요</p>
+              {stopping.error && (
+                <p role="alert" className="mt-2 text-[0.85rem] break-keep text-thread">
+                  {errorText(stopping.error)}
+                </p>
+              )}
+            </div>
           )}
-          <Button
-            variant="thread"
-            disabled={isBusy}
-            onClick={() => {
-              setError(undefined);
-              remove.mutate(schedule.id, {
-                onSuccess: result => {
-                  toast(result === "gone" ? "이미 지운 일정이에요" : "일정을 지웠어요");
-                  onClose();
-                },
-                onError: fail,
-              });
-            }}
-          >
-            {remove.isPending ? "지우는 중" : canStop ? "모두 지우기" : "지우기"}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" className="mr-auto" disabled={isBusy} onClick={download}>
-            {isDownloading ? "준비하는 중" : "내 캘린더에 추가"}
-          </Button>
-          <Button variant="ghost" onClick={() => setIsConfirming(true)}>
-            지우기
-          </Button>
-          <Button onClick={onEdit}>수정하기</Button>
-        </div>
+        </ConfirmDialog>
       )}
       {/* 앱에서는 사파리 창이 덮고 있다가 닫히니, 사라지는 토스트 대신 창에 남겨 둔다. */}
       <p role="status" className="text-[0.8rem] break-keep text-muted empty:hidden">
