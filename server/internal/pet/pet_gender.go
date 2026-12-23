@@ -31,13 +31,18 @@ func (a *Service) HandlePickPetGender(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
+	now := a.Now()
 	var character json.RawMessage
-	err = a.DB.QueryRow(ctx, `update users set pet_gender = $2, character = coalesce(character, $3)
-		where id = $1 and pet_gender is null returning character`, partner, body.Gender, []byte(petGenderDefaults[body.Gender])).Scan(&character)
+	err = a.DB.QueryRow(ctx, `update users set pet_gender = $2, character = coalesce(character, $3), pet_started_at = $4
+		where id = $1 and pet_gender is null returning character`, partner, body.Gender, []byte(petGenderDefaults[body.Gender]), now).Scan(&character)
 	if err != nil {
 		return httpx.NoRows(err, http.StatusConflict, "이미 성별을 골랐어요. 바꾸려면 상점의 성별 교환권을 써 주세요")
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"gender": body.Gender, "character": character})
+	cares, err := a.PetCares(ctx, a.DB, partner)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"gender": body.Gender, "character": character, "stats": PetStatsOf(cares, now)})
 }
 
 // POST /api/pet/gender/swap — 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입히고, 사 둔 옷은 옷장에 남는다.

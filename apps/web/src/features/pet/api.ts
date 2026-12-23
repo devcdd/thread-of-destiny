@@ -129,9 +129,9 @@ export const checkoutPetItems = (order: { ids: string[]; gift?: boolean; charact
 export const carePet = (action: TPetAction, count = 1) =>
   request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
 
-/** 상대 캐릭터의 성별을 처음 한 번 고른다. 꾸민 적이 없으면 그 성별의 기본 모습을 입혀서 돌려준다 */
+/** 상대 캐릭터의 성별을 처음 한 번 고른다. 꾸민 적이 없으면 그 성별의 기본 모습을 입혀서 돌려준다. 게이지는 하루 동안 40 밑으로 내려가지 않는다 */
 export const pickPetGender = (gender: TPetGender) =>
-  request<{ gender: TPetGender; character: unknown }>("/api/pet/gender", { method: "POST", body: JSON.stringify({ gender }) });
+  request<{ gender: TPetGender; character: unknown; stats: IPetState["stats"] }>("/api/pet/gender", { method: "POST", body: JSON.stringify({ gender }) });
 
 /** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
 export const swapPetGender = () =>

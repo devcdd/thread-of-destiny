@@ -653,7 +653,9 @@ const PetGame = ({
           ? "뭐 사 줄 거야?"
           : isCollapsed(pet.stats)
             ? "흑흑… 아무도 안 돌봐 줘"
-            : idleLineOf(pet.stats, partnerMood),
+            : pet.history?.length === 0 && !partnerMood
+              ? "반가워! 배고픈데 밥 줄래?"
+              : idleLineOf(pet.stats, partnerMood),
   );
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
@@ -1054,7 +1056,10 @@ const MyPetStatus = ({
   const moodInfo = moodInfoOf(mood?.mood);
   const isLow = !!bottomedGaugeOf(stats);
   const isWaiting = isLow && !moodInfo;
-  const [line] = useBriefly(isWaiting ? `${josa(partnerName, "이", "가")} 언제 오려나~` : idleLineOf(stats, moodInfo));
+  const partnerIs = josa(partnerName, "이", "가");
+  const [line] = useBriefly(
+    isWaiting ? `${partnerIs} 언제 오려나~` : history.length === 0 && !moodInfo ? `${partnerIs} 나를 키우기 시작했어!` : idleLineOf(stats, moodInfo),
+  );
   const pickMood = async (next: TPetMood | null) => {
     try {
       await setMood.mutateAsync(next);
@@ -1112,12 +1117,12 @@ const MyPetStatus = ({
       >
         <PanelScroll>
           <p className="text-[0.9rem] break-keep text-muted">
-            {josa(petName || myName, "은", "는")} {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
+            {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
           </p>
           {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} />}
           {history.length > 0 && (
             <>
-              <h2 className="mt-5 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
+              <h2 className="mt-5 mb-1 text-[0.95rem] font-bold">{partnerIs} 해 준 돌보기</h2>
               <HistoryList history={history} doneOnly />
             </>
           )}

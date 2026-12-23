@@ -16,7 +16,7 @@ const testWornCharacter = `{"hair":["bowl","#3a312b"],"hat":["cap","#e8695a"],"t
 func seedTestPet(t *testing.T, a *Service, owner, caretaker core.User) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := a.DB.Exec(ctx, `update users set character = $2, home = '{"furniture":["sofa"]}', pet_gender = 'male', pet_name = '콩', pet_mood = 'happy', pet_mood_at = now() where id = $1`,
+	if _, err := a.DB.Exec(ctx, `update users set character = $2, home = '{"furniture":["sofa"]}', pet_gender = 'male', pet_started_at = now(), pet_name = '콩', pet_mood = 'happy', pet_mood_at = now() where id = $1`,
 		owner.ID, testWornCharacter); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func assertPetReset(t *testing.T, a *Service, userID string) {
 	t.Helper()
 	var left int
 	err := a.DB.QueryRow(context.Background(), `select
-		(select count(*) from users where id = $1 and (character is not null or home is not null or pet_gender is not null or pet_name is not null or pet_mood is not null))
+		(select count(*) from users where id = $1 and (character is not null or home is not null or pet_gender is not null or pet_started_at is not null or pet_name is not null or pet_mood is not null))
 		+ (select count(*) from character_items where user_id = $1 or bought_by = $1)
 		+ (select count(*) from pet_gender_swaps where user_id = $1 or bought_by = $1)
 		+ (select count(*) from pet_renames where user_id = $1 or renamed_by = $1)

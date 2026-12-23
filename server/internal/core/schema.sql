@@ -439,6 +439,8 @@ alter table users add column if not exists character jsonb;
 alter table users add column if not exists home jsonb;
 -- 연인 키우기 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
 alter table users add column if not exists pet_gender text check (pet_gender in ('male', 'female'));
+-- 상대가 성별을 골라 이 캐릭터를 키우기 시작한 때. 하루 동안은 게이지가 바닥까지 내려가지 않는다. 비어 있으면 이 칸이 생기기 전에 시작했다.
+alter table users add column if not exists pet_started_at timestamptz;
 -- 캐릭터 주인이 고른 지금 기분과 고른 때. 상대가 키우는 내 캐릭터의 표정과 말에 보이고, petMoodTTL이 지나면 보이지 않는다.
 -- 고를 수 있는 기분은 서버 petMoods가 정해서 DB에는 제약을 두지 않는다.
 alter table users add column if not exists pet_mood text;

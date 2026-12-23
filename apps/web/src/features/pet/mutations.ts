@@ -76,7 +76,7 @@ export const usePickPetGenderMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (gender: TPetGender) => pickPetGender(gender),
-    onSuccess: result => patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character })),
+    onSuccess: result => patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, stats: result.stats })),
     // 다른 기기에서 먼저 골랐으면 그 성별로 다시 받는다.
     onError: () => void refetchPet(client),
   });
