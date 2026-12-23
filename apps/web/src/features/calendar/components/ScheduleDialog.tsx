@@ -380,7 +380,10 @@ export const ScheduleForm = ({
       )}
       {isDraftNoteShown && (
         <div className="flex items-center gap-2 rounded-xl bg-paper/60 py-1 pr-1 pl-3 text-[0.85rem]">
-          <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "수정하던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
+          <span className="min-w-0 flex-1 break-keep text-muted">
+            {initial.id ? "수정하던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}
+            {!initial.id && form.startsOn && form.startsOn !== initial.startsOn && ` 방금 고른 날이 아니라 ${formatDayLabel(form.startsOn)} 일정이에요.`}
+          </span>
           <Button size="sm" variant="ghost" onClick={startOver}>
             {initial.id ? "원래대로" : "새로 쓰기"}
           </Button>
