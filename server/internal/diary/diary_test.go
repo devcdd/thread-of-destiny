@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"thread-of-destiny/server/internal/core"
@@ -252,8 +253,8 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := add(me, day, "첫 답"); rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &first) != nil || !first.Editable {
 		t.Fatalf("답 남기기: %d %s", rec.Code, rec.Body)
 	}
-	if rec := add(me, day, "두 번째 답"); rec.Code != http.StatusCreated {
-		t.Fatalf("두 번째 답: %d %s", rec.Code, rec.Body)
+	if rec := add(me, day, "두 번째 답"); rec.Code != http.StatusConflict {
+		t.Fatalf("한 질문에 두 번 답했다: %d %s", rec.Code, rec.Body)
 	}
 	if rec := add(partner, day, "상대 답"); rec.Code != http.StatusCreated {
 		t.Fatalf("상대 답: %d %s", rec.Code, rec.Body)
@@ -265,7 +266,7 @@ func TestDailyQuestionAnswers(t *testing.T) {
 		t.Fatalf("답 소식 주소: %q %v", notePath, err)
 	}
 	got := read(me, day)
-	if len(got.Answers) != 3 || got.Answers[0].Body != "첫 답" || got.Answers[2].AuthorID != partner.ID || got.Answers[2].Editable {
+	if len(got.Answers) != 2 || got.Answers[0].Body != "첫 답" || got.Answers[1].AuthorID != partner.ID || got.Answers[1].Editable {
 		t.Fatalf("답 목록: %+v", got.Answers)
 	}
 	// 답은 끄적끄적 글과 따로라 그날 글은 여전히 비어 있다.
@@ -306,7 +307,7 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := call(a.HandleDeleteAnswer, me, http.MethodDelete, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("답 지우기: %d %s", rec.Code, rec.Body)
 	}
-	if got := read(partner, day); len(got.Answers) != 2 || got.Answers[0].Body != "두 번째 답" {
+	if got := read(partner, day); len(got.Answers) != 1 || got.Answers[0].Body != "상대 답" {
 		t.Fatalf("지운 뒤 목록: %+v", got.Answers)
 	}
 
@@ -332,13 +333,28 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := add(me, day, " "); rec.Code != http.StatusBadRequest {
 		t.Fatalf("빈 답을 받아들였다: %d", rec.Code)
 	}
-	for range answersPerDayMax - 1 {
-		if rec := add(me, day, "더"); rec.Code != http.StatusCreated {
-			t.Fatalf("답 더하기: %d %s", rec.Code, rec.Body)
-		}
+
+	// 지웠으면 다시 답할 수 있고, 두 기기에서 한꺼번에 보내도 하나만 남는다.
+	codes := make([]int, 5)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Go(func() { codes[i] = add(me, day, "다시 남긴 답").Code })
 	}
-	if rec := add(me, day, "넘침"); rec.Code != http.StatusBadRequest {
-		t.Fatalf("답 수 제한을 넘겼다: %d", rec.Code)
+	wg.Wait()
+	slices.Sort(codes)
+	if want := []int{http.StatusCreated, http.StatusConflict, http.StatusConflict, http.StatusConflict, http.StatusConflict}; !slices.Equal(codes, want) {
+		t.Fatalf("한꺼번에 보낸 답: %v", codes)
+	}
+
+	// 여러 번 답할 수 있던 때 남긴 답은 모두 그대로 보이고, 더 남기지는 못한다.
+	if _, err := a.DB.Exec(ctx, `insert into daily_answers (user_id, day, body) values ($1, $2, '예전에 더 남긴 답')`, partner.ID, today); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(me, day); len(got.Answers) != 3 {
+		t.Fatalf("예전 답이 빠졌다: %+v", got.Answers)
+	}
+	if rec := add(partner, day, "또 답"); rec.Code != http.StatusConflict {
+		t.Fatalf("예전 답이 있는데 더 답했다: %d", rec.Code)
 	}
 }
 

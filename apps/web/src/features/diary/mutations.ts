@@ -136,8 +136,19 @@ export const useSetCommentLikeMutation = (day: string) => {
 };
 
 export const useAddAnswerMutation = (day: string) => {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (body: string) => addAnswer(day, body), onSuccess: () => void invalidate.day(day) });
+  return useMutation({
+    mutationFn: (body: string) => addAnswer(day, body),
+    // 한 번만 답할 수 있어서, 다시 받는 동안 빈 입력칸이 남아 또 답할 수 있는 것처럼 보이지 않게 캐시에도 넣는다.
+    onSuccess: answer =>
+      queryClient.setQueryData<IDay>(
+        queryKeys.day(day),
+        old => old && { ...old, answers: [...(old.answers ?? []).filter(each => each.id !== answer.id), answer] },
+      ),
+    // 다른 기기에서 먼저 답했거나(409) 저장은 됐는데 응답을 못 받았을 때도 남긴 답이 보이게 다시 받는다.
+    onSettled: () => void invalidate.day(day),
+  });
 };
 
 export const useUpdateAnswerMutation = (day: string) => {

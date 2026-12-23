@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fillQuestion } from "./dailyQuestion";
+import type { IDailyAnswer } from "./api";
+import { answerFieldOf, fillQuestion } from "./dailyQuestion";
 
 describe("fillQuestion", () => {
   it("이름만 넣는 자리와 받침에 맞춰 조사를 고르는 자리를 채운다", () => {
@@ -16,5 +17,24 @@ describe("fillQuestion", () => {
 
   it("자리가 없는 질문은 그대로 둔다", () => {
     expect(fillQuestion("요즘 제일 웃긴 순간은?", "도윤")).toBe("요즘 제일 웃긴 순간은?");
+  });
+});
+
+describe("answerFieldOf", () => {
+  const answer = (body: string): IDailyAnswer => ({ id: body, authorId: "me", day: "2026-12-01", body, createdAt: "", updatedAt: "", editable: true });
+
+  it("아직 답하지 않았을 때만 답할 수 있다", () => {
+    expect(answerFieldOf([], "")).toBe("open");
+    expect(answerFieldOf([], "쓰는 중")).toBe("open");
+    expect(answerFieldOf([answer("남긴 답")], "")).toBeUndefined();
+  });
+
+  it("다른 기기에서 먼저 답했으면 쓰던 글을 남겨 둔다", () => {
+    expect(answerFieldOf([answer("남긴 답")], "쓰던 글")).toBe("leftover");
+    expect(answerFieldOf([answer("남긴 답")], "  \n")).toBeUndefined();
+  });
+
+  it("방금 남긴 답과 같은 글은 남은 글이 아니다", () => {
+    expect(answerFieldOf([answer("예전 답"), answer("남긴 답")], " 남긴 답\n")).toBeUndefined();
   });
 });

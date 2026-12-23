@@ -20,8 +20,8 @@ export const dayMarksLabel = ({ mine, partner }: { mine?: TDayMark; partner?: TD
   return `${wrote ? `, ${wrote} 썼어요` : ""}${answered ? `, ${answered} 질문에 답했어요` : ""}`;
 };
 
-/** userId가 그날 질문에 남긴 답 수 */
-export const answerCountOf = (answers: IDailyAnswer[] | undefined, userId: string) => (answers ?? []).filter(each => each.authorId === userId).length;
+/** userId가 그날 질문에 답했는지 */
+export const hasAnswered = (answers: IDailyAnswer[] | undefined, userId: string) => (answers ?? []).some(each => each.authorId === userId);
 
 /** 상대가 글 없이 질문에만 답한 날, 상대 칸의 빈 상태 문구 대신 보여 줄 말 */
 export const answeredOnlyNote = (isToday: boolean) => (isToday ? "오늘의 질문에 답했어요" : "이 날 질문에 답했어요");

@@ -78,7 +78,8 @@ create table if not exists daily_questions (
     topic text not null,
     depth text not null
 );
--- 오늘의 질문에 남긴 답. 끄적끄적 글과 따로 두고, 한 사람이 같은 질문에 여러 번 답할 수 있다.
+-- 오늘의 질문에 남긴 답. 끄적끄적 글과 따로 두고, 한 사람이 한 질문에 하나만 남긴다.
+-- 여러 번 답할 수 있던 때 남긴 답이 있어서 (user_id, day)에 unique를 걸지 않고 HandleAddAnswer가 막는다.
 create table if not exists daily_answers (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,

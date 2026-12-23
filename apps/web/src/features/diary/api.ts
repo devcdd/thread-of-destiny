@@ -55,7 +55,7 @@ export interface IDailyQuestion {
   body: string;
 }
 
-/** 오늘의 질문에 남긴 답. 끄적끄적 글과 따로이고 한 사람이 여러 개 남길 수 있다 */
+/** 오늘의 질문에 남긴 답. 끄적끄적 글과 따로이고 한 사람이 하나만 남긴다. 여러 번 답할 수 있던 때 남긴 답은 여러 개 온다 */
 export interface IDailyAnswer {
   id: string;
   authorId: string;
@@ -127,7 +127,7 @@ export const saveEntry = (
 /** 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
 
-/** 질문이 있는 날이면 지난 날에도 이용권 없이 답한다 */
+/** 질문이 있는 날이면 지난 날에도 이용권 없이 답한다. 이미 답한 질문이면 서버가 409로 막는다 */
 export const addAnswer = (day: string, body: string) =>
   request<IDailyAnswer>(`/api/days/${day}/answers`, { method: "POST", body: JSON.stringify({ body }) });
 

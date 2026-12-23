@@ -19,7 +19,7 @@ import { DailyQuestionCard } from "./DailyQuestionCard";
 import { DayButton } from "./DayButton";
 import { DayMarkDot } from "./DayMarkDot";
 import { DayScheduleLine } from "./DayScheduleLine";
-import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
+import { dayMarkOf, hasAnswered } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
 import { newEntryKey, pickEntryText, remoteOfDraft } from "@/features/diary/entryDrafts";
 import { isNewEntry, useSeenEntries } from "@/features/diary/seenEntries";
@@ -393,7 +393,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
           const owner = each === "mine" ? user : partner;
           const color = colors[each];
           // 실과 실 끝의 프로필은 글을 썼는지만 알린다. 한 칸만 보이는 이 탭은 글 없이 질문에만 답한 것도 테두리 점으로 알린다.
-          const mark = dayMarkOf(Boolean(day?.[each]), answerCountOf(day?.answers, owner.id) > 0);
+          const mark = dayMarkOf(Boolean(day?.[each]), hasAnswered(day?.answers, owner.id));
           return (
             <button
               key={each}
@@ -505,7 +505,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                   passesLeft={0}
                   nameOf={nameOf}
                   onChanged={handleChanged}
-                  answerCount={answerCountOf(day.answers, partner.id)}
+                  hasAnswer={hasAnswered(day.answers, partner.id)}
                   onOpenAnswers={() => setAnswersDay(selected)}
                   onPoke={selected === today ? () => setIsPokeOpen(true) : undefined}
                 />

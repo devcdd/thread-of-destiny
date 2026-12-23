@@ -12,11 +12,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-const (
-	answerMaxRunes = 1000
-	// 한 사람이 한 질문에 남길 수 있는 답 수. 같은 답을 잘못 여러 번 보내 목록이 끝없이 늘지 않게 막는다.
-	answersPerDayMax = 20
-)
+const answerMaxRunes = 1000
 
 type dailyAnswer struct {
 	ID        string    `json:"id"`
@@ -71,7 +67,7 @@ func readAnswerBody(r *http.Request) (string, error) {
 	return text, nil
 }
 
-// POST /api/days/{day}/answers — 그날 오늘의 질문에 답을 하나 더 남긴다. 지난 날 질문에도 이용권 없이 답한다.
+// POST /api/days/{day}/answers — 그날 오늘의 질문에 답한다. 한 질문에 한 번만 답하고, 지난 날 질문에도 이용권 없이 답한다.
 func (a *Service) HandleAddAnswer(w http.ResponseWriter, r *http.Request) error {
 	target, err := core.ParseDay(r.PathValue("day"))
 	if err != nil {
@@ -95,7 +91,7 @@ func (a *Service) HandleAddAnswer(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	defer tx.Rollback(ctx)
-	// 같은 사람이 동시에 여러 번 보내도 답 수 제한을 넘지 않게 사용자 행을 잠근다.
+	// 두 기기에서 동시에 보내도 답이 하나만 남게 사용자 행을 잠근다.
 	var startedOn time.Time
 	if err := tx.QueryRow(ctx, `select c.started_on from users u join couples c on c.id = u.couple_id where u.id = $1 for update of u`, u.ID).
 		Scan(&startedOn); err != nil {
@@ -104,12 +100,12 @@ func (a *Service) HandleAddAnswer(w http.ResponseWriter, r *http.Request) error 
 	if _, err := core.CheckWritableDay(target, core.DayOf(a.Now()), startedOn); err != nil {
 		return httpx.BadRequest(err)
 	}
-	var count int
-	if err := tx.QueryRow(ctx, `select count(*) from daily_answers where user_id = $1 and day = $2`, u.ID, target).Scan(&count); err != nil {
+	var answered bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from daily_answers where user_id = $1 and day = $2)`, u.ID, target).Scan(&answered); err != nil {
 		return err
 	}
-	if count >= answersPerDayMax {
-		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("한 질문에는 답을 %d개까지 남길 수 있어요", answersPerDayMax))
+	if answered {
+		return httpx.Error(http.StatusConflict, "이미 답한 질문이에요")
 	}
 	ans, err := a.scanAnswer(tx.QueryRow(ctx, `insert into daily_answers (user_id, day, body) values ($1, $2, $3) returning `+answerCols, u.ID, target, text), u.ID)
 	if err != nil {

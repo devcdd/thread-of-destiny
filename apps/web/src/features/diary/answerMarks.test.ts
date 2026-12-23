@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IDailyAnswer } from "./api";
-import { answerCountOf, answeredOnlyNote, calendarMarksOf, dayMarkOf, dayMarksLabel } from "./answerMarks";
+import { answeredOnlyNote, calendarMarksOf, dayMarkOf, dayMarksLabel, hasAnswered } from "./answerMarks";
 
 const answer = (authorId: string): IDailyAnswer => ({ id: authorId, authorId, day: "2026-12-01", body: "답", createdAt: "", updatedAt: "", editable: false });
 
@@ -33,9 +33,10 @@ describe("answerMarks", () => {
     expect(dayMarksLabel({})).toBe("");
   });
 
-  it("한 사람이 남긴 답 수를 센다", () => {
-    expect(answerCountOf([answer("me"), answer("you"), answer("you")], "you")).toBe(2);
-    expect(answerCountOf(undefined, "you")).toBe(0);
+  it("한 사람이 답했는지 안다", () => {
+    expect(hasAnswered([answer("me")], "me")).toBe(true);
+    expect(hasAnswered([answer("me")], "you")).toBe(false);
+    expect(hasAnswered(undefined, "you")).toBe(false);
   });
 
   it("상대가 답만 남긴 날의 문구는 오늘과 지난 날이 다르다", () => {
