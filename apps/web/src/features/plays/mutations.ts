@@ -7,13 +7,13 @@ const useRefreshPlays = () => {
   return () => void client.invalidateQueries({ queryKey: queryKeys.plays });
 };
 
-/** id가 있으면 고치고 없으면 새로 남긴다 */
+/** id가 있으면 고치고 없으면 새로 남긴다. 본 날을 적으면 서버가 그날 일정도 만들어서 일정도 다시 받는다 */
 export const useSavePlayMutation = () => {
-  const refresh = useRefreshPlays();
+  const { schedules } = useInvalidate();
   return useMutation({
     mutationFn: ({ id, input, baseUpdatedAt }: { id?: string; input: IPlayInput; baseUpdatedAt?: string }) =>
       id ? updatePlay(id, input, baseUpdatedAt) : createPlay(input),
-    onSettled: refresh,
+    onSettled: () => void schedules(),
   });
 };
 
@@ -56,6 +56,7 @@ export const usePutPlayTMDBPosterMutation = () => {
 /** 체크를 누르자마자 카드가 바뀌게 목록을 먼저 고쳐 두고, 실패하면 되돌린다 */
 export const useSetPlaySeenMutation = () => {
   const client = useQueryClient();
+  const { schedules } = useInvalidate();
   return useMutation({
     mutationFn: ({ id, seenOn, ...options }: { id: string; seenOn: string | null } & Parameters<typeof setPlaySeen>[2]) => setPlaySeen(id, seenOn, options),
     onMutate: async ({ id, seenOn }) => {
@@ -67,6 +68,6 @@ export const useSetPlaySeenMutation = () => {
       return { before };
     },
     onError: (_error, _vars, context) => client.setQueryData(queryKeys.plays, context?.before),
-    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.plays }),
+    onSettled: () => void schedules(),
   });
 };

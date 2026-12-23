@@ -1,5 +1,6 @@
 import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
+import { isAwayFromKorea } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { Button, ChevronIcon, cx, PICKER_PILL } from "./ui";
 
@@ -67,6 +68,13 @@ export const SelectRow = <T extends string>({
 export const TimeInput = (props: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className">) => (
   // PC에서 시각을 적고 Enter를 누르면 나머지 칸을 채우기 전에 등록되지 않게 한다.
   <input type="time" onKeyDown={focusNextOnEnter} className={cx("block w-[5.75rem] min-w-0 appearance-none rounded-xl text-ink", PICKER_PILL)} {...props} />
+);
+
+/** 안 적어도 되는 시각 한 줄. inputLabel은 스크린 리더가 읽는 칸 이름이다 */
+export const TimeRow = ({ inputLabel, value, onChange }: { inputLabel: string; value: string; onChange: (time: string) => void }) => (
+  <FormRow label="시각" note={isAwayFromKorea() ? "한국 시간으로 적어 주세요" : "안 적어도 돼요"}>
+    <TimeInput value={value} aria-label={inputLabel} onChange={event => onChange(event.target.value)} />
+  </FormRow>
 );
 
 /** 이름을 위에 두고 그 아래에 칸을 펼친다. onRemove를 주면 값을 비우고 접는 빼기 버튼이 나온다 */

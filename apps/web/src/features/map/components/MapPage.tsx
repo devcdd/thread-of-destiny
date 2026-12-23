@@ -46,6 +46,7 @@ import { BucketEditor } from "@/features/bucket/components/BucketEditor";
 import { LocationSetting } from "@/features/account/components/LocationSetting";
 import { FoodEditor } from "@/features/foods/components/FoodDex";
 import { FOOD_EATEN_FILTERS, matchesFoodFilter, numberFoods, type TFoodEatenFilter } from "@/features/foods/foods";
+import type { TEatenAt } from "@/features/foods/eatenDayRows";
 import { LEGACY_FLAG_PIN, NativeMapLayer, RAISED_LAYER, SPOT_LAYER } from "./NativeMapLayer";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -829,8 +830,8 @@ export const MapPage = ({
   // 카드를 띄운 자리. 지도에서 깃발을 누르거나 팝업에서 고르면 바뀐다.
   const [picked, setPicked] = useState<TPlacePick>();
   // 먹도감 고치기 창. undefined면 닫혀 있고, 장소면 그 자리에 새로 추가하고, id면 카드에서 고른 음식을 고친다.
-  // 깃발 자리에서 열었으면 place가 그 자리다. 비슷한 기존 음식으로 넘어가도 들고 가서 그 음식을 이 자리에 붙인다. eatenOn은 그때 같이 들고 가는 먹은 날이다.
-  const [foodDraft, setFoodDraft] = useState<{ id: string; place?: IPlace; eatenOn?: string } | { place: IPlace }>();
+  // 깃발 자리에서 열었으면 place가 그 자리다. 비슷한 기존 음식으로 넘어가도 들고 가서 그 음식을 이 자리에 붙인다. eatenAt은 그때 같이 들고 가는 먹은 날이다.
+  const [foodDraft, setFoodDraft] = useState<{ id: string; place?: IPlace; eatenAt?: TEatenAt } | { place: IPlace }>();
   // 놀도감 창. 장소면 그 자리에 새로 추가하고, id면 카드에서 고른 작품을 고친다.
   const [playDraft, setPlayDraft] = useState<{ id: string } | { place: IPlace }>();
   // 버킷리스트에 담을 자리. 고르면 그 장소를 채운 창을 띄운다.
@@ -2259,11 +2260,11 @@ export const MapPage = ({
           key={editingFood?.id ?? "new"}
           item={editingFood ?? null}
           initialPlace={foodDraft.place}
-          addedDay={"id" in foodDraft ? foodDraft.eatenOn : undefined}
+          added={"id" in foodDraft ? foodDraft.eatenAt : undefined}
           items={numberedFoods}
           me={me}
           isSuper={hasPremiumLevel(me.user, "super")}
-          onOpen={(food, eatenOn) => setFoodDraft(current => ({ id: food.id, eatenOn, ...(current?.place && { place: current.place }) }))}
+          onOpen={(food, eatenAt) => setFoodDraft(current => ({ id: food.id, eatenAt, ...(current?.place && { place: current.place }) }))}
           onClose={() => setFoodDraft(undefined)}
           onShowPlace={showFood}
           // 지도에서 추가하거나 고친 음식은 저장하면 그 장소로 옮겨 카드를 띄운다.

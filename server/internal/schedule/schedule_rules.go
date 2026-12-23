@@ -111,19 +111,6 @@ func limitRunes(s string, maxRunes int, subject string) (string, error) {
 	return s, nil
 }
 
-func parseClock(s string) (*string, time.Duration, error) {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return nil, 0, nil
-	}
-	t, err := time.Parse(timeLayout, s)
-	if err != nil {
-		return nil, 0, errors.New("시각은 HH:MM 꼴로 적어 주세요")
-	}
-	formatted := t.Format(timeLayout)
-	return &formatted, time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
-}
-
 // cleanSchedule은 일정 입력을 다듬고 날짜와 시각이 앞뒤가 맞는지 본다.
 func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	var f scheduleFields
@@ -166,11 +153,11 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 		return f, fmt.Errorf("일정은 %d일까지 이어질 수 있어요", scheduleMaxDays)
 	}
 
-	start, startAt, err := parseClock(in.StartTime)
+	start, startAt, err := core.ParseClock(in.StartTime)
 	if err != nil {
 		return f, err
 	}
-	end, endAt, err := parseClock(in.EndTime)
+	end, endAt, err := core.ParseClock(in.EndTime)
 	if err != nil {
 		return f, err
 	}

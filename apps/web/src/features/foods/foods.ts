@@ -29,7 +29,7 @@ export const eatenDaysOf = (food: Pick<IFoodItem, "eatenOn" | "eatenDays">): IEa
 /** 서버의 답을 기다리는 동안 카드에 먼저 보일 음식. 새로 더한 날을 적은 사람과 때는 서버가 채운다 */
 export const withDaysChanged = (food: IFoodItem, change: TFoodDaysChange): IFoodItem => {
   const kept = change.kind === "clear" ? [] : eatenDaysOf(food).filter(each => change.kind !== "remove" || each.day !== change.day);
-  const added = change.kind === "add" ? [{ day: change.day, by: null, at: null }] : change.kind === "restore" ? change.days : [];
+  const added = change.kind === "add" ? [{ day: change.day, time: change.time || null, by: null, at: null }] : change.kind === "restore" ? change.days : [];
   const eatenDays = [...kept, ...added.filter(({ day }) => kept.every(each => each.day !== day))].sort((a, b) => (a.day < b.day ? 1 : -1));
   return { ...food, eatenDays, eatenOn: eatenDays[0]?.day ?? null };
 };

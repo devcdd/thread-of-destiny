@@ -42,6 +42,8 @@ type PlayItem struct {
 	// 같이 본 날(YYYY-MM-DD)
 	// 아직 안 봤으면 null이다.
 	SeenOn *string `json:"seenOn"`
+	// 같이 본 시각(HH:MM). 안 적었으면 null이다.
+	SeenTime *string `json:"seenTime"`
 	// 본 날을 누가 언제 적었는지. 이것을 남기기 전에 적은 날은 둘 다 null이다.
 	SeenBy    *string    `json:"seenBy"`
 	SeenAt    *time.Time `json:"seenAt"`
@@ -66,13 +68,15 @@ type playSchedule struct {
 	EndsOn    *string `json:"endsOn"`
 	StartTime *string `json:"startTime"`
 	Repeats   bool    `json:"repeats"`
+	// 본 날을 적어서 저절로 생긴 일정인지. 체크를 풀거나 작품을 지우면 같이 지워진다.
+	FromSeen bool `json:"fromSeen"`
 }
 
 // playCols는 returning에도 쓰여서, 이은 일정을 join하지 않고 하위 질의로 읽는다.
-const playCols = `p.id::text, p.author_id::text, p.no, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height,
+const playCols = `p.id::text, p.author_id::text, p.no, p.title, p.category, p.memo, p.seen_on::text, to_char(p.seen_time, 'HH24:MI'), p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height,
 	p.place_label, p.place_address, p.place_lat, p.place_lng, p.map_hidden,
 	(select coalesce(json_agg(json_build_object('id', s.id, 'title', s.title, 'startsOn', s.starts_on, 'endsOn', case when s.repeat_unit is null then s.ends_on else s.repeat_until end,
-		'startTime', to_char(s.start_time, 'HH24:MI'), 'repeats', s.repeat_unit is not null) order by s.starts_on, s.start_time nulls first, s.id), '[]')
+		'startTime', to_char(s.start_time, 'HH24:MI'), 'repeats', s.repeat_unit is not null, 'fromSeen', s.from_dex) order by s.starts_on, s.start_time nulls first, s.id), '[]')
 		from schedules s where s.play_id = p.id)`
 
 // scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -84,7 +88,7 @@ func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 		label, address *string
 		lat, lng       *float64
 	)
-	dest := []any{&p.ID, &p.AuthorID, &p.No, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height,
+	dest := []any{&p.ID, &p.AuthorID, &p.No, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenTime, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height,
 		&label, &address, &lat, &lng, &p.MapHidden, &p.Schedules}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return p, err
@@ -132,11 +136,21 @@ func parseSeenOn(s *string, today core.Day) (*core.Day, error) {
 	return &d, nil
 }
 
+func parseSeenTime(s *string) (sent bool, clock *string, err error) {
+	if s == nil {
+		return false, nil, nil
+	}
+	clock, _, err = core.ParseClock(*s)
+	return true, clock, err
+}
+
 type playInput struct {
 	Title    string  `json:"title"`
 	Category string  `json:"category"`
 	Memo     string  `json:"memo"`
 	SeenOn   *string `json:"seenOn"`
+	// 본 시각. 빈 문자열이면 시각을 빼고, 예전 화면처럼 아예 안 보내면 고칠 때 원래 시각을 그대로 둔다.
+	SeenTime *string `json:"seenTime"`
 	// 장소. null이면 장소를 빼고, 예전 화면처럼 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
 	Place json.RawMessage `json:"place"`
 	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
@@ -146,6 +160,9 @@ type playInput struct {
 type cleanPlay struct {
 	title, category, memo string
 	seenOn                *core.Day
+	// timeSent가 false면 원래 시각을 그대로 두고, true인데 seenTime이 nil이면 시각을 뺀다.
+	timeSent bool
+	seenTime *string
 	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
 	placeSent     bool
 	place         *core.PickedPlace
@@ -168,6 +185,9 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 	}
 	if err == nil {
 		in.seenOn, err = parseSeenOn(body.SeenOn, core.DayOf(a.Now()))
+	}
+	if err == nil {
+		in.timeSent, in.seenTime, err = parseSeenTime(body.SeenTime)
 	}
 	if err == nil {
 		in.placeSent = len(body.Place) > 0
@@ -215,12 +235,23 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `with numbered as (update couples set play_no = play_no + 1 where id = $1 returning play_no)
-		insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at, place_label, place_address, place_lat, place_lng, no)
-		select $1, $2::uuid, $3, $4, $5, $6::date, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end,
-			$7, $8, $9::double precision, $10::double precision, play_no from numbered
-		returning `+playCols, append([]any{u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn}, in.place.Args()...)...))
+	tx, err := a.DB.Begin(r.Context())
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context())
+	item, err := scanPlay(tx.QueryRow(r.Context(), `with numbered as (update couples set play_no = play_no + 1 where id = $1 returning play_no)
+		insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at, place_label, place_address, place_lat, place_lng, seen_time, no)
+		select $1, $2::uuid, $3, $4, $5, $6::date, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end,
+			$7, $8, $9::double precision, $10::double precision, case when $6::date is not null then $11::time end, play_no from numbered
+		returning `+playCols, append([]any{u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn}, append(in.place.Args(), in.seenTime)...)...))
+	if err != nil {
+		return err
+	}
+	if item, err = syncSeenSchedule(r.Context(), tx, item.ID, in.seenOn != nil); err != nil {
+		return err
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		return err
 	}
 	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsNew: true, IsDone: in.seenOn != nil})
@@ -234,19 +265,31 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	u := core.CurrentUser(r)
-	var newlySeen bool
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now(),
+	tx, err := a.DB.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context())
+	var newlySeen, dayChanged bool
+	item, err := scanPlay(tx.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now(),
+			seen_time = case when $6::date is null then null when $14 then $15::time else p.seen_time end,
 			place_label = case when $9 then $10 else p.place_label end, place_address = case when $9 then $11 else p.place_address end,
 			place_lat = case when $9 then $12 else p.place_lat end, place_lng = case when $9 then $13 else p.place_lng end,
 			map_hidden = p.map_hidden and (not $9 or (p.place_label is not distinct from $10 and p.place_lat is not distinct from $12 and p.place_lng is not distinct from $13))
 		from (select id, seen_on, updated_at from play_items where id::text = $1 and couple_id = $2 for update) old
 		where p.id = old.id and ($7::timestamptz is null or old.updated_at = $7)
-		returning `+playCols+`, old.seen_on is null and p.seen_on is not null`,
-		append([]any{r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID, in.placeSent}, in.place.Args()...)...), &newlySeen)
+		returning `+playCols+`, old.seen_on is null and p.seen_on is not null, old.seen_on is distinct from p.seen_on`,
+		append([]any{r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID, in.placeSent}, append(in.place.Args(), in.timeSent, in.seenTime)...)...), &newlySeen, &dayChanged)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 이 기록이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
 	if err != nil {
+		return err
+	}
+	if item, err = syncSeenSchedule(r.Context(), tx, item.ID, dayChanged); err != nil {
+		return err
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		return err
 	}
 	if newlySeen {
@@ -267,9 +310,11 @@ func seenMark(seenOn, by, at string) string {
 // 체크를 풀 때는 화면에 보이던 본 날을 seenOn에 같이 보낸다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409로 답한다. 예전 화면은 보내지 않는다.
 func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Seen    bool    `json:"seen"`
-		SeenOn  *string `json:"seenOn"`
-		Restore *struct {
+		Seen   bool    `json:"seen"`
+		SeenOn *string `json:"seenOn"`
+		// 본 시각. 빈 문자열이면 시각을 빼고, 안 보내면 원래 시각을 그대로 둔다. 체크를 풀면 시각도 비운다.
+		SeenTime *string `json:"seenTime"`
+		Restore  *struct {
 			By *string    `json:"by"`
 			At *time.Time `json:"at"`
 		} `json:"restore"`
@@ -282,24 +327,39 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
+	timeSent, seenTime, err := parseSeenTime(body.SeenTime)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
 	u := core.CurrentUser(r)
 	now := a.Now()
 	by, at := &u.ID, &now
 	if body.Restore != nil {
 		by, at = body.Restore.By, body.Restore.At
 	}
-	var newlySeen bool
+	tx, err := a.DB.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context())
+	var newlySeen, dayChanged bool
 	// 날을 고르지 않고 켜면 이미 본 날은 그대로 두고, 없을 때만 오늘을 넣는다. 이 커플이 아닌 사람은 체크한 사람으로 적지 않는다.
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = old.next, `+
+	item, err := scanPlay(tx.QueryRow(r.Context(), `update play_items p set seen_on = old.next, seen_time = old.next_time, `+
 		seenMark("old.next", "(select id from users where id::text = $6 and couple_id = $2)", "case when $7::timestamptz is not null then least($7, now()) end")+`, updated_at = now()
-		from (select id, seen_on, case when $3 then coalesce($4::date, seen_on, $5::date) end as next from play_items where id::text = $1 and couple_id = $2 for update) old
+		from (select id, seen_on, case when $3 then coalesce($4::date, seen_on, $5::date) end as next, case when not $3 then null when $8 then $9::time else seen_time end as next_time from play_items where id::text = $1 and couple_id = $2 for update) old
 		where p.id = old.id and ($3 or $4::date is null or old.seen_on is null or old.seen_on = $4)
-		returning `+playCols+`, old.seen_on is null and p.seen_on is not null`,
-		r.PathValue("id"), u.CoupleID, body.Seen, seenOn, today, by, at), &newlySeen)
+		returning `+playCols+`, old.seen_on is null and p.seen_on is not null, old.seen_on is distinct from p.seen_on`,
+		r.PathValue("id"), u.CoupleID, body.Seen, seenOn, today, by, at, timeSent, seenTime), &newlySeen, &dayChanged)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 본 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
 	}
 	if err != nil {
+		return err
+	}
+	if item, err = syncSeenSchedule(r.Context(), tx, item.ID, dayChanged); err != nil {
+		return err
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		return err
 	}
 	if newlySeen && body.Restore == nil {
@@ -308,13 +368,25 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
-// DELETE /api/plays/{id}
+// DELETE /api/plays/{id} — 본 날에 저절로 만든 일정은 같이 지우고, 사람이 이은 일정은 남긴다.
 func (a *Service) HandleDeletePlay(w http.ResponseWriter, r *http.Request) error {
+	tx, err := a.DB.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context())
+	if _, err := tx.Exec(r.Context(), `delete from schedules where play_id::text = $1 and couple_id = $2 and from_dex`,
+		r.PathValue("id"), core.CurrentUser(r).CoupleID); err != nil {
+		return err
+	}
 	var photoID *string
-	err := a.DB.QueryRow(r.Context(), `delete from play_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
+	err = tx.QueryRow(r.Context(), `delete from play_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
 		r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&photoID)
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
 	}
 	if photoID != nil {
 		a.Media.RemovePhotoFiles(*photoID)

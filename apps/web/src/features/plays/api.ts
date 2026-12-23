@@ -14,6 +14,8 @@ export interface IPlaySchedule {
   endsOn: string | null;
   startTime: string | null;
   repeats: boolean;
+  /** 본 날을 적어서 저절로 생긴 일정이면 true. 체크를 풀거나 작품을 지우면 같이 지워진다. 예전 서버는 보내지 않는다 */
+  fromSeen?: boolean;
 }
 
 /** 놀도감에 남긴 영화, 시리즈, 공연, 전시회 하나. 두 사람이 같이 남기고 고친다 */
@@ -28,6 +30,8 @@ export interface IPlayItem {
   memo: string;
   /** 같이 본 날(YYYY-MM-DD). 아직 안 봤으면 null */
   seenOn: string | null;
+  /** 같이 본 시각(HH:MM). 안 적었으면 null이고, 예전 서버는 보내지 않는다 */
+  seenTime?: string | null;
   /** 본 날을 적은 사람과 때. 누가 적었는지 남기기 전의 날이나 아직 안 본 것은 null이다. 예전 서버는 보내지 않는다 */
   seenBy?: string | null;
   seenAt?: string | null;
@@ -48,6 +52,8 @@ export interface IPlayInput {
   category: TPlayCategory;
   memo: string;
   seenOn: string | null;
+  /** HH:MM. 비어 있으면 시각 없이 저장한다 */
+  seenTime: string;
   place: IPlace | null;
 }
 
@@ -62,14 +68,15 @@ export const updatePlay = (id: string, input: IPlayInput, baseUpdatedAt?: string
 
 /**
  * 카드의 체크로 봤는지만 바꾼다. seenOn은 본 날이고 null이면 볼 것으로 바꾼다. 볼 것을 봤다고 바꾸면 서버가 상대에게 알린다.
+ * seenTime은 본 시각이고, 빈 문자열이면 시각을 뺀다.
  * 체크를 풀 때는 shownOn에 화면에 보이던 본 날을 넘긴다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409가 온다.
  * 체크를 푼 것을 되돌릴 때는 restore에 풀기 전 체크한 사람과 때를 넘긴다. 그때는 상대에게 알리지 않는다
  */
 export const setPlaySeen = (
   id: string,
   seenOn: string | null,
-  { shownOn, restore }: { shownOn?: string; restore?: { by: string | null; at: string | null } } = {},
-) => request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn: seenOn ?? shownOn, restore }) });
+  { shownOn, seenTime, restore }: { shownOn?: string; seenTime?: string; restore?: { by: string | null; at: string | null } } = {},
+) => request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn: seenOn ?? shownOn, seenTime, restore }) });
 
 /** 지도에서 뽑은 작품을 다시 띄운다 */
 export const showPlayOnMap = (id: string) => request<void>(`/api/plays/${id}/shown`, { method: "PUT" });

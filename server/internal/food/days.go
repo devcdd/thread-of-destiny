@@ -20,11 +20,12 @@ const (
 	eatenDaysHidden = "여러 번 먹은 음식이에요. 화면을 새로 고친 뒤 다시 해 주세요"
 )
 
-// EatenDay는 같이 먹은 날 하나다. By와 At은 그 날을 누가 언제 적었는지고, 먹은 날을 쌓기 전에 적은 날은 둘 다 null이다.
+// EatenDay는 같이 먹은 날 하나다. Time은 먹은 시각(HH:MM)이고 안 적었으면 null이다. By와 At은 그 날을 누가 언제 적었는지고, 먹은 날을 쌓기 전에 적은 날은 둘 다 null이다.
 type EatenDay struct {
-	Day string     `json:"day"`
-	By  *string    `json:"by"`
-	At  *time.Time `json:"at"`
+	Day  string     `json:"day"`
+	Time *string    `json:"time"`
+	By   *string    `json:"by"`
+	At   *time.Time `json:"at"`
 }
 
 // parseEatenOn은 먹은 날이 오늘이나 그 전인지 본다. nil이면 아직 안 먹은 음식이다.
@@ -57,6 +58,19 @@ func parseEatenDays(days []string, today core.Day) ([]core.Day, error) {
 	return parsed, nil
 }
 
+// parseEatenTimes는 days와 순서를 맞춰 시각을 준다. 시각을 안 적은 날은 nil이다.
+func parseEatenTimes(days []core.Day, times map[string]string) ([]*string, error) {
+	clocks := make([]*string, len(days))
+	for i, d := range days {
+		clock, _, err := core.ParseClock(times[core.FormatDay(d)])
+		if err != nil {
+			return nil, err
+		}
+		clocks[i] = clock
+	}
+	return clocks, nil
+}
+
 // daysNotIn은 days 가운데 other에 없는 날을 준다.
 func daysNotIn(days, other []core.Day) []core.Day {
 	return slices.DeleteFunc(slices.Clone(days), func(d core.Day) bool { return slices.ContainsFunc(other, d.Equal) })
@@ -83,7 +97,8 @@ func writeEatenDays(ctx context.Context, tx pgx.Tx, id string, u core.User, befo
 	for len(removed) > 0 && len(added) > 0 {
 		if _, err := tx.Exec(ctx, `update food_eaten_days set day = $3,
 				checked_by = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then $4::uuid else checked_by end,
-				checked_at = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then now() else checked_at end
+				checked_at = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then now() else checked_at end,
+				eaten_time = case when (checked_at at time zone 'Asia/Seoul')::date < $3 then null else eaten_time end
 			where food_id::text = $1 and day = $2`, id, removed[0], added[0], u.ID); err != nil {
 			return err
 		}
@@ -93,6 +108,16 @@ func writeEatenDays(ctx context.Context, tx pgx.Tx, id string, u core.User, befo
 		return err
 	}
 	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at) select $1::uuid, day, $2::uuid, now() from unnest($3::date[]) day`, id, u.ID, added)
+	return err
+}
+
+// writeEatenTimes는 days의 먹은 시각을 clocks로 바꾼다. clocks가 비어 있으면 원래 시각을 그대로 둔다.
+func writeEatenTimes(ctx context.Context, tx pgx.Tx, id string, days []core.Day, clocks []*string) error {
+	if len(clocks) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `update food_eaten_days d set eaten_time = t.clock::time from unnest($2::date[], $3::text[]) as t(day, clock)
+		where d.food_id::text = $1 and d.day = t.day`, id, days, clocks)
 	return err
 }
 
@@ -142,6 +167,8 @@ func (a *Service) changeEatenDays(w http.ResponseWriter, r *http.Request, isQuie
 func (a *Service) HandleAddFoodDay(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Day string `json:"day"`
+		// 먹은 시각(HH:MM). 안 적었으면 비어 있다.
+		Time string `json:"time"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -150,8 +177,20 @@ func (a *Service) HandleAddFoodDay(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
+	clock, _, err := core.ParseClock(body.Time)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
 	return a.changeEatenDays(w, r, false, func(tx pgx.Tx, before []core.Day) error {
-		return writeEatenDays(r.Context(), tx, r.PathValue("id"), core.CurrentUser(r), before, append(daysNotIn(before, []core.Day{*day}), *day))
+		added := daysNotIn([]core.Day{*day}, before)
+		if len(added) == 0 {
+			return nil
+		}
+		ctx, id := r.Context(), r.PathValue("id")
+		if err := writeEatenDays(ctx, tx, id, core.CurrentUser(r), before, append(slices.Clone(before), added...)); err != nil {
+			return err
+		}
+		return writeEatenTimes(ctx, tx, id, added, []*string{clock})
 	})
 }
 
@@ -196,6 +235,11 @@ func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) err
 			return httpx.BadRequest(err)
 		}
 		restored[i] = *day
+		if each.Time != nil {
+			if body.Restore[i].Time, _, err = core.ParseClock(*each.Time); err != nil {
+				return httpx.BadRequest(err)
+			}
+		}
 	}
 	ctx, id, u := r.Context(), r.PathValue("id"), core.CurrentUser(r)
 	return a.changeEatenDays(w, r, eatenOn != nil || len(restored) > 0, func(tx pgx.Tx, before []core.Day) error {
@@ -217,15 +261,15 @@ func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) err
 	})
 }
 
-// restoreEatenDays는 지우기 전의 먹은 날을 체크한 사람과 때까지 그대로 다시 적는다. 그사이 누가 적은 날은 그대로 두고, 이 커플이 아닌 사람은 비운다.
+// restoreEatenDays는 지우기 전의 먹은 날을 체크한 사람과 때, 먹은 시각까지 그대로 다시 적는다. 그사이 누가 적은 날은 그대로 두고, 이 커플이 아닌 사람은 비운다.
 func restoreEatenDays(ctx context.Context, tx pgx.Tx, id string, u core.User, days []core.Day, marks []EatenDay) error {
-	by, at := make([]*string, len(marks)), make([]*time.Time, len(marks))
+	by, at, clocks := make([]*string, len(marks)), make([]*time.Time, len(marks)), make([]*string, len(marks))
 	for i, each := range marks {
-		by[i], at[i] = each.By, each.At
+		by[i], at[i], clocks[i] = each.By, each.At, each.Time
 	}
-	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at)
-		select $1::uuid, d.day, p.id, case when d.at is not null then least(d.at, now()) end
-		from unnest($3::date[], $4::text[], $5::timestamptz[]) as d(day, by, at) left join users p on p.id::text = d.by and p.couple_id = $2
-		on conflict do nothing`, id, u.CoupleID, days, by, at)
+	_, err := tx.Exec(ctx, `insert into food_eaten_days (food_id, day, checked_by, checked_at, eaten_time)
+		select $1::uuid, d.day, p.id, case when d.at is not null then least(d.at, now()) end, d.clock::time
+		from unnest($3::date[], $4::text[], $5::timestamptz[], $6::text[]) as d(day, by, at, clock) left join users p on p.id::text = d.by and p.couple_id = $2
+		on conflict do nothing`, id, u.CoupleID, days, by, at, clocks)
 	return err
 }

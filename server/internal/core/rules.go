@@ -19,6 +19,7 @@ const (
 	// 글 하나에 받는 서식 범위 수. 글자마다 서식을 따로 넣어도 닿기 어려운 수로 잡는다.
 	entryMaxMarks = 2000
 	dayLayout     = "2006-01-02"
+	clockLayout   = "15:04"
 	// 오늘 말고도 지난 이틀(어제, 그제)은 이용권 없이 쓸 수 있다. 화면의 GRACE_DAYS와 맞춘다.
 	graceDays = 2
 )
@@ -48,6 +49,20 @@ func ParseDay(s string) (Day, error) {
 		return Day{}, errors.New("날짜는 YYYY-MM-DD 꼴이어야 해요")
 	}
 	return t, nil
+}
+
+// ParseClock은 HH:MM을 읽어 다듬은 글자와 0시부터 지난 시간을 준다. 비어 있으면 nil이다.
+func ParseClock(s string) (*string, time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, 0, nil
+	}
+	t, err := time.Parse(clockLayout, s)
+	if err != nil {
+		return nil, 0, errors.New("시각은 HH:MM 꼴로 적어 주세요")
+	}
+	formatted := t.Format(clockLayout)
+	return &formatted, time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
 }
 
 func FormatDay(d Day) string { return d.Format(dayLayout) }

@@ -6,8 +6,9 @@ import {
   countPlays,
   countSeen,
   countThisYear,
-  defaultSeenDayOf,
+  defaultSeenOf,
   filterPlays,
+  isEditedInPlay,
   filterPlaysBySeen,
   lastNewPlaySeen,
   nextScheduleOf,
@@ -18,6 +19,7 @@ import {
   searchPlays,
   shownSchedulesOf,
   sortPlays,
+  watchScheduleOf,
   type TPlaySeenFilter,
 } from "./plays";
 
@@ -56,14 +58,35 @@ describe("놀도감에 이은 일정", () => {
     expect(nextScheduleOf({}, today)).toBeUndefined();
   });
 
+  it("보러 갈 날을 정하면 제목과 장소를 채운 함께하는 일정을 만들어 잇는다", () => {
+    const place = { label: "샤롯데씨어터", address: "서울 송파구", lat: 37.5, lng: 127.1 };
+    expect(watchScheduleOf({ id: "p", title: "위키드", place }, "2026-12-31", "19:30")).toMatchObject({
+      title: "위키드",
+      startsOn: "2026-12-31",
+      endsOn: "2026-12-31",
+      startTime: "19:30",
+      endTime: "",
+      places: [place],
+      together: true,
+      playId: "p",
+    });
+    expect(watchScheduleOf({ id: "p", title: "위키드", place: null }, "2026-12-31", "")).toMatchObject({ startTime: "", places: [] });
+  });
+
   it("다가오는 일정이 없으면 마지막으로 지난 일정 하나만 보인다", () => {
     expect(shownSchedulesOf({ schedules: [past, soon, later] }, today).map(each => each.id)).toEqual(["이브 관람", "앙코르"]);
     expect(shownSchedulesOf({ schedules: [schedule("첫 관람", "2026-12-01"), past] }, today).map(each => each.id)).toEqual(["지난 관람"]);
   });
 
-  it("본 날은 가장 최근에 지난 일정의 날로 채우고, 없으면 오늘로 채운다", () => {
-    expect(defaultSeenDayOf({ schedules: [past, soon] }, today)).toBe("2026-12-20");
-    expect(defaultSeenDayOf({ schedules: [weekly, soon] }, today)).toBe(today);
+  it("본 날의 일정과 수정 창에 보이는 일정만 놀도감에서 고친다", () => {
+    const seen = { ...schedule("본 날", "2026-12-01"), fromSeen: true };
+    const play = { schedules: [seen, past, soon] };
+    expect([seen, past, soon].map(each => isEditedInPlay(play, each.id, today))).toEqual([true, false, true]);
+  });
+
+  it("본 날과 시각은 가장 최근에 지난 일정으로 채우고, 없으면 오늘로 채운다", () => {
+    expect(defaultSeenOf({ schedules: [{ ...past, startTime: "19:30" }, soon] }, today)).toEqual({ day: "2026-12-20", time: "19:30" });
+    expect(defaultSeenOf({ schedules: [weekly, soon] }, today)).toEqual({ day: today, time: "" });
   });
 });
 

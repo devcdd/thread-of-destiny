@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { quotedJosa } from "@/shared/lib/josa";
+import { FormCard, TimeRow } from "./form";
 import { Button, DateInput, Modal } from "./ui";
 
 /** 먹도감과 놀도감, 버킷리스트에서 체크하면 며칠에 했는지 묻는 창. 처음 값은 오늘이다. 같이 받을 칸이 있으면 children으로 날짜 아래에 둔다 */
@@ -10,6 +11,7 @@ export const DayPrompt = ({
   confirmLabel,
   today,
   defaultDay = today,
+  defaultTime,
   taken = [],
   other,
   isDirty = false,
@@ -28,6 +30,8 @@ export const DayPrompt = ({
   today: string;
   /** 처음 채워 둘 날. 없으면 오늘이다 */
   defaultDay?: string;
+  /** 주면 날짜 아래에 시각 칸을 두고 이 값으로 채운다. 빈 문자열이면 비워 둔다 */
+  defaultTime?: string;
   /** 이미 적어 둔 날. 고르면 알려 주고 확인을 막는다. defaultDay가 들어 있으면 처음 값을 비워 둔다 */
   taken?: string[];
   /** 날을 적지 않고 할 수 있는 다른 일. 있으면 취소 자리에 둔다 */
@@ -39,19 +43,22 @@ export const DayPrompt = ({
   error?: string;
   children?: ReactNode;
   onClose: () => void;
-  onPick: (day: string) => void;
+  /** time은 시각 칸이 없거나 비어 있으면 빈 문자열이다 */
+  onPick: (day: string, time: string) => void;
 }) => {
   const [initialDay] = useState(taken.includes(defaultDay) ? "" : defaultDay);
   const [day, setDay] = useState(initialDay);
+  const [initialTime] = useState(defaultTime ?? "");
+  const [time, setTime] = useState(initialTime);
   const isTaken = taken.includes(day);
   const canPick = day !== "" && !isTaken && !workingLabel;
   return (
-    <Modal label={title} title={title} isDirty={isDirty || day !== initialDay} onClose={onClose}>
+    <Modal label={title} title={title} isDirty={isDirty || day !== initialDay || time !== initialTime} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={event => {
           event.preventDefault();
-          if (canPick) onPick(day);
+          if (canPick) onPick(day, time);
         }}
       >
         <p className="break-keep text-muted select-text">
@@ -59,6 +66,11 @@ export const DayPrompt = ({
         </p>
         <DateInput aria-label={dayLabel} value={day} max={today} onChange={event => setDay(event.target.value)} />
         {isTaken && <p className="text-[0.85rem] break-keep text-thread">이미 적어 둔 날이에요. 다른 날을 골라 주세요.</p>}
+        {defaultTime !== undefined && (
+          <FormCard>
+            <TimeRow inputLabel={`${dayLabel}의 시각`} value={time} onChange={setTime} />
+          </FormCard>
+        )}
         {children}
         {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         <div className="flex flex-wrap justify-end gap-1">

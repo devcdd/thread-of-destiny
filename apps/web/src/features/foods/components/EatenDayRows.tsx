@@ -3,7 +3,7 @@ import { addEatenDayRow, type IEatenDayRow } from "@/features/foods/eatenDayRows
 import { checkedLabel, formatEatenDay } from "@/features/foods/foods";
 import type { IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
-import { FormRow } from "@/shared/ui/form";
+import { FormRow, TimeInput, TimeRow } from "@/shared/ui/form";
 import { Button, CloseIcon, DateInput } from "@/shared/ui/ui";
 
 const LABEL = "같이 먹은 날";
@@ -27,18 +27,26 @@ export const EatenDayRows = ({
   const [isUnfolded, setIsUnfolded] = useState(false);
   // 한 줄만 접으면 더 보기 버튼이 그 자리를 그대로 차지해서 접지 않는다.
   const shown = isUnfolded || rows.length <= FOLDED_ROWS + 1 ? rows : rows.slice(0, FOLDED_ROWS);
+  const change = (row: IEatenDayRow, next: Partial<IEatenDayRow>) => onChange(rows.map(each => (each === row ? { ...each, ...next } : each)));
   const dayInput = (row: IEatenDayRow, label: string) => (
     <DateInput
       isPill
       value={row.day}
       max={me.today}
       aria-label={label}
-      onChange={event => onChange(rows.map(each => (each === row ? { ...each, day: event.target.value } : each)))}
+      onChange={event => change(row, { day: event.target.value })}
     />
   );
 
   const [first] = rows;
-  if (!canAdd && first && rows.length === 1) return <FormRow label={LABEL}>{dayInput(first, LABEL)}</FormRow>;
+  if (!canAdd && first && rows.length === 1) {
+    return (
+      <>
+        <FormRow label={LABEL}>{dayInput(first, LABEL)}</FormRow>
+        <TimeRow inputLabel="같이 먹은 시각" value={first.time} onChange={time => change(first, { time })} />
+      </>
+    );
+  }
 
   return (
     <div role="group" aria-label={LABEL} className="px-4 py-1">
@@ -65,8 +73,9 @@ export const EatenDayRows = ({
           <span className="flex-1 basis-12 py-0.5 pr-1 text-[0.8rem] leading-snug break-keep text-muted">
             {row.day !== "" && rows.slice(0, index).some(each => each.day === row.day) ? "같은 날은 하루로 쳐요" : checkedLabel(row.mark, me, row.day)}
           </span>
-          <span className="flex items-center">
+          <span className="flex items-center gap-1.5">
             {dayInput(row, `${LABEL} ${index + 1}`)}
+            <TimeInput value={row.time} aria-label={`같이 먹은 시각 ${index + 1}`} onChange={event => change(row, { time: event.target.value })} />
             {rows.length > 1 && (
               <button
                 type="button"

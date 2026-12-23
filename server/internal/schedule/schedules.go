@@ -368,7 +368,7 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = case when $17 then $8 else location end, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now(),
-			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id)),
+			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id)), from_dex = false,
 			play_id = case when $19::text is null then play_id else (select id from play_items where id::text = $19::text and couple_id = $2) end
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		before.ID, u.CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,

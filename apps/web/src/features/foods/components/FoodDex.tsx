@@ -26,7 +26,7 @@ import {
   type INumberedFood,
   type TFoodFilter,
 } from "@/features/foods/foods";
-import { eatenDayRowsOf } from "@/features/foods/eatenDayRows";
+import { eatenDayRowsOf, eatenTimesOf, type TEatenAt } from "@/features/foods/eatenDayRows";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { josa, quotedJosa } from "@/shared/lib/josa";
@@ -119,8 +119,8 @@ export const FoodDex = ({
   const [filter, setFilter] = useSessionState<TFoodFilter>("tod.foods.filter", parseFoodFilter);
   const [sort, setSort] = useFoodSort();
   const [query, setQuery] = useState("");
-  // food가 null이면 새로 추가하고, 음식이면 그 음식을 고친다. eatenOn은 추가 창에서 이미 있는 음식으로 넘어올 때 들고 온 먹은 날이다.
-  const [editing, setEditing] = useState<{ food: IFoodItem | null; eatenOn?: string }>();
+  // food가 null이면 새로 추가하고, 음식이면 그 음식을 고친다. eatenAt은 추가 창에서 이미 있는 음식으로 넘어올 때 들고 온 먹은 날이다.
+  const [editing, setEditing] = useState<{ food: IFoodItem | null; eatenAt?: TEatenAt }>();
   const [isPicking, setIsPicking] = useState(false);
   const [isManagingCategories, setIsManagingCategories] = useState(false);
   // 카드에서 사진만 눌러 크게 보는 음식. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
@@ -211,8 +211,8 @@ export const FoodDex = ({
         if (checkedBucket) bucketDoneMutation.mutate({ id: checkedBucket.id, done: false, shownDoneAt: checkedBucket.doneAt ?? undefined }, { onError: fail });
       },
     );
-  const eat = async (food: IFoodItem, day: string) => {
-    const saved = await daysMutation.mutateAsync({ id: food.id, change: { kind: "add", day } });
+  const eat = async (food: IFoodItem, day: string, time: string) => {
+    const saved = await daysMutation.mutateAsync({ id: food.id, change: { kind: "add", day, time } });
     const bucket = bucketToCheckWith(food.eatenOn !== null, saved);
     if (bucket) setAskingBucket({ food, day, bucket });
     else announceEaten(food, day);
@@ -350,6 +350,7 @@ export const FoodDex = ({
           dayLabel={askingDay.eatenOn === null ? "같이 먹은 날" : "또 먹은 날"}
           confirmLabel={askingDay.eatenOn === null ? "먹었어요" : "또 먹었어요"}
           today={me.today}
+          defaultTime=""
           taken={eatenDaysOf(askingDay).map(each => each.day)}
           other={
             askingDay.eatenOn === null
@@ -363,9 +364,9 @@ export const FoodDex = ({
                 }
           }
           onClose={() => setAskingDay(undefined)}
-          onPick={day => {
+          onPick={(day, time) => {
             haptic("success");
-            eat(askingDay, day).catch(fail);
+            eat(askingDay, day, time).catch(fail);
             setAskingDay(undefined);
           }}
         >
@@ -425,11 +426,11 @@ export const FoodDex = ({
         <FoodEditor
           key={editing.food?.id ?? "new"}
           item={editing.food}
-          addedDay={editing.eatenOn}
+          added={editing.eatenAt}
           items={numbered ?? []}
           me={me}
           isSuper={isSuper}
-          onOpen={(food, eatenOn) => setEditing({ food, eatenOn })}
+          onOpen={(food, eatenAt) => setEditing({ food, eatenAt })}
           onClose={() => setEditing(undefined)}
           onShowPlace={showPlace}
           onShowBucket={bucket => {
@@ -437,7 +438,7 @@ export const FoodDex = ({
             showBucket(bucket);
           }}
           // 등록순이면 새 카드가 맨 아래에 붙어서, 들어간 것이 보이게 그 카드로 내려간다.
-          onSaved={editing.food && !editing.eatenOn ? undefined : food => focusFood(food.id)}
+          onSaved={editing.food && !editing.eatenAt ? undefined : food => focusFood(food.id)}
         />
       )}
     </main>
@@ -571,7 +572,7 @@ const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; 
 export const FoodEditor = ({
   item,
   initialPlace,
-  addedDay,
+  added,
   items,
   me,
   isSuper,
@@ -585,13 +586,13 @@ export const FoodEditor = ({
   /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 추가할 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
   initialPlace?: IPlace;
   /** 먹은 날에 더해 둘 날. 추가 창에서 먹은 음식으로 적다가 이미 있는 음식으로 넘어왔을 때 쓴다 */
-  addedDay?: string;
+  added?: TEatenAt;
   items: INumberedFood[];
   me: IMe;
   /** 지금 쓰는 사람이 슈퍼 프리미엄인지. 슈퍼 프리미엄만 카테고리를 직접 추가한다 */
   isSuper: boolean;
-  /** 이 창을 버리고 다른 음식을 연다. 먹은 음식으로 추가하던 중이면 eatenOn에 적던 먹은 날을 넘긴다 */
-  onOpen: (food: INumberedFood, eatenOn?: string) => void;
+  /** 이 창을 버리고 다른 음식을 연다. 먹은 음식으로 추가하던 중이면 eatenAt에 적던 먹은 날을 넘긴다 */
+  onOpen: (food: INumberedFood, eatenAt?: TEatenAt) => void;
   onClose: () => void;
   onShowPlace?: (food: IFoodItem) => void;
   onShowBucket?: (bucket: IBucketLink) => void;
@@ -614,8 +615,8 @@ export const FoodEditor = ({
   const [categories, setCategories] = useState<TFoodCategory[]>(initial.categories);
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [place, setPlace] = useState<IPlace | null>(initial.place);
-  const [status, setStatus] = useState<"wish" | "eaten">(addedDay ? "eaten" : initial.status);
-  const [dayRows, setDayRows] = useState(() => (addedDay ? eatenDayRowsOf(item, today, addedDay) : initial.dayRows));
+  const [status, setStatus] = useState<"wish" | "eaten">(added ? "eaten" : initial.status);
+  const [dayRows, setDayRows] = useState(() => (added ? eatenDayRowsOf(item, today, added) : initial.dayRows));
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   const pendingPlace = usePendingPlace();
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
@@ -658,7 +659,7 @@ export const FoodEditor = ({
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
   const canSave = cleanFoodName(name) !== "" && (!sameNamed || eatenAgain !== undefined) && (!isEaten || !eatenDays.includes("")) && !isBusy && !isConverting;
-  const areDaysDirty = status !== initial.status || eatenDays.join() !== initial.dayRows.map(row => row.day).join();
+  const areDaysDirty = status !== initial.status || dayRows.map(row => row.day + row.time).join() !== initial.dayRows.map(row => row.day + row.time).join();
   const areDetailsDirty =
     memo !== initial.memo ||
     categories.join() !== initial.categories.join() ||
@@ -668,7 +669,7 @@ export const FoodEditor = ({
     removesPhoto;
   const isDirty = name !== initial.name || areDaysDirty || areDetailsDirty;
 
-  const leaveFor = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? lastEatenOn : undefined);
+  const leaveFor = (food: INumberedFood) => onOpen(food, !item && isEaten && lastEatenOn !== "" ? { day: lastEatenOn, time: eatenTimesOf(dayRows)[lastEatenOn] ?? "" } : undefined);
   // 추가하던 음식의 먹은 날은 들고 가서 묻지 않는다.
   const openOther = (food: INumberedFood) => (areDetailsDirty || (item && areDaysDirty) ? setLeavingFor(food) : leaveFor(food));
 
@@ -702,6 +703,7 @@ export const FoodEditor = ({
       memo: memo.trim(),
       eatenOn: isEaten ? lastEatenOn : null,
       eatenDays: isEaten ? eatenDays : [],
+      eatenTimes: isEaten ? eatenTimesOf(dayRows) : {},
       categories,
       place,
     };

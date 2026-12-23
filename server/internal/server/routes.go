@@ -154,9 +154,9 @@ func (a *Service) routes() http.Handler {
 	handle("DELETE /api/food-categories/{id}", a.RequireCouple(a.Touches(a.Food.HandleDeleteCategory, core.AreaFood)))
 
 	handle("GET /api/plays", a.RequireCouple(a.Play.HandleListPlays))
-	handle("POST /api/plays", a.RequireCouple(a.Touches(a.Play.HandleCreatePlay, core.AreaPlay)))
-	handle("PUT /api/plays/{id}", a.RequireCouple(a.Touches(a.Play.HandleUpdatePlay, core.AreaPlay)))
-	handle("PUT /api/plays/{id}/seen", a.RequireCouple(a.Touches(a.Play.HandleSetPlaySeen, core.AreaPlay)))
+	handle("POST /api/plays", a.RequireCouple(a.Touches(a.Play.HandleCreatePlay, core.AreaPlay, core.AreaSchedules)))
+	handle("PUT /api/plays/{id}", a.RequireCouple(a.Touches(a.Play.HandleUpdatePlay, core.AreaPlay, core.AreaSchedules)))
+	handle("PUT /api/plays/{id}/seen", a.RequireCouple(a.Touches(a.Play.HandleSetPlaySeen, core.AreaPlay, core.AreaSchedules)))
 	handle("DELETE /api/plays/{id}", a.RequireCouple(a.Touches(a.Play.HandleDeletePlay, core.AreaPlay, core.AreaSchedules)))
 	handle("POST /api/plays/{id}/poster", a.RequireCouple(a.Touches(a.Play.HandlePutPlayPoster, core.AreaPlay)))
 	handle("GET /api/plays/movies", a.RequireCouple(a.Play.HandleSearchMovies))

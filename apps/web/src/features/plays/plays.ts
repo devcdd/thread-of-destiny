@@ -1,3 +1,4 @@
+import type { IScheduleInput } from "@/features/calendar/api";
 import { storage } from "@/shared/lib/storage";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 
@@ -111,9 +112,30 @@ export const shownSchedulesOf = ({ schedules = [] }: Pick<IPlayItem, "schedules"
   return upcoming.length > 0 ? upcoming : schedules.slice(-1);
 };
 
-/** 본 날을 적을 때 채워 둘 날. 이은 일정이 오늘이나 그 전에 있었으면 가장 최근 것이 시작한 날이고, 없으면 오늘이다 */
-export const defaultSeenDayOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) =>
-  schedules.findLast(schedule => !schedule.repeats && schedule.startsOn <= today)?.startsOn ?? today;
+/** 이 일정을 작품의 수정 창에서 고칠 수 있는지. 본 날로 저절로 생긴 일정이거나 수정 창에 보이는 일정이다 */
+export const isEditedInPlay = (play: Pick<IPlayItem, "schedules">, scheduleId: string, today: string) =>
+  [...(play.schedules ?? []).filter(schedule => schedule.fromSeen), ...shownSchedulesOf(play, today)].some(schedule => schedule.id === scheduleId);
+
+/** 본 날과 시각을 적을 때 채워 둘 값. 이은 일정이 오늘이나 그 전에 있었으면 가장 최근 것을 따르고, 없으면 오늘이고 시각은 비운다 */
+export const defaultSeenOf = ({ schedules = [] }: Pick<IPlayItem, "schedules">, today: string) => {
+  const last = schedules.findLast(schedule => !schedule.repeats && schedule.startsOn <= today);
+  return { day: last?.startsOn ?? today, time: last?.startTime ?? "" };
+};
+
+/** 놀도감에 추가하면서 같이 만드는 보러 갈 일정. time이 비어 있으면 종일 일정이다 */
+export const watchScheduleOf = ({ id, title, place = null }: Pick<IPlayItem, "id" | "title" | "place">, day: string, time: string): IScheduleInput => ({
+  title,
+  startsOn: day,
+  endsOn: day,
+  startTime: time,
+  endTime: "",
+  places: place ? [place] : [],
+  memo: "",
+  together: true,
+  remindMinutes: null,
+  repeat: null,
+  playId: id,
+});
 
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 

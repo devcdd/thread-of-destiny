@@ -55,7 +55,7 @@ type FoodItem struct {
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
 const foodCols = `f.id::text, f.author_id::text, f.no, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text,
-	(select coalesce(json_agg(json_build_object('day', d.day::text, 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
+	(select coalesce(json_agg(json_build_object('day', d.day::text, 'time', to_char(d.eaten_time, 'HH24:MI'), 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
 	f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
@@ -120,6 +120,8 @@ type foodInput struct {
 	EatenOn *string `json:"eatenOn"`
 	// 저장한 뒤에 남을 먹은 날 전부. 먹은 날을 하나만 아는 예전 화면은 보내지 않아서 그때는 eatenOn을 본다.
 	EatenDays *[]string `json:"eatenDays"`
+	// eatenDays의 날마다 먹은 시각(HH:MM). 없는 날은 시각을 뺀다. 예전 화면은 아예 보내지 않아서 그때는 원래 시각을 둔다.
+	EatenTimes map[string]string `json:"eatenTimes"`
 	// 카테고리를 모르는 예전 화면은 보내지 않는다. 그때 고치면 원래 카테고리를 그대로 둔다.
 	Categories *[]string `json:"categories"`
 	// 장소를 모르는 예전 화면은 보내지 않아서 원래 장소를 둔다. null이면 장소를 뺀다.
@@ -134,6 +136,8 @@ type cleanFood struct {
 	eatenOn   *core.Day
 	eatenDays []core.Day
 	daysSent  bool
+	// eatenDays와 짝이 맞는 먹은 시각. nil이면 보내지 않은 것이다.
+	eatenTimes []*string
 	// 화면이 보낸 그대로다. nil이면 보내지 않은 것이다. 직접 추가한 카테고리는 저장할 때 PickCategories가 여기서 고른다.
 	categories []string
 	// categories 가운데 늘 있는 카테고리
@@ -160,6 +164,9 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	if err == nil && body.EatenDays != nil {
 		in.daysSent = true
 		in.eatenDays, err = parseEatenDays(*body.EatenDays, core.DayOf(a.Now()))
+		if err == nil && body.EatenTimes != nil {
+			in.eatenTimes, err = parseEatenTimes(in.eatenDays, body.EatenTimes)
+		}
 	}
 	if body.Categories != nil {
 		in.categories = *body.Categories
@@ -246,6 +253,9 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	if err := writeEatenDays(ctx, tx, id, u, nil, days); err != nil {
 		return err
 	}
+	if err := writeEatenTimes(ctx, tx, id, in.eatenDays, in.eatenTimes); err != nil {
+		return err
+	}
 	item, err := touchFood(ctx, tx, id)
 	if err != nil {
 		return err
@@ -282,6 +292,9 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	if err := writeEatenDays(ctx, tx, id, u, before, after); err != nil {
+		return err
+	}
+	if err := writeEatenTimes(ctx, tx, id, in.eatenDays, in.eatenTimes); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `update food_items f set name = $3, memo = $4, categories = coalesce($5::text[], f.categories),

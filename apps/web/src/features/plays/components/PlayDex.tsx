@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type IMovie, type IPlayItem, type TMovieKind, type TPlayCategory } from "@/features/plays/api";
+import { type IMovie, type IPlayItem, type IPlaySchedule, type TMovieKind, type TPlayCategory } from "@/features/plays/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
 import {
   arrangePlays,
   cleanPlayTitle,
   countPlays,
   countSeen,
-  defaultSeenDayOf,
+  defaultSeenOf,
   filterPlays,
   nextScheduleOf,
   numberPlays,
@@ -19,6 +19,7 @@ import {
   rememberNewPlaySeen,
   searchPlays,
   shownSchedulesOf,
+  watchScheduleOf,
   type INumberedPlay,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
@@ -34,10 +35,11 @@ import {
 } from "@/features/plays/mutations";
 import { useMovieSearch, usePlays } from "@/features/plays/queries";
 import { navigate } from "@/app/router";
+import { useSaveScheduleMutation } from "@/features/calendar/mutations";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
-import { formatClock } from "@/shared/lib/dates";
+import { formatClock, isAwayFromKorea } from "@/shared/lib/dates";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useSessionState } from "@/shared/hooks/useSessionState";
@@ -57,7 +59,7 @@ import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
-import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
+import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, TimeInput, TimeRow } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photos";
@@ -81,6 +83,8 @@ const PLACEHOLDERS: Record<TPlayCategory, string> = {
 const MEMO_MAX = 100;
 
 const goBack = goBackOr("/gifts");
+
+const showSchedule = (schedule: IPlaySchedule) => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`);
 
 const showPlayPlace = (play: IPlayItem) => navigate(`/settings/map?play=${play.id}`);
 
@@ -145,16 +149,16 @@ export const PlayDex = ({
     setSeenFilter([]);
   };
   const fail = (reason: unknown) => toast(errorText(reason), "error");
-  const check = (play: IPlayItem, seenOn: string, restore?: { by: string | null; at: string | null }) => {
+  const check = (play: IPlayItem, seenOn: string, seenTime: string, restore?: { by: string | null; at: string | null }) => {
     hold(play);
-    return seenMutation.mutateAsync({ id: play.id, seenOn, restore });
+    return seenMutation.mutateAsync({ id: play.id, seenOn, seenTime, restore });
   };
   const clear = (play: IPlayItem, seenOn: string) => {
     hold(play);
     return seenMutation.mutateAsync({ id: play.id, seenOn: null, shownOn: seenOn });
   };
-  const see = async (play: IPlayItem, seenOn: string) => {
-    await check(play, seenOn);
+  const see = async (play: IPlayItem, seenOn: string, seenTime: string) => {
+    await check(play, seenOn, seenTime);
     toast("놀도감 한 칸을 채웠어요! 누르면 되돌려요", "success", <ConfettiIcon className="size-6" />, () => {
       clear(play, seenOn)
         .then(() => toast("되돌렸어요"))
@@ -164,7 +168,7 @@ export const PlayDex = ({
   const uncheck = async (play: IPlayItem, seenOn: string) => {
     await clear(play, seenOn);
     toast("볼 것으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => {
-      check(play, seenOn, { by: play.seenBy ?? null, at: play.seenAt ?? null })
+      check(play, seenOn, play.seenTime ?? "", { by: play.seenBy ?? null, at: play.seenAt ?? null })
         .then(() => toast("되돌렸어요"))
         .catch(fail);
     });
@@ -305,11 +309,12 @@ export const PlayDex = ({
           dayLabel="같이 본 날"
           confirmLabel="봤어요"
           today={me.today}
-          defaultDay={defaultSeenDayOf(askingSeen, me.today)}
+          defaultDay={defaultSeenOf(askingSeen, me.today).day}
+          defaultTime={defaultSeenOf(askingSeen, me.today).time}
           onClose={() => setAskingSeen(undefined)}
-          onPick={seenOn => {
+          onPick={(seenOn, seenTime) => {
             haptic("success");
-            see(askingSeen, seenOn).catch(fail);
+            see(askingSeen, seenOn, seenTime).catch(fail);
             setAskingSeen(undefined);
           }}
         />
@@ -317,7 +322,7 @@ export const PlayDex = ({
       {unchecking && (
         <ConfirmDialog
           title="볼 것으로 바꿀까요?"
-          description={`“${unchecking.play.title}”의 본 날 ${formatEatenDay(unchecking.seenOn, me.today)}이 지워져요.`}
+          description={`“${unchecking.play.title}”의 본 날 ${formatEatenDay(unchecking.seenOn, me.today)}이 지워져요.${unchecking.play.schedules?.some(each => each.fromSeen) ? " 그날 캘린더에 넣은 일정도 같이 지워져요." : ""}`}
           confirmLabel="바꾸기"
           cancelLabel="그대로 두기"
           workingLabel="바꾸는 중"
@@ -450,6 +455,7 @@ export const PlayEditor = ({
   canSearchMovies,
   onClose,
   onShowPlace = showPlayPlace,
+  onShowSchedule = showSchedule,
   onSaved,
 }: {
   item: IPlayItem | null;
@@ -459,20 +465,25 @@ export const PlayEditor = ({
   canSearchMovies: boolean;
   onClose: () => void;
   onShowPlace?: (play: IPlayItem) => void;
+  onShowSchedule?: (schedule: IPlaySchedule) => void;
   /** 기록과 포스터까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (play: IPlayItem) => void;
 }) => {
   const { today } = me;
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [initial] = useState(() => ({
-    category: item?.category ?? ("movie" as const),
-    title: item?.title ?? "",
-    memo: item?.memo ?? "",
-    status: (item ? item.seenOn !== null : lastNewPlaySeen()) ? ("seen" as const) : ("wish" as const),
-    seenOn: item ? (item.seenOn ?? defaultSeenDayOf(item, today)) : today,
-    place: item ? (item.place ?? null) : (initialPlace ?? null),
-  }));
+  const [initial] = useState(() => {
+    const seen = item?.seenOn ? { day: item.seenOn, time: item.seenTime ?? "" } : defaultSeenOf(item ?? {}, today);
+    return {
+      category: item?.category ?? ("movie" as const),
+      title: item?.title ?? "",
+      memo: item?.memo ?? "",
+      status: (item ? item.seenOn !== null : lastNewPlaySeen()) ? ("seen" as const) : ("wish" as const),
+      seenOn: seen.day,
+      seenTime: seen.time,
+      place: item ? (item.place ?? null) : (initialPlace ?? null),
+    };
+  });
   const [category, setCategory] = useState<TPlayCategory>(initial.category);
   const [title, setTitle] = useState(initial.title);
   const [memo, setMemo] = useState(initial.memo);
@@ -481,10 +492,13 @@ export const PlayEditor = ({
   const [place, setPlace] = useState<IPlace | null>(initial.place);
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
   const pendingPlace = usePendingPlace();
-  const [touchedField, setTouchedField] = useState<"memo" | "place">();
+  const [touchedField, setTouchedField] = useState<"memo" | "place" | "watch">();
+  // 새로 추가할 때만 쓰는 보러 갈 날과 시각. undefined면 칸을 접어 둔 것이다.
+  const [watch, setWatch] = useState<{ day: string; time: string }>();
   const showOnMapMutation = useShowPlayOnMapMutation();
   const [status, setStatus] = useState<"wish" | "seen">(initial.status);
   const [seenOn, setSeenOn] = useState(initial.seenOn);
+  const [seenTime, setSeenTime] = useState(initial.seenTime);
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   // TMDB 검색에서 고른 영화나 시리즈의 포스터. 저장할 때 서버가 TMDB에서 받아 저장한다.
   const [tmdbPoster, setTmdbPoster] = useState<{ path: string; url: string }>();
@@ -497,12 +511,13 @@ export const PlayEditor = ({
   // 창을 연 때나 이 창에서 마지막으로 저장한 때. 목록을 다시 받아도 바꾸지 않아서, 상대가 고친 것을 모르고 덮어쓰면 서버가 막는다.
   const baseUpdatedAtRef = useRef(item?.updatedAt);
   const saveMutation = useSavePlayMutation();
+  const scheduleMutation = useSaveScheduleMutation();
   const uploadPosterMutation = useUploadPlayPosterMutation();
   const deletePosterMutation = useDeletePlayPosterMutation();
   const tmdbPosterMutation = usePutPlayTMDBPosterMutation();
   const deleteMutation = useDeletePlayMutation();
   const isBusy =
-    saveMutation.isPending || uploadPosterMutation.isPending || tmdbPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
+    saveMutation.isPending || scheduleMutation.isPending || uploadPosterMutation.isPending || tmdbPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
   const latest = usePlays().data?.items.find(play => play.id === savedId);
   const isChangedByOther = !isBusy && isChangedSince(baseUpdatedAtRef.current, latest?.updatedAt);
   const movieKind: TMovieKind | undefined = category === "movie" ? "movie" : category === "series" ? "tv" : undefined;
@@ -521,14 +536,16 @@ export const PlayEditor = ({
   const posterUrl = picked?.url ?? tmdbPoster?.url ?? keptPoster?.url;
   const isSeen = status === "seen";
   const checkedBy = item?.seenOn ? checkedLabel({ by: item.seenBy, at: item.seenAt }, me) : undefined;
-  const canSave = cleanPlayTitle(title) !== "" && (!isSeen || seenOn !== "") && !isBusy && !isConverting;
+  const canSave = cleanPlayTitle(title) !== "" && (isSeen ? seenOn !== "" : watch?.day !== "") && !isBusy && !isConverting;
   const isDirty =
     category !== initial.category ||
     title !== initial.title ||
     memo !== initial.memo ||
     status !== initial.status ||
     seenOn !== initial.seenOn ||
+    seenTime !== initial.seenTime ||
     place !== initial.place ||
+    watch !== undefined ||
     pendingPlace.isWritten ||
     picked !== undefined ||
     tmdbPoster !== undefined ||
@@ -559,7 +576,7 @@ export const PlayEditor = ({
       haptic("warning");
       return;
     }
-    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null, place };
+    const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null, seenTime: isSeen ? seenTime : "", place };
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
@@ -571,8 +588,16 @@ export const PlayEditor = ({
       } catch (reason) {
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
+      // 일정은 맨 뒤에 만든다. 앞에서 실패해 다시 저장해도 같은 일정이 두 번 생기지 않는다.
+      if (watch && !isSeen) {
+        try {
+          await scheduleMutation.mutateAsync({ input: watchScheduleOf(saved, watch.day, watch.time) });
+        } catch (reason) {
+          throw new Error(`기록은 저장했는데 일정을 등록하지 못했어요. ${errorText(reason)}`);
+        }
+      }
       if (!item) rememberNewPlaySeen(isSeen);
-      toast(item ? "수정했어요" : "놀도감에 추가했어요");
+      toast(item ? "수정했어요" : isSeen || watch ? "놀도감과 캘린더에 추가했어요" : "놀도감에 추가했어요");
       onSaved?.(saved);
       onClose();
     } catch (reason) {
@@ -602,6 +627,7 @@ export const PlayEditor = ({
   const foldedFields = [
     ...(isMemoOpen ? [] : [{ id: "memo" as const, label: "한 줄 메모" }]),
     ...(place || isSearchingPlace ? [] : [{ id: "place" as const, label: placeLabel }]),
+    ...(!item && !isSeen && !watch ? [{ id: "watch" as const, label: "보러 갈 날" }] : []),
     ...(item && !isSeen ? [{ id: "schedule" as const, label: "보러 갈 일정" }] : []),
   ];
   const openField = (id: (typeof foldedFields)[number]["id"]) => {
@@ -617,6 +643,7 @@ export const PlayEditor = ({
     }
     setTouchedField(id);
     if (id === "memo") setIsMemoOpen(true);
+    else if (id === "watch") setWatch({ day: today, time: "" });
     else setIsSearchingPlace(true);
   };
 
@@ -736,10 +763,26 @@ export const PlayEditor = ({
         </label>
         {isSeen && (
           <FormCard>
-            <FormRow label="같이 본 날" note={checkedBy}>
+            <FormRow label="같이 본 날" note={item?.seenOn ? checkedBy : "캘린더에도 등록해요"}>
               <DateInput isPill value={seenOn} max={today} aria-label="같이 본 날" onChange={event => setSeenOn(event.target.value)} />
             </FormRow>
+            <TimeRow inputLabel="같이 본 시각" value={seenTime} onChange={setSeenTime} />
           </FormCard>
+        )}
+        {watch && !isSeen && (
+          <FormField label="보러 갈 날" takesFocus={touchedField === "watch"} onRemove={() => setWatch(undefined)}>
+            <FormCard>
+              <FormRow label="날짜">
+                <DateInput isPill value={watch.day} min={today} required aria-label="보러 갈 날" onChange={event => setWatch({ ...watch, day: event.target.value })} />
+              </FormRow>
+              <FormRow label="시각">
+                <TimeInput value={watch.time} aria-label="보러 갈 시각" onChange={event => setWatch({ ...watch, time: event.target.value })} />
+              </FormRow>
+            </FormCard>
+            <p className="text-[0.8rem] break-keep text-muted">
+              캘린더에 함께하는 일정으로 등록해요. 시각을 비우면 종일 일정이에요.{watch.time !== "" && isAwayFromKorea() && " 시각은 한국 시간으로 적어 주세요."}
+            </p>
+          </FormField>
         )}
         {item && shownSchedulesOf(item, today).length > 0 && (
           <div className="flex flex-col gap-1.5">
@@ -751,7 +794,7 @@ export const PlayEditor = ({
                 name={schedule.title}
                 onOpen={() => {
                   onClose();
-                  navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`);
+                  onShowSchedule(schedule);
                 }}
               />
             ))}
@@ -837,7 +880,7 @@ export const PlayEditor = ({
       {isConfirming && item && (
         <ConfirmDialog
           title="이 기록을 놀도감에서 지울까요?"
-          description={removalText([item.seenOn !== null && "본 날", item.poster !== null && "포스터", item.memo !== "" && "메모", Boolean(item.place) && "장소"])}
+          description={removalText([item.seenOn !== null && "본 날", item.poster !== null && "포스터", item.memo !== "" && "메모", Boolean(item.place) && "장소", item.schedules?.some(each => each.fromSeen) === true && "본 날의 일정"])}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onConfirm={() => remove(item.id)}

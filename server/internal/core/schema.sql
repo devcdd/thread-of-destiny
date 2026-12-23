@@ -939,6 +939,25 @@ alter table play_items add column if not exists map_hidden boolean not null defa
 -- 놀도감의 작품을 보러 가는 일정. 작품 하나에 일정을 여럿 이을 수 있고, 작품을 지우면 일정은 남고 이은 것만 풀린다.
 alter table schedules add column if not exists play_id uuid references play_items(id) on delete set null;
 create index if not exists schedules_play on schedules (play_id);
+-- 같이 본 시각. 안 적었으면 null이고, 본 날이 없으면 늘 null이다.
+alter table play_items add column if not exists seen_time time;
+-- from_dex는 놀도감의 본 날에서 저절로 생긴 일정이다. 도감의 이름, 장소, 날과 시각을 따라 바뀌고 그날을 빼면 지워진다. 사람이 일정을 직접 고치면 false가 되어 더 따라가지 않는다.
+-- 열을 처음 만들 때만 이미 본 작품의 일정을 채운다. 켤 때마다 채우면 사용자가 지운 일정이 되살아난다.
+do $$
+begin
+    if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'schedules' and column_name = 'from_dex') then
+        alter table schedules add column from_dex boolean not null default false;
+        insert into schedules (couple_id, author_id, title, starts_on, ends_on, location, together, play_id, from_dex)
+            select p.couple_id, coalesce(p.seen_by, p.author_id), p.title, p.seen_on, p.seen_on, coalesce(p.place_label, ''), true, p.id, true
+            from play_items p
+            where p.seen_on is not null and coalesce(p.seen_by, p.author_id) is not null and not exists (
+                select 1 from schedules s where s.play_id = p.id and p.seen_on between s.starts_on and s.ends_on);
+        insert into schedule_places (schedule_id, position, label, address, lat, lng)
+            select s.id, 0, p.place_label, coalesce(p.place_address, ''), p.place_lat, p.place_lng
+            from schedules s join play_items p on p.id = s.play_id
+            where s.from_dex and p.place_label is not null;
+    end if;
+end $$;
 
 -- 버킷리스트에 남기는 한 줄 메모와 사진 한 장. 사진 파일은 먹도감 사진과 같은 폴더에 둔다.
 alter table bucket_items add column if not exists memo text not null default '';
@@ -959,6 +978,8 @@ create table if not exists food_eaten_days (
 -- 먹은 날을 쌓기 전에 적은 날을 옮긴다. 이 표를 모르는 버전으로 되돌렸다가 다시 올렸으면 그동안 바뀐 eaten_on에 맞춘다.
 delete from food_eaten_days d using food_items f where f.id = d.food_id and (f.eaten_on is null or d.day > f.eaten_on);
 insert into food_eaten_days (food_id, day) select id, eaten_on from food_items where eaten_on is not null on conflict do nothing;
+-- 그날 먹은 시각. 안 적었으면 null이다.
+alter table food_eaten_days add column if not exists eaten_time time;
 
 -- 도감 번호. 추가할 때 couples의 food_no, play_no를 하나 올려서 적고, 지운 번호는 다시 쓰지 않는다. 0이면 아직 번호를 안 붙인 것이다.
 alter table couples add column if not exists food_no int not null default 0;
