@@ -124,8 +124,9 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const [openDialog, setOpenDialog] = useState<"edit" | "delete" | "archive">();
   // 서술형 답을 쓰던 중 앱이 새로 불러와져도 이어 쓰게 브라우저에 남긴다.
   const [draft, setDraft, clearAnswerDraft] = useDraft(`answer.${id}`);
-  // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
+  // 상대가 먼저 답한 각자 답하기는 답하는 순간 서로의 답이 열리고 잠겨서, 고르거나 쓴 뒤 버튼을 한 번 더 눌러야 보낸다.
   const [pendingOptionId, setPendingOptionId] = useState<string>();
+  const [isTextPending, setIsTextPending] = useState(false);
   const toast = useToast();
   const isQuiet = useMe().data?.quietMode ?? false;
 
@@ -174,8 +175,9 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   }
 
   const q = question;
-  const needsConfirm = q.kind === "choice" && q.mode === "each" && q.partnerAnswered && !q.mineAnswered;
+  const needsConfirm = q.mode === "each" && q.partnerAnswered && !q.mineAnswered;
   const pendingOption = needsConfirm ? q.options.find(option => option.id === pendingOptionId) : undefined;
+  const isConfirmingText = needsConfirm && isTextPending && draft.trim() !== "";
   const chooseOption = (optionId: string) => {
     if (needsConfirm) {
       haptic("selection");
@@ -185,6 +187,15 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
     const done = q.mine && q.mine.optionId !== optionId ? "답을 바꿨어요" : "답을 골랐어요";
     void act(answerMutation, { id: q.id, answer: { optionId } }, done, "medium").catch(() => undefined);
   };
+  const sendText = () =>
+    void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 수정했어요" : "답을 남겼어요")
+      .then(() => {
+        setIsEditing(false);
+        setIsTextPending(false);
+        setDraft("");
+        clearAnswerDraft();
+      })
+      .catch(() => undefined);
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   const isAuthor = q.authorId === user.id;
@@ -326,13 +337,8 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                     className="flex flex-col gap-2"
                     onSubmit={event => {
                       event.preventDefault();
-                      void act(answerMutation, { id: q.id, answer: { body: draft } }, q.mine ? "답을 수정했어요" : "답을 남겼어요")
-                        .then(() => {
-                          setIsEditing(false);
-                          setDraft("");
-                          clearAnswerDraft();
-                        })
-                        .catch(() => undefined);
+                      if (needsConfirm) setIsTextPending(true);
+                      else sendText();
                     }}
                   >
                     <CountedTextarea
@@ -342,22 +348,26 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                       onChange={event => setDraft(event.target.value)}
                       className="w-full resize-none rounded-2xl border border-line bg-card px-3 py-2.5 leading-relaxed outline-none focus:border-ink/40"
                     />
-                    <div className="flex justify-end gap-1">
-                      {q.mine && (
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            setIsEditing(false);
-                            setDraft("");
-                          }}
-                        >
-                          취소
+                    {isConfirmingText ? (
+                      <RevealConfirm submitLabel="이대로 답하기" isBusy={isBusy} onCancel={() => setIsTextPending(false)} onSubmit={sendText} />
+                    ) : (
+                      <div className="flex justify-end gap-1">
+                        {q.mine && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setIsEditing(false);
+                              setDraft("");
+                            }}
+                          >
+                            취소
+                          </Button>
+                        )}
+                        <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
+                          {q.mine ? "수정하기" : "답하기"}
                         </Button>
-                      )}
-                      <Button type="submit" variant="primary" disabled={isBusy || !draft.trim()}>
-                        {q.mine ? "수정하기" : "답하기"}
-                      </Button>
-                    </div>
+                      </div>
+                    )}
                   </form>
                 )}
               </div>
@@ -400,7 +410,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.
           </p>
         )}
-        {!pendingOption && (
+        {!pendingOption && !isConfirmingText && (
           <WaitingRow
             question={q}
             partnerName={partner.nickname}
