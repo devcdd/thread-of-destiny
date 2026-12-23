@@ -92,10 +92,10 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
     return () => cancelAnimationFrame(frame);
   }, [isKeyboardOpen]);
 
-  // 입력칸이 여러 줄로 늘면 목록 칸이 그만큼 줄어서, 맨 아래를 보던 중이면 마지막 말이 가려지지 않게 다시 내린다.
+  // 입력칸이 여러 줄로 늘거나 그 위에 오류가 뜨면 목록 칸이 그만큼 줄어서, 맨 아래를 보던 중이면 마지막 말이 가려지지 않게 다시 내린다.
   useLayoutEffect(() => {
     if (isAtEndRef.current) scrollToEnd("auto");
-  }, [text]);
+  }, [text, sendMutation.error]);
 
   // 잇달아 누른 Enter는 isPending이 화면에 닿기 전에 들어와서 ref로 막는다.
   const isSendingRef = useRef(false);
@@ -187,7 +187,6 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
             );
           })}
         </ul>
-        {sendMutation.error && <p className="mt-3 text-center text-[0.9rem] text-thread">{sendMutation.error.message}</p>}
       </div>
 
       {question?.revealed && (
@@ -198,6 +197,11 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
           }}
           className={cx("shrink-0 border-t border-line bg-paper px-3 pt-2.5 sm:px-0", BAR_PADDING)}
         >
+          {sendMutation.error && (
+            <p role="alert" className="mx-auto max-w-3xl px-1 pb-2 text-[0.9rem] break-keep text-thread sm:px-7">
+              {sendMutation.error.message}
+            </p>
+          )}
           <div className="mx-auto flex max-w-3xl items-end gap-1.5 sm:px-6">
             <AutoGrowTextarea
               value={text}
