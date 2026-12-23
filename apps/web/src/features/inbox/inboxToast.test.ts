@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IInboxItem } from "./api";
-import { followsPushPresent, inboxToastMessage, itemsToToast, openInboxItem } from "./inboxToast";
+import { followsPushPresent, inboxItemKey, inboxToastMessage, itemsToToast, openInboxItem } from "./inboxToast";
 
 const router = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("@/app/router", () => router);
@@ -25,7 +25,13 @@ const ids = (items: IInboxItem[]) => items.map(each => each.id);
 describe("itemsToToast", () => {
   it("지난번 목록에 없던 안 읽은 소식만 고른다", () => {
     const items = [item({ id: "new" }), item({ id: "old" }), item({ id: "read", unread: false })];
-    expect(ids(itemsToToast(items, new Set(["old"]), NOW, browser))).toEqual(["new"]);
+    expect(ids(itemsToToast(items, new Set([inboxItemKey(item({ id: "old" }))]), NOW, browser))).toEqual(["new"]);
+  });
+
+  it("이미 알던 줄에 새 찌르기가 모이면 다시 알린다", () => {
+    const poked = item({ kind: "poke", path: "/decide/q", createdAt: new Date(NOW - 60_000).toISOString() });
+    const again = { ...poked, body: "2번 찔렀어요. 답을 기다리고 있어요: 저녁", createdAt: new Date(NOW - 1_000).toISOString() };
+    expect(itemsToToast([again], new Set([inboxItemKey(poked)]), NOW, browser)).toEqual([again]);
   });
 
   it("오래전에 온 소식은 지금 온 것처럼 알리지 않는다", () => {

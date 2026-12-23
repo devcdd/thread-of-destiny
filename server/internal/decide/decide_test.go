@@ -237,6 +237,35 @@ func inboxCount(t *testing.T, a *Service, u core.User) int {
 	return n
 }
 
+func TestQuestionPokesShareOneInboxRow(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	_, dinner := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"],"authorAnswers":false}`)
+	_, trip := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여행","kind":"choice","mode":"together","options":["제주","부산"],"authorAnswers":false}`)
+	poke := func(id string) {
+		t.Helper()
+		// 한 시간에 한 번 제한에 걸리지 않게 지난 찌르기를 당긴다.
+		if _, err := a.DB.Exec(ctx, `update question_pokes set created_at = created_at - interval '2 hours'`); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := call(t, a.HandlePoke, me, http.MethodPost, id, ""); code != http.StatusOK {
+			t.Fatalf("poke: %d", code)
+		}
+		a.Notifying.Wait()
+	}
+	for _, id := range []string{dinner.ID, dinner.ID, trip.ID} {
+		poke(id)
+	}
+	var bodies []string
+	if err := a.DB.QueryRow(ctx, `select array_agg(body order by created_at) from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushPoke).Scan(&bodies); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"2번 찔렀어요. 답을 기다리고 있어요: 저녁", "콕 찔렀어요. 답을 기다리고 있어요: 여행"}; !slices.Equal(bodies, want) {
+		t.Fatalf("bodies = %q, want %q", bodies, want)
+	}
+}
+
 func TestUpdateQuestionMessage(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

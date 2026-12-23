@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TPushKind } from "@/shared/api/types";
-import { followsPushPresent, inboxToastMessage, itemsToToast, openInboxItem } from "@/features/inbox/inboxToast";
+import { followsPushPresent, inboxItemKey, inboxToastMessage, itemsToToast, openInboxItem } from "@/features/inbox/inboxToast";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useInbox } from "@/features/inbox/queries";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
@@ -25,7 +25,7 @@ export const InboxWatcher = ({ partnerName, isQuiet, muted }: { partnerName: str
   useEffect(() => {
     if (!data) return;
     const known = knownRef.current;
-    knownRef.current = new Set(data.items.map(item => item.id));
+    knownRef.current = new Set(data.items.map(inboxItemKey));
     if (!known) return;
     // 한꺼번에 여러 개가 와도 토스트는 하나씩 덮어써서 가장 최근 것만 띄운다. 나머지는 모아보기에 남아 있다.
     const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, presentPush, muted });

@@ -179,6 +179,8 @@ type PushNote struct {
 	// 앱을 보고 있을 때 띄우는 방식(banner, sound, list, badge). 비면 앱이 정한 대로 알림 센터에만 남긴다.
 	// 웹은 PresentBanner로 보내는 종류를 inboxToast.ts의 BANNER_KINDS에 맞춰 두고 토스트를 겹쳐 띄우지 않는다.
 	Present []string
+	// 종 목록에서 잇달아 온 같은 소식과 한 줄로 모으는 방법. nil이면 늘 새 줄로 남긴다.
+	Merge *InboxMerge
 }
 
 // PresentBanner는 앱을 보고 있어도 배너와 소리로 알리는 방식이다. 일정 알림처럼 정한 시각을 놓치면 안 되는 알림에 쓴다.
@@ -384,7 +386,8 @@ func (a *App) PokePartner(ctx context.Context, u User, count int) (accepted, del
 		*u.CoupleID, u.ID, PushPoke, a.PushEnvironments()).Scan(&devices); err != nil {
 		return true, false, err
 	}
-	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: pokeMessage(u.Nickname, count), Path: "/", Thread: "poke"})
+	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: pokeMessage(u.Nickname, count), Path: "/", Thread: "poke",
+		Merge: &InboxMerge{Key: "poke", Count: count, Body: func(total int) string { return pokeMessage(u.Nickname, total) }}})
 	return true, devices > 0, nil
 }
 

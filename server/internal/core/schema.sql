@@ -762,6 +762,9 @@ alter table inbox_items alter column from_user_id drop not null;
 alter table users add column if not exists inbox_read_at timestamptz;
 -- 종 목록에서 지운 때. 잠깐 되돌릴 수 있게 표시만 해 두었다가 지난 것은 정리할 때 행을 지운다.
 alter table inbox_items add column if not exists deleted_at timestamptz;
+-- 잇달아 온 같은 소식을 한 줄로 모으는 열쇠와 그 줄에 모은 횟수(찌른 횟수 등). 열쇠가 비면 모으지 않는 소식이다.
+alter table inbox_items add column if not exists merge_key text not null default '';
+alter table inbox_items add column if not exists count int not null default 1;
 -- 버킷리스트. 두 사람이 같이 하고 싶은 것을 모아 두고, 한 사람이 다 했다고 체크하면 done_at과 done_by를 적는다.
 -- categories는 eat(먹기), go(가기), do(하기) 가운데 여러 개를 고르거나 하나도 안 고를 수 있다.
 create table if not exists bucket_items (

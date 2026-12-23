@@ -18,13 +18,20 @@ const inboxKept = 40
 // 지운 소식을 되돌릴 수 있는 동안. 화면의 되돌리기 토스트보다 넉넉히 잡고, 지나면 다음 정리 때 행을 지운다.
 const inboxRestoreWindow = time.Minute
 
+// InboxMerge는 잇달아 온 같은 소식을 종 목록 한 줄에 모으는 방법이다. 찌르기가 최근 inboxKept개를 채워 댓글이나 일정 소식을 밀어내지 않게 한다.
+type InboxMerge struct {
+	// 같은 사람이 보낸 Key가 같은 줄에만 모은다.
+	Key string
+	// 이번에 더하는 횟수
+	Count int
+	// 모은 횟수로 줄에 적을 문구를 만든다. 푸시에는 PushNote.Body가 그대로 간다.
+	Body func(total int) string
+}
+
 // recordInbox는 상대에게 보내는 알림을 상대의 종 목록에도 남긴다. 살금살금 모드면 푸시처럼 남기지 않는다.
 // 푸시를 껐거나 기기가 없어도 남겨서, 앱을 열었을 때 무엇이 왔는지 볼 수 있게 한다.
 func (a *App) recordInbox(ctx context.Context, from User, note PushNote) {
-	var toID string
-	err := a.DB.QueryRow(ctx, `insert into inbox_items (user_id, from_user_id, kind, title, body, path)
-		select p.id, $2, $3, $4, $5, $6 from users p where p.couple_id = $1 and p.id <> $2 and not `+senderQuiet+`
-		returning user_id::text`, *from.CoupleID, from.ID, note.Kind, note.Title, note.Body, note.Path).Scan(&toID)
+	toID, err := a.writeInbox(ctx, from, note)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return
 	}
@@ -52,6 +59,62 @@ func (a *App) LeaveForPartner(from User, note PushNote) {
 		defer cancel()
 		a.recordInbox(ctx, from, note)
 	})
+}
+
+// writeInbox는 소식을 모을 줄이 있으면 고치고 없으면 새로 남긴 뒤 받는 사람을 돌려준다. 남길 사람이 없으면 pgx.ErrNoRows다.
+func (a *App) writeInbox(ctx context.Context, from User, note PushNote) (toID string, err error) {
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	// 겹쳐 온 소식 둘이 서로를 못 보고 따로 남지 않게 받는 사람 행을 잠근다.
+	if err := tx.QueryRow(ctx, `select p.id::text from users p where p.couple_id = $1 and p.id <> $2 and not `+senderQuiet+` for no key update`,
+		*from.CoupleID, from.ID).Scan(&toID); err != nil {
+		return "", err
+	}
+	key, count := "", 1
+	if note.Merge != nil {
+		key, count = note.Merge.Key, note.Merge.Count
+		merged, err := a.mergeInbox(ctx, tx, toID, from, note)
+		if err != nil {
+			return "", err
+		}
+		if merged {
+			return toID, tx.Commit(ctx)
+		}
+	}
+	if _, err := tx.Exec(ctx, `insert into inbox_items (user_id, from_user_id, kind, title, body, path, merge_key, count) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		toID, from.ID, note.Kind, note.Title, note.Body, note.Path, key, count); err != nil {
+		return "", err
+	}
+	return toID, tx.Commit(ctx)
+}
+
+// mergeInbox는 맨 위 줄이 오늘 온 같은 소식이면 횟수와 문구, 받은 때를 고친다. 받은 때가 바뀌어서 이미 본 줄도 새 소식이 된다.
+// 어제 온 줄에 더하면 어제 횟수까지 방금 온 것처럼 보여서 날이 바뀌면 새 줄로 남긴다.
+func (a *App) mergeInbox(ctx context.Context, tx pgx.Tx, toID string, from User, note PushNote) (bool, error) {
+	var (
+		id, key, fromID string
+		count           int
+		createdAt       time.Time
+	)
+	err := tx.QueryRow(ctx, `select id::text, merge_key, coalesce(from_user_id::text, ''), count, created_at from inbox_items
+		where user_id = $1 and deleted_at is null order by created_at desc limit 1`, toID).Scan(&id, &key, &fromID, &count, &createdAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if key != note.Merge.Key || fromID != from.ID || !DayOf(createdAt).Equal(DayOf(a.Now())) {
+		return false, nil
+	}
+	total := count + note.Merge.Count
+	// 그 사이 받는 사람이 지운 줄이면 고치지 않고 새로 남기게 한다.
+	tag, err := tx.Exec(ctx, `update inbox_items set count = $2, title = $3, body = $4, path = $5, created_at = now() where id = $1 and deleted_at is null`,
+		id, total, note.Title, note.Merge.Body(total), note.Path)
+	return tag.RowsAffected() > 0, err
 }
 
 // NotifyFromOperator는 운영자가 한 일을 받는 사람의 종 목록에 보낸 사람 없이 남기고 푸시로도 알린다.

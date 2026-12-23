@@ -54,6 +54,9 @@ const showsBanner = (item: IInboxItem, { pushPermission, quietPush, presentPush,
   !muted.includes(item.kind) &&
   !isPartnerPoke(item);
 
+/** 지난번에 본 소식인지 가리는 열쇠. 잇달아 온 찌르기는 서버가 한 줄에 모아서 id는 그대로이고 받은 때만 바뀐다 */
+export const inboxItemKey = (item: Pick<IInboxItem, "id" | "createdAt">) => `${item.id} ${item.createdAt}`;
+
 /**
  * 지난번 목록에 없던 소식 중에서 토스트로 알릴 것을 최근 것부터 고른다.
  * 알림을 끈 종류는 찌르기처럼 토스트도 띄우지 않고, 배너나 팝업이 뜨는 것은 겹치지 않게 뺀다
@@ -61,7 +64,7 @@ const showsBanner = (item: IInboxItem, { pushPermission, quietPush, presentPush,
 export const itemsToToast = (items: readonly IInboxItem[], known: ReadonlySet<string>, now: number, context: IToastContext) =>
   items.filter(
     item =>
-      !known.has(item.id) &&
+      !known.has(inboxItemKey(item)) &&
       item.unread &&
       now - Date.parse(item.createdAt) < FRESH_MS &&
       !POPUP_KINDS.has(item.kind) &&

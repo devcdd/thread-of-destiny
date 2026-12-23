@@ -116,7 +116,8 @@ func (a *App) SuperPokePartner(ctx context.Context, u User, count int) (left int
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
-	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: superPokeMessage(u.Nickname, count), Path: "/", Thread: "poke"})
+	a.NotifyPartner(u, PushNote{Kind: PushPoke, Body: superPokeMessage(u.Nickname, count), Path: "/", Thread: "poke",
+		Merge: &InboxMerge{Key: "super-poke", Count: count, Body: func(total int) string { return superPokeMessage(u.Nickname, total) }}})
 	return left - 1, nil
 }
 

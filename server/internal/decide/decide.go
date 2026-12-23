@@ -3,6 +3,7 @@ package decide
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -887,9 +888,18 @@ func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 			return nil, err
 		}
 		return func() {
-			a.NotifyPartner(u, core.PushNote{Kind: core.PushPoke, Title: u.Nickname, Body: "콕 찔렀어요. 답을 기다리고 있어요: " + core.Clip(d.Title), Path: questionPath(d.ID), Thread: "decide"})
+			a.NotifyPartner(u, core.PushNote{Kind: core.PushPoke, Title: u.Nickname, Body: questionPokeBody(d.Title, 1), Path: questionPath(d.ID), Thread: "decide",
+				Merge: &core.InboxMerge{Key: "question-poke-" + d.ID, Count: 1, Body: func(total int) string { return questionPokeBody(d.Title, total) }}})
 		}, nil
 	})
+}
+
+func questionPokeBody(title string, count int) string {
+	poked := "콕 찔렀어요"
+	if count > 1 {
+		poked = fmt.Sprintf("%d번 찔렀어요", count)
+	}
+	return poked + ". 답을 기다리고 있어요: " + core.Clip(title)
 }
 
 // POST /api/questions/{id}/later — 찔린 사람이 이따 답하겠다고 알린다. 답할 때까지 상대는 이 질문을 다시 찌를 수 없다.
