@@ -7,6 +7,8 @@ export interface IQuestionExample {
   type: TQuestionType;
   /** 고르는 질문의 선택지. 글로 답하는 질문은 비운다 */
   options: string[];
+  /** 내 답으로 미리 골라 둘 선택지의 자리 */
+  answer?: number;
 }
 
 /** 질문이 하나도 없을 때 눌러서 고쳐 보내는 예시. 세 종류를 하나씩 보여 준다 */

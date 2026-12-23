@@ -2,9 +2,10 @@ import type { IBalanceGame, TBalanceChoice } from "@/features/balance/api";
 import { josa } from "@/shared/lib/josa";
 import { Button, cx } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
+import { TalkButton } from "./TalkButton";
 
 const statusOf = (game: IBalanceGame, partnerName: string) => {
-  if (game.mine && game.partner) return game.mine === game.partner ? "둘 다 같은 걸 골랐어요!" : "답이 갈렸어요. 왜 골랐는지 물어봐요.";
+  if (game.mine && game.partner) return game.mine === game.partner ? "둘 다 같은 걸 골랐어요!" : "답이 갈렸어요. 왜 골랐는지 이야기해 볼까요?";
   if (game.mine) return `${josa(partnerName, "이", "가")} 고르면 서로의 답이 열려요.`;
   if (game.partnerAnswered) return "고르면 바로 답이 열리고, 그 뒤에는 바꿀 수 없어요.";
   return "둘 다 고르면 서로의 답이 열려요.";
@@ -37,6 +38,7 @@ export const PlayCard = ({
   onSkip?: () => void;
 }) => {
   const isOpened = Boolean(game.mine && game.partner);
+  const isSplit = isOpened && game.mine !== game.partner;
   const tile = (choice: TBalanceChoice) => (
     <ChoiceTile game={game} choice={choice} me={me} partner={partner} isDisabled={isPending} onPick={isOpened ? undefined : onPick} />
   );
@@ -60,10 +62,14 @@ export const PlayCard = ({
         </span>
         {tile("b")}
       </div>
-      <div className="mt-3 flex items-center gap-2">
-        <p role="status" className={cx("min-w-0 flex-1 text-[0.85rem] break-keep", isOpened && game.mine === game.partner ? "font-bold text-thread" : "text-muted")}>
+      <div className={cx("mt-3 flex items-center gap-2", isSplit && "flex-wrap justify-end")}>
+        <p
+          role="status"
+          className={cx("min-w-0 flex-1 text-[0.85rem] break-keep", isSplit && "basis-full", isOpened && !isSplit ? "font-bold text-thread" : "text-muted")}
+        >
           {statusOf(game, partner.name)}
         </p>
+        {isSplit && <TalkButton gameId={game.id} />}
         {game.mine ? (
           <Button variant="primary" onClick={onNext}>
             다음

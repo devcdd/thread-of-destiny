@@ -17,7 +17,7 @@ import { Button, CheckIcon, cx, TAP_AREA } from "@/shared/ui/ui";
 import { QuestionTypePicker } from "./QuestionTypePicker";
 
 /** example을 주면 예시의 질문과 종류, 선택지를 채워서 연다 */
-export const NewQuestion = ({ example }: { example?: IQuestionExample }) => {
+export const NewQuestion = ({ example, onBack = () => goUpTo("/decide") }: { example?: IQuestionExample; onBack?: () => void }) => {
   // 예시에서 고친 것이 따로 쓰던 질문을 덮지 않게 초안을 나눈다.
   const draftKey = example ? `new-question.${example.id}` : "new-question";
   const [title, setTitle, clearTitle] = useDraft(draftKey, example?.title);
@@ -74,7 +74,7 @@ export const NewQuestion = ({ example }: { example?: IQuestionExample }) => {
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="새 질문" onBack={() => goUpTo("/decide")} />
+        <BackTitle title="새 질문" onBack={onBack} />
       </PageHeader>
       <form
         className="mt-2 flex flex-col gap-5"

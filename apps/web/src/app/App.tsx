@@ -17,6 +17,7 @@ import { openAppTab } from "./openAppTab";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
 import { BalancePage } from "@/features/balance/components/BalancePage";
+import { GameQuestion } from "@/features/balance/components/GameQuestion";
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
@@ -507,6 +508,7 @@ const AppBody = () => {
       case "patch-notes":
         return <PatchNotes />;
       case "decide-new":
+        if (route.game) return <GameQuestion key={route.game} gameId={route.game} />;
         return <NewQuestion key={route.example} example={questionExampleOf(route.example)} />;
       case "question":
         return (

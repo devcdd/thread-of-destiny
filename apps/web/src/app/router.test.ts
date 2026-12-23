@@ -199,6 +199,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
     expect(parseRoute("/decide/new?example=eat")).toEqual({ name: "decide-new", example: "eat" });
+    expect(parseRoute("/decide/new?game=love-001")).toEqual({ name: "decide-new", game: "love-001" });
     expect(parseRoute("/decide/balance")).toEqual({ name: "balance" });
     expect(parseRoute("/decide/balance?view=results")).toEqual({ name: "balance", view: "results" });
     expect(parseRoute("/decide/balance?view=nope")).toEqual({ name: "balance" });

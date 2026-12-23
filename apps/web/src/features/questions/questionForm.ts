@@ -15,7 +15,14 @@ export const EMPTY_QUESTION_FORM: IQuestionForm = { type: "together", options: [
 
 /** 새 질문을 처음 열 때의 폼. 글로 답하는 예시도 종류를 바꾸면 쓸 빈 선택지 두 칸을 둔다 */
 export const formOf = (example?: IQuestionExample): IQuestionForm =>
-  example ? { ...EMPTY_QUESTION_FORM, type: example.type, options: example.options.length >= 2 ? example.options : EMPTY_QUESTION_FORM.options } : EMPTY_QUESTION_FORM;
+  example
+    ? {
+        ...EMPTY_QUESTION_FORM,
+        type: example.type,
+        options: example.options.length >= 2 ? example.options : EMPTY_QUESTION_FORM.options,
+        answer: example.answer ?? null,
+      }
+    : EMPTY_QUESTION_FORM;
 
 /** 예전 버전은 종류를 kind와 mode로 남겼다 */
 type TStoredForm = Partial<IQuestionForm> & { kind?: TQuestionKind; mode?: TQuestionMode };

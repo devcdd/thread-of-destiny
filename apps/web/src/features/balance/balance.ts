@@ -1,3 +1,4 @@
+import type { IQuestionExample } from "@/features/questions/questionExamples";
 import type { IBalanceGame } from "./api";
 
 /** 내가 고를 차례대로 준다. 상대가 먼저 고른 것이 앞에, 건너뛴 것은 건너뛴 순서대로 맨 뒤에 온다 */
@@ -32,6 +33,15 @@ export const hasBalanceNews = (games: IBalanceGame[], seen: { turns: readonly st
   waitingOf(games).mine.some(game => !seen.turns.includes(game.id)) || resultsOf(games).some(game => isUnseenResult(game, seen.resultAt));
 
 export const isMatched = (game: IBalanceGame) => game.mine !== null && game.mine === game.partner;
+
+/** 답이 갈린 게임을 정하자로 옮길 때 채울 질문. 내가 고른 쪽을 내 답으로 골라 둔다 */
+export const questionOf = ({ id, a, b, mine }: IBalanceGame): IQuestionExample => ({
+  id: `balance.${id}`,
+  title: `${a} vs ${b}`,
+  type: "together",
+  options: [a, b],
+  ...(mine && { answer: mine === "a" ? 0 : 1 }),
+});
 
 /** 답이 열린 게임 가운데 몇 %가 같은지 */
 export const matchPercentOf = (results: IBalanceGame[]) =>

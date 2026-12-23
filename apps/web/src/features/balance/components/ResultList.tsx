@@ -4,6 +4,7 @@ import type { IBalanceGame } from "@/features/balance/api";
 import { isMatched, isUnseenResult, matchPercentOf } from "@/features/balance/balance";
 import { Button, Segmented } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
+import { TalkButton } from "./TalkButton";
 
 type TMatchFilter = "all" | "same" | "different";
 
@@ -86,6 +87,11 @@ export const ResultList = ({
           <li key={game.id} className="relative grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1">
             <ChoiceTile isCompact game={game} choice="a" me={me} partner={partner} />
             <ChoiceTile isCompact game={game} choice="b" me={me} partner={partner} />
+            {!isMatched(game) && (
+              <div className="col-span-2 flex justify-end">
+                <TalkButton isSmall gameId={game.id} />
+              </div>
+            )}
             {isUnseenResult(game, seenBefore) && (
               <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-paper bg-thread box-content">
                 <span className="sr-only">새로 열린 답</span>

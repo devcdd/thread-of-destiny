@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBalanceGame } from "./api";
-import { hasBalanceNews, isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
+import { hasBalanceNews, isUnseenResult, matchPercentOf, questionOf, queueOf, resultsOf, waitingOf } from "./balance";
 
 const game = (id: string, over: Partial<IBalanceGame> = {}): IBalanceGame => ({
   id, a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, openedAt: null, ...over,
@@ -74,6 +74,11 @@ describe("hasBalanceNews", () => {
   it("상대를 기다리는 게임만 있으면 새 소식이 아니다", () => {
     expect(hasBalanceNews([game("3", { mine: "a", mineAt: "2026-12-20T00:00:00Z" })], { turns: [], resultAt: "" })).toBe(false);
   });
+});
+
+it("정하자로 옮기면 두 선택지를 채우고 내가 고른 쪽을 내 답으로 둔다", () => {
+  expect(questionOf(game("1", { mine: "b", partner: "a" }))).toMatchObject({ title: "가 vs 나", type: "together", options: ["가", "나"], answer: 1 });
+  expect(questionOf(game("1"))).not.toHaveProperty("answer");
 });
 
 it("같은 답의 비율은 반올림하고, 열린 것이 없으면 0이다", () => {
