@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleInput } from "./api";
-import { dayAfterSave, daysBetween, parseScheduleDraft, moveStartsOn, moveStartTime, PLACES_MAX, whenProblemOf, withPendingPlace, writtenPlace } from "./scheduleForm";
+import {
+  canStopRepeat,
+  dayAfterSave,
+  daysBetween,
+  defaultUntilOf,
+  parseScheduleDraft,
+  moveStartsOn,
+  moveStartTime,
+  PLACES_MAX,
+  stoppedToday,
+  whenProblemOf,
+  withPendingPlace,
+  writtenPlace,
+} from "./scheduleForm";
 
 const form = (patch: Partial<IScheduleInput>): IScheduleInput => ({
   title: "약속",
@@ -72,6 +85,37 @@ describe("whenProblemOf", () => {
 
   it("끝 날이 시작 날보다 앞서면 막는다", () => {
     expect(whenProblemOf(form({ endsOn: "2026-12-23" }), true)).toBeDefined();
+  });
+});
+
+describe("defaultUntilOf", () => {
+  const today = "2026-12-23";
+
+  it("이어 온 반복은 연 회차와 오늘 가운데 늦은 날로 채워서 지난 회차가 남는다", () => {
+    expect(defaultUntilOf({ startsOn: "2025-10-06", openedOn: "2026-11-02", today })).toBe(today);
+    expect(defaultUntilOf({ startsOn: "2025-10-06", openedOn: "2027-01-11", today })).toBe("2027-01-11");
+    expect(defaultUntilOf({ startsOn: "2027-02-01", openedOn: "2027-01-11", today })).toBe("2027-02-01");
+  });
+
+  it("새로 반복하는 일정은 한 해 뒤로 채우고, 지난 날에 시작해도 오늘보다 앞서지 않는다", () => {
+    expect(defaultUntilOf({ startsOn: "2026-12-28", today })).toBe("2027-12-28");
+    expect(defaultUntilOf({ startsOn: "2025-10-06", today })).toBe(today);
+  });
+});
+
+describe("반복 그만두기", () => {
+  const today = "2026-12-23";
+
+  it("지난 회차가 있고 아직 끝나지 않은 반복만 그만둘 수 있다", () => {
+    expect(canStopRepeat({ startsOn: "2026-12-14", until: null }, today)).toBe(true);
+    expect(canStopRepeat({ startsOn: "2026-12-14", until: today }, today)).toBe(true);
+    expect(canStopRepeat({ startsOn: today, until: null }, today)).toBe(false);
+    expect(canStopRepeat({ startsOn: "2026-12-14", until: "2026-12-22" }, today)).toBe(false);
+  });
+
+  it("반복이 끝나는 날만 어제로 바꾼다", () => {
+    const weekly = form({ startsOn: "2026-12-14", repeat: { unit: "week", weekdays: [1, 3], until: null } });
+    expect(stoppedToday(weekly, today)).toEqual({ ...weekly, repeat: { unit: "week", weekdays: [1, 3], until: "2026-12-22" } });
   });
 });
 

@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 
 	"thread-of-destiny/server/internal/core"
@@ -61,6 +62,8 @@ func TestScheduleEditNote(t *testing.T) {
 			wantTitle: "연두님이 일정을 수정했어요", wantBody: "매주 월, 수요일 오후 7:00 운동 (원래 매주 월요일 오후 7:00)", wantOn: "2026-12-23"},
 		{name: "반복이 끝나는 날을 정함", before: weekly, after: with(weekly, func(in *scheduleInput) { in.Repeat = &repeatInput{Unit: repeatWeek, Until: new("2027-06-30")} }),
 			wantTitle: "연두님이 일정을 수정했어요", wantBody: "매주 월요일 오후 7:00, 12월 7일부터 2027년 6월 30일까지 운동 (원래 매주 월요일 오후 7:00, 12월 7일부터)", wantOn: "2026-12-28"},
+		{name: "오늘부터 그만두면 마지막 회차를 연다", before: weekly, after: with(weekly, func(in *scheduleInput) { in.Repeat = &repeatInput{Unit: repeatWeek, Until: new("2026-12-21")} }),
+			wantTitle: "연두님이 반복 일정을 그만뒀어요", wantBody: "매주 월요일 오후 7:00 운동", wantOn: "2026-12-21"},
 	} {
 		note, ok := scheduleEditNote(from, storedSchedule(t, c.before, c.beforePlace), storedSchedule(t, c.after, c.afterPlace), today)
 		if !ok || note.Kind != core.PushSchedule || note.Title != c.wantTitle || note.Body != c.wantBody || note.Path != schedulePath(c.wantOn, "s1") {
@@ -148,6 +151,43 @@ func TestScheduleEditsAreNotifiedOnce(t *testing.T) {
 	}
 	if got := scheduleNotes(t, a, me); len(got) != 1 || got[0] != "테스트님이 일정을 옮겼어요: 12월 27일 오후 12:00 점심 (원래 12월 26일 오후 12:00)" {
 		t.Fatalf("마지막에 고친 사람의 상대에게 알려야 한다: %v", got)
+	}
+}
+
+func TestStoppingRepeatKeepsPastOccurrences(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := newTestCouple(t, a)
+	today := core.DayOf(a.Now())
+	day := func(n int) string { return core.FormatDay(today.AddDate(0, 0, n)) }
+	input := func(until string) string {
+		return `{"title":"약","startsOn":"` + day(-3) + `","remindMinutes":-1439,"repeat":{"unit":"day","until":` + until + `}}`
+	}
+	_, s := scheduleRequest(t, a, me, http.MethodPost, "", input("null"))
+	a.Notifying.Wait()
+
+	// 화면의 "오늘부터 그만하기"는 반복이 끝나는 날을 어제로 고친다.
+	if code, _ := scheduleRequest(t, a, me, http.MethodPut, s.ID, input(`"`+day(-1)+`"`)); code != http.StatusOK {
+		t.Fatalf("그만두기: %d", code)
+	}
+	list, err := a.SchedulesBetween(ctx, *me.CoupleID, today.AddDate(0, 0, -10), today.AddDate(0, 0, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, each := range list {
+		left = append(left, each.StartsOn)
+	}
+	if want := []string{day(-3), day(-2), day(-1)}; !slices.Equal(left, want) {
+		t.Fatalf("지난 회차만 그대로 남아야 한다: %v, want %v", left, want)
+	}
+	var isArmed bool
+	if err := a.DB.QueryRow(ctx, `select remind_at is not null from schedules where id::text = $1`, s.ID).Scan(&isArmed); err != nil || isArmed {
+		t.Fatalf("남은 회차가 없으면 알림도 걸려 있지 않아야 한다: %v %v", isArmed, err)
+	}
+	a.sendScheduleEdit(a.edits.Take(s.ID))
+	if got := scheduleNotes(t, a, partner); len(got) != 2 || got[1] != "테스트님이 반복 일정을 그만뒀어요: 매일 약" {
+		t.Fatalf("그만뒀다고 알려야 한다: %v", got)
 	}
 }
 

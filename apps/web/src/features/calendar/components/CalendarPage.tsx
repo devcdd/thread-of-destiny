@@ -103,7 +103,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
     // 고치기 화면이 다시 받아 오기 전에 바로 그릴 수 있게 넣어 둔다.
     queryClient.setQueryData(queryKeys.schedule(schedule.id), schedule);
     setDialog(undefined);
-    setPagePath(`/calendar/${schedule.id}/edit`);
+    // 고치기 화면은 첫 회차의 날짜로 채워서, 반복하는 일정은 어느 회차에서 열었는지 같이 넘긴다.
+    setPagePath(`/calendar/${schedule.id}/edit${schedule.repeat ? `?day=${schedule.startsOn}` : ""}`);
   };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();

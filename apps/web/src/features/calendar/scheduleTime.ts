@@ -1,6 +1,6 @@
 import { addDays, addMonths, formatClock, monthOf, monthRange, weekdayOf } from "@/shared/lib/dates";
-import type { ISchedule, IScheduleRepeat } from "./api";
-import { daysBetween } from "./scheduleForm";
+import type { ISchedule, IScheduleInput, IScheduleRepeat } from "./api";
+import { daysBetween, weekdaysWith } from "./scheduleForm";
 
 /** 다 지난 일정인지. 반복하는 일정은 반복이 끝나는 날까지 지나야 지난 것으로 본다 */
 export const isScheduleOver = ({ endsOn, repeat }: Pick<ISchedule, "endsOn" | "repeat">, today: string) =>
@@ -12,6 +12,45 @@ const monthsAfter = (day: string, n: number) => {
   const { to } = monthRange(month);
   const same = `${month}${day.slice(7)}`;
   return same < to ? same : to;
+};
+
+type TOccurring = Pick<IScheduleInput, "startsOn" | "endsOn" | "repeat">;
+
+/** from과 to 사이(둘 다 포함)에 걸친 회차들의 시작일. 날짜는 첫 회차의 것을 받는다. 서버 schedule_repeat.go의 startsBetween과 같은 규칙이다 */
+export const startsBetween = ({ startsOn, endsOn, repeat }: TOccurring, from: string, to: string) => {
+  // 며칠짜리 일정은 from보다 먼저 시작한 회차도 걸친다.
+  const earliest = addDays(from, -daysBetween(startsOn, endsOn));
+  const first = earliest < startsOn ? startsOn : earliest;
+  if (!repeat) return first <= startsOn && startsOn <= to ? [startsOn] : [];
+  const last = repeat.until !== null && repeat.until < to ? repeat.until : to;
+  const starts: string[] = [];
+  if (repeat.unit === "day" || repeat.unit === "week") {
+    const weekdays = weekdaysWith(repeat.weekdays, startsOn);
+    for (let day = first; day <= last; day = addDays(day, 1)) {
+      if (repeat.unit === "day" || weekdays.includes(weekdayOf(day))) starts.push(day);
+    }
+    return starts;
+  }
+  const step = repeat.unit === "month" ? 1 : 12;
+  for (let n = 0; ; n += step) {
+    const day = monthsAfter(startsOn, n);
+    if (day > last) return starts;
+    if (day >= first) starts.push(day);
+  }
+};
+
+/**
+ * 반복하는 일정을 before에서 after로 고치면 캘린더에서 사라지는 회차들의 시작일. 지난 회차와, 첫 회차를 뒤로 옮겨 건너뛰게 된 회차만 센다.
+ * 그 뒤의 회차는 아직 오지 않았고 고친 규칙대로 다시 놓여서 사라진 것으로 보지 않는다
+ */
+export const lostStartsOf = (before: TOccurring, after: TOccurring, today: string) => {
+  const beforeToday = addDays(today, -1);
+  const beforeStart = addDays(after.startsOn, -1);
+  const to = beforeStart > beforeToday ? beforeStart : beforeToday;
+  const kept = new Set(startsBetween(after, before.startsOn, to));
+  const lost = startsBetween(before, before.startsOn, to).filter(day => !kept.has(day));
+  // 아직 오지 않은 첫 회차를 다음 회차 앞까지만 옮기면 사라지는 것 없이 날짜만 바뀐다.
+  return lost.length === 1 && lost[0]! >= today ? [] : lost;
 };
 
 /** 반복하는 일정의 두 번째 회차가 시작하는 날. 서버 schedule_repeat.go의 startsBetween과 같은 규칙이다 */

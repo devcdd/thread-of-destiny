@@ -48,6 +48,28 @@ export const moveStartsOn = (form: IScheduleInput, next: string): Partial<ISched
   };
 };
 
+// 새로 반복할 때 반복이 끝나는 날에 채워 두는 날짜. 첫 회차에서 한 해 뒤다.
+const NEW_REPEAT_DAYS = 365;
+
+const laterOf = (a: string, b: string) => (a > b ? a : b);
+
+/**
+ * 반복 끝에서 "날짜 정하기"를 고르면 채워 두는 날. openedOn은 이미 반복하던 일정을 고칠 때 지금 연 회차의 날짜다.
+ * 이어 온 반복을 그만두려는 사람이 그대로 저장해도 지난 회차가 사라지지 않게 오늘보다 앞선 날은 채우지 않는다
+ */
+export const defaultUntilOf = ({ startsOn, openedOn, today }: { startsOn: string; openedOn?: string; today: string }) =>
+  laterOf(today, openedOn ? laterOf(openedOn, startsOn) : addDays(startsOn, NEW_REPEAT_DAYS));
+
+/** 지난 회차를 남기고 오늘부터 그만둘 수 있는 반복인지. 지난 회차가 없으면 지우는 것과 같고, 이미 끝난 반복은 그만둘 것이 없다 */
+export const canStopRepeat = ({ startsOn, until }: Pick<NonNullable<ISchedule["repeat"]>, "startsOn" | "until">, today: string) =>
+  startsOn < today && (until === null || until >= today);
+
+/** 반복을 오늘부터 그만두게 고친 일정. 어제까지 시작한 회차는 남는다 */
+export const stoppedToday = (input: IScheduleInput, today: string): IScheduleInput => ({
+  ...input,
+  repeat: input.repeat && { ...input.repeat, until: addDays(today, -1) },
+});
+
 /** 날짜와 시각이 앞뒤가 맞지 않으면 그 이유. 서버 cleanSchedule과 같은 규칙이라, 등록 버튼을 막고 시각 칸 아래에 보여 준다 */
 export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">, isAllDay: boolean) => {
   if (form.startsOn && form.endsOn && form.endsOn < form.startsOn) return "끝나는 날이 시작하는 날보다 앞서요.";

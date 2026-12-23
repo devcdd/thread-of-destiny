@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleRepeat } from "./api";
-import { dayTimeLabel, isScheduleOver, pastSpansOf } from "./scheduleTime";
+import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween } from "./scheduleTime";
+
+const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
+const from = (startsOn: string, repeat: IScheduleRepeat | null = null, endsOn = startsOn) => ({ startsOn, endsOn, repeat });
 
 describe("isScheduleOver", () => {
   const today = "2026-12-22";
@@ -18,6 +21,68 @@ describe("isScheduleOver", () => {
   });
 });
 
+// 서버 schedule_repeat_test.go의 TestStartsBetween과 같은 사례다. 둘 중 하나를 고치면 같이 고친다.
+describe("startsBetween", () => {
+  it("한 번뿐인 일정은 걸친 동안에만 준다", () => {
+    const trip = from("2026-12-30", null, "2027-01-02");
+    expect(startsBetween(trip, "2027-01-01", "2027-01-31")).toEqual(["2026-12-30"]);
+    expect(startsBetween(trip, "2027-01-03", "2027-01-31")).toEqual([]);
+  });
+
+  it("매일은 반복이 끝나는 날까지, 매주는 첫 회차의 요일까지 준다", () => {
+    expect(startsBetween(from("2026-12-30", every("day", [], "2027-01-02")), "2026-12-01", "2027-01-31")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(startsBetween(from("2026-12-24", every("week", [1])), "2026-12-01", "2027-01-05")).toEqual(["2026-12-24", "2026-12-28", "2026-12-31", "2027-01-04"]);
+  });
+
+  it("그달이나 그해에 없는 날은 마지막 날로 맞춘다", () => {
+    const monthly = from("2027-01-31", every("month"));
+    expect(startsBetween(monthly, "2027-01-01", "2027-04-30")).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]);
+    expect(startsBetween(monthly, "2028-02-01", "2028-02-29")).toEqual(["2028-02-29"]);
+    expect(startsBetween(from("2024-02-29", every("year")), "2027-01-01", "2028-12-31")).toEqual(["2027-02-28", "2028-02-29"]);
+  });
+
+  it("이틀짜리 회차는 전날 시작했어도 걸친다", () => {
+    expect(startsBetween(from("2026-12-04", every("week"), "2026-12-05"), "2026-12-12", "2026-12-12")).toEqual(["2026-12-11"]);
+  });
+});
+
+describe("lostStartsOf", () => {
+  const today = "2026-12-23";
+  // 2026-12-14는 월요일이다.
+  const workout = from("2026-12-14", every("week", [1, 3]));
+
+  it("첫 회차를 뒤로 옮기면 새 첫 회차 앞의 회차가 모두 사라진다", () => {
+    const lost = lostStartsOf(workout, from("2027-01-12", every("week", [2, 3])), today);
+    expect(lost).toEqual(["2026-12-14", "2026-12-16", "2026-12-21", "2026-12-23", "2026-12-28", "2026-12-30", "2027-01-04", "2027-01-06", "2027-01-11"]);
+  });
+
+  it("반복이 끝나는 날을 지난 날로 정하면 그 뒤의 지난 회차가 사라진다", () => {
+    const old = from("2025-10-06", every("week", [1]));
+    expect(lostStartsOf(old, from("2025-10-06", every("week", [1], "2026-10-06")), today)).toHaveLength(11);
+    expect(lostStartsOf(old, from("2025-10-06", every("week", [1], "2026-12-22")), today)).toEqual([]);
+    expect(lostStartsOf(old, from("2025-10-06", every("week", [1], "2027-03-31")), today)).toEqual([]);
+  });
+
+  it("요일이나 주기를 바꾸거나 반복을 빼면 새 규칙에 없는 지난 회차만 센다", () => {
+    expect(lostStartsOf(workout, from("2026-12-14", every("week", [1])), today)).toEqual(["2026-12-16"]);
+    expect(lostStartsOf(workout, from("2026-12-14", every("month")), today)).toEqual(["2026-12-16", "2026-12-21"]);
+    expect(lostStartsOf(workout, from("2026-12-14"), today)).toEqual(["2026-12-16", "2026-12-21"]);
+  });
+
+  it("회차가 늘거나 그대로면 비어 있다", () => {
+    expect(lostStartsOf(workout, workout, today)).toEqual([]);
+    expect(lostStartsOf(workout, from("2026-12-14", every("week", [1, 3, 5])), today)).toEqual([]);
+    expect(lostStartsOf(workout, from("2026-12-07", every("week", [1, 3])), today)).toEqual([]);
+  });
+
+  it("아직 오지 않은 첫 회차의 날짜만 옮기는 것은 사라지는 것으로 보지 않는다", () => {
+    const upcoming = from("2026-12-28", every("week", [1]));
+    expect(lostStartsOf(upcoming, from("2026-12-30", every("week", [3])), today)).toEqual([]);
+    expect(lostStartsOf(upcoming, from("2027-01-12", every("week", [2])), today)).toEqual(["2026-12-28", "2027-01-04", "2027-01-11"]);
+    expect(lostStartsOf(from("2026-12-21", every("week", [1])), from("2026-12-22", every("week", [2])), today)).toEqual(["2026-12-21"]);
+  });
+});
+
 describe("pastSpansOf", () => {
   const today = "2026-12-22";
   const starts = (startsOn: string, endsOn = startsOn, repeat?: IScheduleRepeat) =>
@@ -29,7 +94,6 @@ describe("pastSpansOf", () => {
   });
 
   it("반복하는 일정은 끝난 회차를 두 번째까지 준다", () => {
-    const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
     expect(starts("2026-12-01", "2026-12-01", every("day"))).toEqual(["2026-12-01", "2026-12-02"]);
     // 2026-12-01은 화요일이다.
     expect(starts("2026-12-01", "2026-12-01", every("week", [2, 4]))).toEqual(["2026-12-01", "2026-12-03"]);

@@ -56,8 +56,14 @@ func scheduleEditNote(from core.User, before, after Schedule, today core.Day) (c
 	isPlaceChanged := old.Location != now.Location
 	isTogetherChanged := old.Together != now.Together
 
+	// 반복이 끝나는 날만 어제로 당긴 것이라, 전과 지금의 기간을 나란히 쓰면 그만뒀다는 것을 알아보기 어렵다.
+	isStopped := now.isStopped(today) && !old.isStopped(today) && old.whenLabel() == now.whenLabel()
+
 	did := []string{}
-	if isWhenChanged && old.startsAt() != now.startsAt() {
+	if isStopped {
+		did = append(did, "반복 일정을 그만뒀어요")
+		nowWhen, isWhenChanged = now.whenLabel(), false
+	} else if isWhenChanged && old.startsAt() != now.startsAt() {
 		did = append(did, "일정을 옮겼어요")
 	} else if isWhenChanged {
 		did = append(did, "일정을 수정했어요")
@@ -133,16 +139,23 @@ func (f scheduleFields) endsBefore(day core.Day) bool {
 	return f.Repeat.Until != nil && f.Repeat.Until.Add(f.EndsOn.Sub(f.StartsOn)).Before(day)
 }
 
-// nearestStart는 today에 걸쳤거나 그 뒤에 처음 오는 회차의 시작일이다. 남은 회차가 없거나 반복하지 않으면 첫 회차의 시작일이다.
+// isStopped는 앞으로 시작할 회차가 없게 반복이 이미 끝났는지다.
+func (f scheduleFields) isStopped(today core.Day) bool {
+	return f.Repeat != nil && f.Repeat.Until != nil && f.Repeat.Until.Before(today)
+}
+
+// nearestStart는 today에 걸쳤거나 그 뒤에 처음 오는 회차의 시작일이다. 남은 회차가 없으면 마지막 회차의, 그것도 없거나 반복하지 않으면 첫 회차의 시작일이다.
 func (f scheduleFields) nearestStart(today core.Day) core.Day {
 	if f.Repeat == nil {
 		return f.StartsOn
 	}
-	starts := f.startsBetween(today, today.AddDate(0, 0, repeatLookaheadDays))
-	if len(starts) == 0 {
-		return f.StartsOn
+	if starts := f.startsBetween(today, today.AddDate(0, 0, repeatLookaheadDays)); len(starts) > 0 {
+		return starts[0]
 	}
-	return starts[0]
+	if past := f.startsBetween(f.StartsOn, today); len(past) > 0 {
+		return past[len(past)-1]
+	}
+	return f.StartsOn
 }
 
 func (f scheduleFields) startsAt() string {

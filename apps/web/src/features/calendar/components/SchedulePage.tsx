@@ -20,11 +20,13 @@ const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] f
 const ScheduleFormPage = ({
   title,
   initial,
+  openedOn,
   ownerName,
   isDeleted,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
+  openedOn?: string;
   /** 상대가 등록한 일정이면 상대 이름 */
   ownerName?: string;
   /** 고치는 동안 지워진 일정이면 true */
@@ -42,6 +44,7 @@ const ScheduleFormPage = ({
       <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,calc(8rem-var(--kb,0px)))] sm:px-7">
         <ScheduleForm
           initial={initial}
+          openedOn={openedOn}
           ownerName={ownerName}
           isDeleted={isDeleted}
           onSaved={() => {
@@ -64,8 +67,8 @@ export const NewSchedulePage = ({ day }: { day: string }) => {
   return <ScheduleFormPage title="새 일정" initial={initial} />;
 };
 
-/** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다 */
-export const EditSchedulePage = ({ id, me }: { id: string; me: IMe }) => {
+/** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
+export const EditSchedulePage = ({ id, openedOn, me }: { id: string; openedOn?: string; me: IMe }) => {
   const scheduleQuery = useSchedule(id);
   const latest = scheduleQuery.data;
   // 고치는 동안 상대가 지워도 폼이 내려가 쓰던 내용이 사라지지 않게, 마지막으로 받은 일정을 남긴다.
@@ -93,6 +96,7 @@ export const EditSchedulePage = ({ id, me }: { id: string; me: IMe }) => {
       key={schedule.id}
       title="일정 수정하기"
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
+      openedOn={openedOn}
       ownerName={isOwn ? undefined : partnerName}
       isDeleted={latest === null}
     />

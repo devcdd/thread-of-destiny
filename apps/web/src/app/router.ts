@@ -21,7 +21,7 @@ export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
   | { name: "calendar"; day?: string; schedule?: string }
   | { name: "calendar-new"; day?: string }
-  | { name: "calendar-edit"; id: string }
+  | { name: "calendar-edit"; id: string; day?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new" }
   | { name: "balance"; view?: TBalanceView }
@@ -48,7 +48,7 @@ export type TRoute =
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
 
 /**
- * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를,
+ * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를, 일정 고치기는 ?day=로 지금 연 회차의 날짜를,
  * 질문 목록은 ?view=archived로 보관함을, 밸런스게임은 ?view=results|waiting으로 볼 칸을(답이 열렸다는 푸시 주소), 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home으로 바로 펼칠 꾸미기 탭을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
@@ -73,7 +73,7 @@ export const parseRoute = (url: string): TRoute => {
   }
   if (path === "/calendar/new") return validDay ? { name: "calendar-new", day: validDay } : { name: "calendar-new" };
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
-  if (schedule) return { name: "calendar-edit", id: schedule[1]! };
+  if (schedule) return { name: "calendar-edit", id: schedule[1]!, ...(validDay ? { day: validDay } : {}) };
   if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
   if (path === "/decide/new") return { name: "decide-new" };
   if (path === "/decide/balance") {

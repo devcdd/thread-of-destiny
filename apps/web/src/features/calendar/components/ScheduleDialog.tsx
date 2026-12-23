@@ -2,18 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { inkOf } from "@/shared/lib/colors";
-import { addDays, formatClock, formatDayLabel, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
+  canStopRepeat,
   dayAfterSave,
+  defaultUntilOf,
   moveStartsOn,
   moveStartTime,
   parseScheduleDraft,
   scheduleDraftKey,
+  stoppedToday,
   weekdaysWith,
   whenProblemOf,
   withPendingPlace,
   type IScheduleDraft,
 } from "@/features/calendar/scheduleForm";
+import { lostStartsOf } from "@/features/calendar/scheduleTime";
 import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { haptic } from "@/shared/lib/haptics";
@@ -68,8 +72,20 @@ const repeatClampNote = (repeat: IScheduleRepeat, firstStartsOn: string) => {
   return undefined;
 };
 
-// 반복이 끝나는 날을 처음 정할 때 채워 두는 날짜. 첫 회차에서 한 해 뒤다.
-const DEFAULT_REPEAT_DAYS = 365;
+/** 저장하면 사라지는 회차가 있을 때 묻는 말 */
+const lossPromptOf = (lost: string[], form: IScheduleInput, today: string) => {
+  const start = formatDayLabel(form.startsOn);
+  const reason = !form.repeat
+    ? `반복을 빼면 ${start} 하나만 남고, 나머지는 되돌릴 수 없어요.`
+    : lost.every(day => day < form.startsOn)
+      ? `첫 회차가 ${start}로 바뀌면서 그 앞의 회차가 없어지고, 되돌릴 수 없어요.`
+      : "바꾼 반복에 들지 않는 지난 회차가 없어지고, 되돌릴 수 없어요.";
+  const way = "지난 회차를 남기려면 지우기에서 '오늘부터 그만하기'를 고르고, 바뀐 일정은 새로 등록해 주세요.";
+  return {
+    title: `회차 ${lost.length}개가 사라져요. 그래도 수정할까요?`,
+    description: lost.some(day => day < today) ? `${reason} ${way}` : reason,
+  };
+};
 
 // 서버의 timedRemindMinutes와 맞춘다. 종일 일정은 선택지 대신 그날 알릴 시각을 고른다.
 const TIMED_REMIND_OPTIONS = [
@@ -145,6 +161,7 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
 /** 일정을 새로 만들거나 고치는 폼. 팝업과 새 일정 화면이 같이 쓴다 */
 export const ScheduleForm = ({
   initial,
+  openedOn,
   ownerName,
   isDeleted = false,
   onSaved,
@@ -152,6 +169,8 @@ export const ScheduleForm = ({
   onDirtyChange,
 }: {
   initial: IScheduleInput & { id?: string; updatedAt?: string };
+  /** 반복하는 일정을 고칠 때 지금 연 회차가 시작하는 날. initial에는 첫 회차의 날짜가 들어 있다 */
+  openedOn?: string;
   /** 상대가 등록한 일정이면 상대 이름. 내 일정이나 새 일정이면 비운다 */
   ownerName?: string;
   /** 고치는 동안 지워진 일정이면 true. 쓰던 내용은 새 일정으로 등록한다 */
@@ -214,7 +233,9 @@ export const ScheduleForm = ({
   };
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
   const isMineToRemind = form.together || ownerName === undefined;
-  const isReminderMuted = useMe().data?.pushMuted?.includes("reminder") ?? false;
+  const { data: me } = useMe();
+  const today = me?.today ?? koreanToday();
+  const isReminderMuted = me?.pushMuted?.includes("reminder") ?? false;
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
@@ -271,15 +292,28 @@ export const ScheduleForm = ({
     );
   };
 
+  // 반복하는 일정은 첫 회차의 날짜로 고쳐서, 지금 연 회차만 옮기려고 날짜를 바꾸면 그 앞의 회차가 말없이 사라진다.
+  const [lostStarts, setLostStarts] = useState<string[]>([]);
+  const askOrSave = () => {
+    const lost = !isGone && initial.id && initial.repeat ? lostStartsOf(initial, form, today) : [];
+    if (lost.length > 0) setLostStarts(lost);
+    else save();
+  };
+
   return (
     <form
       className={FORM_STACK}
       onSubmit={event => {
         event.preventDefault();
-        save();
+        askOrSave();
       }}
     >
-      {initial.id && initial.repeat && <p className="text-[0.8rem] break-keep text-muted">반복하는 일정이라 모든 회차가 함께 바뀌어요.</p>}
+      {initial.id && initial.repeat && (
+        <p className="text-[0.8rem] break-keep text-muted">
+          반복하는 일정이라 모든 회차가 함께 바뀌어요.
+          {openedOn && openedOn !== initial.startsOn && ` 지금 연 회차는 ${formatDayLabel(openedOn)}이고, 아래 날짜는 첫 회차예요.`}
+        </p>
+      )}
       {isDraftNoteShown && (
         <div className="flex items-center gap-2 rounded-xl bg-paper/60 py-1 pr-1 pl-3 text-[0.85rem]">
           <span className="min-w-0 flex-1 break-keep text-muted">{initial.id ? "수정하던 내용을 불러왔어요." : "쓰던 일정을 불러왔어요."}</span>
@@ -324,7 +358,7 @@ export const ScheduleForm = ({
               }}
             />
           </div>
-          <FormRow label="시작">
+          <FormRow label="시작" hint={form.repeat ? "첫 회차" : undefined}>
             <DateInput
               isPill
               value={form.startsOn}
@@ -335,7 +369,7 @@ export const ScheduleForm = ({
             />
             {!isAllDay && <TimeInput value={form.startTime} required aria-label="시작 시각" onChange={event => set(moveStartTime(form, event.target.value))} />}
           </FormRow>
-          <FormRow label="끝">
+          <FormRow label="끝" hint={form.repeat ? "첫 회차" : undefined}>
             <DateInput
               isPill
               value={form.endsOn}
@@ -398,7 +432,9 @@ export const ScheduleForm = ({
                 { id: "until", label: "날짜 정하기" },
               ]}
               value={form.repeat.until === null ? "never" : "until"}
-              onChange={next => setRepeat({ until: next === "never" ? null : addDays(form.startsOn, DEFAULT_REPEAT_DAYS) })}
+              onChange={next =>
+                setRepeat({ until: next === "never" ? null : defaultUntilOf({ startsOn: form.startsOn, openedOn: initial.repeat ? (openedOn ?? initial.startsOn) : undefined, today }) })
+              }
             />
             {form.repeat.until !== null && (
               <FormRow label="끝나는 날">
@@ -516,6 +552,7 @@ export const ScheduleForm = ({
           {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id ? "수정하기" : "등록"}
         </Button>
       </div>
+      {lostStarts.length > 0 && <ConfirmDialog {...lossPromptOf(lostStarts, form, today)} confirmLabel="수정하기" onConfirm={save} onClose={() => setLostStarts([])} />}
     </form>
   );
 };
@@ -539,7 +576,10 @@ const ScheduleView = ({
   const [error, setError] = useState<string>();
   const toast = useToast();
   const remove = useDeleteScheduleMutation();
-  const isBusy = isDownloading || remove.isPending;
+  const stopping = useSaveScheduleMutation();
+  const isBusy = isDownloading || remove.isPending || stopping.isPending;
+  const today = useMe().data?.today ?? koreanToday();
+  const canStop = Boolean(schedule.repeat && canStopRepeat(schedule.repeat, today));
   const fail = (reason: unknown) => {
     haptic("error");
     setError(errorText(reason));
@@ -550,6 +590,20 @@ const ScheduleView = ({
     downloadICS(schedule.id)
       .catch(fail)
       .finally(() => setIsDownloading(false));
+  };
+  const stop = () => {
+    setError(undefined);
+    stopping.mutate(
+      { id: schedule.id, input: stoppedToday(toScheduleInput(schedule), today), baseUpdatedAt: schedule.updatedAt },
+      {
+        onSuccess: () => {
+          haptic("success");
+          toast("오늘부터 반복을 그만뒀어요. 지난 회차는 그대로 있어요");
+          onClose();
+        },
+        onError: fail,
+      },
+    );
   };
 
   return (
@@ -626,11 +680,24 @@ const ScheduleView = ({
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
       {isConfirming ? (
-        <div className="flex items-center justify-end gap-1">
-          <span className="mr-auto text-[0.9rem] break-keep">{schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"}</span>
-          <Button variant="ghost" onClick={() => setIsConfirming(false)}>
+        <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-2">
+          <p className={cx("mr-auto text-[0.9rem] break-keep", schedule.repeat && "w-full")}>
+            {schedule.repeat ? "반복하는 모든 회차를 지울까요?" : "이 일정을 지울까요?"}
+            {schedule.repeat && schedule.repeat.startsOn < today && (
+              <span className="mt-0.5 block text-[0.8rem] text-muted">
+                지난 회차까지 모두 사라져요.
+                {canStop && <span className="block">오늘부터 그만하면 지난 회차는 남아요.</span>}
+              </span>
+            )}
+          </p>
+          <Button variant="ghost" disabled={isBusy} onClick={() => setIsConfirming(false)}>
             취소
           </Button>
+          {canStop && (
+            <Button disabled={isBusy} onClick={stop}>
+              {stopping.isPending ? "그만하는 중" : "오늘부터 그만하기"}
+            </Button>
+          )}
           <Button
             variant="primary"
             disabled={isBusy}
@@ -646,7 +713,7 @@ const ScheduleView = ({
               });
             }}
           >
-            {isBusy ? "지우는 중" : "지우기"}
+            {remove.isPending ? "지우는 중" : canStop ? "모두 지우기" : "지우기"}
           </Button>
         </div>
       ) : (
@@ -708,6 +775,7 @@ export const ScheduleDialog = ({
         ) : (
           <ScheduleForm
             initial={schedule ? { ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt } : emptySchedule(newDay ?? "")}
+            openedOn={schedule?.repeat ? schedule.startsOn : undefined}
             ownerName={isOwn ? undefined : authorOf(schedule.authorId).name}
             onSaved={onClose}
             onCancel={() =>
