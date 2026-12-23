@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fillOf, FLAG_PALETTE, inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
+import { fillOf, FLAG_PALETTE, inkOf, isHardToRead, onColorOf, pageInkOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
 
 describe("SHELL_COLORS", () => {
   it("앱에 보내는 색이 index.css와 같다", () => {
@@ -22,6 +22,10 @@ describe("isHardToRead", () => {
 
 describe("inkOf", () => {
   it("사람 색에 글자색을 섞는다", () => expect(inkOf("#5b7fa6")).toBe("color-mix(in srgb, #5b7fa6 65%, var(--color-ink))"));
+});
+
+describe("pageInkOf", () => {
+  it("inkOf보다 글자색을 더 섞는다", () => expect(pageInkOf("#5b7fa6")).toBe("color-mix(in srgb, #5b7fa6 60%, var(--color-ink))"));
 });
 
 describe("onColorOf", () => {

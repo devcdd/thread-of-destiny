@@ -459,7 +459,7 @@ export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProp
         )}
         <div
           className={cx(
-            "flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-paper/60",
+            "flex min-h-9 min-w-0 flex-1 items-center rounded-[1.125rem] border border-line bg-card/70",
             // 미리 듣기는 둥근 재생 버튼이 줄 끝의 둥근 모서리에 맞게 왼쪽 여백을 줄인다.
             unsent ? "pr-3 pl-1" : "px-3",
           )}

@@ -306,6 +306,59 @@ body {
   transition: none;
 }
 
+/* diary-page가 바꾸는 색의 원래 값. html에서 값이 정해진 채 내려가서, 색을 바꾼 칸 안에서도 테마의 색을 읽을 수 있다. */
+@layer base {
+  html {
+    --base-line: var(--color-line);
+    --base-muted: var(--color-muted);
+    --base-thread: var(--color-thread);
+  }
+}
+
+/* 끄적끄적의 글 칸과 고른 탭을 같은 색으로 칠해 공책 한 장처럼 잇는다. 사람 색은 인라인 --owner로 준다. */
+@utility diary-page {
+  --page-mix: 11%;
+  --page-line-mix: 22%;
+  @variant dark {
+    --page-mix: 17%;
+    --page-line-mix: 38%;
+  }
+  --page: color-mix(in srgb, var(--owner) var(--page-mix), var(--color-card));
+  --color-line: color-mix(in srgb, var(--owner) var(--page-line-mix), var(--color-card));
+  /* 카드보다 진한 바탕이라 흐린 글자와 붉은 글자를 그대로 두면 대비가 4.5를 넘지 못한다. */
+  --color-muted: color-mix(in srgb, var(--base-muted) 80%, var(--color-ink));
+  --color-thread: var(--color-thread-strong);
+  background-color: var(--page);
+  /* 칸 안에서 여는 창과 메뉴는 바탕이 카드색이라 원래 색을 쓴다. */
+  & :is([role="dialog"], [role="menu"]) {
+    --color-line: var(--base-line);
+    --color-muted: var(--base-muted);
+    --color-thread: var(--base-thread);
+  }
+}
+
+/* diary-page 위에 붙는 탭. data-curve 쪽 아래 모서리를 안으로 굽혀 글 칸과 이어 보이게 한다. */
+@utility diary-tab {
+  position: relative;
+  border-radius: 0.875rem 0.875rem 0 0;
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    pointer-events: none;
+  }
+  &[data-curve="right"]::after {
+    left: 100%;
+    background: radial-gradient(circle at 100% 0, transparent calc(0.875rem - 0.5px), var(--page) 0.875rem);
+  }
+  &[data-curve="left"]::after {
+    right: 100%;
+    background: radial-gradient(circle at 0 0, transparent calc(0.875rem - 0.5px), var(--page) 0.875rem);
+  }
+}
+
 /* 알림으로 들어오면 그 댓글이나 항목이 잠깐 빛났다가 사그라든다. 둘레 그림자로 글자 밖까지 칠한다. 모서리가 더 둥근 카드는 --flash-radius로 맞춘다 */
 .focus-flash {
   border-radius: var(--flash-radius, 0.5rem);

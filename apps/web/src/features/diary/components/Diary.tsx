@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { IMe, IUser } from "@/shared/api/types";
-import { inkOf } from "@/shared/lib/colors";
+import { pageInkOf } from "@/shared/lib/colors";
 import { useDay, usePrefetchDays } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
@@ -26,7 +26,7 @@ import { isNewEntry, useSeenEntries } from "@/features/diary/seenEntries";
 import { sideForDay } from "@/features/diary/daySide";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
 import { threadNote } from "@/features/diary/threadColors";
-import { commentElementId, EntryColumn, NewEntryBadge } from "./EntryColumn";
+import { commentElementId, EntryColumn, NewEntryBadge, ownerStyle, PAGE_CORNER } from "./EntryColumn";
 import { CharacterFace, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
@@ -388,49 +388,6 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
       )}
 
       {selected === today && <StarterList me={me} />}
-      <div role="tablist" aria-label="누구의 기록" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 select-none sm:hidden">
-        {(["mine", "partner"] as const).map(each => {
-          const owner = each === "mine" ? user : partner;
-          const color = colors[each];
-          // 실과 실 끝의 프로필은 글을 썼는지만 알린다. 한 칸만 보이는 이 탭은 글 없이 질문에만 답한 것도 테두리 점으로 알린다.
-          const mark = dayMarkOf(Boolean(day?.[each]), hasAnswered(day?.answers, owner.id));
-          return (
-            <button
-              key={each}
-              type="button"
-              role="tab"
-              aria-selected={side === each}
-              onClick={() => pickSide(each)}
-              className={cx(
-                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 transition-colors",
-                side === each ? "bg-paper font-bold" : "text-muted",
-              )}
-            >
-              {characters[each] ? (
-                <CharacterFace character={characters[each]} label={`${owner.nickname} 캐릭터`} color={color} />
-              ) : (
-                <span aria-hidden className="flex shrink-0">
-                  <Avatar user={owner} color={color} size={28} />
-                </span>
-              )}
-              <span className="truncate" style={side === each ? { color: inkOf(color) } : undefined}>
-                {owner.nickname}
-              </span>
-              {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
-              {each === "partner" && newEntryId ? (
-                <NewEntryBadge />
-              ) : (
-                mark && (
-                  <>
-                    <DayMarkDot mark={mark} color={color} />
-                    <span className="sr-only">{mark === "wrote" ? "썼어요" : "질문에 답했어요"}</span>
-                  </>
-                )
-              )}
-            </button>
-          );
-        })}
-      </div>
       <div ref={slideRef}>
         {hasNewYesterday && (
           <button
@@ -449,6 +406,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             </span>
           </button>
         )}
+        {/* 질문을 받아 오는 동안 한 줄 자리를 두어서, 누르려던 나, 상대 탭이 아래로 밀리지 않게 한다. */}
+        {!day && !dayQuery.isError && <div aria-hidden className="mb-3 rounded-2xl border border-line bg-card py-2 text-[0.9rem] leading-snug">&nbsp;</div>}
         {day?.question && (
           <DailyQuestionCard
             text={fillQuestion(day.question.body, partner.nickname)}
@@ -469,6 +428,51 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             onClose={() => setAnswersDay(undefined)}
           />
         )}
+        <div role="tablist" aria-label="누구의 기록" className="-mb-px grid grid-cols-2 items-end select-none sm:hidden">
+          {(["mine", "partner"] as const).map(each => {
+            const owner = each === "mine" ? user : partner;
+            const color = colors[each];
+            // 실과 실 끝의 프로필은 글을 썼는지만 알린다. 한 칸만 보이는 이 탭은 글 없이 질문에만 답한 것도 테두리 점으로 알린다.
+            const mark = dayMarkOf(Boolean(day?.[each]), hasAnswered(day?.answers, owner.id));
+            return (
+              <button
+                key={each}
+                type="button"
+                role="tab"
+                aria-selected={side === each}
+                onClick={() => pickSide(each)}
+                data-curve={each === "mine" ? "right" : "left"}
+                className={cx(
+                  "flex min-w-0 items-center justify-center gap-1.5 px-2",
+                  side === each ? "diary-page diary-tab h-12 font-bold" : "h-11 text-muted active:opacity-60",
+                )}
+                style={ownerStyle(color)}
+              >
+                {characters[each] ? (
+                  <CharacterFace character={characters[each]} label={`${owner.nickname} 캐릭터`} color={color} />
+                ) : (
+                  <span aria-hidden className="flex shrink-0">
+                    <Avatar user={owner} color={color} size={28} />
+                  </span>
+                )}
+                <span className="truncate" style={side === each ? { color: pageInkOf(color) } : undefined}>
+                  {owner.nickname}
+                </span>
+                {each === "mine" && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
+                {each === "partner" && newEntryId ? (
+                  <NewEntryBadge />
+                ) : (
+                  mark && (
+                    <>
+                      <DayMarkDot mark={mark} color={color} />
+                      <span className="sr-only">{mark === "wrote" ? "썼어요" : "질문에 답했어요"}</span>
+                    </>
+                  )
+                )}
+              </button>
+            );
+          })}
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
           {day ? (
             <>
@@ -519,7 +523,9 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             </>
           ) : (
             // 칸이 있던 자리를 비워 두어 날짜를 넘기는 사이 아래 화면이 위로 끌려 올라오지 않게 한다.
-            <LoadState query={dayQuery} className="min-h-56 py-16 sm:col-span-2" />
+            <div className={cx("rounded-2xl max-sm:diary-page sm:col-span-2", PAGE_CORNER[side])} style={ownerStyle(colors[side])}>
+              <LoadState query={dayQuery} className="min-h-56 py-16" />
+            </div>
           )}
         </div>
       </div>

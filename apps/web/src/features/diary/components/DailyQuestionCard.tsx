@@ -1,7 +1,7 @@
 import type { IDailyAnswer } from "@/features/diary/api";
 import { ChevronIcon } from "@/shared/ui/ui";
 
-/** 끄적끄적의 나, 상대 탭과 글 칸 사이에 두는 그날의 질문. 누르면 두 사람의 답을 보고 답을 남기는 창을 연다 */
+/** 끄적끄적의 나, 상대 탭 위에 두는 그날의 질문. 누르면 두 사람의 답을 보고 답을 남기는 창을 연다 */
 export const DailyQuestionCard = ({
   text,
   isToday,

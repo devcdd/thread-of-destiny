@@ -57,6 +57,9 @@ export const isHardToRead = (hex: string) => CARD_COLORS.some(card => contrast(h
  */
 export const inkOf = (color: string) => `color-mix(in srgb, ${color} 65%, var(--color-ink))`;
 
+/** diary-page(index.css) 위의 사람 이름. 바탕에도 사람 색이 섞여 있어 inkOf로는 대비가 4.5를 넘지 못해서 글자색을 더 섞는다 */
+export const pageInkOf = (color: string) => `color-mix(in srgb, ${color} 60%, var(--color-ink))`;
+
 // index.css 라이트 모드의 --color-ink와 맞춘다.
 const DARK_TEXT = "#2d2b28";
 const LIGHT_TEXT = "#ffffff";

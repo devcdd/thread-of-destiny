@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
@@ -6,7 +6,7 @@ import { type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, t
 import { deleteEntryNote } from "@/features/diary/deleteEntryNote";
 import { asidesBeside, editEntryKey, newEntryKey, pickEntryText, remoteOfDraft, setAsideDraft, useAsides, type IAsideText } from "@/features/diary/entryDrafts";
 import { type IUser } from "@/shared/api/types";
-import { inkOf, tintOf } from "@/shared/lib/colors";
+import { pageInkOf } from "@/shared/lib/colors";
 import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "@/shared/lib/dates";
 import { clearDraft, peekDraft, saveDraft, useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
@@ -82,7 +82,7 @@ const NO_PHOTOS: IPhoto[] = [];
 const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
 
 const COMMENT_INPUT =
-  "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
+  "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-card/70 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
 /** PC는 Enter로 보내고 Shift+Enter로 줄을 바꾼다. 휴대폰 키보드의 Enter는 줄바꿈으로 둔다 */
 const isSubmitEnter = (event: KeyboardEvent) =>
   // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
@@ -249,7 +249,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
         <div className="min-w-0 flex-1">
           <div className="flex items-center text-[0.75rem] text-muted">
             <p className="min-w-0">
-              <span className="text-[0.9rem] font-bold select-text" style={{ color: inkOf(author.color) }}>
+              <span className="text-[0.9rem] font-bold select-text" style={{ color: pageInkOf(author.color) }}>
                 {author.name}
               </span>
               {" · "}
@@ -265,7 +265,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
               url={comment.voice.url}
               durationMs={comment.voice.durationMs}
               wave={comment.voice.wave}
-              color={inkOf(author.color)}
+              color={pageInkOf(author.color)}
               className="mt-1 max-w-64"
             />
           ) : (
@@ -319,7 +319,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
     );
   };
   return (
-    <div className="mt-3 border-t border-dashed border-line pt-3">
+    <div className="mt-3 border-t border-line pt-3">
       {entry.comments.length > 0 && (
         <ul className="mb-3 flex flex-col gap-2.5">
           {entry.comments.map(comment => (
@@ -394,6 +394,12 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
 
 /** 이 기기에서 아직 열지 않은 상대 글에 붙는 표시 */
 export const NewEntryBadge = () => <span className="shrink-0 rounded-full bg-thread px-1.5 py-0.5 text-[0.7rem] leading-tight font-bold text-paper">새 글</span>;
+
+/** diary-page와 diary-tab(index.css)이 읽는 사람 색 */
+export const ownerStyle = (color: string) => ({ "--owner": color }) as CSSProperties;
+
+/** 글 칸에서 탭과 맞닿는 위쪽 모서리. 휴대폰 폭은 탭 두 개가 좌우를 나눠 쓰고, PC는 이름 탭이 늘 왼쪽에 붙는다 */
+export const PAGE_CORNER = { mine: "rounded-tl-none", partner: "max-sm:rounded-tr-none sm:rounded-tl-none" };
 
 /** 한 사람의 그날 기록. 내 칸이면 쓰기와 고치기를, 상대 칸이면 읽기만 한다. 댓글은 두 칸 모두 단다 */
 export const EntryColumn = ({
@@ -510,7 +516,7 @@ export const EntryColumn = ({
     <button
       type="button"
       onClick={() => setEditor("new")}
-      className="flex min-h-28 w-full flex-col gap-2 rounded-2xl border border-line bg-paper/60 px-3 py-2.5 text-left hover:border-ink/40 active:opacity-70"
+      className="group flex min-h-28 w-full flex-col gap-2 text-left active:opacity-70"
     >
       {draft?.text.body.trim() ? (
         <RichText as="span" {...draft.text} className="line-clamp-4 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
@@ -520,7 +526,7 @@ export const EntryColumn = ({
       <span className="mt-auto flex w-full flex-wrap items-center justify-end gap-x-2 text-[0.8rem] text-muted">
         {draft?.savedAt && <span>{formatTime(draft.savedAt)}에 임시저장함</span>}
         {myDraftPhotos.length > 0 && <span>사진 {myDraftPhotos.length}장</span>}
-        <span className="font-bold text-ink">{hasDraft ? (isFree ? "이어 쓰기" : "이용권으로 이어 쓰기") : "글쓰기"}</span>
+        <span className="font-bold text-ink group-hover:underline">{hasDraft ? (isFree ? "이어 쓰기" : "이용권으로 이어 쓰기") : "글쓰기"}</span>
       </span>
     </button>
   );
@@ -685,20 +691,17 @@ export const EntryColumn = ({
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-2">
+    <section className="flex min-w-0 flex-col" style={ownerStyle(color)}>
       {/* 좁은 화면에서는 Diary의 나, 상대 탭이 이 머리를 대신한다. */}
-      <header className="hidden items-center gap-2 px-1 sm:flex">
+      <header data-curve="right" className="diary-page diary-tab -mb-px hidden h-12 max-w-[calc(100%-2rem)] items-center gap-2 self-start pr-4 pl-3 sm:flex">
         <Avatar user={owner} color={color} size={30} />
-        <span className="truncate font-bold" style={{ color: inkOf(color) }}>
+        <span className="truncate font-bold" style={{ color: pageInkOf(color) }}>
           {owner.nickname}
         </span>
-        {isMine && <span className="text-[0.8rem] text-muted">나</span>}
+        {isMine && <span className="shrink-0 text-[0.8rem] text-muted">나</span>}
         {isNew && <NewEntryBadge />}
       </header>
-      <div
-        className={cx("rounded-3xl border bg-card p-3.5 shadow-sm shadow-ink/[0.03]", entry ? "border-line" : "border-dashed border-line")}
-        style={entry ? { borderTopColor: color, borderTopWidth: 3, backgroundColor: tintOf(color) } : undefined}
-      >
+      <div className={cx("diary-page rounded-2xl p-4", PAGE_CORNER[isMine ? "mine" : "partner"])}>
         {content}
         {!entry && asideNotice}
       </div>
