@@ -195,6 +195,9 @@ func TestPetCheckoutGift(t *testing.T) {
 	if countGifts() != 2 {
 		t.Fatalf("선물 팝업 줄 = %d", countGifts())
 	}
+	if notes := inboxOf(t, a, partner.ID); len(notes) != 1 || notes[0] != (testNote{core.PushGift, me.Nickname + "님이 비니 외 1개를 선물했어요", "/gifts/pet"}) {
+		t.Fatalf("선물 소식 = %+v", notes)
+	}
 	// 선물은 입히지 않아서 같이 보낸 캐릭터는 무시한다.
 	var character *string
 	if err := a.DB.QueryRow(ctx, `select character::text from users where id = $1`, partner.ID).Scan(&character); err != nil {
@@ -202,5 +205,26 @@ func TestPetCheckoutGift(t *testing.T) {
 	}
 	if character != nil {
 		t.Fatalf("선물이 상대 캐릭터를 바꿨습니다: %s", *character)
+	}
+}
+
+func TestPetGiftMessage(t *testing.T) {
+	items := func(ids ...string) []shopItem {
+		items, err := checkoutItemsOf(ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	for want, ids := range map[string][]string{
+		"도윤님이 동그란 러그를 선물했어요":     {"home:rug"},
+		"도윤님이 곰인형을 선물했어요":        {"home:teddy"},
+		"도윤님이 레트로 TV를 선물했어요":     {"home:retrotv"},
+		"도윤님이 하트 무늬 외 2개를 선물했어요": {"pattern:hearts", "home:rug", "hat:cap"},
+		"도윤님이 연인 키우기 선물을 보냈어요":   {"topcolor:red"},
+	} {
+		if got := petGiftMessage("도윤", items(ids...)); got != want {
+			t.Errorf("%v: %q, 기대 %q", ids, got, want)
+		}
 	}
 }

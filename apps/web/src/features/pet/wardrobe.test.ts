@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
 import { FURNITURE_LABELS } from "./home";
 import { CLOTH_COLOR_HEX } from "./options";
-import { applyItem, isSameLook, itemLabelOf, thumbLookOf, wornColorsOf, wornItemsOf } from "./wardrobe";
+import { applyItem, isSameLook, itemLabelOf, splitItem, thumbLookOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
   it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
@@ -80,7 +80,8 @@ describe("wardrobe", () => {
 describe("서버 상점 목록", () => {
   // 상점 목록은 서버(server/internal/pet/wardrobe.go)에 있어서, 웹에 없는 파츠를 팔면 썸네일이 비고 이름표가 영어로 나온다.
   const source = readFileSync(new URL("../../../../../server/internal/pet/wardrobe.go", import.meta.url), "utf8");
-  const ids = [...source.matchAll(/\{"((?:hat|glasses|top|bottom|held|home|wall|pattern|floor|curtain):[a-z]+)", \d+\}/g)].map(match => match[1]!);
+  const items = [...source.matchAll(/\{"((?:hat|glasses|top|bottom|held|home|wall|pattern|floor|curtain):[a-z]+)", \d+, "([^"]+)"\}/g)].map(match => ({ id: match[1]!, name: match[2]! }));
+  const ids = items.map(({ id }) => id);
 
   it("상점 목록을 읽는다", () => {
     expect(ids.length).toBeGreaterThan(30);
@@ -95,8 +96,11 @@ describe("서버 상점 목록", () => {
     expect(ids.filter(id => id.startsWith("home:")).map(id => id.slice(5)).sort()).toEqual(Object.keys(FURNITURE_LABELS).sort());
   });
 
-  it.each(ids)("%s는 웹 파츠와 이름표가 있다", id => {
-    const part = id.split(":")[1];
-    expect(itemLabelOf(id)).not.toBe(part);
+  it.each(items)("$id는 웹 파츠와 이름표가 있고, 알림에 쓰는 서버 이름이 이름표와 같다", ({ id, name }) => {
+    const { slot, part } = splitItem(id);
+    const label = itemLabelOf(id);
+    expect(label).not.toBe(part);
+    // 상점의 벽지 무늬 이름표는 "하트"처럼 짧아서, 알림 문장에는 "하트 무늬"라고 쓴다.
+    expect(name).toBe(slot === "pattern" && !label.endsWith("무늬") ? `${label} 무늬` : label);
   });
 });

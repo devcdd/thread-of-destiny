@@ -21,50 +21,52 @@ import (
 type shopItem struct {
 	ID    string `json:"id"`
 	Price int    `json:"price"`
+	// 알림 문장에 넣는 이름. 웹 이름표와 같은지는 웹 wardrobe.test.ts가 본다. 색 상품은 이름이 없다.
+	Name string `json:"-"`
 }
 
 // 상점 화면은 칸마다 이 순서대로 보여 주고, 가구는 웹 home.ts의 자리별로 나눠 보여 준다. 가장 싼 값은 500이다.
 var shopCatalog = []shopItem{
-	{"hat:flower", 500}, {"hat:sprout", 500}, {"hat:ribbon", 550}, {"hat:cap", 550}, {"hat:beanie", 550}, {"hat:bucket", 550},
-	{"hat:beret", 600}, {"hat:straw", 600}, {"hat:party", 600}, {"hat:catears", 800}, {"hat:bunny", 800}, {"hat:headphones", 800},
-	{"hat:crown", 1000}, {"hat:bearhood", 1200},
-	{"glasses:horn", 600}, {"glasses:slim", 600}, {"glasses:oval", 600}, {"glasses:metal", 700}, {"glasses:clear", 700}, {"glasses:browline", 700}, {"glasses:cateye", 700},
-	{"glasses:square", 800}, {"glasses:slimsun", 800}, {"glasses:ovalsun", 800}, {"glasses:aviator", 900}, {"glasses:tint", 900}, {"glasses:heart", 900},
-	{"glasses:goggle", 1000}, {"glasses:petal", 1000},
-	{"top:rugby", 700}, {"top:nordic", 800}, {"top:ziphood", 800}, {"top:wind", 800}, {"top:fleece", 900}, {"top:puffervest", 900},
-	{"top:worker", 1000}, {"top:tweed", 1000}, {"top:peplum", 1000}, {"top:blazer", 1100}, {"top:shearling", 1200}, {"top:fur", 1200},
-	{"top:duffle", 1200}, {"top:trench", 1300}, {"top:doublecoat", 1300}, {"top:asym", 1500},
-	{"top:stripe", 550}, {"top:long", 550}, {"top:hoodie", 700}, {"top:shirt", 700}, {"top:sweater", 700},
-	{"top:raincoat", 1200}, {"top:sailor", 900}, {"top:dress", 900},
-	{"top:tank", 550}, {"top:sweatshirt", 600}, {"top:turtleneck", 600}, {"top:flannel", 700}, {"top:cardigan", 700}, {"top:jersey", 700},
-	{"top:vest", 800}, {"top:varsity", 900}, {"top:denim", 900}, {"top:padding", 1000}, {"top:leather", 1100}, {"top:coat", 1100},
-	{"bottom:corduroy", 700}, {"bottom:checkpants", 700}, {"bottom:midiskirt", 700}, {"bottom:widedenim", 800}, {"bottom:bootcut", 800}, {"bottom:denimskirt", 800},
-	{"bottom:doubleknee", 900}, {"bottom:camo", 900}, {"bottom:leatherskirt", 900},
-	{"bottom:overall", 600}, {"bottom:jeans", 600}, {"bottom:joggers", 600}, {"bottom:slacks", 600},
-	{"bottom:cargo", 700}, {"bottom:checkskirt", 700}, {"bottom:leatherpants", 900},
-	{"held:icecream", 500}, {"held:lollipop", 500}, {"held:donut", 500}, {"held:fishbread", 500}, {"held:onigiri", 500},
-	{"held:cup", 550}, {"held:balloon", 550}, {"held:flower", 550}, {"held:book", 550}, {"held:phone", 600},
-	{"held:heart", 600}, {"held:gift", 600}, {"held:wand", 99999}, {"held:camera", 2000},
-	{"home:frame", 500}, {"home:plant", 550}, {"home:rug", 600}, {"home:lamp", 600}, {"home:shelf", 800},
-	{"home:clock", 600}, {"home:mirror", 700}, {"home:calendar", 550}, {"home:photos", 700}, {"home:garland", 600}, {"home:lights", 800}, {"home:pendant", 800},
-	{"home:hanging", 700}, {"home:beanbag", 900}, {"home:turntable", 1100}, {"home:fishbowl", 1000}, {"home:easel", 900}, {"home:tree", 1200}, {"home:moon", 800},
-	{"home:sofa", 1200}, {"home:tea", 900}, {"home:teddy", 700}, {"home:cat", 1000}, {"home:guitar", 900}, {"home:balloons", 600},
-	{"home:candles", 600}, {"home:cacti", 600}, {"home:tulips", 650}, {"home:berryvase", 650}, {"home:snowglobe", 700}, {"home:luckycat", 700}, {"home:mushroom", 750}, {"home:lava", 750}, {"home:cassette", 800}, {"home:glassdome", 850}, {"home:musicbox", 900},
-	{"home:books", 600}, {"home:lpbox", 700}, {"home:snowman", 700}, {"home:balloondog", 800}, {"home:chess", 800}, {"home:gumball", 850}, {"home:goose", 850}, {"home:heater", 900},
-	{"home:plates", 650}, {"home:moons", 700}, {"home:quilt", 750}, {"home:map", 750}, {"home:board", 800}, {"home:sunmirror", 850},
-	{"home:cutout", 600}, {"home:fruitart", 650}, {"home:lpframe", 750}, {"home:dart", 750}, {"home:wavymirror", 850}, {"home:cuckoo", 900}, {"home:neon", 950},
-	{"home:starfall", 750}, {"home:mobile", 800}, {"home:paperlamp", 900}, {"home:petallamp", 1000}, {"home:disco", 1200}, {"home:chandelier", 1500},
-	{"home:bouquet", 600}, {"home:cranes", 650}, {"home:windchime", 700}, {"home:dreamcatcher", 750}, {"home:birdcage", 900},
-	{"home:coatrack", 700}, {"home:washi", 900}, {"home:kokeshi", 1000}, {"home:tuliplamp", 1100},
-	{"home:longmirror", 900}, {"home:fridge", 1100}, {"home:cabinet", 1200}, {"home:longclock", 1300}, {"home:vending", 1500}, {"home:arcade", 1600},
-	{"home:monstera", 650}, {"home:bigcactus", 700}, {"home:pampas", 800}, {"home:olive", 900}, {"home:giantflower", 1000},
-	{"home:flowerrug", 700}, {"home:heartrug", 700}, {"home:checkrug", 800}, {"home:cloudrug", 800}, {"home:bearrug", 900},
-	{"home:telescope", 1000}, {"home:retrotv", 1100}, {"home:armchair", 1200}, {"home:vanity", 1300}, {"home:popcorn", 1400}, {"home:bigbear", 1800},
-	{"home:tent", 1100}, {"home:dachshund", 1300}, {"home:cafecart", 1400}, {"home:drums", 1500}, {"home:fireplace", 1600}, {"home:piano", 1800},
-	{"wall:pink", 550}, {"wall:mint", 550}, {"wall:sky", 550}, {"wall:lavender", 550}, {"wall:butter", 550},
-	{"pattern:dots", 600}, {"pattern:stripes", 600}, {"pattern:hearts", 700}, {"pattern:check", 700},
-	{"floor:pink", 600}, {"floor:mint", 600}, {"floor:gray", 600}, {"floor:lavender", 600},
-	{"curtain:sky", 500}, {"curtain:mint", 500}, {"curtain:butter", 500}, {"curtain:lavender", 500}, {"curtain:coral", 500}, {"curtain:white", 500},
+	{"hat:flower", 500, "꽃 핀"}, {"hat:sprout", 500, "새싹"}, {"hat:ribbon", 550, "리본"}, {"hat:cap", 550, "야구 모자"}, {"hat:beanie", 550, "비니"}, {"hat:bucket", 550, "벙거지"},
+	{"hat:beret", 600, "베레모"}, {"hat:straw", 600, "밀짚모자"}, {"hat:party", 600, "고깔"}, {"hat:catears", 800, "고양이 귀"}, {"hat:bunny", 800, "토끼 귀"}, {"hat:headphones", 800, "헤드폰"},
+	{"hat:crown", 1000, "왕관"}, {"hat:bearhood", 1200, "곰돌이 후드"},
+	{"glasses:horn", 600, "뿔테 안경"}, {"glasses:slim", 600, "슬림 안경"}, {"glasses:oval", 600, "오벌 안경"}, {"glasses:metal", 700, "메탈 안경"}, {"glasses:clear", 700, "투명 뿔테"}, {"glasses:browline", 700, "하금테 안경"}, {"glasses:cateye", 700, "캣아이 안경"},
+	{"glasses:square", 800, "사각 선글라스"}, {"glasses:slimsun", 800, "슬림 선글라스"}, {"glasses:ovalsun", 800, "오벌 선글라스"}, {"glasses:aviator", 900, "보잉 선글라스"}, {"glasses:tint", 900, "틴트 선글라스"}, {"glasses:heart", 900, "하트 선글라스"},
+	{"glasses:goggle", 1000, "고글 선글라스"}, {"glasses:petal", 1000, "꽃 선글라스"},
+	{"top:rugby", 700, "럭비 티"}, {"top:nordic", 800, "노르딕 니트"}, {"top:ziphood", 800, "후드 집업"}, {"top:wind", 800, "바람막이"}, {"top:fleece", 900, "플리스"}, {"top:puffervest", 900, "패딩 조끼"},
+	{"top:worker", 1000, "워크 자켓"}, {"top:tweed", 1000, "트위드 자켓"}, {"top:peplum", 1000, "페플럼 자켓"}, {"top:blazer", 1100, "테일러드 자켓"}, {"top:shearling", 1200, "무스탕"}, {"top:fur", 1200, "퍼 자켓"},
+	{"top:duffle", 1200, "더플코트"}, {"top:trench", 1300, "트렌치코트"}, {"top:doublecoat", 1300, "더블 코트"}, {"top:asym", 1500, "언밸런스 코트"},
+	{"top:stripe", 550, "줄무늬 티"}, {"top:long", 550, "긴팔"}, {"top:hoodie", 700, "후드"}, {"top:shirt", 700, "셔츠"}, {"top:sweater", 700, "스웨터"},
+	{"top:raincoat", 1200, "우비"}, {"top:sailor", 900, "세일러"}, {"top:dress", 900, "원피스"},
+	{"top:tank", 550, "민소매"}, {"top:sweatshirt", 600, "맨투맨"}, {"top:turtleneck", 600, "목폴라"}, {"top:flannel", 700, "체크 셔츠"}, {"top:cardigan", 700, "가디건"}, {"top:jersey", 700, "져지"},
+	{"top:vest", 800, "니트 조끼"}, {"top:varsity", 900, "야구 점퍼"}, {"top:denim", 900, "청자켓"}, {"top:padding", 1000, "패딩"}, {"top:leather", 1100, "가죽 자켓"}, {"top:coat", 1100, "코트"},
+	{"bottom:corduroy", 700, "골덴 바지"}, {"bottom:checkpants", 700, "체크 바지"}, {"bottom:midiskirt", 700, "미디 치마"}, {"bottom:widedenim", 800, "와이드 데님"}, {"bottom:bootcut", 800, "부츠컷"}, {"bottom:denimskirt", 800, "데님 롱치마"},
+	{"bottom:doubleknee", 900, "더블니 바지"}, {"bottom:camo", 900, "카모 바지"}, {"bottom:leatherskirt", 900, "가죽 치마"},
+	{"bottom:overall", 600, "멜빵"}, {"bottom:jeans", 600, "청바지"}, {"bottom:joggers", 600, "츄리닝 바지"}, {"bottom:slacks", 600, "슬랙스"},
+	{"bottom:cargo", 700, "카고 바지"}, {"bottom:checkskirt", 700, "체크 치마"}, {"bottom:leatherpants", 900, "가죽 바지"},
+	{"held:icecream", 500, "아이스크림"}, {"held:lollipop", 500, "막대사탕"}, {"held:donut", 500, "도넛"}, {"held:fishbread", 500, "붕어빵"}, {"held:onigiri", 500, "주먹밥"},
+	{"held:cup", 550, "버블티"}, {"held:balloon", 550, "풍선"}, {"held:flower", 550, "꽃 한 송이"}, {"held:book", 550, "책"}, {"held:phone", 600, "휴대폰"},
+	{"held:heart", 600, "하트"}, {"held:gift", 600, "선물 상자"}, {"held:wand", 99999, "요술봉"}, {"held:camera", 2000, "카메라"},
+	{"home:frame", 500, "하트 액자"}, {"home:plant", 550, "화분"}, {"home:rug", 600, "동그란 러그"}, {"home:lamp", 600, "스탠드"}, {"home:shelf", 800, "책장"},
+	{"home:clock", 600, "벽시계"}, {"home:mirror", 700, "동그란 거울"}, {"home:calendar", 550, "기념일 달력"}, {"home:photos", 700, "폴라로이드 줄"}, {"home:garland", 600, "가랜드"}, {"home:lights", 800, "알전구"}, {"home:pendant", 800, "펜던트 조명"},
+	{"home:hanging", 700, "행잉 플랜트"}, {"home:beanbag", 900, "빈백"}, {"home:turntable", 1100, "턴테이블"}, {"home:fishbowl", 1000, "어항"}, {"home:easel", 900, "이젤"}, {"home:tree", 1200, "크리스마스 트리"}, {"home:moon", 800, "달 무드등"},
+	{"home:sofa", 1200, "2인 소파"}, {"home:tea", 900, "티 테이블"}, {"home:teddy", 700, "곰인형"}, {"home:cat", 1000, "고양이 방석"}, {"home:guitar", 900, "기타"}, {"home:balloons", 600, "풍선 다발"},
+	{"home:candles", 600, "캔들 세 개"}, {"home:cacti", 600, "꼬마 선인장"}, {"home:tulips", 650, "튤립 화병"}, {"home:berryvase", 650, "딸기 화병"}, {"home:snowglobe", 700, "스노우볼"}, {"home:luckycat", 700, "복고양이"}, {"home:mushroom", 750, "버섯 조명"}, {"home:lava", 750, "라바 램프"}, {"home:cassette", 800, "빨간 카세트"}, {"home:glassdome", 850, "유리 돔 장미"}, {"home:musicbox", 900, "회전목마 오르골"},
+	{"home:books", 600, "책 더미"}, {"home:lpbox", 700, "LP 상자"}, {"home:snowman", 700, "눈사람"}, {"home:balloondog", 800, "풍선 강아지"}, {"home:chess", 800, "체스 테이블"}, {"home:gumball", 850, "검볼 머신"}, {"home:goose", 850, "거위 무드등"}, {"home:heater", 900, "미니 난로"},
+	{"home:plates", 650, "장식 접시"}, {"home:moons", 700, "달 장식"}, {"home:quilt", 750, "하트 퀼트"}, {"home:map", 750, "여행 지도"}, {"home:board", 800, "스케이트보드"}, {"home:sunmirror", 850, "태양 거울"},
+	{"home:cutout", 600, "아치 포스터"}, {"home:fruitart", 650, "과일 그림"}, {"home:lpframe", 750, "LP 액자"}, {"home:dart", 750, "다트판"}, {"home:wavymirror", 850, "물결 거울"}, {"home:cuckoo", 900, "뻐꾸기시계"}, {"home:neon", 950, "네온 하트"},
+	{"home:starfall", 750, "별 모빌"}, {"home:mobile", 800, "모빌"}, {"home:paperlamp", 900, "한지 등"}, {"home:petallamp", 1000, "꽃잎 조명"}, {"home:disco", 1200, "미러볼"}, {"home:chandelier", 1500, "샹들리에"},
+	{"home:bouquet", 600, "말린 꽃다발"}, {"home:cranes", 650, "종이학 줄"}, {"home:windchime", 700, "물고기 풍경"}, {"home:dreamcatcher", 750, "드림캐처"}, {"home:birdcage", 900, "새장"},
+	{"home:coatrack", 700, "옷걸이"}, {"home:washi", 900, "한지 스탠드"}, {"home:kokeshi", 1000, "인형 스탠드"}, {"home:tuliplamp", 1100, "튤립 스탠드"},
+	{"home:longmirror", 900, "전신 거울"}, {"home:fridge", 1100, "레트로 냉장고"}, {"home:cabinet", 1200, "유리 진열장"}, {"home:longclock", 1300, "괘종시계"}, {"home:vending", 1500, "음료 자판기"}, {"home:arcade", 1600, "오락기"},
+	{"home:monstera", 650, "몬스테라"}, {"home:bigcactus", 700, "큰 선인장"}, {"home:pampas", 800, "크롬 화병"}, {"home:olive", 900, "올리브 나무"}, {"home:giantflower", 1000, "대형 꽃 조각"},
+	{"home:flowerrug", 700, "꽃 러그"}, {"home:heartrug", 700, "하트 러그"}, {"home:checkrug", 800, "체커보드 러그"}, {"home:cloudrug", 800, "구름 러그"}, {"home:bearrug", 900, "곰돌이 러그"},
+	{"home:telescope", 1000, "망원경"}, {"home:retrotv", 1100, "레트로 TV"}, {"home:armchair", 1200, "체크 안락의자"}, {"home:vanity", 1300, "전구 화장대"}, {"home:popcorn", 1400, "팝콘 기계"}, {"home:bigbear", 1800, "대형 곰 피규어"},
+	{"home:tent", 1100, "티피 텐트"}, {"home:dachshund", 1300, "닥스훈트"}, {"home:cafecart", 1400, "홈카페 수레"}, {"home:drums", 1500, "드럼"}, {"home:fireplace", 1600, "벽난로"}, {"home:piano", 1800, "피아노"},
+	{"wall:pink", 550, "분홍 벽지"}, {"wall:mint", 550, "민트 벽지"}, {"wall:sky", 550, "하늘 벽지"}, {"wall:lavender", 550, "라벤더 벽지"}, {"wall:butter", 550, "버터 벽지"},
+	{"pattern:dots", 600, "물방울 무늬"}, {"pattern:stripes", 600, "줄무늬"}, {"pattern:hearts", 700, "하트 무늬"}, {"pattern:check", 700, "체크 무늬"},
+	{"floor:pink", 600, "분홍 타일"}, {"floor:mint", 600, "민트 장판"}, {"floor:gray", 600, "회색 카펫"}, {"floor:lavender", 600, "보라 카펫"},
+	{"curtain:sky", 500, "하늘 커튼"}, {"curtain:mint", 500, "민트 커튼"}, {"curtain:butter", 500, "노랑 커튼"}, {"curtain:lavender", 500, "보라 커튼"}, {"curtain:coral", 500, "빨강 커튼"}, {"curtain:white", 500, "하얀 커튼"},
 }
 
 type namedColor struct{ name, hex string }
@@ -102,7 +104,7 @@ func init() {
 	for _, c := range colorSlots {
 		for _, color := range c.palette {
 			if color.name != c.free {
-				shopCatalog = append(shopCatalog, shopItem{c.slot + ":" + color.name, colorPrice})
+				shopCatalog = append(shopCatalog, shopItem{ID: c.slot + ":" + color.name, Price: colorPrice})
 			}
 		}
 		freeItems[c.slot+":"+c.free] = true
@@ -338,9 +340,25 @@ func (a *Service) HandleBuyCharacterItem(w http.ResponseWriter, r *http.Request)
 		return err
 	}
 	if notify {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요", Path: "/gifts/pet", Thread: "gift"})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: petGiftMessage(u.Nickname, []shopItem{item}), Path: "/gifts/pet", Thread: "gift"})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"points": points - item.Price, "owned": ownedList(owned)})
+}
+
+// petGiftMessage는 선물 알림 문장이다. 받는 사람이 앱을 열면 뜨는 팝업(웹 GiftWatcher.tsx)과 같은 말을 쓴다.
+func petGiftMessage(nickname string, items []shopItem) string {
+	if items[0].Name == "" {
+		return nickname + "님이 연인 키우기 선물을 보냈어요"
+	}
+	return nickname + "님이 " + objectOf(titleOf(items)) + " 선물했어요"
+}
+
+// titleOf는 여러 상품을 "트렌치코트 외 2개"처럼 첫 상품으로 묶어 부른다.
+func titleOf(items []shopItem) string {
+	if len(items) == 1 {
+		return items[0].Name
+	}
+	return fmt.Sprintf("%s 외 %d개", items[0].Name, len(items)-1)
 }
 
 // homeItemsOf는 방 꾸미기 값에서 쓰고 있는 상품 id(벽지, 무늬, 바닥, 커튼, 가구)를 뽑는다. 비어 있는 칸은 기본값이라 건너뛴다.
@@ -571,7 +589,7 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	if notify {
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: u.Nickname + "님이 연인 키우기 선물을 보냈어요", Path: "/gifts/pet", Thread: "gift"})
+		a.NotifyPartner(u, core.PushNote{Kind: core.PushGift, Body: petGiftMessage(u.Nickname, toBuy), Path: "/gifts/pet", Thread: "gift"})
 	}
 	result := map[string]any{"points": points - charged, "bought": bought, "owned": ownedList(partnerOwned), "mineOwned": ownedList(mineOwned)}
 	if wears {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-	"unicode/utf8"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -97,13 +96,4 @@ func (a *Service) HandlePetMood(w http.ResponseWriter, r *http.Request) error {
 
 func petMoodPushBody(nickname, mood string) string {
 	return fmt.Sprintf("%s님의 지금 상태는 '%s'%s", nickname, mood, copulaOf(mood))
-}
-
-// copulaOf는 word 뒤에 붙일 "이에요"나 "예요"다. 마지막 글자가 받침 없는 한글이면 "예요"다.
-func copulaOf(word string) string {
-	last, _ := utf8.DecodeLastRuneInString(word)
-	if last >= '가' && last <= '힣' && (last-'가')%28 == 0 {
-		return "예요"
-	}
-	return "이에요"
 }
