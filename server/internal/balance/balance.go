@@ -55,6 +55,8 @@ type gameState struct {
 	PartnerAnswered bool       `json:"partnerAnswered"`
 	// 나도 고르기 전에는 null이다. 상대가 골랐는지는 partnerAnswered로 본다.
 	Partner *string `json:"partner"`
+	// 둘 다 골라서 답이 열린 때. 열리기 전에는 null이다.
+	OpenedAt *time.Time `json:"openedAt"`
 }
 
 type answer struct {
@@ -90,17 +92,20 @@ func loadAnswers(ctx context.Context, db querier, u core.User) (map[string][]ans
 
 func stateOf(g game, answers []answer, userID string) gameState {
 	s := gameState{game: g}
-	var partner *string
+	var partner *answer
 	for i := range answers {
 		if answers[i].userID == userID {
 			s.Mine, s.MineAt = &answers[i].choice, &answers[i].at
 		} else {
-			partner = &answers[i].choice
+			partner = &answers[i]
 		}
 	}
 	s.PartnerAnswered = partner != nil
-	if s.Mine != nil {
-		s.Partner = partner
+	if s.Mine != nil && partner != nil {
+		s.Partner, s.OpenedAt = &partner.choice, s.MineAt
+		if partner.at.After(*s.MineAt) {
+			s.OpenedAt = &partner.at
+		}
 	}
 	return s
 }
@@ -168,13 +173,13 @@ func (a *Service) HandleAnswerGame(w http.ResponseWriter, r *http.Request) error
 	}
 	state := stateOf(g, after[g.ID], u.ID)
 	if startsPlaying(before, u.ID, now) {
-		note := "밸런스게임을 하고 있어요. 나도 고르면 서로의 답이 열려요"
+		note, path := "밸런스게임을 하고 있어요. 나도 고르면 서로의 답이 열려요", "/decide/balance"
 		if state.PartnerAnswered {
-			note = "밸런스게임을 골랐어요. 서로의 답이 열렸어요"
+			note, path = "밸런스게임을 골랐어요. 서로의 답이 열렸어요", "/decide/balance?view=results"
 		}
 		a.NotifyPartner(u, core.PushNote{
 			Kind: core.PushAnswer, Title: u.Nickname + " · 밸런스게임",
-			Body: note, Path: "/decide/balance", Thread: "balance",
+			Body: note, Path: path, Thread: "balance",
 		})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, state)

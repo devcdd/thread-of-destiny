@@ -192,6 +192,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
     expect(parseRoute("/decide/balance")).toEqual({ name: "balance" });
+    expect(parseRoute("/decide/balance?view=results")).toEqual({ name: "balance", view: "results" });
+    expect(parseRoute("/decide/balance?view=nope")).toEqual({ name: "balance" });
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/settings")).toEqual({ name: "settings" });
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });

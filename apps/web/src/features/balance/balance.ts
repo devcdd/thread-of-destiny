@@ -19,13 +19,24 @@ export const queueOf = (games: IBalanceGame[], skipped: readonly string[]) => {
   ];
 };
 
-/** 내가 고른 게임을 최근에 고른 것부터 준다 */
-export const playedOf = (games: IBalanceGame[]) =>
-  games.filter(game => game.mine).sort((x, y) => (y.mineAt ?? "").localeCompare(x.mineAt ?? ""));
+const latestFirst = (x: string | null, y: string | null) => (y ?? "").localeCompare(x ?? "");
 
-/** 둘 다 고른 게임 가운데 몇 개가 같은지 */
-export const matchOf = (games: IBalanceGame[]) => {
-  const opened = games.filter(game => game.mine && game.partner);
-  const matched = opened.filter(game => game.mine === game.partner).length;
-  return { opened: opened.length, matched, percent: opened.length > 0 ? Math.round((matched / opened.length) * 100) : 0 };
-};
+/** 둘 다 골라 답이 열린 게임을 최근에 열린 것부터 준다 */
+export const resultsOf = (games: IBalanceGame[]) =>
+  games.filter(game => game.mine && game.partner).sort((x, y) => latestFirst(x.openedAt, y.openedAt));
+
+/** 한 명만 고른 게임을 누가 고를 차례인지로 나눈다. 상대 차례인 것은 내가 최근에 고른 것부터 준다 */
+export const waitingOf = (games: IBalanceGame[]) => ({
+  mine: games.filter(game => !game.mine && game.partnerAnswered),
+  partner: games.filter(game => game.mine && !game.partnerAnswered).sort((x, y) => latestFirst(x.mineAt, y.mineAt)),
+});
+
+/** 상대가 나중에 골라서 열린 결과를 아직 안 봤는지. 내가 나중에 고른 것은 고르는 자리에서 이미 봤다. seenAt이 null이면 처음 여는 기기라 새것으로 치지 않는다 */
+export const isUnseenResult = (game: IBalanceGame, seenAt: string | null) =>
+  seenAt !== null && game.openedAt !== null && game.openedAt !== game.mineAt && (seenAt === "" || Date.parse(game.openedAt) > Date.parse(seenAt));
+
+export const isMatched = (game: IBalanceGame) => game.mine !== null && game.mine === game.partner;
+
+/** 답이 열린 게임 가운데 몇 %가 같은지 */
+export const matchPercentOf = (results: IBalanceGame[]) =>
+  results.length > 0 ? Math.round((results.filter(isMatched).length / results.length) * 100) : 0;

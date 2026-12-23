@@ -1,46 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { navigate, type TBalanceView } from "@/app/router";
 import { WhisperTabs } from "@/features/decide/components/WhisperTabs";
-import type { IBalanceGame, TBalanceCategory, TBalanceChoice } from "@/features/balance/api";
-import { BALANCE_CATEGORIES, inCategories, matchOf, playedOf, queueOf } from "@/features/balance/balance";
+import type { TBalanceCategory, TBalanceChoice } from "@/features/balance/api";
+import { BALANCE_CATEGORIES, inCategories, isUnseenResult, queueOf, resultsOf, waitingOf } from "@/features/balance/balance";
+import { useSeenResultAt } from "@/features/balance/deviceMemory";
 import { useAnswerBalanceGameMutation } from "@/features/balance/mutations";
 import { useBalanceGames } from "@/features/balance/queries";
-import { ANSWERED_BORDER_WIDTH, onColorOf, strokeOf, tintOf } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
-import { josa } from "@/shared/lib/josa";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Button, cx, smoothScroll } from "@/shared/ui/ui";
-
-interface IPerson {
-  name: string;
-  color: string;
-}
-
-const NameTag = ({ person }: { person: IPerson }) => (
-  <span className="max-w-24 truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: person.color, color: onColorOf(person.color) }}>
-    {person.name}
-  </span>
-);
-
-const pickersOf = (game: IBalanceGame, choice: TBalanceChoice, me: IPerson, partner: IPerson) => [
-  ...(game.mine === choice ? [me] : []),
-  ...(game.partner === choice ? [partner] : []),
-];
-
-const statusOf = (game: IBalanceGame, partnerName: string) => {
-  if (game.mine && game.partner) return game.mine === game.partner ? "둘 다 같은 걸 골랐어요!" : "답이 갈렸어요. 왜 골랐는지 물어봐요.";
-  if (game.mine) return `${josa(partnerName, "이", "가")} 고르면 서로의 답이 열려요.`;
-  if (game.partnerAnswered) return `${josa(partnerName, "은", "는")} 골랐어요. 고르면 바로 열리고, 그 뒤에는 바꿀 수 없어요.`;
-  return "둘 다 고르면 서로의 답이 열려요.";
-};
+import { Button, cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { PlayCard } from "./PlayCard";
+import { ResultList } from "./ResultList";
+import { WaitingList } from "./WaitingList";
 
 export const BalancePage = ({
+  view,
   myName,
   partnerName,
   colors,
 }: {
+  /** 없으면 고르는 칸이다 */
+  view?: TBalanceView;
   myName: string;
   partnerName: string;
   colors: { mine: string; partner: string };
@@ -49,6 +32,7 @@ export const BalancePage = ({
   const answerMutation = useAnswerBalanceGameMutation();
   const [categories, setCategories] = useState<TBalanceCategory[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [seenAt, rememberSeenAt] = useSeenResultAt();
   const [currentId, setCurrentId] = useState<string>();
   const me = { name: myName, color: colors.mine };
   const partner = { name: partnerName, color: colors.partner };
@@ -58,11 +42,31 @@ export const BalancePage = ({
   const queue = queueOf(games, skipped);
   const current = games.find(game => game.id === currentId) ?? queue[0];
   // 보는 중에 상대가 다른 게임을 고르면 차례가 바뀐다. 누르려던 카드가 바뀌지 않게 처음 보인 것을 붙잡아 둔다.
-  if (current && current.id !== currentId) setCurrentId(current.id);
-  const played = playedOf(games);
-  const match = matchOf(games);
-  const isOpened = Boolean(current?.mine && current.partner);
+  if (!view && current && current.id !== currentId) setCurrentId(current.id);
 
+  const results = resultsOf(all ?? []);
+  const waiting = waitingOf(all ?? []);
+  const isLoaded = all !== undefined;
+  const latestOpenedAt = results[0]?.openedAt ?? "";
+  // 처음 여는 기기에서는 지금까지 쌓인 결과를 본 것으로 치고, 그 뒤에 열린 것부터 점을 붙인다.
+  useEffect(() => {
+    if (isLoaded && seenAt === null) rememberSeenAt(latestOpenedAt);
+  }, [isLoaded, seenAt, latestOpenedAt, rememberSeenAt]);
+  const left = (all ?? []).filter(game => !game.mine);
+  const tabs: { view?: TBalanceView; label: string; count?: number; hasNew?: boolean }[] = [
+    { label: "고르기" },
+    { view: "results", label: "결과", count: results.length, hasNew: results.some(game => isUnseenResult(game, seenAt)) },
+    { view: "waiting", label: "기다리는 중", count: waiting.mine.length + waiting.partner.length },
+  ];
+
+  const openView = (next: TBalanceView | undefined, gameId?: string) => {
+    answerMutation.reset();
+    setCurrentId(gameId);
+    // 고르는 칸에서 켜 둔 종류에 없는 게임이면 걸러져서 다른 게임이 나온다.
+    if (gameId) setCategories([]);
+    navigate(next ? `/decide/balance?view=${next}` : "/decide/balance", { replace: true });
+    window.scrollTo({ top: 0 });
+  };
   const pick = (choice: TBalanceChoice) => {
     if (!current || current.mine === choice) return;
     haptic("medium");
@@ -89,135 +93,69 @@ export const BalancePage = ({
       {!all && <LoadState query={gamesQuery} />}
       {all && (
         <>
-          <FilterTags
-            label="밸런스게임 종류"
-            tags={BALANCE_CATEGORIES}
-            total={all.length}
-            counts={{ love: inCategories(all, ["love"]).length, fun: inCategories(all, ["fun"]).length }}
-            value={categories}
-            onChange={next => {
-              answerMutation.reset();
-              setCategories(next);
-              setCurrentId(undefined);
-            }}
-          />
-
-          <section aria-label="지금 고를 밸런스게임" className="mt-3 rounded-3xl border border-line bg-card p-4">
-            {current ? (
-              <>
-                <div className="flex items-center justify-between text-[0.8rem] text-muted">
-                  <span>{BALANCE_CATEGORIES.find(({ id }) => id === current.category)?.label}</span>
-                  <span className="tabular-nums">
-                    {played.length} / {games.length}
+          <div role="tablist" aria-label="밸런스게임에서 볼 것" className="flex gap-1">
+            {tabs.map(tab => (
+              <button
+                key={tab.label}
+                type="button"
+                role="tab"
+                aria-selected={tab.view === view}
+                onClick={() => openView(tab.view)}
+                className={cx(
+                  "rounded-full px-3.5 py-1.5 text-[0.9rem]",
+                  TAP_AREA_Y,
+                  tab.view === view ? "bg-ink font-bold text-paper" : "text-muted hover:bg-card hover:text-ink",
+                )}
+              >
+                {tab.label}
+                {tab.count !== undefined && <span className="ml-1 tabular-nums opacity-70">{tab.count}</span>}
+                {tab.hasNew && tab.view !== view && (
+                  <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-thread">
+                    <span className="sr-only">새로 열린 답이 있어요</span>
                   </span>
-                </div>
-                <div className="mt-3 flex flex-col items-stretch gap-2">
-                  {(["a", "b"] as const).map(choice => {
-                    const pickers = pickersOf(current, choice, me, partner);
-                    const color = pickers[0]?.color;
-                    return (
-                      <div key={choice} className="contents">
-                        {choice === "b" && (
-                          <span aria-hidden className="self-center text-[0.85rem] font-bold text-thread">
-                            VS
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          aria-pressed={current.mine === choice}
-                          disabled={isOpened || answerMutation.isPending}
-                          onClick={() => pick(choice)}
-                          className={cx(
-                            "flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-line px-4 py-3 text-center transition-colors",
-                            isOpened ? "cursor-default" : "hover:border-ink/40",
-                          )}
-                          style={color ? { borderWidth: ANSWERED_BORDER_WIDTH, borderColor: strokeOf(color), backgroundColor: tintOf(color) } : undefined}
-                        >
-                          <span className="text-[1.1rem] leading-snug font-bold break-keep">{choice === "a" ? current.a : current.b}</span>
-                          {pickers.length > 0 && (
-                            <span className="flex gap-1">
-                              {pickers.map(person => (
-                                <NameTag key={person.color + person.name} person={person} />
-                              ))}
-                            </span>
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <p role="status" className={cx("min-w-0 flex-1 text-[0.85rem] break-keep", isOpened && current.mine === current.partner ? "font-bold text-thread" : "text-muted")}>
-                    {statusOf(current, partnerName)}
-                  </p>
-                  {current.mine ? (
-                    <Button variant="primary" onClick={goNext}>
-                      다음
-                    </Button>
-                  ) : (
-                    queue.length > 1 && (
-                      <Button variant="ghost" disabled={answerMutation.isPending} onClick={skip}>
-                        건너뛰기
-                      </Button>
-                    )
-                  )}
-                </div>
-                {answerMutation.error && (
-                  <p role="alert" className="mt-2 text-[0.85rem] text-thread">
-                    {answerMutation.error.message}
-                  </p>
                 )}
-              </>
-            ) : (
-              <p className="py-10 text-center text-muted">여기 있는 밸런스게임을 다 골랐어요!</p>
-            )}
-          </section>
-
-          {played.length > 0 && (
-            <section className="mt-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
-                <h2 className="font-bold">고른 게임 {played.length}</h2>
-                {match.opened > 0 && (
-                  <p className="text-[0.85rem] text-muted">
-                    둘 다 고른 {match.opened}개 중 {match.matched}개가 같아요 <b className="text-thread">{match.percent}%</b>
-                  </p>
-                )}
-              </div>
-              <ul className="mt-2 flex flex-col gap-2">
-                {played.map(game => (
-                  <li key={game.id} className="rounded-2xl border border-line bg-card px-3.5 py-3">
-                    {(["a", "b"] as const).map(choice => {
-                      const pickers = pickersOf(game, choice, me, partner);
-                      return (
-                        <div key={choice} className="flex min-h-7 items-center gap-1.5">
-                          <span className={cx("min-w-0 flex-1 break-keep", pickers.length === 0 && "text-muted")}>{choice === "a" ? game.a : game.b}</span>
-                          {pickers.map(person => (
-                            <NameTag key={person.color + person.name} person={person} />
-                          ))}
-                        </div>
-                      );
-                    })}
-                    {!game.partner && (
-                      <div className="mt-1 flex items-center justify-between gap-2">
-                        <span className="text-[0.8rem] text-muted">{partnerName}의 답을 기다려요</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            answerMutation.reset();
-                            setCurrentId(game.id);
-                            window.scrollTo({ top: 0, behavior: smoothScroll() });
-                          }}
-                        >
-                          수정하기
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+              </button>
+            ))}
+          </div>
+          {view === "results" && <ResultList results={results} me={me} partner={partner} seenAt={seenAt} onSeen={rememberSeenAt} onPlay={() => openView(undefined)} />}
+          {view === "waiting" && <WaitingList waiting={waiting} me={me} partner={partner} onPlay={id => openView(undefined, id)} />}
+          {!view && (
+            <div className="mt-2">
+              <FilterTags
+                label="밸런스게임 종류"
+                tags={BALANCE_CATEGORIES}
+                total={left.length}
+                counts={{ love: inCategories(left, ["love"]).length, fun: inCategories(left, ["fun"]).length }}
+                value={categories}
+                onChange={next => {
+                  answerMutation.reset();
+                  setCategories(next);
+                  setCurrentId(undefined);
+                }}
+              />
+            </div>
           )}
+          {!view &&
+            (current ? (
+              <PlayCard
+                game={current}
+                me={me}
+                partner={partner}
+                progress={{ picked: games.filter(game => game.mine).length, total: games.length }}
+                isPending={answerMutation.isPending}
+                error={answerMutation.error}
+                onPick={pick}
+                onNext={goNext}
+                onSkip={queue.length > 1 ? skip : undefined}
+              />
+            ) : (
+              <div className="mt-2 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-4 py-10 text-center">
+                <p className="break-keep text-muted">여기 있는 밸런스게임을 다 골랐어요!</p>
+                <Button variant="primary" onClick={() => openView("results")}>
+                  결과 보기
+                </Button>
+              </div>
+            ))}
         </>
       )}
       <PageFooter />

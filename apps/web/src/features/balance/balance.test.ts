@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { IBalanceGame } from "./api";
-import { inCategories, matchOf, playedOf, queueOf } from "./balance";
+import { inCategories, isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
 
 const game = (id: string, over: Partial<IBalanceGame> = {}): IBalanceGame => ({
-  id, category: "love", a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, ...over,
+  id, category: "love", a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, openedAt: null, ...over,
 });
 const ids = (games: IBalanceGame[]) => games.map(({ id }) => id);
 
@@ -15,17 +15,52 @@ describe("queueOf", () => {
   });
 });
 
-describe("matchOf", () => {
-  it("둘 다 고른 것만 센다", () => {
-    const games = [game("1", { mine: "a", partner: "a" }), game("2", { mine: "a", partner: "b" }), game("3", { mine: "a", partner: "a" }), game("4", { mine: "a" })];
-    expect(matchOf(games)).toEqual({ opened: 3, matched: 2, percent: 67 });
-    expect(matchOf([])).toEqual({ opened: 0, matched: 0, percent: 0 });
+describe("resultsOf", () => {
+  it("둘 다 고른 것만 최근에 열린 것부터 준다", () => {
+    const games = [
+      game("1", { mine: "a", mineAt: "2026-12-22T00:00:00Z", partnerAnswered: true, partner: "a", openedAt: "2026-12-22T00:00:00Z" }),
+      game("2", { mine: "a", mineAt: "2026-12-20T00:00:00Z", partnerAnswered: true, partner: "b", openedAt: "2026-12-23T00:00:00Z" }),
+      game("3", { mine: "a", mineAt: "2026-12-23T00:00:00Z" }),
+      game("4", { partnerAnswered: true }),
+    ];
+    expect(ids(resultsOf(games))).toEqual(["2", "1"]);
   });
 });
 
-it("고른 게임은 최근에 고른 것부터 나온다", () => {
-  const games = [game("1", { mine: "a", mineAt: "2026-12-20T00:00:00Z" }), game("2"), game("3", { mine: "b", mineAt: "2026-12-21T00:00:00Z" })];
-  expect(ids(playedOf(games))).toEqual(["3", "1"]);
+describe("waitingOf", () => {
+  it("한 명만 고른 것을 고를 차례인 사람으로 나눈다", () => {
+    const games = [
+      game("1", { mine: "a", mineAt: "2026-12-20T00:00:00Z" }),
+      game("2", { mine: "b", mineAt: "2026-12-21T00:00:00Z" }),
+      game("3", { partnerAnswered: true }),
+      game("4", { mine: "a", partnerAnswered: true, partner: "a" }),
+      game("5"),
+    ];
+    const { mine, partner } = waitingOf(games);
+    expect(ids(mine)).toEqual(["3"]);
+    expect(ids(partner)).toEqual(["2", "1"]);
+  });
+});
+
+describe("isUnseenResult", () => {
+  const opened = game("1", { mine: "a", mineAt: "2026-12-20T00:00:00Z", partner: "a", openedAt: "2026-12-22T00:00:00Z" });
+
+  it("마지막으로 본 뒤에 상대가 골라 열린 것만 새것이다", () => {
+    expect(isUnseenResult(opened, "2026-12-21T00:00:00Z")).toBe(true);
+    expect(isUnseenResult(opened, "2026-12-22T00:00:00Z")).toBe(false);
+    expect(isUnseenResult(opened, "")).toBe(true);
+    expect(isUnseenResult({ ...opened, mineAt: opened.openedAt }, "2026-12-21T00:00:00Z")).toBe(false);
+  });
+
+  it("처음 여는 기기에서는 쌓여 있던 결과를 새것으로 치지 않는다", () => {
+    expect(isUnseenResult(opened, null)).toBe(false);
+  });
+});
+
+it("같은 답의 비율은 반올림하고, 열린 것이 없으면 0이다", () => {
+  const games = [game("1", { mine: "a", partner: "a" }), game("2", { mine: "a", partner: "b" }), game("3", { mine: "b", partner: "b" })];
+  expect(matchPercentOf(games)).toBe(67);
+  expect(matchPercentOf([])).toBe(0);
 });
 
 it("종류를 고르지 않으면 모두 나온다", () => {

@@ -429,7 +429,7 @@ const AppBody = () => {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "balance":
-        return <BalancePage myName={user.nickname} partnerName={partner.nickname} colors={colors} />;
+        return <BalancePage view={route.view} myName={user.nickname} partnerName={partner.nickname} colors={colors} />;
       case "bucket":
         return <BucketList partnerName={partner.nickname} colors={colors} focusItemId={route.item} />;
       case "calendar":

@@ -69,13 +69,18 @@ func TestAnswerGame(t *testing.T) {
 	if code := call(t, a.HandleListGames, partner, "", "", &list); code != http.StatusOK || len(list.Games) != len(games) {
 		t.Fatalf("목록 = %d, %d개", code, len(list.Games))
 	}
-	if g := list.Games[0]; !g.PartnerAnswered || g.Partner != nil {
+	if g := list.Games[0]; !g.PartnerAnswered || g.Partner != nil || g.OpenedAt != nil {
 		t.Errorf("내가 고르기 전에는 상대 답을 가려야 한다: %+v", g)
 	}
 
 	var p gameState
 	if code := call(t, a.HandleAnswerGame, partner, id, `{"choice":"a"}`, &p); code != http.StatusOK || p.Partner == nil || *p.Partner != "b" {
 		t.Fatalf("둘 다 고른 뒤 = %d %+v", code, p)
+	}
+	list.Games = nil
+	call(t, a.HandleListGames, me, "", "", &list)
+	if g := list.Games[0]; g.OpenedAt == nil || p.MineAt == nil || !g.OpenedAt.Equal(*p.MineAt) {
+		t.Errorf("답이 열린 때는 나중에 고른 사람이 고른 때여야 한다: %+v", g)
 	}
 	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"a"}`, &s); code != http.StatusConflict {
 		t.Errorf("답이 열린 뒤 바꾸기 = %d, want 409", code)
@@ -118,5 +123,15 @@ func TestAnswerNotifiesOncePerSitting(t *testing.T) {
 	call(t, a.HandleAnswerGame, me, games[3].ID, `{"choice":"a"}`, &s)
 	if n := count(); n != 2 {
 		t.Errorf("쉬었다 다시 고르면 알림 = %d개, want 2", n)
+	}
+
+	call(t, a.HandleAnswerGame, partner, games[0].ID, `{"choice":"b"}`, &s)
+	a.Notifying.Wait()
+	var path string
+	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1`, me.ID).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/decide/balance?view=results" {
+		t.Errorf("답이 열렸다는 알림의 주소 = %q", path)
 	}
 }
