@@ -77,6 +77,8 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/days/{day}/answers", a.RequireCouple(a.Touches(a.Diary.HandleAddAnswer, core.AreaDiary)))
 	handle("PUT /api/answers/{id}", a.RequireCouple(a.Touches(a.Diary.HandleUpdateAnswer, core.AreaDiary)))
 	handle("DELETE /api/answers/{id}", a.RequireCouple(a.Touches(a.Diary.HandleDeleteAnswer, core.AreaDiary)))
+	handle("PUT /api/answers/{id}/like", a.RequireCouple(a.Touches(a.Diary.HandleLikeAnswer, core.AreaDiary)))
+	handle("DELETE /api/answers/{id}/like", a.RequireCouple(a.Touches(a.Diary.HandleUnlikeAnswer, core.AreaDiary)))
 	handle("PUT /api/days/{day}/draft", a.RequireCouple(a.Diary.HandlePutDraft))
 	handle("DELETE /api/days/{day}/draft", a.RequireCouple(a.Diary.HandleDeleteDraft))
 	handle("POST /api/days/{day}/draft/photos", a.RequireCouple(a.Diary.HandleAddDraftPhoto))

@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import type { IDailyAnswer } from "@/features/diary/api";
-import { useAddAnswerMutation, useDeleteAnswerMutation, useUpdateAnswerMutation } from "@/features/diary/mutations";
+import {
+  useAddAnswerMutation,
+  useDeleteAnswerMutation,
+  useSetAnswerLikeMutation,
+  useUpdateAnswerMutation,
+} from "@/features/diary/mutations";
 import { inkOf } from "@/shared/lib/colors";
 import { formatDateTime, formatDayLabel, formatRelativeTime } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
@@ -12,6 +17,7 @@ import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
 import { DraftNotice } from "./DraftNotice";
+import { HeartToggle, useDoubleTap, useHeartToggle } from "./HeartToggle";
 
 /** 서버의 answerMaxRunes와 맞춘다 */
 const ANSWER_MAX_LENGTH = 1000;
@@ -148,6 +154,10 @@ const AnswerItem = ({
   const [isAskingDelete, setIsAskingDelete] = useState(false);
   const update = useUpdateAnswerMutation(answer.day);
   const remove = useDeleteAnswerMutation(answer.day);
+  const setLike = useSetAnswerLikeMutation(answer.day);
+  const like = useHeartToggle(answer.liked ?? false, (liked, keepalive) => setLike.mutateAsync({ id: answer.id, liked, keepalive }));
+  const canLike = !isMine && answer.liked !== undefined;
+  const doubleTap = useDoubleTap(like.like);
   const toast = useToast();
   const save = () => {
     if (!draft.trim() || update.isPending) return;
@@ -169,7 +179,7 @@ const AnswerItem = ({
       () => toast("복사하지 못했어요. 답을 길게 눌러 골라 주세요", "error"),
     );
   return (
-    <li className="text-[0.9rem] leading-snug">
+    <li className={cx("text-[0.9rem] leading-snug", canLike && "touch-manipulation")} {...(canLike && doubleTap)}>
       <div className="flex items-center gap-2 text-[0.75rem] text-muted">
         <p className="min-w-0 flex-1">
           <span className="text-[0.9rem] font-bold" style={{ color: inkOf(author.color) }}>
@@ -198,6 +208,7 @@ const AnswerItem = ({
             지우기
           </button>
         )}
+        {(isMine || canLike) && <HeartToggle label="답 하트" like={like} canLike={canLike} />}
       </div>
       {isEditing ? (
         <form

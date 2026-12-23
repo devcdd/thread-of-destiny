@@ -65,6 +65,8 @@ export interface IDailyAnswer {
   updatedAt: string;
   /** 내 답이고 남긴 날 안일 때만 고칠 수 있다 */
   editable: boolean;
+  /** 답한 사람의 상대가 하트를 눌렀는지. 내 답에는 누를 수 없다. 예전 서버면 없다 */
+  liked?: boolean;
 }
 
 export interface IEntryDraft {
@@ -132,6 +134,9 @@ export const addAnswer = (day: string, body: string) =>
 export const updateAnswer = (id: string, body: string) => request<IDailyAnswer>(`/api/answers/${id}`, { method: "PUT", body: JSON.stringify({ body }) });
 
 export const deleteAnswer = (id: string) => request<void>(`/api/answers/${id}`, { method: "DELETE" });
+
+export const setAnswerLike = (id: string, liked: boolean, keepalive = false) =>
+  request<{ liked: boolean }>(`/api/answers/${id}/like`, { method: liked ? "PUT" : "DELETE", keepalive });
 
 export const saveEntryDraft = (day: string, text: IRichText) =>
   request<IEntryDraft>(`/api/days/${day}/draft`, { method: "PUT", body: JSON.stringify(text) });

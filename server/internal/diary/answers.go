@@ -27,16 +27,19 @@ type dailyAnswer struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 	// 끄적끄적 글처럼 쓴 사람이 쓴 날(한국 시간) 안에만 고친다. 지우기는 언제든 된다.
 	Editable bool `json:"editable"`
+	// 답한 사람의 상대가 하트를 눌렀으면 true다. 내 답에는 누를 수 없어서 누른 사람은 언제나 상대다.
+	Liked bool `json:"liked"`
 }
 
-const answerCols = `id::text, user_id::text, day, body, created_at, updated_at`
+const answerCols = `id::text, user_id::text, day, body, created_at, updated_at,
+	exists (select 1 from answer_likes l where l.answer_id = daily_answers.id)`
 
 func (a *Service) scanAnswer(row pgx.Row, viewerID string) (dailyAnswer, error) {
 	var (
 		ans dailyAnswer
 		d   time.Time
 	)
-	if err := row.Scan(&ans.ID, &ans.AuthorID, &d, &ans.Body, &ans.CreatedAt, &ans.UpdatedAt); err != nil {
+	if err := row.Scan(&ans.ID, &ans.AuthorID, &d, &ans.Body, &ans.CreatedAt, &ans.UpdatedAt, &ans.Liked); err != nil {
 		return dailyAnswer{}, err
 	}
 	ans.Day = core.FormatDay(d)
@@ -46,8 +49,8 @@ func (a *Service) scanAnswer(row pgx.Row, viewerID string) (dailyAnswer, error) 
 
 func (a *Service) answersOf(ctx context.Context, coupleID, viewerID string, d core.Day) ([]dailyAnswer, error) {
 	rows, err := a.DB.Query(ctx, `
-		select `+prefixed("x.", answerCols)+` from daily_answers x join users u on u.id = x.user_id
-		where u.couple_id = $1 and x.day = $2 order by x.created_at, x.id`, coupleID, d)
+		select `+answerCols+` from daily_answers
+		where user_id in (select id from users where couple_id = $1) and day = $2 order by created_at, id`, coupleID, d)
 	if err != nil {
 		return nil, err
 	}

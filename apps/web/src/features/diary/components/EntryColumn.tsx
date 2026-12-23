@@ -16,11 +16,11 @@ import { AsideNotice } from "./AsideNotice";
 import { DraftNotice } from "./DraftNotice";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
-import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeButton";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { EntryEditor } from "./EntryEditor";
 import { PastDayPassBuyModal } from "@/features/gifts/components/PassShop";
+import { HeartToggle, useDoubleTap, useHeartToggle } from "./HeartToggle";
 import { LikeButton } from "./LikeButton";
 import {
   useAddCommentMutation,
@@ -30,6 +30,7 @@ import {
   useDeleteEntryMutation,
   useSaveEntryDraftMutation,
   useSaveEntryMutation,
+  useSetCommentLikeMutation,
   useUpdateCommentMutation,
 } from "@/features/diary/mutations";
 import { EntryPhotos } from "./Photos";
@@ -235,7 +236,8 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
   const [dialog, setDialog] = useState<"edit" | "delete">();
   const toast = useToast();
   const remove = useDeleteCommentMutation(day);
-  const like = useCommentLike(comment, day);
+  const setLike = useSetCommentLikeMutation(day);
+  const like = useHeartToggle(comment.liked, (liked, keepalive) => setLike.mutateAsync({ id: comment.id, liked, keepalive }));
   const doubleTap = useDoubleTap(like.like);
 
   return (
@@ -269,7 +271,7 @@ const CommentItem = ({ comment, day, isMine, nameOf }: { comment: IComment; day:
             <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap select-text">{comment.body}</p>
           )}
         </div>
-        <CommentLikeButton like={like} canLike={!isMine} />
+        <HeartToggle label="댓글 하트" like={like} canLike={!isMine} />
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} day={day} onClose={() => setDialog(undefined)} />}
       {dialog === "delete" && (

@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import type { IComment } from "@/features/diary/api";
-import { useSetCommentLikeMutation } from "@/features/diary/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, HeartIcon, TAP_AREA } from "@/shared/ui/ui";
@@ -12,21 +10,19 @@ const FLUSH_MS = 400;
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP_PX = 24;
 
-/** 댓글 하트 상태. 누르면 화면에 바로 반영하고 서버에는 잠시 모았다가 마지막 상태만 보낸다 */
-export const useCommentLike = (comment: IComment, day: string) => {
-  const save = useSetCommentLikeMutation(day);
-  const [liked, setLiked] = useState(comment.liked);
+/** 댓글과 답에 누르는 하트의 상태. 누르면 화면에 바로 반영하고 서버에는 잠시 모았다가 마지막 상태만 save로 보낸다 */
+export const useHeartToggle = (saved: boolean, save: (liked: boolean, keepalive: boolean) => Promise<unknown>) => {
+  const [liked, setLiked] = useState(saved);
   const [bump, setBump] = useState(0);
   const toast = useToast();
-  const likedRef = useRef(comment.liked);
-  const savedRef = useRef(comment.liked);
+  const likedRef = useRef(saved);
+  const savedRef = useRef(saved);
 
   // 다른 날짜로 넘기거나 화면을 떠나도 마지막으로 누른 상태를 버리지 않는다.
   const { schedule, isScheduled } = useDebouncedFlush(keepalive => {
     const want = likedRef.current;
     if (want === savedRef.current) return;
-    void save
-      .mutateAsync({ id: comment.id, liked: want, keepalive })
+    void save(want, keepalive)
       .then(() => {
         savedRef.current = want;
         // 답을 기다리는 동안 다시 눌렀으면 그 상태도 보낸다.
@@ -39,13 +35,13 @@ export const useCommentLike = (comment: IComment, day: string) => {
       });
   }, FLUSH_MS);
 
-  // 댓글을 다시 받으면 서버 값을 따르되, 보내려고 기다리는 동안에는 누른 상태를 지킨다.
+  // 그날 기록을 다시 받으면 서버 값을 따르되, 보내려고 기다리는 동안에는 누른 상태를 지킨다.
   useEffect(() => {
-    savedRef.current = comment.liked;
+    savedRef.current = saved;
     if (isScheduled()) return;
-    likedRef.current = comment.liked;
-    setLiked(comment.liked);
-  }, [comment.liked]);
+    likedRef.current = saved;
+    setLiked(saved);
+  }, [saved]);
 
   const set = (next: boolean) => {
     haptic("light");
@@ -60,7 +56,7 @@ export const useCommentLike = (comment: IComment, day: string) => {
 };
 
 /**
- * 댓글을 두 번 톡톡 치면 onDoubleTap을 부른다. iOS 웹뷰는 dblclick을 믿을 수 없어서 탭 사이 시간과 거리를 직접 잰다.
+ * 댓글이나 답을 두 번 톡톡 치면 onDoubleTap을 부른다. iOS 웹뷰는 dblclick을 믿을 수 없어서 탭 사이 시간과 거리를 직접 잰다.
  * 버튼, 링크, 입력칸, 음성 재생 줄을 친 것은 세지 않는다
  */
 export const useDoubleTap = (onDoubleTap: () => void) => {
@@ -87,8 +83,8 @@ export const useDoubleTap = (onDoubleTap: () => void) => {
   };
 };
 
-/** 상대 댓글이면 켜고 끄는 하트, 내 댓글이면 상대가 눌렀을 때만 채운 하트를 보여 준다 */
-export const CommentLikeButton = ({ like, canLike }: { like: ReturnType<typeof useCommentLike>; canLike: boolean }) => {
+/** 상대가 남긴 것이면 켜고 끄는 하트, 내가 남긴 것이면 상대가 눌렀을 때만 채운 하트를 보여 준다 */
+export const HeartToggle = ({ label, like, canLike }: { label: string; like: ReturnType<typeof useHeartToggle>; canLike: boolean }) => {
   const { liked, bump, toggle } = like;
   if (!canLike) {
     if (!liked) return null;
@@ -103,7 +99,7 @@ export const CommentLikeButton = ({ like, canLike }: { like: ReturnType<typeof u
   return (
     <button
       type="button"
-      aria-label="댓글 하트"
+      aria-label={label}
       aria-pressed={liked}
       onClick={toggle}
       // touch-manipulation이 없으면 iOS가 빠른 두 번 탭을 화면 확대로 보고 탭을 삼킨다.

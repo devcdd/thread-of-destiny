@@ -273,6 +273,27 @@ func TestDailyQuestionAnswers(t *testing.T) {
 		t.Fatalf("답이 글로 들어갔다: %+v", got.Mine)
 	}
 
+	// 상대 답에만 하트를 누르고, 두 번 켜도 그대로다. 모르는 커플은 누르지 못한다.
+	stranger, _ := newTestCouple(t, a)
+	liked := func(who core.User) bool { return read(who, day).Answers[0].Liked }
+	for range 2 {
+		if rec := call(a.HandleLikeAnswer, partner, http.MethodPut, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusOK {
+			t.Fatalf("답 하트: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if !liked(me) || !liked(partner) {
+		t.Fatal("하트를 켰는데 답에 보이지 않는다")
+	}
+	if rec := call(a.HandleLikeAnswer, me, http.MethodPut, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("내 답에 하트를 눌렀다: %d", rec.Code)
+	}
+	if rec := call(a.HandleLikeAnswer, stranger, http.MethodPut, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("남의 답에 하트를 눌렀다: %d", rec.Code)
+	}
+	if rec := call(a.HandleUnlikeAnswer, partner, http.MethodDelete, map[string]string{"id": first.ID}, ""); rec.Code != http.StatusOK || liked(me) {
+		t.Fatalf("하트 끄기: %d %s", rec.Code, rec.Body)
+	}
+
 	if rec := call(a.HandleUpdateAnswer, me, http.MethodPut, map[string]string{"id": first.ID}, `{"body":"고친 답"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "고친 답") {
 		t.Fatalf("답 고치기: %d %s", rec.Code, rec.Body)
 	}

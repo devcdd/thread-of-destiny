@@ -62,7 +62,8 @@ func (a *Service) HandleAddLikes(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, likeTotals{Likes: e.Likes, MyLikes: e.MyLikes})
 }
 
-type commentLike struct {
+// 댓글과 답의 하트는 한 번 누르면 켜지고 다시 누르면 꺼진다.
+type likeState struct {
 	Liked bool `json:"liked"`
 }
 
@@ -83,7 +84,7 @@ func (a *Service) HandleLikeComment(w http.ResponseWriter, r *http.Request) erro
 		r.PathValue("id"), u.ID); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, commentLike{Liked: true})
+	return httpx.WriteJSON(w, http.StatusOK, likeState{Liked: true})
 }
 
 // DELETE /api/comments/{id}/like — 내가 켠 하트를 끈다. 켜져 있지 않아도 성공으로 본다.
@@ -92,5 +93,34 @@ func (a *Service) HandleUnlikeComment(w http.ResponseWriter, r *http.Request) er
 		r.PathValue("id"), core.CurrentUser(r).ID); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, commentLike{Liked: false})
+	return httpx.WriteJSON(w, http.StatusOK, likeState{Liked: false})
+}
+
+// PUT /api/answers/{id}/like — 상대가 오늘의 질문에 남긴 답에 하트를 켠다. 댓글 하트처럼 이미 켜져 있으면 그대로 두고 알림은 보내지 않는다.
+func (a *Service) HandleLikeAnswer(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	var authorID string
+	err := a.DB.QueryRow(ctx, `select x.user_id::text from daily_answers x join users w on w.id = x.user_id
+		where x.id::text = $1 and w.couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&authorID)
+	if err != nil {
+		return httpx.NotFound(err, "답을 찾지 못했어요")
+	}
+	if authorID == u.ID {
+		return httpx.Error(http.StatusBadRequest, "내 답에는 하트를 누를 수 없어요")
+	}
+	if _, err := a.DB.Exec(ctx, `insert into answer_likes (answer_id, user_id) values ($1, $2) on conflict do nothing`,
+		r.PathValue("id"), u.ID); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, likeState{Liked: true})
+}
+
+// DELETE /api/answers/{id}/like — 내가 켠 하트를 끈다. 켜져 있지 않아도 성공으로 본다.
+func (a *Service) HandleUnlikeAnswer(w http.ResponseWriter, r *http.Request) error {
+	if _, err := a.DB.Exec(r.Context(), `delete from answer_likes where answer_id::text = $1 and user_id = $2`,
+		r.PathValue("id"), core.CurrentUser(r).ID); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, likeState{Liked: false})
 }

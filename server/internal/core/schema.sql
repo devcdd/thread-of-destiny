@@ -406,6 +406,14 @@ create table if not exists comment_likes (
     primary key (comment_id, user_id)
 );
 
+-- 오늘의 질문 답에 누른 하트. 댓글 하트처럼 한 번 누르면 켜지고 다시 누르면 꺼진다.
+create table if not exists answer_likes (
+    answer_id uuid not null references daily_answers(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (answer_id, user_id)
+);
+
 -- 탈퇴를 신청한 때. 바로 지우지 않고 accountGraceDays 뒤에 지워서, 그 전에 다시 로그인하면 되돌릴 수 있다.
 alter table users add column if not exists deletion_requested_at timestamptz;
 -- 지워질 날이 다가온 것을 상대에게 알린 때. 신청한 때보다 앞서면 지난번 신청 때 알린 것이라 다시 알린다.

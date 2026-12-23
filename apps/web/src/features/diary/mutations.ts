@@ -11,6 +11,7 @@ import {
   deleteEntryDraft,
   saveEntry,
   saveEntryDraft,
+  setAnswerLike,
   setCommentLike,
   updateAnswer,
   updateComment,
@@ -151,4 +152,16 @@ export const useUpdateAnswerMutation = (day: string) => {
 export const useDeleteAnswerMutation = (day: string) => {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (id: string) => deleteAnswer(id), onSettled: () => void invalidate.day(day) });
+};
+
+export const useSetAnswerLikeMutation = (day: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, liked, keepalive }: { id: string; liked: boolean; keepalive: boolean }) => setAnswerLike(id, liked, keepalive),
+    onSuccess: ({ liked }, { id }) =>
+      queryClient.setQueryData<IDay>(
+        queryKeys.day(day),
+        old => old && { ...old, answers: old.answers?.map(answer => (answer.id === id ? { ...answer, liked } : answer)) },
+      ),
+  });
 };
