@@ -4,7 +4,7 @@ import { nativeApp, supports } from "@/shared/lib/nativeApp";
 import { HAS_NATIVE_BRIDGE, IS_ANDROID_SHELL } from "@/shared/lib/shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "@/shared/lib/zoom";
 import { useToast } from "./Toast";
-import { ChevronIcon, cx, useScrollLock } from "./ui";
+import { cx, useScrollLock } from "./ui";
 import { errorText } from "@/shared/lib/errorText";
 import { topOverlay } from "@/shared/lib/overlays";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
@@ -17,8 +17,9 @@ export interface IViewerImage {
   fileName: string;
 }
 
+// 터치 화면에서는 손가락으로 넘기고 화살표가 사진을 가려서, 스크린 리더만 읽게 남긴다.
 const ARROW =
-  "absolute top-[42%] flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65 active:opacity-60";
+  "group absolute inset-y-0 my-auto flex h-32 w-20 items-center justify-center text-white opacity-80 transition-opacity hover:opacity-100 active:opacity-60 [@media(hover:none)]:sr-only";
 const HEADER_BUTTON = "flex size-10 items-center justify-center rounded-full hover:bg-white/15 enabled:active:opacity-60 disabled:opacity-50";
 
 // 두 번 탭으로 볼 간격과 거리
@@ -33,6 +34,24 @@ type TGesture =
   | { kind: "swipe"; from: IPoint }
   | { kind: "pan"; zoom: IZoom; from: IPoint }
   | { kind: "pinch"; zoom: IZoom; from: IPoint; distance: number };
+
+/** 바탕 없이 사진 위에 놓여서, 흰 사진에서도 보이게 어두운 선을 밑에 깐다 */
+const ArrowIcon = ({ direction }: { direction: "left" | "right" }) => {
+  const path = direction === "left" ? "M14.5 5l-6 7 6 7" : "M9.5 5l6 7-6 7";
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cx("size-12 motion-safe:transition-transform", direction === "left" ? "group-hover:-translate-x-0.5" : "group-hover:translate-x-0.5")}
+      aria-hidden
+    >
+      <path d={path} className="stroke-black/55" strokeWidth={2.75} />
+      <path d={path} stroke="currentColor" strokeWidth={1.5} />
+    </svg>
+  );
+};
 
 const SaveIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
@@ -320,11 +339,11 @@ export const ImageViewer = ({
         </div>
         {hasMany && (
           <>
-            <button type="button" aria-label="이전 사진" onClick={() => go(-1)} className={cx(ARROW, "left-3")}>
-              <ChevronIcon direction="left" />
+            <button type="button" aria-label="이전 사진" onClick={() => go(-1)} className={cx(ARROW, "left-0")}>
+              <ArrowIcon direction="left" />
             </button>
-            <button type="button" aria-label="다음 사진" onClick={() => go(1)} className={cx(ARROW, "right-3")}>
-              <ChevronIcon direction="right" />
+            <button type="button" aria-label="다음 사진" onClick={() => go(1)} className={cx(ARROW, "right-0")}>
+              <ArrowIcon direction="right" />
             </button>
           </>
         )}
