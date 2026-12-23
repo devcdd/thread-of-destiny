@@ -6,7 +6,7 @@ import { useDay, usePrefetchDays } from "@/features/diary/queries";
 import { useInvalidate } from "@/shared/api/queryClient";
 import { usePet } from "@/features/pet/queries";
 import { useSchedules } from "@/features/calendar/queries";
-import { addDays, daysTogether, formatDayLabel, koreanClock, koreanToday } from "@/shared/lib/dates";
+import { addDays, daysTogether, formatDayLabel, isFreeToWrite, koreanClock, koreanToday } from "@/shared/lib/dates";
 import { nextTogetherDay, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { peekDraft } from "@/shared/lib/drafts";
 import { formatDistance } from "@/shared/lib/distance";
@@ -20,7 +20,7 @@ import { DayMarkDot } from "./DayMarkDot";
 import { DayScheduleLine } from "./DayScheduleLine";
 import { answerCountOf, dayMarkOf } from "@/features/diary/answerMarks";
 import { fillQuestion } from "@/features/diary/dailyQuestion";
-import { newEntryKey } from "@/features/diary/entryDrafts";
+import { newEntryKey, pickEntryText, remoteOfDraft } from "@/features/diary/entryDrafts";
 import { isNewEntry, useSeenEntries } from "@/features/diary/seenEntries";
 import { sideForDay } from "@/features/diary/daySide";
 import { hasSeenDaySwipeHint, markDaySwipeHintSeen } from "@/features/diary/daySwipeHint";
@@ -134,6 +134,10 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   };
   // 주소는 곧 ?day=만 남게 바뀌어서 글쓰기로 들어온 것을 따로 둔다. 내 칸이 에디터를 열면 지운다.
   const [wantsWrite, setWantsWrite] = useState(false);
+  const startWriting = () => {
+    setSide("mine");
+    setWantsWrite(true);
+  };
   // 답 창은 연 날짜에 묶어 둔다. 다른 날짜로 옮기면 그 날의 창이 따라 열리지 않는다.
   const [answersDay, setAnswersDay] = useState<string>();
   useEffect(() => {
@@ -289,6 +293,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
   // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
   const handleChanged = () => invalidate.day(selected);
+  const hasMyDraft = Boolean(day && (pickEntryText(selected, remoteOfDraft(day.myDraft)).text.body.trim() || day.myDraftPhotos?.length));
   const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
   const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today, clock);
 
@@ -498,6 +503,12 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                   answerCount={answerCountOf(day.answers, partner.id)}
                   onOpenAnswers={() => setAnswersDay(selected)}
                 />
+                {/* 상대만 쓴 날은 상대 칸부터 열려서 내가 쓸 자리가 보이지 않는다. */}
+                {day.partner && !day.mine && (selected === today || isFreeToWrite(selected, today)) && (
+                  <Button size="lg" className="mt-3 w-full sm:hidden" onClick={startWriting}>
+                    {hasMyDraft ? "쓰던 이야기 이어 쓰기" : selected === today ? "나도 오늘 이야기 쓰기" : "나도 이 날 이야기 쓰기"}
+                  </Button>
+                )}
               </div>
             </>
           ) : (

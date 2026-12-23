@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
@@ -454,7 +454,8 @@ export const EntryColumn = ({
   const canWriteNow = isMine && !entry && isFree;
   // 받은 선물처럼 앱을 열 때 뜬 팝업이 있으면 닫힐 때까지 기다렸다가 연다.
   const isOverlayShown = useIsOverlayOpen();
-  useEffect(() => {
+  // iOS는 누른 순간에 이어서 초점을 옮겨야 키보드를 올린다. useEffect에서 열면 다음 렌더로 밀려 키보드가 안 올라온다.
+  useLayoutEffect(() => {
     if (!openEditor || isOverlayShown) return;
     onEditorOpened?.();
     if (canWriteNow) setEditor("new");
