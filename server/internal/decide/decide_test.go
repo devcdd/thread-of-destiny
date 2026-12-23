@@ -414,6 +414,68 @@ func TestPokeNeedsMyAnswer(t *testing.T) {
 	}
 }
 
+func TestAnswerLaterStopsPokes(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"크리스마스 계획","kind":"text","mode":"each"}`)
+	call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, `{"body":"집에서 영화"}`)
+	later := func(u core.User) (int, questionDetail) {
+		return call(t, a.HandleAnswerLater, u, http.MethodPost, q.ID, "")
+	}
+	if code, _ := later(partner); code != http.StatusConflict {
+		t.Fatalf("찔리지 않은 질문에는 남길 수 없어야 한다: %d", code)
+	}
+	call(t, a.HandlePoke, me, http.MethodPost, q.ID, "")
+	clearInbox(t, a)
+
+	code, d := later(partner)
+	if code != http.StatusOK || d.PokedAt == nil || d.LaterAt == nil || !d.AwaitsMe {
+		t.Fatalf("이따 답한다고 남겨도 내가 답할 질문으로 남아야 한다: %d %+v", code, d.questionSummary)
+	}
+	later(partner)
+	if got := answerNotes(t, a, me); !slices.Equal(got, []string{"테스트: 이따 답한다고 했어요: 크리스마스 계획"}) {
+		t.Fatalf("찌른 사람에게 한 번만 알려야 한다: %q", got)
+	}
+	if _, err := a.DB.Exec(context.Background(), `update question_pokes set created_at = now() - interval '1 day'`); err != nil {
+		t.Fatal(err)
+	}
+	if s := listQuestions(t, a, me)[0]; s.PartnerLaterAt == nil || s.LaterAt != nil {
+		t.Fatalf("찌른 사람 목록에도 이따 답한다고 보여야 한다: %+v", s)
+	}
+	if code, _ := call(t, a.HandlePoke, me, http.MethodPost, q.ID, ""); code != http.StatusConflict {
+		t.Fatalf("이따 답한다고 했으면 한 시간이 지나도 찌를 수 없어야 한다: %d", code)
+	}
+
+	_, d = call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, `{"body":"나도 영화"}`)
+	if d.PokedAt != nil || d.LaterAt != nil {
+		t.Fatalf("답하면 찔린 표시와 이따 답한다는 말이 같이 지워져야 한다: %+v", d.questionSummary)
+	}
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); d.PartnerLaterAt != nil || d.MyPokeAt != nil {
+		t.Fatalf("상대가 답했으면 이따 답한다는 말이 남지 않아야 한다: %+v", d.questionSummary)
+	}
+	if code, _ := later(partner); code != http.StatusConflict {
+		t.Fatalf("이미 답한 질문에는 남길 수 없어야 한다: %d", code)
+	}
+}
+
+func TestAnswerLaterInQuietMode(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"],"authorAnswers":false}`)
+	call(t, a.HandlePoke, me, http.MethodPost, q.ID, "")
+	clearInbox(t, a)
+	setQuiet(t, a, partner, true)
+	if code, _ := call(t, a.HandleAnswerLater, partner, http.MethodPost, q.ID, ""); code != http.StatusOK {
+		t.Fatalf("살금살금 모드에서도 남길 수 있어야 한다: %d", code)
+	}
+	if got := answerNotes(t, a, me); len(got) != 0 {
+		t.Fatalf("살금살금 모드에서는 알리지 않아야 한다: %q", got)
+	}
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); d.PartnerLaterAt == nil {
+		t.Fatal("알리지 않아도 질문 화면에는 보여야 한다")
+	}
+}
+
 func TestMyOwnQuestionWaitsForPartnerFirst(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

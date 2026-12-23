@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IQuestionAnswer } from "./api";
-import { canPoke, listStatusOf, readMarkOf, resultOf, revealHintOf, waitingTextOf } from "./questionStatus";
+import { canPoke, listStatusOf, nextPokeAtOf, readMarkOf, resultOf, revealHintOf, waitingTextOf } from "./questionStatus";
 
 describe("revealHintOf", () => {
   const each = { mode: "each" as const, revealed: false, mineAnswered: false, partnerAnswered: false };
@@ -60,6 +60,34 @@ describe("canPoke", () => {
     expect(canPoke({ ...asked, awaitsMe: false, awaitsPartner: true })).toBe(true);
     expect(canPoke({ ...asked, awaitsMe: true, awaitsPartner: false })).toBe(false);
     expect(canPoke({ ...asked, mineAnswered: true, awaitsMe: false, awaitsPartner: false })).toBe(false);
+  });
+});
+
+describe("이따 답할게요", () => {
+  const waiting = { mode: "each" as const, revealed: false, mineAnswered: true, partnerAnswered: false, partnerLaterAt: "2026-12-19T00:00:00Z" };
+
+  it("상대가 이따 답한다고 했으면 찌르지 않고 그 말을 알린다", () => {
+    expect(canPoke(waiting)).toBe(false);
+    expect(waitingTextOf(waiting, "도윤")).toBe("도윤이 이따 답한다고 했어요.");
+    expect(listStatusOf(waiting, "도윤").text).toBe("도윤이 이따 답한대요");
+  });
+
+  it("상대가 답했으면 알리지 않는다", () => {
+    expect(waitingTextOf({ ...waiting, partnerAnswered: true, revealed: true }, "도윤")).toBeUndefined();
+  });
+});
+
+describe("nextPokeAtOf", () => {
+  const myPokeAt = "2026-12-19T06:20:15Z";
+
+  it("한 시간이 지나기 전이면 다시 찌를 수 있는 때를 분을 올려 알린다", () => {
+    expect(nextPokeAtOf({ myPokeAt }, Date.parse(myPokeAt))).toBe("2026-12-19T07:21:00.000Z");
+    expect(nextPokeAtOf({ myPokeAt }, Date.parse("2026-12-19T07:20:59Z"))).toBe("2026-12-19T07:21:00.000Z");
+  });
+
+  it("찌르지 않았거나 때가 지났으면 알리지 않는다", () => {
+    expect(nextPokeAtOf({ myPokeAt: null }, Date.now())).toBeUndefined();
+    expect(nextPokeAtOf({ myPokeAt }, Date.parse("2026-12-19T07:21:00Z"))).toBeUndefined();
   });
 });
 

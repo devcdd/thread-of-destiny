@@ -83,6 +83,9 @@ func checkPoke(s questionSummary, lastPoke *time.Time, now time.Time) error {
 	if !s.MineAnswered && s.AuthorAnswers {
 		return errors.New("내가 먼저 답한 뒤에 찌를 수 있어요")
 	}
+	if s.PartnerLaterAt != nil {
+		return errors.New("상대가 이따 답한다고 해서 답할 때까지는 찌를 수 없어요")
+	}
 	if lastPoke != nil && now.Sub(*lastPoke) < pokeInterval {
 		return errors.New("조금 있다가 다시 찔러 주세요")
 	}

@@ -258,6 +258,9 @@ create table if not exists question_pokes (
     primary key (question_id, from_user_id)
 );
 
+-- 찔린 사람이 이따 답하겠다고 한 때. 답하면 찌른 행이 지워지고, 그때까지는 다시 찌르지 못한다.
+alter table question_pokes add column if not exists later_at timestamptz;
+
 -- 밸런스게임에서 고른 것. 게임 목록은 internal/balance/games.json에 있고 game_id가 그 id다.
 create table if not exists balance_answers (
     couple_id uuid not null references couples(id) on delete cascade,

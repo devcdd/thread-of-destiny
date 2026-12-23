@@ -2,14 +2,24 @@ import { josa, josaRo } from "@/shared/lib/josa";
 import type { IQuestion, IQuestionSummary } from "./api";
 
 type TRevealState = Pick<IQuestion, "mode" | "revealed" | "mineAnswered" | "partnerAnswered">;
-type TTurnState = Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "authorAnswers" | "awaitsMe" | "awaitsPartner">;
+type TTurnState = Pick<IQuestionSummary, "mineAnswered" | "partnerAnswered" | "authorAnswers" | "awaitsMe" | "awaitsPartner" | "partnerLaterAt">;
+
+const MINUTE_MS = 60_000;
+const POKE_INTERVAL_MS = 60 * MINUTE_MS;
 
 const isAskOnly = (q: Pick<IQuestionSummary, "authorAnswers">) => q.authorAnswers === false;
 export const awaitsMe = (q: TTurnState) => q.awaitsMe ?? !q.mineAnswered;
 export const awaitsPartner = (q: TTurnState) => q.awaitsPartner ?? !q.partnerAnswered;
 
-/** 내가 답했거나 묻기만 했는데 상대의 답이 남았으면 콕 찌를 수 있다. 서버의 checkPoke와 맞춘다 */
-export const canPoke = (q: TTurnState) => awaitsPartner(q) && (q.mineAnswered || isAskOnly(q));
+/** 내가 답했거나 묻기만 했는데 상대의 답이 남았으면 콕 찌를 수 있다. 상대가 이따 답한다고 했으면 기다린다. 서버의 checkPoke와 맞춘다 */
+export const canPoke = (q: TTurnState) => awaitsPartner(q) && !q.partnerLaterAt && (q.mineAnswered || isAskOnly(q));
+
+/** 찌른 지 한 시간이 안 됐으면 다시 찌를 수 있는 때. 화면에 분까지만 적어서, 적힌 때에는 꼭 찌를 수 있게 분을 올린다 */
+export const nextPokeAtOf = ({ myPokeAt }: Pick<IQuestion, "myPokeAt">, now: number) => {
+  if (!myPokeAt) return undefined;
+  const at = Math.ceil((Date.parse(myPokeAt) + POKE_INTERVAL_MS) / MINUTE_MS) * MINUTE_MS;
+  return at > now ? new Date(at).toISOString() : undefined;
+};
 
 /** 각자 답하기에서 서로의 답이 언제 열리는지. 같이 정하기와 이미 열린 질문은 undefined다 */
 export const revealHintOf = (q: TRevealState, partnerName: string) => {
@@ -21,6 +31,7 @@ export const revealHintOf = (q: TRevealState, partnerName: string) => {
 
 /** 누구의 답이 남았는지. 각자 답하기면 서로의 답이 언제 열리는지로 알린다. 내 답만 남은 같이 정하기는 내 답 칸이 알려 줘서 undefined다 */
 export const waitingTextOf = (q: TRevealState & TTurnState, partnerName: string) => {
+  if (awaitsPartner(q) && q.partnerLaterAt) return `${josa(partnerName, "이", "가")} 이따 답한다고 했어요.`;
   const hint = revealHintOf(q, partnerName);
   if (hint) return hint;
   if (isAskOnly(q) && awaitsMe(q)) return "내 답만 기다리는 질문이에요.";
@@ -34,7 +45,7 @@ const byPartner = (isPartner: boolean, partnerName: string) => (isPartner ? `${j
 /** 목록 카드에 붙는 상태. 내가 답할 차례면 눈에 띄게 칠한다 */
 export const listStatusOf = (q: TTurnState & Pick<IQuestionSummary, "matched" | "decision" | "result">, partnerName: string) => {
   if (awaitsMe(q)) return { text: "내 답을 기다려요", tone: "text-thread font-bold" };
-  if (awaitsPartner(q)) return { text: `${partnerName}의 답을 기다려요`, tone: "text-muted" };
+  if (awaitsPartner(q)) return { text: q.partnerLaterAt ? `${josa(partnerName, "이", "가")} 이따 답한대요` : `${partnerName}의 답을 기다려요`, tone: "text-muted" };
   if (q.mineAnswered && q.partnerAnswered) {
     if (q.matched === true) return { text: `둘 다 ${q.result ? josa(q.result, "을", "를") : "같은 걸"} 골랐어요`, tone: "text-thread" };
     if (q.decision && q.result) return { text: `${josaRo(q.result)} 정했어요`, tone: "text-thread" };

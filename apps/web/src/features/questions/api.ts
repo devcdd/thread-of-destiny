@@ -29,6 +29,10 @@ export interface IQuestionSummary {
   awaitsPartner?: boolean;
   /** 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다 */
   pokedAt: string | null;
+  /** 찔린 내가 이따 답하겠다고 한 때. 예전 서버는 보내지 않는다 */
+  laterAt?: string | null;
+  /** 내가 찌른 상대가 이따 답하겠다고 한 때. 있으면 답할 때까지 다시 찌를 수 없다. 예전 서버는 보내지 않는다 */
+  partnerLaterAt?: string | null;
   messageCount: number;
   /** 고정한 질문은 목록 맨 위에 온다 */
   pinnedAt: string | null;
@@ -142,6 +146,9 @@ export const updateQuestionMessage = (id: string, messageId: string, body: strin
 export const readQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/read`, { method: "POST" });
 
 export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });
+
+/** 찔린 사람이 이따 답하겠다고 상대에게 알린다 */
+export const answerLater = (id: string) => request<IQuestion>(`/api/questions/${id}/later`, { method: "POST" });
 
 /** 두 사람이 같은 목록을 보니 고정과 보관도 같이 보인다 */
 export const pinQuestion = (id: string, pinned: boolean) =>

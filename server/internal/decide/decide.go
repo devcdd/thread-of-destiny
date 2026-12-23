@@ -30,10 +30,14 @@ type questionSummary struct {
 	// 상대의 답이 남았다. 묻기만 한 상대는 기다리지 않는다.
 	AwaitsPartner bool `json:"awaitsPartner"`
 	// 상대가 나를 찔렀고 내가 아직 답하지 않았을 때만 있다.
-	PokedAt      *time.Time `json:"pokedAt"`
-	MessageCount int        `json:"messageCount"`
-	PinnedAt     *time.Time `json:"pinnedAt"`
-	ArchivedAt   *time.Time `json:"archivedAt"`
+	PokedAt *time.Time `json:"pokedAt"`
+	// 찔린 내가 이따 답하겠다고 한 때
+	LaterAt *time.Time `json:"laterAt"`
+	// 내가 찌른 상대가 이따 답하겠다고 한 때. 있으면 답할 때까지 다시 찌를 수 없다.
+	PartnerLaterAt *time.Time `json:"partnerLaterAt"`
+	MessageCount   int        `json:"messageCount"`
+	PinnedAt       *time.Time `json:"pinnedAt"`
+	ArchivedAt     *time.Time `json:"archivedAt"`
 	// 고르기 질문에 둘 다 답했을 때만 있다. 같은 선택지를 골랐으면 true다. 각자 답하기도 둘 다 답하면 답이 열려서 알려도 된다.
 	Matched *bool `json:"matched"`
 	// 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다.
@@ -153,6 +157,8 @@ const listSections = `array['pinned', 'me', 'partner', 'done', 'archived']`
 var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at,
 	` + mineAnswered + `, ` + partnerAnswered + `, q.author_answers, ` + awaitsMe + `, ` + awaitsPartner + `,
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
+	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
+	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id = $1),
 	(select count(*) from question_messages m where m.question_id = q.id)::int,
 	q.pinned_at, q.archived_at,
 	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
@@ -169,10 +175,13 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 		decidedID, decidedBy *string
 		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.LaterAt, &s.PartnerLaterAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
 		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
-		s.PokedAt = nil
+		s.PokedAt, s.LaterAt = nil, nil
+	}
+	if s.PartnerAnswered {
+		s.PartnerLaterAt = nil
 	}
 	if s.Kind == "choice" && s.MineAnswered && s.PartnerAnswered {
 		s.Matched = &matched
@@ -809,18 +818,42 @@ func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) err
 // POST /api/questions/{id}/poke — 내가 답했거나 묻기만 했는데 상대가 아직 답하지 않았으면 콕 찌른다.
 func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
 		if err := checkPoke(d.questionSummary, d.MyPokeAt, a.Now()); err != nil {
-			return httpx.Error(http.StatusConflict, err.Error())
+			return nil, httpx.Error(http.StatusConflict, err.Error())
 		}
-		_, err := a.DB.Exec(r.Context(), `
+		_, err := tx.Exec(r.Context(), `
 			insert into question_pokes (question_id, from_user_id) values ($1, $2)
 			on conflict (question_id, from_user_id) do update set created_at = now()`, d.ID, u.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		a.NotifyPartner(u, core.PushNote{Kind: core.PushPoke, Title: u.Nickname, Body: "콕 찔렀어요. 답을 기다리고 있어요: " + core.Clip(d.Title), Path: "/decide/" + d.ID, Thread: "decide"})
-		return nil
+		return func() {
+			a.NotifyPartner(u, core.PushNote{Kind: core.PushPoke, Title: u.Nickname, Body: "콕 찔렀어요. 답을 기다리고 있어요: " + core.Clip(d.Title), Path: questionPath(d.ID), Thread: "decide"})
+		}, nil
+	})
+}
+
+// POST /api/questions/{id}/later — 찔린 사람이 이따 답하겠다고 알린다. 답할 때까지 상대는 이 질문을 다시 찌를 수 없다.
+func (a *Service) HandleAnswerLater(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
+		if d.MineAnswered {
+			return nil, httpx.Error(http.StatusConflict, "이미 답한 질문이에요")
+		}
+		if d.PokedAt == nil {
+			return nil, httpx.Error(http.StatusConflict, "콕 찔린 질문에만 남길 수 있어요")
+		}
+		// 두 번 눌러도 한 번만 알린다.
+		if d.LaterAt != nil {
+			return nil, nil
+		}
+		if _, err := tx.Exec(r.Context(), `update question_pokes set later_at = now() where question_id = $1 and from_user_id <> $2`, d.ID, u.ID); err != nil {
+			return nil, err
+		}
+		return func() {
+			a.NotifyPartner(u, core.PushNote{Kind: core.PushAnswer, Title: u.Nickname, Body: "이따 답한다고 했어요: " + core.Clip(d.Title), Path: questionPath(d.ID), Thread: "decide"})
+		}, nil
 	})
 }
 

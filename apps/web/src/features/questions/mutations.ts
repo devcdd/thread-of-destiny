@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   addQuestionMessage,
   addQuestionOption,
+  answerLater,
   answerQuestion,
   archiveQuestion,
   createQuestion,
@@ -66,6 +67,8 @@ export const useAddQuestionOptionMutation = () =>
 export const useReadQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => readQuestion(id));
 
 export const usePokeQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => pokeQuestion(id));
+
+export const useAnswerLaterMutation = () => useQuestionActionMutation(({ id }: { id: string }) => answerLater(id));
 
 export const usePinQuestionMutation = () =>
   useQuestionActionMutation(({ id, pinned }: { id: string; pinned: boolean }) => pinQuestion(id, pinned));

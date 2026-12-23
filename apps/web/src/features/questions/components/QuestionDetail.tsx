@@ -1,11 +1,13 @@
 import { type UseMutationResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useMe } from "@/features/account/queries";
 import { type IQuestion } from "@/features/questions/api";
 import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
 import { ANSWERED_BORDER_WIDTH, inkOf, onColorOf, strokeOf, tintOf } from "@/shared/lib/colors";
 import {
   useAddQuestionOptionMutation,
+  useAnswerLaterMutation,
   useAnswerQuestionMutation,
   useArchiveQuestionMutation,
   useDecideQuestionMutation,
@@ -28,13 +30,12 @@ import { PageFooter } from "@/shared/ui/PageFooter";
 import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
 import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
-import { awaitsPartner, canPoke, resultOf, waitingTextOf } from "@/features/questions/questionStatus";
+import { awaitsPartner, resultOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
 import { SettledActions } from "./SettledActions";
-
-const POKE_INTERVAL_MS = 60 * 60 * 1000;
+import { WaitingRow } from "./WaitingRow";
 
 const ARCHIVED_TOAST = "두 사람 목록에서 보관함으로 옮겼어요";
 
@@ -108,10 +109,11 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const optionMutation = useAddQuestionOptionMutation();
   const decideMutation = useDecideQuestionMutation();
   const pokeMutation = usePokeQuestionMutation();
+  const laterMutation = useAnswerLaterMutation();
   const pinMutation = usePinQuestionMutation();
   const archiveMutation = useArchiveQuestionMutation();
   const deleteMutation = useDeleteQuestionMutation();
-  const actions = [answerMutation, optionMutation, decideMutation, pokeMutation, pinMutation, archiveMutation];
+  const actions = [answerMutation, optionMutation, decideMutation, pokeMutation, laterMutation, pinMutation, archiveMutation];
   const isBusy = actions.some(action => action.isPending);
   const error = actions.find(action => action.error)?.error?.message;
   const [isEditing, setIsEditing] = useState(false);
@@ -121,14 +123,16 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   // 상대가 먼저 답한 각자 답하기는 고르는 순간 답이 공개돼서, 고른 뒤 버튼을 한 번 더 눌러야 보낸다.
   const [pendingOptionId, setPendingOptionId] = useState<string>();
   const toast = useToast();
+  const isQuiet = useMe().data?.quietMode ?? false;
 
-  // 상대가 콕 찔러서 들어온 질문이면 처음 열 때 한 번 찌른 느낌을 그대로 전한다.
+  // 상대가 콕 찔러서 들어온 질문이면 처음 열 때 한 번 찌른 느낌을 그대로 전한다. 이따 답한다고 한 뒤에는 되풀이하지 않는다.
+  const isPoked = Boolean(question?.pokedAt && !question.laterAt);
   const feltPokeRef = useRef(false);
   useEffect(() => {
-    if (!question?.pokedAt || feltPokeRef.current) return;
+    if (!isPoked || feltPokeRef.current) return;
     feltPokeRef.current = true;
     haptic("heavy");
-  }, [question?.pokedAt]);
+  }, [isPoked]);
 
   /** 오류는 마지막에 한 동작 것만 보여서, 하나를 시작하면 다른 동작의 오류는 지운다 */
   const act = async <T,>(mutation: UseMutationResult<IQuestion, Error, T>, variables: T, done?: string | ((next: IQuestion) => string), feel?: THaptic) => {
@@ -185,9 +189,6 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const answersWithMe = q.authorAnswers !== false || !isAuthor;
   const answersWithPartner = q.authorAnswers !== false || isAuthor;
   const asksMyAnswer = !q.mineAnswered && q.canChange && answersWithMe;
-  const isPokeCooling = q.myPokeAt !== null && Date.now() - Date.parse(q.myPokeAt) < POKE_INTERVAL_MS;
-
-  const waitingText = waitingTextOf(q, partner.nickname);
   const result = resultOf(q, partner.nickname);
   const addOptionForm = q.options.length < 10 && (
     <InlineForm
@@ -206,9 +207,24 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       {header(Boolean(q.archivedAt))}
 
       {q.archivedAt && <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 text-muted">보관함에 있는 질문이에요.</p>}
-      {q.pokedAt && (
-        <p className="mb-3 rounded-2xl bg-thread/10 px-4 py-2.5 text-thread">
-          콕! {josa(partner.nickname, "이", "가")} 답을 기다리고 있어요.
+      {isPoked && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-thread">
+          <span className="break-keep">콕! {josa(partner.nickname, "이", "가")} 답을 기다리고 있어요.</span>
+          <Button
+            size="sm"
+            className="ml-auto text-ink"
+            disabled={isBusy}
+            onClick={() =>
+              void act(laterMutation, { id: q.id }, isQuiet ? "살금살금 모드라 알림은 가지 않고, 질문 화면에만 보여요" : "이따 답한다고 알렸어요").catch(() => undefined)
+            }
+          >
+            이따 답할게요
+          </Button>
+        </div>
+      )}
+      {q.laterAt && (
+        <p className="mb-3 rounded-2xl bg-ink/5 px-4 py-2.5 break-keep text-muted">
+          이따 답한다고 했어요. 답할 때까지 {josa(partner.nickname, "은", "는")} 이 질문을 다시 찌를 수 없어요.
         </p>
       )}
 
@@ -383,20 +399,13 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             서로 답을 확인해서 각자 {q.kind === "choice" ? "고른" : "쓴"} 답은 이제 바꿀 수 없어요.
           </p>
         )}
-        {waitingText && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-[0.9rem] text-muted">
-            <span>{waitingText}</span>
-            {canPoke(q) && (
-              <Button
-                disabled={isPokeCooling || isBusy}
-                aria-label={isPokeCooling ? undefined : `${partner.nickname}에게 이 질문에 답해 달라고 콕 찌르기`}
-                onClick={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
-              >
-                {isPokeCooling ? "콕 찔렀어요" : "콕 찌르기"}
-              </Button>
-            )}
-          </div>
-        )}
+        <WaitingRow
+          question={q}
+          partnerName={partner.nickname}
+          isQuiet={isQuiet}
+          isBusy={isBusy}
+          onPoke={() => void act(pokeMutation, { id: q.id }, `${josa(partner.nickname, "을", "를")} 콕 찔렀어요`, "heavy").catch(() => undefined)}
+        />
         {error && <p className="mt-3 text-[0.9rem] text-thread">{error}</p>}
       </section>
 
