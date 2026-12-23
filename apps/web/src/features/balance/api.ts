@@ -1,11 +1,9 @@
 import { request } from "@/shared/api/client";
 
-export type TBalanceCategory = "love" | "fun";
 export type TBalanceChoice = "a" | "b";
 
 export interface IBalanceGame {
   id: string;
-  category: TBalanceCategory;
   a: string;
   b: string;
   mine: TBalanceChoice | null;

@@ -1,5 +1,4 @@
 import type { IBalanceGame, TBalanceChoice } from "@/features/balance/api";
-import { BALANCE_CATEGORIES } from "@/features/balance/balance";
 import { josa } from "@/shared/lib/josa";
 import { Button, cx } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
@@ -42,9 +41,8 @@ export const PlayCard = ({
     <ChoiceTile game={game} choice={choice} me={me} partner={partner} isDisabled={isPending} onPick={isOpened ? undefined : onPick} />
   );
   return (
-    <section aria-label="지금 고를 밸런스게임" className="mt-2 rounded-3xl border border-line bg-card p-4">
+    <section aria-label="지금 고를 밸런스게임" className="mt-3 rounded-3xl border border-line bg-card p-4">
       <div className="flex min-h-6 items-center gap-2 text-[0.8rem] text-muted">
-        <span className="shrink-0">{BALANCE_CATEGORIES.find(({ id }) => id === game.category)?.label}</span>
         {!game.mine &&
           (game.partnerAnswered ? (
             <span className="min-w-0 truncate rounded-full bg-thread/15 px-2 py-0.5 text-thread">{josa(partner.name, "이", "가")} 먼저 골랐어요</span>

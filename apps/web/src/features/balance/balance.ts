@@ -1,12 +1,4 @@
-import type { IBalanceGame, TBalanceCategory } from "./api";
-
-export const BALANCE_CATEGORIES: { id: TBalanceCategory; label: string }[] = [
-  { id: "love", label: "우리 사이" },
-  { id: "fun", label: "재미로" },
-];
-
-export const inCategories = (games: IBalanceGame[], categories: readonly TBalanceCategory[]) =>
-  categories.length === 0 ? games : games.filter(game => categories.includes(game.category));
+import type { IBalanceGame } from "./api";
 
 /** 내가 고를 차례대로 준다. 상대가 먼저 고른 것이 앞에, 건너뛴 것은 건너뛴 순서대로 맨 뒤에 온다 */
 export const queueOf = (games: IBalanceGame[], skipped: readonly string[]) => {

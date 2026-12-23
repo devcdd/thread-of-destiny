@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import type { IBalanceGame } from "@/features/balance/api";
-import { BALANCE_CATEGORIES, inCategories, isMatched, isUnseenResult, matchPercentOf } from "@/features/balance/balance";
+import { isMatched, isUnseenResult, matchPercentOf } from "@/features/balance/balance";
 import { Button, Segmented } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
 
@@ -58,21 +58,9 @@ export const ResultList = ({
           </p>
           <b className="shrink-0 text-[1.5rem] leading-none text-thread tabular-nums">{percent}%</b>
         </div>
-        <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-line">
+        <div aria-hidden className="mt-2.5 mb-3.5 h-2 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-thread" style={{ width: `${percent}%` }} />
         </div>
-        <p className="mt-2 mb-3 flex flex-wrap gap-x-4 text-[0.85rem] text-muted">
-          {BALANCE_CATEGORIES.map(({ id, label }) => {
-            const inCategory = inCategories(results, [id]);
-            return (
-              inCategory.length > 0 && (
-                <span key={id} className="tabular-nums">
-                  {label} {inCategory.length}개 중 {inCategory.filter(isMatched).length}개
-                </span>
-              )
-            );
-          })}
-        </p>
         <Segmented
           isWide
           label="볼 답"

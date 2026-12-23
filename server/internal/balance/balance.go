@@ -1,10 +1,13 @@
 package balance
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,7 +16,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-// 밸런스게임 목록. 배열 차례가 곧 푸는 차례이고 두 사람에게 같다.
+// 밸런스게임 목록. 푸는 차례는 shuffledFor가 커플마다 섞는다.
 // 답은 id로 이어져 있어서, 이미 낸 게임은 id를 바꾸거나 다른 게임에 다시 쓰지 않는다. 새 게임은 맨 뒤에 새 id로 더한다.
 //
 //go:embed games.json
@@ -33,6 +36,21 @@ func mustParseGames(raw []byte) []game {
 	if err := json.Unmarshal(raw, &list); err != nil {
 		panic("balance games: " + err.Error())
 	}
+	return list
+}
+
+// shuffledFor는 커플마다 다르게 섞은 목록을 준다. 같은 게임을 골라야 답이 열려서 두 사람에게는 같은 차례로 준다.
+// 게임마다 따로 뽑은 값으로 세워서, 새 게임을 더해도 있던 게임끼리의 차례는 그대로다.
+func shuffledFor(coupleID string) []game {
+	keys := make(map[string][sha256.Size]byte, len(games))
+	for _, g := range games {
+		keys[g.ID] = sha256.Sum256([]byte(coupleID + g.ID))
+	}
+	list := slices.Clone(games)
+	slices.SortFunc(list, func(x, y game) int {
+		kx, ky := keys[x.ID], keys[y.ID]
+		return bytes.Compare(kx[:], ky[:])
+	})
 	return list
 }
 
@@ -118,7 +136,7 @@ func (a *Service) HandleListGames(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	list := make([]gameState, 0, len(games))
-	for _, g := range games {
+	for _, g := range shuffledFor(*u.CoupleID) {
 		list = append(list, stateOf(g, answers[g.ID], u.ID))
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"games": list})

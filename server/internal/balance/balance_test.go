@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,29 @@ func TestGames(t *testing.T) {
 	if counts["love"] < 100 || counts["fun"] < 100 || len(counts) != 2 {
 		t.Errorf("종류별 개수 = %v", counts)
 	}
+}
+
+func TestShuffledFor(t *testing.T) {
+	first, second := shuffledFor("couple-1"), shuffledFor("couple-2")
+	if !slices.Equal(first, shuffledFor("couple-1")) {
+		t.Error("같은 커플에게는 늘 같은 차례여야 한다")
+	}
+	if slices.Equal(first, second) || slices.Equal(first, games) {
+		t.Error("커플마다 다르게 섞어야 한다")
+	}
+	byID := func(x, y game) int { return strings.Compare(x.ID, y.ID) }
+	if !slices.Equal(slices.SortedFunc(slices.Values(first), byID), slices.SortedFunc(slices.Values(games), byID)) {
+		t.Error("섞어도 빠지거나 겹치는 게임이 없어야 한다")
+	}
+}
+
+func stateIn(t *testing.T, list []gameState, id string) gameState {
+	t.Helper()
+	i := slices.IndexFunc(list, func(s gameState) bool { return s.ID == id })
+	if i < 0 {
+		t.Fatalf("목록에 %s가 없다", id)
+	}
+	return list[i]
 }
 
 func call(t *testing.T, h httpx.Handler, u core.User, id, body string, out any) int {
@@ -69,7 +93,7 @@ func TestAnswerGame(t *testing.T) {
 	if code := call(t, a.HandleListGames, partner, "", "", &list); code != http.StatusOK || len(list.Games) != len(games) {
 		t.Fatalf("목록 = %d, %d개", code, len(list.Games))
 	}
-	if g := list.Games[0]; !g.PartnerAnswered || g.Partner != nil || g.OpenedAt != nil {
+	if g := stateIn(t, list.Games, id); !g.PartnerAnswered || g.Partner != nil || g.OpenedAt != nil {
 		t.Errorf("내가 고르기 전에는 상대 답을 가려야 한다: %+v", g)
 	}
 
@@ -79,7 +103,7 @@ func TestAnswerGame(t *testing.T) {
 	}
 	list.Games = nil
 	call(t, a.HandleListGames, me, "", "", &list)
-	if g := list.Games[0]; g.OpenedAt == nil || p.MineAt == nil || !g.OpenedAt.Equal(*p.MineAt) {
+	if g := stateIn(t, list.Games, id); g.OpenedAt == nil || p.MineAt == nil || !g.OpenedAt.Equal(*p.MineAt) {
 		t.Errorf("답이 열린 때는 나중에 고른 사람이 고른 때여야 한다: %+v", g)
 	}
 	if code := call(t, a.HandleAnswerGame, me, id, `{"choice":"a"}`, &s); code != http.StatusConflict {
@@ -95,7 +119,7 @@ func TestAnswerGame(t *testing.T) {
 	other, _ := testutil.NewTestCouple(t, a.App)
 	list.Games = nil
 	call(t, a.HandleListGames, other, "", "", &list)
-	if g := list.Games[0]; g.PartnerAnswered || g.Mine != nil {
+	if g := stateIn(t, list.Games, id); g.PartnerAnswered || g.Mine != nil {
 		t.Errorf("다른 커플의 답이 보인다: %+v", g)
 	}
 }

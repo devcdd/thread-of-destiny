@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { IBalanceGame } from "./api";
-import { inCategories, isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
+import { isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
 
 const game = (id: string, over: Partial<IBalanceGame> = {}): IBalanceGame => ({
-  id, category: "love", a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, openedAt: null, ...over,
+  id, a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, openedAt: null, ...over,
 });
 const ids = (games: IBalanceGame[]) => games.map(({ id }) => id);
 
@@ -61,10 +61,4 @@ it("같은 답의 비율은 반올림하고, 열린 것이 없으면 0이다", (
   const games = [game("1", { mine: "a", partner: "a" }), game("2", { mine: "a", partner: "b" }), game("3", { mine: "b", partner: "b" })];
   expect(matchPercentOf(games)).toBe(67);
   expect(matchPercentOf([])).toBe(0);
-});
-
-it("종류를 고르지 않으면 모두 나온다", () => {
-  const games = [game("1"), game("2", { category: "fun" })];
-  expect(ids(inCategories(games, []))).toEqual(["1", "2"]);
-  expect(ids(inCategories(games, ["fun"]))).toEqual(["2"]);
 });
