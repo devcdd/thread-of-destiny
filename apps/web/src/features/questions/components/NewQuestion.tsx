@@ -29,7 +29,7 @@ interface IFormDraft {
   answer: number | null;
 }
 
-const EMPTY_FORM: IFormDraft = { kind: "choice", mode: "each", options: ["", ""], answer: null };
+const EMPTY_FORM: IFormDraft = { kind: "choice", mode: "together", options: ["", ""], answer: null };
 const EMPTY_FORM_JSON = JSON.stringify(EMPTY_FORM);
 
 const parseForm = (raw: string): IFormDraft => {
