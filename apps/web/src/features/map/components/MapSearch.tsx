@@ -154,7 +154,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
       {/* 아래 줄까지 감싸서, 앱의 지도 로고와 지도 맞추기가 아래 줄 밑을 쓴다. */}
       <div ref={barRef} data-map-logo className={cx("absolute right-3 left-3 z-30 flex flex-col gap-1", TOP)}>
         <div data-map-block className="flex items-center gap-2">
-          <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0">
+          <DoodleButton label={isOpen ? "검색 닫기" : "나가기"} onClick={isOpen ? close : onBack} className="size-10! shrink-0 text-[#2d2b28]">
             {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
           </DoodleButton>
           {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
