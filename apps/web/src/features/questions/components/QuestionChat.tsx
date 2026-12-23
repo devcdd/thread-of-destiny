@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
-import { onColorOf } from "@/shared/lib/colors";
+import { fillOf } from "@/shared/lib/colors";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
@@ -146,7 +146,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
                     ) : (
                       <p
                         className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
-                        style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
+                        style={fillOf(colorOf(message.authorId))}
                       >
                         {message.body}
                       </p>

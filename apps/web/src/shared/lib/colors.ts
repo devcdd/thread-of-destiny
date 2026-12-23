@@ -61,10 +61,32 @@ export const inkOf = (color: string) => `color-mix(in srgb, ${color} 65%, var(--
 const DARK_TEXT = "#2d2b28";
 const LIGHT_TEXT = "#ffffff";
 
+const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
+
 /** 사람 색을 배경으로 깐 말풍선과 배지의 글자색. 흰색과 진한 글자 중 대비가 큰 쪽을 고른다. hex가 아니면 흰색이다 */
 export const onColorOf = (color: string) => {
-  if (!/^#[0-9a-f]{6}$/i.test(color)) return LIGHT_TEXT;
+  if (!isHex(color)) return LIGHT_TEXT;
   return contrast(color, LIGHT_TEXT) >= contrast(color, DARK_TEXT) ? LIGHT_TEXT : DARK_TEXT;
+};
+
+// WCAG가 본문 글자에 권하는 대비
+const MIN_TEXT_CONTRAST = 4.5;
+const FILL_STEP = 0.03;
+
+const shift = (hex: string, target: number, ratio: number) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channels = [value >> 16, (value >> 8) & 255, value & 255];
+  return `#${channels.map(channel => Math.round(channel + (target - channel) * ratio).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** 사람 색을 깔고 글자를 얹을 때의 배경과 글자색. 팔레트 색 그대로는 대비가 4 안팎인 것이 많아서, 읽힐 때까지 배경만 조금 어둡게 하거나 밝게 한다 */
+export const fillOf = (color: string) => {
+  const text = onColorOf(color);
+  let background = color;
+  if (isHex(color)) {
+    for (let ratio = FILL_STEP; contrast(background, text) < MIN_TEXT_CONTRAST; ratio += FILL_STEP) background = shift(color, text === LIGHT_TEXT ? 0 : 255, ratio);
+  }
+  return { background, color: text };
 };
 
 /** 카드 배경에 사람 색을 살짝 섞는다. 투명도 대신 카드색에 섞어서 페이지 배경과 카드의 구분을 지킨다 */

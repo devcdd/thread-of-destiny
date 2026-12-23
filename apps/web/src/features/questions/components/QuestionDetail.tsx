@@ -4,7 +4,7 @@ import { useMe } from "@/features/account/queries";
 import { type IQuestion } from "@/features/questions/api";
 import { ApiError } from "@/shared/api/client";
 import { type IUser } from "@/shared/api/types";
-import { ANSWERED_BORDER_WIDTH, inkOf, onColorOf, strokeOf, tintOf } from "@/shared/lib/colors";
+import { ANSWERED_BORDER_WIDTH, fillOf, inkOf, strokeOf, tintOf } from "@/shared/lib/colors";
 import {
   useAddQuestionOptionMutation,
   useAnswerLaterMutation,
@@ -54,7 +54,7 @@ const answeredStyle = (color: string, isAnswered: boolean) =>
 /** 이 선택지를 고른 사람. 둘 다 답한 뒤에 바꾼 답이면 바꿈을 붙인다 */
 const PickTag = ({ name, color, isChanged }: { name: string; color: string; isChanged: boolean }) => (
   <span className="flex max-w-[45%] min-w-0 items-center gap-1">
-    <span className="truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={{ background: color, color: onColorOf(color) }}>
+    <span className="truncate rounded-full px-2 py-0.5 text-[0.8rem]" style={fillOf(color)}>
       {name}
     </span>
     {isChanged && <span className="shrink-0 text-[0.75rem] text-muted">바꿈</span>}

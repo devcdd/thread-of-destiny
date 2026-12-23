@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FLAG_PALETTE, inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
+import { fillOf, FLAG_PALETTE, inkOf, isHardToRead, onColorOf, PALETTE, PALETTE_NAMES, SHELL_COLORS } from "./colors";
 
 describe("SHELL_COLORS", () => {
   it("앱에 보내는 색이 index.css와 같다", () => {
@@ -34,6 +34,30 @@ describe("onColorOf", () => {
     expect(onColorOf("#ffffff")).toBe("#2d2b28");
   });
   it("hex가 아니면 흰 글자로 둔다", () => expect(onColorOf("var(--color-thread)")).toBe("#ffffff"));
+});
+
+describe("fillOf", () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(at => {
+      const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrastOf = ({ background, color }: { background: string; color: string }) => {
+    const [light, dark] = [luminance(background), luminance(color)].sort((x, y) => y - x);
+    return (light! + 0.05) / (dark! + 0.05);
+  };
+  it("어떤 색을 골라도 글자 대비가 4.5를 넘는다", () => {
+    const steps = ["00", "33", "66", "99", "cc", "ff"];
+    const any = steps.flatMap(r => steps.flatMap(g => steps.map(b => `#${r}${g}${b}`)));
+    for (const color of [...FLAG_PALETTE, ...any]) expect(contrastOf(fillOf(color)), color).toBeGreaterThanOrEqual(4.5);
+  });
+  it("이미 읽히는 색은 그대로 두고 글자색은 onColorOf와 같다", () => {
+    expect(fillOf("#1b1a18")).toEqual({ background: "#1b1a18", color: "#ffffff" });
+    for (const color of PALETTE) expect(fillOf(color).color).toBe(onColorOf(color));
+  });
+  it("hex가 아니면 바꾸지 않는다", () => expect(fillOf("var(--color-thread)")).toEqual({ background: "var(--color-thread)", color: "#ffffff" }));
 });
 
 describe("PALETTE_NAMES", () => {
