@@ -118,8 +118,10 @@ object PushNotifications {
             .setAutoCancel(true)
             .setSilent(present == null || "banner" !in present)
             .build()
+        // 서버가 하나로 모으는 알림에는 tag가 있다. 앱을 보지 않을 때 Firebase가 같은 tag와 id 0으로 띄운 것도 함께 바뀐다.
+        val tag = message.notification?.tag
         try {
-            NotificationManagerCompat.from(context).notify("foreground", id, notification)
+            NotificationManagerCompat.from(context).notify(tag ?: "foreground", if (tag == null) id else 0, notification)
         } catch (_: SecurityException) {
             // permission을 확인한 뒤에 권한이 꺼진 경우다.
         }

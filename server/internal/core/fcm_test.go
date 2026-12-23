@@ -100,7 +100,7 @@ func TestFCMSend(t *testing.T) {
 	now := time.Now()
 	c.base, c.now = srv.URL, func() time.Time { return now }
 	ctx := context.Background()
-	note := PushNote{Title: "민지", Body: "콕 찔렀어요", Path: "/decide/1", Present: PresentBanner}
+	note := PushNote{Title: "민지", Body: "콕 찔렀어요", Path: "/decide/1", Present: PresentBanner, Replaces: "chat-1"}
 
 	if err := c.send(ctx, "fid-1", note); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestFCMSend(t *testing.T) {
 	if got.Message.Notification["title"] != "민지" || got.Message.Data["path"] != "/decide/1" || got.Message.Data["present"] != `["banner","sound","list"]` {
 		t.Fatalf("알림 내용이 다르다: %+v", got.Message)
 	}
-	if got.Message.Android.Notification["channel_id"] != fcmChannel || got.Message.Android.Priority != "high" {
+	if got.Message.Android.Notification["channel_id"] != fcmChannel || got.Message.Android.Notification["tag"] != "chat-1" || got.Message.Android.Priority != "high" {
 		t.Fatalf("Android 설정이 다르다: %+v", got.Message.Android)
 	}
 

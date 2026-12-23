@@ -49,11 +49,12 @@ func TestNewAPNSClient(t *testing.T) {
 
 func TestAPNSSend(t *testing.T) {
 	key, pemKey := testAPNSKey(t)
-	var gotPath, gotTopic, gotAuth string
+	var gotPath, gotTopic, gotAuth, gotCollapse string
 	var gotBody map[string]any
 	status, reason := http.StatusOK, ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath, gotTopic, gotAuth = r.URL.Path, r.Header.Get("apns-topic"), r.Header.Get("authorization")
+		gotCollapse = r.Header.Get("apns-collapse-id")
 		data, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(data, &gotBody)
 		w.WriteHeader(status)
@@ -70,7 +71,7 @@ func TestAPNSSend(t *testing.T) {
 	c.hosts = map[string]string{"sandbox": srv.URL}
 	note := PushNote{Title: "민지", Body: "콕 찔렀어요", Path: "/", Thread: "poke"}
 
-	if err := c.send(context.Background(), "abcd", "sandbox", note.payload()); err != nil {
+	if err := c.send(context.Background(), "abcd", "sandbox", note); err != nil {
 		t.Fatal(err)
 	}
 	if gotPath != "/3/device/abcd" || gotTopic != "kr.co.cdd.threadofdestiny" {
@@ -87,17 +88,23 @@ func TestAPNSSend(t *testing.T) {
 	if gotBody["path"] != "/" {
 		t.Fatalf("누르면 열 주소가 실려야 한다: %v", gotBody)
 	}
+	if gotCollapse != "" {
+		t.Fatalf("따로 쌓일 알림에는 apns-collapse-id를 싣지 않는다: %q", gotCollapse)
+	}
+	if err := c.send(context.Background(), "abcd", "sandbox", PushNote{Body: "안녕", Replaces: "chat-1"}); err != nil || gotCollapse != "chat-1" {
+		t.Fatalf("앞 알림을 바꾸려면 apns-collapse-id가 있어야 한다: %v %q", err, gotCollapse)
+	}
 
 	status, reason = http.StatusGone, "Unregistered"
-	if err := c.send(context.Background(), "abcd", "sandbox", note.payload()); !errors.Is(err, ErrDeviceGone) {
+	if err := c.send(context.Background(), "abcd", "sandbox", note); !errors.Is(err, ErrDeviceGone) {
 		t.Fatalf("410이면 토큰을 버려야 한다: %v", err)
 	}
 	status, reason = http.StatusBadRequest, "BadDeviceToken"
-	if err := c.send(context.Background(), "abcd", "sandbox", note.payload()); !errors.Is(err, ErrDeviceGone) {
+	if err := c.send(context.Background(), "abcd", "sandbox", note); !errors.Is(err, ErrDeviceGone) {
 		t.Fatalf("BadDeviceToken이면 토큰을 버려야 한다: %v", err)
 	}
 	status, reason = http.StatusInternalServerError, "InternalServerError"
-	if err := c.send(context.Background(), "abcd", "sandbox", note.payload()); err == nil || errors.Is(err, ErrDeviceGone) {
+	if err := c.send(context.Background(), "abcd", "sandbox", note); err == nil || errors.Is(err, ErrDeviceGone) {
 		t.Fatalf("APNs 장애로 토큰을 버리면 안 된다: %v", err)
 	}
 }
@@ -187,6 +194,25 @@ func TestPushNoteWithoutTitle(t *testing.T) {
 	}
 	if _, ok := got.Aps.Alert["title"]; ok || got.Aps.Alert["body"] != "민지님이 콕 찔렀어요!" {
 		t.Fatalf("제목 없는 알림 모양이 다르다: %v", got.Aps.Alert)
+	}
+}
+
+func TestPushNoteSilent(t *testing.T) {
+	aps := func(note PushNote) map[string]any {
+		t.Helper()
+		var got struct {
+			Aps map[string]any `json:"aps"`
+		}
+		if err := json.Unmarshal(note.payload(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Aps
+	}
+	if got := aps(PushNote{Body: "안녕"}); got["sound"] != "default" || got["interruption-level"] != nil {
+		t.Fatalf("보통 알림은 소리를 낸다: %v", got)
+	}
+	if got := aps(PushNote{Body: "안녕", Silent: true}); got["sound"] != nil || got["interruption-level"] != "passive" {
+		t.Fatalf("내용만 바꾸는 알림은 소리를 내지 않는다: %v", got)
 	}
 }
 

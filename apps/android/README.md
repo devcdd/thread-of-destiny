@@ -52,7 +52,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 - 서버 `.env`의 `FCM_SERVICE_ACCOUNT`에 서비스 계정 키를 넣는다. 이 키는 비밀 값이라 저장소에 두지 않는다. 적는 법은 `.env.example`에 있다.
 - 기기는 등록 토큰이 아니라 Firebase 설치 ID로 가려낸다. 등록 토큰 API가 폐기 예정이라 서버도 `message.fid`로 보낸다(`server/internal/core/fcm.go`).
 - 알림 채널은 `news` 하나다. 채널 id는 `strings.xml`의 `channel_id`와 서버의 `fcmChannel`이 같아야 한다.
-- 앱을 보고 있을 때 온 푸시는 소리 없이 알림 목록에만 남긴다. `data.present`에 `banner`가 있으면 소리와 배너로 알리고, 빈 목록이면 띄우지 않는다.
+- 앱을 보고 있을 때 온 푸시는 소리 없이 알림 목록에만 남긴다. `data.present`에 `banner`가 있으면 소리와 배너로 알리고, 빈 목록이면 띄우지 않는다. 서버가 `tag`를 붙인 알림(읽지 않은 대화)은 새로 쌓지 않고 앞의 것을 바꾼다.
 
 ## 웹과 주고받는 메시지
 

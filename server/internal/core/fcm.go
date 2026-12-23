@@ -177,6 +177,10 @@ func (n PushNote) fcmMessage(installationID string) []byte {
 		present, _ := json.Marshal(n.Present)
 		data["present"] = string(present)
 	}
+	notification := map[string]string{"channel_id": fcmChannel}
+	if n.Replaces != "" {
+		notification["tag"] = n.Replaces
+	}
 	body, _ := json.Marshal(map[string]any{
 		"message": map[string]any{
 			"fid":          installationID,
@@ -184,7 +188,7 @@ func (n PushNote) fcmMessage(installationID string) []byte {
 			"data":         data,
 			"android": map[string]any{
 				"priority":     "high",
-				"notification": map[string]string{"channel_id": fcmChannel},
+				"notification": notification,
 			},
 		},
 	})

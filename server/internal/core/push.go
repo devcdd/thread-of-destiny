@@ -93,7 +93,7 @@ func (c *apnsClient) authToken() (string, error) {
 var ErrDeviceGone = errors.New("더 이상 쓸 수 없는 기기 토큰입니다")
 
 // send는 기기 하나에 알림을 보낸다. 앱을 지웠거나 환경이 맞지 않는 토큰이면 ErrDeviceGone을 돌려준다.
-func (c *apnsClient) send(ctx context.Context, deviceToken, environment string, payload []byte) error {
+func (c *apnsClient) send(ctx context.Context, deviceToken, environment string, note PushNote) error {
 	host, ok := c.hosts[environment]
 	if !ok {
 		return ErrDeviceGone
@@ -102,7 +102,7 @@ func (c *apnsClient) send(ctx context.Context, deviceToken, environment string, 
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, host+"/3/device/"+deviceToken, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, host+"/3/device/"+deviceToken, bytes.NewReader(note.payload()))
 	if err != nil {
 		return err
 	}
@@ -110,6 +110,9 @@ func (c *apnsClient) send(ctx context.Context, deviceToken, environment string, 
 	req.Header.Set("apns-topic", c.topic)
 	req.Header.Set("apns-push-type", "alert")
 	req.Header.Set("apns-priority", "10")
+	if note.Replaces != "" {
+		req.Header.Set("apns-collapse-id", note.Replaces)
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return err
@@ -181,20 +184,23 @@ type PushNote struct {
 	Present []string
 	// 종 목록에서 잇달아 온 같은 소식과 한 줄로 모으는 방법. nil이면 늘 새 줄로 남긴다.
 	Merge *InboxMerge
+	// 같은 값으로 먼저 보낸 알림이 알림 센터에 남아 있으면 새로 쌓지 않고 바꾼다. APNs가 64바이트까지 받는다. 비면 따로 쌓인다.
+	Replaces string
+	// 소리 없이, 화면도 켜지 않고 보낸다. 먼저 보낸 알림의 내용만 바꿀 때 쓴다. iOS에만 듣는다. Android는 앱이 만든 채널의 중요도가 소리를 정한다.
+	Silent bool
 }
 
 // PresentBanner는 앱을 보고 있어도 배너와 소리로 알리는 방식이다. 일정 알림처럼 정한 시각을 놓치면 안 되는 알림에 쓴다.
 var PresentBanner = []string{"banner", "sound", "list"}
 
 func (n PushNote) payload() []byte {
-	body := map[string]any{
-		"aps": map[string]any{
-			"alert":     n.alert(),
-			"sound":     "default",
-			"thread-id": n.Thread,
-		},
-		"path": n.Path,
+	aps := map[string]any{"alert": n.alert(), "thread-id": n.Thread}
+	if n.Silent {
+		aps["interruption-level"] = "passive"
+	} else {
+		aps["sound"] = "default"
 	}
+	body := map[string]any{"aps": aps, "path": n.Path}
 	if len(n.Present) > 0 {
 		body["present"] = n.Present
 	}
@@ -278,13 +284,12 @@ func (a *App) pushTo(ctx context.Context, note PushNote, query string, args ...a
 		}
 	}
 	rows.Close()
-	payload := note.payload()
 	for _, d := range devices {
 		var err error
 		if d.environment == fcmEnvironment {
 			err = a.FCM.send(ctx, d.token, note)
 		} else {
-			err = a.APNS.send(ctx, d.token, d.environment, payload)
+			err = a.APNS.send(ctx, d.token, d.environment, note)
 		}
 		a.PushStats.Record(err)
 		if errors.Is(err, ErrDeviceGone) {

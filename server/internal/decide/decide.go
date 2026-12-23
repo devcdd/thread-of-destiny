@@ -803,10 +803,8 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 			return nil, httpx.BadRequest(err)
 		}
 		ctx := r.Context()
-		var messageID string
-		// 잠금을 기다린 사이에 상대가 본 것으로 적었으면 now()는 그보다 앞서서, 새 대화가 이미 읽은 것이 된다.
-		if err := tx.QueryRow(ctx, `insert into question_messages (question_id, user_id, body, created_at) values ($1, $2, $3, clock_timestamp()) returning id::text`,
-			d.ID, u.ID, text).Scan(&messageID); err != nil {
+		note, err := saveMessage(ctx, tx, u, d, text)
+		if err != nil {
 			return nil, err
 		}
 		if chatIsAnswer(d.Kind, d.Mode) {
@@ -818,9 +816,7 @@ func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Reques
 		if _, err := tx.Exec(ctx, `update questions set archived_at = null where id = $1`, d.ID); err != nil {
 			return nil, err
 		}
-		return func() {
-			a.NotifyPartner(u, core.PushNote{Kind: core.PushChat, Title: u.Nickname + " · " + core.Clip(d.Title), Body: core.Clip(text), Path: chatPath(d.ID, messageID), Thread: "decide-" + d.ID})
-		}, nil
+		return func() { a.NotifyPartner(u, note) }, nil
 	})
 }
 
@@ -855,8 +851,8 @@ func (a *Service) HandleDeleteQuestionMessage(w http.ResponseWriter, r *http.Req
 		if err := httpx.Affected(tag, err, "메시지를 찾지 못했어요"); err != nil {
 			return nil, err
 		}
-		tag, err = tx.Exec(ctx, `delete from inbox_items where from_user_id::text = $1 and kind = $2 and path = $3`, u.ID, core.PushChat, chatPath(d.ID, messageID))
-		if err != nil || tag.RowsAffected() == 0 {
+		fixed, err := fixChatNotes(ctx, tx, u, d.ID, messageID)
+		if err != nil || !fixed {
 			return nil, err
 		}
 		return func() { a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox) }, nil

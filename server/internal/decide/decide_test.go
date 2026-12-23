@@ -243,6 +243,8 @@ func TestQuestionPokesShareOneInboxRow(t *testing.T) {
 	ctx := context.Background()
 	_, dinner := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"],"authorAnswers":false}`)
 	_, trip := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여행","kind":"choice","mode":"together","options":["제주","부산"],"authorAnswers":false}`)
+	// 새 질문 소식이 찌르기보다 늦게 남으면 찌르기가 맨 위 줄이 아니게 된다.
+	a.Notifying.Wait()
 	poke := func(id string) {
 		t.Helper()
 		// 한 시간에 한 번 제한에 걸리지 않게 지난 찌르기를 당긴다.
