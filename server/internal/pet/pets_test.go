@@ -356,6 +356,9 @@ func TestFreshPetMood(t *testing.T) {
 }
 
 func TestPetMoodPushBody(t *testing.T) {
+	if got := petMoodPushBody("콩이", petMoods["cheer"]); got != "콩이님의 지금 상태는 '응원할게'예요" {
+		t.Errorf("응원할게 = %q", got)
+	}
 	if got := petMoodPushBody("콩이", "분노"); got != "콩이님의 지금 상태는 '분노'예요" {
 		t.Fatalf("받침 없는 상태 뒤에는 예요가 붙어야 합니다: %s", got)
 	}

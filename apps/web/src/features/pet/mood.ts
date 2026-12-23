@@ -16,7 +16,7 @@ export const MOODS: IMoodInfo[] = [
   { mood: "happy", label: "행복", face: { eyes: "smile", mouth: "open" }, line: "오늘 너무 행복해!" },
   { mood: "flutter", label: "설렘", face: { eyes: "flutter", mouth: "cat", effect: "hearts" }, line: "괜히 두근두근해~" },
   { mood: "excited", label: "신남", face: { eyes: "squeeze", mouth: "open" }, line: "신난다, 신나!" },
-  { mood: "cheer", label: "응원", face: { eyes: "squeeze", mouth: "cat", effect: "drink" }, line: "할 수 있어, 화이팅!" },
+  { mood: "cheer", label: "응원할게", face: { eyes: "squeeze", mouth: "cat", effect: "drink" }, line: "할 수 있어, 화이팅!" },
   { mood: "anxious", label: "걱정", face: { eyes: "anxious", mouth: "wavy", effect: "shake" }, line: "괜히 걱정돼…" },
   { mood: "sad", label: "슬픔", face: { eyes: "teary", mouth: "frown" }, line: "조금 슬퍼…" },
   { mood: "gloomy", label: "우울", face: { eyes: "gloomy", mouth: "frown", effect: "cloud" }, line: "기분이 축 처져…" },
