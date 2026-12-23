@@ -99,8 +99,13 @@ func (c *appleTokenClient) post(ctx context.Context, path, clientID string, form
 }
 
 // exchangeCode는 authorization code를 refresh token으로 바꾸고, 그 토큰이 누구 것인지(sub)도 돌려준다.
-func (c *appleTokenClient) exchangeCode(ctx context.Context, clientID, code string) (refreshToken, sub string, err error) {
-	body, err := c.post(ctx, "/auth/token", clientID, url.Values{"grant_type": {"authorization_code"}, "code": {code}})
+// redirectURI는 code를 받을 때 넘긴 값과 같아야 하고, 넘기지 않았으면 비워 둔다.
+func (c *appleTokenClient) exchangeCode(ctx context.Context, clientID, code, redirectURI string) (refreshToken, sub string, err error) {
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}}
+	if redirectURI != "" {
+		form.Set("redirect_uri", redirectURI)
+	}
+	body, err := c.post(ctx, "/auth/token", clientID, form)
 	if err != nil {
 		return "", "", err
 	}
@@ -128,11 +133,11 @@ func (c *appleTokenClient) revoke(ctx context.Context, clientID, refreshToken st
 }
 
 // saveAppleRefreshToken은 로그인을 막지 않는다. 실패하면 로그만 남기고, 다음 로그인 때 다시 받는다.
-func (a *Service) saveAppleRefreshToken(ctx context.Context, sub, clientID, code string) {
+func (a *Service) saveAppleRefreshToken(ctx context.Context, sub, clientID, code, redirectURI string) {
 	if a.AppleTokens == nil || code == "" {
 		return
 	}
-	refreshToken, tokenSub, err := a.AppleTokens.exchangeCode(ctx, clientID, code)
+	refreshToken, tokenSub, err := a.AppleTokens.exchangeCode(ctx, clientID, code, redirectURI)
 	if err == nil && tokenSub != sub {
 		err = errors.New("authorization code의 사용자가 id_token과 다릅니다")
 	}

@@ -39,8 +39,8 @@ export const emailSignIn = async (email: string, password: string) => {
   lastLoginMethod.set("email");
 };
 
-export const appleSignIn = async (idToken: string, nonce: string, code?: string) => {
-  const session = await post<ISession>("/api/auth/apple", { idToken, nonce, code });
+export const appleSignIn = async (credential: { idToken: string; nonce: string; code?: string; redirectUri?: string }) => {
+  const session = await post<ISession>("/api/auth/apple", credential);
   saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
   lastLoginMethod.set("apple");
 };

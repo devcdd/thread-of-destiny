@@ -15,6 +15,7 @@ func (a *Service) routes() http.Handler {
 	})
 
 	handle("POST /api/auth/apple", a.Account.HandleAppleSignIn)
+	handle("POST /api/auth/apple/android", a.Account.HandleAppleAndroidCallback)
 	handle("GET /api/auth/kakao/start", a.Account.HandleKakaoStart)
 	handle("GET /api/auth/kakao/callback", a.Account.HandleKakaoCallback)
 	handle("POST /api/auth/kakao/exchange", a.Account.HandleKakaoExchange)

@@ -134,6 +134,8 @@ func (a *Service) HandleAppleSignIn(w http.ResponseWriter, r *http.Request) erro
 		Nonce   string `json:"nonce"`
 		// 탈퇴할 때 애플 토큰을 철회하려고 받는다. 예전 앱은 보내지 않는다.
 		Code string `json:"code"`
+		// code를 받을 때 애플에 넘긴 redirect_uri. 네이티브 iOS는 redirect_uri 없이 받아서 비어 있다.
+		RedirectURI string `json:"redirectUri"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<20); err != nil || body.IDToken == "" || body.Nonce == "" {
 		return httpx.Error(http.StatusBadRequest, "idToken과 nonce가 필요해요")
@@ -147,7 +149,7 @@ func (a *Service) HandleAppleSignIn(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	a.saveAppleRefreshToken(r.Context(), sub, clientID, body.Code)
+	a.saveAppleRefreshToken(r.Context(), sub, clientID, body.Code, body.RedirectURI)
 	return a.respondSession(w, r, u)
 }
 

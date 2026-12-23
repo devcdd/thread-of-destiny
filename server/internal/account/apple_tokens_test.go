@@ -68,6 +68,7 @@ func unsignedIDToken(t *testing.T, sub string) string {
 
 func TestAppleExchangeCode(t *testing.T) {
 	var c *appleTokenClient
+	redirectURIs := []string{}
 	c = testAppleTokenClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/auth/token" || r.PostFormValue("grant_type") != "authorization_code" || r.PostFormValue("code") != "good-code" {
 			w.WriteHeader(http.StatusBadRequest)
@@ -75,14 +76,25 @@ func TestAppleExchangeCode(t *testing.T) {
 			return
 		}
 		checkClientSecret(t, c, r)
+		redirectURIs = append(redirectURIs, r.PostForm["redirect_uri"]...)
 		_ = json.NewEncoder(w).Encode(map[string]string{"refresh_token": "rt-1", "id_token": unsignedIDToken(t, "apple-user")})
 	})
 
-	refreshToken, sub, err := c.exchangeCode(context.Background(), "kr.co.cdd.threadofdestiny", "good-code")
+	refreshToken, sub, err := c.exchangeCode(context.Background(), "kr.co.cdd.threadofdestiny", "good-code", "")
 	if err != nil || refreshToken != "rt-1" || sub != "apple-user" {
 		t.Fatalf("got %q %q %v", refreshToken, sub, err)
 	}
-	if _, _, err := c.exchangeCode(context.Background(), "kr.co.cdd.threadofdestiny", "used-code"); err == nil || !strings.Contains(err.Error(), "invalid_grant") {
+	if len(redirectURIs) != 0 {
+		t.Fatalf("iOS 앱의 code에는 redirect_uri를 보내지 않는다: %v", redirectURIs)
+	}
+	const androidRedirect = "https://tod.example/api/auth/apple/android"
+	if _, _, err := c.exchangeCode(context.Background(), "kr.co.cdd.threadofdestiny.web", "good-code", androidRedirect); err != nil {
+		t.Fatal(err)
+	}
+	if len(redirectURIs) != 1 || redirectURIs[0] != androidRedirect {
+		t.Fatalf("code를 받을 때 쓴 redirect_uri를 그대로 보내야 한다: %v", redirectURIs)
+	}
+	if _, _, err := c.exchangeCode(context.Background(), "kr.co.cdd.threadofdestiny", "used-code", ""); err == nil || !strings.Contains(err.Error(), "invalid_grant") {
 		t.Fatalf("거절한 code는 애플의 오류를 담아 실패해야 한다: %v", err)
 	}
 }
@@ -119,5 +131,5 @@ func TestAppleTokenClientOffWithoutKey(t *testing.T) {
 	}
 	// 꺼진 상태에서는 아무것도 하지 않는다.
 	(&Service{App: &core.App{}}).revokeAppleGrants(context.Background(), []appleGrant{{clientID: "x", refreshToken: "y"}})
-	(&Service{App: &core.App{}}).saveAppleRefreshToken(context.Background(), "sub", "x", "code")
+	(&Service{App: &core.App{}}).saveAppleRefreshToken(context.Background(), "sub", "x", "code", "")
 }

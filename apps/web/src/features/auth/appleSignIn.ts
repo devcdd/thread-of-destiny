@@ -85,10 +85,17 @@ const webSignIn = async () => {
   }
 };
 
-// 예전 앱은 id_token 문자열만, 지금 앱은 code도 함께 돌려준다.
-const nativeCredential = async (hashedNonce: string): Promise<{ idToken: string; code?: string }> => {
+interface IAppleCredential {
+  idToken: string;
+  code?: string;
+  /** code를 받을 때 애플에 넘긴 주소. Android 앱만 돌려준다 */
+  redirectUri?: string;
+}
+
+// 예전 iOS 앱은 id_token 문자열만, 지금 앱은 code도 함께 돌려준다.
+const nativeCredential = async (hashedNonce: string): Promise<IAppleCredential> => {
   try {
-    const result = await callNative<string | { idToken: string; code?: string }>({ type: "appleSignIn", nonce: hashedNonce });
+    const result = await callNative<string | IAppleCredential>({ type: "appleSignIn", nonce: hashedNonce });
     return typeof result === "string" ? { idToken: result } : result;
   } catch (reason) {
     if (reason instanceof Error && reason.message === "canceled") throw new AppleSignInCancelled();
@@ -101,7 +108,7 @@ const nativeCredential = async (hashedNonce: string): Promise<{ idToken: string;
  * 서버가 다시 해시해 토큰 안의 값과 맞춰 본다(server/internal/account/auth.go verifyAppleIDToken).
  * 웹은 팝업 차단을 피하려고 클릭 핸들러 안에서 await 없이 바로 불러야 한다.
  */
-export const requestAppleCredential = async (): Promise<{ idToken: string; code?: string; nonce: string }> => {
+export const requestAppleCredential = async (): Promise<IAppleCredential & { nonce: string }> => {
   if (!HAS_NATIVE_BRIDGE) return webSignIn();
   const nonce = randomNonce();
   return { ...(await nativeCredential(await sha256Hex(nonce))), nonce };

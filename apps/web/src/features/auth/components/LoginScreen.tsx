@@ -201,8 +201,7 @@ export const LoginButtons = ({ providers, onSignedIn }: { providers?: IProviders
     setNotice(undefined);
     setIsSigningIn(true);
     try {
-      const { idToken, nonce, code } = await untilStuck(requestAppleCredential());
-      await appleSignIn(idToken, nonce, code);
+      await appleSignIn(await untilStuck(requestAppleCredential()));
       haptic("success");
       onSignedIn();
     } catch (reason) {
