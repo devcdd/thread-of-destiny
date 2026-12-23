@@ -101,10 +101,18 @@ export const ImageViewer = ({
   onIndexChange?: (index: number) => void;
   onClose: () => void;
 }) => {
+  const image = images[index]!;
   const hasMany = images.length > 1;
   const [zoom, setZoom] = useState<IZoom>(NO_ZOOM);
   // 손을 뗀 뒤 제자리로 돌아가거나 두 번 탭으로 확대할 때만 부드럽게 움직인다.
   const [isSettling, setIsSettling] = useState(false);
+  // 넘길 때뿐 아니라 보던 사진을 빼거나 바꿔서 다른 사진이 와도 원래 크기로 보인다.
+  const [zoomedId, setZoomedId] = useState(image.id);
+  if (image.id !== zoomedId) {
+    setZoomedId(image.id);
+    setIsSettling(false);
+    setZoom(NO_ZOOM);
+  }
   const zoomRef = useLatestRef(zoom);
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -119,8 +127,6 @@ export const ImageViewer = ({
     const next = index + step;
     if (total > images.length && (next < 0 || next >= images.length)) return;
     haptic("selection");
-    setIsSettling(false);
-    setZoom(NO_ZOOM);
     onIndexChange?.((next + images.length) % images.length);
   };
   const goRef = useLatestRef(go);
@@ -221,7 +227,6 @@ export const ImageViewer = ({
     if (event.target === event.currentTarget) onClose();
   };
 
-  const image = images[index]!;
   // 방금 고른 사진은 이 기기에 이미 있고, 앱은 blob 주소를 읽지 못해서 저장하지 못한다.
   const canSave = !image.url.startsWith("blob:");
   const counter = hasMany ? `${index + 1} / ${Math.max(total, images.length)}` : "";

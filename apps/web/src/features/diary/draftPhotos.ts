@@ -11,6 +11,8 @@ export interface IDraftPhotoTile {
   /** 화면에서만 쓰는 이름. 다 올라가기 전에는 사진 id가 없다 */
   key: string;
   previewUrl: string;
+  /** 크게 볼 때 쓰는 주소. 이 화면에서 고른 사진은 올린 뒤에도 기기에 있는 것을 써서 다시 받지 않는다 */
+  fullUrl: string;
   status: "uploading" | "done" | "failed";
   /** 다 올라간 사진. 글을 남길 때 이 id를 보낸다 */
   photo?: IPhoto;
@@ -21,7 +23,7 @@ interface ITile extends IDraftPhotoTile {
   file?: File;
 }
 
-const tileOf = (photo: IPhoto): ITile => ({ key: photo.id, previewUrl: photo.thumbUrl, status: "done", photo });
+const tileOf = (photo: IPhoto): ITile => ({ key: photo.id, previewUrl: photo.thumbUrl, fullUrl: photo.url, status: "done", photo });
 
 /**
  * 그날 글에 붙일 사진을 고르는 대로 서버에 올려 둔다. 남길 때는 올려 둔 사진 id만 보내면 돼서 사진을 기다리지 않는다.
@@ -88,7 +90,7 @@ export const useDraftPhotos = (day: string, saved: IPhoto[], onError: (message: 
     const added = files.map(file => {
       const previewUrl = URL.createObjectURL(file);
       urlsRef.current.add(previewUrl);
-      return { key: `local-${++sequenceRef.current}`, previewUrl, status: "uploading" as const, file };
+      return { key: `local-${++sequenceRef.current}`, previewUrl, fullUrl: previewUrl, status: "uploading" as const, file };
     });
     setTiles(current => [...current, ...added]);
     for (const tile of added) upload(tile.key, tile.file);

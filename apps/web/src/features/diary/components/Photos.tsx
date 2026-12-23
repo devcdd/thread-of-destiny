@@ -158,6 +158,9 @@ export const PhotoPicker = ({
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [converting, setConverting] = useState(false);
+  // 보는 사이 사진이 빠지거나 차례가 바뀌어도 같은 사진을 보게 순서가 아니라 key로 든다.
+  const [viewingKey, setViewingKey] = useState<string>();
+  const viewingIndex = items.findIndex(({ key }) => key === viewingKey);
   const isSuper = hasPremiumLevel(useMe().data?.user, "super");
   const max = isSuper ? SUPER_PHOTOS_PER_ENTRY : PHOTOS_PER_ENTRY;
   const count = items.length;
@@ -168,14 +171,16 @@ export const PhotoPicker = ({
   }, [count, rowRef]);
   // 여러 장이면 스크린 리더가 버튼마다 같은 이름을 읽지 않게 순서를 붙인다.
   const photoName = (order: number) => (count > 1 ? `사진 ${order}` : "사진");
+  const removeItem = ({ key, tile }: IPickedPhoto) => (tile ? drafts.remove(key) : onRemoveExisting(key));
 
   // 빼기 버튼의 누르는 자리가 칸 밖으로 넓어지므로 둥글게 자르는 것은 칸이 아니라 안쪽 그림과 덮개에 건다.
   // 길게 눌러 끌 때 iOS가 사진 메뉴나 글자 고르기를 띄우지 않게 막는다.
-  const tileClass = cx("relative size-16 shrink-0 rounded-xl select-none [-webkit-touch-callout:none]", count > 1 && "cursor-grab active:cursor-grabbing");
+  const tileClass = cx("relative size-20 shrink-0 rounded-xl select-none [-webkit-touch-callout:none]", count > 1 && "cursor-grab active:cursor-grabbing");
   const cover = "absolute inset-0 rounded-xl";
   // TAP_AREA는 relative를 같이 걸어서 absolute인 이 버튼을 사진 아래로 밀어낸다. 누르는 자리만 따로 넓힌다.
+  // 크게 보려고 사진 가운데를 눌렀을 때 빠지지 않게 44px를 바깥 모서리 쪽으로 치우쳐 잡는다.
   const removeButton =
-    "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 after:absolute after:-inset-2 [&_svg]:size-4";
+    "absolute top-0.5 right-0.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white active:opacity-60 after:absolute after:-top-2.5 after:-right-2.5 after:-bottom-1.5 after:-left-1.5 [&_svg]:size-4";
   return (
     <div>
       <div className="flex items-end gap-2">
@@ -187,9 +192,11 @@ export const PhotoPicker = ({
         >
           {items.map(({ key, photo, tile }, index) => (
             <div key={key} role="group" aria-label={count > 1 ? `${photoName(index + 1)}, 좌우 방향키로 옮기기` : photoName(1)} className={tileClass} {...tileProps(index)}>
-              <img src={tile?.previewUrl ?? photo?.thumbUrl} alt="" draggable={false} className="pointer-events-none size-full rounded-xl bg-line object-cover" />
+              <button type="button" aria-label={`${photoName(index + 1)} 크게 보기`} onClick={() => setViewingKey(key)} className="block size-full rounded-xl active:opacity-60">
+                <img src={tile?.previewUrl ?? photo?.thumbUrl} alt="" draggable={false} className="pointer-events-none size-full rounded-xl bg-line object-cover" />
+              </button>
               {tile?.status === "uploading" && (
-                <span role="status" aria-label={`${photoName(index + 1)} 올리는 중`} className={cx(cover, "flex items-center justify-center bg-black/35")}>
+                <span role="status" aria-label={`${photoName(index + 1)} 올리는 중`} className={cx(cover, "pointer-events-none flex items-center justify-center bg-black/35")}>
                   <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 </span>
               )}
@@ -202,7 +209,7 @@ export const PhotoPicker = ({
                   다시 올리기
                 </button>
               )}
-              <button type="button" aria-label={`${photoName(index + 1)} 빼기`} className={removeButton} onClick={() => (tile ? drafts.remove(key) : onRemoveExisting(key))}>
+              <button type="button" aria-label={`${photoName(index + 1)} 빼기`} className={removeButton} onClick={() => removeItem({ key, tile })}>
                 <CloseIcon />
               </button>
             </div>
@@ -212,7 +219,7 @@ export const PhotoPicker = ({
               type="button"
               disabled={converting}
               onClick={() => fileRef.current?.click()}
-              className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
+              className="flex size-20 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-line text-[0.75rem] text-muted hover:border-ink/40 hover:text-ink disabled:opacity-60"
             >
               {converting ? (
                 "바꾸는 중"
@@ -269,7 +276,22 @@ export const PhotoPicker = ({
           }}
         />
       </div>
-      {count > 1 && <p className="mt-1.5 text-[0.75rem] text-muted">사진을 길게 눌러 끌면 순서가 바뀌어요</p>}
+      {count > 0 && <p className="mt-1.5 text-[0.75rem] text-muted">{count > 1 ? "누르면 크게 보이고, 길게 눌러 끌면 순서가 바뀌어요" : "누르면 크게 보여요"}</p>}
+      {viewingIndex >= 0 && (
+        <ImageViewer
+          images={items.map(({ key, photo, tile }) => ({ id: key, url: tile?.fullUrl ?? photo?.url ?? "", fileName: `운명의실-${key}.jpg` }))}
+          index={viewingIndex}
+          action={{
+            label: "빼기",
+            onClick: index => {
+              removeItem(items[index]!);
+              setViewingKey((items[index + 1] ?? items[index - 1])?.key);
+            },
+          }}
+          onIndexChange={index => setViewingKey(items[index]!.key)}
+          onClose={() => setViewingKey(undefined)}
+        />
+      )}
     </div>
   );
 };
