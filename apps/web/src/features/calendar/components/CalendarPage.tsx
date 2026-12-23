@@ -23,6 +23,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
+import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { byCellPriority, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
@@ -358,6 +359,12 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 <button
                   key={day}
                   type="button"
+                  aria-label={dayCellLabel(day, {
+                    marks: [...items.anniversaries.map(a => a.title), ...[...(marks.holidays ? items.holidays : []), ...items.specialDays].map(h => h.name)],
+                    schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
+                    giftCount: items.gifts.length,
+                  })}
+                  aria-current={day === today ? "date" : undefined}
                   aria-pressed={isSelected}
                   onClick={() => {
                     haptic("selection");
