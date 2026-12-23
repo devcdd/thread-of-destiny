@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
 import { FURNITURE_LABELS } from "./home";
 import { CLOTH_COLOR_HEX } from "./options";
-import { applyItem, isSameLook, itemLabelOf, splitItem, thumbLookOf, wornColorsOf, wornItemsOf } from "./wardrobe";
+import { applyItem, HOME_TABS, isSameLook, itemLabelOf, splitItem, tabLabelOf, thumbLookOf, WEAR_TABS, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
   it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
@@ -74,6 +74,18 @@ describe("wardrobe", () => {
   it("옷 이름표를 찾는다", () => {
     expect(itemLabelOf("top:hoodie")).toBe("후드");
     expect(itemLabelOf("held:camera")).toBe("카메라");
+  });
+});
+
+describe("tabLabelOf", () => {
+  it("상품이 들어 있는 분류를 찾고, 다른 화면의 분류에 있으면 없다고 한다", () => {
+    expect(tabLabelOf("hat:ribbon", WEAR_TABS)).toBe("모자");
+    expect(tabLabelOf("held:camera", WEAR_TABS)).toBe("소품");
+    expect(tabLabelOf("home:sofa", WEAR_TABS)).toBeUndefined();
+    expect(tabLabelOf("pattern:hearts", HOME_TABS)).toBe("벽지");
+    expect(tabLabelOf("home:sofa", HOME_TABS)).toBe("가구");
+    expect(tabLabelOf("home:lava", HOME_TABS)).toBe("오브제");
+    expect(tabLabelOf("home:nope", HOME_TABS)).toBeUndefined();
   });
 });
 

@@ -262,6 +262,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts/pet?tab=look")).toEqual({ name: "pet", mine: false, tab: "look" });
     expect(parseRoute("/gifts/pet?tab=home")).toEqual({ name: "pet", mine: false, tab: "home" });
     expect(parseRoute("/gifts/pet?tab=shop")).toEqual({ name: "pet", mine: false });
+    expect(parseRoute("/gifts/pet?tab=look&item=hat:ribbon,top:coat")).toEqual({ name: "pet", mine: false, tab: "look", items: ["hat:ribbon", "top:coat"] });
+    expect(parseRoute("/gifts/pet?tab=home&item=home:sofa,<b>")).toEqual({ name: "pet", mine: false, tab: "home", items: ["home:sofa"] });
+    expect(parseRoute("/gifts/pet?tab=look&item=")).toEqual({ name: "pet", mine: false, tab: "look" });
+    expect(parseRoute("/gifts/pet?item=hat:ribbon")).toEqual({ name: "pet", mine: false });
     expect(parseRoute("/admin")).toEqual({ name: "admin" });
     expect(parseRoute("/calendar")).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });

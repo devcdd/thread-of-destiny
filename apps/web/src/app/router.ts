@@ -49,14 +49,15 @@ export type TRoute =
   | { name: "gift-shop"; pass?: true }
   | { name: "foods"; item?: string }
   | { name: "plays"; item?: string }
-  | { name: "pet"; mine: boolean; tab?: TPetTab };
+  | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] };
 
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
+const PET_ITEM_PATTERN = /^[a-z]+:[a-z0-9]+$/;
 const MAP_PATH = "/settings/map";
 
 /**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를, 일정 고치기는 ?day=로 지금 연 회차의 날짜를,
- * 질문 목록은 ?view=archived로 보관함을, 밸런스게임은 ?view=results|waiting으로 볼 칸을(답이 열렸다는 푸시 주소), 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home으로 바로 펼칠 꾸미기 탭을 받는다.
+ * 질문 목록은 ?view=archived로 보관함을, 밸런스게임은 ?view=results|waiting으로 볼 칸을(답이 열렸다는 푸시 주소), 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home으로 바로 펼칠 꾸미기 탭을, 그 탭에서 ?item=<상품 id,…>로 막 받은 선물을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
@@ -136,7 +137,9 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/plays") return { name: "plays", ...validItem };
   if (path === "/gifts/pet") {
     const tab = params.get("tab");
-    return { name: "pet", mine: params.get("view") === "mine", ...(tab === "look" || tab === "home" ? { tab } : {}) };
+    const items = (params.get("item") ?? "").split(",").filter(id => PET_ITEM_PATTERN.test(id));
+    const opens = tab === "look" || tab === "home" ? { tab, ...(items.length > 0 ? { items } : {}) } : {};
+    return { name: "pet", mine: params.get("view") === "mine", ...opens };
   }
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
   if (match) {
@@ -313,6 +316,8 @@ export const useRoute = () => {
     const update = () => setPath(location.pathname + location.search);
     listeners.add(update);
     window.addEventListener("popstate", update);
+    // 안쪽 화면의 effect가 먼저 돌아서, 구독하기 전에 이미 주소를 바꿨을 수 있다(dropQueryParam).
+    update();
     return () => {
       listeners.delete(update);
       window.removeEventListener("popstate", update);

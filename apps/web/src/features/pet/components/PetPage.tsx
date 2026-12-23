@@ -140,6 +140,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const view = startMine ? "mine" : "partner";
   const route = useRoute();
   const startTab = route.name === "pet" ? route.tab : undefined;
+  const startItems = route.name === "pet" ? route.items : undefined;
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
   const fullView = useFullView();
@@ -296,6 +297,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           hasReward={hasReward}
           onOpenLevel={openLevel}
           startTab={startTab}
+          startItems={startItems}
         />
       ) : (
         // 앱 탭바와 가장자리 스와이프가 꺼진 화면이라, 불러오는 동안이나 실패했을 때도 나가기 버튼을 둔다.
@@ -357,6 +359,7 @@ const PetGame = ({
   hasReward,
   onOpenLevel,
   startTab,
+  startItems = [],
 }: {
   pet: IPet;
   loadedAt: number;
@@ -377,6 +380,8 @@ const PetGame = ({
   onOpenLevel: () => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 갈 때 그 꾸미기 탭을 바로 펼친다 */
   startTab?: TPetTab;
+  /** 주소의 ?item=. 꾸미러 온 받은 선물의 상품 id다 */
+  startItems?: string[];
 }) => {
   const toast = useToast();
   const saved = withGender(sanitizeCharacter(pet.character), pet.gender);
@@ -414,10 +419,12 @@ const PetGame = ({
   useEffect(() => () => onDraftChange(undefined), []);
   // 이 화면에 있는 동안 선물 팝업에서 꾸미러 가기를 누르면 주소의 탭만 바뀐다.
   const [shownTab, setShownTab] = useState(startTab);
+  const [gifted, setGifted] = useState(startItems);
   if (startTab !== shownTab) {
     setShownTab(startTab);
     if (startTab) {
       setMode(modeOfTab(startTab));
+      setGifted(startItems);
       look.reset(saved);
       room.reset(savedHome);
       setPicks([]);
@@ -426,7 +433,9 @@ const PetGame = ({
 
   // 주소에 탭이 남아 있으면 다음에 받은 선물의 꾸미러 가기가 같은 주소라서 듣지 않는다.
   useEffect(() => {
-    if (startTab) dropQueryParam("tab");
+    if (!startTab) return;
+    dropQueryParam("tab");
+    dropQueryParam("item");
   }, [startTab]);
 
   const changeMode = (value: TMode) => {
@@ -822,15 +831,17 @@ const PetGame = ({
               />
             ) : mode === "home" ? (
               <section>
-                <HomeEditor home={room.draft} onChange={room.change} canUse={canWear} openShop={pet.shop && openShop} />
+                <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} />
                 <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
               </section>
             ) : (
               <section>
                 <CharacterEditor
+                  key={gifted.join()}
                   spec={look.draft}
                   onChange={look.change}
                   canWear={canWear}
+                  gifted={gifted}
                   openShop={pet.shop && openShop}
                   hasBackHair={pet.gender !== "male"}
                 />

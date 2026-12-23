@@ -11,8 +11,9 @@ export const petGiftNameOf = (gifts: TPetGifts) => {
   return gifts.length > 1 ? `${first} 외 ${gifts.length - 1}개` : first;
 };
 
-/** 받은 것을 쓰는 화면. 옷이 하나라도 있으면 외형을 연다 */
-export const petGiftPathOf = (gifts: TPetGifts) => `/gifts/pet?tab=${gifts.every(isHomeItem) ? "home" : "look"}`;
+/** 받은 것을 쓰는 화면. 옷이 하나라도 있으면 외형을 열고, 받은 것이 든 분류를 바로 펼치게 item으로 넘긴다 */
+export const petGiftPathOf = (gifts: TPetGifts) =>
+  `/gifts/pet?tab=${gifts.every(isHomeItem) ? "home" : "look"}&item=${gifts.map(({ item }) => item).join(",")}`;
 
 /** 받은 선물을 어디서 쓰는지. 선물은 보낸 사람 캐릭터, 곧 내가 키우는 상대 캐릭터의 외형에 들어온다 */
 export const petGiftUseOf = (partnerName: string, gifts: TPetGifts) => {

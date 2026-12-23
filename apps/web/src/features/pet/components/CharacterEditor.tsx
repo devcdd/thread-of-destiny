@@ -3,7 +3,7 @@ import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { isSameLook, itemId, WEAR_TABS, type TSlot } from "@/features/pet/wardrobe";
+import { isSameLook, itemId, tabLabelOf, WEAR_TABS, type TSlot } from "@/features/pet/wardrobe";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Character } from "./Character";
 import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon, ShoesIcon, ShortsIcon } from "./PetIcons";
@@ -21,7 +21,7 @@ const TABS: (ICategory & { label: TLookTab })[] = [
   { label: "신발", icon: ShoesIcon },
   { label: "소품", icon: HandIcon },
 ];
-const tabOf = (label: string) => TABS.find(tab => tab.label === label) ?? TABS[0]!;
+const tabOf = (label?: string) => TABS.find(tab => tab.label === label) ?? TABS[0]!;
 
 /** 이 칸의 옷을 파는 상점 분류. 머리나 얼굴처럼 팔지 않는 것은 undefined다 */
 const shopLabelOf = (slot?: TSlot) => WEAR_TABS.find(({ slots }) => slot && slots.includes(slot))?.label;
@@ -37,18 +37,21 @@ export const CharacterEditor = ({
   spec,
   onChange,
   canWear,
+  gifted,
   openShop,
   hasBackHair = true,
 }: {
   spec: ICharacterSpec;
   onChange: (spec: ICharacterSpec) => void;
   canWear: (id: string) => boolean;
+  /** 꾸미러 온 받은 선물의 상품 id. 처음에 그 분류를 펼치고 칸에 표시한다 */
+  gifted: string[];
   /** 상점의 같은 분류를 연다. 상점이 없는 예전 서버면 넘기지 않는다 */
   openShop?: (start: IShopStart) => void;
   /** false면 뒷머리를 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
   hasBackHair?: boolean;
 }) => {
-  const [tab, setTab] = useState(TABS[0]!);
+  const [tab, setTab] = useState(() => tabOf(gifted.map(id => tabLabelOf(id, WEAR_TABS)).find(label => label !== undefined)));
   const [last, setLast] = useState<TLastWorn>({});
   const bodyRef = useScrollTopOn(tab.label);
   const view = lookViewOf(tab.label, spec, { hasBackHair, last });
@@ -78,6 +81,7 @@ export const CharacterEditor = ({
             hasTitle={view.groups.length > 1}
             eagerCount={index === 0 ? EAGER_TILES : EAGER_TILES - Object.keys(view.groups[0]!.items).length}
             canWear={canWear}
+            gifted={gifted}
             isLocked={name => group.color !== undefined && isLocked(group.color, name)}
             onPick={name => wear(pressTile(group, name))}
             openShop={openShop}
@@ -94,6 +98,7 @@ const LookGroup = ({
   hasTitle,
   eagerCount,
   canWear,
+  gifted,
   isLocked,
   onPick,
   openShop,
@@ -103,6 +108,7 @@ const LookGroup = ({
   /** 기다리지 않고 바로 그릴 칸 수 */
   eagerCount: number;
   canWear: (id: string) => boolean;
+  gifted: string[];
   isLocked: (name: string) => boolean;
   onPick: (name: string) => void;
   openShop?: (start: IShopStart) => void;
@@ -124,6 +130,7 @@ const LookGroup = ({
               key={name}
               label={locked ? `${group.items[name]}, 실타래로 열어야 해요` : group.items[name]!}
               isOn={name === group.value}
+              isGifted={group.slot !== undefined && gifted.includes(itemId(group.slot, name))}
               corner={locked && <LockIcon className="size-3.5" />}
               onClick={() => onPick(name)}
             >

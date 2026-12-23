@@ -17,7 +17,7 @@ import {
   type THomeSlot,
 } from "@/features/pet/home";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
-import { HOME_TABS, isHomeSlot, itemId } from "@/features/pet/wardrobe";
+import { HOME_TABS, isHomeSlot, itemId, splitItem, tabLabelOf } from "@/features/pet/wardrobe";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { ChipRow } from "./ChipRow";
 import { HomeItemArt } from "./HomeItemArt";
@@ -49,7 +49,7 @@ const TABS: IHomeCategory[] = [
     fields: zones ? zones.map(zone => ({ slot: "home" as const, label: ZONE_LABELS[zone], zone })) : slots.filter(isHomeSlot).map(slot => ({ slot, label: SLOT_LABELS[slot] })),
   })),
 ];
-const tabOf = (label: string) => TABS.find(tab => tab.label === label) ?? NOW;
+const tabOf = (label?: string) => TABS.find(tab => tab.label === label) ?? NOW;
 
 /** 분류를 바꾸자마자 그릴 칸 수. 방 그림은 칸마다 무거워서 처음에 보이는 만큼만 그린다 */
 const EAGER_TILES = 12;
@@ -66,16 +66,20 @@ export const HomeEditor = ({
   home,
   onChange,
   canUse,
+  gifted,
   openShop,
 }: {
   home: IHome;
   onChange: (home: IHome) => void;
   canUse: (id: string) => boolean;
+  /** 꾸미러 온 받은 선물의 상품 id. 처음에 그 분류와 자리를 펼치고 칸에 표시한다 */
+  gifted: string[];
   /** 상점의 같은 분류와 자리를 연다. 상점이 없는 예전 서버면 넘기지 않는다 */
   openShop?: (start: IShopStart) => void;
 }) => {
-  const [tab, setTab] = useState(NOW);
-  const [zone, setZone] = useState<TFurnitureZone | "all">("all");
+  const firstGift = gifted.find(id => tabLabelOf(id, HOME_TABS));
+  const [tab, setTab] = useState(() => tabOf(firstGift && tabLabelOf(firstGift, HOME_TABS)));
+  const [zone, setZone] = useState<TFurnitureZone | "all">(() => (firstGift ? FURNITURE_ZONES[splitItem(firstGift).part] : undefined) ?? "all");
   const bodyRef = useScrollTopOn(`${tab.label} ${zone}`);
   const goTo = (label: string) => {
     setTab(tabOf(label));
@@ -115,7 +119,13 @@ export const HomeEditor = ({
                     const isOn = isUsed(home, slot, part);
                     const id = itemId(slot, part);
                     return (
-                      <PickTile key={part} label={HOME_LABELS[slot][part]!} isOn={isOn} onClick={() => onChange(slot === "home" && isOn ? without(home, part) : applyHomeItem(home, slot, part))}>
+                      <PickTile
+                        key={part}
+                        label={HOME_LABELS[slot][part]!}
+                        isOn={isOn}
+                        isGifted={gifted.includes(id)}
+                        onClick={() => onChange(slot === "home" && isOn ? without(home, part) : applyHomeItem(home, slot, part))}
+                      >
                         <RoomPicture isEager={eager.has(id)} home={home} slot={slot} part={part} />
                         <span className={cx("w-full truncate px-1 py-1 text-center text-[0.75rem]", isOn && "font-bold")}>{HOME_LABELS[slot][part]}</span>
                       </PickTile>

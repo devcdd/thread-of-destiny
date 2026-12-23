@@ -7,6 +7,7 @@ import { ShopIcon } from "./PetIcons";
 export const PickTile = ({
   label,
   isOn,
+  isGifted = false,
   corner,
   onClick,
   children,
@@ -14,6 +15,8 @@ export const PickTile = ({
   /** 읽어 줄 이름 */
   label: string;
   isOn?: boolean;
+  /** 꾸미러 온 받은 선물이면, 입히거나 놓기 전까지 표시를 단다 */
+  isGifted?: boolean;
   /** 고르지 않은 칸의 오른쪽 위에 다는 표시 */
   corner?: ReactNode;
   onClick: () => void;
@@ -21,7 +24,7 @@ export const PickTile = ({
 }) => (
   <button
     type="button"
-    aria-label={label}
+    aria-label={isGifted && !isOn ? `${label}, 받은 선물이에요` : label}
     aria-pressed={isOn}
     onClick={onClick}
     className={cx(
@@ -31,6 +34,7 @@ export const PickTile = ({
     )}
   >
     {children}
+    {isGifted && !isOn && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">선물</span>}
     {isOn ? (
       <span className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-ink text-paper ring-2 ring-paper">
         <CheckIcon className="size-3.5" />

@@ -1,4 +1,4 @@
-import { FURNITURE_TAB_ZONES, HOME_LABELS, HOME_SLOTS, OBJET_TAB_ZONES, type TFurnitureZone, type THomeSlot } from "./home";
+import { FURNITURE_TAB_ZONES, FURNITURE_ZONES, HOME_LABELS, HOME_SLOTS, OBJET_TAB_ZONES, type TFurnitureZone, type THomeSlot } from "./home";
 import {
   BOTTOM_LABELS,
   CLOTH_COLOR_HEX,
@@ -114,6 +114,12 @@ export const splitItem = (id: string) => {
 export const itemLabelOf = (id: string) => {
   const { slot, part } = splitItem(id);
   return LABELS[slot]?.[part] ?? part;
+};
+
+/** tabs 가운데 상품이 들어 있는 분류의 이름 */
+export const tabLabelOf = (id: string, tabs: IShopTab[]) => {
+  const { slot, part } = splitItem(id);
+  return tabs.find(({ slots, zones }) => slots.includes(slot) && (!zones || zones.includes(FURNITURE_ZONES[part]!)))?.label;
 };
 
 /** spec에 옷 하나를 입힌다. 원래 입던 옷의 색은 그대로 쓴다. 방 상품은 캐릭터와 상관없어서 그대로 돌려준다 */
