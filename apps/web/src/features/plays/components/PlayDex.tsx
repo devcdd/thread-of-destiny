@@ -37,7 +37,7 @@ import { SeenFilterSelect } from "./SeenFilterSelect";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
-import { josa } from "@/shared/lib/josa";
+import { josa, quotedJosa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
@@ -231,7 +231,7 @@ export const PlayDex = ({
               {found.length === 0
                 ? `“${searched}”에 맞는 기록이 없어요.`
                 : searched !== ""
-                  ? `${playFilterLabel(seenFilter, filter)}에는 “${searched}”${josa(searched, "이", "가").slice(searched.length)} 없어요.`
+                  ? `${playFilterLabel(seenFilter, filter)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
                   : filtered.length === 0
                     ? `아직 추가한 ${josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.`
                     : seenFilter.includes("seen")

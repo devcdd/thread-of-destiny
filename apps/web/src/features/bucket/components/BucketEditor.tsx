@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { type IBucketItem, type IBucketPlace, type TBucketCategory } from "@/features/bucket/api";
 import { type IPlace } from "@/shared/api/types";
-import { BUCKET_CATEGORIES, doneByLabel, toggleCategory } from "@/features/bucket/bucket";
+import { BUCKET_CATEGORIES, bucketKeptText, doneByLabel, toggleCategory } from "@/features/bucket/bucket";
 import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods";
 import { useMe } from "@/features/account/queries";
 import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
@@ -11,6 +11,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { isChangedSince } from "@/shared/lib/updatedAt";
+import { removalText } from "@/shared/lib/removalText";
 import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { useDeleteBucketMutation, useDeleteBucketPhotoMutation, useSaveBucketMutation, useUploadBucketPhotoMutation } from "@/features/bucket/mutations";
 import { useBucket } from "@/features/bucket/queries";
@@ -18,6 +19,7 @@ import { useShowFlagMutation } from "@/features/map/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AddFieldChips, FormCard, FormRow } from "@/shared/ui/form";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
@@ -186,15 +188,10 @@ export const BucketEditor = ({
       fail(reason);
     }
   };
-  const remove = (id: string) => {
-    setError(undefined);
-    deleteMutation.mutate(id, {
-      onSuccess: () => {
-        toast("지웠어요");
-        onClose();
-      },
-      onError: fail,
-    });
+  const remove = async (id: string) => {
+    await deleteMutation.mutateAsync(id);
+    toast("지웠어요");
+    onClose();
   };
 
   const linkedFood = item?.food;
@@ -356,34 +353,27 @@ export const BucketEditor = ({
           />
         )}
         {isChangedByOther ? <ChangedNote what="이 버킷리스트를" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
-        {isConfirming && item ? (
-          <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto text-[0.9rem] break-keep">이 버킷리스트를 지울까요?</span>
-            <Button variant="ghost" onClick={() => setIsConfirming(false)}>
-              취소
+        <div className="flex items-center justify-end gap-1">
+          {item && (
+            <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
+              지우기
             </Button>
-            <Button
-              variant="primary"
-              disabled={isBusy}
-              className="bg-thread hover:bg-thread/85 disabled:bg-thread/40"
-              onClick={() => remove(item.id)}
-            >
-              {isBusy ? "지우는 중" : "지우기"}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-end gap-1">
-            {item && (
-              <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
-                지우기
-              </Button>
-            )}
-            <Button type="submit" variant="primary" disabled={!canSave}>
-              {isSaving ? (item ? "수정하는 중" : "담는 중") : item ? "수정하기" : "담기"}
-            </Button>
-          </div>
-        )}
+          )}
+          <Button type="submit" variant="primary" disabled={!canSave}>
+            {isSaving ? (item ? "수정하는 중" : "담는 중") : item ? "수정하기" : "담기"}
+          </Button>
+        </div>
       </form>
+      {isConfirming && item && (
+        <ConfirmDialog
+          title="이 버킷리스트를 지울까요?"
+          description={[removalText([item.doneAt !== null && "이룬 날", Boolean(item.photo) && "사진", Boolean(item.memo) && "메모"]), bucketKeptText(item)].join(" ").trim()}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => remove(item.id)}
+          onClose={() => setIsConfirming(false)}
+        />
+      )}
       {isViewing && photoUrl && (
         <ImageViewer
           images={[{ id: keptPhoto?.id ?? "picked", url: photoUrl, fileName: `운명의실-${title.trim() || "버킷리스트"}.jpg` }]}

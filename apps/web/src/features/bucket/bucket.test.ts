@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBucketItem } from "./api";
-import { doneByLabel, filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
+import { bucketKeptText, doneByLabel, filterBucket, foodToEatWith, isLinkedFoodEaten, parseBucketFilter, toggleCategory } from "./bucket";
 
 const item = (id: string, categories: IBucketItem["categories"]): IBucketItem => ({
   id,
@@ -52,6 +52,22 @@ describe("doneByLabel", () => {
     expect(doneByLabel("me", "me", "도윤")).toBe("내가 체크");
     expect(doneByLabel("you", "me", "도윤")).toBe("도윤이 체크");
     expect(doneByLabel(null, "me", "도윤")).toBeUndefined();
+  });
+});
+
+describe("bucketKeptText", () => {
+  const food = { id: "f", name: "소금빵", eatenOn: null };
+  const place = { flagId: "g", label: "성수동", address: "", lat: 37.5, lng: 127 };
+
+  it("지워도 남는 음식과 깃발을 적는다", () => {
+    expect(bucketKeptText({ food, place })).toBe("먹도감의 “소금빵”과 지도의 깃발은 남아요.");
+    expect(bucketKeptText({ food: { ...food, name: "두쫀쿠" }, place: null })).toBe("먹도감의 “두쫀쿠”는 남아요.");
+    expect(bucketKeptText({ food: null, place })).toBe("지도의 깃발은 남아요.");
+    expect(bucketKeptText({})).toBe("");
+  });
+
+  it("뽑아 둔 깃발은 지도에 없어서 말하지 않는다", () => {
+    expect(bucketKeptText({ food: null, place: { ...place, hidden: true } })).toBe("");
   });
 });
 

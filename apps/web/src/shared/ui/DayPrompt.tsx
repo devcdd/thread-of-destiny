@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { josa } from "@/shared/lib/josa";
+import { quotedJosa } from "@/shared/lib/josa";
 import { Button, DateInput, Modal } from "./ui";
 
 /** 먹도감과 놀도감, 버킷리스트에서 체크하면 며칠에 했는지 묻는 창. 처음 값은 오늘이다. 같이 받을 칸이 있으면 children으로 날짜 아래에 둔다 */
@@ -43,7 +43,7 @@ export const DayPrompt = ({
         }}
       >
         <p className="break-keep text-muted select-text">
-          “{name}”{josa(name, "을", "를").slice(name.length)} {dayLabel}을 골라 주세요.
+          {quotedJosa(name, "을", "를")} {dayLabel}을 골라 주세요.
         </p>
         <DateInput aria-label={dayLabel} value={day} max={today} onChange={event => setDay(event.target.value)} />
         {children}

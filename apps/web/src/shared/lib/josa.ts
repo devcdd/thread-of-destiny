@@ -8,3 +8,7 @@ const hasFinalConsonant = (word: string) => {
 /** josa("서연", "이", "가") → "서연이" */
 export const josa = (word: string, withFinal: string, withoutFinal: string) =>
   word + (hasFinalConsonant(word) ? withFinal : withoutFinal);
+
+/** 이름을 따옴표로 묶고 그 뒤에 조사를 붙인다. quotedJosa("마라탕", "을", "를") → "“마라탕”을" */
+export const quotedJosa = (word: string, withFinal: string, withoutFinal: string) =>
+  `“${word}”${josa(word, withFinal, withoutFinal).slice(word.length)}`;

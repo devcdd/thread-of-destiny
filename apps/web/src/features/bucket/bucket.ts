@@ -1,4 +1,4 @@
-import { josa } from "@/shared/lib/josa";
+import { josa, quotedJosa } from "@/shared/lib/josa";
 import type { IBucketFood, IBucketItem, TBucketCategory } from "./api";
 
 /** 칩을 보여 주는 순서. server/internal/bucket/bucket.go의 bucketCategories와 같다 */
@@ -40,6 +40,13 @@ export const filterBucket = (items: IBucketItem[], filter: TBucketFilter) =>
 /** 누가 이뤘다고 체크했는지. 체크한 사람이 탈퇴해서 비었으면 undefined다 */
 export const doneByLabel = (doneBy: string | null, myId: string, partnerName: string) =>
   doneBy === null ? undefined : `${doneBy === myId ? "내가" : josa(partnerName, "이", "가")} 체크`;
+
+/** 버킷리스트를 지워도 남는 것. 뽑아 둔 깃발은 지도에 없어서 말하지 않는다 */
+export const bucketKeptText = ({ food, place }: Pick<IBucketItem, "food" | "place">) => {
+  const isOnMap = Boolean(place && !place.hidden);
+  if (food) return isOnMap ? `먹도감의 ${quotedJosa(food.name, "과", "와")} 지도의 깃발은 남아요.` : `먹도감의 ${quotedJosa(food.name, "은", "는")} 남아요.`;
+  return isOnMap ? "지도의 깃발은 남아요." : "";
+};
 
 /** 이은 음식을 같이 먹었는지. 예전 서버는 먹은 날을 보내지 않아서 그때는 undefined다 */
 export const isLinkedFoodEaten = (food: IBucketFood) => (food.eatenOn === undefined ? undefined : food.eatenOn !== null);

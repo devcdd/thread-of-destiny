@@ -13,7 +13,7 @@ import {
 import { formatEatenDay } from "@/features/foods/foods";
 import { koreanDayOf, koreanToday } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
-import { josa } from "@/shared/lib/josa";
+import { josa, quotedJosa } from "@/shared/lib/josa";
 import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { useDeleteBucketPhotoMutation, useSetBucketDoneMutation, useUploadBucketPhotoMutation } from "@/features/bucket/mutations";
 import { useChangeFoodDaysMutation } from "@/features/foods/mutations";
@@ -100,7 +100,7 @@ export const BucketList = ({
     );
   const uncheck = async (item: IBucketItem, doneAt: string) => {
     await doneMutation.mutateAsync({ id: item.id, done: false, shownDoneAt: doneAt });
-    toast("체크를 풀었어요. 누르면 되돌려요", "light", undefined, () =>
+    toast(`체크를 풀었어요. ${item.food?.eatenOn ? "먹도감은 그대로예요. " : ""}누르면 되돌려요`, "light", undefined, () =>
       doneMutation.mutate({ id: item.id, done: true, restore: { doneAt, doneBy: item.doneBy } }, { onSuccess: () => toast("되돌렸어요"), onError: fail }),
     );
   };
@@ -175,9 +175,13 @@ export const BucketList = ({
       {unchecking && (
         <ConfirmDialog
           title="체크를 풀까요?"
-          description={`“${unchecking.item.title}”의 이룬 날 ${formatEatenDay(koreanDayOf(unchecking.doneAt), today)}이 지워져요.${
-            unchecking.item.photo || unchecking.item.memo ? " 사진과 메모는 남아요." : ""
-          }`}
+          description={[
+            `“${unchecking.item.title}”의 이룬 날 ${formatEatenDay(koreanDayOf(unchecking.doneAt), today)}이 지워져요.`,
+            (unchecking.item.photo || unchecking.item.memo) && "사진과 메모는 남아요.",
+            unchecking.item.food?.eatenOn && `먹도감의 ${quotedJosa(unchecking.item.food.name, "은", "는")} 먹은 음식으로 남아요.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           confirmLabel="체크 풀기"
           cancelLabel="그대로 두기"
           workingLabel="푸는 중"

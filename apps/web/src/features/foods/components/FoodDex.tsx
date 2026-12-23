@@ -28,7 +28,7 @@ import {
 } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
-import { josa } from "@/shared/lib/josa";
+import { josa, quotedJosa } from "@/shared/lib/josa";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import {
   useChangeFoodDaysMutation,
@@ -44,6 +44,7 @@ import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { navigate } from "@/app/router";
+import { removalText } from "@/shared/lib/removalText";
 import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { PhotoField } from "@/shared/ui/PhotoField";
@@ -158,7 +159,7 @@ export const FoodDex = ({
   const uncheck = async (food: IFoodItem) => {
     const days = eatenDaysOf(food);
     await daysMutation.mutateAsync({ id: food.id, change: { kind: "clear", days: days.map(each => each.day) } });
-    toast("먹을 음식으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => {
+    toast(`먹을 음식으로 바꿨어요. ${food.bucket?.done ? "버킷리스트는 그대로예요. " : ""}누르면 되돌려요`, "light", undefined, () => {
       daysMutation
         .mutateAsync({ id: food.id, change: { kind: "restore", days } })
         .then(() => toast("되돌렸어요"))
@@ -263,7 +264,7 @@ export const FoodDex = ({
               {found.length === 0
                 ? `“${searched}”에 맞는 음식이 없어요.`
                 : searched !== ""
-                  ? `${foodFilterLabel(filter, filterLabels)}에는 “${searched}”${josa(searched, "이", "가").slice(searched.length)} 없어요.`
+                  ? `${foodFilterLabel(filter, filterLabels)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
                   : inCategories.length === 0
                     ? `아직 추가한 ${filterLabels.join(", ")} 음식이 없어요.`
                     : filter === "eaten"
@@ -337,7 +338,7 @@ export const FoodDex = ({
           title="먹을 음식으로 바꿀까요?"
           description={`“${unchecking.name}”의 먹은 날 ${eatenDaysOf(unchecking)
             .map(each => formatEatenDay(each.day, me.today))
-            .join(", ")}이 지워져요.`}
+            .join(", ")}이 지워져요.${unchecking.bucket?.done ? " 이은 버킷리스트의 체크는 남아요." : ""}`}
           confirmLabel="바꾸기"
           cancelLabel="그대로 두기"
           workingLabel="바꾸는 중"
@@ -675,17 +676,10 @@ export const FoodEditor = ({
     }
   };
 
-  const remove = async () => {
-    if (!item) return;
-    setError(undefined);
-    try {
-      await deleteMutation.mutateAsync(item.id);
-      toast("지웠어요");
-      onClose();
-    } catch (reason) {
-      haptic("error");
-      setError(errorText(reason));
-    }
+  const remove = async (id: string) => {
+    await deleteMutation.mutateAsync(id);
+    toast("지웠어요");
+    onClose();
   };
 
   const photoField = isEaten && (
@@ -880,29 +874,32 @@ export const FoodEditor = ({
           }}
         />
         {isChangedByOther ? <ChangedNote what="이 음식을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
-        {isConfirming && item ? (
-          <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto text-[0.9rem] break-keep">이 음식을 먹도감에서 지울까요?</span>
-            <Button variant="ghost" onClick={() => setIsConfirming(false)}>
-              취소
+        <div className="flex items-center justify-end gap-1">
+          {item && (
+            <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
+              지우기
             </Button>
-            <Button variant="primary" disabled={isBusy} className="bg-thread hover:bg-thread/85 disabled:bg-thread/40" onClick={() => void remove()}>
-              {isBusy ? "지우는 중" : "지우기"}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-end gap-1">
-            {item && (
-              <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
-                지우기
-              </Button>
-            )}
-            <Button type="submit" variant="primary" disabled={!canSave}>
-              {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
-            </Button>
-          </div>
-        )}
+          )}
+          <Button type="submit" variant="primary" disabled={!canSave}>
+            {isBusy ? (item ? "수정하는 중" : "추가하는 중") : item ? "수정하기" : "추가"}
+          </Button>
+        </div>
       </form>
+      {isConfirming && item && (
+        <ConfirmDialog
+          title="이 음식을 먹도감에서 지울까요?"
+          description={[
+            removalText([item.eatenOn !== null && "먹은 날", item.photo !== null && "사진", item.memo !== "" && "메모", item.place !== null && "장소"]),
+            linkedBucket && `이은 버킷리스트 ${quotedJosa(linkedBucket.title, "은", "는")} 남아요.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => remove(item.id)}
+          onClose={() => setIsConfirming(false)}
+        />
+      )}
       {isViewing && photoUrl && (
         <ImageViewer
           images={[{ id: keptPhoto?.id ?? "picked", url: photoUrl, fileName: `운명의실-${name.trim() || "먹도감"}.jpg` }]}
