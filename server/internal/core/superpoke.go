@@ -123,7 +123,7 @@ func (a *App) SuperPokePartner(ctx context.Context, u User, count int) (left int
 
 // superPokeMessage는 웹 SuperPokeWatcher 토스트와 같은 문장을 만든다.
 func superPokeMessage(name string, count int) string {
-	return fmt.Sprintf("%s님이 슈퍼 찌르기로 %d번 찔렀어요!", name, count)
+	return fmt.Sprintf("%s님이 슈퍼 찌르기로 %s번 찔렀어요!", name, GroupDigits(count))
 }
 
 // POST /api/couple/super-poke/reset — 오늘 슈퍼 찌르기를 다 썼을 때 실타래로 초기화권을 사서 한 번 더 할 수 있게 한다.

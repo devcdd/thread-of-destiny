@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +29,19 @@ func PointsExpr(userID string) string {
 		- coalesce((select sum(price) from pet_gender_swaps where bought_by = @), 0)::int
 		- coalesce((select sum(price) from pet_renames where renamed_by = @), 0)::int
 		- coalesce((select sum(price) from super_poke_resets where user_id = @), 0)::int)`, "@", userID)
+}
+
+// GroupDigits는 12000을 12,000으로 쓴다. 화면의 toLocaleString("ko-KR")과 같은 꼴이다.
+func GroupDigits(n int) string {
+	digits := strconv.Itoa(n)
+	sign := ""
+	if n < 0 {
+		sign, digits = "-", digits[1:]
+	}
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+	return sign + digits
 }
 
 func PointsOf(ctx context.Context, q Queryer, userID string) (int, error) {

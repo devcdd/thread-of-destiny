@@ -553,5 +553,5 @@ func (a *Service) HandleBuyPasses(w http.ResponseWriter, r *http.Request) error 
 const MaxGrantReasonRunes = 100
 
 func PointsGrantMessage(amount int) string {
-	return fmt.Sprintf("운명의 실 운영자가 실타래 %d개를 지급했어요!", amount)
+	return fmt.Sprintf("운명의 실 운영자가 실타래 %s개를 지급했어요!", core.GroupDigits(amount))
 }

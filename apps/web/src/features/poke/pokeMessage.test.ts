@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pokeMessage, pokeResultMessage } from "./pokeMessage";
+import { superPokeMessage } from "./superPoke";
 
 describe("pokeMessage", () => {
   it("한 번이면 콕 찔렀다고 한다", () => {
@@ -8,6 +9,7 @@ describe("pokeMessage", () => {
 
   it("여러 번이면 횟수를 붙인다", () => {
     expect(pokeMessage("민지", 12)).toBe("민지님이 12번 찔렀어요!");
+    expect(superPokeMessage("민지", 1000)).toBe("민지님이 슈퍼 찌르기로 1,000번 찔렀어요!");
   });
 });
 

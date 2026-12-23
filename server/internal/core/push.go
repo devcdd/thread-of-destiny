@@ -396,7 +396,7 @@ func pokeMessage(name string, count int) string {
 	if count <= 1 {
 		return name + "님이 콕 찔렀어요!"
 	}
-	return fmt.Sprintf("%s님이 %d번 찔렀어요!", name, count)
+	return fmt.Sprintf("%s님이 %s번 찔렀어요!", name, GroupDigits(count))
 }
 
 // GET /api/couple/poke — 상대가 마지막으로 나를 찌른 때와 그때 찌른 횟수. 웹은 이 값을 보고 토스트를 띄우고 화면을 흔들어서, 살금살금 모드로 찌른 것은 주지 않는다.

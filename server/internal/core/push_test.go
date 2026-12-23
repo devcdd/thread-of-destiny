@@ -168,6 +168,9 @@ func TestPokeMessage(t *testing.T) {
 	if got := pokeMessage("민지", 1); got != "민지님이 콕 찔렀어요!" {
 		t.Fatalf("한 번 찌른 문구가 다르다: %s", got)
 	}
+	if got := superPokeMessage("민지", 1600); got != "민지님이 슈퍼 찌르기로 1,600번 찔렀어요!" {
+		t.Fatalf("슈퍼 찌르기 = %q", got)
+	}
 	if got := pokeMessage("민지", 7); got != "민지님이 7번 찔렀어요!" {
 		t.Fatalf("여러 번 찌른 문구가 다르다: %s", got)
 	}
