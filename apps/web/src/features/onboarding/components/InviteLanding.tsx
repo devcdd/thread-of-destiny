@@ -7,6 +7,7 @@ import type { TInviteStatus } from "@/features/onboarding/api";
 import { useInvite } from "@/features/onboarding/queries";
 import { navigate } from "@/app/router";
 import { LoginButtons } from "@/features/auth/components/LoginScreen";
+import { APP_INTRO } from "@/shared/lib/appIntro";
 import { Avatar, Button } from "@/shared/ui/ui";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -147,7 +148,8 @@ export const InviteLanding = ({
     <Centered>
       <Avatar user={invite.inviter} color="var(--color-thread)" size={64} />
       <h1 className="mt-4 text-center text-[1.3rem] leading-snug font-bold break-keep">{name}님이 보낸 초대가 맞나요?</h1>
-      <p className="mt-2 text-center text-[0.9rem] text-muted">맞으면 로그인하고 {name}님과 이어져요.</p>
+      <p className="mt-3 text-center break-keep whitespace-pre-line">{APP_INTRO}</p>
+      <p className="mt-3 text-center text-[0.9rem] text-muted">맞으면 {me ? "" : "로그인하고 "}{name}님과 이어져요.</p>
       {invite.startedOn && (
         <p className="mt-1 text-center text-[0.9rem] text-muted">사귄 날은 {formatFullDate(invite.startedOn)}로 시작해요.</p>
       )}

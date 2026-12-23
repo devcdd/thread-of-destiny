@@ -1,3 +1,4 @@
+import { APP_KIND } from "./appIntro";
 import { formatWrittenAt } from "./dates";
 
 // 카카오톡 공유. 카카오 JavaScript SDK를 처음 쓸 때만 불러온다.
@@ -61,7 +62,8 @@ export const shareInviteToKakao = async (url: string, inviterName: string, expir
     objectType: "feed",
     content: {
       title: `${inviterName}님이 운명의 실로 초대했어요`,
-      description: `같이 있지 않아도 우리는 연결되어 있어. 초대는 ${formatWrittenAt(expiresAt)}까지 열려 있어요.`,
+      // 카카오톡은 제목과 설명을 합쳐 네 줄까지만 보여 준다. 잘려도 되는 문장을 맨 뒤에 둔다.
+      description: `${APP_KIND} 초대는 ${formatWrittenAt(expiresAt)}까지 열려 있어요. 같이 있지 않아도 우리는 연결되어 있어.`,
       imageUrl: `${location.origin}/og-image.png`,
       imageWidth: 1200,
       imageHeight: 630,

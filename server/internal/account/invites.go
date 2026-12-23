@@ -345,7 +345,7 @@ func (a *Service) HandleInviteCard(w http.ResponseWriter, r *http.Request) error
 	code := normalizeInviteCode(r.URL.Query().Get("code"))
 	card := struct{ Title, Description, Image, URL string }{
 		Title:       "운명의 실에 초대받았어요",
-		Description: "같이 있지 않아도 우리는 연결되어 있어. 초대는 하루 동안 열려 있어요.",
+		Description: "둘만 쓰는 커플 기록 앱이에요. 초대는 하루 동안 열려 있어요. 같이 있지 않아도 우리는 연결되어 있어.",
 		Image:       origin + "/og-image.png",
 		URL:         origin + "/invite?code=" + code,
 	}

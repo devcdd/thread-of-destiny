@@ -4,6 +4,7 @@ import { AppleSignInCancelled, CAN_SIGN_IN_WITH_APPLE, preloadAppleSignIn, reque
 import { haptic } from "@/shared/lib/haptics";
 import { startKakaoLogin } from "@/features/auth/kakaoLogin";
 import { lastLoginMethod, type TLoginMethod } from "@/features/auth/loginMethod";
+import { APP_INTRO } from "@/shared/lib/appIntro";
 import { callNative, HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { errorText } from "@/shared/lib/errorText";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
@@ -284,7 +285,8 @@ export const LoginScreen = ({ providers, onSignedIn }: { providers?: IProviders;
       <img src="/logo.svg" alt="운명의 실" className="w-full" />
     </h1>
     <p className="mt-3 text-center text-muted">같이 있지 않아도 우리는 연결되어 있어</p>
-    <div className="mt-12 w-full">
+    <p className="mt-4 text-center break-keep whitespace-pre-line">{APP_INTRO}</p>
+    <div className="mt-10 w-full">
       <LoginButtons providers={providers} onSignedIn={onSignedIn} />
     </div>
     {providers?.dev && (
