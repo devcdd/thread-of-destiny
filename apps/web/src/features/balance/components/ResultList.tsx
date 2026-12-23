@@ -7,6 +7,9 @@ import { ChoiceTile, type IPerson } from "./ChoiceTile";
 
 type TMatchFilter = "all" | "same" | "different";
 
+/** 답이 몇 개 안 열렸을 때는 하나만 갈려도 0%와 100%를 오가서, 이만큼 열린 뒤부터 비율을 보여 준다 */
+const PERCENT_FROM = 10;
+
 /** 둘 다 골라 답이 열린 게임. 같은 답의 비율을 위에 두고, 같은 답과 갈린 답을 나눠 본다 */
 export const ResultList = ({
   results,
@@ -47,7 +50,7 @@ export const ResultList = ({
   }
   const same = results.filter(isMatched);
   const different = results.filter(game => !isMatched(game));
-  const percent = matchPercentOf(results);
+  const percent = results.length >= PERCENT_FROM ? matchPercentOf(results) : undefined;
   const shown = { all: results, same, different }[filter];
   return (
     <>
@@ -56,11 +59,15 @@ export const ResultList = ({
           <p className="min-w-0 break-keep">
             {results.length}개 중 <b>{same.length}개</b>가 같아요
           </p>
-          <b className="shrink-0 text-[1.5rem] leading-none text-thread tabular-nums">{percent}%</b>
+          {percent !== undefined && <b className="shrink-0 text-[1.5rem] leading-none text-thread tabular-nums">{percent}%</b>}
         </div>
-        <div aria-hidden className="mt-2.5 mb-3.5 h-2 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-thread" style={{ width: `${percent}%` }} />
-        </div>
+        {percent === undefined ? (
+          <p className="mt-0.5 mb-3 text-[0.85rem] break-keep text-muted">{PERCENT_FROM}개가 열리면 몇 %가 같은지 나와요</p>
+        ) : (
+          <div aria-hidden className="mt-2.5 mb-3.5 h-2 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-thread" style={{ width: `${percent}%` }} />
+          </div>
+        )}
         <Segmented
           isWide
           label="볼 답"
