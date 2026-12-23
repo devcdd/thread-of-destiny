@@ -129,6 +129,7 @@ type galleryPhoto struct {
 }
 
 // GET /api/stats/photos?offset=N&who=mine|partner — 두 사람이 올린 사진을 끄적끄적 날짜가 최근인 것부터 statsPhotosPage장씩 돌려준다.
+// 한 글에 붙은 사진끼리는 글에서 보여 주는 차례를 지킨다.
 // 사진은 하루에 사람마다 몇 장까지라 쪽을 넘기는 사이에 바뀌는 일이 드물어서 offset으로 넘긴다.
 func (a *Service) HandleStatsPhotos(w http.ResponseWriter, r *http.Request) error {
 	offset, err := httpx.ReadOffset(r)
@@ -145,7 +146,7 @@ func (a *Service) HandleStatsPhotos(w http.ResponseWriter, r *http.Request) erro
 		select p.id::text, p.width, p.height, e.day, e.user_id::text
 		from entry_photos p join entries e on e.id = p.entry_id join users u on u.id = e.user_id
 		where u.couple_id = $1 and ($4 = '' or ($4 = 'mine') = (e.user_id::text = $5))
-		order by e.day desc, p.created_at desc, p.id
+		order by e.day desc, e.created_at desc, e.id, p.position, p.created_at, p.id
 		limit $2 offset $3`, u.CoupleID, statsPhotosPage+1, offset, who, u.ID)
 	if err != nil {
 		return err

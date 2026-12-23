@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -140,5 +141,50 @@ func TestStatsPhotosFiltersByAuthor(t *testing.T) {
 				t.Errorf("who=%q에 %s가 없습니다", who, id)
 			}
 		}
+	}
+}
+
+func TestStatsPhotosKeepEntryOrder(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	// positions는 올린 차례대로 준 자리다. 돌려주는 id도 올린 차례다.
+	photosOf := func(author core.User, day string, writtenAt time.Time, positions ...int) []string {
+		t.Helper()
+		var entryID string
+		if err := a.DB.QueryRow(ctx, `insert into entries (user_id, day, body, created_at) values ($1, $2, '글', $3) returning id::text`,
+			author.ID, day, writtenAt).Scan(&entryID); err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]string, len(positions))
+		for i, position := range positions {
+			if err := a.DB.QueryRow(ctx, `insert into entry_photos (entry_id, width, height, bytes, position, created_at) values ($1, 10, 10, 1, $2, $3) returning id::text`,
+				entryID, position, writtenAt.Add(time.Duration(i)*time.Second)).Scan(&ids[i]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return ids
+	}
+	morning := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	before := photosOf(me, "2026-12-01", morning.AddDate(0, 0, -1), 0, 0)
+	mine := photosOf(me, "2026-12-02", morning, 1, 0)
+	theirs := photosOf(partner, "2026-12-02", morning.Add(time.Hour), 0, 1)
+
+	r := httptest.NewRequest(http.MethodGet, "/api/stats/photos", nil)
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandleStatsPhotos).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, me)))
+	var body struct {
+		Photos []galleryPhoto `json:"photos"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range body.Photos {
+		got = append(got, p.ID)
+	}
+	want := []string{theirs[0], theirs[1], mine[1], mine[0], before[0], before[1]}
+	if !slices.Equal(got, want) {
+		t.Fatalf("사진 차례 = %v, want %v", got, want)
 	}
 }
