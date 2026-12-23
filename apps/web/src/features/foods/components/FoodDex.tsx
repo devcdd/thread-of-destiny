@@ -60,7 +60,7 @@ import { FoodPicker } from "./FoodPicker";
 import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
-import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA } from "@/shared/ui/ui";
+import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -296,7 +296,16 @@ export const FoodDex = ({
           onClose={() => setUnchecking(undefined)}
         />
       )}
-      {viewingFood?.photo && (
+      {/* 서버가 먹은 음식에만 사진을 받아서, 먹을 음식에 남은 사진은 바꾸는 버튼 없이 보기만 한다. */}
+      {viewingFood?.photo && viewingFood.eatenOn === null && (
+        <ImageViewer
+          images={[{ id: viewingFood.photo.id, url: viewingFood.photo.url, fileName: `운명의실-${viewingFood.name}.jpg` }]}
+          index={0}
+          title={viewingFood.name}
+          onClose={() => setViewingPhotoId(undefined)}
+        />
+      )}
+      {viewingFood?.photo && viewingFood.eatenOn !== null && (
         <PhotoSwapViewer
           image={{ id: viewingFood.photo.id, url: viewingFood.photo.url, fileName: `운명의실-${viewingFood.name}.jpg` }}
           title={viewingFood.name}
@@ -535,6 +544,8 @@ export const FoodEditor = ({
   const [touchedField, setTouchedField] = useState<"memo" | "place">();
   const [picked, setPicked] = useState<{ file: File; url: string }>();
   const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
+  // 먹을 음식으로 저장할 때 넣어 둔 사진도 같이 지울지. 잘못 푼 체크로 사진까지 잃지 않게 직접 켜야 지운다.
+  const [dropsPhoto, setDropsPhoto] = useState(false);
   // 사진이 있는 음식은 사진을 맨 위에 보여 준다. 창을 연 뒤에 사진을 넣거나 빼도 자리가 옮겨 가지 않게 열 때 한 번만 정한다.
   const [isPhotoFirst] = useState(() => Boolean(item?.photo));
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 음식을 고친다.
@@ -560,6 +571,7 @@ export const FoodEditor = ({
   const isEaten = status === "eaten";
   const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
   const photoUrl = picked?.url ?? keptPhoto?.url;
+  const removesPhoto = isPhotoRemoved || (!isEaten && dropsPhoto);
   const isDuplicate = hasFoodNamed(items, name, savedId);
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
@@ -572,7 +584,7 @@ export const FoodEditor = ({
     status !== initial.status ||
     eatenOn !== initial.eatenOn ||
     picked !== undefined ||
-    isPhotoRemoved;
+    removesPhoto;
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -609,11 +621,10 @@ export const FoodEditor = ({
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input });
       setSavedId(saved.id);
-      // 사진은 같이 먹은 기록이라, 먹을 음식으로 저장하면 있던 사진도 뺀다.
       const uploads = isEaten && picked;
       try {
         if (uploads) await uploadPhotoMutation.mutateAsync({ id: saved.id, file: picked.file });
-        else if ((isPhotoRemoved || !isEaten) && saved.photo) await deletePhotoMutation.mutateAsync(saved.id);
+        else if (removesPhoto && saved.photo) await deletePhotoMutation.mutateAsync(saved.id);
       } catch (reason) {
         throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
@@ -750,7 +761,24 @@ export const FoodEditor = ({
               setStatus(next);
             }}
           />
-          {!isEaten && photoUrl && <p className="text-[0.8rem] break-keep text-muted">먹을 음식으로 저장하면 사진은 빠져요.</p>}
+          {!isEaten && keptPhoto && (
+            <div className="mt-2 flex flex-col gap-1">
+              <label className={cx("flex items-center gap-2 self-start text-[0.9rem]", TAP_AREA_ROW)}>
+                <input
+                  type="checkbox"
+                  checked={dropsPhoto}
+                  onChange={event => {
+                    haptic("selection");
+                    setDropsPhoto(event.target.checked);
+                  }}
+                  className="size-4 accent-ink"
+                />
+                {initial.status === "eaten" ? "사진도 같이 지우기" : "남은 사진 지우기"}
+              </label>
+              <p className="text-[0.8rem] break-keep text-muted">안 지우면 카드에 흐리게 남고, 먹은 음식으로 바꾸면 다시 보여요.</p>
+            </div>
+          )}
+          {!isEaten && picked && <p className="mt-1 text-[0.8rem] break-keep text-muted">사진은 먹은 음식에만 넣을 수 있어서 방금 고른 사진은 빠져요.</p>}
         </div>
         <FormCard>
           {isEaten && (
