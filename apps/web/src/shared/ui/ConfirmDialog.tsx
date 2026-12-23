@@ -12,8 +12,10 @@ export const ConfirmDialog = ({
   description,
   confirmLabel,
   workingLabel = confirmLabel,
+  cancelLabel,
   tone = "danger",
   onConfirm,
+  onCancel,
   onClose,
 }: {
   title: string;
@@ -21,9 +23,12 @@ export const ConfirmDialog = ({
   confirmLabel: string;
   /** onConfirm을 기다리는 동안 버튼에 보일 말 */
   workingLabel?: string;
+  cancelLabel?: string;
   tone?: TConfirmTone;
   /** 실패하면 창을 닫지 않고 그 이유를 보여 준다 */
   onConfirm: () => Promise<void> | void;
+  /** 취소 버튼이 창을 닫는 것 말고 다른 일을 할 때 준다. 바깥을 누르거나 Esc를 누르면 onClose만 부른다 */
+  onCancel?: () => void;
   onClose: () => void;
 }) => {
   const [isWorking, setIsWorking] = useState(false);
@@ -45,10 +50,12 @@ export const ConfirmDialog = ({
       title={title}
       description={description}
       confirmLabel={isWorking ? workingLabel : confirmLabel}
+      cancelLabel={cancelLabel}
       tone={tone}
       isWorking={isWorking}
       error={error}
       onConfirm={confirm}
+      onCancel={onCancel}
       onClose={onClose}
     />
   );

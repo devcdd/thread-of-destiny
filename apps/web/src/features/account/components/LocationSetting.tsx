@@ -5,6 +5,8 @@ import { haptic } from "@/shared/lib/haptics";
 import { useClearMyLocationMutation, useSetMyLocationMutation } from "@/features/account/mutations";
 import { PlacePreview } from "@/features/map/components/PlacePreview";
 import { PlaceSearch } from "@/features/map/components/PlaceSearch";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { useToast } from "@/shared/ui/Toast";
 import { Button, cx } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 
@@ -47,10 +49,9 @@ export const LocationSetting = ({
       onError: fail,
     });
   };
-  const clear = () => {
-    setError(undefined);
-    clearLocation.mutate(undefined, { onError: fail });
-  };
+  const toast = useToast();
+  // 위치를 지우면 지도에서 가는 중인 찾아가기도 끝나서, 되돌리기로는 다 돌려놓을 수 없다.
+  const [isClearing, setIsClearing] = useState(false);
 
   return (
     <>
@@ -61,7 +62,7 @@ export const LocationSetting = ({
         <div className="mt-3 flex items-center gap-2">
           {partnerName && <span className={WHO}>나</span>}
           <p className="min-w-0 flex-1 truncate font-bold">{label}</p>
-          <Button variant="ghost" size="sm" disabled={isBusy} onClick={clear}>
+          <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => setIsClearing(true)}>
             지우기
           </Button>
         </div>
@@ -104,6 +105,16 @@ export const LocationSetting = ({
         </div>
       )}
       {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+      {isClearing && (
+        <ConfirmDialog
+          title="내 위치를 지울까요?"
+          description={partnerName ? "두 사람 사이 거리가 보이지 않고, 가는 중인 찾아가기도 끝나요. 위치는 언제든 다시 등록할 수 있어요." : "위치는 언제든 다시 등록할 수 있어요."}
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => clearLocation.mutateAsync().then(() => toast("내 위치를 지웠어요"))}
+          onClose={() => setIsClearing(false)}
+        />
+      )}
     </>
   );
 };

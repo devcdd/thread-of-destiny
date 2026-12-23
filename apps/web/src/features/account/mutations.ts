@@ -6,10 +6,10 @@ import { avatarUploadBody } from "./resizeAvatar";
 
 const reloadMe = (client: QueryClient) => client.invalidateQueries({ queryKey: queryKeys.me });
 
-// 기념일이 사귄 날과 생일에서 계산돼서 일정도 같이 다시 받는다.
+// 기념일이 사귄 날과 생일에서 계산돼서 일정도 같이 다시 받는다. 내 정보를 다시 받을 때까지만 기다린다.
 const reloadMeAndSchedules = (client: QueryClient) => {
-  void reloadMe(client);
   void client.invalidateQueries({ queryKey: ["schedules"] });
+  return reloadMe(client);
 };
 
 /** file이 null이면 프로필 사진을 지운다 */

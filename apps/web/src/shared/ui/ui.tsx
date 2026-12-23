@@ -316,19 +316,23 @@ export const ConfirmPrompt = ({
   title,
   description,
   confirmLabel,
+  cancelLabel = "취소",
   tone = "danger",
   isWorking = false,
   error,
   onConfirm,
+  onCancel,
   onClose,
 }: {
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   tone?: TConfirmTone;
   isWorking?: boolean;
   error?: string;
   onConfirm: () => void;
+  onCancel?: () => void;
   onClose: () => void;
 }) => (
   <Modal label={title} onClose={onClose}>
@@ -336,8 +340,8 @@ export const ConfirmPrompt = ({
     <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
     {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
     <div className="mt-4 flex justify-end gap-1">
-      <Button variant="ghost" onClick={onClose}>
-        취소
+      <Button variant="ghost" disabled={isWorking && onCancel !== undefined} onClick={onCancel ?? onClose}>
+        {cancelLabel}
       </Button>
       <Button
         variant="primary"

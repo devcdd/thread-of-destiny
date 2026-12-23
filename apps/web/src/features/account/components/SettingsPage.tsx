@@ -7,7 +7,7 @@ import { POLICY_LINKS } from "@/shared/lib/links";
 import { hasUnseenPatch, readPatchNotesSeen } from "@/features/patch-notes/patchNotes";
 import { usePatchNotes } from "@/features/patch-notes/queries";
 import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
-import { goBackOr, navigate, type TSettingsFocus } from "@/app/router";
+import { goBackOr, navigate, setLeaveGuard, type TSettingsFocus } from "@/app/router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
@@ -18,6 +18,7 @@ import { hasAnyDraft } from "@/shared/lib/drafts";
 import { copyText } from "@/shared/lib/nativeApp";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
 import { versionLabel } from "@/features/account/versionLabel";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -103,35 +104,48 @@ const VersionLine = () => {
   );
 };
 
-const BirthdayField = ({ label, user, today }: { label: string; user: IUser; today: string }) => {
+/** 저장을 눌러야 바뀌는 칸에서 고치던 값. 손대지 않은 동안은 저장된 값을 따라가서, 그새 상대가 바꾼 날짜를 예전 날짜로 되돌리지 않는다 */
+const useDraft = (saved: string) => {
+  const [draft, setDraft] = useState<string>();
+  if (draft === saved) setDraft(undefined);
+  const value = draft ?? saved;
+  const trimmed = value.trim();
+  return { value, trimmed, isDirty: trimmed !== "" && trimmed !== saved, set: setDraft, reset: () => setDraft(undefined) };
+};
+
+const BirthdayField = ({ label, user, today, draft }: { label: string; user: IUser; today: string; draft: ReturnType<typeof useDraft> }) => {
   const toast = useToast();
   const saved = user.birthday ?? "";
-  const [draft, setDraft] = useState(saved);
   const birthday = useUpdateBirthdayMutation();
   const isSaving = birthday.isPending;
-  const save = (value: string) =>
+  const save = () =>
     birthday.mutate(
-      { userId: user.id, birthday: value },
-      {
-        onSuccess: () => {
-          toast(value ? `${label === "나" ? "내" : `${label}의`} 생일을 저장했어요` : "생일을 지웠어요");
-          setDraft(value);
-        },
-        onError: () => haptic("error"),
-      },
+      { userId: user.id, birthday: draft.value },
+      { onSuccess: () => toast(`${label === "나" ? "내" : `${label}의`} 생일을 저장했어요`), onError: () => haptic("error") },
+    );
+  // 토스트는 설정을 나간 뒤에도 남아 있어서, 화면이 없어도 끝을 알리게 mutateAsync로 부른다.
+  const restore = () =>
+    birthday.mutateAsync({ userId: user.id, birthday: saved }).then(
+      () => toast("생일을 되돌렸어요"),
+      (reason: unknown) => toast(errorText(reason), "error"),
+    );
+  const clear = () =>
+    birthday.mutateAsync({ userId: user.id, birthday: "" }).then(
+      () => toast("생일을 지웠어요. 누르면 되돌려요", "light", undefined, () => void restore()),
+      () => haptic("error"),
     );
   return (
     <div>
       <div className="flex items-center gap-2">
         <span className="w-16 shrink-0 truncate text-[0.9rem]">{label}</span>
-        <DateInput aria-label={`${label} 생일`} value={draft} max={today} onChange={event => setDraft(event.target.value)} />
-        {draft && draft !== saved ? (
-          <Button variant="primary" size="lg" disabled={isSaving} onClick={() => save(draft)}>
+        <DateInput aria-label={`${label} 생일`} value={draft.value} max={today} onChange={event => draft.set(event.target.value)} />
+        {draft.isDirty ? (
+          <Button variant="primary" size="lg" disabled={isSaving} onClick={save}>
             {isSaving ? "저장 중" : "저장"}
           </Button>
         ) : (
           saved && (
-            <Button variant="ghost" size="lg" disabled={isSaving} onClick={() => save("")}>
+            <Button variant="ghost" size="lg" disabled={isSaving} onClick={() => void clear()}>
               지우기
             </Button>
           )
@@ -183,22 +197,39 @@ export const SettingsPage = ({
   useFocusItem({ id: focus, param: "focus", stateOf: () => "shown", query: ALWAYS_SHOWN, elementId: rowIdOf });
   // 할 일 목록에서 들어왔으면 남은 일을 이어서 하게 끄적끄적으로 돌아간다. focus는 내려간 뒤 주소에서 빠져서 처음 값을 둔다.
   const [isFromList] = useState(focus !== undefined);
-  const [nickname, setNickname] = useState(user.nickname);
   const profile = useSaveProfileMutation();
   const busy = profile.isPending ? profile.variables.kind : undefined;
-  const [startedOnDraft, setStartedOnDraft] = useState(startedOn ?? "");
   const startedOnMutation = useUpdateStartedOnMutation();
+  const birthdayMutation = useUpdateBirthdayMutation();
+  const nickname = useDraft(user.nickname);
+  const startedOnDraft = useDraft(startedOn ?? "");
+  const myBirthday = useDraft(user.birthday ?? "");
+  const partnerBirthday = useDraft(partner?.birthday ?? "");
   const saveStartedOn = () =>
-    startedOnMutation.mutate(startedOnDraft, {
+    startedOnMutation.mutate(startedOnDraft.value, {
       onSuccess: () => toast("사귄 날을 바꿨어요"),
       onError: () => haptic("error"),
     });
+  const isDateDirty = startedOnDraft.isDirty || myBirthday.isDirty || partnerBirthday.isDirty;
+  const [askLeave, leaveDialog] = useLeaveConfirm(nickname.isDirty || isDateDirty, {
+    title: `바꾼 ${nickname.isDirty ? (isDateDirty ? "닉네임과 날짜를" : "닉네임을") : "날짜를"} 저장하지 않았어요`,
+    onSave: async () => {
+      if (nickname.isDirty) await profile.mutateAsync({ kind: "nickname", nickname: nickname.trimmed });
+      if (startedOnDraft.isDirty) await startedOnMutation.mutateAsync(startedOnDraft.value);
+      if (myBirthday.isDirty) await birthdayMutation.mutateAsync({ userId: user.id, birthday: myBirthday.value });
+      if (partner && partnerBirthday.isDirty) await birthdayMutation.mutateAsync({ userId: partner.id, birthday: partnerBirthday.value });
+      toast("저장했어요");
+    },
+    onDiscard: () => [nickname, startedOnDraft, myBirthday, partnerBirthday].forEach(draft => draft.reset()),
+  });
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
   const deleteAccount = () => {
     setIsDeleting(true);
     setDeleteError(undefined);
+    // 계정이 바뀌면 고치던 값도 쓸 데가 없어서, 끄적끄적으로 옮기는 것을 막지 않게 푼다.
+    setLeaveGuard(undefined);
     onDeleteAccount().catch(reason => {
       haptic("error");
       setDeleteError(errorText(reason));
@@ -208,6 +239,7 @@ export const SettingsPage = ({
   const fileRef = useRef<HTMLInputElement>(null);
   // 창을 열 때 한 번 본다. 이 기기의 초안을 모두 지우는 동작은 그대로 두고 미리 알리기만 한다.
   const [signOutDrafts, setSignOutDrafts] = useState<boolean>();
+  const [isRemovingPhoto, setIsRemovingPhoto] = useState(false);
 
   const save = (change: TProfileChange, done: string, onSettled?: () => void) =>
     profile.mutate(change, {
@@ -242,7 +274,7 @@ export const SettingsPage = ({
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="설정" onBack={isFromList ? goBackOr("/gifts") : goBack} />
+        <BackTitle title="설정" onBack={() => askLeave(isFromList ? goBackOr("/gifts") : goBack)} />
       </PageHeader>
       <Section title="프로필">
         <Row label="사진과 닉네임">
@@ -253,7 +285,7 @@ export const SettingsPage = ({
                 {busy === "avatar" ? "올리는 중" : user.avatarUrl ? "사진 바꾸기" : "사진 넣기"}
               </Button>
               {user.avatarUrl && (
-                <Button variant="ghost" disabled={busy !== undefined} onClick={() => save({ kind: "avatar", file: null }, "프로필 사진을 지웠어요")}>
+                <Button variant="ghost" disabled={busy !== undefined} onClick={() => setIsRemovingPhoto(true)}>
                   지우기
                 </Button>
               )}
@@ -274,18 +306,18 @@ export const SettingsPage = ({
             className="mt-3 flex gap-1.5"
             onSubmit={event => {
               event.preventDefault();
-              if (nickname.trim() && nickname !== user.nickname) save({ kind: "nickname", nickname }, "닉네임을 바꿨어요");
+              if (nickname.isDirty) save({ kind: "nickname", nickname: nickname.trimmed }, "닉네임을 바꿨어요");
             }}
           >
             <input
               enterKeyHint="done"
               aria-label="닉네임"
-              value={nickname}
+              value={nickname.value}
               maxLength={20}
-              onChange={event => setNickname(event.target.value)}
+              onChange={event => nickname.set(event.target.value)}
               className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 outline-none focus:border-ink/40"
             />
-            <Button type="submit" size="lg" disabled={busy !== undefined || !nickname.trim() || nickname === user.nickname}>
+            <Button type="submit" size="lg" disabled={busy !== undefined || !nickname.isDirty}>
               {busy === "nickname" ? "바꾸는 중" : "닉네임 바꾸기"}
             </Button>
           </form>
@@ -414,8 +446,8 @@ export const SettingsPage = ({
         {startedOn && (
           <Row label="사귄 날">
             <div className="flex items-center gap-2">
-              <DateInput value={startedOnDraft} max={today} onChange={event => setStartedOnDraft(event.target.value)} />
-              {startedOnDraft && startedOnDraft !== startedOn && (
+              <DateInput value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
+              {startedOnDraft.isDirty && (
                 <Button variant="primary" size="lg" disabled={startedOnMutation.isPending} onClick={saveStartedOn}>
                   {startedOnMutation.isPending ? "저장 중" : "저장"}
                 </Button>
@@ -428,8 +460,8 @@ export const SettingsPage = ({
         {partner && (
           <Row id={rowIdOf("birthday")} label="생일">
             <div className="space-y-2">
-              <BirthdayField label="나" user={user} today={today} />
-              <BirthdayField label={partner.nickname} user={partner} today={today} />
+              <BirthdayField label="나" user={user} today={today} draft={myBirthday} />
+              <BirthdayField label={partner.nickname} user={partner} today={today} draft={partnerBirthday} />
             </div>
             <p className="mt-2 text-[0.8rem] text-muted">등록하면 해마다 우리 캘린더에 생일이 들어가요. 상대 생일도 여기서 넣을 수 있어요.</p>
           </Row>
@@ -510,10 +542,24 @@ export const SettingsPage = ({
           confirmLabel="로그아웃"
           workingLabel="로그아웃하는 중"
           tone="neutral"
-          onConfirm={onSignOut}
+          onConfirm={() => {
+            setLeaveGuard(undefined);
+            return onSignOut();
+          }}
           onClose={() => setSignOutDrafts(undefined)}
         />
       )}
+      {isRemovingPhoto && (
+        <ConfirmDialog
+          title="프로필 사진을 지울까요?"
+          description="지운 사진은 되돌릴 수 없어요. 다시 쓰려면 새로 올려 주세요."
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={() => profile.mutateAsync({ kind: "avatar", file: null }).then(() => toast("프로필 사진을 지웠어요"))}
+          onClose={() => setIsRemovingPhoto(false)}
+        />
+      )}
+      {leaveDialog}
       {isAdmin && (
         <button
           type="button"

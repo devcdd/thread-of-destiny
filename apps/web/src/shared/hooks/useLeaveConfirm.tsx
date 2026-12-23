@@ -2,17 +2,28 @@ import { useEffect, useState } from "react";
 import { setLeaveGuard } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 
+interface IUnsaved {
+  title: string;
+  /** 저장이 끝나면 떠난다. 실패하면 reject해서 창에 이유를 보여 주고 남는다 */
+  onSave: () => Promise<void>;
+  /** 저장하지 않고 떠난다. 쌓아 둔 화면은 남아 있어서 고치던 값을 여기서 버린다 */
+  onDiscard: () => void;
+}
+
 /**
  * 쓰던 내용이 있으면 화면을 떠나기 전에 버릴지 묻는다. ask(leave)는 내용이 없으면 바로 leave를 부르고,
- * 탭이나 다른 화면으로 옮기는 것도 같은 창으로 묻는다. 돌려준 dialog를 화면에 그려야 한다
+ * 탭이나 다른 화면으로 옮기는 것도 같은 창으로 묻는다. 돌려준 dialog를 화면에 그려야 한다.
+ * unsaved를 주면 버릴지 대신 저장하고 떠날지 묻는다
  */
-export const useLeaveConfirm = (isDirty: boolean) => {
-  const [pending, setPending] = useState<() => void>();
+export const useLeaveConfirm = (isDirty: boolean, unsaved?: IUnsaved) => {
+  // 저장하는 동안 고친 칸이 하나씩 빠지면서 title이 바뀌어서, 물을 때의 것을 들고 있는다.
+  const title = unsaved?.title;
+  const [pending, setPending] = useState<{ leave: () => void; title?: string }>();
   useEffect(() => {
     if (!isDirty) return;
-    setLeaveGuard(leave => setPending(() => leave));
+    setLeaveGuard(leave => setPending({ leave, title }));
     return () => setLeaveGuard(undefined);
-  }, [isDirty]);
+  }, [isDirty, title]);
   const [confirmed, setConfirmed] = useState<() => void>();
   // 확인 창이 화면을 잠근 동안에는 창 스크롤이 0으로 읽혀서, 창이 닫혀 잠금이 풀린 뒤에 떠난다.
   useEffect(() => {
@@ -22,14 +33,33 @@ export const useLeaveConfirm = (isDirty: boolean) => {
     setLeaveGuard(undefined);
     confirmed();
   }, [confirmed, pending]);
-  const ask = (leave: () => void) => (isDirty ? setPending(() => leave) : leave());
-  const dialog = pending && (
+  const ask = (leave: () => void) => (isDirty ? setPending({ leave, title }) : leave());
+  const close = () => setPending(undefined);
+  if (!pending) return [ask, undefined] as const;
+  const leaveNow = () => setConfirmed(() => pending.leave);
+  const dialog = unsaved ? (
+    <ConfirmDialog
+      title={pending.title ?? unsaved.title}
+      description="지금 저장할까요?"
+      confirmLabel="저장하기"
+      workingLabel="저장하는 중"
+      cancelLabel="저장하지 않기"
+      tone="neutral"
+      onConfirm={() => unsaved.onSave().then(leaveNow)}
+      onCancel={() => {
+        unsaved.onDiscard();
+        leaveNow();
+        close();
+      }}
+      onClose={close}
+    />
+  ) : (
     <ConfirmDialog
       title="쓰던 내용을 버릴까요?"
       description="이 화면을 나가면 쓰던 내용이 사라져요."
       confirmLabel="버리기"
-      onConfirm={() => setConfirmed(() => pending)}
-      onClose={() => setPending(undefined)}
+      onConfirm={leaveNow}
+      onClose={close}
     />
   );
   return [ask, dialog] as const;
