@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuietNote } from "@/features/account/useQuietNote";
 import type { IDailyAnswer } from "@/features/diary/api";
 import { useAddAnswerMutation, useDeleteAnswerMutation, useUpdateAnswerMutation } from "@/features/diary/mutations";
 import { inkOf } from "@/shared/lib/colors";
@@ -39,13 +40,14 @@ export const DailyAnswersModal = ({
   const [isEditDirty, setIsEditDirty] = useState(false);
   const add = useAddAnswerMutation(day);
   const toast = useToast();
+  const withQuietNote = useQuietNote();
   const title = day === today ? "오늘의 질문" : `${formatDayLabel(day, today)} 질문`;
   const send = () => {
     if (!body.trim() || add.isPending) return;
     add.mutate(body, {
       onSuccess: () => {
         setBody("");
-        toast("답을 남겼어요");
+        toast(withQuietNote("답을 남겼어요"));
       },
       onError: () => haptic("error"),
     });

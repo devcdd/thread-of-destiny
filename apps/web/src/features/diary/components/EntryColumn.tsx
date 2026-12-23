@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
 import { getDay, type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
@@ -290,6 +291,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
   const isSending = add.isPending;
   const error = add.error?.message;
   const toast = useToast();
+  const withQuietNote = useQuietNote();
   const send = () => {
     if (!body.trim()) return;
     add.mutate(
@@ -298,7 +300,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
         onSuccess: () => {
           setBody("");
           clearBody();
-          toast("댓글을 남겼어요");
+          toast(withQuietNote("댓글을 남겼어요"));
         },
         onError: () => haptic("error"),
       },
@@ -319,7 +321,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
           onSend={recording =>
             addVoice.mutateAsync({ entryId: entry.id, blob: recording.blob, durationMs: recording.durationMs, wave: recording.wave }).then(() => {
               setIsRecording(false);
-              toast("음성 댓글을 남겼어요");
+              toast(withQuietNote("음성 댓글을 남겼어요"));
             })
           }
         />
@@ -399,6 +401,7 @@ export const EntryColumn = ({
   const [editor, setEditor] = useState<"new" | "edit">();
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
+  const withQuietNote = useQuietNote();
   const saveEntry = useSaveEntryMutation(day);
   const deleteEntry = useDeleteEntryMutation(day);
   const saveServerDraft = useSaveEntryDraftMutation(day);
@@ -466,7 +469,8 @@ export const EntryColumn = ({
     }
     // 고치기는 글을 남긴 날(한국 시간)에만 된다. 이용권으로 지난 날짜에 남긴 글도 같다.
     if (!entry) parts.push("오늘 자정까지 수정할 수 있어요");
-    toast(parts.join(". "));
+    const done = parts.join(". ");
+    toast(entry ? done : withQuietNote(done));
     setEditor(undefined);
   };
 
