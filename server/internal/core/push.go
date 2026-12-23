@@ -237,6 +237,17 @@ const senderQuiet = `exists (select 1 from users s where s.id = $2 and s.quiet_m
 const partnerDevices = `from device_tokens d join users p on p.id = d.user_id
 	where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not (p.night_quiet and $5) and not ` + senderQuiet
 
+// IsQuiet는 u가 지금 살금살금 모드인지다. 모았다가 보내는 알림은 모으는 사이에 모드를 끌 수 있어서, 보낼 때가 아니라 일을 한 때에 본다.
+// 읽지 못하면 몰래 한 일이 알려지지 않게 true를 돌려준다.
+func (a *App) IsQuiet(ctx context.Context, u User) bool {
+	var quiet bool
+	if err := a.DB.QueryRow(ctx, `select quiet_mode from users where id = $1`, u.ID).Scan(&quiet); err != nil {
+		log.Printf("quiet mode: %v", err)
+		return true
+	}
+	return quiet
+}
+
 // heldAtNight는 밤에는 조용히 받기를 켠 사람에게 지금 kind를 푸시로 보내면 안 되는지다. 일정 알림은 정한 시각에 와야 해서 밤에도 보낸다.
 func (a *App) heldAtNight(kind string) bool {
 	return kind != PushReminder && a.Now().In(KST).Hour() < nightQuietEndHour

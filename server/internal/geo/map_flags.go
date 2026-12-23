@@ -181,7 +181,7 @@ func (a *Service) HandlePlantFlag(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	if !body.Quiet {
+	if !body.Quiet && !a.IsQuiet(r.Context(), u) {
 		a.flagPushes.Add(u.ID, flagPush{from: u, id: id}, a.Now(), a.sendFlagPush)
 	}
 	return a.writePlantedFlag(w, r, id)

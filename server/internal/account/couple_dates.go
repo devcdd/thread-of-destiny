@@ -19,6 +19,8 @@ type dateEdit struct {
 	// 생일의 주인. 비어 있으면 사귄 날이다.
 	birthdayOf    string
 	before, after *core.Day
+	// 살금살금 모드로 바꿨는지
+	quiet bool
 }
 
 func (e dateEdit) key() string { return e.from.ID + ":" + e.birthdayOf }
@@ -33,7 +35,7 @@ func isSameDay(a, b *core.Day) bool {
 func (a *Service) sendDateEdits(edits []dateEdit) {
 	edit := edits[len(edits)-1]
 	edit.before = edits[0].before
-	if isSameDay(edit.before, edit.after) {
+	if edit.quiet || isSameDay(edit.before, edit.after) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

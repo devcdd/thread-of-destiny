@@ -138,8 +138,9 @@ func TestAnswerChangeIsNotifiedOnce(t *testing.T) {
 
 	setQuiet(t, a, me, true)
 	pick(me, "홍대")
+	setQuiet(t, a, me, false)
 	flushAnswerEdit(a, me, q.ID)
-	wantNotes("살금살금 모드에서도 남은 소식이 틀린 말이 되지 않는다", title+"홍대")
+	wantNotes("살금살금 모드로 바꾸면 모드를 꺼도 알리지 않고 남은 소식만 고친다", title+"홍대")
 }
 
 func TestAnswerChangeMarkIsDroppedWhenReverted(t *testing.T) {
@@ -232,8 +233,9 @@ func TestAddedOptionsAreNotifiedOnce(t *testing.T) {
 
 	setQuiet(t, a, me, true)
 	add(me, "제주")
+	setQuiet(t, a, me, false)
 	flush()
 	if got := answerNotes(t, a, partner); len(got) != 2 {
-		t.Fatalf("살금살금 모드면 알리지 않아야 한다: %q", got)
+		t.Fatalf("살금살금 모드로 더한 것은 모드를 꺼도 알리지 않아야 한다: %q", got)
 	}
 }

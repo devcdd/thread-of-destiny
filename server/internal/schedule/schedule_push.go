@@ -17,6 +17,8 @@ import (
 type scheduleEdit struct {
 	from   core.User
 	before Schedule
+	// 살금살금 모드로 고쳤는지
+	quiet bool
 }
 
 // lastEditOf는 마지막에 고친 사람이 이어서 고친 것 중 첫 번째다. 그 앞에 상대가 고친 것은 마지막 사람이 이미 보고 고친 것이라 알리지 않는다.
@@ -29,6 +31,9 @@ func lastEditOf(edits []scheduleEdit) scheduleEdit {
 }
 
 func (a *Service) sendScheduleEdit(edits []scheduleEdit) {
+	if edits[len(edits)-1].quiet {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	edit := lastEditOf(edits)

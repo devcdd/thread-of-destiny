@@ -291,6 +291,15 @@ func TestMapFlagsQuiet(t *testing.T) {
 	if a.flagPushes.Take(me.ID) == nil {
 		t.Fatal("그냥 꽂은 깃발은 상대에게 알릴 것으로 모아야 한다")
 	}
+	if _, err := a.DB.Exec(context.Background(), `update users set quiet_mode = true where id = $1`, me.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := flagRequest(t, a, me, http.MethodPost, "", `{"name":"몰래 꽂은 깃발","lat":37.7,"lng":127}`); code != http.StatusOK {
+		t.Fatalf("깃발을 꽂지 못했다: %d", code)
+	}
+	if a.flagPushes.Take(me.ID) != nil {
+		t.Fatal("살금살금 모드로 꽂은 깃발은 나중에 모드를 꺼도 알리지 않게 모으지 않는다")
+	}
 }
 
 func TestMapFlagsMax(t *testing.T) {

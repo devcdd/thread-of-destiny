@@ -101,7 +101,8 @@ func TestDateEditsLeaveInboxNote(t *testing.T) {
 
 	mustExec(t, a, `update users set quiet_mode = true where id::text = $1`, me.ID)
 	startOn(me, "2025-03-02")
-	want("살금살금 모드", partner)
+	mustExec(t, a, `update users set quiet_mode = false where id::text = $1`, me.ID)
+	want("살금살금 모드로 바꾸고 모드를 끔", partner)
 }
 
 func TestPutBirthdayOnlyInCouple(t *testing.T) {

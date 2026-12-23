@@ -664,7 +664,7 @@ func (a *Service) HandleAnswerQuestion(w http.ResponseWriter, r *http.Request) e
 				a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox)
 			}
 			if tellsChange {
-				a.edits.Add(batchKey(d.ID, u.ID), answerEdit{from: u, questionID: d.ID, before: *before}, a.Now(), a.sendAnswerEdit)
+				a.edits.Add(batchKey(d.ID, u.ID), answerEdit{from: u, questionID: d.ID, before: *before, quiet: a.IsQuiet(ctx, u)}, a.Now(), a.sendAnswerEdit)
 			}
 		}, nil
 	})
@@ -773,7 +773,9 @@ func (a *Service) HandleAddOption(w http.ResponseWriter, r *http.Request) error 
 			return nil, err
 		}
 		return func() {
-			a.added.Add(batchKey(d.ID, u.ID), addedOption{from: u, questionID: d.ID, label: labels[0]}, a.Now(), a.sendAddedOptions)
+			if !a.IsQuiet(r.Context(), u) {
+				a.added.Add(batchKey(d.ID, u.ID), addedOption{from: u, questionID: d.ID, label: labels[0]}, a.Now(), a.sendAddedOptions)
+			}
 		}, nil
 	})
 }

@@ -445,7 +445,7 @@ func (a *Service) HandleUpdateStartedOn(w http.ResponseWriter, r *http.Request) 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	edit := dateEdit{from: u, before: &before, after: &startedOn}
+	edit := dateEdit{from: u, before: &before, after: &startedOn, quiet: a.IsQuiet(ctx, u)}
 	a.dateEdits.Add(edit.key(), edit, a.Now(), a.sendDateEdits)
 	return httpx.NoContent(w)
 }
@@ -476,7 +476,7 @@ func (a *Service) HandlePutBirthday(w http.ResponseWriter, r *http.Request) erro
 		update users u set birthday = $1 from old where u.id = old.id returning old.birthday`, birthday, body.UserID, *u.CoupleID).Scan(&before); err != nil {
 		return httpx.NotFound(err, "생일을 바꿀 사람을 찾지 못했어요")
 	}
-	edit := dateEdit{from: u, birthdayOf: body.UserID, before: before, after: birthday}
+	edit := dateEdit{from: u, birthdayOf: body.UserID, before: before, after: birthday, quiet: a.IsQuiet(r.Context(), u)}
 	a.dateEdits.Add(edit.key(), edit, a.Now(), a.sendDateEdits)
 	return httpx.NoContent(w)
 }

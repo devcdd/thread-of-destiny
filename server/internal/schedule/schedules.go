@@ -388,7 +388,7 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	a.edits.Add(s.ID, scheduleEdit{from: u, before: before}, a.Now(), a.sendScheduleEdit)
+	a.edits.Add(s.ID, scheduleEdit{from: u, before: before, quiet: a.IsQuiet(ctx, u)}, a.Now(), a.sendScheduleEdit)
 	return httpx.WriteJSON(w, http.StatusOK, s)
 }
 

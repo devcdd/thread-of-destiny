@@ -21,6 +21,8 @@ type answerEdit struct {
 	from       core.User
 	questionID string
 	before     questionAnswer
+	// 살금살금 모드로 바꿨는지
+	quiet bool
 }
 
 // addedOption은 상대가 이미 답한 질문에 더한 선택지다. 먼저 답한 사람은 알리지 않으면 고를 것이 늘어난 줄 모른다.
@@ -42,7 +44,9 @@ func answerNote(from core.User, d questionDetail, body string) core.PushNote {
 func (a *Service) sendAnswerEdit(edits []answerEdit) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := a.tellAnswerEdit(ctx, edits[0]); err != nil && !errors.Is(err, errQuestionNotFound) {
+	edit := edits[0]
+	edit.quiet = edits[len(edits)-1].quiet
+	if err := a.tellAnswerEdit(ctx, edit); err != nil && !errors.Is(err, errQuestionNotFound) {
 		log.Printf("answer push: %v", err)
 	}
 }
@@ -62,6 +66,9 @@ func (a *Service) tellAnswerEdit(ctx context.Context, edit answerEdit) error {
 			return err
 		}
 		a.Changes.Bump(*edit.from.CoupleID, "", a.Now(), core.AreaDecide)
+		return nil
+	}
+	if edit.quiet {
 		return nil
 	}
 	// 남은 소식은 correctAnswerNotes가 지금 답으로 고쳐 두어서 새 소식과 겹친다. 살금살금 모드면 새 소식이 가지 않으니 그대로 둔다.

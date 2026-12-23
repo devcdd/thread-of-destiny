@@ -152,6 +152,20 @@ func TestScheduleEditsAreNotifiedOnce(t *testing.T) {
 	if got := scheduleNotes(t, a, me); len(got) != 1 || got[0] != "테스트님이 일정을 옮겼어요: 12월 27일 오후 12:00 점심 (원래 12월 26일 오후 12:00)" {
 		t.Fatalf("마지막에 고친 사람의 상대에게 알려야 한다: %v", got)
 	}
+
+	setQuiet := func(on bool) {
+		t.Helper()
+		if _, err := a.DB.Exec(context.Background(), `update users set quiet_mode = $2 where id = $1`, me.ID, on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setQuiet(true)
+	put(me, s.ID, `{"title":"깜짝 점심","startsOn":"2099-12-27","startTime":"12:00"}`)
+	setQuiet(false)
+	flush(s.ID)
+	if got := scheduleNotes(t, a, partner); len(got) != 2 {
+		t.Fatalf("살금살금 모드로 고친 것은 모으는 사이에 모드를 꺼도 알리지 않아야 한다: %v", got)
+	}
 }
 
 func TestStoppingRepeatKeepsPastOccurrences(t *testing.T) {

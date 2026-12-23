@@ -38,13 +38,7 @@ type PushedItem struct {
 
 // QueueItemPush는 u가 넣거나 체크한 것을 모으고, 조용해지면 send로 넘긴다.
 func (a *App) QueueItemPush(ctx context.Context, pending *Batcher[ItemPush], u User, push ItemPush, send func(pushes []ItemPush)) {
-	// 모으는 사이에 살금살금 모드를 끌 수 있어서, 모드를 켜고 한 일인지 여기서 먼저 본다.
-	var quiet bool
-	if err := a.DB.QueryRow(ctx, `select quiet_mode from users where id = $1`, u.ID).Scan(&quiet); err != nil {
-		log.Printf("item push: %v", err)
-		return
-	}
-	if quiet {
+	if a.IsQuiet(ctx, u) {
 		return
 	}
 	push.from = u
