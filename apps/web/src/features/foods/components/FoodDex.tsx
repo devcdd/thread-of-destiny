@@ -88,6 +88,10 @@ interface IColors {
 
 const foodElementId = (id: string) => `food-${id}`;
 
+const showFoodPlace = (food: IFoodItem) => navigate(`/settings/map?food=${food.id}`);
+
+const showBucket = (bucket: IBucketLink) => navigate(`/gifts/bucket?item=${bucket.id}`);
+
 /** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. 카드의 체크로 먹었는지를 바로 바꾼다 */
 export const FoodDex = ({
   me,
@@ -157,6 +161,11 @@ export const FoodDex = ({
   // 지난 날이 적힌 음식의 체크를 풀지 묻는 동안만 있다.
   const [unchecking, setUnchecking] = useState<IFoodItem>();
   const fail = (reason: unknown) => toast(errorText(reason), "error");
+  // 먹도감 화면은 지도 밑에 살아 있어서, 뽑기 창도 닫고 가야 앱이 팝업이 떠 있다고 보고 지도 손짓을 막지 않는다.
+  const showPlace = (food: IFoodItem) => {
+    setIsPicking(false);
+    showFoodPlace(food);
+  };
   const uncheck = async (food: IFoodItem) => {
     const days = eatenDaysOf(food);
     await daysMutation.mutateAsync({ id: food.id, change: { kind: "clear", days: days.map(each => each.day) } });
@@ -307,10 +316,9 @@ export const FoodDex = ({
         <FoodPicker
           items={numbered}
           categoryOptions={categoryOptions}
-          onOpen={food => {
-            setIsPicking(false);
-            setEditing(food);
-          }}
+          initialCategories={filterIds}
+          onOpen={setEditing}
+          onShowPlace={showPlace}
           onClose={() => setIsPicking(false)}
         />
       )}
@@ -385,6 +393,11 @@ export const FoodDex = ({
           isSuper={isSuper}
           onOpen={setEditing}
           onClose={() => setEditing(undefined)}
+          onShowPlace={showPlace}
+          onShowBucket={bucket => {
+            setIsPicking(false);
+            showBucket(bucket);
+          }}
           // 등록순이면 새 카드가 맨 아래에 붙어서, 들어간 것이 보이게 그 카드로 내려간다.
           onSaved={editing ? undefined : food => focusFood(food.id)}
         />
@@ -520,7 +533,8 @@ export const FoodEditor = ({
   isSuper,
   onOpen,
   onClose,
-  onShowPlace = food => navigate(`/settings/map?food=${food.id}`),
+  onShowPlace = showFoodPlace,
+  onShowBucket = showBucket,
   onSaved,
 }: {
   item: IFoodItem | null;
@@ -533,6 +547,7 @@ export const FoodEditor = ({
   onOpen: (food: INumberedFood) => void;
   onClose: () => void;
   onShowPlace?: (food: IFoodItem) => void;
+  onShowBucket?: (bucket: IBucketLink) => void;
   /** 음식과 사진까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (food: IFoodItem) => void;
 }) => {
@@ -684,7 +699,7 @@ export const FoodEditor = ({
             name={linkedBucket.title}
             onOpen={() => {
               onClose();
-              navigate(`/gifts/bucket?item=${linkedBucket.id}`);
+              onShowBucket(linkedBucket);
             }}
           />
         )}

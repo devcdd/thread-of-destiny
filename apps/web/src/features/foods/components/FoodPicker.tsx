@@ -8,6 +8,8 @@ import { FoodCategorySelect } from "./FoodCategorySelect";
 const CARD = 88;
 const GAP = 8;
 const SPIN_MS = 4800;
+// 후보가 하나면 무엇이 나올지 뻔해서 짧게 돌린다.
+const SHORT_SPIN_MS = 900;
 // 카드가 이보다 빠르게 지나가면 흐리게 그려서 빠르게 흘러가는 느낌을 낸다(px/ms).
 const BLUR_FROM = 1.2;
 
@@ -38,20 +40,28 @@ const newReel = (items: INumberedFood[], first?: INumberedFood) => {
   return winner ? buildReel(items, winner, first) : [];
 };
 
-/** 먹도감에서 무엇을 먹을지 카드 띠를 흘려서 하나 뽑는다. 기본은 아직 안 먹은 음식 중에서 뽑는다 */
+/**
+ * 먹도감에서 무엇을 먹을지 카드 띠를 흘려서 하나 뽑는다. 기본은 아직 안 먹은 음식 중에서 뽑는다.
+ * 뽑은 음식의 창은 이 창 위에 띄워서, 닫고 돌아와도 뽑은 결과가 남는다
+ */
 export const FoodPicker = ({
   items,
   categoryOptions,
+  initialCategories,
   onOpen,
+  onShowPlace,
   onClose,
 }: {
   items: INumberedFood[];
   categoryOptions: IFoodCategoryOption[];
+  /** 목록에서 켜 둔 카테고리. 그대로 이어받아 연다 */
+  initialCategories: TFoodCategory[];
   onOpen: (food: INumberedFood) => void;
+  onShowPlace: (food: INumberedFood) => void;
   onClose: () => void;
 }) => {
   const [includeEaten, setIncludeEaten] = useState(false);
-  const [categories, setCategories] = useState<TFoodCategory[]>([]);
+  const [categories, setCategories] = useState(initialCategories);
   const pool = includeEaten ? items : items.filter(item => item.eatenOn === null);
   const candidates = filterFoodsByCategories(pool, categories);
   const [reel, setReel] = useState(() => newReel(candidates));
@@ -60,7 +70,10 @@ export const FoodPicker = ({
   const [moving, setMoving] = useState(false);
   // 뽑기를 누른 뒤 띠가 출발하기 전 한 프레임 동안도 다시 누르지 못하게 target까지 본다.
   const isBusy = moving || target !== undefined;
-  const [result, setResult] = useState<INumberedFood>();
+  const [picked, setPicked] = useState<INumberedFood>();
+  // 뽑은 음식을 위에 띄운 창에서 지웠으면 결과도 지운다.
+  const result = picked && items.find(item => item.id === picked.id);
+  const spinMs = candidates.length === 1 ? SHORT_SPIN_MS : SPIN_MS;
   // 결과가 나올 때마다 늘려서 꽃가루와 문구 효과를 처음부터 다시 튼다.
   const [burst, setBurst] = useState(0);
   const confetti = useMemo(() => (burst > 0 ? makeConfetti() : []), [burst]);
@@ -116,7 +129,7 @@ export const FoodPicker = ({
     setIncludeEaten(nextIncludeEaten);
     setCategories(nextCategories);
     setReel(newReel(filterFoodsByCategories(nextIncludeEaten ? items : items.filter(item => item.eatenOn === null), nextCategories)));
-    setResult(undefined);
+    setPicked(undefined);
     setX(undefined);
   };
 
@@ -127,7 +140,7 @@ export const FoodPicker = ({
     if (!winner || !viewport) return;
     // 지금 가운데 있는 카드에서 출발해서, 띠를 새로 깔아도 화면이 튀지 않는다.
     setReel(buildReel(candidates, winner, result ?? reel[REEL_START_INDEX]));
-    setResult(undefined);
+    setPicked(undefined);
     setX(startOffset());
     setTarget(reelOffset(REEL_WINNER_INDEX, viewport.clientWidth, CARD, GAP, Math.random() - 0.5));
     haptic("light");
@@ -137,7 +150,7 @@ export const FoodPicker = ({
   const finish = (event: TransitionEvent<HTMLDivElement>) => {
     if (!moving || event.target !== event.currentTarget || event.propertyName !== "transform") return;
     setMoving(false);
-    setResult(reel[REEL_WINNER_INDEX]);
+    setPicked(reel[REEL_WINNER_INDEX]);
     setBurst(count => count + 1);
     haptic("heavy");
     window.setTimeout(() => haptic("success"), 120);
@@ -186,7 +199,7 @@ export const FoodPicker = ({
                 className="relative flex w-max gap-2"
                 style={{
                   transform: `translateX(${x ?? 0}px)`,
-                  transition: moving ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.8, 0.18, 1)` : "none",
+                  transition: moving ? `transform ${spinMs}ms cubic-bezier(0.12, 0.8, 0.18, 1)` : "none",
                   visibility: x === undefined ? "hidden" : undefined,
                 }}
                 onTransitionEnd={finish}
@@ -206,7 +219,7 @@ export const FoodPicker = ({
               {result ? (
                 <span key={burst} className="inline-block animate-[pick-text_550ms_cubic-bezier(0.2,0.9,0.3,1.3)_both]">
                   <span className="text-[1.3rem] text-thread select-text">{result.name}</span>
-                  {result.eatenOn === null ? " 먹으러 가요!" : " 또 먹어요!"}
+                  {picked?.eatenOn === null ? " 먹으러 가요!" : " 또 먹어요!"}
                 </span>
               ) : moving ? (
                 "두구두구…"
@@ -224,6 +237,12 @@ export const FoodPicker = ({
                 {result ? "다시 뽑기" : "뽑기"}
               </Button>
             </div>
+            {result?.place && !result.mapHidden && (
+              <Button className="-mt-2 w-full min-w-0" onClick={() => onShowPlace(result)}>
+                <span className="truncate">{result.place.label}</span>
+                <span className="shrink-0 text-muted">지도에서 보기</span>
+              </Button>
+            )}
             {/* 팝업 안쪽은 스크롤되는 칸이라, 꽃가루가 밖으로 나가 스크롤이 생기지 않게 이 칸 안에서 자른다. */}
             <div key={burst} aria-hidden className="pointer-events-none absolute -inset-x-5 -top-4 bottom-0 overflow-hidden">
               {confetti.map((piece, index) => (
