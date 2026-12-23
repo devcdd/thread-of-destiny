@@ -16,10 +16,11 @@ export const IconTab = ({ label, text = label, isOn, isCompact = false, onClick,
       "flex min-w-0 flex-1 flex-col items-center rounded-xl pt-1 pb-0.5 active:scale-95",
       // 모드 탭은 패널을 내리면 아이콘만 남아 낮아진다.
       TAP_AREA_Y,
-      isOn ? "bg-card font-bold shadow-sm" : "text-muted opacity-70",
+      isOn ? "bg-card font-bold shadow-sm" : "text-muted",
     )}
   >
-    {children}
+    {/* 버튼째 흐리게 하면 작은 이름이 잘 안 읽혀서 그림만 흐리게 한다. */}
+    <span className={cx("flex", !isOn && "opacity-70")}>{children}</span>
     <span aria-hidden className={cx("grid transition-[grid-template-rows,opacity] duration-200", isCompact ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]")}>
       <span className="overflow-hidden text-[0.72rem] leading-4 whitespace-nowrap">{text}</span>
     </span>
