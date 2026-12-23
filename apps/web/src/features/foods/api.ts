@@ -3,6 +3,14 @@ import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
 import type { IBucketLink } from "@/features/bucket/api";
 
+/** 같이 먹은 날 하나. by와 at은 이 날을 적은 사람과 때고, 누가 적었는지 남기기 전의 날은 둘 다 null이다 */
+export interface IEatenDay {
+  /** YYYY-MM-DD */
+  day: string;
+  by: string | null;
+  at: string | null;
+}
+
 /** 먹도감의 음식 하나. 두 사람이 같이 추가하고 고친다 */
 export interface IFoodItem {
   id: string;
@@ -13,8 +21,10 @@ export interface IFoodItem {
   createdAt: string;
   /** 마지막으로 고친 때. 체크와 사진도 올린다. 예전 서버는 보내지 않는다 */
   updatedAt?: string;
-  /** 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null */
+  /** 가장 최근에 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null */
   eatenOn: string | null;
+  /** 같이 먹은 날 모두. 최근 것부터 오고 맨 앞이 eatenOn이다. 예전 서버는 보내지 않는다 */
+  eatenDays?: IEatenDay[];
   photo: IPhoto | null;
   categories: TFoodCategory[];
   /** 먹었거나 먹으러 갈 곳. 안 골랐으면 null */

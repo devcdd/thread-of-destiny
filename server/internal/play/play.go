@@ -38,14 +38,17 @@ type PlayItem struct {
 	Memo     string `json:"memo"`
 	// 같이 본 날(YYYY-MM-DD)
 	// 아직 안 봤으면 null이다.
-	SeenOn    *string   `json:"seenOn"`
-	CreatedAt time.Time `json:"createdAt"`
+	SeenOn *string `json:"seenOn"`
+	// 본 날을 누가 언제 적었는지. 이것을 남기기 전에 적은 날은 둘 다 null이다.
+	SeenBy    *string    `json:"seenBy"`
+	SeenAt    *time.Time `json:"seenAt"`
+	CreatedAt time.Time  `json:"createdAt"`
 	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
 	UpdatedAt time.Time    `json:"updatedAt"`
 	Poster    *media.Photo `json:"poster"`
 }
 
-const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
+const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.seen_by::text, p.seen_checked_at, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
 
 // scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
 func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
@@ -54,7 +57,7 @@ func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 		photoID       *string
 		width, height *int
 	)
-	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
+	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.SeenBy, &p.SeenAt, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return p, err
 	}
@@ -150,6 +153,16 @@ func playCreatedTitle(nickname, category string, seen bool) string {
 	return fmt.Sprintf("%s님이 놀도감에 볼 %s 추가했어요", nickname, categoryObjects[category])
 }
 
+func playSeenNote(u core.User, item PlayItem) core.PushNote {
+	return core.PushNote{
+		Kind:   core.PushPlay,
+		Title:  fmt.Sprintf("%s님이 놀도감에 본 %s 체크했어요", u.Nickname, categoryObjects[item.Category]),
+		Body:   core.Clip(item.Title),
+		Path:   playPath(item.ID),
+		Thread: "play",
+	}
+}
+
 // GET /api/plays — 남긴 순서대로 준다. 화면이 이 순서로 도감 번호를 매긴다.
 func (a *Service) HandleListPlays(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.DB.Query(r.Context(), `select `+playCols+` from play_items p where p.couple_id = $1 order by p.created_at, p.id`, core.CurrentUser(r).CoupleID)
@@ -170,8 +183,8 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `insert into play_items as p (couple_id, author_id, title, category, memo, seen_on)
-		values ($1, $2, $3, $4, $5, $6) returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `insert into play_items as p (couple_id, author_id, title, category, memo, seen_on, seen_by, seen_checked_at)
+		values ($1, $2, $3, $4, $5, $6, case when $6::date is not null then $2::uuid end, case when $6::date is not null then now() end) returning `+playCols, u.CoupleID, u.ID, in.title, in.category, in.memo, in.seenOn))
 	if err != nil {
 		return err
 	}
@@ -185,31 +198,49 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
-// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다. 창을 연 뒤에 누가 고쳤거나 체크나 포스터를 바꿨으면 덮어쓰지 않고 409로 답한다.
+// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다. 안 본 것에 본 날을 처음 적을 때만 상대에게 알린다. 창을 연 뒤에 누가 고쳤거나 체크나 포스터를 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readPlayInput(r)
 	if err != nil {
 		return err
 	}
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, updated_at = now()
-		where p.id::text = $1 and p.couple_id = $2 and ($7::timestamptz is null or p.updated_at = $7) returning `+playCols,
-		r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt))
+	var newlySeen bool
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now()
+		from (select id, seen_on, updated_at from play_items where id::text = $1 and couple_id = $2 for update) old
+		where p.id = old.id and ($7::timestamptz is null or old.updated_at = $7)
+		returning `+playCols+`, old.seen_on is null and p.seen_on is not null`,
+		r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID), &newlySeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 이 기록이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
 	if err != nil {
 		return err
 	}
+	if newlySeen {
+		a.NotifyPartner(u, playSeenNote(u, item))
+	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
+// seenMark는 play_items를 고칠 때 본 날을 적은 사람과 때를 맞추는 질의 조각이다. old는 고치기 전의 줄이다.
+// 안 본 것을 본 것으로 바꿀 때만 새로 적고, 본 날을 고치기만 하면 처음 체크한 사람을 그대로 둔다.
+func seenMark(seenOn, by, at string) string {
+	return `seen_by = case when ` + seenOn + ` is null then null when old.seen_on is null then ` + by + ` else p.seen_by end,
+		seen_checked_at = case when ` + seenOn + ` is null then null when old.seen_on is null then ` + at + ` else p.seen_checked_at end`
+}
+
 // PUT /api/plays/{id}/seen — 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 오늘을 넣고, 안 봤다고 하면 본 날을 비운다.
+// 볼 것을 봤다고 바꾸면 상대에게 알린다. 체크를 푼 것을 되돌릴 때는 restore에 풀기 전 체크한 사람과 때를 보내고, 그때는 알리지 않는다.
 // 체크를 풀 때는 화면에 보이던 본 날을 seenOn에 같이 보낸다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409로 답한다. 예전 화면은 보내지 않는다.
 func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Seen   bool    `json:"seen"`
-		SeenOn *string `json:"seenOn"`
+		Seen    bool    `json:"seen"`
+		SeenOn  *string `json:"seenOn"`
+		Restore *struct {
+			By *string    `json:"by"`
+			At *time.Time `json:"at"`
+		} `json:"restore"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -219,16 +250,28 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
-	// 날을 고르지 않고 켜면 이미 본 날은 그대로 두고, 없을 때만 오늘을 넣는다.
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce($4, p.seen_on, $5) end, updated_at = now()
-		where p.id::text = $1 and p.couple_id = $2 and ($3 or $4::date is null or p.seen_on is null or p.seen_on = $4) returning `+playCols,
-		r.PathValue("id"), u.CoupleID, body.Seen, seenOn, today))
+	now := a.Now()
+	by, at := &u.ID, &now
+	if body.Restore != nil {
+		by, at = body.Restore.By, body.Restore.At
+	}
+	var newlySeen bool
+	// 날을 고르지 않고 켜면 이미 본 날은 그대로 두고, 없을 때만 오늘을 넣는다. 이 커플이 아닌 사람은 체크한 사람으로 적지 않는다.
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = old.next, `+
+		seenMark("old.next", "(select id from users where id::text = $6 and couple_id = $2)", "case when $7::timestamptz is not null then least($7, now()) end")+`, updated_at = now()
+		from (select id, seen_on, case when $3 then coalesce($4::date, seen_on, $5::date) end as next from play_items where id::text = $1 and couple_id = $2 for update) old
+		where p.id = old.id and ($3 or $4::date is null or old.seen_on is null or old.seen_on = $4)
+		returning `+playCols+`, old.seen_on is null and p.seen_on is not null`,
+		r.PathValue("id"), u.CoupleID, body.Seen, seenOn, today, by, at), &newlySeen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 본 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
 	}
 	if err != nil {
 		return err
+	}
+	if newlySeen && body.Restore == nil {
+		a.NotifyPartner(u, playSeenNote(u, item))
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

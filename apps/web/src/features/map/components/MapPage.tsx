@@ -2218,7 +2218,7 @@ export const MapPage = ({
           item={editingFood ?? null}
           initialPlace={foodDraft.place}
           items={numberedFoods}
-          today={me.today}
+          me={me}
           isSuper={hasPremiumLevel(me.user, "super")}
           onOpen={food => setFoodDraft(current => ({ id: food.id, ...(current?.place && { place: current.place }) }))}
           onClose={() => setFoodDraft(undefined)}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
 import {
   bucketToCheckWith,
+  checkedLabel,
   cleanFoodName,
   countFoodCategories,
   countFoods,
@@ -98,6 +99,20 @@ describe("formatCardDay", () => {
     const shown = (day: string) => formatCardDay(day, "2027-01-01").replace("\u200b", "");
     expect(shown("2026-12-23")).toBe("26.12.23");
     expect(shown("2009-04-03")).toBe("09.4.3");
+  });
+});
+
+describe("checkedLabel", () => {
+  const me = { user: { id: "me" }, partner: { nickname: "서연" }, today: "2026-12-23" };
+
+  it("누가 언제 적었는지 한국 시간으로 말한다", () => {
+    expect(checkedLabel({ by: "me", at: "2026-12-22T15:30:00Z" }, me)).toBe("내가 12월 23일에 체크");
+    expect(checkedLabel({ by: "partner", at: "2025-12-22T03:00:00Z" }, me)).toBe("서연이 25년 12월 22일에 체크");
+  });
+
+  it("누가 적었는지 남기기 전의 날에는 붙이지 않는다", () => {
+    expect(checkedLabel({ by: null, at: null }, me)).toBeUndefined();
+    expect(checkedLabel(undefined, me)).toBeUndefined();
   });
 });
 

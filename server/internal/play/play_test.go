@@ -205,6 +205,60 @@ func TestPlaySeenToggle(t *testing.T) {
 	}
 }
 
+func TestPlaySeenMarkAndNote(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	notes := func(to core.User) []string {
+		t.Helper()
+		a.Notifying.Wait()
+		var titles []string
+		if err := a.DB.QueryRow(context.Background(), `select coalesce(array_agg(title order by created_at, id), '{}') from inbox_items where user_id = $1 and title like '%체크했어요'`, to.ID).Scan(&titles); err != nil {
+			t.Fatal(err)
+		}
+		return titles
+	}
+	wish := decode[PlayItem](t, call(t, a.HandleCreatePlay, me, http.MethodPost, "/", "", strings.NewReader(`{"title":"레미제라블","category":"show","memo":"","seenOn":null}`)))
+	if wish.SeenBy != nil || wish.SeenAt != nil {
+		t.Fatalf("안 본 것에는 체크한 사람이 없어야 합니다: %+v", wish)
+	}
+	set := func(u core.User, body string) PlayItem {
+		t.Helper()
+		return decode[PlayItem](t, call(t, a.HandleSetPlaySeen, u, http.MethodPut, "/", wish.ID, strings.NewReader(body)))
+	}
+
+	checked := set(partner, `{"seen":true,"seenOn":"2026-01-02"}`)
+	if checked.SeenBy == nil || *checked.SeenBy != partner.ID || checked.SeenAt == nil {
+		t.Fatalf("체크한 사람과 때가 남아야 합니다: %+v", checked)
+	}
+	if got, want := notes(me), []string{partner.Nickname + "님이 놀도감에 본 공연을 체크했어요"}; !slices.Equal(got, want) {
+		t.Fatalf("봤다고 체크하면 상대에게 한 번 알려야 합니다: %v", got)
+	}
+	moved := decode[PlayItem](t, call(t, a.HandleUpdatePlay, me, http.MethodPut, "/", wish.ID, strings.NewReader(`{"title":"레미제라블","category":"show","memo":"","seenOn":"2026-01-03"}`)))
+	if *moved.SeenOn != "2026-01-03" || *moved.SeenBy != partner.ID || len(notes(partner)) != 0 {
+		t.Fatalf("본 날을 고치기만 하면 처음 체크한 사람을 그대로 두고 알리지 않아야 합니다: %+v", moved)
+	}
+
+	if undone := set(me, `{"seen":false,"seenOn":"2026-01-03"}`); undone.SeenBy != nil || undone.SeenAt != nil {
+		t.Fatalf("체크를 풀면 체크한 사람도 비워야 합니다: %+v", undone)
+	}
+	mark, _ := json.Marshal(map[string]any{"by": checked.SeenBy, "at": checked.SeenAt})
+	restored := set(me, `{"seen":true,"seenOn":"2026-01-03","restore":`+string(mark)+`}`)
+	if *restored.SeenBy != partner.ID || !restored.SeenAt.Equal(*checked.SeenAt) || len(notes(partner)) != 0 {
+		t.Fatalf("되돌리면 체크한 사람과 때까지 돌아오고 알리지 않아야 합니다: %+v", restored)
+	}
+	set(me, `{"seen":false}`)
+	if other := set(me, `{"seen":true,"seenOn":"2026-01-03","restore":{"by":"`+stranger.ID+`","at":null}}`); other.SeenBy != nil || other.SeenAt != nil {
+		t.Fatalf("이 커플이 아닌 사람은 체크한 사람으로 적지 않아야 합니다: %+v", other)
+	}
+
+	set(me, `{"seen":false}`)
+	call(t, a.HandleUpdatePlay, me, http.MethodPut, "/", wish.ID, strings.NewReader(`{"title":"레미제라블","category":"show","memo":"","seenOn":"2026-01-03"}`))
+	if got := notes(partner); len(got) != 1 {
+		t.Fatalf("수정 창에서 본 날을 처음 적어도 알려야 합니다: %v", got)
+	}
+}
+
 func TestPlayUpdateConflict(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

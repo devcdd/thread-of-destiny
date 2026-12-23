@@ -858,6 +858,10 @@ alter table food_items add column if not exists updated_at timestamptz not null 
 alter table play_items add column if not exists updated_at timestamptz not null default now();
 alter table bucket_items add column if not exists updated_at timestamptz not null default now();
 
+-- 놀도감의 본 날을 누가 언제 적었는지. 이 칸이 생기기 전에 적은 날은 둘 다 null이다.
+alter table play_items add column if not exists seen_by uuid references users(id) on delete set null;
+alter table play_items add column if not exists seen_checked_at timestamptz;
+
 -- 음식을 같이 먹은 날을 하루에 하나씩 쌓는다. checked_by와 checked_at은 그 날을 누가 언제 적었는지다.
 -- food_items.eaten_on은 이 가운데 가장 최근 날로 늘 맞춰 둔다. 위젯과 지도는 그 칸만 읽는다.
 create table if not exists food_eaten_days (

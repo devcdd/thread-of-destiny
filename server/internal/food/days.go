@@ -20,8 +20,7 @@ const (
 	eatenDaysHidden = "여러 번 먹은 음식이에요. 화면을 새로 고친 뒤 다시 해 주세요"
 )
 
-// EatenDay는 같이 먹은 날 하나다. By와 At은 그 날을 누가 언제 적었는지다.
-// 먹은 날을 쌓기 전에 적은 날은 둘 다 null이고, 적은 사람이 탈퇴하면 By만 null이다.
+// EatenDay는 같이 먹은 날 하나다. By와 At은 그 날을 누가 언제 적었는지고, 먹은 날을 쌓기 전에 적은 날은 둘 다 null이다.
 type EatenDay struct {
 	Day string     `json:"day"`
 	By  *string    `json:"by"`

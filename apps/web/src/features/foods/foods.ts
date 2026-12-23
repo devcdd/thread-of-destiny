@@ -1,4 +1,7 @@
 import type { IBucketLink } from "@/features/bucket/api";
+import type { IUser } from "@/shared/api/types";
+import { koreanDayOf } from "@/shared/lib/dates";
+import { josa } from "@/shared/lib/josa";
 import type { IFoodCategory, IFoodItem, TFoodCategory } from "./api";
 
 /** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
@@ -110,6 +113,16 @@ const WRAP_POINT = "\u200b";
 export const formatCardDay = (day: string, today: string) => {
   const [year = "", month = "", date = ""] = day.split("-");
   return year === today.slice(0, 4) ? formatEatenDay(day, today) : `${year.slice(2)}.${WRAP_POINT}${Number(month)}.${Number(date)}`;
+};
+
+/** 먹은 날이나 본 날을 누가 언제 적었는지. "서연이 12월 23일에 체크"처럼 읽힌다. 누가 적었는지 모르면 undefined다 */
+export const checkedLabel = (
+  mark: { by?: string | null; at?: string | null } | undefined,
+  me: { user: Pick<IUser, "id">; partner: Pick<IUser, "nickname"> | null; today: string },
+) => {
+  if (!mark?.by || !mark.at) return undefined;
+  const who = mark.by === me.user.id ? "내가" : josa(me.partner?.nickname ?? "상대", "이", "가");
+  return `${who} ${formatEatenDay(koreanDayOf(mark.at), me.today)}에 체크`;
 };
 
 /** 서버의 cleanFoodName처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */

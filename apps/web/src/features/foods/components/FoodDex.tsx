@@ -4,6 +4,7 @@ import { type IBucketLink } from "@/features/bucket/api";
 import { type IMe, type IPlace } from "@/shared/api/types";
 import {
   bucketToCheckWith,
+  checkedLabel,
   cleanFoodName,
   countFoodCategories,
   countFoods,
@@ -344,7 +345,7 @@ export const FoodDex = ({
           key={editing?.id ?? "new"}
           item={editing}
           items={numbered ?? []}
-          today={me.today}
+          me={me}
           isSuper={isSuper}
           onOpen={setEditing}
           onClose={() => setEditing(undefined)}
@@ -523,7 +524,7 @@ export const FoodEditor = ({
   item,
   initialPlace,
   items,
-  today,
+  me,
   isSuper,
   onOpen,
   onClose,
@@ -534,7 +535,7 @@ export const FoodEditor = ({
   /** 채워 둘 장소. 지도에서 장소를 먼저 고르고 추가할 때 쓰고, 그 자리에서 기존 음식을 열었으면 원래 장소 대신 이 장소를 채운다 */
   initialPlace?: IPlace;
   items: INumberedFood[];
-  today: string;
+  me: IMe;
   /** 지금 쓰는 사람이 슈퍼 프리미엄인지. 슈퍼 프리미엄만 카테고리를 직접 추가한다 */
   isSuper: boolean;
   onOpen: (food: INumberedFood) => void;
@@ -543,6 +544,7 @@ export const FoodEditor = ({
   /** 음식과 사진까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (food: IFoodItem) => void;
 }) => {
+  const { today } = me;
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [initial] = useState(() => ({
@@ -815,7 +817,7 @@ export const FoodEditor = ({
         </div>
         <FormCard>
           {isEaten && (
-            <FormRow label="같이 먹은 날">
+            <FormRow label="같이 먹은 날" note={checkedLabel(item?.eatenDays?.[0], me)}>
               <DateInput isPill value={eatenOn} max={today} aria-label="같이 먹은 날" onChange={event => setEatenOn(event.target.value)} />
             </FormRow>
           )}

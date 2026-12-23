@@ -14,12 +14,13 @@ export const FormCard = ({ children }: { children: ReactNode }) => (
   <div className="divide-y divide-line rounded-xl border border-line bg-card text-[0.95rem]">{children}</div>
 );
 
-/** 글자를 키워 한 줄에 다 안 들어가면 값이 다음 줄로 내려간다. hint는 이름 위에 작게 쓴다 */
-export const FormRow = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
+/** 글자를 키워 한 줄에 다 안 들어가면 값이 다음 줄로 내려간다. hint는 이름 위에, note는 이름 아래에 작게 쓴다 */
+export const FormRow = ({ label, hint, note, children }: { label: string; hint?: string; note?: string; children: ReactNode }) => (
   <div className="flex min-h-12 flex-wrap content-center items-center justify-end gap-x-1.5 px-4">
     <span className="mr-auto py-1 pr-1.5 leading-tight">
       {hint && <span className="block text-[0.75rem] text-muted">{hint}</span>}
       {label}
+      {note && <span className="block text-[0.8rem] leading-normal break-keep text-muted">{note}</span>}
     </span>
     {children}
   </div>

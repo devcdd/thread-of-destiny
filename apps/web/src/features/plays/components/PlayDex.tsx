@@ -18,7 +18,7 @@ import {
   type INumberedPlay,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
-import { formatCardDay, formatEatenDay, formatFoodNo } from "@/features/foods/foods";
+import { checkedLabel, formatCardDay, formatEatenDay, formatFoodNo } from "@/features/foods/foods";
 import {
   useDeletePlayMutation,
   useDeletePlayPosterMutation,
@@ -126,15 +126,15 @@ export const PlayDex = ({
     setSeenFilter([]);
   };
   const fail = (reason: unknown) => toast(errorText(reason), "error");
-  const check = (play: IPlayItem, seenOn: string) => {
+  const check = (play: IPlayItem, seenOn: string, restore?: { by: string | null; at: string | null }) => {
     hold(play);
-    return seenMutation.mutateAsync({ id: play.id, seenOn });
+    return seenMutation.mutateAsync({ id: play.id, seenOn, restore });
   };
   const uncheck = async (play: IPlayItem, seenOn: string) => {
     hold(play);
     await seenMutation.mutateAsync({ id: play.id, seenOn: null, shownOn: seenOn });
     toast("볼 것으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => {
-      check(play, seenOn)
+      check(play, seenOn, { by: play.seenBy ?? null, at: play.seenAt ?? null })
         .then(() => toast("되돌렸어요"))
         .catch(fail);
     });
@@ -286,7 +286,7 @@ export const PlayDex = ({
         <PlayEditor
           key={editing?.id ?? "new"}
           item={editing}
-          today={me.today}
+          me={me}
           canSearchMovies={hasPremiumLevel(me.user, "super")}
           onClose={() => setEditing(undefined)}
           onSaved={editing ? undefined : play => focusPlay(play.id)}
@@ -454,18 +454,19 @@ const SeenOnPrompt = ({ play, today, onClose, onPick }: { play: IPlayItem; today
 /** item이 null이면 새로 추가하고, 있으면 고치거나 지운다. 포스터는 저장을 눌러야 올라가거나 빠진다. 슈퍼 프리미엄은 영화와 시리즈를 TMDB에서 찾는다 */
 const PlayEditor = ({
   item,
-  today,
+  me,
   canSearchMovies,
   onClose,
   onSaved,
 }: {
   item: IPlayItem | null;
-  today: string;
+  me: IMe;
   canSearchMovies: boolean;
   onClose: () => void;
   /** 기록과 포스터까지 다 저장한 뒤 창을 닫기 바로 전에 부른다 */
   onSaved?: (play: IPlayItem) => void;
 }) => {
+  const { today } = me;
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [initial] = useState(() => ({
@@ -513,6 +514,7 @@ const PlayEditor = ({
   const keptPoster = isPosterRemoved ? null : (item?.poster ?? null);
   const posterUrl = picked?.url ?? tmdbPoster?.url ?? keptPoster?.url;
   const isSeen = status === "seen";
+  const checkedBy = item?.seenOn ? checkedLabel({ by: item.seenBy, at: item.seenAt }, me) : undefined;
   const canSave = cleanPlayTitle(title) !== "" && (!isSeen || seenOn !== "") && !isBusy && !isConverting;
   const isDirty =
     category !== initial.category ||
@@ -624,6 +626,7 @@ const PlayEditor = ({
             <label className="flex flex-col gap-1.5">
               <span className="text-[0.9rem] font-bold">같이 본 날</span>
               <DateInput value={seenOn} max={today} onChange={event => setSeenOn(event.target.value)} />
+              {checkedBy && <span className="text-[0.8rem] break-keep text-muted">{checkedBy}</span>}
             </label>
           )}
         </div>
