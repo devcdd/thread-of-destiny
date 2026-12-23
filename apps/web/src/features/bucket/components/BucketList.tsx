@@ -23,6 +23,7 @@ import { useMe } from "@/features/account/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
+import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -49,7 +50,7 @@ interface IChecked {
 
 const bucketElementId = (id: string) => `bucket-${id}`;
 
-/** 두 사람이 같이 하고 싶은 것을 모아 두고, 이룬 것은 아래로 내린다. 카테고리 칩으로 거른다 */
+/** 두 사람이 같이 하고 싶은 것을 모아 두고, 이룬 것은 아래로 내린다. 카테고리 태그로 거른다 */
 export const BucketList = ({
   partnerName,
   colors,
@@ -123,8 +124,10 @@ export const BucketList = ({
     },
     elementId: bucketElementId,
   });
-  const open = shown?.filter(item => !item.doneAt) ?? [];
-  const done = shown?.filter(item => item.doneAt) ?? [];
+  const groups = [
+    { label: "같이 할 것", items: shown?.filter(item => !item.doneAt) ?? [] },
+    { label: "이룬 것", items: shown?.filter(item => item.doneAt) ?? [] },
+  ].filter(group => group.items.length > 0);
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -153,13 +156,17 @@ export const BucketList = ({
           {items?.length === 0 ? `${josa(partnerName, "과", "와")} 같이 하고 싶은 걸 하나씩 모아 봐요.` : "고른 카테고리에는 아직 없어요."}
         </p>
       )}
-      {open.length > 0 && <BucketGroup items={open} people={people} today={today} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} onViewPhoto={setViewingPhotoId} />}
-      {done.length > 0 && (
-        <section className="mt-5">
-          <h2 className="mb-1.5 px-1 text-[0.85rem] font-bold text-muted">이룬 것 {done.length}</h2>
-          <BucketGroup items={done} people={people} today={today} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} onViewPhoto={setViewingPhotoId} />
+      {groups.map((group, index) => (
+        <section key={group.label} className={index === 0 ? "mt-3" : "mt-5"}>
+          <div className="mb-1.5 flex items-center justify-between gap-3 px-1">
+            <h2 className="text-[0.85rem] font-bold text-muted">
+              {group.label} {group.items.length}
+            </h2>
+            {index === 0 && <AuthorLegend colors={colors} partnerName={partnerName} />}
+          </div>
+          <BucketGroup items={group.items} people={people} today={today} isToggling={isToggling} onToggle={toggleDone} onEdit={setEditing} onViewPhoto={setViewingPhotoId} />
         </section>
-      )}
+      ))}
       {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} onSaved={editing ? undefined : item => focusBucket(item.id)} />}
       {unchecking && (
         <ConfirmDialog
