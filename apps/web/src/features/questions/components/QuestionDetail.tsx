@@ -438,7 +438,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
             variant="ghost"
             disabled={isBusy}
             onClick={() =>
-              void act(pinMutation, { id: q.id, pinned: !q.pinnedAt }, q.pinnedAt ? "고정을 풀었어요" : "목록 맨 위에 고정했어요").catch(() => undefined)
+              void act(pinMutation, { id: q.id, pinned: !q.pinnedAt }, q.pinnedAt ? "두 사람 목록에서 고정을 풀었어요" : "두 사람 목록 맨 위에 고정했어요").catch(() => undefined)
             }
           >
             {q.pinnedAt ? "고정 풀기" : "고정"}
