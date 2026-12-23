@@ -55,7 +55,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { DexSummary } from "@/shared/ui/DexSummary";
-import { inkOf, onColorOf } from "@/shared/lib/colors";
+import { onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 import { readFilterTags } from "@/shared/lib/filterTags";
 import { isChangedSince } from "@/shared/lib/updatedAt";
@@ -394,9 +394,7 @@ const PlayCard = ({
           </button>
         ) : (
           <span className={PICTURE} style={{ background: `${category.color}26` }}>
-            <span aria-hidden className="px-2 text-center text-[0.85rem] leading-snug font-bold break-keep" style={{ color: inkOf(category.color) }}>
-              {play.title}
-            </span>
+            <PlayCategoryIcon category={play.category} className={cx("size-10", isSeen ? "opacity-80" : "opacity-40 grayscale")} />
             {categoryBadge}
           </span>
         )}
