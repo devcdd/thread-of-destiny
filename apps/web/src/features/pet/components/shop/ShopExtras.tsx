@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { EarnPointsHint } from "@/features/pet/components/EarnPointsHint";
 import { SwapIcon, TagIcon } from "@/features/pet/components/PetIcons";
 import { Button, Modal } from "@/shared/ui/ui";
 import { PriceRow } from "./PriceRow";
@@ -13,7 +12,7 @@ export interface IShopExtras {
 }
 
 /** 상점의 기타 분류. 담지 않고 누르는 대로 바로 사서 쓰는 것이 있다 */
-export const ShopExtras = ({ rename, genderSwap, points, isBusy }: IShopExtras & { points: number; isBusy: boolean }) => {
+export const ShopExtras = ({ rename, genderSwap, points, earnHint, isBusy }: IShopExtras & { points: number; earnHint: ReactNode; isBusy: boolean }) => {
   const [isSwapConfirming, setIsSwapConfirming] = useState(false);
   const nextGender = genderSwap?.gender === "male" ? "여자" : "남자";
   return (
@@ -51,7 +50,7 @@ export const ShopExtras = ({ rename, genderSwap, points, isBusy }: IShopExtras &
           >
             {points < genderSwap.price ? `실타래가 ${formatNumber(genderSwap.price - points)}개 모자라요` : isBusy ? "바꾸는 중" : `${nextGender}로 바꾸기`}
           </Button>
-          {points < genderSwap.price && <EarnPointsHint />}
+          {points < genderSwap.price && earnHint}
         </Modal>
       )}
     </>

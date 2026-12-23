@@ -5,6 +5,7 @@ import { Chip, ChipRow } from "./ChipRow";
 import { homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
+import { EarnPointsHint } from "./EarnPointsHint";
 import { CheckoutModal } from "./shop/CheckoutModal";
 import { ItemTile } from "./shop/ItemTile";
 import { PickBar } from "./shop/PickBar";
@@ -48,6 +49,8 @@ export const ShopPanel = ({
   owned,
   giftOwned,
   points,
+  hasReward,
+  onOpenLevel,
   picks,
   isBusy,
   start,
@@ -66,6 +69,9 @@ export const ShopPanel = ({
   /** 상대가 키우는 내 캐릭터의 외형에 있는 것. 선물은 여기로 간다 */
   giftOwned: Set<string>;
   points: number;
+  /** 아직 안 받은 레벨 보상이 있다. 실타래가 모자랄 때 onOpenLevel로 보상 창을 연다 */
+  hasReward: boolean;
+  onOpenLevel: () => void;
   picks: string[];
   isBusy: boolean;
   start?: IShopStart;
@@ -92,6 +98,8 @@ export const ShopPanel = ({
   if (confirming && !(confirming === "gift" ? summary.canGift : summary.toBuy.length > 0)) setConfirming(undefined);
   // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
   const confirmLook = (confirming === "gift" && mine) || { spec, home };
+
+  const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
   // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
   const scrollToTop = () => rootRef.current?.parentElement?.scrollTo({ top: 0 });
@@ -127,7 +135,7 @@ export const ShopPanel = ({
           />
         )}
       </CategoryBar>
-      {!tab && <ShopExtras rename={rename} genderSwap={genderSwap} points={points} isBusy={isBusy} />}
+      {!tab && <ShopExtras rename={rename} genderSwap={genderSwap} points={points} earnHint={earnHint} isBusy={isBusy} />}
       {tab && sections.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           {isUnownedOnly && <ClaimedIcon className="size-12" />}
@@ -178,6 +186,7 @@ export const ShopPanel = ({
           home={confirmLook.home}
           partnerName={partnerName}
           points={points}
+          earnHint={earnHint}
           isBusy={isBusy}
           onToggle={onToggle}
           onConfirm={() => void onBuy(confirming === "gift").then(done => done && setConfirming(undefined))}

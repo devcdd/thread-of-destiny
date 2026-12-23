@@ -273,6 +273,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDraftChange={setDraftKind}
           onAskDiscard={askDiscard}
           asksName={asksName}
+          hasReward={hasReward}
           onOpenLevel={openLevel}
           startTab={startTab}
         />
@@ -320,6 +321,7 @@ const PetGame = ({
   onDraftChange,
   onAskDiscard,
   asksName,
+  hasReward,
   onOpenLevel,
   startTab,
 }: {
@@ -335,6 +337,8 @@ const PetGame = ({
   onAskDiscard: (next: () => void) => void;
   /** 성별을 막 골라서 이름이 없으면 이름 짓기를 연다 */
   asksName: boolean;
+  /** 아직 안 받은 레벨 보상이 있다 */
+  hasReward: boolean;
   onOpenLevel: () => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 갈 때 그 꾸미기 탭을 바로 펼친다 */
   startTab?: TPetTab;
@@ -701,6 +705,8 @@ const PetGame = ({
                 owned={owned}
                 giftOwned={giftOwned}
                 points={pet.points ?? 0}
+                hasReward={hasReward}
+                onOpenLevel={onOpenLevel}
                 picks={picks}
                 isBusy={isSaving}
                 start={shopStart}

@@ -1,4 +1,4 @@
-import { EarnPointsHint } from "@/features/pet/components/EarnPointsHint";
+import type { ReactNode } from "react";
 import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { IPickSummary } from "@/features/pet/shop";
@@ -17,6 +17,7 @@ export const CheckoutModal = ({
   home,
   partnerName,
   points,
+  earnHint,
   isBusy,
   onToggle,
   onConfirm,
@@ -29,6 +30,8 @@ export const CheckoutModal = ({
   home: IHome;
   partnerName: string;
   points: number;
+  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
+  earnHint: ReactNode;
   isBusy: boolean;
   onToggle: (id: string) => void;
   onConfirm: () => void;
@@ -83,7 +86,7 @@ export const CheckoutModal = ({
               : "사는 중"
             : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
       </Button>
-      {left < 0 && <EarnPointsHint />}
+      {left < 0 && earnHint}
     </Modal>
   );
 };
