@@ -13,6 +13,8 @@ export interface IPersonStats {
   likesReceived: number;
   /** 내 댓글에 상대가 누른 하트 수. 예전 서버면 없다 */
   commentLikesReceived?: number;
+  /** 오늘의 질문에 남긴 내 답에 상대가 누른 하트 수. 예전 서버면 없다 */
+  answerLikesReceived?: number;
   /** 오늘의 질문에 남긴 답 수. 예전 서버면 없다 */
   answers?: number;
   /** 끄적끄적을 하루도 거르지 않고 가장 길게 이어 쓴 날 수. 예전 서버면 없다 */

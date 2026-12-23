@@ -29,6 +29,8 @@ type personStats struct {
 	LikesReceived int `json:"likesReceived"`
 	// 내 댓글에 상대가 누른 하트 수
 	CommentLikesReceived int `json:"commentLikesReceived"`
+	// 오늘의 질문에 남긴 내 답에 상대가 누른 하트 수
+	AnswerLikesReceived int `json:"answerLikesReceived"`
 	// 오늘의 질문에 남긴 답 수
 	Answers int `json:"answers"`
 	// 끄적끄적을 하루도 거르지 않고 가장 길게 이어 쓴 날 수
@@ -58,6 +60,7 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 				where e.user_id = u.id and l.user_id <> u.id)::int,
 			(select count(*) from comment_likes l join comments c on c.id = l.comment_id join entries e on e.id = c.entry_id join users eu on eu.id = e.user_id
 				where c.user_id = u.id and eu.couple_id = $1)::int,
+			(select count(*) from answer_likes l join daily_answers x on x.id = l.answer_id where x.user_id = u.id)::int,
 			(select count(*) from daily_answers x where x.user_id = u.id)::int,
 			(select coalesce(max(run), 0) from (
 				select count(*) as run from (
@@ -79,7 +82,7 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 			s        personStats
 			firstDay *time.Time
 		)
-		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Voices, &s.Photos, &s.Chars, &s.LikesReceived, &s.CommentLikesReceived, &s.Answers, &s.LongestStreak, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
+		if err := rows.Scan(&id, &s.Entries, &s.Comments, &s.Voices, &s.Photos, &s.Chars, &s.LikesReceived, &s.CommentLikesReceived, &s.AnswerLikesReceived, &s.Answers, &s.LongestStreak, &s.Questions, &s.Schedules, &s.Pokes, &firstDay); err != nil {
 			rows.Close()
 			return err
 		}
