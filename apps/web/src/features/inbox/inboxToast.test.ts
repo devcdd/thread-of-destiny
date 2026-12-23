@@ -89,15 +89,19 @@ describe("일정 알림", () => {
 });
 
 describe("followsPushPresent", () => {
-  it("1.3.4 (3)부터 present를 따른다", () => {
+  it("iOS는 1.3.4 (3)부터 present를 따른다", () => {
     expect(followsPushPresent(undefined)).toBe(false);
-    expect(followsPushPresent({ version: "1.3.3", build: "9" })).toBe(false);
-    expect(followsPushPresent({ version: "1.3.4", build: "2" })).toBe(false);
-    expect(followsPushPresent({ version: "1.3.4", build: "3" })).toBe(true);
-    expect(followsPushPresent({ version: "1.3.5", build: "1" })).toBe(true);
-    expect(followsPushPresent({ version: "1.10.0", build: "1" })).toBe(true);
-    expect(followsPushPresent({ version: "2.0", build: "1" })).toBe(true);
-    expect(followsPushPresent({ version: "", build: "" })).toBe(false);
+    expect(followsPushPresent({ platform: "ios", version: "1.3.3", build: "9" })).toBe(false);
+    expect(followsPushPresent({ platform: "ios", version: "1.3.4", build: "2" })).toBe(false);
+    expect(followsPushPresent({ platform: "ios", version: "1.3.4", build: "3" })).toBe(true);
+    expect(followsPushPresent({ platform: "ios", version: "1.3.5", build: "1" })).toBe(true);
+    expect(followsPushPresent({ platform: "ios", version: "1.10.0", build: "1" })).toBe(true);
+    expect(followsPushPresent({ platform: "ios", version: "2.0", build: "1" })).toBe(true);
+    expect(followsPushPresent({ platform: "ios", version: "", build: "" })).toBe(false);
+  });
+
+  it("Android는 첫 버전부터 present를 따른다", () => {
+    expect(followsPushPresent({ platform: "android", version: "1.0.0", build: "1" })).toBe(true);
   });
 });
 

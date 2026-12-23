@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 상태 표시줄에서는 모양만 흰색으로 보인다. 앱 아이콘의 실에서 하트 고리만 떼어 왔다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:scaleX="0.17" android:scaleY="0.17" android:translateX="-31.52" android:translateY="-13.67">
+        <path android:pathData="M226.0 204.0 C237.3 199.4, 246.6 196.2, 256.0 190.0 C265.9 183.5, 276.6 175.4, 284.0 166.0 C291.3 156.7, 298.6 144.7, 300.0 134.0 C301.3 124.0, 297.0 111.2, 292.0 104.0 C287.7 97.9, 277.8 93.3, 272.0 94.0 C266.5 94.6, 261.4 103.7, 258.0 108.0 C256.1 110.4, 256.7 114.0, 256.0 114.0 C255.3 114.0, 255.9 110.4, 254.0 108.0 C250.6 103.7, 245.5 94.6, 240.0 94.0 C234.2 93.3, 224.3 97.9, 220.0 104.0 C215.0 111.2, 210.7 124.0, 212.0 134.0 C213.4 144.7, 220.7 156.7, 228.0 166.0 C235.4 175.4, 246.0 183.0, 256.0 190.0 C266.0 197.0, 275.8 203.3, 288.0 208.0" android:strokeColor="#FFFFFF" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

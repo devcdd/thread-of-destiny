@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 웹 colors.ts의 SHELL_COLORS와 같아야 한다. -->
+<resources>
+    <color name="paper">#F7F7F5</color>
+    <color name="thread">#C4463C</color>
+</resources>

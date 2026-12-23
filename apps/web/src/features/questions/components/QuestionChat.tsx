@@ -12,7 +12,7 @@ import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
-import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
+import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Button, cx, PencilIcon, smoothScroll, TAP_AREA, usePinnedScreen } from "@/shared/ui/ui";
@@ -22,8 +22,8 @@ import { MessageEditDialog } from "./MessageEditDialog";
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
 
 // 키보드가 내려가 있으면 아래 탭바만큼 띄우고, 올라오면 탭바가 키보드 뒤로 숨어서 그만큼 줄인다.
-// 앱은 safe-area-inset-bottom에 탭바 높이까지 들어 있고, 웹은 하단 앱바(4rem)를 따로 더한다.
-const BAR_PADDING = IS_NATIVE_SHELL
+// iOS 앱은 safe-area-inset-bottom에 탭바 높이까지 들어 있고, 웹과 Android 앱은 하단 앱바(4rem)를 따로 더한다.
+const BAR_PADDING = HAS_NATIVE_TAB_BAR
   ? "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]"
   : "pb-[max(0.625rem,calc(4.625rem+env(safe-area-inset-bottom)-var(--kb,0px)))]";
 

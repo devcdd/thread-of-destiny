@@ -9,6 +9,7 @@ import { type IMe, type TPushKind } from "@/shared/api/types";
 import { ChangeWatcher } from "./changes";
 import { colorsOf } from "@/shared/lib/colors";
 import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
+import { handleBackButton } from "@/app/backButton";
 import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
 import { appTabPathOf } from "./tabs";
 import { openAppTab } from "./openAppTab";
@@ -75,7 +76,7 @@ import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./s
 import { ScreenStack } from "@/app/components/ScreenStack";
 import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
-import { HAS_NATIVE_BRIDGE, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
+import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -323,7 +324,7 @@ const AppBody = () => {
   // 1.1.2 앱은 웹뷰가 떠 있는 탭바 밑까지 깔리고, 탭바 높이가 safe area 아래 여백에 들어온다.
   // 그만큼 내용 끝을 비우고, 화면 높이를 채우는 main은 맨 아래 푸터가 탭바 위에 오게 그만큼 줄인다.
   // 1.1.1 이하 앱은 웹뷰가 탭바 위에서 끝나서 이 값이 0이다.
-  const tabSpace = IS_NATIVE_SHELL && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
+  const tabSpace = HAS_NATIVE_TAB_BAR && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
   const waiting = me?.waitingQuestions ?? 0;
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
@@ -403,11 +404,13 @@ const AppBody = () => {
   }, [queryClient]);
   useEffect(() => {
     if (!HAS_NATIVE_BRIDGE) return;
-    const target = window as { todNavigate?: (path: string) => void };
+    const target = window as { todNavigate?: (path: string) => void; todBack?: () => boolean };
     // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 탭으로 열고, 알림이나 링크가 여는 주소는 쌓는다.
     target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openAppTab(path) : navigate(path));
+    target.todBack = handleBackButton;
     return () => {
       delete target.todNavigate;
+      delete target.todBack;
     };
   }, []);
 
@@ -556,7 +559,8 @@ const AppBody = () => {
             <ScreenStack
               screens={screens}
               swipeEnabled={webSwipe && !isOverlayOpen && !hasLeaveGuard}
-              touchSwipe={!appMoves.swipes}
+              // Android는 왼쪽 끝에서 미는 손짓을 시스템이 받아 뒤로 가기로 넘긴다.
+              touchSwipe={!appMoves.swipes && !IS_ANDROID_SHELL}
               appSlides={appMoves.slides}
               slidesIn={webSlideIn}
               slidesUp={IS_NATIVE_SHELL}
@@ -587,7 +591,7 @@ const AppBody = () => {
           )}
           {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher />}
           {HAS_NATIVE_BRIDGE && <WidgetSync userId={me.user.id} isLinked={Boolean(me.partner && me.couple) && !me.user.leavingOn} />}
-          {!IS_NATIVE_SHELL && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
+          {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
         </div>
       )}
       {providers?.dev && (
@@ -595,7 +599,7 @@ const AppBody = () => {
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
           // 연인 키우기 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
-          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (IS_NATIVE_SHELL ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
+          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (HAS_NATIVE_TAB_BAR ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
         />
       )}
     </>

@@ -159,7 +159,7 @@ export const NotificationRow = ({ Row }: { Row: TRow }) => {
           )}
         </div>
       )}
-      {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 iOS 앱에서 알림을 켠 기기로만 가요.</p>}
+      {!IS_NATIVE_SHELL && <p className="mb-2 text-[0.85rem] break-keep text-muted">알림은 앱에서 알림을 켠 기기로만 가요.</p>}
       <div className={cx("flex flex-col transition-opacity", isDenied && "opacity-50")}>
         {GROUPS.map(group => {
           const only = group.kinds.length === 1 ? group.kinds[0] : undefined;

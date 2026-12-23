@@ -4,7 +4,7 @@ import { useDeleteCalendarFeedMutation, useRenewCalendarFeedMutation } from "@/f
 import { canOpenWebcal, copyText, nativeApp, openWebcal } from "@/shared/lib/nativeApp";
 import { useCalendarFeed } from "@/features/calendar/queries";
 import { isCalendarFeedSplit, rememberCalendarFeedSplit } from "@/shared/lib/settings";
-import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
+import { HAS_NATIVE_BRIDGE, IS_ANDROID_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
@@ -91,10 +91,11 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
     openWebcal(webcalOf(feedUrl)).catch(reason => setError(errorText(reason)));
   };
 
-  // 구글 캘린더는 웹 주소로 열어야 해서 앱에서는 사파리로 넘긴다.
+  // 구글 캘린더는 웹 주소로 열어야 해서 iOS 앱에서는 사파리로 넘긴다. Android는 밖으로 넘기면 주소로 구독할 줄 모르는 캘린더 앱이 열려서 앱 안 브라우저 창을 쓴다.
   const openGoogle = (feedUrl: string) => {
     const google = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalOf(feedUrl))}`;
-    if (HAS_NATIVE_BRIDGE) void nativeApp.openExternal(google);
+    if (IS_ANDROID_SHELL) void nativeApp.openInApp(google);
+    else if (HAS_NATIVE_BRIDGE) void nativeApp.openExternal(google);
     else window.open(google, "_blank", "noopener");
   };
 
@@ -144,7 +145,11 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
               <FeedButtons url={url} isPrimary onCopy={copy} onApple={canSubscribeApple ? openApple : undefined} onGoogle={openGoogle} />
             </>
           )}
-          {canSubscribeApple ? (
+          {IS_ANDROID_SHELL ? (
+            <p className="text-[0.8rem] break-keep text-muted">
+              컴퓨터에서 구글 캘린더의 '다른 캘린더' 옆 더하기를 누르고 'URL로 추가'에 복사한 주소를 붙여 넣어도 돼요.
+            </p>
+          ) : canSubscribeApple ? (
             <p className="text-[0.8rem] break-keep text-muted">
               아이폰은 설정의 캘린더 계정에서 '구독 캘린더 추가'를 고르고 복사한 주소를 붙여 넣어도 돼요.
             </p>

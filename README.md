@@ -163,7 +163,7 @@
 - 내 색을 골라 두면 상대 화면에서도 내 글과 댓글이 그 색으로 보인다.
 - 손글씨와 프리텐다드 글꼴, 라이트와 다크 모드를 고른다.
 - 설정의 살금살금 모드를 켜 두면 글과 댓글, 하트, 콕 찌르기, 선물은 물론 캐릭터 상태를 바꾸거나 일정, 정하자를 남겨도 상대에게 푸시 알림이 가지 않는다. 연인 키우기 게이지 경고와 일정 미리 알림은 그대로 간다. 기록은 그대로 남아서 상대가 앱을 열면 보인다.
-- 웹으로 만들고 iOS 앱은 웹뷰로 감싼다. 앱에서는 앱의 탭바와 네이티브 애플 로그인을 쓰고, 글을 남기거나 콕 찌를 때 햅틱이 울린다.
+- 웹으로 만들고 iOS와 Android 앱은 웹뷰로 감싼다. iOS 앱에서는 앱의 탭바와 네이티브 애플 로그인을 쓴다. 앱에서 글을 남기거나 콕 찌를 때 햅틱이 울린다.
 
 ### 홈 화면 위젯
 
@@ -231,6 +231,7 @@ pnpm promo -- --only 03               # 03으로 시작하는 장만 다시 뽑�
 | --- | --- |
 | `apps/web` | React, TypeScript, Tailwind CSS, Vite |
 | `apps/ios` | SwiftUI와 WKWebView로 감싼 iOS 앱. 자세한 내용은 [apps/ios/README.md](apps/ios/README.md) |
+| `apps/android` | Kotlin과 WebView로 감싼 Android 앱. 자세한 내용은 [apps/android/README.md](apps/android/README.md) |
 | `server` | Go, PostgreSQL. 사진은 서버가 줄여서 파일로 둔다 |
 | `deploy/nginx` | 운영 서버의 nginx 설정 |
 | `.github/workflows/deploy.yml` | main에 올리면 테스트, 이미지 빌드, 서버 배포까지 한다 |
@@ -241,7 +242,7 @@ main에 올리면 GitHub Actions가 테스트를 돌리고 arm64 이미지를 gh
 
 웹의 애플 로그인 값(`VITE_APPLE_SERVICE_ID`, `VITE_APPLE_REDIRECT_URI`)은 빌드할 때 번들에 들어가서, 서버 `.env`가 아니라 GitHub 저장소의 Actions variables에 넣는다.
 
-iOS 앱은 운영 웹을 열기만 해서, 웹을 고칠 때마다 앱을 다시 낼 필요는 없다. 앱 쪽 코드를 바꿨을 때만 Xcode에서 Archive해서 올린다.
+iOS와 Android 앱은 운영 웹을 열기만 해서, 웹을 고칠 때마다 앱을 다시 낼 필요는 없다. 앱 쪽 코드를 바꿨을 때만 각 앱의 README를 따라 스토어에 올린다.
 
 ## 출처
 

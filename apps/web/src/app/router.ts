@@ -191,6 +191,12 @@ const replaceUpward = (path: string) => {
  */
 export const goBackOr = (fallback: string) => () => (canGoBack() ? goBack() : replaceUpward(fallback));
 
+/** goBackOr와 같지만 쓰던 내용이 있으면 버릴지 먼저 묻는다. 화면의 버튼이 아닌 곳에서 뒤로 갈 때 쓴다 */
+export const askGoBackOr = (fallback: string) => {
+  const leave = goBackOr(fallback);
+  if (!guarded(leave)) leave();
+};
+
 /**
  * 윗 단계 화면인 path로 돌아간다. 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리 그대로 꺼내고,
  * 알림이나 다른 화면에서 건너왔으면 지금 기록을 그 주소로 바꾼다

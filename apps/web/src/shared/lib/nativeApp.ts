@@ -1,10 +1,10 @@
 import { callNative, HAS_NATIVE_BRIDGE, onNative } from "./shell";
 
-// iOS 앱(apps/ios/ThreadOfDestiny/NativeFeatures.swift)이 열어 둔 기능. 앱 버전마다 되는 기능이 달라서
+// iOS 앱(apps/ios/ThreadOfDestiny/NativeFeatures.swift)과 Android 앱(apps/android의 NativeFeatures.kt)이 열어 둔 기능. 앱 버전마다 되는 기능이 달라서
 // appInfo의 capabilities에 있는 것만 보낸다. 브라우저나 예전 앱에서는 아무것도 하지 않고 undefined를 돌려준다.
 
 export interface IAppInfo {
-  platform: "ios";
+  platform: "ios" | "android";
   version: string;
   build: string;
   systemVersion: string;
@@ -93,7 +93,7 @@ export const copyText = async (text: string) => {
  * - push: 앱을 보고 있을 때 푸시가 왔다. payload는 푸시의 userInfo(aps, path 등)다
  * - pushOpened: 사용자가 알림을 눌렀다. path가 있으면 앱이 그 화면도 연다
  * - map: 네이티브 지도가 준비됐거나(event: ready) 못 떴거나(error, message) 마커를 눌렀거나(tap, id) 빈 곳을 눌렀다(press, kind)
- * - location: 기기 위치나(update, lat, lng, accuracy) 바라보는 방향이 바뀌었거나(heading, heading) 위치 권한이 바뀌었다(status, status)
+ * - location: 기기 위치나(update, lat, lng, accuracy) 바라보는 방향이 바뀌었거나(heading, heading) 위치 권한이 바뀌었다(status, status). Android는 기기의 위치 기능이 꺼져 있으면 status를 failed로 보낸다
  */
 export type TNativeEvent = "push" | "pushOpened" | "map" | "location";
 

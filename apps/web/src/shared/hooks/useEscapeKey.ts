@@ -20,12 +20,37 @@ export const pickEscapeTarget = <T extends IEscapeTarget>(targets: Iterable<T>, 
   return picked;
 };
 
-const targets = new Set<IEscapeTarget & { run: () => void }>();
+interface ITarget extends IEscapeTarget {
+  run: () => void;
+}
+
+const targets = new Set<ITarget>();
+
+// Esc로는 닫히지 않지만 Android의 뒤로 가기는 받는 곳.
+const backOnlyTargets = new Set<ITarget>();
 
 // 곳마다 window에 따로 걸면 겹친 팝업이 한 번에 다 닫혀서, 하나만 걸고 그중 하나에만 넘긴다.
 const handleKeyDown = (event: KeyboardEvent) => {
   if (event.key !== "Escape" || event.isComposing) return;
   pickEscapeTarget(targets, topOverlay())?.run();
+};
+
+/** Android에서 뒤로 가기를 눌렀을 때 Esc를 누른 것처럼 맨 위에 열린 것 하나를 닫는다. 받을 곳이 없으면 false다 */
+export const closeByBackButton = () => {
+  const target = pickEscapeTarget([...targets, ...backOnlyTargets], topOverlay());
+  target?.run();
+  return target !== undefined;
+};
+
+/** Esc로 닫히지 않는 팝업이 Android의 뒤로 가기를 받을 때 쓴다. 뒤로 가기는 잘못 누르는 일이 드물어서 제목 줄의 닫기 버튼처럼 다룬다 */
+export const useBackButton = (onBack: () => void, enabled: boolean, owner: IOverlay) => {
+  const onBackRef = useLatestRef(onBack);
+  useEffect(() => {
+    if (!enabled) return;
+    const target = { order: nextOrder(), owner, run: () => onBackRef.current() };
+    backOnlyTargets.add(target);
+    return () => void backOnlyTargets.delete(target);
+  }, [enabled, owner]);
 };
 
 /**

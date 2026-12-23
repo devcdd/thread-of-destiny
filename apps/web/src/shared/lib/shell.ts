@@ -1,4 +1,5 @@
-// 웹뷰 앱 안에서는 앱의 자체 탭바를 쓰므로 웹의 하단 앱바를 숨긴다.
+import { createAndroidHandler, type IAndroidPort } from "./androidBridge";
+
 // 앱 껍데기는 User-Agent에 ThreadOfDestinyApp을 붙이거나 처음 열 때 ?shell=app을 붙인다.
 const SHELL_KEY = "tod.shell";
 
@@ -16,24 +17,33 @@ const detect = () => {
 
 export const IS_NATIVE_SHELL = detect();
 
+/** Android 앱 안인지. iOS 앱과 달리 탭바와 화면이 옆으로 움직이는 것을 웹이 그리고, 뒤로 가기는 시스템 버튼과 손짓이 한다 */
+export const IS_ANDROID_SHELL = IS_NATIVE_SHELL && navigator.userAgent.includes("Android");
+
+/** 앱이 자기 탭바를 그려서 웹의 하단 앱바를 숨기는지. 이때는 safe-area-inset-bottom에 탭바 높이가 들어 있다 */
+export const HAS_NATIVE_TAB_BAR = IS_NATIVE_SHELL && !IS_ANDROID_SHELL;
+
 /** 마우스처럼 정밀한 포인터가 있는 기기. PC에서만 Enter로 댓글을 보내는 데 쓴다 */
 export const IS_FINE_POINTER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-// iOS 앱이 WKScriptMessageHandlerWithReply로 등록한 핸들러. postMessage가 앱의 답을 Promise로 돌려준다.
+// 앱으로 메시지를 보내는 핸들러. postMessage가 앱의 답을 Promise로 돌려준다. iOS 앱은 WKScriptMessageHandlerWithReply로 등록하고, Android 앱의 통로는 같은 모양으로 감싼다.
 interface INativeHandler {
   postMessage(message: unknown): Promise<unknown>;
 }
 
-const nativeHandler = () =>
-  (window as { webkit?: { messageHandlers?: { tod?: INativeHandler } } }).webkit?.messageHandlers?.tod;
+const findHandler = (): INativeHandler | undefined => {
+  const host = window as { webkit?: { messageHandlers?: { tod?: INativeHandler } }; todAndroid?: IAndroidPort };
+  return host.webkit?.messageHandlers?.tod ?? (host.todAndroid && createAndroidHandler(host.todAndroid));
+};
 
-export const HAS_NATIVE_BRIDGE = nativeHandler() !== undefined;
+const nativeHandler = findHandler();
+
+export const HAS_NATIVE_BRIDGE = nativeHandler !== undefined;
 
 /** 앱에 일을 맡기고 답을 기다린다. 앱이 실패를 돌려주면 그 메시지로 reject된다 */
 export const callNative = <T>(message: { type: string; [key: string]: unknown }) => {
-  const handler = nativeHandler();
-  if (!handler) return Promise.reject(new Error("앱 안이 아니에요"));
-  return handler.postMessage(message) as Promise<T>;
+  if (!nativeHandler) return Promise.reject(new Error("앱 안이 아니에요"));
+  return nativeHandler.postMessage(message) as Promise<T>;
 };
 
 type TNativeListener = (payload: Record<string, unknown>) => void;
@@ -59,5 +69,5 @@ export const onNative = (type: string, listener: TNativeListener) => {
 
 /** 답이 필요 없는 알림. 앱 밖이면 아무것도 하지 않는다 */
 export const notifyNative = (message: { type: string; [key: string]: unknown }) => {
-  void nativeHandler()?.postMessage(message).catch(() => undefined);
+  void nativeHandler?.postMessage(message).catch(() => undefined);
 };

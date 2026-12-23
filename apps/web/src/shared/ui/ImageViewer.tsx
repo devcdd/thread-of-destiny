@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
-import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
+import { HAS_NATIVE_BRIDGE, IS_ANDROID_SHELL } from "@/shared/lib/shell";
 import { keepInView, NO_ZOOM, ZOOM_DOUBLE_TAP, zoomBetween, type IPoint, type IZoom } from "@/shared/lib/zoom";
 import { useToast } from "./Toast";
 import { ChevronIcon, cx, useScrollLock } from "./ui";
@@ -44,7 +44,7 @@ const SaveIcon = () => (
 const saveImage = async (image: IViewerImage) => {
   if (HAS_NATIVE_BRIDGE && (await supports("saveImage"))) {
     await nativeApp.saveImage(image.url);
-    return "사진 보관함에 저장했어요";
+    return IS_ANDROID_SHELL ? "갤러리에 저장했어요" : "사진 보관함에 저장했어요";
   }
   // 이미지 주소가 같은 출처(/api/…)라 download 속성으로 바로 내려받는다.
   const link = document.createElement("a");

@@ -5,7 +5,7 @@ import { isTextField, rememberViewportHeight } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
 import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
 import { closeOverlay, isOverlayOpen, openOverlay, subscribeOverlays, topOverlay, type IOverlay, type TOverlayKind } from "@/shared/lib/overlays";
-import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
+import { useBackButton, useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -209,7 +209,7 @@ const focusedFieldIn = (panel: HTMLElement | null) => {
 /**
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
  * 키보드가 올라온 채 바깥을 누르면 키보드만 내리고 닫지 않는다. 앱은 키보드 완료 막대를 없애서 바깥을 눌러 키보드를 내리는데, 그 탭에 창까지 닫히면 쓰던 내용이 사라진다.
- * 쓰던 내용이 있으면 isDirty를 넘긴다. 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼은 버릴지 묻는다.
+ * 쓰던 내용이 있으면 isDirty를 넘긴다. 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼은 버릴지 묻는다. Android의 뒤로 가기는 이 닫기 버튼을 누른 것과 같다.
  * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다
  */
 export const Modal = ({
@@ -243,6 +243,8 @@ export const Modal = ({
   const closesOutside = dismissible && !isDirty;
   useEscapeKey(onClose, closesOutside, overlay);
   const [isAskingDiscard, setIsAskingDiscard] = useState(false);
+  const pressClose = isDirty ? () => setIsAskingDiscard(true) : onClose;
+  useBackButton(pressClose, title !== undefined && !closesOutside, overlay);
   // 터치에서는 mousedown이 손을 뗀 뒤에 와서, 그 사이 watchKeyboardDismiss가 입력칸을 이미 내려 둔다. 눌렀을 때 입력 중이었는지 따로 적는다.
   const wasTypingRef = useRef(false);
   return (
@@ -281,7 +283,7 @@ export const Modal = ({
               <button
                 type="button"
                 aria-label="닫기"
-                onClick={isDirty ? () => setIsAskingDiscard(true) : onClose}
+                onClick={pressClose}
                 className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-muted after:absolute after:-inset-1 hover:bg-paper hover:text-ink active:opacity-60"
               >
                 <CloseIcon />

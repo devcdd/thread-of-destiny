@@ -444,7 +444,7 @@ export const ScheduleForm = ({
           </FormCard>
           <p className="text-[0.8rem] break-keep text-muted">
             {form.together ? "두 사람 모두" : `${ownerName ?? "나"}만`} 받아요.
-            {!IS_NATIVE_SHELL && " 알림은 iOS 앱에서 알림을 켠 기기로만 가요."}
+            {!IS_NATIVE_SHELL && " 알림은 앱에서 알림을 켠 기기로만 가요."}
           </p>
           {isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
             <p className="text-[0.8rem] break-keep text-thread">

@@ -101,7 +101,7 @@ export const useMyPosition = () => {
         setPosition({ lat: payload.lat, lng: payload.lng, accuracy: typeof payload.accuracy === "number" ? payload.accuracy : 0 });
       } else if (payload.event === "heading" && typeof payload.heading === "number") {
         setHeading(roundHeading(payload.heading));
-      } else if (payload.event === "status" && (payload.status === "granted" || payload.status === "denied")) {
+      } else if (payload.event === "status" && (payload.status === "granted" || payload.status === "denied" || payload.status === "failed")) {
         setStatus(payload.status);
       }
     });

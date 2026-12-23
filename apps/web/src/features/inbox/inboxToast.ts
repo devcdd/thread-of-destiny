@@ -15,12 +15,14 @@ const BANNER_PERMISSIONS: ReadonlySet<IAppInfo["pushPermission"]> = new Set(["au
 // 서버가 푸시에 present를 실어 앱을 보는 동안에도 배너로 띄우는 종류. 서버 core.PresentBanner를 쓰는 알림과 맞춘다.
 const BANNER_KINDS: ReadonlySet<TPushKind> = new Set(["reminder"]);
 
-// 푸시에 실린 present를 따르기 시작한 앱 버전과 빌드. capabilities에 따로 없어서 버전으로 가린다.
+// 푸시에 실린 present를 따르기 시작한 iOS 앱 버전과 빌드. capabilities에 따로 없어서 버전으로 가린다.
 const PRESENT_PUSH_SINCE = { version: [1, 3, 4], build: 3 };
 
 /** 푸시에 실린 present대로 보는 동안의 표시 방식을 바꾸는 앱인지. 브라우저와 그 전 앱은 false */
-export const followsPushPresent = (app: Pick<IAppInfo, "version" | "build"> | undefined) => {
+export const followsPushPresent = (app: Pick<IAppInfo, "platform" | "version" | "build"> | undefined) => {
   if (!app) return false;
+  // Android 앱은 첫 버전부터 present를 따른다.
+  if (app.platform === "android") return true;
   const version = app.version.split(".").map(Number);
   if (version.some(Number.isNaN)) return false;
   for (const [index, since] of PRESENT_PUSH_SINCE.version.entries()) {
@@ -44,7 +46,7 @@ interface IToastContext {
 /** 머리줄 찌르기는 PokeWatcher가 토스트로 알려 준다. 질문에 답하라고 찌른 것은 같은 poke여도 질문 화면으로 간다 */
 const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
 
-/** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent와 맞춘다 */
+/** 앱을 보는 동안 이 소식이 푸시 배너로 뜨는지. PushNotifications.swift의 willPresent, PushNotifications.kt의 showInForeground와 맞춘다 */
 const showsBanner = (item: IInboxItem, { pushPermission, quietPush, presentPush, muted }: IToastContext) =>
   (!quietPush || (presentPush && BANNER_KINDS.has(item.kind))) &&
   pushPermission !== undefined &&
