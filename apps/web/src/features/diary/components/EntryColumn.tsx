@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
-import { getDay, type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
+import { type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
+import { asidesBeside, editEntryKey, newEntryKey, pickEntryText, remoteOfDraft, setAsideDraft, useAsides, type IAsideText } from "@/features/diary/entryDrafts";
 import { type IUser } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
 import { formatDateTime, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite } from "@/shared/lib/dates";
-import { clearDraft, peekDraft, pickDraft, saveDraft, useDraft } from "@/shared/lib/drafts";
+import { clearDraft, peekDraft, saveDraft, useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { copyText } from "@/shared/lib/nativeApp";
 import { decodeRich, EMPTY_RICH, encodeRich, type IRichText } from "@/features/diary/richText";
+import { AsideNotice } from "./AsideNotice";
+import { DraftNotice } from "./DraftNotice";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { CommentLikeButton, useCommentLike, useDoubleTap } from "./CommentLikeButton";
@@ -53,7 +56,7 @@ interface IEntryColumnProps {
   passesLeft: number;
   nameOf: (userId: string) => { name: string; color: string };
   /** 다른 기기에서 먼저 쓰거나 지운 글과 부딪혀 그날 글을 다시 받아야 할 때 */
-  onChanged: () => void;
+  onChanged: () => Promise<unknown>;
   /** 위젯처럼 글쓰기로 바로 들어왔을 때. 쓸 수 있는 날이고 아직 안 썼으면 에디터를 연다 */
   openEditor?: boolean;
   onEditorOpened?: () => void;
@@ -70,8 +73,6 @@ const NO_PHOTOS: IPhoto[] = [];
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
 const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
-// 안내 띠 안의 밑줄 글자 버튼
-const NOTICE_BUTTON = cx("-my-2 px-1 py-2 font-bold underline underline-offset-2 active:opacity-60", TAP_AREA_Y);
 
 const COMMENT_INPUT =
   "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-paper/60 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -409,7 +410,7 @@ export const EntryColumn = ({
   const isToday = day === today;
   const isFree = isToday || isFreeToWrite(day, today);
   const entryText: IRichText | undefined = entry ? { body: entry.body, marks: entry.marks ?? [] } : undefined;
-  const editKey = entry ? `entry-edit.${entry.id}` : undefined;
+  const editKey = entry ? editEntryKey(entry.id) : undefined;
   // 고치던 글이나 고치면서 올려 둔 사진이 남아 있으면 이어서 고칠 수 있게 알린다.
   const hasEditDraft = Boolean(entry?.editable && editKey && entryText && (peekDraft(editKey, encodeRich(entryText)) || myDraftPhotos.length > 0));
   // 쓴 날이 지나 더는 넣을 수 없는 고치던 글. 말없이 버리지 않고 보여 준 뒤 사용자가 지운다.
@@ -417,14 +418,28 @@ export const EntryColumn = ({
   const [isUnsavedEditOpen, setIsUnsavedEditOpen] = useState(false);
   // 이용권이 없는 지난 날에서 바로 사는 창. 사고 나면 내 정보를 다시 받아 같은 칸이 이용권으로 쓰기로 바뀐다.
   const [isBuyingPass, setIsBuyingPass] = useState(false);
-  // 남기기 전에 쓰던 글. 이 기기에 남은 것과 서버에 임시저장한 것 가운데 나중 것이다.
-  const draftText =
-    isMine && !entry
-      ? decodeRich(
-          pickDraft(`entry.${day}`, myDraft ? encodeRich({ body: myDraft.body, marks: myDraft.marks ?? [] }) : "", myDraft ? Date.parse(myDraft.savedAt) : undefined),
-        )
-      : EMPTY_RICH;
-  const hasDraft = Boolean(draftText.body.trim()) || (isMine && !entry && myDraftPhotos.length > 0);
+  // 남기기 전에 쓰던 글. 내 칸이 비어 있을 때만 있다.
+  const draft = isMine && !entry ? pickEntryText(day, remoteOfDraft(myDraft)) : undefined;
+  const hasDraft = Boolean(draft?.text.body.trim()) || (isMine && !entry && myDraftPhotos.length > 0);
+
+  const asides = useAsides(day);
+  const lastEntryIdRef = useRef(entry?.id);
+  // 다른 기기에서 글을 남기거나 지우거나 더 나중에 임시저장하면 이 기기에서 쓰던 글은 보일 자리가 없어져서 따로 둔다.
+  useLayoutEffect(() => {
+    // 내가 저장하는 중에 먼저 도착한 글은 다른 기기의 글이 아니다. 에디터가 열린 동안의 임시저장은 에디터가 맡는다.
+    if (!isMine || saveEntry.isPending) return;
+    const lastEntryId = lastEntryIdRef.current;
+    lastEntryIdRef.current = entry?.id;
+    let isKept = false;
+    if (entry) isKept = setAsideDraft(day, newEntryKey(day), entryText);
+    else if (lastEntryId) isKept = setAsideDraft(day, editEntryKey(lastEntryId));
+    else if (!editor && draft?.kind === "draft") isKept = setAsideDraft(day, newEntryKey(day), draft.text);
+    if (isKept) asides.refresh();
+    if (editor !== (entry ? "new" : "edit")) return;
+    setEditor(undefined);
+    const news = entry ? "다른 기기에서 먼저 남긴 글을 불러왔어요" : "다른 기기에서 글을 지웠어요";
+    toast(isKept ? `${news}. 쓰던 글은 따로 두었어요` : news, "warning");
+  }, [entry?.id, myDraft?.savedAt, editor, saveEntry.isPending]);
 
   const canWriteNow = isMine && !entry && isFree;
   // 받은 선물처럼 앱을 열 때 뜬 팝업이 있으면 닫힐 때까지 기다렸다가 연다.
@@ -437,18 +452,6 @@ export const EntryColumn = ({
 
   const startEdit = () => setEditor("edit");
 
-  /** 다른 기기에서 먼저 쓰거나 고친 글과 부딪혔을 때. 다시 불러오되 쓰던 글은 고치기 초안으로 남긴다 */
-  const recoverConflict = async (text: IRichText) => {
-    const fresh = (await getDay(day)).mine;
-    if (fresh) saveDraft(`entry-edit.${fresh.id}`, encodeRich(text));
-    setEditor(fresh ? "edit" : undefined);
-    toast(
-      fresh ? "다른 기기에서 먼저 남긴 글을 불러왔어요. 쓰던 글은 수정하기 화면에 남겨 두었어요" : "다른 기기에서 글이 지워졌어요",
-      "warning",
-    );
-    onChanged();
-  };
-
   const save = async (text: IRichText, photos: IEntryPhotoChange) => {
     let saved;
     try {
@@ -458,9 +461,9 @@ export const EntryColumn = ({
         photos,
       });
     } catch (reason) {
+      // 다른 기기에서 먼저 남기거나 고치거나 지웠다. 그 글을 받아 오면 쓰던 글을 따로 두거나 에디터가 어느 글을 쓸지 묻는다.
       // 403, 412, 422는 훅이 다시 받는다. 쓰던 글은 그대로 둔 채 서버 문구를 보여 준다.
-      if (!(reason instanceof ApiError && reason.status === 409)) throw reason;
-      await recoverConflict(text);
+      if (reason instanceof ApiError && reason.status === 409) await onChanged();
       throw reason;
     }
     const parts = [entry ? "수정했어요" : saved.late ? "이용권을 써서 남겼어요" : isToday ? "오늘 이야기를 남겼어요" : "이 날 이야기를 남겼어요"];
@@ -472,6 +475,15 @@ export const EntryColumn = ({
     const done = parts.join(". ");
     toast(entry ? done : withQuietNote(done));
     setEditor(undefined);
+    return saved;
+  };
+
+  /** 카드에 보이는 글과 따로 둔 글을 바꾼다. 지금 임시저장을 이어받은 것으로 적어서 카드가 이 글을 나중 것으로 본다 */
+  const swapDraft = (aside: IAsideText) => {
+    if (draft) asides.put(draft);
+    saveDraft(newEntryKey(day), encodeRich(aside.text), myDraft?.savedAt);
+    asides.drop(aside);
+    if (!hasDraft) setEditor("new");
   };
 
   const placeholder = isToday ? "오늘 무슨 일이 있었어?" : "이 날 있었던 일을 적어 봐";
@@ -482,17 +494,28 @@ export const EntryColumn = ({
       onClick={() => setEditor("new")}
       className="flex min-h-28 w-full flex-col gap-2 rounded-2xl border border-line bg-paper/60 px-3 py-2.5 text-left hover:border-ink/40 active:opacity-70"
     >
-      {draftText.body.trim() ? (
-        <RichText as="span" {...draftText} className="line-clamp-4 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
+      {draft?.text.body.trim() ? (
+        <RichText as="span" {...draft.text} className="line-clamp-4 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap" />
       ) : (
         <span className="leading-relaxed text-muted/70">{placeholder}</span>
       )}
       <span className="mt-auto flex w-full flex-wrap items-center justify-end gap-x-2 text-[0.8rem] text-muted">
-        {myDraft && <span>{formatTime(myDraft.savedAt)}에 임시저장함</span>}
+        {draft?.savedAt && <span>{formatTime(draft.savedAt)}에 임시저장함</span>}
         {myDraftPhotos.length > 0 && <span>사진 {myDraftPhotos.length}장</span>}
         <span className="font-bold text-ink">{hasDraft ? (isFree ? "이어 쓰기" : "이용권으로 이어 쓰기") : "글쓰기"}</span>
       </span>
     </button>
+  );
+
+  const asideNotice = isMine && (
+    <AsideNotice
+      asides={asidesBeside(asides.asides, entryText ?? draft?.text ?? EMPTY_RICH)}
+      swapLabel={hasDraft ? undefined : "이어 쓰기"}
+      // 남긴 글은 수정하기 화면에서 바꾼다. 여기서 바꾸면 상대에게 보이는 글이 바로 바뀌는 줄 안다.
+      onSwap={entry ? undefined : swapDraft}
+      onDrop={asides.drop}
+      className="mt-2"
+    />
   );
 
   let content;
@@ -502,21 +525,16 @@ export const EntryColumn = ({
         <RichText {...entryText} className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text" />
         <EntryPhotos key={entry.id} photos={entry.photos} />
         {hasEditDraft && (
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
-            <span>수정하던 내용이 남아 있어요</span>
-            <button type="button" className={NOTICE_BUTTON} onClick={startEdit}>
-              이어 수정하기
-            </button>
-          </p>
+          <DraftNotice action="이어 수정하기" onAction={startEdit} className="mt-2">
+            수정하던 내용이 남아 있어요
+          </DraftNotice>
         )}
         {unsavedEdit && (
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] break-keep text-thread">
-            <span>쓴 날이 지나서 수정하던 내용을 글에 넣지 못했어요</span>
-            <button type="button" className={NOTICE_BUTTON} onClick={() => setIsUnsavedEditOpen(true)}>
-              보기
-            </button>
-          </p>
+          <DraftNotice action="보기" onAction={() => setIsUnsavedEditOpen(true)} className="mt-2">
+            쓴 날이 지나서 수정하던 내용을 글에 넣지 못했어요
+          </DraftNotice>
         )}
+        {asideNotice}
         <div className="mt-2 flex items-center justify-between gap-3 text-[0.8rem] text-muted">
           <span className="min-w-0">
             <time dateTime={entry.createdAt} className="whitespace-nowrap">
@@ -554,7 +572,7 @@ export const EntryColumn = ({
             onClose={() => setIsDeleting(false)}
             onConfirm={() =>
               deleteEntry.mutateAsync().then(() => {
-                clearDraft(`entry-edit.${entry.id}`);
+                clearDraft(editEntryKey(entry.id));
                 toast("글을 지웠어요");
               })
             }
@@ -576,13 +594,16 @@ export const EntryColumn = ({
             draftKey={editKey}
             day={day}
             today={today}
-            initial={entryText}
+            remote={{ text: entryText, at: entry.updatedAt }}
             photos={entry.photos}
             draftPhotos={myDraftPhotos}
             submitLabel="수정하기"
             placeholder=""
             onSubmit={save}
             onClose={() => setEditor(undefined)}
+            asides={asides.asides}
+            onAside={asides.put}
+            onDropAside={asides.drop}
           />
         )}
       </>
@@ -651,20 +672,23 @@ export const EntryColumn = ({
         style={entry ? { borderTopColor: color, borderTopWidth: 3, backgroundColor: tintOf(color) } : undefined}
       >
         {content}
+        {!entry && asideNotice}
       </div>
       {isBuyingPass && <PastDayPassBuyModal passesLeft={passesLeft} onClose={() => setIsBuyingPass(false)} />}
       {editor === "new" && isMine && !entry && (
         <EntryEditor
-          draftKey={`entry.${day}`}
+          draftKey={newEntryKey(day)}
           day={day}
           today={today}
-          initial={EMPTY_RICH}
+          remote={remoteOfDraft(myDraft)}
           draftPhotos={myDraftPhotos}
           submitLabel={isFree ? "남기기" : "이용권 쓰고 남기기"}
           placeholder={placeholder}
           onSubmit={save}
           onClose={() => setEditor(undefined)}
-          savedDraft={myDraft}
+          asides={asides.asides}
+          onAside={asides.put}
+          onDropAside={asides.drop}
           onSaveDraft={saveServerDraft.mutateAsync}
           onDiscardDraft={deleteServerDraft.mutateAsync}
         />

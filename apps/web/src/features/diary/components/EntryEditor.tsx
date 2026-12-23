@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
+import { type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
 import { formatDayLabel, formatTime } from "@/shared/lib/dates";
 import { useDraftPhotos } from "@/features/diary/draftPhotos";
+import { asidesBeside, isSameText, isUnseenRemote, remoteOfDraft, type IAsideText, type IRemoteText } from "@/features/diary/entryDrafts";
 import { clearDraft, peekDraft, saveDraft as keepDraft, useDraft } from "@/shared/lib/drafts";
 import { moveItem, sortByKeys } from "@/shared/lib/reorder";
 import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { useDeleteEntryDraftMutation } from "@/features/diary/mutations";
-import { decodeRich, encodeRich, lengthOf, sameRich, trimRich, type IRichText, type TMarkType } from "@/features/diary/richText";
+import { decodeRich, EMPTY_RICH, encodeRich, lengthOf, trimRich, type IRichText, type TMarkType } from "@/features/diary/richText";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CharCount, ENTRY_MAX_LENGTH } from "@/shared/ui/CountedTextarea";
+import { AsideNotice } from "./AsideNotice";
+import { DraftNotice } from "./DraftNotice";
 import { PhotoPicker, type IPickedPhoto } from "./Photos";
 import { FormatBar, RichTextInput, type IRichTextInputHandle } from "./RichTextInput";
 import { useToast } from "@/shared/ui/Toast";
@@ -24,8 +27,6 @@ const NO_PHOTOS: IPhoto[] = [];
 /** 새 글에서 바꾼 사진 차례를 이 기기에 남기는 이름. 값은 사진 id를 쉼표로 이은 것이다 */
 const photoOrderKey = (day: string) => `photo-order.${day}`;
 
-const richOf = (draft: IEntryDraft): IRichText => ({ body: draft.body, marks: draft.marks ?? [] });
-
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
 const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
 // 안내 줄 안의 밑줄 글자 버튼
@@ -39,14 +40,16 @@ export const EntryEditor = ({
   draftKey,
   day,
   today,
-  initial,
+  remote,
   photos = NO_PHOTOS,
   draftPhotos,
   submitLabel,
   placeholder,
   onSubmit,
   onClose,
-  savedDraft = null,
+  asides,
+  onAside,
+  onDropAside,
   onSaveDraft,
   onDiscardDraft,
 }: {
@@ -54,28 +57,33 @@ export const EntryEditor = ({
   draftKey: string;
   day: string;
   today: string;
-  /** 고치는 글. 새 글이면 빈 글 */
-  initial: IRichText;
+  /** 서버에 있는 글. 고치는 중이면 남긴 글이고, 새 글이면 임시저장한 글이다. 이 기기에 남은 글이 있으면 그쪽을 먼저 보여 준다 */
+  remote?: IRemoteText;
   /** 고치는 글에 이미 붙은 사진 */
   photos?: IPhoto[];
   /** 그날 미리 올려 둔 사진 */
   draftPhotos: IPhoto[];
   submitLabel: string;
   placeholder: string;
-  onSubmit: (text: IRichText, photos: IEntryPhotoChange) => Promise<void>;
+  onSubmit: (text: IRichText, photos: IEntryPhotoChange) => Promise<IEntry>;
   onClose: () => void;
-  /** 서버에 임시저장해 둔 글. 이 기기에 남은 글이 더 나중 것이면 그쪽을 보여 준다 */
-  savedDraft?: IEntryDraft | null;
+  /** 다른 기기의 글과 겹쳐서 따로 둔 글 */
+  asides: IAsideText[];
+  onAside: (aside: IAsideText) => void;
+  onDropAside: (aside: IAsideText) => void;
   /** 주면 임시저장 버튼을 보여 준다. 사진은 고르는 대로 올라가서 따로 임시저장하지 않는다 */
   onSaveDraft?: (text: IRichText) => Promise<IEntryDraft>;
   onDiscardDraft?: () => Promise<void>;
 }) => {
   const overlay = useScrollLock();
-  const [encoded, setEncoded, clearLocal] = useDraft(
-    draftKey,
-    encodeRich(savedDraft ? richOf(savedDraft) : initial),
-    savedDraft ? Date.parse(savedDraft.savedAt) : undefined,
-  );
+  const isEdit = !onSaveDraft;
+  const remoteKind = isEdit ? "entry" : "draft";
+  // 열기 전에 다른 기기에서 저장해서, 이 기기의 초안이 아직 보지 못한 글이 있는지
+  const [isUnseenAtOpen] = useState(() => isUnseenRemote(draftKey, remote));
+  // 지금 글이 이어받은 서버 글. 보지 못한 글이 따로 있으면 그 글은 incoming에 둔다.
+  const [base, setBase] = useState(isUnseenAtOpen ? undefined : remote);
+  const [incoming, setIncoming] = useState(isUnseenAtOpen ? remote : undefined);
+  const [encoded, setEncoded, clearLocal] = useDraft(draftKey, encodeRich(remote?.text ?? EMPTY_RICH), base?.at);
   const text = useMemo(() => decodeRich(encoded), [encoded]);
   // 입력칸은 처음 값만 받아서, 불러오기나 비우기처럼 밖에서 내용을 바꿀 때는 새로 만든다.
   const [inputKey, setInputKey] = useState(0);
@@ -100,22 +108,20 @@ export const EntryEditor = ({
   }, []);
   const [active, setActive] = useState<TMarkType[]>([]);
   const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
-  const [saved, setSaved] = useState(savedDraft);
-  // 화면을 열어 둔 사이 다른 기기에서 새로 임시저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
-  const [seenRemoteAt, setSeenRemoteAt] = useState(savedDraft?.savedAt);
-  const [incoming, setIncoming] = useState<IEntryDraft>();
-  if (savedDraft && savedDraft.savedAt !== seenRemoteAt) {
-    setSeenRemoteAt(savedDraft.savedAt);
-    if (sameRich(text, richOf(savedDraft))) {
+  // 화면을 열어 둔 사이 다른 기기에서 저장한 글. 쓰던 게 없으면 바로 받고, 있으면 불러올지 묻는다.
+  const [seenRemoteAt, setSeenRemoteAt] = useState(remote?.at);
+  if (remote && remote.at !== seenRemoteAt) {
+    setSeenRemoteAt(remote.at);
+    if (isSameText(text, remote.text)) {
       // 이 화면에서 임시저장한 글이 다시 들어온 것이라 안내 없이 저장 시각만 맞춘다.
-      setSaved(savedDraft);
-    } else if (!saved || Date.parse(savedDraft.savedAt) > Date.parse(saved.savedAt)) {
-      const isUntouched = !text.body.trim() || sameRich(text, saved ? richOf(saved) : initial);
+      setBase(remote);
+    } else if (!base || Date.parse(remote.at) > Date.parse(base.at)) {
+      const isUntouched = !text.body.trim() || (base !== undefined && isSameText(text, base.text));
       if (isUntouched) {
-        replaceText(richOf(savedDraft));
-        setSaved(savedDraft);
+        replaceText(remote.text);
+        setBase(remote);
       } else {
-        setIncoming(savedDraft);
+        setIncoming(remote);
       }
     }
   }
@@ -146,9 +152,21 @@ export const EntryEditor = ({
   const trimmed = trimRich(text);
   const isBlank = !trimmed.body;
   const isTooLong = lengthOf(trimmed.body) > ENTRY_MAX_LENGTH;
-  const isEdit = !onSaveDraft;
-  const isEdited = isEdit && (!sameRich(text, initial) || removedPhotoIds.length > 0 || isReordered || draftPhotoState.tiles.length > 0);
+  const isEdited = isEdit && (!isSameText(text, remote?.text ?? EMPTY_RICH) || removedPhotoIds.length > 0 || isReordered || draftPhotoState.tiles.length > 0);
 
+  /** 저장하면서 서버 글을 덮어썼을 때 부른다. 이 기기에서 본 적이 없는 글이면 버리지 않고 따로 두고 true를 돌려준다 */
+  const keepOverwritten = (overwritten: IRemoteText | undefined) => {
+    if (!overwritten || overwritten.at === base?.at || isSameText(overwritten.text, trimmed)) return false;
+    onAside({ text: overwritten.text, at: Date.parse(overwritten.at), kind: remoteKind });
+    return true;
+  };
+  /** 지금 글을 따로 두고 다른 글로 바꾼다 */
+  const swapText = (next: IRichText) => {
+    if (base && isSameText(trimmed, base.text)) onAside({ text: base.text, at: Date.parse(base.at), kind: remoteKind });
+    else onAside({ text: trimmed, at: Date.now(), kind: "device" });
+    setError(undefined);
+    replaceText(next);
+  };
   const submit = () => {
     if (draftPhotoState.tiles.some(tile => tile.status === "failed")) {
       haptic("warning");
@@ -159,9 +177,10 @@ export const EntryEditor = ({
     setError(undefined);
     setIsRejected(false);
     onSubmit(trimmed, { removePhotoIds: removedPhotoIds, draftPhotoIds: draftPhotoState.tiles.flatMap(tile => (tile.photo ? [tile.photo.id] : [])), photoOrder })
-      .then(() => {
+      .then(entry => {
         clearLocal();
         clearDraft(photoOrderKey(day));
+        keepOverwritten(isEdit ? incoming : remoteOfDraft(entry.replacedDraft));
       })
       .catch(reason => {
         setError(errorText(reason));
@@ -181,8 +200,10 @@ export const EntryEditor = ({
     setError(undefined);
     onSaveDraft(trimmed)
       .then(next => {
-        setSaved(next);
-        toast("임시저장했어요");
+        const isKept = keepOverwritten(remoteOfDraft(next.replaced));
+        setBase(remoteOfDraft(next));
+        setIncoming(undefined);
+        toast(isKept ? "임시저장했어요. 다른 기기에서 쓰던 글은 따로 두었어요" : "임시저장했어요");
       })
       .catch(reason => {
         haptic("error");
@@ -243,7 +264,7 @@ export const EntryEditor = ({
             <Button
               variant="ghost"
               size="sm"
-              disabled={isSaving || isSavingDraft || isBlank || isTooLong || Boolean(saved && sameRich(trimmed, richOf(saved)))}
+              disabled={isSaving || isSavingDraft || isBlank || isTooLong || Boolean(base && !incoming && isSameText(trimmed, base.text))}
               onClick={saveDraft}
             >
               {isSavingDraft ? "임시저장하는 중" : "임시저장"}
@@ -277,21 +298,27 @@ export const EntryEditor = ({
         </div>
         <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
           {incoming && (
-            <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-thread/10 px-3 py-2 text-[0.8rem] text-thread">
-              <span>다른 기기에서 {formatTime(incoming.savedAt)}에 임시저장한 글이 있어요</span>
-              <button
-                type="button"
-                className={NOTICE_BUTTON}
-                onClick={() => {
-                  replaceText(richOf(incoming));
-                  setSaved(incoming);
-                  setIncoming(undefined);
-                }}
-              >
-                불러오기
-              </button>
-            </p>
+            <DraftNotice
+              action="불러오기"
+              onAction={() => {
+                swapText(incoming.text);
+                setBase(incoming);
+                setIncoming(undefined);
+                toast(isBlank ? "글을 불러왔어요" : "글을 불러왔어요. 쓰던 글은 따로 두었어요");
+              }}
+            >
+              다른 기기에서 {formatTime(incoming.at)}에 {isEdit ? "수정한" : "임시저장한"} 글이 있어요
+            </DraftNotice>
           )}
+          <AsideNotice
+            asides={asidesBeside(asides, trimmed)}
+            swapLabel={isBlank ? "이어 쓰기" : undefined}
+            onSwap={aside => {
+              swapText(aside.text);
+              onDropAside(aside);
+            }}
+            onDrop={onDropAside}
+          />
           {error && (
             <p className="flex flex-wrap items-center gap-x-2 text-[0.85rem] break-keep text-thread">
               <span>{error}</span>
@@ -310,9 +337,9 @@ export const EntryEditor = ({
             drafts={draftPhotoState}
             onError={setError}
           />
-          {saved && (
+          {base && !incoming && !isEdit && (
             <p className="flex items-center gap-2 text-[0.8rem] text-muted">
-              <span>{formatTime(saved.savedAt)}에 임시저장함</span>
+              <span>{formatTime(base.at)}에 임시저장함</span>
               {onDiscardDraft && (
                 <button type="button" onClick={() => setDialog("discard-draft")} className={TEXT_BUTTON}>
                   지우기
@@ -339,8 +366,8 @@ export const EntryEditor = ({
               draftPhotoState.forget();
               setOrder([]);
               clearDraft(photoOrderKey(day));
-              setSaved(null);
-              replaceText({ body: "", marks: [] });
+              setBase(undefined);
+              replaceText(EMPTY_RICH);
               toast("임시저장한 글을 지웠어요");
             })
           }

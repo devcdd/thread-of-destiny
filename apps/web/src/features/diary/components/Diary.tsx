@@ -241,10 +241,8 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
 
   const nameOf = (userId: string) =>
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
-  const handleChanged = () => {
-    // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
-    void invalidate.day(selected);
-  };
+  // 그날 글, 캘린더 점, 이용권 수를 같이 다시 받는다.
+  const handleChanged = () => invalidate.day(selected);
   const isOtherYear = selected.slice(0, 4) !== today.slice(0, 4);
   const nextDay = upcomingQuery.data && nextTogetherDay(upcomingQuery.data.schedules, upcomingQuery.data.anniversaries, today, clock);
 

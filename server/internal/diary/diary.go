@@ -73,6 +73,8 @@ type entry struct {
 	PointsEarned int `json:"pointsEarned,omitempty"`
 	// 실타래를 더 받은 기념일 이름(예: 300일). 기념일이 아니면 없다.
 	FeverTitle *string `json:"feverTitle,omitempty"`
+	// 이 요청으로 지운 그날 임시저장. 화면이 모르던 글이면 버리지 않고 따로 둘 수 있게 돌려준다.
+	ReplacedDraft *entryDraft `json:"replacedDraft,omitempty"`
 }
 
 const entryCols = `id::text, user_id::text, day, body, marks, late, created_at, updated_at`
@@ -306,7 +308,11 @@ func (a *Service) HandlePutEntry(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from entry_drafts where user_id = $1 and day = $2`, u.ID, target); err != nil {
+	replaced, err := scanDraft(tx.QueryRow(ctx, `delete from entry_drafts where user_id = $1 and day = $2 returning `+draftCols, u.ID, target))
+	switch {
+	case err == nil:
+		existing.ReplacedDraft = &replaced
+	case !errors.Is(err, pgx.ErrNoRows):
 		return err
 	}
 	removedPhotos, err := attachDraftPhotos(ctx, tx, existing.ID, u.ID, target, body.RemovePhotoIDs, body.DraftPhotoIDs, photosPerEntry(u))
@@ -398,6 +404,8 @@ type entryDraft struct {
 	Body    string      `json:"body"`
 	Marks   []core.Mark `json:"marks"`
 	SavedAt time.Time   `json:"savedAt"`
+	// 이 요청으로 덮어쓴 임시저장. 저장 응답에만 있다.
+	Replaced *entryDraft `json:"replaced,omitempty"`
 }
 
 const draftCols = `body, marks, saved_at`
@@ -408,6 +416,7 @@ func scanDraft(row pgx.Row) (entryDraft, error) {
 }
 
 // PUT /api/days/{day}/draft — 남기기 전의 글을 임시저장한다. 그날 임시저장은 하나라서 덮어쓴다.
+// 다른 기기에서 저장한 글을 모르고 덮어써도 잃지 않게, 덮어쓴 글을 응답에 담는다.
 func (a *Service) HandlePutDraft(w http.ResponseWriter, r *http.Request) error {
 	target, err := core.ParseDay(r.PathValue("day"))
 	if err != nil {
@@ -428,21 +437,42 @@ func (a *Service) HandlePutDraft(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
+	ctx := r.Context()
 	u := core.CurrentUser(r)
 	// 글을 쓸 수 없는 날짜(미래, 사귀기 전)에는 임시저장도 받지 않는다. 아무 날짜에나 행을 쌓지 못하게 한다.
-	startedOn, err := a.StartedOn(r.Context(), *u.CoupleID)
+	startedOn, err := a.StartedOn(ctx, *u.CoupleID)
 	if err != nil {
 		return err
 	}
 	if _, err := core.CheckWritableDay(target, core.DayOf(a.Now()), startedOn); err != nil {
 		return httpx.BadRequest(err)
 	}
-	d, err := scanDraft(a.DB.QueryRow(r.Context(), `
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// 두 기기가 동시에 저장해도 나중 요청이 먼저 것을 읽고 덮어쓰게 사용자 행을 잠근다.
+	if err := core.LockUser(ctx, tx, u.ID); err != nil {
+		return err
+	}
+	replaced, err := scanDraft(tx.QueryRow(ctx, `select `+draftCols+` from entry_drafts where user_id = $1 and day = $2`, u.ID, target))
+	hasReplaced := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	d, err := scanDraft(tx.QueryRow(ctx, `
 		insert into entry_drafts (user_id, day, body, marks) values ($1, $2, $3, $4)
 		on conflict (user_id, day) do update set body = excluded.body, marks = excluded.marks, saved_at = now()
 		returning `+draftCols, u.ID, target, text, marks))
 	if err != nil {
 		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if hasReplaced {
+		d.Replaced = &replaced
 	}
 	return httpx.WriteJSON(w, http.StatusOK, d)
 }

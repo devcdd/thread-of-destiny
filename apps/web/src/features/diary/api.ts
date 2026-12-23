@@ -45,6 +45,8 @@ export interface IEntry {
   pointsEarned?: number;
   /** 기념일 피버타임으로 실타래를 더 받았으면 그 기념일 이름(예: 300일) */
   feverTitle?: string;
+  /** 글을 남기면서 지운 그날 임시저장. 저장 응답에만 있다. 다른 기기에서 저장한 글이면 따로 둔다 */
+  replacedDraft?: IEntryDraft;
 }
 
 /** 날짜마다 하나씩 정해 둔 오늘의 질문. body의 {상대} 자리는 fillQuestion으로 채워서 보여 준다 */
@@ -69,6 +71,8 @@ export interface IEntryDraft {
   body: string;
   marks: IMark[];
   savedAt: string;
+  /** 임시저장하면서 덮어쓴 글. 저장 응답에만 있다 */
+  replaced?: IEntryDraft;
 }
 
 export interface IDay {

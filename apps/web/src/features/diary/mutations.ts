@@ -56,7 +56,7 @@ export const useSaveEntryDraftMutation = (day: string) => {
   return useMutation({
     mutationFn: (text: IRichText) => saveEntryDraft(day, text),
     // 탭을 옮겼다 돌아와도 방금 임시저장한 글을 다른 기기의 것으로 보지 않게 캐시에도 넣는다.
-    onSuccess: next => queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: next } : old)),
+    onSuccess: ({ body, marks, savedAt }) => queryClient.setQueryData<IDay>(queryKeys.day(day), old => (old ? { ...old, myDraft: { body, marks, savedAt } } : old)),
   });
 };
 

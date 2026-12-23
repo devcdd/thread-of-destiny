@@ -8,6 +8,8 @@ const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 interface IStored {
   value: string;
   savedAt: number;
+  /** 서버에 있던 글에서 이어 쓴 초안이면 그 글의 시각. 서버 글의 시각이 이 값과 다르면 이 기기에서 아직 보지 못한 글이다 */
+  base?: string;
 }
 
 // 한 기기에서 계정을 바꿔 들어와도 앞사람의 초안이 뜨지 않게 키에 사용자 id를 넣는다.
@@ -41,18 +43,24 @@ const readStored = (key: string) => {
   }
 };
 
+/** 저장된 초안을 남긴 때와 함께 읽는다. 다른 기기의 글과 견줄 때 쓴다 */
+export const readDraft = (key: string) => readStored(key);
+
 const read = (key: string) => readStored(key)?.value;
 
-const write = (key: string, value: string) => {
+const write = (key: string, value: string, base?: string) => {
   try {
-    localStorage.setItem(draftStorageKey(owner, key), JSON.stringify({ value, savedAt: Date.now() } satisfies IStored));
+    // 입력칸을 다시 열기만 했으면 쓴 때를 그대로 둔다. 다른 기기의 글과 어느 쪽이 나중인지 이 값으로 견준다.
+    const stored = readStored(key);
+    const savedAt = stored?.value === value ? stored.savedAt : Date.now();
+    localStorage.setItem(draftStorageKey(owner, key), JSON.stringify({ value, savedAt, base } satisfies IStored));
   } catch {
     // 저장할 수 없으면 초안 보존만 빠진다.
   }
 };
 
-/** 화면 밖에서 초안을 남긴다. 예를 들어 다른 기기와 부딪힌 글을 고치기 초안으로 옮길 때 쓴다 */
-export const saveDraft = (key: string, value: string) => write(key, value);
+/** 입력칸 밖에서 초안을 남긴다. 예를 들어 다른 기기와 겹친 글을 따로 둘 때 쓴다 */
+export const saveDraft = (key: string, value: string, base?: string) => write(key, value, base);
 
 export const clearDraft = (key: string) => {
   try {
@@ -68,10 +76,7 @@ export const peekDraft = (key: string, initial = "") => {
   return value !== undefined && value !== initial ? value : undefined;
 };
 
-/**
- * useDraft가 처음에 고르는 값. 입력 화면을 열기 전에 쓰던 글을 미리 보여 줄 때 쓴다.
- * initialAt을 주면 그보다 먼저 남긴 초안은 버리고 처음 값을 쓴다. 다른 기기에서 더 나중에 임시저장한 글을 살리려는 것이다
- */
+/** 저장된 초안이 있으면 그 초안. initialAt을 주면 그보다 먼저 남긴 초안은 버리고 처음 값을 쓴다 */
 export const pickDraft = (key: string, initial = "", initialAt?: number) => {
   const stored = readStored(key);
   return stored && (initialAt === undefined || stored.savedAt > initialAt) ? stored.value : initial;
@@ -117,14 +122,14 @@ export const clearAllDrafts = () => {
 
 /**
  * useState처럼 쓰되 값을 key로 브라우저에 남긴다. 처음 값과 같거나 비면 지운다.
- * 보내기에 성공하면 clear를 불러 남은 초안을 지운다. initialAt은 pickDraft와 같다.
+ * 보내기에 성공하면 clear를 불러 남은 초안을 지운다. 서버에 있던 글에서 이어 쓰면 그 글의 시각을 base로 준다.
  */
-export const useDraft = (key: string, initial = "", initialAt?: number) => {
-  const [value, setValue] = useState(() => pickDraft(key, initial, initialAt));
+export const useDraft = (key: string, initial = "", base?: string) => {
+  const [value, setValue] = useState(() => pickDraft(key, initial));
   useEffect(() => {
-    if (value.trim() && value !== initial) write(key, value);
+    if (value.trim() && value !== initial) write(key, value, base);
     else clearDraft(key);
-  }, [key, value, initial]);
+  }, [key, value, initial, base]);
   const clear = useCallback(() => clearDraft(key), [key]);
   return [value, setValue, clear] as const;
 };

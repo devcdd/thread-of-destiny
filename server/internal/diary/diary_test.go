@@ -74,6 +74,48 @@ func TestEntryMarks(t *testing.T) {
 	}
 }
 
+// 다른 기기의 임시저장을 모르고 덮어써도 화면이 그 글을 살릴 수 있게 덮은 글을 돌려준다.
+func TestReplacedDraft(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	today := core.DayOf(a.Now())
+	if _, err := a.DB.Exec(context.Background(), `update couples set started_on = $2 where id = $1`, *me.CoupleID, today.AddDate(0, 0, -10)); err != nil {
+		t.Fatal(err)
+	}
+	day := core.FormatDay(today)
+	put := func(h httpx.Handler, body string, out any) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPut, "/api/days/"+day, strings.NewReader(body))
+		req.SetPathValue("day", day)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
+		if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("저장: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	var first, second entryDraft
+	put(a.HandlePutDraft, `{"body":"휴대폰에서 쓴 글","marks":[{"type":"bold","start":0,"end":3}]}`, &first)
+	if first.Replaced != nil {
+		t.Fatalf("덮은 글이 없는데 왔다: %+v", first.Replaced)
+	}
+	put(a.HandlePutDraft, `{"body":"PC에서 쓴 글"}`, &second)
+	if second.Body != "PC에서 쓴 글" || second.Replaced == nil || second.Replaced.Body != "휴대폰에서 쓴 글" || len(second.Replaced.Marks) != 1 || !second.Replaced.SavedAt.Equal(first.SavedAt) {
+		t.Fatalf("덮은 임시저장: %+v", second.Replaced)
+	}
+
+	var saved, edited entry
+	put(a.HandlePutEntry, `{"body":"남긴 글","create":true,"clientToday":"`+day+`"}`, &saved)
+	if saved.ReplacedDraft == nil || saved.ReplacedDraft.Body != "PC에서 쓴 글" || !saved.ReplacedDraft.SavedAt.Equal(second.SavedAt) {
+		t.Fatalf("글을 남기며 지운 임시저장: %+v", saved.ReplacedDraft)
+	}
+	base, _ := json.Marshal(saved.UpdatedAt)
+	put(a.HandlePutEntry, `{"body":"고친 글","baseUpdatedAt":`+string(base)+`}`, &edited)
+	if edited.ReplacedDraft != nil {
+		t.Fatalf("임시저장이 없는데 왔다: %+v", edited.ReplacedDraft)
+	}
+}
+
 func TestDailyQuestionAnswers(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
