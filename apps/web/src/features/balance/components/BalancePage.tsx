@@ -3,7 +3,7 @@ import { navigate, type TBalanceView } from "@/app/router";
 import { WhisperTabs } from "@/features/decide/components/WhisperTabs";
 import type { TBalanceCategory, TBalanceChoice } from "@/features/balance/api";
 import { BALANCE_CATEGORIES, inCategories, isUnseenResult, queueOf, resultsOf, waitingOf } from "@/features/balance/balance";
-import { useSeenResultAt } from "@/features/balance/deviceMemory";
+import { useSeenResultAt, useSkippedGames } from "@/features/balance/deviceMemory";
 import { useAnswerBalanceGameMutation } from "@/features/balance/mutations";
 import { useBalanceGames } from "@/features/balance/queries";
 import { haptic } from "@/shared/lib/haptics";
@@ -31,7 +31,7 @@ export const BalancePage = ({
   const gamesQuery = useBalanceGames();
   const answerMutation = useAnswerBalanceGameMutation();
   const [categories, setCategories] = useState<TBalanceCategory[]>([]);
-  const [skipped, setSkipped] = useState<string[]>([]);
+  const [skipped, rememberSkipped] = useSkippedGames();
   const [seenAt, rememberSeenAt] = useSeenResultAt();
   const [currentId, setCurrentId] = useState<string>();
   const me = { name: myName, color: colors.mine };
@@ -80,7 +80,7 @@ export const BalancePage = ({
     if (!current) return;
     const next = [...skipped.filter(id => id !== current.id), current.id];
     answerMutation.reset();
-    setSkipped(next);
+    rememberSkipped(next);
     setCurrentId(queueOf(games, next)[0]?.id);
   };
 
@@ -141,6 +141,7 @@ export const BalancePage = ({
                 game={current}
                 me={me}
                 partner={partner}
+                isSkipped={skipped.includes(current.id)}
                 progress={{ picked: games.filter(game => game.mine).length, total: games.length }}
                 isPending={answerMutation.isPending}
                 error={answerMutation.error}

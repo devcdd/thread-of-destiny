@@ -16,6 +16,7 @@ export const PlayCard = ({
   game,
   me,
   partner,
+  isSkipped,
   progress,
   isPending,
   error,
@@ -26,6 +27,8 @@ export const PlayCard = ({
   game: IBalanceGame;
   me: IPerson;
   partner: IPerson;
+  /** 전에 건너뛰어서 맨 뒤로 갔던 게임인지 */
+  isSkipped: boolean;
   progress: { picked: number; total: number };
   isPending: boolean;
   error: Error | null;
@@ -42,9 +45,12 @@ export const PlayCard = ({
     <section aria-label="지금 고를 밸런스게임" className="mt-2 rounded-3xl border border-line bg-card p-4">
       <div className="flex min-h-6 items-center gap-2 text-[0.8rem] text-muted">
         <span className="shrink-0">{BALANCE_CATEGORIES.find(({ id }) => id === game.category)?.label}</span>
-        {game.partnerAnswered && !game.mine && (
-          <span className="min-w-0 truncate rounded-full bg-thread/15 px-2 py-0.5 text-thread">{josa(partner.name, "이", "가")} 먼저 골랐어요</span>
-        )}
+        {!game.mine &&
+          (game.partnerAnswered ? (
+            <span className="min-w-0 truncate rounded-full bg-thread/15 px-2 py-0.5 text-thread">{josa(partner.name, "이", "가")} 먼저 골랐어요</span>
+          ) : (
+            isSkipped && <span className="min-w-0 truncate rounded-full bg-paper px-2 py-0.5">건너뛴 게임이에요</span>
+          ))}
         <span className="ml-auto shrink-0 tabular-nums">
           {progress.total}개 중 {progress.picked}개 고름
         </span>
