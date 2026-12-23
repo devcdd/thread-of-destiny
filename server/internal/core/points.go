@@ -62,8 +62,9 @@ func PointsFor(ctx context.Context, q Queryer, userID string, price int) (int, e
 }
 
 // LockUser는 트랜잭션이 끝날 때까지 userID의 행을 잠근다. 같은 사람의 요청이 겹쳐도 차례로 처리된다.
+// for update는 그 사람을 가리키는 행을 넣는 것까지 막아서, 두 사람이 동시에 서로를 돌보면 서로 기다리다 한쪽이 실패한다.
 func LockUser(ctx context.Context, tx pgx.Tx, userID string) error {
-	_, err := tx.Exec(ctx, `select 1 from users where id = $1 for update`, userID)
+	_, err := tx.Exec(ctx, `select 1 from users where id = $1 for no key update`, userID)
 	return err
 }
 

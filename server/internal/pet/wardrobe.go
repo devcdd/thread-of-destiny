@@ -487,7 +487,7 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 	}
 	defer tx.Rollback(ctx)
 	// 하나씩 살 때와 같이 산 사람 행을 잠가서 두 번 눌러도 같은 실타래를 겹쳐 쓰지 않게 한다.
-	if err := core.LockUser(ctx, tx, u.ID); err != nil {
+	if err := lockCouple(ctx, tx, *u.CoupleID); err != nil {
 		return err
 	}
 	partner, err := a.PartnerID(ctx, tx, u)
