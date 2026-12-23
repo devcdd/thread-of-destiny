@@ -748,23 +748,19 @@ const PetGame = ({
                   spec={look.draft}
                   onChange={look.change}
                   canWear={canWear}
+                  openShop={pet.shop && openShop}
                   hasBackHair={pet.gender !== "male"}
                   unlock={
                     pet.shop
                       ? {
                           points: pet.points ?? 0,
                           priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
+                          isUnlocking: unlockItem.isPending,
                           onUnlock: unlockColor,
                         }
                       : undefined
                   }
                 />
-                {pet.shop && (
-                  <p className="mt-3 flex items-center gap-1 text-[0.8rem] text-muted">
-                    <HangerIcon className="size-4" />
-                    상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
-                  </p>
-                )}
                 <DraftBar history={look} isSaving={isSaving} saveLabel="저장하기" onSave={() => void save()} />
               </section>
             )}

@@ -182,6 +182,14 @@ export const TOPS_WITHOUT_BOTTOM = new Set(["dress", "raincoat"]);
 /** 모자를 머리에 쓰는 상의. 앞머리와 뒷머리를 덮어서 머리 모양 아이콘에서는 벗겨 보여 준다 */
 export const TOPS_COVERING_HAIR = new Set(["hoodie"]);
 
+/** 고른 색으로 칠하는 곳이 없는 모자와 하의. 색은 실타래로 여니, 골라도 그대로인 색은 아예 보여 주지 않는다 */
+export const HATS_WITHOUT_COLOR = new Set(["sprout"]);
+export const BOTTOMS_WITHOUT_COLOR = new Set(["leatherpants"]);
+/** 포인트 색으로 칠하는 곳이 없는 상의 */
+export const TOPS_WITHOUT_ACCENT = new Set(["tee", "long", "tank", "turtleneck", "denim", "leather", "padding", "raincoat"]);
+/** 손에 든 것 가운데 색을 고를 수 있는 것 */
+export const HELD_WITH_COLOR = new Set(["balloon", "flower", "gift"]);
+
 /** 머리 색 팔레트. 키는 색 상품 id(예: haircolor:brown)에 쓰는 이름이고 server/internal/pet/wardrobe.go의 hairColors와 같다 */
 export const HAIR_COLOR_HEX: Record<string, string> = {
   black: "#3a312b",
@@ -193,7 +201,6 @@ export const HAIR_COLOR_HEX: Record<string, string> = {
   gray: "#8a8fa8",
   navy: "#4b5878",
 };
-export const HAIR_COLORS = Object.values(HAIR_COLOR_HEX);
 export const HAIR_COLOR_LABELS: Record<string, string> = {
   black: "검정",
   brown: "갈색",
@@ -204,11 +211,6 @@ export const HAIR_COLOR_LABELS: Record<string, string> = {
   gray: "회색",
   navy: "남색",
 };
-const namesByHex = (hexes: Record<string, string>, labels: Record<string, string>) =>
-  Object.fromEntries(Object.entries(hexes).map(([key, hex]) => [hex, labels[key] ?? key]));
-
-/** 머리 색 버튼이 읽어 줄 이름. 키는 색 값이다 */
-export const HAIR_COLOR_NAMES = namesByHex(HAIR_COLOR_HEX, HAIR_COLOR_LABELS);
 
 /** 옷 색 팔레트. 키는 색 상품 id(예: shoes:red)에 쓰는 이름이고 server/internal/pet/wardrobe.go의 clothColors와 같다 */
 export const CLOTH_COLOR_HEX: Record<string, string> = {
@@ -231,7 +233,6 @@ export const CLOTH_COLOR_HEX: Record<string, string> = {
   wine: "#94495a",
   black: "#4a4b55",
 };
-export const CLOTH_COLORS = Object.values(CLOTH_COLOR_HEX);
 export const CLOTH_COLOR_LABELS: Record<string, string> = {
   white: "흰색",
   ivory: "아이보리",
@@ -252,6 +253,3 @@ export const CLOTH_COLOR_LABELS: Record<string, string> = {
   wine: "와인",
   black: "검정",
 };
-
-/** 옷 색 버튼이 읽어 줄 이름. 키는 색 값이다 */
-export const CLOTH_COLOR_NAMES = namesByHex(CLOTH_COLOR_HEX, CLOTH_COLOR_LABELS);

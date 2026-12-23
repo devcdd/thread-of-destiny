@@ -422,6 +422,16 @@ export const ConfettiIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 외형 분류: 신발. 끈을 묶은 목 있는 운동화 한 켤레 */
+export const ShoesIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M19 9.4c2.8-.7 5.4-.7 8 0l1.2 8.4c3.6 1.3 8.8 1.9 12 4.4 1.7 1.3 2.1 3.2 1.8 5.4H19.4c-.9-6-1-12.2-.4-18.2Z" fill="#fff6ec" />
+    <path d="M6.6 17.4c3-.7 6-.7 8.8 0l1.4 9c3.8 1.4 9.4 2 12.8 4.6 1.8 1.4 2.2 3.4 1.8 5.6H7.2c-1-6.4-1.1-12.8-.6-19.2Z" fill="#9ccf9a" />
+    <path d="M7 35.8h24.6c.3 2.4-.7 4-2.6 4H9.4c-1.7 0-2.5-1.6-2.4-4Z" fill="#ffffff" />
+    <path d="M12.6 22.2h3.2M13.4 26.6h3.6M18.6 30.4l2.4-2.6" strokeWidth={2} />
+  </Doodle>
+);
+
 /** 한 단계 되돌리기. 왼쪽으로 돌아가는 화살표. 꺼진 버튼에서 같이 흐려지고 어두운 화면에서도 보이게 글자색으로 그린다 */
 export const UndoIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
