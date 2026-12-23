@@ -17,7 +17,7 @@ import {
   type INumberedPlay,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
-import { formatEatenDay, formatFoodNo } from "@/features/foods/foods";
+import { formatCardDay, formatFoodNo } from "@/features/foods/foods";
 import {
   useDeletePlayMutation,
   useDeletePlayPosterMutation,
@@ -360,7 +360,7 @@ const PlayCard = ({
         )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isSeen && "text-muted")}>{play.title}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
-        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{play.seenOn ? formatEatenDay(play.seenOn, today) : "볼 것"}</span>
+        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">{play.seenOn ? formatCardDay(play.seenOn, today) : "볼 것"}</span>
       </div>
       <span className="absolute right-1 bottom-1 z-[2]">
         <button

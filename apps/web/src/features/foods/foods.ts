@@ -92,11 +92,20 @@ export const bucketToCheckWith = (wasEaten: boolean, saved: Pick<IFoodItem, "eat
 
 export const formatFoodNo = (no: number) => `No.${String(no).padStart(3, "0")}`;
 
-/** 카드에 적는 먹은 날. 올해면 12월 3일, 지난해면 25년 12월 3일처럼 줄여 쓴다 */
+/** 먹은 날. 올해면 12월 3일, 지난해면 25년 12월 3일처럼 줄여 쓴다 */
 export const formatEatenDay = (day: string, today: string) => {
   const [year = "", month = "", date = ""] = day.split("-");
   const label = `${Number(month)}월 ${Number(date)}일`;
   return year === today.slice(0, 4) ? label : `${year.slice(2)}년 ${label}`;
+};
+
+// 글자를 키워 한 줄에 안 들어가면 날짜 한가운데가 아니라 연도 뒤에서 줄이 바뀌게 한다.
+const WRAP_POINT = "\u200b";
+
+/** 도감 카드에 적는 날. 체크 옆자리가 좁아서 지난해 날짜는 25.12.3처럼 더 줄인다 */
+export const formatCardDay = (day: string, today: string) => {
+  const [year = "", month = "", date = ""] = day.split("-");
+  return year === today.slice(0, 4) ? formatEatenDay(day, today) : `${year.slice(2)}.${WRAP_POINT}${Number(month)}.${Number(date)}`;
 };
 
 /** 서버의 cleanFoodName처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */

@@ -8,6 +8,7 @@ import {
   filterFoods,
   filterFoodsByCategories,
   foodCategoryOptions,
+  formatCardDay,
   formatEatenDay,
   formatFoodNo,
   hasFoodCategoryNamed,
@@ -79,6 +80,15 @@ describe("formatEatenDay", () => {
   it("올해가 아니면 연도를 두 자리로 붙인다", () => {
     expect(formatEatenDay("2026-12-03", "2026-12-08")).toBe("12월 3일");
     expect(formatEatenDay("2025-11-30", "2026-12-08")).toBe("25년 11월 30일");
+  });
+});
+
+describe("formatCardDay", () => {
+  it("지난해 날짜는 카드에 다 들어가게 점으로 줄여 쓴다", () => {
+    expect(formatCardDay("2026-12-23", "2026-12-23")).toBe("12월 23일");
+    const shown = (day: string) => formatCardDay(day, "2027-01-01").replace("\u200b", "");
+    expect(shown("2026-12-23")).toBe("26.12.23");
+    expect(shown("2009-04-03")).toBe("09.4.3");
   });
 });
 

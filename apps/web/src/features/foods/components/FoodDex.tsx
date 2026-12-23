@@ -10,6 +10,7 @@ import {
   filterFoods,
   filterFoodsByCategories,
   foodNameKey,
+  formatCardDay,
   formatEatenDay,
   linkedBucketLabel,
   formatFoodNo,
@@ -423,7 +424,7 @@ const FoodCard = ({
         )}
         <span className={cx("mt-1.5 line-clamp-2 px-1 text-[0.85rem] leading-snug font-bold break-keep", !isEaten && "text-muted")}>{food.name}</span>
         {/* 오른쪽 아래 체크 자리를 비워 둔다. */}
-        <span className="mt-auto truncate px-1 pt-0.5 pr-8 pb-0.5 text-[0.72rem] text-muted">{food.eatenOn ? formatEatenDay(food.eatenOn, today) : "먹을 음식"}</span>
+        <span className="mt-auto px-1 pt-0.5 pr-6.5 pb-0.5 text-[0.72rem] break-keep text-muted">{food.eatenOn ? formatCardDay(food.eatenOn, today) : "먹을 음식"}</span>
       </div>
       <span className="absolute right-1 bottom-1 z-[2]">
         <button
