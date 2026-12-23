@@ -1,4 +1,4 @@
-import { FloatingBar } from "@/features/pet/components/FloatingBar";
+import { FloatingBar, PRICED_BUTTON } from "@/features/pet/components/FloatingBar";
 import { GiftIcon } from "@/features/pet/components/PetIcons";
 import type { IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -7,9 +7,6 @@ import { itemLabelOf } from "@/features/pet/wardrobe";
 import { Button, cx } from "@/shared/ui/ui";
 import { ItemThumb } from "./ItemThumb";
 import { formatNumber, YarnCount } from "./YarnCount";
-
-// 좁은 화면이나 큰 글자에서는 값이 다음 줄로 내려간다.
-const WIDE_BUTTON = "h-full! min-w-0 flex-1 flex-wrap gap-y-0! px-3! leading-tight font-bold break-keep whitespace-normal!";
 
 /** 담은 것이 있는 동안 방 아래에 뜨는 막대. onUse는 사거나 바로 입히고, onGift는 내 캐릭터에게 줄 선물로 산다. onOpenList는 담은 것을 하나씩 뺄 수 있는 목록을 연다 */
 export const PickBar = ({
@@ -37,7 +34,7 @@ export const PickBar = ({
       </Button>
     )}
     {useLabel ? (
-      <Button variant="primary" disabled={isBusy} onClick={onUse} className={WIDE_BUTTON}>
+      <Button variant="primary" disabled={isBusy} onClick={onUse} className={PRICED_BUTTON}>
         {lacks > 0 ? (
           `실타래 ${formatNumber(lacks)}개 모자라요`
         ) : toBuy.length > 0 ? (
@@ -52,7 +49,7 @@ export const PickBar = ({
         )}
       </Button>
     ) : canGift ? (
-      <Button variant="primary" disabled={isBusy} onClick={onGift} className={WIDE_BUTTON}>
+      <Button variant="primary" disabled={isBusy} onClick={onGift} className={PRICED_BUTTON}>
         <span>{items.length}개 선물하기</span>
         <YarnCount value={giftCost} />
       </Button>

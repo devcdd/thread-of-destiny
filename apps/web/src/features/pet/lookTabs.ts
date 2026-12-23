@@ -23,7 +23,7 @@ import {
   TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
-import { applyItem, itemId, type TColorSlot, type TSlot } from "./wardrobe";
+import { applyItem, itemId, splitItem, wornColorsOf, type TColorSlot, type TSlot } from "./wardrobe";
 
 /** 외형 고르개의 분류 */
 export type TLookTab = "머리" | "얼굴" | "모자" | "안경" | "상의" | "하의" | "신발" | "소품";
@@ -36,7 +36,7 @@ export interface ILookGroup {
   value: string;
   /** 상점 칸. 갖고 있지 않은 것은 상점에서만 보여 준다. 없으면 모두 처음부터 고를 수 있다 */
   slot?: TSlot;
-  /** 있으면 칸마다 이 색을 고른다. 잠긴 색도 보여 주고 누르면 실타래로 연다 */
+  /** 있으면 칸마다 이 색을 고른다. 잠긴 색도 보여 주고, 입혀 본 뒤 저장할 때 실타래로 연다 */
   color?: ILookColor;
   wear: (name: string) => ICharacterSpec;
   /** 칸에 그릴 모습. 그 칸에서 고르는 것을 가리는 옷과 소품은 뺀다 */
@@ -260,4 +260,29 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
       };
     }
   }
+};
+
+const LOOK_TABS: TLookTab[] = ["머리", "얼굴", "모자", "안경", "상의", "하의", "신발", "소품"];
+
+/** 입혀 보기만 하고 아직 열지 않은 색의 상품 id. 포인트가 없는 상의나 원피스에 덮인 하의처럼 보이지 않는 색은 뺀다 */
+export const triedColorsOf = (spec: ICharacterSpec, canWear: (id: string) => boolean) => {
+  const locked = wornColorsOf(spec).filter(id => !canWear(id));
+  if (locked.length === 0) return locked;
+  const shown = LOOK_TABS.flatMap(tab => {
+    const { colors, groups } = lookViewOf(tab, spec, { hasBackHair: true });
+    return [...colors, ...groups.flatMap(group => group.color ?? [])].map(color => color.slot);
+  });
+  return locked.filter(id => shown.includes(splitItem(id).slot as TColorSlot));
+};
+
+/** 저장할 모습. 보이지 않는 곳에 남은 잠긴 색은 쓸 수 있는 색으로 돌려서, 보이지 않는 색까지 열지 않고 저장한다 */
+export const savableLookOf = (spec: ICharacterSpec, saved: ICharacterSpec, canWear: (id: string) => boolean) => {
+  const tried = triedColorsOf(spec, canWear);
+  return wornColorsOf(spec)
+    .filter(id => !canWear(id) && !tried.includes(id))
+    .reduce((look, id) => {
+      const { slot } = splitItem(id);
+      const usable = [...wornColorsOf(saved), ...Object.keys(CLOTH_COLOR_HEX).map(name => itemId(slot, name))].find(other => splitItem(other).slot === slot && canWear(other));
+      return usable ? applyItem(look, usable) : look;
+    }, spec);
 };

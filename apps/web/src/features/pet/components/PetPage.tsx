@@ -8,7 +8,6 @@ import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerColl
 import { josa } from "@/shared/lib/josa";
 import {
   useAskPetMutation,
-  useBuyCharacterItemMutation,
   useCarePetMutation,
   useClaimPetLevelRewardMutation,
   useDrainPetGaugeMutation,
@@ -41,9 +40,11 @@ import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
 import { MoodReplyModal } from "./MoodReplyModal";
+import { UnlockColorsModal } from "./UnlockColorsModal";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
+import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
@@ -369,6 +370,7 @@ const PetGame = ({
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(() => !hasSeenPetGuide());
   const look = useDraftHistory(saved, isSameLook);
   const savedHome = sanitizeHome(pet.home);
@@ -545,14 +547,14 @@ const PetGame = ({
   // 서버는 지금 저장된 것이면 산 기록이 없어도 다시 저장해 준다. 벗었다가 다시 입힐 수 있게 고르개에도 남긴다.
   const kept = new Set([...wornItemsOf(saved), ...wornColorsOf(saved), ...homeItemsOf(savedHome)]);
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id) || kept.has(id);
+  const priceOf = (id: string) => pet.shop?.find(item => item.id === id)?.price ?? 0;
+  const triedColors = mode === "dress" ? triedColorsOf(look.draft, canWear) : [];
 
   const putHome = usePutPartnerHomeMutation();
   const putCharacter = usePutPartnerCharacterMutation();
   const swapGenderMutation = useSwapPetGenderMutation();
   const renameMutation = useRenamePetMutation();
   const checkout = usePetCheckoutMutation();
-  // 색 열기는 외형 저장 버튼을 막지 않는다.
-  const unlockItem = useBuyCharacterItemMutation();
   const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || checkout.isPending;
 
   /** 돌보기 칸은 스크롤하지 않아서, 꾸미다가 접힌 탭 이름은 돌아갈 때 펼쳐 둔다 */
@@ -574,11 +576,14 @@ const PetGame = ({
   };
 
   const save = async () => {
+    const character = savableLookOf(look.draft, saved, canWear);
     try {
-      await putCharacter.mutateAsync(look.draft);
+      if (triedColors.length > 0) await checkout.mutateAsync({ ids: triedColors, character });
+      else await putCharacter.mutateAsync(character);
       haptic("success");
       toast(`${partnerName}님을 꾸며 줬어요`, "success");
-      look.reset(look.draft);
+      look.reset(character);
+      setIsUnlocking(false);
       backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
@@ -631,19 +636,6 @@ const PetGame = ({
       };
       return [...prev.filter(pick => !isReplaced(pick)), id];
     });
-
-  // 외형에서 잠긴 색을 연다. 입히는 것은 외형 저장 때 같이 한다.
-  const unlockColor = async (id: string) => {
-    try {
-      await unlockItem.mutateAsync(id);
-      haptic("success");
-      toast("색을 열었어요. 저장해야 입혀져요", "success");
-      return true;
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "열지 못했어요", "error");
-      return false;
-    }
-  };
 
   // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
@@ -814,19 +806,14 @@ const PetGame = ({
                   canWear={canWear}
                   openShop={pet.shop && openShop}
                   hasBackHair={pet.gender !== "male"}
-                  unlock={
-                    pet.shop
-                      ? {
-                          points: pet.points ?? 0,
-                          earnHint,
-                          priceOf: id => pet.shop?.find(item => item.id === id)?.price ?? 0,
-                          isUnlocking: unlockItem.isPending,
-                          onUnlock: unlockColor,
-                        }
-                      : undefined
-                  }
                 />
-                <DraftBar history={look} isSaving={isSaving} saveLabel="저장하기" onSave={() => void save()} />
+                <DraftBar
+                  history={look}
+                  isSaving={isSaving}
+                  saveLabel={triedColors.length > 0 ? "색 열고 저장하기" : "저장하기"}
+                  cost={triedColors.reduce((sum, id) => sum + priceOf(id), 0)}
+                  onSave={() => (triedColors.length > 0 ? setIsUnlocking(true) : void save())}
+                />
               </section>
             )}
           </PanelScroll>
@@ -840,6 +827,17 @@ const PetGame = ({
             markPetGuideSeen();
             setIsGuideOpen(false);
           }}
+        />
+      )}
+      {isUnlocking && triedColors.length > 0 && (
+        <UnlockColorsModal
+          ids={triedColors}
+          priceOf={priceOf}
+          points={pet.points ?? 0}
+          earnHint={earnHint}
+          isBusy={isSaving}
+          onUnlock={() => void save()}
+          onClose={() => setIsUnlocking(false)}
         />
       )}
       {isRenaming && (

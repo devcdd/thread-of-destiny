@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
-import { lookViewOf, pressTile, rememberWorn, type ILookGroup, type TLookTab } from "./lookTabs";
+import { lookViewOf, pressTile, rememberWorn, savableLookOf, triedColorsOf, type ILookGroup, type TLookTab } from "./lookTabs";
 import { CLOTH_COLOR_HEX, HAIR_COLOR_HEX } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 import { applyItem } from "./wardrobe";
@@ -130,5 +130,31 @@ describe("칸 그림", () => {
     expect(group.previewOf("donut").right?.[0]).toBe("donut");
     expect(group.previewOf("none").both).toBeUndefined();
     expect(group.cropOf("book")).not.toBe(group.cropOf("donut"));
+  });
+});
+
+describe("열기 전에 입혀 본 색", () => {
+  const free = ["haircolor:black", "hatcolor:red", "glassescolor:black", "topcolor:white", "accent:red", "bottomcolor:blue", "shoes:white"];
+  const canWear = (id: string) => [...free, "accent:navy"].includes(id);
+
+  it("잠긴 색만 고른다", () => {
+    expect(triedColorsOf(dressed("top:hoodie", "accent:navy"), canWear)).toEqual([]);
+    expect(triedColorsOf(dressed("top:hoodie", "haircolor:pink", "topcolor:sky", "accent:mint", "shoes:red"), canWear)).toEqual(["haircolor:pink", "topcolor:sky", "accent:mint", "shoes:red"]);
+  });
+
+  it.each([
+    ["포인트가 없는 상의", ["top:hoodie", "accent:mint", "top:tee"], (spec: ICharacterSpec) => spec.top[2], CLOTH_COLOR_HEX.navy],
+    ["원피스에 덮인 하의", ["bottomcolor:mint", "top:dress"], (spec: ICharacterSpec) => spec.bottom[1], CLOTH_COLOR_HEX.blue],
+    ["색이 없는 모자", ["hat:cap", "hatcolor:mint", "hat:sprout"], (spec: ICharacterSpec) => spec.hat?.[1], CLOTH_COLOR_HEX.red],
+  ])("%s에 남은 잠긴 색은 열지 않고 쓸 수 있는 색으로 저장한다", (_, ids, colorOf, usable) => {
+    const spec = dressed(...ids);
+    expect(colorOf(spec)).toBe(mint);
+    expect(triedColorsOf(spec, canWear)).toEqual([]);
+    expect(colorOf(savableLookOf(spec, dressed("top:hoodie", "accent:navy"), canWear))).toBe(usable);
+  });
+
+  it("보이는 색은 그대로 두고 저장한다", () => {
+    const spec = dressed("top:hoodie", "topcolor:sky");
+    expect(savableLookOf(spec, GIRL, canWear)).toEqual(spec);
   });
 });

@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from "react";
+import { memo, useState } from "react";
 import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
@@ -9,7 +9,6 @@ import { Character } from "./Character";
 import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon, ShoesIcon, ShortsIcon } from "./PetIcons";
 import { LazyArt, PickTile, ShopTile } from "./PickTile";
 import type { IShopStart } from "./ShopPanel";
-import { UnlockColorModal } from "./UnlockColorModal";
 import { WornRow } from "./WornRow";
 
 const TABS: (ICategory & { label: TLookTab })[] = [
@@ -32,14 +31,13 @@ const EAGER_TILES = 24;
 
 /**
  * 외형 고르개. 미리 보기는 화면 위쪽 캐릭터가 맡고, 저장은 부르는 쪽이 한다.
- * canWear가 false인 상점 옷은 목록에서 빼고, 잠긴 색은 누르면 unlock으로 실타래를 내고 연다
+ * canWear가 false인 상점 옷은 목록에서 뺀다. 잠긴 색은 눌러서 먼저 입혀 보고, 여는 값은 저장할 때 낸다
  */
 export const CharacterEditor = ({
   spec,
   onChange,
   canWear,
   openShop,
-  unlock,
   hasBackHair = true,
 }: {
   spec: ICharacterSpec;
@@ -49,12 +47,9 @@ export const CharacterEditor = ({
   openShop?: (start: IShopStart) => void;
   /** false면 뒷머리를 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
   hasBackHair?: boolean;
-  /** 잠긴 색을 실타래로 연다. earnHint는 실타래가 모자랄 때 보여 주는 모으는 법이고, onUnlock은 열었으면 true */
-  unlock?: { points: number; earnHint: ReactNode; priceOf: (id: string) => number; isUnlocking: boolean; onUnlock: (id: string) => Promise<boolean> };
 }) => {
   const [tab, setTab] = useState(TABS[0]!);
   const [last, setLast] = useState<TLastWorn>({});
-  const [unlocking, setUnlocking] = useState<{ id: string; hex: string; look: ICharacterSpec }>();
   const bodyRef = useScrollTopOn(tab.label);
   const view = lookViewOf(tab.label, spec, { hasBackHair, last });
 
@@ -63,20 +58,11 @@ export const CharacterEditor = ({
     onChange(next);
   };
   const isLocked = ({ slot }: ILookColor, name: string) => slot !== undefined && !canWear(itemId(slot, name));
-  const pickColor = (color: ILookColor, name: string) => {
-    if (isLocked(color, name)) setUnlocking({ id: itemId(color.slot!, name), hex: color.hexes[name]!, look: color.wear(name) });
-    else wear(color.wear(name));
-  };
-  const confirmUnlock = async () => {
-    if (!unlock || !unlocking || !(await unlock.onUnlock(unlocking.id))) return;
-    wear(unlocking.look);
-    setUnlocking(undefined);
-  };
 
   return (
     <>
       <CategoryBar label="외형 분류" items={TABS} value={tab.label} onChange={label => setTab(tabOf(label))}>
-        <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={pickColor} />
+        <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={(color, name) => wear(color.wear(name))} />
       </CategoryBar>
       <div key={tab.label} ref={bodyRef} className="min-h-56 space-y-4 pt-3">
         {view.blocked && (
@@ -93,23 +79,11 @@ export const CharacterEditor = ({
             eagerCount={index === 0 ? EAGER_TILES : EAGER_TILES - Object.keys(view.groups[0]!.items).length}
             canWear={canWear}
             isLocked={name => group.color !== undefined && isLocked(group.color, name)}
-            onPick={name => (group.color ? pickColor(group.color, name) : wear(pressTile(group, name)))}
+            onPick={name => wear(pressTile(group, name))}
             openShop={openShop}
           />
         ))}
       </div>
-      {unlocking && unlock && (
-        <UnlockColorModal
-          id={unlocking.id}
-          hex={unlocking.hex}
-          price={unlock.priceOf(unlocking.id)}
-          points={unlock.points}
-          earnHint={unlock.earnHint}
-          isBusy={unlock.isUnlocking}
-          onUnlock={() => void confirmUnlock()}
-          onClose={() => setUnlocking(undefined)}
-        />
-      )}
     </>
   );
 };

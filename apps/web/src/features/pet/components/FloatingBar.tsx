@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
+/** 막대에서 남은 폭을 채우고 값을 같이 적는 버튼. 좁은 화면이나 큰 글자에서는 값이 다음 줄로 내려간다 */
+export const PRICED_BUTTON = "h-full! min-w-0 flex-1 flex-wrap gap-y-0! px-3! leading-tight font-bold break-keep whitespace-normal!";
+
 /**
  * 방과 시트가 만나는 줄에 뜨는 버튼 막대. 미리 보기 바로 아래라 목록을 가리지 않고, 그동안 쓰지 않는 게이지 줄을 덮는다.
  * 목록과 같이 밀리지 않게 스크롤 칸이 아니라 PetSheet에 맞춰 놓는다. 그래서 스크롤 칸(PanelScroll)에는 position을 주지 않는다

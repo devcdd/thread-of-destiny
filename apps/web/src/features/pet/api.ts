@@ -112,10 +112,6 @@ export const getPet = () => request<IPet>("/api/pet");
 export const putPartnerHome = (home: unknown) =>
   request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
 
-/** 상대 캐릭터에게 입힐 옷이나 색 하나를 산다. 값은 내 실타래에서 빠진다 */
-export const buyCharacterItem = (id: string) =>
-  request<{ points: number; owned: string[] }>("/api/pet/items", { method: "POST", body: JSON.stringify({ id }) });
-
 export interface IPetCheckout {
   /** 사고 남은 내 실타래 */
   points: number;
@@ -133,7 +129,7 @@ export interface IPetCheckout {
 
 /**
  * 상점에서 담은 것을 한 번에 산다. 실타래가 모자라거나 하나라도 사지 못하면 아무것도 사지 않는다.
- * 구매하기는 character와 home을 같이 보내 바로 입히고 놓는다. gift면 상대가 키우는 내 캐릭터의 외형에 넣고 상대에게 선물 팝업과 푸시가 간다
+ * 구매하기는 character와 home을 같이 보내 바로 입히고 놓는다. 외형에서 입혀 본 잠긴 색도 이렇게 열면서 입힌다. gift면 상대가 키우는 내 캐릭터의 외형에 넣고 상대에게 선물 팝업과 푸시가 간다
  */
 export const checkoutPetItems = (order: { ids: string[]; gift?: boolean; character?: unknown; home?: unknown }) =>
   request<IPetCheckout>("/api/pet/checkout", { method: "POST", body: JSON.stringify(order) });

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -125,15 +125,6 @@ export const useThankPetMakeoverMutation = () => {
     onSuccess: () => patchPet(client, prev => (prev.mine ? { ...prev, mine: { ...prev.mine, makeover: null } } : prev)),
     // 다른 기기에서 먼저 고맙다고 했으면 그 줄을 치운다.
     onError: () => void refetchPet(client),
-  });
-};
-
-/** 외형에서 잠긴 색을 연다. 입히는 것은 외형을 저장할 때 한다 */
-export const useBuyCharacterItemMutation = () => {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: buyCharacterItem,
-    onSuccess: result => patchPet(client, prev => ({ ...prev, points: result.points, owned: result.owned })),
   });
 };
 

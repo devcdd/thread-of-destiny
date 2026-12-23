@@ -31,6 +31,16 @@ const COLOR_SLOT_LABELS: Record<TColorSlot, string> = {
   bottomcolor: "하의",
   shoes: "신발",
 };
+// 한 번 연 색을 쓸 수 있는 곳
+const COLOR_SCOPES: Record<TColorSlot, string> = {
+  haircolor: "모든 머리 모양에",
+  hatcolor: "모든 모자에",
+  glassescolor: "모든 안경에",
+  topcolor: "모든 상의에",
+  accent: "모든 상의의 포인트에",
+  bottomcolor: "모든 하의에",
+  shoes: "신발에 계속",
+};
 const paletteOf = (slot: TColorSlot) => (slot === "haircolor" ? HAIR_COLOR_HEX : CLOTH_COLOR_HEX);
 
 /** 색 칸과 색 값으로 색 상품 id를 만든다. 팔레트에 없는 색은 살 수 없는 id가 된다 */
@@ -38,6 +48,12 @@ export const colorItemId = (slot: TColorSlot, hex: string) => {
   const palette = paletteOf(slot);
   const name = Object.keys(palette).find(key => palette[key]!.toLowerCase() === hex.toLowerCase());
   return itemId(slot, name ?? hex);
+};
+
+/** 색 상품의 색 값과, 열면 어디에 쓸 수 있는지 */
+export const colorInfoOf = (id: string) => {
+  const { slot, part } = splitItem(id);
+  return { hex: paletteOf(slot as TColorSlot)[part], scope: COLOR_SCOPES[slot as TColorSlot] };
 };
 
 export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSlot[]).includes(slot);

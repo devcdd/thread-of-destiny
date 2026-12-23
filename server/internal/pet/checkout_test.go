@@ -136,6 +136,45 @@ func TestPetCheckoutBuysNothingOnFailure(t *testing.T) {
 	}
 }
 
+// 외형에서 입혀 본 잠긴 색은 저장할 때 열면서 입힌다.
+func TestPetCheckoutUnlocksTriedColor(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := newTestCouple(t, a)
+	const body = `{"ids":["topcolor:sky"],"character":{"hair":["bowl","#3a312b"],"top":["tee","#8fb4e3"],"bottom":["shorts","#7f9ccb"]}}`
+	saved := func() string {
+		t.Helper()
+		var character *string
+		if err := a.DB.QueryRow(ctx, `select character->'top'->>1 from users where id = $1`, partner.ID).Scan(&character); err != nil {
+			t.Fatal(err)
+		}
+		if character == nil {
+			return ""
+		}
+		return *character
+	}
+	grantTestPoints(t, a, me.ID, colorPrice-1)
+	if rec := checkout(t, a, me, body); rec.Code != http.StatusConflict || saved() != "" || len(testItemsOf(t, a, partner.ID)) != 0 {
+		t.Fatalf("실타래가 모자라면 색도 모습도 그대로여야 합니다: %d %s, %q", rec.Code, rec.Body, saved())
+	}
+	grantTestPoints(t, a, me.ID, colorPrice)
+	// 두 번 눌러도 값은 한 번만 낸다.
+	for range 2 {
+		if rec := checkout(t, a, me, body); rec.Code != http.StatusOK {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+	}
+	if items := testItemsOf(t, a, partner.ID); !slices.Equal(items, []string{"topcolor:sky"}) || saved() != "#8fb4e3" {
+		t.Fatalf("연 색 %v, 입은 색 %q", items, saved())
+	}
+	if points := testPointsOf(t, a, me.ID); points != colorPrice-1 {
+		t.Fatalf("남은 실타래 = %d", points)
+	}
+	if text := makeoverTextOf(t, a, partner); text != "새로 꾸며 줬어요" {
+		t.Fatalf("'나' 화면: %q", text)
+	}
+}
+
 func TestPetCheckoutSkipsAlreadyOwned(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
