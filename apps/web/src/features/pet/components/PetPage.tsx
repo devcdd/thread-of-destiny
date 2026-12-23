@@ -28,7 +28,6 @@ import { dropQueryParam, navigate, setLeaveGuard, useRoute, type TPetTab } from 
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { storage } from "@/shared/lib/storage";
 import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter, withGender } from "./Character";
 import { gainOf, isAllFilled, WANTS_CARE } from "@/features/pet/careRules";
@@ -45,6 +44,7 @@ import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
+import { takePetHint } from "@/features/pet/petHints";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
@@ -107,6 +107,8 @@ const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
 
 // 말풍선이 모자를 가려서, 돌보기 반응이 아닌 평소 말은 잠깐만 보여 준다.
 const AMBIENT_BUBBLE_MS = 3000;
+// 손짓을 알려 주는 말은 처음 보는 말이라 조금 더 둔다.
+const HINT_BUBBLE_MS = 4500;
 
 /** text를 처음 받았을 때와 바뀔 때마다 AMBIENT_BUBBLE_MS 동안만 돌려준다. replay를 부르면 다시 보여 준다 */
 const useBriefly = (text: string) => {
@@ -157,6 +159,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   };
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
   const [asksName, setAsksName] = useState(false);
   // 내 캐릭터의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
@@ -297,8 +300,20 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         </section>
       )}
       {isLevelOpen && affection && (
-        <AffectionModal affection={affection} partnerName={partnerName} canClaim={canClaim} onClaim={claimReward} isClaiming={claimLevelReward.isPending} onClose={() => setIsLevelOpen(false)} />
+        <AffectionModal
+          affection={affection}
+          partnerName={partnerName}
+          canClaim={canClaim}
+          onClaim={claimReward}
+          isClaiming={claimLevelReward.isPending}
+          onOpenGuide={() => {
+            setIsLevelOpen(false);
+            setIsGuideOpen(true);
+          }}
+          onClose={() => setIsLevelOpen(false)}
+        />
       )}
+      {isGuideOpen && <PetGuide partnerName={partnerName} onClose={() => setIsGuideOpen(false)} />}
       {discarding && draftKind && (
         <ConfirmDialog
           {...DISCARD_TEXTS[draftKind]}
@@ -371,7 +386,6 @@ const PetGame = ({
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(false);
-  const [isGuideOpen, setIsGuideOpen] = useState(() => !hasSeenPetGuide());
   const look = useDraftHistory(saved, isSameLook);
   const savedHome = sanitizeHome(pet.home);
   const room = useDraftHistory(savedHome, isSameHome);
@@ -510,12 +524,20 @@ const PetGame = ({
 
   const isFilled = isAllFilled(pet.stats);
   const wasFilledRef = useRef(isFilled);
-  // 돌보기 반응이 끝난 뒤에, 다 채울 때마다 한 번만 말한다.
+  // 배가 고프거나 상태를 고른 때에는 그 말이 먼저다.
+  const canHint = !partnerMood && !bottomedGaugeOf(pet.stats) && pet.history?.length !== 0;
+  const hasHintedRef = useRef(false);
+  // 돌보기 반응이 끝난 뒤에 할 말. 겹치지 않게 한 번에 하나만 한다.
   useEffect(() => {
-    if (reaction || wasFilledRef.current === isFilled) return;
+    if (reaction || mode !== "care") return;
+    const isJustFilled = isFilled && !wasFilledRef.current;
     wasFilledRef.current = isFilled;
-    if (isFilled && mode === "care") say("오늘은 이만하면 충분해, 고마워!", AMBIENT_BUBBLE_MS);
-  }, [isFilled, reaction]);
+    if (isJustFilled) return say("오늘은 이만하면 충분해, 고마워!", AMBIENT_BUBBLE_MS);
+    if (!canHint || hasHintedRef.current) return;
+    hasHintedRef.current = true;
+    const hint = takePetHint();
+    if (hint) say(hint, HINT_BUBBLE_MS);
+  }, [mode, isFilled, canHint, reaction]);
 
   const pat = () => {
     if (mode === "care") void care(ACTIONS.find(info => info.action === "pat")!);
@@ -819,16 +841,6 @@ const PetGame = ({
           </PanelScroll>
         )}
       </PetSheet>
-      {/* 이름 짓기가 먼저 떠 있으면 닫은 뒤에 띄운다. */}
-      {isGuideOpen && !isRenaming && (
-        <PetGuide
-          partnerName={partnerName}
-          onClose={() => {
-            markPetGuideSeen();
-            setIsGuideOpen(false);
-          }}
-        />
-      )}
       {isUnlocking && triedColors.length > 0 && (
         <UnlockColorsModal
           ids={triedColors}
@@ -1495,6 +1507,7 @@ const AffectionModal = ({
   canClaim,
   onClaim,
   isClaiming,
+  onOpenGuide,
   onClose,
 }: {
   affection: IPetAffection;
@@ -1502,6 +1515,8 @@ const AffectionModal = ({
   canClaim: boolean;
   onClaim: (level?: number) => Promise<number>;
   isClaiming: boolean;
+  /** 이 팝업을 닫고 놀이 방법을 연다 */
+  onOpenGuide: () => void;
   onClose: () => void;
 }) => {
   const [received, setReceived] = useState<{ points: number; levels: number[] }>();
@@ -1590,6 +1605,9 @@ const AffectionModal = ({
             </div>
           </section>
         )}
+        <Button onClick={onOpenGuide} className="mt-4 h-11 w-full">
+          놀이 방법
+        </Button>
       </Modal>
       {/* Modal은 포털 없이 그 자리에 그려서, 레벨 팝업 안이 아니라 옆에 둬야 화면 전체를 덮는다. */}
       {received && <LevelRewardReceived {...received} onClose={() => setReceived(undefined)} />}
@@ -1618,22 +1636,21 @@ const LevelRewardReceived = ({ points, levels, onClose }: { points: number; leve
   </Modal>
 );
 
-/** 처음 온 사람에게 한 번 띄우는 안내. 돌보기와 게이지, 애정 레벨과 보상이 어떻게 이어지는지 알려 준다 */
+/** 레벨 팝업에서 여는 놀이 방법. 돌보기와 게이지, 애정 레벨과 보상이 어떻게 이어지는지 알려 준다. 손짓은 캐릭터가 하루에 하나씩 말로도 알려 준다(petHints.ts) */
 const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => (
-  <Modal label="연인 키우기 안내" title="연인 키우기는 이렇게 해요" onClose={onClose}>
+  <Modal label="놀이 방법" title="연인 키우기는 이렇게 해요" onClose={onClose}>
     <ul className="space-y-2.5 text-[0.9rem] break-keep">
       <li>캐릭터를 누르거나 머리를 문지르면 쓰다듬어요. 볼을 잡아당기거나, 집어 들었다가 놓거나, 던지며 놀 수도 있어요.</li>
       <li>방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요. 카메라를 누르면 방을 화면 가득 볼 수 있어요.</li>
       <li>아래 돌보기로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요.</li>
-      <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요. 왼쪽 위 레벨 표시나 방 아래 초록 막대를 누르면 볼 수 있어요.</li>
+      <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요.</li>
       <li>받은 실타래로 상점에서 {partnerName}님 캐릭터의 옷과 방을 사서 꾸며 줄 수 있어요.</li>
+      <li>
+        오른쪽 위 &#39;나&#39;를 누르면 {partnerName}님이 키우는 내 캐릭터를 볼 수 있어요. 내 캐릭터는 {partnerName}님만 돌보고 꾸밀 수 있어요.
+      </li>
     </ul>
     <Button variant="primary" onClick={onClose} className="mt-5 h-12 w-full">
       알겠어요
     </Button>
   </Modal>
 );
-
-const PET_GUIDE_KEY = "tod.petGuideSeen";
-const hasSeenPetGuide = () => storage.get(PET_GUIDE_KEY) === "true";
-const markPetGuideSeen = () => storage.set(PET_GUIDE_KEY, "true");
