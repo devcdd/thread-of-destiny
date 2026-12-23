@@ -57,7 +57,7 @@ import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useNow } from "@/shared/hooks/useNow";
 import { dropQueryParam } from "@/app/router";
 
-const goBack = goBackOr("/settings");
+const goBack = goBackOr("/gifts");
 
 // 두 사람이 아주 가까워도 동네가 보이게 이보다 더 확대해서 시작하지 않는다. 카카오 지도의 확대 단계 4는 축척 100m쯤이다.
 const CLOSEST_LEVEL = 4;
