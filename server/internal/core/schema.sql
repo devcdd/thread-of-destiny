@@ -142,8 +142,10 @@ create table if not exists schedules (
     check (ends_on >= starts_on)
 );
 create index if not exists idx_schedules_couple_id on schedules (couple_id, starts_on);
--- 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true다. 아니면 등록한 사람의 일정으로 본다.
+-- 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true다. 아니면 author_id의 일정이다.
 alter table schedules add column if not exists together boolean not null default false;
+-- 등록한 사람. 상대의 일정을 대신 등록했거나 주인을 바꿔서 author_id와 다를 때만 넣는다.
+alter table schedules add column if not exists registered_by uuid references users(id) on delete set null;
 -- 일정 알림. remind_minutes는 시작 시각(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지이고, null이면 알리지 않는다.
 -- remind_at은 저장할 때 계산해 두는 보낼 시각이고, reminded_at은 보냈거나 이미 지나서 보내지 않기로 한 때다.
 alter table schedules add column if not exists remind_minutes integer;

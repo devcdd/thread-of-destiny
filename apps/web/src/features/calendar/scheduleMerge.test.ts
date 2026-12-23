@@ -45,6 +45,15 @@ describe("mergeSchedule", () => {
     expect(picked.taken).toEqual(["memo"]);
   });
 
+  it("누구의 일정인지는 주인까지 견주고, 함께하는 일정끼리는 주인을 보지 않는다", () => {
+    const mine = { together: false, ownerId: "me" };
+    const partners = { together: false, ownerId: "partner" };
+    expect(merge(mine, partners).conflicts).toEqual(["owner"]);
+    expect(merge(mine, partners, { picks: { owner: "latest" } }).form).toMatchObject(partners);
+    expect(merge({ memo: "창가 자리" }, partners)).toMatchObject({ conflicts: [], taken: ["owner"], form: { ...partners, memo: "창가 자리" } });
+    expect(merge({ ownerId: "me" }, { ownerId: "partner" })).toMatchObject({ conflicts: [], taken: [] });
+  });
+
   it("날짜와 시각은 한 묶음이라 섞지 않고 어느 쪽을 쓸지 묻는다", () => {
     const merged = merge({ endTime: "22:00" }, { startsOn: "2026-12-25", endsOn: "2026-12-25" });
     expect(merged.conflicts).toEqual(["when"]);

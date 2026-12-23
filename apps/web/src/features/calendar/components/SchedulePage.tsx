@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { IMe } from "@/shared/api/types";
 import type { IScheduleInput } from "@/features/calendar/api";
 import { useEditedSchedule } from "@/features/calendar/queries";
 import { setLeaveGuard } from "@/app/router";
@@ -21,14 +20,11 @@ const ScheduleFormPage = ({
   title,
   initial,
   openedOn,
-  ownerName,
   isDeleted,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   openedOn?: string;
-  /** 상대가 등록한 일정이면 상대 이름 */
-  ownerName?: string;
   /** 고치는 동안 지워진 일정이면 true */
   isDeleted?: boolean;
 }) => {
@@ -45,7 +41,6 @@ const ScheduleFormPage = ({
         <ScheduleForm
           initial={initial}
           openedOn={openedOn}
-          ownerName={ownerName}
           isDeleted={isDeleted}
           onSaved={() => {
             // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
@@ -68,7 +63,7 @@ export const NewSchedulePage = ({ day }: { day: string }) => {
 };
 
 /** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
-export const EditSchedulePage = ({ id, openedOn, me }: { id: string; openedOn?: string; me: IMe }) => {
+export const EditSchedulePage = ({ id, openedOn }: { id: string; openedOn?: string }) => {
   const { query, schedule, isDeleted } = useEditedSchedule(id);
   if (!schedule) {
     return (
@@ -84,15 +79,12 @@ export const EditSchedulePage = ({ id, openedOn, me }: { id: string; openedOn?: 
       </main>
     );
   }
-  const isOwn = schedule.authorId === me.user.id;
-  const partnerName = me.partner?.nickname ?? "상대";
   return (
     <ScheduleFormPage
       key={schedule.id}
       title="일정 수정하기"
       initial={{ ...toScheduleInput(schedule), id: schedule.id, updatedAt: schedule.updatedAt }}
       openedOn={openedOn}
-      ownerName={isOwn ? undefined : partnerName}
       isDeleted={isDeleted}
     />
   );

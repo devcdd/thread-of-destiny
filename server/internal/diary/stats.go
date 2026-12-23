@@ -66,7 +66,7 @@ func (a *Service) HandleStats(w http.ResponseWriter, r *http.Request) error {
 				) d group by island
 			) r)::int,
 			(select count(*) from questions q where q.couple_id = $1 and q.author_id = u.id)::int,
-			(select count(*) from schedules s where s.couple_id = $1 and s.author_id = u.id)::int,
+			(select count(*) from schedules s where s.couple_id = $1 and coalesce(s.registered_by, s.author_id) = u.id)::int,
 			(select coalesce(sum(t.total), 0) from poke_totals t where t.couple_id = $1 and t.user_id = u.id)::int,
 			(select min(e.day) from entries e where e.user_id = u.id)
 		from users u where u.couple_id = $1`, u.CoupleID)

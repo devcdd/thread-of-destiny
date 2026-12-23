@@ -19,13 +19,16 @@ import (
 // 우리 캘린더. 두 사람이 같은 일정을 보고 누구나 고치고 지운다. 기념일은 저장하지 않고 사귄 날에서 계산한다.
 
 type Schedule struct {
-	ID        string  `json:"id"`
-	AuthorID  string  `json:"authorId"`
-	Title     string  `json:"title"`
-	StartsOn  string  `json:"startsOn"`
-	EndsOn    string  `json:"endsOn"`
-	StartTime *string `json:"startTime"`
-	EndTime   *string `json:"endTime"`
+	ID string `json:"id"`
+	// 일정 주인이다. 함께하는 일정이면 주인을 따로 보지 않는다.
+	AuthorID string `json:"authorId"`
+	// 등록한 사람. AuthorID와 다를 때만 있다.
+	RegisteredBy *string `json:"registeredBy"`
+	Title        string  `json:"title"`
+	StartsOn     string  `json:"startsOn"`
+	EndsOn       string  `json:"endsOn"`
+	StartTime    *string `json:"startTime"`
+	EndTime      *string `json:"endTime"`
 	// Places의 이름을 이어 쓴 글이다.
 	Location string `json:"location"`
 	// 장소 칸에 적은 순서대로다. 장소가 없으면 빈 목록이다.
@@ -42,7 +45,7 @@ type Schedule struct {
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until`
+	repeat_unit, repeat_weekdays, repeat_until, registered_by::text`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -55,7 +58,7 @@ type scheduleRow struct {
 
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
-		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until}
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy}
 }
 
 func (r *scheduleRow) schedule() Schedule {
@@ -254,6 +257,18 @@ func readScheduleInput(r *http.Request) (scheduleInput, scheduleFields, error) {
 	return in, f, nil
 }
 
+// scheduleOwner는 일정 주인으로 고른 사람이다. 고르지 않았으면 u이고, 이 커플의 두 사람이 아니면 400으로 답할 오류를 준다.
+func (a *Service) scheduleOwner(ctx context.Context, u core.User, ownerID *string) (core.User, error) {
+	if ownerID == nil || *ownerID == u.ID {
+		return u, nil
+	}
+	partner, err := a.PartnerOf(ctx, u)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && partner.ID != *ownerID {
+		return partner, httpx.Error(http.StatusBadRequest, "누구의 일정인지 다시 골라 주세요")
+	}
+	return partner, err
+}
+
 // POST /api/schedules — 새 일정을 넣고 상대에게 알린다.
 func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) error {
 	_, f, err := readScheduleInput(r)
@@ -262,6 +277,10 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	}
 	u := core.CurrentUser(r)
 	ctx := r.Context()
+	owner, err := a.scheduleOwner(ctx, u, f.OwnerID)
+	if err != nil {
+		return err
+	}
 	unit, weekdays, until := f.repeatArgs()
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
@@ -270,10 +289,10 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	defer tx.Rollback(ctx)
 	s, err := scanSchedule(tx.QueryRow(ctx, `
 		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15) returning `+scheduleCols,
-		u.CoupleID, u.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
-		f.nextRemindAt(a.Now()), unit, weekdays, until))
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid)) returning `+scheduleCols,
+		u.CoupleID, owner.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
+		f.nextRemindAt(a.Now()), unit, weekdays, until, u.ID))
 	if err != nil {
 		return err
 	}
@@ -286,6 +305,8 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	noteTitle := u.Nickname + "님의 새 일정"
 	if f.Together {
 		noteTitle = u.Nickname + "님이 등록한 함께하는 일정"
+	} else if owner.ID != u.ID {
+		noteTitle = u.Nickname + "님이 " + owner.Nickname + "님의 일정을 등록했어요"
 	}
 	a.NotifyPartner(u, core.PushNote{Kind: core.PushSchedule, Title: noteTitle, Body: core.Clip(scheduleNoteBody(f)), Path: schedulePath(s.StartsOn, s.ID), Thread: "calendar"})
 	return httpx.WriteJSON(w, http.StatusCreated, s)
@@ -327,6 +348,9 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
+	if _, err := a.scheduleOwner(ctx, u, f.OwnerID); err != nil {
+		return err
+	}
 	unit, weekdays, until := f.repeatArgs()
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
@@ -340,10 +364,11 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 	s, err := scanSchedule(tx.QueryRow(ctx, `
 		update schedules set title = $3, starts_on = $4, ends_on = $5, start_time = $6::time, end_time = $7::time,
 			location = case when $17 then $8 else location end, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
-			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now()
+			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now(),
+			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id))
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		before.ID, u.CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,
-		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent))
+		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent, f.OwnerID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}

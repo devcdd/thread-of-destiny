@@ -44,6 +44,9 @@ func TestStatsCounts(t *testing.T) {
 	exec(`insert into comment_likes (comment_id, user_id)
 		select c.id, $2 from comments c join entries e on e.id = c.entry_id where c.user_id = $1 and e.day <> '2026-12-03'`, me.ID, partner.ID)
 	exec(`insert into entry_likes (entry_id, user_id, count) select id, $2, 7 from entries where user_id = $1 and day = '2026-12-01'`, me.ID, partner.ID)
+	// 내 일정 하나와, 내가 상대의 일정으로 대신 등록한 것 하나.
+	exec(`insert into schedules (couple_id, author_id, registered_by, title, starts_on, ends_on) values
+		($1, $2, null, '운동', '2026-12-01', '2026-12-01'), ($1, $3, $2, '치과', '2026-12-02', '2026-12-02')`, me.CoupleID, me.ID, partner.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/stats", nil)
 	rec := httptest.NewRecorder()
@@ -64,6 +67,9 @@ func TestStatsCounts(t *testing.T) {
 	}
 	if p := got.Partner; p.Entries != 4 || p.LongestStreak != 2 || p.Answers != 2 || p.Comments != 0 || p.CommentLikesReceived != 0 || p.LikesReceived != 0 {
 		t.Errorf("상대 통계: %+v", p)
+	}
+	if got.Mine.Schedules != 2 || got.Partner.Schedules != 0 {
+		t.Errorf("대신 등록한 일정은 등록한 사람의 수로 세야 한다: 나 %d, 상대 %d", got.Mine.Schedules, got.Partner.Schedules)
 	}
 	if got.BothDays != 3 || got.BothStreak != 2 || got.BothAnswerDays != 1 {
 		t.Errorf("둘 다 쓴 날 %d, 둘 다 이어 쓴 날 %d, 둘 다 답한 질문 %d", got.BothDays, got.BothStreak, got.BothAnswerDays)

@@ -155,7 +155,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     mine: { color: inkOf(colors.mine), background: mixWithCard(colors.mine, 14) },
     partner: { color: inkOf(colors.partner), background: "var(--color-card)", outline: mixWithCard(colors.partner, 55) },
   };
-  /** 함께하는 일정은 두 사람 색을 잇고, 아니면 등록한 사람 색으로 칠한다 */
+  /** 함께하는 일정은 두 사람 색을 잇고, 아니면 일정 주인의 색으로 칠한다 */
   const paintOf = (s: ISchedule): { bar: string; chip: IChipPaint } => {
     if (s.together) return { bar: togetherBar, chip: chips.together };
     return { bar: authorOf(s.authorId).color, chip: s.authorId === user.id ? chips.mine : chips.partner };

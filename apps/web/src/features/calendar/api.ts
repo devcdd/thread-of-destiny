@@ -35,8 +35,10 @@ export interface IScheduleInput {
   /** 장소 칸에 적은 순서대로다. 지도가 좌표 있는 장소마다 일정을 띄운다 */
   places: ISchedulePlace[];
   memo: string;
-  /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 등록한 사람의 일정이다 */
+  /** 둘이 만나는 일정처럼 두 사람 모두의 일정이면 true. 아니면 ownerId의 일정이다 */
   together: boolean;
+  /** 누구의 일정인지. 비우면 새 일정은 등록하는 사람, 고칠 때는 원래 주인이다. 함께하는 일정이면 서버가 보지 않는다 */
+  ownerId?: string;
   /**
    * 시작보다 몇 분 먼저 일정 주인에게 알릴지. null이면 알리지 않는다.
    * 종일 일정은 그날 0시 기준이라 0 이하로 그날 안의 시각을 뜻한다(-540은 오전 9시)
@@ -48,7 +50,10 @@ export interface IScheduleInput {
 
 export interface ISchedule {
   id: string;
+  /** 일정 주인. 함께하는 일정이면 주인을 따로 보지 않는다 */
   authorId: string;
+  /** 등록한 사람이 authorId와 다를 때만 있다 */
+  registeredBy?: string | null;
   title: string;
   startsOn: string;
   endsOn: string;

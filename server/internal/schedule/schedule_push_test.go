@@ -65,7 +65,7 @@ func TestScheduleEditNote(t *testing.T) {
 		{name: "오늘부터 그만두면 마지막 회차를 연다", before: weekly, after: with(weekly, func(in *scheduleInput) { in.Repeat = &repeatInput{Unit: repeatWeek, Until: new("2026-12-21")} }),
 			wantTitle: "연두님이 반복 일정을 그만뒀어요", wantBody: "매주 월요일 오후 7:00 운동", wantOn: "2026-12-21"},
 	} {
-		note, ok := scheduleEditNote(from, storedSchedule(t, c.before, c.beforePlace), storedSchedule(t, c.after, c.afterPlace), today)
+		note, ok := scheduleEditNote(from, "도윤", storedSchedule(t, c.before, c.beforePlace), storedSchedule(t, c.after, c.afterPlace), today)
 		if !ok || note.Kind != core.PushSchedule || note.Title != c.wantTitle || note.Body != c.wantBody || note.Path != schedulePath(c.wantOn, "s1") {
 			t.Errorf("%s: %v %+v", c.name, ok, note)
 		}
@@ -77,11 +77,11 @@ func TestScheduleEditNote(t *testing.T) {
 		"메모와 알림만 바꿈":   {dinner, with(dinner, func(in *scheduleInput) { in.Memo, in.RemindMinutes = "예약 번호 12", new(30) })},
 		"이미 끝난 일정을 고침": {past, with(past, func(in *scheduleInput) { in.Title = "지난 저녁" })},
 	} {
-		if note, ok := scheduleEditNote(from, storedSchedule(t, pair[0], ""), storedSchedule(t, pair[1], ""), today); ok {
+		if note, ok := scheduleEditNote(from, "도윤", storedSchedule(t, pair[0], ""), storedSchedule(t, pair[1], ""), today); ok {
 			t.Errorf("%s: 알리지 않아야 한다: %+v", name, note)
 		}
 	}
-	if _, ok := scheduleEditNote(from, storedSchedule(t, past, ""), storedSchedule(t, dinner, ""), today); !ok {
+	if _, ok := scheduleEditNote(from, "도윤", storedSchedule(t, past, ""), storedSchedule(t, dinner, ""), today); !ok {
 		t.Error("지난 일정을 앞으로 올 날로 옮기면 알려야 한다")
 	}
 }

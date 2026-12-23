@@ -105,7 +105,7 @@ func (a *Service) HandleAdminUsers(w http.ResponseWriter, r *http.Request) error
 			(select count(*) from entry_photos ep join entries e on e.id = ep.entry_id where e.user_id = u.id),
 			(select count(*) from comments cm where cm.user_id = u.id),
 			(select count(*) from questions q where q.author_id = u.id),
-			(select count(*) from schedules s where s.author_id = u.id),
+			(select count(*) from schedules s where coalesce(s.registered_by, s.author_id) = u.id),
 			`+core.PointsExpr("u.id")+`,
 			u.premium_level, u.premium_since
 		from users u

@@ -42,7 +42,7 @@ const LIVE_SHARE_KEY = "tod.liveShareWhileMap";
 const read = storage.get;
 const write = storage.set;
 
-/** 새 일정을 함께하는 일정으로 시작할지. 마지막으로 등록한 일정을 따르고, 아직 등록한 적이 없으면 함께하는 일정으로 시작한다 */
+/** 새 일정을 함께하는 일정으로 시작할지. 마지막으로 등록한 내 일정이나 함께하는 일정을 따르고, 아직 등록한 적이 없으면 함께하는 일정으로 시작한다 */
 export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
 
 export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));

@@ -33,8 +33,10 @@ type scheduleInput struct {
 	// 장소 칸에 적은 순서대로다. 빈 목록이면 장소를 모두 빼고, 아예 안 보내면 고칠 때 원래 장소를 그대로 둔다.
 	Places *[]schedulePlaceInput `json:"places"`
 	Memo   string                `json:"memo"`
-	// 두 사람이 함께하는 일정이면 true. 빼면 등록한 사람의 일정이다.
+	// 두 사람이 함께하는 일정이면 true. 빼면 OwnerID의 일정이다.
 	Together bool `json:"together"`
+	// 누구의 일정인지. 빼면 등록할 때는 등록하는 사람, 고칠 때는 원래 주인이다. 함께하는 일정이면 보지 않는다.
+	OwnerID *string `json:"ownerId"`
 	// 시작보다 몇 분 먼저 알릴지. null이면 알리지 않는다.
 	// 종일 일정은 그날 0시를 기준으로 1440에서 -1439까지 받는다. 음수면 그만큼 늦은 그날의 시각이고(-540은 오전 9시), 양수면 하루 전의 시각이다(900은 하루 전 오전 9시).
 	RemindMinutes *int `json:"remindMinutes"`
@@ -57,6 +59,8 @@ type scheduleFields struct {
 	Places     []SchedulePlace
 	Memo       string
 	Together   bool
+	// 새로 고른 주인. nil이면 고르지 않은 것이다.
+	OwnerID *string
 	// 시작(종일 일정은 그날 0시)보다 몇 분 먼저 알릴지. nil이면 알리지 않고, 종일 일정은 0 이하면 그날 안의 시각을 뜻한다.
 	RemindMinutes *int
 	// nil이면 한 번뿐인 일정이다. 반복하면 StartsOn과 EndsOn은 첫 회차의 날짜다.
@@ -128,6 +132,9 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	}
 	f.Title = title
 	f.Together = in.Together
+	if !in.Together {
+		f.OwnerID = in.OwnerID
+	}
 	if f.Memo, err = limitRunes(in.Memo, scheduleMemoMaxRunes, "메모는"); err != nil {
 		return f, err
 	}

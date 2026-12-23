@@ -126,6 +126,7 @@ export const toScheduleInput = (s: ISchedule): IScheduleInput => ({
   places: s.places ?? [],
   memo: s.memo,
   together: s.together,
+  ownerId: s.authorId,
   remindMinutes: s.remindMinutes,
   repeat: s.repeat ? { unit: s.repeat.unit, weekdays: s.repeat.weekdays, until: s.repeat.until } : null,
 });
@@ -142,10 +143,12 @@ const MERGE_LABELS: Record<TMergeField, string> = {
   memo: "메모",
 };
 
+type TScheduleOwner = "together" | "mine" | "partner";
+
 /** 서로 다르게 고친 칸에 무엇이 적혀 있는지 */
-const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownLabel: string) => {
+const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownerLabel: string) => {
   if (field === "title") return s.title || "이름 없음";
-  if (field === "owner") return s.together ? "함께하는 일정" : ownLabel;
+  if (field === "owner") return ownerLabel;
   if (field === "when") return formatWhen({ ...s, startTime: s.startTime || null, endTime: s.endTime || null });
   if (field === "repeat") return s.repeat ? `${repeatLabel(s.repeat, s.startsOn)}${s.repeat.until ? `, ${formatDayLabel(s.repeat.until)}까지` : ""}` : "반복 없음";
   if (field === "remind") return remindLabel({ startTime: s.startTime || null, remindMinutes: s.remindMinutes }) ?? "알림 없음";
@@ -163,7 +166,7 @@ const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
   { id: "memo", label: "메모" },
 ];
 
-/** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 둔다 */
+/** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
 export const emptySchedule = (newDay: string): IScheduleInput => ({
   title: "",
   startsOn: newDay,
@@ -181,7 +184,6 @@ export const emptySchedule = (newDay: string): IScheduleInput => ({
 export const ScheduleForm = ({
   initial,
   openedOn,
-  ownerName,
   isDeleted = false,
   onSaved,
   onCancel,
@@ -190,8 +192,6 @@ export const ScheduleForm = ({
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   /** 반복하는 일정을 고칠 때 지금 연 회차가 시작하는 날. initial에는 첫 회차의 날짜가 들어 있다 */
   openedOn?: string;
-  /** 상대가 등록한 일정이면 상대 이름. 내 일정이나 새 일정이면 비운다 */
-  ownerName?: string;
   /** 고치는 동안 지워진 일정이면 true. 쓰던 내용은 새 일정으로 등록한다 */
   isDeleted?: boolean;
   onSaved: () => void;
@@ -271,12 +271,21 @@ export const ScheduleForm = ({
     setIsDraftNoteShown(false);
   };
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
-  const isMineToRemind = form.together || ownerName === undefined;
   const { data: me } = useMe();
   const today = me?.today ?? koreanToday();
   const partnerName = me?.partner?.nickname ?? "상대";
+  // 새 일정은 ownerId를 비워 두면 내 일정이고, 고치던 예전 초안에 ownerId가 없으면 원래 주인의 일정이다.
+  const ownerOf = (s: IScheduleInput): TScheduleOwner => (s.together ? "together" : me?.partner && (s.ownerId ?? initial.ownerId) === me.partner.id ? "partner" : "mine");
+  const owner = ownerOf(form);
+  const ownerLabels: Record<TScheduleOwner, string> = { together: "함께하는 일정", mine: "내 일정", partner: `${partnerName}의 일정` };
+  const pickOwner = (next: TScheduleOwner) =>
+    set({
+      together: next === "together",
+      // 처음 고른 쪽으로 되돌리면 바뀐 것이 없어야 해서, 새 일정을 내 일정으로 고르면 비워 두고 함께하는 일정은 처음 주인을 그대로 둔다.
+      ownerId: next === "partner" ? me?.partner?.id : next === "mine" && initial.id ? me?.user.id : base.ownerId,
+    });
   const isReminderMuted = me?.pushMuted?.includes("reminder") ?? false;
-  const isPartnerMuted = (form.together || !isMineToRemind) && (me?.partnerReminderMuted ?? false);
+  const isPartnerMuted = owner !== "mine" && (me?.partnerReminderMuted ?? false);
   const pushPermission = useAppInfo().info?.pushPermission;
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
@@ -317,8 +326,8 @@ export const ScheduleForm = ({
           // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
           const day = dayAfterSave({ id, startsOn: base.startsOn }, saved);
           if (day) focusCalendarDay(day);
-          // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억한다.
-          if (!id) rememberScheduleTogether(form.together);
+          // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억하고, 상대의 일정으로 등록한 것도 기억하지 않는다.
+          if (!id && owner !== "partner") rememberScheduleTogether(form.together);
           const done = id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
           else toast(done);
@@ -361,7 +370,6 @@ export const ScheduleForm = ({
     // 누른 버튼이 사라지면서 초점을 잃지 않게 무엇이 바뀌었는지 적은 안내로 옮긴다.
     noticeRef.current?.focus({ preventScroll: true });
   };
-  const ownLabel = ownerName ? `${ownerName}의 일정` : "내 일정";
   const needsMerge = isChangedByOther && !isGone;
 
   return (
@@ -403,17 +411,19 @@ export const ScheduleForm = ({
         <Segmented
           isWide
           label="누구의 일정인지"
-          options={[
-            { id: "together", label: "함께하는 일정" },
-            { id: "own", label: ownLabel },
-          ]}
-          value={form.together ? "together" : "own"}
-          onChange={value => set({ together: value === "together" })}
+          options={(["together", "mine", "partner"] as const).filter(id => id !== "partner" || me?.partner).map(id => ({ id, label: ownerLabels[id] }))}
+          value={owner}
+          onChange={pickOwner}
         />
         {/* "내 일정"은 나만 보는 일정으로 읽혀서, 상대에게도 보인다는 것을 등록하기 전에 알린다. */}
-        {!form.together && !ownerName && (
+        {owner === "mine" && (
           <p className="text-[0.8rem] break-keep text-muted">
             {partnerName}님에게도 {initial.id && !isGone ? "보여요." : me?.quietMode ? "보여요. 살금살금 모드라 알림은 가지 않아요." : "보이고, 등록하면 알림이 가요."}
+          </p>
+        )}
+        {owner === "partner" && (!initial.id || isGone) && (
+          <p className="text-[0.8rem] break-keep text-muted">
+            {me?.quietMode ? `살금살금 모드라 ${partnerName}님에게 알림은 가지 않아요.` : `등록하면 ${partnerName}님에게 알림이 가요.`}
           </p>
         )}
       </div>
@@ -585,11 +595,11 @@ export const ScheduleForm = ({
             )}
           </FormCard>
           <p className="text-[0.8rem] break-keep text-muted">
-            {form.together ? "두 사람 모두에게" : isMineToRemind ? "나에게만" : `${ownerName}님에게만`} 보내요.
+            {owner === "together" ? "두 사람 모두에게" : owner === "mine" ? "나에게만" : `${partnerName}님에게만`} 보내요.
             {!IS_NATIVE_SHELL && " 휴대폰에서 울리는 알림은 앱에서 알림을 켠 기기로만 가요. 브라우저에서는 열어 둔 동안 화면에 뜨고, 종 목록에 남아요."}
           </p>
           {isPartnerMuted && <p className="text-[0.8rem] break-keep text-thread">{partnerName}님은 일정 알림을 꺼 둬서 울리지 않고, 종 목록에만 남아요.</p>}
-          {isMineToRemind && (isReminderMuted || pushPermission === "denied") && (
+          {owner !== "partner" && (isReminderMuted || pushPermission === "denied") && (
             <p className="text-[0.8rem] break-keep text-thread">
               {isReminderMuted
                 ? "나는 설정에서 일정 알림을 꺼 둬서 울리지 않고, 종 목록에만 남아요."
@@ -684,7 +694,7 @@ export const ScheduleForm = ({
           conflicts={mergeWith(picks).conflicts.map(field => ({
             field,
             label: MERGE_LABELS[field],
-            values: { mine: mergeValueOf(field, form, ownLabel), latest: mergeValueOf(field, initial, ownLabel) },
+            values: { mine: mergeValueOf(field, form, ownerLabels[ownerOf(form)]), latest: mergeValueOf(field, initial, ownerLabels[ownerOf(initial)]) },
           }))}
           picks={picks}
           onPick={(field, side) => setPicks({ ...picks, [field]: side })}
@@ -705,6 +715,7 @@ const EditScheduleForm = ({ schedule: opened, ...props }: { schedule: ISchedule 
 const ScheduleView = ({
   schedule,
   author,
+  registrarName,
   ownerName,
   togetherColor,
   onEdit,
@@ -712,6 +723,8 @@ const ScheduleView = ({
 }: {
   schedule: ISchedule;
   author: { name: string; color: string };
+  /** 등록한 사람이 author가 아니면 그 이름 */
+  registrarName?: string;
   /** 상대의 일정이면 상대 이름. 내 일정이나 함께하는 일정이면 비운다 */
   ownerName?: string;
   /** 함께하는 일정의 글자색. 두 사람 색을 이은 그라디언트다 */
@@ -826,11 +839,12 @@ const ScheduleView = ({
           <span className="bg-clip-text font-bold text-transparent" style={{ backgroundImage: togetherColor }}>
             함께하는 일정
           </span>
-          <span className="text-muted"> · {josa(author.name, "이", "가")} 등록</span>
+          <span className="text-muted"> · {josa(registrarName ?? author.name, "이", "가")} 등록</span>
         </p>
       ) : (
         <p className="text-[0.8rem]" style={{ color: inkOf(author.color) }}>
           {author.name}의 일정
+          {registrarName && <span className="text-muted"> · {josa(registrarName, "이", "가")} 등록</span>}
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
@@ -930,7 +944,6 @@ export const ScheduleDialog = ({
           <EditScheduleForm
             schedule={schedule}
             openedOn={schedule.repeat ? schedule.startsOn : undefined}
-            ownerName={schedule.authorId === viewerId ? undefined : authorOf(schedule.authorId).name}
             onSaved={onClose}
             onCancel={() =>
               askDiscard(() => {
@@ -944,6 +957,7 @@ export const ScheduleDialog = ({
           <ScheduleView
             schedule={schedule}
             author={authorOf(schedule.authorId)}
+            registrarName={schedule.registeredBy ? authorOf(schedule.registeredBy).name : undefined}
             ownerName={schedule.together || schedule.authorId === viewerId ? undefined : authorOf(schedule.authorId).name}
             togetherColor={togetherColor}
             onEdit={() => (onEditInPage ? onEditInPage(schedule) : setIsEditing(true))}

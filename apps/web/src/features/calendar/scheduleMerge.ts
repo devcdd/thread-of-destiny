@@ -11,7 +11,7 @@ export type TMergePicks = Partial<Record<TMergeField, TMergeSide>>;
 
 const contentOf: Record<TMergeField, (s: IScheduleInput) => unknown> = {
   title: s => s.title.trim(),
-  owner: s => s.together,
+  owner: s => s.together || s.ownerId,
   when: s => [s.startsOn, s.endsOn, s.startTime, s.endTime],
   // 시작하는 날을 옮기면 그날의 요일이 따라 바뀐다. 그것만으로 반복을 고친 것으로 보지 않게 뺀다.
   repeat: s => s.repeat && [s.repeat.unit, s.repeat.weekdays.filter(weekday => weekday !== weekdayOf(s.startsOn)), s.repeat.until],
@@ -57,6 +57,7 @@ export const mergeSchedule = ({
     withRemindFor(latest, !latest.startTime, when, isAllDay),
   ] as const;
   const repeating = pick("repeat", ...versions);
+  const owned = pick("owner", ...versions);
 
   const form: IScheduleInput = {
     title: pick("title", ...versions).title,
@@ -66,7 +67,8 @@ export const mergeSchedule = ({
     endTime: when.endTime,
     places: pick("places", ...versions).places,
     memo: pick("memo", ...versions).memo,
-    together: pick("owner", ...versions).together,
+    together: owned.together,
+    ownerId: owned.ownerId,
     remindMinutes: pick("remind", ...versions).remindMinutes,
     // 반복과 시작하는 날이 서로 다른 쪽에서 왔으면 매주 반복의 요일과 끝나는 날을 새 시작에 맞춘다.
     repeat: moveStartsOn(repeating, when.startsOn).repeat ?? repeating.repeat,

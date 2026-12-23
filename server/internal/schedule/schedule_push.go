@@ -33,6 +33,10 @@ func (a *Service) sendScheduleEdit(edits []scheduleEdit) {
 	defer cancel()
 	edit := lastEditOf(edits)
 	after, err := findSchedule(ctx, a.DB, edit.before.ID, *edit.from.CoupleID)
+	var partner core.User
+	if err == nil {
+		partner, err = a.PartnerOf(ctx, edit.from)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return
 	}
@@ -40,13 +44,13 @@ func (a *Service) sendScheduleEdit(edits []scheduleEdit) {
 		log.Printf("schedule push: %v", err)
 		return
 	}
-	if note, ok := scheduleEditNote(edit.from, edit.before, after, core.DayOf(a.Now())); ok {
+	if note, ok := scheduleEditNote(edit.from, partner.Nickname, edit.before, after, core.DayOf(a.Now())); ok {
 		a.NotifyPartner(edit.from, note)
 	}
 }
 
 // scheduleEditNote는 상대가 알아야 할 것이 바뀌었을 때만 알림을 만든다. 메모와 알림 시각만 바꿨거나 고쳤다가 되돌렸거나 이미 끝난 일정이면 false다.
-func scheduleEditNote(from core.User, before, after Schedule, today core.Day) (core.PushNote, bool) {
+func scheduleEditNote(from core.User, partnerName string, before, after Schedule, today core.Day) (core.PushNote, bool) {
 	old, now := before.fields(), after.fields()
 	if old.endsBefore(today) && now.endsBefore(today) {
 		return core.PushNote{}, false
@@ -55,6 +59,8 @@ func scheduleEditNote(from core.User, before, after Schedule, today core.Day) (c
 	isRenamed := old.Title != now.Title
 	isPlaceChanged := old.Location != now.Location
 	isTogetherChanged := old.Together != now.Together
+	// 함께하는 일정은 주인을 보지 않아서, 주인만 바뀐 것은 바뀐 것으로 치지 않는다.
+	isOwnerChanged := !now.Together && (isTogetherChanged || before.AuthorID != after.AuthorID)
 
 	// 반복이 끝나는 날만 어제로 당긴 것이라, 전과 지금의 기간을 나란히 쓰면 그만뒀다는 것을 알아보기 어렵다.
 	isStopped := now.isStopped(today) && !old.isStopped(today) && old.whenLabel() == now.whenLabel()
@@ -76,8 +82,12 @@ func scheduleEditNote(from core.User, before, after Schedule, today core.Day) (c
 	}
 	if isTogetherChanged && now.Together {
 		did = append(did, "함께하는 일정으로 바꿨어요")
+	} else if isOwnerChanged && after.AuthorID != from.ID {
+		did = append(did, partnerName+"님의 일정으로 바꿨어요")
 	} else if isTogetherChanged {
 		did = append(did, "함께하는 일정에서 뺐어요")
+	} else if isOwnerChanged {
+		did = append(did, "자기 일정으로 바꿨어요")
 	}
 	if len(did) == 0 {
 		return core.PushNote{}, false
