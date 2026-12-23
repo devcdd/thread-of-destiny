@@ -21,9 +21,9 @@ func TestPetLevelOf(t *testing.T) {
 
 func TestPetXPGained(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, core.KST)
-	cares := []petCare{{"feed", now.Add(-time.Hour)}}
+	cares := []petCare{cared("feed", now.Add(-time.Hour))}
 	before := PetStatsOf(cares, now)
-	after := PetStatsOf(append(cares, petCare{"feed", now}), now)
+	after := PetStatsOf(append(cares, cared("feed", now)), now)
 	if got := petXPGained(before, after); got != 20 {
 		t.Fatalf("배부름이 90에서 100으로 오르면 70 위라 두 배인 20이어야 합니다: %d", got)
 	}
@@ -59,7 +59,7 @@ func yearOfCare(hours []int) int {
 					continue
 				}
 				before := PetStatsOf(recent, now)
-				recent = append(recent, petCare{action, now})
+				recent = append(recent, cared(action, now))
 				xp += petXPGained(before, PetStatsOf(recent, now))
 			}
 		}

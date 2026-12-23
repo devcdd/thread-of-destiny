@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -65,9 +66,11 @@ var petBusyMessages = map[string]string{
 	"love":  "조금만 천천히요",
 }
 
+// petCare는 한 요청으로 한 돌보기다. 연타를 모아 보냈으면 Count가 1보다 크다.
 type petCare struct {
 	Action string
 	At     time.Time
+	Count  int
 }
 
 type PetStats struct {
@@ -105,42 +108,86 @@ func petAwakeBetween(from, to time.Time) time.Duration {
 	return awake
 }
 
-// PetStatsOf는 PetCares가 읽은 돌봄 기록(순서 상관없음)으로 배부름, 기운, 기분을 계산한다.
-// 배부름과 기운은 마지막 밥과 잠에서부터 내려가고, 간식과 기분은 기록마다 더한 뒤 시간이 지나며 빠진다.
+// PetStatsOf는 PetCares가 시간순으로 읽은 돌봄 기록으로 배부름, 기운, 기분을 계산한다.
 func PetStatsOf(cares []petCare, now time.Time) PetStats {
-	var lastFeed, lastSleep time.Time
-	happy := float64(petStatFloor)
-	var snack float64
-	fading := func(at time.Time, window time.Duration) float64 {
-		age := petAwakeBetween(at, now)
-		if age < 0 || age >= window {
-			return 0
-		}
-		return 1 - float64(age)/float64(window)
+	if len(cares) == 0 {
+		return PetStats{}
 	}
+	since := func(t time.Time) time.Duration { return petAwakeBetween(cares[0].At, t) }
+	var meter petMeter
 	for _, c := range cares {
-		switch c.Action {
-		case "feed":
-			if c.At.After(lastFeed) {
-				lastFeed = c.At
-			}
-		case "sleep":
-			if c.At.After(lastSleep) {
-				lastSleep = c.At
-			}
-		case "snack":
-			snack += petSnackBonus * fading(c.At, petSnackWindow)
-		default:
-			happy += petHappyWeights[c.Action] * fading(c.At, petHappyWindow)
-		}
+		meter.add(c, since(c.At))
 	}
-	decay := func(last time.Time, span time.Duration) float64 {
-		if last.IsZero() {
-			return petStatFloor
-		}
-		return math.Max(petStatFloor, petStatMax*(1-float64(petAwakeBetween(last, now))/float64(span)))
+	at := since(now)
+	return PetStats{Fullness: clampStat(meter.fullnessAt(at)), Energy: clampStat(meter.sleep.leftAt(at)), Happiness: clampStat(boostsAt(meter.joys, at))}
+}
+
+// petMeter는 돌봄 기록을 시간순으로 따라가며 게이지를 센다. 시각은 첫 기록부터 캐릭터가 깨어 있던 시간이다.
+type petMeter struct {
+	meal, sleep  petBoost
+	snacks, joys []petBoost
+}
+
+// petBoost는 돌보기로 오른 게이지다. span에 걸쳐 0까지 빠진다.
+type petBoost struct {
+	at     time.Duration
+	amount float64
+	span   time.Duration
+}
+
+func (b petBoost) leftAt(at time.Duration) float64 {
+	age := at - b.at
+	if age < 0 || age >= b.span {
+		return 0
 	}
-	return PetStats{Fullness: clampStat(decay(lastFeed, petFullnessSpan) + snack), Energy: clampStat(decay(lastSleep, petEnergySpan)), Happiness: clampStat(happy)}
+	return b.amount * (1 - float64(age)/float64(b.span))
+}
+
+func boostsAt(boosts []petBoost, at time.Duration) float64 {
+	total := 0.0
+	for _, b := range boosts {
+		total += b.leftAt(at)
+	}
+	return total
+}
+
+func (m *petMeter) fullnessAt(at time.Duration) float64 {
+	return m.meal.leftAt(at) + boostsAt(m.snacks, at)
+}
+
+// add는 돌보기 하나를 더한다. 게이지가 100을 넘으면 넘친 만큼 버린다. 넘친 채로 쌓아 두면 게이지가 그만큼 늦게 빠져서,
+// 많이 안아 준 사람일수록 다음에 왔을 때 채울 자리가 없고 경험치가 덜 쌓인다.
+func (m *petMeter) add(c petCare, at time.Duration) {
+	switch c.Action {
+	case "feed":
+		// 밥은 100까지 채워서, 그 전에 먹은 간식까지 더하면 100을 넘는다.
+		m.meal, m.snacks = petBoost{at, petStatMax, petFullnessSpan}, nil
+	case "sleep":
+		m.sleep = petBoost{at, petStatMax, petEnergySpan}
+	case "snack":
+		m.snacks = append(m.snacks, petBoost{at, math.Min(petSnackBonus*float64(c.Count), petStatMax-m.fullnessAt(at)), petSnackWindow})
+	default:
+		joy := petBoost{at, math.Min(petHappyWeights[c.Action]*float64(c.Count), petStatMax), petHappyWindow}
+		m.joys = append(fitBoosts(m.joys, at, petStatMax-joy.amount), joy)
+	}
+}
+
+// fitBoosts는 at에 남은 양의 합이 room을 넘지 않게 오래된 것부터 버린다.
+func fitBoosts(boosts []petBoost, at time.Duration, room float64) []petBoost {
+	var kept []petBoost
+	for _, b := range slices.Backward(boosts) {
+		left := b.leftAt(at)
+		if left <= 0 || room <= 0 {
+			continue
+		}
+		if left > room {
+			b.amount *= room / left
+		}
+		room -= left
+		kept = append(kept, b)
+	}
+	slices.Reverse(kept)
+	return kept
 }
 
 // 개발 서버에서 게이지를 0으로 내릴 때 기록을 옮길 돌보기. petCareWindow가 지난 기록은 PetCares가 읽지 않는다.
@@ -168,9 +215,10 @@ func petWaitOf(cares []petCare, action string, now time.Time) time.Duration {
 	return wait
 }
 
-// PetCares는 petID 캐릭터를 petCareWindow 안에 돌본 기록이다. 트랜잭션 안팎에서 같이 쓰려고 q를 받는다.
+// PetCares는 petID 캐릭터를 petCareWindow 안에 돌본 기록을 시간순으로 읽는다. 트랜잭션 안팎에서 같이 쓰려고 q를 받는다.
 func (a *Service) PetCares(ctx context.Context, q core.RowsQueryer, petID string) ([]petCare, error) {
-	rows, err := q.Query(ctx, `select action, created_at from pet_cares where to_user_id = $1 and created_at > $2`, petID, a.Now().Add(-petCareWindow))
+	rows, err := q.Query(ctx, `select action, created_at, count(*) from pet_cares where to_user_id = $1 and created_at > $2
+		group by action, created_at order by created_at`, petID, a.Now().Add(-petCareWindow))
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +226,7 @@ func (a *Service) PetCares(ctx context.Context, q core.RowsQueryer, petID string
 	var cares []petCare
 	for rows.Next() {
 		var c petCare
-		if err := rows.Scan(&c.Action, &c.At); err != nil {
+		if err := rows.Scan(&c.Action, &c.At, &c.Count); err != nil {
 			return nil, err
 		}
 		cares = append(cares, c)
@@ -361,9 +409,7 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Error(http.StatusConflict, petBusyMessages[body.Action])
 	}
 	before := PetStatsOf(cares, now)
-	for range count {
-		cares = append(cares, petCare{Action: body.Action, At: now})
-	}
+	cares = append(cares, petCare{Action: body.Action, At: now, Count: count})
 	xp := petXPGained(before, PetStatsOf(cares, now))
 	if fever != nil {
 		xp *= petXPFeverTimes

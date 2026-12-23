@@ -2,6 +2,7 @@ package pet
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -15,37 +16,107 @@ func TestPetStatsOf(t *testing.T) {
 		t.Fatalf("기록이 없으면 모두 바닥값이어야 합니다: %+v", got)
 	}
 	got := PetStatsOf([]petCare{
-		{"feed", now.Add(-2 * time.Hour)},
-		{"feed", now.Add(-10 * time.Hour)},
-		{"sleep", now.Add(-5 * time.Hour)},
-		{"hug", now},
-		{"pat", now.Add(-6 * time.Hour)},
-		{"hug", now.Add(-13 * time.Hour)},
+		cared("hug", now.Add(-13*time.Hour)),
+		cared("feed", now.Add(-10*time.Hour)),
+		cared("pat", now.Add(-6*time.Hour)),
+		cared("sleep", now.Add(-5*time.Hour)),
+		cared("feed", now.Add(-2*time.Hour)),
+		cared("hug", now),
 	}, now)
 	// 배부름은 마지막 밥 기준 100-10*2, 기운은 100-5*5, 기분은 방금 안아 준 20이다. 6시간 지난 쓰다듬기는 다 빠졌다.
 	if got != (PetStats{Fullness: 80, Energy: 75, Happiness: 20}) {
 		t.Fatalf("petStatsOf = %+v", got)
 	}
-	if got := PetStatsOf([]petCare{{"feed", now.Add(-20 * time.Hour)}}, now); got.Fullness != 0 {
+	if got := PetStatsOf([]petCare{cared("feed", now.Add(-20*time.Hour))}, now); got.Fullness != 0 {
 		t.Fatalf("오래 지나도 바닥값 밑으로 내려가면 안 됩니다: %d", got.Fullness)
 	}
 	// 간식은 밥과 따로 더하고, 노래와 산책과 사랑해는 기분에 더한다.
 	got = PetStatsOf([]petCare{
-		{"snack", now},
-		{"snack", now.Add(-2 * time.Hour)},
-		{"walk", now},
-		{"sing", now},
-		{"love", now.Add(-6 * time.Hour)},
+		cared("love", now.Add(-6*time.Hour)),
+		cared("snack", now.Add(-2*time.Hour)),
+		cared("snack", now),
+		cared("walk", now),
+		cared("sing", now),
 	}, now)
 	if got != (PetStats{Fullness: 18, Energy: 0, Happiness: 40}) {
 		t.Fatalf("간식과 산책, 노래, 사랑해 = %+v", got)
 	}
 	var hugs []petCare
 	for range 10 {
-		hugs = append(hugs, petCare{"hug", now})
+		hugs = append(hugs, cared("hug", now))
 	}
 	if got := PetStatsOf(hugs, now); got.Happiness != 100 {
 		t.Fatalf("기분은 100을 넘지 않아야 합니다: %d", got.Happiness)
+	}
+}
+
+// 가득 찬 뒤에 더 안아 준 양이 남으면 기분이 늦게 빠져서, 많이 안아 준 사람이 다음에 채울 자리와 경험치가 준다.
+func TestPetGaugesDropOverflow(t *testing.T) {
+	start := time.Date(2026, 12, 5, 9, 0, 0, 0, core.KST)
+	// 200분마다 다섯 번 들러 hugs번씩 안아 준 날에 쌓인 경험치와, 들를 때마다 본 기분
+	day := func(hugs int) (int, []int) {
+		var cares []petCare
+		var happiness []int
+		xp := 0
+		for visit := range 5 {
+			now := start.Add(time.Duration(visit) * 200 * time.Minute)
+			before := PetStatsOf(cares, now)
+			cares = append(cares, petCare{"hug", now, hugs})
+			xp += petXPGained(before, PetStatsOf(cares, now))
+			happiness = append(happiness, before.Happiness)
+		}
+		return xp, happiness
+	}
+	// 처음 100을 채운 130과, 44에서 100으로 네 번 채운 86씩이다.
+	for _, hugs := range []int{5, 6, maxCareCount} {
+		if xp, happiness := day(hugs); xp != 130+4*86 || !slices.Equal(happiness, []int{0, 44, 44, 44, 44}) {
+			t.Errorf("%d번씩 안아 준 날의 경험치 %d, 들를 때 기분 %v", hugs, xp, happiness)
+		}
+	}
+	// 넘치지 않으면 앞서 안아 준 만큼이 남아 있는 채로 더한다.
+	later := start.Add(200 * time.Minute)
+	if got := PetStatsOf([]petCare{{"hug", start, 5}, cared("hug", later)}, later); got.Happiness != 64 {
+		t.Errorf("기분 44에서 한 번 안아 주면 64여야 합니다: %d", got.Happiness)
+	}
+	// 배부름도 밥 전후에 먹은 간식이 100 위로 얹히지 않는다.
+	for _, order := range [][]string{{"feed", "snack"}, {"snack", "feed"}} {
+		cares := []petCare{cared(order[0], start), cared(order[1], start.Add(time.Minute))}
+		if got := PetStatsOf(cares, start.Add(time.Hour)); got.Fullness != 90 {
+			t.Errorf("%v 순서로 먹이고 한 시간 뒤 배부름 = %d, 밥만 먹은 90이어야 합니다", order, got.Fullness)
+		}
+	}
+}
+
+// 게이지를 세는 방법이 바뀌어도 이미 쌓인 경험치와 레벨은 내려가지 않고, 많이 안아 줘도 다음에 쌓일 경험치가 줄지 않는다.
+func TestPetCareKeepsEarnedXP(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	owner, caretaker := newTestCouple(t, a)
+	start := time.Date(2026, 12, 5, 9, 0, 0, 0, core.KST)
+	if _, err := a.DB.Exec(ctx, `insert into pet_cares (from_user_id, to_user_id, action, created_at, xp)
+		select $1, $2, 'hug', $3, case when g = 1 then $4::int else 0 end from generate_series(1, 30) g`, caretaker.ID, owner.ID, start.Add(-time.Minute), petLevelXP(3)); err != nil {
+		t.Fatal(err)
+	}
+	type state struct {
+		Stats     PetStats     `json:"stats"`
+		Affection petAffection `json:"affection"`
+	}
+	for _, step := range []struct {
+		after time.Duration
+		xp    int
+	}{{0, petLevelXP(3)}, {200 * time.Minute, petLevelXP(3) + 86}, {400 * time.Minute, petLevelXP(3) + 2*86}} {
+		a.Now = func() time.Time { return start.Add(step.after) }
+		got := decodeOK[state](t, call(a.HandlePetCare, caretaker, fmt.Sprintf(`{"action":"hug","count":%d}`, maxCareCount)))
+		if got.Stats.Happiness != 100 || got.Affection.XP != step.xp || got.Affection.Level != 3 {
+			t.Fatalf("%v 뒤에 안아 주면 경험치가 %d여야 합니다: %+v", step.after, step.xp, got)
+		}
+	}
+	var hugs int
+	if err := a.DB.QueryRow(ctx, `select count(*) from pet_cares where to_user_id = $1`, owner.ID).Scan(&hugs); err != nil {
+		t.Fatal(err)
+	}
+	if hugs != 4*maxCareCount {
+		t.Fatalf("넘친 돌보기도 통계에서는 모두 세야 합니다: %d번", hugs)
 	}
 }
 
@@ -71,7 +142,7 @@ func TestPetActionsHaveMessages(t *testing.T) {
 
 func TestPetWaitOf(t *testing.T) {
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	cares := []petCare{{"feed", now.Add(-10 * time.Minute)}, {"sleep", now.Add(-3 * time.Hour)}}
+	cares := []petCare{cared("sleep", now.Add(-3*time.Hour)), cared("feed", now.Add(-10*time.Minute))}
 	if got := petWaitOf(cares, "feed", now); got != 20*time.Minute {
 		t.Fatalf("feed 대기 = %v", got)
 	}
@@ -90,7 +161,7 @@ func TestPetLowGaugesOf(t *testing.T) {
 	}
 	fed := now.Add(-14 * time.Hour)
 	slept := now.Add(-2 * time.Hour)
-	got := petLowGaugesOf([]petCare{{"feed", fed}, {"sleep", slept}, {"pat", now.Add(-11 * time.Hour)}}, now)
+	got := petLowGaugesOf([]petCare{cared("feed", fed), cared("pat", now.Add(-11*time.Hour)), cared("sleep", slept)}, now)
 	// 배부름은 10시간이 지나 0이라 알리고, 기운은 90이라 알리지 않는다. 기분은 6시간이 지나 0이라 알린다.
 	if len(got) != 2 || !got["fullness"].Equal(fed) || got["happiness"].IsZero() {
 		t.Fatalf("petLowGaugesOf = %v", got)
@@ -139,7 +210,7 @@ func TestPetAwakeBetween(t *testing.T) {
 		}
 	}
 	// 밤 11시에 밥을 먹고 아침 9시에 보면 깨어 있던 2시간만 줄어든다.
-	if got := PetStatsOf([]petCare{{"feed", at(5, 23)}}, at(6, 9)); got.Fullness != 80 {
+	if got := PetStatsOf([]petCare{cared("feed", at(5, 23))}, at(6, 9)); got.Fullness != 80 {
 		t.Fatalf("밤에는 배부름이 줄면 안 됩니다: %d", got.Fullness)
 	}
 }
@@ -150,7 +221,7 @@ func TestPetCareWindowCoversDecay(t *testing.T) {
 	for minute := range 24 * 60 {
 		at := day.Add(time.Duration(minute) * time.Minute)
 		for action := range petActions {
-			if got := PetStatsOf([]petCare{{action, at}}, at.Add(petCareWindow)); got != (PetStats{}) {
+			if got := PetStatsOf([]petCare{cared(action, at)}, at.Add(petCareWindow)); got != (PetStats{}) {
 				t.Fatalf("%s에 한 %s가 petCareWindow 뒤에도 게이지에 남아 있습니다: %+v", at.Format("15:04"), action, got)
 			}
 		}
