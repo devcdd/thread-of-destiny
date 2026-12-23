@@ -116,6 +116,44 @@ func TestReplacedDraft(t *testing.T) {
 	}
 }
 
+// 쓴 날이 지난 글은 고칠 수 없지만 지울 수는 있다. 상대는 지우지 못한다.
+func TestDeletePastEntry(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	ctx := context.Background()
+	past := core.DayOf(a.Now()).AddDate(0, 0, -5)
+	day := core.FormatDay(past)
+	var id string
+	if err := a.DB.QueryRow(ctx, `insert into entries (user_id, day, body, created_at, updated_at) values ($1, $2, '지난 글', now() - interval '5 days', now() - interval '5 days') returning id::text`,
+		me.ID, past).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(ctx, `insert into comments (entry_id, user_id, body) values ($1, $2, '상대 댓글')`, id, partner.ID); err != nil {
+		t.Fatal(err)
+	}
+	call := func(h httpx.Handler, who core.User, method, body string) int {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/days/"+day, strings.NewReader(body))
+		req.SetPathValue("day", day)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, who)))
+		return rec.Code
+	}
+	if code := call(a.HandlePutEntry, me, http.MethodPut, `{"body":"고친 글"}`); code != http.StatusForbidden {
+		t.Fatalf("지난 글을 고쳤다: %d", code)
+	}
+	if code := call(a.HandleDeleteEntry, partner, http.MethodDelete, ""); code != http.StatusNotFound {
+		t.Fatalf("상대가 지웠다: %d", code)
+	}
+	if code := call(a.HandleDeleteEntry, me, http.MethodDelete, ""); code != http.StatusNoContent {
+		t.Fatalf("지난 글 지우기: %d", code)
+	}
+	var left int
+	if err := a.DB.QueryRow(ctx, `select (select count(*) from entries) + (select count(*) from comments)`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("지운 뒤 남은 글과 댓글: %d %v", left, err)
+	}
+}
+
 // 이용권으로 쓴 글을 지우면 이용권은 돌아오지만, 날짜를 바꿔 가며 쓰고 지워도 이용권 한 장으로는 실타래를 한 번만 받는다.
 func TestReturnedPassEarnsOnce(t *testing.T) {
 	a := newDBApp(t)
@@ -251,7 +289,7 @@ func TestDailyQuestionAnswers(t *testing.T) {
 		t.Fatalf("지운 뒤 목록: %+v", got.Answers)
 	}
 
-	// 어제 남긴 답은 고치거나 지울 수 없다.
+	// 어제 남긴 답은 고칠 수 없지만 지울 수는 있다.
 	var old dailyAnswer
 	if err := a.DB.QueryRow(ctx, `insert into daily_answers (user_id, day, body, created_at) values ($1, $2, '어제 답', now() - interval '2 days') returning id::text`,
 		me.ID, today).Scan(&old.ID); err != nil {
@@ -260,8 +298,11 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := call(a.HandleUpdateAnswer, me, http.MethodPut, map[string]string{"id": old.ID}, `{"body":"x"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("지난 답을 고쳤다: %d", rec.Code)
 	}
-	if rec := call(a.HandleDeleteAnswer, me, http.MethodDelete, map[string]string{"id": old.ID}, ""); rec.Code != http.StatusForbidden {
-		t.Fatalf("지난 답을 지웠다: %d", rec.Code)
+	if rec := call(a.HandleDeleteAnswer, partner, http.MethodDelete, map[string]string{"id": old.ID}, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("상대가 지난 답을 지웠다: %d", rec.Code)
+	}
+	if rec := call(a.HandleDeleteAnswer, me, http.MethodDelete, map[string]string{"id": old.ID}, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("지난 답 지우기: %d %s", rec.Code, rec.Body)
 	}
 
 	if rec := add(me, yesterday, "답"); rec.Code != http.StatusBadRequest {
@@ -270,7 +311,7 @@ func TestDailyQuestionAnswers(t *testing.T) {
 	if rec := add(me, day, " "); rec.Code != http.StatusBadRequest {
 		t.Fatalf("빈 답을 받아들였다: %d", rec.Code)
 	}
-	for range answersPerDayMax - 2 {
+	for range answersPerDayMax - 1 {
 		if rec := add(me, day, "더"); rec.Code != http.StatusCreated {
 			t.Fatalf("답 더하기: %d %s", rec.Code, rec.Body)
 		}

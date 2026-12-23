@@ -25,7 +25,7 @@ type dailyAnswer struct {
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
-	// 끄적끄적 글처럼 쓴 사람이 쓴 날(한국 시간) 안에만 고치고 지운다.
+	// 끄적끄적 글처럼 쓴 사람이 쓴 날(한국 시간) 안에만 고친다. 지우기는 언제든 된다.
 	Editable bool `json:"editable"`
 }
 
@@ -153,18 +153,9 @@ func (a *Service) HandleUpdateAnswer(w http.ResponseWriter, r *http.Request) err
 	return httpx.WriteJSON(w, http.StatusOK, ans)
 }
 
-// DELETE /api/answers/{id} — 내 답만 쓴 날 안에 지운다.
+// DELETE /api/answers/{id} — 내 답만 지운다. 고치기와 달리 남긴 날이 지나도 된다.
 func (a *Service) HandleDeleteAnswer(w http.ResponseWriter, r *http.Request) error {
-	ctx := r.Context()
-	u := core.CurrentUser(r)
-	existing, err := a.scanAnswer(a.DB.QueryRow(ctx, `select `+answerCols+` from daily_answers where id::text = $1 and user_id = $2`, r.PathValue("id"), u.ID), u.ID)
-	if err != nil {
-		return httpx.NotFound(err, "답을 찾지 못했어요")
-	}
-	if !existing.Editable {
-		return httpx.Error(http.StatusForbidden, "답은 남긴 날에만 지울 수 있어요")
-	}
-	tag, err := a.DB.Exec(ctx, `delete from daily_answers where id = $1`, existing.ID)
+	tag, err := a.DB.Exec(r.Context(), `delete from daily_answers where id::text = $1 and user_id = $2`, r.PathValue("id"), core.CurrentUser(r).ID)
 	if err := httpx.Affected(tag, err, "답을 찾지 못했어요"); err != nil {
 		return err
 	}

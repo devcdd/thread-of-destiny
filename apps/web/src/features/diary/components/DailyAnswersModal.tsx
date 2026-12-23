@@ -30,6 +30,7 @@ export const DailyAnswersModal = ({
   today,
   question,
   answers,
+  viewerId,
   nameOf,
   onClose,
 }: {
@@ -38,6 +39,7 @@ export const DailyAnswersModal = ({
   /** 상대 이름을 채운 질문 */
   question: string;
   answers: IDailyAnswer[];
+  viewerId: string;
   nameOf: (userId: string) => { name: string; color: string };
   onClose: () => void;
 }) => {
@@ -83,6 +85,7 @@ export const DailyAnswersModal = ({
               key={answer.id}
               answer={answer}
               author={nameOf(answer.authorId)}
+              isMine={answer.authorId === viewerId}
               isEditing={editingId === answer.id}
               onEdit={() => setEditingId(answer.id)}
               onEditDone={() => {
@@ -95,6 +98,9 @@ export const DailyAnswersModal = ({
         </ul>
       ) : (
         <p className="mt-4 text-center text-[0.85rem] break-keep text-muted">아직 남긴 답이 없어요. 생각날 때마다 여러 번 남겨도 돼요.</p>
+      )}
+      {!editingId && answers.some(each => each.authorId === viewerId && !each.editable) && (
+        <p className="mt-3 text-[0.8rem] break-keep text-muted">남긴 날이 지난 답은 수정할 수 없어요</p>
       )}
       <form
         className="mt-4 flex flex-col gap-2 border-t border-dashed border-line pt-4"
@@ -124,6 +130,7 @@ export const DailyAnswersModal = ({
 const AnswerItem = ({
   answer,
   author,
+  isMine,
   isEditing,
   onEdit,
   onEditDone,
@@ -131,6 +138,7 @@ const AnswerItem = ({
 }: {
   answer: IDailyAnswer;
   author: { name: string; color: string };
+  isMine: boolean;
   isEditing: boolean;
   onEdit: () => void;
   onEditDone: () => void;
@@ -174,21 +182,21 @@ const AnswerItem = ({
           {answer.updatedAt !== answer.createdAt && " · 수정됨"}
         </p>
         {answer.editable && !isEditing && (
-          <>
-            <button
-              type="button"
-              className={TEXT_BUTTON}
-              onClick={() => {
-                setDraft(answer.body);
-                onEdit();
-              }}
-            >
-              수정하기
-            </button>
-            <button type="button" className={TEXT_BUTTON} onClick={() => setIsAskingDelete(true)}>
-              지우기
-            </button>
-          </>
+          <button
+            type="button"
+            className={TEXT_BUTTON}
+            onClick={() => {
+              setDraft(answer.body);
+              onEdit();
+            }}
+          >
+            수정하기
+          </button>
+        )}
+        {isMine && !isEditing && (
+          <button type="button" className={TEXT_BUTTON} onClick={() => setIsAskingDelete(true)}>
+            지우기
+          </button>
         )}
       </div>
       {isEditing ? (

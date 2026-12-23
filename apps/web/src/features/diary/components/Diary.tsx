@@ -468,6 +468,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
             today={today}
             question={fillQuestion(day.question.body, partner.nickname)}
             answers={day.answers ?? []}
+            viewerId={user.id}
             nameOf={nameOf}
             onClose={() => setAnswersDay(undefined)}
           />

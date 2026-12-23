@@ -366,7 +366,7 @@ func takeReturnedPass(ctx context.Context, tx pgx.Tx, userID string) (bool, erro
 	return tag.RowsAffected() > 0, err
 }
 
-// DELETE /api/days/{day} — 그날 내 글을 지운다. 고치기처럼 쓴 날에만 된다.
+// DELETE /api/days/{day} — 그날 내 글을 지운다. 고치기와 달리 쓴 날이 지나도 된다.
 // 댓글, 사진, 좋아요는 함께 지워지고, 이용권으로 쓴 글이면 이용권 수가 돌아온다.
 func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) error {
 	target, err := core.ParseDay(r.PathValue("day"))
@@ -387,9 +387,6 @@ func (a *Service) HandleDeleteEntry(w http.ResponseWriter, r *http.Request) erro
 	existing, err := a.scanEntry(tx.QueryRow(ctx, `select `+entryCols+` from entries where user_id = $1 and day = $2 for update`, u.ID, target), u.ID)
 	if err != nil {
 		return httpx.NotFound(err, "글을 찾지 못했어요")
-	}
-	if !existing.Editable {
-		return httpx.Error(http.StatusForbidden, "글은 쓴 날에만 지울 수 있어요")
 	}
 	rows, err := tx.Query(ctx, `select id::text from entry_photos where entry_id = $1`, existing.ID)
 	if err != nil {

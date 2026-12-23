@@ -63,7 +63,7 @@ export interface IDailyAnswer {
   body: string;
   createdAt: string;
   updatedAt: string;
-  /** 내 답이고 남긴 날 안일 때만 고치고 지울 수 있다 */
+  /** 내 답이고 남긴 날 안일 때만 고칠 수 있다 */
   editable: boolean;
 }
 
@@ -122,7 +122,7 @@ export const saveEntry = (
   photos: IEntryPhotoChange,
 ) => request<IEntry>(`/api/days/${day}`, { method: "PUT", body: JSON.stringify({ ...text, ...base, ...photos }) });
 
-/** 쓴 날에만 지울 수 있다. 댓글과 사진도 같이 지워진다 */
+/** 댓글과 사진도 같이 지워진다 */
 export const deleteEntry = (day: string) => request<void>(`/api/days/${day}`, { method: "DELETE" });
 
 /** 질문이 있는 날이면 지난 날에도 이용권 없이 답한다 */

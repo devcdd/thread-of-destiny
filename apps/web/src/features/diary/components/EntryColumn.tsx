@@ -3,6 +3,7 @@ import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
 import { type IComment, type IEntry, type IEntryDraft, type IEntryPhotoChange, type IPhoto } from "@/features/diary/api";
+import { deleteEntryNote } from "@/features/diary/deleteEntryNote";
 import { asidesBeside, editEntryKey, newEntryKey, pickEntryText, remoteOfDraft, setAsideDraft, useAsides, type IAsideText } from "@/features/diary/entryDrafts";
 import { type IUser } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
@@ -560,18 +561,18 @@ export const EntryColumn = ({
                 <span className="whitespace-nowrap">· 수정됨</span>
               </>
             )}
-            {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep text-muted/80">쓴 날이 지나서 수정할 수 없어요</span>}
+            {isMine && !entry.editable && <span className="block text-[0.75rem] break-keep">쓴 날이 지나서 수정할 수 없어요</span>}
           </span>
           <span className="flex shrink-0 items-center gap-3">
             {entry.editable && (
-              <>
-                <button type="button" onClick={startEdit} className={TEXT_BUTTON}>
-                  수정하기
-                </button>
-                <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
-                  지우기
-                </button>
-              </>
+              <button type="button" onClick={startEdit} className={TEXT_BUTTON}>
+                수정하기
+              </button>
+            )}
+            {isMine && (
+              <button type="button" onClick={() => setIsDeleting(true)} className={TEXT_BUTTON}>
+                지우기
+              </button>
             )}
             <LikeButton entry={entry} canLike={!isMine} />
           </span>
@@ -580,7 +581,7 @@ export const EntryColumn = ({
         {isDeleting && (
           <ConfirmDialog
             title="이 날 글을 지울까요?"
-            description={`댓글과 사진도 함께 지워지고 되돌릴 수 없어요.${entry.late ? " 쓴 이용권은 돌아오지만, 그 이용권으로 다시 쓴 글에는 실타래가 쌓이지 않아요." : ""}`}
+            description={deleteEntryNote({ entry, nameOf, isFree })}
             confirmLabel="지우기"
             workingLabel="지우는 중"
             onClose={() => setIsDeleting(false)}
