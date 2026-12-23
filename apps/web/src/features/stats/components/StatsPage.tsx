@@ -36,8 +36,8 @@ export const StatsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <section className="mt-2 grid grid-cols-2 gap-3">
             {couple && <SummaryTile label="함께한 날" value={`${formatNumber(daysTogether(couple.startedOn, today))}일`} />}
             <SummaryTile label="둘 다 쓴 날" value={`${formatNumber(stats.bothDays)}일`} />
-            <SummaryTile label="둘 다 이어 쓴 날" value={`${formatNumber(stats.bothStreak ?? 0)}일`} />
-            <SummaryTile label="둘 다 답한 질문" value={`${formatNumber(stats.bothAnswerDays ?? 0)}개`} />
+            <SummaryTile label="둘 다 가장 길게 이어 쓴 날" value={`${formatNumber(stats.bothStreak ?? 0)}일`} />
+            <SummaryTile label="둘 다 답한 오늘의 질문" value={`${formatNumber(stats.bothAnswerDays ?? 0)}개`} />
           </section>
           {STAT_GROUPS.map(({ title, rows }, index) => (
             <section key={title} className="mt-4">

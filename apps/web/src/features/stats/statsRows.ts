@@ -34,7 +34,7 @@ export const STAT_GROUPS: { title: string; rows: IStatRow[] }[] = [
     title: "그 밖의 기록",
     rows: [
       { label: "오늘의 질문 답", unit: "개", valueOf: stats => stats.answers ?? 0 },
-      { label: "소곤소곤 질문", unit: "개", valueOf: stats => stats.questions },
+      { label: "정하자 질문", unit: "개", valueOf: stats => stats.questions },
       { label: "등록한 일정", unit: "개", valueOf: stats => stats.schedules },
       { label: "콕 찌른 횟수", unit: "번", valueOf: stats => stats.pokes },
     ],
