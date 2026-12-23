@@ -50,7 +50,7 @@ export const usePutPlayTMDBPosterMutation = () => {
 export const useSetPlaySeenMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, seenOn }: { id: string; seenOn: string | null }) => setPlaySeen(id, seenOn),
+    mutationFn: ({ id, seenOn, shownOn }: { id: string; seenOn: string | null; shownOn?: string }) => setPlaySeen(id, seenOn, shownOn),
     onMutate: async ({ id, seenOn }) => {
       await client.cancelQueries({ queryKey: queryKeys.plays });
       const before = client.getQueryData<{ items: IPlayItem[] }>(queryKeys.plays);

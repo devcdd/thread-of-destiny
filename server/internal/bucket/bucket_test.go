@@ -441,8 +441,15 @@ func TestBucketDoneRestore(t *testing.T) {
 	if done.DoneAt == nil || done.DoneBy == nil || *done.DoneBy != partner.ID || doneNotes() != 1 {
 		t.Fatalf("체크한 사람과 때를 적고 한 번 알려야 한다: %+v", done.bucketItem)
 	}
-	if _, undone := bucketRequest(t, a, me, http.MethodPatch, item.ID, `{"done":false}`); undone.DoneAt != nil || undone.DoneBy != nil {
-		t.Fatalf("체크를 풀면 때와 사람을 비워야 한다: %+v", undone.bucketItem)
+	uncheck := func(doneAt time.Time) (int, bucketSaved) {
+		t.Helper()
+		return bucketRequest(t, a, me, http.MethodPatch, item.ID, fmt.Sprintf(`{"done":false,"doneAt":%q}`, doneAt.Format(time.RFC3339Nano)))
+	}
+	if code, _ := uncheck(done.DoneAt.Add(-24 * time.Hour)); code != http.StatusConflict {
+		t.Fatalf("화면에 보이던 때와 다른 때가 적혀 있으면 지우지 않아야 한다: %d", code)
+	}
+	if code, undone := uncheck(*done.DoneAt); code != http.StatusOK || undone.DoneAt != nil || undone.DoneBy != nil {
+		t.Fatalf("체크를 풀면 때와 사람을 비워야 한다: %d %+v", code, undone.bucketItem)
 	}
 
 	code, restored := restore(me, item.ID, *done.DoneAt, partner.ID)

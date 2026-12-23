@@ -9,7 +9,8 @@ import {
   saveBucketFilter,
   type TBucketFilter,
 } from "@/features/bucket/bucket";
-import { formatRelativeTime } from "@/shared/lib/dates";
+import { formatEatenDay } from "@/features/foods/foods";
+import { formatRelativeTime, koreanDayOf, koreanToday } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -20,6 +21,7 @@ import { useMe } from "@/features/account/queries";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, cx, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { BucketCategoryIcon } from "./BucketCategoryIcon";
@@ -59,32 +61,36 @@ export const BucketList = ({
   // 체크를 풀면 줄이 이룬 것에서 할 것으로 옮겨 가며 새로 그려져서, 되돌리기가 줄보다 오래 살게 목록에서 부른다.
   const doneMutation = useSetBucketDoneMutation();
   const [eatingFood, setEatingFood] = useState<IBucketFood>();
+  // 지난 날 이룬 것의 체크를 풀지 묻는 동안만 있다.
+  const [unchecking, setUnchecking] = useState<{ item: IBucketItem; doneAt: string }>();
+  const fail = (reason: unknown) => toast(errorText(reason), "error");
   const announceDone = (isFoodEaten: boolean) =>
     toast(isFoodEaten ? "버킷리스트를 이루고 먹도감 한 칸도 채웠어요!" : "버킷리스트 하나를 이뤘어요!", "success", <ConfettiIcon className="size-6" />);
+  const uncheck = async (item: IBucketItem, doneAt: string) => {
+    await doneMutation.mutateAsync({ id: item.id, done: false, shownDoneAt: doneAt });
+    toast("체크를 풀었어요. 누르면 되돌려요", "light", undefined, () =>
+      doneMutation.mutate({ id: item.id, done: true, restore: { doneAt, doneBy: item.doneBy } }, { onSuccess: () => toast("되돌렸어요"), onError: fail }),
+    );
+  };
   const toggleDone = (item: IBucketItem) => {
-    const wasDone = item.doneAt !== null;
-    haptic(wasDone ? "light" : "success");
-    doneMutation.mutate(
-      { id: item.id, done: !wasDone },
-      {
-        onSuccess: updated => {
-          if (!wasDone) {
+    if (item.doneAt === null) {
+      haptic("success");
+      doneMutation.mutate(
+        { id: item.id, done: true },
+        {
+          onSuccess: updated => {
             const food = foodToEatWith(updated);
             if (food) setEatingFood(food);
             else announceDone(false);
-            return;
-          }
-          const restore = { doneAt: item.doneAt!, doneBy: item.doneBy };
-          toast("체크를 풀었어요. 누르면 되돌려요", "light", undefined, () =>
-            doneMutation.mutate(
-              { id: item.id, done: true, restore },
-              { onSuccess: () => toast("되돌렸어요"), onError: reason => toast(errorText(reason), "error") },
-            ),
-          );
+          },
+          onError: fail,
         },
-        onError: reason => toast(errorText(reason), "error"),
-      },
-    );
+      );
+      return;
+    }
+    // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
+    if (koreanDayOf(item.doneAt) === koreanToday()) uncheck(item, item.doneAt).catch(fail);
+    else setUnchecking({ item, doneAt: item.doneAt });
   };
   const isToggling = (item: IBucketItem) => doneMutation.isPending && doneMutation.variables.id === item.id;
 
@@ -145,6 +151,17 @@ export const BucketList = ({
         </section>
       )}
       {editing !== undefined && <BucketEditor item={editing} onClose={() => setEditing(undefined)} />}
+      {unchecking && (
+        <ConfirmDialog
+          title="체크를 풀까요?"
+          description={`“${unchecking.item.title}”의 이룬 날 ${formatEatenDay(koreanDayOf(unchecking.doneAt), koreanToday())}이 지워져요.`}
+          confirmLabel="체크 풀기"
+          cancelLabel="그대로 두기"
+          workingLabel="푸는 중"
+          onConfirm={() => uncheck(unchecking.item, unchecking.doneAt)}
+          onClose={() => setUnchecking(undefined)}
+        />
+      )}
       {eatingFood && me && (
         <LinkedFoodEat
           food={eatingFood}

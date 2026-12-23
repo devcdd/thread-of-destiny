@@ -44,6 +44,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -130,16 +131,25 @@ export const FoodDex = ({
   const eatenMutation = useSetFoodEatenMutation();
   const bucketDoneMutation = useSetBucketDoneMutation();
   const [askingBucket, setAskingBucket] = useState<{ food: IFoodItem; bucket: IBucketLink }>();
+  // 지난 날이 적힌 음식의 체크를 풀지 묻는 동안만 있다.
+  const [unchecking, setUnchecking] = useState<{ food: IFoodItem; eatenOn: string }>();
   const fail = (reason: unknown) => toast(errorText(reason), "error");
   const setEaten = (food: IFoodItem, eatenOn: string | null, onSuccess: (saved: IFoodItem) => void, isRestore = false) =>
     eatenMutation.mutate({ id: food.id, eatenOn, isRestore }, { onSuccess, onError: fail });
+  const uncheck = (food: IFoodItem, eatenOn: string) => eatenMutation.mutateAsync({ id: food.id, eatenOn: null, shownDays: [eatenOn] });
+  const uncheckAndAnnounce = async (food: IFoodItem, eatenOn: string) => {
+    await uncheck(food, eatenOn);
+    toast("먹을 음식으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => setEaten(food, eatenOn, () => toast("되돌렸어요"), true));
+  };
   const announceEaten = (food: IFoodItem, checkedBucket?: IBucketLink) =>
     toast(
       checkedBucket ? "먹도감 한 칸을 채우고 버킷리스트도 체크했어요! 누르면 되돌려요" : "먹도감 한 칸을 채웠어요! 누르면 되돌려요",
       "success",
       <ConfettiIcon className="size-6" />,
       () => {
-        setEaten(food, null, () => toast("되돌렸어요"));
+        uncheck(food, me.today)
+          .then(() => toast("되돌렸어요"))
+          .catch(fail);
         // 되돌리기는 방금 누른 한 번이 바꾼 것을 모두 되돌려서, 같이 체크한 버킷리스트도 푼다.
         if (checkedBucket) bucketDoneMutation.mutate({ id: checkedBucket.id, done: false }, { onError: fail });
       },
@@ -154,10 +164,9 @@ export const FoodDex = ({
       });
       return;
     }
-    const before = food.eatenOn;
-    setEaten(food, null, () =>
-      toast("먹을 음식으로 되돌렸어요. 누르면 되돌려요", "light", undefined, () => setEaten(food, before, () => toast("되돌렸어요"), true)),
-    );
+    // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
+    if (food.eatenOn === me.today) uncheckAndAnnounce(food, food.eatenOn).catch(fail);
+    else setUnchecking({ food, eatenOn: food.eatenOn });
   };
 
   return (
@@ -274,6 +283,17 @@ export const FoodDex = ({
             setAskingBucket(undefined);
             announceEaten(askingBucket.food, isChecked ? askingBucket.bucket : undefined);
           }}
+        />
+      )}
+      {unchecking && (
+        <ConfirmDialog
+          title="먹을 음식으로 바꿀까요?"
+          description={`“${unchecking.food.name}”의 먹은 날 ${formatEatenDay(unchecking.eatenOn, me.today)}이 지워져요.`}
+          confirmLabel="바꾸기"
+          cancelLabel="그대로 두기"
+          workingLabel="바꾸는 중"
+          onConfirm={() => uncheckAndAnnounce(unchecking.food, unchecking.eatenOn)}
+          onClose={() => setUnchecking(undefined)}
         />
       )}
       {viewingFood?.photo && (

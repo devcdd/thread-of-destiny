@@ -31,10 +31,12 @@ export const createPlay = (input: IPlayInput) => request<IPlayItem>("/api/plays"
 
 export const updatePlay = (id: string, input: IPlayInput) => request<IPlayItem>(`/api/plays/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
-/** 카드의 체크로 봤는지만 바꾼다. 봤다고 하면 본 날이 없을 때만 서버가 오늘을 넣는다 */
-/** seenOn은 seen이 true일 때 본 날이다 */
-export const setPlaySeen = (id: string, seenOn: string | null) =>
-  request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn }) });
+/**
+ * 카드의 체크로 봤는지만 바꾼다. seenOn은 본 날이고 null이면 볼 것으로 바꾼다.
+ * 체크를 풀 때는 shownOn에 화면에 보이던 본 날을 넘긴다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409가 온다
+ */
+export const setPlaySeen = (id: string, seenOn: string | null, shownOn?: string) =>
+  request<IPlayItem>(`/api/plays/${id}/seen`, { method: "PUT", body: JSON.stringify({ seen: seenOn !== null, seenOn: seenOn ?? shownOn }) });
 
 export const deletePlay = (id: string) => request<void>(`/api/plays/${id}`, { method: "DELETE" });
 

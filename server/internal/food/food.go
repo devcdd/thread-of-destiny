@@ -122,6 +122,18 @@ func parseEatenOn(s *string, today core.Day) (*core.Day, error) {
 	return &d, nil
 }
 
+func parseEatenDays(days []string, today core.Day) ([]core.Day, error) {
+	var parsed []core.Day
+	for _, s := range days {
+		d, err := parseEatenOn(&s, today)
+		if err != nil {
+			return nil, err
+		}
+		parsed = append(parsed, *d)
+	}
+	return parsed, nil
+}
+
 type foodInput struct {
 	Name    string  `json:"name"`
 	Memo    string  `json:"memo"`
@@ -253,10 +265,12 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 // PUT /api/foods/{id}/eaten — 카드의 체크로 먹었는지만 바꾼다. 장소와 지도에서 뽑은 표시는 건드리지 않는다.
 // 먹었다고 하면 먹은 날이 없을 때만 오늘을 넣고 상대에게 알린다. 안 먹었다고 하면 먹은 날을 비운다.
 // 체크를 푼 것을 되돌릴 때는 eatenOn에 풀기 전 먹은 날을 같이 보낸다. 그 날을 다시 적고 알림은 보내지 않는다.
+// 체크를 풀 때는 화면에 보이던 먹은 날을 days에 같이 보낸다. 그사이 상대가 다른 날로 고쳤으면 지우지 않고 409로 답한다. 예전 화면은 days를 보내지 않는다.
 func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Eaten   bool    `json:"eaten"`
-		EatenOn *string `json:"eatenOn"`
+		Eaten   bool     `json:"eaten"`
+		EatenOn *string  `json:"eatenOn"`
+		Days    []string `json:"days"`
 	}
 	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
 		return err
@@ -266,14 +280,22 @@ func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
+	shownDays, err := parseEatenDays(body.Days, today)
+	if err != nil {
+		return httpx.BadRequest(err)
+	}
 	u := core.CurrentUser(r)
 	var newlyEaten bool
 	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set eaten_on = case when $3 then coalesce($4, f.eaten_on, $5) end
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		r.PathValue("id"), u.CoupleID, body.Eaten, eatenOn, today), &newlyEaten)
+		where f.id = old.id and ($3 or $6::date[] is null or old.eaten_on is null or old.eaten_on = any($6::date[]))
+		returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
+		r.PathValue("id"), u.CoupleID, body.Eaten, eatenOn, today, shownDays), &newlyEaten)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return core.MissingOrChanged(r.Context(), a.DB, "food_items", r.PathValue("id"), u, foodNotFound, "그 사이 먹은 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
+	}
 	if err != nil {
-		return httpx.NotFound(err, foodNotFound)
+		return err
 	}
 	if newlyEaten && eatenOn == nil {
 		a.NotifyPartner(u, foodEatenNote(u, item))

@@ -34,7 +34,7 @@ export const useDeleteBucketMutation = () => {
 export const useSetBucketDoneMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, done, restore }: { id: string; done: boolean; restore?: Parameters<typeof setBucketDone>[2] }) => setBucketDone(id, done, restore),
+    mutationFn: ({ id, done, ...options }: { id: string; done: boolean } & Parameters<typeof setBucketDone>[2]) => setBucketDone(id, done, options),
     onSuccess: updated => {
       client.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
       void client.invalidateQueries({ queryKey: queryKeys.bucket });

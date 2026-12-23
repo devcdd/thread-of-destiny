@@ -35,14 +35,15 @@ export const useSaveFoodMutation = () => {
 
 /**
  * 카드의 체크로 먹었는지만 바꾼다. 누르자마자 카드가 바뀌게 목록을 먼저 고쳐 두고, 실패하면 되돌린다.
- * eatenOn은 카드에 바로 보일 먹은 날이고 null이면 먹을 음식으로 되돌린다. 체크를 푼 것을 되돌릴 때만 isRestore를 켜서 그 날을 서버에 보낸다
+ * eatenOn은 카드에 바로 보일 먹은 날이고 null이면 먹을 음식으로 바꾼다. 체크를 푼 것을 되돌릴 때만 isRestore를 켜서 그 날을 서버에 보낸다.
+ * 체크를 풀 때는 shownDays에 화면에 보이던 먹은 날을 넘겨서, 상대가 그사이 고친 날을 모르고 지우지 않게 한다
  */
 export const useSetFoodEatenMutation = () => {
   const client = useQueryClient();
   const refresh = useRefreshFoods();
   return useMutation({
-    mutationFn: ({ id, eatenOn, isRestore = false }: { id: string; eatenOn: string | null; isRestore?: boolean }) =>
-      setFoodEaten(id, eatenOn !== null, isRestore && eatenOn !== null ? eatenOn : undefined),
+    mutationFn: ({ id, eatenOn, isRestore = false, shownDays }: { id: string; eatenOn: string | null; isRestore?: boolean; shownDays?: string[] }) =>
+      setFoodEaten(id, eatenOn !== null, { restoreOn: isRestore && eatenOn !== null ? eatenOn : undefined, shownDays }),
     onMutate: async ({ id, eatenOn }) => {
       await client.cancelQueries({ queryKey: queryKeys.foods });
       const before = client.getQueryData<IFoodList>(queryKeys.foods);

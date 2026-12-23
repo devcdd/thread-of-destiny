@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, koreanClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, koreanClock, formatDayLabel, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, koreanDayOf, monthGrid, monthRange, reminderAt } from "./dates";
 
 describe("dates", () => {
   it("지금 시각을 한국 시간 HH:MM으로 준다. 자정은 00:00이다", () => {
@@ -73,6 +73,12 @@ describe("dates", () => {
   it("올해가 아니면 연도를 붙인다", () => {
     expect(formatDayLabel("2025-12-28", "2026-01-02")).toBe("2025년 12월 28일 (일)");
     expect(formatDayLabel("2027-01-01", "2026-12-31")).toBe("2027년 1월 1일 (금)");
+  });
+
+  it("서버 시각을 한국 날짜로 바꾼다", () => {
+    expect(koreanDayOf("2026-12-07T14:59:59Z")).toBe("2026-12-07");
+    expect(koreanDayOf("2026-12-07T15:00:00Z")).toBe("2026-12-08");
+    expect(koreanDayOf("2026-12-08T00:00:00.123456+09:00")).toBe("2026-12-08");
   });
 
   it("일요일부터 시작하는 달력 칸을 만든다", () => {

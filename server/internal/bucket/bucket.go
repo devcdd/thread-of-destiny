@@ -328,6 +328,7 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 // PUT /api/bucket/{id}/done — done이 true면 지금 사용자가 다 한 것으로 적고, false면 되돌린다.
 // 이미 다 한 것을 다시 체크하면 처음 한 때와 사람을 그대로 두고 알림도 다시 보내지 않는다.
 // 체크를 푼 것을 되돌릴 때는 doneAt과 doneBy에 풀기 전 값을 같이 보낸다. 그 값을 그대로 다시 적고 알림은 보내지 않는다.
+// 체크를 풀 때는 화면에 보이던 이룬 때를 doneAt에 같이 보낸다. 그사이 상대가 다른 때로 고쳤으면 지우지 않고 409로 답한다. 예전 화면은 보내지 않는다.
 func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Done   bool       `json:"done"`
@@ -351,7 +352,10 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 		item, changed, err = a.markBucketDone(ctx, r.PathValue("id"), u)
 	default:
 		item, err = scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = null, done_by = null
-			where id::text = $1 and couple_id = $2 returning *`), r.PathValue("id"), u.CoupleID))
+			where id::text = $1 and couple_id = $2 and ($3::timestamptz is null or done_at is null or done_at = $3) returning *`), r.PathValue("id"), u.CoupleID, body.DoneAt))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return core.MissingOrChanged(ctx, a.DB, "bucket_items", r.PathValue("id"), u, bucketNotFound, "그 사이 이룬 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
+		}
 	}
 	if err != nil {
 		return httpx.NotFound(err, bucketNotFound)

@@ -17,7 +17,7 @@ import {
   type INumberedPlay,
   type TPlaySeenFilter,
 } from "@/features/plays/plays";
-import { formatCardDay, formatFoodNo } from "@/features/foods/foods";
+import { formatCardDay, formatEatenDay, formatFoodNo } from "@/features/foods/foods";
 import {
   useDeletePlayMutation,
   useDeletePlayPosterMutation,
@@ -37,6 +37,7 @@ import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
@@ -105,9 +106,34 @@ export const PlayDex = ({
   const counts = countPlays(items ?? []);
   const filtered = numbered && filterPlays(numbered, filter);
   const shown = filtered && arrangePlays(searchPlays(filtered, query), seenFilter, held);
-  const [askingSeen, setAskingSeen] = useState<{ play: IPlayItem; pick: (seenOn: string) => void }>();
+  const toast = useToast();
+  const seenMutation = useSetPlaySeenMutation();
+  // 볼 것을 체크해서 본 날을 묻는 동안만 있다.
+  const [askingSeen, setAskingSeen] = useState<IPlayItem>();
+  // 지난 날이 적힌 것의 체크를 풀지 묻는 동안만 있다.
+  const [unchecking, setUnchecking] = useState<{ play: IPlayItem; seenOn: string }>();
   const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play.seenOn)));
   const regroup = () => setHeld(new Map());
+  const fail = (reason: unknown) => toast(errorText(reason), "error");
+  const check = (play: IPlayItem, seenOn: string) => {
+    hold(play);
+    return seenMutation.mutateAsync({ id: play.id, seenOn });
+  };
+  const uncheck = async (play: IPlayItem, seenOn: string) => {
+    hold(play);
+    await seenMutation.mutateAsync({ id: play.id, seenOn: null, shownOn: seenOn });
+    toast("볼 것으로 바꿨어요. 누르면 되돌려요", "light", undefined, () => {
+      check(play, seenOn)
+        .then(() => toast("되돌렸어요"))
+        .catch(fail);
+    });
+  };
+  const toggleSeen = (play: IPlayItem) => {
+    if (play.seenOn === null) setAskingSeen(play);
+    // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
+    else if (play.seenOn === me.today) uncheck(play, play.seenOn).catch(fail);
+    else setUnchecking({ play, seenOn: play.seenOn });
+  };
   useFocusItem({
     id: focusItemId,
     param: "item",
@@ -191,8 +217,8 @@ export const PlayDex = ({
                   authorLabel={play.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   onOpen={() => setEditing(play)}
                   onViewPoster={() => setViewingPosterId(play.id)}
-                  onHold={() => hold(play)}
-                  onAskSeenOn={pick => setAskingSeen({ play, pick })}
+                  isToggling={seenMutation.isPending && seenMutation.variables.id === play.id}
+                  onToggleSeen={() => toggleSeen(play)}
                 />
               </li>
             ))}
@@ -201,13 +227,25 @@ export const PlayDex = ({
       )}
       {askingSeen && (
         <SeenOnPrompt
-          play={askingSeen.play}
+          play={askingSeen}
           today={me.today}
           onClose={() => setAskingSeen(undefined)}
           onPick={seenOn => {
-            askingSeen.pick(seenOn);
+            haptic("success");
+            check(askingSeen, seenOn).catch(fail);
             setAskingSeen(undefined);
           }}
+        />
+      )}
+      {unchecking && (
+        <ConfirmDialog
+          title="볼 것으로 바꿀까요?"
+          description={`“${unchecking.play.title}”의 본 날 ${formatEatenDay(unchecking.seenOn, me.today)}이 지워져요.`}
+          confirmLabel="바꾸기"
+          cancelLabel="그대로 두기"
+          workingLabel="바꾸는 중"
+          onConfirm={() => uncheck(unchecking.play, unchecking.seenOn)}
+          onClose={() => setUnchecking(undefined)}
         />
       )}
       {viewingPlay?.poster && (
@@ -263,20 +301,17 @@ const Summary = ({
   );
 };
 
-/**
- * 놀도감 카드 하나. 체크를 켜면 onAskSeenOn으로 본 날을 물은 뒤 바꾸고, 끄면 바로 바꾸며 되돌리기 토스트를 띄운다.
- * 체크를 바꾸기 전에 onHold를 불러서 화면이 이 카드의 자리를 지키게 한다
- */
+/** 놀도감 카드 하나. 카드를 누르면 수정 창을 열고, 오른쪽 아래 체크는 창을 열지 않고 봤는지만 바꾼다 */
 const PlayCard = ({
   play,
   isStale,
   today,
   author,
   authorLabel,
+  isToggling,
   onOpen,
   onViewPoster,
-  onHold,
-  onAskSeenOn,
+  onToggleSeen,
 }: {
   play: INumberedPlay;
   isStale: boolean;
@@ -284,33 +319,13 @@ const PlayCard = ({
   /** PersonDots에 넘길 추가한 사람의 색 */
   author: { mine?: string; partner?: string };
   authorLabel: string;
+  isToggling: boolean;
   onOpen: () => void;
   onViewPoster: () => void;
-  onHold: () => void;
-  onAskSeenOn: (pick: (seenOn: string) => void) => void;
+  onToggleSeen: () => void;
 }) => {
-  const toast = useToast();
-  const seenMutation = useSetPlaySeenMutation();
   const category = playCategoryOf(play.category);
   const isSeen = play.seenOn !== null;
-
-  const setSeen = (seenOn: string | null) => {
-    onHold();
-    seenMutation.mutate({ id: play.id, seenOn }, { onError: reason => toast(errorText(reason), "error") });
-  };
-
-  const toggleSeen = () => {
-    if (play.seenOn === null) {
-      onAskSeenOn(seenOn => {
-        haptic("success");
-        setSeen(seenOn);
-      });
-      return;
-    }
-    const before = play.seenOn;
-    setSeen(null);
-    toast("본 날을 지웠어요. 누르면 되돌려요", "soft", undefined, () => setSeen(before));
-  };
 
   const categoryBadge = (
     <span
@@ -367,8 +382,8 @@ const PlayCard = ({
           type="button"
           aria-pressed={isSeen}
           aria-label={`${play.title} 봤어요`}
-          disabled={seenMutation.isPending}
-          onClick={toggleSeen}
+          disabled={isToggling}
+          onClick={onToggleSeen}
           className={cx("flex size-8 items-center justify-center rounded-full enabled:active:scale-90 disabled:opacity-60", TAP_AREA)}
         >
           <DexCheck isOn={isSeen} />

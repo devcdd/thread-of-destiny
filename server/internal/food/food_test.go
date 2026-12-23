@@ -148,6 +148,16 @@ func TestFoodEatenToggle(t *testing.T) {
 		t.Fatalf("되돌릴 때는 다시 알리지 않아야 합니다: %d", n)
 	}
 
+	if code, _ := setEaten(me, `{"eaten":false,"days":["`+today+`"]}`); code != http.StatusConflict {
+		t.Fatalf("화면에 보이던 날과 다른 날이 적혀 있으면 지우지 않아야 합니다: %d", code)
+	}
+	if code, unchecked := setEaten(me, `{"eaten":false,"days":["2026-01-02"]}`); code != http.StatusOK || unchecked.EatenOn != nil {
+		t.Fatalf("화면에 보이던 날 그대로면 체크를 풀어야 합니다: %d %+v", code, unchecked)
+	}
+	if code, _ := setEaten(partner, `{"eaten":false,"days":["2026-01-02"]}`); code != http.StatusOK {
+		t.Fatalf("이미 풀린 것을 또 풀어도 막지 않아야 합니다: %d", code)
+	}
+
 	if code, _ := setEaten(me, `{"eaten":true,"eatenOn":"2999-01-01"}`); code != http.StatusBadRequest {
 		t.Fatalf("앞날로는 되돌리지 못해야 합니다: %d", code)
 	}
