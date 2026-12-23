@@ -669,6 +669,14 @@ begin
         alter table map_trips drop column paused_at;
     end if;
 end $$;
+-- 상대에게 닿은 것을 보낸 사람에게 알린 때. 이 열을 더할 때 이미 닿아 있던 것은 알린 것으로 적어서, 배포하자마자 예전 도착 알림이 한꺼번에 나가지 않게 한다.
+do $$
+begin
+    if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'map_trips' and column_name = 'arrival_sent_at') then
+        alter table map_trips add column arrival_sent_at timestamptz;
+        update map_trips set arrival_sent_at = now() where arrives_at <= now();
+    end if;
+end $$;
 create unique index if not exists map_trips_active on map_trips (user_id) where ended_at is null and claimed_at is null;
 create unique index if not exists map_trips_reward_day on map_trips (user_id, traveler, reward_day) where reward > 0;
 -- 두 사람이 보낸 것이 실 위에서 마주치는 때. 나중에 출발한 쪽이 출발할 때 계산해 두고, 그때가 되면 서버가 푸시를 보내고 sent_at을 적는다.

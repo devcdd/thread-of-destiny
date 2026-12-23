@@ -30,6 +30,7 @@ const KIND_LABELS: Partial<Record<TPushKind, string>> = {
   bucket: "버킷리스트",
   food: "먹도감",
   play: "놀도감",
+  map: "찾아가기",
   flag: "깃발",
   grant: "운영자",
   couple: "우리 둘",

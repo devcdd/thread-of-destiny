@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSpeed, formatTravelTime, hiddenTravelOf, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, rewardRuleText, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
+import { departureText, formatSpeed, formatTravelTime, hiddenTravelOf, isPartnerTripUnseen, isTripPaused, labelAway, regionAt, rewardRuleText, TRAVELERS, travelSeconds, meetsAt, ratioBetween, tripMovingMs, tripPaceAt, tripProgress, tripRatio } from "./travel";
 
 const speed = (id: string) => TRAVELERS.find(t => t.id === id)!.kmh;
 
@@ -23,6 +23,18 @@ describe("travelSeconds", () => {
     expect(formatTravelTime(travelSeconds(326.6, speed("eagle")))).toBe("2시간 2분");
     expect(formatTravelTime(travelSeconds(326.6, speed("rocket")))).toBe("42.1초");
     expect(formatTravelTime(travelSeconds(326.6, speed("light")))).toBe("0.0011초");
+  });
+});
+
+describe("departureText", () => {
+  const trip = (seconds: number) => ({ startedAt: "2026-12-07T12:00:00Z", arrivesAt: new Date(Date.parse("2026-12-07T12:00:00Z") + seconds * 1000).toISOString() });
+  it("언제 도착하는지와 도착하면 알려 준다는 것을 말한다", () => {
+    expect(departureText(trip(3_920_400))).toBe("45일 9시간 뒤에 도착해요. 도착하면 알려 줄게요");
+    expect(departureText(trip(42))).toBe("42초 뒤에 도착해요. 도착하면 알려 줄게요");
+  });
+  it("서버가 도착을 알리지 않을 만큼 바로 닿으면 말하지 않는다", () => {
+    expect(departureText(trip(0.001))).toBeUndefined();
+    expect(departureText(trip(9))).toBeUndefined();
   });
 });
 

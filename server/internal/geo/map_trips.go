@@ -7,7 +7,9 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -51,8 +53,14 @@ const MeetBoost = 5 * time.Second
 // 부스터를 쓰는 동안의 빠르기는 평소의 몇 배인지.
 const boostRate = float64(meetPause) / float64(MeetBoost)
 
-// 만날 때가 된 것을 이 간격으로 보고 알린다.
+// 만날 때나 도착할 때가 된 것을 이 간격으로 보고 알린다.
 const MapMeetingTick = 5 * time.Second
+
+// 출발하고 이만큼 안에 닿은 것은 보낸 사람이 아직 지도를 보고 있어서 도착을 따로 알리지 않는다.
+const arrivalNoticeAfter = 10 * time.Second
+
+// 찾아가기 알림을 누르면 꺼 둔 찾아가기를 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
+const travelPath = "/settings/map?travel=1"
 
 func FindTraveler(id string) (travelerSpec, bool) {
 	for _, spec := range travelerSpecs {
@@ -589,9 +597,36 @@ func meetMessage(rewarded bool) string {
 	return "운명의 실 위에서 만났어요! 5분 동안 꽁냥대다 다시 출발해요"
 }
 
-// meetNote는 만남 알림이다. 누르면 화면이 꺼 둔 찾아가기를 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
 func meetNote(rewarded bool) core.PushNote {
-	return core.PushNote{Kind: core.PushMap, Body: meetMessage(rewarded), Path: "/settings/map?travel=1", Thread: "map"}
+	return core.PushNote{Kind: core.PushMap, Body: meetMessage(rewarded), Path: travelPath, Thread: "map"}
+}
+
+// arrivalNote는 찾아가기가 상대에게 닿았을 때 보낸 사람에게 가는 알림이다. reward는 지금 완주를 확인하면 받을 실타래다.
+func arrivalNote(traveler, partnerName string, reward int) core.PushNote {
+	body := fmt.Sprintf("%s %s님에게 도착했어요! ", josa(traveler, "이", "가"), partnerName)
+	if reward > 0 {
+		body += fmt.Sprintf("눌러서 완주를 확인하고 실타래 %s개를 받아요", withCommas(reward))
+	} else {
+		body += "눌러서 완주를 확인해 주세요"
+	}
+	return core.PushNote{Kind: core.PushMap, Body: body, Path: travelPath, Thread: "map"}
+}
+
+// josa는 이름의 받침에 맞춰 조사를 골라 붙인다. 한글이 아니면 받침이 없는 것으로 본다(apps/web/src/shared/lib/josa.ts와 같다).
+func josa(word, withFinal, withoutFinal string) string {
+	last, _ := utf8.DecodeLastRuneInString(word)
+	if last >= '가' && last <= '힣' && (last-'가')%28 != 0 {
+		return word + withFinal
+	}
+	return word + withoutFinal
+}
+
+func withCommas(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // SendMapMeetings는 두 사람이 보낸 것이 실 위에서 만날 때가 되면 둘에게 알리고 실타래를 준다.
@@ -633,6 +668,54 @@ func (a *Service) SendMapMeetings(ctx context.Context) error {
 			a.NotifyUsers(ctx, []string{userID}, meetNote(tag.RowsAffected() > 0))
 		}
 		a.Changes.Bump(m.coupleID, "", now, core.AreaMap, core.AreaGifts)
+	}
+	return nil
+}
+
+// SendMapArrivals는 찾아가기가 상대에게 닿으면 보낸 사람에게 알린다. 눌러야 완주 보상을 받는데, 며칠씩 걸리는 수단은 보낸 것까지 잊기 쉽다.
+func (a *Service) SendMapArrivals(ctx context.Context) error {
+	now := a.Now()
+	rows, err := a.DB.Query(ctx, `select t.id::text, t.user_id::text, p.nickname, t.traveler, t.distance_km, t.started_at, t.arrives_at
+		from map_trips t
+		join users u on u.id = t.user_id and u.couple_id = t.couple_id
+		join users p on p.couple_id = t.couple_id and p.id <> t.user_id
+		where t.arrival_sent_at is null and t.ended_at is null and t.claimed_at is null and t.arrives_at <= $1`, now)
+	if err != nil {
+		return err
+	}
+	type due struct {
+		id, userID, partnerName, traveler string
+		km                                float64
+		startedAt, arrivesAt              time.Time
+	}
+	arrivals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (due, error) {
+		var d due
+		err := row.Scan(&d.id, &d.userID, &d.partnerName, &d.traveler, &d.km, &d.startedAt, &d.arrivesAt)
+		return d, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, d := range arrivals {
+		// 먼저 적은 쪽만 알린다. 서버가 여러 대이거나 다시 떠도 한 번만 가고, 그새 눌러서 완주를 확인했으면 가지 않는다.
+		tag, err := a.DB.Exec(ctx, `update map_trips set arrival_sent_at = $2
+			where id::text = $1 and arrival_sent_at is null and ended_at is null and claimed_at is null`, d.id, now)
+		if err != nil {
+			return err
+		}
+		spec, ok := FindTraveler(d.traveler)
+		if tag.RowsAffected() == 0 || !ok || d.arrivesAt.Sub(d.startedAt) < arrivalNoticeAfter {
+			continue
+		}
+		done, err := rewardedTravelersToday(ctx, a.DB, d.userID, core.DayOf(now))
+		if err != nil {
+			return err
+		}
+		reward := 0
+		if !done[spec.ID] {
+			reward = tripReward(spec, d.km)
+		}
+		a.NotifyUsersWithInbox(ctx, []string{d.userID}, arrivalNote(spec.Name, d.partnerName, reward))
 	}
 	return nil
 }

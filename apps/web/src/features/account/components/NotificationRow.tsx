@@ -29,7 +29,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   {
     label: "지도",
     kinds: [
-      { kind: "map", label: "찾아가기가 실 위에서 만났을 때" },
+      { kind: "map", label: "찾아가기가 만나거나 도착했을 때" },
       { kind: "flag", label: "깃발을 꽂았을 때" },
     ],
   },

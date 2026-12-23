@@ -7,7 +7,7 @@ import { type IFoodItem } from "@/features/foods/api";
 import { type ILatLng, type ILocation, type IMe, type IPlace, type IUser } from "@/shared/api/types";
 import { formatDistance } from "@/shared/lib/distance";
 import { josa } from "@/shared/lib/josa";
-import { formatSpeed, formatTravelTime, hiddenTravelOf, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
+import { departureText, formatSpeed, formatTravelTime, hiddenTravelOf, isTripPaused, labelAway, markTripSeen, meetsAt, ratioBetween, regionAt, rewardRuleText, TRAVELERS, travelSeconds, tripMovingMs, tripRatio, type IMeetPace, type ITraveler } from "@/features/map/travel";
 import { loadKakaoMaps, type IKakaoLatLng, type IKakaoMap, type IKakaoMaps, type IKakaoShape } from "@/shared/lib/kakaoMap";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -720,7 +720,7 @@ export const MapPage = ({
   focusFlagId?: string;
   /** 일정 장소의 id. 일정 보기 창에서 장소를 눌러 들어온다 */
   focusSchedulePlaceId?: string;
-  /** 만남 알림을 눌러 들어왔다. 꺼 둔 찾아가기를 켜서 만난 수단이 보이게 한다 */
+  /** 찾아가기 알림을 눌러 들어왔다. 꺼 둔 찾아가기를 켜서 알림이 말한 수단이 보이게 한다 */
   opensTravel?: boolean;
 }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
@@ -1030,8 +1030,11 @@ export const MapPage = ({
 
   const send = async (traveler: ITraveler) => {
     try {
-      await startTripMutation.mutateAsync(traveler.id);
+      const next = await startTripMutation.mutateAsync(traveler.id);
       setGuideOpen(false);
+      const started = next.trips.find(trip => trip.fromMe);
+      const departure = started && departureText(started);
+      if (departure) toast(departure);
       if (isNative) void nativeApp.map({ action: "fit", top: fitTop(), bottom: fitBottom() });
       else fitRef.current?.();
     } catch (error) {

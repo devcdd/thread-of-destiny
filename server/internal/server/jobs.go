@@ -51,6 +51,7 @@ func (a *Service) jobs() []job {
 		{"anniversary alerts", schedule.AnniversaryTick, a.Schedule.SendAnniversaryAlerts},
 		{"pet alerts", pet.PetAlertTick, a.Pet.SendPetAlerts},
 		{"map meetings", geo.MapMeetingTick, a.Geo.SendMapMeetings},
+		{"map arrivals", geo.MapMeetingTick, a.Geo.SendMapArrivals},
 		{"sweep live locations", geo.MapMeetingTick, a.Geo.SweepLiveLocations},
 		{"찾아가기 지역 채우기", geo.TripRegionFillTick, a.Geo.FillTripRegions},
 		{"공휴일 받기", schedule.HolidayRefreshTick, a.Schedule.RefreshHolidays},

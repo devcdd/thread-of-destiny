@@ -108,6 +108,15 @@ export const tripPaceAt = (trip: ITripTiming, pace: IMeetPace, now: number) => {
   return { rate: legs[index]?.rate ?? 1, until: legs[index + 1]?.from ?? Infinity };
 };
 
+// 서버 server/internal/geo/map_trips.go의 arrivalNoticeAfter와 같다. 이보다 빨리 닿는 것은 서버가 도착을 알리지 않는다.
+const ARRIVAL_NOTICE_AFTER_SECONDS = 10;
+
+/** 보낸 직후에 띄우는 안내. 바로 닿는 것은 지도에 곧장 완주 확인이 떠서 안내하지 않는다 */
+export const departureText = ({ startedAt, arrivesAt }: ITripTiming) => {
+  const seconds = (Date.parse(arrivesAt) - Date.parse(startedAt)) / 1000;
+  return seconds < ARRIVAL_NOTICE_AFTER_SECONDS ? undefined : `${formatTravelTime(seconds)} 뒤에 도착해요. 도착하면 알려 줄게요`;
+};
+
 /** 만나서 멈춘 동안인지 */
 export const isTripPaused = (trip: ITripTiming, pace: IMeetPace, now: number) => tripPaceAt(trip, pace, now).rate === 0;
 
