@@ -11,6 +11,7 @@ import {
   numberPlays,
   PLAY_CATEGORIES,
   playCategoryOf,
+  playFilterLabel,
   lastNewPlaySeen,
   rememberNewPlaySeen,
   searchPlays,
@@ -106,8 +107,11 @@ export const PlayDex = ({
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberPlays(items), [items]);
   const counts = countPlays(items ?? []);
-  const filtered = numbered && filterPlays(numbered, filter);
-  const shown = filtered && arrangePlays(searchPlays(filtered, query), seenFilter, held);
+  // 찾는 말을 거르기보다 먼저 봐서, 태그의 개수로 다른 카테고리에 있는지가 보인다.
+  const found = numbered && searchPlays(numbered, query);
+  const filtered = found && filterPlays(found, filter);
+  const shown = filtered && arrangePlays(filtered, seenFilter, held);
+  const searched = query.trim();
   const toast = useToast();
   const seenMutation = useSetPlaySeenMutation();
   // 볼 것을 체크해서 본 날을 묻는 동안만 있다.
@@ -116,6 +120,11 @@ export const PlayDex = ({
   const [unchecking, setUnchecking] = useState<{ play: IPlayItem; seenOn: string }>();
   const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play.seenOn)));
   const regroup = () => setHeld(new Map());
+  const clearFilters = () => {
+    regroup();
+    setFilter([]);
+    setSeenFilter([]);
+  };
   const fail = (reason: unknown) => toast(errorText(reason), "error");
   const check = (play: IPlayItem, seenOn: string) => {
     hold(play);
@@ -142,9 +151,7 @@ export const PlayDex = ({
     query: playsQuery,
     stateOf: id => (!items ? "loading" : !items.some(play => play.id === id) ? "missing" : shown?.some(({ play }) => play.id === id) ? "shown" : "hidden"),
     reveal: () => {
-      regroup();
-      setFilter([]);
-      setSeenFilter([]);
+      clearFilters();
       setQuery("");
     },
     elementId: playElementId,
@@ -162,14 +169,14 @@ export const PlayDex = ({
         <BackTitle title="놀도감" onBack={goBack} />
       </PageHeader>
       {numbered === undefined && <LoadState query={playsQuery} />}
-      {numbered && shown && (
+      {numbered && found && filtered && shown && (
         <>
           {counts.all > 0 && (
             <FilterTags
               label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
               tags={CATEGORY_TAGS}
-              total={counts.all}
-              counts={counts}
+              total={found.length}
+              counts={countPlays(found)}
               value={filter}
               onChange={next => {
                 regroup();
@@ -200,12 +207,17 @@ export const PlayDex = ({
               />
             </div>
           )}
-          {counts.all > 0 && filtered.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">아직 추가한 {josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.</p>
-          )}
-          {filtered.length > 0 && shown.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">
-              {query.trim() === "" ? (seenFilter.includes("seen") ? "아직 본 것이 없어요." : "볼 것이 없어요.") : `“${query.trim()}”에 맞는 기록이 없어요.`}
+          {counts.all > 0 && shown.length === 0 && (
+            <p className={cx("pt-16 text-center break-keep text-muted", found.length === 0 || searched === "" ? "pb-16" : "pb-1")}>
+              {found.length === 0
+                ? `“${searched}”에 맞는 기록이 없어요.`
+                : searched !== ""
+                  ? `${playFilterLabel(seenFilter, filter)}에는 “${searched}”${josa(searched, "이", "가").slice(searched.length)} 없어요.`
+                  : filtered.length === 0
+                    ? `아직 추가한 ${josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.`
+                    : seenFilter.includes("seen")
+                      ? "아직 본 것이 없어요."
+                      : "볼 것이 없어요."}
             </p>
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -225,6 +237,11 @@ export const PlayDex = ({
               </li>
             ))}
           </ul>
+          {searched !== "" && found.length > shown.length && (
+            <div className="flex justify-center pt-4">
+              <Button onClick={clearFilters}>전체에서 {found.length}개 보기</Button>
+            </div>
+          )}
         </>
       )}
       {askingSeen && (

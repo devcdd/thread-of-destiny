@@ -9,6 +9,7 @@ import {
   countFoods,
   filterFoods,
   filterFoodsByCategories,
+  foodFilterLabel,
   foodNameKey,
   formatCardDay,
   formatEatenDay,
@@ -113,18 +114,25 @@ export const FoodDex = ({
   // 걸러 보던 카테고리를 상대가 지우면 빈 목록에 갇혀서, 아직 있는 카테고리로만 거른다.
   const filterOptions = categoryOptions.filter(each => categoryFilter.includes(each.id));
   const filterIds = filterOptions.map(each => each.id);
-  const inCategories = numbered && filterFoodsByCategories(numbered, filterIds);
+  const filterLabels = filterOptions.map(each => each.label);
+  // 찾는 말을 거르기보다 먼저 봐서, 태그와 버튼의 개수로 다른 칸에 있는지가 보인다.
+  const found = numbered && searchFoods(numbered, query);
+  const inCategories = found && filterFoodsByCategories(found, filterIds);
   const categoryCounts = countFoods(inCategories ?? []);
   const filtered = inCategories && filterFoods(inCategories, filter);
-  const shown = filtered && sortFoods(searchFoods(filtered, query), sort);
+  const shown = filtered && sortFoods(filtered, sort);
+  const searched = query.trim();
+  const clearFilters = () => {
+    setCategoryFilter([]);
+    setFilter("all");
+  };
   useFocusItem({
     id: focusItemId,
     param: "item",
     query: foodsQuery,
     stateOf: id => (!items ? "loading" : !items.some(food => food.id === id) ? "missing" : shown?.some(food => food.id === id) ? "shown" : "hidden"),
     reveal: () => {
-      setCategoryFilter([]);
-      setFilter("all");
+      clearFilters();
       setQuery("");
     },
     elementId: foodElementId,
@@ -187,14 +195,14 @@ export const FoodDex = ({
         <BackTitle title="먹도감" onBack={goBack} />
       </PageHeader>
       {numbered === undefined && <LoadState query={foodsQuery} />}
-      {numbered && inCategories && filtered && shown && (
+      {numbered && found && inCategories && shown && (
         <>
           {counts.total > 0 && (
             <FilterTags
               label="카테고리로 걸러 보기, 여러 개 고를 수 있음"
               tags={categoryOptions}
-              total={counts.total}
-              counts={countFoodCategories(categoryOptions, numbered)}
+              total={found.length}
+              counts={countFoodCategories(categoryOptions, found)}
               value={filterIds}
               onChange={setCategoryFilter}
               end={
@@ -223,7 +231,7 @@ export const FoodDex = ({
                   type="search"
                   value={query}
                   enterKeyHint="search"
-                  placeholder="음식 이름이나 메모로 찾기"
+                  placeholder="이름, 메모, 장소로 찾기"
                   onChange={event => setQuery(event.target.value)}
                   className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
                 />
@@ -238,17 +246,19 @@ export const FoodDex = ({
               </div>
             </div>
           )}
-          {counts.total > 0 && inCategories.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">
-              아직 추가한 {filterOptions.map(each => each.label).join(", ")} 음식이 없어요.
+          {counts.total > 0 && shown.length === 0 && (
+            <p className={cx("pt-16 text-center break-keep text-muted", found.length === 0 || searched === "" ? "pb-16" : "pb-1")}>
+              {found.length === 0
+                ? `“${searched}”에 맞는 음식이 없어요.`
+                : searched !== ""
+                  ? `${foodFilterLabel(filter, filterLabels)}에는 “${searched}”${josa(searched, "이", "가").slice(searched.length)} 없어요.`
+                  : inCategories.length === 0
+                    ? `아직 추가한 ${filterLabels.join(", ")} 음식이 없어요.`
+                    : filter === "eaten"
+                      ? "아직 같이 먹은 음식이 없어요."
+                      : "먹을 음식을 모두 먹었어요."}
             </p>
           )}
-          {inCategories.length > 0 && filtered.length === 0 && (
-            <p className="py-16 text-center break-keep text-muted">
-              {filter === "eaten" ? "아직 같이 먹은 음식이 없어요." : "먹을 음식을 모두 먹었어요."}
-            </p>
-          )}
-          {filtered.length > 0 && shown.length === 0 && <p className="py-16 text-center break-keep text-muted">“{query.trim()}”에 맞는 음식이 없어요.</p>}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {shown.map(food => (
               <li key={food.id} id={foodElementId(food.id)} className="[--flash-radius:1rem]">
@@ -265,6 +275,11 @@ export const FoodDex = ({
               </li>
             ))}
           </ul>
+          {searched !== "" && found.length > shown.length && (
+            <div className="flex justify-center pt-4">
+              <Button onClick={clearFilters}>전체에서 {found.length}개 보기</Button>
+            </div>
+          )}
         </>
       )}
       {isPicking && numbered && (

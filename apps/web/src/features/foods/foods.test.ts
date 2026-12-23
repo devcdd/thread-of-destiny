@@ -8,6 +8,7 @@ import {
   filterFoods,
   filterFoodsByCategories,
   foodCategoryOptions,
+  foodFilterLabel,
   formatCardDay,
   formatEatenDay,
   formatFoodNo,
@@ -59,6 +60,14 @@ describe("numberFoods", () => {
 describe("filterFoods", () => {
   it("전체는 그대로 돌려준다", () => {
     expect(filterFoods(foods, "all")).toBe(foods);
+  });
+});
+
+describe("foodFilterLabel", () => {
+  it("켠 거르기를 붙여서 읽는다", () => {
+    expect(foodFilterLabel("wish", [])).toBe("먹을 음식");
+    expect(foodFilterLabel("eaten", ["한식", "중식"])).toBe("먹은 한식, 중식");
+    expect(foodFilterLabel("all", ["한식"])).toBe("한식");
   });
 });
 

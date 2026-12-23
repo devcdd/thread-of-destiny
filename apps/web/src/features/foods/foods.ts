@@ -48,6 +48,10 @@ export const hasFoodCategoryNamed = (options: IFoodCategoryOption[], name: strin
 export const filterFoodsByCategories = <T extends IFoodItem>(items: T[], selected: TFoodCategory[]) =>
   selected.length === 0 ? items : items.filter(item => item.categories.some(category => selected.includes(category)));
 
+/** 걸러 보는 칸의 이름. categories는 켠 카테고리의 이름이고, "먹을 음식", "먹은 한식, 중식", "한식"처럼 읽힌다 */
+export const foodFilterLabel = (filter: TFoodFilter, categories: string[]) =>
+  [{ all: "", eaten: "먹은", wish: "먹을" }[filter], categories.join(", ") || "음식"].filter(Boolean).join(" ");
+
 /** 카테고리 태그마다 붙일 개수. 카테고리를 여러 개 단 음식은 그 태그마다 센다 */
 export const countFoodCategories = (options: IFoodCategoryOption[], items: IFoodItem[]): Record<TFoodCategory, number> =>
   Object.fromEntries(options.map(({ id }) => [id, items.filter(item => item.categories.includes(id)).length]));
@@ -67,7 +71,7 @@ export const matchesFoodFilter = (food: Pick<IFoodItem, "eatenOn">, filter: read
 export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort) =>
   [...items].sort((a, b) => (sort === "oldest" ? a.no - b.no : b.no - a.no));
 
-/** 이름과 메모에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
+/** 이름과 메모, 장소에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchFoods = <T extends IFoodItem>(items: T[], query: string) => {
   const key = query.replace(/\s+/g, "").toLowerCase();
   if (key === "") return items;

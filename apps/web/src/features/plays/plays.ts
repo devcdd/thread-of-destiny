@@ -87,6 +87,12 @@ export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];
 export const filterPlaysBySeen = <T extends Pick<IPlayItem, "seenOn">>(items: T[], filter: readonly TPlaySeenFilter[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
 
+/** 걸러 보는 칸의 이름. "볼 것", "본 영화, 공연", "전시회"처럼 읽힌다 */
+export const playFilterLabel = (seen: readonly TPlaySeenFilter[], categories: readonly TPlayCategory[]) => {
+  const label = categories.map(id => playCategoryOf(id).label).join(", ") || "것";
+  return seen.length === 1 ? `${seen[0] === "seen" ? "본" : "볼"} ${label}` : label;
+};
+
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 
 const NEW_PLAY_SEEN_KEY = "tod.newPlaySeen";

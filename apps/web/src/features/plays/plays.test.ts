@@ -11,6 +11,7 @@ import {
   lastNewPlaySeen,
   rememberNewPlaySeen,
   numberPlays,
+  playFilterLabel,
   searchPlays,
   sortPlays,
   type TPlaySeenFilter,
@@ -36,6 +37,12 @@ const items = numberPlays([
 ]);
 
 describe("놀도감", () => {
+  it("켠 거르기를 붙여서 읽는다", () => {
+    expect(playFilterLabel(["unseen"], [])).toBe("볼 것");
+    expect(playFilterLabel(["seen"], ["movie", "show"])).toBe("본 영화, 공연");
+    expect(playFilterLabel(["seen", "unseen"], ["exhibition"])).toBe("전시회");
+  });
+
   it("거르기 전 순서로 번호를 붙여서 태그로 걸러도 번호가 그대로다", () => {
     expect(filterPlays(items, ["movie"]).map(item => [item.title, item.no])).toEqual([
       ["호프", 1],
