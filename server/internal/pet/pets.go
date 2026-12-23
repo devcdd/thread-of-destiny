@@ -364,7 +364,7 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	asked, err := a.sentToday(ctx, a.DB, u.ID, dailyAskPlay)
+	asked, err := a.sentToday(ctx, a.DB, u.ID, askKindOf(myGender != nil))
 	if err != nil {
 		return err
 	}

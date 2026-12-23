@@ -1035,15 +1035,15 @@ const PanelScroll = ({ children, onScroll, hasCategoryBar = false }: { children:
   </div>
 );
 
-/** 하루에 한 번 상대를 부르는 버튼 */
-const AskPartner = ({ partnerName, asked, isQuiet }: { partnerName: string; asked: boolean; isQuiet: boolean }) => {
+/** 하루에 한 번 상대를 부르는 버튼. 상대가 아직 내 캐릭터를 키우지 않으면 키워 달라고 한다 */
+const AskPartner = ({ partnerName, asked, isQuiet, isRaised }: { partnerName: string; asked: boolean; isQuiet: boolean; isRaised: boolean }) => {
   const toast = useToast();
   const askPet = useAskPetMutation();
   const ask = async () => {
     try {
       await askPet.mutateAsync();
       haptic("success");
-      toast(`${partnerName}에게 같이 놀고 싶다고 알렸어요`, "success");
+      toast(`${partnerName}에게 ${isRaised ? "같이 놀고 싶다고" : "키워 달라고"} 알렸어요`, "success");
     } catch (error) {
       // 다른 기기에서 먼저 불렀으면 부르기는 이미 된 것이라 실패로 보이지 않게 한다.
       toast(error instanceof Error ? error.message : "부르지 못했어요", error instanceof ApiError && error.status === 409 ? "light" : "error");
@@ -1052,7 +1052,7 @@ const AskPartner = ({ partnerName, asked, isQuiet }: { partnerName: string; aske
   return (
     <div className="mt-4">
       <Button variant="primary" onClick={() => void ask()} disabled={asked || isQuiet || askPet.isPending} className="h-12 w-full">
-        놀아 달라고 하기
+        {isRaised ? "놀아 달라고 하기" : "나도 키워 달라고 하기"}
       </Button>
       <p className="mt-1.5 text-center text-[0.8rem] break-keep text-muted">
         {asked ? "오늘은 불렀어요. 내일 또 부를 수 있어요" : isQuiet ? "살금살금 모드를 끄면 부를 수 있어요" : `${partnerName}에게 알림이 가요. 하루에 한 번 부를 수 있어요`}
@@ -1175,8 +1175,9 @@ const MyPetStatus = ({
         <PetSheet isFull={false}>
           <PanelScroll>
             <p className="text-[0.9rem] break-keep text-muted">
-              {josa(partnerName, "이", "가")} 아직 내 캐릭터의 성별을 고르지 않았어요. 고르면 여기서 상태를 볼 수 있어요.
+              {partnerIs} 아직 내 캐릭터를 키우기 전이에요. 시작하면 여기서 어떻게 지내는지 볼 수 있어요.
             </p>
+            {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised={false} />}
           </PanelScroll>
         </PetSheet>
       </>
@@ -1229,7 +1230,7 @@ const MyPetStatus = ({
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
           </p>
-          {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} />}
+          {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised />}
           {history.length > 0 && (
             <>
               <h2 className="mt-5 mb-1 text-[0.95rem] font-bold">{partnerIs} 해 준 돌보기</h2>

@@ -18,7 +18,7 @@ var petGenderDefaults = map[string]json.RawMessage{
 }
 
 // POST /api/pet/gender — 상대 캐릭터의 성별을 처음 한 번 고른다. 아직 꾸민 적이 없으면 그 성별의 기본 모습을 입힌다.
-// 이미 골랐으면 409다. 그 뒤로는 성별 교환권(POST /api/pet/gender/swap)으로만 바꾼다.
+// 상대에게 키우기 시작했다고 알린다. 이미 골랐으면 409다. 그 뒤로는 성별 교환권(POST /api/pet/gender/swap)으로만 바꾼다.
 func (a *Service) HandlePickPetGender(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Gender string `json:"gender"`
@@ -27,7 +27,8 @@ func (a *Service) HandlePickPetGender(w http.ResponseWriter, r *http.Request) er
 		return httpx.Error(http.StatusBadRequest, "성별은 남자나 여자 가운데 골라 주세요")
 	}
 	ctx := r.Context()
-	partner, err := a.PartnerID(ctx, a.DB, core.CurrentUser(r))
+	u := core.CurrentUser(r)
+	partner, err := a.PartnerID(ctx, a.DB, u)
 	if err != nil {
 		return err
 	}
@@ -38,6 +39,7 @@ func (a *Service) HandlePickPetGender(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return httpx.NoRows(err, http.StatusConflict, "이미 성별을 골랐어요. 바꾸려면 상점의 성별 교환권을 써 주세요")
 	}
+	a.tellPetStart(ctx, u)
 	cares, err := a.PetCares(ctx, a.DB, partner)
 	if err != nil {
 		return err

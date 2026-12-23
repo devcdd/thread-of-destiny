@@ -115,6 +115,7 @@ func TestPickPetGenderStartsGently(t *testing.T) {
 	if _, err := a.DB.Exec(ctx, `delete from pet_cares`); err != nil {
 		t.Fatal(err)
 	}
+	a.Notifying.Wait() // 뒤에서 도는 알림도 a.Now를 읽는다
 	for _, after := range []time.Duration{23 * time.Hour, 40 * time.Hour} {
 		a.Now = func() time.Time { return start.Add(after) }
 		if err := a.SendPetAlerts(ctx); err != nil {

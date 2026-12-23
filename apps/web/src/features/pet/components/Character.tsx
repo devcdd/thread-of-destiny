@@ -97,14 +97,25 @@ export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | nul
   gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
 
 /** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 점선 실루엣. 크기는 Character와 같게 잡힌다 */
-export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => (
+export const CharacterPlaceholder = ({
+  label,
+  size = 140,
+  isOnLight = false,
+  className,
+}: {
+  label: string;
+  size?: number;
+  /** 방처럼 테마와 상관없이 밝은 자리에 두면 켠다. 어두운 화면의 옅은 선은 방에서 보이지 않는다 */
+  isOnLight?: boolean;
+  className?: string;
+}) => (
   <svg
     viewBox="-10 -44 220 264"
     width={size}
     height={Math.round((size * 264) / 220)}
     role="img"
     aria-label={label}
-    className={cx("text-ink/35", className)}
+    className={cx(isOnLight ? "text-[#2d2b28]/35" : "text-ink/35", className)}
     fill="none"
     stroke="currentColor"
     strokeWidth={4}

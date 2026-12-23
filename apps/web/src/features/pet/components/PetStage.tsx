@@ -169,7 +169,7 @@ export const PetStage = ({
       <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 box-content h-[2.9rem] pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
       {!input.spec && (
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: 30 * zoom }}>
-          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * zoom)} />
+          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * zoom)} isOnLight />
         </span>
       )}
       {/* 손가락은 canvas가 받는다. 이 버튼은 키보드와 화면 낭독기로 캐릭터를 누를 때만 쓴다. */}
