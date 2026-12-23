@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { Button } from "@/shared/ui/ui";
 import { CategoryBar, type ICategory } from "./CategoryBar";
@@ -121,13 +121,15 @@ export const ShopPanel = ({
 
   const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
-  // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
-  const scrollToTop = () => rootRef.current?.parentElement?.scrollTo({ top: 0 });
+  const listKey = `${tabLabel} ${zone ?? ""} ${isUnownedOnly}`;
+  // 스크롤은 이 화면을 감싼 PanelScroll이 맡는다. 외형에서 넘어오거나 다른 목록을 펼치면 첫 상품부터 보이게 그 칸을 올린다.
+  useLayoutEffect(() => {
+    rootRef.current?.parentElement?.scrollTo({ top: 0 });
+  }, [listKey]);
   const changeTab = (label: string) => {
     if (label !== tabLabel) markSeen();
     setTabLabel(label);
     setZoneChoice(undefined);
-    scrollToTop();
   };
 
   return (
@@ -135,21 +137,13 @@ export const ShopPanel = ({
       <CategoryBar label="상점 분류" items={categories} value={tabLabel} onChange={changeTab}>
         {tab && (
           <ChipRow
+            key={tabLabel}
             label="놓을 자리"
             items={zones.length > 0 ? [{ key: "all" as const, label: "전체" }, ...zones.map(key => ({ key, label: ZONE_LABELS[key] }))] : []}
             value={zone ?? "all"}
-            onChange={key => {
-              setZoneChoice(key === "all" ? undefined : key);
-              scrollToTop();
-            }}
+            onChange={key => setZoneChoice(key === "all" ? undefined : key)}
             lead={
-              <Chip
-                isOn={isUnownedOnly}
-                onClick={() => {
-                  setIsUnownedOnly(!isUnownedOnly);
-                  scrollToTop();
-                }}
-              >
+              <Chip isOn={isUnownedOnly} onClick={() => setIsUnownedOnly(!isUnownedOnly)}>
                 안 가진 것만
               </Chip>
             }
@@ -164,7 +158,7 @@ export const ShopPanel = ({
           {isUnownedOnly && <Button onClick={() => setIsUnownedOnly(false)}>가진 것도 보기</Button>}
         </div>
       )}
-      <TileSections key={`${tabLabel} ${zone ?? ""} ${isUnownedOnly}`} sections={sections} hasTitles={!zone}>
+      <TileSections key={listKey} sections={sections} hasTitles={!zone}>
         {item => (
           <ItemTile
             key={item.id}
