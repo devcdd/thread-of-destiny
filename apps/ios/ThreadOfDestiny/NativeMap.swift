@@ -1233,16 +1233,53 @@ private final class FrameTicker: NSObject {
 /// 네이티브 지도가 떠 있으면 웹 버튼이 없는 지도 칸의 터치를 지도로 넘긴다
 final class ShellWebView: WKWebView {
     weak var nativeMap: NativeMap?
+    private var isKeyboardShown = false
+
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(keyboardWillShow), name: UIResponder.keyboardWillShowNotification, object: nil)
+        center.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:)는 쓰지 않는다")
+    }
+
+    /// 입력을 받는 WebKit의 내부 뷰(WKContentView)
+    private var contentView: UIView? {
+        scrollView.subviews.first { String(describing: type(of: $0)).hasPrefix("WKContent") }
+    }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        nativeMap?.hitTarget(point, in: self, with: event) ?? super.hitTest(point, with: event)
+        limitTapAndHold()
+        return nativeMap?.hitTarget(point, in: self, with: event) ?? super.hitTest(point, with: event)
+    }
+
+    /// 한 번 치고 바로 이어서 누르고 있으면 돋보기가 뜨는 손짓을 끈다. WebKit이 이 손짓에서만 user-select: none을 보지 않아서,
+    /// 버튼을 연달아 누르다가도 돋보기가 뜨고 옆 글자가 잡힌다(WebKit 버그 296492). 길게 눌러 복사하는 것은 다른 손짓이라 그대로 된다.
+    /// 입력칸에서는 이 손짓으로 커서를 옮기니 키보드가 올라온 동안은 켜 둔다.
+    /// WebKit이 이 손짓을 언제 새로 만들어 붙이는지 알 수 없어서, 손가락이 닿아 손짓이 시작되기 전인 hitTest마다 맞춘다
+    private func limitTapAndHold() {
+        for gesture in contentView?.gestureRecognizers ?? []
+        where gesture.isEnabled != isKeyboardShown && String(describing: type(of: gesture)).contains("TapAndAHalf") {
+            gesture.isEnabled = isKeyboardShown
+        }
+    }
+
+    @objc private func keyboardWillShow() {
+        isKeyboardShown = true
+    }
+
+    @objc private func keyboardWillHide() {
+        isKeyboardShown = false
     }
 
     /// 입력칸을 누르면 키보드 위에 붙는 이전, 다음, 완료 막대를 없앤다. 키보드는 웹 화면의 버튼으로 내린다.
     /// WebKit이 막대를 끄는 설정을 주지 않아서, 입력을 받는 내부 뷰(WKContentView)를 inputAccessoryView가 nil인 하위 클래스로 바꾼다
     func hideInputAccessoryBar() {
-        guard let contentView = scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }),
-              let baseClass = object_getClass(contentView) else { return }
+        guard let contentView, let baseClass = object_getClass(contentView) else { return }
         let name = "\(NSStringFromClass(baseClass))_NoAccessoryBar"
         var barlessClass: AnyClass? = NSClassFromString(name)
         if barlessClass == nil, let created = objc_allocateClassPair(baseClass, name, 0) {
