@@ -186,6 +186,16 @@ export const FoodDex = ({
         .catch(fail);
     });
   };
+  // 묻는 사이에 상대가 날을 고쳐서 막혔으면 창에도 바뀐 날을 보여 준다. 그대로 두면 다시 눌러도 옛 날을 보내서 계속 막힌다.
+  const uncheckAsked = async (food: IFoodItem) => {
+    try {
+      await uncheck(food);
+    } catch (reason) {
+      const latest = (await foodsQuery.refetch()).data?.items.find(each => each.id === food.id);
+      if (latest?.eatenOn) setUnchecking(latest);
+      throw reason;
+    }
+  };
   // food는 먹은 날을 더하기 전의 음식이다.
   const announceEaten = (food: IFoodItem, day: string, checkedBucket?: IBucketItem) =>
     toast(
@@ -385,7 +395,7 @@ export const FoodDex = ({
           confirmLabel="바꾸기"
           cancelLabel="그대로 두기"
           workingLabel="바꾸는 중"
-          onConfirm={() => uncheck(unchecking)}
+          onConfirm={() => uncheckAsked(unchecking)}
           onClose={() => setUnchecking(undefined)}
         />
       )}

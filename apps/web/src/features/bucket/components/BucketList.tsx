@@ -104,6 +104,16 @@ export const BucketList = ({
       doneMutation.mutate({ id: item.id, done: true, restore: { doneAt, doneBy: item.doneBy } }, { onSuccess: () => toast("되돌렸어요"), onError: fail }),
     );
   };
+  // 묻는 사이에 상대가 날을 고쳐서 막혔으면 창에도 바뀐 날을 보여 준다. 그대로 두면 다시 눌러도 옛 날을 보내서 계속 막힌다.
+  const uncheckAsked = async (item: IBucketItem, doneAt: string) => {
+    try {
+      await uncheck(item, doneAt);
+    } catch (reason) {
+      const latest = (await bucketQuery.refetch()).data?.items.find(each => each.id === item.id);
+      if (latest?.doneAt) setUnchecking({ item: latest, doneAt: latest.doneAt });
+      throw reason;
+    }
+  };
   const toggleDone = (item: IBucketItem) => {
     if (item.doneAt === null) setAskingDay(item);
     // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
@@ -181,7 +191,7 @@ export const BucketList = ({
           confirmLabel="체크 풀기"
           cancelLabel="그대로 두기"
           workingLabel="푸는 중"
-          onConfirm={() => uncheck(unchecking.item, unchecking.doneAt)}
+          onConfirm={() => uncheckAsked(unchecking.item, unchecking.doneAt)}
           onClose={() => setUnchecking(undefined)}
         />
       )}

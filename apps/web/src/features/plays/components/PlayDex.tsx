@@ -157,6 +157,16 @@ export const PlayDex = ({
         .catch(fail);
     });
   };
+  // 묻는 사이에 상대가 날을 고쳐서 막혔으면 창에도 바뀐 날을 보여 준다. 그대로 두면 다시 눌러도 옛 날을 보내서 계속 막힌다.
+  const uncheckAsked = async (play: IPlayItem, seenOn: string) => {
+    try {
+      await uncheck(play, seenOn);
+    } catch (reason) {
+      const latest = (await playsQuery.refetch()).data?.items.find(each => each.id === play.id);
+      if (latest?.seenOn) setUnchecking({ play: latest, seenOn: latest.seenOn });
+      throw reason;
+    }
+  };
   const toggleSeen = (play: IPlayItem) => {
     if (play.seenOn === null) setAskingSeen(play);
     // 오늘 체크한 것은 풀어도 다시 체크하면 그대로지만, 지난 날은 토스트가 사라지면 되살릴 곳이 없다.
@@ -298,7 +308,7 @@ export const PlayDex = ({
           confirmLabel="바꾸기"
           cancelLabel="그대로 두기"
           workingLabel="바꾸는 중"
-          onConfirm={() => uncheck(unchecking.play, unchecking.seenOn)}
+          onConfirm={() => uncheckAsked(unchecking.play, unchecking.seenOn)}
           onClose={() => setUnchecking(undefined)}
         />
       )}
