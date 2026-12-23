@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { type IGift, type TGiftKind } from "@/features/gifts/api";
 import { kindCountsOf, receivedTotalOf } from "@/features/gifts/giftBox";
 import { type IMe } from "@/shared/api/types";
@@ -19,6 +19,9 @@ import { GiftNote } from "./GiftNote";
 import { GiftViewTabs } from "./GiftViewTabs";
 
 const goBack = goBackOr("/gifts");
+
+// 받은 선물이 수백 개여도 아래의 주고받은 기록까지 금방 내려가게 먼저 이만큼만 보인다. 한 줄에 셋이나 넷이라 둘 다로 나누어떨어지는 수로 둔다.
+const RECEIVED_PREVIEW = 12;
 
 interface IColors {
   mine: string;
@@ -48,13 +51,15 @@ export const GiftBoxPage = ({
   const [picked, setPicked] = useState<TGiftKind>();
   const [opened, setOpened] = useState<IGift>();
   const [showsMissing, setShowsMissing] = useState(false);
+  const [showsAllReceived, setShowsAllReceived] = useState(false);
   const [showsAllHistory, setShowsAllHistory] = useState(false);
   const received = receivedQuery.data?.gifts;
   const history = giftsData?.gifts ?? [];
   const partnerName = me.partner?.nickname ?? "상대";
   // 고른 종류의 마지막 하나를 쓰면 보여 줄 것이 없으니 고르기도 푼다.
   if (picked && received && !received.some(gift => gift.kind === picked)) setPicked(undefined);
-  const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
+  const matched = picked ? received?.filter(gift => gift.kind === picked) : received;
+  const shown = showsAllReceived ? matched : matched?.slice(0, RECEIVED_PREVIEW);
   const has = (gifts: IGift[] | undefined, id: string) => gifts?.some(gift => gift.id === id) ?? false;
   useFocusItem({
     id: focusGiftId,
@@ -66,7 +71,11 @@ export const GiftBoxPage = ({
       if (has(history, id)) return has(shownHistoryOf(history, showsAllHistory), id) ? "shown" : "hidden";
       return "missing";
     },
-    reveal: id => (has(received, id) ? setPicked(undefined) : setShowsAllHistory(true)),
+    reveal: id => {
+      if (!has(received, id)) return setShowsAllHistory(true);
+      setPicked(undefined);
+      setShowsAllReceived(true);
+    },
     elementId: giftElementId,
   });
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
@@ -124,14 +133,9 @@ export const GiftBoxPage = ({
             })}
           </ul>
           {missing.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={showsMissing}
-              onClick={() => setShowsMissing(value => !value)}
-              className={cx("mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
-            >
+            <FoldButton isOpen={showsMissing} onToggle={() => setShowsMissing(value => !value)}>
               {showsMissing ? "아직 못 받은 선물 접기" : `아직 못 받은 선물 ${missing.length}종 보기`}
-            </button>
+            </FoldButton>
           )}
 
           <section className="mt-6">
@@ -159,6 +163,11 @@ export const GiftBoxPage = ({
                 </Button>
               </div>
             )}
+            {matched && matched.length > RECEIVED_PREVIEW && (
+              <FoldButton isOpen={showsAllReceived} onToggle={() => setShowsAllReceived(value => !value)}>
+                {showsAllReceived ? "접기" : `더보기 ${matched.length - RECEIVED_PREVIEW}개`}
+              </FoldButton>
+            )}
             {shown && shown.length > 0 && (
               <p className="mt-3 px-1 text-[0.8rem] break-keep text-muted">
                 선물을 누르면 써서 {partnerName}님 캐릭터에 애정 경험치를 쌓을 수 있어요. {partnerName}님에게는 알리지 않아요.
@@ -181,6 +190,18 @@ export const GiftBoxPage = ({
 };
 
 const giftElementId = (id: string) => `gift-${id}`;
+
+/** 목록 아래에 붙어 나머지를 펴고 접는 줄 */
+const FoldButton = ({ isOpen, onToggle, children }: { isOpen: boolean; onToggle: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    aria-expanded={isOpen}
+    onClick={onToggle}
+    className={cx("mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
+  >
+    {children}
+  </button>
+);
 
 const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: string; accent: string; onOpen: () => void }) => (
   <li id={giftElementId(gift.id)} className="[--flash-radius:1rem]">
