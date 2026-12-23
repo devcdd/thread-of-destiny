@@ -1,15 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import type { IBalanceGame } from "@/features/balance/api";
 import { isMatched, isUnseenResult, matchPercentOf } from "@/features/balance/balance";
-import { Button, Segmented } from "@/shared/ui/ui";
-import { ChoiceTile, type IPerson } from "./ChoiceTile";
+import { onColorOf } from "@/shared/lib/colors";
+import { Button, cx, Segmented } from "@/shared/ui/ui";
+import type { IPerson } from "./ChoiceTile";
 import { TalkButton } from "./TalkButton";
 
 type TMatchFilter = "all" | "same" | "different";
 
 /** 답이 몇 개 안 열렸을 때는 하나만 갈려도 0%와 100%를 오가서, 이만큼 열린 뒤부터 비율을 보여 준다 */
 const PERCENT_FROM = 10;
+
+/** 누가 무엇을 골랐는지 한 줄로 읽는다. 이름표 폭이 같아서 고른 답이 목록 내내 같은 자리에서 시작한다 */
+const AnswerLine = ({ name, color, children }: { name: string; color?: string; children: ReactNode }) => (
+  <div className="grid grid-cols-[4.5rem_1fr] items-start gap-2.5">
+    <dt
+      className={cx("mt-0.5 truncate rounded-full px-2 text-center text-[0.8rem] leading-6", !color && "bg-thread text-paper")}
+      style={color ? { background: color, color: onColorOf(color) } : undefined}
+    >
+      {name}
+    </dt>
+    <dd className="min-w-0 text-[1.05rem] leading-7 font-bold break-keep">{children}</dd>
+  </div>
+);
+
+const ResultRow = ({ game, me, partner, isUnseen }: { game: IBalanceGame; me: IPerson; partner: IPerson; isUnseen: boolean }) => {
+  const isSame = isMatched(game);
+  return (
+    <li className="relative py-3.5">
+      <dl className="flex flex-col gap-1.5 pr-4">
+        {isSame ? (
+          <AnswerLine name="둘 다">
+            {game.mine && game[game.mine]}
+            <span className="block text-[0.85rem] leading-snug font-normal text-muted">안 고른 것: {game[game.mine === "a" ? "b" : "a"]}</span>
+          </AnswerLine>
+        ) : (
+          <>
+            <AnswerLine name={me.name} color={me.color}>
+              {game.mine && game[game.mine]}
+            </AnswerLine>
+            <AnswerLine name={partner.name} color={partner.color}>
+              {game.partner && game[game.partner]}
+            </AnswerLine>
+          </>
+        )}
+      </dl>
+      {!isSame && (
+        <div className="mt-1 -mb-1.5 flex justify-end">
+          <TalkButton isSmall gameId={game.id} />
+        </div>
+      )}
+      {isUnseen && (
+        <span className="absolute top-5 right-0 size-2.5 rounded-full bg-thread">
+          <span className="sr-only">새로 열린 답</span>
+        </span>
+      )}
+    </li>
+  );
+};
 
 /** 둘 다 골라 답이 열린 게임. 같은 답의 비율을 위에 두고, 같은 답과 갈린 답을 나눠 본다 */
 export const ResultList = ({
@@ -82,24 +131,13 @@ export const ResultList = ({
         />
       </section>
       {shown.length === 0 && <p className="py-12 text-center text-muted">{filter === "same" ? "아직 같은 답이 없어요" : "아직 갈린 답이 없어요"}</p>}
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-        {shown.map(game => (
-          <li key={game.id} className="relative grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1">
-            <ChoiceTile isCompact game={game} choice="a" me={me} partner={partner} />
-            <ChoiceTile isCompact game={game} choice="b" me={me} partner={partner} />
-            {!isMatched(game) && (
-              <div className="col-span-2 flex justify-end">
-                <TalkButton isSmall gameId={game.id} />
-              </div>
-            )}
-            {isUnseenResult(game, seenBefore) && (
-              <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-paper bg-thread box-content">
-                <span className="sr-only">새로 열린 답</span>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      {shown.length > 0 && (
+        <ul className="mt-3 divide-y divide-line rounded-3xl border border-line bg-card px-4">
+          {shown.map(game => (
+            <ResultRow key={game.id} game={game} me={me} partner={partner} isUnseen={isUnseenResult(game, seenBefore)} />
+          ))}
+        </ul>
+      )}
     </>
   );
 };
