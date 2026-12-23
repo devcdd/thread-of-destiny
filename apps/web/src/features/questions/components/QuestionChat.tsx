@@ -131,22 +131,26 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
                 )}
                 <li id={messageElementId(message.id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
                   <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
-                    {isMine && (
+                    {isMine && !message.deletedAt && (
                       <button
                         type="button"
-                        aria-label="메시지 수정하기"
+                        aria-label="메시지 수정하거나 지우기"
                         onClick={() => setEditingId(message.id)}
                         className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-muted/70 hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
                       >
                         <PencilIcon className="size-3.5" />
                       </button>
                     )}
-                    <p
-                      className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
-                      style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
-                    >
-                      {message.body}
-                    </p>
+                    {message.deletedAt ? (
+                      <p className="rounded-2xl border border-dashed border-line px-3.5 py-2 leading-snug text-muted">지운 메시지예요</p>
+                    ) : (
+                      <p
+                        className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
+                        style={{ background: colorOf(message.authorId), color: onColorOf(colorOf(message.authorId)) }}
+                      >
+                        {message.body}
+                      </p>
+                    )}
                   </div>
                   {meta && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{meta}</span>}
                 </li>
@@ -181,7 +185,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
           </div>
         </form>
       )}
-      {editingMessage && <MessageEditDialog questionId={id} message={editingMessage} onClose={() => setEditingId(undefined)} />}
+      {editingMessage && <MessageEditDialog questionId={id} message={editingMessage} partnerName={partner.nickname} onClose={() => setEditingId(undefined)} />}
     </main>
   );
 };

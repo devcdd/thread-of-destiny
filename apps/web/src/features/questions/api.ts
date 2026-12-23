@@ -69,6 +69,8 @@ export interface IQuestionMessage {
   createdAt: string;
   /** 보낸 뒤 내용을 수정한 때. 예전 서버는 보내지 않는다 */
   editedAt?: string | null;
+  /** 지운 때. 있으면 body에는 지웠다는 말만 있다. 예전 서버는 보내지 않는다 */
+  deletedAt?: string | null;
 }
 
 export interface IQuestionAnswer {
@@ -141,6 +143,10 @@ export const addQuestionMessage = (id: string, body: string) =>
 /** 내가 보낸 메시지만 수정한다. 상대에게 다시 알리지 않는다 */
 export const updateQuestionMessage = (id: string, messageId: string, body: string) =>
   request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "PUT", body: JSON.stringify({ body }) });
+
+/** 내가 보낸 메시지의 글을 지운다. 그 자리는 두 사람 모두에게 지운 메시지로 남는다 */
+export const deleteQuestionMessage = (id: string, messageId: string) =>
+  request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "DELETE" });
 
 /** 이 질문의 대화를 지금까지 본 것으로 적는다 */
 export const readQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/read`, { method: "POST" });

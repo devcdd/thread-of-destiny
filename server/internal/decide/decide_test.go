@@ -723,3 +723,52 @@ func TestChangeQuestionForm(t *testing.T) {
 		t.Fatalf("대화를 나눈 뒤에도 질문과 선택지는 고칠 수 있어야 한다: %d", code)
 	}
 }
+
+func TestDeleteQuestionMessage(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	remove := func(u core.User, questionID, messageID string) (int, questionDetail) {
+		t.Helper()
+		return callPath(t, a.HandleDeleteQuestionMessage, u, http.MethodDelete, map[string]string{"id": questionID, "messageId": messageID}, "")
+	}
+	say := func(u core.User, q questionDetail, body string) questionMessage {
+		t.Helper()
+		code, d := call(t, a.HandleAddQuestionMessage, u, http.MethodPost, q.ID, fmt.Sprintf(`{"body":%q}`, body))
+		if code != http.StatusOK {
+			t.Fatalf("대화를 남기지 못했다: %d", code)
+		}
+		a.Notifying.Wait()
+		return d.Messages[len(d.Messages)-1]
+	}
+
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
+	clearInbox(t, a)
+	first, second := say(partner, q, "바다 가자"), say(partner, q, "아니 산 가자")
+	if code, _ := remove(me, q.ID, first.ID); code != http.StatusNotFound {
+		t.Fatalf("상대 메시지는 지울 수 없어야 한다: %d", code)
+	}
+	code, d := remove(partner, q.ID, second.ID)
+	if code != http.StatusOK || len(d.Messages) != 2 || d.Messages[1].DeletedAt == nil || d.Messages[1].Body != deletedMessageBody || d.Messages[0].Body != "바다 가자" {
+		t.Fatalf("지운 자리는 남기고 글만 지워야 한다: %d %+v", code, d.Messages)
+	}
+	if n := inboxCount(t, a, me); n != 1 {
+		t.Fatalf("지운 메시지의 소식만 빠져야 한다: %d", n)
+	}
+	if s := listQuestions(t, a, me)[0]; s.MessageCount != 1 || s.UnreadCount != 1 || !s.PartnerAnswered {
+		t.Fatalf("지운 메시지는 대화 수에 세지 않아야 한다: %+v", s)
+	}
+	if code, _ := callPath(t, a.HandleUpdateQuestionMessage, partner, http.MethodPut, map[string]string{"id": q.ID, "messageId": second.ID}, `{"body":"강 가자"}`); code != http.StatusNotFound {
+		t.Fatalf("지운 메시지는 수정할 수 없어야 한다: %d", code)
+	}
+	if code, _ := remove(partner, q.ID, second.ID); code != http.StatusNotFound {
+		t.Fatalf("이미 지운 메시지는 다시 지울 수 없어야 한다: %d", code)
+	}
+
+	remove(partner, q.ID, first.ID)
+	if s := listQuestions(t, a, me)[0]; s.MessageCount != 0 || s.UnreadCount != 0 || s.PartnerAnswered || !s.AwaitsPartner {
+		t.Fatalf("답 대신 남긴 대화를 모두 지우면 답하지 않은 것으로 돌아가야 한다: %+v", s)
+	}
+	if code, _ := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID, `{"title":"주말에 뭐 할까","kind":"text","mode":"each"}`); code != http.StatusOK {
+		t.Fatalf("남은 대화가 없으면 종류를 바꿀 수 있어야 한다: %d", code)
+	}
+}

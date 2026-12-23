@@ -8,6 +8,7 @@ import {
   createQuestion,
   decideQuestion,
   deleteQuestion,
+  deleteQuestionMessage,
   pinQuestion,
   pokeQuestion,
   readQuestion,
@@ -54,6 +55,9 @@ export const useAddQuestionMessageMutation = () =>
 
 export const useUpdateQuestionMessageMutation = () =>
   useQuestionActionMutation(({ id, messageId, body }: { id: string; messageId: string; body: string }) => updateQuestionMessage(id, messageId, body));
+
+export const useDeleteQuestionMessageMutation = () =>
+  useQuestionActionMutation(({ id, messageId }: { id: string; messageId: string }) => deleteQuestionMessage(id, messageId));
 
 export const useAnswerQuestionMutation = () =>
   useQuestionActionMutation(({ id, answer }: { id: string; answer: Parameters<typeof answerQuestion>[1] }) => answerQuestion(id, answer));

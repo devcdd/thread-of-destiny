@@ -32,7 +32,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
   const updateMutation = useUpdateQuestionMutation();
   const toast = useToast();
   // 답을 가리는 종류로 바꾸면 나눈 대화를 볼 수 없게 되어서 서버도 막는다.
-  const canChangeType = question.messages.length === 0;
+  const canChangeType = question.messageCount === 0;
   const { kind, mode } = QUESTION_TYPES[type];
   const isChoice = kind === "choice";
   // 이미 답했으면 묻기만 한 질문이 될 수 없고, 마음 맞춰 보기는 둘 다 답해야 열린다.

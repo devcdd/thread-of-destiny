@@ -76,7 +76,12 @@ type questionMessage struct {
 	Body      string     `json:"body"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt"`
+	// 지운 때. 있으면 Body는 deletedMessageBody다.
+	DeletedAt *time.Time `json:"deletedAt"`
 }
+
+// 지운 메시지의 글 대신 남기는 말. deletedAt을 모르는 예전 화면도 빈 말풍선 대신 이 말을 보여 준다.
+const deletedMessageBody = "지운 메시지예요"
 
 type questionDetail struct {
 	questionSummary
@@ -128,14 +133,14 @@ func (d questionDetail) answerText(a questionAnswer) (string, bool) {
 }
 
 // unreadMessages는 질문 q의 대화에서 $1(보는 사람)이 마지막으로 본 뒤에 상대가 남긴 메시지를 고른다. 한 번도 보지 않았으면 상대 메시지 전부다.
-const unreadMessages = `from question_messages m where m.question_id = q.id and m.user_id <> $1
+const unreadMessages = `from question_messages m where m.question_id = q.id and m.user_id <> $1 and m.deleted_at is null
 	and m.created_at > coalesce((select r.read_at from question_reads r where r.question_id = q.id and r.user_id = $1), '-infinity')`
 
 // answeredCond는 질문 q에 who가 답했는지 보는 조건이다. chatIsAnswer인 질문은 대화를 남긴 것도 답으로 본다. 묻기만 한 사람이 대화에 남긴 말은 답이 아니다.
 func answeredCond(who string) string {
 	return `(exists (select 1 from question_answers a where a.question_id = q.id and a.user_id ` + who + `)
 		or q.kind = 'text' and q.mode = 'together' and exists (select 1 from question_messages m
-			where m.question_id = q.id and m.user_id ` + who + ` and (q.author_answers or m.user_id <> q.author_id)))`
+			where m.question_id = q.id and m.user_id ` + who + ` and m.deleted_at is null and (q.author_answers or m.user_id <> q.author_id)))`
 }
 
 // 아래 조건과 칸은 모두 $1에 보는 사람 id를 받는다.
@@ -159,7 +164,7 @@ var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.cre
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id = $1),
-	(select count(*) from question_messages m where m.question_id = q.id)::int,
+	(select count(*) from question_messages m where m.question_id = q.id and m.deleted_at is null)::int,
 	q.pinned_at, q.archived_at,
 	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
 	(select count(*) ` + unreadMessages + `)::int, ` + section + `,
@@ -357,13 +362,13 @@ func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (
 		return d, err
 	}
 
-	rows, err = db.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at from question_messages where question_id = $1 order by created_at`, s.ID)
+	rows, err = db.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at, deleted_at from question_messages where question_id = $1 order by created_at`, s.ID)
 	if err != nil {
 		return d, err
 	}
 	d.Messages, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionMessage, error) {
 		var m questionMessage
-		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt, &m.EditedAt)
+		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.DeletedAt)
 	})
 	return d, err
 }
@@ -464,7 +469,7 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 			}
 		}
 		// 답을 가리는 종류로 바꾸면 나눈 대화를 둘 다 볼 수 없게 된다.
-		if form != d.form() && len(d.Messages) > 0 {
+		if form != d.form() && d.MessageCount > 0 {
 			return nil, httpx.Error(http.StatusConflict, "대화를 나눈 질문은 종류를 바꿀 수 없어요")
 		}
 		var options []editedOption
@@ -799,8 +804,26 @@ func (a *Service) HandleUpdateQuestionMessage(w http.ResponseWriter, r *http.Req
 	return a.withQuestion(w, r, func(d questionDetail) error {
 		tag, err := a.DB.Exec(r.Context(), `
 			update question_messages set body = $4, edited_at = case when body = $4 then edited_at else now() end
-			where id::text = $1 and question_id::text = $2 and user_id = $3`, r.PathValue("messageId"), d.ID, u.ID, text)
+			where id::text = $1 and question_id::text = $2 and user_id = $3 and deleted_at is null`, r.PathValue("messageId"), d.ID, u.ID, text)
 		return httpx.Affected(tag, err, "메시지를 찾지 못했어요")
+	})
+}
+
+// DELETE /api/questions/{id}/messages/{messageId} — 내가 보낸 메시지의 글을 지운다. 되돌릴 수 없고 그 자리는 지운 메시지로 남는다. 상대의 종 목록에 남은 그 메시지도 뺀다.
+func (a *Service) HandleDeleteQuestionMessage(w http.ResponseWriter, r *http.Request) error {
+	u, messageID := core.CurrentUser(r), r.PathValue("messageId")
+	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
+		ctx := r.Context()
+		tag, err := tx.Exec(ctx, `update question_messages set body = $4, edited_at = null, deleted_at = now()
+			where id::text = $1 and question_id::text = $2 and user_id = $3 and deleted_at is null`, messageID, d.ID, u.ID, deletedMessageBody)
+		if err := httpx.Affected(tag, err, "메시지를 찾지 못했어요"); err != nil {
+			return nil, err
+		}
+		tag, err = tx.Exec(ctx, `delete from inbox_items where from_user_id::text = $1 and kind = $2 and path = $3`, u.ID, core.PushChat, chatPath(d.ID, messageID))
+		if err != nil || tag.RowsAffected() == 0 {
+			return nil, err
+		}
+		return func() { a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox) }, nil
 	})
 }
 

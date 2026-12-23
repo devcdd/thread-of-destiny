@@ -103,7 +103,10 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const question = questionQuery.data;
   // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
   const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
-  const { ref: lastLineRef, isSeen: isLastLineSeen } = useSeenLine(question?.messages.at(-1)?.id);
+  // 지운 메시지는 새 대화로 세지 않아서, 한 줄로 보여 줄 때도 건너뛴다.
+  const messages = question?.messages.filter(message => !message.deletedAt) ?? [];
+  const lastMessage = messages.at(-1);
+  const { ref: lastLineRef, isSeen: isLastLineSeen } = useSeenLine(lastMessage?.id);
   const newMessageCount = useMarkQuestionRead(isGone ? undefined : question, isLastLineSeen ? "line" : "none");
   const answerMutation = useAnswerQuestionMutation();
   const optionMutation = useAddQuestionOptionMutation();
@@ -183,7 +186,6 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   };
   const nameOf = (authorId: string) =>
     authorId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner.nickname, color: colors.partner };
-  const lastMessage = q.messages.at(-1);
   const isAuthor = q.authorId === user.id;
   // 묻기만 한 사람은 답을 기다리지 않는다.
   const answersWithMe = q.authorAnswers !== false || !isAuthor;
@@ -452,7 +454,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         >
           <span className="min-w-0 flex-1">
             <span className="block font-bold">
-              대화 더 나누기{q.messages.length > 0 && ` (${q.messages.length})`}
+              대화 더 나누기{messages.length > 0 && ` (${messages.length})`}
               {newMessageCount > 0 && (
                 <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread">새 대화 {newMessageCount}</span>
               )}
@@ -470,7 +472,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       {openDialog === "delete" && (
         <ConfirmDialog
           title="이 질문을 지울까요?"
-          description={`${partner.nickname}에게 간 알림은 남지만 열면 지워진 질문으로 보여요.${q.messages.length > 0 ? " 나눈 대화도 같이 지워져요." : ""}`}
+          description={`${partner.nickname}에게 간 알림은 남지만 열면 지워진 질문으로 보여요.${messages.length > 0 ? " 나눈 대화도 같이 지워져요." : ""}`}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onConfirm={async () => {
