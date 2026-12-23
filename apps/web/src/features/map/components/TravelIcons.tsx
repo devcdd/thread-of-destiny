@@ -16,6 +16,15 @@ export const SneakerIcon: TIcon = ({ className }) => (
   </Doodle>
 );
 
+/** 지도에서 운명의 실을 켜고 끄는 칩. 두 사람의 점을 빨간 실이 잇는다 */
+export const ThreadIcon: TIcon = ({ className }) => (
+  <Doodle className={className}>
+    <path d="M10.4 35.6c1-11.4 9.4-3.6 14-10.8 3.6-5.6 5.4-10.8 13-13" stroke="#d2453b" strokeWidth={4} />
+    <circle cx="10" cy="36.6" r="5.4" fill="#f08fa4" />
+    <circle cx="38" cy="11.4" r="5.4" fill="#8fb7ee" />
+  </Doodle>
+);
+
 /** 지도에 꽂는 깃발. 천은 깃발 색으로 칠한다 */
 export const FlagIcon = ({ className, color = "#e8695a" }: { className?: string; color?: string }) => (
   <Doodle className={className}>

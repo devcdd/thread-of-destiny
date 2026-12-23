@@ -48,7 +48,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { FlagColorSettings } from "./FlagColorSettings";
 import { EyeIcon, FlagGearIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
-import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
+import { DoodleBlob, DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
@@ -84,8 +84,8 @@ const DEFAULT_CENTER = { lat: 37.5665, lng: 126.978 };
 const DEFAULT_LEVEL = 8;
 // 두 사람을 화면에 맞출 때 프로필 사진이 가장자리에 잘리지 않게 두는 여백(px)
 const EDGE = PIN_SIZE / 2 + 24;
-// 찾아가기 알약과 신발 버튼(bottom-3, h-10)이 덮는 지도 아래 높이(px). 화면을 맞춘 뒤에 생기기도 해서 찾아가기를 쓰는 동안은 늘 비워 둔다.
-const TRAVEL_BAR = 12 + 40;
+// 찾아가기 버튼(bottom-2, 이름까지 3.5rem쯤)과 알약이 덮는 지도 아래 높이(px). 화면을 맞춘 뒤에 생기기도 해서 찾아가기를 쓰는 동안은 늘 비워 둔다.
+const TRAVEL_BAR = 8 + 58;
 /** 좌표들이 위 여백 top과 아래 여백 bottom 사이 칸에 다 들어오는 가장 큰 확대 단계로 맞춘다. 좌표가 한 곳이면 CLOSEST_LEVEL로 그 자리를 가운데에 둔다 */
 const fitSpots = (maps: IKakaoMaps, map: IKakaoMap, spots: readonly ILatLng[], top: number, bottom = EDGE) => {
   const [first] = spots;
@@ -436,13 +436,13 @@ interface ITripButtonsProps {
   /** 도착한 내 것을 눌렀다 */
   onClaim: (trip: IMapTrip) => void;
   onFocusMeeting: (spot: TMapSpot) => void;
-  /** 오른쪽 아래 버튼 줄이 차지하는 폭(rem). 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
+  /** 알약이 비워 둘 오른쪽 폭(rem). 알약이 여기까지 닿으면 글씨를 빼고 아이콘만 둔다 */
   rightInsetRem: number;
 }
 
 // 아이콘 선이 검정이라 어두운 테마에서도 보이게 밝은 바탕에 어두운 글씨로 쓴다.
 const TRIP_PILL_CLASS =
-  "absolute bottom-3 left-3 z-10 flex h-10 max-w-[calc(100vw-6rem)] items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
+  "absolute bottom-3 left-3 z-10 flex h-10 items-center overflow-hidden rounded-full bg-[#fff6ec] text-[#2d2b28] shadow-[0_2px_8px_rgb(0_0_0/0.25)]";
 const TRIP_PILL_BUTTON_CLASS = "flex h-full min-w-0 items-center gap-1.5 text-left active:opacity-60";
 
 const RING_RADIUS = 17;
@@ -600,7 +600,7 @@ const TripButtons = ({ trips, pace, clockOffset, meeting, partnerName, colors, f
         {renderPill(isCompact)}
       </div>
       {/* 글씨까지 다 넣었을 때의 폭을 재는 보이지 않는 사본. 아이콘만 둔 동안에도 다시 넓혀도 되는지 알 수 있다. */}
-      <div ref={measureRef} aria-hidden inert className={cx(TRIP_PILL_CLASS, "pointer-events-none invisible w-max max-w-none")}>
+      <div ref={measureRef} aria-hidden inert className={cx(TRIP_PILL_CLASS, "pointer-events-none invisible w-max")}>
         {renderPill(false)}
       </div>
     </>
@@ -696,9 +696,21 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
   );
 };
 
-/** 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다 */
-// 버튼 n개가 차지하는 폭에 왼쪽 알약과 띄울 0.5rem을 더한다. 오른쪽 아래 버튼은 한 칸(3rem)씩 비켜 선다.
-const rightInsetRemOf = (count: number) => (count > 0 ? 0.75 + 3 * count : 0.75);
+/** 오른쪽 아래에서 찾아가기 창을 여는 버튼. 신발 그림만으로는 무엇인지 알 수 없어서 이름을 아래에 겹쳐 붙인다 */
+const TravelButton = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <button type="button" data-map-block aria-haspopup="dialog" onClick={onPress} className="absolute right-2 bottom-2 z-10 flex flex-col items-center drop-shadow-sm active:scale-90">
+    <span className="relative flex size-11 items-center justify-center">
+      <DoodleBlob className="absolute inset-0 size-full" />
+      <SneakerIcon className="relative size-7" />
+    </span>
+    {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
+    <span className="relative -mt-2 rounded-full border-[1.5px] border-[#2d2b28] bg-white px-1.5 text-[0.75rem] leading-[1.4] font-bold whitespace-nowrap text-[#2d2b28]">{label}</span>
+  </button>
+);
+
+// 왼쪽 알약이 비워 둘 폭(rem). 버튼과 오른쪽 여백에 사이 0.5rem을 더한 값이고, 이름이 긴 버튼은 그만큼 더 비켜 선다.
+const TRAVEL_BUTTON_INSET_REM = 4.5;
+const COMING_BUTTON_INSET_REM = 6;
 
 /** 누른 자리를 가리키는 값. 깃발을 꽂거나 뽑아 자리의 key가 바뀌어도 같은 자리를 찾게 깃발이나 음식, 일정 장소의 id로 든다 */
 type TPlacePick = { flagId: string } | { foodId: string } | { schedulePlaceId: string };
@@ -715,7 +727,10 @@ const isPickOf = (place: IMapPlace, pick: TPlacePick) =>
       ? place.foods.some(food => food.id === pick.foodId)
       : place.schedules.some(schedule => schedule.placeId === pick.schedulePlaceId);
 
-/** focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을, focusSchedulePlaceId를 주면 일정을 켜고 그 자리로 간다 */
+/**
+ * 두 사람이 등록한 위치를 카카오 지도에 프로필 사진으로 찍고, 꽂아 둔 깃발을 같이 보여 준다. 화면 전체를 쓰려고 하단 탭을 숨긴다.
+ * focusFoodId를 주면 먹도감을, focusFlagId를 주면 깃발을, focusSchedulePlaceId를 주면 일정을 켜고 그 자리로 간다
+ */
 export const MapPage = ({
   me,
   colors,
@@ -730,7 +745,7 @@ export const MapPage = ({
   focusFlagId?: string;
   /** 일정 장소의 id. 일정 보기 창에서 장소를 눌러 들어온다 */
   focusSchedulePlaceId?: string;
-  /** 찾아가기 알림을 눌러 들어왔다. 꺼 둔 찾아가기를 켜서 알림이 말한 수단이 보이게 한다 */
+  /** 찾아가기 알림을 눌러 들어왔다. 꺼 둔 운명의 실을 켜서 알림이 말한 수단이 보이게 한다 */
   opensTravel?: boolean;
 }) => {
   const people: { who: TWho; user: IUser; color: string; location?: ILocation | null }[] = [
@@ -894,7 +909,7 @@ export const MapPage = ({
   const partner = pins.find(pin => pin.who === "partner");
   const distanceKm = me.distanceKm ?? undefined;
   const hasThread = isMapReady && mine !== undefined && partner !== undefined && distanceKm !== undefined && distanceKm > 0;
-  // 찾아갈 실이 없으면 스위치에서 찾아가기를 빼고, 그래서 아무것도 안 켜졌으면 깃발을 띄운다.
+  // 이을 실이 없으면 칩에서 운명의 실을 빼고, 그래서 아무것도 안 켜졌으면 깃발을 띄운다.
   const shownLayers: readonly TMapLayer[] = hasThread ? MAP_LAYERS : MAP_LAYERS.filter(layer => layer !== "travel");
   const effectiveOf = (wanted: TMapLayers): TMapLayers => {
     const next = { travel: hasThread && wanted.travel, flag: wanted.flag, food: wanted.food, schedule: wanted.schedule };
@@ -906,13 +921,13 @@ export const MapPage = ({
   const showsFlags = shown.flag;
   const showsFoods = shown.food;
   const showsSchedules = shown.schedule;
-  // 찾아가기를 끄면 깃발과 먹도감을 보기 좋게 실과 가는 수단, 만남 표시를 지도에서 뺀다. 두 사람은 연인 키우기 캐릭터로 남긴다.
+  // 운명의 실을 끄면 깃발과 먹도감을 보기 좋게 실과 가는 수단, 만남 표시를 지도에서 뺀다. 두 사람은 연인 키우기 캐릭터로 남긴다.
   const hidesTravel = hasThread && !canTravel;
-  // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 찾아가기만 볼 때는 뺀다.
+  // 내 위치와 위치 공유는 깃발이나 먹도감 장소를 찾아갈 때 쓰는 것이라 운명의 실만 볼 때는 뺀다.
   const usesMyPosition = showsFlags || showsFoods || showsSchedules;
   const pet = usePet().data;
   // 내 위치를 잡고 있으면 실제 자리는 프로필 마커가 보여 주니, 등록한 위치는 그 사람 색 지붕의 집으로 그려 둘을 가린다.
-  // 찾아가기를 끄면 두 사람을 연인 키우기 캐릭터로 그린다. 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
+  // 운명의 실을 끄면 두 사람을 연인 키우기 캐릭터로 그린다. 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
   const characterOf = (who: TWho) => {
     const owner = who === "mine" ? pet?.mine : pet;
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
@@ -954,7 +969,7 @@ export const MapPage = ({
     const [first, second] = pins;
     if (!maps || !map || !container || !first) return;
     const points = pins.map(pin => new maps.LatLng(pin.lat, pin.lng));
-    // 찾아가기를 끈 동안은 맞춘 좌표를 기억하지 않아서, 그사이 위치가 바뀌었으면 다시 켤 때 화면을 맞춘다.
+    // 운명의 실을 끈 동안은 맞춘 좌표를 기억하지 않아서, 그사이 위치가 바뀌었으면 다시 켤 때 화면을 맞춘다.
     const shouldFit = !hidesTravel && fittedSpots.current !== spots;
     if (!hidesTravel) fittedSpots.current = spots;
     const isApart = second !== undefined && (first.lat !== second.lat || first.lng !== second.lng);
@@ -980,7 +995,7 @@ export const MapPage = ({
       }
     }
     return () => shapes.forEach(shape => shape.setMap(null));
-    // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다. 찾아가기를 끄면 실과 화면 맞추기만 빼고 캐릭터는 그대로 단다. 사진과 캐릭터는 크기가 달라서 바뀌면 오버레이를 다시 단다.
+    // pins는 그릴 때마다 새 배열이라 좌표를 이어 붙인 spots로 바뀐 때를 가린다. 운명의 실을 끄면 실과 화면 맞추기만 빼고 캐릭터는 그대로 단다. 사진과 캐릭터는 크기가 달라서 바뀌면 오버레이를 다시 단다.
   }, [maps, map, spots, holders, hidesTravel, pinLookKey]);
 
   // 글꼴이 늦게 들어오면 아래 칸 높이가 바뀌면서 지도 칸도 달라져서, 그때 타일을 다시 채운다.
@@ -1001,24 +1016,28 @@ export const MapPage = ({
     // 등록한 순간에만 본다.
   }, [myLocationLabel]);
 
-  // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다. 찾아가기를 꺼 두면 수단을 그리지 않아서 본 것으로 치지 않는다.
+  // 상대가 보낸 것을 이 화면에서 봤으면 이것저것 탭의 빨간 점을 끈다. 운명의 실을 꺼 두면 수단을 그리지 않아서 본 것으로 치지 않는다.
   const partnerTripId = trips.find(trip => !trip.fromMe)?.id;
   const drawsTrips = isMapReady && !error && !hidesTravel;
   useEffect(() => {
     if (partnerTripId && drawsTrips) markTripSeen(me.user.id, partnerTripId);
   }, [me.user.id, partnerTripId, drawsTrips]);
-  // 찾아가기를 꺼 둔 동안 놓치는 것은 수단이 도착할 때 바뀌어서, 가장 가까운 도착 때에 한 번 다시 그린다.
-  const [, recheckHiddenTravel] = useState(0);
-  const hiddenTravelNow = Date.now() + clockOffset;
-  const nextArrival = hidesTravel ? Math.min(...trips.map(trip => Date.parse(trip.arrivesAt)).filter(at => at > hiddenTravelNow)) : Infinity;
+  // 실을 꺼 둔 동안 놓치는 것과 찾아가기 버튼의 이름은 수단이 도착할 때 바뀌어서, 가장 가까운 도착 때에 한 번 다시 그린다.
+  const [, recheckArrival] = useState(0);
+  const travelNow = Date.now() + clockOffset;
+  const nextArrival = Math.min(...trips.map(trip => Date.parse(trip.arrivesAt)).filter(at => at > travelNow));
   useEffect(() => {
     if (!Number.isFinite(nextArrival)) return;
     // 타이머가 조금 일찍 울려도 도착한 뒤로 따지게 여유를 둔다.
     const wait = nextArrival - (Date.now() + clockOffset) + 100;
-    const timer = window.setTimeout(() => recheckHiddenTravel(count => count + 1), Math.min(wait, 2 ** 31 - 1));
+    const timer = window.setTimeout(() => recheckArrival(count => count + 1), Math.min(wait, 2 ** 31 - 1));
     return () => clearTimeout(timer);
   }, [nextArrival, clockOffset]);
-  const hiddenTravel = hidesTravel ? hiddenTravelOf(trips, hiddenTravelNow) : undefined;
+  const hiddenTravel = hidesTravel ? hiddenTravelOf(trips, travelNow) : undefined;
+  // 상대 것만 오는 중이면 지금 출발해서 실 위에서 만날 수 있다.
+  const isMoving = (trip: IMapTrip) => Date.parse(trip.arrivesAt) > travelNow;
+  const comingTrip = trips.some(trip => trip.fromMe && isMoving(trip)) ? undefined : trips.find(trip => !trip.fromMe && isMoving(trip));
+  const isPartnerComing = comingTrip !== undefined;
 
   // 이 화면을 보는 동안 두 사람이 보낸 것이 만나면 바로 알린다. 화면 밖에서는 서버가 푸시로 알린다.
   const meeting = mapState?.meeting;
@@ -1567,7 +1586,7 @@ export const MapPage = ({
     return covered > 0 ? Math.max(EDGE, covered + PIN_SIZE / 2 + 8) : EDGE;
   };
 
-  /** 처음 열었을 때처럼 두 사람의 등록 위치가 다 보이게 줄인다. 찾아가기를 꺼서 실이 없어도 두 사람을 맞춘다 */
+  /** 처음 열었을 때처럼 두 사람의 등록 위치가 다 보이게 줄인다. 실을 꺼 두었어도 두 사람을 맞춘다 */
   const resetView = () => {
     setFollowedId(undefined);
     const spots = pins.map(({ lat, lng }) => ({ lat, lng }));
@@ -1640,7 +1659,7 @@ export const MapPage = ({
     setGuideOpen(true);
   };
 
-  /** 사람이나 집, 지금 위치를 누르면 그리로 간다. 이미 MARKER_LEVEL보다 가까이 보고 있으면 축척을 두고 옮기기만 한다. 찾아가기는 오른쪽 아래 신발 버튼으로만 연다 */
+  /** 사람이나 집, 지금 위치를 누르면 그리로 간다. 이미 MARKER_LEVEL보다 가까이 보고 있으면 축척을 두고 옮기기만 한다. 찾아가기는 오른쪽 아래 버튼으로만 연다 */
   const pressPin = ({ lat, lng }: ILatLng) => {
     setFollowedId(undefined);
     const at = { lat, lng };
@@ -1706,7 +1725,7 @@ export const MapPage = ({
   else if (!isMapReady) notice = "지도를 불러오는 중이에요";
 
   const showsPositionButtons = isMapReady && !notice && usesMyPosition;
-  // 깃발 카드를 띄운 동안은 신발 버튼을 감춘다. 좁은 화면에서는 찾아가기 알약도 감추고 그 자리에 카드를 띄운다.
+  // 깃발 카드를 띄운 동안은 찾아가기 버튼을 감춘다. 좁은 화면에서는 찾아가기 알약도 감추고 그 자리에 카드를 띄운다.
   const showsTravelButton = isMapReady && !notice && canTravel && !isGuideOpen && !selectedPlace;
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden">
@@ -1841,9 +1860,7 @@ export const MapPage = ({
           </Modal>
         )}
         {showsTravelButton && (
-          <DoodleButton data-map-block label="상대방 찾아가기" aria-haspopup="dialog" onClick={openGuide} className="absolute! right-3 bottom-3 z-10 size-11!">
-            <SneakerIcon className="size-7" />
-          </DoodleButton>
+          <TravelButton label={isPartnerComing ? "마주 찾아가기" : "찾아가기"} onPress={openGuide} />
         )}
         {isMapReady && !notice && !mine && !selectedPlace && !isRegisterHintClosed && (
           <section
@@ -1903,7 +1920,7 @@ export const MapPage = ({
             onFocus={toggleFollow}
             onClaim={trip => void claim(trip)}
             onFocusMeeting={zoomTo}
-            rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : rightInsetRemOf(showsTravelButton ? 1 : 0)}
+            rightInsetRem={selectedPlace ? 0.75 + 0.5 + PLACE_CARD_MAX_REM : showsTravelButton ? (isPartnerComing ? COMING_BUTTON_INSET_REM : TRAVEL_BUTTON_INSET_REM) : 0.75}
           />
         )}
       </div>

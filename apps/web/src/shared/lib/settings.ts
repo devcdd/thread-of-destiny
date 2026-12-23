@@ -97,7 +97,7 @@ export const useFoodSort = () => {
   return [sort, setSort] as const;
 };
 
-/** 지도에 찾아가기, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
+/** 지도에 운명의 실, 깃발, 먹도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
 export const useMapLayers = () => {
   const [layers, setLayers] = useState<TMapLayers>(() =>
     mapLayersOf({ layers: read(MAP_LAYERS_KEY), schedule: read(MAP_SCHEDULE_LAYER_KEY), isPicked: read(MAP_LAYERS_PICKED_KEY) === "true" }),

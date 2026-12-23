@@ -385,7 +385,7 @@ export const PlaceCard = (props: IPlaceCardProps) => {
         aria-label={place.flag ? `${name} 깃발` : name}
         className={cx(
           "absolute bottom-3 z-10 flex h-10 items-center gap-0.5 rounded-full bg-card px-1 text-ink shadow-[0_2px_8px_rgb(0_0_0/0.25)]",
-          // 좁은 화면에서는 카드를 띄운 동안 알약과 신발 버튼이 사라져서 가로를 다 쓴다.
+          // 좁은 화면에서는 카드를 띄운 동안 알약과 찾아가기 버튼이 사라져서 가로를 다 쓴다.
           isWide ? "right-3 max-w-[min(19rem,calc(100%-1.5rem))]" : "right-3 left-3",
         )}
       >

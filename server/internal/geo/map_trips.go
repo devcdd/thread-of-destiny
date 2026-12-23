@@ -62,7 +62,7 @@ const arrivalNoticeAfter = 10 * time.Second
 // 상대가 출발 소식을 보고 마주 출발할 만한 시간. 이보다 빨리 닿는 것에는 마주 출발하자고 권하지 않는다.
 const answerableTrip = 10 * time.Minute
 
-// 찾아가기 알림을 누르면 꺼 둔 찾아가기를 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
+// 찾아가기 알림을 누르면 꺼 둔 운명의 실을 켜고 지도를 연다(apps/web/src/app/router.ts의 travel).
 const travelPath = "/settings/map?travel=1"
 
 func FindTraveler(id string) (travelerSpec, bool) {

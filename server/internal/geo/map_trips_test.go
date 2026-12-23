@@ -168,6 +168,6 @@ func TestMeetMessage(t *testing.T) {
 		t.Fatalf("보상이 없으면 인사만 한다: %s", got)
 	}
 	if note := meetNote(true); note.Kind != core.PushMap || note.Path != "/settings/map?travel=1" || note.Body != meetMessage(true) {
-		t.Fatalf("만남 알림은 지도 알림 종류 그대로 찾아가기를 켜는 주소로 보내야 한다: %+v", note)
+		t.Fatalf("만남 알림은 지도 알림 종류 그대로 운명의 실을 켜는 주소로 보내야 한다: %+v", note)
 	}
 }

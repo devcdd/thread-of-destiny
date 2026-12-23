@@ -7,7 +7,7 @@ import { continueHeading } from "@/features/map/heading";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
 import type { TFoodEatenFilter } from "@/features/foods/foods";
 import { MyLocationDot } from "./mapMarkers";
-import { FlagIcon, SneakerIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
+import { FlagIcon, ThreadIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { CheckIcon, cx, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -15,7 +15,7 @@ import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import type { IUser } from "@/shared/api/types";
 
-/** 지도에 겹쳐 띄울 것. travel은 상대방 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식, schedule은 장소를 고른 일정이다 */
+/** 지도에 겹쳐 띄울 것. travel은 운명의 실과 그 위를 가는 찾아가기, flag는 깃발 꽂기, food는 장소를 붙인 먹도감 음식, schedule은 장소를 고른 일정이다 */
 export type TMapLayer = "travel" | "flag" | "food" | "schedule";
 
 export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "schedule"];
@@ -23,13 +23,14 @@ export const MAP_LAYERS: readonly TMapLayer[] = ["travel", "flag", "food", "sche
 export type TMapLayers = Record<TMapLayer, boolean>;
 
 const LAYERS: { id: TMapLayer; label: string }[] = [
-  { id: "travel", label: "찾아가기" },
+  // 끄면 실이 통째로 사라져서 찾아가기라고 부르지 않는다. 그 이름은 수단을 고르는 버튼에 적는다.
+  { id: "travel", label: "운명의 실" },
   { id: "flag", label: "깃발" },
   { id: "food", label: "먹도감" },
   { id: "schedule", label: "일정" },
 ];
 
-const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: SneakerIcon, flag: FlagIcon, food: FoodBookIcon, schedule: ScheduleDoodleIcon };
+const LAYER_ICONS: Record<TMapLayer, TIcon> = { travel: ThreadIcon, flag: FlagIcon, food: FoodBookIcon, schedule: ScheduleDoodleIcon };
 
 const ChevronDownIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 12 12" aria-hidden className={className}>
@@ -69,8 +70,8 @@ const chipLabel = (label: string, filter: ILayerFilter | undefined) => {
 };
 
 /**
- * 지도 검색창 아래에 늘어놓는 찾아가기, 깃발, 먹도감, 일정 칩. 꺼진 칩은 누르면 켜고, 켜진 칩은 누르면 끈다.
- * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 실이 없으면 찾아가기는 빼고 보여 준다.
+ * 지도 검색창 아래에 늘어놓는 운명의 실, 깃발, 먹도감, 일정 칩. 꺼진 칩은 누르면 켜고, 켜진 칩은 누르면 끈다.
+ * 거르기가 있는 칩은 켜져 있을 때 누르면 거르기 목록을 열고, 끄기는 그 목록 맨 아래에 둔다. 이을 실이 없으면 운명의 실은 빼고 보여 준다.
  * dots에 든 칩은 꺼 둔 동안 놓치는 것이 있다는 빨간 점을 달고, 그 값을 점의 설명으로 읽어 준다
  */
 export const MapLayerChips = ({

@@ -197,7 +197,7 @@ export const isPartnerTripUnseen = (
 export const hasUnseenPartnerTrip = (userId: string, trips: { id: string; fromMe: boolean; arrivesAt: string }[], nowMs = Date.now()) =>
   isPartnerTripUnseen(trips, nowMs, seenTripOf(userId));
 
-/** 찾아가기를 꺼 둔 동안 지도에 안 그려서 놓치는 것. arrived는 내 것이 도착해 완주 확인을 기다리는 것이고, coming은 상대 것이 가는 중인 것이다 */
+/** 운명의 실을 꺼 둔 동안 지도에 안 그려서 놓치는 것. arrived는 내 것이 도착해 완주 확인을 기다리는 것이고, coming은 상대 것이 가는 중인 것이다 */
 export type THiddenTravel = "arrived" | "coming";
 
 /** 눌러야 끝나는 내 완주 확인을 상대 것이 오는 중인 것보다 먼저 알린다 */

@@ -98,7 +98,7 @@ func (c *tripCouple) inbox(t *testing.T, u core.User) []string {
 			t.Fatal(err)
 		}
 		if note.Kind != core.PushMap || note.Path != travelPath {
-			t.Fatalf("찾아가기 소식은 지도 알림이고 찾아가기를 켜는 주소여야 한다: %+v", note)
+			t.Fatalf("찾아가기 소식은 지도 알림이고 운명의 실을 켜는 주소여야 한다: %+v", note)
 		}
 		bodies = append(bodies, strings.TrimSpace(note.Title+" "+note.Body))
 	}

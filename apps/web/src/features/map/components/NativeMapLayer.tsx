@@ -84,7 +84,7 @@ type IProfile = Pick<IUser, "nickname" | "avatarUrl">;
 interface INativeMapLayerProps {
   containerRef: RefObject<HTMLDivElement | null>;
   pins: IPin[];
-  /** 찾아가기를 꺼서 두 사람 사이 실을 긋지 않고, 두 사람에 맞춰 화면을 옮기지도 않는다 */
+  /** 운명의 실을 꺼서 두 사람 사이 실을 긋지 않고, 두 사람에 맞춰 화면을 옮기지도 않는다 */
   hidesThread: boolean;
   places: INativePlace[];
   /** 고른 마커를 실제 자리에서 비켜 그렸을 때 그 자리를 가리킬 선. lat과 lng은 마커를 그린 자리다. markers를 아는 앱만 그린다 */

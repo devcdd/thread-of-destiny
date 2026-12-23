@@ -20,11 +20,11 @@ describe("mapLayersOf", () => {
     expect(mapLayersOf({ layers: "", schedule: "on", isPicked: false })).toEqual({ travel: false, flag: false, food: false, schedule: true });
   });
 
-  it("모두 켜는 기본값으로 바뀐 뒤에 찾아가기와 일정만 남긴 것은 그대로 따른다", () => {
+  it("모두 켜는 기본값으로 바뀐 뒤에 운명의 실과 일정만 남긴 것은 그대로 따른다", () => {
     expect(mapLayersOf({ layers: "travel", schedule: "on", isPicked: true })).toEqual({ travel: true, flag: false, food: false, schedule: true });
   });
 
-  it("켜 둔 것이 하나도 없으면 찾아가기를 켠다", () => {
+  it("켜 둔 것이 하나도 없으면 운명의 실을 켠다", () => {
     expect(mapLayersOf({ layers: "", schedule: "off", isPicked: true })).toEqual({ travel: true, flag: false, food: false, schedule: false });
   });
 });
