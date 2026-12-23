@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { PointsShortage } from "@/features/gifts/components/PointsShortage";
 import { josa } from "@/shared/lib/josa";
 import { Button, Modal } from "@/shared/ui/ui";
 import { colorInfoOf, itemLabelOf } from "@/features/pet/wardrobe";
@@ -10,18 +10,17 @@ export const UnlockColorsModal = ({
   ids,
   priceOf,
   points,
-  earnHint,
   isBusy,
   onUnlock,
+  onOpenLevel,
   onClose,
 }: {
   ids: string[];
   priceOf: (id: string) => number;
   points: number;
-  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
-  earnHint: ReactNode;
   isBusy: boolean;
   onUnlock: () => void;
+  onOpenLevel: () => void;
   onClose: () => void;
 }) => {
   const total = ids.reduce((sum, id) => sum + priceOf(id), 0);
@@ -51,7 +50,7 @@ export const UnlockColorsModal = ({
       <Button variant="primary" size="lg" disabled={isBusy || left < 0} onClick={onUnlock} className="mt-4 w-full">
         {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요` : isBusy ? "저장하는 중" : "색 열고 저장하기"}
       </Button>
-      {left < 0 && earnHint}
+      {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
     </Modal>
   );
 };

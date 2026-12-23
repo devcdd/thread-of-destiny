@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { PointsShortage } from "@/features/gifts/components/PointsShortage";
 import { Button, cx, Modal } from "@/shared/ui/ui";
 import { PriceRow } from "./shop/PriceRow";
 import { formatNumber } from "./shop/YarnCount";
@@ -12,19 +13,18 @@ export const RenameModal = ({
   partnerName,
   price,
   points,
-  earnHint,
   isBusy,
   onSubmit,
+  onOpenLevel,
   onClose,
 }: {
   current?: string | null;
   partnerName: string;
   price: number;
   points: number;
-  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
-  earnHint: ReactNode;
   isBusy: boolean;
   onSubmit: (name: string) => Promise<boolean>;
+  onOpenLevel: () => void;
   onClose: () => void;
 }) => {
   const [name, setName] = useState(current ?? "");
@@ -73,7 +73,7 @@ export const RenameModal = ({
         <Button type="submit" variant="primary" size="lg" disabled={!canSubmit} className="mt-4 w-full">
           {lacks > 0 ? `실타래가 ${formatNumber(lacks)}개 모자라요` : isBusy ? "바꾸는 중" : current ? "이름 바꾸기" : "이름 짓기"}
         </Button>
-        {lacks > 0 && earnHint}
+        {lacks > 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
       </form>
     </Modal>
   );

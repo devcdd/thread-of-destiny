@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { PointsShortage } from "@/features/gifts/components/PointsShortage";
 import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { giftNoteOf, inUseTextOf, type IPickSummary } from "@/features/pet/shop";
@@ -18,10 +18,10 @@ export const CheckoutModal = ({
   bottomCover,
   partnerName,
   points,
-  earnHint,
   isBusy,
   onToggle,
   onConfirm,
+  onOpenLevel,
   onClose,
 }: {
   isGift: boolean;
@@ -33,11 +33,10 @@ export const CheckoutModal = ({
   bottomCover?: string;
   partnerName: string;
   points: number;
-  /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
-  earnHint: ReactNode;
   isBusy: boolean;
   onToggle: (id: string) => void;
   onConfirm: () => void;
+  onOpenLevel: () => void;
   onClose: () => void;
 }) => {
   const paid = isGift ? items : toBuy;
@@ -93,7 +92,7 @@ export const CheckoutModal = ({
                 : "사는 중"
               : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
       </Button>
-      {left < 0 && earnHint}
+      {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
     </Modal>
   );
 };

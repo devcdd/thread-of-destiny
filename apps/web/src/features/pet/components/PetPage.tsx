@@ -22,6 +22,8 @@ import {
   useThankPetMakeoverMutation,
 } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { WalletDialog } from "@/features/gifts/components/WalletDialog";
+import { useGifts } from "@/features/gifts/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { dropQueryParam, navigate, setLeaveGuard, useRoute, type TPetTab } from "@/app/router";
@@ -50,7 +52,6 @@ import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
-import { EarnPointsHint } from "./EarnPointsHint";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
@@ -143,6 +144,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const startItems = route.name === "pet" ? route.items : undefined;
   // 예전 서버는 내 캐릭터(mine)를 보내지 않아서 그때는 스위치를 숨긴다.
   const mine = pet?.mine;
+  const gifts = useGifts().data;
+  // 실타래 창과 같은 수를 보여 준다. pet의 수는 다른 화면에서 받거나 쓴 뒤에 늦게 바뀐다.
+  const points = gifts?.points ?? pet?.points ?? 0;
   const fullView = useFullView();
   // 크게 보는 동안 받은 선물 팝업에서 꾸미러 가면 가려진 고르개를 다시 보여 준다.
   useEffect(() => {
@@ -161,6 +165,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
   const [asksName, setAsksName] = useState(false);
   // 내 캐릭터의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
@@ -212,7 +217,16 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     setIsLevelOpen(true);
   };
 
-  const status = pet && <StatusCard level={affection?.level} points={pet.points ?? 0} hasReward={hasReward} isFever={!!affection?.fever} onClick={openLevel} />;
+  const status = pet && (
+    <StatusCard
+      level={affection?.level}
+      points={points}
+      hasReward={hasReward}
+      isFever={!!affection?.fever}
+      onOpenLevel={openLevel}
+      onOpenWallet={() => setIsWalletOpen(true)}
+    />
+  );
 
   const topBar = (
     <>
@@ -294,7 +308,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onDraftChange={setDraftKind}
           onAskDiscard={askDiscard}
           asksName={asksName}
-          hasReward={hasReward}
+          points={points}
           onOpenLevel={openLevel}
           startTab={startTab}
           startItems={startItems}
@@ -321,6 +335,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         />
       )}
       {isGuideOpen && <PetGuide partnerName={partnerName} onClose={() => setIsGuideOpen(false)} />}
+      {/* 나 화면의 레벨 창에는 내가 받을 보상이 없어서, 그때는 상대 캐릭터 화면으로 옮긴다. */}
+      {isWalletOpen && gifts && <WalletDialog gifts={gifts} onClose={() => setIsWalletOpen(false)} onOpenLevel={canClaim ? openLevel : undefined} />}
       {discarding && draftKind && (
         <ConfirmDialog
           {...DISCARD_TEXTS[draftKind]}
@@ -356,7 +372,7 @@ const PetGame = ({
   onDraftChange,
   onAskDiscard,
   asksName,
-  hasReward,
+  points,
   onOpenLevel,
   startTab,
   startItems = [],
@@ -375,8 +391,8 @@ const PetGame = ({
   onAskDiscard: (next: () => void) => void;
   /** 성별을 막 골라서 이름이 없으면 이름 짓기를 연다 */
   asksName: boolean;
-  /** 아직 안 받은 레벨 보상이 있다 */
-  hasReward: boolean;
+  /** 내 실타래 수 */
+  points: number;
   onOpenLevel: () => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 갈 때 그 꾸미기 탭을 바로 펼친다 */
   startTab?: TPetTab;
@@ -730,7 +746,6 @@ const PetGame = ({
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
   const hasBar = draftKind !== undefined || (mode === "dress" && look.canUndo) || (mode === "home" && room.canUndo);
-  const earnHint = <EarnPointsHint hasReward={hasReward} onOpenLevel={onOpenLevel} />;
 
   return (
     <>
@@ -811,13 +826,13 @@ const PetGame = ({
                 shop={pet.shop ?? []}
                 owned={owned}
                 giftOwned={giftOwned}
-                points={pet.points ?? 0}
-                earnHint={earnHint}
+                points={points}
                 picks={picks}
                 isBusy={isSaving}
                 start={shopStart}
                 onToggle={togglePick}
                 onBuy={buyPicks}
+                onOpenLevel={onOpenLevel}
                 rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
                 genderSwap={
                   pet.gender && pet.genderSwapPrice
@@ -861,10 +876,10 @@ const PetGame = ({
         <UnlockColorsModal
           ids={triedColors}
           priceOf={priceOf}
-          points={pet.points ?? 0}
-          earnHint={earnHint}
+          points={points}
           isBusy={isSaving}
           onUnlock={() => void save()}
+          onOpenLevel={onOpenLevel}
           onClose={() => setIsUnlocking(false)}
         />
       )}
@@ -873,10 +888,10 @@ const PetGame = ({
           current={pet.name}
           partnerName={partnerName}
           price={pet.renamePrice ?? 0}
-          points={pet.points ?? 0}
-          earnHint={earnHint}
+          points={points}
           isBusy={isSaving}
           onSubmit={rename}
+          onOpenLevel={onOpenLevel}
           onClose={() => setIsRenaming(false)}
         />
       )}
@@ -1464,55 +1479,51 @@ const AffectionBar = ({ affection, onOpen }: { affection?: IPetAffection; onOpen
 };
 
 /**
- * 나가기 버튼 오른쪽에 붙이는 애정 레벨과 내 실타래. 알약 하나에 가로로 나란히 넣는다.
- * 실타래는 누구 캐릭터를 보든 내 것이다. 누르면 레벨 팝업을 연다. 받을 보상이 있으면 빨간 점을, 기념일이라 경험치가 두 배면 ×2를 단다
+ * 나가기 버튼 오른쪽에 묶어 둔 애정 레벨과 내 실타래. 레벨은 레벨 팝업을, 실타래는 실타래 창을 연다.
+ * 실타래는 누구 캐릭터를 보든 내 것이다. 받을 보상이 있으면 레벨에 빨간 점을, 기념일이라 경험치가 두 배면 ×2를 단다
  */
 const StatusCard = ({
   level,
   points,
   hasReward,
   isFever,
-  onClick,
+  onOpenLevel,
+  onOpenWallet,
 }: {
   level?: number;
   points: number;
   hasReward: boolean;
   isFever: boolean;
-  onClick: () => void;
+  onOpenLevel: () => void;
+  onOpenWallet: () => void;
 }) => {
   const yarn = points.toLocaleString("ko-KR");
-  const rows = (
-    <>
+  const part = cx("flex h-full items-center", TAP_AREA_Y, "active:scale-95");
+  return (
+    <div className="flex h-10 shrink-0 items-center rounded-full border border-ink/10 bg-white/85 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur">
       {level !== undefined && (
         <>
-          <span className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onOpenLevel}
+            aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}`}
+            className={cx(part, "gap-0.5 pr-2 pl-1.5 @max-[19.25rem]:pl-3")}
+          >
             {/* 글자를 크게 하거나 화면이 좁으면 옆의 상대 이름이 사라져서 그림부터 뺀다. */}
             <AffectionIcon className="size-7 shrink-0 @max-[19.25rem]:hidden" />
             <span className="tabular-nums">Lv.{level}</span>
-          </span>
+            {hasReward && <span className="absolute top-0.5 right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
+            {/* 레벨 옆에 두면 좁은 화면에서 상대 이름이 밀려 사라져서, 자리를 차지하지 않게 모서리에 겹친다. */}
+            {isFever && <span className="absolute -top-2 left-3 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
+          </button>
           <span className="h-4 w-px shrink-0 bg-[#2d2b28]/15" aria-hidden />
         </>
       )}
-      <span className="flex items-center gap-1">
+      <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "gap-1 pr-3", level === undefined ? "pl-3" : "pl-2")}>
         <YarnIcon className="size-[18px] shrink-0" />
         <span className="tabular-nums">{yarn}</span>
-      </span>
-      {hasReward && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-thread" />}
-      {/* 레벨 옆에 두면 좁은 화면에서 상대 이름이 밀려 사라져서, 자리를 차지하지 않게 모서리에 겹친다. */}
-      {isFever && <span className="absolute -top-2 left-3 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
-    </>
-  );
-  const className = "relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-white/85 pr-3 pl-1.5 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur @max-[19.25rem]:pl-3";
-  if (level === undefined) return <p className={className} aria-label={`내 실타래 ${yarn}개`}>{rows}</p>;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`애정 레벨 ${level}${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}, 내 실타래 ${yarn}개`}
-      className={cx(className, TAP_AREA_Y, "active:scale-95")}
-    >
-      {rows}
-    </button>
+      </button>
+    </div>
   );
 };
 

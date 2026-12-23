@@ -2,9 +2,11 @@ import { type ReactNode } from "react";
 import { navigate } from "@/app/router";
 import { type IGifts } from "@/features/gifts/api";
 import { cheapestGiftPrice } from "@/features/gifts/giftGroups";
+import { claimableRewardOf } from "@/features/gifts/levelReward";
 import { pointMoveLabel } from "@/features/gifts/pointMove";
 import { usePointHistory } from "@/features/gifts/queries";
 import { useMapState } from "@/features/map/queries";
+import { usePet } from "@/features/pet/queries";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -18,11 +20,14 @@ export const WalletDialog = ({
   gifts,
   onClose,
   onLeave,
+  onOpenLevel,
 }: {
   gifts: IGifts;
   onClose: () => void;
   /** 다른 창 위에 열었을 때, 줄을 눌러 떠나면서 그 창도 닫는다 */
   onLeave?: () => void;
+  /** 연인 키우기에서 열었을 때, 이미 그 화면이라 옮기는 대신 애정 레벨 창을 연다 */
+  onOpenLevel?: () => void;
 }) => {
   const cheapest = cheapestGiftPrice(gifts.catalog);
   const goTo = (path: string) => () => {
@@ -44,7 +49,16 @@ export const WalletDialog = ({
           caption={`하루에 한 번 ${gifts.pointsPerEntry}개, 기념일과 생일에는 ${gifts.pointsPerFever}개`}
           onClick={goTo("/?side=mine&write=1")}
         />
-        <PlaceRow title="연인 키우기" caption="애정 레벨이 오를 때마다 보상을 받아요" onClick={goTo("/gifts/pet")} />
+        <PetRow
+          onClick={
+            onOpenLevel
+              ? () => {
+                  onClose();
+                  onOpenLevel();
+                }
+              : goTo("/gifts/pet")
+          }
+        />
         {HAS_KAKAO_MAP && <TripRow onClick={goTo("/settings/map?travel=1")} />}
       </Group>
       <Group title="쓰는 곳">
@@ -79,6 +93,12 @@ const PlaceRow = ({ title, caption, onClick }: { title: string; caption: string;
     </span>
   </button>
 );
+
+const PetRow = ({ onClick }: { onClick: () => void }) => {
+  const reward = claimableRewardOf(usePet().data?.affection);
+  const caption = reward > 0 ? `애정 레벨 보상으로 ${formatNumber(reward)}개를 받을 수 있어요` : "애정 레벨이 오를 때마다 보상을 받아요";
+  return <PlaceRow title="연인 키우기" caption={caption} onClick={onClick} />;
+};
 
 const TripRow = ({ onClick }: { onClick: () => void }) => {
   const map = useMapState().data;

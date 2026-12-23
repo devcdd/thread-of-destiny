@@ -59,12 +59,12 @@ export const ShopPanel = ({
   owned,
   giftOwned,
   points,
-  earnHint,
   picks,
   isBusy,
   start,
   onToggle,
   onBuy,
+  onOpenLevel,
   rename,
   genderSwap,
 }: IShopExtras & {
@@ -78,14 +78,13 @@ export const ShopPanel = ({
   /** 상대가 키우는 내 캐릭터의 외형에 있는 것. 선물은 여기로 간다 */
   giftOwned: Set<string>;
   points: number;
-  /** 실타래가 모자랄 때 꺼진 버튼 아래에 붙이는 모으는 법 */
-  earnHint: ReactNode;
   picks: string[];
   isBusy: boolean;
   start?: IShopStart;
   onToggle: (id: string) => void;
   /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
+  onOpenLevel: () => void;
 }) => {
   // PetGame이 1초마다 다시 그려지면서 같은 값도 새 객체로 넘긴다. 상품 칸까지 매번 다시 그려지지 않게 바뀐 것만 새로 넘긴다.
   const thumbSpec = useStable(spec);
@@ -144,7 +143,7 @@ export const ShopPanel = ({
           />
         )}
       </CategoryBar>
-      {!tab && <ShopExtras rename={rename} genderSwap={genderSwap} points={points} earnHint={earnHint} isBusy={isBusy} />}
+      {!tab && <ShopExtras rename={rename} genderSwap={genderSwap} points={points} isBusy={isBusy} onOpenLevel={onOpenLevel} />}
       {tab && sections.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           {isUnownedOnly && <ClaimedIcon className="size-12" />}
@@ -191,10 +190,10 @@ export const ShopPanel = ({
           bottomCover={bottomCover}
           partnerName={partnerName}
           points={points}
-          earnHint={earnHint}
           isBusy={isBusy}
           onToggle={onToggle}
           onConfirm={() => void onBuy(confirming === "gift").then(done => done && setConfirming(undefined))}
+          onOpenLevel={onOpenLevel}
           onClose={() => setConfirming(undefined)}
         />
       )}

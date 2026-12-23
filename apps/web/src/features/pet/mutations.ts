@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { askPet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { type IGifts } from "@/features/gifts/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -10,6 +11,12 @@ const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) =>
   client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev), { updatedAt: client.getQueryState(queryKeys.pet)?.dataUpdatedAt });
 
 const refetchPet = (client: QueryClient) => client.invalidateQueries({ queryKey: queryKeys.pet });
+
+/** 실타래를 받거나 쓴 뒤에 부른다. 실타래 수와 주고받은 기록, 캐릭터 모습은 gifts에도 있어서 수는 바로 고치고 나머지는 다시 받는다 */
+const syncGifts = (client: QueryClient, points: number) => {
+  client.setQueryData<IGifts>(queryKeys.gifts, prev => (prev ? { ...prev, points } : prev));
+  void client.invalidateQueries({ queryKey: queryKeys.gifts });
+};
 
 /** 돌봐서 애정 레벨이 오르면 onLevelUp을 부른다. 화면을 떠난 뒤 보낸 연타 묶음에도 불려야 해서 mutate가 아니라 훅에 받는다 */
 export const useCarePetMutation = ({ onLevelUp }: { onLevelUp?: (level: number) => void } = {}) => {
@@ -40,7 +47,10 @@ export const useClaimPetLevelRewardMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (level?: number) => claimPetLevelReward(level),
-    onSuccess: result => patchPet(client, prev => ({ ...prev, affection: result.affection, points: result.points })),
+    onSuccess: result => {
+      patchPet(client, prev => ({ ...prev, affection: result.affection, points: result.points }));
+      syncGifts(client, result.points);
+    },
     onError: () => void refetchPet(client),
   });
 };
@@ -68,7 +78,10 @@ export const useSwapPetGenderMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: swapPetGender,
-    onSuccess: result => patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, points: result.points })),
+    onSuccess: result => {
+      patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, points: result.points }));
+      syncGifts(client, result.points);
+    },
   });
 };
 
@@ -86,7 +99,10 @@ export const useRenamePetMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: renamePet,
-    onSuccess: result => patchPet(client, prev => ({ ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice })),
+    onSuccess: result => {
+      patchPet(client, prev => ({ ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice }));
+      syncGifts(client, result.points);
+    },
   });
 };
 
@@ -141,7 +157,7 @@ export const usePetCheckoutMutation = () => {
         ...(character !== undefined && { character }),
         ...(home !== undefined && { home }),
       }));
-      if (character !== undefined) void client.invalidateQueries({ queryKey: queryKeys.gifts });
+      syncGifts(client, points);
     },
     // 다른 기기에서 먼저 산 것처럼 화면이 모르는 변화가 있으면 실패하니, 다시 받아 지금 상태로 맞춘다.
     onError: () => void refetchPet(client),
