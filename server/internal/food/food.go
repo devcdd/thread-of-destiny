@@ -35,6 +35,8 @@ type FoodItem struct {
 	Name      string    `json:"name"`
 	Memo      string    `json:"memo"`
 	CreatedAt time.Time `json:"createdAt"`
+	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
+	UpdatedAt time.Time `json:"updatedAt"`
 	// 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
 	EatenOn *string      `json:"eatenOn"`
 	Photo   *media.Photo `json:"photo"`
@@ -49,7 +51,7 @@ type FoodItem struct {
 }
 
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
-const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
+const foodCols = `f.id::text, f.author_id::text, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text, f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
 
@@ -63,7 +65,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
+	return []any{&f.ID, &f.AuthorID, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -142,6 +144,8 @@ type foodInput struct {
 	Categories *[]string `json:"categories"`
 	// 장소를 모르는 예전 화면은 보내지 않아서 원래 장소를 둔다. null이면 장소를 뺀다.
 	Place json.RawMessage `json:"place"`
+	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
+	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
 
 type cleanFood struct {
@@ -152,8 +156,9 @@ type cleanFood struct {
 	// categories 가운데 늘 있는 카테고리
 	fixedCategories []string
 	// placeSent가 false면 원래 장소를 그대로 두고, true인데 place가 nil이면 장소를 뺀다.
-	placeSent bool
-	place     *core.PickedPlace
+	placeSent     bool
+	place         *core.PickedPlace
+	baseUpdatedAt *time.Time
 }
 
 func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
@@ -161,6 +166,7 @@ func (a *Service) readFoodInput(r *http.Request) (in cleanFood, err error) {
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil {
 		return in, err
 	}
+	in.baseUpdatedAt = body.BaseUpdatedAt
 	in.name, err = CleanFoodName(body.Name)
 	if err == nil {
 		in.memo, err = cleanFoodMemo(body.Memo)
@@ -237,6 +243,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 }
 
 // PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 안 먹은 음식에 먹은 날을 처음 적을 때만 상대에게 알린다.
+// 창을 연 뒤에 누가 고쳤거나 체크나 사진을 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readFoodInput(r)
 	if err != nil {
@@ -249,10 +256,14 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 			custom_categories = case when $7::text[] is null then f.custom_categories else `+pickCategories("$2", "$7")+` end,
 			place_label = case when $8 then $9 else f.place_label end, place_address = case when $8 then $10 else f.place_address end,
 			place_lat = case when $8 then $11 else f.place_lat end, place_lng = case when $8 then $12 else f.place_lng end,
-			map_hidden = case when $8 then false else f.map_hidden end
-		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
-		append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.fixedCategories, in.categories, in.placeSent}, in.place.Args()...)...), &newlyEaten)
+			map_hidden = case when $8 then false else f.map_hidden end, updated_at = now()
+		from (select id, eaten_on, updated_at from food_items where id::text = $1 and couple_id = $2 for update) old
+		where f.id = old.id and ($13::timestamptz is null or old.updated_at = $13)
+		returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
+		append(append([]any{r.PathValue("id"), u.CoupleID, name, in.memo, in.eatenOn, in.fixedCategories, in.categories, in.placeSent}, in.place.Args()...), in.baseUpdatedAt)...), &newlyEaten)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return core.MissingOrChanged(r.Context(), a.DB, "food_items", r.PathValue("id"), u, foodNotFound, "그 사이 이 음식이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
+	}
 	if err != nil {
 		return foodError(err)
 	}
@@ -286,7 +297,7 @@ func (a *Service) HandleSetFoodEaten(w http.ResponseWriter, r *http.Request) err
 	}
 	u := core.CurrentUser(r)
 	var newlyEaten bool
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set eaten_on = case when $3 then coalesce($4, f.eaten_on, $5) end
+	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set eaten_on = case when $3 then coalesce($4, f.eaten_on, $5) end, updated_at = now()
 		from (select id, eaten_on from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id and ($3 or $6::date[] is null or old.eaten_on is null or old.eaten_on = any($6::date[]))
 		returning `+foodCols+`, old.eaten_on is null and f.eaten_on is not null`,
@@ -350,7 +361,7 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 	}
 	defer tx.Rollback(ctx)
 	var oldPhotoID *string
-	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5
+	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5, updated_at = now()
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`,
 		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
@@ -373,7 +384,7 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 // DELETE /api/foods/{id}/photo
 func (a *Service) HandleDeleteFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	var oldPhotoID *string
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null
+	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null, updated_at = now()
 		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
 		where f.id = old.id returning `+foodCols+`, old.photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID), &oldPhotoID)
 	if err != nil {

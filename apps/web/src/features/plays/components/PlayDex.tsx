@@ -37,6 +37,7 @@ import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter, isEnterToHandle } from "@/shared/lib/keyboard";
 import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
+import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
@@ -49,6 +50,7 @@ import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { inkOf, onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
+import { isChangedSince } from "@/shared/lib/updatedAt";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
 const TITLE_MAX = 50;
@@ -445,6 +447,8 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const [isPosterRemoved, setIsPosterRemoved] = useState(false);
   // 기록은 저장됐는데 포스터만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 기록을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
+  // 창을 연 때나 이 창에서 마지막으로 저장한 때. 목록을 다시 받아도 바꾸지 않아서, 상대가 고친 것을 모르고 덮어쓰면 서버가 막는다.
+  const baseUpdatedAtRef = useRef(item?.updatedAt);
   const saveMutation = useSavePlayMutation();
   const uploadPosterMutation = useUploadPlayPosterMutation();
   const deletePosterMutation = useDeletePlayPosterMutation();
@@ -452,6 +456,8 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
   const deleteMutation = useDeletePlayMutation();
   const isBusy =
     saveMutation.isPending || uploadPosterMutation.isPending || tmdbPosterMutation.isPending || deletePosterMutation.isPending || deleteMutation.isPending;
+  const latest = usePlays().data?.items.find(play => play.id === savedId);
+  const isChangedByOther = !isBusy && isChangedSince(baseUpdatedAtRef.current, latest?.updatedAt);
   const movieKind: TMovieKind | undefined = category === "movie" ? "movie" : category === "series" ? "tv" : undefined;
   const isMovieSearchOn = canSearchMovies && movieKind !== undefined;
   const movieLabel = playCategoryOf(category).label;
@@ -501,12 +507,13 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
     setError(undefined);
     const input = { title: cleanPlayTitle(title), category, memo: memo.trim(), seenOn: isSeen ? seenOn : null };
     try {
-      const saved = await saveMutation.mutateAsync({ id: savedId, input });
+      const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
+      baseUpdatedAtRef.current = saved.updatedAt;
       try {
-        if (picked) await uploadPosterMutation.mutateAsync({ id: saved.id, file: picked.file });
-        else if (tmdbPoster) await tmdbPosterMutation.mutateAsync({ id: saved.id, posterPath: tmdbPoster.path });
-        else if (isPosterRemoved && saved.poster) await deletePosterMutation.mutateAsync(saved.id);
+        if (picked) baseUpdatedAtRef.current = (await uploadPosterMutation.mutateAsync({ id: saved.id, file: picked.file })).updatedAt;
+        else if (tmdbPoster) baseUpdatedAtRef.current = (await tmdbPosterMutation.mutateAsync({ id: saved.id, posterPath: tmdbPoster.path })).updatedAt;
+        else if (isPosterRemoved && saved.poster) baseUpdatedAtRef.current = (await deletePosterMutation.mutateAsync(saved.id)).updatedAt;
       } catch (reason) {
         throw new Error(`기록은 저장했는데 포스터를 ${picked || tmdbPoster ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
@@ -670,7 +677,7 @@ const PlayEditor = ({ item, today, canSearchMovies, onClose }: { item: IPlayItem
             void pickFile(file);
           }}
         />
-        {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
+        {isChangedByOther ? <ChangedNote what="이 기록을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         {isConfirming && item ? (
           <div className="flex items-center justify-end gap-1">
             <span className="mr-auto text-[0.9rem] break-keep">놀도감에서 지울까요?</span>

@@ -14,6 +14,8 @@ export interface IPlayItem {
   /** 같이 본 날(YYYY-MM-DD). 아직 안 봤으면 null */
   seenOn: string | null;
   createdAt: string;
+  /** 마지막으로 고친 때. 체크와 포스터도 올린다. 예전 서버는 보내지 않는다 */
+  updatedAt?: string;
   poster: IPhoto | null;
 }
 
@@ -29,7 +31,9 @@ export const listPlays = () => request<{ items: IPlayItem[] }>("/api/plays");
 
 export const createPlay = (input: IPlayInput) => request<IPlayItem>("/api/plays", { method: "POST", body: JSON.stringify(input) });
 
-export const updatePlay = (id: string, input: IPlayInput) => request<IPlayItem>(`/api/plays/${id}`, { method: "PUT", body: JSON.stringify(input) });
+/** baseUpdatedAt은 수정 창을 연 때의 updatedAt이다. 그사이 누가 고쳤으면 덮어쓰지 않고 409가 온다 */
+export const updatePlay = (id: string, input: IPlayInput, baseUpdatedAt?: string) =>
+  request<IPlayItem>(`/api/plays/${id}`, { method: "PUT", body: JSON.stringify({ ...input, baseUpdatedAt }) });
 
 /**
  * 카드의 체크로 봤는지만 바꾼다. seenOn은 본 날이고 null이면 볼 것으로 바꾼다.

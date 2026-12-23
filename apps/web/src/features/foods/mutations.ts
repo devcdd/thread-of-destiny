@@ -28,7 +28,8 @@ const useRefreshFoods = () => {
 export const useSaveFoodMutation = () => {
   const refresh = useRefreshFoods();
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: IFoodInput }) => (id ? updateFood(id, input) : createFood(input)),
+    mutationFn: ({ id, input, baseUpdatedAt }: { id?: string; input: IFoodInput; baseUpdatedAt?: string }) =>
+      id ? updateFood(id, input, baseUpdatedAt) : createFood(input),
     onSettled: refresh,
   });
 };

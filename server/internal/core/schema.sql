@@ -852,6 +852,12 @@ begin
     end if;
 end $$;
 
+-- 먹도감, 놀도감, 버킷리스트를 마지막으로 고친 때. 체크와 사진도 올린다.
+-- 수정 창이 연 때의 값을 baseUpdatedAt으로 보내서, 그사이 상대가 고친 것을 모르고 덮어쓰지 않게 막는다.
+alter table food_items add column if not exists updated_at timestamptz not null default now();
+alter table play_items add column if not exists updated_at timestamptz not null default now();
+alter table bucket_items add column if not exists updated_at timestamptz not null default now();
+
 -- 공휴일. 서버가 천문연 특일 정보에서 받아 해마다 통째로 바꾼다(holidays.go). 캘린더 화면에만 보이고 ics에는 넣지 않는다.
 -- 어린이날과 부처님오신날처럼 하루에 둘이 겹칠 수 있어서 날짜와 이름을 함께 키로 쓴다.
 create table if not exists holidays (

@@ -11,7 +11,8 @@ const useRefreshPlays = () => {
 export const useSavePlayMutation = () => {
   const refresh = useRefreshPlays();
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: IPlayInput }) => (id ? updatePlay(id, input) : createPlay(input)),
+    mutationFn: ({ id, input, baseUpdatedAt }: { id?: string; input: IPlayInput; baseUpdatedAt?: string }) =>
+      id ? updatePlay(id, input, baseUpdatedAt) : createPlay(input),
     onSettled: refresh,
   });
 };

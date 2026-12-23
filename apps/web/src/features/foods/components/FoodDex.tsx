@@ -45,6 +45,7 @@ import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
+import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
@@ -64,6 +65,7 @@ import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "
 import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { errorText } from "@/shared/lib/errorText";
+import { isChangedSince } from "@/shared/lib/updatedAt";
 
 // 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
 const NAME_MAX = 30;
@@ -552,12 +554,15 @@ export const FoodEditor = ({
   const [isPhotoFirst] = useState(() => Boolean(item?.photo));
   // 음식은 저장됐는데 사진만 실패했을 때, 다시 저장하면 새로 추가하지 않고 그 음식을 고친다.
   const [savedId, setSavedId] = useState(item?.id);
+  // 창을 연 때나 이 창에서 마지막으로 저장한 때. 목록을 다시 받아도 바꾸지 않아서, 상대가 고친 것을 모르고 덮어쓰면 서버가 막는다.
+  const baseUpdatedAtRef = useRef(item?.updatedAt);
   const saveMutation = useSaveFoodMutation();
   const showOnMapMutation = useShowFoodOnMapMutation();
   const uploadPhotoMutation = useUploadFoodPhotoMutation();
   const deletePhotoMutation = useDeleteFoodPhotoMutation();
   const deleteMutation = useDeleteFoodMutation();
   const isBusy = saveMutation.isPending || uploadPhotoMutation.isPending || deletePhotoMutation.isPending || deleteMutation.isPending;
+  const isChangedByOther = !isBusy && isChangedSince(baseUpdatedAtRef.current, items.find(food => food.id === savedId)?.updatedAt);
   const [isConverting, setIsConverting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
@@ -626,12 +631,13 @@ export const FoodEditor = ({
     }
     const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories, place };
     try {
-      const saved = await saveMutation.mutateAsync({ id: savedId, input });
+      const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
+      baseUpdatedAtRef.current = saved.updatedAt;
       const uploads = isEaten && picked;
       try {
-        if (uploads) await uploadPhotoMutation.mutateAsync({ id: saved.id, file: picked.file });
-        else if (removesPhoto && saved.photo) await deletePhotoMutation.mutateAsync(saved.id);
+        if (uploads) baseUpdatedAtRef.current = (await uploadPhotoMutation.mutateAsync({ id: saved.id, file: picked.file })).updatedAt;
+        else if (removesPhoto && saved.photo) baseUpdatedAtRef.current = (await deletePhotoMutation.mutateAsync(saved.id)).updatedAt;
       } catch (reason) {
         throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
@@ -884,7 +890,7 @@ export const FoodEditor = ({
             void pick(file);
           }}
         />
-        {error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
+        {isChangedByOther ? <ChangedNote what="이 음식을" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         {isConfirming && item ? (
           <div className="flex items-center justify-end gap-1">
             <span className="mr-auto text-[0.9rem] break-keep">이 음식을 먹도감에서 지울까요?</span>

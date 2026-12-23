@@ -31,6 +31,8 @@ type bucketItem struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	DoneAt     *time.Time `json:"doneAt"`
 	DoneBy     *string    `json:"doneBy"`
+	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
+	UpdatedAt time.Time `json:"updatedAt"`
 	// 이은 먹도감 음식. 없으면 null이다. 먹은 날은 먹도감이 따로 들고 있어서 버킷리스트 체크와 같이 움직이지 않는다.
 	Food *bucketFood `json:"food"`
 	// 가기에 붙인 위치. 지도의 깃발 하나와 이어져 있고 없으면 null이다. 같은 자리를 고른 버킷리스트들은 한 깃발에 같이 이어진다.
@@ -56,7 +58,7 @@ type bucketPlace struct {
 }
 
 const (
-	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, f.id::text, f.name, f.eaten_on::text, g.id::text, g.name, g.address, g.lat, g.lng, g.hidden`
+	bucketCols  = `b.id::text, b.author_id::text, b.title, b.categories, b.created_at, b.done_at, b.done_by::text, b.updated_at, f.id::text, f.name, f.eaten_on::text, g.id::text, g.name, g.address, g.lat, g.lng, g.hidden`
 	bucketLinks = ` left join food_items f on f.id = b.food_id left join map_flags g on g.id = b.flag_id`
 )
 
@@ -75,7 +77,7 @@ func scanBucket(row pgx.Row) (bucketItem, error) {
 		lat, lng         *float64
 		hidden           *bool
 	)
-	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &foodID, &foodName, &eatenOn, &flagID, &label, &address, &lat, &lng, &hidden)
+	err := row.Scan(&b.ID, &b.AuthorID, &b.Title, &b.Categories, &b.CreatedAt, &b.DoneAt, &b.DoneBy, &b.UpdatedAt, &foodID, &foodName, &eatenOn, &flagID, &label, &address, &lat, &lng, &hidden)
 	if foodID != nil && foodName != nil {
 		b.Food = &bucketFood{ID: *foodID, Name: *foodName, EatenOn: eatenOn}
 	}
@@ -92,6 +94,8 @@ type bucketInput struct {
 	FoodName *string `json:"foodName"`
 	// 장소 검색에서 고른 곳. 안 보내면 붙여 둔 위치를 그대로 두고, null이면 뗀다. 붙이려면 categories에 go가 있어야 한다.
 	Place json.RawMessage `json:"place"`
+	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
+	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 
 	placeSent bool
 	place     *core.PickedPlace
@@ -169,7 +173,7 @@ func bucketFoodID(ctx context.Context, tx pgx.Tx, u core.User, name string, plac
 		return nil, false, err
 	}
 	if place != nil {
-		_, err = tx.Exec(ctx, `update food_items set place_label = $2, place_address = $3, place_lat = $4, place_lng = $5, map_hidden = false
+		_, err = tx.Exec(ctx, `update food_items set place_label = $2, place_address = $3, place_lat = $4, place_lng = $5, map_hidden = false, updated_at = now()
 			where id::text = $1 and place_label is null`, append([]any{found}, place.Args()...)...)
 		if err != nil {
 			return nil, false, err
@@ -261,6 +265,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 // PUT /api/bucket/{id} — 제목과 카테고리를 고친다. 누가 넣었든 두 사람 모두 고칠 수 있다.
 // place를 보내면 위치를 붙이거나 바꾸고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다.
 // foodName으로 음식을 새로 이을 때는 이 버킷리스트의 갈 곳을 음식의 먹으러 갈 곳으로도 넣는다. 이미 장소가 있는 음식은 그대로 둔다.
+// 창을 연 뒤에 누가 고쳤거나 체크를 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) error {
 	in, err := readBucketInput(r)
 	if err != nil {
@@ -276,11 +281,15 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 	var (
 		linkedFood, linkedFlag *string
 		lat, lng               *float64
+		updatedAt              time.Time
 	)
-	err = tx.QueryRow(ctx, `select b.food_id::text, g.id::text, g.lat, g.lng from bucket_items b left join map_flags g on g.id = b.flag_id
-		where b.id::text = $1 and b.couple_id = $2 for update of b`, r.PathValue("id"), u.CoupleID).Scan(&linkedFood, &linkedFlag, &lat, &lng)
+	err = tx.QueryRow(ctx, `select b.food_id::text, g.id::text, g.lat, g.lng, b.updated_at from bucket_items b left join map_flags g on g.id = b.flag_id
+		where b.id::text = $1 and b.couple_id = $2 for update of b`, r.PathValue("id"), u.CoupleID).Scan(&linkedFood, &linkedFlag, &lat, &lng, &updatedAt)
 	if err != nil {
 		return httpx.NotFound(err, bucketNotFound)
+	}
+	if in.BaseUpdatedAt != nil && !in.BaseUpdatedAt.Equal(updatedAt) {
+		return httpx.Error(http.StatusConflict, "그 사이 이 버킷리스트가 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
 	var (
 		foodID, flagID *string
@@ -314,7 +323,7 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 		}
 	}
 	item, err := scanBucket(tx.QueryRow(ctx, bucketWritten(`update bucket_items set title = $3, categories = $4,
-			flag_id = case when $5 then $6::uuid else flag_id end, food_id = coalesce($7::uuid, food_id)
+			flag_id = case when $5 then $6::uuid else flag_id end, food_id = coalesce($7::uuid, food_id), updated_at = now()
 		where id::text = $1 and couple_id = $2 returning *`), r.PathValue("id"), u.CoupleID, in.Title, in.Categories, in.placeSent, flagID, foodID))
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -351,7 +360,7 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 	case body.Done:
 		item, changed, err = a.markBucketDone(ctx, r.PathValue("id"), u)
 	default:
-		item, err = scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = null, done_by = null
+		item, err = scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = null, done_by = null, updated_at = now()
 			where id::text = $1 and couple_id = $2 and ($3::timestamptz is null or done_at is null or done_at = $3) returning *`), r.PathValue("id"), u.CoupleID, body.DoneAt))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return core.MissingOrChanged(ctx, a.DB, "bucket_items", r.PathValue("id"), u, bucketNotFound, "그 사이 이룬 날이 바뀌었어요. 바뀐 날을 보고 다시 눌러 주세요")
@@ -372,7 +381,7 @@ func bucketPath(id string) string {
 }
 
 func (a *Service) markBucketDone(ctx context.Context, id string, u core.User) (bucketItem, bool, error) {
-	item, err := scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = now(), done_by = $3
+	item, err := scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = now(), done_by = $3, updated_at = now()
 		where id::text = $1 and couple_id = $2 and done_at is null returning *`), id, u.CoupleID, u.ID))
 	if err == nil {
 		return item, true, nil
@@ -404,7 +413,7 @@ func (a *Service) restoreBucketDone(ctx context.Context, id string, u core.User,
 			return bucketItem{}, httpx.Error(http.StatusBadRequest, "이룬 사람이 올바르지 않아요")
 		}
 	}
-	item, err := scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = $3, done_by = $4::uuid
+	item, err := scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = $3, done_by = $4::uuid, updated_at = now()
 		where id::text = $1 and couple_id = $2 and done_at is null returning *`), id, u.CoupleID, doneAt, doneBy))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a.bucketByID(ctx, id, u)

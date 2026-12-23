@@ -205,6 +205,38 @@ func TestPlaySeenToggle(t *testing.T) {
 	}
 }
 
+func TestPlayUpdateConflict(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	opened := decode[PlayItem](t, call(t, a.HandleCreatePlay, me, http.MethodPost, "/api/plays", "", strings.NewReader(`{"title":"위키드","category":"show","memo":"","seenOn":null}`)))
+	update := func(memo string, base *time.Time) *httptest.ResponseRecorder {
+		t.Helper()
+		in := map[string]any{"title": "위키드", "category": "show", "memo": memo, "seenOn": nil}
+		if base != nil {
+			in["baseUpdatedAt"] = base
+		}
+		body, _ := json.Marshal(in)
+		return call(t, a.HandleUpdatePlay, me, http.MethodPut, "/", opened.ID, bytes.NewReader(body))
+	}
+	checked := decode[PlayItem](t, call(t, a.HandleSetPlaySeen, partner, http.MethodPut, "/", opened.ID, strings.NewReader(`{"seen":true,"seenOn":"2026-01-02"}`)))
+	if rec := update("옥주현 회차", &opened.UpdatedAt); rec.Code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 체크했으면 막아야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	if got := listPlays(t, a, me)[0]; got.SeenOn == nil || *got.SeenOn != "2026-01-02" || got.Memo != "" {
+		t.Fatalf("막은 저장이 상대가 남긴 체크를 건드리면 안 됩니다: %+v", got)
+	}
+	poster := decode[PlayItem](t, call(t, a.HandlePutPlayPoster, partner, http.MethodPost, "/", opened.ID, bytes.NewReader(testJPEG(t))))
+	if rec := update("옥주현 회차", &checked.UpdatedAt); rec.Code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 포스터를 올렸으면 막아야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	if rec := update("옥주현 회차", &poster.UpdatedAt); rec.Code != http.StatusOK {
+		t.Fatalf("그사이 바뀌지 않았으면 저장돼야 합니다: %d %s", rec.Code, rec.Body)
+	}
+	if rec := update("예전 화면", nil); rec.Code != http.StatusOK || decode[PlayItem](t, rec).Memo != "예전 화면" {
+		t.Fatalf("baseUpdatedAt을 안 보내는 예전 화면은 지금처럼 저장돼야 합니다: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestPlayCreatedTitle(t *testing.T) {
 	if got := playCreatedTitle("도윤", "movie", true); got != "도윤님이 놀도감에 본 영화를 추가했어요" {
 		t.Fatal(got)

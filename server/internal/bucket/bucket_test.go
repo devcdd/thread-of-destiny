@@ -476,6 +476,34 @@ func TestBucketDoneRestore(t *testing.T) {
 	}
 }
 
+func TestBucketUpdateConflict(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, opened := bucketRequest(t, a, me, http.MethodPost, "", `{"title":"한라산 오르기","categories":["do"]}`)
+	update := func(title string, base time.Time) (int, bucketSaved) {
+		t.Helper()
+		return bucketRequest(t, a, me, http.MethodPut, opened.ID, fmt.Sprintf(`{"title":%q,"categories":["do"],"baseUpdatedAt":%q}`, title, base.Format(time.RFC3339Nano)))
+	}
+
+	_, renamed := bucketRequest(t, a, partner, http.MethodPut, opened.ID, `{"title":"한라산 영실 코스","categories":["do"]}`)
+	if renamed.Title != "한라산 영실 코스" || !renamed.UpdatedAt.After(opened.UpdatedAt) {
+		t.Fatalf("baseUpdatedAt을 안 보내는 예전 화면은 지금처럼 저장돼야 한다: %+v", renamed.bucketItem)
+	}
+	if code, _ := update("한라산 백록담", opened.UpdatedAt); code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 고쳤으면 막아야 한다: %d", code)
+	}
+	_, checked := bucketRequest(t, a, partner, http.MethodPatch, opened.ID, `{"done":true}`)
+	if checked.Title != "한라산 영실 코스" {
+		t.Fatalf("막은 저장이 상대가 고친 제목을 바꾸면 안 된다: %+v", checked.bucketItem)
+	}
+	if code, _ := update("한라산 백록담", renamed.UpdatedAt); code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 체크했으면 막아야 한다: %d", code)
+	}
+	if code, saved := update("한라산 백록담", checked.UpdatedAt); code != http.StatusOK || saved.Title != "한라산 백록담" || saved.DoneAt == nil {
+		t.Fatalf("그사이 바뀌지 않았으면 저장돼야 한다: %d %+v", code, saved.bucketItem)
+	}
+}
+
 func TestBucketNotesPointAtItem(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)

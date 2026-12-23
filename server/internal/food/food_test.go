@@ -1,8 +1,11 @@
 package food
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -164,6 +167,83 @@ func TestFoodEatenToggle(t *testing.T) {
 	if code, _ := setEaten(stranger, `{"eaten":true}`); code != http.StatusNotFound {
 		t.Fatalf("다른 커플은 체크하지 못해야 합니다: %d", code)
 	}
+}
+
+func TestFoodUpdateConflict(t *testing.T) {
+	a := newDBApp(t)
+	a.Cfg.PhotoDir = t.TempDir()
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	send := func(u core.User, h httpx.Handler, method, id, body string) (int, FoodItem) {
+		t.Helper()
+		r := httptest.NewRequest(method, "/api/foods/"+id, strings.NewReader(body))
+		r.SetPathValue("id", id)
+		r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		var item FoodItem
+		if rec.Code < 300 {
+			if err := json.Unmarshal(rec.Body.Bytes(), &item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return rec.Code, item
+	}
+	update := func(u core.User, id, memo, eatenOn string, base *time.Time) (int, FoodItem) {
+		t.Helper()
+		in := map[string]any{"name": "마라탕", "memo": memo, "eatenOn": nil}
+		if eatenOn != "" {
+			in["eatenOn"] = eatenOn
+		}
+		if base != nil {
+			in["baseUpdatedAt"] = base
+		}
+		body, _ := json.Marshal(in)
+		return send(u, a.HandleUpdateFood, http.MethodPut, id, string(body))
+	}
+
+	_, opened := send(me, a.HandleCreateFood, http.MethodPost, "", `{"name":"마라탕","memo":""}`)
+	_, checked := send(partner, a.HandleSetFoodEaten, http.MethodPut, opened.ID, `{"eaten":true}`)
+	if code, _ := update(me, opened.ID, "2단계로", "", &opened.UpdatedAt); code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 체크했으면 막아야 합니다: %d", code)
+	}
+	if _, kept := send(me, a.HandleSetFoodEaten, http.MethodPut, opened.ID, `{"eaten":true}`); kept.EatenOn == nil || *kept.EatenOn != *checked.EatenOn || kept.Memo != "" {
+		t.Fatalf("막은 저장이 상대가 남긴 체크를 건드리면 안 됩니다: %+v", kept)
+	}
+
+	_, latest := update(me, opened.ID, "2단계로", *checked.EatenOn, nil)
+	if latest.Memo != "2단계로" || !latest.UpdatedAt.After(checked.UpdatedAt) {
+		t.Fatalf("baseUpdatedAt을 안 보내는 예전 화면은 지금처럼 저장돼야 합니다: %+v", latest)
+	}
+	code, again := update(partner, opened.ID, "3단계로", *checked.EatenOn, &latest.UpdatedAt)
+	if code != http.StatusOK || again.Memo != "3단계로" {
+		t.Fatalf("그사이 바뀌지 않았으면 저장돼야 합니다: %d %+v", code, again)
+	}
+
+	r := httptest.NewRequest(http.MethodPost, "/api/foods/"+opened.ID+"/photo", bytes.NewReader(testJPEG(t)))
+	r.SetPathValue("id", opened.ID)
+	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, partner))
+	rec := httptest.NewRecorder()
+	httpx.Handler(a.HandlePutFoodPhoto).ServeHTTP(rec, r)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("체크와 수정이 사진 올리기를 막으면 안 됩니다: %d %s", rec.Code, rec.Body)
+	}
+	if code, _ := update(me, opened.ID, "4단계로", *checked.EatenOn, &again.UpdatedAt); code != http.StatusConflict {
+		t.Fatalf("창을 연 뒤에 상대가 사진을 올렸으면 막아야 합니다: %d", code)
+	}
+
+	if code, _ := update(stranger, opened.ID, "", "", &again.UpdatedAt); code != http.StatusNotFound {
+		t.Fatalf("다른 커플의 음식은 바뀌었는지도 알려 주지 않아야 합니다: %d", code)
+	}
+}
+
+func testJPEG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 20, 30)), nil); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func TestFoodNotesPointAtItem(t *testing.T) {

@@ -11,6 +11,8 @@ export interface IFoodItem {
   /** 안 적었으면 빈 문자열이다 */
   memo: string;
   createdAt: string;
+  /** 마지막으로 고친 때. 체크와 사진도 올린다. 예전 서버는 보내지 않는다 */
+  updatedAt?: string;
   /** 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null */
   eatenOn: string | null;
   photo: IPhoto | null;
@@ -51,7 +53,9 @@ export const listFoods = () => request<IFoodList>("/api/foods");
 
 export const createFood = (input: IFoodInput) => request<IFoodItem>("/api/foods", { method: "POST", body: JSON.stringify(input) });
 
-export const updateFood = (id: string, input: IFoodInput) => request<IFoodItem>(`/api/foods/${id}`, { method: "PUT", body: JSON.stringify(input) });
+/** baseUpdatedAt은 수정 창을 연 때의 updatedAt이다. 그사이 누가 고쳤으면 덮어쓰지 않고 409가 온다 */
+export const updateFood = (id: string, input: IFoodInput, baseUpdatedAt?: string) =>
+  request<IFoodItem>(`/api/foods/${id}`, { method: "PUT", body: JSON.stringify({ ...input, baseUpdatedAt }) });
 
 export const deleteFood = (id: string) => request<void>(`/api/foods/${id}`, { method: "DELETE" });
 

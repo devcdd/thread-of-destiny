@@ -6,10 +6,13 @@ import { cleanFoodName, foodNameKey, suggestFoods } from "@/features/foods/foods
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
+import { isChangedSince } from "@/shared/lib/updatedAt";
 import { useDeleteBucketMutation, useSaveBucketMutation } from "@/features/bucket/mutations";
+import { useBucket } from "@/features/bucket/queries";
 import { useShowFlagMutation } from "@/features/map/mutations";
 import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
+import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
@@ -57,10 +60,14 @@ export const BucketEditor = ({
   const [categories, setCategories] = useState<TBucketCategory[]>(initial.categories);
   const [place, setPlace] = useState<IPlace | null>(initial.place);
   const pendingPlace = usePendingPlace();
+  // 목록을 다시 받아 item이 바뀌어도 창을 연 때의 값을 들고 있어서, 상대가 고친 것을 모르고 덮어쓰면 서버가 막는다.
+  const [baseUpdatedAt] = useState(item?.updatedAt);
+  const latest = useBucket().data?.items.find(each => each.id === item?.id);
   const saveMutation = useSaveBucketMutation();
   const showFlagMutation = useShowFlagMutation();
   const deleteMutation = useDeleteBucketMutation();
   const isBusy = saveMutation.isPending || deleteMutation.isPending;
+  const isChangedByOther = !isBusy && !saveMutation.isSuccess && isChangedSince(baseUpdatedAt, latest?.updatedAt);
   const error = (saveMutation.error ?? deleteMutation.error ?? showFlagMutation.error)?.message;
   const [isConfirming, setIsConfirming] = useState(false);
   // 먹기를 골랐고 아직 먹도감 음식과 잇지 않았을 때만 먹도감에 추가한다. 먹기를 껐다 다시 켜면 체크했던 것과 적은 이름이 그대로 돌아온다.
@@ -97,7 +104,7 @@ export const BucketEditor = ({
     deleteMutation.reset();
     saveMutation.mutate(
       item
-        ? { id: item.id, input: keptPlace === savedPlace ? input : { ...input, place: keptPlace } }
+        ? { id: item.id, input: { ...input, baseUpdatedAt, ...(keptPlace !== savedPlace && { place: keptPlace }) } }
         : { input: { ...input, ...(keptPlace && { place: keptPlace }) } },
       {
         onSuccess: saved => {
@@ -266,7 +273,7 @@ export const BucketEditor = ({
             onChange={setPlace}
           />
         )}
-        {error && <p className="text-[0.85rem] text-thread">{error}</p>}
+        {isChangedByOther ? <ChangedNote what="이 버킷리스트를" /> : error && <p className="text-[0.85rem] break-keep text-thread">{error}</p>}
         {isConfirming && item ? (
           <div className="flex items-center justify-end gap-1">
             <span className="mr-auto text-[0.9rem] break-keep">이 버킷리스트를 지울까요?</span>

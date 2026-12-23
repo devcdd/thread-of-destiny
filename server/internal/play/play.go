@@ -38,12 +38,14 @@ type PlayItem struct {
 	Memo     string `json:"memo"`
 	// 같이 본 날(YYYY-MM-DD)
 	// 아직 안 봤으면 null이다.
-	SeenOn    *string      `json:"seenOn"`
-	CreatedAt time.Time    `json:"createdAt"`
+	SeenOn    *string   `json:"seenOn"`
+	CreatedAt time.Time `json:"createdAt"`
+	// 마지막으로 고친 때. 고칠 때 baseUpdatedAt으로 되돌려 받아 그사이 바뀌었는지 본다.
+	UpdatedAt time.Time    `json:"updatedAt"`
 	Poster    *media.Photo `json:"poster"`
 }
 
-const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.created_at, p.photo_id::text, p.photo_width, p.photo_height`
+const playCols = `p.id::text, p.author_id::text, p.title, p.category, p.memo, p.seen_on::text, p.created_at, p.updated_at, p.photo_id::text, p.photo_width, p.photo_height`
 
 // scanPlay는 playCols 뒤에 더 고른 열이 있으면 extra에 받는다.
 func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
@@ -52,7 +54,7 @@ func scanPlay(row pgx.Row, extra ...any) (PlayItem, error) {
 		photoID       *string
 		width, height *int
 	)
-	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.CreatedAt, &photoID, &width, &height}
+	dest := []any{&p.ID, &p.AuthorID, &p.Title, &p.Category, &p.Memo, &p.SeenOn, &p.CreatedAt, &p.UpdatedAt, &photoID, &width, &height}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return p, err
 	}
@@ -103,11 +105,14 @@ type playInput struct {
 	Category string  `json:"category"`
 	Memo     string  `json:"memo"`
 	SeenOn   *string `json:"seenOn"`
+	// 수정 창을 연 때의 updatedAt. 예전 화면은 보내지 않아서 그때는 그사이 바뀌었는지 보지 않는다.
+	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
 
 type cleanPlay struct {
 	title, category, memo string
 	seenOn                *core.Day
+	baseUpdatedAt         *time.Time
 }
 
 func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
@@ -115,6 +120,7 @@ func (a *Service) readPlayInput(r *http.Request) (in cleanPlay, err error) {
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil {
 		return in, err
 	}
+	in.baseUpdatedAt = body.BaseUpdatedAt
 	in.title, err = cleanPlayTitle(body.Title)
 	if err == nil && !slices.Contains(PlayCategories, body.Category) {
 		err = errors.New("영화, 시리즈, 공연, 전시회 가운데 하나를 골라 주세요")
@@ -179,17 +185,21 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
-// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다.
+// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다. 창을 연 뒤에 누가 고쳤거나 체크나 포스터를 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readPlayInput(r)
 	if err != nil {
 		return err
 	}
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6
-		where p.id::text = $1 and p.couple_id = $2 returning `+playCols,
-		r.PathValue("id"), core.CurrentUser(r).CoupleID, in.title, in.category, in.memo, in.seenOn))
+	u := core.CurrentUser(r)
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, updated_at = now()
+		where p.id::text = $1 and p.couple_id = $2 and ($7::timestamptz is null or p.updated_at = $7) returning `+playCols,
+		r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 이 기록이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
+	}
 	if err != nil {
-		return httpx.NotFound(err, playNotFound)
+		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
@@ -211,7 +221,7 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 	}
 	// 날을 고르지 않고 켜면 이미 본 날은 그대로 두고, 없을 때만 오늘을 넣는다.
 	u := core.CurrentUser(r)
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce($4, p.seen_on, $5) end
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set seen_on = case when $3 then coalesce($4, p.seen_on, $5) end, updated_at = now()
 		where p.id::text = $1 and p.couple_id = $2 and ($3 or $4::date is null or p.seen_on is null or p.seen_on = $4) returning `+playCols,
 		r.PathValue("id"), u.CoupleID, body.Seen, seenOn, today))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -266,7 +276,7 @@ func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, 
 	}
 	defer tx.Rollback(ctx)
 	var oldPhotoID *string
-	item, err := scanPlay(tx.QueryRow(ctx, `update play_items p set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5
+	item, err := scanPlay(tx.QueryRow(ctx, `update play_items p set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5, updated_at = now()
 		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
 		where p.id = old.id returning `+playCols+`, old.photo_id::text`,
 		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
@@ -289,7 +299,7 @@ func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, 
 // DELETE /api/plays/{id}/poster
 func (a *Service) HandleDeletePlayPoster(w http.ResponseWriter, r *http.Request) error {
 	var oldPhotoID *string
-	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null
+	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null, updated_at = now()
 		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
 		where p.id = old.id returning `+playCols+`, old.photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID), &oldPhotoID)
 	if err != nil {

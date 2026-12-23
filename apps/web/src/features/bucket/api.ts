@@ -37,6 +37,8 @@ export interface IBucketItem {
   /** 다 했다고 체크한 때와 사람. 아직이면 null */
   doneAt: string | null;
   doneBy: string | null;
+  /** 마지막으로 고친 때. 체크도 올린다. 예전 서버는 보내지 않는다 */
+  updatedAt?: string;
   /** 이은 먹도감 음식. 먹은 날은 먹도감이 따로 들고 있어서 체크와 같이 움직이지 않는다. 예전 서버는 보내지 않는다 */
   food?: IBucketFood | null;
   /** 가기에 붙인 위치. 예전 서버는 보내지 않는다 */
@@ -60,9 +62,10 @@ export const createBucket = (input: { title: string; categories: TBucketCategory
 
 /**
  * place를 안 보내면 붙여 둔 위치를 그대로 두고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다.
- * foodName은 먹도감 음식과 아직 잇지 않은 버킷리스트에만 듣는다. 그때 이 버킷리스트의 위치가 음식의 먹으러 갈 곳으로도 들어간다
+ * foodName은 먹도감 음식과 아직 잇지 않은 버킷리스트에만 듣는다. 그때 이 버킷리스트의 위치가 음식의 먹으러 갈 곳으로도 들어간다.
+ * baseUpdatedAt은 수정 창을 연 때의 updatedAt이다. 그사이 누가 고쳤으면 덮어쓰지 않고 409가 온다
  */
-export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace | null }) =>
+export const updateBucket = (id: string, input: { title: string; categories: TBucketCategory[]; foodName?: string; place?: IPlace | null; baseUpdatedAt?: string }) =>
   request<TBucketSaved>(`/api/bucket/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 /**
