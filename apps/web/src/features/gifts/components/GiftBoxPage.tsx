@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type IGift, type TGiftKind } from "@/features/gifts/api";
+import { kindCountsOf, receivedTotalOf } from "@/features/gifts/giftBox";
 import { type IMe } from "@/shared/api/types";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
@@ -51,12 +52,8 @@ export const GiftBoxPage = ({
   const received = receivedQuery.data?.gifts;
   const history = giftsData?.gifts ?? [];
   const partnerName = me.partner?.nickname ?? "상대";
-
-  const counts = new Map<TGiftKind, number>();
-  for (const gift of received ?? []) counts.set(gift.kind, (counts.get(gift.kind) ?? 0) + 1);
-  const countOf = (kind: TGiftKind) => counts.get(kind) ?? 0;
-  // 고른 종류의 마지막 하나를 쓰면 그 종류의 타일이 빠지니 고르기도 푼다.
-  if (picked && received && countOf(picked) === 0) setPicked(undefined);
+  // 고른 종류의 마지막 하나를 쓰면 보여 줄 것이 없으니 고르기도 푼다.
+  if (picked && received && !received.some(gift => gift.kind === picked)) setPicked(undefined);
   const shown = picked ? received?.filter(gift => gift.kind === picked) : received;
   const has = (gifts: IGift[] | undefined, id: string) => gifts?.some(gift => gift.id === id) ?? false;
   useFocusItem({
@@ -73,9 +70,11 @@ export const GiftBoxPage = ({
     elementId: giftElementId,
   });
   // 상점의 종류를 다 늘어놓으면 받은 선물 목록이 한참 아래로 밀려서, 아직 못 받은 종류는 접어 두고 펼치면 뒤에 붙인다.
-  const owned = catalog?.filter(item => countOf(item.kind) > 0) ?? [];
-  const missing = catalog?.filter(item => countOf(item.kind) === 0) ?? [];
-  const tiles = showsMissing ? [...owned, ...missing] : owned;
+  const kinds = catalog && receivedQuery.data ? kindCountsOf(catalog, receivedQuery.data) : [];
+  const collected = kinds.filter(kind => kind.received > 0);
+  const missing = kinds.filter(kind => kind.received === 0);
+  const tiles = showsMissing ? [...collected, ...missing] : collected;
+  const receivedTotal = receivedQuery.data ? receivedTotalOf(receivedQuery.data) : 0;
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
@@ -87,19 +86,25 @@ export const GiftBoxPage = ({
         <LoadState query={[receivedQuery, giftsQuery]} />
       ) : (
         <>
-          <p className="px-1 text-[0.9rem] text-muted">
-            {partnerName}님에게 받은 선물 <span className="font-bold text-ink tabular-nums">{received.length}</span>개
-          </p>
+          {receivedTotal > 0 && (
+            <p className="px-1 text-[0.9rem] break-keep text-muted">
+              {partnerName}님에게 받은 선물 <span className="font-bold text-ink tabular-nums">{receivedTotal}</span>개
+              {received.length > 0 && received.length < receivedTotal && (
+                <>
+                  , 남은 선물 <span className="font-bold text-ink tabular-nums">{received.length}</span>개
+                </>
+              )}
+            </p>
+          )}
           <ul className="mt-3 grid grid-cols-4 gap-2 empty:hidden">
-            {tiles.map(item => {
-              const count = countOf(item.kind);
+            {tiles.map(({ item, left, received: receivedCount }) => {
               const isPicked = picked === item.kind;
               return (
                 <li key={item.kind}>
                   <button
                     type="button"
                     aria-pressed={isPicked}
-                    disabled={count === 0}
+                    disabled={left === 0}
                     onClick={() => {
                       haptic("selection");
                       setPicked(isPicked ? undefined : item.kind);
@@ -110,9 +115,9 @@ export const GiftBoxPage = ({
                     )}
                   >
                     {/* 아직 못 받은 선물은 흐리게 두어 모으는 재미를 준다. */}
-                    <GiftArt kind={item.kind} small accent={colors.partner} className={cx("size-14", count === 0 && "opacity-25 grayscale")} />
-                    <span className={cx("mt-0.5 text-[0.8rem] font-bold whitespace-nowrap", count === 0 && "text-muted")}>{item.name}</span>
-                    <span className="text-[0.8rem] text-muted tabular-nums">{count > 0 ? `${count}개` : "아직"}</span>
+                    <GiftArt kind={item.kind} small accent={colors.partner} className={cx("size-14", receivedCount === 0 && "opacity-25 grayscale")} />
+                    <span className={cx("mt-0.5 text-[0.8rem] font-bold whitespace-nowrap", receivedCount === 0 && "text-muted")}>{item.name}</span>
+                    <span className="text-[0.8rem] whitespace-nowrap text-muted tabular-nums">{left > 0 ? `${left}개` : receivedCount > 0 ? "다 썼어요" : "아직"}</span>
                   </button>
                 </li>
               );
@@ -146,7 +151,9 @@ export const GiftBoxPage = ({
               </ul>
             ) : (
               <div className="mt-3 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-6 text-center">
-                <p className="text-[0.9rem] break-keep text-muted">아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?</p>
+                <p className="text-[0.9rem] text-balance break-keep text-muted">
+                  {receivedTotal > 0 ? "받은 선물을 모두 썼어요. 주고받은 기록에는 그대로 남아 있어요." : "아직 받은 선물이 없어요. 먼저 선물해 보면 어떨까요?"}
+                </p>
                 <Button variant="primary" onClick={() => navigate("/gifts/shop", { replace: true })}>
                   선물하러 가기
                 </Button>

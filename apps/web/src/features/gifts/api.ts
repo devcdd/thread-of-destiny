@@ -129,8 +129,14 @@ export const buyPasses = (count: number) =>
     body: JSON.stringify({ count }),
   });
 
-/** 지금 상대에게 받은 선물 가운데 실타래로 바꾸지 않은 것 모두. 최근 것이 앞에 온다 */
-export const getReceivedGifts = () => request<{ gifts: IGift[] }>("/api/gifts/received");
+export interface IReceivedGifts {
+  /** 지금 상대에게 받은 선물 가운데 쓰지 않은 것 모두. 최근 것이 앞에 온다 */
+  gifts: IGift[];
+  /** 쓴 것까지 센 종류별 받은 수. 예전 서버는 보내지 않는다 */
+  receivedCounts?: Partial<Record<TGiftKind, number>>;
+}
+
+export const getReceivedGifts = () => request<IReceivedGifts>("/api/gifts/received");
 
 /** 관리자가 준 실타래 한 번. 받은 사람에게 팝업으로 알린다 */
 export interface IPointGrant {

@@ -503,6 +503,7 @@ func giftPath(id string) string {
 const receivedGiftsMax = 500
 
 // GET /api/gifts/received — 지금 상대에게 받은 선물 가운데 쓰지 않은 것을 모두(최근 것부터). 선물함이 종류별로 모아 보여 준다.
+// receivedCounts는 쓴 것까지 센 종류별 수라서, 다 쓴 종류도 받은 적이 있다고 보여 줄 수 있다.
 func (a *Service) HandleReceivedGifts(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -519,7 +520,22 @@ func (a *Service) HandleReceivedGifts(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"gifts": gifts})
+	rows, err = a.DB.Query(ctx, `select kind, count(*)::int from gifts where to_user_id = $1 and from_user_id = $2 group by kind`, u.ID, partner)
+	if err != nil {
+		return err
+	}
+	var (
+		kind   string
+		count  int
+		counts = map[string]int{}
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&kind, &count}, func() error {
+		counts[kind] = count
+		return nil
+	}); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"gifts": gifts, "receivedCounts": counts})
 }
 
 // GiftsBetween은 두 사람이 from과 to 사이(한국 날짜, 둘 다 포함)에 주고받은 선물이다. 캘린더가 날짜 칸에 그림을 넣는다.
