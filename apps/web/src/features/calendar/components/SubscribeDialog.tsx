@@ -102,7 +102,8 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
   return (
     <Modal label="캘린더 구독" title="캘린더 구독" onClose={onClose}>
       <p className="text-[0.9rem] break-keep text-muted">
-        구독해 두면 휴대폰 캘린더가 우리 일정과 기념일을 몇 시간마다 알아서 받아 가요. 주소를 아는 사람은 누구나 볼 수 있으니 둘만 간직해 주세요.
+        구독해 두면 휴대폰 캘린더가 우리 일정과 기념일을 몇 시간마다 알아서 받아 가요. 둘 다 보려면 각자 휴대폰에서 한 번씩 구독해 주세요. 주소를 아는 사람은 누구나 볼
+        수 있으니 둘만 간직해 주세요.
       </p>
       {/* 주소를 받지 못했을 때 만들기 버튼을 보이면, 누르는 순간 쓰던 주소가 막혀 두 사람의 구독이 말없이 멈춘다. */}
       {!feed.data ? (
@@ -166,7 +167,8 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
           {confirming ? (
             <div className="flex flex-wrap items-center justify-end gap-1 border-t border-dashed border-line pt-3">
               <span className="mr-auto text-[0.85rem] break-keep">
-                {confirming === "renew" ? "지금 주소로 구독한 캘린더는 더 받아 가지 못해요." : "상대가 구독한 캘린더도 더 받아 가지 못해요."}
+                {partnerName ? `${partnerName}님` : "상대"} 휴대폰의 구독도 함께 멈춰요.
+                {confirming === "renew" && " 둘 다 새 주소로 다시 구독해야 해요."}
               </span>
               <Button variant="ghost" onClick={() => setConfirming(undefined)}>
                 취소
@@ -177,7 +179,7 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
                 </Button>
               ) : (
                 <Button variant="primary" disabled={isBusy} onClick={() => run(remove, "구독 주소를 없앴어요")}>
-                  구독 끄기
+                  없애기
                 </Button>
               )}
             </div>
@@ -187,7 +189,7 @@ export const SubscribeDialog = ({ partnerName, onClose }: { partnerName?: string
                 주소 새로 만들기
               </Button>
               <Button variant="ghost" disabled={isBusy} onClick={() => setConfirming("delete")}>
-                구독 끄기
+                구독 주소 없애기
               </Button>
             </div>
           )}

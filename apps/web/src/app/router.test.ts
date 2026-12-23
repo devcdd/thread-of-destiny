@@ -285,6 +285,7 @@ describe("parseRoute", () => {
     expect(parseRoute(`/calendar?day=2026-12-24&schedule=${id}`)).toEqual({ name: "calendar", day: "2026-12-24", schedule: id });
     expect(parseRoute(`/calendar?schedule=${id}`)).toEqual({ name: "calendar" });
     expect(parseRoute("/calendar?day=2026-12-24&schedule=nope")).toEqual({ name: "calendar", day: "2026-12-24" });
+    expect(parseRoute("/calendar?subscribe=1")).toEqual({ name: "calendar", subscribe: true });
   });
 
   it("끄적끄적은 쿼리스트링으로 오늘의 질문 답 창을 연다", () => {

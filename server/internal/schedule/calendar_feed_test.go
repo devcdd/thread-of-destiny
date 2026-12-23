@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -92,5 +93,36 @@ func TestSplitCalendarFeeds(t *testing.T) {
 	feedRequest(t, a, me, http.MethodPost, a.HandleRenewFeed)
 	if code, _ := fetchFeed(a, mine.Feeds.Together); code != http.StatusNotFound {
 		t.Fatalf("주소를 새로 만들면 나눈 주소도 막혀야 한다: %d", code)
+	}
+}
+
+func TestCalendarFeedChangeIsNotified(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	feedNotes := func(u core.User) []string {
+		t.Helper()
+		var got []string
+		for _, note := range scheduleNotes(t, a, u) {
+			title, _, _ := strings.Cut(note, ": ")
+			got = append(got, title)
+		}
+		return got
+	}
+
+	feedRequest(t, a, me, http.MethodDelete, a.HandleDeleteFeed)
+	feedRequest(t, a, me, http.MethodPost, a.HandleRenewFeed)
+	if got := feedNotes(partner); len(got) != 0 {
+		t.Fatalf("막힌 주소가 없으면 알리지 않는다: %v", got)
+	}
+	feedRequest(t, a, me, http.MethodPost, a.HandleRenewFeed)
+	if got := feedNotes(partner); !slices.Equal(got, []string{"테스트님이 캘린더 구독 주소를 바꿨어요"}) {
+		t.Fatalf("쓰던 주소가 막히면 알려야 한다: %v", got)
+	}
+	feedRequest(t, a, partner, http.MethodDelete, a.HandleDeleteFeed)
+	if got := feedNotes(me); !slices.Equal(got, []string{"테스트님이 캘린더 구독 주소를 없앴어요"}) {
+		t.Fatalf("주소를 없애도 알려야 한다: %v", got)
+	}
+	if feeds := feedRequest(t, a, me, http.MethodGet, a.HandleGetFeed); feeds.URL != nil {
+		t.Fatalf("없앤 주소가 남았다: %+v", feeds)
 	}
 }

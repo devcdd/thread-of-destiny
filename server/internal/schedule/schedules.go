@@ -546,10 +546,31 @@ func (a *Service) HandleGetFeed(w http.ResponseWriter, r *http.Request) error {
 	return a.writeFeeds(w, r, token)
 }
 
+// setFeedToken은 구독 주소의 토큰을 바꾸고 nil이면 없앤다. 쓰던 주소가 막혔으면 상대에게도 알린다.
+// 주소는 커플에 하나뿐이라 상대 휴대폰의 구독도 같이 멈추는데, 캘린더 앱은 멈췄다고 알려 주지 않는다.
+func (a *Service) setFeedToken(r *http.Request, token *string) error {
+	u := core.CurrentUser(r)
+	var hadFeed bool
+	if err := a.DB.QueryRow(r.Context(), `with old as (select id, calendar_token from couples where id = $1 for update)
+		update couples c set calendar_token = $2 from old where c.id = old.id returning old.calendar_token is not null`, u.CoupleID, token).Scan(&hadFeed); err != nil {
+		return err
+	}
+	if !hadFeed {
+		return nil
+	}
+	note := core.PushNote{Kind: core.PushSchedule, Title: u.Nickname + "님이 캘린더 구독 주소를 바꿨어요", Body: "구독해 둔 캘린더가 있으면 새 주소로 다시 구독해 주세요",
+		Path: "/calendar?subscribe=1", Thread: "calendar"}
+	if token == nil {
+		note.Title, note.Body = u.Nickname+"님이 캘린더 구독 주소를 없앴어요", "구독해 둔 캘린더에는 우리 일정이 더 들어오지 않아요"
+	}
+	a.NotifyPartner(u, note)
+	return nil
+}
+
 // POST /api/schedules/feed — 구독 주소를 새로 만든다. 있던 주소는 나눈 주소까지 모두 더 이상 열리지 않는다.
 func (a *Service) HandleRenewFeed(w http.ResponseWriter, r *http.Request) error {
 	token := core.RandomToken(24)
-	if _, err := a.DB.Exec(r.Context(), `update couples set calendar_token = $2 where id = $1`, core.CurrentUser(r).CoupleID, token); err != nil {
+	if err := a.setFeedToken(r, &token); err != nil {
 		return err
 	}
 	return a.writeFeeds(w, r, &token)
@@ -557,7 +578,7 @@ func (a *Service) HandleRenewFeed(w http.ResponseWriter, r *http.Request) error 
 
 // DELETE /api/schedules/feed — 구독 주소를 없앤다. 이미 구독한 캘린더는 더 받아 가지 못한다.
 func (a *Service) HandleDeleteFeed(w http.ResponseWriter, r *http.Request) error {
-	if _, err := a.DB.Exec(r.Context(), `update couples set calendar_token = null where id = $1`, core.CurrentUser(r).CoupleID); err != nil {
+	if err := a.setFeedToken(r, nil); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, calendarFeeds{})

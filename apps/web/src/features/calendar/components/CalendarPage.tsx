@@ -11,7 +11,7 @@ import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useFindSchedule, useSchedules } from "@/features/calendar/queries";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
-import { navigate } from "@/app/router";
+import { dropQueryParam, navigate } from "@/app/router";
 import { useCalendarMarks } from "@/shared/lib/settings";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
@@ -67,6 +67,8 @@ interface ICalendarPageProps {
   initialDay?: string;
   /** 주소의 ?schedule=. 일정 알림으로 들어오면 initialDay의 일정 목록에서 그 일정까지 내려가 잠깐 강조한다 */
   focusScheduleId?: string;
+  /** 주소의 ?subscribe=1. 구독 주소가 바뀌었다는 알림으로 들어오면 구독 창을 바로 연다 */
+  initialSubscribe?: boolean;
   colors: { mine: string; partner: string };
 }
 
@@ -74,7 +76,7 @@ interface ICalendarPageProps {
 // 이 폭에서는 팝업이 화면을 거의 다 덮어서 새 일정을 화면으로 연다. Tailwind의 sm 미만이다.
 const PHONE_WIDTH = "(max-width: 639px)";
 
-export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalendarPageProps) => {
+export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe = false, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
   const [month, setMonth] = useState(() => monthOf(selected));
@@ -89,6 +91,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, colors }: ICalen
   useEffect(() => rememberViewedDay(selected), [selected]);
   useEffect(() => onCalendarFocus(moveTo), []);
   const [dialog, setDialog] = useState<TDialog>();
+  useEffect(() => {
+    if (!initialSubscribe) return;
+    setDialog({ kind: "subscribe" });
+    dropQueryParam("subscribe");
+  }, [initialSubscribe]);
   const queryClient = useQueryClient();
   const isPhone = window.matchMedia(PHONE_WIDTH).matches;
   const [pagePath, setPagePath] = useState<string>();
