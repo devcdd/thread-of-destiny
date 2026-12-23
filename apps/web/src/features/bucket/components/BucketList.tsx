@@ -101,6 +101,9 @@ export const BucketList = ({
     query: bucketQuery,
     stateOf: id => (!items ? "loading" : !items.some(item => item.id === id) ? "missing" : shown?.some(item => item.id === id) ? "shown" : "hidden"),
     reveal: () => chooseFilter("all"),
+    onMissing: () => {
+      if (!bucketQuery.isError) toast("지워진 버킷리스트예요");
+    },
     elementId: bucketElementId,
   });
   const open = shown?.filter(item => !item.doneAt) ?? [];

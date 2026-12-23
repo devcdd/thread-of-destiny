@@ -136,6 +136,9 @@ export const FoodDex = ({
       clearFilters();
       setQuery("");
     },
+    onMissing: () => {
+      if (!foodsQuery.isError) toast("지워진 음식이에요");
+    },
     elementId: foodElementId,
   });
   // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.

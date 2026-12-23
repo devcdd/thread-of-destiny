@@ -154,6 +154,9 @@ export const PlayDex = ({
       clearFilters();
       setQuery("");
     },
+    onMissing: () => {
+      if (!playsQuery.isError) toast("지워진 기록이에요");
+    },
     elementId: playElementId,
   });
 
