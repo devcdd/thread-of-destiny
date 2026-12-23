@@ -42,6 +42,7 @@ func TestScheduleOwner(t *testing.T) {
 		t.Fatalf("함께하는 일정을 상대의 일정으로 바꿀 수 있어야 한다: %+v", s)
 	}
 	a.sendScheduleEdit(a.edits.Take(s.ID))
+	a.Notifying.Wait()
 	if _, s = scheduleRequest(t, a, me, http.MethodPut, s.ID, body("치과", me.ID, "")); !isOwnedBy(s, me.ID, nil) {
 		t.Fatalf("등록한 사람의 일정으로 돌리면 등록한 사람을 따로 남기지 않아야 한다: %+v", s)
 	}

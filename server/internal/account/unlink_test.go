@@ -115,6 +115,7 @@ func TestAgreeUnlink(t *testing.T) {
 	}
 
 	wantStatus(t, "신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
+	a.Notifying.Wait()
 	// 다른 커플은 자기 커플에 신청한 것이 없어서 동의하거나 취소할 것이 없다.
 	wantStatus(t, "다른 커플의 동의", call(a.HandleAgreeUnlink, other, http.MethodPost, ""), http.StatusConflict)
 	wantStatus(t, "다른 커플의 취소", call(a.HandleCancelUnlink, otherPartner, http.MethodDelete, ""), http.StatusNoContent)
