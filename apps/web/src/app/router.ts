@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TStatsWho } from "@/features/stats/api";
+import { pageScrollY, scrollPageTo } from "@/shared/lib/bodyLock";
 import { hasNewVersion } from "./appVersion";
 import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 
@@ -243,8 +244,9 @@ const go = (path: string, { replace, remembersScroll }: { replace: boolean; reme
   if (path === currentPath) return;
   if (guarded(() => go(path, { replace, remembersScroll }))) return;
   const previousPathname = location.pathname;
-  leavingScrollY = window.scrollY;
-  if (remembersScroll && isTabRoot(parseRoute(currentPath))) tabRootScrolls.set(currentPath, window.scrollY);
+  // 창을 닫자마자 옮기면 창이 붙잡은 body가 아직 풀리지 않아서 window.scrollY가 0이다.
+  leavingScrollY = pageScrollY();
+  if (remembersScroll && isTabRoot(parseRoute(currentPath))) tabRootScrolls.set(currentPath, leavingScrollY);
   const depth = historyDepth();
   // 지도를 보다가 누른 지도 알림은 같은 지도에서 자리만 옮긴다. 기록을 쌓으면 나가기를 두 번 눌러야 지도를 떠난다.
   const staysOnMap = previousPathname === MAP_PATH && path.split("?")[0] === MAP_PATH;
@@ -254,7 +256,7 @@ const go = (path: string, { replace, remembersScroll }: { replace: boolean; reme
   // 주소로 새 문서를 열면 depth가 0이 되어 밀어서 뒤로 가기가 꺼지고, 머리의 뒤로 가기가 윗 단계를 새로 쌓는다.
   if (hasNewVersion()) return location.reload();
   // 다른 화면으로 옮기면 맨 위에서 시작한다. 같은 화면에서 ?day=만 바꿀 때는 보던 자리에 둔다.
-  if (location.pathname !== previousPathname) window.scrollTo(0, 0);
+  if (location.pathname !== previousPathname) scrollPageTo(0);
   listeners.forEach(listener => listener());
 };
 

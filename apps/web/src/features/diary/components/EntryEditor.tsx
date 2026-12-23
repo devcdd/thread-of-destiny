@@ -70,7 +70,7 @@ export const EntryEditor = ({
   onSaveDraft?: (text: IRichText) => Promise<IEntryDraft>;
   onDiscardDraft?: () => Promise<void>;
 }) => {
-  useScrollLock();
+  const overlay = useScrollLock();
   const [encoded, setEncoded, clearLocal] = useDraft(
     draftKey,
     encodeRich(savedDraft ? richOf(savedDraft) : initial),
@@ -202,7 +202,7 @@ export const EntryEditor = ({
   const isKeyboardOpen = useKeyboardOpen();
   const hasDialog = dialog !== undefined;
   // 안쪽 확인 창이 열려 있으면 그 창이 Esc를 받는다.
-  useEscapeKey(close, !hasDialog);
+  useEscapeKey(close, !hasDialog, overlay);
 
   const label = isEdit ? "글 수정하기" : "글쓰기";
   return (

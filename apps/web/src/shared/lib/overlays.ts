@@ -3,7 +3,7 @@ export type TOverlayKind = "modal" | "photo";
 
 export interface IOverlay {
   kind: TOverlayKind;
-  /** 열린 차례. Esc를 걸어 둔 곳과 앞뒤를 견줄 수 있게 같은 줄에서 번호를 받는다 */
+  /** 열린 차례. Esc를 걸어 둔 곳과 앞뒤를 견줄 수 있게 같은 줄에서 번호를 받는다. 한 번도 열지 않았으면 0이다 */
   order: number;
 }
 
@@ -21,9 +21,11 @@ export const subscribeOverlays = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** 숨은 화면이 다시 보여서 도로 여는 팝업은 처음 받은 번호를 지킨다. 겹친 팝업은 안쪽 것부터 다시 열려서 번호를 새로 주면 앞뒤가 뒤집힌다 */
 export const openOverlay = (overlay: IOverlay) => {
-  overlay.order = nextOrder();
+  if (overlay.order === 0) overlay.order = nextOrder();
   openOverlays.push(overlay);
+  openOverlays.sort((a, b) => a.order - b.order);
   listeners.forEach(listener => listener());
 };
 

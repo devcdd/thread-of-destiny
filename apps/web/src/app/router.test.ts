@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dropQueryParam, goBackOr, goUpTo, historyDepth, isSameOriginPath, isTabRoot, navigate, openTab, parseRoute, rememberedTabScroll, setLeaveGuard } from "./router";
+import { lockBody } from "@/shared/lib/bodyLock";
+import {
+  dropQueryParam,
+  goBackOr,
+  goUpTo,
+  historyDepth,
+  isSameOriginPath,
+  isTabRoot,
+  lastLeavingScrollY,
+  navigate,
+  openTab,
+  parseRoute,
+  rememberedTabScroll,
+  setLeaveGuard,
+} from "./router";
 import { setStackHandle } from "./screenStack";
 
 const version = vi.hoisted(() => ({ hasNew: false }));
@@ -84,6 +98,17 @@ describe("navigate", () => {
     navigate("/settings");
     expect(history.current()).toBe("/settings");
     expect(history.reload).not.toHaveBeenCalled();
+  });
+
+  it("창을 닫자마자 옮겨서 창 스크롤이 0으로 읽혀도 창을 열기 전 스크롤을 적는다", () => {
+    const history = fakeHistory(["/gifts", "/gifts/foods"]);
+    vi.stubGlobal("document", { body: { style: {} } });
+    history.window.scrollY = 3938;
+    const unlock = lockBody();
+    history.window.scrollY = 0;
+    navigate("/settings/map?food=0f8fad5b-d9cb-469f-a165-70867728950e");
+    expect(lastLeavingScrollY()).toBe(3938);
+    unlock();
   });
 });
 

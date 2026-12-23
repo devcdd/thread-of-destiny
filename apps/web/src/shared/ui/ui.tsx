@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import type { IUser } from "@/shared/api/types";
 import { inkOf } from "@/shared/lib/colors";
-import { isTextField, rememberViewportHeight } from "@/shared/lib/keyboard";
+import { isTextField } from "@/shared/lib/keyboard";
 import { useIsScreenActive } from "@/app/screenStack";
-import { lockTouchScroll } from "@/shared/lib/touchScrollLock";
+import { lockBody } from "@/shared/lib/bodyLock";
 import { closeOverlay, isOverlayOpen, openOverlay, subscribeOverlays, topOverlay, type IOverlay, type TOverlayKind } from "@/shared/lib/overlays";
 import { useBackButton, useEscapeKey } from "@/shared/hooks/useEscapeKey";
 
@@ -153,32 +153,6 @@ export const Segmented = <T extends string>({
 
 export { isOverlayOpen, type TOverlayKind } from "@/shared/lib/overlays";
 
-let bodyLocks = 0;
-let savedScrollY = 0;
-let unlockTouchScroll = () => {};
-
-/**
- * body를 fixed로 붙잡아 창이 스크롤되지 않게 하고, 푸는 함수를 돌려준다. 여러 곳이 잡아도 마지막 것이 풀 때 푼다.
- * iOS Safari는 overflow: hidden만으로는 뒤 화면이 끌려 와서 fixed로 고정하고 풀 때 위치를 되돌린다.
- */
-const lockBody = () => {
-  const { body } = document;
-  if (bodyLocks === 0) {
-    savedScrollY = window.scrollY;
-    rememberViewportHeight();
-    Object.assign(body.style, { position: "fixed", top: `-${savedScrollY}px`, left: "0", right: "0", overflow: "hidden" });
-    unlockTouchScroll = lockTouchScroll();
-  }
-  bodyLocks += 1;
-  return () => {
-    bodyLocks -= 1;
-    if (bodyLocks > 0) return;
-    Object.assign(body.style, { position: "", top: "", left: "", right: "", overflow: "" });
-    unlockTouchScroll();
-    window.scrollTo(0, savedScrollY);
-  };
-};
-
 /**
  * 창 대신 안쪽 칸만 스크롤하는 화면이 쓴다. 키보드가 올라오면 iOS가 창 스크롤을 밀어 올려 머리까지 화면 밖으로 나가서, 팝업처럼 화면을 붙잡는다.
  * 쌓아 두고 숨긴 화면은 잡지 않는다. 화면이 바뀌기 전에 풀어야 앞 화면의 스크롤을 되돌릴 수 있어서 layout effect에서 잡는다
@@ -187,20 +161,24 @@ export const usePinnedScreen = () => {
   const isActive = useIsScreenActive();
   useLayoutEffect(() => (isActive ? lockBody() : undefined), [isActive]);
 };
+
 /**
  * 팝업이 열린 동안 뒤 화면이 스크롤되지 않게 body를 붙잡고, 열린 팝업 목록에 올린다. 돌려준 팝업은 useEscapeKey의 owner로 넘긴다.
  * 팝업을 그리기 전에 알려야 앱 탭바가 팝업보다 한 박자 늦게 바뀌지 않아서 layout effect에서 잠근다.
+ * 팝업을 연 채 다른 화면으로 가면 그 화면이 숨은 동안 풀어 두고, 돌아오면 다시 잠근다
  */
 export const useScrollLock = (kind: TOverlayKind = "modal") => {
+  const isActive = useIsScreenActive();
   const [overlay] = useState<IOverlay>(() => ({ kind, order: 0 }));
   useLayoutEffect(() => {
+    if (!isActive) return;
     const unlock = lockBody();
     openOverlay(overlay);
     return () => {
       unlock();
       closeOverlay(overlay);
     };
-  }, [overlay]);
+  }, [overlay, isActive]);
   return overlay;
 };
 

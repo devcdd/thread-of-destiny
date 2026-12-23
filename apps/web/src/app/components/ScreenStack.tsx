@@ -16,6 +16,7 @@ import {
   type IScreenEntry,
   type ISwipeSample,
 } from "@/app/screenStack";
+import { scrollPageTo } from "@/shared/lib/bodyLock";
 import { callNative } from "@/shared/lib/shell";
 import { isOverlayOpen } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -141,7 +142,7 @@ export const ScreenStack = ({
     slideRef.current = undefined;
     nodes.current.forEach(release);
     setScreenHeld(false);
-    if (scrollY !== undefined) window.scrollTo(0, scrollY);
+    if (scrollY !== undefined) scrollPageTo(scrollY);
   };
 
   const hold = (kind: ISlide["kind"], scrollY: number) => {
@@ -231,7 +232,8 @@ export const ScreenStack = ({
     if (previousId === undefined) return;
     // 숨겨 뒀던 화면은 떠날 때의 스크롤에서 시작한다. 새로 만든 화면은 맨 위에서 시작하고, 탭 첫 화면만 그 탭을 떠날 때의 스크롤을 받아 온다.
     const isNew = !drawnIds.has(active.id);
-    window.scrollTo(0, active.scrollY);
+    // 창을 연 채 떠났던 화면은 이보다 먼저 body를 다시 붙잡아서, 창을 닫을 때 돌아갈 자리까지 되돌려야 한다.
+    scrollPageTo(active.scrollY);
     if (wentUp && isNew && slidesUpRef.current && !isOverlayOpen() && !prefersReducedMotion()) {
       const node = nodes.current.get(active.id);
       if (node) slideUp(node, active.scrollY);
