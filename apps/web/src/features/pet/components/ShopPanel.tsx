@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { Button } from "@/shared/ui/ui";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Chip, ChipRow } from "./ChipRow";
@@ -10,6 +11,7 @@ import { CheckoutModal } from "./shop/CheckoutModal";
 import { ItemTile } from "./shop/ItemTile";
 import { PickBar } from "./shop/PickBar";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
+import { TileSections } from "./shop/TileSections";
 import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
 import { useNewShopItems } from "@/features/pet/useNewShopItems";
 import { HOME_TABS, wornItemsOf } from "@/features/pet/wardrobe";
@@ -29,6 +31,12 @@ const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = 
 
 /** 이름 변경권과 성별 교환권이 있는 분류 */
 const EXTRAS_LABEL = "기타";
+
+/** 값이 같으면 먼저 받은 객체를 돌려준다 */
+const useStable = <T,>(value: T): T => {
+  const key = JSON.stringify(value);
+  return useMemo(() => value, [key]);
+};
 
 /** 상점을 열 때 바로 펼칠 분류와 자리 */
 export interface IShopStart {
@@ -81,6 +89,12 @@ export const ShopPanel = ({
   onBuy: (gift: boolean) => Promise<boolean>;
 }) => {
   const rootRef = useRef<HTMLElement>(null);
+  // PetGame이 1초마다 다시 그려지면서 같은 값도 새 객체로 넘긴다. 상품 칸까지 매번 다시 그려지지 않게 바뀐 것만 새로 넘긴다.
+  const thumbSpec = useStable(spec);
+  // 상품 그림에는 놓여 있는 가구가 안 나와서, 가구를 놓을 때 칸이 다시 그려지지 않게 뺀다.
+  const thumbHome = useStable({ ...home, furniture: [] });
+  const toggleRef = useLatestRef(onToggle);
+  const toggle = useCallback((id: string) => toggleRef.current(id), []);
   const [tabLabel, setTabLabel] = useState((SHOP_TABS.find(({ label }) => label === start?.label) ?? SHOP_TABS[0]!).label);
   const [zoneChoice, setZoneChoice] = useState(start?.zone);
   const [isUnownedOnly, setIsUnownedOnly] = useState(false);
@@ -150,37 +164,27 @@ export const ShopPanel = ({
           {isUnownedOnly && <Button onClick={() => setIsUnownedOnly(false)}>가진 것도 보기</Button>}
         </div>
       )}
-      {sections.map(section => (
-        <section key={section.zone ?? "all"} aria-label={section.zone && ZONE_LABELS[section.zone]} className="mt-3">
-          {section.zone && !zone && (
-            <h3 className="mb-1.5 flex items-baseline gap-2 px-0.5 text-[0.85rem] font-bold">
-              {ZONE_LABELS[section.zone]}
-              {section === sections[0] && <span className="text-[0.75rem] font-normal text-muted">같은 자리에는 하나만 놓여요</span>}
-            </h3>
-          )}
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {section.items.map(item => (
-              <ItemTile
-                key={item.id}
-                item={item}
-                spec={spec}
-                home={home}
-                isOwned={owned.has(item.id)}
-                isInUse={inUse.has(item.id)}
-                isNew={newIds.has(item.id)}
-                isPicked={picks.includes(item.id)}
-                onToggle={onToggle}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <TileSections key={`${tabLabel} ${zone ?? ""} ${isUnownedOnly}`} sections={sections} hasTitles={!zone}>
+        {item => (
+          <ItemTile
+            key={item.id}
+            item={item}
+            spec={thumbSpec}
+            home={thumbHome}
+            isOwned={owned.has(item.id)}
+            isInUse={inUse.has(item.id)}
+            isNew={newIds.has(item.id)}
+            isPicked={picks.includes(item.id)}
+            onToggle={toggle}
+          />
+        )}
+      </TileSections>
 
       {summary.items.length > 0 && (
         <PickBar
           summary={summary}
-          spec={spec}
-          home={home}
+          spec={thumbSpec}
+          home={thumbHome}
           isBusy={isBusy}
           onUse={() => (summary.toBuy.length > 0 ? setConfirming("buy") : void onBuy(false))}
           onGift={() => setConfirming("gift")}

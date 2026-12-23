@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseTab, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, unseenIdsOf, type IShopItem } from "./shop";
+import { browseTab, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -42,6 +42,13 @@ describe("상점 분류", () => {
     const furniture = browse("가구", { zone: "sill" });
     expect(furniture.zone).toBeUndefined();
     expect(furniture.sections).toHaveLength(2);
+  });
+
+  it("앞에서부터 정한 개수만 남기고 뒤에 남는 자리는 뺀다", () => {
+    const { sections } = browse("가구");
+    expect(takeItems(sections, 1).map(section => section.items.map(item => item.id))).toEqual([["home:beanbag"]]);
+    expect(takeItems(sections, 2).map(section => section.items.map(item => item.id))).toEqual([["home:beanbag"], ["home:sofa"]]);
+    expect(takeItems(sections, 9)).toEqual(sections);
   });
 
   it("안 가진 것만 보면 다 모은 자리는 목록에서 빠지고 자리 고르기에는 남는다", () => {

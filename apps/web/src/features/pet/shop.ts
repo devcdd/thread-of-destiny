@@ -40,6 +40,18 @@ export const browseTab = (shop: IShopItem[], tab: IShopTab, owned: ReadonlySet<s
   return { zones, zone, sections: sections.filter(section => section.items.length > 0) };
 };
 
+/** 앞에서부터 상품 count개까지만 남긴다 */
+export const takeItems = (sections: IShopSection[], count: number): IShopSection[] => {
+  const taken: IShopSection[] = [];
+  let left = count;
+  for (const section of sections) {
+    if (left <= 0) break;
+    taken.push({ ...section, items: section.items.slice(0, left) });
+    left -= section.items.length;
+  }
+  return taken;
+};
+
 /** 옷은 입히고 방 물건은 놓는다. 둘이 섞이면 꾸미기로 묶어 부른다 */
 const useLabelOf = (items: IShopItem[]) => {
   const homeCount = items.filter(({ id }) => isHomeSlot(splitItem(id).slot)).length;

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { IShopItem } from "@/features/pet/shop";
@@ -7,7 +8,7 @@ import { ItemThumb } from "./ItemThumb";
 import { YarnCount } from "./YarnCount";
 
 /** 상점의 상품 한 칸. 가진 것도 눌러서 담을 수 있다. 담으면 위쪽 방에서 입어 보거나 놓아 본다 */
-export const ItemTile = ({
+export const ItemTile = memo(({
   item: { id, price },
   spec,
   home,
@@ -55,4 +56,4 @@ export const ItemTile = ({
       )}
     </button>
   </li>
-);
+));

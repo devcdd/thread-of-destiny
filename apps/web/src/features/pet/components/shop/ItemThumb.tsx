@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import { Character } from "@/features/pet/components/Character";
 import { Scenery } from "@/features/pet/components/Scenery";
 import { applyHomeItem, type IHome } from "@/features/pet/home";
@@ -25,18 +25,23 @@ const HOME_ZOOMS: Record<string, CSSProperties> = {
 };
 
 /** 상품 하나의 그림. 옷은 spec에 입힌 모습, 가구는 놓이는 자리, 벽지와 바닥은 home에 바꿔 본 모습이다. 크기는 className의 폭으로 정한다 */
-export const ItemThumb = ({ id, spec, home, className }: { id: string; spec: ICharacterSpec; home: IHome; className?: string }) => {
+export const ItemThumb = memo(({ id, spec, home, className }: { id: string; spec: ICharacterSpec; home: IHome; className?: string }) => {
   const { slot, part } = splitItem(id);
   return (
     // 캐릭터 선이 짙은 색이라 어두운 화면에서도 묻히지 않게 바탕을 늘 밝게 둔다.
     <span aria-hidden className={cx("pointer-events-none block aspect-[12/11] shrink-0 overflow-hidden rounded-xl bg-[#fdf3e6] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full", className)}>
       {isHomeSlot(slot) ? (
         <span className="block" style={HOME_ZOOMS[slot]}>
-          {slot === "home" ? <Scenery home={{ ...home, furniture: [part] }} focus={part} /> : <Scenery home={{ ...applyHomeItem(home, slot, part), furniture: [] }} />}
+          {slot === "home" ? (
+            // 벽지 무늬는 도형이 칸마다 수백 개라서, 수십 칸을 한꺼번에 그리는 가구에서는 뺀다.
+            <Scenery home={{ ...home, pattern: "none", furniture: [part] }} focus={part} />
+          ) : (
+            <Scenery home={{ ...applyHomeItem(home, slot, part), furniture: [] }} />
+          )}
         </span>
       ) : (
         <Character spec={applyItem(spec, id)} label={itemLabelOf(id)} plain crop={WEAR_CROPS[slot]} />
       )}
     </span>
   );
-};
+});
