@@ -34,7 +34,7 @@ import {
 import { EntryPhotos } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
-import { Avatar, Button, cx, Modal, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, cx, Modal, PokeIcon, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
 import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
@@ -67,6 +67,8 @@ interface IEntryColumnProps {
   answerCount?: number;
   /** 그날의 답 창을 연다 */
   onOpenAnswers?: () => void;
+  /** 콕 찌르기 창을 연다. 오늘 상대 칸에만 준다 */
+  onPoke?: () => void;
 }
 
 const TEXTAREA =
@@ -408,6 +410,7 @@ export const EntryColumn = ({
   onEditorOpened,
   answerCount = 0,
   onOpenAnswers,
+  onPoke,
 }: IEntryColumnProps) => {
   const [editor, setEditor] = useState<"new" | "edit">();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -665,7 +668,15 @@ export const EntryColumn = ({
     );
   } else {
     content = (
-      <p className="py-6 text-center text-[0.9rem] break-keep text-muted">{isToday ? "아직 오늘 이야기를 안 남겼어요" : isFreeToWrite(day, today) ? "아직 이 날 이야기를 안 남겼어요" : "이 날은 비어 있어요"}</p>
+      <div className="flex flex-col items-center gap-3 py-6 text-center text-[0.9rem] break-keep text-muted">
+        <p>{isToday ? "아직 오늘 이야기를 안 남겼어요" : isFreeToWrite(day, today) ? "아직 이 날 이야기를 안 남겼어요" : "이 날은 비어 있어요"}</p>
+        {onPoke && (
+          <Button className="text-ink" onClick={onPoke}>
+            <PokeIcon />
+            콕 찌르기
+          </Button>
+        )}
+      </div>
     );
   }
 

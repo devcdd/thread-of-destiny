@@ -30,6 +30,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { ThreadMark } from "./ThreadMark";
 import { isUnsentVoiceShown } from "./VoiceComment";
 import { MapIcon } from "@/features/map/components/TravelIcons";
+import { PokeDialog } from "@/features/poke/components/PokeDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -138,6 +139,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
     setSide("mine");
     setWantsWrite(true);
   };
+  const [isPokeOpen, setIsPokeOpen] = useState(false);
   // 답 창은 연 날짜에 묶어 둔다. 다른 날짜로 옮기면 그 날의 창이 따라 열리지 않는다.
   const [answersDay, setAnswersDay] = useState<string>();
   useEffect(() => {
@@ -502,6 +504,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
                   onChanged={handleChanged}
                   answerCount={answerCountOf(day.answers, partner.id)}
                   onOpenAnswers={() => setAnswersDay(selected)}
+                  onPoke={selected === today ? () => setIsPokeOpen(true) : undefined}
                 />
                 {/* 상대만 쓴 날은 상대 칸부터 열려서 내가 쓸 자리가 보이지 않는다. */}
                 {day.partner && !day.mine && (selected === today || isFreeToWrite(selected, today)) && (
@@ -518,6 +521,7 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
         </div>
       </div>
 
+      {isPokeOpen && <PokeDialog partnerName={partner.nickname} isQuiet={me.quietMode ?? false} onClose={() => setIsPokeOpen(false)} />}
       {isCalendarOpen && (
         <CalendarPopup
           selected={selected}
