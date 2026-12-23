@@ -113,9 +113,9 @@ export const ShopPanel = ({
   ];
   const inUse = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const summary = summarizePicks(shop, picks, { owned, inUse, giftOwned, points });
-  const [confirming, setConfirming] = useState<"buy" | "gift">();
+  const [confirming, setConfirming] = useState<"use" | "gift">();
   // 확인 창에서 모두 빼면 닫은 것으로 둔다. 그대로 두면 다음에 하나만 담아도 창이 다시 열린다.
-  if (confirming && !(confirming === "gift" ? summary.canGift : summary.toBuy.length > 0)) setConfirming(undefined);
+  if (confirming && !(confirming === "gift" ? summary.canGift : summary.items.length > 0)) setConfirming(undefined);
   // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
   const confirmLook = (confirming === "gift" && mine) || { spec, home };
 
@@ -180,8 +180,9 @@ export const ShopPanel = ({
           spec={thumbSpec}
           home={thumbHome}
           isBusy={isBusy}
-          onUse={() => (summary.toBuy.length > 0 ? setConfirming("buy") : void onBuy(false))}
+          onUse={() => (summary.toBuy.length > 0 ? setConfirming("use") : void onBuy(false))}
           onGift={() => setConfirming("gift")}
+          onOpenList={() => setConfirming(!summary.useLabel && summary.canGift ? "gift" : "use")}
         />
       )}
       {confirming && (

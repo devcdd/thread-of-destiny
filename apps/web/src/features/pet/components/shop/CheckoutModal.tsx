@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import type { IPickSummary } from "@/features/pet/shop";
+import { inUseTextOf, type IPickSummary } from "@/features/pet/shop";
 import { itemLabelOf, splitItem } from "@/features/pet/wardrobe";
 import { josa } from "@/shared/lib/josa";
 import { Button, cx, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -9,7 +9,7 @@ import { ItemThumb } from "./ItemThumb";
 import { PriceRow } from "./PriceRow";
 import { formatNumber, YarnCount } from "./YarnCount";
 
-/** 담은 것을 사거나 선물하기 전에 한 번 더 보여 주는 창. 가진 것은 살 때 값이 들지 않고, 선물할 때는 모두 새로 산다 */
+/** 담은 것을 하나씩 빼고, 사거나 선물하기 전에 값을 한 번 더 보여 주는 창. 가진 것은 살 때 값이 들지 않고, 선물할 때는 모두 새로 산다 */
 export const CheckoutModal = ({
   isGift,
   summary: { items, toBuy, cost, useLabel, giftCost },
@@ -40,10 +40,12 @@ export const CheckoutModal = ({
   const paid = isGift ? items : toBuy;
   const total = isGift ? giftCost : cost;
   const left = points - total;
+  // 가진 것만 담았으면 낼 값이 없어서 목록만 보여 준다.
+  const isFree = paid.length === 0;
   return (
     <Modal
-      label={isGift ? "선물할 목록" : "구매할 목록"}
-      title={isGift ? `${paid.length}개를 선물할까요?` : `${paid.length}개를 살까요?`}
+      label={isGift ? "선물할 목록" : isFree ? "담은 목록" : "구매할 목록"}
+      title={isGift ? `${paid.length}개를 선물할까요?` : isFree ? `담은 것 ${items.length}개` : `${paid.length}개를 살까요?`}
       onClose={() => !isBusy && onClose()}
     >
       {isGift && (
@@ -72,19 +74,25 @@ export const CheckoutModal = ({
           </li>
         ))}
       </ul>
-      <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem]">
-        <PriceRow label="합계" value={total} isBold />
-        <PriceRow label="지금 실타래" value={points} />
-        <PriceRow label="사고 남는 실타래" value={left} />
-      </dl>
-      <Button variant="primary" size="lg" disabled={isBusy || left < 0} onClick={onConfirm} className="mt-4 w-full">
-        {left < 0
-          ? `실타래가 ${formatNumber(-left)}개 모자라요`
-          : isBusy
-            ? isGift
-              ? "선물하는 중"
-              : "사는 중"
-            : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
+      {!isFree && (
+        <dl className="mt-3 space-y-1 rounded-2xl bg-paper px-4 py-3 text-[0.9rem]">
+          <PriceRow label="합계" value={total} isBold />
+          <PriceRow label="지금 실타래" value={points} />
+          <PriceRow label="사고 남는 실타래" value={left} />
+        </dl>
+      )}
+      <Button variant="primary" size="lg" disabled={isBusy || left < 0 || (isFree && !useLabel)} onClick={onConfirm} className="mt-4 w-full">
+        {isFree
+          ? isBusy
+            ? "꾸미는 중"
+            : (useLabel ?? inUseTextOf(items))
+          : left < 0
+            ? `실타래가 ${formatNumber(-left)}개 모자라요`
+            : isBusy
+              ? isGift
+                ? "선물하는 중"
+                : "사는 중"
+              : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
       </Button>
       {left < 0 && earnHint}
     </Modal>

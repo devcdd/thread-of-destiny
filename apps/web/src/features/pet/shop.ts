@@ -58,6 +58,20 @@ const useLabelOf = (items: IShopItem[]) => {
   return homeCount === 0 ? "입히기" : homeCount === items.length ? "놓기" : "꾸미기";
 };
 
+/** 이미 쓰고 있는 상품을 두고 하는 말. 뒤에 "있음"이나 "있어요"를 붙인다 */
+export const inUseWordOf = (id: string) => {
+  const { slot } = splitItem(id);
+  if (isHomeSlot(slot)) return "놓여";
+  if (slot === "held") return "들고";
+  return slot === "hat" || slot === "glasses" ? "쓰고" : "입고";
+};
+
+/** 담은 것을 모두 이미 쓰고 있어서 할 일이 없을 때 하는 말 */
+export const inUseTextOf = (items: IShopItem[]) => {
+  const words = new Set(items.map(({ id }) => inUseWordOf(id)));
+  return words.size === 1 ? `이미 ${[...words][0]} 있어요` : "모두 이미 쓰고 있어요";
+};
+
 const priceOf = (items: IShopItem[]) => items.reduce((sum, { price }) => sum + price, 0);
 
 export interface IPickSummary {

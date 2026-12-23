@@ -1,8 +1,8 @@
 import { memo } from "react";
 import type { IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import type { IShopItem } from "@/features/pet/shop";
-import { isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
+import { inUseWordOf, type IShopItem } from "@/features/pet/shop";
+import { itemLabelOf } from "@/features/pet/wardrobe";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { ItemThumb } from "./ItemThumb";
 import { YarnCount } from "./YarnCount";
@@ -44,7 +44,7 @@ export const ItemTile = memo(({
         {!isOwned ? (
           <YarnCount value={price} iconClassName="size-3.5" />
         ) : (
-          <span className="text-muted">{!isInUse ? "갖고 있음" : isHomeSlot(splitItem(id).slot) ? "놓여 있음" : "입고 있음"}</span>
+          <span className="text-muted">{isInUse ? inUseWordOf(id) : "갖고"} 있음</span>
         )}
       </span>
       {isNew && <span className="absolute top-2 left-2 rounded-full bg-thread px-1.5 text-[0.65rem] leading-5 font-bold text-paper">새로 나옴</span>}

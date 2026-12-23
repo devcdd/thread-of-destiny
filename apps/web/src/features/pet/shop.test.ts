@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseTab, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
+import { browseTab, inUseTextOf, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -79,6 +79,15 @@ describe("담은 것 요약", () => {
     const summary = summarize(["hat:cap"], { owned: ["hat:cap"], inUse: ["hat:cap"] });
     expect(summary.useLabel).toBeUndefined();
     expect(summary.canGift).toBe(true);
+  });
+
+  it("이미 쓰는 것만 담으면 무엇을 담았는지에 맞춰 말한다", () => {
+    const text = (...ids: string[]) => inUseTextOf(ids.map(id => ({ id, price: 0 })));
+    expect(text("hat:cap", "glasses:round")).toBe("이미 쓰고 있어요");
+    expect(text("top:hoodie")).toBe("이미 입고 있어요");
+    expect(text("held:icecream")).toBe("이미 들고 있어요");
+    expect(text("home:sofa", "wall:pink")).toBe("이미 놓여 있어요");
+    expect(text("hat:cap", "home:sofa")).toBe("모두 이미 쓰고 있어요");
   });
 
   it("이미 쓰는 것이 섞이면 새로 입히거나 놓을 것으로 이름을 정한다", () => {

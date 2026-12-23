@@ -26,6 +26,7 @@ export const ChipRow = <T extends string>({ label, items, value, onChange, lead 
     // 넓힌 누르는 자리가 스크롤 칸에서 잘리지 않게 위아래 여백을 둔다.
     <div ref={rowRef} className="relative -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
       {lead}
+      {lead && items.length > 0 && <span className="mx-0.5 h-5 w-px shrink-0 bg-line" aria-hidden />}
       {items.length > 0 && (
         <div role="radiogroup" aria-label={label} className="flex gap-1.5">
           {items.map(item => (
