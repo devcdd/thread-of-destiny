@@ -3,6 +3,7 @@ import { calendarMarksOf, dayMarksLabel, type TDayMark } from "@/features/diary/
 import { useCalendar } from "@/features/diary/queries";
 import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
+import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { ChevronIcon, cx, Modal, TAP_AREA } from "@/shared/ui/ui";
 import { DayMarkDot } from "./DayMarkDot";
@@ -117,6 +118,7 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
           질문에만 답함
         </span>
       </div>
+      {IS_FINE_POINTER && <p className="mt-3 text-center text-[0.8rem] break-keep text-muted">창을 닫고 좌우 방향키를 누르면 날짜를 하루씩 넘겨요</p>}
       {/* 점을 못 받아도 날짜는 고를 수 있어서 달력은 그대로 두고 아래에 다시 시도를 둔다. */}
       {calendar.isError && <LoadState query={calendar} className="pt-3" />}
     </Modal>

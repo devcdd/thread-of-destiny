@@ -23,7 +23,7 @@ export const IS_ANDROID_SHELL = IS_NATIVE_SHELL && navigator.userAgent.includes(
 /** 앱이 자기 탭바를 그려서 웹의 하단 앱바를 숨기는지. 이때는 safe-area-inset-bottom에 탭바 높이가 들어 있다 */
 export const HAS_NATIVE_TAB_BAR = IS_NATIVE_SHELL && !IS_ANDROID_SHELL;
 
-/** 마우스처럼 정밀한 포인터가 있는 기기. PC에서만 Enter로 댓글을 보내는 데 쓴다 */
+/** 마우스처럼 정밀한 포인터가 있는 기기. PC에서만 Enter로 댓글을 보내고 방향키를 알려 주는 데 쓴다 */
 export const IS_FINE_POINTER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 // 앱으로 메시지를 보내는 핸들러. postMessage가 앱의 답을 Promise로 돌려준다. iOS 앱은 WKScriptMessageHandlerWithReply로 등록하고, Android 앱의 통로는 같은 모양으로 감싼다.

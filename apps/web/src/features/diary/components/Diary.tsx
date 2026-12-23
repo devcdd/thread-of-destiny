@@ -39,6 +39,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { navigate, type TDiarySide } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
 import { Avatar, Button, CalendarIcon, ChevronIcon, cx, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { useArrowKeys } from "@/shared/hooks/useArrowKeys";
 import { flashIntoView } from "@/shared/hooks/useFocusItem";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
@@ -202,19 +203,25 @@ export const Diary = ({ me, colors, initialDay, initialSide, focusComment, initi
   }, [selected]);
 
   const toast = useToast();
-  const swipeDay = useHorizontalSwipe(isPrev => {
-    // 글이나 댓글을 길게 눌러 고른 뒤 손잡이를 옆으로 끈 것은 넘기지 않는다.
-    if (!couple || window.getSelection()?.toString()) return;
+  /** 전날이나 다음 날로 옮겼으면 true다 */
+  const turnDay = (isPrev: boolean) => {
+    if (!couple) return false;
     // 녹음하거나 보내기 전에 들어 보다가 화면을 건드려 날짜가 넘어가지 않게 한다. 날짜 버튼으로는 옮길 수 있고, 녹음은 돌아올 때까지 남아 있다.
     if (isUnsentVoiceShown()) {
       toast("보내지 않은 음성 댓글이 있어서 날짜를 넘기지 않았어요", "light");
-      return;
+      return false;
     }
     if (isPrev ? selected <= couple.startedOn : selected >= today) {
       haptic("light");
-      return;
+      return false;
     }
     moveTo(addDays(selected, isPrev ? -1 : 1));
+    return true;
+  };
+  useArrowKeys(isPrev => void turnDay(isPrev), isActive);
+  const swipeDay = useHorizontalSwipe(isPrev => {
+    // 글이나 댓글을 길게 눌러 고른 뒤 손잡이를 옆으로 끈 것은 넘기지 않는다.
+    if (window.getSelection()?.toString() || !turnDay(isPrev)) return;
     // 휴대폰 폭에서는 위의 나, 상대 탭을 넘기려다 날짜가 바뀌기 쉬워서 처음 한 번은 무슨 일인지 알려 준다.
     if (hasSeenDaySwipeHint()) {
       haptic("selection");
