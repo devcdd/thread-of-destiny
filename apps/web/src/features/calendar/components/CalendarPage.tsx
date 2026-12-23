@@ -38,6 +38,9 @@ const CELL_ITEMS = 2;
 // 손글씨 글꼴은 같은 크기의 고딕보다 글자가 작아서, 가장 작은 글자인 달력 칸 안은 고른 글꼴과 상관없이 고딕으로 쓴다.
 const LABEL_CLASS = "rounded-[0.3rem] px-0.5 font-sans text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
 
+// 고른 날과 기념일 이름표처럼 배경이 깔린 곳에서도 작은 빨간 글자의 명암비가 4.5를 넘게 글자색을 섞는다.
+const RED_INK = "color-mix(in srgb, var(--color-thread) 80%, var(--color-ink))";
+
 // 칸이 좁아 "…"도 자리를 차지해서, 넘치는 글자는 끝을 흐리게 지운다. 라벨 배경까지 흐려지지 않게 글자를 감싼 안쪽 요소에 건다.
 const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
 
@@ -320,7 +323,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         </div>
         <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
           {WEEKDAY_LABELS.map((label, index) => (
-            <span key={label} className={cx("py-1", index === 0 && "text-thread/80")}>
+            <span key={label} className={cx("py-1", index === 0 && "text-thread")}>
               {label}
             </span>
           ))}
@@ -336,8 +339,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 ...items.anniversaries.map(a => ({
                   key: a.key,
                   text: a.title,
-                  color: "var(--color-thread)",
-                  background: "color-mix(in srgb, var(--color-thread) 14%, transparent)",
+                  color: RED_INK,
+                  background: mixWithCard("var(--color-thread)", 14),
                 })),
                 ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
                   return { key: keyOf(s), text: s.title, ...paintOf(s).chip };
@@ -346,7 +349,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 ...(marks.holidays ? items.holidays : []).map(h => ({
                   key: `holiday:${h.name}`,
                   text: h.name,
-                  color: "var(--color-thread)",
+                  color: RED_INK,
                   background: "transparent",
                   optional: true,
                 })),
@@ -379,7 +382,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 >
                   {items.anniversaries.length > 0 ? (
                     // 기념일은 날짜에 손으로 그린 하트를 두른다. 칸 높이가 바뀌지 않게 숫자 자리는 그대로 두고 하트만 겹친다.
-                    <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem] text-thread">
+                    <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem]" style={{ color: RED_INK }}>
                       <HandHeart isToday={day === today} />
                       {/* 칸 가운데에 두면 하트 몸통보다 아래로 처져 보여서 1px 올린다. 더 올리면 하트 가운데 오목한 곳에 닿는다. */}
                       <span className={cx("relative -top-px", day === today && "font-bold")}>{Number(day.slice(8))}</span>
@@ -389,8 +392,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       className={cx(
                         "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
                         day === today && "bg-thread font-bold text-paper",
-                        day !== today && (index % 7 === 0 || items.holidays.length > 0) && "text-thread/80",
                       )}
+                      style={day !== today && (index % 7 === 0 || items.holidays.length > 0) ? { color: RED_INK } : undefined}
                     >
                       {Number(day.slice(8))}
                     </span>
@@ -443,7 +446,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             {selectedMarks.length > 0 && (
               <span className="truncate text-[0.85rem] font-normal">
                 {selectedMarks.map((mark, index) => (
-                  <span key={mark.name} className={mark.isHoliday ? "text-thread/80" : "text-muted"}>
+                  <span key={mark.name} className={mark.isHoliday ? "text-thread" : "text-muted"}>
                     {index > 0 && ", "}
                     {mark.name}
                   </span>
