@@ -8,6 +8,7 @@ import { useHasUnseenPatch } from "@/features/patch-notes/queries";
 import { useSaveProfileMutation, useUpdateBirthdayMutation, useUpdateStartedOnMutation, type TProfileChange } from "@/features/account/mutations";
 import { goBackOr, navigate, setLeaveGuard, type TSettingsFocus } from "@/app/router";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
+import { LiveShareSetting } from "./LiveShareSetting";
 import { LocationSetting } from "./LocationSetting";
 import { NotificationRow, QuietModeRow } from "./NotificationRow";
 import { UnlinkSetting } from "./UnlinkSetting";
@@ -438,6 +439,7 @@ export const SettingsPage = ({
             distanceKm={distanceKm}
             partnerName={partnerName}
           />
+          {partner && <LiveShareSetting partner={partner} />}
         </Row>
         <QuietModeRow Row={Row} />
       </Section>

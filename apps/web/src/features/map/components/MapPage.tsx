@@ -21,7 +21,7 @@ import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queri
 import { usePet } from "@/features/pet/queries";
 import { useClaimTripMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
-import { isLiveShareAllowed, rememberLiveShareAllowed, useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
+import { useFlagFilter, useFoodFilter, useMapLayers } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
 import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, metersBetween, placeAt, placedSchedulesOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
@@ -30,6 +30,7 @@ import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, Tri
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
 import { useMyPosition } from "@/features/map/myPosition";
 import { useLiveShare } from "@/features/map/liveShare";
+import { isLiveShareAllowed, rememberLiveShareAllowed } from "@/features/map/liveSharePermission";
 import { drawThreadLine } from "@/features/map/threadLine";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS, FOOD_EATEN_ICONS, FOOD_EATEN_LABELS, MAP_LAYERS, MapLayerChips, matchesFlagFilter, type ILayerFilter, MyLocationMarker, type TMapLayer, type TMapLayers } from "./MapFlags";
@@ -790,8 +791,10 @@ export const MapPage = ({
   const { position: myPosition, heading: myHeading, status: positionStatus, request: requestPosition } = useMyPosition();
   // 내 위치 버튼을 눌렀는데 아직 위치를 받기 전이면, 받는 대로 따라가기를 시작한다.
   const [isLocating, setLocating] = useState(false);
-  // 위치 공유는 지도 화면에 있는 동안만 켠다. 지도를 쓰는 동안 허용해 두었으면 열 때 바로 켜고, 아니면 켤 때마다 묻는다.
+  // 위치 공유는 지도 화면에 있는 동안만 켠다. 지도를 열 때마다 허용해 두었으면 열 때 바로 켜고, 아니면 켤 때마다 묻는다.
   const [isSharing, setSharing] = useState(false);
+  // 권한이 꺼져 있거나 아직 위치를 못 잡았으면 켜 두었어도 상대에게 보이는 것이 없다.
+  const isShowingMe = isSharing && myPosition !== undefined;
   const [shareStep, setShareStep] = useState<"confirm" | "scope">();
   const shareFailedRef = useRef(false);
   // 서버가 받은 마지막 공유 위치의 weatherSpotKey. 날씨는 위치가 서버에 올라간 뒤에 다시 받아야 등록 위치 날씨에 머물지 않는다.
@@ -1090,8 +1093,9 @@ export const MapPage = ({
     if (planted) showFlag(planted);
   };
 
-  const startShare = (whileMap: boolean) => {
-    rememberLiveShareAllowed(whileMap);
+  const partnerId = me.partner?.id;
+  const startShare = (always: boolean) => {
+    if (partnerId) rememberLiveShareAllowed(partnerId, always);
     shareFailedRef.current = false;
     setSharing(true);
     setShareStep(undefined);
@@ -1103,20 +1107,25 @@ export const MapPage = ({
       return;
     }
     setSharing(false);
-    if (isLiveShareAllowed()) {
-      rememberLiveShareAllowed(false);
+    if (partnerId && isLiveShareAllowed(partnerId)) {
+      rememberLiveShareAllowed(partnerId, false);
       toast("위치 공유를 멈췄어요. 다음에 켤 때 다시 물어볼게요");
     } else toast("위치 공유를 멈췄어요");
   };
-  const autoSharedRef = useRef(false);
+  // 묻지 않고 켰으면, 위치를 받아서 정말로 보여 주기 시작할 때 한 번 알린다.
+  const tellsAutoShareRef = useRef(false);
   useEffect(() => {
     // 처음 열 때 한 번만 본다. 위치 버튼이 보이는 지도에서만 켜서 끌 방법이 늘 있다.
-    if (autoSharedRef.current || !usesMyPosition || !isLiveShareAllowed()) return;
-    autoSharedRef.current = true;
+    if (!partnerId || !usesMyPosition || !isLiveShareAllowed(partnerId)) return;
+    tellsAutoShareRef.current = true;
     shareFailedRef.current = false;
     setSharing(true);
-    toast(`지도를 쓰는 동안 ${partnerName}님에게 내 위치를 보여 주고 있어요`);
   }, []);
+  useEffect(() => {
+    if (!isShowingMe || !tellsAutoShareRef.current) return;
+    tellsAutoShareRef.current = false;
+    toast(`지도를 보는 동안 ${partnerName}님에게 내 위치를 보여 주고 있어요`);
+  }, [isShowingMe]);
 
   const togglePick = <T extends string>(previous: T[], id: T) => (previous.includes(id) ? previous.filter(other => other !== id) : [...previous, id]);
   const layerFilters: Partial<Record<TMapLayer, ILayerFilter>> = {
@@ -1900,8 +1909,9 @@ export const MapPage = ({
             // GPS로 지금 위치를 아는 동안은 등록한 곳 대신 지금 있는 곳으로 가서 따라간다.
             const live = isMine ? myPosition : partnerLive;
             const isFollowing = followed === (isMine ? FOLLOW_ME : FOLLOW_PARTNER);
-            // 내 위치를 아직 등록하지 않았으면 이 칸이 등록하는 길이다. 따라가기는 내 위치 버튼으로 한다.
-            const needsRegister = isMine && !location;
+            const isShared = isMine ? isShowingMe : live !== undefined;
+            // 내 위치를 아직 등록하지 않았으면 이 칸이 등록하는 길이다. 따라가기는 내 위치 버튼으로 한다. 위치를 보여 주는 동안은 그 표시를 먼저 둔다.
+            const needsRegister = isMine && !location && !isShared;
             return (
               <button
                 key={who}
@@ -1936,13 +1946,13 @@ export const MapPage = ({
                       내 위치 등록하기
                       <ChevronIcon direction="right" />
                     </span>
+                  ) : isShared && (isMine || !isFollowing) ? (
+                    <SharingLabel color={color} />
                   ) : isFollowing ? (
                     <span className={cx("flex items-center gap-0.5 text-[0.8rem] font-bold", !isMine && "justify-end")} style={{ color }}>
                       <LineLocateIcon className="size-3 shrink-0" />
                       따라가는 중
                     </span>
-                  ) : !isMine && live ? (
-                    <SharingLabel color={color} />
                   ) : (
                     <span className={cx("block truncate text-[0.8rem]", !location && "text-muted")}>{location?.label ?? "아직 등록 전이에요"}</span>
                   )}
@@ -2159,7 +2169,7 @@ export const MapPage = ({
       {shareStep === "confirm" && (
         <ConfirmDialog
           title="상대방이 내 위치를 볼 수 있어요"
-          description={`지도를 보는 동안 지금 있는 곳과 바라보는 방향이 ${partnerName}님 지도에 실시간으로 보여요. 눈 버튼을 다시 누르면 멈춰요.`}
+          description={`지도를 보는 동안 지금 있는 곳과 바라보는 방향이 ${partnerName}님 지도에 실시간으로 보여요. 눈 버튼을 다시 누르거나 지도를 나가면 멈추고, 앱을 바로 닫으면 2분 안에 사라져요.`}
           confirmLabel="보여 주기"
           onConfirm={() => setShareStep("scope")}
           // ConfirmDialog는 onConfirm 다음에 onClose를 불러서, 다음 창으로 넘어간 때는 닫지 않는다.
@@ -2170,13 +2180,13 @@ export const MapPage = ({
         <Modal label="위치를 언제 보여 줄까요" onClose={() => setShareStep(undefined)}>
           <h2 className="text-[1.1rem] font-bold">위치를 언제 보여 줄까요?</h2>
           <p className="mt-1 text-[0.9rem] break-keep text-muted">
-            한 번만 허용하면 지도를 나갈 때 멈추고 다음에 다시 물어봐요. 지도를 쓰는 동안 허용하면 다음부터는 지도를 열 때 묻지 않고 바로 보여 줘요.
+            한 번만 허용하면 지도를 나갈 때 멈추고 다음에 다시 물어봐요. 지도를 열 때마다 허용하면 다음부터는 묻지 않고 바로 보여 주고, 설정의 내 위치에서 끌 수 있어요.
           </p>
           <div className="mt-4 flex flex-col gap-2">
-            <Button variant="primary" onClick={() => startShare(true)} className="bg-thread hover:bg-thread/85">
-              지도를 쓰는 동안 허용
+            <Button variant="primary" onClick={() => startShare(false)} className="bg-thread hover:bg-thread/85">
+              한 번만 허용
             </Button>
-            <Button onClick={() => startShare(false)}>한 번만 허용</Button>
+            <Button onClick={() => startShare(true)}>지도를 열 때마다 허용</Button>
             <Button variant="ghost" onClick={() => setShareStep(undefined)}>
               허용 안 함
             </Button>

@@ -34,6 +34,7 @@ import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
 import { PetPage } from "@/features/pet/components/PetPage";
 import { MapPage } from "@/features/map/components/MapPage";
+import { forgetLiveShareAllowed } from "@/features/map/liveSharePermission";
 import { InboxWatcher } from "@/features/inbox/components/InboxWatcher";
 import { WidgetSync } from "@/features/widget/components/WidgetSync";
 import { PokeWatcher } from "@/features/poke/components/PokeWatcher";
@@ -76,7 +77,7 @@ import {
 } from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
-import { rememberLiveShareAllowed, useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
+import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
@@ -270,7 +271,7 @@ const AppBody = () => {
   useEffect(() => {
     if (!hasLostPartner) return;
     clearAllDrafts();
-    rememberLiveShareAllowed(false);
+    forgetLiveShareAllowed();
     queryClient.removeQueries({ type: "inactive" });
     // 새 상대와 이어졌을 때 예전 질문이나 설정 화면이 아니라 끄적끄적에서 시작하게 한다.
     if (!["invite", "policy", "admin", "kakao-callback"].includes(route.name)) navigate("/", { replace: true });
