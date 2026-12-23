@@ -12,15 +12,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
+import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.seconds
 
 object PushNotifications {
@@ -29,6 +34,9 @@ object PushNotifications {
 
     private const val ASKED_KEY = "push.asked"
     private val REGISTER_TIMEOUT = 15.seconds
+
+    /** 로그아웃이 기다리는 시간이라 짧게 둔다 */
+    private val UNREGISTER_TIMEOUT = 5.seconds
     private val nextId = AtomicInteger(1)
 
     @Volatile
@@ -69,6 +77,21 @@ object PushNotifications {
         waiting = registered
         FirebaseMessaging.getInstance().register().addOnFailureListener { registered.complete(null) }
         return withTimeoutOrNull(REGISTER_TIMEOUT) { registered.await() }
+    }
+
+    /** 이 기기의 등록을 풀고 Google에 Firebase 설치 ID를 지워 달라고 요청한다. 다음 register는 새 ID를 받는다 */
+    suspend fun unregister() {
+        val isDone = withTimeoutOrNull(UNREGISTER_TIMEOUT) {
+            FirebaseMessaging.getInstance().unregister().join()
+            FirebaseInstallations.getInstance().delete().join()
+            true
+        }
+        if (isDone == null) throw BridgeError("알림 등록을 지우지 못했어요")
+    }
+
+    private suspend fun Task<*>.join() = suspendCancellableCoroutine { continuation ->
+        addOnSuccessListener { continuation.resume(Unit) }
+        addOnFailureListener { continuation.resumeWithException(it) }
     }
 
     fun onRegistered(installationId: String) {

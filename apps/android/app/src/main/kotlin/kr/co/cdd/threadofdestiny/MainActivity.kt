@@ -153,6 +153,10 @@ class MainActivity : ComponentActivity(), WebShellHost {
         "kakaoSignIn" -> KakaoSignIn.signIn(this)
         "appleSignIn" -> appleSignIn.signIn(message.optString("nonce"))
         "pushRegister" -> if (PushNotifications.isConfigured(this)) PushNotifications.register(this, askOne::launch) else null
+        "pushUnregister" -> {
+            if (PushNotifications.isConfigured(this)) PushNotifications.unregister()
+            null
+        }
         "location" -> handleLocation(message)
         else -> features.handle(type, message)
     }

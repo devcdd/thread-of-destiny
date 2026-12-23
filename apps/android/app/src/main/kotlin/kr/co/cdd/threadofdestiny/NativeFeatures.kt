@@ -45,7 +45,7 @@ class NativeFeatures(private val activity: MainActivity) {
     }
 
     private fun appInfo(): JSONObject {
-        val capabilities = CAPABILITIES + if (PushNotifications.isConfigured(activity)) listOf("pushRegister") else emptyList()
+        val capabilities = CAPABILITIES + if (PushNotifications.isConfigured(activity)) listOf("pushRegister", "pushUnregister") else emptyList()
         return JSONObject()
             .put("platform", "android")
             .put("version", BuildConfig.VERSION_NAME)
@@ -110,7 +110,7 @@ class NativeFeatures(private val activity: MainActivity) {
     private companion object {
         const val TIMEOUT_MS = 20_000
 
-        /** 웹의 supports가 보는 이름. pushRegister는 Firebase 설정이 있을 때만 더한다 */
+        /** 웹의 supports가 보는 이름. pushRegister와 pushUnregister는 Firebase 설정이 있을 때만 더한다 */
         val CAPABILITIES = listOf(
             "appInfo", "appleSignIn", "copy", "events", "haptic", "kakaoSignIn", "location", "openExternal", "openInApp",
             "openSettings", "quietPush", "saveImage", "setTheme", "share", "state",

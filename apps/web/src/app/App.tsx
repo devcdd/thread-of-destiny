@@ -55,7 +55,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { pendingInvite } from "@/features/auth/kakaoLogin";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
-import { registerPush, unregisterPush } from "@/features/account/push";
+import { dropDeniedPush, registerPush, unregisterPush } from "@/features/account/push";
 import { queryKeys } from "@/shared/api/queryClient";
 import { useMe } from "@/features/account/queries";
 import { useProviders } from "@/features/auth/queries";
@@ -212,6 +212,8 @@ const AppBody = () => {
 
   const handleDeleteAccount = async () => {
     await deleteAccount();
+    // 서버의 기기 토큰은 탈퇴를 신청할 때 모두 지워진다.
+    await nativeApp.unregisterPush().catch(() => undefined);
     pendingInvite.set(null);
     clearAllDrafts();
     haptic("heavy");
@@ -382,6 +384,14 @@ const AppBody = () => {
     // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
     void queryClient.prefetchQuery({ queryKey: queryKeys.questions(""), queryFn: () => listQuestions("") });
   }, [pushUserId, queryClient]);
+  useEffect(() => {
+    if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
+    const sync = () => {
+      if (document.visibilityState === "visible") void dropDeniedPush();
+    };
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [pushUserId]);
   // 세션이 만료돼 로그인 화면으로 나왔을 때도 위젯에 앞사람의 것이 남지 않게 한다.
   useEffect(() => {
     if (me === null && HAS_NATIVE_BRIDGE) void clearWidget();

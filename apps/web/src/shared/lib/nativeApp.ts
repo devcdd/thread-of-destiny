@@ -36,6 +36,8 @@ export const nativeApp = {
     send({ type: "scheduleLocal", ...options, at: options.at.getTime() }),
   cancelLocal: (ids: string[] | "all") => send(ids === "all" ? { type: "cancelLocal", all: true } : { type: "cancelLocal", ids }),
   listLocal: () => send<string[]>({ type: "listLocal" }),
+  /** 앱이 Google에 등록한 기기 정보를 지운다. Android 앱만 받는다 */
+  unregisterPush: () => send({ type: "pushUnregister" }),
   /** 알림을 거절한 사람을 설정 화면으로 보낸다 */
   openSettings: (target: "app" | "notifications" = "notifications") => send({ type: "openSettings", target }),
   /** 사용자가 실제로 보냈으면 true */

@@ -48,7 +48,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 
 ## 푸시 준비
 
-- Firebase 콘솔에서 패키지명 `kr.co.cdd.threadofdestiny`로 Android 앱을 등록하고 `google-services.json`을 `app/`에 넣는다. 이 파일의 값은 앱에 그대로 들어가는 공개 값이라 커밋한다. 파일이 없어도 앱은 빌드되고 `capabilities`에서 `pushRegister`만 빠진다.
+- Firebase 콘솔에서 패키지명 `kr.co.cdd.threadofdestiny`로 Android 앱을 등록하고 `google-services.json`을 `app/`에 넣는다. 이 파일의 값은 앱에 그대로 들어가는 공개 값이라 커밋한다. 파일이 없어도 앱은 빌드되고 `capabilities`에서 `pushRegister`와 `pushUnregister`만 빠진다.
 - 서버 `.env`의 `FCM_SERVICE_ACCOUNT`에 서비스 계정 키를 넣는다. 이 키는 비밀 값이라 저장소에 두지 않는다. 적는 법은 `.env.example`에 있다.
 - 기기는 등록 토큰이 아니라 Firebase 설치 ID로 가려낸다. 등록 토큰 API가 폐기 예정이라 서버도 `message.fid`로 보낸다(`server/internal/core/fcm.go`).
 - 알림 채널은 `news` 하나다. 채널 id는 `strings.xml`의 `channel_id`와 서버의 `fcmChannel`이 같아야 한다.
@@ -66,6 +66,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 | `appleSignIn` | code를 받을 때 쓴 주소를 `redirectUri`로 함께 돌려준다 |
 | `kakaoSignIn` | 같다 |
 | `pushRegister` | `token`은 Firebase 설치 ID, `environment`는 `fcm`이다 |
+| `pushUnregister` | iOS에는 없다. 기기 등록을 풀고 Google에 Firebase 설치 ID를 지워 달라고 요청한다. 알림을 끄고 앱을 열거나 로그아웃, 탈퇴할 때 웹이 부른다 |
 | `state` | 웹이 준비됐는지 아는 데만 쓴다. 탭바와 화면이 움직이는 모양은 웹이 맡는다 |
 | `haptic`, `copy`, `openSettings`, `openExternal`, `setTheme` | 같다 |
 | `openInApp` | Custom Tab으로 연다 |
