@@ -3,13 +3,20 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
 import { FURNITURE_LABELS } from "./home";
 import { CLOTH_COLOR_HEX } from "./options";
-import { applyItem, isSameLook, itemLabelOf, wornColorsOf, wornItemsOf } from "./wardrobe";
+import { applyItem, isSameLook, itemLabelOf, thumbLookOf, wornColorsOf, wornItemsOf } from "./wardrobe";
 
 describe("wardrobe", () => {
   it("옷을 입히면 그 칸만 바뀌고 원래 색은 남는다", () => {
     const spec = { ...DEFAULT_CHARACTER, hat: ["cap", "#8fb4e3"] as [string, string] };
     expect(applyItem(spec, "hat:beanie").hat).toEqual(["beanie", "#8fb4e3", undefined]);
     expect(applyItem(spec, "top:hoodie").top).toEqual(["hoodie", "#ffffff", "#e8695a"]);
+  });
+
+  it("원피스 차림이어도 하의 그림은 하의가 보이게 그린다", () => {
+    const dressed = applyItem(DEFAULT_CHARACTER, "top:dress");
+    expect(thumbLookOf(dressed, "bottom:jeans")).toMatchObject({ top: ["tee", "#ffffff"], bottom: ["jeans", CLOTH_COLOR_HEX.blue] });
+    expect(thumbLookOf(dressed, "hat:cap").top[0]).toBe("dress");
+    expect(thumbLookOf(applyItem(DEFAULT_CHARACTER, "top:hoodie"), "bottom:jeans").top[0]).toBe("hoodie");
   });
 
   it("한 손 소품과 두 손 소품을 서로 바꿔 든다", () => {

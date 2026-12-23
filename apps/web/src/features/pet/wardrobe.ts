@@ -10,6 +10,7 @@ import {
   HAT_LABELS,
   HELD_LABELS,
   TOP_LABELS,
+  TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -134,6 +135,10 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
       return spec;
   }
 };
+
+/** 상품 그림에 쓸 모습. 원피스와 우비는 하의를 덮어서, 하의는 반팔 티 차림에 입혀 보여 준다 */
+export const thumbLookOf = (spec: ICharacterSpec, id: string) =>
+  applyItem(splitItem(id).slot === "bottom" && TOPS_WITHOUT_BOTTOM.has(spec.top[0]) ? { ...spec, top: ["tee", spec.top[1]] } : spec, id);
 
 /** spec이 입은 상점 칸의 옷 id. 서버가 저장할 때 옷장에 있는지 같은 방식으로 본다 */
 export const wornItemsOf = (spec: ICharacterSpec) =>

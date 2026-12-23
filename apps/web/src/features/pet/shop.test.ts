@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { browseTab, inUseTextOf, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
+import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
+import { bottomCoverOf, browseTab, inUseTextOf, itemsInTab, seenAfter, SHOP_TABS, summarizePicks, takeItems, unseenIdsOf, type IShopItem } from "./shop";
 
 const shop: IShopItem[] = [
   { id: "hat:flower", price: 500 },
@@ -105,6 +106,16 @@ describe("담은 것 요약", () => {
 
   it("실타래가 모자라면 모자라는 만큼 알려 준다", () => {
     expect(summarize(["home:sofa", "hat:cap"], { points: 1000 }).lacks).toBe(750);
+  });
+});
+
+describe("하의를 덮는 상의", () => {
+  it("담은 것까지 입은 모습으로 하의가 가려지는지 본다", () => {
+    expect(bottomCoverOf(DEFAULT_CHARACTER, ["bottom:jeans"])).toBeUndefined();
+    expect(bottomCoverOf(DEFAULT_CHARACTER, ["bottom:jeans", "top:dress"])).toBe("원피스");
+    const dressed = { ...DEFAULT_CHARACTER, top: ["raincoat", "#f6cf5f"] as [string, string] };
+    expect(bottomCoverOf(dressed, ["home:sofa"])).toBe("우비");
+    expect(bottomCoverOf(dressed, ["bottom:jeans", "top:hoodie"])).toBeUndefined();
   });
 });
 

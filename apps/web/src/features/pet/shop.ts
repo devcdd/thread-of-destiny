@@ -1,5 +1,7 @@
 import { FURNITURE_ZONES, type TFurnitureZone } from "./home";
-import { HOME_TABS, isHomeSlot, splitItem, WEAR_TABS, type IShopTab } from "./wardrobe";
+import { TOP_LABELS, TOPS_WITHOUT_BOTTOM } from "./options";
+import type { ICharacterSpec } from "./parts.js";
+import { applyItem, HOME_TABS, isHomeSlot, splitItem, WEAR_TABS, type IShopTab } from "./wardrobe";
 
 export interface IShopItem {
   id: string;
@@ -70,6 +72,12 @@ export const inUseWordOf = (id: string) => {
 export const inUseTextOf = (items: IShopItem[]) => {
   const words = new Set(items.map(({ id }) => inUseWordOf(id)));
   return words.size === 1 ? `이미 ${[...words][0]} 있어요` : "모두 이미 쓰고 있어요";
+};
+
+/** 담은 것까지 입었을 때 하의를 덮어 가리는 상의의 이름. 하의가 보이면 undefined다 */
+export const bottomCoverOf = (spec: ICharacterSpec, picks: string[]) => {
+  const [top] = picks.reduce(applyItem, spec).top;
+  return TOPS_WITHOUT_BOTTOM.has(top) ? TOP_LABELS[top] : undefined;
 };
 
 const priceOf = (items: IShopItem[]) => items.reduce((sum, { price }) => sum + price, 0);

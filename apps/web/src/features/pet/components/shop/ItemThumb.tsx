@@ -3,7 +3,7 @@ import { Character } from "@/features/pet/components/Character";
 import { HomeItemArt } from "@/features/pet/components/HomeItemArt";
 import type { IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { applyItem, isHomeSlot, itemLabelOf, splitItem } from "@/features/pet/wardrobe";
+import { isHomeSlot, itemLabelOf, splitItem, thumbLookOf } from "@/features/pet/wardrobe";
 import { cx } from "@/shared/ui/ui";
 
 // 온몸을 그리면 모자나 안경이 작아서 안 보인다. 걸치는 자리만 방 그림과 같은 가로세로 비율(12:11)로 잘라 크게 보여 준다.
@@ -24,7 +24,7 @@ export const ItemThumb = memo(({ id, spec, home, className }: { id: string; spec
       {isHomeSlot(slot) ? (
         <HomeItemArt home={home} slot={slot} part={part} />
       ) : (
-        <Character spec={applyItem(spec, id)} label={itemLabelOf(id)} plain crop={WEAR_CROPS[slot]} className="size-full [&>svg]:size-full" />
+        <Character spec={thumbLookOf(spec, id)} label={itemLabelOf(id)} plain crop={WEAR_CROPS[slot]} className="size-full [&>svg]:size-full" />
       )}
     </span>
   );

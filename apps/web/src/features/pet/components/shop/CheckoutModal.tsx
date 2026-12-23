@@ -15,6 +15,7 @@ export const CheckoutModal = ({
   summary: { items, toBuy, cost, useLabel, giftCost },
   spec,
   home,
+  bottomCover,
   partnerName,
   points,
   earnHint,
@@ -28,6 +29,8 @@ export const CheckoutModal = ({
   /** 상품 그림에서 입어 볼 캐릭터와 방. 선물이면 내 캐릭터다 */
   spec: ICharacterSpec;
   home: IHome;
+  /** 하의를 덮어 가리는 상의의 이름 */
+  bottomCover?: string;
   partnerName: string;
   points: number;
   /** 실타래가 모자랄 때 버튼 아래에 붙이는 모으는 법 */
@@ -59,7 +62,7 @@ export const CheckoutModal = ({
             <ItemThumb id={item.id} spec={spec} home={home} className="w-14" />
             <span className="min-w-0 flex-1">
               <span className="block leading-tight font-bold break-keep">{itemLabelOf(item.id)}</span>
-              {!isGift && <ReplacedNote home={home} id={item.id} />}
+              {!isGift && <UseNote home={home} bottomCover={bottomCover} id={item.id} />}
             </span>
             {paid.includes(item) ? <YarnCount value={item.price} /> : <span className="text-[0.85rem] text-muted">갖고 있음</span>}
             <button
@@ -99,9 +102,10 @@ export const CheckoutModal = ({
   );
 };
 
-/** 가구를 사면 같은 자리에 놓여 있던 가구가 빠진다고 알린다 */
-const ReplacedNote = ({ home, id }: { home: IHome; id: string }) => {
+/** 사기 전에 알아야 할 것. 가구는 같은 자리에 놓여 있던 것이 빠지고, 하의는 원피스나 우비에 덮이면 안 보인다 */
+const UseNote = ({ home, bottomCover, id }: { home: IHome; bottomCover?: string; id: string }) => {
   const { slot, part } = splitItem(id);
   const replaced = slot === "home" ? furnitureReplacedBy(home, part) : undefined;
-  return replaced ? <span className="block truncate text-[0.8rem] text-muted">{FURNITURE_LABELS[replaced]} 대신 놓여요</span> : null;
+  const note = replaced ? `${FURNITURE_LABELS[replaced]} 대신 놓여요` : slot === "bottom" && bottomCover ? `${bottomCover}에 덮여서 안 보여요` : undefined;
+  return note ? <span className="block truncate text-[0.8rem] text-muted">{note}</span> : null;
 };

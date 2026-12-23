@@ -11,10 +11,11 @@ import { ItemTile } from "./shop/ItemTile";
 import { PickBar } from "./shop/PickBar";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
 import { TileSections } from "./shop/TileSections";
-import { browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
+import { bottomCoverOf, browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
 import { useNewShopItems } from "@/features/pet/useNewShopItems";
 import { HOME_TABS, wornItemsOf } from "@/features/pet/wardrobe";
+import { josa } from "@/shared/lib/josa";
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   모자: CapIcon,
@@ -110,6 +111,7 @@ export const ShopPanel = ({
   ];
   const inUse = new Set([...wornItemsOf(spec), ...homeItemsOf(home)]);
   const summary = summarizePicks(shop, picks, { owned, inUse, giftOwned, points });
+  const bottomCover = bottomCoverOf(spec, picks);
   const [confirming, setConfirming] = useState<"use" | "gift">();
   // 확인 창에서 모두 빼면 닫은 것으로 둔다. 그대로 두면 다음에 하나만 담아도 창이 다시 열린다.
   if (confirming && !(confirming === "gift" ? summary.canGift : summary.items.length > 0)) setConfirming(undefined);
@@ -150,6 +152,9 @@ export const ShopPanel = ({
           {isUnownedOnly && <Button onClick={() => setIsUnownedOnly(false)}>가진 것도 보기</Button>}
         </div>
       )}
+      {bottomCover && tab?.slots.includes("bottom") && (
+        <p className="px-0.5 pt-3 text-[0.8rem] break-keep text-muted">{josa(bottomCover, "이", "가")} 하의를 덮고 있어요. 상의를 바꾸면 보여요</p>
+      )}
       <TileSections key={listKey} sections={sections} hasTitles={!zone}>
         {item => (
           <ItemTile
@@ -183,6 +188,7 @@ export const ShopPanel = ({
           summary={summary}
           spec={confirmLook.spec}
           home={confirmLook.home}
+          bottomCover={bottomCover}
           partnerName={partnerName}
           points={points}
           earnHint={earnHint}
