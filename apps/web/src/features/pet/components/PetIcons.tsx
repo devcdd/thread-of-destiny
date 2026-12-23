@@ -421,3 +421,11 @@ export const ConfettiIcon = ({ className }: { className?: string }) => (
     <path d="M25.6 6.2l1.4-2.6M41 6.4l-1.8 1.8" strokeWidth={2} />
   </Doodle>
 );
+
+/** 한 단계 되돌리기. 왼쪽으로 돌아가는 화살표. 꺼진 버튼에서 같이 흐려지고 어두운 화면에서도 보이게 글자색으로 그린다 */
+export const UndoIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M18.8 9.6 9.4 18.4l9.6 8.4" stroke="currentColor" strokeWidth={3.8} />
+    <path d="M10.6 18.4c6.8-.6 13.8-.8 19.4 1 5.2 1.7 8.4 5.4 8.2 10-.2 5-4.4 8.4-10.4 8.6l-8.4.2" stroke="currentColor" strokeWidth={3.8} />
+  </Doodle>
+);

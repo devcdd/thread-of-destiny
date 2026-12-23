@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
+import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } from "@/features/pet/petStage";
 import { ART_HEIGHT, fullShot, restShot } from "@/features/pet/stageView";
 import { CharacterPlaceholder } from "./Character";
@@ -27,6 +28,7 @@ export const PetStage = ({
   onRub,
   bubble,
   nameTag,
+  hasBar = false,
   isFull = false,
   ...input
 }: IStageInput & {
@@ -37,6 +39,8 @@ export const PetStage = ({
   /** 없으면 말풍선을 숨긴다. 들리거나 던져졌을 때 하는 말은 여기서 따로 띄운다 */
   bubble?: string;
   nameTag?: ReactNode;
+  /** 방 아래에 FloatingBar가 걸쳐 떠 있다. 낮은 방에서 발밑으로 내린 이름표가 반쯤 가려서 그동안 숨긴다 */
+  hasBar?: boolean;
   /** 크게 보기. 방을 당겨서 캐릭터를 키운다 */
   isFull?: boolean;
 }) => {
@@ -74,6 +78,7 @@ export const PetStage = ({
       if (nameTagRef.current) nameTagRef.current.style.transform = tagDrop ? `translateY(${(Math.min(anchor.bottom + NAME_TAG_SPACE - 6, height - 3) - y).toFixed(1)}px)` : "";
       hud.style.transform = `translate(${anchor.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       hud.toggleAttribute("data-below", isBelow);
+      hud.toggleAttribute("data-tag-dropped", tagDrop > 0);
       if (bubbleRef.current) {
         const half = bubbleWidth / 2 + EDGE;
         const shift = Math.min(Math.max(anchor.x, half), Math.max(half, width - half)) - anchor.x;
@@ -185,7 +190,11 @@ export const PetStage = ({
               <DoodleBubble key={line} text={line} />
             </div>
           )}
-          {input.spec && nameTag && <div ref={nameTagRef}>{nameTag}</div>}
+          {input.spec && nameTag && (
+            <div ref={nameTagRef} className={cx(hasBar && "group-data-tag-dropped:invisible")}>
+              {nameTag}
+            </div>
+          )}
         </div>
       </div>
     </>

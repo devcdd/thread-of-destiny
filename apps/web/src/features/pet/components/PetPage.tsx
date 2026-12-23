@@ -39,11 +39,12 @@ import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
 import { IconTab } from "./IconTab";
 import { bottomedGaugeOf, isCollapsed, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
+import { useDraftHistory } from "@/features/pet/draftHistory";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import { useFullView, type IFullView } from "@/features/pet/useFullView";
 import { PetSheet } from "./PetSheet";
 import { Room } from "./Room";
-import { FloatingBar } from "./FloatingBar";
+import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
@@ -355,9 +356,9 @@ const PetGame = ({
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(() => !hasSeenPetGuide());
-  const [draft, setDraft] = useState<ICharacterSpec>(saved);
+  const look = useDraftHistory(saved, isSameLook);
   const savedHome = sanitizeHome(pet.home);
-  const [homeDraft, setHomeDraft] = useState<IHome>(savedHome);
+  const room = useDraftHistory(savedHome, isSameHome);
   const [reaction, setReaction] = useState<IReaction>();
   const [busyLine, setBusyLine] = useState<string>();
   const now = useNow();
@@ -367,9 +368,9 @@ const PetGame = ({
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const draftKind: TDraftKind | undefined =
-    mode === "dress" && !isSameLook(draft, saved)
+    mode === "dress" && look.isDirty
       ? "look"
-      : mode === "home" && !isSameHome(homeDraft, savedHome)
+      : mode === "home" && room.isDirty
         ? "home"
         : mode === "shop" && picks.length > 0
           ? "picks"
@@ -382,16 +383,16 @@ const PetGame = ({
     setShownTab(startTab);
     if (startTab) {
       setMode(modeOfTab(startTab));
-      setDraft(saved);
-      setHomeDraft(savedHome);
+      look.reset(saved);
+      room.reset(savedHome);
       setPicks([]);
     }
   }
 
   const changeMode = (value: TMode) => {
     setMode(value);
-    setDraft(saved);
-    setHomeDraft(savedHome);
+    look.reset(saved);
+    room.reset(savedHome);
     setPicks([]);
     setShopStart(undefined);
     clearTimeout(timerRef.current);
@@ -504,9 +505,10 @@ const PetGame = ({
 
   const saveHome = async () => {
     try {
-      await putHome.mutateAsync(homeDraft);
+      await putHome.mutateAsync(room.draft);
       haptic("success");
       toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
+      room.reset(room.draft);
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
@@ -515,9 +517,10 @@ const PetGame = ({
 
   const save = async () => {
     try {
-      await putCharacter.mutateAsync(draft);
+      await putCharacter.mutateAsync(look.draft);
       haptic("success");
       toast(`${partnerName}님을 꾸며 줬어요`, "success");
+      look.reset(look.draft);
       setMode("care");
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
@@ -527,7 +530,7 @@ const PetGame = ({
   const swapGender = async () => {
     try {
       const result = await swapGenderMutation.mutateAsync();
-      setDraft(withGender(sanitizeCharacter(result.character), result.gender));
+      look.reset(withGender(sanitizeCharacter(result.character), result.gender));
       setPicks([]);
       haptic("success");
       toast(`${partnerName}님 캐릭터가 ${GENDER_LABELS[result.gender]}로 바뀌었어요`, "success");
@@ -617,8 +620,8 @@ const PetGame = ({
   const shopPicks = mode === "shop" ? picks : [];
   const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
-  const base = mode === "dress" ? draft : pickedClothes.reduce(applyItem, saved);
-  const home = mode === "home" ? homeDraft : pickedHome.reduce(withHomeItem, savedHome);
+  const base = mode === "dress" ? look.draft : pickedClothes.reduce(applyItem, saved);
+  const home = mode === "home" ? room.draft : pickedHome.reduce(withHomeItem, savedHome);
   // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 외형이나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
   const shown = reaction
     ? { ...base, ...reaction.pose }
@@ -635,6 +638,8 @@ const PetGame = ({
           : idleLineOf(pet.stats, partnerMood),
   );
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
+  // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
+  const hasBar = draftKind !== undefined || (mode === "dress" && look.canUndo) || (mode === "home" && room.canUndo);
 
   return (
     <>
@@ -651,6 +656,7 @@ const PetGame = ({
         badge={partnerMood && pet.mood && <MoodBadge at={pet.mood.at}>{partnerMood.label}</MoodBadge>}
         // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
         nameTag={pet.name ? <NameTag name={pet.name} /> : undefined}
+        hasBar={hasBar}
         home={home}
         weatherOf="partner"
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
@@ -727,22 +733,20 @@ const PetGame = ({
               />
             ) : mode === "home" ? (
               <section>
-                <HomeEditor home={homeDraft} onChange={setHomeDraft} canUse={canWear} />
+                <HomeEditor home={room.draft} onChange={room.change} canUse={canWear} />
                 {pet.shop && (
                   <button type="button" onClick={() => openShop({ label: "가구" })} className={cx("mt-3 flex items-center gap-1 text-[0.8rem] text-muted", TAP_AREA_Y)}>
                     <HangerIcon className="size-4" />
                     상점에서 사면 여기에 생겨요
                   </button>
                 )}
-                <FloatingBar>
-                  <DraftActions isDirty={draftKind === "home"} isSaving={isSaving} saveLabel="이렇게 꾸미기" onRevert={() => setHomeDraft(savedHome)} onSave={() => void saveHome()} />
-                </FloatingBar>
+                <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
               </section>
             ) : (
               <section>
                 <CharacterEditor
-                  spec={draft}
-                  onChange={setDraft}
+                  spec={look.draft}
+                  onChange={look.change}
                   canWear={canWear}
                   hasBackHair={pet.gender !== "male"}
                   unlock={
@@ -761,9 +765,7 @@ const PetGame = ({
                     상점에서 산 옷과 소품이 여기에 나와요. 잠긴 색은 눌러서 열 수 있어요
                   </p>
                 )}
-                <FloatingBar>
-                  <DraftActions isDirty={draftKind === "look"} isSaving={isSaving} saveLabel="저장하기" onRevert={() => setDraft(saved)} onSave={() => void save()} />
-                </FloatingBar>
+                <DraftBar history={look} isSaving={isSaving} saveLabel="저장하기" onSave={() => void save()} />
               </section>
             )}
           </PanelScroll>
@@ -799,19 +801,7 @@ const PetGame = ({
   );
 };
 
-/** 외형과 집 꾸미기 아래에 떠 있는 되돌리기와 저장. 고친 것이 없으면 둘 다 끈다 */
-const DraftActions = ({ isDirty, isSaving, saveLabel, onRevert, onSave }: { isDirty: boolean; isSaving: boolean; saveLabel: string; onRevert: () => void; onSave: () => void }) => (
-  <>
-    <Button onClick={onRevert} disabled={!isDirty || isSaving} className="h-12 flex-1">
-      되돌리기
-    </Button>
-    <Button variant="primary" onClick={onSave} disabled={!isDirty || isSaving} className="h-12 flex-[2]">
-      {isSaving ? "저장하는 중" : saveLabel}
-    </Button>
-  </>
-);
-
-/** 캐릭터 머리 위의 이름표. onClick이 있으면 눌러서 이름을 짓거나 바꾼다. 이름이 없으면 placeholder를 보여 준다 */
+/** 캐릭터 머리 위의 이름표 */
 const NameTag = ({ name }: { name: string }) => (
   <p className="flex h-6 max-w-40 items-center rounded-full border border-ink/10 bg-white/85 px-2.5 text-[0.78rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur">
     <span className="truncate select-text">{name}</span>

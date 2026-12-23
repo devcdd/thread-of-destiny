@@ -36,6 +36,7 @@ export const Room = ({
   staysPut = false,
   badge,
   nameTag,
+  hasBar = false,
   isEmpty = false,
   weatherOf,
 }: {
@@ -67,6 +68,8 @@ export const Room = ({
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
   nameTag?: ReactNode;
+  /** 방 아래에 FloatingBar가 걸쳐 떠 있다 */
+  hasBar?: boolean;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
@@ -98,6 +101,7 @@ export const Room = ({
         bubble={bubble}
         // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
         nameTag={mate ? undefined : nameTag}
+        hasBar={hasBar && !isFull}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
       <div
