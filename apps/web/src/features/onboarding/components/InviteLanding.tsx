@@ -151,7 +151,11 @@ export const InviteLanding = ({
       <p className="mt-3 text-center break-keep whitespace-pre-line">{APP_INTRO}</p>
       <p className="mt-3 text-center text-[0.9rem] text-muted">맞으면 {me ? "" : "로그인하고 "}{name}님과 이어져요.</p>
       {invite.startedOn && (
-        <p className="mt-1 text-center text-[0.9rem] text-muted">사귄 날은 {formatFullDate(invite.startedOn)}로 시작해요.</p>
+        <p className="mt-1 text-center text-[0.9rem] break-keep text-muted">
+          사귄 날은 {formatFullDate(invite.startedOn)}로 시작해요.
+          <br />
+          날짜가 다르면 이어진 뒤 설정에서 수정할 수 있어요.
+        </p>
       )}
       {answer === "yes" && !me ? (
         <div className="mt-8 w-full">

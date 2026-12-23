@@ -24,7 +24,7 @@ import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } fro
 import { errorText } from "@/shared/lib/errorText";
 
 interface ISettingsPageProps {
-  /** 주소의 ?focus=. 끄적끄적의 할 일 목록에서 들어오면 그 칸까지 내려가 잠깐 강조한다 */
+  /** 주소의 ?focus=. 끄적끄적의 할 일 목록이나 받은 소식에서 들어오면 그 칸까지 내려가 잠깐 강조한다 */
   focus?: TSettingsFocus;
   user: IUser;
   color: string;
@@ -197,8 +197,8 @@ export const SettingsPage = ({
 }: ISettingsPageProps) => {
   const toast = useToast();
   useFocusItem({ id: focus, param: "focus", stateOf: () => "shown", query: ALWAYS_SHOWN, elementId: rowIdOf });
-  // 할 일 목록에서 들어왔으면 남은 일을 이어서 하게 끄적끄적으로 돌아간다. focus는 내려간 뒤 주소에서 빠져서 처음 값을 둔다.
-  const [isFromList] = useState(focus !== undefined);
+  // 할 일 목록이나 받은 소식에서 들어왔으면 보던 화면으로 돌아간다. focus는 내려간 뒤 주소에서 빠져서 처음 값을 둔다.
+  const [isFromLink] = useState(focus !== undefined);
   const profile = useSaveProfileMutation();
   const busy = profile.isPending ? profile.variables.kind : undefined;
   const startedOnMutation = useUpdateStartedOnMutation();
@@ -278,7 +278,7 @@ export const SettingsPage = ({
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
-        <BackTitle title="설정" onBack={() => askLeave(isFromList ? goBackOr("/gifts") : goBack)} />
+        <BackTitle title="설정" onBack={() => askLeave(isFromLink ? goBackOr("/gifts") : goBack)} />
       </PageHeader>
       <Section title="프로필">
         <Row label="사진과 닉네임">
@@ -386,7 +386,7 @@ export const SettingsPage = ({
       </Section>
       <Section title="우리 둘">
         {startedOn && (
-          <Row label="사귄 날">
+          <Row id={rowIdOf("started-on")} label="사귄 날">
             <div className="flex items-center gap-2">
               <DateInput aria-label="사귄 날" value={startedOnDraft.value} max={today} onChange={event => startedOnDraft.set(event.target.value)} />
               {startedOnDraft.isDirty && (

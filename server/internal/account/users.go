@@ -385,7 +385,8 @@ func (a *Service) HandleUpdateStartedOn(w http.ResponseWriter, r *http.Request) 
 	}
 	defer tx.Rollback(ctx)
 	// 글쓰기와 겹치지 않게 커플 행을 잠근다.
-	if _, err := tx.Exec(ctx, `select 1 from couples where id = $1 for update`, *u.CoupleID); err != nil {
+	var before core.Day
+	if err := tx.QueryRow(ctx, `select started_on from couples where id = $1 for update`, *u.CoupleID).Scan(&before); err != nil {
 		return err
 	}
 	var (
@@ -415,6 +416,8 @@ func (a *Service) HandleUpdateStartedOn(w http.ResponseWriter, r *http.Request) 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	edit := dateEdit{from: u, before: &before, after: &startedOn}
+	a.dateEdits.Add(edit.key(), edit, a.Now(), a.sendDateEdits)
 	return httpx.NoContent(w)
 }
 
@@ -439,9 +442,12 @@ func (a *Service) HandlePutBirthday(w http.ResponseWriter, r *http.Request) erro
 		}
 		birthday = &d
 	}
-	tag, err := a.DB.Exec(r.Context(), `update users set birthday = $1 where id::text = $2 and couple_id = $3`, birthday, body.UserID, *u.CoupleID)
-	if err := httpx.Affected(tag, err, "생일을 바꿀 사람을 찾지 못했어요"); err != nil {
-		return err
+	var before *core.Day
+	if err := a.DB.QueryRow(r.Context(), `with old as (select id, birthday from users where id::text = $2 and couple_id = $3 for update)
+		update users u set birthday = $1 from old where u.id = old.id returning old.birthday`, birthday, body.UserID, *u.CoupleID).Scan(&before); err != nil {
+		return httpx.NotFound(err, "생일을 바꿀 사람을 찾지 못했어요")
 	}
+	edit := dateEdit{from: u, birthdayOf: body.UserID, before: before, after: birthday}
+	a.dateEdits.Add(edit.key(), edit, a.Now(), a.sendDateEdits)
 	return httpx.NoContent(w)
 }

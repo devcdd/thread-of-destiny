@@ -22,7 +22,9 @@ type Service struct {
 	KakaoNativeLimiter *ratelimit.Limiter
 	// 이메일마다 로그인 시도 수를 센다.
 	EmailSignInLimiter *ratelimit.Limiter
-	Decide             *decide.Service
-	Geo                *geo.Service
-	Media              *media.Service
+	// 사귄 날과 생일을 바꾼 것
+	dateEdits core.Batcher[dateEdit]
+	Decide    *decide.Service
+	Geo       *geo.Service
+	Media     *media.Service
 }

@@ -10,7 +10,7 @@ import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 export type TDiarySide = "mine" | "partner";
 
 /** 설정을 열 때 바로 내려갈 칸 */
-export type TSettingsFocus = "location" | "birthday";
+export type TSettingsFocus = "started-on" | "location" | "birthday";
 
 export type TPolicyPage = "privacy" | "terms" | "support" | "account-deletion";
 
@@ -97,7 +97,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/privacy" || path === "/terms" || path === "/support" || path === "/account-deletion") return { name: "policy", page: path.slice(1) as TPolicyPage };
   if (path === "/settings" || path === "/settings/") {
     const focus = params.get("focus");
-    return { name: "settings", ...(focus === "location" || focus === "birthday" ? { focus } : {}) };
+    return { name: "settings", ...(focus === "started-on" || focus === "location" || focus === "birthday" ? { focus } : {}) };
   }
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
