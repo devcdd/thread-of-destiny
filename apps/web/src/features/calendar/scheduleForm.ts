@@ -1,4 +1,4 @@
-import { addDays, weekdayOf } from "@/shared/lib/dates";
+import { addDays, reminderAt, weekdayOf } from "@/shared/lib/dates";
 import type { ISchedule, ISchedulePlace, IScheduleInput } from "./api";
 
 // 서버 schedule_places.go의 schedulePlacesMax, core.LocationLabelMaxRunes와 같아야 한다.
@@ -100,8 +100,15 @@ export const allDayRemindMinutes = ({ isDayBefore, clock }: IAllDayRemind) => (i
 // 종일 일정 알림을 처음 켤 때의 시각. 0시로 두면 자는 동안 알림이 가고, 오늘 일정은 저장하자마자 지난 알림이 된다.
 export const ALL_DAY_REMIND_DEFAULT = -9 * 60;
 
-/** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다 */
-export const defaultRemindOf = (isAllDay: boolean) => (isAllDay ? ALL_DAY_REMIND_DEFAULT : 0);
+// 시각이 있는 일정 알림을 처음 켤 때는 만나러 나갈 준비를 할 수 있게 한 시간 전으로 둔다.
+const TIMED_REMIND_DEFAULT = 60;
+
+/** 알림을 처음 켜거나 종일과 시간 일정을 오갈 때의 알림. 둘은 고를 수 있는 알림이 다르다. 한 시간 전이 이미 지난 일정은 정각으로 둔다 */
+export const defaultRemindOf = (when: Pick<IScheduleInput, "startsOn" | "startTime" | "repeat">, isAllDay: boolean, now = Date.now()) => {
+  if (isAllDay) return ALL_DAY_REMIND_DEFAULT;
+  const remindAt = reminderAt(when.startsOn, when.startTime, TIMED_REMIND_DEFAULT);
+  return when.repeat || (remindAt !== undefined && remindAt > now) ? TIMED_REMIND_DEFAULT : 0;
+};
 
 /** 날짜와 시각이 앞뒤가 맞지 않으면 그 이유. 서버 cleanSchedule과 같은 규칙이라, 등록 버튼을 막고 시각 칸 아래에 보여 준다 */
 export const whenProblemOf = (form: Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">, isAllDay: boolean) => {

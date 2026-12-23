@@ -10,6 +10,7 @@ import {
   parseScheduleDraft,
   moveStartsOn,
   defaultClocksOf,
+  defaultRemindOf,
   moveStartTime,
   PLACES_MAX,
   stoppedToday,
@@ -126,6 +127,24 @@ describe("allDayRemindOf", () => {
       expect(allDayRemindOf(minutes)).toEqual({ isDayBefore, clock });
       expect(allDayRemindMinutes({ isDayBefore, clock })).toBe(minutes);
     }
+  });
+});
+
+describe("defaultRemindOf", () => {
+  const now = Date.parse("2026-12-24T17:30:00+09:00");
+  const when = { startsOn: "2026-12-24", startTime: "19:00", repeat: null };
+
+  it("시각이 있으면 한 시간 전, 종일이면 그날 아침 9시다", () => {
+    expect(defaultRemindOf(when, false, now)).toBe(60);
+    expect(defaultRemindOf(when, true, now)).toBe(-540);
+  });
+
+  it("한 시간 전이 이미 지났으면 정각으로 둔다", () => {
+    expect(defaultRemindOf({ ...when, startTime: "18:20" }, false, now)).toBe(0);
+  });
+
+  it("반복하는 일정은 첫 회차가 지났어도 다음 회차가 있어서 한 시간 전이다", () => {
+    expect(defaultRemindOf({ ...when, startsOn: "2026-11-02", repeat: { unit: "week", weekdays: [1], until: null } }, false, now)).toBe(60);
   });
 });
 

@@ -23,8 +23,8 @@ const contentOf: Record<TMergeField, (s: IScheduleInput) => unknown> = {
 const isSame = (field: TMergeField, a: IScheduleInput, b: IScheduleInput) => JSON.stringify(contentOf[field](a)) === JSON.stringify(contentOf[field](b));
 
 /** 종일 일정과 시각이 있는 일정은 고를 수 있는 알림이 달라서, 종일 여부가 바뀌면 알림도 그쪽의 기본값으로 바꾼다 */
-const withRemindFor = (s: IScheduleInput, isAllDayNow: boolean, isAllDay: boolean): IScheduleInput =>
-  s.remindMinutes === null || isAllDayNow === isAllDay ? s : { ...s, remindMinutes: defaultRemindOf(isAllDay) };
+const withRemindFor = (s: IScheduleInput, isAllDayNow: boolean, when: IScheduleInput, isAllDay: boolean): IScheduleInput =>
+  s.remindMinutes === null || isAllDayNow === isAllDay ? s : { ...s, remindMinutes: defaultRemindOf(when, isAllDay) };
 
 /**
  * 고치기 시작한 값(base)에서 내가 손댄 칸은 그대로 두고, 나머지 칸은 그 사이 저장된 값(latest)으로 바꾼다.
@@ -52,9 +52,9 @@ export const mergeSchedule = ({
   const when = pick("when", base, mine.form, latest);
   const isAllDay = when === latest ? !latest.startTime : mine.isAllDay;
   const versions = [
-    withRemindFor(base, !base.startTime, isAllDay),
-    withRemindFor(mine.form, mine.isAllDay, isAllDay),
-    withRemindFor(latest, !latest.startTime, isAllDay),
+    withRemindFor(base, !base.startTime, when, isAllDay),
+    withRemindFor(mine.form, mine.isAllDay, when, isAllDay),
+    withRemindFor(latest, !latest.startTime, when, isAllDay),
   ] as const;
   const repeating = pick("repeat", ...versions);
 

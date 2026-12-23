@@ -290,7 +290,7 @@ export const ScheduleForm = ({
   const openField = (id: TExtraField) => {
     setTouchedField(id);
     if (id === "repeat") set({ repeat: { unit: "week", weekdays: weekdaysWith([], form.startsOn), until: null } });
-    if (id === "remind") set({ remindMinutes: defaultRemindOf(isAllDay) });
+    if (id === "remind") set({ remindMinutes: defaultRemindOf(form, isAllDay) });
     if (id === "places") setIsSearchingPlace(true);
     if (id === "memo") setIsMemoOpen(true);
   };
@@ -424,10 +424,8 @@ export const ScheduleForm = ({
                 haptic("selection");
                 setIsAllDay(!isAllDay);
                 setLostMinutes(undefined);
-                set({
-                  ...(isAllDay ? defaultClocksOf(form.startsOn, { today, clock: koreanClock() }) : { startTime: "", endTime: "" }),
-                  remindMinutes: form.remindMinutes === null ? null : defaultRemindOf(!isAllDay),
-                });
+                const clocks = isAllDay ? defaultClocksOf(form.startsOn, { today, clock: koreanClock() }) : { startTime: "", endTime: "" };
+                set({ ...clocks, remindMinutes: form.remindMinutes === null ? null : defaultRemindOf({ ...form, ...clocks }, !isAllDay) });
               }}
             />
           </div>
