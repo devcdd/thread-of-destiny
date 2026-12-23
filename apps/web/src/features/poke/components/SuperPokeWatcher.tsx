@@ -4,15 +4,17 @@ import { useSeeSuperPokesMutation } from "@/features/poke/mutations";
 import { shakeForPoke } from "@/features/poke/pokeShake";
 import { DEV_SUPER_POKE_EVENT, SUPER_POKE_MAX, superPokeMessage } from "@/features/poke/superPoke";
 import { useToast } from "@/shared/ui/Toast";
+import { PokeDialog } from "./PokeDialog";
 
 const isVisibleNow = () => document.visibilityState === "visible";
 
 /**
  * 받은 슈퍼 찌르기는 언제 왔든 화면을 보고 있을 때 꼭 한 번 알린다. 일반 찌르기(PokeWatcher)처럼 오래된 것을 거르지 않는다.
- * 콕 찌르기 알림을 끈 사람(muted)에게는 토스트만 띄우고 흔들지 않는다. 알린 뒤에 서버에 표시해서, 표시가 실패하면 다음에 열 때 다시 알린다
+ * 콕 찌르기 알림을 끈 사람(muted)에게는 토스트만 띄우고 흔들지 않는다. 토스트를 누르면 바로 되찌를 수 있게 찌르기 팝업을 연다. 알린 뒤에 서버에 표시해서, 표시가 실패하면 다음에 열 때 다시 알린다
  */
-export const SuperPokeWatcher = ({ partnerName, muted }: { partnerName: string; muted: boolean }) => {
+export const SuperPokeWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: boolean }) => {
   const toast = useToast();
+  const [isPokeOpen, setIsPokeOpen] = useState(false);
   const { data, refetch } = useSuperPoke();
   const { mutate: see } = useSeeSuperPokesMutation();
   const [isVisible, setIsVisible] = useState(isVisibleNow);
@@ -21,7 +23,7 @@ export const SuperPokeWatcher = ({ partnerName, muted }: { partnerName: string; 
 
   const announce = useCallback(
     (total: number) => {
-      toast(superPokeMessage(partnerName, total), muted ? "light" : "heavy");
+      toast(superPokeMessage(partnerName, total), muted ? "light" : "heavy", undefined, () => setIsPokeOpen(true));
       if (!muted) void shakeForPoke(Math.min(total, SUPER_POKE_MAX));
     },
     [partnerName, muted, toast],
@@ -52,5 +54,5 @@ export const SuperPokeWatcher = ({ partnerName, muted }: { partnerName: string; 
     return () => window.removeEventListener(DEV_SUPER_POKE_EVENT, onDevSuperPoke);
   }, [announce]);
 
-  return null;
+  return isPokeOpen ? <PokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={() => setIsPokeOpen(false)} /> : null;
 };
