@@ -2,7 +2,12 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 import { buyCharacterItem, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, setPetMood, swapPetGender, type IPet, type TPetAction, type TPetGender, type TPetMood } from "./api";
 import { queryKeys } from "@/shared/api/queryClient";
 
-const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) => client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev));
+/**
+ * waitSeconds가 없는 응답으로 pet을 고친다.
+ * 화면은 pet을 받은 시각(dataUpdatedAt)부터 남은 시간을 세므로, 그 시각을 그대로 둬야 남은 시간이 다시 늘어나지 않는다
+ */
+const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) =>
+  client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev), { updatedAt: client.getQueryState(queryKeys.pet)?.dataUpdatedAt });
 
 const refetchPet = (client: QueryClient) => client.invalidateQueries({ queryKey: queryKeys.pet });
 
@@ -16,7 +21,7 @@ export const useCarePetMutation = ({ onLevelUp }: { onLevelUp?: (level: number) 
       const wasFetching = client.isFetching({ queryKey: queryKeys.pet }) > 0;
       if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.pet });
       const before = client.getQueryData<IPet>(queryKeys.pet)?.affection?.level;
-      patchPet(client, prev => ({ ...prev, ...next }));
+      client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
       if (before && next.affection && next.affection.level > before) onLevelUp?.(next.affection.level);
       if (wasFetching) void refetchPet(client);
     },
@@ -89,7 +94,7 @@ export const useSetPetMoodMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (mood: TPetMood | null) => setPetMood(mood),
-    onSuccess: result => client.setQueryData<IPet>(queryKeys.pet, prev => (prev?.mine ? { ...prev, mine: { ...prev.mine, mood: result.mood } } : prev)),
+    onSuccess: result => patchPet(client, prev => (prev.mine ? { ...prev, mine: { ...prev.mine, mood: result.mood } } : prev)),
   });
 };
 
