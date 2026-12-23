@@ -20,6 +20,7 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, PencilIcon, smoothScroll, TAP_AREA, usePinnedScreen } from "@/shared/ui/ui";
+import { ChatTopic } from "./ChatTopic";
 import { MessageEditDialog } from "./MessageEditDialog";
 
 // 창 대신 메시지 목록만 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 입력 막대는 키보드 바로 위에 남는다.
@@ -124,12 +125,12 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
       <PageHeader>
         <BackTitle title="대화" onBack={() => goUpTo(`/decide/${id}`)} />
       </PageHeader>
+      {question && <ChatTopic question={question} user={user} partner={partner} colors={colors} />}
       <div
         ref={listRef}
         onScroll={({ currentTarget: list }) => (isAtEndRef.current = list.scrollHeight - list.clientHeight - list.scrollTop < END_SLOP_PX)}
         className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6"
       >
-        {question && <p className="truncate px-1 text-[0.9rem] text-muted select-text">{question.title}</p>}
         {isGone ? <p className="py-16 text-center text-muted">지워진 질문이에요.</p> : !question && <LoadState query={questionQuery} />}
         {question && !question.revealed && <p className="py-16 text-center text-muted">서로의 답이 열린 뒤에 대화할 수 있어요.</p>}
         {question?.revealed && question.messages.length === 0 && (
