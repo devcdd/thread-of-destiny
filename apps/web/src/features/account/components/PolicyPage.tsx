@@ -9,16 +9,24 @@ const TITLES: Record<TPolicyPage, string> = {
   privacy: "개인정보 처리방침",
   terms: "이용약관",
   support: "고객 지원",
+  "account-deletion": "계정과 기록 지우기",
 };
 
-/** 개인정보 처리방침, 이용약관, 고객 지원. 앱 심사에 이 주소를 내서 로그인하지 않아도 열린다 */
+const PAGES: Record<TPolicyPage, () => ReactNode> = {
+  privacy: () => <Privacy />,
+  terms: () => <Terms />,
+  support: () => <Support />,
+  "account-deletion": () => <AccountDeletion />,
+};
+
+/** 개인정보 처리방침, 이용약관, 고객 지원, 계정 지우는 방법. 앱 심사에 이 주소를 내서 로그인하지 않아도 열린다 */
 export const PolicyPage = ({ page }: { page: TPolicyPage }) => (
   <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
     <PageHeader>
       <BackTitle title={TITLES[page]} onBack={goBack} />
     </PageHeader>
     <article className="mt-2 rounded-3xl border border-line bg-card p-5 text-[0.95rem] leading-relaxed break-keep">
-      {page === "privacy" ? <Privacy /> : page === "terms" ? <Terms /> : <Support />}
+      {PAGES[page]()}
     </article>
   </main>
 );
@@ -390,9 +398,42 @@ const FAQ: { question: string; answer: string }[] = [
   },
   {
     question: "사진을 기기에 저장하고 싶어요.",
-    answer: "사진을 눌러 크게 본 뒤 저장 버튼을 누르면 사진 보관함에 저장돼요. 처음 저장할 때 사진 보관함 접근을 허용해 주세요.",
+    answer: "사진을 눌러 크게 본 뒤 저장 버튼을 누르면 기기에 저장돼요. 아이폰에서는 처음 저장할 때 사진 보관함 접근을 허용해 주세요.",
   },
 ];
+
+/** Google Play가 앱을 지운 사람도 계정 삭제를 요청할 수 있는 웹 주소를 요구한다. 지우는 범위와 기간은 개인정보 처리방침 3조와 맞춘다 */
+const AccountDeletion = () => (
+  <>
+    <p className="mb-6">「운명의 실」 계정과 기록을 지우는 방법이에요. 앱을 지웠어도 웹에서 신청할 수 있어요.</p>
+    <Section title="직접 신청하기">
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 marker:text-muted">
+        <li>
+          앱을 열거나 <InternalLink path="/">thread-of-destiny.cdd.co.kr</InternalLink>에서 가입한 계정으로 로그인해요.
+        </li>
+        <li>이것저것 탭 맨 아래의 설정을 열어요.</li>
+        <li>회원 탈퇴를 누르고 탈퇴 신청하기를 눌러요.</li>
+      </ol>
+    </Section>
+    <Section title="이메일로 요청하기">
+      <p>
+        로그인할 수 없으면 <Email />로 가입한 방법(Apple, 카카오)과 닉네임을 적어 보내 주세요. 본인인지 확인한 뒤 처리하고 결과를 알려 드려요.
+      </p>
+    </Section>
+    <Section title="지워지는 기록과 시기">
+      <List
+        items={[
+          "신청하면 모든 기기에서 로그아웃되고, 30일 뒤에 계정이 지워져요. 그 전에 다시 로그인하면 취소할 수 있어요.",
+          "계정과 함께 프로필, 로그인 정보, 기기 토큰, 두 사람이 함께 쌓은 기록(글, 사진, 댓글과 녹음, 질문, 버킷리스트, 먹도감, 일정)이 모두 지워져요. 상대의 기록도 함께 지워져요.",
+          "상대의 계정은 남지만 연결은 끊겨요. 지운 기록은 되살릴 수 없어요.",
+        ]}
+      />
+    </Section>
+    <Section title="기록 일부만 지우기">
+      <p>계정은 두고 글, 사진, 댓글, 일정 같은 기록만 지우려면 그 기록을 연 화면에서 바로 지울 수 있어요.</p>
+    </Section>
+  </>
+);
 
 const Support = () => (
   <>
@@ -426,7 +467,11 @@ const Support = () => (
     </Section>
     <Section title="관련 문서">
       <List
-        items={[<InternalLink path="/privacy">개인정보 처리방침</InternalLink>, <InternalLink path="/terms">이용약관</InternalLink>]}
+        items={[
+          <InternalLink path="/privacy">개인정보 처리방침</InternalLink>,
+          <InternalLink path="/terms">이용약관</InternalLink>,
+          <InternalLink path="/account-deletion">계정과 기록 지우기</InternalLink>,
+        ]}
       />
     </Section>
   </>

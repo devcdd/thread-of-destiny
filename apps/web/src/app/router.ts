@@ -9,7 +9,7 @@ import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 /** 휴대폰 폭에서 끄적끄적의 어느 사람 칸을 볼지 */
 export type TDiarySide = "mine" | "partner";
 
-export type TPolicyPage = "privacy" | "terms" | "support";
+export type TPolicyPage = "privacy" | "terms" | "support" | "account-deletion";
 
 /** 연인 키우기를 열 때 바로 펼칠 꾸미기 탭. look은 외형, home은 집 꾸미기다 */
 export type TPetTab = "look" | "home";
@@ -85,7 +85,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/auth/kakao") return { name: "kakao-callback" };
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
-  if (path === "/privacy" || path === "/terms" || path === "/support") return { name: "policy", page: path.slice(1) as TPolicyPage };
+  if (path === "/privacy" || path === "/terms" || path === "/support" || path === "/account-deletion") return { name: "policy", page: path.slice(1) as TPolicyPage };
   if (path === "/settings" || path === "/settings/") return { name: "settings" };
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
