@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { IPlace } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { useMyPosition } from "@/features/map/myPosition";
+import type { IPendingPlace } from "@/features/map/pendingPlace";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { PlacePreview } from "./PlacePreview";
 import { PlaceSearch } from "./PlaceSearch";
 import { Button } from "@/shared/ui/ui";
@@ -20,6 +22,8 @@ export const PlaceField = ({
   text,
   hint,
   replant,
+  pending,
+  pendingNote,
   onShowOnMap,
   onChange,
 }: {
@@ -30,6 +34,10 @@ export const PlaceField = ({
   hint?: string;
   /** 지도에서 뽑은 장소면 준다. 지도 버튼 대신 다시 꽂기 버튼을 둔다 */
   replant?: { onClick: () => void; isPending: boolean };
+  /** 적기만 하고 고르지 않은 채 저장하려는 것을 알려면 준다 */
+  pending?: IPendingPlace;
+  /** 찾아 준 것에서도 고르지 않고 저장하면 어떻게 되는지 알리는 말 */
+  pendingNote?: string;
   onShowOnMap?: () => void;
   onChange: (place: IPlace | null) => void;
 }) => {
@@ -62,6 +70,8 @@ export const PlaceField = ({
             })
           }
           onCancel={() => setIsSearching(false)}
+          pending={pending}
+          pendingNote={pendingNote}
         />
       ) : place || writtenText ? (
         <div className="rounded-xl border border-line bg-card p-2">
@@ -117,6 +127,8 @@ export const PlaceFieldSearch = ({
   onWrite,
   onCancel,
   onQueryChange,
+  pending,
+  pendingNote,
 }: {
   initialQuery: string;
   onPick: (place: IPlace) => void;
@@ -124,12 +136,28 @@ export const PlaceFieldSearch = ({
   onWrite: ((value: string) => void) | undefined;
   onCancel: () => void;
   onQueryChange?: (query: string) => void;
+  pending?: IPendingPlace;
+  pendingNote?: string;
 }) => {
   const { position, status, request } = useMyPosition();
   const [query, setQuery] = useState(initialQuery);
   const written = query.trim();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const isAsking = pending?.isAsking ?? false;
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    onQueryChange?.(value);
+    pending?.onQueryChange(value);
+  };
+  // 고르거나 그만 찾으면 이 칸이 사라져서, 적던 말이 남아 다음 저장을 막지 않게 비운다.
+  const pendingRef = useLatestRef(pending);
+  useEffect(() => () => pendingRef.current?.onQueryChange(""), [pendingRef]);
+  // 저장 버튼은 창 맨 아래에 있어서, 찾은 것이 화면 밖에 펼쳐지지 않게 이 칸으로 올라온다.
+  useEffect(() => {
+    if (isAsking) rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [isAsking]);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={rootRef} className="flex flex-col gap-1.5">
       <PlaceSearch
         autoFocus
         initialQuery={initialQuery}
@@ -137,10 +165,16 @@ export const PlaceFieldSearch = ({
         nearStatus={status}
         onAskNear={() => void request()}
         onPick={onPick}
-        onQueryChange={value => {
-          setQuery(value);
-          onQueryChange?.(value);
-        }}
+        onQueryChange={changeQuery}
+        searchFor={pending?.searchFor}
+        onSearchedFor={pending?.onSearchedFor}
+        note={
+          isAsking && (
+            <p role="status" className="mt-2 text-[0.85rem] break-keep">
+              어느 곳인지 골라 주세요. <span className="text-muted">{pendingNote}</span>
+            </p>
+          )
+        }
       />
       <div className="flex items-center justify-end gap-1.5">
         {onWrite && written && (

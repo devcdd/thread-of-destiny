@@ -44,6 +44,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField, PlaceFieldSearch } from "@/features/map/components/PlaceField";
+import { usePendingPlace } from "@/features/map/pendingPlace";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { FilterTags } from "@/shared/ui/FilterTags";
@@ -539,6 +540,7 @@ export const FoodEditor = ({
   const [status, setStatus] = useState<"wish" | "eaten">(initial.status);
   const [eatenOn, setEatenOn] = useState(initial.eatenOn);
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  const pendingPlace = usePendingPlace();
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
   const [touchedField, setTouchedField] = useState<"memo" | "place">();
@@ -581,6 +583,7 @@ export const FoodEditor = ({
     memo !== initial.memo ||
     categories.join() !== initial.categories.join() ||
     place !== initial.place ||
+    pendingPlace.isWritten ||
     status !== initial.status ||
     eatenOn !== initial.eatenOn ||
     picked !== undefined ||
@@ -617,6 +620,10 @@ export const FoodEditor = ({
   const save = async () => {
     if (!canSave) return;
     setError(undefined);
+    if (pendingPlace.askBeforeSave()) {
+      haptic("warning");
+      return;
+    }
     const input = { name: cleanFoodName(name), memo: memo.trim(), eatenOn: isEaten ? eatenOn : null, categories, place };
     try {
       const saved = await saveMutation.mutateAsync({ id: savedId, input });
@@ -835,6 +842,8 @@ export const FoodEditor = ({
                   }
                 : undefined
             }
+            pending={pendingPlace.field}
+            pendingNote="안 고르면 원래 장소로 둬요."
             onChange={setPlace}
           />
         ) : (
@@ -849,6 +858,8 @@ export const FoodEditor = ({
                 }}
                 onWrite={undefined}
                 onCancel={() => setIsSearchingPlace(false)}
+                pending={pendingPlace.field}
+                pendingNote={`안 고르면 장소 없이 ${item ? "수정해요" : "추가해요"}.`}
               />
             </FormField>
           )

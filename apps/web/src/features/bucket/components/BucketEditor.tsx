@@ -12,6 +12,7 @@ import { useFoods } from "@/features/foods/queries";
 import { navigate } from "@/app/router";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
+import { usePendingPlace } from "@/features/map/pendingPlace";
 import { useToast } from "@/shared/ui/Toast";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { Button, cx, Modal, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -55,6 +56,7 @@ export const BucketEditor = ({
   const [title, setTitle] = useState(initial.title);
   const [categories, setCategories] = useState<TBucketCategory[]>(initial.categories);
   const [place, setPlace] = useState<IPlace | null>(initial.place);
+  const pendingPlace = usePendingPlace();
   const saveMutation = useSaveBucketMutation();
   const showFlagMutation = useShowFlagMutation();
   const deleteMutation = useDeleteBucketMutation();
@@ -71,7 +73,7 @@ export const BucketEditor = ({
   const similarFoods = addsFood && !knownFood ? suggestFoods(foods, foodName, undefined, 3) : [];
   const canSave = title.trim().length > 0 && (!addsFood || cleanFoodName(foodName) !== "") && !isBusy;
   const isDirty =
-    title !== initial.title || categories.join() !== initial.categories.join() || place !== initial.place || wantsFood || foodName !== "";
+    title !== initial.title || categories.join() !== initial.categories.join() || place !== initial.place || pendingPlace.isWritten || wantsFood || foodName !== "";
   // 위치는 가기에만 붙여서, 가기를 끄고 저장하면 붙여 둔 위치도 뗀다. 껐다 다시 켜면 고른 곳이 그대로 돌아온다.
   const keptPlace = categories.includes("go") ? place : null;
   const placeHint =
@@ -87,6 +89,10 @@ export const BucketEditor = ({
   const fail = () => haptic("error");
   const save = () => {
     if (!canSave) return;
+    if (pendingPlace.askBeforeSave()) {
+      haptic("warning");
+      return;
+    }
     const input = { title: title.trim(), categories, ...(addsFood && { foodName: cleanFoodName(foodName) }) };
     deleteMutation.reset();
     saveMutation.mutate(
@@ -255,6 +261,8 @@ export const BucketEditor = ({
                   }
                 : undefined
             }
+            pending={pendingPlace.field}
+            pendingNote={place ? "안 고르면 원래 장소로 둬요." : `안 고르면 장소 없이 ${item ? "수정해요" : "담아요"}.`}
             onChange={setPlace}
           />
         )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import type { TPositionStatus } from "@/features/map/myPosition";
 import { usePlaceSearch } from "@/features/map/usePlaceSearch";
@@ -22,15 +22,37 @@ export interface IPlaceSearchProps {
   placeholder?: string;
   /** 결과를 누를 수 없게 막는다. 고른 곳을 저장하는 중에 쓴다 */
   disabled?: boolean;
+  /** 찾기를 누르지 않아도 바깥에서 찾게 할 말. 바뀔 때마다 찾고, 찾기가 끝나면 실패했어도 onSearchedFor를 부른다 */
+  searchFor?: string;
+  onSearchedFor?: (query: string) => void;
+  /** 찾은 결과 바로 위에 두는 안내 */
+  note?: ReactNode;
 }
 
 /**
  * 주소나 장소 이름을 찾아 하나를 고르는 칸. 다른 form 안에 넣어도 되게 form을 쓰지 않고 Enter를 직접 받는다.
  * 기기 위치를 알면 "세븐일레븐"처럼 여러 곳에 있는 가게를 가까운 순으로 보여 준다
  */
-export const PlaceSearch = ({ near, nearStatus = "idle", onAskNear, onPick, onQueryChange, autoFocus, initialQuery = "", placeholder, disabled }: IPlaceSearchProps) => {
+export const PlaceSearch = ({
+  near,
+  nearStatus = "idle",
+  onAskNear,
+  onPick,
+  onQueryChange,
+  autoFocus,
+  initialQuery = "",
+  placeholder,
+  disabled,
+  searchFor,
+  onSearchedFor,
+  note,
+}: IPlaceSearchProps) => {
   const [query, setQuery] = useState(initialQuery);
   const { results, isBusy, error, hasNear, search } = usePlaceSearch({ near });
+
+  useEffect(() => {
+    if (searchFor) void search(searchFor).then(() => onSearchedFor?.(searchFor));
+  }, [searchFor]);
 
   const submit = () => {
     const text = query.trim();
@@ -64,6 +86,7 @@ export const PlaceSearch = ({ near, nearStatus = "idle", onAskNear, onPick, onQu
       </div>
       {onAskNear && <PlaceNearHint hasNear={hasNear} nearStatus={nearStatus} onAskNear={onAskNear} className="mt-1.5" />}
       {error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
+      {note}
       {results && <PlaceResults places={results} onPick={onPick} disabled={disabled} className="mt-2" />}
     </div>
   );
