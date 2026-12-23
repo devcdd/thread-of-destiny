@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { navigate, type TBalanceView } from "@/app/router";
+import { useIsScreenActive } from "@/app/screenStack";
 import { WhisperTabs } from "@/features/decide/components/WhisperTabs";
 import type { TBalanceChoice } from "@/features/balance/api";
 import { isUnseenResult, queueOf, resultsOf, waitingOf } from "@/features/balance/balance";
-import { useSeenResultAt, useSkippedGames } from "@/features/balance/deviceMemory";
+import { useSeenResultAt, useSeenTurns, useSkippedGames } from "@/features/balance/deviceMemory";
 import { useAnswerBalanceGameMutation } from "@/features/balance/mutations";
 import { useBalanceGames } from "@/features/balance/queries";
 import { haptic } from "@/shared/lib/haptics";
@@ -31,6 +32,8 @@ export const BalancePage = ({
   const answerMutation = useAnswerBalanceGameMutation();
   const [skipped, rememberSkipped] = useSkippedGames();
   const [seenAt, rememberSeenAt] = useSeenResultAt();
+  const [seenTurns, rememberSeenTurns] = useSeenTurns();
+  const isActive = useIsScreenActive();
   const [currentId, setCurrentId] = useState<string>();
   const me = { name: myName, color: colors.mine };
   const partner = { name: partnerName, color: colors.partner };
@@ -49,6 +52,10 @@ export const BalancePage = ({
   useEffect(() => {
     if (isLoaded && seenAt === null) rememberSeenAt(latestOpenedAt);
   }, [isLoaded, seenAt, latestOpenedAt, rememberSeenAt]);
+  // 어느 칸을 보든 대기 중에 붙은 개수로 내 차례가 몇 개인지 안다.
+  useEffect(() => {
+    if (isActive && waiting.mine.some(game => !seenTurns.includes(game.id))) rememberSeenTurns(waiting.mine.map(game => game.id));
+  }, [isActive, waiting.mine, seenTurns, rememberSeenTurns]);
   const tabs: { view?: TBalanceView; label: string; count?: number; hasNew?: boolean }[] = [
     { label: "고르기" },
     { view: "results", label: "결과", count: results.length, hasNew: results.some(game => isUnseenResult(game, seenAt)) },
@@ -105,7 +112,7 @@ export const BalancePage = ({
                 {tab.count !== undefined && <span className="ml-1 tabular-nums opacity-70">{tab.count}</span>}
                 {tab.hasNew && tab.view !== view && (
                   <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-thread">
-                    <span className="sr-only">새로 열린 답이 있어요</span>
+                    <span className="sr-only">, 새로 열린 답이 있어요</span>
                   </span>
                 )}
               </button>

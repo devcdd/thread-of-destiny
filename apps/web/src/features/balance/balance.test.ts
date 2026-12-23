@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IBalanceGame } from "./api";
-import { isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
+import { hasBalanceNews, isUnseenResult, matchPercentOf, queueOf, resultsOf, waitingOf } from "./balance";
 
 const game = (id: string, over: Partial<IBalanceGame> = {}): IBalanceGame => ({
   id, a: "가", b: "나", mine: null, mineAt: null, partnerAnswered: false, partner: null, openedAt: null, ...over,
@@ -54,6 +54,25 @@ describe("isUnseenResult", () => {
 
   it("처음 여는 기기에서는 쌓여 있던 결과를 새것으로 치지 않는다", () => {
     expect(isUnseenResult(opened, null)).toBe(false);
+  });
+});
+
+describe("hasBalanceNews", () => {
+  const turn = game("1", { partnerAnswered: true });
+  const opened = game("2", { mine: "a", mineAt: "2026-12-20T00:00:00Z", partnerAnswered: true, partner: "a", openedAt: "2026-12-22T00:00:00Z" });
+
+  it("상대가 먼저 고른 게임을 아직 모르면 새 소식이고, 밸런스게임을 연 뒤에는 아니다", () => {
+    expect(hasBalanceNews([turn], { turns: [], resultAt: null })).toBe(true);
+    expect(hasBalanceNews([turn], { turns: ["1"], resultAt: null })).toBe(false);
+  });
+
+  it("상대가 나중에 골라 열린 결과를 아직 안 봤으면 새 소식이다", () => {
+    expect(hasBalanceNews([opened], { turns: [], resultAt: "2026-12-21T00:00:00Z" })).toBe(true);
+    expect(hasBalanceNews([opened], { turns: [], resultAt: "2026-12-22T00:00:00Z" })).toBe(false);
+  });
+
+  it("상대를 기다리는 게임만 있으면 새 소식이 아니다", () => {
+    expect(hasBalanceNews([game("3", { mine: "a", mineAt: "2026-12-20T00:00:00Z" })], { turns: [], resultAt: "" })).toBe(false);
   });
 });
 

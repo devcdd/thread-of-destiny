@@ -27,6 +27,10 @@ export const waitingOf = (games: IBalanceGame[]) => ({
 export const isUnseenResult = (game: IBalanceGame, seenAt: string | null) =>
   seenAt !== null && game.openedAt !== null && game.openedAt !== game.mineAt && (seenAt === "" || Date.parse(game.openedAt) > Date.parse(seenAt));
 
+/** 밸런스게임을 열어 볼 까닭이 새로 생겼는지. 상대가 먼저 골라 내 차례가 된 게임이나 새로 열린 결과를 아직 모르면 그렇다 */
+export const hasBalanceNews = (games: IBalanceGame[], seen: { turns: readonly string[]; resultAt: string | null }) =>
+  waitingOf(games).mine.some(game => !seen.turns.includes(game.id)) || resultsOf(games).some(game => isUnseenResult(game, seen.resultAt));
+
 export const isMatched = (game: IBalanceGame) => game.mine !== null && game.mine === game.partner;
 
 /** 답이 열린 게임 가운데 몇 %가 같은지 */

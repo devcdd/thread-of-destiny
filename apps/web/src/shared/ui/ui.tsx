@@ -111,8 +111,8 @@ export const Segmented = <T extends string>({
   label,
   isWide = false,
 }: {
-  /** badge는 이름 옆에 붙는 숫자. 0이면 붙이지 않는다 */
-  options: { id: T; label: string; badge?: number }[];
+  /** badge는 이름 옆에 붙는 숫자. 0이면 붙이지 않는다. news를 주면 점을 붙이고, 그 글은 스크린 리더가 읽는다 */
+  options: { id: T; label: string; badge?: number; news?: string }[];
   value: T;
   onChange: (value: T) => void;
   /** 무엇을 고르는지 스크린 리더에 알려 준다 */
@@ -122,7 +122,7 @@ export const Segmented = <T extends string>({
 }) => (
   // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
   <div role="group" aria-label={label} className={cx("max-w-full rounded-full border border-line bg-paper p-0.5", isWide ? "flex w-full" : "inline-flex self-start")}>
-    {options.map(({ id, label, badge = 0 }) => (
+    {options.map(({ id, label, badge = 0, news }) => (
       <button
         key={id}
         type="button"
@@ -140,6 +140,11 @@ export const Segmented = <T extends string>({
         <span className="truncate">{label}</span>
         {badge > 0 && (
           <span className="ml-1.5 min-w-4.5 shrink-0 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">{badge}</span>
+        )}
+        {news && (
+          <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-thread">
+            <span className="sr-only">, {news}</span>
+          </span>
         )}
       </button>
     ))}
