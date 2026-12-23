@@ -12,6 +12,13 @@ describe("wardrobe", () => {
     expect(applyItem(spec, "top:hoodie").top).toEqual(["hoodie", "#ffffff", "#e8695a"]);
   });
 
+  it("벗긴 하의에 남은 색은 다시 입힐 때 쓰지 않는다", () => {
+    const bare = applyItem(applyItem(DEFAULT_CHARACTER, "bottomcolor:wine"), "bottom:none");
+    expect(wornColorsOf(bare).filter(id => id.startsWith("bottomcolor"))).toEqual([]);
+    expect(applyItem(bare, "bottom:jeans").bottom).toEqual(["jeans", CLOTH_COLOR_HEX.blue]);
+    expect(applyItem(applyItem(DEFAULT_CHARACTER, "bottomcolor:wine"), "bottom:jeans").bottom).toEqual(["jeans", CLOTH_COLOR_HEX.wine]);
+  });
+
   it("원피스 차림이어도 하의 그림은 하의가 보이게 그린다", () => {
     const dressed = applyItem(DEFAULT_CHARACTER, "top:dress");
     expect(thumbLookOf(dressed, "bottom:jeans")).toMatchObject({ top: ["tee", "#ffffff"], bottom: ["jeans", CLOTH_COLOR_HEX.blue] });

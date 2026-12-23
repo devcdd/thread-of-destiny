@@ -64,13 +64,14 @@ describe("벗기", () => {
   });
 
   it("벗었다가 다시 입혀도 전에 고른 색이 남는다", () => {
-    const spec = dressed("hat:beret", "hatcolor:sky", "glasses:round", "glassescolor:mint", "held:balloon");
+    const spec = dressed("hat:beret", "hatcolor:sky", "glasses:round", "glassescolor:mint", "bottomcolor:sky", "held:balloon");
     const holding: ICharacterSpec = { ...spec, right: ["balloon", mint] };
     const last = rememberWorn({}, holding);
-    const bare: ICharacterSpec = { ...holding, hat: undefined, glasses: undefined, right: undefined };
+    const bare: ICharacterSpec = { ...holding, hat: undefined, glasses: undefined, bottom: ["none", mint], right: undefined };
     const wear = (tab: TLookTab, name: string) => lookViewOf(tab, bare, { hasBackHair: true, last: rememberWorn(last, bare) }).groups[0]!.wear(name);
     expect(wear("모자", "cap").hat?.slice(0, 2)).toEqual(["cap", sky]);
     expect(wear("안경", "heart").glasses).toEqual(["heart", mint]);
+    expect(wear("하의", "jeans").bottom).toEqual(["jeans", sky]);
     expect(wear("소품", "gift").both).toEqual(["gift", mint]);
   });
 });

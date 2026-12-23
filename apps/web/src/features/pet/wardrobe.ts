@@ -110,8 +110,9 @@ export const applyItem = (spec: ICharacterSpec, id: string): ICharacterSpec => {
       return { ...spec, glasses: [part, spec.glasses?.[1] ?? NEW_GLASSES_COLOR] };
     case "top":
       return { ...spec, top: [part, spec.top[1], spec.top[2] ?? NEW_COLOR] };
+    // 서버는 벗긴 하의에 남은 색을 쓰는 색으로 치지 않는다. 안 산 색이 남아 있으면 다시 입힐 때 막히니 기본색으로 입힌다.
     case "bottom":
-      return { ...spec, bottom: [part, spec.bottom[1] ?? "#7f9ccb"] };
+      return { ...spec, bottom: [part, (spec.bottom[0] !== "none" && spec.bottom[1]) || CLOTH_COLOR_HEX.blue!] };
     case "haircolor":
       return { ...spec, hair: [spec.hair[0], HAIR_COLOR_HEX[part] ?? spec.hair[1]] };
     case "hatcolor":

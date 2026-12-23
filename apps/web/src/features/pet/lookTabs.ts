@@ -72,12 +72,12 @@ export interface ILookView {
 export const pressTile = (group: ILookGroup, name: string) => group.wear(name === group.value && "none" in group.items ? "none" : name);
 
 /** 벗기 전에 입던 것. 다시 입힐 때 고른 색이 기본색으로 돌아가지 않게 따로 기억한다 */
-export type TLastWorn = Pick<ICharacterSpec, "hat" | "glasses" | "right" | "both">;
+export type TLastWorn = Partial<Pick<ICharacterSpec, "hat" | "glasses" | "bottom" | "right" | "both">>;
 
 /** spec에서 벗겨질지도 모르는 것을 last에 겹쳐 적는다. 이미 벗은 칸은 전에 적어 둔 것을 남긴다 */
 export const rememberWorn = (last: TLastWorn, spec: ICharacterSpec): TLastWorn => {
   const { right, both } = spec.right || spec.both ? spec : last;
-  return { hat: spec.hat ?? last.hat, glasses: spec.glasses ?? last.glasses, right, both };
+  return { hat: spec.hat ?? last.hat, glasses: spec.glasses ?? last.glasses, bottom: spec.bottom[0] === "none" ? last.bottom : spec.bottom, right, both };
 };
 
 // 캐릭터 그림판은 200 x 220이고 얼굴 가운데가 x = 100이다. 칸이 정사각형이라 모두 정사각형으로 자른다.
@@ -216,7 +216,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
       return {
         name: bottom === "none" ? "하의 없음" : (BOTTOM_LABELS[bottom] ?? ""),
         colors: bottom === "none" || BOTTOMS_WITHOUT_COLOR.has(bottom) ? [] : [clothColor(spec, "bottomcolor", "하의 색", color)],
-        groups: [groupOf({ label: "하의", items: BOTTOM_LABELS, value: bottom, slot: "bottom", wear: name => applyItem(spec, itemId("bottom", name)), crop: CROP.bottom })],
+        groups: [groupOf({ label: "하의", items: BOTTOM_LABELS, value: bottom, slot: "bottom", wear: name => applyItem({ ...spec, bottom: bottom === "none" ? (last.bottom ?? spec.bottom) : spec.bottom }, itemId("bottom", name)), crop: CROP.bottom })],
       };
     }
     // 신발은 모양이 하나라 색을 칸으로 고른다. 그래서 색 견본을 따로 두지 않는다.
