@@ -556,7 +556,7 @@ const PremiumModal = ({ user, onClose }: { user: IAdminUser; onClose: () => void
   return (
     <Modal label="등급 바꾸기" title="등급 바꾸기" onClose={onClose}>
       <p className="text-[0.9rem] break-keep text-muted">
-        {name}의 등급을 바꿉니다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓸 수 있고, 상대의 등급은 바뀌지 않습니다.
+        {name}의 등급을 바꿉니다. 슈퍼 프리미엄은 프리미엄 기능도 모두 쓸 수 있습니다. 두 사람의 등급이 다르면 둘 다 높은 쪽 기능을 씁니다.
       </p>
       <div className="mt-4 flex">
         <Segmented options={LEVEL_CHOICES} value={choice} onChange={setChoice} />

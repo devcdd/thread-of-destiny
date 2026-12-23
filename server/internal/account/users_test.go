@@ -1,7 +1,10 @@
 package account
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -36,5 +39,74 @@ func TestScanUserPartnerLeftOn(t *testing.T) {
 	raw, _ := json.Marshal(u)
 	if !strings.Contains(string(raw), `"partnerLeftOn":null`) {
 		t.Fatalf("없으면 null로 보낸다: %s", raw)
+	}
+}
+
+func TestPremiumLevelFollowsCouple(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := newTestCouple(t, a)
+	setLevel := func(id string, level core.PremiumLevel) {
+		t.Helper()
+		if _, err := a.DB.Exec(ctx, `update users set premium_level = $2 where id = $1`, id, string(level)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 화면이 등급을 읽는 GET /api/me로 확인한다.
+	levels := func(id string) (mine core.PremiumLevel, partners core.PremiumLevel) {
+		t.Helper()
+		u, err := a.GetUser(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
+		rec := httptest.NewRecorder()
+		if err := a.HandleMe(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, u))); err != nil {
+			t.Fatal(err)
+		}
+		var res meResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		if res.Partner != nil {
+			partners = res.Partner.PremiumLevel
+		}
+		return res.User.PremiumLevel, partners
+	}
+
+	for _, c := range []struct{ mine, partners, want core.PremiumLevel }{
+		{core.LevelGeneral, core.LevelGeneral, core.LevelGeneral},
+		{core.LevelSuper, core.LevelGeneral, core.LevelSuper},
+		{core.LevelGeneral, core.LevelSuper, core.LevelSuper},
+		{core.LevelPremium, core.LevelSuper, core.LevelSuper},
+		{core.LevelGeneral, core.LevelPremium, core.LevelPremium},
+	} {
+		setLevel(me.ID, c.mine)
+		setLevel(partner.ID, c.partners)
+		if mine, partners := levels(me.ID); mine != c.want || partners != c.want {
+			t.Fatalf("%s와 %s면 둘 다 %s여야 합니다: %s, %s", c.mine, c.partners, c.want, mine, partners)
+		}
+	}
+
+	// 닉네임을 바꾼 응답으로도 화면의 등급이 바뀌므로 같은 값이어야 한다.
+	setLevel(me.ID, core.LevelGeneral)
+	setLevel(partner.ID, core.LevelSuper)
+	req := httptest.NewRequest(http.MethodPatch, "/api/me", strings.NewReader(`{"nickname":"하나"}`))
+	rec := httptest.NewRecorder()
+	if err := a.HandleUpdateMe(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me))); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rec.Body.String(), `"premiumLevel":"super"`) {
+		t.Fatalf("닉네임을 바꿔도 두 사람의 등급으로 답해야 합니다: %s", rec.Body)
+	}
+
+	if _, err := a.DB.Exec(ctx, `update users set couple_id = null where id = $1`, partner.ID); err != nil {
+		t.Fatal(err)
+	}
+	if mine, _ := levels(me.ID); mine != core.LevelGeneral {
+		t.Fatalf("연결이 풀리면 자기 등급으로 돌아가야 합니다: %s", mine)
+	}
+	if mine, _ := levels(partner.ID); mine != core.LevelSuper {
+		t.Fatalf("이어지지 않은 사람은 자기 등급이어야 합니다: %s", mine)
 	}
 }

@@ -27,6 +27,7 @@ type User struct {
 }
 
 // PremiumLevel은 어드민이 사람마다 정하는 등급이다. 따로 정하지 않은 사람은 LevelGeneral이다.
+// User.PremiumLevel에는 두 사람 가운데 높은 쪽이 담긴다(coupleLevelExpr).
 type PremiumLevel string
 
 const (
@@ -50,7 +51,12 @@ func (l PremiumLevel) AtLeast(min PremiumLevel) bool { return premiumRanks[l] >=
 const avatarURLExpr = `case when avatar_updated_at is null then null
 	else '/api/users/' || id || '/avatar?v=' || (extract(epoch from avatar_updated_at) * 1000)::bigint end`
 
-const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, premium_level, dev_key`
+// coupleLevelExpr는 두 사람 가운데 높은 쪽 등급이다. 기록을 둘이 같이 쓰므로 한 사람이 슈퍼 프리미엄이면 상대도 그 기능을 쓴다.
+// 이어지지 않았으면 자기 등급이다.
+const coupleLevelExpr = `coalesce((select c.premium_level from users c where c.couple_id = users.couple_id
+	order by array_position(array['super', 'premium', 'general'], c.premium_level) limit 1), users.premium_level)`
+
+const UserCols = `id::text, nickname, color, couple_id::text, ` + avatarURLExpr + `, deletion_requested_at, partner_left_on, birthday, ` + coupleLevelExpr + `, dev_key`
 
 func ScanUser(row pgx.Row) (User, error) {
 	var (

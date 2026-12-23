@@ -11,7 +11,7 @@ export interface IUser {
   partnerLeftOn?: string | null;
   /** 생일(YYYY-MM-DD). 등록하지 않았으면 null이고 예전 서버는 보내지 않는다 */
   birthday?: string | null;
-  /** 등급. 예전 서버는 보내지 않고 그때는 general로 본다. 등급으로 기능을 가릴 때는 `@/shared/lib/premium`의 hasPremiumLevel을 쓴다 */
+  /** 두 사람 가운데 높은 쪽 등급. 예전 서버는 보내지 않고 그때는 general로 본다. 등급으로 기능을 가릴 때는 `@/shared/lib/premium`의 hasPremiumLevel을 쓴다 */
   premiumLevel?: TPremiumLevel;
 }
 
