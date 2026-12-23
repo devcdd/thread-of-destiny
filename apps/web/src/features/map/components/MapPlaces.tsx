@@ -19,7 +19,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
 import { formatDayLabel } from "@/shared/lib/dates";
-import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, CloseIcon, cx, Modal, PencilIcon, TAP_AREA_ROW, TAP_AREA_Y } from "@/shared/ui/ui";
 import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { errorText } from "@/shared/lib/errorText";
 import { josa } from "@/shared/lib/josa";
@@ -317,6 +317,10 @@ const linkedKinds = (place: IMapPlace) =>
 
 /** 깃발이 한도까지 꽂혀서 새로 꽂지 못할 때의 안내 */
 const fullFlagsText = (count: number) => `깃발이 ${count}개 다 꽂혀 있어요. 안 쓰는 깃발을 뽑아 주세요.`;
+
+/** 먹도감 음식이 있는 자리라 지도에서 음식을 더 추가하지 못할 때의 안내. 먹도감에서는 같은 가게의 음식을 여럿 추가할 수 있다 */
+const hasFoodText = ([first, ...others]: readonly TPlacedFood[]) =>
+  first && `이 자리에는 ${others.length > 0 ? `${first.name} 외 ${others.length}개가` : josa(first.name, "이", "가")} 있어요. 다른 음식은 먹도감에서 추가할 수 있어요.`;
 
 // 작은 카드와 깃발 색 팝오버, 고치기 팝업이 같이 쓰는 저장 흐름. 실패하면 이유를 남긴다.
 const useSaving = () => {
@@ -717,6 +721,14 @@ const PlaceEditor = ({ place, color, autoColor, today, partnerName, fullFlags, o
             {flag ? "깃발 뽑기" : "지도에서 뽑기"}
           </Button>
         </div>
+        {!canAddFood && (
+          <p className="mt-2 text-[0.8rem] leading-snug break-keep text-muted">
+            {hasFoodText(place.foods)}{" "}
+            <button type="button" onClick={() => navigate("/gifts/foods")} className={cx("font-bold text-ink underline underline-offset-2 active:opacity-60", TAP_AREA_ROW)}>
+              먹도감 열기
+            </button>
+          </p>
+        )}
       </Modal>
       {isRemoving && (
         <ConfirmDialog
@@ -889,7 +901,7 @@ export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColo
   // 이미 등록한 자리를 다시 찾았으면 있는 것을 알리고, 겹치는 것은 고르지 못하게 뺀다.
   const flagged = here?.flag ? here : pulled?.flag ? pulled : undefined;
   // 뽑아 둔 깃발은 다시 꽂기로 띄워서, 같은 깃발을 이름부터 다시 적어 꽂는 길은 뺀다.
-  const choices = ADD_CHOICES.filter(({ kind }) => (kind === "flag" ? !flagged : kind === "food" ? !here?.foods.length : true));
+  const choices = ADD_CHOICES.filter(({ kind }) => kind !== "flag" || !flagged);
   const choose = (kind: (typeof ADD_CHOICES)[number]["kind"]) => {
     if (kind === "flag") setPlanting(true);
     else if (kind === "food") onAddFood(picked);
@@ -941,7 +953,7 @@ export const PlaceDialog = ({ places, pulledPlaces, fullFlags, colorOf, autoColo
         {pulled && error && <p className="mt-2 text-[0.85rem] text-thread">{error}</p>}
         <div className="mt-3 flex flex-col gap-1">
           {choices.map(({ kind, label, hint, Icon }) => {
-            const blockedHint = kind === "food" ? undefined : fullHint;
+            const blockedHint = kind === "food" ? hasFoodText(here?.foods ?? []) : fullHint;
             return (
               <button
                 key={kind}
