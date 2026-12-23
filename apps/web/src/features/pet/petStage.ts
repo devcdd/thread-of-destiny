@@ -86,6 +86,9 @@ export interface IStageEvents {
   onAnchor: (anchor: IStageAnchor) => void;
 }
 
+/** 모자를 안 쓴 머리의 맨 위. 이름표가 정수리에 붙지 않게 조금 띄운 값이다 */
+const BARE_CROWN = 6;
+
 /** 그릇째 들고 먹는 음식. 베어 문 자국을 내면 그릇이 깨져 보인다 */
 const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
 
@@ -133,6 +136,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let nextShot = shot;
   let glide: { from: IShot; fromPan: number; toPan: number; t: number } | undefined;
   let isFull = false;
+  /** 지금 차림의 머리 맨 위(그림 좌표) */
+  let crown = BARE_CROWN;
   /** 크게 보기에서 캐릭터를 따라 옆으로 민 거리 */
   const pan: ISpring = { p: 0, v: 0 };
   let input: IStageInput | undefined;
@@ -343,7 +348,9 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     }
     pose.boil = isStill ? 0 : 0.28;
     if (spec.nibble && IN_BOWL.has(spec.nibble)) pose.bites = 0;
-    drawFigure(ctx, figureOf({ ...spec, name: "" }), pose, place);
+    const figure = figureOf({ ...spec, name: "" });
+    if (who === actor) crown = Math.min(BARE_CROWN, figure.crown);
+    drawFigure(ctx, figure, pose, place);
   };
 
   const drawTiled = (inks: IInk[], shift: number) => {
@@ -522,7 +529,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     }
     // 이름표는 몸에서 가장 높은 곳 위에 둔다. 거꾸로 들려도 발에 가리지 않는다.
     const edges = [
-      [100, 6],
+      [100, crown],
       [100, 214],
       [34, 90],
       [166, 90],

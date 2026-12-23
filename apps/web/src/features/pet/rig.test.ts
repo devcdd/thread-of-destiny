@@ -39,6 +39,14 @@ describe("rig", () => {
     }
   });
 
+  it("키 큰 모자와 위로 묶은 머리까지 더해 머리의 맨 위를 잰다", () => {
+    const crown = (extra: Partial<ICharacterSpec>) => figureOf({ ...SPEC, ...extra }).crown;
+    expect(crown({})).toBeGreaterThan(6);
+    expect(crown({ hat: ["bunny", "#f6cf5f"] })).toBeLessThan(-20);
+    expect(crown({ hat: ["party", "#f6cf5f"] })).toBeLessThan(-20);
+    expect(crown({ back: ["topbun", "#3a312b"] })).toBeLessThan(-10);
+  });
+
   it("뒷머리가 없으면 목덜미가 보이는 앞머리만 뒷머리를 그리고, 뒷머리를 고르면 그것만 그린다", () => {
     const backOf = (hair: string, back?: string) =>
       figureOf({ ...SPEC, hair: [hair, "#3a312b"], back: back ? [back, "#3a312b"] : undefined }).hairBack.map(ink => ink.points.join());

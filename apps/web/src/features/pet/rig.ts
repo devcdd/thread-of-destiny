@@ -143,6 +143,8 @@ export interface IFigure {
   isCollapsed: boolean;
   /** 정수리를 덮는 모자를 썼는지 */
   isCovered: boolean;
+  /** 머리카락과 모자까지 더한 머리의 맨 위 */
+  crown: number;
   /** 앞머리 선 가운데 뒷머리와 겹치는 것을 지울지 */
   hidesSeam: boolean;
   hasShine: boolean;
@@ -202,6 +204,7 @@ const buildFigure = (spec: ICharacterSpec): IFigure => {
     isNibbling: !!spec.nibble,
     isCollapsed: !!spec.collapsed,
     isCovered,
+    crown: boxOf(inks.filter(({ part }) => HEAD_PARTS.has(part) && part !== "effect")).top,
     hidesSeam: hairBack.length > 0 && !isHooded && !isCovered && spec.hair[0] !== "curly",
     hasShine: !isHooded && !isCovered && spec.hair[0] !== "buzz" && spec.hair[0] !== "curly",
   };
