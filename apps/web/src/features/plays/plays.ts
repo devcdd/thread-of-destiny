@@ -94,6 +94,14 @@ export const playFilterLabel = (seen: readonly TPlaySeenFilter[], categories: re
 
 export const countSeen = (items: IPlayItem[]) => items.filter(item => item.seenOn !== null).length;
 
+/** 위쪽 카드에 적는 한 줄. 새해 첫날처럼 올해 본 것이 아직 없으면 0개라고 적지 않고 뺀다 */
+export const playsCaption = (items: IPlayItem[], today: string) => {
+  const left = items.length - countSeen(items);
+  const thisYear = countThisYear(items, today);
+  if (left === 0) return thisYear === 0 ? "볼 것을 모두 봤어요. 새로 추가해 볼까요?" : `올해는 ${thisYear}개를 같이 봤어요.`;
+  return `${thisYear === 0 ? "" : `올해는 ${thisYear}개를 같이 봤고, `}볼 것이 ${left}개 남았어요.`;
+};
+
 const NEW_PLAY_SEEN_KEY = "tod.newPlaySeen";
 
 /** 새 항목을 "봤어요"를 켠 채로 열지. 이 기기에서 마지막으로 추가한 항목을 따르고, 아직 추가한 적이 없으면 켠 채로 연다 */

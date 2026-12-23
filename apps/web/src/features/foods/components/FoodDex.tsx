@@ -12,6 +12,7 @@ import {
   filterFoods,
   filterFoodsByCategories,
   foodFilterLabel,
+  foodsCaption,
   foodNameKey,
   formatCardDay,
   formatEatenDay,
@@ -70,7 +71,7 @@ import { LinkedBucketCheck } from "./LinkedBucketCheck";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow } from "@/shared/ui/form";
 import { Button, cx, DateInput, Modal, PersonDots, Segmented, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
-import { AuthorLegend } from "@/shared/ui/AuthorLegend";
+import { DexSummary } from "@/shared/ui/DexSummary";
 import { errorText } from "@/shared/lib/errorText";
 import { isChangedSince } from "@/shared/lib/updatedAt";
 
@@ -227,7 +228,14 @@ export const FoodDex = ({
               }
             />
           )}
-          <Progress eaten={counts.eaten} total={counts.total} wish={counts.wish} partnerName={partnerName} colors={colors} />
+          <DexSummary
+            title="같이 먹은 음식"
+            done={counts.eaten}
+            total={counts.total}
+            caption={counts.total === 0 ? `${josa(partnerName, "과", "와")} 먹고 싶은 음식을 하나씩 추가해 봐요.` : foodsCaption(numbered, me.today)}
+            colors={colors}
+            partnerName={partnerName}
+          />
           {counts.total > 0 && (
             <div className="mt-4">
               <Segmented
@@ -382,50 +390,6 @@ export const FoodDex = ({
         />
       )}
     </main>
-  );
-};
-
-const Progress = ({
-  eaten,
-  total,
-  wish,
-  partnerName,
-  colors,
-}: {
-  eaten: number;
-  total: number;
-  wish: number;
-  partnerName: string;
-  colors: IColors;
-}) => {
-  const caption =
-    total === 0
-      ? `${josa(partnerName, "과", "와")} 먹고 싶은 음식을 하나씩 추가해 봐요.`
-      : wish === 0
-        ? "먹을 음식을 모두 먹었어요. 새로 추가해 볼까요?"
-        : `먹을 음식이 ${wish}개 남았어요.`;
-  return (
-    <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
-      <p className="flex items-baseline gap-1.5">
-        <span className="font-bold">같이 먹은 음식</span>
-        <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{eaten}</span>
-        <span className="text-muted tabular-nums">/ {total}</span>
-      </p>
-      <div
-        role="progressbar"
-        aria-label="먹도감을 채운 정도"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={eaten}
-        className="mt-3 h-2 overflow-hidden rounded-full bg-line"
-      >
-        <div className="h-full rounded-full bg-thread transition-[width] duration-300" style={{ width: `${total === 0 ? 0 : (eaten / total) * 100}%` }} />
-      </div>
-      <div className="mt-2.5 flex items-end gap-3">
-        <p className="min-w-0 flex-1 text-[0.85rem] break-keep text-muted">{caption}</p>
-        {total > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="pb-0.5" />}
-      </div>
-    </section>
   );
 };
 

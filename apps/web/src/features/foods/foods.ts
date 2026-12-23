@@ -102,6 +102,14 @@ export const countFoods = (items: IFoodItem[]) => {
   return { total: items.length, eaten, wish: items.length - eaten };
 };
 
+/** 위쪽 카드에 적는 한 줄. 새해 첫날처럼 올해 먹은 것이 아직 없으면 0개라고 적지 않고 뺀다 */
+export const foodsCaption = (items: IFoodItem[], today: string) => {
+  const { wish } = countFoods(items);
+  if (wish === 0) return "먹을 음식을 모두 먹었어요. 새로 추가해 볼까요?";
+  const thisYear = items.filter(item => eatenDaysOf(item).some(({ day }) => day.slice(0, 4) === today.slice(0, 4))).length;
+  return `${thisYear === 0 ? "" : `올해는 ${thisYear}개를 같이 먹었고, `}먹을 음식이 ${wish}개 남았어요.`;
+};
+
 /** 카드의 버킷리스트 표시를 읽어 줄 말. 예전 서버는 체크했는지를 보내지 않아서 그때는 제목만 읽는다 */
 export const linkedBucketLabel = (bucket: IBucketLink) =>
   `버킷리스트 ${bucket.title}${bucket.done === undefined ? "" : bucket.done ? ", 체크함" : ", 체크 전"}`;

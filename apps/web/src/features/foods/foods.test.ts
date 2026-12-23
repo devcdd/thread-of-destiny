@@ -11,6 +11,7 @@ import {
   filterFoodsByCategories,
   foodCategoryOptions,
   foodFilterLabel,
+  foodsCaption,
   formatCardDay,
   formatDayInSentence,
   formatEatenDay,
@@ -85,6 +86,26 @@ describe("countFoods", () => {
   it("먹은 음식과 먹을 음식을 센다", () => {
     expect(countFoods(foods)).toEqual({ total: 3, eaten: 2, wish: 1 });
     expect(countFoods([])).toEqual({ total: 0, eaten: 0, wish: 0 });
+  });
+});
+
+describe("foodsCaption", () => {
+  it("올해 같이 먹은 수와 먹을 음식 수를 적는다", () => {
+    expect(foodsCaption(foods, "2026-12-08")).toBe("올해는 2개를 같이 먹었고, 먹을 음식이 1개 남았어요.");
+  });
+
+  it("해가 바뀌어 올해 먹은 것이 없으면 0개라고 적지 않는다", () => {
+    expect(foodsCaption(foods, "2027-01-01")).toBe("먹을 음식이 1개 남았어요.");
+  });
+
+  it("지난해에도 먹고 올해 또 먹은 음식은 올해 것으로도 센다", () => {
+    const again = { ...food("마라탕", "2027-01-02"), eatenDays: ["2027-01-02", "2026-12-01"].map(day => ({ day, by: null, at: null })) };
+    expect(foodsCaption([again, food("훠궈", null)], "2027-02-01")).toBe("올해는 1개를 같이 먹었고, 먹을 음식이 1개 남았어요.");
+    expect(foodsCaption([again, food("훠궈", null)], "2026-12-31")).toBe("올해는 1개를 같이 먹었고, 먹을 음식이 1개 남았어요.");
+  });
+
+  it("먹을 음식이 없으면 새로 추가하자고 한다", () => {
+    expect(foodsCaption([food("마라탕", "2026-12-01")], "2026-12-08")).toBe("먹을 음식을 모두 먹었어요. 새로 추가해 볼까요?");
   });
 });
 

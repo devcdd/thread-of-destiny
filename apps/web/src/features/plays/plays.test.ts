@@ -12,6 +12,7 @@ import {
   rememberNewPlaySeen,
   numberPlays,
   playFilterLabel,
+  playsCaption,
   searchPlays,
   sortPlays,
   type TPlaySeenFilter,
@@ -92,6 +93,14 @@ describe("놀도감", () => {
   it("올해 본 것과 본 것 전체를 센다", () => {
     expect(countThisYear(items, "2026-12-18")).toBe(3);
     expect(countSeen(items)).toBe(4);
+  });
+
+  it("위쪽 카드의 한 줄은 올해 본 것이 없으면 0개라고 적지 않는다", () => {
+    expect(playsCaption(items, "2026-12-18")).toBe("올해는 3개를 같이 봤고, 볼 것이 1개 남았어요.");
+    expect(playsCaption(items, "2027-01-01")).toBe("볼 것이 1개 남았어요.");
+    const seen = items.filter(item => item.seenOn !== null);
+    expect(playsCaption(seen, "2026-12-18")).toBe("올해는 3개를 같이 봤어요.");
+    expect(playsCaption(seen, "2027-01-01")).toBe("볼 것을 모두 봤어요. 새로 추가해 볼까요?");
   });
 
   it("제목과 메모에서 공백과 대소문자를 가리지 않고 찾는다", () => {

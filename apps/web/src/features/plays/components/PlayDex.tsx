@@ -6,13 +6,13 @@ import {
   cleanPlayTitle,
   countPlays,
   countSeen,
-  countThisYear,
   filterPlays,
   numberPlays,
   PLAY_CATEGORIES,
   PLAY_SEEN_FILTERS,
   playCategoryOf,
   playFilterLabel,
+  playsCaption,
   lastNewPlaySeen,
   rememberNewPlaySeen,
   searchPlays,
@@ -54,7 +54,7 @@ import { PHOTO_ACCEPT, PHOTO_MAX_BYTES } from "@/features/diary/components/Photo
 import { useToast } from "@/shared/ui/Toast";
 import { ConfettiIcon } from "@/features/pet/components/PetIcons";
 import { Button, cx, DateInput, Modal, PersonDots, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
-import { AuthorLegend } from "@/shared/ui/AuthorLegend";
+import { DexSummary } from "@/shared/ui/DexSummary";
 import { inkOf, onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 import { readFilterTags } from "@/shared/lib/filterTags";
@@ -205,7 +205,18 @@ export const PlayDex = ({
               }}
             />
           )}
-          <Summary total={counts.all} seen={countSeen(numbered)} thisYear={countThisYear(numbered, me.today)} partnerName={partnerName} colors={colors} />
+          <DexSummary
+            title="같이 본 것"
+            done={countSeen(numbered)}
+            total={counts.all}
+            caption={
+              counts.all === 0
+                ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 추가해 봐요.`
+                : playsCaption(numbered, me.today)
+            }
+            colors={colors}
+            partnerName={partnerName}
+          />
           {counts.all > 0 && (
             <div className="mt-3 flex items-center gap-2">
               <input
@@ -314,40 +325,6 @@ export const PlayDex = ({
         />
       )}
     </main>
-  );
-};
-
-const Summary = ({
-  total,
-  seen,
-  thisYear,
-  partnerName,
-  colors,
-}: {
-  total: number;
-  seen: number;
-  thisYear: number;
-  partnerName: string;
-  colors: IColors;
-}) => {
-  const caption =
-    total === 0
-      ? `${josa(partnerName, "과", "와")} 보고 싶거나 본 영화, 시리즈, 공연, 전시회를 하나씩 추가해 봐요.`
-      : seen === total
-        ? `올해는 ${thisYear}개를 같이 봤어요.`
-        : `올해는 ${thisYear}개를 같이 봤고, 볼 것이 ${total - seen}개 남았어요.`;
-  return (
-    <section className="mt-2 rounded-3xl border border-line bg-card px-5 py-4">
-      <p className="flex items-baseline gap-1.5">
-        <span className="font-bold">같이 본 것</span>
-        <span className="ml-auto text-[1.4rem] leading-none font-bold tabular-nums">{seen}</span>
-        <span className="text-muted tabular-nums">/ {total}</span>
-      </p>
-      <div className="mt-1.5 flex items-end gap-3">
-        <p className="min-w-0 flex-1 text-[0.85rem] break-keep text-muted">{caption}</p>
-        {total > 0 && <AuthorLegend colors={colors} partnerName={partnerName} className="pb-0.5" />}
-      </div>
-    </section>
   );
 };
 
