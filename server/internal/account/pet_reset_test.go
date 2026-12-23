@@ -20,8 +20,13 @@ func seedTestPet(t *testing.T, a *Service, owner, caretaker core.User) {
 		owner.ID, testWornCharacter); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.DB.Exec(ctx, `insert into pet_alerts (user_id, gauge, sent_at) values ($1, 'energy', now())`, owner.ID); err != nil {
-		t.Fatal(err)
+	for _, step := range []string{
+		`insert into pet_alerts (user_id, gauge, sent_at) values ($1, 'energy', now())`,
+		`insert into pet_daily_notes (user_id, kind, day) values ($1, 'ask-play', current_date)`,
+	} {
+		if _, err := a.DB.Exec(ctx, step, owner.ID); err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
 	}
 	for _, step := range []string{
 		`insert into character_items (user_id, bought_by, item, price) values ($1, $2, 'hat:cap', 150)`,
@@ -59,6 +64,7 @@ func assertPetReset(t *testing.T, a *Service, userID string) {
 		+ (select count(*) from gifts where from_user_id = $1 or to_user_id = $1)
 		+ (select count(*) from pet_cares where from_user_id = $1 or to_user_id = $1)
 		+ (select count(*) from pet_alerts where user_id = $1)
+		+ (select count(*) from pet_daily_notes where user_id = $1)
 		+ (select count(*) from pet_level_rewards where pet_id = $1 or claimed_by = $1)`, userID).Scan(&left)
 	if err != nil {
 		t.Fatal(err)

@@ -34,6 +34,7 @@ export const Room = ({
   onRub,
   stats,
   staysPut = false,
+  isWaiting = false,
   badge,
   nameTag,
   hasBar = false,
@@ -64,6 +65,8 @@ export const Room = ({
   stats: IPet["stats"];
   /** 꾸미는 동안처럼 돌아다니지 않고 가운데 서 있게 한다 */
   staysPut?: boolean;
+  /** 돌아다니지 않고 바닥에 앉아 기다리게 한다 */
+  isWaiting?: boolean;
   /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
@@ -93,6 +96,7 @@ export const Room = ({
         mate={mate}
         stats={stats}
         staysPut={staysPut}
+        isWaiting={isWaiting}
         isFull={isFull}
         label={label}
         tapLabel={tapLabel}

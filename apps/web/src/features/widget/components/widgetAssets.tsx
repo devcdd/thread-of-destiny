@@ -12,7 +12,7 @@ import { nativeApp } from "@/shared/lib/nativeApp";
 // 그림 이름과 크기는 apps/ios/ThreadWidgets의 WidgetAssets.image("…")를 부르는 쪽과 맞춘다.
 
 // 그리는 방법을 바꾸면 올린다. 캐릭터가 그대로여도 앱이 그림을 다시 받는다.
-const ASSETS_VERSION = 3;
+const ASSETS_VERSION = 4;
 
 type TWho = "mine" | "partner";
 
@@ -101,7 +101,9 @@ export const renderWidgetAssets = async (pet: IPet) => {
     const spec = specs[who];
     if (!spec) continue;
     jobs.push([`${who}-head`, headOf(spec)]);
-    for (const [variant, face] of Object.entries(FULL_VARIANTS)) jobs.push([`${who}-full-${variant}`, fullOf(spec, face)]);
+    // 내 캐릭터는 화면에서도 게이지가 바닥났다고 울거나 엎어지지 않는다. 그림이 없는 표정은 위젯이 평소 모습(normal)으로 그린다.
+    const variants = who === "mine" ? { normal: FULL_VARIANTS.normal! } : FULL_VARIANTS;
+    for (const [variant, face] of Object.entries(variants)) jobs.push([`${who}-full-${variant}`, fullOf(spec, face)]);
   }
   const images: Record<string, string> = {};
   for (const [name, job] of jobs) images[name] = await job;

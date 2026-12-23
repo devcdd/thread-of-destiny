@@ -487,6 +487,13 @@ create table if not exists pet_alerts (
     sent_at timestamptz not null,
     primary key (user_id, gauge)
 );
+-- 연인 키우기에서 상대에게 하루에 한 번까지만 보내는 소식을 user_id가 마지막으로 보낸 날(한국 날짜). kind는 서버 pet_daily.go가 정한다.
+create table if not exists pet_daily_notes (
+    user_id uuid not null references users(id) on delete cascade,
+    kind text not null,
+    day date not null,
+    primary key (user_id, kind)
+);
 -- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

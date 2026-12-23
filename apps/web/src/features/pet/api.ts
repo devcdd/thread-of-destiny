@@ -7,7 +7,7 @@ export const putPartnerCharacter = (character: unknown) =>
 export type TPetAction = "feed" | "snack" | "sleep" | "walk" | "hug" | "pat" | "sing" | "love";
 
 export interface IPetState {
-  /** 배부름, 기운, 기분. 0~100이다. 10 이하면 배고픔, 수면부족, 삐짐 상태이고 셋 다 0이면 뒤돌아 앉는다 */
+  /** 배부름, 기운, 기분. 0~100이다. 상대 캐릭터는 10 이하면 배고픔, 수면부족, 삐짐 상태이고 셋 다 0이면 엎어진다. 내 캐릭터는 앉아서 기다린다 */
   stats: { fullness: number; energy: number; happiness: number };
   /** 돌보기마다 다시 할 수 있을 때까지 남은 초. 지금 할 수 있으면 0 */
   waitSeconds: Record<TPetAction, number>;
@@ -75,7 +75,21 @@ export interface IPet extends IPetState {
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
-  mine?: { character: unknown; home?: unknown; gender?: TPetGender | null; name?: string | null; stats: IPetState["stats"]; history?: IPetHistory[]; mood?: IPetMood | null; affection?: IPetAffection; owned?: string[] };
+  mine?: IMyPet;
+}
+
+export interface IMyPet {
+  character: unknown;
+  home?: unknown;
+  gender?: TPetGender | null;
+  name?: string | null;
+  stats: IPetState["stats"];
+  history?: IPetHistory[];
+  mood?: IPetMood | null;
+  affection?: IPetAffection;
+  owned?: string[];
+  /** 오늘 이미 상대를 불렀으면 true. 예전 서버는 보내지 않는다 */
+  asked?: boolean;
 }
 
 /** 상대 캐릭터의 모습과 게이지 */
@@ -130,6 +144,9 @@ export const renamePet = (name: string) =>
 /** 내 지금 기분을 고른다. null이면 지운다. 기분이 바뀌면 상대에게 알림이 간다 */
 export const setPetMood = (mood: TPetMood | null) =>
   request<{ mood: IPetMood | null }>("/api/pet/mood", { method: "POST", body: JSON.stringify({ mood: mood ?? "" }) });
+
+/** 상대에게 내 캐릭터와 놀아 달라고 부른다. 상대에게 알림이 가고, 하루에 한 번이라 이미 불렀거나 살금살금 모드면 409와 함께 이유가 온다 */
+export const askPet = () => request<void>("/api/pet/ask", { method: "POST" });
 
 /** 애정 레벨 보상을 받는다. level을 빼면 받을 수 있는 것을 모두 받는다. 받을 게 없으면 409가 온다 */
 export const claimPetLevelReward = (level = 0) =>

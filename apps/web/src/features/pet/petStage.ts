@@ -16,6 +16,10 @@ import { FULL_VIEW_MS } from "./useFullView";
 const HOME_GROUND = 296;
 /** 의자에 앉았을 때 바닥에서 뜨는 높이 */
 const CHAIR_SEAT = 25;
+/** 바닥에 앉았을 때의 높이. 러그에 앉을 때처럼 엉덩이가 바닥에 닿게 내린다 */
+const FLOOR_SEAT = -9;
+/** 기다리면서 한 번에 앉아 있는 시간(초). 다 앉으면 일어나 두리번거리다 다시 앉는다 */
+const WAIT_SECONDS = 14;
 
 /** canvas에서 그림 원점이 놓이는 자리와 화소 배율. 화면 크기와 자리는 그림 좌표로 잰다 */
 interface IView {
@@ -64,6 +68,8 @@ export interface IStageInput {
   stats: { fullness: number; energy: number; happiness: number };
   /** 꾸미는 동안처럼 돌아다니지 않고 앞을 보고 서 있게 한다 */
   staysPut: boolean;
+  /** 돌아다니지 않고 바닥에 앉아 기다리게 한다 */
+  isWaiting: boolean;
 }
 
 export interface IStageAnchor {
@@ -547,6 +553,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     });
   };
 
+  let nextWait: "sit" | "look" = "sit";
+  /** 기다리는 동안 할 일을 이어 준다. 들었다 놓거나 바닥을 눌러 부른 뒤에도 다시 앉는다. 음악을 틀면 평소처럼 춤춘다 */
+  const waitOnFloor = () => {
+    if (!input?.isWaiting || isStill || input.reaction || scene !== "room" || world.hasMusic) return;
+    if (actor.mode !== "free" || actor.act || actor.isWalking || actor.isLively) return;
+    if (nextWait === "look") actor.begin("look");
+    else actor.jumpTo({ x: actor.place.x, ground: actor.ground, lift: FLOOR_SEAT }, 12, 0.4, () => actor.begin("sit", WAIT_SECONDS));
+    nextWait = nextWait === "sit" ? "look" : "sit";
+  };
+  const isSittingToWait = () => !!input?.isWaiting && actor.act === "sit";
+
   const sleepLeftOf = () => (actor.act === "sleep" && input?.reaction ? input.reaction.ms / 1000 - actor.actTime : 0);
   const darknessGoal = () => (sleepLeftOf() > 0.3 ? 1 : room.isNight ? 0.34 : 0);
 
@@ -557,6 +574,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const sleepLeft = sleepLeftOf();
     springTo(bed, sleepLeft > 0.4 ? 1 : 0, 2.2, 0.82, dt);
     springTo(darkness, darknessGoal(), 1.1, 1, dt);
+    waitOnFloor();
     actor.update(dt, world);
     if (scene === "park") {
       mate.update(dt, world);
@@ -595,7 +613,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const isQuick = () =>
-    actor.mode !== "free" || !!actor.act || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
+    actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
 
   const tick = (now: number) => {
     if (!isRunning) return;

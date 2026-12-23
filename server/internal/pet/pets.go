@@ -16,7 +16,7 @@ import (
 
 // 연인 키우기 돌보기. 내 캐릭터는 상대가 돌보고, 나는 상대 캐릭터를 돌본다.
 // 게이지는 돌봄 기록으로 계산한다. 시간이 지나면 0까지 내려가지만 캐릭터가 아프거나 죽지는 않는다.
-// 화면은 10 이하를 배고픔, 수면부족, 삐짐으로 보여 주고, 셋 다 0이면 뒤돌아 앉는다.
+// 돌보는 사람의 화면은 10 이하를 배고픔, 수면부족, 삐짐으로 보여 주고 셋 다 0이면 엎어진다. 캐릭터 주인의 화면에서는 앉아서 기다린다.
 
 const (
 	petStatFloor = 0
@@ -267,7 +267,7 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 }
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
-// 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨(mine).
+// 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨, 오늘 상대를 불렀는지(mine).
 func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -333,6 +333,10 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	asked, err := a.sentToday(ctx, a.DB, u.ID, dailyAskPlay)
+	if err != nil {
+		return err
+	}
 	fever, err := a.FeverToday(ctx, *u.CoupleID)
 	if err != nil {
 		return err
@@ -357,7 +361,7 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "name": myName, "stats": PetStatsOf(myCares, a.Now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned)}
+	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "name": myName, "stats": PetStatsOf(myCares, a.Now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned), "asked": asked}
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.Cfg.DevLogin

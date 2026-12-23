@@ -5,11 +5,14 @@ import { cx } from "@/shared/ui/ui";
 
 const GAIN_MS = 1400;
 
-/** 이름, 얇은 막대, 숫자를 한 줄에 둬서 방 아래 세로 자리를 적게 쓴다. onDrain은 개발 서버에서만 준다 */
-export const Gauges = ({ stats, onDrain }: { stats: IPet["stats"]; onDrain?: (gauge: TGaugeKey) => void }) => (
+/**
+ * 이름, 얇은 막대, 숫자를 한 줄에 둬서 방 아래 세로 자리를 적게 쓴다. onDrain은 개발 서버에서만 준다.
+ * warnsLow가 아니면 낮은 게이지도 배고픔, 삐짐으로 바꿔 부르지 않고 양만 보여 준다
+ */
+export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats"]; warnsLow?: boolean; onDrain?: (gauge: TGaugeKey) => void }) => (
   <section className="grid h-9 shrink-0 grid-cols-3 items-center gap-3 px-4 text-[0.78rem]">
     {GAUGES.map(({ key, label, color, bottom }) => {
-      const isLow = stats[key] <= PET_STAT_LOW;
+      const isLow = warnsLow && stats[key] <= PET_STAT_LOW;
       return (
         <div key={key} className="relative flex min-w-0 items-center gap-1.5">
           <span className={cx("shrink-0 font-bold whitespace-nowrap", isLow && "text-thread")}>{isLow ? bottom : label}</span>

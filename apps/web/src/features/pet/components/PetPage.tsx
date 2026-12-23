@@ -7,6 +7,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
 import { josa } from "@/shared/lib/josa";
 import {
+  useAskPetMutation,
   useBuyCharacterItemMutation,
   useCarePetMutation,
   useClaimPetLevelRewardMutation,
@@ -88,9 +89,8 @@ const pickPose = (info: IActionInfo) => {
   return pose;
 };
 
-/** 가장 모자란 게이지로 평소 한마디를 고른다. 주인이 고른 기분이 있으면 엎어졌을 때 말고는 그 기분의 말을 한다 */
+/** 가장 모자란 게이지로 평소 한마디를 고른다. 주인이 고른 기분이 있으면 그 기분의 말을 한다 */
 const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
-  if (isCollapsed(stats)) return "흑흑… 아무도 안 돌봐 줘";
   if (mood) return mood.line;
   const bottomed = bottomedGaugeOf(stats);
   if (bottomed) return bottomed.line;
@@ -255,6 +255,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           stats={mine.stats}
           history={mine.history}
           mood={mine.mood}
+          asked={mine.asked}
+          isQuiet={me.quietMode ?? false}
           myName={me.user.nickname}
           petName={mine.name}
           affection={mine.affection}
@@ -640,7 +642,7 @@ const PetGame = ({
   const shown = reaction
     ? { ...base, ...reaction.pose }
     : mode === "care"
-      ? { ...base, ...moodFaceOf(pet.stats, partnerMood) }
+      ? { ...base, ...(isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const [ambientLine] = useBriefly(
     mode === "home" || pickedHome.length > 0
@@ -649,7 +651,9 @@ const PetGame = ({
         ? "어때, 잘 어울려?"
         : mode === "shop"
           ? "뭐 사 줄 거야?"
-          : idleLineOf(pet.stats, partnerMood),
+          : isCollapsed(pet.stats)
+            ? "흑흑… 아무도 안 돌봐 줘"
+            : idleLineOf(pet.stats, partnerMood),
   );
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
@@ -814,12 +818,12 @@ const NameTag = ({ name }: { name: string }) => (
   </p>
 );
 
-/** 행동마다 지금까지 한 횟수와 마지막으로 한 때. 한 번도 안 한 행동도 0번으로 보여 준다 */
-const HistoryList = ({ history }: { history?: IPetHistory[] }) => {
+/** 행동마다 지금까지 한 횟수와 마지막으로 한 때. 한 번도 안 한 행동은 0번으로 보여 주고, doneOnly면 뺀다 */
+const HistoryList = ({ history, doneOnly = false }: { history?: IPetHistory[]; doneOnly?: boolean }) => {
   const byAction = new Map((history ?? []).map(item => [item.action, item]));
   return (
     <ul className="divide-y divide-line">
-      {ACTIONS.map(({ action, label, icon }) => {
+      {ACTIONS.filter(({ action }) => !doneOnly || byAction.has(action)).map(({ action, label, icon }) => {
         const item = byAction.get(action);
         return (
           <li key={action} className="flex items-center gap-3 py-2.5">
@@ -976,13 +980,44 @@ const PanelScroll = ({ children, onScroll, hasCategoryBar = false }: { children:
   </div>
 );
 
-/** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다 */
+/** 하루에 한 번 상대를 부르는 버튼 */
+const AskPartner = ({ partnerName, asked, isQuiet }: { partnerName: string; asked: boolean; isQuiet: boolean }) => {
+  const toast = useToast();
+  const askPet = useAskPetMutation();
+  const ask = async () => {
+    try {
+      await askPet.mutateAsync();
+      haptic("success");
+      toast(`${partnerName}에게 같이 놀고 싶다고 알렸어요`, "success");
+    } catch (error) {
+      // 다른 기기에서 먼저 불렀으면 부르기는 이미 된 것이라 실패로 보이지 않게 한다.
+      toast(error instanceof Error ? error.message : "부르지 못했어요", error instanceof ApiError && error.status === 409 ? "light" : "error");
+    }
+  };
+  return (
+    <div className="mt-4">
+      <Button variant="primary" onClick={() => void ask()} disabled={asked || isQuiet || askPet.isPending} className="h-12 w-full">
+        놀아 달라고 하기
+      </Button>
+      <p className="mt-1.5 text-center text-[0.8rem] break-keep text-muted">
+        {asked ? "오늘은 불렀어요. 내일 또 부를 수 있어요" : isQuiet ? "살금살금 모드를 끄면 부를 수 있어요" : `${partnerName}에게 알림이 가요. 하루에 한 번 부를 수 있어요`}
+      </p>
+    </div>
+  );
+};
+
+// 상대가 바빴던 날에도 내 캐릭터가 배고파하거나 삐지는 몸짓을 하지 않게, 게이지가 바닥나면 방에는 이 값을 넘긴다.
+const CALM_STATS: IPet["stats"] = { fullness: 80, energy: 80, happiness: 80 };
+
+/** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다. 엎어져 울거나 못 받은 돌보기를 세는 대신, 앉아서 기다리다가 상대를 부를 수 있게 한다 */
 const MyPetStatus = ({
   character,
   home,
   stats,
-  history,
+  history = [],
   mood,
+  asked,
+  isQuiet,
   myName,
   petName,
   affection,
@@ -998,6 +1033,10 @@ const MyPetStatus = ({
   stats: IPet["stats"];
   history?: IPetHistory[];
   mood?: IPetMood | null;
+  /** 오늘 이미 상대를 불렀는지. 예전 서버는 부르기를 몰라서 보내지 않는다 */
+  asked?: boolean;
+  /** 살금살금 모드라 알림이 가지 않는다 */
+  isQuiet: boolean;
   myName: string;
   /** 상대가 지어 준 내 캐릭터 이름 */
   petName?: string | null;
@@ -1013,7 +1052,9 @@ const MyPetStatus = ({
   const [isPickingMood, setIsPickingMood] = useState(false);
   const setMood = useSetPetMoodMutation();
   const moodInfo = moodInfoOf(mood?.mood);
-  const [line] = useBriefly(idleLineOf(stats, moodInfo));
+  const isLow = !!bottomedGaugeOf(stats);
+  const isWaiting = isLow && !moodInfo;
+  const [line] = useBriefly(isWaiting ? `${josa(partnerName, "이", "가")} 언제 오려나~` : idleLineOf(stats, moodInfo));
   const pickMood = async (next: TPetMood | null) => {
     try {
       await setMood.mutateAsync(next);
@@ -1044,7 +1085,7 @@ const MyPetStatus = ({
       <Room
         topBar={topBar}
         fullView={fullView}
-        spec={{ ...character, ...moodFaceOf(stats, moodInfo) }}
+        spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo) }}
         home={sanitizeHome(home)}
         weatherOf="mine"
         label={petName ? `내 캐릭터 ${petName}` : "내 캐릭터"}
@@ -1052,7 +1093,8 @@ const MyPetStatus = ({
         bubble={line}
         tapLabel="지금 내 상태 고르기"
         onTap={() => setIsPickingMood(true)}
-        stats={stats}
+        stats={isLow ? CALM_STATS : stats}
+        isWaiting={isWaiting}
         badge={
           <MoodBadge at={mood?.at} onClick={() => setIsPickingMood(true)}>
             {moodInfo?.label ?? "상태 고르기"}
@@ -1064,7 +1106,7 @@ const MyPetStatus = ({
         bar={
           <>
             <AffectionBar affection={affection} onOpen={onOpenLevel} />
-            <Gauges stats={stats} onDrain={onDrain} />
+            <Gauges stats={stats} warnsLow={false} onDrain={onDrain} />
           </>
         }
       >
@@ -1072,8 +1114,13 @@ const MyPetStatus = ({
           <p className="text-[0.9rem] break-keep text-muted">
             {josa(petName || myName, "은", "는")} {josa(partnerName, "이", "가")} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
           </p>
-          <h2 className="mt-4 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
-          <HistoryList history={history} />
+          {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} />}
+          {history.length > 0 && (
+            <>
+              <h2 className="mt-5 mb-1 text-[0.95rem] font-bold">{josa(partnerName, "이", "가")} 해 준 돌보기</h2>
+              <HistoryList history={history} doneOnly />
+            </>
+          )}
         </PanelScroll>
       </PetSheet>
       {isPickingMood && (
