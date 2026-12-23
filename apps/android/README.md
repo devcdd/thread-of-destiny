@@ -104,7 +104,7 @@ keyPassword=…
 
 1. `app/build.gradle.kts`의 `versionCode`를 1 올린다. 스토어에 보이는 버전은 `versionName`이다. `versionCode`는 한 번 올린 값을 다시 쓸 수 없다.
 2. `./gradlew bundleRelease`로 `app/build/outputs/bundle/release/app-release.aab`를 만든다.
-3. Play Console의 비공개 테스트 트랙에 올리고, 테스트가 끝나면 프로덕션으로 올린다.
+3. Play Console의 비공개 테스트 트랙에 올리고, 테스트가 끝나면 프로덕션으로 올린다. 개인 계정이라 테스터 12명이 14일 동안 이어서 참여해야 프로덕션을 신청할 수 있다.
 
 ## 출시한 뒤 할 일
 
