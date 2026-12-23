@@ -92,6 +92,7 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
     <button type="button" onClick={onBack} className="flex min-w-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-1.5 text-muted hover:text-ink">
       <BackIcon />
       <span className="truncate text-[1.2rem] font-bold text-ink">{title}</span>
+      <span className="sr-only">, 뒤로 가기</span>
     </button>
   </h1>
 );
