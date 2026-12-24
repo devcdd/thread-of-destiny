@@ -892,14 +892,17 @@ const ScheduleView = ({
         </p>
       )}
       {error && <p className="text-[0.85rem] text-thread">{error}</p>}
-      <div className="flex items-center justify-end gap-1">
-        <Button variant="ghost" className="mr-auto" disabled={isDownloading} onClick={download}>
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {/* ghost 버튼은 바탕이 없어서 좌우 여백이 들여쓴 것처럼 보인다. 여백만큼 당겨 글자를 본문 왼쪽 끝에 맞춘다. */}
+        <Button variant="ghost" className="mr-auto -ml-4" disabled={isDownloading} onClick={download}>
           {isDownloading ? "준비하는 중" : "내 캘린더에 추가"}
         </Button>
-        <Button variant="ghost" onClick={() => setIsConfirming(true)}>
-          지우기
-        </Button>
-        <Button onClick={onEdit}>수정하기</Button>
+        <div className="flex gap-1">
+          <Button variant="ghost" onClick={() => setIsConfirming(true)}>
+            지우기
+          </Button>
+          <Button onClick={onEdit}>수정하기</Button>
+        </div>
       </div>
       {isConfirming && (
         <ConfirmDialog
