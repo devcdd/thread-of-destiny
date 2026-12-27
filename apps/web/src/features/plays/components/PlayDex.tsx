@@ -5,6 +5,7 @@ import {
   arrangePlays,
   cleanPlayTitle,
   countPlays,
+  countPlayStatuses,
   countSeen,
   defaultSeenOf,
   editableWatchOf,
@@ -14,7 +15,8 @@ import {
   nextScheduleOf,
   numberPlays,
   PLAY_CATEGORIES,
-  PLAY_SEEN_FILTERS,
+  PLAY_STATUS_LABELS,
+  PLAY_STATUSES,
   playCategoryOf,
   playFilterLabel,
   playsCaption,
@@ -23,7 +25,8 @@ import {
   searchPlays,
   watchScheduleOf,
   type INumberedPlay,
-  type TPlaySeenFilter,
+  type TPlayProgress,
+  type TPlayStatus,
 } from "@/features/plays/plays";
 import { checkedLabel, formatCardDay, formatEatenDay, formatFoodNo } from "@/features/foods/foods";
 import {
@@ -50,7 +53,6 @@ import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { PlayCategoryIcon } from "./PlayCategoryIcon";
 import { PlayCategorySelect } from "./PlayCategorySelect";
-import { SeenFilterSelect } from "./SeenFilterSelect";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { haptic } from "@/shared/lib/haptics";
 import { heicToJpeg, isHeicFile } from "@/shared/lib/heic";
@@ -61,6 +63,7 @@ import { POSTER_SIDE, shrinkPhoto } from "@/shared/lib/resizePhoto";
 import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DayPrompt } from "@/shared/ui/DayPrompt";
+import { DexArrangeButton } from "@/shared/ui/DexArrangeButton";
 import { DexCheck } from "@/shared/ui/DexCheck";
 import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { FilterTags } from "@/shared/ui/FilterTags";
@@ -75,6 +78,7 @@ import { DexSummary } from "@/shared/ui/DexSummary";
 import { onColorOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 import { readFilterTags } from "@/shared/lib/filterTags";
+import { usePlaySort } from "@/shared/lib/settings";
 import { isChangedSince } from "@/shared/lib/updatedAt";
 
 // 서버의 playTitleMaxRunes, playMemoMaxRunes와 맞춘다.
@@ -98,6 +102,14 @@ const CATEGORY_TAGS = PLAY_CATEGORIES.map(each => ({
   label: each.label,
   icon: <PlayCategoryIcon category={each.id} className="-ml-0.5 size-[1.1rem]" />,
 }));
+
+const STATUS_OPTIONS = PLAY_STATUSES.map(id => ({ id, label: PLAY_STATUS_LABELS[id] }));
+
+const SORT_NOTES = {
+  default: "날 잡은 것은 가까운 날부터, 본 것은 최근에 본 것부터 보여요.",
+  newest: "봤는지와 상관없이 나중에 추가한 것부터 보여요.",
+  oldest: "봤는지와 상관없이 먼저 추가한 것부터 보여요.",
+};
 
 interface IColors {
   mine: string;
@@ -123,9 +135,10 @@ export const PlayDex = ({
   const items = playsQuery.data?.items;
   const [filter, setFilter] = useSessionState<TPlayCategory[]>("tod.plays.categories", raw => readFilterTags(raw, PLAY_CATEGORIES.map(each => each.id)));
   const [query, setQuery] = useState("");
-  const [seenFilter, setSeenFilter] = useSessionState<TPlaySeenFilter[]>("tod.plays.seen", raw => readFilterTags(raw, PLAY_SEEN_FILTERS));
-  // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날. 거르기나 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
-  const [held, setHeld] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [statuses, setStatuses] = useSessionState<TPlayStatus[]>("tod.plays.statuses", raw => readFilterTags(raw, PLAY_STATUSES));
+  const [sort, setSort] = usePlaySort();
+  // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값. 정렬이나 거르기, 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
+  const [held, setHeld] = useState<ReadonlyMap<string, TPlayProgress>>(new Map());
   // undefined면 닫혀 있고, null이면 새로 추가하고, 항목이면 그것을 고친다.
   const [editing, setEditing] = useState<IPlayItem | null>();
   // 카드에서 포스터만 눌러 크게 보는 기록. 포스터를 바꾸면 새 포스터가 보이게 id로 들고 목록에서 다시 찾는다.
@@ -138,7 +151,7 @@ export const PlayDex = ({
   // 찾는 말을 거르기보다 먼저 봐서, 태그의 개수로 다른 카테고리에 있는지가 보인다.
   const found = numbered && searchPlays(numbered, query);
   const filtered = found && filterPlays(found, filter);
-  const shown = filtered && arrangePlays(filtered, seenFilter, held);
+  const shown = filtered && arrangePlays(filtered, { statuses, sort, held, today: me.today });
   const searched = query.trim();
   const toast = useToast();
   const seenMutation = useSetPlaySeenMutation();
@@ -146,12 +159,12 @@ export const PlayDex = ({
   const [askingSeen, setAskingSeen] = useState<IPlayItem>();
   // 지난 날이 적힌 것의 체크를 풀지 묻는 동안만 있다.
   const [unchecking, setUnchecking] = useState<{ play: IPlayItem; seenOn: string }>();
-  const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play.seenOn)));
+  const hold = (play: IPlayItem) => setHeld(previous => (previous.has(play.id) ? previous : new Map(previous).set(play.id, play)));
   const regroup = () => setHeld(new Map());
   const clearFilters = () => {
     regroup();
     setFilter([]);
-    setSeenFilter([]);
+    setStatuses([]);
   };
   const fail = (reason: unknown) => toast(errorText(reason), "error");
   const check = (play: IPlayItem, seenOn: string, seenTime: string, restore?: { by: string | null; at: string | null }) => {
@@ -261,12 +274,21 @@ export const PlayDex = ({
                 }}
                 className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
               />
-              <SeenFilterSelect
-                value={seenFilter}
-                onChange={next => {
+              <DexArrangeButton
+                sort={sort}
+                sortNotes={SORT_NOTES}
+                onSortChange={next => {
                   regroup();
-                  setSeenFilter(next);
+                  setSort(next);
                 }}
+                options={STATUS_OPTIONS}
+                statuses={statuses}
+                onStatusesChange={next => {
+                  regroup();
+                  setStatuses(next);
+                }}
+                counts={countPlayStatuses(filtered, me.today)}
+                shownCount={shown.length}
               />
             </div>
           )}
@@ -275,12 +297,10 @@ export const PlayDex = ({
               {found.length === 0
                 ? `“${searched}”에 맞는 기록이 없어요.`
                 : searched !== ""
-                  ? `${playFilterLabel(seenFilter, filter)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
+                  ? `${playFilterLabel(statuses, filter)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
                   : filtered.length === 0
                     ? `아직 추가한 ${josa(filter.map(id => playCategoryOf(id).label).join(", "), "이", "가")} 없어요.`
-                    : seenFilter.includes("seen")
-                      ? "아직 본 것이 없어요."
-                      : "볼 것이 없어요."}
+                    : `${statuses.includes("unplanned") ? "" : "아직 "}${josa(playFilterLabel(statuses, filter), "이", "가")} 없어요.`}
             </p>
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">

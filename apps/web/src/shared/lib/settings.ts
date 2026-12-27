@@ -5,7 +5,8 @@ import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { mapLayersOf } from "@/features/map/mapLayers";
 import { PLAY_SEEN_FILTERS, type TPlaySeenFilter } from "@/features/plays/plays";
-import { FOOD_EATEN_FILTERS, type TFoodEatenFilter, type TFoodSort } from "@/features/foods/foods";
+import { FOOD_EATEN_FILTERS, type TFoodEatenFilter } from "@/features/foods/foods";
+import { DEX_SORTS, type TDexSort } from "./dexSort";
 import { nativeApp } from "./nativeApp";
 import { storage } from "@/shared/lib/storage";
 
@@ -31,7 +32,10 @@ const WHISPER_TAB_KEY = "tod.whisperTab";
 const SPLIT_FEED_KEY = "tod.splitCalendarFeed";
 const POKE_STYLE_KEY = "tod.pokeStyle";
 const LIKE_HOLD_HINT_KEY = "tod.likeHoldHintSeen";
-const FOOD_SORT_KEY = "tod.foodSort";
+// 예전에는 고르지 않아도 등록순(oldest)이 저장돼서, 고른 것이 확실한 최신순(newest)만 이어받는다.
+const OLD_FOOD_SORT_KEY = "tod.foodSort";
+const FOOD_SORT_KEY = "tod.foodDexSort";
+const PLAY_SORT_KEY = "tod.playSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
 const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
@@ -101,12 +105,17 @@ export const useCalendarMarks = () => {
   return [marks, setMarks] as const;
 };
 
-/** 먹도감 정렬. 마지막으로 고른 순서를 이 기기에서 기억한다 */
-export const useFoodSort = () => {
-  const [sort, setSort] = useState<TFoodSort>(() => (read(FOOD_SORT_KEY) === "newest" ? "newest" : "oldest"));
-  useEffect(() => write(FOOD_SORT_KEY, sort), [sort]);
+const useDexSort = (key: string, fallback: () => TDexSort) => {
+  const [sort, setSort] = useState<TDexSort>(() => DEX_SORTS.find(each => each === read(key)) ?? fallback());
+  useEffect(() => write(key, sort), [key, sort]);
   return [sort, setSort] as const;
 };
+
+/** 먹도감 정렬. 마지막으로 고른 순서를 이 기기에서 기억한다 */
+export const useFoodSort = () => useDexSort(FOOD_SORT_KEY, () => (read(OLD_FOOD_SORT_KEY) === "newest" ? "newest" : "default"));
+
+/** 놀도감 정렬. 마지막으로 고른 순서를 이 기기에서 기억한다 */
+export const usePlaySort = () => useDexSort(PLAY_SORT_KEY, () => "default");
 
 /** 지도에 운명의 실, 깃발, 먹도감, 놀도감, 일정 중 무엇을 띄울지. 마지막으로 고른 것을 이 기기에서 기억하고, 처음에는 모두 띄운다 */
 export const useMapLayers = () => {

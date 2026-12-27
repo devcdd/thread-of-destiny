@@ -1,5 +1,6 @@
 import type { IScheduleInput } from "@/features/calendar/api";
 import { defaultRemindOf, isSameSpot, moveStartsOn, moveStartTime } from "@/features/calendar/scheduleForm";
+import { compareBySort, compareText, type TDexSort } from "@/shared/lib/dexSort";
 import { storage } from "@/shared/lib/storage";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 
@@ -27,38 +28,73 @@ export const numberPlays = (items: IPlayItem[]): INumberedPlay[] => items.map((i
 export const filterPlays = <T extends IPlayItem>(items: T[], filter: readonly TPlayCategory[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.category));
 
-type TPlayOrder = Pick<INumberedPlay, "seenOn" | "no">;
+/** 체크를 바꾸면 달라지는 값. 상태와 기본순의 자리가 이 값으로 정해진다 */
+export type TPlayProgress = Pick<IPlayItem, "seenOn" | "seenTime" | "schedules">;
 
-const comparePlays = (a: TPlayOrder, b: TPlayOrder) => {
-  if (a.seenOn === b.seenOn) return b.no - a.no;
-  if (a.seenOn === null) return -1;
-  if (b.seenOn === null) return 1;
-  return a.seenOn < b.seenOn ? 1 : -1;
+type TPlayOrder = TPlayProgress & Pick<INumberedPlay, "no">;
+
+const compareSeen = (a: TPlayOrder, b: TPlayOrder) => {
+  if (a.seenOn === null || b.seenOn === null) return Number(a.seenOn !== null) - Number(b.seenOn !== null) || b.no - a.no;
+  return compareText(b.seenOn, a.seenOn) || compareText(b.seenTime ?? "", a.seenTime ?? "") || b.no - a.no;
 };
 
-/** 볼 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
-export const sortPlays = <T extends INumberedPlay>(items: T[]) => [...items].sort(comparePlays);
+/** 볼 것을 앞에 두고, 본 것은 최근에 본 것부터 둔다. 본 날과 시각이 같거나 둘 다 안 봤으면 나중에 남긴 것이 앞이다 */
+export const sortPlays = <T extends INumberedPlay>(items: T[]) => [...items].sort(compareSeen);
+
+/** 놀도감에서 거르는 상태. 기본순도 이 순서로 묶는다. planned는 다가오는 일정이 있는 볼 것, unplanned는 없는 볼 것이다 */
+export const PLAY_STATUSES = ["planned", "unplanned", "seen"] as const;
+
+export type TPlayStatus = (typeof PLAY_STATUSES)[number];
+
+export const PLAY_STATUS_LABELS: Record<TPlayStatus, string> = { planned: "날 잡은 것", unplanned: "날 안 잡은 것", seen: "본 것" };
+
+export const playStatusOf = (play: TPlayProgress, today: string): TPlayStatus => (play.seenOn !== null ? "seen" : nextScheduleOf(play, today) ? "planned" : "unplanned");
+
+/** 상태마다 붙일 개수 */
+export const countPlayStatuses = (items: TPlayProgress[], today: string) => {
+  const counts: Record<TPlayStatus, number> = { planned: 0, unplanned: 0, seen: 0 };
+  for (const item of items) counts[playStatusOf(item, today)]++;
+  return counts;
+};
+
+/** 반복하는 일정은 startsOn이 첫 회차라 다음에 갈 날을 몰라서, 날이 정해진 것 뒤에 둔다 */
+const comparePlanned = (a: TPlayOrder, b: TPlayOrder, today: string) => {
+  const [first, second] = [nextScheduleOf(a, today), nextScheduleOf(b, today)];
+  if (!first || !second) return 0;
+  if (first.repeats || second.repeats) return Number(first.repeats) - Number(second.repeats);
+  return compareText(first.startsOn, second.startsOn) || compareText(first.startTime ?? "", second.startTime ?? "");
+};
+
+/** 기본순. 날 잡은 것은 가까운 날부터, 날 안 잡은 것은 나중에 남긴 것부터, 본 것은 최근에 본 것부터 둔다 */
+const compareDefault = (a: TPlayOrder, b: TPlayOrder, today: string) => {
+  const [first, second] = [playStatusOf(a, today), playStatusOf(b, today)];
+  if (first !== second) return PLAY_STATUSES.indexOf(first) - PLAY_STATUSES.indexOf(second);
+  return (first === "planned" && comparePlanned(a, b, today)) || compareSeen(a, b);
+};
 
 export interface IArrangedPlay<T> {
   play: T;
-  /** 본 것 거르기에 더는 맞지 않는데, 이 화면에서 방금 체크를 바꿔서 흐리게 남겨 둔 카드 */
+  /** 상태 거르기에 더는 맞지 않는데, 이 화면에서 방금 체크를 바꿔서 흐리게 남겨 둔 카드 */
   isStale: boolean;
 }
 
 /**
- * 본 것 거르기와 정렬을 함께 한다. held는 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 본 날이다.
- * 그 카드는 바꾸기 전 본 날로 자리를 잡아서 누르자마자 손가락 밑에서 다른 자리로 가지 않고, 거르기에 안 맞게 돼도 빠지지 않는다
+ * 상태 거르기와 정렬을 함께 한다. held는 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값이다.
+ * 그 카드는 바꾸기 전 값으로 자리를 잡아서 누르자마자 손가락 밑에서 다른 자리로 가지 않고, 거르기에 안 맞게 돼도 빠지지 않는다
  */
 export const arrangePlays = <T extends INumberedPlay>(
   items: T[],
-  filter: readonly TPlaySeenFilter[],
-  held: ReadonlyMap<string, string | null>,
+  { statuses, sort, held, today }: { statuses: readonly TPlayStatus[]; sort: TDexSort; held: ReadonlyMap<string, TPlayProgress>; today: string },
 ): IArrangedPlay<T>[] => {
-  const matches = (item: Pick<IPlayItem, "seenOn">) => filterPlaysBySeen([item], filter).length > 0;
+  const matches = (item: TPlayProgress) => statuses.length === 0 || statuses.includes(playStatusOf(item, today));
+  const compare = compareBySort<TPlayOrder>(sort, (a, b) => compareDefault(a, b, today));
   return items
-    .map(play => ({ play, order: held.has(play.id) ? { no: play.no, seenOn: held.get(play.id) ?? null } : play }))
+    .map(play => {
+      const before = held.get(play.id);
+      return { play, order: before ? { ...before, no: play.no } : play };
+    })
     .filter(each => matches(each.play) || matches(each.order))
-    .sort((a, b) => comparePlays(a.order, b.order))
+    .sort((a, b) => compare(a.order, b.order))
     .map(each => ({ play: each.play, isStale: !matches(each.play) }));
 };
 
@@ -79,7 +115,7 @@ export const countPlays = (items: IPlayItem[]): Record<TPlayFilter, number> => {
 /** today와 같은 해에 본 것의 수 */
 export const countThisYear = (items: IPlayItem[], today: string) => items.filter(item => item.seenOn?.slice(0, 4) === today.slice(0, 4)).length;
 
-/** 찾기 칸 옆 드롭다운으로 거르는 기준. seen은 본 것, unseen은 볼 것이다 */
+/** 지도에서 거르는 기준. seen은 본 것, unseen은 볼 것이다 */
 export const PLAY_SEEN_FILTERS = ["seen", "unseen"] as const;
 
 export type TPlaySeenFilter = (typeof PLAY_SEEN_FILTERS)[number];
@@ -90,11 +126,15 @@ export const PLAY_SEEN_LABELS: Record<TPlaySeenFilter, string> = { seen: "본 �
 export const filterPlaysBySeen = <T extends Pick<IPlayItem, "seenOn">>(items: T[], filter: readonly TPlaySeenFilter[]) =>
   filter.length === 0 ? items : items.filter(item => filter.includes(item.seenOn === null ? "unseen" : "seen"));
 
-/** 걸러 보는 칸의 이름. "볼 것", "본 영화, 공연", "전시회"처럼 읽힌다 */
-export const playFilterLabel = (seen: readonly TPlaySeenFilter[], categories: readonly TPlayCategory[]) => {
-  const label = categories.map(id => playCategoryOf(id).label).join(", ") || "것";
-  return seen.length === 1 ? `${seen[0] === "seen" ? "본" : "볼"} ${label}` : label;
+const statusPhraseOf = (statuses: readonly TPlayStatus[]) => {
+  const [isPlanned, isUnplanned, isSeen] = PLAY_STATUSES.map(each => statuses.includes(each));
+  if (isPlanned === isUnplanned) return isPlanned === isSeen ? "" : isSeen ? "본" : "볼";
+  return `날 ${isPlanned ? "" : "안 "}${isSeen ? "잡았거나 본" : "잡은"}`;
 };
+
+/** 걸러 보는 칸의 이름. "볼 것", "날 잡은 영화, 공연", "전시회"처럼 읽힌다 */
+export const playFilterLabel = (statuses: readonly TPlayStatus[], categories: readonly TPlayCategory[]) =>
+  [statusPhraseOf(statuses), categories.map(id => playCategoryOf(id).label).join(", ") || "것"].filter(Boolean).join(" ");
 
 /** 지도에서 작품 하나가 거르기에 맞는지 */
 export const matchesPlaySeenFilter = (item: Pick<IPlayItem, "seenOn">, filter: readonly TPlaySeenFilter[]) => filterPlaysBySeen([item], filter).length > 0;

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
 import {
+  arrangeFoods,
   bucketToCheckWith,
   checkedLabel,
   cleanFoodName,
   countFoodCategories,
   countFoods,
   eatenDaysOf,
-  filterFoods,
   filterFoodsByCategories,
   findFoodNamed,
   foodCategoryOptions,
@@ -21,14 +21,12 @@ import {
   linkedBucketLabel,
   matchesFoodFilter,
   numberFoods,
-  parseFoodFilter,
   buildReel,
   REEL_LENGTH,
   REEL_START_INDEX,
   REEL_WINNER_INDEX,
   reelOffset,
   searchFoods,
-  sortFoods,
   suggestFoods,
   toggleFoodCategory,
   withDaysChanged,
@@ -61,24 +59,13 @@ describe("numberFoods", () => {
     const kept = [{ ...food("마라탕", null), no: 1 }, { ...food("소금빵", null), no: 3 }];
     expect(numberFoods(kept).map(item => item.no)).toEqual([1, 3]);
   });
-
-  it("거른 뒤에도 번호가 그대로다", () => {
-    expect(filterFoods(numberFoods(foods), "eaten").map(item => item.no)).toEqual([1, 3]);
-    expect(filterFoods(numberFoods(foods), "wish").map(item => item.no)).toEqual([2]);
-  });
-});
-
-describe("filterFoods", () => {
-  it("전체는 그대로 돌려준다", () => {
-    expect(filterFoods(foods, "all")).toBe(foods);
-  });
 });
 
 describe("foodFilterLabel", () => {
   it("켠 거르기를 붙여서 읽는다", () => {
-    expect(foodFilterLabel("wish", [])).toBe("먹을 음식");
-    expect(foodFilterLabel("eaten", ["한식", "중식"])).toBe("먹은 한식, 중식");
-    expect(foodFilterLabel("all", ["한식"])).toBe("한식");
+    expect(foodFilterLabel(["uneaten"], [])).toBe("먹을 음식");
+    expect(foodFilterLabel(["eaten"], ["한식", "중식"])).toBe("먹은 한식, 중식");
+    expect(foodFilterLabel([], ["한식"])).toBe("한식");
   });
 });
 
@@ -163,14 +150,6 @@ describe("withDaysChanged", () => {
   it("먹은 날을 하나만 보내는 예전 서버면 그 하나로 본다", () => {
     expect(eatenDaysOf(food("마라탕", "2026-12-03"))).toEqual([{ day: "2026-12-03", by: null, at: null }]);
     expect(eatenDaysOf(food("마라탕", null))).toEqual([]);
-  });
-});
-
-describe("parseFoodFilter", () => {
-  it("없거나 모르는 값이면 전체로 연다", () => {
-    expect(parseFoodFilter("wish")).toBe("wish");
-    expect(parseFoodFilter(null)).toBe("all");
-    expect(parseFoodFilter("eating")).toBe("all");
   });
 });
 
@@ -261,19 +240,44 @@ describe("cleanFoodName", () => {
   });
 });
 
-describe("sortFoods", () => {
-  const items = numberFoods([food("소금빵", null), food("마라탕", "2026-12-01"), food("떡볶이", null)]);
+describe("arrangeFoods", () => {
+  const eatenAt = (name: string, day: string, time: string | null) => ({ ...food(name, day), eatenDays: [{ day, time, by: null, at: null }] });
+  const items = numberFoods([
+    food("소금빵", null),
+    eatenAt("저녁 마라탕", "2026-12-20", "19:00"),
+    eatenAt("점심 훠궈", "2026-12-20", "12:00"),
+    food("떡볶이", null),
+    eatenAt("초밥", "2026-12-22", null),
+  ]);
+  const byDefault = ["떡볶이", "소금빵", "초밥", "저녁 마라탕", "점심 훠궈"];
+  const names = (options: Partial<Parameters<typeof arrangeFoods>[1]> = {}, from = items) =>
+    arrangeFoods(from, { statuses: [], sort: "default", held: new Map(), ...options }).map(each => each.food.name);
 
-  it("등록순은 도감 번호 순, 최신순은 최근에 담은 것부터 둔다", () => {
-    expect(sortFoods(items, "oldest").map(item => item.no)).toEqual([1, 2, 3]);
-    expect(sortFoods(items, "newest").map(item => item.no)).toEqual([3, 2, 1]);
+  it("기본순은 먹을 음식을 앞에 두고, 먹은 음식은 최근에 먹은 날과 시각부터 둔다", () => {
+    expect(names()).toEqual(byDefault);
   });
 
-  it("먹은 음식만 볼 때 최신순은 최근에 먹은 것부터고, 같은 날이면 나중에 추가한 것이 앞이다", () => {
-    const eaten = numberFoods([food("소금빵", "2026-12-20"), food("마라탕", "2026-12-01"), food("떡볶이", "2026-12-20")]);
-    expect(sortFoods(eaten, "newest", "eaten").map(item => item.name)).toEqual(["떡볶이", "소금빵", "마라탕"]);
-    expect(sortFoods(eaten, "oldest", "eaten").map(item => item.no)).toEqual([1, 2, 3]);
-    expect(sortFoods(eaten, "newest", "all").map(item => item.no)).toEqual([3, 2, 1]);
+  it("추가한 순서로 볼 때는 먹었는지를 가리지 않는다", () => {
+    const added = items.map(item => item.name);
+    expect(names({ sort: "oldest" })).toEqual(added);
+    expect(names({ sort: "newest" })).toEqual(added.toReversed());
+  });
+
+  it("고른 기준에 맞는 음식만 남기고 번호는 그대로 둔다", () => {
+    expect(names({ statuses: ["eaten"] })).toEqual(["초밥", "저녁 마라탕", "점심 훠궈"]);
+    expect(arrangeFoods(items, { statuses: ["uneaten"], sort: "default", held: new Map() }).map(each => each.food.no)).toEqual([4, 1]);
+  });
+
+  it("체크를 바꾼 카드는 바꾸기 전 자리를 지키고, 거르기에 안 맞게 돼도 흐리게 남는다", () => {
+    const before = items[0]!;
+    const checked = items.map(item => (item === before ? { ...item, ...eatenAt("소금빵", "2026-12-23", null) } : item));
+    const held = new Map([[before.id, before]]);
+    expect(names({ held }, checked)).toEqual(byDefault);
+    expect(arrangeFoods(checked, { statuses: ["uneaten"], sort: "default", held }).map(each => [each.food.name, each.isStale])).toEqual([
+      ["떡볶이", false],
+      ["소금빵", true],
+    ]);
+    expect(names({ statuses: ["uneaten"] }, checked)).toEqual(["떡볶이"]);
   });
 });
 

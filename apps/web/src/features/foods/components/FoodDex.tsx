@@ -6,11 +6,12 @@ import {
   bucketToCheckWith,
   cleanFoodName,
   countFoodCategories,
+  arrangeFoods,
   countFoods,
   eatenDaysOf,
-  filterFoods,
   filterFoodsByCategories,
   findFoodNamed,
+  FOOD_EATEN_FILTERS,
   foodFilterLabel,
   foodsCaption,
   foodNameKey,
@@ -19,12 +20,11 @@ import {
   linkedBucketLabel,
   formatFoodNo,
   numberFoods,
-  parseFoodFilter,
   searchFoods,
-  sortFoods,
   suggestFoods,
   type INumberedFood,
-  type TFoodFilter,
+  type TFoodEatenFilter,
+  type TFoodProgress,
 } from "@/features/foods/foods";
 import { eatenDayRowsOf, eatenTimesOf, type TEatenAt } from "@/features/foods/eatenDayRows";
 import { haptic } from "@/shared/lib/haptics";
@@ -58,10 +58,12 @@ import { ChangedNote } from "@/shared/ui/ChangedNote";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DayPrompt } from "@/shared/ui/DayPrompt";
 import { DexCheck } from "@/shared/ui/DexCheck";
+import { DexArrangeButton } from "@/shared/ui/DexArrangeButton";
 import { FilterTags } from "@/shared/ui/FilterTags";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
+import { readFilterTags } from "@/shared/lib/filterTags";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { EatenDayRows } from "./EatenDayRows";
@@ -103,6 +105,17 @@ const showFoodPlace = (food: IFoodItem) => navigate(`/settings/map?food=${food.i
 
 const showBucket = (bucket: IBucketLink) => navigate(`/gifts/bucket?item=${bucket.id}`);
 
+const STATUS_OPTIONS: { id: TFoodEatenFilter; label: string }[] = [
+  { id: "uneaten", label: "먹을 음식" },
+  { id: "eaten", label: "먹은 음식" },
+];
+
+const SORT_NOTES = {
+  default: "먹을 음식을 앞에 두고, 먹은 음식은 최근에 먹은 것부터 보여요.",
+  newest: "먹었는지와 상관없이 나중에 추가한 것부터 보여요.",
+  oldest: "먹었는지와 상관없이 먼저 추가한 것부터 보여요.",
+};
+
 /** 두 사람이 먹고 싶은 음식을 직접 추가하고, 같이 먹으면 먹은 날과 사진으로 칸을 채우는 도감. 카드의 체크로 먹었는지를 바로 바꾼다 */
 export const FoodDex = ({
   me,
@@ -117,8 +130,10 @@ export const FoodDex = ({
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
   const [categoryFilter, setCategoryFilter] = useSessionState<TFoodCategory[]>("tod.foods.categories", raw => raw?.split(",").filter(Boolean) ?? []);
-  const [filter, setFilter] = useSessionState<TFoodFilter>("tod.foods.filter", parseFoodFilter);
+  const [statuses, setStatuses] = useSessionState<TFoodEatenFilter[]>("tod.foods.statuses", raw => readFilterTags(raw, FOOD_EATEN_FILTERS));
   const [sort, setSort] = useFoodSort();
+  // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값. 정렬이나 거르기, 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
+  const [held, setHeld] = useState<ReadonlyMap<string, TFoodProgress>>(new Map());
   const [query, setQuery] = useState("");
   // food가 null이면 새로 추가하고, 음식이면 그 음식을 고친다. eatenAt은 추가 창에서 이미 있는 음식으로 넘어올 때 들고 온 먹은 날이다.
   const [editing, setEditing] = useState<{ food: IFoodItem | null; eatenAt?: TEatenAt }>();
@@ -141,19 +156,21 @@ export const FoodDex = ({
   const found = numbered && searchFoods(numbered, query);
   const inCategories = found && filterFoodsByCategories(found, filterIds);
   const categoryCounts = countFoods(inCategories ?? []);
-  const filtered = inCategories && filterFoods(inCategories, filter);
-  const shown = filtered && sortFoods(filtered, sort, filter);
+  const shown = inCategories && arrangeFoods(inCategories, { statuses, sort, held });
   const searched = query.trim();
+  const hold = (food: IFoodItem) => setHeld(previous => (previous.has(food.id) ? previous : new Map(previous).set(food.id, food)));
+  const regroup = () => setHeld(new Map());
   const clearFilters = () => {
+    regroup();
     setCategoryFilter([]);
-    setFilter("all");
+    setStatuses([]);
   };
   const toast = useToast();
   const focusFood = useFocusItem({
     id: focusItemId,
     param: "item",
     query: foodsQuery,
-    stateOf: id => (!items ? "loading" : !items.some(food => food.id === id) ? "missing" : shown?.some(food => food.id === id) ? "shown" : "hidden"),
+    stateOf: id => (!items ? "loading" : !items.some(food => food.id === id) ? "missing" : shown?.some(({ food }) => food.id === id) ? "shown" : "hidden"),
     reveal: () => {
       clearFilters();
       setQuery("");
@@ -163,7 +180,7 @@ export const FoodDex = ({
     },
     elementId: foodElementId,
   });
-  // 먹을 음식만 걸러 보는 중에 체크하면 카드가 목록에서 빠져서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
+  // 체크한 뒤 거르기를 바꾸면 카드가 목록에서 빠질 수 있어서, 되돌리기가 카드보다 오래 살게 목록에서 부른다.
   const daysMutation = useChangeFoodDaysMutation();
   const bucketDoneMutation = useSetBucketDoneMutation();
   // 체크를 눌러 먹은 날을 묻는 동안만 있다. 이미 먹은 음식이면 또 먹은 날을 묻는다.
@@ -178,6 +195,7 @@ export const FoodDex = ({
     showFoodPlace(food);
   };
   const uncheck = async (food: IFoodItem) => {
+    hold(food);
     const days = eatenDaysOf(food);
     await daysMutation.mutateAsync({ id: food.id, change: { kind: "clear", days: days.map(each => each.day) } });
     toast(`먹을 음식으로 바꿨어요. ${food.bucket?.done ? "버킷리스트는 그대로예요. " : ""}누르면 되돌려요`, "light", undefined, () => {
@@ -213,6 +231,7 @@ export const FoodDex = ({
       },
     );
   const eat = async (food: IFoodItem, day: string, time: string) => {
+    hold(food);
     const saved = await daysMutation.mutateAsync({ id: food.id, change: { kind: "add", day, time } });
     const bucket = bucketToCheckWith(food.eatenOn !== null, saved);
     if (bucket) setAskingBucket({ food, day, bucket });
@@ -248,7 +267,10 @@ export const FoodDex = ({
               total={found.length}
               counts={countFoodCategories(categoryOptions, found)}
               value={filterIds}
-              onChange={setCategoryFilter}
+              onChange={next => {
+                regroup();
+                setCategoryFilter(next);
+              }}
               end={
                 isSuper && (
                   <Button size="sm" className="border-dashed text-muted hover:text-ink" onClick={() => setIsManagingCategories(true)}>
@@ -267,34 +289,34 @@ export const FoodDex = ({
             partnerName={partnerName}
           />
           {counts.total > 0 && (
-            <div className="mt-4">
-              <Segmented
-                options={[
-                  { id: "all", label: `전체 ${categoryCounts.total}` },
-                  { id: "eaten", label: `먹은 음식 ${categoryCounts.eaten}` },
-                  { id: "wish", label: `먹을 음식 ${categoryCounts.wish}` },
-                ]}
-                value={filter}
-                onChange={setFilter}
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                type="search"
+                value={query}
+                enterKeyHint="search"
+                placeholder="이름, 메모, 장소로 찾기"
+                onChange={event => {
+                  regroup();
+                  setQuery(event.target.value);
+                }}
+                className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
               />
-              <div className="mt-2 flex items-center gap-2">
-                <input
-                  type="search"
-                  value={query}
-                  enterKeyHint="search"
-                  placeholder="이름, 메모, 장소로 찾기"
-                  onChange={event => setQuery(event.target.value)}
-                  className="h-10 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-[0.95rem] outline-none placeholder:text-muted/70 focus:border-ink/40"
-                />
-                <Segmented
-                  options={[
-                    { id: "oldest", label: "등록순" },
-                    { id: "newest", label: "최신순" },
-                  ]}
-                  value={sort}
-                  onChange={setSort}
-                />
-              </div>
+              <DexArrangeButton
+                sort={sort}
+                sortNotes={SORT_NOTES}
+                onSortChange={next => {
+                  regroup();
+                  setSort(next);
+                }}
+                options={STATUS_OPTIONS}
+                statuses={statuses}
+                onStatusesChange={next => {
+                  regroup();
+                  setStatuses(next);
+                }}
+                counts={{ uneaten: categoryCounts.wish, eaten: categoryCounts.eaten }}
+                shownCount={shown.length}
+              />
             </div>
           )}
           {counts.total > 0 && shown.length === 0 && (
@@ -302,19 +324,20 @@ export const FoodDex = ({
               {found.length === 0
                 ? `“${searched}”에 맞는 음식이 없어요.`
                 : searched !== ""
-                  ? `${foodFilterLabel(filter, filterLabels)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
+                  ? `${foodFilterLabel(statuses, filterLabels)}에는 ${quotedJosa(searched, "이", "가")} 없어요.`
                   : inCategories.length === 0
                     ? `아직 추가한 ${filterLabels.join(", ")} 음식이 없어요.`
-                    : filter === "eaten"
+                    : statuses.includes("eaten")
                       ? "아직 같이 먹은 음식이 없어요."
                       : "먹을 음식을 모두 먹었어요."}
             </p>
           )}
           <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {shown.map(food => (
+            {shown.map(({ food, isStale }) => (
               <li key={food.id} id={foodElementId(food.id)} className="[--flash-radius:1rem]">
                 <FoodCard
                   food={food}
+                  isStale={isStale}
                   today={me.today}
                   author={food.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
@@ -449,6 +472,7 @@ export const FoodDex = ({
 /** 먹도감 카드 하나. 카드를 누르면 수정 창을 열고, 오른쪽 아래 체크는 창을 열지 않고 먹었는지만 바꾼다 */
 const FoodCard = ({
   food,
+  isStale,
   today,
   author,
   authorLabel,
@@ -458,6 +482,7 @@ const FoodCard = ({
   onToggleEaten,
 }: {
   food: INumberedFood;
+  isStale: boolean;
   today: string;
   /** PersonDots에 넘길 추가한 사람의 색 */
   author: { mine?: string; partner?: string };
@@ -472,7 +497,7 @@ const FoodCard = ({
   const pictureClass = cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4");
   return (
     // 버튼 안에 버튼을 넣을 수 없어서 카드를 여는 버튼을 카드 전체에 투명하게 깔고, 사진과 체크는 그 위에 겹쳐 둔다.
-    <div className="relative isolate size-full">
+    <div className={cx("relative isolate size-full transition-opacity", isStale && "opacity-40")}>
       <div
         className={cx(
           "flex size-full flex-col rounded-2xl border p-1.5 has-[[data-open]:hover]:border-ink/30 has-[[data-open]:active]:opacity-60",

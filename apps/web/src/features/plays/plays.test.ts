@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { ALL_DAY_REMIND_DEFAULT } from "@/features/calendar/scheduleForm";
+import type { TDexSort } from "@/shared/lib/dexSort";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 import {
   arrangePlays,
   cleanPlayTitle,
   countPlays,
+  countPlayStatuses,
   countSeen,
   countThisYear,
   defaultSeenOf,
@@ -24,7 +26,8 @@ import {
   shownSchedulesOf,
   sortPlays,
   watchScheduleOf,
-  type TPlaySeenFilter,
+  type TPlayProgress,
+  type TPlayStatus,
 } from "./plays";
 
 const play = (title: string, category: TPlayCategory, seenOn: string | null, memo = ""): IPlayItem => ({
@@ -145,9 +148,13 @@ describe("movedWatchOf", () => {
 
 describe("놀도감", () => {
   it("켠 거르기를 붙여서 읽는다", () => {
-    expect(playFilterLabel(["unseen"], [])).toBe("볼 것");
+    expect(playFilterLabel(["planned", "unplanned"], [])).toBe("볼 것");
+    expect(playFilterLabel(["planned"], ["movie"])).toBe("날 잡은 영화");
+    expect(playFilterLabel(["unplanned"], [])).toBe("날 안 잡은 것");
     expect(playFilterLabel(["seen"], ["movie", "show"])).toBe("본 영화, 공연");
-    expect(playFilterLabel(["seen", "unseen"], ["exhibition"])).toBe("전시회");
+    expect(playFilterLabel(["planned", "seen"], [])).toBe("날 잡았거나 본 것");
+    expect(playFilterLabel(["unplanned", "seen"], [])).toBe("날 안 잡았거나 본 것");
+    expect(playFilterLabel([], ["exhibition"])).toBe("전시회");
   });
 
   it("거르기 전 순서로 번호를 붙여서 태그로 걸러도 번호가 그대로다", () => {
@@ -167,17 +174,62 @@ describe("놀도감", () => {
     expect(sortPlays(items).map(item => item.title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
   });
 
+  describe("정렬과 상태 거르기", () => {
+    const today = "2026-12-23";
+    const plays = numberPlays([
+      play("날 안 잡음 1", "movie", null),
+      { ...play("반복 일정", "movie", null), schedules: [schedule("매주", "2026-12-02", { repeats: true, endsOn: null })] },
+      { ...play("새해 공연", "show", null), schedules: [schedule("새해", "2027-01-10")] },
+      { ...play("이브 저녁", "movie", null), schedules: [schedule("저녁", "2026-12-24", { startTime: "19:00" })] },
+      { ...play("저녁에 봄", "movie", "2026-12-20"), seenTime: "20:00" },
+      { ...play("이브 낮", "movie", null), schedules: [schedule("낮", "2026-12-24", { startTime: "13:00" })] },
+      { ...play("낮에 봄", "movie", "2026-12-20"), seenTime: "13:00" },
+      { ...play("지난 일정만 있음", "show", null), schedules: [schedule("지난", "2026-12-20")] },
+      { ...play("열리는 중", "exhibition", null), schedules: [schedule("전시", "2026-12-01", { endsOn: "2026-12-31" })] },
+      { ...play("또 볼 것", "show", "2026-12-21"), schedules: [schedule("앙코르", "2027-01-02")] },
+    ]);
+    const titles = (statuses: TPlayStatus[], sort: TDexSort = "default") => arrangePlays(plays, { statuses, sort, held: new Map(), today }).map(each => each.play.title);
+    const planned = ["열리는 중", "이브 낮", "이브 저녁", "새해 공연", "반복 일정"];
+    const unplanned = ["지난 일정만 있음", "날 안 잡음 1"];
+    const seen = ["또 볼 것", "저녁에 봄", "낮에 봄"];
+
+    it("기본순은 날 잡은 것, 날 안 잡은 것, 본 것 순서다", () => {
+      expect(titles([])).toEqual([...planned, ...unplanned, ...seen]);
+    });
+
+    it("추가한 순서로 볼 때는 상태를 가리지 않는다", () => {
+      const added = plays.map(item => item.title);
+      expect(titles([], "oldest")).toEqual(added);
+      expect(titles([], "newest")).toEqual(added.toReversed());
+    });
+
+    it("고른 상태 중 하나에 맞는 것만 남기고, 개수도 같은 기준으로 센다", () => {
+      expect(titles(["planned"])).toEqual(planned);
+      expect(titles(["unplanned"])).toEqual(unplanned);
+      expect(titles(["planned", "seen"])).toEqual([...planned, ...seen]);
+      expect(countPlayStatuses(plays, today)).toEqual({ planned: 5, unplanned: 2, seen: 3 });
+    });
+
+    it("날 잡은 것을 체크해도 바꾸기 전 일정으로 자리를 지킨다", () => {
+      const before = plays.find(item => item.title === "이브 저녁")!;
+      const checked = plays.map(item => (item === before ? { ...item, seenOn: today, schedules: [] } : item));
+      const arranged = arrangePlays(checked, { statuses: ["planned"], sort: "default", held: new Map([[before.id, before]]), today });
+      expect(arranged.map(each => each.play.title)).toEqual(planned);
+      expect(arranged.filter(each => each.isStale).map(each => each.play.title)).toEqual(["이브 저녁"]);
+    });
+  });
+
   it("체크를 바꾼 카드는 바꾸기 전 본 날로 자리를 지키고, 거르기에 안 맞게 돼도 흐리게 남는다", () => {
     const checked = items.map(item => (item.title === "위키드" ? { ...item, seenOn: "2026-12-18" } : item));
-    const held = new Map([["위키드", null]]);
-    const arranged = (filter: TPlaySeenFilter[], hold: ReadonlyMap<string, string | null>) =>
-      arrangePlays(checked, filter, hold).map(each => [each.play.title, each.isStale]);
+    const held = new Map([["위키드", { seenOn: null }]]);
+    const arranged = (statuses: TPlayStatus[], hold: ReadonlyMap<string, TPlayProgress>) =>
+      arrangePlays(checked, { statuses, sort: "default", held: hold, today: "2026-12-18" }).map(each => [each.play.title, each.isStale]);
     expect(arranged([], held)[0]).toEqual(["위키드", false]);
-    expect(arranged(["unseen"], held)).toEqual([["위키드", true]]);
-    expect(arranged(["unseen"], new Map())).toEqual([]);
+    expect(arranged(["unplanned"], held)).toEqual([["위키드", true]]);
+    expect(arranged(["unplanned"], new Map())).toEqual([]);
     expect(arranged([], new Map()).map(([title]) => title)).toEqual(["위키드", "어벤져스: 둠스데이", "모네 전", "호프", "레미제라블"]);
     const unchecked = items.map(item => (item.title === "호프" ? { ...item, seenOn: null } : item));
-    expect(arrangePlays(unchecked, ["seen"], new Map([["호프", "2026-07-20"]])).map(each => [each.play.title, each.isStale])).toEqual([
+    expect(arrangePlays(unchecked, { statuses: ["seen"], sort: "default", held: new Map([["호프", { seenOn: "2026-07-20" }]]), today: "2026-12-18" }).map(each => [each.play.title, each.isStale])).toEqual([
       ["어벤져스: 둠스데이", false],
       ["모네 전", false],
       ["호프", true],

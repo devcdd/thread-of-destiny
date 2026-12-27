@@ -1,16 +1,9 @@
 import type { IBucketLink } from "@/features/bucket/api";
 import type { IUser } from "@/shared/api/types";
 import { koreanDayOf } from "@/shared/lib/dates";
+import { compareBySort, compareText, type TDexSort } from "@/shared/lib/dexSort";
 import { josa } from "@/shared/lib/josa";
 import type { IEatenDay, IFoodCategory, IFoodItem, TFoodCategory, TFoodDaysChange } from "./api";
-
-const FOOD_FILTERS = ["all", "eaten", "wish"] as const;
-
-/** eaten은 같이 먹은 음식, wish는 아직 안 먹은 음식 */
-export type TFoodFilter = (typeof FOOD_FILTERS)[number];
-
-/** 저장해 둔 거르기를 되살린다. 저장한 적이 없거나 모르는 값이면 전체다 */
-export const parseFoodFilter = (raw: string | null): TFoodFilter => FOOD_FILTERS.find(each => each === raw) ?? "all";
 
 export interface INumberedFood extends IFoodItem {
   no: number;
@@ -18,9 +11,6 @@ export interface INumberedFood extends IFoodItem {
 
 /** 서버가 번호를 보내지 않으면 추가한 순서로 붙인다. 걸러 보는 중에도 바뀌지 않게, 거르기 전의 전체 목록을 넘긴다 */
 export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((item, index) => ({ ...item, no: item.no ?? index + 1 }));
-
-export const filterFoods = <T extends IFoodItem>(items: T[], filter: TFoodFilter) =>
-  filter === "all" ? items : items.filter(item => (item.eatenOn !== null) === (filter === "eaten"));
 
 /** 같이 먹은 날 모두를 최근 것부터 준다. 예전 서버는 eatenOn 하나만 보낸다 */
 export const eatenDaysOf = (food: Pick<IFoodItem, "eatenOn" | "eatenDays">): IEatenDay[] =>
@@ -68,17 +58,16 @@ export const filterFoodsByCategories = <T extends IFoodItem>(items: T[], selecte
   selected.length === 0 ? items : items.filter(item => item.categories.some(category => selected.includes(category)));
 
 /** 걸러 보는 칸의 이름. categories는 켠 카테고리의 이름이고, "먹을 음식", "먹은 한식, 중식", "한식"처럼 읽힌다 */
-export const foodFilterLabel = (filter: TFoodFilter, categories: string[]) =>
-  [{ all: "", eaten: "먹은", wish: "먹을" }[filter], categories.join(", ") || "음식"].filter(Boolean).join(" ");
+export const foodFilterLabel = (statuses: readonly TFoodEatenFilter[], categories: string[]) => {
+  const label = categories.join(", ") || "음식";
+  return statuses.length === 1 ? `${statuses[0] === "eaten" ? "먹은" : "먹을"} ${label}` : label;
+};
 
 /** 카테고리 태그마다 붙일 개수. 카테고리를 여러 개 단 음식은 그 태그마다 센다 */
 export const countFoodCategories = (options: IFoodCategoryOption[], items: IFoodItem[]): Record<TFoodCategory, number> =>
   Object.fromEntries(options.map(({ id }) => [id, items.filter(item => item.categories.includes(id)).length]));
 
-/** oldest는 추가한 순서(도감 번호 순), newest는 최근 것부터다 */
-export type TFoodSort = "oldest" | "newest";
-
-/** 지도에서 먹도감을 거르는 기준. eaten은 같이 먹은 음식, uneaten은 아직 안 먹은 음식이다 */
+/** 지도와 먹도감에서 거르는 기준. eaten은 같이 먹은 음식, uneaten은 아직 안 먹은 음식이다 */
 export const FOOD_EATEN_FILTERS = ["eaten", "uneaten"] as const;
 
 export type TFoodEatenFilter = (typeof FOOD_EATEN_FILTERS)[number];
@@ -87,13 +76,42 @@ export type TFoodEatenFilter = (typeof FOOD_EATEN_FILTERS)[number];
 export const matchesFoodFilter = (food: Pick<IFoodItem, "eatenOn">, filter: readonly TFoodEatenFilter[]) =>
   filter.length === 0 || filter.includes(food.eatenOn ? "eaten" : "uneaten");
 
-/** 최신순은 최근에 추가한 것부터고, 먹은 음식만 걸러 볼 때는 최근에 먹은 것부터다 */
-export const sortFoods = <T extends INumberedFood>(items: T[], sort: TFoodSort, filter: TFoodFilter = "all") =>
-  [...items].sort((a, b) => {
-    if (sort === "oldest") return a.no - b.no;
-    if (filter === "eaten" && a.eatenOn !== null && b.eatenOn !== null && a.eatenOn !== b.eatenOn) return a.eatenOn < b.eatenOn ? 1 : -1;
-    return b.no - a.no;
-  });
+/** 체크를 바꾸면 달라지는 값. 거르기와 기본순의 자리가 이 값으로 정해진다 */
+export type TFoodProgress = Pick<IFoodItem, "eatenOn" | "eatenDays">;
+
+type TFoodOrder = TFoodProgress & Pick<INumberedFood, "no">;
+
+/** 기본순. 먹을 음식을 나중에 추가한 것부터 앞에 두고, 먹은 음식은 최근에 먹은 것부터 둔다 */
+const compareDefault = (a: TFoodOrder, b: TFoodOrder) => {
+  if (a.eatenOn === null || b.eatenOn === null) return Number(a.eatenOn !== null) - Number(b.eatenOn !== null) || b.no - a.no;
+  const lastTimeOf = (food: TFoodOrder) => eatenDaysOf(food)[0]?.time ?? "";
+  return compareText(b.eatenOn, a.eatenOn) || compareText(lastTimeOf(b), lastTimeOf(a)) || b.no - a.no;
+};
+
+export interface IArrangedFood<T> {
+  food: T;
+  /** 거르기에 더는 맞지 않는데, 이 화면에서 방금 체크를 바꿔서 흐리게 남겨 둔 카드 */
+  isStale: boolean;
+}
+
+/**
+ * 거르기와 정렬을 함께 한다. held는 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값이다.
+ * 그 카드는 바꾸기 전 값으로 자리를 잡아서 누르자마자 손가락 밑에서 다른 자리로 가지 않고, 거르기에 안 맞게 돼도 빠지지 않는다
+ */
+export const arrangeFoods = <T extends INumberedFood>(
+  items: T[],
+  { statuses, sort, held }: { statuses: readonly TFoodEatenFilter[]; sort: TDexSort; held: ReadonlyMap<string, TFoodProgress> },
+): IArrangedFood<T>[] => {
+  const compare = compareBySort<TFoodOrder>(sort, compareDefault);
+  return items
+    .map(food => {
+      const before = held.get(food.id);
+      return { food, order: before ? { eatenOn: before.eatenOn, eatenDays: before.eatenDays, no: food.no } : food };
+    })
+    .filter(each => matchesFoodFilter(each.food, statuses) || matchesFoodFilter(each.order, statuses))
+    .sort((a, b) => compare(a.order, b.order))
+    .map(each => ({ food: each.food, isStale: !matchesFoodFilter(each.food, statuses) }));
+};
 
 /** 이름과 메모, 장소에서 찾는다. 공백과 영문 대소문자는 가리지 않는다 */
 export const searchFoods = <T extends IFoodItem>(items: T[], query: string) => {
