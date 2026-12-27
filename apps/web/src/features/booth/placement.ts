@@ -13,7 +13,8 @@ export interface IRect {
   h: number;
 }
 
-export const ZOOM = { min: 1, max: 2.6, step: 0.05 } as const;
+/** step이 크면 끄는 동안 사진 크기가 툭툭 끊겨 보여서 1%씩 바꾼다 */
+export const ZOOM = { min: 1, max: 2.6, step: 0.01 } as const;
 
 export const DEFAULT_PLACEMENT: IPlacement = { zoom: 1, x: 0, y: 0, flip: false };
 

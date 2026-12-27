@@ -65,6 +65,7 @@ export const PlaceStep = ({
             <Slider
               label="크기"
               icon={ICONS.zoom}
+              isLabelFit
               min={ZOOM.min}
               max={ZOOM.max}
               step={ZOOM.step}
