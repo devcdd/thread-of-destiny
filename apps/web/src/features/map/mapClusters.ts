@@ -6,7 +6,7 @@ export const webLevelOfNative = (zoom: number) => 20 - zoom;
 
 export const nativeLevelOfWeb = (level: number) => 20 - level;
 
-// 마커 동그라미(34px)가 많이 겹치기 전에 묶는다.
+// 마커 동그라미(34px)가 많이 겹치기 전에 묶는다. 작은 묶음을 펼칠 때도 이만큼 떼어 놓아서, 묶음이 풀리는 단계에서 마커가 튀지 않는다.
 const CLUSTER_PX = 40;
 
 // 펼치거나 비켜 그린 마커는 다른 마커의 동그라미(34px)에 닿지 않게 이만큼(px) 떨어뜨린다.
@@ -18,13 +18,16 @@ export const LABEL_LEVEL = 3;
 // 카카오 JavaScript 지도에서 가장 가까이 본 확대 단계
 const CLOSEST_MAP_LEVEL = 1;
 
-// 이 단계(축척 500m쯤)까지 확대하면 작은 묶음은 묶지 않고 펼쳐 둔다. 더 멀리 보면 펼친 줄이 실제 자리에서 너무 멀어진다.
+// 묶기를 시작하는 단계. 앱 지도는 카카오 JavaScript 지도보다 더 가까이 볼 수 있어서 그보다 아래에서 시작한다.
+const FINEST_LEVEL = -1;
+
+// 이 단계(축척 500m쯤)까지 확대하면 작은 묶음은 묶지 않고 펼쳐 둔다. 더 멀리 보면 펼친 마커가 실제 자리에서 너무 멀어진다.
 const AUTO_SPREAD_LEVEL = 6;
 
-// 묶음 동그라미에 적히는 수(+3)가 이만큼까지인 묶음만 펼친다. 넷이 한 줄로 서도 184px이다.
+// 묶음 동그라미에 적히는 수(+3)가 이만큼까지인 묶음만 펼친다.
 const AUTO_SPREAD_OTHERS_MAX = 3;
 
-// 펼친 마커끼리 이만큼(px) 띄운다. 넓힌 터치 영역(44px)이 서로 겹치지 않는 거리다.
+// 눌러서 펼친 마커끼리 이만큼(px) 띄운다. 넓힌 터치 영역(44px)이 서로 겹치지 않는 거리다.
 const SPREAD_GAP_PX = 46;
 
 // 이 수까지는 한 줄로 펼친다. 여섯 개면 폭이 264px이라 좁은 화면에도 다 들어온다.
@@ -42,7 +45,7 @@ const pixelsBetween = (a: ILatLng, b: ILatLng, level: number) => metersBetween(a
 export interface IPlaceCluster {
   lead: IMapPlace;
   others: IMapPlace[];
-  /** 그릴 자리. 펼친 묶음의 자리만 실제 좌표에서 비켜나 있고, 없으면 lead의 좌표에 그린다 */
+  /** 그릴 자리. 다른 마커나 사람 사진과 겹쳐서 비켜 그릴 때만 있고, 없으면 lead의 좌표에 그린다 */
   at?: ILatLng;
 }
 
@@ -52,29 +55,39 @@ export interface IPlaceSpread {
   center: ILatLng;
 }
 
+/** 아직 하나도 합치지 않은 자리들. 앞에 있는 자리가 대표가 되니 깃발이 꽂힌 자리를 앞에 둔다 */
+const unmerged = (places: readonly IMapPlace[]): IPlaceCluster[] =>
+  [...places].sort((a, b) => Number(Boolean(b.flag)) - Number(Boolean(a.flag))).map(lead => ({ lead, others: [] }));
+
+/** 대표 자리끼리 CLUSTER_PX 안에 붙는 묶음을 앞에 있는 묶음으로 합친다 */
+const mergeNear = (clusters: readonly IPlaceCluster[], level: number) => {
+  const merged: IPlaceCluster[] = [];
+  for (const { lead, others } of clusters) {
+    const near = merged.find(cluster => pixelsBetween(cluster.lead, lead, level) <= CLUSTER_PX);
+    if (near) near.others.push(lead, ...others);
+    else merged.push({ lead, others: [...others] });
+  }
+  return merged;
+};
+
 /**
- * 지금 확대 단계에서 CLUSTER_PX 안에 붙는 자리를 묶는다. 깃발이 꽂힌 자리가 먼저 대표가 되고, 대표 자리에 그대로 그려서 묶여도 마커가 옮겨 다니지 않는다.
- * 고른 자리(keepKey)는 카드가 가리키는 곳이라 묶지 않는다. level을 모르면 묶지 않는다
+ * 지금 확대 단계에서 CLUSTER_PX 안에 붙는 자리를 묶는다. 깃발이 꽂힌 자리가 먼저 대표가 되고, 대표 자리에 그대로 그린다.
+ * 단계마다 따로 묶으면 축척을 바꿀 때 대표와 묶이는 자리가 뒤바뀌어 마커가 옮겨 다닌다. 그래서 가장 가까이 본 단계부터 한 단계씩 멀어지며 합치기만 한다.
+ * 고른 자리(keepKey)는 카드가 가리키는 곳이라 묶음에서 빼낸다. level을 모르면 묶지 않는다
  */
 export const clusterPlaces = (places: readonly IMapPlace[], level: number | undefined, keepKey?: string): IPlaceCluster[] => {
   if (level === undefined) return places.map(lead => ({ lead, others: [] }));
-  const order = [...places].sort((a, b) => Number(b.key === keepKey) - Number(a.key === keepKey) || Number(Boolean(b.flag)) - Number(Boolean(a.flag)));
-  const taken = new Set<string>();
-  const clusters: IPlaceCluster[] = [];
-  for (const lead of order) {
-    if (taken.has(lead.key)) continue;
-    taken.add(lead.key);
-    const cluster: IPlaceCluster = { lead, others: [] };
-    clusters.push(cluster);
-    if (lead.key === keepKey) continue;
-    const reach = CLUSTER_PX * metersPerPixel(level, lead.lat);
-    for (const other of order) {
-      if (taken.has(other.key) || other.key === keepKey || metersBetween(lead, other) > reach) continue;
-      taken.add(other.key);
-      cluster.others.push(other);
-    }
-  }
-  return clusters;
+  let clusters = unmerged(places);
+  for (let step = Math.min(FINEST_LEVEL, level); step <= level; step++) clusters = mergeNear(clusters, step);
+  return clusters.flatMap(cluster => takeOut(cluster, level, keepKey));
+};
+
+/** 묶음에서 고른 자리만 따로 그리고 나머지는 다시 묶는다 */
+const takeOut = (cluster: IPlaceCluster, level: number, keepKey: string | undefined): IPlaceCluster[] => {
+  const members = [cluster.lead, ...cluster.others];
+  const kept = members.find(place => place.key === keepKey);
+  if (!kept || members.length === 1) return [cluster];
+  return [{ lead: kept, others: [] }, ...clusterPlaces(members.filter(place => place !== kept), level)];
 };
 
 /** 묶음을 누르면 갈 확대 단계. 묶인 자리가 처음 갈라지는 단계라 필요한 만큼만 확대한다. 가장 가까이 봐도 한데 묶이면 undefined다 */
@@ -114,46 +127,107 @@ export const spreadSpots = (center: ILatLng, count: number, level: number): ILat
   });
 };
 
+// 이만큼(m)도 안 떨어진 자리는 어느 쪽으로 비켜날지 정할 수 없어서 같은 자리로 보고 동쪽부터 놓는다.
+const SAME_SPOT_METERS = 1;
+
+// 비켜날 쪽에 다른 마커가 있으면 이 각도(도)만큼 돌린 자리 가운데 실제 자리와 가장 가까운 곳을 고른다. 같은 자리끼리는 앞에 적은 순서(동, 서, 남, 북)대로 놓는다.
+const PART_TURNS = [0, 180, -90, 90, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 105, -105, 120, -120, 135, -135, 150, -150, 165, -165];
+
 /**
- * 지도에 그릴 마커들. 펼친 자리(spread)는 묶지 않고 spreadSpots의 자리에 하나씩 놓는다.
- * AUTO_SPREAD_LEVEL까지 확대했으면 +AUTO_SPREAD_OTHERS_MAX까지의 작은 묶음도 묶음의 한가운데에 펼쳐 놓는다.
- * 펼칠 자리가 다른 마커와 겹치는 묶음과 나머지는 clusterPlaces대로 묶는다
+ * 작은 묶음을 펼쳐 놓을 자리. 대표 자리는 실제 좌표에 그대로 두고, 앞 자리와 겹치는 자리만 실제 방향으로 CLUSTER_PX만큼 비켜 놓는다.
+ * 비켜나는 방향이 확대 단계와 상관없어서, 확대할수록 실제 자리에 가까워지다가 겹치지 않으면 실제 자리에 놓인다.
+ * 이미 그린 다른 마커(around)도 피하고, 실제 자리에서 CLUSTER_PX 안에 피할 자리가 없으면 undefined다
+ */
+export const partSpots = (members: readonly ILatLng[], level: number, around: readonly ILatLng[] = []): ILatLng[] | undefined => {
+  const origin = members[0]!;
+  const pixel = metersPerPixel(level, origin.lat);
+  const metersPerLng = METERS_PER_DEGREE * Math.cos((origin.lat * Math.PI) / 180);
+  const pointOf = (at: ILatLng) => ({ x: ((at.lng - origin.lng) * metersPerLng) / pixel, y: ((at.lat - origin.lat) * METERS_PER_DEGREE) / pixel });
+  const gapTo = (from: { x: number; y: number }, to: { x: number; y: number }) => Math.hypot(to.x - from.x, to.y - from.y);
+  const blocked = around.map(pointOf);
+  const placed: { x: number; y: number }[] = [];
+  const result: ILatLng[] = [];
+  // 딱 CLUSTER_PX만큼 비켜 놓은 자리가 소수점 오차로 막힌 자리가 되지 않게 조금 봐준다.
+  const isFree = (spot: { x: number; y: number }) => placed.every(other => gapTo(other, spot) >= CLUSTER_PX - 0.01) && blocked.every(other => gapTo(other, spot) >= MARK_CLEAR_PX);
+  for (const member of members) {
+    const real = pointOf(member);
+    if (isFree(real)) {
+      placed.push(real);
+      result.push(member);
+      continue;
+    }
+    const spots = placed
+      .flatMap(other => {
+        const straight = gapTo(other, real) * pixel < SAME_SPOT_METERS ? 0 : Math.atan2(real.y - other.y, real.x - other.x);
+        return PART_TURNS.map(turn => {
+          const angle = straight + (turn * Math.PI) / 180;
+          return { x: other.x + Math.cos(angle) * CLUSTER_PX, y: other.y + Math.sin(angle) * CLUSTER_PX };
+        });
+      })
+      .filter(spot => isFree(spot) && gapTo(spot, real) <= CLUSTER_PX + 0.01);
+    if (spots.length === 0) return undefined;
+    // 거리가 같으면 앞의 것을 남겨야 같은 자리끼리 놓는 순서가 지켜진다.
+    const spot = spots.reduce((best, each) => (gapTo(each, real) < gapTo(best, real) - 0.01 ? each : best));
+    placed.push(spot);
+    result.push({ lat: origin.lat + (spot.y * pixel) / METERS_PER_DEGREE, lng: origin.lng + (spot.x * pixel) / metersPerLng });
+  }
+  return result;
+};
+
+/** 묶음마다 마커를 그릴 자리(spots). 펼친 묶음은 members마다 하나씩, 펼치지 않은 묶음은 대표 자리 하나다 */
+interface IDrawnCluster {
+  cluster: IPlaceCluster;
+  members: IMapPlace[];
+  spots: ILatLng[];
+}
+
+/**
+ * 작은 묶음을 partSpots의 자리에 펼치고, 피할 자리가 없으면 묶어 둔다. taken은 눌러서 펼친 마커들이 이미 쓰는 자리다.
+ * 더 가까이 봤을 때 묶여 있던 자리(grouped)가 든 묶음은 펼치지 않는다. 멀리서 펼쳐 둔 마커가 확대하면 도로 묶이지 않게 한다
+ */
+const drawClusters = (clusters: readonly IPlaceCluster[], level: number, taken: readonly ILatLng[], grouped: ReadonlySet<string>): IDrawnCluster[] => {
+  const drawn: IDrawnCluster[] = clusters.map(cluster => ({ cluster, members: [cluster.lead, ...cluster.others], spots: [cluster.lead] }));
+  // 작은 묶음부터 자리를 잡아야 좁은 곳에서 더 많이 펼쳐진다.
+  const small = drawn
+    .filter(({ members }) => members.length > 1 && members.length <= AUTO_SPREAD_OTHERS_MAX + 1 && !members.some(({ key }) => grouped.has(key)))
+    .sort((a, b) => a.members.length - b.members.length);
+  for (const item of small) {
+    const around = [...taken, ...drawn.flatMap(other => (other === item ? [] : other.spots))];
+    item.spots = partSpots(item.members, level, around) ?? item.spots;
+  }
+  return drawn;
+};
+
+const isGrouped = ({ members, spots }: IDrawnCluster) => spots.length < members.length;
+
+/**
+ * 지도에 그릴 마커들. 눌러서 펼친 자리(spread)는 묶지 않고 spreadSpots의 자리에 하나씩 놓는다.
+ * AUTO_SPREAD_LEVEL까지 확대했으면 +AUTO_SPREAD_OTHERS_MAX까지의 작은 묶음도 겹치지 않을 때 펼쳐 놓고, 나머지는 clusterPlaces대로 묶는다
  */
 export const layoutPlaces = (places: readonly IMapPlace[], level: number | undefined, keepKey?: string, spread?: IPlaceSpread): IPlaceCluster[] => {
   if (level === undefined) return clusterPlaces(places, level, keepKey);
   const fanned = spread ? places.filter(place => spread.keys.includes(place.key)) : [];
   // 거르기로 하나만 남으면 펼칠 것이 없어서 제자리에 그린다.
-  const spreads = spread && fanned.length >= 2 ? [{ members: fanned, center: spread.center }] : [];
-  const rest = places.filter(place => !spreads.some(({ members }) => members.includes(place)));
+  const pressed = fanned.length >= 2 ? fanned : [];
+  const pressedSpotsAt = (step: number) => (spread && pressed.length > 0 ? spreadSpots(spread.center, pressed.length, step) : []);
+  const rest = places.filter(place => !pressed.includes(place));
+  const pressedPlaces = pressedSpotsAt(level).map((at, index) => ({ lead: pressed[index]!, others: [], at }));
+  if (level > AUTO_SPREAD_LEVEL) return [...clusterPlaces(rest, level, keepKey), ...pressedPlaces];
   // 고른 자리를 빼고 묶으면 고를 때마다 펼친 자리가 바뀌어서, 작은 묶음은 고른 자리와 상관없이 정한다.
-  if (level <= AUTO_SPREAD_LEVEL) {
-    const pressed = spreads.flatMap(({ members, center }) => spreadSpots(center, members.length, level));
-    const drawn = clusterPlaces(rest, level).map(cluster => ({ cluster, spots: [cluster.lead] as ILatLng[] }));
-    // 작은 묶음부터 자리를 잡아야 좁은 곳에서 더 많이 펼쳐진다.
-    const small = drawn
-      .filter(({ cluster }) => cluster.others.length > 0 && cluster.others.length <= AUTO_SPREAD_OTHERS_MAX)
-      .sort((a, b) => a.cluster.others.length - b.cluster.others.length);
-    for (const item of small) {
-      const center = clusterCenter(item.cluster);
-      const spots = spreadSpots(center, item.cluster.others.length + 1, level);
-      const around = [...pressed, ...drawn.flatMap(other => (other === item ? [] : other.spots))];
-      if (around.some(at => spots.some(spot => pixelsBetween(spot, at, level) < MARK_CLEAR_PX))) continue;
-      item.spots = spots;
-      // 서쪽에 있는 자리를 왼쪽에 둬야 펼친 줄이 실제 자리와 어긋나 보이지 않는다.
-      spreads.push({ members: [item.cluster.lead, ...item.cluster.others].sort((a, b) => a.lng - b.lng), center });
-    }
+  let clusters = unmerged(rest);
+  let drawn: IDrawnCluster[] = [];
+  for (let step = Math.min(FINEST_LEVEL, level); step <= level; step++) {
+    const grouped = new Set(drawn.filter(isGrouped).flatMap(({ members }) => members.map(({ key }) => key)));
+    clusters = mergeNear(clusters, step);
+    drawn = drawClusters(clusters, step, pressedSpotsAt(step), grouped);
   }
-  const spreadKeys = new Set(spreads.flatMap(({ members }) => members.map(place => place.key)));
   return [
-    ...clusterPlaces(
-      rest.filter(place => !spreadKeys.has(place.key)),
-      level,
-      keepKey,
+    ...drawn.flatMap(item =>
+      isGrouped(item)
+        ? takeOut(item.cluster, level, keepKey)
+        : item.members.map((lead, index) => ({ lead, others: [], ...(item.spots[index] !== lead && { at: item.spots[index] }) })),
     ),
-    ...spreads.flatMap(({ members, center }) => {
-      const spots = spreadSpots(center, members.length, level);
-      return members.map((lead, index) => ({ lead, others: [], at: spots[index] }));
-    }),
+    ...pressedPlaces,
   ];
 };
 
