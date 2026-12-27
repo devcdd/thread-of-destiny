@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { cx, INK_BUTTON_OFF, TAP_AREA_Y } from "@/shared/ui/ui";
+import { haptic } from "@/shared/lib/haptics";
+import { ChevronIcon, cx, INK_BUTTON_OFF } from "@/shared/ui/ui";
 
 /** 화면 아래에 붙는 조작판. 위쪽만 둥글고 홈 막대 자리를 비운다 */
 export const BottomPanel = ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -21,20 +22,53 @@ export const NextButton = ({ className, ...props }: ButtonHTMLAttributes<HTMLBut
   />
 );
 
-export const Chip = ({ isOn, className, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { isOn: boolean }) => (
-  <button
-    type="button"
-    aria-pressed={isOn}
-    className={cx(
-      "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.95rem] whitespace-nowrap transition-colors",
-      TAP_AREA_Y,
-      isOn ? "bg-ink text-paper" : "border border-line bg-card text-ink hover:border-ink/40",
-      className,
-    )}
-    {...props}
-  >
-    {children}
-  </button>
+/**
+ * 고를 것이 많을 때 쓰는 칸. 기본 select를 투명하게 덮어 기기의 고르는 창을 띄우고, 고른 값은 이름 아래에 글자로 그린다.
+ * 조작판 안쪽이 스크롤 칸이라 직접 그린 목록은 잘려서 기기 창을 쓴다. swatch를 주면 고른 값 앞에 그 색을 찍는다
+ */
+export const Dropdown = <T extends string>({
+  label,
+  value,
+  options,
+  swatch,
+  className,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { id: T; name: string }[];
+  swatch?: string;
+  className?: string;
+  onChange: (value: T) => void;
+}) => (
+  <div className={cx("relative flex h-13 min-w-0 items-center gap-2 rounded-xl border border-line bg-card pr-2.5 pl-3.5 has-focus-visible:border-ink/40", className)}>
+    <span aria-hidden className="flex min-w-0 flex-1 flex-col leading-tight">
+      <span className="text-[0.78rem] text-muted">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-[0.98rem] font-semibold">
+        {swatch && <span className="size-3.5 shrink-0 rounded-full border border-ink/15" style={{ background: swatch }} />}
+        <span className="truncate">{options.find(option => option.id === value)?.name}</span>
+      </span>
+    </span>
+    <span aria-hidden className="shrink-0 rotate-90 text-muted [&_svg]:size-4">
+      <ChevronIcon direction="right" />
+    </span>
+    {/* 16px보다 작으면 iOS가 고를 때 화면을 확대한다. */}
+    <select
+      aria-label={label}
+      value={value}
+      onChange={event => {
+        haptic("selection");
+        onChange(event.target.value as T);
+      }}
+      className="absolute inset-0 size-full cursor-pointer appearance-none text-[16px] opacity-0"
+    >
+      {options.map(option => (
+        <option key={option.id} value={option.id}>
+          {option.name}
+        </option>
+      ))}
+    </select>
+  </div>
 );
 
 /** 가로로 넘겨 보는 줄. 양 끝 여백을 조작판 여백과 맞춰서 첫 칸이 붙어 보이지 않게 한다 */

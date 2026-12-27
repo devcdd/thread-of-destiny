@@ -3,14 +3,18 @@ import { CAPTION_PHRASES, CUSTOM_CAPTION_MAX, type ICaption } from "@/features/b
 import { FRAMES, GROUPS, type IFrame, type IFrameText, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import type { IPlacement } from "@/features/booth/placement";
+import { Toggle } from "@/shared/ui/Toggle";
 import { cx } from "@/shared/ui/ui";
-import { BottomPanel, Chip, NextButton, ScrollRow } from "./parts";
+import { BottomPanel, Dropdown, NextButton, ScrollRow } from "./parts";
 import { Sheet } from "./Sheet";
 
 /** 색 이름 옆에 찍을 점. 프레임마다 색 값 이름이 달라서 처음 나오는 색 값을 쓴다 */
-const swatchOf = (tone: IFrameTone) => Object.values(tone).find((value): value is string => typeof value === "string" && value.startsWith("#")) ?? "#ffffff";
+const swatchOf = (tone: IFrameTone | undefined) =>
+  Object.values(tone ?? {}).find((value): value is string => typeof value === "string" && value.startsWith("#")) ?? "#ffffff";
 
-const SectionTitle = ({ children }: { children: ReactNode }) => <h2 className="mt-3 mb-0.5 text-[1rem] font-bold">{children}</h2>;
+const PHRASE_PREFIX = "phrase:";
+
+const captionIdOf = (caption: ICaption) => (caption.kind === "phrase" ? `${PHRASE_PREFIX}${CAPTION_PHRASES.indexOf(caption.phrase)}` : caption.kind);
 
 /**
  * 5단계. 프레임과 그 색, 하단 멘트를 고른다. 단색 프레임은 사진에서 뽑은 색이 색 목록 뒤에 붙는다.
@@ -52,21 +56,32 @@ export const FrameStep = ({
 }) => {
   const [group, setGroup] = useState(frame.group);
   const groups = GROUPS.filter(each => FRAMES.some(item => item.group === each.id));
+  const tones = frame.tones.map((each, i) => ({ id: String(i), name: each.name }));
   const thumb = layout === "s4" ? { w: 40, h: 120 } : { w: 72, h: 108 };
+  const captions = [
+    { id: "frame", name: "프레임 기본" },
+    ...(daysText ? [{ id: "days", name: daysText }] : []),
+    ...CAPTION_PHRASES.map((phrase, i) => ({ id: `${PHRASE_PREFIX}${i}`, name: phrase })),
+    { id: "custom", name: "직접 쓰기" },
+    { id: "none", name: "빼기" },
+  ];
   const pickCaption = (next: Partial<ICaption>) => onCaption({ ...caption, ...next });
+  const pickCaptionId = (id: string) => {
+    if (id.startsWith(PHRASE_PREFIX)) pickCaption({ kind: "phrase", phrase: CAPTION_PHRASES[Number(id.slice(PHRASE_PREFIX.length))] ?? caption.phrase });
+    else pickCaption({ kind: id as ICaption["kind"] });
+  };
+
   return (
     <>
       <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-3">{sheet}</div>
-      <BottomPanel className="pt-2">
-        <div className="max-h-[46dvh] overflow-y-auto overscroll-contain">
-          <ScrollRow label="프레임 묶음">
-            {groups.map(each => (
-              <Chip key={each.id} isOn={each.id === group} onClick={() => setGroup(each.id)}>
-                {each.name}
-              </Chip>
-            ))}
-          </ScrollRow>
-          <ScrollRow label="프레임" className="items-end gap-3 pt-2.5">
+      <BottomPanel className="pt-3">
+        {/* 세로 스크롤 칸은 가로로 넘친 것도 스크롤해서, 줄을 조작판 끝까지 늘이는 음수 여백만큼 칸 자체를 넓혀 둔다. */}
+        <div className="-mx-5 max-h-[50dvh] overflow-y-auto overscroll-contain px-5">
+          <div className="grid grid-cols-2 gap-2">
+            <Dropdown label="프레임 묶음" value={group} options={groups} onChange={setGroup} className={cx(tones.length < 2 && "col-span-2")} />
+            {tones.length > 1 && <Dropdown label="색" value={String(tone)} options={tones} swatch={swatchOf(frame.tones[tone])} onChange={next => onTone(Number(next))} />}
+          </div>
+          <ScrollRow label="프레임" className="items-end gap-3 pt-3">
             {FRAMES.filter(item => item.group === group).map(item => {
               const isOn = item.id === frame.id;
               return (
@@ -79,40 +94,11 @@ export const FrameStep = ({
               );
             })}
           </ScrollRow>
-          {frame.tones.length > 1 && (
-            <>
-              <SectionTitle>색</SectionTitle>
-              <ScrollRow label="프레임 색">
-                {frame.tones.map((each, i) => (
-                  <Chip key={`${each.name}-${i}`} isOn={i === tone} onClick={() => onTone(i)}>
-                    <span aria-hidden className="size-3.5 rounded-full border border-ink/15" style={{ background: swatchOf(each) }} />
-                    {each.name}
-                  </Chip>
-                ))}
-              </ScrollRow>
-            </>
-          )}
-          <SectionTitle>하단 멘트</SectionTitle>
-          <div role="group" aria-label="하단 멘트" className="flex flex-wrap gap-1.5 py-1.5">
-            <Chip isOn={caption.kind === "frame"} onClick={() => pickCaption({ kind: "frame" })}>
-              프레임 기본
-            </Chip>
-            {daysText && (
-              <Chip isOn={caption.kind === "days"} onClick={() => pickCaption({ kind: "days" })}>
-                {daysText}
-              </Chip>
-            )}
-            {CAPTION_PHRASES.map(phrase => (
-              <Chip key={phrase} isOn={caption.kind === "phrase" && caption.phrase === phrase} onClick={() => pickCaption({ kind: "phrase", phrase })}>
-                {phrase}
-              </Chip>
-            ))}
-            <Chip isOn={caption.kind === "custom"} onClick={() => pickCaption({ kind: "custom" })}>
-              직접 쓰기
-            </Chip>
-            <Chip isOn={caption.kind === "none"} onClick={() => pickCaption({ kind: "none" })}>
-              빼기
-            </Chip>
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <Dropdown label="하단 멘트" value={captionIdOf(caption)} options={captions} onChange={pickCaptionId} />
+            <div className="min-w-32">
+              <Toggle label="날짜" hint={caption.date ? text.date : "넣지 않음"} checked={caption.date} onChange={() => pickCaption({ date: !caption.date })} />
+            </div>
           </div>
           {caption.kind === "custom" && (
             <input
@@ -124,15 +110,9 @@ export const FrameStep = ({
               autoFocus
               onChange={event => pickCaption({ custom: event.target.value })}
               onKeyDown={event => event.key === "Enter" && event.currentTarget.blur()}
-              className="mt-1 h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-[1rem] outline-none focus:border-ink/40"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-paper px-3.5 text-[1rem] outline-none focus:border-ink/40"
             />
           )}
-          <div className="flex items-center justify-between py-2">
-            <span className="text-[0.95rem]">날짜 넣기</span>
-            <Chip isOn={caption.date} onClick={() => pickCaption({ date: !caption.date })}>
-              {caption.date ? text.date : "넣지 않음"}
-            </Chip>
-          </div>
         </div>
         <NextButton className="mt-2 w-full" onClick={onNext}>
           완성하기

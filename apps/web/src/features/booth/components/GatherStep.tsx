@@ -9,7 +9,7 @@ import { HEIC_ACCEPT } from "@/shared/lib/heic";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { cx } from "@/shared/ui/ui";
 import { Clothesline } from "./Clothesline";
-import { BottomPanel, Chip, ICONS, NextButton, ScrollRow } from "./parts";
+import { BottomPanel, Dropdown, ICONS, NextButton } from "./parts";
 
 type TSource = "all" | "diary" | "food" | "bucket" | "mine";
 
@@ -87,14 +87,8 @@ export const GatherStep = ({
 
   return (
     <>
-      <div className="mx-auto w-full max-w-md shrink-0 px-5">
-        <ScrollRow label="사진이 있는 곳">
-          {SOURCES.map(each => (
-            <Chip key={each.id} isOn={each.id === source} onClick={() => setSource(each.id)}>
-              {each.name}
-            </Chip>
-          ))}
-        </ScrollRow>
+      <div className="mx-auto w-full max-w-md shrink-0 px-5 pt-1 pb-2">
+        <Dropdown label="앨범" value={source} options={SOURCES} onChange={setSource} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto grid w-full max-w-md grid-cols-3 gap-[7px] px-5 pt-1 pb-4">
