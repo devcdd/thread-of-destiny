@@ -10,7 +10,7 @@ import (
 // foodFields는 고쳤을 때 상대에게 알릴 항목들이다.
 const foodFields = `json_build_array(json_build_array('이름', f.name), json_build_array('카테고리', f.categories || f.custom_categories::text[]),
 	json_build_array('먹은 날', (select json_agg(json_build_array(d.day, d.eaten_time) order by d.day) from food_eaten_days d where d.food_id = f.id)),
-	json_build_array('장소', json_build_array(f.place_label, f.place_address, f.place_lat, f.place_lng)), json_build_array('메모', f.memo), json_build_array('사진', f.photo_id))::text`
+	json_build_array('장소', json_build_array(f.place_label, f.place_address, f.place_lat, f.place_lng)), json_build_array('메모', f.memo), json_build_array('` + core.PhotoField + `', f.photo_id))::text`
 
 // queuePush는 추가했거나 먹은 날을 적었거나 고친 음식을 모았다가 상대에게 알린다.
 func (a *Service) queuePush(ctx context.Context, u core.User, push core.ItemPush) {
@@ -22,7 +22,15 @@ func (a *Service) sendPush(pushes []core.ItemPush) {
 	a.SendItemPush(pushes, `with eaten as (select food_id, count(*) as days, min(checked_by::text) as by from food_eaten_days where food_id::text = any($1) group by food_id)
 		select f.id::text, f.name, '', coalesce(e.days, 0), exists (select 1 from bucket_items b
 				where b.food_id = f.id and e.days = 1 and b.done_by::text = e.by and (b.done_at at time zone 'Asia/Seoul')::date = f.eaten_on), `+foodFields+`
-			from food_items f left join eaten e on e.food_id = f.id where f.id::text = any($1) and f.couple_id = $2`, core.ItemNotes{Added: foodPushNote, Edited: foodEditNote, Undone: foodUndoneNote, Removed: foodRemovedNote})
+			from food_items f left join eaten e on e.food_id = f.id where f.id::text = any($1) and f.couple_id = $2`, core.ItemNotes{Added: foodPushNote, Edited: foodEditNote, Photographed: foodPhotoNote, Undone: foodUndoneNote, Removed: foodRemovedNote})
+}
+
+func foodPhotoNote(from core.User, items []core.PushedItem) core.PushNote {
+	title := "님이 먹도감에 사진을 남겼어요"
+	if len(items) > 1 {
+		title = fmt.Sprintf("님이 먹도감 음식 %d개에 사진을 남겼어요", len(items))
+	}
+	return core.PushNote{Kind: core.PushFood, Title: from.Nickname + title, Body: core.ItemNames(items), Path: foodPath(items[len(items)-1].ID), Thread: "food"}
 }
 
 func foodUndoneNote(from core.User, items []core.PushedItem) core.PushNote {

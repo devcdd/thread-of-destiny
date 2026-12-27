@@ -45,11 +45,18 @@ func TestFoodPushTellsEdits(t *testing.T) {
 	put(ramen, `{"name":"라멘","memo":"쇼유","eatenDays":["2026-05-06"]}`)
 	want("고치면서 처음 먹은 날을 적으면 채운 것만 알린다", "한 칸을 채웠어요: 라멘")
 
-	r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(testJPEG(t)))
-	r.SetPathValue("id", ramen)
-	rec := httptest.NewRecorder()
-	c.a.HandlePutFoodPhoto(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, c.me)))
-	want("사진을 넣어도 알린다", "음식을 수정했어요: 라멘 (사진)")
+	photo := func() {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(testJPEG(t)))
+		r.SetPathValue("id", ramen)
+		if err := c.a.HandlePutFoodPhoto(httptest.NewRecorder(), r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, c.me))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	photo()
+	c.want("없던 사진을 넣으면 사진을 남겼다고 알린다", "에 사진을 남겼어요: 라멘")
+	photo()
+	want("있던 사진을 바꾸면 수정했다고 알린다", "음식을 수정했어요: 라멘 (사진)")
 }
 
 // 버킷리스트 알림이 먹은 것을 대신 전하는 음식도, 나중에 고친 것은 알린다.

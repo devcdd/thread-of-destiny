@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+
+	"thread-of-destiny/server/internal/core"
 )
 
 func TestBucketPushTellsEdits(t *testing.T) {
@@ -34,6 +36,21 @@ func TestBucketPushTellsEdits(t *testing.T) {
 	}
 	put(`{"title":"한라산 오르기","categories":["do"],"memo":"봄에"}`)
 	if got, want := notes(), []string{partner.Nickname + "님이 버킷리스트를 수정했어요: 한라산 오르기 (제목, 메모)"}; !slices.Equal(got, want) {
+		t.Fatalf("notes = %q, want %q", got, want)
+	}
+
+	if _, err := a.DB.Exec(context.Background(), `delete from inbox_items`); err != nil {
+		t.Fatal(err)
+	}
+	var fields string
+	if err := a.DB.QueryRow(context.Background(), `select `+bucketFields+` from bucket_items b where b.id::text = $1`, item.ID).Scan(&fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(context.Background(), `update bucket_items set photo_id = gen_random_uuid() where id::text = $1`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.queuePush(context.Background(), partner, core.ItemPush{ID: item.ID, EditedFrom: fields})
+	if got, want := notes(), []string{partner.Nickname + "님이 버킷리스트에 사진을 남겼어요: 한라산 오르기"}; !slices.Equal(got, want) {
 		t.Fatalf("notes = %q, want %q", got, want)
 	}
 

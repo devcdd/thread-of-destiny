@@ -37,6 +37,8 @@ type ItemNotes struct {
 	Added func(from User, items []PushedItem) PushNote
 	// 고치기만 한 것
 	Edited func(from User, items []PushedItem) PushNote
+	// 다른 것은 그대로 두고 없던 사진만 넣은 것. 사진 항목이 없는 곳은 비워 둔다.
+	Photographed func(from User, items []PushedItem) PushNote
 	// 체크를 푼 것
 	Undone func(from User, items []PushedItem) PushNote
 	// 지운 것
@@ -56,6 +58,8 @@ type PushedItem struct {
 	Again bool
 	// 있던 것을 고쳤을 때 바뀐 항목의 이름. 새로 넣었거나 체크한 것이면 비어 있다.
 	Edited []string
+	// 바뀐 것이 없던 사진을 넣은 것뿐인지
+	PhotoOnly bool
 	// 체크를 풀어서 적힌 날이 하나도 남지 않은 것
 	Undone bool
 }
@@ -125,7 +129,7 @@ func (a *App) SendItemPush(pushes []ItemPush, query string, notes ItemNotes) {
 		item.Undone = undoneFrom[item.ID] > 0 && days == 0
 		if from := editedFrom[item.ID]; from != "" && !item.New && !item.Done && !item.Again && !item.Undone {
 			var err error
-			item.Edited, err = changedFields(from, fields)
+			item.Edited, item.PhotoOnly, err = changedFields(from, fields)
 			return item, err
 		}
 		return item, nil
@@ -135,13 +139,15 @@ func (a *App) SendItemPush(pushes []ItemPush, query string, notes ItemNotes) {
 		return
 	}
 	slices.SortFunc(items, func(x, y PushedItem) int { return slices.Index(ids, x.ID) - slices.Index(ids, y.ID) })
-	var added, edited, undone, removed []PushedItem
+	var added, edited, photographed, undone, removed []PushedItem
 	for _, item := range items {
 		switch {
 		case item.New || item.Done || item.Again:
 			added = append(added, item)
 		case item.Undone:
 			undone = append(undone, item)
+		case item.PhotoOnly:
+			photographed = append(photographed, item)
 		case len(item.Edited) > 0:
 			edited = append(edited, item)
 		}
@@ -161,7 +167,7 @@ func (a *App) SendItemPush(pushes []ItemPush, query string, notes ItemNotes) {
 	for _, each := range []struct {
 		items []PushedItem
 		note  func(from User, items []PushedItem) PushNote
-	}{{added, notes.Added}, {edited, notes.Edited}, {undone, notes.Undone}, {removed, notes.Removed}} {
+	}{{added, notes.Added}, {edited, notes.Edited}, {photographed, notes.Photographed}, {undone, notes.Undone}, {removed, notes.Removed}} {
 		if len(each.items) > 0 {
 			a.NotifyPartner(from, each.note(from, each.items))
 		}
@@ -179,27 +185,30 @@ func nameBefore(fields string) string {
 	return name
 }
 
-// changedFields는 [이름, 값]을 늘어놓은 JSON 둘을 견줘 값이 달라진 항목의 이름을 준다.
-func changedFields(before, after string) ([]string, error) {
+// PhotoField는 사진 항목의 이름이다. 없던 사진을 넣은 것은 고친 것과 다른 문구로 알려서 이 이름으로 가린다.
+const PhotoField = "사진"
+
+// changedFields는 [이름, 값]을 늘어놓은 JSON 둘을 견줘 값이 달라진 항목의 이름을 준다. photoOnly는 비어 있던 PhotoField만 채웠는지다.
+func changedFields(before, after string) (names []string, photoOnly bool, err error) {
 	var old, now [][2]json.RawMessage
 	if err := json.Unmarshal([]byte(before), &old); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := json.Unmarshal([]byte(after), &now); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	var names []string
 	for i, field := range now {
 		if i < len(old) && string(old[i][1]) == string(field[1]) {
 			continue
 		}
 		var name string
 		if err := json.Unmarshal(field[0], &name); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		names = append(names, name)
+		photoOnly = len(names) == 1 && name == PhotoField && i < len(old) && string(old[i][1]) == "null"
 	}
-	return names, nil
+	return names, photoOnly, nil
 }
 
 // ItemNames는 마지막 것의 이름과 나머지 수를 "초밥 외 4개"처럼 쓴다.
