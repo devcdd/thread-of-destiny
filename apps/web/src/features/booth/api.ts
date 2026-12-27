@@ -1,5 +1,5 @@
 import type { TLayoutId } from "@/features/booth/frames";
-import { encodeRecipe, type IBoothRecipe } from "@/features/booth/recipe";
+import { encodeRecipe, type IBoothRecipe, type IBoothStyle } from "@/features/booth/recipe";
 import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
 
@@ -12,7 +12,7 @@ export interface IBoothSheet {
   width: number;
   height: number;
   createdAt: string;
-  /** 다시 꾸미기에 쓰는 만든 방법. 기기에서 가져온 사진이 든 네컷은 없다 */
+  /** 다시 꾸미기에 쓰는 만든 방법. 기기에서 가져온 사진이 든 네컷은 칸이 비어 있고, 예전에 그렇게 만든 네컷은 아예 없다 */
   recipe?: IBoothRecipe;
   /** recipe의 칸 순서대로 든 사진. 그사이 지운 사진도 들어 있다 */
   recipePhotos?: IPhoto[];
@@ -32,6 +32,21 @@ export const createBoothSheet = (file: Blob, { replaces, recipe, jam }: { replac
   });
 
 export const deleteBoothSheet = (id: string) => request<void>(`/api/booth/sheets/${id}`, { method: "DELETE" });
+
+/** 저장해 둔 네컷 세팅. 두 사람이 같이 쓴다. style은 저장한 앱이 정한 모양이라 읽을 때 recipe의 styleStartOf로 거른다 */
+export interface IBoothPreset {
+  id: string;
+  authorId: string;
+  style: unknown;
+  createdAt: string;
+}
+
+export const listBoothPresets = () => request<IBoothPreset[]>("/api/booth/presets");
+
+/** 같은 세팅이 이미 있으면 서버가 새로 넣지 않고 있던 것을 준다 */
+export const createBoothPreset = (style: IBoothStyle) => request<IBoothPreset>("/api/booth/presets", { method: "POST", body: JSON.stringify(style) });
+
+export const deleteBoothPreset = (id: string) => request<void>(`/api/booth/presets/${id}`, { method: "DELETE" });
 
 /** 같이 찍기의 칸 하나. 짝수 번째 칸은 청한 사람이, 홀수 번째 칸은 상대가 채운다 */
 export interface IBoothJamSlot {

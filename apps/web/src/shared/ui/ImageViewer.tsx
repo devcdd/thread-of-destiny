@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type TouchList as TReactTouchList } from "react";
+import { useEffect, useRef, useState, type ReactNode, type TouchList as TReactTouchList } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
 import { HAS_NATIVE_BRIDGE, IS_ANDROID_SHELL } from "@/shared/lib/shell";
@@ -9,6 +9,16 @@ import { errorText } from "@/shared/lib/errorText";
 import { topOverlay } from "@/shared/lib/overlays";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
+
+/** 더보기 메뉴의 한 줄. 지금 보는 사진의 순서를 받고, shows가 false를 주는 사진에서는 숨긴다 */
+export interface IViewerMenuItem {
+  label: string;
+  icon: ReactNode;
+  isDanger?: boolean;
+  disabled?: boolean;
+  onClick: (index: number) => void;
+  shows?: (index: number) => boolean;
+}
 
 export interface IViewerImage {
   id: string;
@@ -59,6 +69,14 @@ const SaveIcon = () => (
   </svg>
 );
 
+const MoreIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="size-5" aria-hidden>
+    <circle cx="5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="19" cy="12" r="1.7" />
+  </svg>
+);
+
 /** 앱이면 사진 보관함에, 브라우저면 파일로 내려받는다. 앱에서 보관함 권한을 거절했으면 "denied"로 reject된다 */
 const saveImage = async (image: IViewerImage) => {
   if (HAS_NATIVE_BRIDGE && (await supports("saveImage"))) {
@@ -80,6 +98,7 @@ const distanceOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 /**
  * 큰 이미지 보기. 화살표 버튼, 키보드 좌우, 스와이프로 넘기고 끝에서는 처음으로 돌아간다. 뒤에 받을 것이 남았으면 끝에서 멈춘다. 핀치와 두 번 탭으로 확대한다.
  * 저장, 닫기 버튼은 이미지 위가 아니라 위쪽 머리줄에 두어서 세로로 긴 이미지와 겹치지 않는다.
+ * menu를 주면 머리줄에 더보기 버튼을 두고, 사진 저장도 그 메뉴의 첫 줄로 옮긴다
  */
 export const ImageViewer = ({
   images,
@@ -87,6 +106,7 @@ export const ImageViewer = ({
   total = images.length,
   title,
   actions = [],
+  menu,
   onIndexChange,
   onClose,
 }: {
@@ -98,6 +118,7 @@ export const ImageViewer = ({
   title?: string;
   /** 머리줄 저장 버튼 앞에 두는 글자 버튼들. 지금 보는 사진의 순서를 받고, shows가 false를 주는 사진에서는 숨긴다 */
   actions?: { label: string; onClick: (index: number) => void; shows?: (index: number) => boolean }[];
+  menu?: IViewerMenuItem[];
   onIndexChange?: (index: number) => void;
   onClose: () => void;
 }) => {
@@ -140,6 +161,9 @@ export const ImageViewer = ({
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // 메뉴가 뷰어보다 나중에 걸려서 Esc를 먼저 받는다.
+  useEscapeKey(() => setIsMenuOpen(false), isMenuOpen);
   useEscapeKey(onClose, true, overlay);
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
@@ -229,6 +253,9 @@ export const ImageViewer = ({
 
   // 방금 고른 사진은 이 기기에 이미 있고, 앱은 blob 주소를 읽지 못해서 저장하지 못한다.
   const canSave = !image.url.startsWith("blob:");
+  const menuItems: IViewerMenuItem[] = menu
+    ? [...(canSave ? [{ label: "사진 저장", icon: <SaveIcon />, disabled: isSaving, onClick: save }] : []), ...menu.filter(item => item.shows?.(index) ?? true)]
+    : [];
   const counter = hasMany ? `${index + 1} / ${Math.max(total, images.length)}` : "";
   return (
     <div
@@ -244,7 +271,7 @@ export const ImageViewer = ({
       onTouchMove={event => event.stopPropagation()}
       onTouchEnd={event => event.stopPropagation()}
     >
-      <header className="flex shrink-0 items-center gap-2 bg-black/40 pr-2 pb-1.5 pl-4 pt-[max(0.375rem,env(safe-area-inset-top))]">
+      <header className="relative z-20 flex shrink-0 items-center gap-2 bg-black/40 pr-2 pb-1.5 pl-4 pt-[max(0.375rem,env(safe-area-inset-top))]">
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
           {title && <span className="truncate text-[15px] font-bold">{title}</span>}
           {counter && <span className="shrink-0 text-[13px] tabular-nums opacity-80">{counter}</span>}
@@ -262,15 +289,44 @@ export const ImageViewer = ({
               {action.label}
             </button>
           ))}
-        {canSave && (
+        {canSave && !menu && (
           <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>
             <SaveIcon />
           </button>
+        )}
+        {menuItems.length > 0 && (
+          <div className="relative">
+            <button type="button" aria-label="더보기" aria-haspopup="menu" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)} className={HEADER_BUTTON}>
+              <MoreIcon />
+            </button>
+            {isMenuOpen && (
+              <div role="menu" className="absolute top-full right-0 z-20 mt-1.5 flex min-w-44 flex-col overflow-hidden rounded-2xl bg-[#2c2a27] py-1 shadow-xl ring-1 ring-white/10">
+                {menuItems.map(item => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      item.onClick(index);
+                    }}
+                    className={cx("flex h-12 items-center gap-3 px-4 text-left text-[15px] hover:bg-white/10 active:bg-white/10 disabled:opacity-50", item.isDanger && "text-[#ff9b8f]")}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         <button type="button" aria-label="닫기" onClick={onClose} className={cx(HEADER_BUTTON, "text-[22px]")}>
           ×
         </button>
       </header>
+      {/* 메뉴 바깥을 누르면 메뉴만 닫는다. 이게 없으면 그 탭이 바탕에 닿아 크게 보기까지 닫힌다. */}
+      {isMenuOpen && <button type="button" aria-label="메뉴 닫기" tabIndex={-1} onClick={() => setIsMenuOpen(false)} className="fixed inset-0 z-10 cursor-default" />}
       <div
         ref={stageRef}
         className="relative min-h-0 flex-1 overflow-hidden"

@@ -230,7 +230,7 @@ const focusedFieldIn = (panel: HTMLElement | null) => {
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
  * 키보드가 올라온 채 바깥을 누르면 키보드만 내리고 닫지 않는다. 앱은 키보드 완료 막대를 없애서 바깥을 눌러 키보드를 내리는데, 그 탭에 창까지 닫히면 쓰던 내용이 사라진다.
  * 쓰던 내용이 있으면 isDirty를 넘긴다. 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼은 버릴지 묻는다. Android의 뒤로 가기는 이 닫기 버튼을 누른 것과 같다.
- * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다
+ * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다. 크게 보기(ImageViewer) 위에서 열 때는 isAboveViewer를 켠다
  */
 export const Modal = ({
   label,
@@ -238,6 +238,7 @@ export const Modal = ({
   onClose,
   dismissible = true,
   isDirty = false,
+  isAboveViewer = false,
   children,
   className,
 }: {
@@ -246,6 +247,7 @@ export const Modal = ({
   onClose: () => void;
   dismissible?: boolean;
   isDirty?: boolean;
+  isAboveViewer?: boolean;
   children: ReactNode;
   className?: string;
 }) => {
@@ -270,7 +272,10 @@ export const Modal = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-[45] flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60"
+        className={cx(
+          "fixed inset-0 flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60",
+          isAboveViewer ? "z-[65]" : "z-[45]",
+        )}
         onPointerDown={event => {
           if (event.target === event.currentTarget) wasTypingRef.current = focusedFieldIn(panelRef.current) !== undefined;
         }}
@@ -339,6 +344,7 @@ export const ConfirmPrompt = ({
   cancelLabel = "취소",
   tone = "danger",
   isWorking = false,
+  isAboveViewer,
   error,
   children,
   onConfirm,
@@ -351,13 +357,14 @@ export const ConfirmPrompt = ({
   cancelLabel?: string;
   tone?: TConfirmTone;
   isWorking?: boolean;
+  isAboveViewer?: boolean;
   error?: string;
   children?: ReactNode;
   onConfirm: () => void;
   onCancel?: () => void;
   onClose: () => void;
 }) => (
-  <Modal label={title} onClose={onClose}>
+  <Modal label={title} isAboveViewer={isAboveViewer} onClose={onClose}>
     <h2 className="text-[1.1rem] font-bold">{title}</h2>
     <p className="mt-1 text-[0.9rem] break-keep text-muted">{description}</p>
     {children}

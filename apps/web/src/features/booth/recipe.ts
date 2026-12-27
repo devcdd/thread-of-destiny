@@ -6,7 +6,10 @@ import { fromServerPhoto, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, type IPlacement } from "@/features/booth/placement";
 import { fontChoiceOf } from "@/features/booth/typefaces";
 
-/** 다시 꾸미기에 쓰는 만든 방법. 서버는 cells의 photoId와 크기만 읽고 나머지는 그대로 돌려준다 */
+/**
+ * 다시 꾸미기에 쓰는 만든 방법. 서버는 cells의 photoId와 크기만 읽고 나머지는 그대로 돌려준다.
+ * 기기에서 가져온 사진은 서버에 없어서 그런 사진이 든 네컷은 cells를 비우고 꾸민 값만 남긴다
+ */
 export interface IBoothRecipe {
   v: 1;
   layout: TLayoutId;
@@ -16,6 +19,9 @@ export interface IBoothRecipe {
   tone: number;
   caption: ICaption;
 }
+
+/** 사진 없이 꾸민 값만 든 세팅. 저장해 두고 새 네컷에 다시 쓴다 */
+export type IBoothStyle = Omit<IBoothRecipe, "cells">;
 
 export type TBoothStep = "gather" | "layout" | "place" | "filter" | "frame" | "done";
 
@@ -34,15 +40,16 @@ export interface IBoothStart {
   caption: ICaption;
 }
 
-/** 기기에서 가져오거나 찍은 사진은 서버에 없어서, 그런 사진이 든 네컷은 만든 방법을 남기지 않는다 */
+/** 기기에서 가져오거나 찍은 사진은 서버에 없어서, 그런 사진이 든 네컷은 다시 꾸밀 수 없다 */
 export const isLocalPhoto = (photo: IBoothPhoto) => photo.key.startsWith("local:");
 
 export const recipeOf = (sheet: Omit<IBoothRecipe, "v" | "cells"> & { cells: IBoothPhoto[]; places: IPlacement[] }): IBoothRecipe | undefined => {
-  if (sheet.cells.length === 0 || sheet.cells.some(isLocalPhoto)) return undefined;
+  if (sheet.cells.length === 0) return undefined;
+  const hasLocal = sheet.cells.some(isLocalPhoto);
   return {
     v: 1,
     layout: sheet.layout,
-    cells: sheet.cells.map((photo, i) => ({ photoId: photo.key, w: photo.w, h: photo.h, place: sheet.places[i] ?? DEFAULT_PLACEMENT })),
+    cells: hasLocal ? [] : sheet.cells.map((photo, i) => ({ photoId: photo.key, w: photo.w, h: photo.h, place: sheet.places[i] ?? DEFAULT_PLACEMENT })),
     filter: sheet.filter,
     frameId: sheet.frameId,
     tone: sheet.tone,
@@ -73,22 +80,42 @@ const placeOf = (raw: Partial<IPlacement> | undefined): IPlacement => ({
   flip: raw?.flip === true,
 });
 
+/** 저장한 뒤 앱이 바뀌어 없어진 배열과 프레임은 읽지 않고, 나머지는 기본값으로 돌린다 */
+export const styleOf = (raw: unknown): IBoothStyle | undefined => {
+  const style = (typeof raw === "object" && raw !== null ? raw : {}) as Partial<IBoothStyle>;
+  if (typeof style.layout !== "string" || !(style.layout in LAYOUTS)) return undefined;
+  return {
+    v: 1,
+    layout: style.layout,
+    filter: filterOf(style.filter),
+    frameId: FRAMES.some(frame => frame.id === style.frameId) ? style.frameId! : "solid",
+    tone: Math.max(0, Math.round(finite(style.tone, 0))),
+    caption: captionOf(style.caption),
+  };
+};
+
+/** 칸마다 든 사진이 서버에 있어서 다시 꾸밀 수 있는 네컷인지 */
+export const canEditAgain = (sheet: IBoothSheet) => (sheet.recipe?.cells.length ?? 0) > 0;
+
 /** 보관함의 네컷을 다시 꾸밀 때의 시작 상태. 만든 방법이 없거나 읽을 수 없으면 undefined다. 자리 맞추기부터 연다 */
 export const editStartOf = (sheet: IBoothSheet): IBoothStart | undefined => {
   const recipe = sheet.recipe;
-  if (!recipe || !(recipe.layout in LAYOUTS) || !sheet.recipePhotos || sheet.recipePhotos.length !== recipe.cells.length) return undefined;
+  const style = styleOf(recipe);
+  if (!recipe || !style || !canEditAgain(sheet) || !sheet.recipePhotos || sheet.recipePhotos.length !== recipe.cells.length) return undefined;
   const photos = sheet.recipePhotos.map(fromServerPhoto);
   return {
+    ...style,
     step: "place",
     picks: [...new Map(photos.map(photo => [photo.key, photo])).values()],
-    layout: recipe.layout,
     cells: photos,
     places: recipe.cells.map(cell => placeOf(cell.place)),
-    filter: filterOf(recipe.filter),
-    frameId: FRAMES.some(frame => frame.id === recipe.frameId) ? recipe.frameId : "solid",
-    tone: Math.max(0, Math.round(finite(recipe.tone, 0))),
-    caption: captionOf(recipe.caption),
   };
+};
+
+/** 저장한 세팅으로 새로 만들 때의 시작 상태. 사진 담기부터 열고 배열과 필터, 프레임, 멘트는 세팅을 따른다 */
+export const presetStartOf = (raw: unknown): IBoothStart | undefined => {
+  const style = styleOf(raw);
+  return style && { ...style, step: "gather", picks: [], cells: [], places: [] };
 };
 
 /** 그사이 지운 사진은 칸을 비우고 담은 사진에서도 뺀다. exists는 사진을 읽어 보고 있는지 알려 준다 */

@@ -12,10 +12,10 @@ import { jamStartOf } from "@/features/booth/jam";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
-import { useBoothJams, useBoothSheets } from "@/features/booth/queries";
+import { useBoothJams, useBoothPresets, useBoothSheets } from "@/features/booth/queries";
 import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
-import { editStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
+import { editStartOf, presetStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -73,9 +73,10 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
  * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다.
- * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다
+ * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다.
+ * isPreset이면 start는 저장한 세팅이라, 배열을 직접 바꾸기 전까지 사진을 더 담아도 세팅의 배열을 지킨다
  */
-const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; seed?: string; jam?: string }) => {
+const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; start?: IBoothStart; seed?: string; jam?: string; isPreset?: boolean }) => {
   const toast = useToast();
   const [step, setStep] = useState<TStep>(start?.step ?? "gather");
   const [picks, setPicks] = useState<IBoothPhoto[]>(start?.picks ?? []);
@@ -85,6 +86,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
   const [isReading, setIsReading] = useState(false);
   const [count, setCount] = useState<TCutCount>(start ? countOf(start.layout) : 4);
   const [layout, setLayout] = useState<TLayoutId>(start?.layout ?? "s4");
+  const [presetLayout, setPresetLayout] = useState(isPreset ? start?.layout : undefined);
   const [cells, setCells] = useState<(IBoothPhoto | null)[]>(start?.cells ?? []);
   const [places, setPlaces] = useState<IPlacement[]>(start?.places ?? []);
   const [selected, setSelected] = useState(0);
@@ -402,6 +404,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
           onReorder={(from, to) => setPicks(old => moveItem(old, from, to))}
           onRemove={index => setPicks(old => old.filter((_, i) => i !== index))}
           onFiles={files => void readFiles(files)}
+          preset={presetLayout}
           onNext={reach => {
             setCount(reach);
             if (countOf(layout) !== reach) setLayout(firstLayoutOf(reach));
@@ -420,8 +423,12 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
           onCount={(nextCount, nextLayout) => {
             setCount(nextCount);
             setLayout(nextLayout);
+            setPresetLayout(undefined);
           }}
-          onLayout={setLayout}
+          onLayout={next => {
+            setLayout(next);
+            setPresetLayout(undefined);
+          }}
           onMore={gatherMore}
           onNext={() => {
             startPlacing(layout);
@@ -533,13 +540,14 @@ type TDraftFound = NonNullable<Awaited<ReturnType<typeof loadBoothDraft>>>;
 /**
  * 네컷 만들기. editId를 주면 보관함의 그 네컷을 만든 방법으로 다시 꾸민다. 그사이 지운 사진은 칸을 비워 두고 연다.
  * 내가 만든 네컷은 고친 것으로 바꾸고, 상대가 만든 네컷은 그대로 두고 새로 넣는다. jamId를 주면 다 찬 같이 찍기를 칸 순서대로 꾸민다.
- * 둘 다 없으면 기기에 남긴 만들던 것이 있는지 보고 이어 만들지 묻는다
+ * presetId를 주면 저장한 세팅으로 사진 담기부터 새로 만든다. 셋 다 없으면 기기에 남긴 만들던 것이 있는지 보고 이어 만들지 묻는다
  */
-export const BoothPage = ({ me, editId, jamId }: { me: IMe; editId?: string; jamId?: string }) => {
+export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: string; jamId?: string; presetId?: string }) => {
   usePinnedScreen();
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
   const jamsQuery = useBoothJams(Boolean(jamId));
+  const presetsQuery = useBoothPresets(Boolean(presetId));
   const [jam, setJam] = useState<string>();
   const sheet = editId ? sheetsQuery.data?.find(each => each.id === editId) : undefined;
   // undefined면 아직 정하는 중이고 null이면 처음부터 만든다.
@@ -548,7 +556,7 @@ export const BoothPage = ({ me, editId, jamId }: { me: IMe; editId?: string; jam
   const [draft, setDraft] = useState<TDraftFound>();
   const isLoaded = Boolean(sheetsQuery.data);
   useEffect(() => {
-    if (editId || jamId) return;
+    if (editId || jamId || presetId) return;
     let isCurrent = true;
     void loadBoothDraft(me.user.id).then(found => {
       if (!isCurrent) return;
@@ -608,14 +616,22 @@ export const BoothPage = ({ me, editId, jamId }: { me: IMe; editId?: string; jam
     setStart(planned ?? null);
   }, [start, jams]);
 
+  const presets = presetsQuery.data;
+  useEffect(() => {
+    if (!presetId || start !== undefined || !presets) return;
+    const planned = presetStartOf(presets.find(each => each.id === presetId)?.style);
+    if (!planned) toast("지운 세팅이라 처음부터 만들어요", "warning");
+    setStart(planned ?? null);
+  }, [start, presets]);
+
   if (start === undefined) {
-    const waiting = editId ? sheetsQuery : jamId ? jamsQuery : undefined;
+    const waiting = editId ? sheetsQuery : jamId ? jamsQuery : presetId ? presetsQuery : undefined;
     return (
       <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
         <PageHeader>
           <BackTitle title={editId ? "다시 꾸미기" : jamId ? "같이 찍기" : "네컷 만들기"} onBack={goBack} />
         </PageHeader>
-        {!waiting ? null : waiting.data ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={waiting} />}
+        {!waiting ? null : !waiting.data ? <LoadState query={waiting} /> : presetId ? null : <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p>}
         {draft && (
           <ConfirmDialog
             title="만들던 네컷이 있어요"
@@ -633,5 +649,5 @@ export const BoothPage = ({ me, editId, jamId }: { me: IMe; editId?: string; jam
       </main>
     );
   }
-  return <BoothEditor me={me} start={start ?? undefined} seed={seed} jam={jam} />;
+  return <BoothEditor me={me} start={start ?? undefined} seed={seed} jam={jam} isPreset={Boolean(presetId && start)} />;
 };

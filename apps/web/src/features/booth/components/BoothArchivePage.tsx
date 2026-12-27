@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { navigate } from "@/app/router";
-import type { IBoothJam, IBoothSheet } from "@/features/booth/api";
+import type { IBoothJam, IBoothPreset, IBoothSheet } from "@/features/booth/api";
+import { daysCaptionOf, frameTextOf } from "@/features/booth/caption";
+import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
+import { FRAMES } from "@/features/booth/frames";
 import { jamProgressOf } from "@/features/booth/jam";
 import { LAYOUT_CHOICES } from "@/features/booth/layouts";
-import { useCreateBoothJamMutation, useDeleteBoothSheetMutation } from "@/features/booth/mutations";
-import { useBoothJams, useBoothSheets } from "@/features/booth/queries";
+import { useCreateBoothJamMutation, useDeleteBoothPresetMutation, useDeleteBoothSheetMutation, useSaveBoothPresetMutation } from "@/features/booth/mutations";
+import { useBoothJams, useBoothPresets, useBoothSheets } from "@/features/booth/queries";
+import { canEditAgain, styleOf, type IBoothStyle } from "@/features/booth/recipe";
 import { errorText } from "@/shared/lib/errorText";
 import type { IMe } from "@/shared/api/types";
 import { formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
@@ -14,14 +18,82 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, Modal, PersonDots } from "@/shared/ui/ui";
+import { Button, cx, Modal, PersonDots, TAP_AREA } from "@/shared/ui/ui";
 import { BoothIcon } from "./BoothIcon";
+import { Sheet } from "./Sheet";
 
 const goBack = goBackOr("/gifts");
 
 const make = () => navigate("/gifts/booth/new");
 
 const openJam = (jam: IBoothJam) => navigate(`/gifts/booth/jam/${jam.id}`);
+
+const makeWith = (preset: IBoothPreset) => navigate(`/gifts/booth/new?preset=${preset.id}`);
+
+const MenuIcon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+
+const TRASH = "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 10.5v6M13.8 10.5v6";
+const BOOKMARK = "M7 4.5h10v15l-5-3.6-5 3.6Z";
+
+const PREVIEW_MAX = { w: 54, h: 81 };
+const PREVIEW_MAX_TALL = { w: 27, h: 81 };
+
+/** 저장한 세팅 하나. 사진 자리는 비워 두고 프레임과 멘트, 글꼴만 그려서 무엇을 저장했는지 알아보게 한다 */
+const PresetCard = ({ preset, style, me, onRemove }: { preset: IBoothPreset; style: IBoothStyle; me: IMe; onRemove: () => void }) => {
+  const frame = FRAMES.find(each => each.id === style.frameId) ?? FRAMES[0]!;
+  const choice = LAYOUT_CHOICES.find(each => each.id === style.layout);
+  const text = frameTextOf({ mine: me.user.nickname, partner: me.partner?.nickname ?? "" }, me.today, style.caption, daysCaptionOf(me.couple?.startedOn, me.today));
+  const count = choice ? `${choice.count}컷` : "";
+  const name = count ? `${frame.name} ${count}` : frame.name;
+  return (
+    <li className="relative shrink-0">
+      <button type="button" aria-label={`${name} 세팅으로 만들기`} onClick={() => makeWith(preset)} className="flex w-[5.5rem] flex-col items-center gap-1.5 rounded-2xl border border-line bg-card px-2 pt-3 pb-2 active:opacity-70">
+        <span className="flex h-[81px] items-center">
+          <Sheet frame={frame} layout={style.layout} tone={style.tone < frame.tones.length ? style.tone : 0} text={text} cells={[]} srcOf={() => ""} max={style.layout === "s4" ? PREVIEW_MAX_TALL : PREVIEW_MAX} />
+        </span>
+        <span className="flex w-full flex-col items-center leading-tight">
+          <span className="w-full truncate text-center text-[0.75rem]">{frame.name}</span>
+          {count && <span className="text-[0.68rem] text-muted">{count}</span>}
+        </span>
+      </button>
+      <div className="absolute -top-1.5 -right-1.5">
+        <button
+          type="button"
+          aria-label={`${name} 세팅 지우기`}
+          onClick={onRemove}
+          className={cx(TAP_AREA, "flex size-6 items-center justify-center rounded-full border border-line bg-card text-[0.85rem] leading-none text-muted shadow-sm active:opacity-60")}
+        >
+          ×
+        </button>
+      </div>
+    </li>
+  );
+};
+
+/** 저장한 세팅을 가로로 넘겨 본다. 누르면 그 세팅으로 사진 담기부터 새로 만든다 */
+const PresetList = ({ presets, me, onRemove }: { presets: IBoothPreset[]; me: IMe; onRemove: (preset: IBoothPreset) => void }) => {
+  const parsed = presets.flatMap(preset => {
+    const style = styleOf(preset.style);
+    return style ? [{ preset, style }] : [];
+  });
+  const hasFonts = parsed.some(({ style }) => style.caption.font.ko || style.caption.font.en);
+  useEffect(() => (hasFonts ? loadTypefaces() : loadPreviewFonts()), [hasFonts]);
+  if (parsed.length === 0) return null;
+  return (
+    <section className="mb-5">
+      <h2 className="mb-2 px-1 text-[0.85rem] text-muted">저장한 세팅</h2>
+      <ul className="-mx-3 flex gap-2 overflow-x-auto px-3 pt-1.5 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+        {parsed.map(({ preset, style }) => (
+          <PresetCard key={preset.id} preset={preset} style={style} me={me} onRemove={() => onRemove(preset)} />
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 /** 열어 둔 같이 찍기. 내가 채울 칸이 남았거나 다 차서 꾸밀 수 있는 것을 눈에 띄게 둔다 */
 const JamList = ({ jams, me, partnerName }: { jams: IBoothJam[]; me: IMe; partnerName: string }) => (
@@ -94,14 +166,18 @@ const JamStarter = ({ partnerName, onClose }: { partnerName: string; onClose: ()
 };
 
 /**
- * 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 저장하거나 지우거나 다시 꾸민다. focusSheetId를 주면 그 네컷을 바로 연다.
- * 다시 꾸미기는 앱에 있는 사진으로만 만든 네컷에서 보인다. 열어 둔 같이 찍기는 맨 위에 모아 둔다
+ * 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 다시 꾸미거나 더보기 메뉴로 저장하고 세팅을 남기고 지운다. focusSheetId를 주면 그 네컷을 바로 연다.
+ * 다시 꾸미기는 앱에 있는 사진으로만 만든 네컷에서 보인다. 열어 둔 같이 찍기와 저장한 세팅은 맨 위에 모아 둔다
  */
 export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors: { mine: string; partner: string }; focusSheetId?: string }) => {
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
   const jams = useBoothJams().data ?? [];
   const remove = useDeleteBoothSheetMutation();
+  const presets = useBoothPresets().data ?? [];
+  const savePreset = useSaveBoothPresetMutation();
+  const removePreset = useDeleteBoothPresetMutation();
+  const [removingPreset, setRemovingPreset] = useState<IBoothPreset>();
   const [isStartingJam, setIsStartingJam] = useState(false);
   // 알림으로 들어오면 그 네컷을 바로 크게 연다. 목록을 받기 전이면 받은 뒤에 연다.
   const [openedId, setOpenedId] = useState<string | undefined>(focusSheetId);
@@ -114,6 +190,20 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
   const partnerName = me.partner?.nickname ?? "";
 
   const whoOf = (sheet: IBoothSheet) => (sheet.authorId === me.user.id ? "나" : partnerName);
+  const saveStyleOf = (sheet: IBoothSheet) => {
+    const style = styleOf(sheet.recipe);
+    if (!style) return;
+    const isSaved = presets.some(preset => JSON.stringify(styleOf(preset.style)) === JSON.stringify(style));
+    savePreset.mutate(style, {
+      onSuccess: () => toast(isSaved ? "이미 저장한 세팅이에요" : "세팅을 저장했어요. 보관함 위에서 눌러 바로 만들 수 있어요"),
+      onError: reason => toast(errorText(reason), "error"),
+    });
+  };
+  // 지운 네컷 자리에는 다음 것을, 마지막이었으면 앞 것을 보여 주고, 남은 게 없으면 크게 보기를 닫는다.
+  const neighborOf = (sheet: IBoothSheet) => {
+    const at = sheets?.findIndex(each => each.id === sheet.id) ?? -1;
+    return at < 0 ? undefined : (sheets?.[at + 1] ?? sheets?.[at - 1]);
+  };
   const dayOf = (sheet: IBoothSheet) => formatDayLabel(koreanDayOf(sheet.createdAt), me.today);
 
   return (
@@ -131,6 +221,7 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
         <BackTitle title="네컷" onBack={goBack} />
       </PageHeader>
       {jams.length > 0 && <JamList jams={jams} me={me} partnerName={partnerName} />}
+      {presets.length > 0 && <PresetList presets={presets} me={me} onRemove={setRemovingPreset} />}
       {!sheets && <LoadState query={sheetsQuery} />}
       {sheets?.length === 0 && jams.length === 0 && (
         <div className="flex flex-col items-center gap-4 py-20 text-center">
@@ -185,17 +276,19 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
           actions={[
             {
               label: "다시 꾸미기",
-              shows: index => Boolean(sheets[index]?.recipe),
+              shows: index => canEditAgain(sheets[index]!),
               onClick: index => navigate(`/gifts/booth/new?edit=${sheets[index]!.id}`),
             },
+          ]}
+          menu={[
             {
-              label: "지우기",
-              // 크게 보기가 확인 창보다 위에 떠서 닫고 묻는다.
-              onClick: index => {
-                setRemoving(sheets[index]);
-                setOpenedId(undefined);
-              },
+              label: "세팅 저장",
+              icon: <MenuIcon d={BOOKMARK} />,
+              shows: index => styleOf(sheets[index]?.recipe) !== undefined,
+              disabled: savePreset.isPending,
+              onClick: index => saveStyleOf(sheets[index]!),
             },
+            { label: "지우기", icon: <MenuIcon d={TRASH} />, isDanger: true, onClick: index => setRemoving(sheets[index]) },
           ]}
           onIndexChange={index => setOpenedId(sheets[index]!.id)}
           onClose={() => setOpenedId(undefined)}
@@ -208,11 +301,27 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
           description="두 사람 모두의 보관함에서 사라져요. 휴대폰에 저장해 둔 사진은 그대로 남아요."
           confirmLabel="지우기"
           workingLabel="지우는 중"
+          isAboveViewer
           onConfirm={async () => {
+            const next = neighborOf(removing);
             await remove.mutateAsync(removing.id);
+            setOpenedId(openedId === removing.id ? next?.id : openedId);
             toast("네컷을 지웠어요");
           }}
           onClose={() => setRemoving(undefined)}
+        />
+      )}
+      {removingPreset && (
+        <ConfirmDialog
+          title="이 세팅을 지울까요?"
+          description="두 사람 모두의 저장한 세팅에서 사라져요. 이 세팅으로 만든 네컷은 그대로 남아요."
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={async () => {
+            await removePreset.mutateAsync(removingPreset.id);
+            toast("세팅을 지웠어요");
+          }}
+          onClose={() => setRemovingPreset(undefined)}
         />
       )}
     </main>

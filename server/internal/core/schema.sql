@@ -1081,3 +1081,13 @@ create table if not exists booth_photos (
     created_at timestamptz not null default now()
 );
 create unique index if not exists booth_photos_slot on booth_photos (jam_id, slot) where jam_id is not null;
+
+-- 저장해 둔 네컷 세팅(배열, 필터, 프레임, 멘트). 사진은 담지 않고, 두 사람이 같이 보고 쓴다.
+create table if not exists booth_presets (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    style jsonb not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists booth_presets_couple on booth_presets (couple_id, created_at desc);

@@ -50,7 +50,7 @@ export type TRoute =
   | { name: "foods"; item?: string }
   | { name: "plays"; item?: string }
   | { name: "booth"; sheet?: string }
-  | { name: "booth-new"; edit?: string; jam?: string }
+  | { name: "booth-new"; edit?: string; jam?: string; preset?: string }
   | { name: "booth-jam"; id: string }
   | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] };
 
@@ -144,7 +144,8 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/booth") return { name: "booth", ...(sheet ? { sheet } : {}) };
   const edit = idOf("edit");
   const jam = idOf("jam");
-  if (path === "/gifts/booth/new") return { name: "booth-new", ...(edit ? { edit } : jam ? { jam } : {}) };
+  const preset = idOf("preset");
+  if (path === "/gifts/booth/new") return { name: "booth-new", ...(edit ? { edit } : jam ? { jam } : preset ? { preset } : {}) };
   const jamPath = /^\/gifts\/booth\/jam\/([0-9a-f-]{36})$/.exec(path);
   if (jamPath) return { name: "booth-jam", id: jamPath[1]! };
   if (path === "/gifts/pet") {

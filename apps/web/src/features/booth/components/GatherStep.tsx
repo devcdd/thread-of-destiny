@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import { fromServerPhoto } from "@/features/booth/photos";
 import { cellAspectOf, shotChoicesOf } from "@/features/booth/camera";
-import { firstLayoutOf, MAX_PICKS, nextStopOf, reachOf, type TCutCount } from "@/features/booth/layouts";
+import type { TLayoutId } from "@/features/booth/frames";
+import { countOf, firstLayoutOf, MAX_PICKS, nextStopOf, reachOf, type TCutCount } from "@/features/booth/layouts";
 import { shelfSections, type TShelfSource } from "@/features/booth/shelf";
 import { useBucket } from "@/features/bucket/queries";
 import { useFoods } from "@/features/foods/queries";
@@ -38,7 +39,10 @@ const Tile = ({ photo, day, order, onClick }: { photo: IBoothPhoto; day?: string
   </button>
 );
 
-/** 1단계. 앱에 있는 사진과 기기 사진, 연속 촬영으로 찍은 사진에서 9장까지 담는다. 담은 장수가 4컷, 6컷, 9컷을 정한다 */
+/**
+ * 1단계. 앱에 있는 사진과 기기 사진, 연속 촬영으로 찍은 사진에서 9장까지 담는다. 담은 장수가 4컷, 6컷, 9컷을 정한다.
+ * 저장한 세팅으로 만들면 preset의 배열을 따라서, 더 담아도 컷 수를 올리지 않고 남는 사진은 바꿔 넣을 사진으로 둔다
+ */
 export const GatherStep = ({
   picks,
   localPhotos,
@@ -48,7 +52,9 @@ export const GatherStep = ({
   onRemove,
   onFiles,
   onNext,
+  preset,
 }: {
+  preset?: TLayoutId;
   picks: IBoothPhoto[];
   localPhotos: IBoothPhoto[];
   isReading: boolean;
@@ -77,8 +83,10 @@ export const GatherStep = ({
 
   const count = picks.length;
   const shotChoices = shotChoicesOf(count);
-  const reach = reachOf(count);
-  const next = nextStopOf(count);
+  const fixed = preset && countOf(preset);
+  const reach = fixed ? (count >= fixed ? fixed : 0) : reachOf(count);
+  const next = fixed ? (count < fixed ? fixed : undefined) : nextStopOf(count);
+  const nextText = next ? `${next - count}장 더 담으면 ${next}컷${reach ? "도 돼요" : "이에요"}` : fixed ? `세팅대로 ${fixed}컷을 만들어요` : `${MAX_PICKS}컷까지 다 채웠어요`;
   const orderOf = (photo: IBoothPhoto) => picks.findIndex(pick => pick.key === photo.key) + 1;
   const pickFiles = (input: HTMLInputElement) => {
     if (input.files?.length) onFiles([...input.files]);
@@ -148,7 +156,7 @@ export const GatherStep = ({
         <div className="flex items-center gap-3 pt-2">
           <div className="min-w-0 flex-1">
             <strong className="block text-[1.15rem] leading-snug">{count ? `${count}장 담았어요` : "사진을 담아 주세요"}</strong>
-            <span className="text-[0.9rem] text-muted">{next ? `${next - count}장 더 담으면 ${next}컷${reach ? "도 돼요" : "이에요"}` : `${MAX_PICKS}컷까지 다 채웠어요`}</span>
+            <span className="text-[0.9rem] text-muted">{nextText}</span>
           </div>
           <NextButton className="min-w-32 shrink-0" disabled={!reach} onClick={() => reach && onNext(reach)}>
             {reach ? `${reach}컷 만들기` : "4장부터"}
@@ -158,7 +166,7 @@ export const GatherStep = ({
       {isCameraOpen && (
         <BoothCamera
           choices={shotChoices}
-          aspectOf={shots => cellAspectOf(firstLayoutOf(reachOf(count + shots) || 4))}
+          aspectOf={shots => cellAspectOf(preset ?? firstLayoutOf(reachOf(count + shots) || 4))}
           onDone={shots => {
             setIsCameraOpen(false);
             onFiles(shots.map((blob, i) => new File([blob], `연속촬영-${i + 1}.jpg`, { type: "image/jpeg" })));

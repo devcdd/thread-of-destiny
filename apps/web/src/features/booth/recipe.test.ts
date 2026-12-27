@@ -4,7 +4,7 @@ import { DEFAULT_CAPTION } from "./caption";
 import { DEFAULT_FILTER } from "./looks";
 import type { IBoothPhoto } from "./photos";
 import { DEFAULT_PLACEMENT } from "./placement";
-import { editStartOf, encodeRecipe, recipeOf, withoutMissing, type IBoothRecipe } from "./recipe";
+import { canEditAgain, editStartOf, encodeRecipe, presetStartOf, recipeOf, styleOf, withoutMissing, type IBoothRecipe } from "./recipe";
 
 const photo = (key: string): IBoothPhoto => ({ key, src: `/api/photos/${key}.jpg`, thumb: `/api/photos/${key}_thumb.jpg`, w: 1600, h: 1200 });
 
@@ -37,8 +37,24 @@ describe("recipeOf", () => {
     ]);
   });
 
-  it("기기에서 가져온 사진이 들어가면 남기지 않는다", () => {
-    expect(recipeOf({ ...base, cells: [photo("a"), photo("local:1")], places: [] })).toBeUndefined();
+  it("기기에서 가져온 사진이 들어가면 칸을 비우고 꾸민 값만 남긴다", () => {
+    const made = recipeOf({ ...base, cells: [photo("a"), photo("local:1")], places: [] });
+    expect(made).toEqual({ v: 1, ...base, cells: [] });
+    expect(canEditAgain({ ...sheet, recipe: made, recipePhotos: undefined })).toBe(false);
+    expect(editStartOf({ ...sheet, recipe: made, recipePhotos: undefined })).toBeUndefined();
+  });
+});
+
+describe("styleOf", () => {
+  it("사진을 빼고 꾸민 값만 고르고, 배열을 읽을 수 없으면 버린다", () => {
+    expect(styleOf(recipe)).toEqual({ v: 1, ...base });
+    expect(styleOf({ ...base, frameId: "gone", tone: -3 })).toMatchObject({ frameId: "solid", tone: 0 });
+    expect(styleOf({ ...base, layout: "x" })).toBeUndefined();
+    expect(styleOf("text")).toBeUndefined();
+  });
+
+  it("저장한 세팅으로 만들면 사진 담기부터 빈손으로 연다", () => {
+    expect(presetStartOf({ v: 1, ...base })).toEqual({ v: 1, ...base, step: "gather", picks: [], cells: [], places: [] });
   });
 });
 

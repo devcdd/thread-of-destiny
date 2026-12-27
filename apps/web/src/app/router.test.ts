@@ -332,6 +332,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts/booth?sheet=nope")).toEqual({ name: "booth" });
     expect(parseRoute(`/gifts/booth/new?edit=${sheet}`)).toEqual({ name: "booth-new", edit: sheet });
     expect(parseRoute(`/gifts/booth/new?jam=${sheet}`)).toEqual({ name: "booth-new", jam: sheet });
+    expect(parseRoute(`/gifts/booth/new?preset=${sheet}`)).toEqual({ name: "booth-new", preset: sheet });
     expect(parseRoute(`/gifts/booth/jam/${sheet}`)).toEqual({ name: "booth-jam", id: sheet });
     expect(parseRoute("/gifts/booth/jam/nope")).not.toEqual(expect.objectContaining({ name: "booth-jam" }));
   });

@@ -1,7 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createBoothJam, createBoothSheet, deleteBoothJam, deleteBoothJamSlot, deleteBoothSheet, putBoothJamSlot, type IBoothJam, type IBoothSheet } from "./api";
+import {
+  createBoothJam,
+  createBoothPreset,
+  createBoothSheet,
+  deleteBoothJam,
+  deleteBoothJamSlot,
+  deleteBoothPreset,
+  deleteBoothSheet,
+  putBoothJamSlot,
+  type IBoothJam,
+  type IBoothPreset,
+  type IBoothSheet,
+} from "./api";
 import type { TLayoutId } from "./frames";
-import type { IBoothRecipe } from "./recipe";
+import type { IBoothRecipe, IBoothStyle } from "./recipe";
 import { uploadDraftPhoto } from "@/features/diary/api";
 import { queryKeys } from "@/shared/api/queryClient";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -123,5 +135,24 @@ export const useDeleteBoothSheetMutation = () => {
     mutationFn: deleteBoothSheet,
     onSuccess: (_, id) => client.setQueryData<IBoothSheet[]>(queryKeys.boothSheets, sheets => sheets?.filter(each => each.id !== id)),
     onSettled: refresh,
+  });
+};
+
+/** 세팅을 저장한다. 같은 세팅이 이미 있으면 서버가 있던 것을 줘서, 목록에 없던 것일 때만 맨 앞에 더한다 */
+export const useSaveBoothPresetMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (style: IBoothStyle) => createBoothPreset(style),
+    onSuccess: preset => client.setQueryData<IBoothPreset[]>(queryKeys.boothPresets, presets => (presets && !presets.some(each => each.id === preset.id) ? [preset, ...presets] : presets)),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.boothPresets }),
+  });
+};
+
+export const useDeleteBoothPresetMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteBoothPreset,
+    onSuccess: (_, id) => client.setQueryData<IBoothPreset[]>(queryKeys.boothPresets, presets => presets?.filter(each => each.id !== id)),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.boothPresets }),
   });
 };

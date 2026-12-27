@@ -49,12 +49,18 @@ func TestSheetKeepsRecipe(t *testing.T) {
 		t.Fatalf("웹이 보낸 나머지 값도 그대로 돌려줘야 한다: %s", got[0].Recipe)
 	}
 
-	// 기기에서 가져온 사진이 들어간 네컷은 만든 방법 없이 넣는다.
+	// 예전 앱은 기기에서 가져온 사진이 들어간 네컷을 만든 방법 없이 넣는다.
 	if rec := createWithRecipe(t, a, me, ""); rec.Code != http.StatusCreated || bytes.Contains(rec.Body.Bytes(), []byte("recipe")) {
 		t.Fatalf("만든 방법 없이도 넣어야 한다: %d %s", rec.Code, rec.Body)
 	}
+	// 지금 앱은 칸을 비우고 꾸민 값만 보낸다. 다시 꾸밀 사진은 없지만 세팅은 남는다.
+	rec = createWithRecipe(t, a, me, `{"v":1,"layout":"g4","frameId":"film","cells":[]}`)
+	styleOnly := decode[Sheet](t, rec)
+	if rec.Code != http.StatusCreated || !bytes.Contains(styleOnly.Recipe, []byte(`"film"`)) || len(styleOnly.RecipePhotos) != 0 {
+		t.Fatalf("꾸민 값만 든 만든 방법도 남겨야 한다: %d %s", rec.Code, rec.Body)
+	}
 
-	for _, bad := range []string{`not json`, `{"cells":[]}`, `{"cells":[{"photoId":"../etc","w":1,"h":1}]}`, `{"cells":[{"photoId":"` + photoA + `","w":0,"h":1}]}`} {
+	for _, bad := range []string{`not json`, `{"cells":[{"photoId":"../etc","w":1,"h":1}]}`, `{"cells":[{"photoId":"` + photoA + `","w":0,"h":1}]}`} {
 		if rec := createWithRecipe(t, a, me, bad); rec.Code != http.StatusBadRequest {
 			t.Fatalf("잘못된 만든 방법은 막아야 한다 %q: %d", bad, rec.Code)
 		}
