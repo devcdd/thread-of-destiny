@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as TReactPointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as TReactPointerEvent } from "react";
 import { drawFrame, type IFrame, type IFrameSlot, type IFrameText, type TLayoutId } from "@/features/booth/frames";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import { coverRect, DEFAULT_PLACEMENT, type IPlacement } from "@/features/booth/placement";
@@ -24,6 +24,42 @@ const useFitSize = (aspect: number, max?: { w: number; h: number }) => {
   const area = max ?? box;
   const w = Math.min(area.w, area.h * aspect);
   return { ref, w, h: w / aspect };
+};
+
+interface IBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 프레임 키트가 사용자 글로 표시한 줄을 모두 감싸는 상자(프레임 좌표). 돌리거나 옮긴 묶음 안에 있어도 화면 행렬로 되돌려 잰다 */
+const userTextBoxOf = (svg: SVGSVGElement): IBox | undefined => {
+  const toSvg = svg.getScreenCTM()?.inverse();
+  if (!toSvg) return undefined;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const element of svg.querySelectorAll<SVGGraphicsElement>('[data-text="user"]')) {
+    const box = element.getBBox();
+    const toScreen = element.getScreenCTM();
+    if (!toScreen || box.width === 0) continue;
+    const matrix = toSvg.multiply(toScreen);
+    const corners = [new DOMPoint(box.x, box.y), new DOMPoint(box.x + box.width, box.y), new DOMPoint(box.x, box.y + box.height), new DOMPoint(box.x + box.width, box.y + box.height)];
+    for (const corner of corners) {
+      const p = corner.matrixTransform(matrix);
+      [x0, y0, x1, y1] = [Math.min(x0, p.x), Math.min(y0, p.y), Math.max(x1, p.x), Math.max(y1, p.y)];
+    }
+  }
+  return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
+};
+
+/** 글자 상자 둘레에 여백을 두고 프레임 밖으로 나가지 않게 자른다. 너무 납작하면 위아래를 늘려 글자 주변 꾸밈도 조금 보이게 한다 */
+const zoomBoxOf = (text: IBox, frame: { w: number; h: number }): IBox => {
+  const pad = Math.max(text.h * 0.5, 30);
+  const w = Math.min(frame.w, text.w + pad * 2);
+  const h = Math.min(frame.h, Math.max(text.h + pad * 2, w / 3.2));
+  const x = Math.min(Math.max(0, text.x + text.w / 2 - w / 2), frame.w - w);
+  const y = Math.min(Math.max(0, text.y + text.h / 2 - h / 2), frame.h - h);
+  return { x, y, w, h };
 };
 
 /** 두 번 누른 것으로 보는 간격(ms) */
@@ -59,7 +95,8 @@ const middleOf = (points: Map<number, IPoint>) => {
 /**
  * 프레임 한 장의 미리보기. 프레임 뒤판과 앞판 사이에 사진을 끼워 SVG로 그려서, 끌 때 사진 자리만 바꿔 그린다.
  * onCellTap과 onCellPan을 주면 칸을 눌러 고르고 끌어서 사진을 옮길 수 있다. 끄는 동안 화면이 스크롤되지 않는다.
- * onCellZoom을 주면 두 손가락으로 크기를 바꾸고, onCellReset을 주면 두 번 눌러 처음 자리로 돌린다
+ * onCellZoom을 주면 두 손가락으로 크기를 바꾸고, onCellReset을 주면 두 번 눌러 처음 자리로 돌린다.
+ * zoomsText를 켜면 이름과 멘트, 날짜 줄이 있는 자리만 크게 보여 줘서 글꼴을 비교하기 쉽다. 그 줄이 없으면 한 장을 다 보여 준다
  */
 export const Sheet = ({
   frame,
@@ -72,6 +109,7 @@ export const Sheet = ({
   selected,
   showsHoles = false,
   max,
+  zoomsText = false,
   className,
   onCellTap,
   onCellPan,
@@ -90,6 +128,7 @@ export const Sheet = ({
   showsHoles?: boolean;
   /** 고정 크기 썸네일이면 그 상자 크기를 준다. 없으면 감싼 상자를 재서 채운다 */
   max?: { w: number; h: number };
+  zoomsText?: boolean;
   className?: string;
   onCellTap?: (index: number) => void;
   /** 프레임 좌표로 이만큼 끌었다. 칸이 돌아가 있으면 칸 기준으로 돌려서 준다 */
@@ -105,13 +144,25 @@ export const Sheet = ({
     // text는 매번 새 객체라 내용으로 만든 열쇠만 본다.
     [frame, layout, tone, textKey, uid],
   );
-  const { ref, w, h } = useFitSize(drawn.w / drawn.h, max);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [textBox, setTextBox] = useState<IBox>();
+  const view = zoomsText && textBox ? zoomBoxOf(textBox, drawn) : { x: 0, y: 0, w: drawn.w, h: drawn.h };
+  const { ref, w, h } = useFitSize(view.w / view.h, max);
+  const hasSvg = w > 0;
+  // 글꼴을 다 받으면 글자 폭이 바뀌어서 그때 다시 잰다.
+  useLayoutEffect(() => {
+    if (!zoomsText) return;
+    const measure = () => svgRef.current && setTextBox(userTextBoxOf(svgRef.current));
+    measure();
+    document.fonts.addEventListener("loadingdone", measure);
+    return () => document.fonts.removeEventListener("loadingdone", measure);
+  }, [zoomsText, drawn, hasSvg]);
   const gestureRef = useRef<IGesture | undefined>(undefined);
   const lastTapRef = useRef<{ index: number; at: number } | undefined>(undefined);
   const isInteractive = Boolean(onCellTap || onCellPan);
 
   const toFrame = (dx: number, dy: number, slot: IFrameSlot) => {
-    const unit = drawn.w / w;
+    const unit = view.w / w;
     if (!slot.rot) return [dx * unit, dy * unit] as const;
     const a = (-slot.rot * Math.PI) / 180;
     return [(dx * Math.cos(a) - dy * Math.sin(a)) * unit, (dx * Math.sin(a) + dy * Math.cos(a)) * unit] as const;
@@ -192,7 +243,8 @@ export const Sheet = ({
     <div ref={max ? undefined : ref} className={cx("flex items-center justify-center", !max && "size-full min-h-0 min-w-0", className)}>
       {w > 0 && (
         <svg
-          viewBox={`0 0 ${drawn.w} ${drawn.h}`}
+          ref={svgRef}
+          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           width={w}
           height={h}
           className={cx("block shrink-0", isInteractive && "touch-none select-none")}
@@ -261,8 +313,8 @@ export const Sheet = ({
                 transform={slot.rot ? `rotate(${slot.rot} ${slot.x + slot.w / 2} ${slot.y + slot.h / 2})` : undefined}
                 fill="transparent"
                 stroke={selected === i ? "#c4463c" : "none"}
-                strokeWidth={(drawn.w / Math.max(1, w)) * 3}
-                strokeDasharray={selected === i ? `${(drawn.w / Math.max(1, w)) * 7} ${(drawn.w / Math.max(1, w)) * 5}` : undefined}
+                strokeWidth={(view.w / Math.max(1, w)) * 3}
+                strokeDasharray={selected === i ? `${(view.w / Math.max(1, w)) * 7} ${(view.w / Math.max(1, w)) * 5}` : undefined}
                 role="button"
                 tabIndex={0}
                 aria-label={`${i + 1}번 칸${cells[i] ? "" : ", 비어 있음"}`}

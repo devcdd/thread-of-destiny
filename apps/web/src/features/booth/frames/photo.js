@@ -31,7 +31,7 @@ const film = {
     const fy = c.strip ? foot.y + 108 : foot.y + 148;
     return {
       photo: t.gray ? "gray" : "",
-      back: back + B(c.strip ? 76 : 0, foot.y + (c.strip ? 20 : 66), c.strip ? W - 152 : W, H, c.strip ? t.base2 : t.base) + T(W / 2, fy, c.say(text.a + " & " + text.b), { size: c.strip ? 54 : 66, font: "Do Hyeon", fill: t.ink, max: W - 240, ls: 1 }) + T(W / 2, fy + 42, c.sub, { size: c.strip ? 27 : 30, font: "Share Tech Mono", fill: t.mark, ls: 3 }),
+      back: back + B(c.strip ? 76 : 0, foot.y + (c.strip ? 20 : 66), c.strip ? W - 152 : W, H, c.strip ? t.base2 : t.base) + T(W / 2, fy, c.say(text.a + " & " + text.b), { size: c.strip ? 54 : 66, font: c.font("Do Hyeon"), fill: t.ink, max: W - 240, ls: 1 }) + T(W / 2, fy + 42, c.sub, { size: c.strip ? 27 : 30, font: c.font("Share Tech Mono"), fill: t.mark, ls: 3 }),
     };
   },
 };
@@ -67,7 +67,7 @@ const polaroid = {
     return {
       defs: tile(c.id("ln"), 10, 10, L("M0 2H10M0 7H10", "#fff", 1.6, 'opacity=".7"') + L("M2 0V10M7 0V10", "#cfcbc2", 1, 'opacity=".5"')) + tile(c.id("ab"), 8, 8, L("M0 8L8 0", "#fff", 0.7, 'opacity=".07"')) + lin(c.id("pp"), [[0, "#ffffff"], [1, "#f3f0ea"]]),
       back: B(0, 0, W, H, t.bg) + speck + cells.map(q => lift(q, 20, 84)).join("") + cells.map((q, i) => turn(q, P(box(grow(q, 20, 84), 4), c.ref("pp")) + B(q.x - 3, q.y - 3, q.w + 6, q.h + 6, "#d9d5cd") + T(q.x + q.w / 2, q.y + q.h + 60, i === 0 ? text.date : NOTES[i], { size: small ? 46 : 54, font: "Nanum Pen Script", fill: "#33312e", rot: i % 2 ? -1.5 : 1, max: q.w - 20 }))).join("")
-        + T(W / 2, fy, c.say(josa(text.a, "이랑", "랑") + " " + text.b), { size: c.strip ? 84 : c.L.rows === 2 ? 128 : 104, font: "Nanum Pen Script", fill: t.ink, max: W - 160 }),
+        + T(W / 2, fy, c.say(josa(text.a, "이랑", "랑") + " " + text.b), { size: c.strip ? 84 : c.L.rows === 2 ? 128 : 104, font: c.font("Nanum Pen Script"), fill: t.ink, max: W - 160 }),
       front: cells.map((q, i) => turn(q, t.kind === "album" ? corner(q, 20, 84) : fix(q, i))).join("") + at(W / 2 + (c.strip ? 196 : 300), fy - 30, c.strip ? 0.8 : 1.1, 12, L("M0 26C-40 0 -28 -34 0 -14C28 -36 42 0 0 26", t.kind === "album" ? "#ff9d8f" : "#d63a30", 7)),
     };
   },
@@ -94,7 +94,7 @@ const line = {
     return {
       defs: rad(c.id("gl"), [[0, t.bulb, t.glow], [1, t.bulb, 0]]) + rad(c.id("bg"), [[0, t.bg2], [1, t.bg]], 'cx=".5" cy=".4" r=".8"'),
       back: B(0, 0, W, H, c.ref("bg")) + rows.map((_, r) => L(cord(y0(r)), "#000", 6, 'opacity=".2" transform="translate(4 10)"') + L(cord(y0(r)), t.cord, 5)).join("") + cells.map(q => lift(q, 16, 16, 0.28)).join("") + cells.map(q => turn(q, P(box(grow(q, 16), 3), "#fffefb"))).join("")
-        + T(W / 2, foot.y + 118, c.say(text.a + " ♥ " + text.b), { size: c.strip ? 66 : 84, font: "Gaegu", weight: 700, fill: t.ink, max: W - 160 }) + T(W / 2, foot.y + 160, c.sub, { size: 34, font: "Gaegu", weight: 700, fill: t.ink }),
+        + T(W / 2, foot.y + 118, c.say(text.a + " ♥ " + text.b), { size: c.strip ? 66 : 84, font: c.font("Gaegu"), weight: 700, fill: t.ink, max: W - 160 }) + T(W / 2, foot.y + 160, c.sub, { size: 34, font: c.font("Gaegu"), weight: 700, fill: t.ink }),
       front: rows.map((row, r) => { const xs = c.strip ? [0.03, 0.5, 0.97] : times(lay.cols + 1, i => (i === 0 ? 0.03 : i === lay.cols ? 0.97 : i / lay.cols)); return xs.map((k, i) => bulb(k * W, sag(k * W, y0(r)), i)).join("") + row.map(q => { const a = q.x + q.w * (c.strip ? 0.24 : 0.5), b = q.x + q.w * 0.76; return peg(a, sag(a, y0(r)) + 12, q.rot) + (c.strip ? peg(b, sag(b, y0(r)) + 12, q.rot) : ""); }).join(""); }).join(""),
     };
   },
@@ -123,7 +123,7 @@ const camcorder = {
     return {
       defs: tile(c.id("s"), 8, 6, B(0, 0, 8, 2, "#000", 'opacity=".13"')) + tile(c.id("b"), 8, 8, B(0, 0, 8, 4, t.bg2)),
       back: B(0, 0, W, H, t.bg) + B(0, 0, W, H, c.ref("b"), 'opacity=".6"') + noise(12, 20) + noise(H - 42, 26) + T(56, 88, "▶ PLAY", { size: 40, font: F, fill: t.ink, anchor: "start" }) + T(W - 56, 88, "SP", { size: 40, font: F, fill: t.ink, anchor: "end" }) + cells.map(q => P(box(grow(q, 6), 14), "#000")).join("")
-        + T(W / 2, foot.y + 98, c.say(text.a + " + " + text.b), { size: c.strip ? 48 : 60, font: F, fill: t.ink, max: W - 120 }) + T(W / 2, foot.y + 146, "0:00:0" + cells.length + "  STEREO", { size: 26, font: F, fill: t.ink }),
+        + T(W / 2, foot.y + 98, c.say(text.a + " + " + text.b), { size: c.strip ? 48 : 60, font: c.font(F), fill: t.ink, max: W - 120 }) + T(W / 2, foot.y + 146, "0:00:0" + cells.length + "  STEREO", { size: 26, font: F, fill: t.ink }),
       front: cells.map(q => P(box(q, 10), c.ref("s")) + B(q.x, q.y + q.h * (0.62 + (q.i % 3) * 0.1), q.w, 3, "#fff", 'opacity=".28"') + B(q.x, q.y + q.h * (0.62 + (q.i % 3) * 0.1) + 5, q.w, 7, "#fff", 'opacity=".1"') + hud(q)).join(""),
     };
   },
@@ -148,7 +148,7 @@ const curtain = {
       defs: lin(c.id("v"), [[0, t.b], [0.35, t.a], [0.7, t.hi], [1, t.a]]) + lin(c.id("d"), [[0, t.b], [0.3, t.a], [0.6, t.b], [0.85, t.a], [1, t.b]], 'x1="0" y1="0" x2="1" y2="0"') + tile(c.id("w"), f, 10, B(0, 0, f, 10, c.ref("fold"))) + lin(c.id("fold"), [[0, t.b], [0.45, t.a], [0.6, t.hi, 0.9], [0.75, t.a], [1, t.b]], 'x1="0" y1="0" x2="1" y2="0"') + rad(c.id("bg"), [[0, "#ffe9a0", 0.95], [1, "#ffd25a", 0]]),
       back: B(0, 0, W, H, t.a) + B(0, 0, W, H, c.ref("w")) + B(0, 0, W, H, "#000", 'opacity=".2"') + cells.map(q => P(box(grow({ ...q, x: q.x + 4, y: q.y + 9 }, 13), 12), "#000", 'opacity=".35"') + P(box(grow(q, 13), 12), t.gold2) + P(box(grow(q, 10), 10), t.gold) + P(box(grow(q, 4), 7), t.sign)).join(""),
       front: drape(false) + drape(true) + val + B(0, 0, W, 12, t.gold2) + P(rr(px + 5, py + 10, pw, ph, 20), "#000", 'opacity=".35"') + P(rr(px, py, pw, ph, 20), t.gold2) + P(rr(px + 5, py + 5, pw - 10, ph - 10, 16), t.ink) + P(rr(px + 30, py + 30, pw - 60, ph - 60, 8), t.sign) + bulbs
-        + T(W / 2, py + 78, "PHOTO BOOTH", { size: c.strip ? 36 : 54, font: "Limelight", fill: t.ink, max: pw - 90 }) + T(W / 2, py + 120, [c.say(text.a + " ♥ " + text.b), c.sub].filter(Boolean).join("  "), { size: c.strip ? 26 : 34, font: "Do Hyeon", fill: t.ink, max: pw - 90 }),
+        + T(W / 2, py + 78, "PHOTO BOOTH", { size: c.strip ? 36 : 54, font: "Limelight", fill: t.ink, max: pw - 90 }) + T(W / 2, py + 120, [c.say(text.a + " ♥ " + text.b), c.sub].filter(Boolean).join("  "), { size: c.strip ? 26 : 34, font: c.font("Do Hyeon"), fill: t.ink, max: pw - 90 }),
     };
   },
 };

@@ -4,6 +4,7 @@ import { FRAMES, LAYOUTS, type TLayoutId } from "@/features/booth/frames";
 import { DEFAULT_FILTER, LOOKS, type IFilterChoice } from "@/features/booth/looks";
 import { fromServerPhoto, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, type IPlacement } from "@/features/booth/placement";
+import { fontChoiceOf } from "@/features/booth/typefaces";
 
 /** 다시 꾸미기에 쓰는 만든 방법. 서버는 cells의 photoId와 크기만 읽고 나머지는 그대로 돌려준다 */
 export interface IBoothRecipe {
@@ -59,6 +60,7 @@ const captionOf = (raw: Partial<ICaption> | undefined): ICaption => ({
   phrase: CAPTION_PHRASES.includes(raw?.phrase ?? "") ? raw!.phrase! : DEFAULT_CAPTION.phrase,
   custom: typeof raw?.custom === "string" ? raw.custom.slice(0, CUSTOM_CAPTION_MAX) : "",
   date: typeof raw?.date === "boolean" ? raw.date : DEFAULT_CAPTION.date,
+  font: fontChoiceOf(raw?.font),
 });
 
 const filterOf = (raw: Partial<IFilterChoice> | undefined): IFilterChoice =>

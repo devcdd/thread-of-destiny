@@ -18,4 +18,4 @@ export const GROUPS = [
   { id: "app", name: "운명의 실", note: "앱의 실과 찾아가기 수단으로 꾸민 프레임" },
 ];
 export const FRAMES = [...plain, ...photo, ...print, ...screen, ...scene, ...pattern, ...app];
-export { LAYOUTS, drawFrame } from "./kit.js";
+export { LAYOUTS, drawFrame, matchWeight } from "./kit.js";

@@ -10,6 +10,18 @@ export interface ILayout {
   rows: number;
 }
 
+/** 이름과 멘트에 쓸 글꼴 하나. weights는 받을 수 있는 굵기라서, 프레임이 부른 굵기 가운데 가장 맞는 것으로 그린다 */
+export interface IFrameFace {
+  family: string;
+  weights?: number[];
+}
+
+/** 사용자가 고른 글꼴. en이 있으면 영문과 숫자는 en으로, 한글은 ko로 그린다. ko가 없으면 한글은 프레임 글꼴을 쓴다 */
+export interface IFrameFont {
+  ko?: IFrameFace;
+  en?: IFrameFace;
+}
+
 /** 프레임에 찍히는 글. line이 null이면 프레임마다 정한 기본 글(대개 두 사람 이름), 빈 문자열이면 그 줄을 뺀다. sub가 빈 문자열이면 날짜 줄을 뺀다 */
 export interface IFrameText {
   a: string;
@@ -17,6 +29,7 @@ export interface IFrameText {
   date: string;
   line: string | null;
   sub: string;
+  font?: IFrameFont;
 }
 
 export interface IFrameTone {
@@ -58,4 +71,6 @@ export const LAYOUTS: Record<TLayoutId, ILayout>;
 export const GROUPS: { id: string; name: string; note: string }[];
 export const FRAMES: IFrame[];
 /** uid는 한 화면에 여러 장을 그릴 때 defs의 id가 겹치지 않게 붙이는 접두사다 */
+/** 가진 굵기 가운데 CSS가 고르는 순서대로 want에 가장 맞는 것. 가진 것이 없으면 want를 돌려준다 */
+export function matchWeight(weights: number[], want: number): number;
 export function drawFrame(frame: IFrame, layoutId: TLayoutId, opts: { tone?: number; text: IFrameText; uid?: string }): IDrawnFrame;

@@ -1,4 +1,4 @@
-import type { ICaption } from "@/features/booth/caption";
+import { DEFAULT_CAPTION, type ICaption } from "@/features/booth/caption";
 import type { TLayoutId } from "@/features/booth/frames";
 import type { IFilterChoice } from "@/features/booth/looks";
 import type { IBoothPhoto } from "@/features/booth/photos";
@@ -107,7 +107,8 @@ export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, m
       filter: stored.filter,
       frameId: stored.frameId,
       tone: stored.tone,
-      caption: stored.caption,
+      // 글꼴을 고르기 전에 남긴 것도 이어 만들 수 있게 빠진 값은 기본값으로 채운다.
+      caption: { ...DEFAULT_CAPTION, ...stored.caption },
     },
   };
 };

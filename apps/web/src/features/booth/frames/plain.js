@@ -18,7 +18,7 @@ const solid = {
   grid: { top: 48, side: 46, bottom: 230, gx: 24, gy: 24, r: 6 },
   draw(c) {
     const { W, H, t, foot, text } = c, s = c.strip;
-    return { back: B(0, 0, W, H, t.bg), front: T(W / 2, foot.y + 122, c.say(text.a + " ♥ " + text.b), { size: s ? 56 : 76, font: "Do Hyeon", fill: t.ink, max: W - 120 }) + T(W / 2, foot.y + 170, c.sub, { size: s ? 28 : 34, font: "Do Hyeon", fill: t.ink, ls: 2 }) };
+    return { back: B(0, 0, W, H, t.bg), front: T(W / 2, foot.y + 122, c.say(text.a + " ♥ " + text.b), { size: s ? 56 : 76, font: c.font("Do Hyeon"), fill: t.ink, max: W - 120 }) + T(W / 2, foot.y + 170, c.sub, { size: s ? 28 : 34, font: c.font("Do Hyeon"), fill: t.ink, ls: 2 }) };
   },
 };
 

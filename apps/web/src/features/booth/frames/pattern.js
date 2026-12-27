@@ -29,7 +29,7 @@ const gingham = {
       back: B(0, 0, W, H, c.ref("g")) + cells.map(lace).join(""),
       front: spots.map((q, i) => { const right = c.strip ? i % 2 === 0 : q.col === c.L.cols - 1 || i % 2 === 0, x = right ? q.x + q.w - 12 : q.x + 12; return use(c.id("f"), x, q.y + q.h - 52, 0.92, right ? 8 : -8) + bow(x, q.y + q.h - 90, 0.62, right ? 8 : -8); }).join("")
         + (c.blank ? "" : G(P(scallop({ x: W / 2 - lw / 2 + 4, y: ly - 58, w: lw, h: 132 }, 33), "#000", 'opacity=".14"') + P(scallop({ x: W / 2 - lw / 2, y: ly - 66, w: lw, h: 132 }, 33), "#fff") + '<path d="' + rr(W / 2 - lw / 2 + 12, ly - 54, lw - 24, 108, 14) + '" fill="none" stroke="' + t.line + '" stroke-width="3" stroke-dasharray="8 8" opacity=".7"/>') + bow(W / 2 - lw / 2, ly - 48, 0.72, -14) + bow(W / 2 + lw / 2, ly - 48, 0.72, 14))
-        + T(W / 2, ly + 6, c.names, { size: 58, font: "Yeon Sung", fill: t.ink, max: lw - 80 }) + T(W / 2, ly + 42, c.sub, { size: 28, font: "Yeon Sung", fill: t.ink }),
+        + T(W / 2, ly + 6, c.names, { size: 58, font: c.font("Yeon Sung"), fill: t.ink, max: lw - 80 }) + T(W / 2, ly + 42, c.sub, { size: 28, font: c.font("Yeon Sung"), fill: t.ink }),
     };
   },
 };
@@ -66,7 +66,7 @@ const jogakbo = {
       back: bits.map(patch).join("") + L(lines, t.dark, 13, 'opacity=".16"') + L(lines, t.seam, 9) + '<path d="' + lines + '" fill="none" stroke="' + t.dark + '" stroke-width="1.6" stroke-dasharray="7 6" opacity=".5"/>' + B(0, 0, W, H, c.ref("w"))
         + c.cells.map(q => P(box(grow({ ...q, x: q.x + 3, y: q.y + 6 }, 15)), "#000", 'opacity=".18"') + P(box(grow(q, 15)), t.seam) + '<path d="' + box(grow(q, 8)) + '" fill="none" stroke="' + t.dark + '" stroke-width="2" stroke-dasharray="9 7" opacity=".7"/>').join("")
         + (c.blank ? "" : P(rr(W / 2 - 190, foot.y + 62, 380, 136), "#000", 'opacity=".16" transform="translate(3 6)"') + P(rr(W / 2 - 190, foot.y + 62, 380, 136), t.seam) + '<path d="' + rr(W / 2 - 180, foot.y + 72, 360, 116) + '" fill="none" stroke="' + t.dark + '" stroke-width="2" stroke-dasharray="9 7" opacity=".7"/>')
-        + T(W / 2, foot.y + 136, c.say(text.a + " · " + text.b), { size: 56, font: "Song Myung", fill: t.ink, max: 320 }) + T(W / 2, foot.y + 174, c.sub, { size: 26, font: "Song Myung", fill: t.ink, ls: 2 }),
+        + T(W / 2, foot.y + 136, c.say(text.a + " · " + text.b), { size: 56, font: c.font("Song Myung"), fill: t.ink, max: 320 }) + T(W / 2, foot.y + 174, c.sub, { size: 26, font: c.font("Song Myung"), fill: t.ink, ls: 2 }),
       front: G(nor(cord + 3, 306), 'opacity=".18"') + nor(cord, 300),
     };
   },
@@ -104,7 +104,7 @@ const najeon = {
         + vine(60, 100, 60, foot.y + 20, 11, 1) + vine(W - 60, 100, W - 60, foot.y + 20, 11, 3) + vine(90, 66, W - 90, 66, 9, 2) + cells.map(inlay).join(""),
       front: peony(px, fy, 1.16) + peony(W - px, fy, 1.16, 20) + leaf(px + 66, fy + 48, 1.1, 24, 1) + leaf(px + 74, fy - 34, 0.9, -30, 2) + leaf(W - px - 66, fy + 48, 1.1, 156, 0) + leaf(W - px - 74, fy - 34, 0.9, 210, 3) + leaf(px - 12, fy - 70, 1, -70, 3) + leaf(W - px + 12, fy - 70, 1, -110, 1)
         + butterfly(z.x + z.w - 34, z.y + 6, 0.82, 24) + (c.strip ? "" : butterfly(a.x + 20, a.y + a.h - 4, 0.72, -28))
-        + T(W / 2, fy + 14, c.say(text.a + " · " + text.b), { size: c.strip ? 50 : 76, font: "Song Myung", fill: pearl(1), max: W - px * 2 - 160 }) + T(W / 2, fy + 60, c.sub, { size: c.strip ? 25 : 34, font: "Song Myung", fill: pearl(3), ls: 2 }),
+        + T(W / 2, fy + 14, c.say(text.a + " · " + text.b), { size: c.strip ? 50 : 76, font: c.font("Song Myung"), fill: pearl(1), max: W - px * 2 - 160 }) + T(W / 2, fy + 60, c.sub, { size: c.strip ? 25 : 34, font: c.font("Song Myung"), fill: pearl(3), ls: 2 }),
     };
   },
 };
@@ -131,7 +131,7 @@ const azulejo = {
       defs: '<g id="' + c.id("q") + '">' + quarter + "</g>" + lin(c.id("gz"), [[0, "#fff", 0.55], [0.35, "#fff", 0], [1, "#000", 0.06]], 'x1="0" y1="0" x2="1" y2="1"') + tile(c.id("t"), s, s, B(0, 0, s, s, t.bg) + times(4, i => '<use href="#' + c.id("q") + '" transform="rotate(' + i * 90 + ' 50 50)"/>').join("") + C(50, 50, 9, t.c) + C(50, 50, 4, t.bg) + B(0, 0, s, s, c.ref("gz")) + '<path d="M0 0H100V100H0z" fill="none" stroke="' + t.grout + '" stroke-width="4"/>'),
       back: B(0, 0, W, H, c.ref("t")) + cells.map(q => P(box(grow({ ...q, x: q.x + 2, y: q.y + 6 }, 26)), "#000", 'opacity=".16"') + rope(q)).join("")
         + (c.blank ? "" : P(rr(px + 3, py + 7, pw, 140), "#000", 'opacity=".16"') + B(px, py, pw, 140, t.bg) + '<path d="' + rr(px + 9, py + 9, pw - 18, 122) + '" fill="none" stroke="' + t.a + '" stroke-width="6"/><path d="' + rr(px + 19, py + 19, pw - 38, 102) + '" fill="none" stroke="' + t.b + '" stroke-width="2.4"/>' + [[px + 19, py + 19, 0], [px + pw - 19, py + 19, 90], [px + pw - 19, py + 121, 180], [px + 19, py + 121, 270]].map(([x, y, r]) => at(x, y, 1, r, P("M0 0h26A26 26 0 0 1 0 26z", t.a) + P("M0 0h12A12 12 0 0 1 0 12z", t.c))).join("") + L("M" + (px + pw / 2) + " " + (py + 8) + "v124", t.grout, 2) + B(px, py, pw, 140, c.ref("gz")))
-        + T(W / 2, py + 76, c.say(text.a + " & " + text.b), { size: 54, font: "Gowun Batang", weight: 700, fill: t.a, max: pw - 120 }) + T(W / 2, py + 109, c.sub, { size: 24, font: "Gowun Batang", weight: 700, fill: t.a, ls: 2 }),
+        + T(W / 2, py + 76, c.say(text.a + " & " + text.b), { size: 54, font: c.font("Gowun Batang"), weight: 700, fill: t.a, max: pw - 120 }) + T(W / 2, py + 109, c.sub, { size: 24, font: c.font("Gowun Batang"), weight: 700, fill: t.a, ls: 2 }),
       front: branch(a.x + 14, a.y + 24, 0.86, -8) + branch(z.x + z.w - 16, z.y + z.h - 26, 0.9, 172),
     };
   },
@@ -164,12 +164,12 @@ const warp = {
     const cloud = col => (f, m) => P("M-46 24a24 24 0 0 1 2 -47a32 32 0 0 1 58 -10a27 27 0 0 1 32 57z", f ?? col, m) + (f ? "" : at(0, 2, 0.8, 0, eye));
     const kinds = [flower(t.s[0]), hrt(t.s[2]), str(t.s[0]), cloud(t.s[1]), flower(t.s[3]), hrt(t.s[1])];
     const y = foot.y + 144, span = c.strip ? 240 : 380;
-    const word = { size: c.strip ? 88 : 118, font: "Bagel Fat One", max: W - 110 };
+    const word = { size: c.strip ? 88 : 118, font: c.font("Bagel Fat One"), max: W - 110 };
     return {
       back: B(0, 0, W, H, t.b) + P(d, t.a) + cells.map(q => P(box(grow({ ...q, x: q.x + 4, y: q.y + 9 }, 16), 54), "#000", 'opacity=".16"') + P(box(grow(q, 18), 57), t.line) + P(box(grow(q, 13), 52), "#fff")).join(""),
       front: cells.map((q, i) => { const right = c.strip ? i % 2 === 0 : (q.row + q.col) % 2 === 0; return st(kinds[i % 6], right ? q.x + q.w - 14 : q.x + 14, right ? q.y + 26 : q.y + q.h - 22, 0.92, right ? 12 : -14); }).join("")
         + T(W / 2, y, c.names, { ...word, fill: t.line, more: 'stroke="' + t.line + '" stroke-width="34" stroke-linejoin="round" paint-order="stroke"' }) + T(W / 2, y, c.names, { ...word, fill: t.line, more: 'stroke="#fff" stroke-width="20" stroke-linejoin="round" paint-order="stroke"' })
-        + (c.sub ? P(rr(W / 2 - 112, y + 36, 224, 46, 23), t.line) + T(W / 2, y + 69, c.sub, { size: 28, font: "Bagel Fat One", fill: "#fff", ls: 1 }) : ""),
+        + (c.sub ? P(rr(W / 2 - 112, y + 36, 224, 46, 23), t.line) + T(W / 2, y + 69, c.sub, { size: 28, font: c.font("Bagel Fat One"), fill: "#fff", ls: 1 }) : ""),
     };
   },
 };

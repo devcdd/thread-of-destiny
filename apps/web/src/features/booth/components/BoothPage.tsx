@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate, setLeaveGuard } from "@/app/router";
 import { daysCaptionOf, DEFAULT_CAPTION, frameTextOf, type ICaption } from "@/features/booth/caption";
 import { moveItem } from "@/features/booth/clothesline";
-import { loadPreviewFonts } from "@/features/booth/fonts";
+import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
 import { drawFrame, FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import { filterEngine } from "@/features/booth/glFilter";
 import { createSheetKeeper } from "@/features/booth/keeper";
@@ -107,6 +107,10 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
   const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, { ...LEAVE_TEXT, onDiscard: () => void clearBoothDraft(me.user.id) });
 
   useEffect(loadPreviewFonts, []);
+  // 고른 글꼴로 이어 만들거나 다시 꾸미면 글꼴 단계 전에도 그 글꼴로 그려야 한다.
+  useEffect(() => {
+    if (caption.font.ko || caption.font.en) loadTypefaces();
+  }, [caption.font.ko, caption.font.en]);
   // 가져온 사진은 기기 메모리에 들고 있는 주소라 화면을 떠날 때 놓아준다.
   const localUrlsRef = useRef(new Set((start?.localPhotos ?? []).map(photo => photo.src)));
   useEffect(() => {
@@ -286,7 +290,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
   const selectedSlot = slots.list[selected];
   const upscale = selectedPhoto && selectedSlot ? upscaleOf(selectedSlot, selectedPhoto, places[selected] ?? DEFAULT_PLACEMENT, slots.exportScale) : 1;
 
-  const mainSheet = (isEditable: boolean) => (
+  const mainSheet = (isEditable: boolean, zoomsText = false) => (
     <Sheet
       frame={frame}
       layout={layout}
@@ -296,6 +300,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
       places={places}
       srcOf={srcOf}
       showsHoles
+      zoomsText={zoomsText}
       selected={isEditable ? selected : undefined}
       onCellTap={isEditable ? tapCell : undefined}
       onCellPan={isEditable ? panCell : undefined}
@@ -466,7 +471,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
       )}
       {step === "frame" && (
         <FrameStep
-          sheet={mainSheet(false)}
+          sheet={zoomsText => mainSheet(false, zoomsText)}
           frame={frame}
           tone={safeTone}
           layout={layout}

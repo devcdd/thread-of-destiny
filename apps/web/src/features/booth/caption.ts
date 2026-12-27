@@ -1,14 +1,16 @@
 import type { IFrameText } from "@/features/booth/frames";
+import { DEFAULT_FONT_CHOICE, frameFontOf, type IFontChoice } from "@/features/booth/typefaces";
 import { daysTogether } from "@/shared/lib/dates";
 
 export type TCaptionKind = "frame" | "days" | "phrase" | "custom" | "none";
 
-/** 하단 멘트. frame은 프레임마다 정한 기본 글(대개 두 사람 이름)이고 none은 멘트 줄을 뺀다. date를 끄면 날짜 줄도 뺀다 */
+/** 하단 멘트. frame은 프레임마다 정한 기본 글(대개 두 사람 이름)이고 none은 멘트 줄을 뺀다. date를 끄면 날짜 줄도 뺀다. font는 이름과 멘트, 날짜 줄에 쓸 글꼴이다 */
 export interface ICaption {
   kind: TCaptionKind;
   phrase: string;
   custom: string;
   date: boolean;
+  font: IFontChoice;
 }
 
 export const CAPTION_PHRASES = ["오늘도 사랑해", "우리의 하루", "보고 싶었어", "또 만나자", "언제나 네 편", "오늘을 기억해"];
@@ -16,7 +18,7 @@ export const CAPTION_PHRASES = ["오늘도 사랑해", "우리의 하루", "보�
 /** 직접 쓰는 멘트의 길이. 더 길면 프레임이 글자를 너무 줄여서 읽기 어렵다 */
 export const CUSTOM_CAPTION_MAX = 20;
 
-export const DEFAULT_CAPTION: ICaption = { kind: "frame", phrase: CAPTION_PHRASES[0]!, custom: "", date: true };
+export const DEFAULT_CAPTION: ICaption = { kind: "frame", phrase: CAPTION_PHRASES[0]!, custom: "", date: true, font: DEFAULT_FONT_CHOICE };
 
 export const sheetDateOf = (day: string) => day.replaceAll("-", ".");
 
@@ -45,5 +47,6 @@ export const frameTextOf = (
   daysText: string | undefined,
 ): IFrameText => {
   const date = sheetDateOf(today);
-  return { a: names.mine, b: names.partner, date, line: captionLineOf(caption, daysText), sub: caption.date ? date : "" };
+  const font = frameFontOf(caption.font);
+  return { a: names.mine, b: names.partner, date, line: captionLineOf(caption, daysText), sub: caption.date ? date : "", ...(font ? { font } : {}) };
 };

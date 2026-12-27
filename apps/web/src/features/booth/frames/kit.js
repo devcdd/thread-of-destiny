@@ -43,12 +43,44 @@ export const tile = (id, w, h, inner, more = "") => '<pattern id="' + id + '" wi
 export const lin = (id, stops, more = 'x1="0" y1="0" x2="0" y2="1"') => '<linearGradient id="' + id + '" ' + more + ">" + stops.map(([o, c, a]) => '<stop offset="' + o + '" stop-color="' + c + '"' + (a === undefined ? "" : ' stop-opacity="' + a + '"') + "/>").join("") + "</linearGradient>";
 export const rad = (id, stops, more = "") => '<radialGradient id="' + id + '" ' + more + ">" + stops.map(([o, c, a]) => '<stop offset="' + o + '" stop-color="' + c + '"' + (a === undefined ? "" : ' stop-opacity="' + a + '"') + "/>").join("") + "</radialGradient>";
 
-/** 글자 한 줄. max를 주면 넘칠 때 글자를 줄인다 */
+/** 가진 굵기 가운데 CSS가 고르는 순서대로 하나를 고른다. 저장본에 넣는 굵기를 화면이 그린 굵기와 맞추려고 쓴다 */
+export const matchWeight = (weights, want) => {
+  if (!weights.length || weights.includes(want)) return want;
+  const up = weights.filter(w => w > want).sort((a, b) => a - b), down = weights.filter(w => w < want).sort((a, b) => b - a);
+  if (want >= 400 && want <= 500) return up.find(w => w <= 500) ?? down[0] ?? up[0];
+  return want < 400 ? down[0] ?? up[0] : up[0] ?? down[0];
+};
+
+const LATIN = /[\x20-\x7e]/;
+
+/** 같은 크기에서 보이는 글자 크기. 고운바탕을 1로 둔다. 글꼴을 바꾸면 프레임 글꼴과의 비율만큼 크기를 바꿔서, 작게 그려지는 손글씨를 골라도 줄 크기가 비슷하다 */
+const FACE_SCALE = {
+  "Nanum Pen Script": 1.4, Gaegu: 1.2, "Hi Melody": 1.2, "Pinyon Script": 1.3, "Great Vibes": 1.3, Caveat: 1.15, "Instrument Serif": 1.1, "Cormorant Garamond": 1.12, Italiana: 1.05,
+  "Gasoek One": 0.9, Shrikhand: 0.9, "Bagel Fat One": 0.92, "Black Han Sans": 0.95, "Do Hyeon": 1.05, "Pretendard Variable": 0.94, Gabarito: 0.95,
+};
+/** 영문 한 글자의 폭(글자 크기 대비). 고른 글꼴로 줄 길이를 어림할 때만 쓴다 */
+const FACE_LATIN = {
+  "Courier Prime": 0.6, Shrikhand: 0.62, "Playfair Display": 0.55, "DM Serif Display": 0.55, "Bodoni Moda": 0.56, "Cormorant Garamond": 0.48, "Instrument Serif": 0.46, Italiana: 0.52,
+  "Great Vibes": 0.42, "Pinyon Script": 0.5, Caveat: 0.46, Gabarito: 0.58, "Pretendard Variable": 0.58, "Gasoek One": 0.62, Galmuri11: 0.6,
+};
+const scaleOf = family => FACE_SCALE[family] ?? 1;
+
+/**
+ * 글자 한 줄. max를 주면 넘칠 때 글자를 줄인다.
+ * font에 c.font()가 준 것을 넘기면 사용자 글로 표시해 두고, 고른 글꼴이 있으면 영문과 숫자는 en, 한글은 ko로 그리며 없는 굵기를 흉내 내 두껍게 칠하지 않는다
+ */
 export const T = (x, y, s, { size = 40, font = "Gowun Batang", fill = "#222", anchor = "middle", weight = 400, ls = 0, rot = 0, max = 0, more = "" } = {}) => {
   if (s === "" || s === undefined || s === null) return "";
-  const wide = [...String(s)].reduce((sum, ch) => sum + (/[\x20-\x7e]/.test(ch) ? 0.56 : 0.98), 0) * size + ls * String(s).length;
-  const fit = max && wide > max ? (size * max) / wide : size;
-  return '<text x="' + n(x) + '" y="' + n(y) + '" font-family="\'' + font + '\', sans-serif" font-size="' + n(fit) + '" font-weight="' + weight + '" fill="' + fill + '" text-anchor="' + anchor + '"' + (ls ? ' letter-spacing="' + ls + '"' : "") + (rot ? ' transform="rotate(' + rot + " " + n(x) + " " + n(y) + ')"' : "") + " " + more + ">" + esc(s) + "</text>";
+  const chars = [...String(s)], picked = typeof font === "object" ? font : null, custom = picked?.custom;
+  const latin = chars.filter(ch => LATIN.test(ch)).length;
+  // 글꼴마다 같은 크기에서 보이는 글자 크기가 달라서, 그 줄의 글자를 대부분 그리는 글꼴의 보정을 따른다.
+  const lead = custom && (picked.en && latin * 2 >= chars.length ? picked.en : picked.ko);
+  const em = custom ? (size * scaleOf(lead.family)) / scaleOf(picked.base) : size, latinWide = custom ? FACE_LATIN[(picked.en ?? picked.ko).family] ?? 0.56 : 0.56;
+  const wide = chars.reduce((sum, ch) => sum + (LATIN.test(ch) ? latinWide : 0.98), 0) * em + ls * chars.length;
+  const fit = max && wide > max ? (em * max) / wide : em;
+  const families = custom ? [picked.en?.family, picked.ko.family].filter(Boolean) : [picked ? picked.base : font];
+  const w = custom && picked.ko.weights ? matchWeight(picked.ko.weights, weight) : weight;
+  return '<text x="' + n(x) + '" y="' + n(y) + '" font-family="' + families.map(f => "'" + f + "'").join(", ") + ', sans-serif" font-size="' + n(fit) + '" font-weight="' + w + '"' + (custom ? ' style="font-synthesis:none"' : "") + (picked ? ' data-text="user"' : "") + ' fill="' + fill + '" text-anchor="' + anchor + '"' + (ls ? ' letter-spacing="' + ls + '"' : "") + (rot ? ' transform="rotate(' + rot + " " + n(x) + " " + n(y) + ')"' : "") + " " + more + ">" + esc(s) + "</text>";
 };
 
 export const rr = (x, y, w, h, r = 0) => {
@@ -154,6 +186,8 @@ export const contextOf = (frame, layoutId, { tone = 0, text, uid = "f" }) => {
   c.sub = text.sub ?? text.date;
   c.blank = text.line === "" && !c.sub;
   c.names = c.say(text.a + " ♥ " + text.b);
+  // 이름과 멘트, 날짜 줄에 쓸 글꼴. 사용자가 고른 것이 없으면 프레임이 정한 글꼴을 그대로 쓴다.
+  c.font = base => ({ base, ko: text.font?.ko ?? { family: base }, en: text.font?.en, custom: Boolean(text.font?.ko || text.font?.en) });
   return c;
 };
 
