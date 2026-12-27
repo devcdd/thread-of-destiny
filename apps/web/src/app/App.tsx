@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptInvite } from "@/features/onboarding/api";
 import { deleteAccount } from "@/features/account/api";
 import { devSignIn, signOut } from "@/features/auth/api";
@@ -85,6 +85,9 @@ import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHEL
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
+
+// 네컷은 프레임 그림과 필터 셰이더가 커서 처음 열 때 받는다.
+const BoothPage = lazy(() => import("@/features/booth/components/BoothPage").then(module => ({ default: module.BoothPage })));
 
 // 매번 새 빈 배열을 넘기면 InboxWatcher가 받을 때마다 다시 견준다.
 const NO_MUTED: TPushKind[] = [];
@@ -212,7 +215,7 @@ const AppBody = () => {
     setJoinError(undefined);
     await resetAll();
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
-    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -296,7 +299,8 @@ const AppBody = () => {
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
-  const hidesTabBar = isOnboarding || isFullScreen;
+  // 네컷은 아래 조작판이 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
+  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth";
 
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
@@ -507,6 +511,12 @@ const AppBody = () => {
         return <FoodDex me={current} colors={colors} focusItemId={route.item} />;
       case "plays":
         return <PlayDex me={current} colors={colors} focusItemId={route.item} />;
+      case "booth":
+        return (
+          <Suspense fallback={null}>
+            <BoothPage me={current} />
+          </Suspense>
+        );
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":

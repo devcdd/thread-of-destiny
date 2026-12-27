@@ -17,6 +17,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { ChartIcon } from "@/features/pet/components/PetIcons";
+import { BoothIcon } from "@/features/booth/components/BoothIcon";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon, TRAVELER_ICONS } from "@/features/map/components/TravelIcons";
@@ -84,6 +85,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
           <ShortcutButton icon={<PlayBookIcon className="size-9" />} title="놀도감" caption="같이 보는 영화, 시리즈, 공연, 전시회" onClick={() => navigate("/gifts/plays")} />
           <ShortcutButton icon={<BucketIcon className="size-9" />} title="버킷리스트" caption="언젠가 같이 할 일" onClick={() => navigate("/gifts/bucket")} />
           <ShortcutButton icon={<ChartIcon className="size-9" />} title="우리 기록" caption="지금까지 남긴 글과 사진, 음성 댓글" onClick={() => navigate("/settings/stats")} />
+          <ShortcutButton icon={<BoothIcon className="size-9" />} title="네컷" caption="담아 둔 사진으로 만드는 네 컷 사진" onClick={() => navigate("/gifts/booth")} />
         </div>
       </Group>
       <SettingsCard />
