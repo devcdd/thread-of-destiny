@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import { fromServerPhoto } from "@/features/booth/photos";
-import { MAX_PICKS, nextStopOf, reachOf, type TCutCount } from "@/features/booth/layouts";
+import { cellAspectOf, shotChoicesOf } from "@/features/booth/camera";
+import { firstLayoutOf, MAX_PICKS, nextStopOf, reachOf, type TCutCount } from "@/features/booth/layouts";
 import { shelfSections, type TShelfSource } from "@/features/booth/shelf";
 import { useBucket } from "@/features/bucket/queries";
 import { useFoods } from "@/features/foods/queries";
@@ -9,6 +10,7 @@ import { useStatsPhotos } from "@/features/stats/queries";
 import { HEIC_ACCEPT } from "@/shared/lib/heic";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { cx } from "@/shared/ui/ui";
+import { BoothCamera } from "./BoothCamera";
 import { Clothesline } from "./Clothesline";
 import { BottomPanel, Dropdown, ICONS, NextButton } from "./parts";
 
@@ -36,7 +38,7 @@ const Tile = ({ photo, day, order, onClick }: { photo: IBoothPhoto; day?: string
   </button>
 );
 
-/** 1단계. 앱에 있는 사진과 기기 사진에서 9장까지 담는다. 담은 장수가 4컷, 6컷, 9컷을 정한다 */
+/** 1단계. 앱에 있는 사진과 기기 사진, 연속 촬영으로 찍은 사진에서 9장까지 담는다. 담은 장수가 4컷, 6컷, 9컷을 정한다 */
 export const GatherStep = ({
   picks,
   localPhotos,
@@ -62,6 +64,7 @@ export const GatherStep = ({
   const bucket = useBucket().data?.items;
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
 
   const diary = diaryQuery.data?.pages.flatMap(page => page.photos.map(photo => ({ photo: fromServerPhoto(photo), day: photo.day }))) ?? [];
   const sections = shelfSections(source, {
@@ -73,6 +76,7 @@ export const GatherStep = ({
   });
 
   const count = picks.length;
+  const shotChoices = shotChoicesOf(count);
   const reach = reachOf(count);
   const next = nextStopOf(count);
   const orderOf = (photo: IBoothPhoto) => picks.findIndex(pick => pick.key === photo.key) + 1;
@@ -106,6 +110,15 @@ export const GatherStep = ({
           >
             {ICONS.camera}
             바로 찍기
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsCameraOpen(true)}
+            disabled={isReading || shotChoices.length === 0}
+            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl bg-ink text-[0.95rem] text-paper disabled:opacity-40"
+          >
+            {ICONS.timer}
+            연속 촬영
           </button>
         </div>
         {sections.map(section => (
@@ -142,6 +155,21 @@ export const GatherStep = ({
           </NextButton>
         </div>
       </BottomPanel>
+      {isCameraOpen && (
+        <BoothCamera
+          choices={shotChoices}
+          aspectOf={shots => cellAspectOf(firstLayoutOf(reachOf(count + shots) || 4))}
+          onDone={shots => {
+            setIsCameraOpen(false);
+            onFiles(shots.map((blob, i) => new File([blob], `연속촬영-${i + 1}.jpg`, { type: "image/jpeg" })));
+          }}
+          onFallback={() => {
+            setIsCameraOpen(false);
+            cameraRef.current?.click();
+          }}
+          onClose={() => setIsCameraOpen(false)}
+        />
+      )}
     </>
   );
 };
