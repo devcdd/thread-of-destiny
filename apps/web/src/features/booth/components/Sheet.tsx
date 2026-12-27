@@ -26,19 +26,40 @@ const useFitSize = (aspect: number, max?: { w: number; h: number }) => {
   return { ref, w, h: w / aspect };
 };
 
-interface IDrag {
-  index: number;
-  pointerId: number;
-  startX: number;
-  startY: number;
-  lastX: number;
-  lastY: number;
-  isDragging: boolean;
+/** 두 번 누른 것으로 보는 간격(ms) */
+const DOUBLE_TAP = 320;
+
+interface IPoint {
+  x: number;
+  y: number;
 }
+
+/** 칸 하나를 누른 손가락들. 두 손가락이면 벌리고 오므려 크기를 바꾸고, 한 손가락이면 끌어서 옮긴다 */
+interface IGesture {
+  index: number;
+  points: Map<number, IPoint>;
+  start: IPoint;
+  last: IPoint;
+  isDragging: boolean;
+  /** 두 손가락을 댄 때의 거리와 크기. 한 손가락을 떼면 끝나고 남은 손가락으로는 다시 끌지 않는다 */
+  pinch?: { distance: number; zoom: number };
+  isPinchOver: boolean;
+}
+
+const distanceOf = (points: Map<number, IPoint>) => {
+  const [a, b] = [...points.values()];
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+};
+
+const middleOf = (points: Map<number, IPoint>) => {
+  const all = [...points.values()];
+  return { x: all.reduce((sum, p) => sum + p.x, 0) / all.length, y: all.reduce((sum, p) => sum + p.y, 0) / all.length };
+};
 
 /**
  * 프레임 한 장의 미리보기. 프레임 뒤판과 앞판 사이에 사진을 끼워 SVG로 그려서, 끌 때 사진 자리만 바꿔 그린다.
- * onCellTap과 onCellPan을 주면 칸을 눌러 고르고 끌어서 사진을 옮길 수 있다. 끄는 동안 화면이 스크롤되지 않는다
+ * onCellTap과 onCellPan을 주면 칸을 눌러 고르고 끌어서 사진을 옮길 수 있다. 끄는 동안 화면이 스크롤되지 않는다.
+ * onCellZoom을 주면 두 손가락으로 크기를 바꾸고, onCellReset을 주면 두 번 눌러 처음 자리로 돌린다
  */
 export const Sheet = ({
   frame,
@@ -54,6 +75,8 @@ export const Sheet = ({
   className,
   onCellTap,
   onCellPan,
+  onCellZoom,
+  onCellReset,
 }: {
   frame: IFrame;
   layout: TLayoutId;
@@ -71,6 +94,9 @@ export const Sheet = ({
   onCellTap?: (index: number) => void;
   /** 프레임 좌표로 이만큼 끌었다. 칸이 돌아가 있으면 칸 기준으로 돌려서 준다 */
   onCellPan?: (index: number, dx: number, dy: number, slot: IFrameSlot) => void;
+  /** 두 손가락을 댄 때의 크기에 벌린 비율을 곱한 값 */
+  onCellZoom?: (index: number, zoom: number) => void;
+  onCellReset?: (index: number) => void;
 }) => {
   const uid = `s${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const textKey = JSON.stringify(text);
@@ -80,7 +106,8 @@ export const Sheet = ({
     [frame, layout, tone, textKey, uid],
   );
   const { ref, w, h } = useFitSize(drawn.w / drawn.h, max);
-  const dragRef = useRef<IDrag | undefined>(undefined);
+  const gestureRef = useRef<IGesture | undefined>(undefined);
+  const lastTapRef = useRef<{ index: number; at: number } | undefined>(undefined);
   const isInteractive = Boolean(onCellTap || onCellPan);
 
   const toFrame = (dx: number, dy: number, slot: IFrameSlot) => {
@@ -90,30 +117,72 @@ export const Sheet = ({
     return [(dx * Math.cos(a) - dy * Math.sin(a)) * unit, (dx * Math.sin(a) + dy * Math.cos(a)) * unit] as const;
   };
 
-  const handleDown = (index: number) => (event: TReactPointerEvent<SVGPathElement>) => {
+  const beginDrag = (gesture: IGesture) => {
+    gesture.isDragging = true;
+    if (selected !== gesture.index) onCellTap?.(gesture.index);
+  };
+
+  const handleDown = (event: TReactPointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { index, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, lastX: event.clientX, lastY: event.clientY, isDragging: false };
-  };
-  const handleMove = (event: TReactPointerEvent<SVGPathElement>) => {
-    const drag = dragRef.current;
-    const slot = drag && drawn.slots[drag.index];
-    if (!drag || !slot || drag.pointerId !== event.pointerId || !onCellPan || !cells[drag.index]) return;
-    if (!drag.isDragging && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_START) return;
-    if (!drag.isDragging) {
-      drag.isDragging = true;
-      if (selected !== drag.index) onCellTap?.(drag.index);
+    const gesture = gestureRef.current;
+    if (!gesture) {
+      const index = Number((event.target as Element).getAttribute("data-cell"));
+      if (!Number.isInteger(index) || !drawn.slots[index]) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const point = { x: event.clientX, y: event.clientY };
+      gestureRef.current = { index, points: new Map([[event.pointerId, point]]), start: point, last: point, isDragging: false, isPinchOver: false };
+      return;
     }
-    const [dx, dy] = toFrame(event.clientX - drag.lastX, event.clientY - drag.lastY, slot);
-    drag.lastX = event.clientX;
-    drag.lastY = event.clientY;
-    onCellPan(drag.index, dx, dy, slot);
+    if (gesture.points.size !== 1 || gesture.isPinchOver || !onCellZoom || !cells[gesture.index]) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    gesture.points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!gesture.isDragging) beginDrag(gesture);
+    gesture.pinch = { distance: Math.max(1, distanceOf(gesture.points)), zoom: places?.[gesture.index]?.zoom ?? DEFAULT_PLACEMENT.zoom };
+    gesture.last = middleOf(gesture.points);
   };
-  const handleUp = (event: TReactPointerEvent<SVGPathElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    dragRef.current = undefined;
-    if (!drag.isDragging) onCellTap?.(drag.index);
+
+  const handleMove = (event: TReactPointerEvent<SVGSVGElement>) => {
+    const gesture = gestureRef.current;
+    if (!gesture || !gesture.points.has(event.pointerId) || gesture.isPinchOver) return;
+    gesture.points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const slot = drawn.slots[gesture.index];
+    if (!slot || !cells[gesture.index]) return;
+    if (gesture.pinch) {
+      onCellZoom?.(gesture.index, (gesture.pinch.zoom * distanceOf(gesture.points)) / gesture.pinch.distance);
+    } else if (!gesture.isDragging) {
+      if (Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y) < DRAG_START) return;
+      beginDrag(gesture);
+    }
+    // 두 손가락이면 가운데가 움직인 만큼 같이 옮겨서 손가락 밑의 자리가 따라온다.
+    const middle = middleOf(gesture.points);
+    const [dx, dy] = toFrame(middle.x - gesture.last.x, middle.y - gesture.last.y, slot);
+    gesture.last = middle;
+    onCellPan?.(gesture.index, dx, dy, slot);
+  };
+
+  const handleUp = (event: TReactPointerEvent<SVGSVGElement>) => {
+    const gesture = gestureRef.current;
+    if (!gesture || !gesture.points.has(event.pointerId)) return;
+    gesture.points.delete(event.pointerId);
+    if (gesture.pinch) gesture.isPinchOver = true;
+    if (gesture.points.size > 0) return;
+    gestureRef.current = undefined;
+    if (gesture.isDragging) return;
+    const now = performance.now();
+    const last = lastTapRef.current;
+    if (onCellReset && last?.index === gesture.index && now - last.at < DOUBLE_TAP && cells[gesture.index]) {
+      lastTapRef.current = undefined;
+      onCellReset(gesture.index);
+      return;
+    }
+    lastTapRef.current = { index: gesture.index, at: now };
+    onCellTap?.(gesture.index);
+  };
+
+  const handleCancel = (event: TReactPointerEvent<SVGSVGElement>) => {
+    const gesture = gestureRef.current;
+    if (!gesture?.points.has(event.pointerId)) return;
+    gestureRef.current = undefined;
   };
 
   const isGray = drawn.photo === "gray";
@@ -129,6 +198,10 @@ export const Sheet = ({
           className={cx("block shrink-0", isInteractive && "touch-none select-none")}
           role={isInteractive ? "group" : "img"}
           aria-label={`${frame.name} 프레임`}
+          onPointerDown={isInteractive ? handleDown : undefined}
+          onPointerMove={isInteractive ? handleMove : undefined}
+          onPointerUp={isInteractive ? handleUp : undefined}
+          onPointerCancel={isInteractive ? handleCancel : undefined}
         >
           <defs dangerouslySetInnerHTML={{ __html: drawn.defs }} />
           <defs>
@@ -194,16 +267,13 @@ export const Sheet = ({
                 tabIndex={0}
                 aria-label={`${i + 1}번 칸${cells[i] ? "" : ", 비어 있음"}`}
                 aria-pressed={selected === i}
+                data-cell={i}
                 className="cursor-pointer outline-none"
                 onKeyDown={event => {
                   if (event.key !== "Enter" && event.key !== " ") return;
                   event.preventDefault();
                   onCellTap?.(i);
                 }}
-                onPointerDown={handleDown(i)}
-                onPointerMove={handleMove}
-                onPointerUp={handleUp}
-                onPointerCancel={() => (dragRef.current = undefined)}
               />
             ))}
         </svg>

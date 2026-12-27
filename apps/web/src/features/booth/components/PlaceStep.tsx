@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { IBoothPhoto } from "@/features/booth/photos";
-import { DEFAULT_PLACEMENT, ZOOM, type IPlacement } from "@/features/booth/placement";
+import { BLUR_UPSCALE, DEFAULT_PLACEMENT, ZOOM, type IPlacement } from "@/features/booth/placement";
 import { Button } from "@/shared/ui/ui";
 import { BottomPanel, ICONS, NextButton, Slider, ToolButton } from "./parts";
 
 /**
  * 3단계. 칸을 눌러 고르고 끌어서 사진 자리를 맞춘다. 크기와 좌우 반전, 자리 바꾸기, 빼기를 칸마다 한다.
- * 담았지만 칸에 들어가지 않은 사진은 아래 줄에서 눌러 고른 칸에 넣는다
+ * 담았지만 칸에 들어가지 않은 사진은 아래 줄에서 눌러 고른 칸에 넣는다. 고른 칸의 사진이 저장본에서 흐릴 만큼 늘어나면 알린다
  */
 export const PlaceStep = ({
   sheet,
@@ -14,6 +14,7 @@ export const PlaceStep = ({
   places,
   rest,
   selected,
+  upscale,
   isSwapping,
   onZoom,
   onFlip,
@@ -28,6 +29,8 @@ export const PlaceStep = ({
   places: IPlacement[];
   rest: IBoothPhoto[];
   selected: number;
+  /** 고른 칸의 사진을 저장본에서 원래 화소보다 몇 배 늘려 그리는지 */
+  upscale: number;
   isSwapping: boolean;
   onZoom: (zoom: number) => void;
   onFlip: () => void;
@@ -44,7 +47,7 @@ export const PlaceStep = ({
     <>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-3">
         <div className="min-h-0 w-full flex-1">{sheet}</div>
-        {!isSwapping && <p className="mt-2 shrink-0 text-[0.85rem] text-muted">칸을 눌러 고르고, 끌어서 사진 자리를 맞춰요</p>}
+        {!isSwapping && <p className="mt-2 shrink-0 text-center text-[0.85rem] text-muted">끌어서 옮기고 두 손가락으로 키워요. 두 번 누르면 처음 자리로 돌아가요</p>}
       </div>
       <BottomPanel>
         {isSwapping ? (
@@ -73,6 +76,11 @@ export const PlaceStep = ({
               valueText={`${Math.round(place.zoom * 100)}%`}
               onChange={onZoom}
             />
+            {upscale > BLUR_UPSCALE && (
+              <p role="status" className="-mt-1 mb-2 text-center text-[0.82rem] text-thread-strong">
+                사진 화질보다 크게 키워서 저장하면 조금 흐릴 수 있어요
+              </p>
+            )}
             <div className="grid grid-cols-4 gap-1">
               <ToolButton icon={ICONS.swap} label="자리 바꾸기" onClick={onSwapToggle} />
               <ToolButton icon={ICONS.flip} label="좌우 반전" aria-pressed={place.flip} onClick={onFlip} />

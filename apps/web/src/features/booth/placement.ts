@@ -47,3 +47,10 @@ export const panBy = (slot: IRect, photo: { w: number; h: number }, placement: I
 
 /** 크기를 바꿔도 보던 곳이 그대로 보이게 x, y는 두고 zoom만 바꾼다 */
 export const zoomTo = (placement: IPlacement, zoom: number): IPlacement => ({ ...placement, zoom: clamp(zoom, ZOOM.min, ZOOM.max) });
+
+/** 사진이 이보다 더 늘어나면 저장본에서 흐려 보여서 자리 맞추기에서 알린다 */
+export const BLUR_UPSCALE = 1.3;
+
+/** 저장본에서 사진을 원래 화소보다 몇 배 늘려 그리는지. exportScale은 프레임 좌표를 저장본 화소로 바꾸는 배율이다 */
+export const upscaleOf = (slot: IRect, photo: { w: number; h: number }, placement: IPlacement, exportScale: number) =>
+  photo.w > 0 ? (coverRect(slot, photo, placement).w * exportScale) / photo.w : 1;

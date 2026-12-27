@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverRect, DEFAULT_PLACEMENT, panBy, zoomTo } from "./placement";
+import { coverRect, DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo } from "./placement";
 
 const slot = { x: 100, y: 200, w: 400, h: 300 };
 
@@ -52,5 +52,13 @@ describe("zoomTo", () => {
   it("1~2.6 사이로 자른다", () => {
     expect(zoomTo(DEFAULT_PLACEMENT, 5).zoom).toBe(2.6);
     expect(zoomTo(DEFAULT_PLACEMENT, 0.4).zoom).toBe(1);
+  });
+});
+
+describe("upscaleOf", () => {
+  it("칸을 덮는 데 필요한 화소를 사진 화소로 나눈다", () => {
+    // 칸 폭 400을 저장본에서 2배로 그리고, 정사각 사진이 칸 폭만큼 덮으니 800화소가 필요하다.
+    expect(upscaleOf(slot, { w: 1600, h: 1600 }, DEFAULT_PLACEMENT, 2)).toBe(0.5);
+    expect(upscaleOf(slot, { w: 400, h: 400 }, zoomTo(DEFAULT_PLACEMENT, 2), 2)).toBe(4);
   });
 });

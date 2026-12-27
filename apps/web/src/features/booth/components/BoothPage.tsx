@@ -4,15 +4,15 @@ import { navigate, setLeaveGuard } from "@/app/router";
 import { daysCaptionOf, DEFAULT_CAPTION, frameTextOf, type ICaption } from "@/features/booth/caption";
 import { moveItem } from "@/features/booth/clothesline";
 import { loadPreviewFonts } from "@/features/booth/fonts";
-import { FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
+import { drawFrame, FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import { filterEngine } from "@/features/booth/glFilter";
 import { createSheetKeeper } from "@/features/booth/keeper";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
 import { photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
-import { DEFAULT_PLACEMENT, panBy, zoomTo, type IPlacement } from "@/features/booth/placement";
-import { renderSheet, type ISheet } from "@/features/booth/render";
+import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
+import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
@@ -235,7 +235,20 @@ export const BoothPage = ({ me }: { me: IMe }) => {
     setPlaces(old => replaceAt(old, index, panBy(slot, photo, old[index] ?? DEFAULT_PLACEMENT, dx, dy)));
   };
 
-  const placeAt = (update: (place: IPlacement) => IPlacement) => setPlaces(old => replaceAt(old, selected, update(old[selected] ?? DEFAULT_PLACEMENT)));
+  const placeAt = (update: (place: IPlacement) => IPlacement, index = selected) => setPlaces(old => replaceAt(old, index, update(old[index] ?? DEFAULT_PLACEMENT)));
+
+  const textKey = JSON.stringify(text);
+  const slots = useMemo(
+    () => {
+      const drawn = drawFrame(frame, layout, { tone: safeTone, text, uid: "u" });
+      return { list: drawn.slots, exportScale: EXPORT_LONG_SIDE / Math.max(drawn.w, drawn.h) };
+    },
+    // text는 매번 새 객체라 내용으로 만든 열쇠만 본다.
+    [frame, layout, safeTone, textKey],
+  );
+  const selectedPhoto = cells[selected];
+  const selectedSlot = slots.list[selected];
+  const upscale = selectedPhoto && selectedSlot ? upscaleOf(selectedSlot, selectedPhoto, places[selected] ?? DEFAULT_PLACEMENT, slots.exportScale) : 1;
 
   const mainSheet = (isEditable: boolean) => (
     <Sheet
@@ -250,6 +263,15 @@ export const BoothPage = ({ me }: { me: IMe }) => {
       selected={isEditable ? selected : undefined}
       onCellTap={isEditable ? tapCell : undefined}
       onCellPan={isEditable ? panCell : undefined}
+      onCellZoom={isEditable ? (index, zoom) => placeAt(place => zoomTo(place, zoom), index) : undefined}
+      onCellReset={
+        isEditable
+          ? index => {
+              placeAt(place => ({ ...DEFAULT_PLACEMENT, flip: place.flip }), index);
+              haptic("light");
+            }
+          : undefined
+      }
       className="drop-shadow-[0_6px_18px_rgba(45,43,40,0.16)]"
     />
   );
@@ -373,6 +395,7 @@ export const BoothPage = ({ me }: { me: IMe }) => {
           places={places}
           rest={rest}
           selected={selected}
+          upscale={upscale}
           isSwapping={isSwapping}
           onZoom={zoom => placeAt(place => zoomTo(place, zoom))}
           onFlip={() => placeAt(place => ({ ...place, flip: !place.flip }))}
