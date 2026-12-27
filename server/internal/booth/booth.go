@@ -1,8 +1,11 @@
 package booth
 
 import (
+	"errors"
 	"net/http"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -10,24 +13,91 @@ import (
 	"thread-of-destiny/server/internal/media"
 )
 
-// POST /api/booth/photos — 만든 네컷을 앱이 사진 보관함에 저장할 수 있게 잠깐 올려 둔다. 앱은 주소로 내려받아야 저장한다.
-// DB에 남기지 않아서 사진 정리 작업(media.SweepPhotos)이 한 시간 지난 파일을 지운다.
-func (a *Service) HandleUploadImage(w http.ResponseWriter, r *http.Request) error {
-	if wait, ok := a.UploadLimiter.Allow(core.CurrentUser(r).ID, time.Now()); !ok {
-		return httpx.TooManyRequests(wait, "네컷을 너무 자주 저장했어요. 잠시 뒤에 다시 저장해 주세요")
+// Sheet는 보관함에 넣은 네컷 한 장이다. id가 사진 파일 이름이다.
+type Sheet struct {
+	ID        string    `json:"id"`
+	AuthorID  string    `json:"authorId"`
+	URL       string    `json:"url"`
+	ThumbURL  string    `json:"thumbUrl"`
+	Width     int       `json:"width"`
+	Height    int       `json:"height"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+const sheetCols = `id::text, author_id::text, width, height, created_at`
+
+const sheetNotFound = "이미 지운 네컷이에요"
+
+func scanSheet(row pgx.Row) (Sheet, error) {
+	var s Sheet
+	err := row.Scan(&s.ID, &s.AuthorID, &s.Width, &s.Height, &s.CreatedAt)
+	s.URL, s.ThumbURL = media.PhotoURLs(s.ID)
+	return s, err
+}
+
+// GET /api/booth/sheets — 두 사람이 만든 네컷을 최근 것부터 준다.
+func (a *Service) HandleListSheets(w http.ResponseWriter, r *http.Request) error {
+	rows, err := a.DB.Query(r.Context(), `select `+sheetCols+` from booth_sheets where couple_id = $1 order by created_at desc, id`, core.CurrentUser(r).CoupleID)
+	if err != nil {
+		return err
+	}
+	sheets, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Sheet, error) { return scanSheet(row) })
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, sheets)
+}
+
+// POST /api/booth/sheets?replaces= — 완성한 네컷을 보관함에 넣는다. 본문은 사진 바이트 그대로다.
+// 완성한 뒤 앞 단계로 돌아가 고쳐서 다시 완성하면 화면이 앞서 넣은 id를 replaces로 넘겨서, 같은 사람이 넣은 그 네컷을 새것으로 바꾼다.
+func (a *Service) HandleCreateSheet(w http.ResponseWriter, r *http.Request) error {
+	u := core.CurrentUser(r)
+	if wait, ok := a.UploadLimiter.Allow(u.ID, time.Now()); !ok {
+		return httpx.TooManyRequests(wait, "네컷을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요")
 	}
 	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradeBooth)
 	if err != nil {
 		return err
 	}
-	// 사진 id는 다른 사진처럼 DB가 만든 uuid를 써서 정리 작업과 사진 주소가 같은 꼴로 알아본다.
+	ctx := r.Context()
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	sheet, err := scanSheet(tx.QueryRow(ctx, `insert into booth_sheets (couple_id, author_id, width, height, bytes) values ($1, $2, $3, $4, $5) returning `+sheetCols,
+		u.CoupleID, u.ID, processed.Width, processed.Height, processed.Size()))
+	if err != nil {
+		return err
+	}
+	var replaced *string
+	if old := r.URL.Query().Get("replaces"); old != "" {
+		// 그사이 다른 기기에서 지웠으면 바꿀 것이 없어서 새로 넣기만 한다.
+		err := tx.QueryRow(ctx, `delete from booth_sheets where id::text = $1 and couple_id = $2 and author_id = $3 returning id::text`, old, u.CoupleID, u.ID).Scan(&replaced)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
+	if err := a.Media.WritePhotoFiles(sheet.ID, processed); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		a.Media.RemovePhotoFiles(sheet.ID)
+		return err
+	}
+	if replaced != nil {
+		a.Media.RemovePhotoFiles(*replaced)
+	}
+	return httpx.WriteJSON(w, http.StatusCreated, sheet)
+}
+
+// DELETE /api/booth/sheets/{id} — 같이 보는 보관함이라 먹도감처럼 상대가 넣은 것도 지운다.
+func (a *Service) HandleDeleteSheet(w http.ResponseWriter, r *http.Request) error {
 	var id string
-	if err := a.DB.QueryRow(r.Context(), `select gen_random_uuid()::text`).Scan(&id); err != nil {
-		return err
+	err := a.DB.QueryRow(r.Context(), `delete from booth_sheets where id::text = $1 and couple_id = $2 returning id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&id)
+	if err != nil {
+		return httpx.NotFound(err, sheetNotFound)
 	}
-	if err := a.Media.WritePhotoFiles(id, processed); err != nil {
-		return err
-	}
-	url, _ := media.PhotoURLs(id)
-	return httpx.WriteJSON(w, http.StatusOK, map[string]string{"url": url})
+	a.Media.RemovePhotoFiles(id)
+	return httpx.NoContent(w)
 }

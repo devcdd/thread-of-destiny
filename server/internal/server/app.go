@@ -80,7 +80,7 @@ func newServices(c *core.App) *Service {
 		Account:  acc,
 		Admin:    &admin.Service{App: c, Account: acc, Media: m},
 		Balance:  &balance.Service{App: c},
-		Booth:    &booth.Service{App: c, Media: m, UploadLimiter: ratelimit.New(30, time.Hour)},
+		Booth:    &booth.Service{App: c, Media: m, UploadLimiter: ratelimit.New(60, time.Hour)},
 		Bucket:   &bucket.Service{App: c, Food: f, Media: m},
 		Decide:   dec,
 		Diary:    &diary.Service{App: c, Media: m},

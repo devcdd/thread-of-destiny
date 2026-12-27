@@ -20,59 +20,124 @@ import (
 	"thread-of-destiny/server/internal/ratelimit"
 )
 
-func TestUploadImageKeepsFileWithoutRow(t *testing.T) {
+func call(t *testing.T, h httpx.Handler, u core.User, method, target string, body []byte, id string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, target, bytes.NewReader(body))
+	if id != "" {
+		req.SetPathValue("id", id)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, u)))
+	return rec
+}
+
+func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("%v: %s", err, rec.Body)
+	}
+	return v
+}
+
+func sheetJPEG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1600, 2400)), nil); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func fileOf(a *Service, url string) string {
+	return filepath.Join(a.Cfg.PhotoDir, strings.TrimPrefix(url, "/api/photos/"))
+}
+
+func TestSheetsAreSharedReplacedAndDeleted(t *testing.T) {
 	a := newDBApp(t)
 	a.Cfg.PhotoDir = t.TempDir()
-	a.UploadLimiter = ratelimit.New(1, time.Minute)
-	me, _ := newTestCouple(t, a)
+	a.UploadLimiter = ratelimit.New(10, time.Minute)
+	me, partner := newTestCouple(t, a)
+	body := sheetJPEG(t)
+	create := httpx.Handler(a.HandleCreateSheet)
+	list := httpx.Handler(a.HandleListSheets)
+	remove := httpx.Handler(a.HandleDeleteSheet)
 
-	var original bytes.Buffer
-	if err := jpeg.Encode(&original, image.NewRGBA(image.Rect(0, 0, 1600, 2400)), nil); err != nil {
-		t.Fatal(err)
+	rec := call(t, create, me, http.MethodPost, "/api/booth/sheets", body, "")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("넣어야 한다: %d %s", rec.Code, rec.Body)
 	}
-	upload := func() *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/booth/photos", bytes.NewReader(original.Bytes()))
-		rec := httptest.NewRecorder()
-		httpx.Handler(a.HandleUploadImage).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, me)))
-		return rec
-	}
-
-	rec := upload()
-	if rec.Code != http.StatusOK {
-		t.Fatalf("올려야 한다: %d %s", rec.Code, rec.Body)
-	}
-	var got struct{ URL string }
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	name := strings.TrimPrefix(got.URL, "/api/photos/")
-	data, err := os.ReadFile(filepath.Join(a.Cfg.PhotoDir, name))
+	first := decode[Sheet](t, rec)
+	data, err := os.ReadFile(fileOf(a, first.URL))
 	if err != nil {
 		t.Fatalf("파일이 있어야 한다: %v", err)
 	}
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err != nil || cfg.Height != imaging.GradeBooth.Side || first.Height != cfg.Height {
+		t.Fatalf("긴 변을 줄이지 않아야 한다: %+v %v", cfg, err)
 	}
-	if cfg.Height != imaging.GradeBooth.Side {
-		t.Fatalf("긴 변을 줄이지 않아야 한다: %dx%d", cfg.Width, cfg.Height)
+	if _, err := os.Stat(fileOf(a, first.ThumbURL)); err != nil {
+		t.Fatalf("썸네일이 있어야 한다: %v", err)
 	}
 
-	// 정리 작업이 한 시간 지난 파일을 지우는지 본다. DB에 행이 없어서 고아 파일로 본다.
+	// 상대가 넣은 것도 같이 보인다.
+	got := decode[[]Sheet](t, call(t, list, partner, http.MethodGet, "/api/booth/sheets", nil, ""))
+	if len(got) != 1 || got[0].ID != first.ID || got[0].AuthorID != me.ID {
+		t.Fatalf("상대에게도 보여야 한다: %+v", got)
+	}
+
+	// 상대는 내 것을 바꾸지 못하고 새로 넣기만 한다.
+	theirs := decode[Sheet](t, call(t, create, partner, http.MethodPost, "/api/booth/sheets?replaces="+first.ID, body, ""))
+	if got := decode[[]Sheet](t, call(t, list, me, http.MethodGet, "/api/booth/sheets", nil, "")); len(got) != 2 || got[0].ID != theirs.ID {
+		t.Fatalf("상대가 넘긴 replaces로 내 것을 지우면 안 된다: %+v", got)
+	}
+
+	// 내가 넣은 것은 바꾼다. 앞의 파일은 지운다.
+	second := decode[Sheet](t, call(t, create, me, http.MethodPost, "/api/booth/sheets?replaces="+first.ID, body, ""))
+	got = decode[[]Sheet](t, call(t, list, me, http.MethodGet, "/api/booth/sheets", nil, ""))
+	if len(got) != 2 || got[0].ID != second.ID || got[1].ID != theirs.ID {
+		t.Fatalf("바꾼 것만 남고 최근 것부터 와야 한다: %+v", got)
+	}
+	if _, err := os.Stat(fileOf(a, first.URL)); !os.IsNotExist(err) {
+		t.Fatalf("바꾼 네컷의 파일은 지워야 한다: %v", err)
+	}
+
+	// 보관함에 든 파일은 오래돼도 정리 작업이 지우지 않는다.
 	old := time.Now().Add(-2 * time.Hour)
-	for _, file := range []string{name, strings.Replace(name, ".jpg", "_thumb.jpg", 1)} {
-		if err := os.Chtimes(filepath.Join(a.Cfg.PhotoDir, file), old, old); err != nil {
+	for _, url := range []string{second.URL, second.ThumbURL} {
+		if err := os.Chtimes(fileOf(a, url), old, old); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := a.Media.SweepPhotos(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(a.Cfg.PhotoDir, name)); !os.IsNotExist(err) {
-		t.Fatalf("한 시간 지난 네컷은 지워야 한다: %v", err)
+	if _, err := os.Stat(fileOf(a, second.URL)); err != nil {
+		t.Fatalf("보관함의 네컷은 남아야 한다: %v", err)
 	}
 
-	if rec := upload(); rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("너무 자주 올리면 막아야 한다: %d", rec.Code)
+	// 같이 보는 보관함이라 상대도 지운다.
+	if rec := call(t, remove, partner, http.MethodDelete, "/api/booth/sheets/"+second.ID, nil, second.ID); rec.Code != http.StatusNoContent {
+		t.Fatalf("상대도 지울 수 있어야 한다: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := os.Stat(fileOf(a, second.URL)); !os.IsNotExist(err) {
+		t.Fatalf("지운 네컷의 파일은 지워야 한다: %v", err)
+	}
+	if rec := call(t, remove, me, http.MethodDelete, "/api/booth/sheets/"+second.ID, nil, second.ID); rec.Code != http.StatusNotFound {
+		t.Fatalf("이미 지운 것은 404여야 한다: %d", rec.Code)
+	}
+}
+
+func TestCreateSheetIsRateLimited(t *testing.T) {
+	a := newDBApp(t)
+	a.Cfg.PhotoDir = t.TempDir()
+	a.UploadLimiter = ratelimit.New(1, time.Minute)
+	me, _ := newTestCouple(t, a)
+	body := sheetJPEG(t)
+	create := httpx.Handler(a.HandleCreateSheet)
+	if rec := call(t, create, me, http.MethodPost, "/api/booth/sheets", body, ""); rec.Code != http.StatusCreated {
+		t.Fatalf("넣어야 한다: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(t, create, me, http.MethodPost, "/api/booth/sheets", body, ""); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("너무 자주 넣으면 막아야 한다: %d", rec.Code)
 	}
 }

@@ -10,6 +10,6 @@ import (
 type Service struct {
 	*core.App
 	Media *media.Service
-	// 올려 둔 네컷은 지워질 때까지 주소만 알면 누구나 받을 수 있어서, 사진을 맡겨 두는 곳으로 쓰지 못하게 사람마다 센다.
+	// 보관함에 넣은 네컷은 지우기 전까지 남고 주소만 알면 누구나 받을 수 있어서, 사진을 맡겨 두는 곳으로 쓰지 못하게 사람마다 센다.
 	UploadLimiter *ratelimit.Limiter
 }

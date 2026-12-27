@@ -1042,3 +1042,15 @@ begin
         alter table users drop column premium_tier;
     end if;
 end $$;
+
+-- 네컷 보관함. 완성한 네컷을 두 사람이 같이 보고, id가 사진 파일 이름이다.
+create table if not exists booth_sheets (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists booth_sheets_couple on booth_sheets (couple_id, created_at desc);

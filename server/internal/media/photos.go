@@ -139,7 +139,8 @@ func (a *Service) SweepPhotos(ctx context.Context) error {
 		union all select id::text from draft_photos where id = any($1::uuid[])
 		union all select photo_id::text from food_items where photo_id = any($1::uuid[])
 		union all select photo_id::text from play_items where photo_id = any($1::uuid[])
-		union all select photo_id::text from bucket_items where photo_id = any($1::uuid[])`))
+		union all select photo_id::text from bucket_items where photo_id = any($1::uuid[])
+		union all select id::text from booth_sheets where id = any($1::uuid[])`))
 	if removed > 0 {
 		log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
 	}

@@ -48,7 +48,7 @@ var (
 	GradeSuper  = Grade{SuperFullSide, superQuality}
 	GradeFood   = Grade{FoodSide, photoQuality}
 	GradePoster = Grade{PosterSide, photoQuality}
-	// 네컷은 사진 보관함에 저장할 원본이라 화질을 높게 둔다.
+	// 네컷은 보관함에 남기고 사진 보관함에도 저장하는 원본이라 화질을 높게 둔다.
 	GradeBooth = Grade{BoothSide, superQuality}
 )
 
