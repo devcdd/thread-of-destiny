@@ -247,10 +247,16 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
     if (!failure && read.length > room) toast(room > 0 ? `${MAX_PICKS}장까지라 ${room}장만 담았어요. 나머지는 가져온 사진에 있어요` : `${MAX_PICKS}장을 다 담아서 가져온 사진에만 넣었어요`, "warning");
   };
 
+  // 배열을 바꾸러 가거나 사진을 더 담고 와도 칸에 다시 든 사진은 맞춰 둔 자리와 크기, 반전을 그대로 쓴다.
+  const placesFor = (nextCells: (IBoothPhoto | null)[]) => {
+    const placed = new Map(cells.flatMap((cell, i) => (cell ? [[cell.key, places[i] ?? DEFAULT_PLACEMENT] as const] : [])));
+    return nextCells.map(cell => (cell && placed.get(cell.key)) || DEFAULT_PLACEMENT);
+  };
+
   const startPlacing = (nextLayout: TLayoutId) => {
     const nextCells = fillCells(nextLayout, ordered.length ? ordered : picks);
     setCells(nextCells);
-    setPlaces(nextCells.map(() => DEFAULT_PLACEMENT));
+    setPlaces(placesFor(nextCells));
     setSelected(0);
     setIsSwapping(false);
   };
@@ -322,7 +328,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
 
   const again = (choice: ILayoutChoice) => {
     const nextCells = fillCells(choice.id, ordered);
-    const nextPlaces = nextCells.map(() => DEFAULT_PLACEMENT);
+    const nextPlaces = placesFor(nextCells);
     setLayout(choice.id);
     setCount(choice.count);
     setCells(nextCells);
