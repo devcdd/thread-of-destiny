@@ -85,4 +85,17 @@ describe("createSheetKeeper", () => {
     await flush();
     expect(calls[1]!.replaces).toBeUndefined();
   });
+
+  it("target은 다음 완성이 바꿀 네컷을 알려 준다", async () => {
+    const { upload, calls } = fakeUpload();
+    const keeper = createSheetKeeper(upload, "OLD");
+    expect(await keeper.target()).toBe("OLD");
+    void keeper.keep(new Blob(["a"]));
+    const pending = keeper.target();
+    await flush();
+    calls[0]!.done.resolve({ id: "A" });
+    expect(await pending).toBe("A");
+    keeper.startOver();
+    expect(await keeper.target()).toBeUndefined();
+  });
 });

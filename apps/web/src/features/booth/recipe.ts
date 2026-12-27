@@ -16,10 +16,14 @@ export interface IBoothRecipe {
   caption: ICaption;
 }
 
+export type TBoothStep = "gather" | "layout" | "place" | "filter" | "frame" | "done";
+
 /** 네컷 만들기를 어디서부터 시작할지. 다시 꾸미기와 이어 만들기가 준다 */
 export interface IBoothStart {
-  step: "gather" | "place";
+  step: Exclude<TBoothStep, "done">;
   picks: IBoothPhoto[];
+  /** 기기에서 가져오거나 찍어 둔 사진. 이어 만들 때만 있다 */
+  localPhotos?: IBoothPhoto[];
   layout: TLayoutId;
   cells: (IBoothPhoto | null)[];
   places: IPlacement[];

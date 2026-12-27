@@ -15,12 +15,15 @@ interface IKept<T> {
 export const createSheetKeeper = <T extends { id: string }>(upload: (blob: Blob, replaces?: string) => Promise<T>, seed?: string) => {
   let generation = 0;
   let kept: IKept<T> | undefined;
+  const target = () => (kept?.generation === generation ? kept.idAfter : Promise.resolve(generation === 0 ? seed : undefined));
   return {
+    /** 지금 다시 완성하면 바꿀 보관함의 네컷 id. 넣는 중이면 끝난 뒤에 준다 */
+    target,
     /** onShown은 넣은 것이 아직 마지막으로 완성한 네컷일 때만 부른다. 같은 blob을 다시 주면 넣던 것을 기다리고, 실패했던 것이면 다시 넣는다 */
     keep(blob: Blob, onShown?: () => void): Promise<T> {
       if (kept?.blob === blob && !kept.hasFailed) return kept.promise;
       const current = generation;
-      const before = kept?.generation === current ? kept.idAfter : Promise.resolve(current === 0 ? seed : undefined);
+      const before = target();
       const promise = before.then(replaces => upload(blob, replaces));
       const entry: IKept<T> = { blob, generation: current, promise, idAfter: promise.then(sheet => sheet.id, () => before), hasFailed: false };
       kept = entry;

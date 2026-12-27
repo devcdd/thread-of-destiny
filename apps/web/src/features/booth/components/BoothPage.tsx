@@ -7,13 +7,14 @@ import { loadPreviewFonts } from "@/features/booth/fonts";
 import { drawFrame, FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import { filterEngine } from "@/features/booth/glFilter";
 import { createSheetKeeper } from "@/features/booth/keeper";
+import { clearBoothDraft, loadBoothDraft, saveBoothDraft } from "@/features/booth/draft";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
 import { useBoothSheets } from "@/features/booth/queries";
 import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
-import { editStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart } from "@/features/booth/recipe";
+import { editStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -23,6 +24,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, usePinnedScreen } from "@/shared/ui/ui";
 import { DoneStep } from "./DoneStep";
@@ -33,7 +35,7 @@ import { LayoutStep } from "./LayoutStep";
 import { PlaceStep } from "./PlaceStep";
 import { Sheet } from "./Sheet";
 
-type TStep = "gather" | "layout" | "place" | "filter" | "frame" | "done";
+type TStep = TBoothStep;
 
 const STEPS: { id: TStep; title: string }[] = [
   { id: "gather", title: "사진 담기" },
@@ -78,7 +80,7 @@ const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?:
   const [picks, setPicks] = useState<IBoothPhoto[]>(start?.picks ?? []);
   // 사진을 읽는 동안 담은 사진이 바뀔 수 있어서, 다 읽은 뒤 남은 자리를 셀 때 최신 값을 본다.
   const picksRef = useLatestRef(picks);
-  const [localPhotos, setLocalPhotos] = useState<IBoothPhoto[]>([]);
+  const [localPhotos, setLocalPhotos] = useState<IBoothPhoto[]>(start?.localPhotos ?? []);
   const [isReading, setIsReading] = useState(false);
   const [count, setCount] = useState<TCutCount>(start ? countOf(start.layout) : 4);
   const [layout, setLayout] = useState<TLayoutId>(start?.layout ?? "s4");
@@ -101,11 +103,11 @@ const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?:
   // 인화한 저장본마다 만든 방법. 보관함에 넣을 때 같이 보낸다.
   const recipesRef = useRef(new WeakMap<Blob, IBoothRecipe | undefined>());
   const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces, recipe: recipesRef.current.get(blob) }), seed));
-  const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, LEAVE_TEXT);
+  const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, { ...LEAVE_TEXT, onDiscard: () => void clearBoothDraft(me.user.id) });
 
   useEffect(loadPreviewFonts, []);
   // 가져온 사진은 기기 메모리에 들고 있는 주소라 화면을 떠날 때 놓아준다.
-  const localUrlsRef = useRef(new Set<string>());
+  const localUrlsRef = useRef(new Set((start?.localPhotos ?? []).map(photo => photo.src)));
   useEffect(() => {
     const urls = localUrlsRef.current;
     return () => {
@@ -173,6 +175,28 @@ const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?:
     keeper.startOver();
     setIsKept(false);
   };
+
+  // 만들던 것을 기기에 남겨서 앱이 꺼져도 이어 만든다. 보관함에 넣으면 버릴 것이 없어서 지운다.
+  const hasDraft = picks.length > 0 && !isKept;
+  const draftRef = useLatestRef({ hasDraft, state: { step, picks, localPhotos, layout, cells, places, filter, frameId, tone, caption } });
+  const saveDraft = async () => {
+    const seedNow = await keeper.target();
+    // 바꿀 네컷을 기다리는 사이 보관함에 넣었으면 남기지 않는다.
+    if (draftRef.current.hasDraft) await saveBoothDraft(me.user.id, { ...draftRef.current.state, seed: seedNow });
+  };
+  useEffect(() => {
+    if (!hasDraft) return;
+    const timer = setTimeout(() => void saveDraft(), 500);
+    return () => clearTimeout(timer);
+  }, [hasDraft, step, picks, localPhotos, layout, cells, places, filter, frameId, tone, caption]);
+  useEffect(() => {
+    const flush = () => document.visibilityState === "hidden" && draftRef.current.hasDraft && void saveDraft();
+    document.addEventListener("visibilitychange", flush);
+    return () => document.removeEventListener("visibilitychange", flush);
+  }, []);
+  useEffect(() => {
+    if (isKept) void clearBoothDraft(me.user.id);
+  }, [isKept]);
 
   const stepIndex = STEPS.findIndex(each => each.id === step);
   const handleBack = () => {
@@ -502,10 +526,37 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
   const sheetsQuery = useBoothSheets();
   const sheet = editId ? sheetsQuery.data?.find(each => each.id === editId) : undefined;
   // undefined면 아직 정하는 중이고 null이면 처음부터 만든다.
-  const [start, setStart] = useState<IBoothStart | null | undefined>(editId ? undefined : null);
+  const [start, setStart] = useState<IBoothStart | null | undefined>(undefined);
+  const [seed, setSeed] = useState<string>();
+  const [draft, setDraft] = useState<{ start: IBoothStart; seed?: string }>();
   const isLoaded = Boolean(sheetsQuery.data);
   useEffect(() => {
-    if (start !== undefined || !isLoaded) return;
+    if (editId) return;
+    let isCurrent = true;
+    void loadBoothDraft(me.user.id).then(found => {
+      if (!isCurrent) return;
+      if (found) setDraft(found);
+      else setStart(null);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+  // 확인 창은 이어 만들기를 누른 뒤에도 onClose를 불러서, 무엇을 골랐는지 들고 있다가 닫힐 때 정한다.
+  const isResumingRef = useRef(false);
+  const resumeDraft = (found: { start: IBoothStart; seed?: string }) => {
+    setSeed(found.seed);
+    setStart(found.start);
+    setDraft(undefined);
+  };
+  const dropDraft = (shouldForget: boolean) => {
+    draft?.start.localPhotos?.forEach(photo => URL.revokeObjectURL(photo.src));
+    if (shouldForget) void clearBoothDraft(me.user.id);
+    setDraft(undefined);
+    setStart(null);
+  };
+  useEffect(() => {
+    if (!editId || start !== undefined || !isLoaded) return;
     const planned = sheet && editStartOf(sheet);
     if (!planned) {
       toast("다시 꾸밀 수 없는 네컷이라 새로 만들어요", "warning");
@@ -517,6 +568,7 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
       if (!isCurrent) return;
       if (missing > 0) toast(`지워진 사진 ${missing}장은 빼고 열었어요`, "warning");
       else if (sheet.authorId !== me.user.id) toast("상대가 만든 네컷은 그대로 두고 새로 넣어요");
+      setSeed(sheet.authorId === me.user.id ? sheet.id : undefined);
       setStart(ready);
     });
     return () => {
@@ -528,11 +580,25 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
     return (
       <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
         <PageHeader>
-          <BackTitle title="다시 꾸미기" onBack={goBack} />
+          <BackTitle title={editId ? "다시 꾸미기" : "네컷 만들기"} onBack={goBack} />
         </PageHeader>
-        {isLoaded ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={sheetsQuery} />}
+        {!editId ? null : isLoaded ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={sheetsQuery} />}
+        {draft && (
+          <ConfirmDialog
+            title="만들던 네컷이 있어요"
+            description={`${draft.start.picks.length}장을 담아 둔 채로 멈췄어요. 이어서 만들까요?`}
+            confirmLabel="이어 만들기"
+            cancelLabel="새로 만들기"
+            tone="neutral"
+            onConfirm={() => {
+              isResumingRef.current = true;
+            }}
+            onCancel={() => dropDraft(true)}
+            onClose={() => (isResumingRef.current ? resumeDraft(draft) : dropDraft(false))}
+          />
+        )}
       </main>
     );
   }
-  return <BoothEditor me={me} start={start ?? undefined} seed={sheet && sheet.authorId === me.user.id ? sheet.id : undefined} />;
+  return <BoothEditor me={me} start={start ?? undefined} seed={seed} />;
 };

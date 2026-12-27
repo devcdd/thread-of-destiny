@@ -12,6 +12,8 @@ export interface IBoothPhoto {
   thumb: string;
   w: number;
   h: number;
+  /** 가져온 사진의 줄인 파일. 만들던 것을 기기에 남길 때 쓴다 */
+  blob?: Blob;
 }
 
 /** 가져온 사진의 긴 변. 저장본 칸이 9컷이어도 2.6배까지 키우면 이만큼 쓴다 */
@@ -39,6 +41,8 @@ export const loadImage = (src: string) => {
 };
 
 let localCount = 0;
+// 이어 만들기로 되살린 사진과 새로 가져온 사진의 key가 겹치지 않게 연 시각을 붙인다.
+const localPrefix = `local:${Date.now().toString(36)}-`;
 
 export const readLocalPhoto = async (file: File): Promise<IBoothPhoto> => {
   const ready = await shrinkPhoto(isHeicFile(file) ? await heicToJpeg(file) : file, LOCAL_SIDE, 0.92);
@@ -46,7 +50,7 @@ export const readLocalPhoto = async (file: File): Promise<IBoothPhoto> => {
   try {
     const image = await loadImage(src);
     localCount += 1;
-    return { key: `local:${localCount}`, src, thumb: src, w: image.naturalWidth, h: image.naturalHeight };
+    return { key: `${localPrefix}${localCount}`, src, thumb: src, w: image.naturalWidth, h: image.naturalHeight, blob: ready };
   } catch (reason) {
     URL.revokeObjectURL(src);
     throw reason;
