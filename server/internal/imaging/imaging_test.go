@@ -127,6 +127,38 @@ func TestProcessPhoto(t *testing.T) {
 	}
 }
 
+func TestBoothKeepsUploadedJPEG(t *testing.T) {
+	t.Parallel()
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1600, 2400)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, &jpeg.Options{Quality: 92}) })
+	got, err := ProcessPhoto(jpg, GradeBooth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got.Full, jpg) || got.Width != 1600 || got.Height != 2400 {
+		t.Fatalf("줄여 올린 JPEG는 그대로 써야 한다: %dx%d 같음=%v", got.Width, got.Height, bytes.Equal(got.Full, jpg))
+	}
+	if thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb)); err != nil || thumb.Height != 480 {
+		t.Fatalf("썸네일은 만들어야 한다: %v %v", thumb, err)
+	}
+
+	for name, data := range map[string][]byte{
+		"회전값이 있는 JPEG": withOrientation(t, jpg, 6, binary.BigEndian),
+		"긴 변이 넘는 JPEG": encode(t, image.NewRGBA(image.Rect(0, 0, 1600, 2600)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) }),
+		"PNG":          encode(t, image.NewRGBA(image.Rect(0, 0, 160, 240)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) }),
+	} {
+		got, err := ProcessPhoto(data, GradeBooth)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Equal(got.Full, data) || max(got.Width, got.Height) > GradeBooth.Side {
+			t.Fatalf("%s는 다시 만들어야 한다: %dx%d", name, got.Width, got.Height)
+		}
+	}
+	if got, err := ProcessPhoto(jpg, GradeFull); err != nil || bytes.Equal(got.Full, jpg) {
+		t.Fatalf("다른 사진은 그대로 두지 않는다: %v", err)
+	}
+}
+
 func TestJpegFrame(t *testing.T) {
 	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 16, 16)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
 	samples, components, progressive, ok := jpegFrame(jpg)

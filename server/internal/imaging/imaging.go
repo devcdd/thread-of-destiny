@@ -41,15 +41,19 @@ const (
 )
 
 // Grade는 본 사진을 줄일 긴 변과 JPEG 품질이다.
-type Grade struct{ Side, Quality int }
+type Grade struct {
+	Side, Quality int
+	// 이미 Side 안으로 줄여 바로 세운 JPEG면 다시 인코딩하지 않고 받은 바이트를 그대로 본 사진으로 쓴다. 다시 인코딩하면 크기는 그대로인데 화질만 한 번 더 깎인다.
+	KeepJPEG bool
+}
 
 var (
-	GradeFull   = Grade{FullSide, photoQuality}
-	GradeSuper  = Grade{SuperFullSide, superQuality}
-	GradeFood   = Grade{FoodSide, photoQuality}
-	GradePoster = Grade{PosterSide, photoQuality}
-	// 네컷은 보관함에 남기고 사진 보관함에도 저장하는 원본이라 화질을 높게 둔다.
-	GradeBooth = Grade{BoothSide, superQuality}
+	GradeFull   = Grade{Side: FullSide, Quality: photoQuality}
+	GradeSuper  = Grade{Side: SuperFullSide, Quality: superQuality}
+	GradeFood   = Grade{Side: FoodSide, Quality: photoQuality}
+	GradePoster = Grade{Side: PosterSide, Quality: photoQuality}
+	// 네컷은 보관함에 남기고 사진 보관함에도 저장하는 원본이라 화질을 높게 둔다. 웹이 긴 변 BoothSide JPEG로 만들어 올린다.
+	GradeBooth = Grade{Side: BoothSide, Quality: superQuality, KeepJPEG: true}
 )
 
 // Photo는 저장할 본 사진과 썸네일의 JPEG 바이트, 그리고 본 사진의 크기다.
@@ -63,46 +67,53 @@ func (p Photo) Size() int { return len(p.Full) + len(p.Thumb) }
 
 // ProcessPhoto는 원본을 디코딩해서 바로 세우고, 긴 변이 grade.Side를 넘지 않는 사진과 썸네일 두 크기로 줄인다.
 func ProcessPhoto(data []byte, grade Grade) (Photo, error) {
-	src, orientation, err := decode(data)
+	src, orientation, format, err := decode(data)
 	if err != nil {
 		return Photo{}, err
 	}
-	full := orient(resizeToFit(src, grade.Side), orientation)
-	thumb := resizeToFit(full, photoThumbSide)
-	var fullBuf, thumbBuf bytes.Buffer
-	if err := jpeg.Encode(&fullBuf, full, &jpeg.Options{Quality: grade.Quality}); err != nil {
-		return Photo{}, err
+	var full image.Image
+	var fullBytes []byte
+	if b := src.Bounds(); grade.KeepJPEG && format == "jpeg" && orientation == 1 && b.Dx() <= grade.Side && b.Dy() <= grade.Side {
+		full, fullBytes = src, data
+	} else {
+		resized := orient(resizeToFit(src, grade.Side), orientation)
+		var fullBuf bytes.Buffer
+		if err := jpeg.Encode(&fullBuf, resized, &jpeg.Options{Quality: grade.Quality}); err != nil {
+			return Photo{}, err
+		}
+		full, fullBytes = resized, fullBuf.Bytes()
 	}
-	if err := jpeg.Encode(&thumbBuf, thumb, &jpeg.Options{Quality: thumbQuality}); err != nil {
+	var thumbBuf bytes.Buffer
+	if err := jpeg.Encode(&thumbBuf, resizeToFit(full, photoThumbSide), &jpeg.Options{Quality: thumbQuality}); err != nil {
 		return Photo{}, err
 	}
 	b := full.Bounds()
-	return Photo{Full: fullBuf.Bytes(), Thumb: thumbBuf.Bytes(), Width: b.Dx(), Height: b.Dy()}, nil
+	return Photo{Full: fullBytes, Thumb: thumbBuf.Bytes(), Width: b.Dx(), Height: b.Dy()}, nil
 }
 
-// decode는 JPEG, PNG, WebP 원본을 풀고 EXIF 회전값을 함께 준다. 풀었을 때 메모리를 너무 많이 쓸 사진은 풀지 않고 거절한다.
-func decode(data []byte) (image.Image, int, error) {
+// decode는 JPEG, PNG, WebP 원본을 풀고 EXIF 회전값과 형식을 함께 준다. 풀었을 때 메모리를 너무 많이 쓸 사진은 풀지 않고 거절한다.
+func decode(data []byte) (image.Image, int, string, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, 0, errors.New("사진 파일을 읽지 못했어요. JPEG, PNG, WebP 사진만 올릴 수 있어요")
+		return nil, 0, "", errors.New("사진 파일을 읽지 못했어요. JPEG, PNG, WebP 사진만 올릴 수 있어요")
 	}
 	switch format {
 	case "jpeg", "png", "webp":
 	default:
-		return nil, 0, errors.New("JPEG, PNG, WebP 사진만 올릴 수 있어요")
+		return nil, 0, "", errors.New("JPEG, PNG, WebP 사진만 올릴 수 있어요")
 	}
 	if err := checkDecodeSize(data, cfg, format); err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, 0, errors.New("사진 파일을 읽지 못했어요")
+		return nil, 0, "", errors.New("사진 파일을 읽지 못했어요")
 	}
 	orientation := 1
 	if format == "jpeg" {
 		orientation = jpegOrientation(data)
 	}
-	return src, orientation, nil
+	return src, orientation, format, nil
 }
 
 // fitSize는 긴 변이 side를 넘지 않게 비율을 지켜 줄인 크기다. 작은 사진은 키우지 않는다.

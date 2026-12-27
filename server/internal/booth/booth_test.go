@@ -75,6 +75,9 @@ func TestSheetsAreSharedReplacedAndDeleted(t *testing.T) {
 	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err != nil || cfg.Height != imaging.GradeBooth.Side || first.Height != cfg.Height {
 		t.Fatalf("긴 변을 줄이지 않아야 한다: %+v %v", cfg, err)
 	}
+	if !bytes.Equal(data, body) {
+		t.Fatal("웹이 만든 JPEG를 다시 압축하지 않고 그대로 둬야 한다")
+	}
 	if _, err := os.Stat(fileOf(a, first.ThumbURL)); err != nil {
 		t.Fatalf("썸네일이 있어야 한다: %v", err)
 	}

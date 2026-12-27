@@ -17,7 +17,7 @@ const (
 // 투명한 부분이 있으면 JPEG로 바꿀 때 검게 칠해져서 PNG로 두고, 나머지는 JPEG로 둔다.
 // 회전은 줄인 뒤에 한다. 가운데 정사각형은 돌려도 같은 영역이라 큰 원본 전체를 돌리지 않아도 된다.
 func ProcessAvatar(data []byte) ([]byte, string, error) {
-	src, orientation, err := decode(data)
+	src, orientation, _, err := decode(data)
 	if err != nil {
 		return nil, "", err
 	}
