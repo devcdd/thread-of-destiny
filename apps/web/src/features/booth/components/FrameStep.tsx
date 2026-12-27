@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import type { ISheetZoom } from "@/features/booth/sheetZoom";
 import { CAPTION_PHRASES, CUSTOM_CAPTION_MAX, type ICaption } from "@/features/booth/caption";
 import { loadTypefaces } from "@/features/booth/fonts";
 import { FRAMES, GROUPS, type IFrame, type IFrameText, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
@@ -7,11 +8,12 @@ import type { IPlacement } from "@/features/booth/placement";
 import { EN_TYPEFACES, KO_TYPEFACES, type IFontChoice } from "@/features/booth/typefaces";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { Toggle } from "@/shared/ui/Toggle";
-import { cx, TAP_AREA } from "@/shared/ui/ui";
-import { BottomPanel, Dropdown, NextButton, ScrollRow } from "./parts";
+import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { BottomPanel, NextButton, ScrollRow } from "./parts";
 import { Sheet } from "./Sheet";
+import { ZoomStage } from "./ZoomStage";
 
-/** 색 이름 옆에 찍을 점. 프레임마다 색 값 이름이 달라서 처음 나오는 색 값을 쓴다 */
+/** 색을 고르는 동그라미의 색. 프레임마다 색 값 이름이 달라서 처음 나오는 색 값을 쓴다 */
 const swatchOf = (tone: IFrameTone | undefined) =>
   Object.values(tone ?? {}).find((value): value is string => typeof value === "string" && value.startsWith("#")) ?? "#ffffff";
 
@@ -27,7 +29,7 @@ const TypefaceChip = ({ name, mood, family, isOn, onPick }: { name: string; mood
     aria-label={`${name}, ${mood}`}
     onClick={onPick}
     className={cx(
-      "flex min-w-[4.75rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-3.5 py-2 transition-shadow",
+      "flex min-w-[4.75rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-3.5 py-1.5 transition-shadow",
       isOn ? "bg-card shadow-[0_0_0_2px_var(--color-ink)]" : "bg-paper shadow-[0_0_0_1px_var(--color-line)]",
     )}
   >
@@ -41,15 +43,15 @@ const TypefaceChip = ({ name, mood, family, isOn, onPick }: { name: string; mood
 /** 이름과 멘트, 날짜 줄의 글꼴. 영문 글꼴을 고르면 영문과 숫자만 그 글꼴로 바뀌고 한글은 한글 글꼴로 남는다 */
 const TypefacePicker = ({ font, onChange }: { font: IFontChoice; onChange: (font: IFontChoice) => void }) => (
   <>
-    <p className="mt-3 text-[0.82rem] font-bold text-muted">한글 글꼴</p>
-    <ScrollRow label="한글 글꼴" className="gap-2 py-2">
+    <p className="text-[0.8rem] font-bold text-muted">한글 글꼴</p>
+    <ScrollRow label="한글 글꼴" className="gap-2 py-1.5">
       <TypefaceChip name="기본" mood="프레임 글꼴" isOn={!font.ko} onPick={() => onChange({ ...font, ko: null })} />
       {KO_TYPEFACES.map(face => (
         <TypefaceChip key={face.id} name={face.name} mood={face.mood} family={face.family} isOn={font.ko === face.id} onPick={() => onChange({ ...font, ko: face.id })} />
       ))}
     </ScrollRow>
-    <p className="mt-1 text-[0.82rem] font-bold text-muted">영문과 숫자 글꼴</p>
-    <ScrollRow label="영문과 숫자 글꼴" className="gap-2 py-2">
+    <p className="mt-1 text-[0.8rem] font-bold text-muted">영문과 숫자 글꼴</p>
+    <ScrollRow label="영문과 숫자 글꼴" className="gap-2 py-1.5">
       <TypefaceChip name="기본" mood="한글 글꼴 따라" isOn={!font.en} onPick={() => onChange({ ...font, en: null })} />
       {EN_TYPEFACES.map(face => (
         <TypefaceChip key={face.id} name={face.name} mood={face.mood} family={face.family} isOn={font.en === face.id} onPick={() => onChange({ ...font, en: face.id })} />
@@ -58,11 +60,31 @@ const TypefacePicker = ({ font, onChange }: { font: IFontChoice; onChange: (font
   </>
 );
 
+/** 프레임 묶음과 멘트를 고르는 알약 버튼 */
+const Chip = ({ isOn, onPick, children }: { isOn: boolean; onPick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    aria-pressed={isOn}
+    onClick={onPick}
+    className={cx(
+      TAP_AREA_Y,
+      "h-8 shrink-0 rounded-full px-3.5 text-[0.88rem] whitespace-nowrap transition-colors",
+      isOn ? "bg-ink font-bold text-paper" : "bg-paper text-ink/80 shadow-[0_0_0_1px_var(--color-line)]",
+    )}
+  >
+    {children}
+  </button>
+);
+
+type TTab = "frame" | "tone" | "caption" | "font";
+
+const TAB_NAMES: Record<TTab, string> = { frame: "프레임", tone: "색", caption: "멘트", font: "글꼴" };
+
 /**
- * 5단계. 프레임과 그 색, 하단 멘트와 글꼴을 고른다. 단색 프레임은 사진에서 뽑은 색이 색 목록 뒤에 붙는다.
+ * 5단계. 완성본을 크게 보여 주고, 아래 작은 시트에서 프레임, 색, 멘트, 글꼴을 차례로 고른다. 탭을 눌러 아무 단계로나 건너뛰고 언제든 완성한다.
+ * 미리보기는 두 손가락이나 두 번 눌러 키운다. 단색 프레임은 사진에서 뽑은 색이 색 목록 뒤에 붙고, 색이 하나뿐인 프레임은 색 단계를 건너뛴다.
  * 멘트는 프레임 기본 글, 함께한 날, 준비한 말, 직접 쓴 말 가운데 고르거나 뺄 수 있고 날짜 줄은 따로 켜고 끈다.
- * 직접 쓰는 동안 키보드가 올라오면 멘트 칸만 남겨서 위의 네컷에 쓰는 글이 바로 보이게 한다.
- * 멘트나 글꼴을 바꾸면 미리보기가 글자 자리로 다가가고, 프레임이나 색을 바꾸면 한 장 전체로 돌아온다
+ * 직접 쓰는 동안 키보드가 올라오면 멘트 칸만 남겨서 위의 네컷에 쓰는 글이 바로 보이게 한다
  */
 export const FrameStep = ({
   sheet,
@@ -81,7 +103,7 @@ export const FrameStep = ({
   onCaption,
   onNext,
 }: {
-  sheet: (zoomsText: boolean) => ReactNode;
+  sheet: (zoom: ISheetZoom) => ReactNode;
   frame: IFrame;
   tone: number;
   layout: TLayoutId;
@@ -99,14 +121,16 @@ export const FrameStep = ({
   onNext: () => void;
 }) => {
   const [group, setGroup] = useState(frame.group);
+  const [picked, setPicked] = useState<TTab>("frame");
   const [isWriting, setIsWriting] = useState(false);
-  const [zoomsText, setZoomsText] = useState(false);
   useEffect(loadTypefaces, []);
   const isKeyboardOpen = useKeyboardOpen();
   const isTyping = isWriting && isKeyboardOpen;
   const groups = GROUPS.filter(each => FRAMES.some(item => item.group === each.id));
-  const tones = frame.tones.map((each, i) => ({ id: String(i), name: each.name }));
-  const thumb = layout === "s4" ? { w: 40, h: 120 } : { w: 72, h: 108 };
+  const tabs: TTab[] = ["frame", ...(frame.tones.length > 1 ? (["tone"] as const) : []), "caption", "font"];
+  const tab = tabs.includes(picked) ? picked : "frame";
+  const nextTab = tabs[tabs.indexOf(tab) + 1];
+  const thumb = layout === "s4" ? { w: 30, h: 90 } : { w: 60, h: 90 };
   const captions = [
     { id: "frame", name: "프레임 기본" },
     ...(daysText ? [{ id: "days", name: daysText }] : []),
@@ -115,93 +139,127 @@ export const FrameStep = ({
     { id: "none", name: "빼기" },
   ];
   const hasUserText = text.line !== "" || text.sub !== "";
-  const pickCaption = (next: Partial<ICaption>) => {
-    onCaption({ ...caption, ...next });
-    setZoomsText(true);
-  };
-  const pickFrame = (id: string) => {
-    onFrame(id);
-    setZoomsText(false);
-  };
-  const pickTone = (next: number) => {
-    onTone(next);
-    setZoomsText(false);
-  };
+  const pickCaption = (next: Partial<ICaption>) => onCaption({ ...caption, ...next });
   const pickCaptionId = (id: string) => {
     if (id.startsWith(PHRASE_PREFIX)) pickCaption({ kind: "phrase", phrase: CAPTION_PHRASES[Number(id.slice(PHRASE_PREFIX.length))] ?? caption.phrase });
     else pickCaption({ kind: id as ICaption["kind"] });
   };
 
+  const customInput = caption.kind === "custom" && (
+    <input
+      value={caption.custom}
+      maxLength={CUSTOM_CAPTION_MAX}
+      placeholder="프레임에 넣을 말"
+      enterKeyHint="done"
+      aria-label="하단 멘트 직접 쓰기"
+      autoFocus
+      onFocus={() => setIsWriting(true)}
+      onBlur={() => setIsWriting(false)}
+      onChange={event => pickCaption({ custom: event.target.value })}
+      onKeyDown={event => event.key === "Enter" && event.currentTarget.blur()}
+      className="h-11 w-full rounded-xl border border-line bg-paper px-3.5 text-[1rem] outline-none focus:border-ink/40"
+    />
+  );
+
   return (
     <>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-3">
-        {sheet(zoomsText && hasUserText)}
-        {hasUserText && !isTyping && (
-          <div className="absolute top-1 right-4">
-            <button
-              type="button"
-              aria-pressed={zoomsText}
-              onClick={() => setZoomsText(!zoomsText)}
-              className={cx(TAP_AREA, "rounded-full bg-card/90 px-3 py-1.5 text-[0.8rem] font-bold shadow-[0_0_0_1px_var(--color-line)]")}
-            >
-              {zoomsText ? "전체 보기" : "글자 크게"}
-            </button>
-          </div>
-        )}
-      </div>
+      <ZoomStage hasText={hasUserText && !isTyping} resetKey={`${frame.id}:${tone}:${layout}`}>
+        {sheet}
+      </ZoomStage>
       <BottomPanel className="pt-3">
-        {/* 세로 스크롤 칸은 가로로 넘친 것도 스크롤해서, 줄을 조작판 끝까지 늘이는 음수 여백만큼 칸 자체를 넓혀 둔다. */}
-        <div className="-mx-5 max-h-[50dvh] overflow-y-auto overscroll-contain px-5">
-          {!isTyping && (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <Dropdown label="프레임 묶음" value={group} options={groups} onChange={setGroup} className={cx(tones.length < 2 && "col-span-2")} />
-                {tones.length > 1 && <Dropdown label="색" value={String(tone)} options={tones} swatch={swatchOf(frame.tones[tone])} onChange={next => pickTone(Number(next))} />}
-              </div>
-              <ScrollRow label="프레임" className="items-end gap-3 pt-3">
-                {FRAMES.filter(item => item.group === group).map(item => {
-                  const isOn = item.id === frame.id;
-                  return (
-                    <button key={item.id} type="button" aria-pressed={isOn} onClick={() => pickFrame(item.id)} className="flex shrink-0 flex-col items-center gap-1.5">
-                      <span className={cx("block rounded-[3px] outline-offset-[3px]", isOn ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}>
-                        <Sheet frame={frameOf(item)} layout={layout} tone={isOn ? tone : 0} text={text} cells={cells} places={places} srcOf={srcOf} max={thumb} />
-                      </span>
-                      <span className={cx("text-[0.82rem] whitespace-nowrap", isOn ? "font-bold" : "text-muted")}>{item.name}</span>
+        {isTyping ? (
+          customInput
+        ) : (
+          <>
+            <div role="tablist" aria-label="꾸미는 단계" className="flex gap-1 rounded-full bg-paper p-1">
+              {tabs.map((each, i) => (
+                <button
+                  key={each}
+                  type="button"
+                  role="tab"
+                  aria-selected={each === tab}
+                  onClick={() => setPicked(each)}
+                  className={cx(
+                    "flex h-9 flex-1 items-center justify-center gap-1 rounded-full text-[0.88rem] transition-colors",
+                    each === tab ? "bg-card font-bold shadow-[0_1px_3px_rgba(45,43,40,0.14)]" : "text-ink/70",
+                  )}
+                >
+                  <span className={cx("text-[0.72rem] tabular-nums", each === tab ? "text-thread" : "text-muted")}>{i + 1}</span>
+                  {TAB_NAMES[each]}
+                </button>
+              ))}
+            </div>
+            {/* 단계마다 높이를 같게 둬서 탭을 바꿔도 위의 미리보기 크기가 흔들리지 않는다. */}
+            <div role="tabpanel" aria-label={TAB_NAMES[tab]} className="flex h-[10.25rem] flex-col justify-center">
+              {tab === "frame" && (
+                <>
+                  <ScrollRow label="프레임 묶음" className="gap-1.5 py-1.5">
+                    {groups.map(each => (
+                      <Chip key={each.id} isOn={each.id === group} onPick={() => setGroup(each.id)}>
+                        {each.name}
+                      </Chip>
+                    ))}
+                  </ScrollRow>
+                  <ScrollRow key={group} label="프레임" className="items-end gap-3 pt-2 pb-1">
+                    {FRAMES.filter(item => item.group === group).map(item => {
+                      const isOn = item.id === frame.id;
+                      return (
+                        <button key={item.id} type="button" aria-pressed={isOn} onClick={() => onFrame(item.id)} className="flex shrink-0 flex-col items-center gap-1">
+                          <span className={cx("block rounded-[3px] outline-offset-[3px]", isOn ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}>
+                            <Sheet frame={frameOf(item)} layout={layout} tone={isOn ? tone : 0} text={text} cells={cells} places={places} srcOf={srcOf} max={thumb} />
+                          </span>
+                          <span className={cx("text-[0.78rem] whitespace-nowrap", isOn ? "font-bold" : "text-muted")}>{item.name}</span>
+                        </button>
+                      );
+                    })}
+                  </ScrollRow>
+                </>
+              )}
+              {tab === "tone" && (
+                <ScrollRow label="색" className="gap-3 py-2">
+                  {frame.tones.map((each, i) => (
+                    <button key={`${i}-${each.name}`} type="button" aria-pressed={i === tone} onClick={() => onTone(i)} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
+                      <span
+                        className={cx("block size-11 rounded-full border border-ink/15 outline-offset-[3px]", i === tone ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}
+                        style={{ background: swatchOf(each) }}
+                      />
+                      <span className={cx("w-full truncate text-center text-[0.78rem]", i === tone ? "font-bold" : "text-muted")}>{each.name}</span>
                     </button>
-                  );
-                })}
-              </ScrollRow>
-            </>
-          )}
-          <div className={cx("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3", !isTyping && "mt-2")}>
-            <Dropdown label="하단 멘트" value={captionIdOf(caption)} options={captions} onChange={pickCaptionId} className={cx(isTyping && "col-span-2")} />
-            {!isTyping && (
-              <div className="min-w-32">
-                <Toggle label="날짜" hint={caption.date ? text.date : "넣지 않음"} checked={caption.date} onChange={() => pickCaption({ date: !caption.date })} />
-              </div>
-            )}
-          </div>
-          {caption.kind === "custom" && (
-            <input
-              value={caption.custom}
-              maxLength={CUSTOM_CAPTION_MAX}
-              placeholder="프레임에 넣을 말"
-              enterKeyHint="done"
-              aria-label="하단 멘트 직접 쓰기"
-              autoFocus
-              onFocus={() => setIsWriting(true)}
-              onBlur={() => setIsWriting(false)}
-              onChange={event => pickCaption({ custom: event.target.value })}
-              onKeyDown={event => event.key === "Enter" && event.currentTarget.blur()}
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-paper px-3.5 text-[1rem] outline-none focus:border-ink/40"
-            />
-          )}
-          {!isTyping && <TypefacePicker font={caption.font} onChange={font => pickCaption({ font })} />}
-        </div>
-        {!isTyping && (
-          <NextButton className="mt-2 w-full" onClick={onNext}>
-            완성하기
-          </NextButton>
+                  ))}
+                </ScrollRow>
+              )}
+              {tab === "caption" && (
+                <div className="flex flex-col gap-2">
+                  <ScrollRow label="하단 멘트" className="gap-1.5 py-1.5">
+                    {captions.map(each => (
+                      <Chip key={each.id} isOn={each.id === captionIdOf(caption)} onPick={() => pickCaptionId(each.id)}>
+                        {each.name}
+                      </Chip>
+                    ))}
+                  </ScrollRow>
+                  {customInput}
+                  <Toggle label="날짜" hint={caption.date ? text.date : "넣지 않음"} checked={caption.date} onChange={() => pickCaption({ date: !caption.date })} />
+                </div>
+              )}
+              {tab === "font" && <TypefacePicker font={caption.font} onChange={font => pickCaption({ font })} />}
+            </div>
+            <div className="mt-1 flex gap-2">
+              {nextTab ? (
+                <>
+                  <NextButton isLine className="flex-1" onClick={onNext}>
+                    완성하기
+                  </NextButton>
+                  <NextButton className="flex-1" onClick={() => setPicked(nextTab)}>
+                    {TAB_NAMES[nextTab]} 고르기
+                  </NextButton>
+                </>
+              ) : (
+                <NextButton className="w-full" onClick={onNext}>
+                  완성하기
+                </NextButton>
+              )}
+            </div>
+          </>
         )}
       </BottomPanel>
     </>

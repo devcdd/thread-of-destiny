@@ -17,6 +17,7 @@ import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPh
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
 import { editStartOf, presetStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
+import type { ISheetZoom } from "@/features/booth/sheetZoom";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
@@ -292,7 +293,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   const selectedSlot = slots.list[selected];
   const upscale = selectedPhoto && selectedSlot ? upscaleOf(selectedSlot, selectedPhoto, places[selected] ?? DEFAULT_PLACEMENT, slots.exportScale) : 1;
 
-  const mainSheet = (isEditable: boolean, zoomsText = false) => (
+  const mainSheet = (isEditable: boolean, zoom?: ISheetZoom) => (
     <Sheet
       frame={frame}
       layout={layout}
@@ -302,7 +303,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
       places={places}
       srcOf={srcOf}
       showsHoles
-      zoomsText={zoomsText}
+      zoom={zoom}
       selected={isEditable ? selected : undefined}
       onCellTap={isEditable ? tapCell : undefined}
       onCellPan={isEditable ? panCell : undefined}
@@ -478,7 +479,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
       )}
       {step === "frame" && (
         <FrameStep
-          sheet={zoomsText => mainSheet(false, zoomsText)}
+          sheet={zoom => mainSheet(false, zoom)}
           frame={frame}
           tone={safeTone}
           layout={layout}
