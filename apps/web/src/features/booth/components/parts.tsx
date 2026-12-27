@@ -14,13 +14,16 @@ export const BottomPanel = ({ children, className }: { children: ReactNode; clas
   </div>
 );
 
-/** 다음 단계로 가는 큰 검은 버튼. 꺼져 있어도 무엇을 해야 하는지 읽히게 글자는 남긴다 */
-export const NextButton = ({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) => (
+/**
+ * 다음 단계로 가는 큰 검은 버튼. 꺼져 있어도 무엇을 해야 하는지 읽히게 글자는 남긴다.
+ * isLine은 테두리만 있는 같은 크기의 버튼이라, 검은 버튼 옆에 나란히 둬도 높이와 글씨가 맞는다
+ */
+export const NextButton = ({ isLine = false, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { isLine?: boolean }) => (
   <button
     type="button"
     className={cx(
-      "flex h-13 items-center justify-center gap-2 rounded-full bg-ink px-5 text-[1.05rem] font-bold whitespace-nowrap text-paper transition-opacity enabled:active:opacity-70 disabled:cursor-not-allowed",
-      INK_BUTTON_OFF,
+      "flex h-13 items-center justify-center gap-2 rounded-full px-5 text-[1.05rem] font-bold whitespace-nowrap transition-opacity enabled:active:opacity-70 disabled:cursor-not-allowed",
+      isLine ? "border border-line bg-card text-ink disabled:text-muted" : cx("bg-ink text-paper", INK_BUTTON_OFF),
       className,
     )}
     {...props}

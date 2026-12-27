@@ -58,11 +58,12 @@ export const DoneStep = ({
           </div>
         </>
       )}
-      <div className="flex gap-2">
-        <Button size="lg" className="flex-1 text-[1rem]" disabled={!imageUrl || isPosting} onClick={onPost}>
+      {/* flex-1은 글자가 긴 쪽이 더 넓어져서, 칸을 반씩 나누는 grid로 두 버튼 폭을 맞춘다 */}
+      <div className="grid grid-cols-2 gap-2">
+        <NextButton isLine disabled={!imageUrl || isPosting} onClick={onPost}>
           {isPosting ? "올리는 중" : "끄적끄적에 올리기"}
-        </Button>
-        <NextButton className="flex-1" disabled={!imageUrl || isSaving} onClick={onSave}>
+        </NextButton>
+        <NextButton disabled={!imageUrl || isSaving} onClick={onSave}>
           <span className="[&_svg]:size-5">{ICONS.save}</span>
           {isSaving ? "저장하는 중" : "저장하기"}
         </NextButton>
