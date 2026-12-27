@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import { fromServerPhoto } from "@/features/booth/photos";
 import { MAX_PICKS, nextStopOf, reachOf, type TCutCount } from "@/features/booth/layouts";
+import { shelfSections, type TShelfSource } from "@/features/booth/shelf";
 import { useBucket } from "@/features/bucket/queries";
 import { useFoods } from "@/features/foods/queries";
 import { useStatsPhotos } from "@/features/stats/queries";
@@ -11,9 +12,7 @@ import { cx } from "@/shared/ui/ui";
 import { Clothesline } from "./Clothesline";
 import { BottomPanel, Dropdown, ICONS, NextButton } from "./parts";
 
-type TSource = "all" | "diary" | "food" | "bucket" | "mine";
-
-const SOURCES: { id: TSource; name: string }[] = [
+const SOURCES: { id: TShelfSource; name: string }[] = [
   { id: "all", name: "전체" },
   { id: "diary", name: "끄적끄적" },
   { id: "food", name: "먹도감" },
@@ -21,15 +20,16 @@ const SOURCES: { id: TSource; name: string }[] = [
   { id: "mine", name: "가져온 사진" },
 ];
 
-const Tile = ({ photo, order, onClick }: { photo: IBoothPhoto; order: number; onClick: () => void }) => (
+const Tile = ({ photo, day, order, onClick }: { photo: IBoothPhoto; day?: string; order: number; onClick: () => void }) => (
   <button
     type="button"
-    aria-label={order > 0 ? `사진, ${order}번째로 담음` : "사진 담기"}
+    aria-label={`${day ? `${Number(day.slice(8))}일 ` : ""}사진${order > 0 ? `, ${order}번째로 담음` : " 담기"}`}
     aria-pressed={order > 0}
     onClick={onClick}
     className={cx("relative aspect-square overflow-hidden rounded-xl bg-line transition-shadow", order > 0 && "shadow-[0_0_0_3px_var(--color-thread)]")}
   >
     <img src={photo.thumb} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+    {day && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/45 px-1.5 py-px text-[0.75rem] text-white tabular-nums">{Number(day.slice(8))}일</span>}
     {order > 0 && (
       <span className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-thread text-[1.05rem] font-bold text-white tabular-nums">{order}</span>
     )}
@@ -56,26 +56,21 @@ export const GatherStep = ({
   onFiles: (files: File[]) => void;
   onNext: (count: TCutCount) => void;
 }) => {
-  const [source, setSource] = useState<TSource>("all");
+  const [source, setSource] = useState<TShelfSource>("all");
   const diaryQuery = useStatsPhotos();
   const foods = useFoods().data?.items;
   const bucket = useBucket().data?.items;
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
-  const diary = diaryQuery.data?.pages.flatMap(page => page.photos.map(fromServerPhoto)) ?? [];
-  const foodPhotos = (foods ?? []).flatMap(item => (item.photo ? [fromServerPhoto(item.photo)] : []));
-  const bucketPhotos = (bucket ?? []).flatMap(item => (item.photo ? [fromServerPhoto(item.photo)] : []));
-  // 전체에서는 끄적끄적을 끝까지 넘겨 봐야 먹도감과 버킷리스트 사진이 나온다. 끄적끄적이 더 있는 동안은 아래에서 이어 받는다.
-  const shelf: IBoothPhoto[] = {
-    all: [...localPhotos, ...diary, ...(diaryQuery.hasNextPage ? [] : [...foodPhotos, ...bucketPhotos])],
+  const diary = diaryQuery.data?.pages.flatMap(page => page.photos.map(photo => ({ photo: fromServerPhoto(photo), day: photo.day }))) ?? [];
+  const sections = shelfSections(source, {
+    local: localPhotos,
     diary,
-    food: foodPhotos,
-    bucket: bucketPhotos,
-    mine: localPhotos,
-  }[source];
-  const seen = new Set<string>();
-  const unique = shelf.filter(photo => !seen.has(photo.key) && seen.add(photo.key));
+    food: (foods ?? []).flatMap(item => (item.photo ? [fromServerPhoto(item.photo)] : [])),
+    bucket: (bucket ?? []).flatMap(item => (item.photo ? [fromServerPhoto(item.photo)] : [])),
+    hasMoreDiary: Boolean(diaryQuery.hasNextPage),
+  });
 
   const count = picks.length;
   const reach = reachOf(count);
@@ -112,16 +107,23 @@ export const GatherStep = ({
             {ICONS.camera}
             바로 찍기
           </button>
-          {unique.map(photo => (
-            <Tile key={photo.key} photo={photo} order={orderOf(photo)} onClick={() => onToggle(photo)} />
-          ))}
         </div>
+        {sections.map(section => (
+          <section key={section.key} className="mx-auto w-full max-w-md px-5 pb-4">
+            {section.title && <h2 className="mb-1.5 px-1 text-[0.85rem] text-muted">{section.title}</h2>}
+            <div className="grid grid-cols-3 gap-[7px]">
+              {section.photos.map(({ photo, day }) => (
+                <Tile key={photo.key} photo={photo} day={day} order={orderOf(photo)} onClick={() => onToggle(photo)} />
+              ))}
+            </div>
+          </section>
+        ))}
         {(source === "all" || source === "diary") && (
           <div className="mx-auto max-w-md px-5">
             <LoadMore query={diaryQuery} />
           </div>
         )}
-        {unique.length === 0 && source !== "all" && (
+        {sections.length === 0 && source !== "all" && (
           <p className="px-5 pb-8 text-center text-[0.95rem] text-muted">{source === "mine" ? "가져오기나 바로 찍기로 기기 사진을 담아요" : "아직 사진이 없어요"}</p>
         )}
         <input ref={fileRef} type="file" accept={`image/*${HEIC_ACCEPT}`} multiple hidden onChange={event => pickFiles(event.target)} />
